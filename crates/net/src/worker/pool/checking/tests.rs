@@ -15,6 +15,9 @@ use quatrelle_model::{AccountConfig, Checked, CheckedAt, Event, Job, Security, S
 
 use crate::fakes::fake::{State, serve_tcp};
 
+#[cfg(target_os = "linux")]
+mod secrets;
+
 /// Long enough for any of the tests' servers.
 const CAP: Duration = Duration::from_secs(10);
 

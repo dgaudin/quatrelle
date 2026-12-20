@@ -261,12 +261,10 @@ impl Worker {
             crate::stream::seen::watch_url(&self.acc.id, quatrelle_model::job::ServerRole::Dav, home);
         }
         let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
-        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret_copy();
-        let password = match password {
-            Ok(password) => password,
+        let dav = match dav_session(&self.auth, &user, &self.acc, &pim) {
+            Ok(dav) => dav,
             Err(e) => return self.dav_done(Err(e)),
         };
-        let dav = crate::dav::Dav::for_account(&user, &password, &self.acc, &pim);
         let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
         let done = crate::dav::sync(&dav, &self.acc.email, host, &pim, now(), system_zone());
         self.dav_done(done);
@@ -278,8 +276,7 @@ impl Worker {
         let pim: Pim = self.store.load_account_doc(&self.acc.id, quatrelle_model::pim::PIM_DOC).unwrap_or_default();
         let Some(home) = pim.caldav_home.clone().filter(|h| !h.is_empty()) else { return Ok(Vec::new()) };
         let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
-        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret_copy()?;
-        crate::dav::Dav::for_account(&user, &password, &self.acc, &pim).rooms(&home)
+        dav_session(&self.auth, &user, &self.acc, &pim)?.rooms(&home)
     }
 
     /// What the server told of in the account's own calendar or contacts (on-premises Exchange):
@@ -375,6 +372,15 @@ pub(super) fn looks_for_calendars(acc: &AccountConfig) -> bool {
     acc.oauth.is_none() && acc.ews.is_none() && !quatrelle_model::google_mailbox(&acc.imap.host, &acc.smtp.host)
 }
 
+/// A CalDAV and CardDAV session for the account, which keeps the password sealed: the password is
+/// in clear only while the session is made, not while it is used. An error if it can't be read.
+fn dav_session(auth: &Mutex<Auth>, user: &str, acc: &AccountConfig, pim: &Pim) -> Result<crate::dav::Dav> {
+    let password = auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret_copy()?;
+    #[cfg(test)]
+    super::CLEAR_BLOCKS.lock().unwrap().push((acc.id.clone(), password.as_ptr() as usize, password.len()));
+    Ok(crate::dav::Dav::for_account(user, &password, acc, pim))
+}
+
 /// The system's time zone, for calendar times written without one (`UTC` when it can't say).
 fn system_zone() -> quatrelle_model::zone::Zone {
     crate::system_zone()
@@ -383,6 +389,30 @@ fn system_zone() -> quatrelle_model::zone::Zone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The session keeps the password sealed and lets the clear copy go as soon as it is made: the
+    /// block that held it is wiped when the session is handed back, for the whole of the sync.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_dav_session_leaves_no_clear_password_behind() {
+        use std::os::unix::fs::FileExt;
+
+        use quatrelle_shield::Sealed;
+
+        const ID: &str = "z211";
+        const MARKER: &str = "Qm4rXs8LpA2vNc6TgYb9HdKj3WeZf7UoRi1VtEyBnMxCaPlOhDsGqFkJwI";
+        let auth = Auth::held(MARKER, None);
+        let acc = AccountConfig { id: ID.into(), email: "me@studio.example".into(), ..Default::default() };
+        let dav = dav_session(&auth, "me", &acc, &Pim::default()).unwrap();
+        let (_, addr, len) = super::super::CLEAR_BLOCKS.lock().unwrap().iter().find(|(id, ..)| id == ID).cloned().unwrap();
+        let mut block = vec![0u8; len];
+        std::fs::File::open("/proc/self/mem").unwrap().read_at(&mut block, addr as u64).unwrap();
+        assert!(!String::from_utf8_lossy(&block).contains(&MARKER[16..48]), "the password is still in clear after the session was made");
+        drop(dav);
+        // One that can't be read makes no session.
+        let damaged = Arc::new(Mutex::new(Auth { secret: Sealed::damaged(12), access: None, discovery: None, without_tasks: false }));
+        assert!(matches!(dav_session(&damaged, "me", &acc, &Pim::default()), Err(NetError::No(_))));
+    }
 
     #[test]
     fn calendars_are_looked_for_only_where_a_password_can_find_them() {

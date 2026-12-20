@@ -64,7 +64,7 @@ pub fn provider(client_id: &str, client_secret: &str) -> Option<Provider> {
         token_url: TOKEN_URL.into(),
         scope: SCOPE.into(),
         client_id: client_id.into(),
-        client_secret: Some(client_secret.into()),
+        client_secret: Some(Zeroizing::new(client_secret.to_string())),
     })
 }
 

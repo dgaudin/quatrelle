@@ -185,12 +185,14 @@ impl Nextcloud {
         let label: String = label.chars().take(MAX_LABEL).collect();
         let mut fields = vec![("shareType", "3".to_string()), ("path", place.clone()), ("label", label)];
         fields.extend(rights_fields(rights, false)?);
+        // The password is lent to the request as it is, in the secret's own wiped buffer: no copy.
+        let mut sent = pairs(&fields);
         if let Some(password) = password {
-            fields.push(("password", password.0.to_string()));
+            sent.push(("password", password.0.as_str()));
         }
         // A folder is never shared, not even for a moment: the file is looked at before the link.
         self.dav_check_file(&place)?;
-        let answer = self.ocs_named("POST", SHARES, &pairs(&fields), WITHIN, SHARE_LINK).map_err(|e| match e {
+        let answer = self.ocs_named("POST", SHARES, &sent, WITHIN, SHARE_LINK).map_err(|e| match e {
             NextcloudError::Refused { status: 403, .. } => {
                 NextcloudError::Refused { status: 403, message: "This server doesn't allow public links".into() }
             }
@@ -227,19 +229,20 @@ impl Nextcloud {
     /// off ([`LINK_LOOSER`]).
     pub fn link_set(&self, link: &LinkId, rights: &LinkRights, password: &PasswordChange) -> Result<SharedLink, NextcloudError> {
         let before = self.link_check(link)?;
-        let mut fields = rights_fields(rights, true)?;
+        let fields = rights_fields(rights, true)?;
+        let mut sent = pairs(&fields);
         let protected = match password {
             PasswordChange::Keep => before.protected,
             PasswordChange::Remove => {
-                fields.push(("password", String::new()));
+                sent.push(("password", ""));
                 false
             }
             PasswordChange::Set(secret) => {
-                fields.push(("password", secret.0.to_string()));
+                sent.push(("password", secret.0.as_str()));
                 true
             }
         };
-        let answer = self.ocs_named("PUT", &format!("{SHARES}/{}", link.id), &pairs(&fields), WITHIN, SHARE_LINK)?;
+        let answer = self.ocs_named("PUT", &format!("{SHARES}/{}", link.id), &sent, WITHIN, SHARE_LINK)?;
         let read = ocs_data(&answer.body).ok().and_then(|data| link_of(share_of(&data)));
         let got = match read {
             Some(got) => got,

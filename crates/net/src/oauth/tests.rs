@@ -5,6 +5,9 @@
 
 use super::*;
 
+#[cfg(target_os = "linux")]
+mod secrets;
+
 /// A provider whose endpoints are local test servers.
 pub(crate) fn local(token_url: &str) -> Provider {
     Provider {

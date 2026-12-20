@@ -482,7 +482,7 @@ fn the_provider_is_webexs_own() {
     let p = provider(" C1f2 ", " s3 ").unwrap();
     assert_eq!((p.id.as_str(), p.name.as_str()), ("webex", "Webex"));
     assert_eq!((p.auth_url.as_str(), p.token_url.as_str(), p.scope.as_str()), (AUTHORIZE_URL, TOKEN_URL, SCOPE));
-    assert_eq!((p.client_id.as_str(), p.client_secret.as_deref()), ("C1f2", Some("s3")));
+    assert_eq!((p.client_id.as_str(), p.client_secret.as_ref().map(|s| s.as_str())), ("C1f2", Some("s3")));
     assert_eq!(provider("", "s3"), None);
     assert_eq!(provider("not an id!", "s3"), None);
     assert_eq!(provider("C1f2", " "), None);

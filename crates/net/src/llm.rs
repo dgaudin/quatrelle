@@ -4,6 +4,7 @@
 //! computer, the organisation's, or an online service), asked one question at a time.
 
 use quatrelle_model::AccountConfig;
+use quatrelle_shield::Zeroizing;
 
 use crate::http::{self, Request};
 use crate::{NetError, Result};
@@ -31,10 +32,19 @@ pub fn ask(url: &str, model: &str, key: Option<&str>, messages: &[(String, Strin
     });
     let mut req = Request::post(&endpoint, "application/json", body.to_string().into_bytes(), MAX_ANSWER);
     if let Some(k) = key.map(str::trim).filter(|k| !k.is_empty()) {
-        req = req.header("Authorization", &format!("Bearer {k}"));
+        req = req.header("Authorization", &bearer(k));
     }
     let resp = http::send(&req)?;
     answer(resp.status, &resp.body)
+}
+
+/// The `Authorization` header for the model's key: made in a buffer of its exact size and wiped
+/// when dropped, so the key leaves no copy behind.
+fn bearer(key: &str) -> Zeroizing<String> {
+    let mut header = Zeroizing::new(String::with_capacity(7usize.saturating_add(key.len())));
+    header.push_str("Bearer ");
+    header.push_str(key);
+    header
 }
 
 /// The most model names kept from a list.
@@ -47,7 +57,7 @@ pub fn models(url: &str, key: Option<&str>) -> Result<Vec<String>> {
     let base = base.strip_suffix("/chat/completions").unwrap_or(base);
     let mut req = Request::get(&format!("{base}/models"), MAX_ANSWER);
     if let Some(k) = key.map(str::trim).filter(|k| !k.is_empty()) {
-        req = req.header("Authorization", &format!("Bearer {k}"));
+        req = req.header("Authorization", &bearer(k));
     }
     let resp = http::send(&req)?;
     model_names(resp.status, &resp.body)
@@ -101,6 +111,15 @@ fn answer(status: u16, body: &[u8]) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The header carrying the model's key is made in a buffer of its exact size (no copy is left
+    /// behind by a growing string), and wiped when dropped.
+    #[test]
+    fn the_models_key_is_sent_in_a_wiped_buffer_of_its_size() {
+        let header = bearer("sk-example");
+        assert_eq!(header.as_str(), "Bearer sk-example");
+        assert_eq!(header.capacity(), "Bearer sk-example".len());
+    }
 
     #[test]
     fn an_answer_gives_its_text_or_why_not() {

@@ -9,6 +9,7 @@
 //! about, while it's still open.
 
 use quatrelle_model::{Checked, CheckedAt};
+use quatrelle_shield::Zeroizing;
 
 use super::*;
 
@@ -100,14 +101,14 @@ pub(crate) fn settings(account: &AccountConfig, password: &str, smtp_password: O
         return (Checked::Skipped, Checked::Skipped);
     }
     let until = Instant::now() + cap;
-    let (acc, secret) = (account.clone(), password.to_string());
+    let (acc, secret) = (account.clone(), Zeroizing::new(password.to_string()));
     let incoming = on_its_own("account-check-in", move || incoming(&acc, &secret));
     // JMAP and Exchange send through their own connection: there's no SMTP server to check.
     let outgoing = (!account.is_api() && !account.smtp.host.trim().is_empty()).then(|| {
         let own = account.smtp_username.as_deref().map(str::trim).filter(|u| !u.is_empty());
         let (user, secret) = match own {
-            Some(u) => (u.to_string(), smtp_password.unwrap_or_default().to_string()),
-            None => (login_name(account).to_string(), password.to_string()),
+            Some(u) => (u.to_string(), Zeroizing::new(smtp_password.unwrap_or_default().to_string())),
+            None => (login_name(account).to_string(), Zeroizing::new(password.to_string())),
         };
         let server = account.smtp.clone();
         on_its_own("account-check-out", move || smtp::sign_in_only(&server, &user, &secret))

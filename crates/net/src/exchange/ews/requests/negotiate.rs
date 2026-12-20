@@ -291,7 +291,7 @@ pub(crate) enum KerberosPending {
 /// controller asked); else from the KDC exchanges. The answer's AP-REP
 /// (`WWW-Authenticate: Negotiate …`) is checked with the returned state once the stream's
 /// head is read ([`stream_answered`]). The token is never logged.
-pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(String, KerberosPending)> {
+pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Zeroizing<String>, KerberosPending)> {
     let Some(k) = c.kerberos.as_ref() else {
         return Err(NetError::Protocol("no Kerberos settings on this account".into()));
     };
@@ -306,7 +306,7 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     let binding = conn.channel_binding();
     // The kept ticket needs no controller: it serves even while they are left alone.
     if let Some((token, ap)) = c.kept_token(&name, &k.realm, &host, binding.as_deref()) {
-        return Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Kept(ap)));
+        return Ok((scheme_header("Negotiate", &token), KerberosPending::Kept(ap)));
     }
     if guard::unreachable_lately(&name) {
         return Err(NetError::Kerberos(quatrelle_model::addr::kerberos::KerberosProblem::NoKdc));
@@ -322,13 +322,13 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Stri
     if held.waited()
         && let Some((token, ap)) = c.kept_token(&name, &k.realm, &host, binding.as_deref())
     {
-        return Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Kept(ap)));
+        return Ok((scheme_header("Negotiate", &token), KerberosPending::Kept(ap)));
     }
     let token = ctx.first_token_held(held, &kdc, binding.as_deref()).map_err(|f| {
         kerberos::wipe(&kdc);
         c.noted_error(&name, f)
     })?;
-    Ok((format!("Negotiate {}", b64(&token)), KerberosPending::Full(Box::new((ctx, kdc, stamp)))))
+    Ok((scheme_header("Negotiate", &token), KerberosPending::Full(Box::new((ctx, kdc, stamp)))))
 }
 
 /// A stream's answer head read: its Kerberos token's AP-REP checked (a false one is a refusal,

@@ -112,7 +112,10 @@ mod tests {
         let (done, came) = std::sync::mpsc::channel();
         let asked = Instant::now();
         std::thread::spawn(move || {
-            let fields = vec![("grant_type", "refresh_token".to_string()), ("refresh_token", "r1".to_string())];
+            let fields = vec![
+                ("grant_type", quatrelle_shield::Zeroizing::new("refresh_token".to_string())),
+                ("refresh_token", quatrelle_shield::Zeroizing::new("r1".to_string())),
+            ];
             let _ = done.send(crate::oauth::token_request_within(&p, fields, "", Duration::from_secs(1)));
         });
         let got = came.recv_timeout(Duration::from_secs(5)).expect("the renewal still waits on the trickle");

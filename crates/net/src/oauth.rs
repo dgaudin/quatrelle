@@ -45,8 +45,9 @@ pub struct Provider {
     pub token_url: String,
     pub scope: String,
     pub client_id: String,
-    /// Google's isn't secret, for an installed app; Webex's is, and stays out of `Debug`.
-    pub client_secret: Option<String>,
+    /// Google's isn't secret, for an installed app; Webex's is (the user's own, kept in the
+    /// keychain): wiped when dropped, and out of `Debug`.
+    pub client_secret: Option<Zeroizing<String>>,
 }
 
 impl std::fmt::Debug for Provider {
@@ -77,7 +78,7 @@ pub fn provider(id: &str) -> Option<Provider> {
             token_url: "https://oauth2.googleapis.com/token".into(),
             scope: "https://mail.google.com/".into(),
             client_id: setting("QUATRELLE_GOOGLE_CLIENT_ID", option_env!("QUATRELLE_GOOGLE_CLIENT_ID"))?,
-            client_secret: setting("QUATRELLE_GOOGLE_CLIENT_SECRET", option_env!("QUATRELLE_GOOGLE_CLIENT_SECRET")),
+            client_secret: setting("QUATRELLE_GOOGLE_CLIENT_SECRET", option_env!("QUATRELLE_GOOGLE_CLIENT_SECRET")).map(Zeroizing::new),
         }),
         "microsoft" => Some(microsoft(setting("QUATRELLE_MICROSOFT_CLIENT_ID", option_env!("QUATRELLE_MICROSOFT_CLIENT_ID"))?, "common")),
         other => test_provider(other),
@@ -281,22 +282,24 @@ impl std::fmt::Debug for Tokens {
 /// thread that renews (the Teams worker's, an account's) hears nothing else meanwhile.
 const TOKEN_DEADLINE: Duration = Duration::from_secs(120);
 
-fn token_request(p: &Provider, fields: Vec<(&str, String)>, extra_scope: &str) -> Result<Tokens> {
+fn token_request(p: &Provider, fields: Vec<(&str, Zeroizing<String>)>, extra_scope: &str) -> Result<Tokens> {
     token_request_within(p, fields, extra_scope, TOKEN_DEADLINE)
 }
 
 /// A token request answered within `within` ([`crate::http::send_within`]): a sign-in service
 /// that trickles its answer fails it as a connection cut does, never a refusal.
-pub(crate) fn token_request_within(p: &Provider, mut fields: Vec<(&str, String)>, extra_scope: &str, within: Duration) -> Result<Tokens> {
-    fields.push(("client_id", p.client_id.clone()));
+pub(crate) fn token_request_within(p: &Provider, mut fields: Vec<(&str, Zeroizing<String>)>, extra_scope: &str, within: Duration) -> Result<Tokens> {
+    // The fields are wiped when dropped: they carry the refresh token, the authorization code and
+    // the client secret.
+    fields.push(("client_id", Zeroizing::new(p.client_id.clone())));
     // The permissions wanted, each time: without them a personal Microsoft account's token
     // covered reading (IMAP) but not sending (SMTP refused it, 535 5.7.3). Google and Webex take
     // none here. A refresh of an OpenID Connect token takes none either: RFC 6749 §6 — the scope
     // asked for may not exceed the one granted, and a sign-in that fell back to non-lasting
     // never got `offline_access`; omitted, the original scope stands.
-    let refreshing = fields.iter().any(|(k, v)| *k == "grant_type" && v == "refresh_token");
+    let refreshing = fields.iter().any(|(k, v)| *k == "grant_type" && v.as_str() == "refresh_token");
     if !matches!(p.id.as_str(), "google" | "webex") && !(refreshing && p.id == "oidc") {
-        fields.push(("scope", format!("{}{extra_scope}", p.scope)));
+        fields.push(("scope", Zeroizing::new(format!("{}{extra_scope}", p.scope))));
     }
     if let Some(s) = &p.client_secret {
         fields.push(("client_secret", s.clone()));
@@ -415,7 +418,7 @@ pub fn refresh(p: &Provider, refresh_token: &str) -> Result<Tokens> {
 /// then keeps asking without it (until the next sign-in), so the account's mail doesn't stop on
 /// a permission its organisation won't give.
 pub fn refresh_with_note(p: &Provider, refresh_token: &str) -> (Result<Tokens>, bool) {
-    let fields = || vec![("grant_type", "refresh_token".into()), ("refresh_token", refresh_token.to_string())];
+    let fields = || vec![("grant_type", Zeroizing::new("refresh_token".to_string())), ("refresh_token", Zeroizing::new(refresh_token.to_string()))];
     match (token_request(p, fields(), ""), without_to_do(p)) {
         (Err(NetError::Auth(why)), Some(before)) => {
             let again = token_request(&before, fields(), "").map_err(|e| if matches!(e, NetError::Auth(_)) { NetError::Auth(why) } else { e });
@@ -630,7 +633,12 @@ pub fn authorize_on(
     };
     token_request(
         p,
-        vec![("grant_type", "authorization_code".into()), ("code", code), ("redirect_uri", redirect), ("code_verifier", verifier)],
+        vec![
+            ("grant_type", Zeroizing::new("authorization_code".to_string())),
+            ("code", Zeroizing::new(code)),
+            ("redirect_uri", Zeroizing::new(redirect)),
+            ("code_verifier", Zeroizing::new(verifier)),
+        ],
         identity_scope(p),
     )
 }

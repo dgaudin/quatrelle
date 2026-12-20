@@ -8,6 +8,7 @@
 use super::*;
 
 mod offline;
+#[cfg(target_os = "linux")]
 mod secrets;
 mod sieve;
 
