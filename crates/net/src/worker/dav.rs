@@ -291,8 +291,7 @@ impl Worker {
         let pim: Pim = self.store.load_account_doc(&self.acc.id, quatrelle_model::pim::PIM_DOC).unwrap_or_default();
         let Some(home) = pim.caldav_home.clone().filter(|h| !h.is_empty()) else { return Err(NetError::No(crate::dav::KEEPS_NONE.into())) };
         let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
-        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret.clone();
-        let dav = crate::dav::Dav::for_account(&user, &password, &self.acc, &pim);
+        let dav = dav_session(&self.auth, &user, &self.acc, &pim)?;
         dav.keep_work_time(&home, set, seen, &mut self.dav_work_refused, now()).map_err(|e| match e {
             NetError::Untrusted { .. } => NetError::No(WORK_TIME_ELSEWHERE.into()),
             e => e,

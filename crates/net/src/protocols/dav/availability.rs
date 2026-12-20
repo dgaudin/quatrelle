@@ -45,8 +45,8 @@ impl Dav {
         let mut req = Request {
             method: method.into(),
             url: format!("{}{}", to.origin(), to.path),
-            headers: vec![("Content-Type".into(), "application/xml; charset=utf-8".into())],
-            body: body.as_bytes().to_vec(),
+            headers: vec![("Content-Type".into(), "application/xml; charset=utf-8".to_string().into())],
+            body: body.as_bytes().to_vec().into(),
             max: ANSWER_MAX,
             ..Default::default()
         };

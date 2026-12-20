@@ -31,7 +31,7 @@ fn calendars_on(server: &fake_dav::Server, name: &str) -> (Store, AccountConfig)
 fn caldav_worker(server: &fake_dav::Server, name: &str) -> (Worker, Pool) {
     let (store, acc) = calendars_on(server, name);
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    (Worker::new(acc, Auth::shared(fake_dav::PASSWORD), store, pool.sink.clone(), SyncOptions::default()), pool)
+    (Worker::new(acc, Auth::shared(fake_dav::PASSWORD.to_string().into()), store, pool.sink.clone(), SyncOptions::default()), pool)
 }
 
 /// A server that schedules, its inbox keeping `value`.
@@ -68,7 +68,7 @@ fn a_calendar_only_account_gets_its_work_time_read() {
     let server = scheduling(Some(quatrelle_model::ical::write_availability(&berlin(9, 17), "theirs", now())));
     let (store, acc) = calendars_on(&server, "work-time-caldav-thread");
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    pool.submit(Job::Start { account: acc, password: Some(quatrelle_model::job::Secret(fake_dav::PASSWORD.into())) });
+    pool.submit(Job::Start { account: acc, password: Some(quatrelle_model::job::Secret::from(fake_dav::PASSWORD)) });
     pool.submit(Job::WorkTime { account: "a1".into(), request: 5, set: None, seen: None });
     let end = Instant::now() + Duration::from_secs(30);
     let (request, work, error, written) = loop {

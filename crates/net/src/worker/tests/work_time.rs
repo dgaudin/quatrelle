@@ -32,7 +32,7 @@ fn worker(server: &fake_ews::Server, name: &str) -> (Worker, Pool) {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    let mut w = Worker::new(acc, Auth::shared(PASSWORD), store, pool.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::shared(PASSWORD.to_string().into()), store, pool.sink.clone(), SyncOptions::default());
     w.connect().unwrap();
     (w, pool)
 }
@@ -159,7 +159,7 @@ fn graph_worker(server: &fake_graph::Server, name: &str) -> (Worker, Pool) {
     let store = crate::fake::store(name);
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let acc = AccountConfig { id: "a1".into(), email: "riley@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
-    let mut w = Worker::new(acc, Auth::shared(fake_graph::TOKEN), store, pool.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::shared(fake_graph::TOKEN.to_string().into()), store, pool.sink.clone(), SyncOptions::default());
     w.connect().unwrap();
     (w, pool)
 }
