@@ -3987,3 +3987,7 @@ tick	Read	Gelesen
 	{day} (as the interface language)	{day} (wie die Sprache der Oberfläche)
 	Work time taken from your mailbox	Arbeitszeit aus Ihrem Postfach übernommen
 	The server of {account} keeps no work time we can read: the one set here stays	Der Server von {account} speichert keine lesbare Arbeitszeit: Die hier eingestellte bleibt
+	Time zone	Zeitzone
+	This computer's	Die dieses Computers
+	Your mailbox's: the hours run past midnight in this computer's	Die des Postfachs: Hier gingen die Stunden über Mitternacht
+	Use this computer's time zone	Zeitzone dieses Computers verwenden

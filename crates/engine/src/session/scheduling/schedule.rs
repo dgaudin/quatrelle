@@ -276,9 +276,23 @@ impl Session {
         self.person_work_spans(&row.account, &row.email, from, to)
     }
 
+    /// Whether the work hours of row `row`'s owner are still to be asked of the account's server
+    /// over `from`..`to`: a calendar someone else shares, drawn from its appointments here, whose
+    /// owner's hours (they come with their free/busy time, in their own zone) aren't known, nor
+    /// asked for that window.
+    pub fn owner_unasked(&self, row: &ScheduleRow, from: i64, to: i64) -> bool {
+        row.source == RowSource::Events
+            && !row.own
+            && askable(&row.email)
+            && self.server_schedules(&row.account)
+            && self.work_of(&row.account, &row.email).is_none()
+            && self.availability_now(&row.account, &row.email, from, to).is_none()
+    }
+
     /// The Schedule view over `days` days from `date` (the day shown at first): its rows and
     /// their time; the free/busy of those whose appointments aren't here asked of their servers
-    /// where it isn't known yet (`refresh`: again), one request an account.
+    /// where it isn't known yet (`refresh`: again), and that of the owners of calendars shared
+    /// with the user, for their work hours, one request an account.
     pub fn request_schedule(&mut self, date: Option<&str>, days: i64, refresh: bool) -> CmdResult {
         if !(1..=SCHEDULE_DAYS_MAX).contains(&days) {
             return Err(CmdError::Params(format!("`days` is 1 to {SCHEDULE_DAYS_MAX}")));
@@ -294,8 +308,9 @@ impl Session {
         let (rows, more) = self.schedule_rows();
         let mut asking: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for r in &rows {
-            let wanted =
-                matches!(self.schedule_lane(r, from, to), Lane::NotAsked) || (refresh && r.source == RowSource::FreeBusy && askable(&r.email));
+            let wanted = matches!(self.schedule_lane(r, from, to), Lane::NotAsked)
+                || (refresh && r.source == RowSource::FreeBusy && askable(&r.email))
+                || self.owner_unasked(r, from, to);
             if wanted && self.server_schedules(&r.account) {
                 asking.entry(r.account.clone()).or_default().push(r.email.clone());
             }

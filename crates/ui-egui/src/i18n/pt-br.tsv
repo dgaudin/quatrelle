@@ -3990,3 +3990,7 @@ tick	Read	Lida
 	{day} (as the interface language)	{day} (conforme o idioma da interface)
 	Work time taken from your mailbox	Horário de trabalho obtido da sua caixa de correio
 	The server of {account} keeps no work time we can read: the one set here stays	O servidor de {account} não guarda um horário de trabalho que possamos ler: o definido aqui permanece
+	Time zone	Fuso horário
+	This computer's	O deste computador
+	Your mailbox's: the hours run past midnight in this computer's	O da sua caixa de correio: no deste computador, as horas passam da meia-noite
+	Use this computer's time zone	Usar o fuso horário deste computador

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The days worked and each day's own hours, as the settings file keeps them (Calendar options).
-//! The file may say anything: what isn't a day worked, or hours that aren't, reads as the values
-//! at first.
+//! The days worked and each day's own hours, as the settings file keeps them (Calendar options);
+//! the time zone they're in, and what each mailbox and this computer last agreed on. The file may
+//! say anything: what isn't a day worked, or hours that aren't, reads as the values at first; a
+//! zone that can't place hours, as none (this computer's); an agreement that can't be read, as
+//! none (the mailbox met anew).
 
-use quatrelle_model::pim::work_hours::{MONDAY_TO_FRIDAY, WorkPeriod};
+use quatrelle_model::pim::work_hours::{MONDAY_TO_FRIDAY, WorkHours, WorkPeriod, WorkZone};
 
 use super::*;
 
@@ -14,6 +16,38 @@ use super::*;
 pub struct DayHours {
     pub start: u16,
     pub end: u16,
+}
+
+/// A work time a mailbox and this computer agreed on: each side as it was then, so a change on
+/// either is told as its own, whatever their time zones (a change of clocks in one zone alone
+/// moves one against the other, and is a change of neither).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AgreedWork {
+    /// Quatrelle's days and hours, as a mailbox is given them ([`crate::Session::work_summary`]),
+    /// in `zone` (`None`: this computer's).
+    pub local: WorkPeriod,
+    pub zone: Option<WorkZone>,
+    /// The mailbox's, as it gave it.
+    pub mailbox: WorkHours,
+}
+
+/// The zone the work hours are kept in: one that can't place hours (a file edited by hand) is
+/// none, this computer's.
+pub(super) fn checked_zone<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<WorkZone>, D::Error> {
+    Ok(serde_json::Value::deserialize(d).ok().and_then(|v| serde_json::from_value::<WorkZone>(v).ok()).and_then(WorkZone::kept))
+}
+
+/// What was agreed with each mailbox: an entry that can't be read, or that doesn't say this
+/// computer's side (one saved as the hours alone), is none (that mailbox is met anew), the others
+/// kept.
+pub(super) fn readable_agreements<'de, D: serde::Deserializer<'de>>(d: D) -> Result<BTreeMap<String, AgreedWork>, D::Error> {
+    let v = serde_json::Value::deserialize(d).ok();
+    let entries = v.as_ref().and_then(serde_json::Value::as_object).into_iter().flatten();
+    Ok(entries
+        .filter(|(_, a)| a.get("local").is_some())
+        .filter_map(|(id, a)| Some((id.clone(), serde_json::from_value::<AgreedWork>(a.clone()).ok()?)))
+        .collect())
 }
 
 impl DayHours {
@@ -69,5 +103,32 @@ mod tests {
         assert_eq!((good.hours_each_day(), good.own_hours(4)), (true, Some((480, 780))));
         assert_eq!(CalendarLook::default().work_period(), WorkPeriod::default());
         assert!(!serde_json::to_string(&CalendarLook::default()).unwrap_or_default().contains("dayHours"), "omitted when empty");
+    }
+
+    /// The zone the hours are kept in, edited by hand: one that can't place them reads as none
+    /// (this computer's), and the rest of the settings stay; an agreement with a mailbox that
+    /// can't be read is none, the others kept.
+    #[test]
+    fn a_work_zone_edited_by_hand_reads_as_this_computers() {
+        let read = |v: serde_json::Value| -> CalendarLook { serde_json::from_value(v).unwrap_or_default() };
+        for odd in [
+            serde_json::json!({"bias": 99_999}),
+            serde_json::json!({"bias": -60, "name": "Mars Standard Time"}),
+            serde_json::json!({"bias": "x"}),
+            serde_json::json!("Europe/Paris"),
+            serde_json::json!([1, 2]),
+            serde_json::json!({"bias": -60, "daylight": {"bias": -60, "month": 3, "order": 5, "weekday": 6, "minute": 120}}),
+        ] {
+            let look = read(serde_json::json!({"workZone": odd, "workStart": 540}));
+            assert_eq!((look.work_zone, look.work_start), (None, 540), "{odd}");
+        }
+        let sydney = serde_json::json!({"bias": -600, "name": "AUS Eastern Standard Time"});
+        assert_eq!(read(serde_json::json!({"workZone": sydney})).work_zone.and_then(|z| z.name), Some("AUS Eastern Standard Time".into()));
+        let look = read(serde_json::json!({
+            "workStart": 540,
+            "mailboxWork": {"a": {"local": {"days": 31, "start": 480, "end": 1020}}, "b": {"local": "x"}, "c": 7, "d": {"days": 31, "start": 480, "end": 1020}},
+        }));
+        assert_eq!((look.work_start, look.mailbox_work.keys().map(String::as_str).collect::<Vec<_>>()), (540, vec!["a"]));
+        assert!(!serde_json::to_string(&CalendarLook::default()).unwrap_or_default().contains("workZone"), "none: not written");
     }
 }

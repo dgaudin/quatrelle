@@ -100,17 +100,19 @@ fn the_first_mailbox_met_gives_its_work_time_till_set_here() {
     assert_eq!(work_jobs(&mut s), [], "nothing written");
     assert_eq!(told(&s, TAKEN), 1);
     assert!(!s.prefs.calendar_look.work_set, "taken, not set here");
-    assert_eq!(s.prefs.calendar_look.mailbox_work.get(&id), Some(&s.work_time()), "agreed");
+    assert_eq!(s.prefs.calendar_look.mailbox_work.get(&id).map(|a| a.local), Some(s.work_time()), "agreed");
     // Hours off the half hour are kept as they are: rounded, they'd be written back each hour.
     said(&mut s, &id, Some(mailbox(tue_sat, 9 * 60 + 15, 18 * 60, 60)));
     assert_eq!((s.work_time().start, work_jobs(&mut s)), (8 * 60 + 15, vec![]));
     s.clock.now += READ_EVERY;
     synced(&mut s, &id);
     assert_eq!(work_jobs(&mut s), [(id.clone(), None, None)], "an hour later");
-    // A zone so far off its hours fall past midnight here: neither taken nor written.
+    // A zone so far off its hours fall past midnight here: taken as they are, in its zone
+    // (`tests/zones.rs`); nothing written.
     let (mut s, id) = exchange("mailbox-work-far");
-    said(&mut s, &id, Some(mailbox(MONDAY_TO_FRIDAY, 9 * 60, 18 * 60, -600)));
-    assert_eq!((s.work_time(), work_jobs(&mut s)), (WorkPeriod::default(), vec![]));
+    let far = mailbox(MONDAY_TO_FRIDAY, 9 * 60, 18 * 60, -600);
+    said(&mut s, &id, Some(far.clone()));
+    assert_eq!((s.work_time().start, s.prefs.calendar_look.work_zone.clone(), work_jobs(&mut s)), (9 * 60, Some(far.zone), vec![]));
     done(s);
 }
 
@@ -131,7 +133,7 @@ fn once_set_here_ours_is_written_over_the_mailboxs() {
     assert_eq!(told(&s, TAKEN), 0);
     answer(&mut s, &id, Some(ours), true);
     assert_eq!(work_jobs(&mut s), []);
-    assert_eq!(s.prefs.calendar_look.mailbox_work.get(&id), Some(&s.work_time()), "agreed");
+    assert_eq!(s.prefs.calendar_look.mailbox_work.get(&id).map(|a| a.local), Some(s.work_time()), "agreed");
 
     // None set in Outlook: Quatrelle's, in this computer's zone, once it was set here.
     let (mut s, id) = exchange("mailbox-work-none");
@@ -158,7 +160,7 @@ fn once_set_here_ours_is_written_over_the_mailboxs() {
 fn changed_in_outlook_alone_is_taken() {
     let (mut s, id) = exchange("mailbox-work-outlook");
     said(&mut s, &id, Some(mailbox(MONDAY_TO_FRIDAY, 8 * 60, 17 * 60, 0)));
-    assert_eq!((told(&s, TAKEN), s.prefs.calendar_look.mailbox_work.get(&id)), (0, Some(&WorkPeriod::default())), "the same: agreed");
+    assert_eq!((told(&s, TAKEN), s.prefs.calendar_look.mailbox_work.get(&id).map(|a| a.local)), (0, Some(WorkPeriod::default())), "the same: agreed");
     said(&mut s, &id, Some(mailbox(0b000_1111, 7 * 60, 15 * 60, 0)));
     assert_eq!(s.work_time(), WorkPeriod { days: 0b000_1111, start: 7 * 60, end: 15 * 60 });
     assert_eq!((told(&s, TAKEN), work_jobs(&mut s)), (1, vec![]));
@@ -348,4 +350,13 @@ fn graph_account_follows_the_same_rules() {
     a_server_that_keeps_none_is_said_once();
     nothing_is_written_by_a_plain_read();
     an_agent_asks_before_changing_the_work_time();
+    zones::a_far_mailboxs_hours_keep_its_zone();
+    zones::hours_that_fit_are_moved_into_this_computers_zone();
+    zones::put_back_in_this_computers_zone();
+    zones::a_change_of_clocks_in_one_zone_is_not_a_change_in_outlook();
+    zones::one_work_time_serves_several_mailboxes_as_they_are();
+    zones::a_refused_write_is_taken_and_given_to_the_others_once();
+    zones::a_write_answer_is_agreed_as_the_work_time_it_was_given();
 }
+
+mod zones;

@@ -4002,3 +4002,7 @@ tick	Read	已讀
 	{day} (as the interface language)	{day}（跟隨介面語言）
 	Work time taken from your mailbox	已從您的信箱取得工作時間
 	The server of {account} keeps no work time we can read: the one set here stays	{account} 的伺服器沒有可讀取的工作時間：保留此處設定的工作時間
+	Time zone	時區
+	This computer's	這台電腦的時區
+	Your mailbox's: the hours run past midnight in this computer's	你的信箱的時區：在這台電腦的時區中，這些時間會跨過午夜
+	Use this computer's time zone	使用這台電腦的時區

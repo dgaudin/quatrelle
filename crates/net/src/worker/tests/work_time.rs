@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The mailbox's own work time through a worker on the fake EWS server: read, made, changed in
-//! place; never written over a change made in Outlook meanwhile; a server that won't keep it
-//! (grommunio) said as it is, and an account offline as not reached. And on the fake Graph
-//! server (Microsoft 365): read, written in the mailbox's zone as it gave it, a day's end at
-//! midnight as its last second, never over a change made meanwhile.
+//! place, made again in another zone; never written over a change made in Outlook meanwhile; a
+//! server that won't keep it (grommunio) said as it is, and an account offline as not reached.
+//! And on the fake Graph server (Microsoft 365): read, written in the mailbox's zone as it gave
+//! it or in another (by its name, or as the user's own), a day's end at midnight as its last
+//! second, never over a change made meanwhile.
 
 use quatrelle_model::pim::work_hours::{WORK_TIME_UNREACHED, WorkHours, WorkPeriod, WorkZone};
 
@@ -101,6 +102,29 @@ fn a_write_over_a_changed_work_time_writes_nothing() {
     assert_eq!((work, written), (None, false));
     assert!(error.as_deref().is_some_and(|e| e.contains("couldn't be read") && !e.starts_with(WORK_TIME_UNREACHED)), "{error:?}");
     assert_eq!(asked_for(&server, "UpdateUserConfiguration"), 0);
+}
+
+/// Hours written in another zone than the document's (the mailbox's hours would run past midnight
+/// in it): the document is made again in that zone, not changed in place in its own, and reads
+/// back as written; in the same zone, it's changed in place.
+#[test]
+fn the_document_is_made_again_in_another_zone() {
+    let server = fake_ews::serve(Data::default());
+    let (mut w, pool) = worker(&server, "work-time-another-zone");
+    let paris = hours(8 * 60, 16 * 60);
+    let outlook = new_xml(paris.periods[0], &paris.zone).replace("</TimeZone>", "<Extra>x</Extra></TimeZone>");
+    server.data.lock().unwrap().work_time.set_own(&outlook);
+    assert_eq!(ask(&mut w, &pool, 1, None, None), (Some(paris.clone()), None, false));
+    let sydney = WorkZone::of_zone(&quatrelle_model::zone::Zone::named("Australia/Sydney").unwrap(), 2026);
+    let ours = WorkHours { periods: vec![WorkPeriod { days: MONDAY_TO_FRIDAY, start: 9 * 60, end: 17 * 60 }], zone: sydney };
+    assert_eq!(ask(&mut w, &pool, 2, Some(ours.clone()), Some(paris)), (Some(ours.clone()), None, true));
+    assert_eq!((asked_for(&server, "UpdateUserConfiguration"), asked_for(&server, "CreateUserConfiguration")), (1, 0));
+    let made = server.data.lock().unwrap().work_time.own().map(str::to_string).unwrap_or_default();
+    assert!(made.contains("<Name>AUS Eastern Standard Time</Name>") && made.contains("<Bias>-600</Bias>") && !made.contains("<Extra>"), "{made}");
+    // In the zone it's in now: changed in place.
+    let later = WorkHours { periods: vec![WorkPeriod { days: MONDAY_TO_FRIDAY, start: 7 * 60, end: 15 * 60 }], ..ours.clone() };
+    assert_eq!(ask(&mut w, &pool, 3, Some(later.clone()), Some(ours)), (Some(later), None, true));
+    assert_eq!(asked_for(&server, "UpdateUserConfiguration"), 2);
 }
 
 #[test]
@@ -215,4 +239,31 @@ fn a_graph_zone_is_kept_as_the_mailbox_gave_it() {
     let kept = server.data.lock().unwrap().own_working_hours();
     assert_eq!(kept["timeZone"], zone);
     assert_eq!(kept["daysOfWeek"], serde_json::json!(["wednesday", "thursday", "friday", "saturday"]));
+}
+
+/// Hours written in another zone than the mailbox's: Graph is given it by its Windows name when
+/// it's one known here, else as a zone of the user's own (its offset and changes of clocks),
+/// which reads back as it was.
+#[test]
+fn graph_is_given_the_zone_by_its_name_or_as_its_own() {
+    let server = graph_server(serde_json::json!({
+        "daysOfWeek": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+        "startTime": "08:00:00.0000000", "endTime": "17:00:00.0000000", "timeZone": {"name": "Pacific Standard Time"}
+    }));
+    let (mut w, pool) = graph_worker(&server, "work-time-graph-another-zone");
+    let (read, error, _) = ask(&mut w, &pool, 1, None, None);
+    let read = read.unwrap_or_else(|| panic!("{error:?}"));
+    let period = WorkPeriod { days: MONDAY_TO_FRIDAY, start: 9 * 60, end: 17 * 60 };
+    let named = |z: &str| WorkZone::of_zone(&quatrelle_model::zone::Zone::named(z).unwrap(), 2026);
+    let paris = WorkHours { periods: vec![period], zone: named("Europe/Paris") };
+    let (now, error, written) = ask(&mut w, &pool, 2, Some(paris), Some(read));
+    assert_eq!((error, written), (None, true));
+    assert_eq!(server.data.lock().unwrap().own_working_hours()["timeZone"], serde_json::json!({"name": "Romance Standard Time"}));
+    // A zone with no name known here: as the user's own.
+    let own = WorkZone { name: None, ..named("Australia/Sydney") };
+    let sydney = WorkHours { periods: vec![period], zone: own };
+    assert_eq!(ask(&mut w, &pool, 3, Some(sydney.clone()), now), (Some(sydney), None, true));
+    let kept = server.data.lock().unwrap().own_working_hours();
+    assert_eq!((kept["timeZone"]["@odata.type"].as_str(), kept["timeZone"]["bias"].as_i64()), (Some("#microsoft.graph.customTimeZone"), Some(-600)));
+    assert_eq!(graph_writes(&server), 2);
 }

@@ -3996,3 +3996,7 @@ tick	Read	تمت القراءة
 	{day} (as the interface language)	{day} (حسب لغة الواجهة)
 	Work time taken from your mailbox	ساعات العمل مأخوذة من صندوق بريدك
 	The server of {account} keeps no work time we can read: the one set here stays	لا يحفظ خادم {account} ساعات عمل يمكننا قراءتها: تبقى الساعات المضبوطة هنا
+	Time zone	المنطقة الزمنية
+	This computer's	منطقة هذا الكمبيوتر
+	Your mailbox's: the hours run past midnight in this computer's	منطقة صندوق بريدك: تتجاوز الساعات منتصف الليل في منطقة هذا الكمبيوتر
+	Use this computer's time zone	استخدام المنطقة الزمنية لهذا الكمبيوتر

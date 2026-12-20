@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: how the calendar's weeks are shown (File › Options › Calendar): the number of each
-//! week beside it in the month grids, and the day weeks start on.
+//! week beside it in the month grids, the day weeks start on, and the time zone the work hours
+//! are in.
 
 use super::*;
 
@@ -28,5 +30,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"day": day, "first": s.first_day()}))
         })
         .params(r#"{"day": 0..6 (0 Monday … 6 Sunday) | null (the interface language's)} → {"day": the one chosen or null, "first": the one weeks start on} (the calendar's weeks only: its views, small months, date boxes, repeats and printing; kept)"#),
+        // The work hours stay as they read; a mailbox's they were taken from, which colleagues see,
+        // is written over: an agent asks first.
+        CommandSpec::new("calendar.workTimeHere", "Use this computer's time zone", "File › Options › Calendar", |s, _| s.work_time_here())
+            .params(r#"{} → as calendar.workHours answers (the work hours, taken from a mailbox in a time zone where they'd run past midnight here, put back in this computer's: they read the same, now in this zone; an Exchange mailbox's work time follows; nothing changes when they're in it already)"#)
+            .asks(),
     ]
 }

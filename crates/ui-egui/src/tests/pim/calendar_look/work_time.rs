@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: File › Options › Calendar: the days worked and each day's own hours.
+//! UI tests: File › Options › Calendar: the days worked, each day's own hours, and the time zone
+//! they're in.
 
 use super::*;
 use crate::backstage::Page;
@@ -62,5 +63,32 @@ fn each_day_switch_shows_a_row_per_day_worked() {
     settle(&ctx, &mut a, size);
     let drawn = texts(&frame_shapes(&ctx, &mut a, vec![], size));
     assert!(drawn.iter().any(|t| t == "13:00"), "Friday's own end");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The Time zone row says the offset of the zone the work hours are in; only a mailbox's kept
+/// there (its hours would run past midnight here) has the button, after the offset as they read,
+/// and a click on it puts the hours back in this computer's zone.
+#[test]
+fn options_time_zone_row_shows_the_offset_and_a_button() {
+    let (mut a, dir, ctx, size) = calendar_options("work-zone-row");
+    settle(&ctx, &mut a, size);
+    let button = "Use this computer's time zone";
+    let drawn = texts(&frame_shapes(&ctx, &mut a, vec![], size));
+    assert!(drawn.iter().any(|t| t == "Time zone") && drawn.iter().any(|t| t == "This computer's"), "the row: {drawn:?}");
+    assert!(drawn.iter().any(|t| t == "UTC"), "this computer's offset: {drawn:?}");
+    assert!(!drawn.iter().any(|t| t == button), "no button in this computer's zone");
+    a.session.prefs.calendar_look.work_zone = Some(quatrelle_engine::model::pim::work_hours::WorkZone { bias: 600, ..Default::default() });
+    settle(&ctx, &mut a, size);
+    let drawn = texts(&frame_shapes(&ctx, &mut a, vec![], size));
+    assert!(drawn.iter().any(|t| t == "Your mailbox's: the hours run past midnight in this computer's"), "{drawn:?}");
+    let (Some(offset), Some(at)) = (settled_text_at(&ctx, &mut a, "UTC−10:00", size), settled_text_at(&ctx, &mut a, button, size)) else {
+        panic!("the offset and the button: {drawn:?}")
+    };
+    assert!(offset.x < at.x, "the offset before the button: {offset:?} {at:?}");
+    click_at(&ctx, &mut a, at, 1, size);
+    assert_eq!((a.session.prefs.calendar_look.work_zone.clone(), a.session.prefs.calendar_look.work_set), (None, true));
+    settle(&ctx, &mut a, size);
+    assert!(!texts(&frame_shapes(&ctx, &mut a, vec![], size)).iter().any(|t| t == button), "back here: no button");
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -3991,3 +3991,7 @@ tick	Read	Lu
 	{day} (as the interface language)	{day} (selon la langue de l’interface)
 	Work time taken from your mailbox	Heures de travail reprises de votre boîte aux lettres
 	The server of {account} keeps no work time we can read: the one set here stays	Le serveur du compte {account} ne garde pas d’heures de travail lisibles : celles réglées ici restent
+	Time zone	Fuseau horaire
+	This computer's	Celui de cet ordinateur
+	Your mailbox's: the hours run past midnight in this computer's	Celui de votre boîte aux lettres : dans celui de cet ordinateur, les heures dépassent minuit
+	Use this computer's time zone	Utiliser le fuseau horaire de cet ordinateur

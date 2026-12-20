@@ -3988,3 +3988,7 @@ tick	Read	נקרא
 	{day} (as the interface language)	{day} (לפי שפת הממשק)
 	Work time taken from your mailbox	שעות העבודה נלקחו מתיבת הדואר שלך
 	The server of {account} keeps no work time we can read: the one set here stays	השרת של {account} אינו שומר שעות עבודה שניתן לקרוא: השעות שהוגדרו כאן נשארות
+	Time zone	אזור זמן
+	This computer's	של המחשב הזה
+	Your mailbox's: the hours run past midnight in this computer's	של תיבת הדואר שלך: באזור של המחשב הזה השעות עוברות את חצות
+	Use this computer's time zone	שימוש באזור הזמן של המחשב הזה

@@ -161,8 +161,9 @@ fn availability_jobs(s: &mut Session) -> Vec<(Vec<String>, i64, i64)> {
 }
 
 /// A colleague whose calendar isn't here is asked of the server, once a window; the colleague
-/// shown is drawn from their appointments (their private one says only that it's busy); the
-/// public folder's has no one to ask about. The server's answer is hostile: stretches outside
+/// shown is drawn from their appointments (their private one says only that it's busy), and asked
+/// about with them, once, for their work hours alone (in their zone, which only their server
+/// says); the public folder's has no one to ask about. The server's answer is hostile: stretches outside
 /// the day, the wrong way round, by the thousand, and someone never asked about; what's kept is
 /// within the day, capped, and the stranger is let go. An answer that doesn't come is said late;
 /// a refusal says why; Refresh asks again.
@@ -173,7 +174,16 @@ fn a_members_free_busy_is_asked_of_the_server_and_kept_within_the_day() {
     let (ben, ana) = (shared_calendar_id("ben@contoso.example"), shared_calendar_id("ana@contoso.example"));
     s.run("calendar.view", &json!({"mode": "schedule", "date": "2026-10-14"})).unwrap();
     let r = s.run("calendar.schedule", &json!({"group": "Team", "account": id, "date": "2026-10-14"})).unwrap();
-    assert_eq!(availability_jobs(&mut s), [(vec!["ana@contoso.example".to_string()], DAY, DAY + 86_400)], "Ana alone, the day shown");
+    let both = |jobs: Vec<(Vec<String>, i64, i64)>| -> Vec<(Vec<String>, i64, i64)> {
+        jobs.into_iter()
+            .map(|(mut e, f, t)| {
+                e.sort();
+                (e, f, t)
+            })
+            .collect()
+    };
+    let ana_and_ben = || vec!["ana@contoso.example".to_string(), "ben@contoso.example".to_string()];
+    assert_eq!(both(availability_jobs(&mut s)), [(ana_and_ben(), DAY, DAY + 86_400)], "Ana, and Ben for his hours, the day shown");
     assert_eq!((row(&r, &ana)["source"].as_str(), row(&r, &ana)["state"].as_str()), (Some("freeBusy"), Some("loading")));
     assert_eq!(row(&r, "public:abc")["state"], "noAddress");
     let b = &row(&r, &ben)["busy"];
@@ -235,7 +245,7 @@ fn a_members_free_busy_is_asked_of_the_server_and_kept_within_the_day() {
     assert_eq!(availability_jobs(&mut s).len(), 1, "Refresh asks again");
     // A month at most at once: the window asked is the month's.
     s.run("calendar.schedule", &json!({"days": 31, "date": "2026-10-14"})).unwrap();
-    assert_eq!(availability_jobs(&mut s), [(vec!["ana@contoso.example".to_string()], DAY, DAY + 31 * 86_400)]);
+    assert_eq!(both(availability_jobs(&mut s)), [(ana_and_ben(), DAY, DAY + 31 * 86_400)]);
     done(s);
 }
 

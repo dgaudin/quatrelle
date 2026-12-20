@@ -3990,3 +3990,7 @@ tick	Read	Letto
 	{day} (as the interface language)	{day} (come la lingua dell’interfaccia)
 	Work time taken from your mailbox	Orario di lavoro preso dalla tua casella di posta
 	The server of {account} keeps no work time we can read: the one set here stays	Il server di {account} non conserva un orario di lavoro leggibile: resta quello impostato qui
+	Time zone	Fuso orario
+	This computer's	Quello di questo computer
+	Your mailbox's: the hours run past midnight in this computer's	Quello della tua casella: in quello di questo computer le ore superano la mezzanotte
+	Use this computer's time zone	Usa il fuso orario di questo computer

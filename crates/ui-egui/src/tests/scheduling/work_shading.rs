@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: the hours off work shaded. The Day and Week views by the user's own work time (a
-//! day off whole), the work week by its days alone and each day's own hours; a colleague's row
-//! of the Schedule view by their hours, in their zone; the Scheduling Assistant's rows by each
-//! person's, and its row of everyone where not all of them work.
+//! day off whole), the work week by its days alone and each day's own hours, a calendar shared by
+//! someone else in its pane by its owner's hours, in their zone (asked of the account's server
+//! once); a colleague's row of the Schedule view by their hours, in their zone (asked for a
+//! shared calendar's owner too); the Scheduling Assistant's rows by each person's, and its row of
+//! everyone where not all of them work.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use quatrelle_engine::model::Job;
 use quatrelle_engine::model::pim::work_hours::{MONDAY_TO_FRIDAY, WorkHours, WorkPeriod, WorkZone};
 use quatrelle_engine::model::pim::{CalendarInfo, shared_calendar_id};
 use quatrelle_engine::model::scheduling::Availability;
@@ -204,5 +210,103 @@ fn assistant_shades_where_not_everyone_works() {
     assert_eq!(row(0.0), [(7.0, 8.0), (9.0, h1)], "everyone: only 08:00 to 09:00 is worked by all");
     assert_eq!(row(1.0), [(7.0, 8.0), (17.0, h1)], "the organizer");
     assert_eq!(row(2.0), [(9.0, h1)], "Ana, in Tokyo");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A backend that keeps the jobs it is given.
+struct Recorder(Rc<RefCell<Vec<Job>>>);
+
+impl crate::Backend for Recorder {
+    fn submit(&mut self, job: Job) {
+        self.0.borrow_mut().push(job);
+    }
+    fn poll(&mut self) -> Vec<quatrelle_engine::model::job::Event> {
+        Vec::new()
+    }
+}
+
+/// An Exchange account whose calendar and Ana's, which she shares, are in the group Team, both
+/// shown; the jobs the app sends from then on, kept.
+fn with_anas_calendar(a: &mut MailApp) -> (String, String, Rc<RefCell<Vec<Job>>>) {
+    let id = a
+        .session
+        .run("account.add", &json!({"email": "riley@example.com", "ews": "mail.example.com", "username": "riley", "password": "pw"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let ana = shared_calendar_id("ana@example.com");
+    let p = a.session.pim_mut(&id);
+    p.calendar_groups = vec!["Team".into()];
+    for (cal, name) in [("calendar", "Calendar"), (ana.as_str(), "Ana")] {
+        p.calendars.push(CalendarInfo { id: cal.into(), name: name.into(), group: "Team".into(), ..Default::default() });
+    }
+    let jobs = Rc::new(RefCell::new(Vec::new()));
+    a.backend = Box::new(Recorder(jobs.clone()));
+    (id, ana, jobs)
+}
+
+/// The free/busy asked of the account's server: (account, whose, from, to).
+fn availability_asked(jobs: &RefCell<Vec<Job>>) -> Vec<(String, Vec<String>, i64, i64)> {
+    jobs.borrow()
+        .iter()
+        .filter_map(|j| match j {
+            Job::GetAvailability { account, emails, from, to } => Some((account.clone(), emails.clone(), *from, *to)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Ana's calendar beside the user's, in a pane of its own: shaded by her hours as her server gives
+/// them with her free/busy time (asked once, on display), in her zone: 08:00 to 17:00 in Sydney
+/// (UTC+11 in October) is 21:00 to 06:00 here, the hours between shaded, in one stretch.
+#[test]
+fn a_shared_calendar_is_shaded_in_its_owners_zone() {
+    let (mut a, dir) = app("shades-shared-zone");
+    let ctx = egui::Context::default();
+    let off = off_color(&a.ui.tokens);
+    let (id, _, jobs) = with_anas_calendar(&mut a);
+    a.session.prefs.calendars_side_by_side = true;
+    a.run("view.module", json!({"name": "calendar"}));
+    a.run("calendar.view", json!({"mode": "day", "date": "2026-10-14"}));
+    let columns = by_column(&filled(&settled(&ctx, &mut a, SIZE), off));
+    assert!(columns.len() >= 2 && columns.iter().all(|c| c.len() == 2), "the user's own hours everywhere, till hers are known: {columns:?}");
+    let day = a.session.local_midnight(a.session.cal_day());
+    assert_eq!(availability_asked(&jobs), [(id.clone(), vec!["ana@example.com".to_string()], day, day + 86_400)], "her hours asked once");
+    let sydney = WorkZone::of_zone(&quatrelle_engine::model::zone::Zone::named("Australia/Sydney").unwrap(), 2026);
+    let work = WorkHours { periods: vec![WorkPeriod { days: MONDAY_TO_FRIDAY, start: 480, end: 1020 }], zone: sydney };
+    let people = vec![Availability { email: "ana@example.com".into(), work: Some(work), ..Default::default() }];
+    a.session.apply(quatrelle_engine::model::job::Event::Availability { account: id, from: day, to: day + 86_400, people, error: None });
+    let columns = by_column(&filled(&settled(&ctx, &mut a, SIZE), off));
+    let mine = columns.iter().find(|c| c.len() == 2).unwrap_or_else(|| panic!("the user's pane: {columns:?}"));
+    let hers: Vec<&Vec<egui::Rect>> = columns.iter().filter(|c| c.len() == 1).collect();
+    assert_eq!(hers.len(), 1, "her pane alone: {columns:?}");
+    let (hers, above) = (hers[0][0], mine[0]);
+    let hour = above.height() / 8.0;
+    assert!((hers.min.y - above.min.y - 6.0 * hour).abs() < 0.5, "shaded from 06:00: {hers:?} {above:?}");
+    assert!((hers.height() - 15.0 * hour).abs() < 0.5, "to 21:00: {hers:?}");
+    assert_eq!(availability_asked(&jobs).len(), 1, "not asked again");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The Schedule view of a group with Ana's shared calendar: her appointments are here, but her
+/// work hours come with her free/busy time, asked of the account's server once, on display; the
+/// user's own calendar's owner isn't asked.
+#[test]
+fn schedule_asks_the_owners_of_shared_rows() {
+    let (mut a, dir) = app("shades-shared-schedule");
+    let ctx = egui::Context::default();
+    let (id, ana, jobs) = with_anas_calendar(&mut a);
+    a.run("view.module", json!({"name": "calendar"}));
+    a.session.open_schedule_group(Some((Some(&id), "Team"))).unwrap();
+    a.run("calendar.view", json!({"mode": "schedule", "date": "today"}));
+    settled(&ctx, &mut a, SIZE);
+    let (rows, _) = a.session.schedule_rows();
+    let row = rows.iter().find(|r| r.calendar == ana).unwrap_or_else(|| panic!("her row"));
+    assert_eq!((row.source, row.own), (quatrelle_engine::RowSource::Events, false), "her appointments are here");
+    let day = a.session.local_midnight(a.session.cal_days().0);
+    assert_eq!(availability_asked(&jobs), [(id.clone(), vec!["ana@example.com".to_string()], day, day + 86_400)]);
+    settled(&ctx, &mut a, SIZE);
+    assert_eq!(availability_asked(&jobs).len(), 1, "once");
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -113,8 +113,10 @@ pub(super) fn schedule(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[Agen
     let t = st.tokens;
     let (rows, more) = s.schedule_rows();
     let (from, to) = (s.local_midnight(day), s.local_midnight(day.saturating_add(1)));
-    // What isn't known for the day yet is asked for, once (the engine marks it as asked).
-    if rows.iter().any(|r| matches!(s.schedule_lane(r, from, to), Lane::NotAsked)) {
+    // What isn't known for the day yet is asked for, once (the engine marks it as asked): the
+    // free/busy of the rows whose appointments aren't here, the work hours of the owners of those
+    // shared with the user.
+    if rows.iter().any(|r| matches!(s.schedule_lane(r, from, to), Lane::NotAsked) || s.owner_unasked(r, from, to)) {
         acts.push(Action::Run("calendar.schedule", json!({"date": date_code(day)})));
     }
     egui::Frame::new().inner_margin(Margin { left: 14, right: 14, top: 0, bottom: 6 }).show(ui, |ui| bar(s, &t, ui, &rows, more, day, acts));

@@ -20,7 +20,7 @@ pub use columns::{LIST_COLUMNS, TABLE_COLUMNS};
 pub use people_look::*;
 pub use views::*;
 pub use webex_rooms::*;
-pub use work_time::DayHours;
+pub use work_time::{AgreedWork, DayHours};
 
 /// Mail kept on this computer by default: what came in the last two years (the owner's choice;
 /// Outlook offers the same range).

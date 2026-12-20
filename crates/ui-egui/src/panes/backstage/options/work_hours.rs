@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! File › Options › Calendar › Working hours: when the working day starts and ends, by the half
-//! hour (`calendar.workHours`), which the calendar's View › Working hours shows alone.
+//! hour (`calendar.workHours`), which the calendar's View › Working hours shows alone; and the
+//! time zone they're in, by its offset: this computer's, or a mailbox's whose hours would run
+//! past midnight in it, with a button that puts them back in this one (`calendar.workTimeHere`).
 
 use quatrelle_engine::{WORK_STEP, time_of_day_text};
 
@@ -33,6 +36,43 @@ pub(super) fn work_hours(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
             });
         }
     }
+    time_zone(ui, s, t, acts);
+}
+
+/// The time zone the work hours are in, by its offset now; a mailbox's says so, beside a button
+/// that puts the hours in this computer's, as they read.
+fn time_zone(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
+    let kept = s.prefs.calendar_look.work_zone.is_some();
+    let about = if kept { tl!("Your mailbox's: the hours run past midnight in this computer's") } else { tl!("This computer's") };
+    setting_row(ui, t, false, name(t, tl!("Time zone")), Some(note(t, about)), |ui| {
+        ui.horizontal(|ui| {
+            let offset = utc_text(s.work_offset_at(s.clock.now));
+            let mut here = false;
+            // The offset, then the button, in reading order (the row's controls may be laid out
+            // from its end).
+            let mut button = |ui: &mut Ui| here = kept && ui.button(tl!("Use this computer's time zone")).clicked();
+            if ui.layout().prefer_right_to_left() != crate::i18n::current().rtl() {
+                button(ui);
+                ui.label(RichText::new(offset).color(t.text));
+            } else {
+                ui.label(RichText::new(offset).color(t.text));
+                button(ui);
+            }
+            if here {
+                acts.push(Action::Run("calendar.workTimeHere", json!({})));
+            }
+        });
+    });
+}
+
+/// A zone's offset from UTC (seconds east), as `UTC−10:00`, `UTC+05:30` or `UTC`.
+fn utc_text(east: i64) -> String {
+    let m = east.div_euclid(60);
+    if m == 0 {
+        return "UTC".into();
+    }
+    let sign = if m < 0 { '−' } else { '+' };
+    format!("UTC{sign}{:02}:{:02}", m.unsigned_abs() / 60, m.unsigned_abs() % 60)
 }
 
 /// From one time to another, each picked in a list by the half hour; a start only before the

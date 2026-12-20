@@ -105,10 +105,11 @@ impl crate::ews::Client {
         Ok(Some(String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}').to_string()))
     }
 
-    /// The mailbox's work time, first changed to `set` (its hours and days in the mailbox's own
-    /// zone; its zone for a mailbox that has none) when given and the mailbox's is still as seen
-    /// (`None`: it had none); `None` when it has none, and whether it was written. A document
-    /// that can't be read is an error, and is never written over.
+    /// The mailbox's work time, first changed to `set` (its hours and days, in its zone: the
+    /// mailbox's own, or another the document is then made again in; its zone for a mailbox that
+    /// has none) when given and the mailbox's is still as seen (`None`: it had none); `None` when
+    /// it has none, and whether it was written. A document that can't be read is an error, and is
+    /// never written over.
     pub fn work_time(&self, set: Option<(&WorkHours, Option<&WorkHours>)>) -> Result<(Option<WorkHours>, bool)> {
         let now = self.work_document()?;
         let read = match &now {
@@ -118,8 +119,11 @@ impl crate::ews::Client {
         // Not asked to write, or changed since it was seen (in Outlook, meanwhile): as it is.
         let Some((set, _)) = set.filter(|(_, seen)| *seen == read.as_ref()) else { return Ok((read, false)) };
         let p = set.periods.first().copied().and_then(sound).ok_or_else(|| NetError::Bad("no work time to keep".into()))?;
+        // Changed in place when it keeps its zone; else (or with no time slot to change) made
+        // again, in `set`'s.
+        let same_zone = read.as_ref().is_some_and(|r| r.zone == set.zone);
         let (op, doc) = match now.as_deref() {
-            Some(doc) => ("UpdateUserConfiguration", with_work(doc, p).unwrap_or_else(|| new_xml(p, &set.zone))),
+            Some(doc) => ("UpdateUserConfiguration", with_work(doc, p).filter(|_| same_zone).unwrap_or_else(|| new_xml(p, &set.zone))),
             None => ("CreateUserConfiguration", new_xml(p, &set.zone)),
         };
         let data = format!("<t:XmlData>{}</t:XmlData>", crate::imap::base64(doc.as_bytes()));

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! How the calendar's Day and Week views are drawn (Calendar › View): the time scale, the whole
 //! day or only the working hours, the tasks due listed under each day; and the working hours
-//! themselves (File › Options › Calendar). The arrangement shown (Day… Schedule view) and the
-//! calendar group the Schedule view opened are kept too (the days worked and each day's own hours
-//! are in `work_time.rs`). The settings file may say anything:
-//! what isn't one of the choices reads as the choice at first.
+//! themselves (File › Options › Calendar), with the time zone they're in. The arrangement shown
+//! (Day… Schedule view) and the calendar group the Schedule view opened are kept too (the days
+//! worked, each day's own hours and what was agreed with each mailbox are in `work_time.rs`). The
+//! settings file may say anything: what isn't one of the choices reads as the choice at first.
 
-use quatrelle_model::pim::work_hours::{MONDAY_TO_FRIDAY, WorkPeriod};
+use quatrelle_model::pim::work_hours::{MONDAY_TO_FRIDAY, WorkZone};
 
 use super::*;
 
@@ -63,10 +64,15 @@ pub struct CalendarLook {
     /// over a mailbox's met for the first time. Always saved: a file without it was saved before
     /// it was kept ([`Prefs::from_saved`]).
     pub work_set: bool,
-    /// The work time each account's mailbox and this computer last agreed on, in this
-    /// computer's time, by account id (`work_time/mailbox.rs`).
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub mailbox_work: BTreeMap<String, WorkPeriod>,
+    /// The time zone the work hours are in, as Outlook keeps one with them: `None` for this
+    /// computer's; a mailbox's when its hours, taken from it, would run past midnight here
+    /// (`work_time/zone.rs`). One a file says that can't place hours is none.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "super::work_time::checked_zone")]
+    pub work_zone: Option<WorkZone>,
+    /// The work time each account's mailbox and this computer last agreed on, each side as it
+    /// was, by account id (`work_time/mailbox.rs`): what tells which of them changed since.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "super::work_time::readable_agreements")]
+    pub mailbox_work: BTreeMap<String, AgreedWork>,
 }
 
 impl Default for CalendarLook {
@@ -85,6 +91,7 @@ impl Default for CalendarLook {
             schedule_account: String::new(),
             schedule_group: String::new(),
             work_set: false,
+            work_zone: None,
             mailbox_work: BTreeMap::new(),
         }
     }

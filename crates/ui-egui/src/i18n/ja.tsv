@@ -3988,3 +3988,7 @@ tick	Read	既読
 	{day} (as the interface language)	{day}（表示言語に合わせる）
 	Work time taken from your mailbox	勤務時間をメールボックスから取得しました
 	The server of {account} keeps no work time we can read: the one set here stays	{account} のサーバーには読み取れる勤務時間がありません: ここで設定した勤務時間を使います
+	Time zone	タイム ゾーン
+	This computer's	このコンピューターのタイム ゾーン
+	Your mailbox's: the hours run past midnight in this computer's	メールボックスのもの: このコンピューターのタイム ゾーンでは時間が午前 0 時をまたぎます
+	Use this computer's time zone	このコンピューターのタイム ゾーンを使う

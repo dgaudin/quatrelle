@@ -281,6 +281,12 @@ impl WorkZone {
         if summer { daylight } else { standard }
     }
 
+    /// The zone, when it can place someone's hours (as [`WorkHours::kept`] keeps a server's): a
+    /// settings file edited by hand may say anything.
+    pub fn kept(self) -> Option<WorkZone> {
+        self.sane().then_some(self)
+    }
+
     /// Whether it can place someone's hours: a name of a zone known here, of
     /// [`ZONE_NAME_MAX`] characters at most; or a bias within a day and both changes of clocks
     /// sane, or neither (no half of a summer time).
@@ -461,6 +467,26 @@ mod tests {
         let tokyo = WorkZone::of_zone(&crate::zone::Zone::named("Asia/Tokyo").unwrap(), 2026);
         assert_eq!((tokyo.bias, tokyo.standard, tokyo.daylight), (-540, None, None));
         assert_eq!(WorkZone::of_zone(&crate::zone::Zone::Fixed(-18_000), 2026).bias, 300);
+    }
+
+    /// A far mailbox's zone kept with the work hours: Paris as Exchange writes it (an hour east,
+    /// summer time from March's last Sunday at 02:00 to October's at 03:00), placing the hours as
+    /// the zone database does; one a settings file can't place is none.
+    #[test]
+    fn of_zone_gives_central_europes_changes() {
+        let paris = crate::zone::Zone::named("Europe/Paris").unwrap();
+        let z = WorkZone::of_zone(&paris, 2026);
+        assert_eq!(z.bias, -60);
+        assert_eq!(z.standard, Some(ClockChange { bias: 0, month: 10, order: 5, weekday: 6, minute: 180 }), "StandardTime: October");
+        assert_eq!(z.daylight, Some(ClockChange { bias: -60, month: 3, order: 5, weekday: 6, minute: 120 }), "DaylightTime: March");
+        assert_eq!(z.name.as_deref(), Some("Romance Standard Time"));
+        let unnamed = WorkZone { name: None, ..z.clone() };
+        for t in [MONDAY, MONDAY - 140 * DAY, crate::dates::days_from_civil(2026, 3, 29) * DAY + 3600] {
+            assert_eq!((z.offset_at(t), unnamed.offset_at(t)), (paris.offset_at(t), paris.offset_at(t)), "{t}");
+        }
+        assert_eq!(z.clone().kept(), Some(z));
+        assert_eq!(WorkZone { bias: 5000, ..Default::default() }.kept(), None);
+        assert_eq!(WorkZone { name: Some("Nowhere Standard Time".into()), ..Default::default() }.kept(), None);
     }
 
     #[test]

@@ -3999,3 +3999,7 @@ tick	Read	已读
 	{day} (as the interface language)	{day}（跟随界面语言）
 	Work time taken from your mailbox	已从您的邮箱获取工作时间
 	The server of {account} keeps no work time we can read: the one set here stays	{account} 的服务器没有可读取的工作时间：保留此处设置的工作时间
+	Time zone	时区
+	This computer's	这台电脑的时区
+	Your mailbox's: the hours run past midnight in this computer's	你的邮箱的时区：在这台电脑的时区中，这些时间会跨过午夜
+	Use this computer's time zone	使用这台电脑的时区

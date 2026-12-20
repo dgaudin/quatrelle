@@ -285,16 +285,27 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                     ui.painter().rect_filled(r, 0.0, c.gamma_multiply(if t.dark { 0.1 } else { 0.07 }));
                 }
             }
-            // The hours off work shaded, in each day's column: the user's own, or in a colleague's
-            // pane, theirs as their server gave them (in their zone).
+            // The hours off work shaded, in each day's column: the user's own (in the zone they're
+            // kept in), or in a colleague's pane, theirs as their server gave them with their
+            // free/busy time (in their zone): asked of the account's server for the days shown,
+            // once, while they aren't known.
             let first_day = days.first().copied().unwrap_or_else(|| s.cal_day());
             let last_day = days.last().copied().unwrap_or(first_day);
             let (start, end) = (s.local_midnight(first_day), s.local_midnight(last_day.saturating_add(1)));
             let shade = off_color(&t);
+            let mut asking: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
             for j in 0..k {
                 let owner = pane_cal(j).and_then(|(account, id, _, _)| Some((account, shared_calendar_owner(id)?)));
                 let work = match owner {
-                    Some((account, email)) => s.person_work_spans(account, email, start, end),
+                    Some((account, email)) => {
+                        if s.server_schedules(account)
+                            && s.work_of(account, email).is_none()
+                            && s.availability_now(account, email, start, end).is_none()
+                        {
+                            asking.entry(account.as_str()).or_default().push(email);
+                        }
+                        s.person_work_spans(account, email, start, end)
+                    }
                     None => s.work_spans(start, end),
                 };
                 for (i, &day) in (0..).zip(days) {
@@ -303,6 +314,9 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
                         ui.painter().rect_filled(r, 0.0, shade);
                     }
                 }
+            }
+            for (account, emails) in asking {
+                acts.push(Action::Run("calendar.availability", json!({"account": account, "emails": emails, "from": start, "to": end})));
             }
             // A line each hour, its time beside it; a fainter one at each step of the scale between.
             let (first, last) = hours.lines();

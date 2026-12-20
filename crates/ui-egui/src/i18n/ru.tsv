@@ -3992,3 +3992,7 @@ tick	Read	Прочитано
 	{day} (as the interface language)	{day} (по языку интерфейса)
 	Work time taken from your mailbox	Рабочие часы взяты из вашего почтового ящика
 	The server of {account} keeps no work time we can read: the one set here stays	Сервер {account} не хранит рабочие часы, которые можно прочитать: остаются заданные здесь
+	Time zone	Часовой пояс
+	This computer's	Пояс этого компьютера
+	Your mailbox's: the hours run past midnight in this computer's	Пояс почтового ящика: в поясе этого компьютера часы переходят за полночь
+	Use this computer's time zone	Использовать часовой пояс этого компьютера

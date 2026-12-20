@@ -210,6 +210,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("calendar.delete", json!({"account": "sample", "calendar": "c"})),
         // The work time an Exchange mailbox keeps, which colleagues see.
         ("calendar.workHours", json!({"start": "09:00"})),
+        ("calendar.workTimeHere", json!({})),
     ]
 }
 

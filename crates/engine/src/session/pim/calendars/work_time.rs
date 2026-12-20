@@ -13,6 +13,7 @@ use super::*;
 use crate::DayHours;
 
 mod mailbox;
+mod zone;
 pub(crate) use mailbox::WorkSync;
 
 /// The weekdays worked (0 Monday … 6 Sunday), from the one that starts the working week: the
@@ -103,9 +104,10 @@ impl Session {
         (d0..d1).collect()
     }
 
-    /// When the user works between `from` and `to` (Unix seconds), in this computer's time.
+    /// When the user works between `from` and `to` (Unix seconds), the hours in the zone they're
+    /// kept in (this computer's, unless a far mailbox's was kept: `work_time/zone.rs`).
     pub fn work_spans(&self, from: i64, to: i64) -> Vec<(i64, i64)> {
-        work_spans(&self.work_periods(), from, to, |t| self.clock.offset_at(t))
+        work_spans(&self.work_periods(), from, to, |t| self.work_offset_at(t))
     }
 
     /// Set the work time: the days worked (0 Monday … 6 Sunday), and the hours between (minutes
@@ -197,7 +199,8 @@ impl Session {
     }
 
     /// The work time as the command gives it back: whether only it is drawn, the days, the hours,
-    /// and each day's own when they differ.
+    /// each day's own when they differ, and the time zone they're in when it isn't this
+    /// computer's (its Windows name, when it has one, and its offset now, in minutes east of UTC).
     pub fn work_json(&self) -> serde_json::Value {
         let hm = crate::time_of_day_text;
         let look = &self.prefs.calendar_look;
@@ -213,6 +216,9 @@ impl Session {
                 })
                 .collect();
             v["eachDay"] = json!(each);
+        }
+        if let Some(z) = &look.work_zone {
+            v["zone"] = json!({"name": z.name, "offset": self.work_offset_at(self.clock.now).div_euclid(60)});
         }
         v
     }
