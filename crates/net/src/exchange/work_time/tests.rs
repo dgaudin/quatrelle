@@ -220,3 +220,91 @@ fn a_hostile_graph_working_hours_is_refused_or_clamped() {
     // As many names of days as a fortnight has are read.
     assert!(from_graph(&with("daysOfWeek", json!(vec!["monday"; PERIODS_MAX]))).is_some());
 }
+
+/// Pacific time as Outlook on the web keeps a zone of the user's own making (Graph's
+/// `customTimeZone`, as Graph's example of `getSchedule` gives it: bias 480, daylightBias -60),
+/// with the changes of clocks Windows writes for it: summer from the second Sunday of March,
+/// back on the first Sunday of November, at 02:00.
+fn custom_pacific() -> serde_json::Value {
+    serde_json::json!({"@odata.type": "#microsoft.graph.customTimeZone", "bias": 480, "name": "Customized Time Zone",
+        "standardOffset": {"time": "02:00:00.0000000", "dayOccurrence": 1, "dayOfWeek": "sunday", "month": 11, "year": 0},
+        "daylightOffset": {"time": "02:00:00.0000000", "dayOccurrence": 2, "dayOfWeek": "sunday", "month": 3, "year": 0, "daylightBias": -60}})
+}
+
+/// 1 July 2026 and 1 January 2026, 00:00 UTC: summer and winter in the north.
+const JULY: i64 = 1_782_864_000;
+const JANUARY: i64 = 1_767_225_600;
+
+#[test]
+fn a_graph_custom_time_zone_is_read_with_its_summer_time() {
+    use serde_json::json;
+    let h = from_graph(&graph(json!(["monday"]), "08:00:00.0000000", "16:00:00.0000000", custom_pacific())).unwrap();
+    // Minutes west of UTC, as Windows counts; its name names no zone, so it isn't kept.
+    assert_eq!((h.zone.bias, h.zone.name.as_deref()), (480, None));
+    assert_eq!(h.zone.daylight, Some(ClockChange { bias: -60, month: 3, order: 2, weekday: 6, minute: 120 }));
+    assert_eq!(h.zone.standard, Some(ClockChange { bias: 0, month: 11, order: 1, weekday: 6, minute: 120 }));
+    // Summer: UTC−7; winter: UTC−8.
+    assert_eq!((h.zone.offset_at(JULY), h.zone.offset_at(JANUARY)), (-25_200, -28_800));
+    // Summer starts on 8 March 2026 (the second Sunday) at 02:00, 10:00 UTC.
+    let march_8 = 1_772_928_000;
+    assert_eq!((h.zone.offset_at(march_8 + 9 * 3600), h.zone.offset_at(march_8 + 11 * 3600)), (-28_800, -25_200));
+    // Its hours there: 08:00 to 16:00 is 15:00 to 23:00 UTC on 29 June 2026, a Monday.
+    let monday = JULY - 2 * 86_400;
+    assert_eq!(h.spans(monday, monday + 86_400), [(monday + 15 * 3600, monday + 23 * 3600)]);
+    // Given back to Graph as a zone of its own: read back the same.
+    assert_eq!(graph_zone(&graph_zone_value(&h.zone)), Some(h.zone.clone()));
+    // A name known here, given with a zone of the user's own: it places the hours.
+    let mut named = custom_pacific();
+    named["name"] = json!("Tokyo Standard Time");
+    let tokyo = graph_zone(&named).unwrap();
+    assert_eq!((tokyo.name.as_deref(), tokyo.offset_at(JULY)), (Some("Tokyo Standard Time"), 9 * 3600));
+    assert_eq!(graph_zone_value(&tokyo), json!({"name": "Tokyo Standard Time"}));
+    // One with no changes of clocks: its offset all year.
+    let fixed = graph_zone(&json!({"@odata.type": "#microsoft.graph.customTimeZone", "bias": -330})).unwrap();
+    assert_eq!((fixed.offset_at(JULY), fixed.offset_at(JANUARY)), (19_800, 19_800));
+    assert_eq!(graph_zone(&graph_zone_value(&fixed)), Some(fixed));
+}
+
+/// A change of clocks alone (one without the other, one of a single year, or none: month 0, as
+/// Windows writes a zone whose clocks never change) leaves the zone's standard time all year; a
+/// change that isn't one places no hours at all, rather than hours placed wrong.
+#[test]
+fn a_change_of_clocks_alone_leaves_standard_time() {
+    use serde_json::json;
+    let read = |z: serde_json::Value| from_graph(&graph(json!(["monday"]), "08:00", "16:00", z)).map(|h| h.zone);
+    let without = |k: &str| {
+        let mut z = custom_pacific();
+        z.as_object_mut().unwrap().remove(k);
+        z
+    };
+    let changed = |k: &str, field: &str, v: serde_json::Value| {
+        let mut z = custom_pacific();
+        z[k][field] = v;
+        z
+    };
+    for (why, z) in [
+        ("summer time with no end", without("standardOffset")),
+        ("an end of summer time with no start", without("daylightOffset")),
+        ("summer time of a single year", changed("daylightOffset", "year", json!(2026))),
+        ("an end of summer time of a single year", changed("standardOffset", "year", json!(2026))),
+        ("no changes, as Windows writes them", changed("daylightOffset", "month", json!(0))),
+    ] {
+        let zone = read(z).unwrap_or_else(|| panic!("{why}: read"));
+        assert_eq!((zone.standard, zone.daylight, zone.offset_at(JULY), zone.offset_at(JANUARY)), (None, None, -28_800, -28_800), "{why}");
+    }
+    for (why, z) in [
+        ("a month that isn't one", changed("daylightOffset", "month", json!(13))),
+        ("an order that isn't one", changed("daylightOffset", "dayOccurrence", json!(9))),
+        ("a weekday that isn't one", changed("standardOffset", "dayOfWeek", json!("funday"))),
+        ("a time that isn't one", changed("standardOffset", "time", json!("99:99"))),
+        ("a summer bias past a day", changed("daylightOffset", "daylightBias", json!(-99_999))),
+        ("a summer bias that isn't a number", changed("daylightOffset", "daylightBias", json!("-60"))),
+        ("a change that isn't one", {
+            let mut z = custom_pacific();
+            z["standardOffset"] = json!(5);
+            z
+        }),
+    ] {
+        assert_eq!(read(z), None, "{why}");
+    }
+}

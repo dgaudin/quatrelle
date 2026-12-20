@@ -4,12 +4,14 @@
 //! within its caps (one period that can be worked, a zone that can place it), changed in place
 //! only into a document that reads back as written, and one made again for what was read
 //! reading back the same. And a Microsoft 365 mailbox's (Graph's `workingHours`), as hostile
-//! JSON: read within the same caps, and written back in the zone it gave, reading back the same.
+//! JSON: read within the same caps, written back in the zone it gave, reading back the same; its
+//! zone (by name, or one of the user's own with its changes of clocks) given back to Graph as
+//! Quatrelle writes one, placing hours the same.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
-use quatrelle_net::work_time::{from_graph, from_xml, graph_hours, new_xml, with_work};
+use quatrelle_net::work_time::{from_graph, from_xml, graph_hours, graph_zone, graph_zone_value, new_xml, with_work};
 
 /// What any reader keeps: one period that can be worked, a zone's name within its cap.
 fn kept(h: &WorkHours) {
@@ -56,5 +58,13 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(from_graph(&written).as_ref(), Some(&h), "{written}");
         let over = graph_hours(p, zone);
         assert_eq!(from_graph(&over).map(|g| g.periods), Some(vec![p]), "{over}");
+        // Its zone as Quatrelle gives one to Graph: read back, it places hours the same, at an
+        // instant of the input's choosing (to 2100) as in summer and winter.
+        let given = graph_zone_value(&h.zone);
+        let back = graph_zone(&given);
+        let t = data.iter().take(8).fold(0i64, |a, &b| a.wrapping_mul(256).wrapping_add(i64::from(b))).rem_euclid(4_102_444_800);
+        for at in [t, 1_782_864_000, 1_767_225_600] {
+            assert_eq!(back.as_ref().map(|z| z.offset_at(at)), Some(h.zone.offset_at(at)), "{given} at {at}");
+        }
     }
 });

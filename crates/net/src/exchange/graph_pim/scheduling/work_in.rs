@@ -2,14 +2,15 @@
 // Copyright (c) 2026 Didier Gaudin
 //! When a colleague works, as Microsoft Graph gives it beside their free/busy time (a
 //! `scheduleInformation`'s `workingHours`): their days, the hours they start and end, and their
-//! zone by name.
+//! zone, by name or one of their own making with its changes of clocks
+//! ([`graph_zone`](crate::work_time::graph_zone), as the mailbox's own work time is read).
 //!
-//! What's hostile in it: lists of any length, times that aren't ones, a zone named anything.
-//! Kept: the days the week has, times as Graph writes them (`24:00` as an end only), and a zone
-//! known here by its name, [`ZONE_NAME_MAX`] characters at most; else no hours at all, never
-//! hours placed wrong.
+//! What's hostile in it: lists of any length, times that aren't ones, a zone named anything,
+//! offsets of any size. Kept: the days the week has, times as Graph writes them (`24:00` as an
+//! end only), and a zone that can place them (known here by a name of 100 characters at most, or
+//! one of their own within a day); else no hours at all, never hours placed wrong.
 
-use quatrelle_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone, ZONE_NAME_MAX, clock_minute};
+use quatrelle_model::pim::work_hours::{WorkHours, WorkPeriod, clock_minute};
 use serde_json::Value;
 
 /// The days as Graph names them, Monday first (`WorkPeriod::days`' order).
@@ -31,11 +32,7 @@ pub fn work_in(v: &Value) -> Option<WorkHours> {
         .fold(0u8, |m, i| m | (1 << i));
     let start = clock_minute(w.get("startTime")?.as_str()?, false)?;
     let end = clock_minute(w.get("endTime")?.as_str()?, true)?;
-    let name = w.get("timeZone")?.get("name")?.as_str()?.trim();
-    if name.is_empty() || name.chars().count() > ZONE_NAME_MAX {
-        return None;
-    }
-    let zone = WorkZone { name: Some(name.to_string()), ..Default::default() };
+    let zone = crate::work_time::graph_zone(w.get("timeZone")?)?;
     WorkHours { periods: vec![WorkPeriod { days, start, end }], zone }.kept()
 }
 
@@ -97,5 +94,32 @@ mod tests {
         let many: Vec<Value> = (0..100_000).map(|n| json!(DAYS[n % 7])).collect();
         assert_eq!(work_in(&hours(json!(many), "08:00", "17:00", "UTC")).map(|w| w.periods[0].days), Some(0b111_1111));
         assert_eq!(work_in(&json!({"workingHours": "junk"})), None);
+    }
+
+    /// A colleague's zone of their own making (Outlook on the web's "Customized Time Zone") is
+    /// placed by its offset and changes of clocks: their hours off are shaded where they are, not
+    /// taken for UTC's (nor left out).
+    #[test]
+    fn a_colleagues_custom_zone_is_no_longer_taken_for_utc() {
+        let mut d = Data::default();
+        d.folder("Inbox", None, Some("inbox"));
+        let pacific = json!({"@odata.type": "#microsoft.graph.customTimeZone", "bias": 480, "name": "Customized Time Zone",
+            "standardOffset": {"time": "02:00:00.0000000", "dayOccurrence": 1, "dayOfWeek": "sunday", "month": 11, "year": 0},
+            "daylightOffset": {"time": "02:00:00.0000000", "dayOccurrence": 2, "dayOfWeek": "sunday", "month": 3, "year": 0, "daylightBias": -60}});
+        let ana = json!({"daysOfWeek": ["monday"], "startTime": "09:00:00.0000000", "endTime": "17:00:00.0000000", "timeZone": pacific});
+        d.schedule_hours.push(("ana@example.com".into(), ana));
+        let server = serve(d);
+        let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+        // Mondays 2 November 2026 (winter there, UTC−8) and 26 October (summer, UTC−7): 09:00 to
+        // 17:00 there is 17:00 to 01:00 UTC, then 16:00 to 00:00.
+        for (monday, start) in [("2026-11-02", 17), ("2026-10-26", 16)] {
+            let from = quatrelle_jmap::utc_date(&format!("{monday}T00:00:00Z")).unwrap();
+            let out = super::super::availability(&c, &["ana@example.com".into()], from, from + 86_400).unwrap();
+            let work = out.first().and_then(|a| a.work.clone()).expect("her hours");
+            assert_eq!(work.spans(from - 86_400, from + 2 * 86_400), [(from + start * 3600, from + (start + 8) * 3600)], "{monday}");
+            // Her hours off that day, as the Scheduling Assistant shades them.
+            let off = quatrelle_model::pim::work_hours::outside(&work.spans(from, from + 86_400), from, from + 86_400);
+            assert_eq!(off, [(from, from + start * 3600)], "{monday}");
+        }
     }
 }

@@ -10,10 +10,12 @@
 //! What a server gives is hostile like any answer. The document: 64 KB at most, well formed or
 //! refused, and what isn't understood in it is kept as it is when it's written back
 //! ([`ews_document`]). Graph's: at most as many names of days as a fortnight has, times that are
-//! ones (`24:00` as an end only), and a zone that can place them, by a name of 100 characters at
-//! most known here; Graph's zone is written back as the mailbox gave it.
+//! ones (`24:00` as an end only), and a zone that can place them: by a name of 100 characters at
+//! most known here, or one of the user's own making whose bias and changes of clocks are within
+//! a day and exist. Graph's zone is written back as the mailbox gave it.
 
-use quatrelle_model::pim::work_hours::{PERIODS_MAX, WorkHours, WorkPeriod, WorkZone, ZONE_NAME_MAX, clock_minute};
+use quatrelle_model::pim::work_hours::{BIAS_MAX, ClockChange, PERIODS_MAX, WorkHours, WorkPeriod, WorkZone, ZONE_NAME_MAX, clock_minute};
+use quatrelle_model::zone::Zone;
 use serde_json::{Value, json};
 
 use crate::ews::El;
@@ -24,6 +26,8 @@ pub use ews_document::{from_xml, new_xml, with_work};
 
 /// The weekdays as the document names them, 0 Monday … 6 Sunday.
 const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/// Graph's type of a zone of the user's own making.
+const CUSTOM_ZONE: &str = "#microsoft.graph.customTimeZone";
 /// The longest work time document read (Outlook's are under a kilobyte).
 const XML_MAX: usize = 64 * 1024;
 /// The document's namespace, as Outlook writes it.
@@ -139,15 +143,102 @@ pub fn from_graph(v: &Value) -> Option<WorkHours> {
     WorkHours { periods: vec![period], zone: graph_zone(v.get("timeZone")?)? }.kept()
 }
 
-/// A `workingHours`' zone as Graph gives one, by its name (Windows' or IANA's); `None` when it
-/// names none, or by more than [`ZONE_NAME_MAX`] characters. One this computer doesn't know is
-/// left to [`WorkHours::kept`], which keeps no hours in it.
+/// A `workingHours`' zone as Graph gives one: by its name (Windows' or IANA's), or one of the
+/// user's own making (`customTimeZone`, which Outlook on the web names "Customized Time Zone"):
+/// its offset, minutes west of UTC as Windows counts (480 for Pacific time, as Graph's own
+/// example of `getSchedule` gives it), and its two changes of clocks each year. A change that
+/// comes in one year alone, or one without the other, leaves its standard time all year.
+///
+/// `None` when it can't place hours: neither a name nor a zone of its own, a name of more than
+/// [`ZONE_NAME_MAX`] characters, a bias past a day, a change of clocks that isn't one. A name
+/// this computer doesn't know is left to [`WorkHours::kept`], which keeps no hours in it; given
+/// with a zone of the user's own, it's kept only when known here (it then places the hours).
 pub fn graph_zone(z: &Value) -> Option<WorkZone> {
-    let name = z.get("name")?.as_str()?.trim();
-    if name.is_empty() || name.chars().nth(ZONE_NAME_MAX).is_some() {
+    let name = match z.get("name") {
+        None | Some(Value::Null) => None,
+        Some(n) => {
+            let n = n.as_str()?.trim();
+            if n.chars().nth(ZONE_NAME_MAX).is_some() {
+                return None;
+            }
+            Some(n).filter(|n| !n.is_empty()).map(str::to_string)
+        }
+    };
+    let custom = z.get("bias").is_some() || z.get("@odata.type").and_then(Value::as_str).is_some_and(|t| t.eq_ignore_ascii_case(CUSTOM_ZONE));
+    if !custom {
+        return Some(WorkZone { name: Some(name?), ..WorkZone::default() });
+    }
+    let bias = graph_bias(z.get("bias")?)?;
+    // Both or neither: one change alone says nothing of when the other comes.
+    let (standard, daylight) = match (graph_change(z.get("standardOffset"), None)?, graph_change(z.get("daylightOffset"), Some("daylightBias"))?) {
+        (Some(s), Some(d)) => (Some(s), Some(d)),
+        _ => (None, None),
+    };
+    // "Customized Time Zone" names none.
+    Some(WorkZone { bias, standard, daylight, name: name.filter(|n| Zone::named(n).is_some()) })
+}
+
+/// Minutes Graph gives a zone's offset or a change of it in: a whole number within a day.
+fn graph_bias(v: &Value) -> Option<i32> {
+    v.as_i64().and_then(|b| i32::try_from(b).ok()).filter(|b| (-BIAS_MAX..=BIAS_MAX).contains(b))
+}
+
+/// A change of clocks of a zone of the user's own (`standardOffset`; `daylightOffset`, whose
+/// bias is `bias`): `Some(None)` when there's none to keep (none given, month 0 as Windows
+/// writes a zone whose clocks never change, one of a single year); `None` when it isn't one (not
+/// an object; a month, an order, a weekday or a time that doesn't exist; a bias past a day).
+fn graph_change(c: Option<&Value>, bias: Option<&str>) -> Option<Option<ClockChange>> {
+    let Some(c) = c.filter(|c| !c.is_null()) else { return Some(None) };
+    if !c.is_object() {
         return None;
     }
-    Some(WorkZone { name: Some(name.to_string()), ..WorkZone::default() })
+    // A number not given is 0, as Graph leaves out what's nothing; one given must be whole.
+    let whole = |k: &str| c.get(k).map_or(Some(0), Value::as_i64);
+    let month = u32::try_from(whole("month")?).ok().filter(|m| *m <= 12)?;
+    // Each year (year 0) or never (month 0).
+    if month == 0 || whole("year")? != 0 {
+        return Some(None);
+    }
+    let order = u32::try_from(whole("dayOccurrence")?).ok().filter(|o| (1..=5).contains(o))?;
+    let weekday = c.get("dayOfWeek")?.as_str().and_then(|d| DAYS.iter().position(|x| x.eq_ignore_ascii_case(d.trim())))?;
+    let minute = minutes(c.get("time")?.as_str()?, false)?;
+    let bias = match bias.and_then(|k| c.get(k)) {
+        Some(b) => graph_bias(b)?,
+        None => 0,
+    };
+    Some(Some(ClockChange { bias, month, order, weekday: u32::try_from(weekday).ok()?, minute: u32::from(minute) }))
+}
+
+/// Graph's `timeZone` for a work time's zone: by its name when it's one known here, else as one
+/// of the user's own making, its offset and changes of clocks as [`graph_zone`] reads them (each
+/// within its bounds; none when they aren't both ones that exist).
+pub fn graph_zone_value(z: &WorkZone) -> Value {
+    if let Some(name) = z.name.as_deref().filter(|n| Zone::named(n).is_some()) {
+        return json!({ "name": name });
+    }
+    let within = |m: i32| m.clamp(-BIAS_MAX, BIAS_MAX);
+    // Graph keeps no bias of standard time's own: it goes with the zone's.
+    let extra = z.standard.map_or(0, |c| c.bias);
+    let change = |c: &ClockChange| {
+        json!({
+            "time": format!("{}.0000000", clock(u16::try_from(c.minute).unwrap_or(0))),
+            "dayOccurrence": c.order,
+            "dayOfWeek": usize::try_from(c.weekday).ok().and_then(|i| DAYS.get(i)).map_or_else(String::new, |d| d.to_ascii_lowercase()),
+            "month": c.month,
+            "year": 0,
+        })
+    };
+    let exists = |c: &ClockChange| (1..=12).contains(&c.month) && (1..=5).contains(&c.order) && c.weekday < 7 && c.minute < 24 * 60;
+    let mut v = json!({ "@odata.type": CUSTOM_ZONE, "bias": within(z.bias.saturating_add(extra)), "name": "Customized Time Zone" });
+    if let (Some(s), Some(d), Some(o)) = (z.standard.filter(exists), z.daylight.filter(exists), v.as_object_mut()) {
+        o.insert("standardOffset".into(), change(&s));
+        let mut summer = change(&d);
+        if let Some(summer) = summer.as_object_mut() {
+            summer.insert("daylightBias".into(), json!(within(d.bias.saturating_sub(extra))));
+        }
+        o.insert("daylightOffset".into(), summer);
+    }
+    v
 }
 
 /// Graph's `workingHours` for `p`, in `zone` (the mailbox's own, as it gave it; none when null):
@@ -167,17 +258,20 @@ pub fn graph_hours(p: WorkPeriod, zone: Value) -> Value {
 }
 
 impl crate::graph::Client {
-    /// The mailbox's work time, first changed to `set` (its hours and days, in the mailbox's own
-    /// zone, which is written back as Graph gave it) when given and the mailbox's is still as
-    /// seen; whether it was written. Graph always has one: one that can't be read is an error,
-    /// and is never written over.
+    /// The mailbox's work time, first changed to `set` (its hours and days, in its zone: the
+    /// mailbox's own, written back as Graph gave it, or another, given as [`graph_zone_value`]
+    /// writes it) when given and the mailbox's is still as seen; whether it was written. Graph
+    /// always has one: one that can't be read is an error, and is never written over.
     pub fn work_time(&self, set: Option<(&WorkHours, Option<&WorkHours>)>) -> Result<(Option<WorkHours>, bool)> {
         let now = self.get("/me/mailboxSettings/workingHours")?;
         let read = from_graph(&now).ok_or_else(unreadable)?;
         // Not asked to write, or changed since it was seen (in Outlook, meanwhile): as it is.
         let Some((set, _)) = set.filter(|(_, seen)| *seen == Some(&read)) else { return Ok((Some(read), false)) };
         let p = set.periods.first().copied().and_then(sound).ok_or_else(|| NetError::Bad("no work time to keep".into()))?;
-        let zone = now.get("timeZone").cloned().unwrap_or(Value::Null);
+        let zone = match now.get("timeZone") {
+            Some(z) if graph_zone(z).as_ref() == Some(&set.zone) => z.clone(),
+            _ => graph_zone_value(&set.zone),
+        };
         let body = serde_json::to_vec(&json!({ "workingHours": graph_hours(p, zone) })).map_err(|e| NetError::Protocol(e.to_string()))?;
         self.send_raw("PATCH", "/me/mailboxSettings", "application/json", body)?;
         log::info!("graph: the mailbox's work time written");
