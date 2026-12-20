@@ -223,15 +223,16 @@ impl<S: Read + Write> Client<S> {
 
     /// Sign in with a password.
     pub fn login(&mut self, user: &str, password: &str) -> Result<()> {
-        self.ok(&format!("USER {user}")).map_err(|e| auth(&e))?;
-        self.ok(&format!("PASS {password}")).map_err(|e| auth(&e))?;
+        // The lines hold the password: in buffers wiped once written.
+        self.ok(&crate::imap::joined(&["USER ", user])).map_err(|e| auth(&e))?;
+        self.ok(&crate::imap::joined(&["PASS ", password])).map_err(|e| auth(&e))?;
         Ok(())
     }
 
     /// Sign in with an OAuth token (`AUTH XOAUTH2`).
     pub fn login_xoauth2(&mut self, user: &str, token: &str) -> Result<()> {
-        let blob = crate::imap::base64(format!("user={user}\x01auth=Bearer {token}\x01\x01").as_bytes());
-        self.ok(&format!("AUTH XOAUTH2 {blob}")).map(drop).map_err(|e| auth(&e))
+        let blob = crate::oauth::xoauth2(user, token);
+        self.ok(&crate::imap::joined(&["AUTH XOAUTH2 ", &blob])).map(drop).map_err(|e| auth(&e))
     }
 
     /// Message numbers and unique ids.
@@ -478,6 +479,11 @@ pub(crate) mod fake {
                                 "+OK signed in\r\n".to_string()
                             }
                             "PASS" => "-ERR [AUTH] wrong password\r\n".to_string(),
+                            "AUTH" if arg == format!("XOAUTH2 {}", crate::oauth::xoauth2("me@pop.example", "token").as_str()) => {
+                                authed = true;
+                                "+OK signed in\r\n".to_string()
+                            }
+                            "AUTH" => "-ERR [AUTH] wrong token\r\n".to_string(),
                             _ if !authed => "-ERR sign in first\r\n".to_string(),
                             "UIDL" => {
                                 let mut o = "+OK\r\n".to_string();
@@ -772,6 +778,27 @@ mod tests {
         assert_eq!(sync().unwrap().new, 0);
         assert_eq!(store.load_folder("p1", "INBOX").unwrap().messages.len(), 2);
         assert_eq!(local_counts(&store, "p1", "INBOX").unwrap().total, 2);
+    }
+
+    /// The sign-in lines are made in wiped buffers: the password and the token still get a
+    /// connection through the fake server, a wrong one is refused, and a line break in either
+    /// is never sent.
+    #[test]
+    fn signing_in_still_works_with_the_lines_wiped() {
+        let server = fake::serve(vec![("u1".into(), mail("One", ""))]);
+        let cfg = ServerConfig { host: "127.0.0.1".into(), port: server.port, security: Security::None };
+        let acc = AccountConfig { id: "p1".into(), email: "me@pop.example".into(), pop: Some(cfg), ..Default::default() };
+        assert!(matches!(open(&acc, "wrong"), Err(NetError::Auth(_))));
+        assert!(matches!(open(&acc, "pw\r\nDELE 1"), Err(NetError::Protocol(_))), "no command injection through the password");
+        let mut c = open(&acc, "pw").unwrap();
+        assert_eq!(c.uidl().unwrap().len(), 1, "signed in");
+        c.quit().unwrap();
+        let mut c = Client::connect(acc.pop.as_ref().unwrap()).unwrap();
+        c.login_xoauth2("me@pop.example", "token").unwrap();
+        assert_eq!(c.uidl().unwrap().len(), 1, "signed in with a token");
+        c.quit().unwrap();
+        let mut c = Client::connect(acc.pop.as_ref().unwrap()).unwrap();
+        assert!(matches!(c.login_xoauth2("me@pop.example", "other"), Err(NetError::Auth(_))));
     }
 
     /// A message number starts at 1 (RFC 1939): `UIDL` line 0 is not a message, and must not

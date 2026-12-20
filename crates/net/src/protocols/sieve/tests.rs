@@ -583,6 +583,24 @@ fn oauth_accounts_sign_in_with_xoauth2() {
     stale.logout();
 }
 
+/// The sign-in lines are made in wiped buffers: the password and the token still sign in on the
+/// fake server, and a wrong one is refused.
+#[test]
+fn signing_in_still_works_with_the_lines_wiped() {
+    let (port, st) = serve(Fake { scripts: Vec::new(), active: None, sieve: "vacation", log: Vec::new(), ..Default::default() });
+    let mut c = connect(port);
+    assert_eq!(c.vacation().unwrap(), Vacation::default(), "signed in with the password");
+    c.logout();
+    let mut wrong = Client::from_stream(std::net::TcpStream::connect(("127.0.0.1", port)).unwrap()).unwrap();
+    assert!(matches!(wrong.login("me@studio.example", "nope"), Err(NetError::Auth(_))));
+    wrong.logout();
+    let mut t = Client::from_stream(std::net::TcpStream::connect(("127.0.0.1", port)).unwrap()).unwrap();
+    t.login_xoauth2("me@studio.example", "token").unwrap();
+    t.logout();
+    let log = st.lock().unwrap().log.clone();
+    assert!(log.iter().any(|l| l.starts_with("AUTHENTICATE \"PLAIN\" \"")), "the line's shape is unchanged: {log:?}");
+}
+
 /// A server's answers, canned; what's sent to it is dropped.
 struct Canned(std::io::Cursor<Vec<u8>>);
 

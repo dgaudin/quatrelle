@@ -23,6 +23,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use quatrelle_model::job::{Vacation, is_day, moment};
 use quatrelle_model::organize::{Condition, ForeignRule, HeaderField, Rule, RuleAction, RulePart, RuleSummary};
 use quatrelle_model::{PINNED, Security, ServerConfig, keyword_for, utf7};
+use zeroize::Zeroizing;
 
 use crate::stream::{self, Stream};
 use crate::{NetError, Result};
@@ -267,15 +268,22 @@ impl<S: Read + Write> Client<S> {
     }
 
     pub fn login(&mut self, user: &str, pass: &str) -> Result<()> {
-        let token = crate::imap::base64(format!("\0{user}\0{pass}").as_bytes());
-        let r = self.run(&format!("AUTHENTICATE \"PLAIN\" {}", q(&token)))?;
+        // The line holds the password: in buffers wiped once written. The token is base64, which
+        // has nothing to escape in a quoted string.
+        let mut raw = Zeroizing::new(Vec::with_capacity(user.len().saturating_add(pass.len()).saturating_add(2)));
+        raw.push(0);
+        raw.extend_from_slice(user.as_bytes());
+        raw.push(0);
+        raw.extend_from_slice(pass.as_bytes());
+        let token = crate::imap::base64_secret(&raw);
+        let r = self.run(&crate::imap::joined(&["AUTHENTICATE \"PLAIN\" \"", &token, "\""]))?;
         if r.ok { Ok(()) } else { Err(NetError::Auth(if r.text.is_empty() { "the Sieve server refused the password".into() } else { r.text })) }
     }
 
     /// Sign in with an OAuth token: `xoauth2` is the initial response in base64 already, sent as
     /// IMAP sends it.
     pub fn login_xoauth2(&mut self, user: &str, token: &str) -> Result<()> {
-        let r = self.run(&format!("AUTHENTICATE \"XOAUTH2\" {}", q(&crate::oauth::xoauth2(user, token))))?;
+        let r = self.run(&crate::imap::joined(&["AUTHENTICATE \"XOAUTH2\" \"", &crate::oauth::xoauth2(user, token), "\""]))?;
         if r.ok { Ok(()) } else { Err(NetError::Auth(r.text)) }
     }
 

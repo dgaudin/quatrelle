@@ -101,7 +101,7 @@ impl<S: Read + Write> Client<S> {
 }
 
 /// These pieces end to end, in a buffer wiped when dropped, sized to hold them at once.
-fn joined(pieces: &[&str]) -> Zeroizing<String> {
+pub(crate) fn joined(pieces: &[&str]) -> Zeroizing<String> {
     let mut out = Zeroizing::new(String::with_capacity(pieces.iter().fold(0usize, |n, p| n.saturating_add(p.len()))));
     for p in pieces {
         out.push_str(p);

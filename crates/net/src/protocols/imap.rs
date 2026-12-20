@@ -29,6 +29,7 @@ use conn::check_unknown;
 use conn::literal_len;
 pub use conn::{Conn, Limits};
 pub use gmail::{LABELS_MAX, label_arg};
+pub(crate) use signing_in::joined;
 
 /// Largest literal accepted (a message source).
 pub const MAX_LITERAL: usize = 64 << 20;
