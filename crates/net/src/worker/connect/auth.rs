@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! What an account signs in with: its password or refresh token, kept sealed, and its access tokens.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use quatrelle_model::{AccountConfig, Event};
+use quatrelle_shield::{Sealed, Zeroizing};
+
+use crate::oauth::Tokens;
+use crate::worker::{Credentials, Sink};
+use crate::{NetError, Result};
+
+/// What an account signs in with, shared by its connections: the password or refresh token
+/// (sealed in memory), and the current access token (refreshed by one, used by both).
+pub(crate) struct Auth {
+    pub(in crate::worker) secret: Sealed,
+    pub(in crate::worker) access: Option<Tokens>,
+    /// An OpenID Connect account's issuer discovery, read once per background connection and
+    /// kept in memory only (nothing is written): the provider is rebuilt from it for each
+    /// refresh.
+    pub(in crate::worker) discovery: Option<crate::oauth::oidc::Discovery>,
+    /// The last refresh had to go without Microsoft To Do's permission (its organisation won't
+    /// give it): keep asking without it until the next sign-in, so the account's mail goes on.
+    pub(in crate::worker) without_tasks: bool,
+}
+
+impl Auth {
+    pub(crate) fn shared(secret: Zeroizing<String>) -> Arc<Mutex<Auth>> {
+        Arc::new(Mutex::new(Auth { secret: Sealed::new(secret.as_bytes()), access: None, discovery: None, without_tasks: false }))
+    }
+
+    /// A sign-in by the browser that gave an access token and no refresh token (a provider that
+    /// won't give a lasting one): it serves until the token runs out, then the sign-in is asked
+    /// again.
+    pub(crate) fn access_only(tokens: Tokens) -> Arc<Mutex<Auth>> {
+        Arc::new(Mutex::new(Auth { secret: Sealed::default(), access: Some(tokens), discovery: None, without_tasks: false }))
+    }
+
+    /// Whether this is an [`access_only`](Self::access_only) sign-in whose token still runs.
+    pub(crate) fn access_only_live(&self) -> bool {
+        self.secret.is_empty() && self.access.as_ref().is_some_and(|t| t.expires_at > crate::oauth::now_unix())
+    }
+
+    /// A sign-in holding this refresh token and this access token already (one that ran out
+    /// overnight), for tests.
+    #[cfg(test)]
+    pub(crate) fn held(secret: &str, access: Option<Tokens>) -> Arc<Mutex<Auth>> {
+        Arc::new(Mutex::new(Auth { secret: Sealed::new(secret.as_bytes()), access, discovery: None, without_tasks: false }))
+    }
+
+    /// The password or refresh token in clear, in a copy wiped when dropped. Empty if it can't
+    /// be read.
+    pub(in crate::worker) fn secret_copy(&self) -> Zeroizing<String> {
+        Zeroizing::new(self.secret.open_str(str::to_owned).unwrap_or_default())
+    }
+}
+
+impl Auth {
+    /// What to sign in with for `acc`: its password, or for an OAuth account the held access
+    /// token while it runs out later than `margin` from now, otherwise one refreshed from the
+    /// stored refresh token (the newest refresh token goes to `creds`). The account's
+    /// connections and the pool read the token through here.
+    pub(crate) fn access_within(
+        &mut self,
+        acc: &AccountConfig,
+        creds: Option<&Arc<dyn Credentials>>,
+        sink: &Sink,
+        margin: Duration,
+    ) -> Result<Zeroizing<String>> {
+        let Some(id) = acc.oauth.clone() else { return Ok(self.secret_copy()) };
+        if let Some(t) = &self.access
+            && crate::oauth::now_unix().saturating_add(i64::try_from(margin.as_secs()).unwrap_or(i64::MAX)) < t.expires_at
+        {
+            return Ok(crate::oauth::unsealed(&t.access));
+        }
+        // Nothing to refresh with (a sign-in that gave no refresh token, run out): the provider
+        // isn't asked with an empty one.
+        if self.secret.is_empty() {
+            return Err(NetError::Auth("the sign-in has run out: sign in again".into()));
+        }
+        // An OpenID Connect account's provider comes from its issuer's discovery, read once per
+        // background connection and kept in memory only.
+        let p = if id == "oidc" {
+            let (issuer, client_id) =
+                acc.oidc().ok_or_else(|| NetError::Auth("the account's OpenID Connect issuer or client ID isn't set or doesn't check".into()))?;
+            if self.discovery.is_none() {
+                self.discovery = Some(crate::oauth::oidc::discover(issuer)?);
+            }
+            let Some(d) = &self.discovery else { return Err(NetError::Protocol("no discovery held".into())) };
+            crate::oauth::oidc::oidc_provider(d, client_id, true)
+        } else {
+            crate::oauth::provider_for_account(acc)
+                .ok_or_else(|| NetError::Auth(format!("signing in with {id} isn't set up in this copy of Quatrelle")))?
+        };
+        // The last refresh had to go without Microsoft To Do's permission: keep asking
+        // without it (until the next sign-in), so the account's mail doesn't stop on a
+        // permission its organisation won't give.
+        let p = if self.without_tasks { crate::oauth::without_to_do(&p).unwrap_or(p) } else { p };
+        let (t, fell_back) = crate::oauth::refresh_with_note(&p, &self.secret_copy());
+        let t = t?;
+        if fell_back {
+            self.without_tasks = true;
+        }
+        // A refresh answer that carries an ID token is re-checked without a nonce: an address
+        // other than the account's means the sign-in changed hands — sign in again.
+        if id == "oidc"
+            && let Some(id_token) = &t.id_token
+            && let Some((issuer, client_id)) = acc.oidc()
+        {
+            id_token
+                .open_str(|id_token| {
+                    crate::oauth::oidc::id_token_checked(id_token, issuer, client_id, None, acc.email.trim(), crate::oauth::now_unix())
+                })
+                .ok_or_else(|| NetError::Auth("the ID token isn't a readable JWT".into()))??;
+        }
+        // Some providers hand out a new refresh token each time: keep the newest.
+        if let Some(r) = t.refresh.as_ref().map(crate::oauth::unsealed).filter(|r| !self.secret.open_str(|s| s == r.as_str()).unwrap_or(false)) {
+            self.secret = Sealed::new(r.as_bytes());
+            if let Some(c) = creds
+                && let Err(e) = c.set(acc, &r)
+            {
+                log::warn!("{}: the new sign-in couldn't be saved in the keychain: {e}", acc.id);
+                sink.emit(Event::Notice { account: acc.id.clone(), message: format!("the new sign-in couldn't be saved in the keychain: {e}") });
+            }
+        }
+        let access = crate::oauth::unsealed(&t.access);
+        self.access = Some(t);
+        Ok(access)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auth_keeps_its_secret_sealed() {
+        let auth = Auth::held("pw-example", None);
+        let auth = auth.lock().unwrap();
+        assert_eq!(auth.secret.open_str(str::to_owned).as_deref(), Some("pw-example"));
+        assert!(!format!("{:?}", auth.secret).contains("pw-example"));
+        assert_eq!(auth.secret_copy().as_str(), "pw-example");
+    }
+}

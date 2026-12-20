@@ -69,7 +69,7 @@ fn account(server: &fake_ews::Server) -> AccountConfig {
 
 /// A worker on the fake server, connected.
 pub(super) fn connected(server: &fake_ews::Server, store: &Store, pool: &Pool) -> Worker {
-    let mut w = Worker::new(account(server), Auth::shared(PASSWORD), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(account(server), Auth::held(PASSWORD, None), store.clone(), pool.sink.clone(), SyncOptions::default());
     w.connect().unwrap();
     w
 }
@@ -374,7 +374,7 @@ fn a_graph_shared_mailbox_that_wont_open_keeps_its_cache() {
         shared_mailboxes: vec![support.into()],
         ..Default::default()
     };
-    let mut w = Worker::new(acc, Auth::shared(TOKEN), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::held(TOKEN, None), store.clone(), pool.sink.clone(), SyncOptions::default());
     w.connect().unwrap();
     assert!(w.relist());
     w.sync_one(path);

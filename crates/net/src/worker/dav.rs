@@ -261,7 +261,7 @@ impl Worker {
             crate::stream::seen::watch_url(&self.acc.id, quatrelle_model::job::ServerRole::Dav, home);
         }
         let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
-        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret.clone();
+        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret_copy();
         let dav = crate::dav::Dav::for_account(&user, &password, &self.acc, &pim);
         let host = self.acc.pop.as_ref().map_or(self.acc.imap.host.as_str(), |p| p.host.as_str());
         let done = crate::dav::sync(&dav, &self.acc.email, host, &pim, now(), system_zone());
@@ -274,7 +274,7 @@ impl Worker {
         let pim: Pim = self.store.load_account_doc(&self.acc.id, quatrelle_model::pim::PIM_DOC).unwrap_or_default();
         let Some(home) = pim.caldav_home.clone().filter(|h| !h.is_empty()) else { return Ok(Vec::new()) };
         let user = if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() };
-        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret.clone();
+        let password = self.auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).secret_copy();
         crate::dav::Dav::for_account(&user, &password, &self.acc, &pim).rooms(&home)
     }
 

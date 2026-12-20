@@ -120,7 +120,7 @@ fn mail_handed_to_a_connection_that_stops_is_kept() {
     let (tx, rx) = mpsc::channel();
     tx.send(mail("a1", 9)).unwrap();
     drop(tx);
-    let w = Worker::new(account(1, 1), Auth::shared("pw"), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let w = Worker::new(account(1, 1), Auth::held("pw", None), store.clone(), pool.sink.clone(), SyncOptions::default());
     w.run(rx);
     assert_eq!(store.outbox("a1").iter().map(|i| i.id).collect::<Vec<_>>(), [9], "lost");
     let seen = pool.poll();

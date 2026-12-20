@@ -145,7 +145,7 @@ const GRACE: Duration = Duration::from_millis(400);
 #[derive(Clone)]
 pub(super) struct ImapCopy {
     acc: AccountConfig,
-    secret: String,
+    secret: Sealed,
     store: Store,
     /// The account's removals when its worker was made ([`Worker::removals`]).
     seen: u64,
@@ -153,7 +153,7 @@ pub(super) struct ImapCopy {
 
 impl ImapCopy {
     fn connect(&self) -> Result<Client<Stream>> {
-        match connect_for_sync(&self.acc, &self.store, &self.secret, self.seen)? {
+        match connect_sealed(&self.acc, &self.store, &self.secret, self.seen)? {
             Conn::Imap(c) => Ok(c),
             _ => Err(NetError::No("not an IMAP account".into())),
         }
@@ -534,7 +534,7 @@ impl Worker {
                 let auth = self.auth.lock().unwrap_or_else(PoisonError::into_inner);
                 let secret = match self.acc.oauth {
                     None => auth.secret.clone(),
-                    Some(_) => auth.access.as_ref().filter(|t| !t.expired()).map(|t| crate::oauth::unsealed(&t.access).to_string())?,
+                    Some(_) => auth.access.as_ref().filter(|t| !t.expired()).map(|t| t.access.clone())?,
                 };
                 Some(Copy::Imap(Box::new(ImapCopy { acc: self.acc.clone(), secret, store: self.store.clone(), seen: self.removals })))
             }

@@ -182,22 +182,22 @@ fn a_mailbox_microsoft_wont_open_says_why() {
         oauth: Some("microsoft".into()),
         ..Default::default()
     };
-    let w = Worker::new(acc.clone(), Auth::shared("refresh"), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let w = Worker::new(acc.clone(), Auth::held("refresh", None), store.clone(), pool.sink.clone(), SyncOptions::default());
     let e = w.imap_with_token("zoe@hotmail.example", crate::fake::GOOD_TOKEN).err().unwrap();
     assert!(e.to_string().starts_with(quatrelle_model::MICROSOFT_IMAP_CLOSED) && e.to_string().contains("IMAP"), "{e:?}");
     // The browser signed in as the mailbox's own address: that one opens it.
     acc.oauth_user = Some("me@studio.example".into());
-    let w = Worker::new(acc.clone(), Auth::shared("refresh"), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let w = Worker::new(acc.clone(), Auth::held("refresh", None), store.clone(), pool.sink.clone(), SyncOptions::default());
     assert!(w.imap_with_token("zoe@hotmail.example", crate::fake::GOOD_TOKEN).is_ok());
     // Signed in as another account that can't open it either: named in the refusal.
     acc.oauth_user = Some("someone@else.example".into());
-    let w = Worker::new(acc, Auth::shared("refresh"), store, pool.sink.clone(), SyncOptions::default());
+    let w = Worker::new(acc, Auth::held("refresh", None), store, pool.sink.clone(), SyncOptions::default());
     let e = w.imap_with_token("zoe@hotmail.example", crate::fake::GOOD_TOKEN).err().unwrap();
     assert!(matches!(&e, NetError::Refused(m) if m.contains("signed in as someone@else.example")), "{e:?}");
     // A token that's simply refused is still a sign-in to ask for again.
     let w = Worker::new(
         AccountConfig { oauth_user: None, ..w.acc.clone() },
-        Auth::shared("refresh"),
+        Auth::held("refresh", None),
         crate::fake::tests_store("closed-mailbox-2"),
         pool.sink.clone(),
         SyncOptions::default(),
@@ -242,7 +242,7 @@ fn untrusted_at_connect_needs_trust_with_no_backoff() {
     let p = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let acc =
         AccountConfig { id: "a1".into(), email: "riley@contoso.example".into(), ews: Some(crate::ews::AUTODISCOVER.into()), ..Default::default() };
-    let mut w = Worker::new(acc, Auth::shared("pw"), store, p.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::held("pw", None), store, p.sink.clone(), SyncOptions::default());
     let (backoff, next) = (w.backoff, w.next_attempt);
     w.connect_failed(NetError::Untrusted { site: "office365.com".into() });
     assert!(w.conn.is_none() && w.auth_failed, "waits to be started again");
@@ -321,7 +321,7 @@ fn dav_trusts_the_saved_homes_and_asks_once_about_another_site() {
         ..Default::default()
     };
     let events = |pool: &Pool| std::iter::from_fn(|| pool.wait(Duration::from_millis(100))).collect::<Vec<_>>();
-    let worker = || Worker::new(acc.clone(), Auth::shared(fake_dav::PASSWORD), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let worker = || Worker::new(acc.clone(), Auth::held(fake_dav::PASSWORD, None), store.clone(), pool.sink.clone(), SyncOptions::default());
 
     // Homes found and saved before on `localhost`, a site the account's settings don't name.
     let saved = Pim { caldav_home: Some(format!("{there}/dav/cal/")), carddav_home: Some(format!("{there}/dav/card/")), ..Default::default() };
@@ -366,7 +366,7 @@ fn a_removed_sites_home_gets_nothing_and_is_asked_about_again() {
     let acc = AccountConfig { id: "a1".into(), email: fake_dav::USER.into(), ..Default::default() };
     let events = |pool: &Pool| std::iter::from_fn(|| pool.wait(Duration::from_millis(100))).collect::<Vec<_>>();
     let worker =
-        |a: &AccountConfig| Worker::new(a.clone(), Auth::shared(fake_dav::PASSWORD), store.clone(), pool.sink.clone(), SyncOptions::default());
+        |a: &AccountConfig| Worker::new(a.clone(), Auth::held(fake_dav::PASSWORD, None), store.clone(), pool.sink.clone(), SyncOptions::default());
     let saved =
         Pim { caldav_home: Some(format!("{there}/dav/cal/")), carddav_home: Some(String::new()), dav_checked: Some(now()), ..Default::default() };
     store.save_account_doc("a1", PIM_DOC, &saved).unwrap();
@@ -402,7 +402,7 @@ fn a_worker_told_to_stop_begins_no_calendar_pass() {
     let saved =
         Pim { caldav_home: Some(format!("{}/dav/cal/", s.base)), carddav_home: Some(String::new()), dav_checked: Some(now()), ..Default::default() };
     store.save_account_doc("a1", PIM_DOC, &saved).unwrap();
-    let mut w = Worker::new(acc, Auth::shared(fake_dav::PASSWORD), store, pool.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::held(fake_dav::PASSWORD, None), store, pool.sink.clone(), SyncOptions::default());
 
     let (tx, rx) = mpsc::channel();
     w.pim_pass(&rx);
@@ -421,7 +421,7 @@ fn a_look_stopped_elsewhere_is_merged_and_asked_once() {
     let store = crate::fake::tests_store("dav-looked");
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let acc = AccountConfig { id: "a1".into(), email: "me@studio.example".into(), ..Default::default() };
-    let mut w = Worker::new(acc, Auth::shared("pw"), store, pool.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::held("pw", None), store, pool.sink.clone(), SyncOptions::default());
     let stopped = || Ok(DavSync { looked: true, untrusted: Some("localhost".into()), ..Default::default() });
     w.dav_done(stopped());
     w.dav_done(stopped());
@@ -622,7 +622,7 @@ fn a_panic_in_an_accounts_work_doesnt_end_its_thread() {
     let store = crate::fake::tests_store("panic-in-work");
     let p = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let acc = AccountConfig { id: "a1".into(), email: "riley@studio.example".into(), ..Default::default() };
-    let mut w = Worker::new(acc, Auth::shared("pw"), store, p.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::held("pw", None), store, p.sink.clone(), SyncOptions::default());
     // Waiting to be signed in: the loop handles jobs and connects to nothing.
     w.auth_failed = true;
     let (tx, rx) = mpsc::channel();
@@ -652,7 +652,7 @@ fn what_the_connections_showed_is_told_once() {
     let store = crate::fake::tests_store("connections-told");
     let p = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let acc = AccountConfig { id: "connections-told".into(), ..Default::default() };
-    let w = Worker::new(acc, Auth::shared("pw"), store, p.sink.clone(), SyncOptions::default());
+    let w = Worker::new(acc, Auth::held("pw", None), store, p.sink.clone(), SyncOptions::default());
     seen::watch("connections-told", ServerRole::Imap, "imap.example.org", 993);
     w.tell_connections();
     assert!(p.poll().is_empty(), "nothing joined, nothing told");

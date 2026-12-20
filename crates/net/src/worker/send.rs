@@ -539,7 +539,7 @@ mod tests {
             smtp: quatrelle_model::ServerConfig { host: "127.0.0.1".into(), port, security: quatrelle_model::Security::None },
             ..Default::default()
         };
-        Worker::new(acc, Auth::shared("pw"), store.clone(), pool.sink.clone(), SyncOptions::default())
+        Worker::new(acc, Auth::held("pw", None), store.clone(), pool.sink.clone(), SyncOptions::default())
     }
 
     fn send_job(id: u64) -> Job {

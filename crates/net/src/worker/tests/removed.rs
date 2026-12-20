@@ -37,7 +37,7 @@ fn a_folder_list_published_as_its_account_is_removed_writes_nothing() {
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let mut w = Worker::new(
         AccountConfig { id: "a1".into(), ..Default::default() },
-        Auth::shared("pw"),
+        Auth::held("pw", None),
         store.clone(),
         pool.sink.clone(),
         SyncOptions::default(),
@@ -60,7 +60,7 @@ fn an_unread_folder_list_of_a_removed_account_is_neither_held_nor_told() {
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let mut w = Worker::new(
         AccountConfig { id: "a1".into(), ..Default::default() },
-        Auth::shared("pw"),
+        Auth::held("pw", None),
         store.clone(),
         pool.sink.clone(),
         SyncOptions::default(),
@@ -80,7 +80,7 @@ fn removed_pop_worker(name: &str) -> (Store, Worker) {
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let pop = ServerConfig { host: "pop.studio.example".into(), port: 995, security: quatrelle_model::Security::Tls };
     let acc = AccountConfig { id: "p1".into(), email: "me@studio.example".into(), pop: Some(pop), ..Default::default() };
-    let w = Worker::new(acc, Auth::shared("pw"), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let w = Worker::new(acc, Auth::held("pw", None), store.clone(), pool.sink.clone(), SyncOptions::default());
     store.remove_account("p1").unwrap();
     (store, w)
 }
@@ -113,7 +113,7 @@ fn a_server_autodiscovered_as_its_account_is_removed_isnt_kept() {
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let mut w = Worker::new(
         discovering("found@studio.example", &server.url),
-        Auth::shared(PASSWORD),
+        Auth::held(PASSWORD, None),
         store.clone(),
         pool.sink.clone(),
         SyncOptions::default(),
@@ -137,7 +137,7 @@ fn a_worker_started_then_its_account_removed_writes_nothing_at_connect() {
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let mut w = Worker::new(
         discovering("before@studio.example", &server.url),
-        Auth::shared(PASSWORD),
+        Auth::held(PASSWORD, None),
         store.clone(),
         pool.sink.clone(),
         SyncOptions::default(),
@@ -162,7 +162,7 @@ fn a_reader_started_then_its_account_removed_writes_nothing_at_connect() {
     crate::worker::connect::sync_folders(
         acc,
         store.clone(),
-        quatrelle_shield::Zeroizing::new(PASSWORD.to_string()),
+        quatrelle_shield::Sealed::new(PASSWORD.as_bytes()),
         jmap::State::default(),
         queue,
         tx,

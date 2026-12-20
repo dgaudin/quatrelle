@@ -8,7 +8,10 @@ use super::*;
 use quatrelle_model::EWS_FOUND_DOC;
 use quatrelle_model::addr::trust::withdrawn;
 use quatrelle_model::job::ServerRole;
-use quatrelle_shield::Zeroizing;
+use quatrelle_shield::{Sealed, Zeroizing};
+
+mod auth;
+pub(crate) use auth::Auth;
 
 /// The connections made again at once with a renewed OAuth token, lately. A refusal after the
 /// server took a token gets a fresh one each time; a server that takes every token to sign in
@@ -656,17 +659,22 @@ pub(super) fn connect_for_sync(acc: &AccountConfig, store: &Store, secret: &str,
     Ok(Conn::Imap(c))
 }
 
+/// [`connect_for_sync`] with a sealed secret, opened only while it signs in.
+pub(super) fn connect_sealed(acc: &AccountConfig, store: &Store, secret: &Sealed, seen: u64) -> Result<Conn> {
+    secret.open_str(|s| connect_for_sync(acc, store, s, seen)).unwrap_or_else(|| Err(NetError::No("the saved secret couldn't be read".into())))
+}
+
 /// Read folders from a shared list on a connection of its own, reporting each as it's read.
 pub(super) fn sync_folders(
     acc: AccountConfig,
     store: Store,
-    secret: Zeroizing<String>,
+    secret: Sealed,
     mut state: jmap::State,
     queue: Arc<Mutex<VecDeque<(String, SyncOptions)>>>,
     tx: Sender<SyncDone>,
     seen: u64,
 ) {
-    let mut conn = match connect_for_sync(&acc, &store, &secret, seen) {
+    let mut conn = match connect_sealed(&acc, &store, &secret, seen) {
         Ok(c) => c,
         Err(e) => {
             log::info!("{}: a second connection wasn't taken ({e}): the rest syncs on the first", acc.id);
@@ -721,78 +729,4 @@ fn renewed_tokens_connect_at_once_only_so_often() {
     assert!(made.len() <= 19, "{} connections in an hour: {made:?}", made.len());
     let later = now + Duration::from_secs(20 * 60);
     assert_eq!(r.connect_at(later), later);
-}
-
-impl Auth {
-    /// What to sign in with for `acc`: its password, or for an OAuth account the held access
-    /// token while it runs out later than `margin` from now, otherwise one refreshed from the
-    /// stored refresh token (the newest refresh token goes to `creds`). The account's
-    /// connections and the pool read the token through here.
-    pub(crate) fn access_within(
-        &mut self,
-        acc: &AccountConfig,
-        creds: Option<&Arc<dyn Credentials>>,
-        sink: &Sink,
-        margin: Duration,
-    ) -> Result<Zeroizing<String>> {
-        let Some(id) = acc.oauth.clone() else { return Ok(Zeroizing::new(self.secret.clone())) };
-        if let Some(t) = &self.access
-            && crate::oauth::now_unix().saturating_add(i64::try_from(margin.as_secs()).unwrap_or(i64::MAX)) < t.expires_at
-        {
-            return Ok(crate::oauth::unsealed(&t.access));
-        }
-        // Nothing to refresh with (a sign-in that gave no refresh token, run out): the provider
-        // isn't asked with an empty one.
-        if self.secret.is_empty() {
-            return Err(NetError::Auth("the sign-in has run out: sign in again".into()));
-        }
-        // An OpenID Connect account's provider comes from its issuer's discovery, read once per
-        // background connection and kept in memory only.
-        let p = if id == "oidc" {
-            let (issuer, client_id) =
-                acc.oidc().ok_or_else(|| NetError::Auth("the account's OpenID Connect issuer or client ID isn't set or doesn't check".into()))?;
-            if self.discovery.is_none() {
-                self.discovery = Some(crate::oauth::oidc::discover(issuer)?);
-            }
-            let Some(d) = &self.discovery else { return Err(NetError::Protocol("no discovery held".into())) };
-            crate::oauth::oidc::oidc_provider(d, client_id, true)
-        } else {
-            crate::oauth::provider_for_account(acc)
-                .ok_or_else(|| NetError::Auth(format!("signing in with {id} isn't set up in this copy of Quatrelle")))?
-        };
-        // The last refresh had to go without Microsoft To Do's permission: keep asking
-        // without it (until the next sign-in), so the account's mail doesn't stop on a
-        // permission its organisation won't give.
-        let p = if self.without_tasks { crate::oauth::without_to_do(&p).unwrap_or(p) } else { p };
-        let (t, fell_back) = crate::oauth::refresh_with_note(&p, &self.secret);
-        let t = t?;
-        if fell_back {
-            self.without_tasks = true;
-        }
-        // A refresh answer that carries an ID token is re-checked without a nonce: an address
-        // other than the account's means the sign-in changed hands — sign in again.
-        if id == "oidc"
-            && let Some(id_token) = &t.id_token
-            && let Some((issuer, client_id)) = acc.oidc()
-        {
-            id_token
-                .open_str(|id_token| {
-                    crate::oauth::oidc::id_token_checked(id_token, issuer, client_id, None, acc.email.trim(), crate::oauth::now_unix())
-                })
-                .ok_or_else(|| NetError::Auth("the ID token isn't a readable JWT".into()))??;
-        }
-        // Some providers hand out a new refresh token each time: keep the newest.
-        if let Some(r) = t.refresh.as_ref().map(crate::oauth::unsealed).filter(|r| **r != self.secret) {
-            self.secret = (*r).clone();
-            if let Some(c) = creds
-                && let Err(e) = c.set(acc, &r)
-            {
-                log::warn!("{}: the new sign-in couldn't be saved in the keychain: {e}", acc.id);
-                sink.emit(Event::Notice { account: acc.id.clone(), message: format!("the new sign-in couldn't be saved in the keychain: {e}") });
-            }
-        }
-        let access = crate::oauth::unsealed(&t.access);
-        self.access = Some(t);
-        Ok(access)
-    }
 }

@@ -94,7 +94,7 @@ fn worker(pool: &Pool, store: &Store, imap: u16, smtp: u16) -> Worker {
         smtp: ServerConfig { host: "127.0.0.1".into(), port: smtp, security: Security::None },
         ..Default::default()
     };
-    Worker::new(acc, Auth::shared("pw"), store.clone(), pool.sink.clone(), SyncOptions::default())
+    Worker::new(acc, Auth::held("pw", None), store.clone(), pool.sink.clone(), SyncOptions::default())
 }
 
 fn subjects(took: &Mutex<Took>) -> Vec<String> {

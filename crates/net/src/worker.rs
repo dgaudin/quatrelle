@@ -20,6 +20,7 @@ use quatrelle_model::job::Secret;
 use quatrelle_model::{
     AccountConfig, Event, FOLLOWED_PUBLIC_DOC, Flag, Folder, FolderRole, Job, MessageKey, Op, SyncStatus, is_public_folder, sort_folders,
 };
+use quatrelle_shield::Sealed;
 use quatrelle_store::{NoteGuard, Noted, OutboxItem, Store};
 
 use crate::imap::Client;
@@ -64,45 +65,6 @@ struct Handle {
     stop: Arc<AtomicBool>,
     /// Messages opened while the main connection is at work, brought on a copy of it.
     opened: Arc<opening::Opened>,
-}
-
-/// What an account signs in with, shared by its connections: the password or refresh token, and
-/// the current access token (refreshed by one, used by both).
-pub(crate) struct Auth {
-    secret: String,
-    access: Option<crate::oauth::Tokens>,
-    /// An OpenID Connect account's issuer discovery, read once per background connection and
-    /// kept in memory only (nothing is written): the provider is rebuilt from it for each
-    /// refresh.
-    discovery: Option<crate::oauth::oidc::Discovery>,
-    /// The last refresh had to go without Microsoft To Do's permission (its organisation won't
-    /// give it): keep asking without it until the next sign-in, so the account's mail goes on.
-    without_tasks: bool,
-}
-
-impl Auth {
-    pub(crate) fn shared(secret: impl Into<String>) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: secret.into(), access: None, discovery: None, without_tasks: false }))
-    }
-
-    /// A sign-in by the browser that gave an access token and no refresh token (a provider that
-    /// won't give a lasting one): it serves until the token runs out, then the sign-in is asked
-    /// again.
-    pub(crate) fn access_only(tokens: crate::oauth::Tokens) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: String::new(), access: Some(tokens), discovery: None, without_tasks: false }))
-    }
-
-    /// Whether this is an [`access_only`](Self::access_only) sign-in whose token still runs.
-    pub(crate) fn access_only_live(&self) -> bool {
-        self.secret.is_empty() && self.access.as_ref().is_some_and(|t| t.expires_at > crate::oauth::now_unix())
-    }
-
-    /// A sign-in holding this refresh token and this access token already (one that ran out
-    /// overnight), for tests.
-    #[cfg(test)]
-    pub(crate) fn held(secret: &str, access: Option<crate::oauth::Tokens>) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: secret.into(), access, discovery: None, without_tasks: false }))
-    }
 }
 
 /// Each account's sign-in, as the pool holds it: the one its connections share, so what the pool
@@ -308,6 +270,7 @@ pub(crate) fn now() -> i64 {
 pub(crate) mod ahead;
 mod changes;
 pub(crate) mod connect;
+pub(crate) use connect::Auth;
 mod dav;
 mod listening;
 mod meetings;
@@ -326,7 +289,7 @@ mod sync;
 pub(crate) use changes::imap_set_subject;
 use changes::{PENDING_DRAFTS, PendingDraft, keep_draft};
 pub use changes::{apply_remote, apply_remote_with};
-use connect::{SyncDone, connect_for_sync, fenced, reader_stops, sync_folders};
+use connect::{SyncDone, connect_sealed, fenced, reader_stops, sync_folders};
 
 /// Largest picture downloaded for a message.
 const MAX_PICTURE: usize = 8 << 20;

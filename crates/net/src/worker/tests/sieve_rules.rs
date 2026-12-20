@@ -27,7 +27,7 @@ fn a_rule_by_a_folders_role_is_written_before_the_folders_are_listed() {
         imap: ServerConfig { host: "127.0.0.1".into(), port, security: Security::None },
         ..Default::default()
     };
-    let mut w = Worker::new(acc, Auth::shared("pw"), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::held("pw", None), store.clone(), pool.sink.clone(), SyncOptions::default());
     w.sieve_port = sieve_port;
     assert!(w.folders.is_empty(), "nothing listed yet");
     let rule = Rule {

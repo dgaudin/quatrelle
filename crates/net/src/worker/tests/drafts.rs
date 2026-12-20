@@ -34,7 +34,7 @@ fn worker_on(port: u16, store: &Store, sink: &Sink) -> Worker {
         imap: ServerConfig { host: "127.0.0.1".into(), port, security: Security::None },
         ..Default::default()
     };
-    Worker::new(acc, Auth::shared("pw"), store.clone(), sink.clone(), SyncOptions::default())
+    Worker::new(acc, Auth::held("pw", None), store.clone(), sink.clone(), SyncOptions::default())
 }
 
 /// What the worker still has to do, done.

@@ -43,7 +43,7 @@ pub(super) fn imap_account(port: u16) -> AccountConfig {
 
 /// A worker for `acc`, its events in `pool`.
 pub(super) fn worker(acc: AccountConfig, secret: &str, store: &Store, pool: &Pool) -> Worker {
-    Worker::new(acc, Auth::shared(secret), store.clone(), pool.sink.clone(), SyncOptions::default())
+    Worker::new(acc, Auth::held(secret, None), store.clone(), pool.sink.clone(), SyncOptions::default())
 }
 
 /// Found in review: a folder renamed here offline (Archive to Plans, not sent yet), not on the
@@ -342,7 +342,7 @@ fn public_reports(n: usize) -> (crate::fakes::fake_ews::Server, AccountConfig) {
 fn started_unread(acc: &AccountConfig, store: &Store, pool: &Pool) -> Worker {
     use crate::fakes::fake_ews::PASSWORD;
     store.fail(Some(FOLLOWED_PUBLIC_DOC), None);
-    let mut w = Worker::new(acc.clone(), Auth::shared(PASSWORD), store.clone(), pool.sink.clone(), app_options());
+    let mut w = Worker::new(acc.clone(), Auth::held(PASSWORD, None), store.clone(), pool.sink.clone(), app_options());
     w.connect().unwrap();
     assert!(w.relist());
     w
@@ -363,7 +363,7 @@ fn a_public_folder_opened_while_those_followed_cant_be_read_keeps_its_mail() {
     let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     let sources = || store.load_folder("a1", path).map(|f| f.messages.iter().filter(|m| store.has_body(&m.key)).count()).unwrap_or(0);
     // Followed: kept, with its sources.
-    let mut w = Worker::new(acc.clone(), Auth::shared(crate::fakes::fake_ews::PASSWORD), store.clone(), pool.sink.clone(), app_options());
+    let mut w = Worker::new(acc.clone(), Auth::held(crate::fakes::fake_ews::PASSWORD, None), store.clone(), pool.sink.clone(), app_options());
     w.connect().unwrap();
     assert!(w.relist());
     w.sync_one(path);
@@ -574,7 +574,7 @@ fn the_second_connection_still_sends_without_the_numbering() {
     let read = read_in_full();
     let damaged = b"{\"next\":4,\"ids\":[".to_vec();
     read.store.write_account_files("a1", &[("jmap.json".to_string(), damaged.clone())]).unwrap();
-    let auth = Auth::shared(crate::fakes::fake_ews::PASSWORD);
+    let auth = Auth::held(crate::fakes::fake_ews::PASSWORD, None);
     let mut q = Worker::with_numbering(read.acc.clone(), auth, read.store.clone(), read.pool.sink.clone(), SyncOptions::default(), false);
     assert!(q.numbering_unread.is_none());
     let raw = b"From: riley@contoso.example\r\nTo: zoe@studio.example\r\nSubject: sent\r\nMessage-ID: <sent@studio.example>\r\n\r\nHi.\r\n";

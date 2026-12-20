@@ -45,7 +45,7 @@ fn imap_worker(port: u16, store: &Store, pool: &Pool) -> Worker {
         imap: ServerConfig { host: "127.0.0.1".into(), port, security: Security::None },
         ..Default::default()
     };
-    Worker::new(acc, Auth::shared("pw"), store.clone(), pool.sink.clone(), SyncOptions::default())
+    Worker::new(acc, Auth::held("pw", None), store.clone(), pool.sink.clone(), SyncOptions::default())
 }
 
 /// What a step answered.
@@ -322,7 +322,7 @@ fn exchange_copies_a_folder_and_its_folders_at_once() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    let mut w = Worker::new(acc, Auth::shared(PASSWORD), store.clone(), pool.sink.clone(), SyncOptions::default());
+    let mut w = Worker::new(acc, Auth::held(PASSWORD, None), store.clone(), pool.sink.clone(), SyncOptions::default());
     w.connect().unwrap();
     assert!(w.relist());
     let a = step(&mut w, &pool, "Plans", "Clients/Plans", At::default(), false, true);
