@@ -70,7 +70,7 @@ fn short(s: &str) -> String {
 
 /// The meeting's UID as its invitation names it: Exchange's single appointments are kept here
 /// as `UID#start` (EWS), which no other calendar knows.
-fn invitation_uid(uid: &str, ews: bool) -> &str {
+pub(super) fn invitation_uid(uid: &str, ews: bool) -> &str {
     match uid.rsplit_once('#') {
         Some((base, start)) if ews && !base.is_empty() && start.parse::<i64>().is_ok() => base,
         _ => uid,

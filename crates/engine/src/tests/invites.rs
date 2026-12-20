@@ -19,6 +19,7 @@ mod forwarding;
 mod in_flight;
 mod inline_calendar;
 mod moving;
+mod proposing;
 mod recorded;
 mod scheduling;
 mod sequence;
@@ -123,6 +124,7 @@ fn weekly_series(s: &mut Session) -> CalEvent {
         changed_too: false,
         teams_meeting_taken_off: false,
         talk_link_taken_off: false,
+        proposed: None,
     };
     let sync = DavSync {
         caldav_home: Some("https://dav.example.org/cal/".into()),

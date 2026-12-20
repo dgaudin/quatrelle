@@ -672,11 +672,7 @@ impl Session {
             etag: String::new(),
             event: e,
             dirty: id != LOCAL,
-            notify: false,
-            respond: None,
-            changed_too: false,
-            teams_meeting_taken_off: false,
-            talk_link_taken_off: false,
+            ..Default::default()
         });
         self.after_pim_change(&account, id != LOCAL);
         Ok(serde_json::json!({"uid": uid, "account": account}))

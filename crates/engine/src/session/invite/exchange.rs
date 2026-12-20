@@ -47,14 +47,14 @@ impl Session {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let Some(p) = self.pim.get_mut(account) else { return false };
         let main: Vec<String> = p.calendars.iter().filter(|c| c.main).map(|c| c.id.clone()).collect();
-        let waiting: Vec<(String, i64, String)> = p
+        let waiting: Vec<(String, i64, String, Option<Proposed>)> = p
             .events
             .iter()
             .filter(|e| e.href.is_empty() && e.event.recurrence_id.is_none())
-            .filter_map(|e| e.respond.clone().map(|stat| (e.event.uid.clone(), e.event.start, stat)))
+            .filter_map(|e| e.respond.clone().map(|stat| (e.event.uid.clone(), e.event.start, stat, e.proposed)))
             .collect();
         let mut moved: Vec<(String, String)> = Vec::new();
-        for (uid, start, stat) in waiting {
+        for (uid, start, stat, proposed) in waiting {
             let servers = |x: &StoredEvent| {
                 !x.href.is_empty() && x.event.recurrence_id.is_none() && main.contains(&x.calendar) && same_meeting(&x.event.uid, &uid)
             };
@@ -76,6 +76,7 @@ impl Session {
                 set_answer(&mut x.event, &mine, &me, &stat);
                 x.event.my_answer.clone_from(&stat);
                 x.respond = Some(stat);
+                x.proposed = proposed;
                 x.dirty = true;
                 moved.push((uid.clone(), x.event.uid.clone()));
             }
@@ -104,6 +105,7 @@ impl Session {
         p.events.retain(|e| !(e.href.is_empty() && answer_for(&e.event.uid, uid)));
         for e in p.events.iter_mut().filter(|e| answer_for(&e.event.uid, uid) && e.respond.is_some()) {
             e.respond = None;
+            e.proposed = None;
             e.dirty = e.changed_too;
             e.changed_too = false;
         }

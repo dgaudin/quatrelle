@@ -179,3 +179,58 @@ fn a_forward_is_answered_through_the_pool() {
     drop(d);
     drop(pool);
 }
+
+/// A new time proposed with the answer goes with it, as Microsoft 365 takes it (Propose new time):
+/// `tentativelyAccept` or `decline` with `proposedNewTime` in UTC, sent even where the organizer
+/// asked for no answers (Graph takes a time only so), and given again where the answer is the
+/// same already; nothing is mailed from here (the engine's half: `tests/invites/proposing.rs`).
+#[test]
+fn on_graph_the_api_takes_the_new_time() {
+    use quatrelle_model::pim::Proposed;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    d.events.push(meeting("EV-1", "Grade review", FIRST, json!({"responseRequested": false})));
+    d.events.push(meeting("EV-2", "Offsite", FIRST + 7200, json!({"responseStatus": {"response": "tentativelyAccepted"}})));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let new_time = Proposed { start: FIRST + 3600, end: FIRST + 5400 };
+    let with = |href: &str, partstat: &str| StoredEvent { proposed: Some(new_time), ..answered(&read.events, href, partstat) };
+    let pim = Pim { events: vec![with("EV-1", "DECLINED"), with("EV-2", "TENTATIVE")], ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    assert!(sync.errors.is_empty() && sync.refused_answers.is_empty(), "{:?} {:?}", sync.errors, sync.refused_answers);
+    let uid = |href: &str| read.events.iter().find(|e| e.href == href).unwrap().event.uid.clone();
+    assert_eq!(sync.responded, [(uid("EV-1"), "DECLINED".into()), (uid("EV-2"), "TENTATIVE".into())]);
+    let d = server.data.lock().unwrap();
+    let at = |t: i64| json!({"dateTime": quatrelle_model::dates::utc_date_time(t), "timeZone": "UTC"});
+    let body = json!({"sendResponse": true, "proposedNewTime": {"start": at(FIRST + 3600), "end": at(FIRST + 5400)}});
+    let given: Vec<(&str, &str, &Value)> = d.answered.iter().map(|(a, id, b)| (a.as_str(), id.as_str(), b)).collect();
+    assert_eq!(given, [("decline", "EV-1", &body), ("tentativelyAccept", "EV-2", &body)]);
+    assert!(d.sent.is_empty(), "nothing mailed from here");
+}
+
+/// An organizer who takes no proposals there (`allowNewTimeProposals` false): Graph refuses the
+/// time (HTTP 400); the answer is given without it, and the refusal is said in the sync's errors,
+/// which the engine tells once (its half: `tests/invites/proposing.rs`).
+#[test]
+fn graph_refusing_proposals_is_said_once() {
+    use quatrelle_model::pim::Proposed;
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    d.events.push(meeting("EV-1", "Grade review", FIRST, json!({"allowNewTimeProposals": false})));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let proposed = Some(Proposed { start: FIRST + 3600, end: FIRST + 5400 });
+    let pim = Pim { events: vec![StoredEvent { proposed, ..answered(&read.events, "EV-1", "TENTATIVE") }], ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    assert_eq!(sync.errors, ["Grade review: the organizer takes no new time; your answer went without it"]);
+    let uid = read.events.iter().find(|e| e.href == "EV-1").unwrap().event.uid.clone();
+    assert_eq!(sync.responded, [(uid, "TENTATIVE".into())], "the answer given");
+    assert!(sync.refused_answers.is_empty(), "{:?}", sync.refused_answers);
+    let d = server.data.lock().unwrap();
+    let given: Vec<(&str, &Value)> = d.answered.iter().map(|(a, _, b)| (a.as_str(), b)).collect();
+    assert_eq!(given, [("tentativelyAccept", &json!({"sendResponse": true}))], "without the time");
+}

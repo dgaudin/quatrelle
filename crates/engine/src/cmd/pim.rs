@@ -335,6 +335,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"to": string (addresses, as a recipient box has them), "uid"?: string (a meeting in the calendar; else the open invitation's), "account"?: string (whose copy, when two of the user's accounts have one; else the one whose calendar or open invitation holds it), "occurrence"?: unix seconds (that occurrence of a series alone, as calendar.events names it)}"#)
         .asks(),
+        // A new time proposed to the organizer of a meeting the user is invited to, with a tentative
+        // answer or a decline (issue #238). Every refusal comes before anything is answered or sent.
+        CommandSpec::new("invite.propose", "Propose new time", "Reading pane › Invitation", |s, v| {
+            // Unix seconds, or a date written out (the range is the session's to check).
+            let time = |k: &str| match p::str(v, k) {
+                Some(x) => parse_local(x, &s.clock).map(|(t, _)| Some(t)).ok_or_else(|| CmdError::Params(format!("`{k}` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)"))),
+                None => Ok(p::i64(v, k)),
+            };
+            let (start, end) = (time("start")?.ok_or_else(|| CmdError::Params("`start` is required".into()))?, time("end")?);
+            s.propose_time(start, end, p::str(v, "uid"), p::str(v, "answer"))
+        })
+        .params(r#"{"start": unix seconds|string, "end"?: unix seconds|string (else as long as the meeting), "uid"?: string (a meeting in the calendar; else the open invitation's), "answer"?: "tentative"|"declined" (default tentative)}"#)
+        .asks(),
         CommandSpec::new("contact.list", "People", "People", |s, v| {
             let q = p::str(v, "query").unwrap_or_default();
             Ok(json!(s.people(q).iter().map(|x| json!({"uid": x.card.uid, "name": x.card.display(), "emails": x.card.emails, "phones": x.card.phones, "org": x.card.org, "title": x.card.title, "account": x.account})).collect::<Vec<_>>()))

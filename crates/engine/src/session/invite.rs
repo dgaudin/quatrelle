@@ -11,7 +11,7 @@
 //! names occurrences (`RECURRENCE-ID`) without the series changes those occurrences only.
 
 use quatrelle_model::ical::{self, Attendee, CalEvent, ICalendar};
-use quatrelle_model::pim::{LOCAL, Pim, StoredEvent, Tombstone, same_meeting};
+use quatrelle_model::pim::{LOCAL, Pim, Proposed, StoredEvent, Tombstone, same_meeting};
 
 use super::*;
 
@@ -19,6 +19,7 @@ mod answers;
 mod applying;
 mod arrival;
 mod card;
+mod counter;
 mod exchange;
 mod finding;
 mod forward;
@@ -29,6 +30,7 @@ mod tidy;
 mod words;
 
 pub use card::{Invite, InviteProblem};
+pub use counter::proposals_allowed;
 pub use forward::MAX_FORWARD;
 pub(crate) use forward::forward_list;
 pub use forward::forwarding_allowed;
@@ -263,7 +265,7 @@ impl Session {
         let cal = self.message_calendar(&key);
         let uid = cal.as_ref().and_then(|c| c.events.first()).map(|e| e.uid.clone()).unwrap_or_default();
         let answered: Vec<CalEvent> = cal.map(|c| c.events.into_iter().filter(|e| e.uid == uid).collect()).unwrap_or_default();
-        let mut out = self.answer_invite(&key, answer)?;
+        let mut out = self.answer_invite(&key, answer, None)?;
         // Answered: its window closes (it stayed open, and nothing said the answer had gone),
         // and, as Outlook does by default, the invitation and the meeting's earlier ones in the
         // Inbox go to Deleted Items. One answered again from Deleted Items stays there. Some
@@ -277,8 +279,9 @@ impl Session {
         Ok(out)
     }
 
-    /// [`Session::respond_to_invite`]'s answer, to the invitation in message `key`.
-    fn answer_invite(&mut self, key: &MessageKey, answer: &str) -> CmdResult {
+    /// [`Session::respond_to_invite`]'s answer, to the invitation in message `key`; with a new time
+    /// `proposed`, the organizer is sent that instead of the answer ([`Session::propose_time`]).
+    fn answer_invite(&mut self, key: &MessageKey, answer: &str, proposed: Option<Proposed>) -> CmdResult {
         let stat = partstat(answer).ok_or_else(|| CmdError::Params(format!("`{answer}`: answer accepted, tentative or declined")))?;
         let (cal, sender) = self.message_invitation(key).ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
         if cal.method.as_deref() != Some("REQUEST") {
@@ -305,9 +308,9 @@ impl Session {
         if self.server_answers(&account) {
             // Some occurrences only: answered on their own items, not the whole series.
             if events.iter().all(|e| e.recurrence_id.is_some()) && !events.is_empty() {
-                return self.answer_occurrences_by_server(&account, &uid, &events, stat);
+                return self.answer_occurrences_by_server(&account, &uid, &events, stat, proposed);
             }
-            return self.answer_by_server(&account, &uid, events.into_iter().find(|e| e.recurrence_id.is_none()), stat);
+            return self.answer_by_server(&account, &uid, events.into_iter().find(|e| e.recurrence_id.is_none()), stat, proposed);
         }
         let whole = events.iter().any(|e| e.recurrence_id.is_none());
         let p = self.pim_mut(&account);
@@ -330,11 +333,7 @@ impl Session {
                         etag: old.map(|o| o.etag.clone()).unwrap_or_default(),
                         event: e.clone(),
                         dirty: calendar != LOCAL,
-                        notify: false,
-                        respond: None,
-                        changed_too: false,
-                        teams_meeting_taken_off: false,
-                        talk_link_taken_off: false,
+                        ..Default::default()
                     });
                     remote |= calendar != LOCAL;
                 }
@@ -349,7 +348,7 @@ impl Session {
             }
         }
         self.after_pim_change(&account, remote);
-        if let Some(first) = events.first().cloned() {
+        if let Some(first) = events.first().cloned().filter(|_| proposed.is_none()) {
             self.answer_organizer(&account, &existing, &first, stat)?;
         }
         Ok(serde_json::json!({"answer": stat, "uid": uid}))
@@ -373,8 +372,8 @@ impl Session {
     /// answered there (it waits on the server's copy once a sync brings it:
     /// [`Session::wait_on_servers_copy`]). Never a second copy of the meeting: answering one
     /// from the invitation made one, with the user as its organizer, beside the server's.
-    /// Nothing is mailed from here: the server tells the organizer.
-    fn answer_by_server(&mut self, account: &str, uid: &str, invitation: Option<CalEvent>, stat: &str) -> CmdResult {
+    /// Nothing is mailed from here: the server tells the organizer, of the new time `proposed` too.
+    fn answer_by_server(&mut self, account: &str, uid: &str, invitation: Option<CalEvent>, stat: &str, proposed: Option<Proposed>) -> CmdResult {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let p = self.pim_mut(account);
         let mut found = false;
@@ -384,6 +383,7 @@ impl Session {
             set_answer(&mut e.event, &mine, &me, stat);
             e.event.my_answer = stat.to_string();
             e.respond = Some(stat.to_string());
+            e.proposed = proposed;
             e.dirty = true;
             found = true;
         }
@@ -391,7 +391,7 @@ impl Session {
         p.events.retain(|e| !(e.href.is_empty() && same_meeting(&e.event.uid, uid)));
         if !found && let Some(event) = invitation {
             let calendar = p.default_calendar().map(|c| c.id.clone()).unwrap_or_else(|| LOCAL.into());
-            p.events.push(StoredEvent { calendar, event, dirty: true, respond: Some(stat.to_string()), ..Default::default() });
+            p.events.push(StoredEvent { calendar, event, dirty: true, respond: Some(stat.to_string()), proposed, ..Default::default() });
         }
         self.after_pim_change(account, true);
         Ok(serde_json::json!({"answer": stat, "uid": uid, "byServer": true}))
@@ -406,8 +406,11 @@ impl Session {
             .find_event(uid)
             .map(|(a, e)| (a.to_string(), e.event.organizer.as_ref().map(|o| without_mailto(&o.email).to_ascii_lowercase())))
             .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
-        let mut out =
-            if self.server_answers(&account) { self.answer_by_server(&account, uid, None, stat)? } else { self.answer_event(&account, uid, stat)? };
+        let mut out = if self.server_answers(&account) {
+            self.answer_by_server(&account, uid, None, stat, None)?
+        } else {
+            self.answer_event(&account, uid, stat, None)?
+        };
         // No organizer known (an Exchange colleague's meeting names them by an internal
         // address) counts as someone else's.
         let theirs = organizer.is_none_or(|o| !self.my_addresses().contains(&o));
@@ -423,8 +426,9 @@ impl Session {
         Ok(out)
     }
 
-    /// [`Session::respond_to_event`]'s answer, by mail: in the calendar, and to the organizer.
-    fn answer_event(&mut self, account: &str, uid: &str, stat: &str) -> CmdResult {
+    /// [`Session::respond_to_event`]'s answer, by mail: in the calendar, and to the organizer
+    /// unless a new time is `proposed` instead ([`Session::propose_time`]).
+    fn answer_event(&mut self, account: &str, uid: &str, stat: &str, proposed: Option<Proposed>) -> CmdResult {
         let me = self.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
         let mine = self.my_addresses();
         let mut master = None;
@@ -439,7 +443,7 @@ impl Session {
             }
         }
         self.after_pim_change(account, remote);
-        if let Some(m) = master {
+        if let Some(m) = master.filter(|_| proposed.is_none()) {
             self.answer_organizer(account, &[], &m, stat)?;
         }
         Ok(serde_json::json!({"answer": stat, "uid": uid}))
@@ -679,11 +683,7 @@ fn put_occurrence(p: &mut Pim, calendar: &str, e: CalEvent) -> bool {
         calendar,
         event: e,
         dirty: remote,
-        notify: false,
-        respond: None,
-        changed_too: false,
-        teams_meeting_taken_off: false,
-        talk_link_taken_off: false,
+        ..Default::default()
     });
     remote
 }

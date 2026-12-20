@@ -164,3 +164,57 @@ fn the_status_the_organizer_meant_is_read() {
         assert_eq!(answered.show_as, meant.unwrap_or(ShowAs::Busy), "accepted: {value}");
     }
 }
+
+/// Answered with a new time proposed (Propose New Time, on Exchange as Outlook does it there): the
+/// server keeps the answer without sending it to the organizer (`SaveOnly`); answered without
+/// one, it's sent as ever. The proposal goes as a message the server sends (iMIP,
+/// `method=COUNTER`), made by the engine (its half: `tests/invites/proposing.rs`).
+#[test]
+fn on_ews_the_answer_stays_quiet_and_the_proposal_is_mailed() {
+    use quatrelle_model::EmailAddress;
+    use quatrelle_model::ical::Attendee;
+    use quatrelle_model::pim::Proposed;
+    for proposed in [None, Some(Proposed { start: 1_792_407_200, end: 1_792_410_800 })] {
+        let (server, c) = serving(None);
+        let (mut pim, uid) = accepted_on_its_item(&c);
+        for e in pim.events.iter_mut().filter(|e| e.respond.is_some()) {
+            e.respond = Some("TENTATIVE".into());
+            e.proposed = proposed;
+        }
+        let out = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+        assert!(out.errors.is_empty() && out.refused_answers.is_empty(), "{:?} {:?}", out.errors, out.refused_answers);
+        assert_eq!(out.responded, [(uid, "TENTATIVE".to_string())]);
+        let d = server.data.lock().unwrap();
+        let sent = proposed.is_none();
+        assert_eq!(d.answers, [("E1".to_string(), "TentativelyAcceptItem".to_string(), sent)], "the organizer told only without a new time");
+    }
+    let (server, c) = serving(None);
+    let counter = CalEvent {
+        uid: "mtg-1".into(),
+        summary: "Review".into(),
+        start: 1_792_407_200,
+        end: 1_792_410_800,
+        organizer: Some(Attendee { email: "ana@sfr.example".into(), name: "Ana".into(), ..Default::default() }),
+        attendees: vec![Attendee { email: "riley@contoso.example".into(), partstat: "TENTATIVE".into(), ..Default::default() }],
+        ..Default::default()
+    };
+    let draft = quatrelle_mime::Draft {
+        to: vec![EmailAddress::new("Ana", "ana@sfr.example")],
+        subject: "New time proposed: Review".into(),
+        body: "Riley proposes a new time for Review.".into(),
+        calendar: Some(quatrelle_mime::OutCalendar {
+            method: "COUNTER".into(),
+            data: quatrelle_model::ical::write(&[counter], Some("COUNTER"), 1_792_000_000),
+        }),
+        ..Default::default()
+    };
+    let raw = quatrelle_mime::build(&draft, &EmailAddress::new("Riley", "riley@contoso.example"), 1_792_000_000, "<counter-1@x>").unwrap();
+    crate::ews::send(&c, &raw, &["ana@sfr.example".into()]).unwrap();
+    let d = server.data.lock().unwrap();
+    let sent = d.sent.last().expect("submitted").clone();
+    assert!(String::from_utf8_lossy(&sent).contains("method=\"COUNTER\""), "an iTIP proposal");
+    let parsed = quatrelle_mime::parse(&sent).expect("a message");
+    let part = parsed.attachments.iter().find(|a| a.mime.to_ascii_lowercase().starts_with("text/calendar")).expect("its calendar");
+    let ics = quatrelle_mime::attachment_text(&sent, part.index).unwrap_or_default();
+    assert!(ics.contains("METHOD:COUNTER") && ics.contains("UID:mtg-1") && ics.contains("PARTSTAT=TENTATIVE"), "{ics}");
+}

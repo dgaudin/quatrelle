@@ -783,11 +783,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
                 etag: s(&v, "changeKey"),
                 event: e.event.clone(),
                 dirty: false,
-                notify: false,
-                respond: None,
-                changed_too: false,
-                teams_meeting_taken_off: false,
-                talk_link_taken_off: false,
+                ..Default::default()
             }),
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
         }

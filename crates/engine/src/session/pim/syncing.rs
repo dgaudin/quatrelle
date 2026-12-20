@@ -412,7 +412,7 @@ fn events_digest(events: &[StoredEvent]) -> u64 {
     for e in events {
         let mut h = std::hash::DefaultHasher::new();
         (&e.calendar, &e.href, &e.etag, &e.event.uid, e.event.recurrence_id, e.event.sequence).hash(&mut h);
-        (e.dirty, e.notify, &e.respond, e.changed_too, e.teams_meeting_taken_off, e.talk_link_taken_off).hash(&mut h);
+        (e.dirty, e.notify, &e.respond, e.proposed, e.changed_too, e.teams_meeting_taken_off, e.talk_link_taken_off).hash(&mut h);
         sum = sum.wrapping_add(h.finish());
     }
     sum

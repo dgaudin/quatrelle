@@ -13,21 +13,21 @@ use quatrelle_model::ical::{self, ICalendar};
 use super::arrival::{OWN, RILEY, imap_session};
 use super::*;
 
-const UID: &str = "mix@soundlab.example";
+pub(super) const UID: &str = "mix@soundlab.example";
 const SAM: &str = "Sam Okafor <sam@studio.example>";
 
 /// A message sent: its account, sender and recipients, its subject and text, and its calendar.
-struct Mailed {
-    account: String,
-    from: String,
-    recipients: Vec<String>,
-    subject: String,
-    text: String,
-    ics: String,
-    calendar: ICalendar,
+pub(super) struct Mailed {
+    pub(super) account: String,
+    pub(super) from: String,
+    pub(super) recipients: Vec<String>,
+    pub(super) subject: String,
+    pub(super) text: String,
+    pub(super) ics: String,
+    pub(super) calendar: ICalendar,
 }
 
-fn mailed(jobs: &[Job]) -> Vec<Mailed> {
+pub(super) fn mailed(jobs: &[Job]) -> Vec<Mailed> {
     jobs.iter()
         .filter_map(|j| match j {
             Job::Send { account, raw, from, recipients, .. } => {
@@ -50,12 +50,12 @@ fn mailed(jobs: &[Job]) -> Vec<Mailed> {
 }
 
 /// Nothing went: no message, no request to a server.
-fn nothing_went(jobs: &[Job]) -> bool {
+pub(super) fn nothing_went(jobs: &[Job]) -> bool {
     !jobs.iter().any(|j| matches!(j, Job::Send { .. } | Job::ForwardEvent { .. } | Job::SyncDav { .. }))
 }
 
 /// Ana's meeting, `who` among its guests (accepted).
-fn mix_review(who: &str) -> CalEvent {
+pub(super) fn mix_review(who: &str) -> CalEvent {
     CalEvent {
         uid: UID.into(),
         summary: "Mix review".into(),
@@ -70,12 +70,12 @@ fn mix_review(who: &str) -> CalEvent {
 }
 
 /// `event` in the account's calendar on its server.
-fn keep(s: &mut Session, id: &str, href: &str, event: CalEvent) {
+pub(super) fn keep(s: &mut Session, id: &str, href: &str, event: CalEvent) {
     s.pim_mut(id).events.push(StoredEvent { calendar: OWN.into(), href: href.into(), etag: "\"1\"".into(), event, ..Default::default() });
 }
 
 /// An IMAP account holding Ana's meeting, the user invited.
-fn with_meeting(name: &str) -> (Session, String) {
+pub(super) fn with_meeting(name: &str) -> (Session, String) {
     let (mut s, id) = imap_session(name, false);
     keep(&mut s, &id, &format!("{OWN}mix.ics"), mix_review(RILEY));
     (s, id)
@@ -303,7 +303,7 @@ fn own_meeting_is_not_forwarded_by_the_command() {
 
 /// The sample account on Exchange (EWS) or Microsoft 365 (Graph): its main calendar read, with
 /// `event` in it as the server keeps it (`href`; EWS's single appointment as `UID#start`).
-fn on_exchange(name: &str, graph: bool, href: &str, event: CalEvent) -> Session {
+pub(super) fn on_exchange(name: &str, graph: bool, href: &str, event: CalEvent) -> Session {
     let mut s = sample_session(name);
     if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == "sample") {
         if graph {

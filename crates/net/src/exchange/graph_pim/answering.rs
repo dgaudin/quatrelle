@@ -6,9 +6,10 @@
 //! series', or one occurrence's instance). The server then mails the organizer and keeps the
 //! answer on its copy, where Outlook on the web, phones and the organizer's tracking see it, and
 //! takes a declined one out of the calendar. Mailed by Quatrelle alone, that copy stayed
-//! unanswered, and a later read could take the answer here back.
+//! unanswered, and a later read could take the answer here back. A new time proposed with the
+//! answer goes with it there too (`proposedNewTime`).
 
-use quatrelle_model::pim::same_meeting;
+use quatrelle_model::pim::{Proposed, same_meeting};
 
 use super::*;
 
@@ -20,7 +21,7 @@ pub(super) fn give(c: &Client, pim: &Pim, out: &mut DavSync, e: &StoredEvent) {
     let Some(answer) = e.respond.as_deref() else { return };
     let r = match e.event.recurrence_id {
         None if e.href.is_empty() => return,
-        None => respond(c, &e.calendar, &e.href, answer),
+        None => answer_with(c, out, e, &e.calendar, &e.href, answer),
         Some(at) => {
             let series = pim.events.iter().find(|m| m.event.uid == e.event.uid && m.event.recurrence_id.is_none() && !m.href.is_empty());
             let id = if !e.href.is_empty() && series.is_none_or(|m| m.href != e.href) {
@@ -32,7 +33,7 @@ pub(super) fn give(c: &Client, pim: &Pim, out: &mut DavSync, e: &StoredEvent) {
             };
             let calendar = series.map_or(e.calendar.as_str(), |m| m.calendar.as_str());
             match id {
-                Ok(Some(id)) => respond(c, calendar, &id, answer),
+                Ok(Some(id)) => answer_with(c, out, e, calendar, &id, answer),
                 Ok(None) => Err(NetError::No("the series has no such occurrence on the server".into())),
                 Err(x) => Err(x),
             }
@@ -56,9 +57,25 @@ pub(super) fn pending(c: &Client, pim: &Pim, out: &mut DavSync) {
             })
             .map(|x| (x.calendar.clone(), x.href.clone()));
         if let Some((calendar, href)) = found {
-            let r = respond(c, &calendar, &href, answer);
+            let r = answer_with(c, out, e, &calendar, &href, answer);
             note(out, e, answer, r);
         }
+    }
+}
+
+/// Give `e`'s answer on the meeting `id` in `calendar`, with the new time proposed when there's
+/// one ([`StoredEvent::proposed`]). An organizer who takes no proposals there (Graph refuses the
+/// time, HTTP 400): the answer goes without it, and the user is told, once (`out.errors`, which
+/// the engine says once a session).
+fn answer_with(c: &Client, out: &mut DavSync, e: &StoredEvent, calendar: &str, id: &str, answer: &str) -> Result<()> {
+    let Some(proposed) = e.proposed else { return respond(c, calendar, id, answer, None) };
+    match respond(c, calendar, id, answer, Some(proposed)) {
+        Err(NetError::No(why)) if why.starts_with("HTTP 400") => {
+            log::info!("{}: the new time proposed was refused ({why}); the answer goes without it", e.event.summary);
+            out.errors.push(format!("{}: the organizer takes no new time; your answer went without it", e.event.summary));
+            respond(c, calendar, id, answer, None)
+        }
+        r => r,
     }
 }
 
@@ -89,7 +106,8 @@ fn note(out: &mut DavSync, e: &StoredEvent, answer: &str, r: Result<()>) {
 /// another (its `responseStatus`): the server tells the organizer, unless they asked for no
 /// answers (`responseRequested`), as Outlook does, and takes a declined meeting out of the
 /// calendar. The user's own meeting, or one in a calendar that isn't theirs, can't be answered.
-fn respond(c: &Client, calendar: &str, id: &str, answer: &str) -> Result<()> {
+/// With a new time `proposed` (a tentative answer or a decline), the answer always goes, sent.
+fn respond(c: &Client, calendar: &str, id: &str, answer: &str, proposed: Option<Proposed>) -> Result<()> {
     let (action, said) = match answer {
         "ACCEPTED" => ("accept", "accepted"),
         "TENTATIVE" => ("tentativelyAccept", "tentativelyAccepted"),
@@ -105,11 +123,17 @@ fn respond(c: &Client, calendar: &str, id: &str, answer: &str) -> Result<()> {
     if theirs.get("isOrganizer").and_then(Value::as_bool) == Some(true) || now == "organizer" {
         return Err(NetError::No("it is your own meeting: there is nothing to answer".into()));
     }
-    if now == said {
+    // Graph takes a new time with a tentative answer or a decline, sent.
+    let proposed = proposed.filter(|_| action != "accept");
+    if now == said && proposed.is_none() {
         return Ok(());
     }
     let send = theirs.get("responseRequested").and_then(Value::as_bool) != Some(false);
-    let body = serde_json::to_vec(&json!({ "sendResponse": send })).map_err(|x| NetError::Protocol(x.to_string()))?;
+    let body = match proposed {
+        Some(p) => json!({"sendResponse": true, "proposedNewTime": {"start": date_time(p.start), "end": date_time(p.end)}}),
+        None => json!({ "sendResponse": send }),
+    };
+    let body = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
     c.post_item(&format!("{path}/{action}"), body).map(drop)
 }
 

@@ -31,6 +31,7 @@ impl Session {
                 set_answer(&mut e.event, &mine, &me, stat);
                 e.event.my_answer = stat.clone();
                 e.respond = None;
+                e.proposed = None;
                 e.dirty = e.changed_too;
                 changed_too |= e.changed_too;
                 e.changed_too = false;
@@ -102,6 +103,7 @@ impl Session {
             // What was changed besides still goes, as any change does.
             for e in p.events.iter_mut().filter(|e| same_meeting(&e.event.uid, uid)) {
                 e.respond = None;
+                e.proposed = None;
                 e.dirty = e.changed_too;
                 e.changed_too = false;
             }

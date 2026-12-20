@@ -152,6 +152,11 @@ pub struct StoredEvent {
     /// Cleared once given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub respond: Option<String>,
+    /// The new time the user proposes with the answer waiting in [`StoredEvent::respond`]: the
+    /// server keeps its answer quiet then (Exchange), or takes the proposal with it (Graph).
+    /// Cleared with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposed: Option<Proposed>,
     /// Changed here besides the answer waiting in [`StoredEvent::respond`] (its Show As, Private,
     /// a category, its reminder…): the server gives the answer alone, so the change goes after
     /// it, as any change does. Cleared once the answer is given.
@@ -169,6 +174,13 @@ pub struct StoredEvent {
     /// server.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub talk_link_taken_off: bool,
+}
+
+/// A new time proposed for a meeting (iTIP's COUNTER), Unix seconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Proposed {
+    pub start: i64,
+    pub end: i64,
 }
 
 impl StoredEvent {

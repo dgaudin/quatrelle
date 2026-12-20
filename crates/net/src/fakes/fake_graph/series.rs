@@ -104,6 +104,12 @@ impl Data {
             let e = json!({"error": {"code": "ErrorInvalidRequest", "message": format!("{action} of the user's own meeting {id}")}});
             return (400, e.to_string().into_bytes(), "application/json");
         }
+        // A new time proposed: only with a tentative answer or a decline, sent, where the
+        // organizer takes proposals.
+        if input.get("proposedNewTime").is_some() && (e["allowNewTimeProposals"] == false || action == "accept" || input["sendResponse"] != true) {
+            let e = json!({"error": {"code": "ErrorInvalidRequest", "message": "New times can't be proposed for this meeting."}});
+            return (400, e.to_string().into_bytes(), "application/json");
+        }
         e["responseStatus"] = json!({"response": response});
         self.answered.push((action.to_string(), id.to_string(), input.clone()));
         if action == "decline" && !self.delete_instance(id) {

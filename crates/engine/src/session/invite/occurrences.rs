@@ -12,8 +12,15 @@ impl Session {
     /// Answer an invitation that names occurrences only (no series), through the server: each
     /// occurrence waits, shown with the answer, to be answered on its item (asked for by its place
     /// in the series) at the next sync, the series' answer left as it is. Nothing is mailed from
-    /// here: the server tells the organizer.
-    pub(crate) fn answer_occurrences_by_server(&mut self, account: &str, uid: &str, events: &[CalEvent], stat: &str) -> CmdResult {
+    /// here: the server tells the organizer, of the new time `proposed` too.
+    pub(crate) fn answer_occurrences_by_server(
+        &mut self,
+        account: &str,
+        uid: &str,
+        events: &[CalEvent],
+        stat: &str,
+        proposed: Option<Proposed>,
+    ) -> CmdResult {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let p = self.pim_mut(account);
         let master =
@@ -43,6 +50,7 @@ impl Session {
                 set_answer(&mut e.event, &mine, &me, stat);
                 e.event.my_answer = stat.to_string();
                 e.respond = Some(stat.to_string());
+                e.proposed = proposed;
                 e.dirty = true;
             } else {
                 let mut shown = event.clone();
@@ -53,6 +61,7 @@ impl Session {
                     event: shown,
                     dirty: true,
                     respond: Some(stat.to_string()),
+                    proposed,
                     ..Default::default()
                 });
             }
@@ -77,6 +86,7 @@ impl Session {
                 set_answer(&mut e.event, &mine, &me, stat);
                 e.event.my_answer = stat.clone();
                 e.respond = None;
+                e.proposed = None;
                 e.dirty = e.changed_too;
                 changed_too |= e.changed_too;
                 e.changed_too = false;

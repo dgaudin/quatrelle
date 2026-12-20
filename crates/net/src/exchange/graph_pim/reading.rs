@@ -36,6 +36,7 @@ pub(super) fn read_all(c: &Client, pim: &Pim, mut calendars: Vec<CalendarInfo>, 
                     changed_too: false,
                     teams_meeting_taken_off: false,
                     talk_link_taken_off: false,
+                    proposed: None,
                 });
             }
         }
@@ -68,6 +69,7 @@ pub(super) fn read_all(c: &Client, pim: &Pim, mut calendars: Vec<CalendarInfo>, 
                             changed_too: false,
                             teams_meeting_taken_off: false,
                             talk_link_taken_off: false,
+                            proposed: None,
                         });
                     }
                 }
