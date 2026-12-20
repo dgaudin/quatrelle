@@ -3982,3 +3982,7 @@ tick	Read	נקרא
 	Note on local settings read	ההערה על ההגדרות המקומיות נקראה
 	Everyone	כולם
 	Show week numbers	הצג מספרי שבועות
+	First day of week	היום הראשון בשבוע
+	The calendar's weeks start on it	שבועות לוח השנה מתחילים ביום זה
+	As the interface language	לפי שפת הממשק
+	{day} (as the interface language)	{day} (לפי שפת הממשק)

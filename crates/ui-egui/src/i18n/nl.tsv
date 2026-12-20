@@ -3983,3 +3983,7 @@ tick	Read	Gelezen
 	Note on local settings read	Opmerking over lokale instellingen gelezen
 	Everyone	Iedereen
 	Show week numbers	Weeknummers tonen
+	First day of week	Eerste dag van de week
+	The calendar's weeks start on it	De weken van de agenda beginnen op deze dag
+	As the interface language	Volgens de taal van de interface
+	{day} (as the interface language)	{day} (volgens de taal van de interface)

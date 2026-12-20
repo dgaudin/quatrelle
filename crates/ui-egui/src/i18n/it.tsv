@@ -3984,3 +3984,7 @@ tick	Read	Letto
 	Note on local settings read	Nota sulle impostazioni locali letta
 	Everyone	Tutti
 	Show week numbers	Mostra i numeri delle settimane
+	First day of week	Primo giorno della settimana
+	The calendar's weeks start on it	Le settimane del calendario iniziano in quel giorno
+	As the interface language	Come la lingua dell’interfaccia
+	{day} (as the interface language)	{day} (come la lingua dell’interfaccia)

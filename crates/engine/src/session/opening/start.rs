@@ -11,6 +11,7 @@ impl Session {
     pub fn open(store: Option<Store>, clock: Clock) -> Session {
         let mut s = Session::unopened(store, clock);
         s.start();
+        s.follow_first_day();
         s
     }
 
@@ -22,6 +23,7 @@ impl Session {
         let mut s = Session::unopened(store, clock);
         s.load_documents();
         s.load_pim();
+        s.follow_first_day();
         s
     }
 
@@ -168,6 +170,7 @@ impl Session {
             rules_not_running: BTreeSet::new(),
             snoozes: Vec::new(),
             mail_words: invite::MailWords::default(),
+            language_first_day: 0,
             focus_other: false,
             pictures: HashMap::new(),
             pictures_for: BTreeSet::new(),

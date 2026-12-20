@@ -399,6 +399,10 @@ impl MailApp {
             self.session.mail_words = i18n::mail_words();
             self.session.name_default_categories();
         }
+        // The calendar's weeks from the language's first day, unless one is chosen; the date boxes
+        // and the repeat dialog know it through the window.
+        self.session.set_language_first_day(lang.first_day());
+        crate::pim_dialogs::pickers::set_first_day(ctx, u32::from(self.session.first_day()));
         self.sync_quote_words();
         let first = if lang.cjk() { lang.code() } else { "zh-hans" };
         // Shown text with Chinese characters no font has (the browser has only the fonts it

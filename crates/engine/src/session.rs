@@ -489,6 +489,9 @@ pub struct Session {
     pub snoozes: Vec<quatrelle_model::organize::Snooze>,
     /// What the meeting mail Quatrelle writes says, in the window's language (issue #235).
     pub mail_words: invite::MailWords,
+    /// The day the interface's language starts its weeks on (0 Monday … 6 Sunday), as the window
+    /// says it each frame: the first day of the week when none is chosen.
+    pub language_first_day: u8,
     /// The Other tab of a Focused/Other Inbox is showing.
     pub focus_other: bool,
     /// Pictures from the web, by address: downloaded only after the user asked.
@@ -732,7 +735,7 @@ impl Session {
     }
 
     pub fn set_clock(&mut self, now: i64, offset: i32) {
-        self.clock = Clock::new(now, offset).in_zone(self.clock.zone);
+        self.clock = Clock::new(now, offset).in_zone(self.clock.zone).weeks_from(u32::from(self.first_day()));
     }
 
     /// The local time zone, by the name the system gives (`Europe/Berlin`): times then show

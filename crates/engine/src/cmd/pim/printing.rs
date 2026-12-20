@@ -434,9 +434,10 @@ impl Session {
             }
             _ => (from, to.clamp(from.saturating_add(1), from.saturating_add(MAX_DAYS))),
         };
-        // Each month's grid starts on the Monday before its first day.
-        let first_shown = if style == CalStyle::Month { from - (from + 3).rem_euclid(7) } else { from };
-        let last_shown = if style == CalStyle::Month { to + (7 - (to + 3).rem_euclid(7)) % 7 } else { to };
+        // Each month's grid starts on its week's first day (Monday unless another is chosen) on or
+        // before its first day, and ends with the week of its last.
+        let first_shown = if style == CalStyle::Month { self.clock.week_of(from) } else { from };
+        let last_shown = if style == CalStyle::Month { self.clock.week_of(to.saturating_sub(1)).saturating_add(7) } else { to };
         let items: Vec<AgendaItem> =
             self.agenda(self.local_midnight(first_shown), self.local_midnight(last_shown)).into_iter().take(MAX_EVENTS).collect();
         // What's on a day: what starts before it ends and ends after it starts (a moment on it too),
@@ -566,8 +567,8 @@ impl Session {
                 blocks.push(print::Block::PageBreak);
                 blocks.push(print::Block::Text(vec![vec![print::Run { size: Some(14.0), ..bold(self.print_month(y, m)) }]]));
             }
-            let monday = first - (first + 3).rem_euclid(7);
-            let sunday_after = after + (7 - (after + 3).rem_euclid(7)) % 7;
+            let monday = self.clock.week_of(first);
+            let sunday_after = self.clock.week_of(after.saturating_sub(1)).saturating_add(7);
             let line = Some(print::Line { width: 0.5, color: LINE });
             let names = (0..7).map(|k| {
                 let name = (self.mail_words.date)(&dates::day_label(monday + k)).split(' ').next().unwrap_or_default().to_string();

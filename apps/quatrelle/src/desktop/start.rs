@@ -71,7 +71,7 @@ pub(crate) fn run_start_commands(app: &mut MailApp, args: &[String]) {
                         f.repeat = r;
                     }
                     if p.get("recurrence").and_then(|v| v.as_bool()).unwrap_or(false) {
-                        f.open_recurrence();
+                        f.open_recurrence(usize::from(app.session.first_day()));
                     }
                     if p.get("attendees").and_then(|v| v.as_bool()).unwrap_or(false) {
                         f.inviting = true;

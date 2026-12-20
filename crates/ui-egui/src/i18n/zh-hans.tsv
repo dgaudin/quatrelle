@@ -3993,3 +3993,7 @@ tick	Read	已读
 	Note on local settings read	已读本地设置说明
 	Everyone	所有人
 	Show week numbers	显示周数
+	First day of week	每周的第一天
+	The calendar's weeks start on it	日历中的每周从这一天开始
+	As the interface language	跟随界面语言
+	{day} (as the interface language)	{day}（跟随界面语言）

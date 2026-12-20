@@ -57,6 +57,11 @@ pub struct Recurrence {
     /// Yearly: its month (1 to 12).
     pub month: u32,
     pub ends: Ends,
+    /// The day its weeks start on (`WKST`, 0 Monday … 6 Sunday): which days are in one week of an
+    /// every-other-week repeat on several days. Kept as a rule says it; none for a rule that
+    /// doesn't (Monday's, as RFC 5545 has it), and a new one takes the calendar's first day
+    /// ([`RecurrenceUi::open`]).
+    pub week_start: Option<usize>,
 }
 
 /// The weekday (0: Monday) of a day since 1970 (a Thursday).
@@ -111,7 +116,7 @@ impl Recurrence {
                     let (y, m, d) = (v.get(0..4)?.parse().ok()?, v.get(4..6)?.parse().ok()?, v.get(6..8)?.parse().ok()?);
                     r.ends = Ends::By(days_from_civil(y, m, d));
                 }
-                "WKST" => {}
+                "WKST" => r.week_start = Some(CODES.iter().position(|c| *c == v)?),
                 _ => return None,
             }
         }
@@ -203,6 +208,10 @@ impl Recurrence {
             }
             Freq::Daily => {}
         }
+        // Monday's, RFC 5545's when it isn't said, isn't.
+        if let Some(day) = self.week_start.filter(|d| *d != 0).and_then(|d| CODES.get(d)) {
+            out.push_str(&format!(";WKST={day}"));
+        }
         match self.ends {
             Ends::Never => {}
             Ends::After(n) => out.push_str(&format!(";COUNT={}", n.max(1))),
@@ -268,16 +277,27 @@ pub struct RecurrenceUi {
     pub month_day: String,
     pub count: String,
     pub until: String,
+    /// The weekday the calendar's weeks start on (0 Monday … 6 Sunday): the order of a week's
+    /// days, and where a new repeat's weeks start.
+    pub first_day: usize,
 }
 
 impl RecurrenceUi {
-    /// For an event's rule (its repeat as the form keeps it), starting on `day`.
-    pub fn open(repeat: &str, day: i64) -> RecurrenceUi {
-        let rule = match repeat {
-            "daily" | "weekly" | "monthly" | "yearly" => format!("FREQ={}", repeat.to_ascii_uppercase()),
-            r => r.to_string(),
+    /// For an event's rule (its repeat as the form keeps it), starting on `day`, the calendar's
+    /// weeks starting on the weekday `first_day`.
+    pub fn open(repeat: &str, day: i64, first_day: usize) -> RecurrenceUi {
+        let first_day = if first_day < 7 { first_day } else { 0 };
+        let (rule, new) = match repeat {
+            "daily" | "weekly" | "monthly" | "yearly" => (format!("FREQ={}", repeat.to_ascii_uppercase()), true),
+            r => (r.to_string(), false),
         };
-        let r = Recurrence::from_rule(&rule, day).unwrap_or_else(|| Recurrence::starting(day));
+        let read = Recurrence::from_rule(&rule, day);
+        let new = new || read.is_none();
+        let mut r = read.unwrap_or_else(|| Recurrence::starting(day));
+        // A new repeat says where its weeks start; one that was set keeps what it says (none: Monday).
+        if new {
+            r.week_start = Some(first_day);
+        }
         let until = match r.ends {
             Ends::By(d) => d,
             _ => day + 90,
@@ -292,6 +312,7 @@ impl RecurrenceUi {
             },
             until: format!("{y:04}-{m:02}-{d:02}"),
             r,
+            first_day,
         }
     }
 
@@ -402,8 +423,10 @@ fn pattern(ui: &mut Ui, st: &mut RecurrenceUi) {
         Freq::Weekly => {
             every(ui, &mut st.interval, "week(s) on:");
             ui.horizontal_wrapped(|ui| {
-                for (i, name) in WEEKDAYS.iter().enumerate() {
-                    if let Some(on) = st.r.days.get_mut(i) {
+                // From the week's first day.
+                for i in quatrelle_engine::model::dates::week_days(u32::try_from(st.first_day).unwrap_or(0)) {
+                    let i = i as usize;
+                    if let (Some(on), Some(name)) = (st.r.days.get_mut(i), WEEKDAYS.get(i)) {
                         ui.checkbox(on, tl!(name));
                     }
                 }
@@ -502,7 +525,7 @@ mod tests {
     /// The dialog's fields read into a rule; nonsense keeps OK greyed out.
     #[test]
     fn the_dialog_reads_what_was_typed() {
-        let mut st = RecurrenceUi::open("weekly", tuesday());
+        let mut st = RecurrenceUi::open("weekly", tuesday(), 0);
         assert_eq!(st.read().map(|r| r.rule()).as_deref(), Some("FREQ=WEEKLY;BYDAY=TU"));
         st.interval = "2".into();
         st.r.days = [true, false, true, false, false, false, false];
@@ -514,7 +537,7 @@ mod tests {
         st.interval = "1".into();
         st.r.days = [false; 7];
         assert!(st.read().is_none(), "a week with no day");
-        let st = RecurrenceUi::open("FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20270331", tuesday());
+        let st = RecurrenceUi::open("FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20270331", tuesday(), 0);
         assert!(st.r.relative && st.r.nth == -1 && st.r.weekday == 4 && st.until == "2027-03-31");
         assert!(!st.r.describe().is_empty());
     }
@@ -539,5 +562,61 @@ mod tests {
         assert_eq!(civil_from_days(weekdays.first_from(days_from_civil(2026, 10, 31))), (2026, 11, 2), "Saturday to Monday");
         // Day 31 every month: November has none, so December.
         assert_eq!(civil_from_days(rule("FREQ=MONTHLY;BYMONTHDAY=31").first_from(days_from_civil(2026, 11, 1))), (2026, 12, 31));
+    }
+    /// A new repeat says where its weeks start when that isn't Monday, so every other week on
+    /// Sunday and Monday keeps both in one week, as the form shows them; a rule's own is kept.
+    #[test]
+    fn a_new_series_says_where_its_weeks_start() {
+        let sunday = days_from_civil(2026, 11, 1);
+        let mut st = RecurrenceUi::open("weekly", sunday, 6);
+        st.interval = "2".into();
+        st.r.days = [true, false, false, false, false, false, true];
+        let rule = st.read().map(|r| r.rule()).unwrap_or_default();
+        assert_eq!(rule, "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,SU;WKST=SU");
+        let back = Recurrence::from_rule(&rule, sunday).unwrap();
+        assert_eq!((back.week_start, back.rule().as_str()), (Some(6), rule.as_str()), "read back without loss");
+        // From Monday: nothing to say, as RFC 5545 has it.
+        let mut st = RecurrenceUi::open("weekly", sunday, 0);
+        st.r.days = [true, false, false, false, false, false, true];
+        assert_eq!(st.read().map(|r| r.rule()).as_deref(), Some("FREQ=WEEKLY;BYDAY=MO,SU"));
+        // A rule from elsewhere keeps what it says: no WKST stays Monday's, whatever the calendar's first day.
+        let st = RecurrenceUi::open("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU", tuesday(), 6);
+        assert_eq!(st.read().map(|r| r.rule()).as_deref(), Some("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"));
+        let st = RecurrenceUi::open("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;WKST=SA", tuesday(), 6);
+        assert_eq!(st.read().map(|r| r.rule()).as_deref(), Some("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;WKST=SA"));
+        // A first day no week has: Monday. A WKST that isn't a day is a rule this can't show.
+        assert_eq!(RecurrenceUi::open("weekly", sunday, 99).first_day, 0);
+        assert!(Recurrence::from_rule("FREQ=WEEKLY;WKST=XX", sunday).is_none());
+    }
+
+    /// The days of a weekly repeat are listed from the calendar's first day.
+    #[test]
+    fn recurrence_form_orders_the_weekdays_from_the_first_day() {
+        let t = crate::theme::Tokens::light();
+        let ctx = egui::Context::default();
+        let x_of = |first: usize, name: &str| -> f32 {
+            let mut st = RecurrenceUi::open("weekly", tuesday(), first);
+            let mut found = None;
+            for _ in 0..6 {
+                let input =
+                    egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 700.0))), ..Default::default() };
+                let mut out = ctx.run_ui(input, |ui| {
+                    dialog(ui.ctx(), &mut st, &t, 1, tuesday());
+                });
+                out.textures_delta.clear();
+                fn find(s: &egui::Shape, name: &str, out: &mut Option<f32>) {
+                    match s {
+                        egui::Shape::Vec(v) => v.iter().for_each(|s| find(s, name, out)),
+                        egui::Shape::Text(t) if t.galley.text() == name => *out = Some(t.pos.x),
+                        _ => {}
+                    }
+                }
+                out.shapes.iter().for_each(|s| find(&s.shape, name, &mut found));
+            }
+            found.unwrap_or_else(|| panic!("{name} isn't drawn"))
+        };
+        assert!(x_of(0, "Monday") < x_of(0, "Sunday"), "Monday first");
+        assert!(x_of(6, "Sunday") < x_of(6, "Monday"), "Sunday first");
+        assert!(x_of(5, "Saturday") < x_of(5, "Sunday") && x_of(5, "Sunday") < x_of(5, "Monday"), "Saturday first");
     }
 }

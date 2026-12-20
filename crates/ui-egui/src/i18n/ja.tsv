@@ -3982,3 +3982,7 @@ tick	Read	既読
 	Note on local settings read	ローカル設定のメモを読みました
 	Everyone	全員
 	Show week numbers	週番号を表示する
+	First day of week	週の開始曜日
+	The calendar's weeks start on it	カレンダーの週はこの曜日から始まります
+	As the interface language	表示言語に合わせる
+	{day} (as the interface language)	{day}（表示言語に合わせる）

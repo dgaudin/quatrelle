@@ -434,7 +434,7 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
             repeat_options(ui, f);
             ui.separator();
             if ui.button(tl!("Recurrence…")).clicked() {
-                f.open_recurrence();
+                f.open_recurrence(usize::from(s.first_day()));
                 ui.close();
             }
         });

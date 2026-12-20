@@ -178,9 +178,9 @@ pub enum TeamsPrompt {
 
 impl EventForm {
     /// Opens Outlook's Appointment Recurrence over its window, on how it repeats now.
-    pub fn open_recurrence(&mut self) {
+    pub fn open_recurrence(&mut self, first_day: usize) {
         let day = super::pickers::day_of(&self.date).unwrap_or(0);
-        self.recurrence = Some(super::recurrence::RecurrenceUi::open(&self.repeat, day));
+        self.recurrence = Some(super::recurrence::RecurrenceUi::open(&self.repeat, day, first_day));
     }
 
     /// A new event at `at` (an hour long), or at the next full hour.

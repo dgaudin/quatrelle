@@ -37,6 +37,7 @@ pub(super) fn calendar(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Ac
         o.setting(ui, false, tl!("Show week numbers"), None, &mut |ui| {
             o.switch(ui, s.prefs.calendar_look.week_numbers, tl!("Show week numbers"), "calendar.weekNumbers", acts);
         });
+        super::week_start::week_start(ui, s, &t, acts);
         super::work_days::work_days(ui, s, &t, acts);
         super::work_hours::work_hours(ui, s, &t, acts);
         super::webex_rooms::webex_rooms(ui, s, &t, acts);

@@ -3990,3 +3990,7 @@ tick	Read	تمت القراءة
 	Note on local settings read	تمت قراءة ملاحظة الإعدادات المحلية
 	Everyone	الجميع
 	Show week numbers	إظهار أرقام الأسابيع
+	First day of week	أول يوم في الأسبوع
+	The calendar's weeks start on it	تبدأ أسابيع التقويم به
+	As the interface language	حسب لغة الواجهة
+	{day} (as the interface language)	{day} (حسب لغة الواجهة)

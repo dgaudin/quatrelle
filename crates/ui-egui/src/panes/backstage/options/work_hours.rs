@@ -26,7 +26,8 @@ pub(super) fn work_hours(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Ac
     });
     if each {
         let worked = s.work_time();
-        for (d, day) in (0..7u32).zip(WEEKDAYS).filter(|(d, _)| worked.works_on(*d)) {
+        for d in quatrelle_engine::model::dates::week_days(s.clock.first_day).into_iter().filter(|d| worked.works_on(*d)) {
+            let day = WEEKDAYS.get(d as usize).copied().unwrap_or("");
             setting_row(ui, t, false, name(t, tl!(day)), None, |ui| {
                 hours_choice(ui, t, &format!("work-{d}"), s.day_hours(d), Some(d), acts);
             });

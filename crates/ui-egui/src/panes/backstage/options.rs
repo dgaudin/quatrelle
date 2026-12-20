@@ -19,6 +19,7 @@ mod scam;
 mod teams;
 mod webex;
 mod webex_rooms;
+mod week_start;
 mod work_days;
 mod work_hours;
 

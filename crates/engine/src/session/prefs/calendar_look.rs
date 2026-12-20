@@ -45,6 +45,11 @@ pub struct CalendarLook {
     /// The ISO 8601 number of each week beside it in the month grids (File › Options › Calendar).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub week_numbers: bool,
+    /// The weekday the calendar's weeks start on (0 Monday … 6 Sunday); none: the one the
+    /// interface's language has ([`Session::first_day`]). What isn't a weekday in the settings
+    /// file reads as none.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "checked_weekday")]
+    pub first_day: Option<u8>,
     /// The arrangement shown ([`crate::CalMode::code`]); empty, or not one: a week.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub mode: String,
@@ -67,6 +72,7 @@ impl Default for CalendarLook {
             day_hours: BTreeMap::new(),
             daily_tasks: false,
             week_numbers: false,
+            first_day: None,
             mode: String::new(),
             schedule_account: String::new(),
             schedule_group: String::new(),
@@ -91,6 +97,11 @@ impl CalendarLook {
     pub fn work_hours(&self) -> (u16, u16) {
         if work_hours_valid(self.work_start, self.work_end) { (self.work_start, self.work_end) } else { WORK_HOURS }
     }
+}
+
+/// A weekday, 0 (Monday) to 6 (Sunday): anything else a hand-edited file says is no choice.
+fn checked_weekday<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
+    Ok(serde_json::Value::deserialize(d).ok().and_then(|v| v.as_u64()).and_then(|n| u8::try_from(n).ok()).filter(|n| *n < 7))
 }
 
 /// Whether `start` to `end` (minutes from midnight) is a working day: it starts before it ends,
@@ -137,6 +148,20 @@ mod tests {
         assert_eq!(read.mode(), crate::CalMode::Schedule);
         let read: CalendarLook = serde_json::from_value(serde_json::json!({"mode": "sideways"})).unwrap_or_default();
         assert_eq!(read.mode(), crate::CalMode::Week);
+        // The first day of the week: a weekday, or none (the language's).
+        for odd in [
+            serde_json::json!(9),
+            serde_json::json!(7),
+            serde_json::json!(-1),
+            serde_json::json!("x"),
+            serde_json::json!(1.5),
+            serde_json::json!(null),
+        ] {
+            let read: CalendarLook = serde_json::from_value(serde_json::json!({"firstDay": odd})).unwrap_or_default();
+            assert_eq!(read.first_day, None, "{odd}");
+        }
+        let read: CalendarLook = serde_json::from_value(serde_json::json!({"firstDay": 6})).unwrap_or_default();
+        assert_eq!(read.first_day, Some(6));
     }
 
     #[test]

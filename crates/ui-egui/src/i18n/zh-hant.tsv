@@ -3996,3 +3996,7 @@ tick	Read	已讀
 	Note on local settings read	已讀本機設定說明
 	Everyone	所有人
 	Show week numbers	顯示週數
+	First day of week	每週的第一天
+	The calendar's weeks start on it	日曆中的每週從這一天開始
+	As the interface language	跟隨介面語言
+	{day} (as the interface language)	{day}（跟隨介面語言）

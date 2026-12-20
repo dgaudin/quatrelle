@@ -20,6 +20,20 @@ pub(crate) fn text_of(day: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// Where the weekday weeks start on is kept for the date boxes' months ([`set_first_day`]).
+const FIRST_DAY: &str = "date-pick-first-day";
+
+/// The weekday weeks start on (0 Monday … 6 Sunday), as the window last said.
+pub(crate) fn first_day(ctx: &egui::Context) -> u32 {
+    ctx.data(|d| d.get_temp(egui::Id::unique(FIRST_DAY))).unwrap_or(0)
+}
+
+/// The window says the weekday weeks start on each frame, as the forms holding the boxes don't
+/// all know it.
+pub(crate) fn set_first_day(ctx: &egui::Context, day: u32) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(FIRST_DAY), day));
+}
+
 /// A date: typed, or picked in a month (the one it's in, or `today`'s). `true` when it changed.
 pub(crate) fn date(ui: &mut Ui, t: &Tokens, id: &str, text: &mut String, today: i64) -> bool {
     let mut changed = false;
@@ -64,16 +78,17 @@ fn month(ui: &mut Ui, t: &Tokens, month_id: egui::Id, chosen: Option<i64>, today
     });
     ui.data_mut(|d| d.insert_temp(month_id, shown));
     let w = 28.0;
+    let first_day = first_day(ui.ctx());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        for d in crate::calendar::DAYS {
+        for d in crate::calendar::week_names_from(first_day) {
             let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
             let letter = crate::calendar::weekday_letter(d);
             ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, letter, theme::regular(11.0), t.faint);
         }
     });
     let first = days_from_civil(y, m, 1);
-    let start = first - (first + 3).rem_euclid(7);
+    let start = quatrelle_engine::model::dates::week_start(first, first_day);
     for week in 0..6 {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;

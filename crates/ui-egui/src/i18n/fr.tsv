@@ -3985,3 +3985,7 @@ tick	Read	Lu
 	Note on local settings read	Note sur les réglages locaux lue
 	Everyone	Tout le monde
 	Show week numbers	Afficher les numéros de semaine
+	First day of week	Premier jour de la semaine
+	The calendar's weeks start on it	Les semaines du calendrier commencent ce jour-là
+	As the interface language	Selon la langue de l’interface
+	{day} (as the interface language)	{day} (selon la langue de l’interface)

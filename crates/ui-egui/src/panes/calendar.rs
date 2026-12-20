@@ -48,6 +48,17 @@ pub(crate) const MONTHS: [&str; 12] =
     ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 pub(crate) const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/// The weekdays' short English names in the order the calendar's weeks go, from the weekday
+/// `first_day` (0 Monday … 6 Sunday).
+pub(crate) fn week_names_from(first_day: u32) -> impl Iterator<Item = &'static str> {
+    dates::week_days(first_day).into_iter().map(|w| DAYS.get(w as usize).copied().unwrap_or(""))
+}
+
+/// The weekdays' short English names in the order the calendar's weeks go.
+pub(crate) fn week_names(s: &Session) -> impl Iterator<Item = &'static str> {
+    week_names_from(s.clock.first_day)
+}
+
 /// A weekday's letter over a small month's days (`Mon`: a weekday's short name): the one the
 /// language gives it in the `letter` context where the first of its name isn't it (Arabic's
 /// names all start with the article, Chinese's with 周 or 週: every day had the same letter),
@@ -559,14 +570,14 @@ fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i
     let (chip_h, pitch) = month_chip(ui.ctx());
     // Dragged to another day, as long as it was, at the same time.
     let drag_area = drag::Area::Month { area: days, head, cw, rh, day0: d0 };
-    for (i, d) in DAYS.iter().enumerate() {
+    for (i, d) in week_names(s).enumerate() {
         ui.painter().text(pos2(days.min.x + cw * (i as f32 + 0.5), area.min.y + 10.0), Align2::CENTER_CENTER, tl!(d), theme::regular(12.0), t.dim);
     }
     for w in 0..6 {
         if gutter > 0.0 {
             // On the line of its days' numbers, as the small months' sit beside their days.
             let at = pos2(area.min.x + gutter / 2.0, area.min.y + head + rh * w as f32 + DAY_NUMBER_Y);
-            let number = dates::iso_week(d0 + w * 7).to_string();
+            let number = dates::row_week(d0 + w * 7).to_string();
             ui.painter().text(at, Align2::CENTER_CENTER, number, theme::regular(12.0), t.faint);
         }
         for i in 0..7 {

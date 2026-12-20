@@ -579,13 +579,13 @@ pub(super) fn mini_month_to(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &m
         if gutter > 0.0 {
             ui.allocate_exact_size(vec2(gutter, 18.0), Sense::hover());
         }
-        for d in DAYS {
+        for d in week_names(s) {
             let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
             ui.painter().text(r.center(), Align2::CENTER_CENTER, weekday_letter(d), theme::regular(11.0), t.faint);
         }
     });
     let first = days_from_civil(y, m, 1);
-    let start = first - (first + 3).rem_euclid(7);
+    let start = s.clock.week_of(first);
     let (sel0, sel1) = s.cal_days();
     let now = today(s);
     for week in 0..6 {
@@ -593,7 +593,7 @@ pub(super) fn mini_month_to(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &m
             ui.spacing_mut().item_spacing.x = 0.0;
             if gutter > 0.0 {
                 let (r, _) = ui.allocate_exact_size(vec2(gutter, 22.0), Sense::hover());
-                let number = dates::iso_week(start + week * 7).to_string();
+                let number = dates::row_week(start + week * 7).to_string();
                 ui.painter().text(r.center(), Align2::CENTER_CENTER, number, theme::regular(11.0), t.faint);
             }
             for i in 0..7 {

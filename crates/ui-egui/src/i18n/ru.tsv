@@ -3986,3 +3986,7 @@ tick	Read	Прочитано
 	Note on local settings read	Заметка о локальных настройках прочитана
 	Everyone	Все
 	Show week numbers	Показывать номера недель
+	First day of week	Первый день недели
+	The calendar's weeks start on it	Недели в календаре начинаются с этого дня
+	As the interface language	По языку интерфейса
+	{day} (as the interface language)	{day} (по языку интерфейса)

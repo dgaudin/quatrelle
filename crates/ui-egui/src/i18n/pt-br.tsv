@@ -3984,3 +3984,7 @@ tick	Read	Lida
 	Note on local settings read	Aviso sobre as configurações locais lido
 	Everyone	Todos
 	Show week numbers	Mostrar os números das semanas
+	First day of week	Primeiro dia da semana
+	The calendar's weeks start on it	As semanas do calendário começam nesse dia
+	As the interface language	Conforme o idioma da interface
+	{day} (as the interface language)	{day} (conforme o idioma da interface)

@@ -13,16 +13,17 @@ use super::*;
 use crate::DayHours;
 
 /// The weekdays worked (0 Monday … 6 Sunday), from the one that starts the working week: the
-/// first worked after one that isn't (Sunday for Sunday to Thursday), Monday when all are.
-fn week_from(days: u8) -> Vec<u32> {
+/// first worked after one that isn't (Sunday for Sunday to Thursday), the calendar's first day
+/// when all are.
+fn week_from(days: u8, first_day: u32) -> Vec<u32> {
     let worked = |w: u32| days & (1 << (w % 7)) != 0;
-    let start = (0..7).find(|w| worked(*w) && !worked(w + 6)).unwrap_or(0);
+    let start = (0..7).find(|w| worked(*w) && !worked(w + 6)).unwrap_or(first_day % 7);
     (start..start + 7).filter(|w| worked(*w)).map(|w| w % 7).collect()
 }
 
 /// The day of the week of a local day (0 Monday … 6 Sunday).
 fn weekday(day: i64) -> u32 {
-    u32::try_from((day + 3).rem_euclid(7)).unwrap_or(0)
+    quatrelle_model::dates::weekday_index(day)
 }
 
 impl Session {
@@ -68,13 +69,22 @@ impl Session {
     }
 
     /// The local days the work week shows, in order: the week's worked days, the week starting
-    /// on the first of them on or before the day shown.
+    /// on the first of them on or before the day shown; on a day off after them, the next
+    /// week's when more of its days are in the calendar's week of that day (on a Sunday, weeks
+    /// from Sunday, the coming Monday to Friday, not the last).
     pub fn work_week_days(&self) -> Vec<i64> {
         let d = self.cal_day();
-        let week = week_from(self.work_time().days);
-        let Some(first) = week.first().copied() else { return Vec::new() };
-        let start = d - (i64::from(weekday(d)) - i64::from(first)).rem_euclid(7);
-        week.iter().map(|w| start + (i64::from(*w) - i64::from(first)).rem_euclid(7)).collect()
+        let week = week_from(self.work_time().days, self.clock.first_day);
+        let (Some(first), Some(last)) = (week.first().copied(), week.last().copied()) else { return Vec::new() };
+        let days = |start: i64| -> Vec<i64> { week.iter().map(|w| start.saturating_add((i64::from(*w) - i64::from(first)).rem_euclid(7))).collect() };
+        let mut start = d.saturating_sub((i64::from(weekday(d)) - i64::from(first)).rem_euclid(7));
+        let end = start.saturating_add((i64::from(last) - i64::from(first)).rem_euclid(7));
+        let calendar_week = self.clock.week_of(d);
+        let in_week = |start: i64| days(start).iter().filter(|x| (calendar_week..calendar_week.saturating_add(7)).contains(*x)).count();
+        if d > end && in_week(start.saturating_add(7)) > in_week(start) {
+            start = start.saturating_add(7);
+        }
+        days(start)
     }
 
     /// The local days the day and week views show, in order (the work week's may skip days; a

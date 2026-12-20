@@ -20,11 +20,25 @@ pub struct Clock {
     /// own date (summer or winter), not today's.
     #[serde(skip)]
     pub zone: Option<Zone>,
+    /// The weekday the calendar's weeks start on: 0 Monday … 6 Sunday (another number: Monday).
+    #[serde(skip)]
+    pub first_day: u32,
 }
 
 impl Clock {
     pub fn new(now: i64, offset: i32) -> Clock {
-        Clock { now, offset: offset.clamp(-14 * 3600, 14 * 3600), zone: None }
+        Clock { now, offset: offset.clamp(-14 * 3600, 14 * 3600), zone: None, first_day: 0 }
+    }
+
+    /// The same clock, its calendar weeks starting on `first_day` (0 Monday … 6 Sunday; another
+    /// number: Monday).
+    pub fn weeks_from(self, first_day: u32) -> Clock {
+        Clock { first_day: if first_day < 7 { first_day } else { 0 }, ..self }
+    }
+
+    /// The first day of the calendar week the local `day` is in, as this clock's weeks start.
+    pub fn week_of(&self, day: i64) -> i64 {
+        week_start(day, self.first_day)
     }
 
     /// The same clock in a time zone.
@@ -295,6 +309,25 @@ pub fn weekday_index(day: i64) -> u32 {
     u32::try_from(day.saturating_add(3).rem_euclid(7)).unwrap_or(0)
 }
 
+/// The first day of the week `day` is in, weeks starting on the weekday `first` (0 Monday … 6
+/// Sunday; another number: Monday).
+pub fn week_start(day: i64, first: u32) -> i64 {
+    let first = if first < 7 { i64::from(first) } else { 0 };
+    day.saturating_sub((i64::from(weekday_index(day)) - first).rem_euclid(7))
+}
+
+/// The weekdays (0 Monday … 6 Sunday) in a week's order, from `first` (another number: Monday).
+pub fn week_days(first: u32) -> [u32; 7] {
+    let first = if first < 7 { first } else { 0 };
+    std::array::from_fn(|i| (first + i as u32) % 7)
+}
+
+/// The ISO 8601 week number of a row of seven days starting on `first_day`: that of the week most
+/// of them are in, which holds the row's middle day (the row's own when it starts on Monday).
+pub fn row_week(first_day: i64) -> u32 {
+    iso_week(first_day.saturating_add(3))
+}
+
 /// A date's ISO 8601 week number: weeks start on Monday and week 1 holds 4 January. Saturating:
 /// a day no calendar has gets a number all the same.
 pub fn iso_week(day: i64) -> u32 {
@@ -397,6 +430,38 @@ mod tests {
         assert_eq!(week(2022, 1, 3), 1);
         for day in [i64::MAX, i64::MIN, i64::MAX - 3, i64::MIN + 3] {
             assert!((1..=53).contains(&iso_week(day)));
+        }
+    }
+
+    /// Weeks from another day than Monday (Sunday, as the USA's calendars start).
+    #[test]
+    fn weeks_start_on_the_first_day_chosen() {
+        // Wednesday 4 November 2026; the Sunday before it, the 1st, and the Monday, the 2nd.
+        let wednesday = days_from_civil(2026, 11, 4);
+        let (sunday, monday) = (wednesday - 3, wednesday - 2);
+        assert_eq!(week_start(wednesday, 0), monday);
+        assert_eq!(week_start(wednesday, 6), sunday);
+        assert_eq!(week_start(sunday, 0), sunday - 6, "Monday first: Sunday ends a week");
+        assert_eq!(week_start(sunday, 6), sunday, "Sunday first: it starts one");
+        assert_eq!(week_start(wednesday, 5), sunday - 1, "Saturday first");
+        assert_eq!(week_start(wednesday, 99), monday, "a weekday no week has: Monday");
+        assert_eq!(week_days(6), [6, 0, 1, 2, 3, 4, 5]);
+        assert_eq!(week_days(0), [0, 1, 2, 3, 4, 5, 6]);
+        assert_eq!(week_days(99), [0, 1, 2, 3, 4, 5, 6]);
+        let clock = Clock::new(wednesday * 86_400 + 43_200, 0).weeks_from(6);
+        assert_eq!(clock.week_of(wednesday), sunday);
+        assert_eq!(clock.weeks_from(9).week_of(wednesday), monday);
+        // A row's week number is the ISO week most of its days are in: Sunday 3 January 2021 to
+        // Saturday the 9th is week 1 (Monday the 4th to Sunday the 10th), not 53.
+        assert_eq!(row_week(days_from_civil(2021, 1, 3)), 1);
+        assert_eq!(row_week(days_from_civil(2021, 1, 4)), 1, "a Monday's row is its own week");
+        assert_eq!(row_week(days_from_civil(2020, 12, 27)), 53);
+        // A day no calendar has: a week all the same, never a panic.
+        for day in [i64::MAX, i64::MIN] {
+            for first in [0, 6, 99] {
+                let _ = (week_start(day, first), row_week(day));
+            }
+            let _ = clock.week_of(day);
         }
     }
 

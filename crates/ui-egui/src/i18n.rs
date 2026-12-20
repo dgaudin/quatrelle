@@ -625,6 +625,7 @@ pub(crate) mod pseudo {
     }
 }
 
+mod first_day;
 mod mail;
 pub use mail::mail_words;
 
