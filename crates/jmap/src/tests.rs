@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
+use zeroize::Zeroizing;
+
 use super::*;
 
 #[test]
@@ -192,6 +194,36 @@ impl Http for Canned {
     }
 }
 
+/// A sign-in that can't be opened.
+struct Unreadable;
+
+impl Credential for Unreadable {
+    fn header(&self) -> Option<Zeroizing<String>> {
+        None
+    }
+}
+
+/// A sign-in that can't be read sends nothing, not an empty header the server would refuse.
+#[test]
+fn an_unreadable_sign_in_sends_no_request() {
+    let session = json!({
+        "capabilities": {"urn:ietf:params:jmap:core": {}, "urn:ietf:params:jmap:mail": {}},
+        "primaryAccounts": {"urn:ietf:params:jmap:mail": "A1"},
+        "apiUrl": "/api/", "downloadUrl": "/d/{accountId}/{blobId}", "uploadUrl": "/u/{accountId}/",
+    });
+    let ok = |v: &Value| Response { status: 200, body: v.to_string().into_bytes(), url: None };
+    let answer = ok(&json!({"methodResponses": []}));
+    let mut c =
+        block_on(Client::connect(Canned(vec![ok(&session), answer.clone(), answer.clone(), answer].into()), "h.example.com", "me", "pw", false, &[]))
+            .unwrap();
+    c.auth = Box::new(Unreadable);
+    assert!(matches!(block_on(c.mailboxes()), Err(Error::Refused(_))));
+    assert!(matches!(block_on(c.download("b1")), Err(Error::Refused(_))));
+    assert!(matches!(block_on(c.upload(b"x")), Err(Error::Refused(_))));
+    assert!(matches!(c.authorization(), Err(Error::Refused(_))));
+    assert_eq!(c.http.0.borrow().len(), 3, "no request went out");
+}
+
 #[test]
 fn connect_checks_the_session() {
     let session = json!({
@@ -202,7 +234,7 @@ fn connect_checks_the_session() {
     let ok = |v: &Value| Response { status: 200, body: v.to_string().into_bytes(), url: None };
     let c = block_on(Client::connect(Canned(vec![ok(&session)].into()), "jmap.example.com", "me", "pw", false, &[])).unwrap();
     assert_eq!(c.api, "https://jmap.example.com/api/");
-    assert_eq!(c.authorization().as_str(), "Basic bWU6cHc=");
+    assert_eq!(c.authorization().unwrap().as_str(), "Basic bWU6cHc=");
     assert_eq!(c.events_url(), None);
     let refused = block_on(Client::connect(Canned(vec![Response { status: 401, ..Default::default() }].into()), "h", "me", "x", false, &[]));
     assert!(matches!(refused, Err(Error::Auth(_))));

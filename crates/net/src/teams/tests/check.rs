@@ -619,7 +619,7 @@ fn renewing(renew: impl Fn() -> Option<String> + 'static) -> (CheckOptions, std:
         sleep: |d| std::thread::sleep(d.min(Duration::from_millis(50))),
         renew: Some(Box::new(move || {
             counted.set(counted.get() + 1);
-            renew()
+            renew().map(quatrelle_shield::Zeroizing::new)
         })),
         ..opts()
     };
@@ -694,10 +694,22 @@ fn check_hour_stops_at_once_when_the_token_cant_be_renewed() {
 fn teams_client_token_is_sealed() {
     let server = serve_teams(teams_with(Vec::new()));
     let (c, _) = TeamsClient::connect(&server.base, TOKEN).unwrap();
-    assert_eq!(c.bearer().as_str(), format!("Bearer {TOKEN}"));
+    assert_eq!(c.bearer().unwrap().as_str(), format!("Bearer {TOKEN}"));
     // A renewed token replaces it, sealed as well; neither shows in what the sealed value says of itself.
     c.set_token("renewed-token");
-    assert_eq!(c.bearer().as_str(), "Bearer renewed-token");
-    let sealed = quatrelle_shield::Sealed::new(c.bearer().as_bytes());
+    assert_eq!(c.bearer().unwrap().as_str(), "Bearer renewed-token");
+    let sealed = quatrelle_shield::Sealed::new(c.bearer().unwrap().as_bytes());
     assert!(!format!("{sealed:?}").contains("renewed-token"));
+}
+
+/// A token that can't be read sends nothing: the request isn't made with an empty header.
+#[test]
+fn a_teams_token_that_cant_be_read_sends_no_request() {
+    let server = serve_teams(teams_with(Vec::new()));
+    let (c, _) = TeamsClient::connect(&server.base, TOKEN).unwrap();
+    let before = c.stats().requests;
+    c.set_sealed(quatrelle_shield::Sealed::damaged(12));
+    assert!(matches!(c.bearer(), Err(NetError::No(_))));
+    assert!(matches!(c.photo("u1", 1024), Err(NetError::No(_))));
+    assert_eq!(c.stats().requests, before, "no request went out");
 }

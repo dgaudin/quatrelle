@@ -477,7 +477,22 @@ fn past_the_depth_cap_a_response_keeps_its_properties() {
 #[test]
 fn dav_keeps_its_authorization_sealed() {
     let dav = Dav::new("me", "pw", trusting(&["h.example"]));
-    assert_eq!(dav.authorization().as_str(), "Basic bWU6cHc=");
+    assert_eq!(dav.authorization().unwrap().as_str(), "Basic bWU6cHc=");
     let shown = format!("{:?}", dav.auth);
     assert!(!shown.contains("bWU6") && !shown.contains("Basic"), "{shown}");
+}
+
+/// An authorization that can't be read sends nothing: not an empty header the server would
+/// refuse, and nothing else that asks for the password.
+#[test]
+fn a_dav_authorization_that_cant_be_read_sends_no_request() {
+    let mut dav = Dav::new("me", "pw", trusting(&["127.0.0.1"]));
+    dav.auth = quatrelle_shield::Sealed::damaged(20);
+    assert!(matches!(dav.authorization(), Err(NetError::No(_))));
+    // A site that asked for the password before is sent it with the next request: port 1 is
+    // never reached, the request isn't made.
+    let here = Url::parse("http://127.0.0.1:1/cal/").unwrap();
+    dav.signed_in.lock().unwrap().insert(here.origin());
+    let sent = dav.send(Request::get("http://127.0.0.1:1/cal/", 1024), &here);
+    assert!(matches!(sent, Err(NetError::No(_))), "{sent:?}");
 }

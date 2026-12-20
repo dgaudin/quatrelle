@@ -359,22 +359,40 @@ pub fn now_unix() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
+/// What fails when a sealed secret can't be opened (sealed under another key, or damaged): the
+/// operation stops, nothing is sent with an empty secret, and nothing is kept in its place.
+pub(crate) fn unreadable() -> NetError {
+    NetError::No("the saved secret couldn't be read".into())
+}
+
 /// A sealed token in clear, in a buffer wiped when dropped: for the callers further down that
-/// still take text (a keychain, a protocol's login). Empty if the seal can't be opened.
-pub fn unsealed(token: &Sealed) -> Zeroizing<String> {
+/// still take text (a keychain, a protocol's login).
+///
+/// # Errors
+/// The seal can't be opened: never an empty token.
+pub fn unsealed(token: &Sealed) -> Result<Zeroizing<String>> {
     let mut out = Zeroizing::new(String::with_capacity(token.len()));
-    token.open_str(|t| out.push_str(t));
-    out
+    token.open_str(|t| out.push_str(t)).ok_or_else(unreadable)?;
+    Ok(out)
+}
+
+/// [`unsealed`] for the tests, which seal what they can open.
+#[cfg(test)]
+pub(crate) fn clear(token: &Sealed) -> Zeroizing<String> {
+    unsealed(token).unwrap_or_default()
 }
 
 impl Tokens {
     /// The `Authorization` header's value, `Bearer <access>`, in a buffer of exactly its size and
     /// wiped when dropped: the access token is open only while it is made.
-    pub fn bearer(&self) -> Zeroizing<String> {
+    ///
+    /// # Errors
+    /// The access token can't be opened: no header without a token.
+    pub fn bearer(&self) -> Result<Zeroizing<String>> {
         let mut out = Zeroizing::new(String::with_capacity(7usize.saturating_add(self.access.len())));
         out.push_str("Bearer ");
-        self.access.open_str(|t| out.push_str(t));
-        out
+        self.access.open_str(|t| out.push_str(t)).ok_or_else(unreadable)?;
+        Ok(out)
     }
 
     /// Whether the access token has run out (or is about to: see `expires_at`).

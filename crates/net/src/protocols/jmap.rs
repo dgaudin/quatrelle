@@ -61,9 +61,11 @@ pub struct Blocking;
 struct Held(quatrelle_shield::Sealed);
 
 impl quatrelle_jmap::Credential for Held {
-    fn header(&self) -> Zeroizing<String> {
-        // A header that can't be opened goes out empty: the server refuses it.
-        Zeroizing::new(self.0.open_str(|s| s.to_string()).unwrap_or_default())
+    fn header(&self) -> Option<Zeroizing<String>> {
+        // A header that can't be opened is none: nothing goes out with it.
+        let mut out = Zeroizing::new(String::with_capacity(self.0.len()));
+        self.0.open_str(|s| out.push_str(s))?;
+        Some(out)
     }
 }
 
@@ -102,7 +104,8 @@ impl Client {
     /// server doesn't push.
     pub fn events(&self) -> Result<Option<http::EventStream<crate::stream::Stream>>> {
         let Some(url) = self.0.events_url() else { return Ok(None) };
-        http::open_events(&url, &[("Authorization", self.0.authorization().as_str())]).map(Some)
+        let authorization = self.0.authorization()?;
+        http::open_events(&url, &[("Authorization", authorization.as_str())]).map(Some)
     }
 
     /// Space used and the limit in bytes for the whole account (RFC 9425); `None` without quotas.
@@ -201,11 +204,13 @@ mod tests {
     #[test]
     fn jmap_client_keeps_its_authorization_sealed() {
         let kept = Blocking.keep(Zeroizing::new("Basic bWU6cHc=".to_string()));
-        assert_eq!(kept.header().as_str(), "Basic bWU6cHc=");
+        assert_eq!(kept.header().unwrap().as_str(), "Basic bWU6cHc=");
         let held = Held(quatrelle_shield::Sealed::new(b"Bearer tok-1"));
-        assert_eq!(held.header().as_str(), "Bearer tok-1");
+        assert_eq!(held.header().unwrap().as_str(), "Bearer tok-1");
         // Its `Debug` says a length at most.
         let shown = format!("{:?}", held.0);
         assert!(!shown.contains("tok-1") && !shown.contains("Bearer"), "{shown}");
+        // A header that can't be opened is none, not an empty one.
+        assert!(Held(quatrelle_shield::Sealed::damaged(12)).header().is_none());
     }
 }

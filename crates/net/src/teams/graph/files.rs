@@ -376,7 +376,7 @@ impl TeamsClient {
         }
         let share = crate::imap::base64(content_url.as_bytes()).trim_end_matches('=').replace('/', "_").replace('+', "-");
         let first = self.at(&format!("/shares/u!{share}/driveItem/content"));
-        let req = Request::get(&first, max.unwrap_or(KEEP_ERROR)).header("Authorization", &self.bearer());
+        let req = Request::get(&first, max.unwrap_or(KEEP_ERROR)).header("Authorization", &self.bearer()?);
         let mut round = 0;
         let (head, tally) = loop {
             round += 1;

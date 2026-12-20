@@ -45,8 +45,8 @@ impl Pool {
                 let done = crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60));
                 let incoming = match done {
                     Ok(s) => {
-                        let token = crate::oauth::unsealed(&s.tokens.access);
                         let probed = (|| {
+                            let token = crate::oauth::unsealed(&s.tokens.access)?;
                             let url = match &account.ews {
                                 Some(u) if u == crate::ews::AUTODISCOVER => crate::ews::autodiscover_bearer(
                                     &account.email,

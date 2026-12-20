@@ -315,7 +315,12 @@ impl Worker {
                 return self.refuse(&why_not(&e));
             }
         };
-        let Some(refresh) = tokens.refresh.as_ref().filter(|r| !r.is_empty()).map(oauth::unsealed) else { return self.refuse(NO_LASTING) };
+        let Some(refresh) = tokens.refresh.as_ref().filter(|r| !r.is_empty()) else { return self.refuse(NO_LASTING) };
+        // Nothing is kept in the keychain from a token that can't be read.
+        let Ok(refresh) = oauth::unsealed(refresh) else {
+            log::warn!("teams: the sign-in's token couldn't be read");
+            return self.refuse(NO_LASTING);
+        };
         if let Some(scope) = missing_scope(&tokens.granted) {
             log::warn!("teams: the sign-in lacks a permission");
             return self.status(Status::PermissionMissing { scope });
@@ -331,7 +336,14 @@ impl Worker {
         self.limiter = Limiter::new(now);
         self.limiter.took(Route::Me, now);
         // Never waited out in a request: the limiter is what waits, at the loop's deadlines.
-        let (client, me) = match TeamsClient::connect_waiting(&self.graph, &oauth::unsealed(&tokens.access), false) {
+        let access = match oauth::unsealed(&tokens.access) {
+            Ok(access) => access,
+            Err(e) => {
+                log::warn!("teams: the access token couldn't be read");
+                return self.refuse(&with_code(NO_ACCOUNT, &e));
+            }
+        };
+        let (client, me) = match TeamsClient::connect_waiting(&self.graph, &access, false) {
             Ok(connected) => connected,
             Err(e) => {
                 log::warn!("teams: Graph didn't say who signed in: {}", kind(&e));
@@ -623,7 +635,7 @@ impl Worker {
         if self.stale(now) {
             self.renew(now)?;
         }
-        let Some(access) = self.tokens.as_ref().map(|t| oauth::unsealed(&t.access)) else { return Ok(()) };
+        let Some(access) = self.tokens.as_ref().map(|t| oauth::unsealed(&t.access)).transpose()? else { return Ok(()) };
         self.limiter.took(Route::Me, now);
         let (client, me) = match TeamsClient::connect_waiting(&self.graph, &access, false) {
             Ok(connected) => connected,
@@ -680,7 +692,8 @@ impl Worker {
             }
             Err(e) => return Err(e),
         };
-        if let Some(newer) = tokens.refresh.as_ref().filter(|r| !r.is_empty()).map(oauth::unsealed).filter(|r| **r != **refresh) {
+        let newer = tokens.refresh.as_ref().filter(|r| !r.is_empty()).map(oauth::unsealed).transpose()?;
+        if let Some(newer) = newer.filter(|r| **r != **refresh) {
             // Kept where the one before was: in the keychain, unless there is none (a keychain
             // that refuses now still holds that one).
             if !self.no_keychain && self.creds.set_secret(&keyring(), REFRESH_KEY, &newer).is_err() {
@@ -689,7 +702,7 @@ impl Worker {
             self.refresh = Some(Sealed::new(newer.as_bytes()));
         }
         if let Some(client) = &self.client {
-            client.set_token(&oauth::unsealed(&tokens.access));
+            client.set_token(&oauth::unsealed(&tokens.access)?);
         }
         self.tokens = Some(tokens);
         self.renewed = Some(now);

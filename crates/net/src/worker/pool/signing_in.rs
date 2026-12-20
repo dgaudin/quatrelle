@@ -27,7 +27,7 @@ impl Pool {
             };
             match crate::oauth::authorize(&p, &account.email, &mut open, Duration::from_secs(5 * 60)) {
                 Ok(t) => match t.refresh {
-                    Some(r) => match creds.set(&account, &crate::oauth::unsealed(&r)) {
+                    Some(r) => match keep_refresh(&*creds, &account, &r) {
                         Ok(()) => sink.emit(Event::SignedIn { account: account.id, user: t.user }),
                         Err(e) => sink.emit(Event::Status {
                             account: account.id,
@@ -67,7 +67,7 @@ impl Pool {
                         });
                     }
                     match &s.tokens.refresh {
-                        Some(r) => match creds.set(&account, &crate::oauth::unsealed(r)) {
+                        Some(r) => match keep_refresh(&*creds, &account, r) {
                             Ok(()) => sink.emit(Event::SignedIn { account: account.id, user: s.tokens.user }),
                             Err(e) => sink.emit(Event::Status {
                                 account: account.id,
@@ -104,5 +104,31 @@ impl Pool {
         let auth = sign_in_of(&self.sign_ins, account)?;
         let live = auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).access_only_live();
         live.then_some(auth)
+    }
+}
+
+/// Keeps a refresh token in the keychain. One that can't be read is not kept (never an empty
+/// one, which would replace the good token the keychain has).
+fn keep_refresh(creds: &dyn Credentials, account: &AccountConfig, refresh: &quatrelle_shield::Sealed) -> std::result::Result<(), String> {
+    let refresh = crate::oauth::unsealed(refresh).map_err(|e| e.to_string())?;
+    creds.set(account, &refresh)
+}
+
+#[cfg(test)]
+mod tests {
+    use quatrelle_shield::Sealed;
+
+    use super::*;
+    use crate::worker::MemoryCredentials;
+
+    #[test]
+    fn a_refresh_token_that_cant_be_read_never_replaces_the_one_kept() {
+        let creds = MemoryCredentials::default();
+        let acc = AccountConfig { id: "z22".into(), email: "me@studio.example".into(), ..Default::default() };
+        creds.set(&acc, "r-old").unwrap();
+        assert!(keep_refresh(&creds, &acc, &Sealed::damaged(12)).is_err());
+        assert_eq!(creds.get(&acc).as_deref().map(String::as_str), Some("r-old"));
+        keep_refresh(&creds, &acc, &Sealed::new(b"r-new")).unwrap();
+        assert_eq!(creds.get(&acc).as_deref().map(String::as_str), Some("r-new"));
     }
 }

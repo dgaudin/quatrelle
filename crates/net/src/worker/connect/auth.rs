@@ -51,10 +51,10 @@ impl Auth {
         Arc::new(Mutex::new(Auth { secret: Sealed::new(secret.as_bytes()), access, discovery: None, without_tasks: false }))
     }
 
-    /// The password or refresh token in clear, in a copy wiped when dropped. Empty if it can't
-    /// be read.
-    pub(in crate::worker) fn secret_copy(&self) -> Zeroizing<String> {
-        Zeroizing::new(self.secret.open_str(str::to_owned).unwrap_or_default())
+    /// The password or refresh token in clear, in a copy wiped when dropped. An error if it can't
+    /// be read: never an empty one.
+    pub(in crate::worker) fn secret_copy(&self) -> Result<Zeroizing<String>> {
+        crate::oauth::unsealed(&self.secret)
     }
 }
 
@@ -70,11 +70,11 @@ impl Auth {
         sink: &Sink,
         margin: Duration,
     ) -> Result<Zeroizing<String>> {
-        let Some(id) = acc.oauth.clone() else { return Ok(self.secret_copy()) };
+        let Some(id) = acc.oauth.clone() else { return self.secret_copy() };
         if let Some(t) = &self.access
             && crate::oauth::now_unix().saturating_add(i64::try_from(margin.as_secs()).unwrap_or(i64::MAX)) < t.expires_at
         {
-            return Ok(crate::oauth::unsealed(&t.access));
+            return crate::oauth::unsealed(&t.access);
         }
         // Nothing to refresh with (a sign-in that gave no refresh token, run out): the provider
         // isn't asked with an empty one.
@@ -99,7 +99,7 @@ impl Auth {
         // without it (until the next sign-in), so the account's mail doesn't stop on a
         // permission its organisation won't give.
         let p = if self.without_tasks { crate::oauth::without_to_do(&p).unwrap_or(p) } else { p };
-        let (t, fell_back) = crate::oauth::refresh_with_note(&p, &self.secret_copy());
+        let (t, fell_back) = crate::oauth::refresh_with_note(&p, &self.secret_copy()?);
         let t = t?;
         if fell_back {
             self.without_tasks = true;
@@ -117,7 +117,10 @@ impl Auth {
                 .ok_or_else(|| NetError::Auth("the ID token isn't a readable JWT".into()))??;
         }
         // Some providers hand out a new refresh token each time: keep the newest.
-        if let Some(r) = t.refresh.as_ref().map(crate::oauth::unsealed).filter(|r| !self.secret.open_str(|s| s == r.as_str()).unwrap_or(false)) {
+        // (Read before anything is kept: one that can't be opened stops here, and the keychain
+        // keeps the token it has.)
+        let newest = t.refresh.as_ref().map(crate::oauth::unsealed).transpose()?;
+        if let Some(r) = newest.filter(|r| !self.secret.open_str(|s| s == r.as_str()).unwrap_or(false)) {
             self.secret = Sealed::new(r.as_bytes());
             if let Some(c) = creds
                 && let Err(e) = c.set(acc, &r)
@@ -126,7 +129,7 @@ impl Auth {
                 sink.emit(Event::Notice { account: acc.id.clone(), message: format!("the new sign-in couldn't be saved in the keychain: {e}") });
             }
         }
-        let access = crate::oauth::unsealed(&t.access);
+        let access = crate::oauth::unsealed(&t.access)?;
         self.access = Some(t);
         Ok(access)
     }
@@ -135,6 +138,7 @@ impl Auth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::worker::Credentials;
 
     #[test]
     fn auth_keeps_its_secret_sealed() {
@@ -142,6 +146,74 @@ mod tests {
         let auth = auth.lock().unwrap();
         assert_eq!(auth.secret.open_str(str::to_owned).as_deref(), Some("pw-example"));
         assert!(!format!("{:?}", auth.secret).contains("pw-example"));
-        assert_eq!(auth.secret_copy().as_str(), "pw-example");
+        assert_eq!(auth.secret_copy().unwrap().as_str(), "pw-example");
+    }
+
+    /// A keychain that counts what is written to it.
+    #[derive(Default)]
+    struct Counting(std::sync::atomic::AtomicUsize, crate::worker::MemoryCredentials);
+
+    impl Credentials for Counting {
+        fn get(&self, a: &AccountConfig) -> Option<Zeroizing<String>> {
+            self.1.get(a)
+        }
+        fn set(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.1.set(a, p)
+        }
+        fn delete(&self, a: &AccountConfig) {
+            self.1.delete(a);
+        }
+        fn get_smtp(&self, a: &AccountConfig) -> Option<Zeroizing<String>> {
+            self.1.get_smtp(a)
+        }
+        fn set_smtp(&self, a: &AccountConfig, p: &str) -> std::result::Result<(), String> {
+            self.1.set_smtp(a, p)
+        }
+        fn delete_smtp(&self, a: &AccountConfig) {
+            self.1.delete_smtp(a);
+        }
+    }
+
+    fn sink() -> Sink {
+        Sink { tx: std::sync::mpsc::channel().0, wake: Arc::default(), stored: Arc::default() }
+    }
+
+    fn unreadable(auth: &Arc<Mutex<Auth>>) -> bool {
+        auth.lock().unwrap().secret.open_str(str::to_owned).is_none()
+    }
+
+    /// A secret that can't be read fails the sign-in: never an empty password to the server,
+    /// never an empty refresh token to the provider, and nothing written to the keychain.
+    #[test]
+    fn a_secret_that_cant_be_read_is_never_used_as_an_empty_one() {
+        let creds = Arc::new(Counting::default());
+        let kept: Arc<dyn Credentials> = creds.clone();
+        // A password account.
+        let auth = Arc::new(Mutex::new(Auth { secret: Sealed::damaged(12), access: None, discovery: None, without_tasks: false }));
+        assert!(unreadable(&auth));
+        let acc = AccountConfig { id: "z22".into(), email: "me@studio.example".into(), ..Default::default() };
+        let r = auth.lock().unwrap().access_within(&acc, Some(&kept), &sink(), Duration::ZERO);
+        assert!(matches!(r, Err(NetError::No(_))), "{r:?}");
+        assert!(auth.lock().unwrap().secret_copy().is_err());
+        // An account that signs in in the browser: its refresh token isn't sent.
+        let acc = AccountConfig { oauth: Some("microsoft".into()), oauth_client_id: Some("00000000-0000-0000-0000-000000000001".into()), ..acc };
+        let r = auth.lock().unwrap().access_within(&acc, Some(&kept), &sink(), Duration::ZERO);
+        assert!(matches!(r, Err(NetError::No(_))), "{r:?}");
+        // An access token held, that can't be read: no empty token goes out either.
+        let access = Tokens {
+            access: Sealed::damaged(12),
+            refresh: None,
+            expires_at: crate::oauth::now_unix() + 3600,
+            granted: String::new(),
+            user: None,
+            tenant: None,
+            id_token: None,
+        };
+        let held = Auth::held("r1", Some(access));
+        let r = held.lock().unwrap().access_within(&acc, Some(&kept), &sink(), Duration::ZERO);
+        assert!(matches!(r, Err(NetError::No(_))), "{r:?}");
+        assert_eq!(held.lock().unwrap().secret_copy().unwrap().as_str(), "r1", "the refresh token is kept");
+        assert_eq!(creds.0.load(std::sync::atomic::Ordering::SeqCst), 0, "nothing was written to the keychain");
     }
 }

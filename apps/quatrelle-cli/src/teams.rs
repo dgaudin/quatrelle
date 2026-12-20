@@ -118,17 +118,23 @@ fn run_with(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<(),
             granted: tokens.granted.clone(),
             sleep: std::thread::sleep,
         };
-        return check_channels_with(GRAPH, &oauth::unsealed(&tokens.access), &check, &mut |line| outln(line));
+        let access = oauth::unsealed(&tokens.access).map_err(|e| e.to_string())?;
+        return check_channels_with(GRAPH, &access, &check, &mut |line| outln(line));
     }
     errln("signed in; the check starts");
     // The refresh token, kept here only, and replaced when Microsoft rotates it.
     let refresh = Cell::new(tokens.refresh.clone());
     let renew = move || {
         let r = refresh.take()?;
-        match oauth::refresh(&provider, &oauth::unsealed(&r)) {
+        let Ok(kept) = oauth::unsealed(&r) else {
+            refresh.set(Some(r));
+            return None;
+        };
+        match oauth::refresh(&provider, &kept) {
             Ok(t) => {
+                let access = oauth::unsealed(&t.access).ok();
                 refresh.set(t.refresh.or(Some(r)));
-                Some(oauth::unsealed(&t.access).to_string())
+                access
             }
             Err(_) => {
                 refresh.set(Some(r));
@@ -144,7 +150,8 @@ fn run_with(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<(),
         sleep: std::thread::sleep,
         renew: Some(Box::new(renew)),
     };
-    check_with(GRAPH, &oauth::unsealed(&tokens.access), &opts, asked.call.as_deref(), &mut launch, &mut |line| outln(line))
+    let access = oauth::unsealed(&tokens.access).map_err(|e| e.to_string())?;
+    check_with(GRAPH, &access, &opts, asked.call.as_deref(), &mut launch, &mut |line| outln(line))
 }
 
 /// The command line, its chats checked: one that isn't a chat's id or link is refused here,

@@ -180,11 +180,18 @@ impl TeamsClient {
         self.auth.set(seal_bearer(token));
     }
 
+    /// Use this seal as the token (tests: one that can't be opened).
+    #[cfg(test)]
+    pub(super) fn set_sealed(&self, token: Sealed) {
+        self.auth.set(token);
+    }
+
     /// The `Authorization` header's value.
-    /// In a copy that wipes itself; one that can't be opened is empty, and the server refuses it.
-    pub(super) fn bearer(&self) -> Zeroizing<String> {
+    /// In a copy that wipes itself; an error for one that can't be opened, nothing goes out with
+    /// an empty one.
+    pub(super) fn bearer(&self) -> Result<Zeroizing<String>> {
         let auth = self.auth.take();
-        let header = Zeroizing::new(auth.open_str(|s| s.to_string()).unwrap_or_default());
+        let header = crate::oauth::unsealed(&auth);
         self.auth.set(auth);
         header
     }
@@ -301,7 +308,7 @@ impl TeamsClient {
             return Err(NetError::Refused("not a hosted image's id".into()));
         }
         let url = self.at(&format!("/chats/{}/messages/{}/hostedContents/{}/$value", seg(chat), seg(message), seg(id)));
-        let req = Request::get(&url, max).header("Authorization", &self.bearer()).header("ConsistencyLevel", "eventual");
+        let req = Request::get(&url, max).header("Authorization", &self.bearer()?).header("ConsistencyLevel", "eventual");
         let resp = self.send(&req, true)?;
         status_error(resp.status, &resp.body)?;
         Ok(resp.body)
@@ -313,7 +320,7 @@ impl TeamsClient {
             return Err(NetError::Refused("not a user's id".into()));
         }
         let url = self.at(&format!("/users/{}/photos/48x48/$value", seg(user)));
-        let resp = self.send(&Request::get(&url, max).header("Authorization", &self.bearer()), true)?;
+        let resp = self.send(&Request::get(&url, max).header("Authorization", &self.bearer()?), true)?;
         if resp.status == 404 {
             return Ok(None);
         }
@@ -495,7 +502,7 @@ impl TeamsClient {
             None => Request::get(url, MAX_JSON),
         };
         req.method = method.into();
-        req = req.header("Authorization", &self.bearer()).header("Accept", "application/json");
+        req = req.header("Authorization", &self.bearer()?).header("Accept", "application/json");
         if prefer {
             req = req.header("Prefer", PREFER_ENUMS);
         }

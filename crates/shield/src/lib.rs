@@ -37,6 +37,8 @@ mod harden;
 mod kernel;
 mod keys;
 mod sealed;
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 #[cfg(all(feature = "wayland", any(target_os = "linux", target_os = "freebsd")))]
 pub mod wayland_export;
 

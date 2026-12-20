@@ -75,7 +75,10 @@ pub(super) async fn push(sh: Rcs, id: String, generation: u32) {
             }
             true
         };
-        let r = events(&url, &c.authorization(), &mut on_event).await;
+        let r = match c.authorization() {
+            Ok(auth) => events(&url, &auth, &mut on_event).await,
+            Err(e) => Err(e),
+        };
         set_pushing(&sh, &id, false);
         if let Err(e) = r {
             log::info!("{id}: push: {e}");

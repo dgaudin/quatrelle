@@ -183,15 +183,15 @@ impl Webex {
             && is(from, &kept)
             && !t.expired()
         {
-            return Ok(t.bearer());
+            return t.bearer().map_err(failed);
         }
-        let refresh = self.unsaved.as_ref().map_or_else(|| kept.clone(), |(new, _)| oauth::unsealed(new));
+        let refresh = self.unsaved.as_ref().map_or_else(|| Ok(kept.clone()), |(new, _)| oauth::unsealed(new)).map_err(failed)?;
         let mut p = provider(&self.client_id, &secret).ok_or(WebexError::SignIn)?;
         p.token_url.clone_from(&self.token_url);
         let t = oauth::refresh(&p, &refresh).map_err(|e| if matches!(e, NetError::Auth(_)) { WebexError::SignIn } else { failed(e) })?;
         // A refresh may hand out a new refresh token, which replaces the old one for good. If
         // the keychain refuses it, it waits here for the next refresh, which offers it again.
-        let newest = t.refresh.as_ref().map(oauth::unsealed).filter(|r| !r.is_empty()).unwrap_or(refresh);
+        let newest = t.refresh.as_ref().map(oauth::unsealed).transpose().map_err(failed)?.filter(|r| !r.is_empty()).unwrap_or(refresh);
         self.unsaved = None;
         let mut from = kept;
         if *newest != *from {
@@ -203,7 +203,7 @@ impl Webex {
                 }
             }
         }
-        let bearer = t.bearer();
+        let bearer = t.bearer().map_err(failed)?;
         self.access = Some((t, Sealed::new(from.as_bytes())));
         Ok(bearer)
     }

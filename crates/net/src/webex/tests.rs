@@ -496,8 +496,8 @@ fn webex_tokens_are_sealed() {
     // The refresh token the access token goes with reads back, and neither shows in a `Debug`.
     assert!(is(from, "r1"));
     let shown = format!("{:?} {from:?}", tokens);
-    assert!(!shown.contains("r1\"") && !shown.contains(&*tokens.bearer()), "{shown}");
-    assert!(tokens.bearer().starts_with("Bearer "));
+    assert!(!shown.contains("r1\"") && !shown.contains(&*tokens.bearer().unwrap()), "{shown}");
+    assert!(tokens.bearer().unwrap().starts_with("Bearer "));
 }
 
 #[test]
@@ -511,4 +511,17 @@ fn a_refused_new_refresh_token_waits_sealed() {
     assert!(is(replaces, "r1") && is(newer, "rotated-1"));
     let shown = format!("{newer:?} {replaces:?}");
     assert!(!shown.contains("rotated") && !shown.contains("r1\""), "{shown}");
+}
+
+/// An access token that can't be read isn't sent empty, and the keychain isn't written to.
+#[test]
+fn a_webex_token_that_cant_be_read_is_never_sent() {
+    let (mut w, server, creds) = signed_in(Data::default());
+    if let Some((t, _)) = &mut w.access {
+        t.access = Sealed::damaged(12);
+    }
+    let refresh = creds.get_secret(&keyring(), REFRESH_KEY).map(|r| r.to_string());
+    assert!(matches!(w.bearer(), Err(WebexError::Failed(_))));
+    assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).map(|r| r.to_string()), refresh);
+    assert!(calls(&server).is_empty(), "no request went out: {:?}", calls(&server));
 }

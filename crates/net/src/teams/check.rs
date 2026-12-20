@@ -86,7 +86,7 @@ pub struct CheckOptions {
     pub sleep: fn(Duration),
     /// A new access token when Graph refuses the one in use during the hour (it lasts 60 to 90
     /// minutes): `None` when there is none to be had. Called at most once per refused request.
-    pub renew: Option<Box<dyn Fn() -> Option<String>>>,
+    pub renew: Option<Box<dyn Fn() -> Option<quatrelle_shield::Zeroizing<String>>>>,
 }
 
 /// Run the check, saying what it finds one line at a time. Refusals are said and the check goes

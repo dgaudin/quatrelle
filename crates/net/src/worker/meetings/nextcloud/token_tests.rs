@@ -269,7 +269,7 @@ fn refresh_token_of(oidc: &FakeOidc, account: &AccountConfig) -> String {
     let acc = AccountConfig { id: "tmp".into(), ..account.clone() };
     let _ = oidc;
     crate::oauth::oidc::oidc_sign_in(&acc, &mut open, Duration::from_secs(10))
-        .map(|s| crate::oauth::unsealed(&s.tokens.refresh.unwrap_or_default()).to_string())
+        .map(|s| crate::oauth::clear(&s.tokens.refresh.unwrap_or_default()).to_string())
         .unwrap()
 }
 

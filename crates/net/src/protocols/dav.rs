@@ -114,10 +114,10 @@ impl Dav {
         Dav { password: password_trust_of(acc, pim), ..Dav::new(user, password, trust_of(acc, pim)) }
     }
 
-    /// The `Authorization` header value, in a copy that wipes itself. A secret that can't be
-    /// opened gives an empty value, which the server refuses.
-    fn authorization(&self) -> Zeroizing<String> {
-        Zeroizing::new(self.auth.open_str(|s| s.to_string()).unwrap_or_default())
+    /// The `Authorization` header value, in a copy that wipes itself. An error for a secret that
+    /// can't be opened: nothing goes out with an empty one.
+    fn authorization(&self) -> Result<Zeroizing<String>> {
+        crate::oauth::unsealed(&self.auth)
     }
 
     /// Send a request to `here`, without the password unless this server asked for it before.
@@ -128,7 +128,7 @@ impl Dav {
         let origin = here.origin();
         let known = self.signed_in.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&origin);
         if known {
-            return http::send(&req.header("Authorization", &self.authorization()));
+            return http::send(&req.header("Authorization", &self.authorization()?));
         }
         let resp = http::send(&req)?;
         if resp.status != 401 || !offers_basic(&resp) {
@@ -140,7 +140,7 @@ impl Dav {
         if !self.password.allows(&host) {
             return Err(NetError::Untrusted { site: site(&host) });
         }
-        let resp = http::send(&req.header("Authorization", &self.authorization()))?;
+        let resp = http::send(&req.header("Authorization", &self.authorization()?))?;
         if resp.status != 401 {
             let mut known = self.signed_in.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             // A session talks to a handful of servers; a cap all the same.

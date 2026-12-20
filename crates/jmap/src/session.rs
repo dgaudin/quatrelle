@@ -82,14 +82,14 @@ pub trait Http {
 
 /// What a session sends as its `Authorization` header: the value in clear, for one request.
 pub trait Credential: Send + Sync {
-    /// The header value, in a copy that wipes itself when dropped. A credential that can't be
-    /// opened gives an empty one, which the server refuses (never a stale or partial one).
-    fn header(&self) -> Zeroizing<String>;
+    /// The header value, in a copy that wipes itself when dropped. `None` for a credential that
+    /// can't be opened: nothing is sent then, not an empty or a partial one.
+    fn header(&self) -> Option<Zeroizing<String>>;
 }
 
 impl Credential for Zeroizing<String> {
-    fn header(&self) -> Zeroizing<String> {
-        Zeroizing::new(String::clone(self))
+    fn header(&self) -> Option<Zeroizing<String>> {
+        Some(Zeroizing::new(String::clone(self)))
     }
 }
 
@@ -227,8 +227,11 @@ impl<H: Http> Client<H> {
     }
 
     /// The `Authorization` header value every request carries.
-    pub fn authorization(&self) -> Zeroizing<String> {
-        self.auth.header()
+    ///
+    /// # Errors
+    /// [`Error::Refused`] when the saved sign-in can't be read: no request goes out with an empty one.
+    pub fn authorization(&self) -> Result<Zeroizing<String>> {
+        self.auth.header().ok_or_else(|| Error::Refused("the saved sign-in couldn't be read".into()))
     }
 
     /// Carry a new OAuth access token from now on (the old one ran out).

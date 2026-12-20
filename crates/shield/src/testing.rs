@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! What other crates' tests need to check the seal (feature `test-support`; always built for the
+//! shield's own tests): the copy probe, which reads the process's memory as a dump tool would, and
+//! a seal that can't be opened.
+#![allow(clippy::expect_used)]
+
+#[cfg(unix)]
+use std::fs::File;
+#[cfg(unix)]
+use std::os::unix::fs::FileExt;
+
+use crate::sealed::Inner;
+use crate::{Sealed, Zeroizing};
+
+/// Memory is read a megabyte at a time.
+#[cfg(unix)]
+const CHUNK: usize = 1 << 20;
+/// The scan stops after 2 GiB: a test process is far smaller.
+#[cfg(unix)]
+const LIMIT: u64 = 2 << 30;
+
+/// A marker as the probe keeps it: masked.
+#[cfg(unix)]
+pub struct Probe {
+    pub(crate) mask: Vec<u8>,
+    pub(crate) masked: Vec<u8>,
+}
+
+#[cfg(unix)]
+impl Probe {
+    /// The probe for `marker`, which it never keeps in clear.
+    pub fn of(marker: &[u8]) -> Probe {
+        let mut mask = vec![0; marker.len()];
+        getrandom::fill(&mut mask).expect("the system's randomness");
+        let masked = marker.iter().zip(&mask).map(|(m, k)| m ^ k).collect();
+        Probe { mask, masked }
+    }
+
+    /// Whether `bytes` are the marker.
+    pub fn is(&self, bytes: &[u8]) -> bool {
+        bytes.len() == self.mask.len() && bytes.iter().zip(&self.mask).zip(&self.masked).all(|((b, k), m)| b ^ k == *m)
+    }
+
+    /// Whether the marker is somewhere in `zone`.
+    fn in_zone(&self, zone: &[u8]) -> bool {
+        let len = self.mask.len();
+        if len == 0 || zone.len() < len {
+            return false;
+        }
+        let (k0, m0) = (self.mask[0], self.masked[0]);
+        (0..=zone.len() - len).any(|i| zone[i] ^ k0 == m0 && self.is(&zone[i..i + len]))
+    }
+
+    /// Whether the marker is in the process's readable memory (its first 2 GiB). A zone that
+    /// can't be read, or stops being readable, is skipped.
+    pub fn in_memory(&self) -> bool {
+        let maps = std::fs::read_to_string("/proc/self/maps").expect("/proc/self/maps");
+        let mem = File::open("/proc/self/mem").expect("/proc/self/mem");
+        let overlap = self.mask.len().saturating_sub(1);
+        let mut chunk = Zeroizing::new(vec![0u8; CHUNK]);
+        let mut read = 0u64;
+        for line in maps.lines() {
+            let mut fields = line.split_whitespace();
+            let (Some(range), Some(perms)) = (fields.next(), fields.next()) else { continue };
+            let name = fields.nth(3).unwrap_or("");
+            if !perms.starts_with('r') || name.starts_with("[vvar") || name == "[vsyscall]" {
+                continue;
+            }
+            let Some((start, end)) = range.split_once('-') else { continue };
+            let (Ok(mut at), Ok(end)) = (u64::from_str_radix(start, 16), u64::from_str_radix(end, 16)) else { continue };
+            while at < end && read < LIMIT {
+                let want = usize::try_from(end - at).unwrap_or(CHUNK).min(CHUNK);
+                let n = match mem.read_at(&mut chunk[..want], at) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => n,
+                };
+                if self.in_zone(&chunk[..n]) {
+                    return true;
+                }
+                read += n as u64;
+                // The next read starts a little before this one ended: a marker across the two is seen.
+                let step = if at + (n as u64) < end { n.saturating_sub(overlap).max(1) } else { n };
+                at += step as u64;
+            }
+        }
+        false
+    }
+}
+
+impl Sealed {
+    /// A seal of `len` bytes that can't be opened (sealed under another key, or damaged): it opens
+    /// to an empty copy, as the real one would. A `len` of 0 is taken as 1.
+    pub fn damaged(len: usize) -> Sealed {
+        Sealed { inner: Inner::Aes { nonce: [0; 12], tag: [0; 16], data: Zeroizing::new(vec![1; len.max(1)]) } }
+    }
+}

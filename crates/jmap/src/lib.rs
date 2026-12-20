@@ -128,7 +128,7 @@ impl<H: Http> Client<H> {
         let body = json!({ "using": using, "methodCalls": method_calls });
         let bytes = serde_json::to_vec(&body).map_err(|e| Error::Protocol(e.to_string()))?;
         let mut req = Request::post(&self.api, "application/json", bytes, MAX_JSON)
-            .header("Authorization", &self.authorization())
+            .header("Authorization", &self.authorization()?)
             .header("Accept", "application/json")
             .trusting(self.trusted.clone());
         req.once = once;
@@ -167,7 +167,8 @@ impl<H: Http> Client<H> {
 
     pub async fn download(&self, blob: &str) -> Result<Vec<u8>> {
         let url = expand(&self.download, &[("accountId", &self.account), ("blobId", blob), ("type", "message/rfc822"), ("name", "message.eml")]);
-        let resp = self.http.send(Request::get(&url, MAX_BLOB).header("Authorization", &self.authorization()).trusting(self.trusted.clone())).await?;
+        let resp =
+            self.http.send(Request::get(&url, MAX_BLOB).header("Authorization", &self.authorization()?).trusting(self.trusted.clone())).await?;
         check(&resp)?;
         Ok(resp.body)
     }
@@ -178,7 +179,7 @@ impl<H: Http> Client<H> {
             .http
             .send(
                 Request::post(&url, "message/rfc822", raw.to_vec(), 1 << 20)
-                    .header("Authorization", &self.authorization())
+                    .header("Authorization", &self.authorization()?)
                     .trusting(self.trusted.clone()),
             )
             .await?;

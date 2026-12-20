@@ -66,7 +66,7 @@ fn a_token_run_out_overnight_is_refreshed_before_the_first_request() {
         tenant: None,
         id_token: None,
     };
-    let auth = crate::worker::Auth::held(&crate::oauth::unsealed(s.tokens.refresh.as_ref().unwrap()), Some(stale));
+    let auth = crate::worker::Auth::held(&crate::oauth::clear(s.tokens.refresh.as_ref().unwrap()), Some(stale));
     let mut w = crate::worker::worker_on(acc, auth, store, &pool);
     crate::worker::connect_for_test(&mut w).unwrap();
     eventually("the fresh token reached the server", || data.lock().unwrap().bearer_seen.iter().any(|t| *t == oidc.access_token()));
@@ -119,13 +119,13 @@ fn the_newest_refresh_token_is_kept() {
     let creds = Arc::new(crate::worker::MemoryCredentials::default());
     let mut pool = crate::worker::Pool::new(store.clone(), creds.clone());
     let acc = oidc_account(&server.url, &oidc, "a1");
-    let first_refresh = crate::oauth::unsealed(s.tokens.refresh.as_ref().unwrap());
+    let first_refresh = crate::oauth::clear(s.tokens.refresh.as_ref().unwrap());
     pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(first_refresh)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     eventually("the keychain holds the newest refresh token", || {
         creds.get(&acc).as_deref().map(String::as_str) == Some(oidc.refresh_token().as_str())
     });
-    assert_ne!(creds.get(&acc).as_deref().map(String::as_str), Some(&**crate::oauth::unsealed(s.tokens.refresh.as_ref().unwrap())));
+    assert_ne!(creds.get(&acc).as_deref().map(String::as_str), Some(&**crate::oauth::clear(s.tokens.refresh.as_ref().unwrap())));
     drop(pool);
 }
 
@@ -138,7 +138,7 @@ fn a_refresh_naming_someone_else_asks_to_sign_in_again() {
     let store = crate::fake::tests_store("ews-oidc-else");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let acc = oidc_account(&server.url, &oidc, "a1");
-    pool.submit(Job::Start { account: acc, password: Some(Secret(crate::oauth::unsealed(&s.tokens.refresh.unwrap()))) });
+    pool.submit(Job::Start { account: acc, password: Some(Secret(crate::oauth::clear(&s.tokens.refresh.unwrap()))) });
     let seen = until(
         &pool,
         "sign-in asked again",
@@ -161,7 +161,7 @@ fn a_refused_refresh_asks_to_sign_in_again() {
     let creds = Arc::new(crate::worker::MemoryCredentials::default());
     let mut pool = crate::worker::Pool::new(store.clone(), creds.clone());
     let acc = oidc_account(&server.url, &oidc, "a1");
-    pool.submit(Job::Start { account: acc, password: Some(Secret(crate::oauth::unsealed(&s.tokens.refresh.unwrap()))) });
+    pool.submit(Job::Start { account: acc, password: Some(Secret(crate::oauth::clear(&s.tokens.refresh.unwrap()))) });
     until(&pool, "sign-in asked again", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     assert_eq!(data.lock().unwrap().bearer_refusals, 0, "the EWS server was never asked: the refresh was refused first");
     assert!(data.lock().unwrap().bearer_seen.is_empty());
@@ -181,7 +181,7 @@ fn oidc_pool(server: &Server, oidc: &FakeOidc, store: &Store, id: &str) -> (crat
     let creds = Arc::new(crate::worker::MemoryCredentials::default());
     let mut pool = crate::worker::Pool::new(store.clone(), creds);
     let acc = oidc_account(&server.url, oidc, id);
-    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(crate::oauth::unsealed(&s.tokens.refresh.unwrap()))) });
+    pool.submit(Job::Start { account: acc.clone(), password: Some(Secret(crate::oauth::clear(&s.tokens.refresh.unwrap()))) });
     (pool, acc)
 }
 
@@ -433,7 +433,7 @@ fn no_token_reaches_a_log_or_a_file() {
     });
     until(&pool, "sent", |e| matches!(e, Event::Sent { id: 9, .. }));
     let (verifier, id_token) = oidc.verifier_and_id_token();
-    let mut secrets = vec![oidc.access_token(), oidc.refresh_token(), crate::oauth::unsealed(&s.tokens.access).to_string(), verifier, id_token];
+    let mut secrets = vec![oidc.access_token(), oidc.refresh_token(), crate::oauth::clear(&s.tokens.access).to_string(), verifier, id_token];
     secrets.extend(oidc.asked());
     secrets.retain(|s| !s.is_empty());
     let mut lines = tap.lines();

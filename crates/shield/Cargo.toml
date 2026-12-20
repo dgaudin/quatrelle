@@ -21,6 +21,8 @@ multiple_unsafe_ops_per_block = "deny"
 
 [features]
 default = []
+# A seal that can't be opened, for other crates' tests (`testing.rs`). Only dev-dependencies turn it on.
+test-support = []
 # The window exported to a portal under native Wayland (`wayland_export.rs`, Linux and FreeBSD
 # only). Only the desktop app turns it on: the network crate and the CLI depend on the shield
 # for its wiped buffers and don't pull Wayland in.
