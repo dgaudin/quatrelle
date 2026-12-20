@@ -6,7 +6,7 @@
 //! there, once answered.
 
 use quatrelle_model::ical::{self, Attendee, CalEvent};
-use quatrelle_model::pim::{DavSync, Pim, StoredEvent};
+use quatrelle_model::pim::{DavSync, Notice, Pim, StoredEvent};
 use quatrelle_model::zone::Zone;
 
 use super::*;
@@ -317,4 +317,210 @@ fn a_guests_copy_waits_for_the_answer_and_keeps_saying_so() {
     assert!(d.would_mail.is_empty(), "{:?}", d.would_mail);
     assert!(!d.items.values().any(|(_, v)| v.contains("UID:unanswered")), "not stored before it's answered");
     assert!(!out.pushed_events.iter().any(|e| e.event.uid == "unanswered"));
+}
+
+/// The answers read back in the event `uid` of a sync.
+fn answers_of(out: &DavSync, uid: &str) -> Vec<(String, String)> {
+    let back = out.events.iter().find(|e| e.event.uid == uid).expect("read back");
+    back.event.attendees.iter().map(|a| (a.email.clone(), a.partstat.clone())).collect()
+}
+
+fn has(answers: &[(String, String)], email: &str, partstat: &str) -> bool {
+    answers.iter().any(|(e, p)| e == email && p == partstat)
+}
+
+/// The organizer's Quatrelle takes a guest's answer in from the mail while the server wrote
+/// another guest's in its copy (some servers write a colleague's): the same version, so the
+/// server's copy is stored again with the answer taken in, rather than kept without it. A change
+/// made here too isn't lost that way: the refusal stands, said, and the server's copy stays.
+#[test]
+fn an_answer_taken_in_while_the_server_took_another_keeps_both() {
+    let server = serve();
+    let base = meeting("m", USER, "ACCEPTED");
+    let href = format!("{CAL}m.ics");
+    let etag = server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&base), None, 0));
+    let mut theirs = base.clone();
+    theirs.attendees.push(person("colleague@studio.example", "ACCEPTED"));
+    server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&theirs), None, 0));
+    let (mut pim, cal) = pim_at(&server);
+    let mut mine = base.clone();
+    mine.attendees.push(person("colleague@studio.example", "NEEDS-ACTION"));
+    mine.attendees[1].partstat = "TENTATIVE".into();
+    pim.events.push(StoredEvent {
+        calendar: cal.clone(),
+        href: format!("{}{href}", server.base),
+        etag,
+        event: mine,
+        dirty: true,
+        ..Default::default()
+    });
+    let out = sync_at(&server, &pim);
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    let answers = answers_of(&out, "m");
+    assert!(has(&answers, "guest@elsewhere.example", "TENTATIVE") && has(&answers, "colleague@studio.example", "ACCEPTED"), "{answers:?}");
+    // The change taken in, the engine reads the server's copy in place of the user's.
+    assert_eq!(out.refused_changes, [("m".to_string(), None)]);
+    assert!(out.pushed_events.is_empty());
+
+    // Changed here too (its title, the same version): the server's kept, and that said.
+    let mut renamed = pim.clone();
+    let current = server.data.lock().unwrap().items[&href].0.clone();
+    server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&theirs), None, 0));
+    renamed.events[0].etag = current;
+    renamed.events[0].event.summary = "Planning (renamed)".into();
+    server.data.lock().unwrap().log.clear();
+    let out = sync_at(&server, &renamed);
+    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+    assert!(out.refused_changes.is_empty());
+    let d = server.data.lock().unwrap();
+    assert!(!d.items[&href].1.contains("renamed"));
+    // Sent once, read again, never stored over.
+    assert_eq!(d.log.iter().filter(|l| l.starts_with("PUT")).count(), 1, "{:?}", d.log);
+}
+
+/// A server that changes its copy again and again (or refuses each version): the copy merged
+/// is stored once, refused, and the refusal stands; nothing more is tried in that sync.
+#[test]
+fn a_crossing_is_tried_again_once() {
+    let server = serve();
+    let base = meeting("m", USER, "ACCEPTED");
+    let href = format!("{CAL}m.ics");
+    let etag = server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&base), None, 0));
+    let mut theirs = base.clone();
+    theirs.attendees.push(person("colleague@studio.example", "ACCEPTED"));
+    server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&theirs), None, 0));
+    let (mut pim, cal) = pim_at(&server);
+    let mut mine = base.clone();
+    mine.attendees[1].partstat = "TENTATIVE".into();
+    pim.events.push(StoredEvent {
+        calendar: cal.clone(),
+        href: format!("{}{href}", server.base),
+        etag,
+        event: mine,
+        dirty: true,
+        ..Default::default()
+    });
+    server.data.lock().unwrap().refuse_puts = true;
+    let out = sync_at(&server, &pim);
+    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+    assert!(out.refused_changes.is_empty());
+    let d = server.data.lock().unwrap();
+    // The change, then the copy merged: no more.
+    assert_eq!(d.log.iter().filter(|l| l.starts_with("PUT")).count(), 2, "{:?}", d.log);
+}
+
+/// The same crossing, with an answer the organizer's Quatrelle had read before, changed on the
+/// server since (the colleague declined there): the newer answer stays, and the one taken in
+/// here is added. Storing the user's copy's answers over the server's would put the colleague
+/// back to "accepted", in the organizer's calendar and, through the server, in their own.
+#[test]
+fn an_answer_changed_on_the_server_isnt_put_back() {
+    let server = serve();
+    let mut base = meeting("m", USER, "ACCEPTED");
+    base.attendees.push(person("colleague@studio.example", "ACCEPTED"));
+    let href = format!("{CAL}m.ics");
+    let etag = server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&base), None, 0));
+    let mut theirs = base.clone();
+    theirs.attendees[2].partstat = "DECLINED".into();
+    server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&theirs), None, 0));
+    let (mut pim, cal) = pim_at(&server);
+    let mut mine = base.clone();
+    mine.attendees[1].partstat = "TENTATIVE".into();
+    pim.events.push(StoredEvent {
+        calendar: cal.clone(),
+        href: format!("{}{href}", server.base),
+        etag,
+        event: mine,
+        dirty: true,
+        ..Default::default()
+    });
+    let out = sync_at(&server, &pim);
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    let answers = answers_of(&out, "m");
+    assert!(has(&answers, "guest@elsewhere.example", "TENTATIVE") && has(&answers, "colleague@studio.example", "DECLINED"), "{answers:?}");
+}
+
+/// A guest's answer given here to a meeting the server put in the calendar, while the server
+/// wrote another guest's answer in the user's copy (the same version): stored over the server's
+/// copy, with both, and the server takes it to the organizer. Kept as the server's, it was lost,
+/// and the server, left to take it to the organizer, never had it. An answer only kept from
+/// before (the server asking again) leaves the server's copy alone.
+#[test]
+fn a_guests_answer_crossing_another_guests_is_stored() {
+    let server = serve();
+    server.data.lock().unwrap().schedules = true;
+    let href = format!("{CAL}theirs.ics");
+    let base = meeting("theirs", "ann@studio.example", "ACCEPTED");
+    let etag = server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&base), None, 0));
+    let mut moved_on = base.clone();
+    moved_on.attendees[1].partstat = "TENTATIVE".into();
+    server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&moved_on), None, 0));
+    let (mut pim, cal) = pim_at(&server);
+    // Shown as tentative before (an earlier answer), which the server's copy dropped.
+    let mut mine = base.clone();
+    ical::show_as_answered(&mut mine, "TENTATIVE");
+    mine.attendees[0].partstat = "DECLINED".into();
+    ical::show_as_answered(&mut mine, "DECLINED");
+    pim.events.push(StoredEvent {
+        calendar: cal.clone(),
+        href: format!("{}{href}", server.base),
+        etag,
+        event: mine.clone(),
+        dirty: true,
+        ..Default::default()
+    });
+    pim.notices.push(Notice { uid: "theirs".into(), method: "REPLY".into(), answer: "DECLINED".into(), event: mine, ..Default::default() });
+    // Without the answer given here (only one kept from before), the server's copy stays.
+    let mut unasked = pim.clone();
+    unasked.notices.clear();
+    let out = sync_at(&server, &unasked);
+    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+    assert!(stored(&server.data.lock().unwrap(), "theirs").1.contains("PARTSTAT=ACCEPTED:mailto:me@studio.example"));
+
+    let out = sync_at(&server, &pim);
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    let d = server.data.lock().unwrap();
+    let (_, data) = stored(&d, "theirs");
+    assert!(data.contains("PARTSTAT=DECLINED:mailto:me@studio.example"), "{data}");
+    assert!(data.contains("PARTSTAT=TENTATIVE:mailto:guest@elsewhere.example"), "{data}");
+    assert!(!data.contains("SCHEDULE-AGENT") && !data.contains(ical::GUEST_COPY), "{data}");
+    // The server takes the answer to the organizer.
+    assert_eq!(d.would_mail, ["REPLY theirs"], "{:?}", d.would_mail);
+    let back = out.events.iter().find(|e| e.event.uid == "theirs").expect("read back");
+    assert_eq!(back.event.show_as, quatrelle_model::ical::ShowAs::Tentative);
+}
+
+/// The server's copy read again is hostile: another meeting in its place, or another version,
+/// is no crossing; the refusal stands and nothing is stored over it.
+#[test]
+fn a_crossing_merges_the_same_meeting_only() {
+    for (what, change) in [("another uid", 0), ("a newer version", 1)] {
+        let server = serve();
+        let base = meeting("m", USER, "ACCEPTED");
+        let href = format!("{CAL}m.ics");
+        let etag = server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&base), None, 0));
+        let mut theirs = base.clone();
+        theirs.attendees.push(person("colleague@studio.example", "ACCEPTED"));
+        if change == 0 {
+            theirs.uid = "planted".into();
+        } else {
+            theirs.sequence = 1;
+        }
+        server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&theirs), None, 0));
+        let (mut pim, cal) = pim_at(&server);
+        let mut mine = base.clone();
+        mine.attendees[1].partstat = "TENTATIVE".into();
+        pim.events.push(StoredEvent {
+            calendar: cal.clone(),
+            href: format!("{}{href}", server.base),
+            etag,
+            event: mine,
+            dirty: true,
+            ..Default::default()
+        });
+        let out = sync_at(&server, &pim);
+        assert_eq!(out.errors.len(), 1, "{what}: {:?}", out.errors);
+        assert!(out.refused_changes.is_empty(), "{what}");
+        assert!(!server.data.lock().unwrap().items[&href].1.contains("TENTATIVE"), "{what}");
+    }
 }

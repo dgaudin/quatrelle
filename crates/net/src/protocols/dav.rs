@@ -22,6 +22,7 @@
 
 mod answers;
 mod availability;
+mod crossing;
 mod discovery;
 mod rooms;
 mod scheduling;
@@ -218,6 +219,11 @@ impl Dav {
     /// Store an item: a new one (`etag` `None`) only if nothing is there, else only if it is
     /// unchanged on the server. Returns the new etag (empty when the server doesn't say).
     pub fn put(&self, url: &str, content_type: &str, data: &str, etag: Option<&str>) -> Result<String> {
+        self.put_unless_changed(url, content_type, data, etag)?.ok_or_else(|| NetError::No("changed on the server meanwhile".into()))
+    }
+
+    /// [`Dav::put`], an item changed on the server since it was read (412) told apart: `None`.
+    pub fn put_unless_changed(&self, url: &str, content_type: &str, data: &str, etag: Option<&str>) -> Result<Option<String>> {
         let here = Url::parse(url)?;
         self.reachable(&here)?;
         let cond = match etag {
@@ -235,9 +241,9 @@ impl Dav {
         req = req.header(cond.0, &cond.1);
         let resp = self.send(req, &here)?;
         match resp.status {
-            200..=299 => Ok(resp.header("ETag").unwrap_or_default().to_string()),
+            200..=299 => Ok(Some(resp.header("ETag").unwrap_or_default().to_string())),
             401 | 403 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
-            412 => Err(NetError::No("changed on the server meanwhile".into())),
+            412 => Ok(None),
             // A booking turned down as the meeting is stored (SOGo's room taken at that time).
             s => Err(NetError::No(match refusal_in(s, &resp.body) {
                 Some(why) => format!("the server turned it down: {why}"),

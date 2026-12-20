@@ -16,6 +16,7 @@ pub mod files;
 mod groups;
 pub mod markdown;
 mod notes;
+pub mod notices;
 pub mod others;
 pub mod scheduling;
 mod server;
@@ -28,6 +29,7 @@ pub mod work_hours;
 pub use books::{BOOK_NAME_CHARS, BookChange, BookDeleting, CardBase, CardMoveOut, LOCAL_BOOK, MAX_BOOK_CHANGES, MAX_MOVES_OUT, is_local_book};
 pub use groups::FoundGroup;
 pub use notes::{NOTE_COLORS, NOTE_MAX_SIDE, NOTE_MIN_HEIGHT, NOTE_MIN_WIDTH, NOTE_YELLOW, Note, StoredNote, note_side};
+pub use notices::{MAX_NOTICES, Notice};
 pub use others::{
     MAX_OTHERS_TASKS, MAX_SHARED_FOLDERS, shared_book_id, shared_book_owner, shared_calendar_id, shared_calendar_owner, shared_tasks_id,
     shared_tasks_owner,
@@ -483,6 +485,11 @@ pub struct Pim {
     /// update taken from the organizer's mail doesn't carry.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guest_copies: Vec<String>,
+    /// Meeting messages waiting for such a server ([`Notice`]), kept so a restart doesn't lose
+    /// them; at most [`MAX_NOTICES`]. A guest's answer waiting there is one given here: met
+    /// with another guest's answer the server wrote in its copy meanwhile, it isn't lost.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notices: Vec<Notice>,
 }
 
 /// What [`Pim::version`] is now: 1, Exchange Online's Show As and Private read and written.
@@ -631,9 +638,10 @@ pub struct DavSync {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused_answers: Vec<(String, String)>,
     /// Appointments changed here whose change the server refused for good (a field it won't let
-    /// be set on that item, issue #312), by UID and occurrence (`RECURRENCE-ID`; none for the
+    /// be set on that item, issue #312), or took merged with its own copy (CalDAV: a guest's
+    /// answer crossing one taken in here), by UID and occurrence (`RECURRENCE-ID`; none for the
     /// series or a single appointment), as a series and its changed occurrences share the UID:
-    /// said once, the change given up, the server's copy read in the same sync kept.
+    /// no longer sent (a refusal said once), and the server's copy read in the same sync kept.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused_changes: Vec<(String, Option<i64>)>,
     /// Reminder answers the server took, or that can't apply there (the event is gone, or the

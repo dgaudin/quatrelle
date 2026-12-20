@@ -10,6 +10,7 @@ use quatrelle_model::ical::{self, CalEvent};
 use quatrelle_model::pim::{BookChange, BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent, is_local_book};
 use quatrelle_model::vcard;
 
+use super::crossing;
 use super::discovery::starts;
 use super::scheduling::{Me, Role, answered};
 use super::{BATCH, CALDAV, CARDDAV, DAV, Dav, Item, Kind, multistatus, path_of, readable, xml_escape};
@@ -311,12 +312,21 @@ pub(super) fn sync_from(
         let events: Vec<CalEvent> = parts.iter().map(|e| role.prepare(&e.event)).collect();
         let data = ical::write_for_server(&events, now);
         let etag = (!master.href.is_empty()).then_some(master.etag.as_str());
-        match dav.put(&url, "text/calendar; charset=utf-8", &data, etag) {
-            Ok(new) => {
+        match dav.put_unless_changed(&url, "text/calendar; charset=utf-8", &data, etag) {
+            Ok(Some(new)) => {
                 for p in parts {
                     out.pushed_events.push(StoredEvent { href: url.clone(), etag: new.clone(), dirty: false, ..(*p).clone() });
                 }
             }
+            // Changed on the server since it was read: a guest's answer written in there may
+            // have crossed one taken in here (see `crossing`). Stored once more with both, the
+            // server's copy, read again below, takes the place of the user's.
+            Ok(None) => match crossing::store_again(dav, me, pim, &parts, role, now, local) {
+                Ok(true) => out.refused_changes.extend(parts.iter().map(|p| (p.event.uid.clone(), p.event.recurrence_id))),
+                Ok(false) => out.errors.push(format!("{}: changed on the server meanwhile", master.event.summary)),
+                Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
+                Err(e) => out.errors.push(format!("{}: {e}", master.event.summary)),
+            },
             Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
             Err(e) => out.errors.push(format!("{}: {e}", master.event.summary)),
         }

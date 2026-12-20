@@ -64,6 +64,9 @@ pub struct Data {
     /// The messages a server that schedules would send itself as items are stored or deleted
     /// (`REQUEST uid`, `REPLY uid`, `CANCEL uid`).
     pub would_mail: Vec<String>,
+    /// Every item stored is found changed meanwhile (412), as on a server writing it again and
+    /// again.
+    pub refuse_puts: bool,
 }
 
 /// The principals of the rooms collection: a room, equipment, and a person among them.
@@ -325,7 +328,7 @@ pub fn serve() -> Server {
                         (Some(c), Some(m), _) => c == m,
                         (None, Some(_), _) => false,
                         _ => true,
-                    };
+                    } && !d.refuse_puts;
                     if ok {
                         let etag = d.put(p, &body);
                         if d.schedules {
