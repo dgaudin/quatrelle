@@ -32,9 +32,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("security.useKey", "Use this certificate", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let index = p::u64(v, "index").ok_or_else(|| CmdError::Params("`index`: which certificate security.findKeys found".into()))?;
-            s.use_held_key(&account, usize::try_from(index).unwrap_or(usize::MAX))
+            s.use_held_key(&account, usize::try_from(index).unwrap_or(usize::MAX), p::str(v, "pin").map(str::to_string))
         })
-        .params(r#"{"index": number (of what security.findKeys found), "account"?: string}"#).asks(),
+        .params(r#"{"index": number (of what security.findKeys found), "pin"?: string (the card's, given again: the search's isn't kept), "account"?: string}"#).asks(),
         CommandSpec::new("security.forget", "Remove certificate", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             match p::str(v, "older") {

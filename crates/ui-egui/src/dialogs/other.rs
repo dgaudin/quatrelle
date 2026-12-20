@@ -457,7 +457,7 @@ fn smart_card(
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button(tl!("Use")).clicked() {
-                    acts.push(Action::Run("security.useKey", json!({"account": account, "index": i})));
+                    acts.push(Action::Run("security.useKey", json!({"account": account, "index": i, "pin": pin.0.as_str()})));
                     chosen = true;
                 }
             });

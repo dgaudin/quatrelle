@@ -456,7 +456,8 @@ fn a_certificate_on_a_smart_card_becomes_the_accounts() {
     assert!(s.card_search().searching);
     let job = s.take_jobs().into_iter().find(|j| matches!(j, Job::FindHeldKeys { .. })).unwrap();
     assert!(matches!(&job, Job::FindHeldKeys { module: Some(m), pin: Some(p) } if m == "/usr/lib/opensc-pkcs11.so" && p.0.as_str() == "123456"));
-    // Kept for the key chosen, never written out (in a log, or what's shown of the search).
+    // Kept nowhere here: the search's PIN went to the job, and the key chosen from it is used with a
+    // PIN given again (never written out either: not in a log, nor in what's shown of the search).
     assert!(!format!("{:?}", s.card_search()).contains("123456"), "{:?}", s.card_search());
     // Nothing used before anything's found.
     assert!(s.run("security.useKey", &json!({"index": 0})).is_err());
@@ -464,7 +465,11 @@ fn a_certificate_on_a_smart_card_becomes_the_accounts() {
     s.apply(Event::HeldKeys { keys: vec![card.clone()], error: None });
     assert_eq!((s.card_search().searching, s.card_search().keys.len()), (false, 1));
     assert_eq!(s.card_search().modules, ["/usr/lib/opensc-pkcs11.so"], "kept across searches");
+    // The search's PIN isn't kept for it: a choice without one has none.
     s.run("security.useKey", &json!({"index": 0})).unwrap();
+    let job = s.take_jobs().into_iter().find(|j| matches!(j, Job::UseHeldKey { .. })).unwrap();
+    assert!(matches!(&job, Job::UseHeldKey { pin: None, .. }), "{job:?}");
+    s.run("security.useKey", &json!({"index": 0, "pin": "123456"})).unwrap();
     let job = s.take_jobs().into_iter().find(|j| matches!(j, Job::UseHeldKey { .. })).unwrap();
     assert!(matches!(&job, Job::UseHeldKey { at, cert, pin: Some(p), .. } if *at == card.at && *cert == card.cert && p.0.as_str() == "123456"));
     // The network layer's answer: the certificate is the account's, as an imported one is.

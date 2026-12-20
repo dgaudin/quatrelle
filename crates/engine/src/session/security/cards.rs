@@ -16,9 +16,6 @@ pub struct CardSearch {
     pub searching: bool,
     pub keys: Vec<HeldKey>,
     pub error: Option<String>,
-    /// The PIN the search logged in with, for the key chosen from it (memory only; its `Debug`
-    /// form, as the rest's, never shows it).
-    pin: Option<quatrelle_model::Secret>,
 }
 
 impl Session {
@@ -38,17 +35,20 @@ impl Session {
         if module.as_deref() == Some("") {
             return Err(CmdError::Params("which module? (the .dll, .so or .dylib the card came with)".into()));
         }
+        // The PIN goes to the search and is kept nowhere here: the key chosen from it is used with a
+        // PIN given again ([`Session::use_held_key`]), so none outlives the window that asked for it.
         let pin = pin.filter(|p| !p.is_empty()).map(quatrelle_model::Secret::from);
-        self.cards = CardSearch { modules: std::mem::take(&mut self.cards.modules), searching: true, pin: pin.clone(), ..Default::default() };
+        self.cards = CardSearch { modules: std::mem::take(&mut self.cards.modules), searching: true, ..Default::default() };
         self.jobs.push(Job::FindHeldKeys { module, pin });
         Ok(serde_json::json!({ "searching": true }))
     }
 
-    /// Use the key found at `index` for `account`'s mail.
-    pub fn use_held_key(&mut self, account: &str, index: usize) -> CmdResult {
+    /// Use the key found at `index` for `account`'s mail, logging in to its card with `pin` (given
+    /// again with the choice: the search's isn't kept).
+    pub fn use_held_key(&mut self, account: &str, index: usize, pin: Option<String>) -> CmdResult {
         let config = self.account(account).map(|a| a.config.clone()).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
         let key = self.cards.keys.get(index).cloned().ok_or_else(|| CmdError::Params(format!("no certificate {index} was found")))?;
-        let pin = self.cards.pin.clone();
+        let pin = pin.filter(|p| !p.is_empty()).map(quatrelle_model::Secret::from);
         self.jobs.push(Job::UseHeldKey { account: config, at: key.at, cert: key.cert, pin });
         Ok(serde_json::json!({ "using": key.label }))
     }
