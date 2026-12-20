@@ -76,6 +76,22 @@ impl fmt::Debug for Secret {
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Private(pub Vec<u8>);
 
+impl Private {
+    /// Moves the bytes out with no copy, for the one caller that keeps them (a message to send, a
+    /// decrypted text to show); what stays is empty, so the wipe at drop has nothing left to do.
+    pub fn into_bytes(mut self) -> Vec<u8> {
+        std::mem::take(&mut self.0)
+    }
+}
+
+/// Wiped from memory when let go (a draft, a key file, a message about to be signed): what was
+/// handed on with [`Private::into_bytes`] is its new holder's to wipe.
+impl Drop for Private {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.0);
+    }
+}
+
 impl fmt::Debug for Private {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "Private(<{} bytes>)", self.0.len())

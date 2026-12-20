@@ -104,7 +104,7 @@ impl PgpWork {
     pub fn unavailable(self, account: &str, why: &str) -> Unavailable {
         let answer = self.failed(account, why);
         let PgpWork::SealDraft { raw, folder, replaces, keep } = self else { return Unavailable::Answer(answer) };
-        let (account, raw) = (account.to_string(), raw.0);
+        let (account, raw) = (account.to_string(), raw.into_bytes());
         let job =
             if keep { super::Job::KeepDraft { account, raw, folder, replaces } } else { super::Job::SaveDraft { account, raw, folder, replaces } };
         Unavailable::Saved(Box::new(job), answer)

@@ -342,7 +342,7 @@ impl Pool {
             Job::Teams { job } => self.teams_job(job),
             Job::Talk { job } => self.talk_job(job),
             Job::SealDraft { account, raw, folder, replaces, keep } => {
-                let raw = self.seal(&account, raw.0);
+                let raw = self.seal(&account, raw.into_bytes());
                 let account = account.id;
                 self.submit(if keep { Job::KeepDraft { account, raw, folder, replaces } } else { Job::SaveDraft { account, raw, folder, replaces } });
             }

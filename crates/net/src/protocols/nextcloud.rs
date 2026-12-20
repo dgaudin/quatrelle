@@ -287,7 +287,8 @@ impl Nextcloud {
         if !r.ok() {
             return Err(refusal(&r));
         }
-        login_answer_of(&r.body, &self.base).map(Some)
+        let body = Zeroizing::new(r.body);
+        login_answer_of(&body, &self.base).map(Some)
     }
 
     /// An app password for a login and the password typed with it, which is forgotten as soon
@@ -306,12 +307,14 @@ impl Nextcloud {
         if !r.ok() {
             return Err(refusal(&r));
         }
-        let data = ocs_data(&r.body)?;
-        let got = data.get("apppassword").and_then(Value::as_str).unwrap_or_default();
-        if !usable_secret(got) {
+        // The answer carries the password: read into a wiped buffer, and out of it into a secret
+        // with no plain copy on the way.
+        let body = Zeroizing::new(r.body);
+        let got = app_password_of(&body)?;
+        if !usable_secret(&got.0) {
             return Err(NextcloudError::Failed("Nextcloud's answer has no usable app password".into()));
         }
-        Ok(Secret::from(got))
+        Ok(got)
     }
 
     /// The password typed, kept as the app password it is: Nextcloud's 403 to the exchange (an
@@ -581,6 +584,27 @@ pub fn ocs_data(body: &[u8]) -> Result<Value, NextcloudError> {
     v.pointer_mut("/ocs/data").map(Value::take).ok_or_else(|| NextcloudError::Failed("Nextcloud's answer has no data".into()))
 }
 
+/// The app password of `core/getapppassword`'s answer (`{"ocs": {"data": {"apppassword": …}}}`),
+/// read as hostile JSON straight into a [`Secret`]: no tree of plain strings holds it.
+fn app_password_of(body: &[u8]) -> Result<Secret, NextcloudError> {
+    #[derive(serde::Deserialize)]
+    struct Answer {
+        ocs: Ocs,
+    }
+    #[derive(serde::Deserialize)]
+    struct Ocs {
+        data: Data,
+    }
+    #[derive(serde::Deserialize, Default)]
+    struct Data {
+        #[serde(default)]
+        apppassword: Secret,
+    }
+    serde_json::from_slice::<Answer>(body)
+        .map(|a| a.ocs.data.apppassword)
+        .map_err(|_| NextcloudError::Failed("Nextcloud's answer can't be read".into()))
+}
+
 /// A Login Flow's start, read as hostile JSON: the page to open and where to poll must be of
 /// `base`'s origin (scheme, host and port), the poll token usable. A fuzz target.
 pub fn login_flow_of(body: &[u8], base: &str) -> Result<LoginFlow, NextcloudError> {
@@ -599,19 +623,25 @@ pub fn login_flow_of(body: &[u8], base: &str) -> Result<LoginFlow, NextcloudErro
 /// A Login Flow's end, read as hostile JSON: the server signed in to must be of `base`'s origin;
 /// the login name and app password it gives must be usable. A fuzz target.
 pub fn login_answer_of(body: &[u8], base: &str) -> Result<(String, Secret), NextcloudError> {
-    let v: Value = serde_json::from_slice(body).map_err(|_| NextcloudError::Failed("Nextcloud's sign-in answer can't be read".into()))?;
-    let text = |name: &str| v.get(name).and_then(Value::as_str).unwrap_or_default();
-    if !same_origin(text("server"), base) {
+    // Read straight into a secret: no tree of plain strings holds the app password.
+    #[derive(serde::Deserialize, Default)]
+    #[serde(default, rename_all = "camelCase")]
+    struct End {
+        server: String,
+        login_name: String,
+        app_password: Secret,
+    }
+    let end: End = serde_json::from_slice(body).map_err(|_| NextcloudError::Failed("Nextcloud's sign-in answer can't be read".into()))?;
+    if !same_origin(&end.server, base) {
         return Err(elsewhere());
     }
-    let (login, password) = (text("loginName"), text("appPassword"));
-    if !usable_login(login) {
+    if !usable_login(&end.login_name) {
         return Err(NextcloudError::Failed("Nextcloud's sign-in has no usable login name".into()));
     }
-    if !usable_secret(password) {
+    if !usable_secret(&end.app_password.0) {
         return Err(NextcloudError::Failed("Nextcloud's sign-in has no usable app password".into()));
     }
-    Ok((login.into(), Secret::from(password)))
+    Ok((end.login_name, end.app_password))
 }
 
 /// Why Nextcloud refused a request, read from its status and answer, as hostile JSON. For the

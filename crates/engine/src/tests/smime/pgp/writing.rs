@@ -84,7 +84,9 @@ fn answer_protect(s: &mut Session, secret: &[u8]) -> (Vec<Vec<u8>>, bool) {
     let (id, raw, sign, encrypt_to, hide) = jobs
         .into_iter()
         .find_map(|j| match j {
-            Job::Pgp { work: PgpWork::Protect { id, raw, sign, encrypt_to, hide_subject }, .. } => Some((id, raw.0, sign, encrypt_to, hide_subject)),
+            Job::Pgp { work: PgpWork::Protect { id, raw, sign, encrypt_to, hide_subject }, .. } => {
+                Some((id, raw.into_bytes(), sign, encrypt_to, hide_subject))
+            }
             _ => None,
         })
         .expect("asked to sign or encrypt");

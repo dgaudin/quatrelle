@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use quatrelle_model::job::Secret;
 use quatrelle_model::{NextcloudError, same_origin};
+use quatrelle_shield::Zeroizing;
 use serde_json::Value;
 
 use super::{Nextcloud, WITHIN, refusal, usable_secret};
@@ -176,7 +177,9 @@ impl Nextcloud {
             return Err(refusal(&r));
         }
         let unusable = || NextcloudError::Failed("Nextcloud's Client Push token can't be used".into());
-        let token = std::str::from_utf8(&r.body).map_err(|_| unusable())?.trim();
+        // The answer is the token itself: read from a wiped buffer.
+        let body = Zeroizing::new(r.body);
+        let token = std::str::from_utf8(&body).map_err(|_| unusable())?.trim();
         if !usable_secret(token) {
             return Err(unusable());
         }

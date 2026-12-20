@@ -673,8 +673,8 @@ impl Session {
             Event::Protected { account: _, id, raw, error } => {
                 let Some(p) = self.protecting.remove(&id) else { return };
                 match (raw, error) {
-                    (Some(Private(raw)), None) => {
-                        if let Err(e) = self.deliver(&p.compose, raw, p.from, p.recipients) {
+                    (Some(raw), None) => {
+                        if let Err(e) = self.deliver(&p.compose, raw.into_bytes(), p.from, p.recipients) {
                             self.send_problem(id, e.to_string());
                         }
                     }
@@ -687,7 +687,7 @@ impl Session {
                     return;
                 }
                 match (content, error) {
-                    (Some(Private(entity)), None) => self.keep_opened(&key, entity, authenticated),
+                    (Some(entity), None) => self.keep_opened(&key, entity.into_bytes(), authenticated),
                     (_, e) => {
                         self.decrypt_errors.insert(key.clone(), e.unwrap_or_else(|| "it can't be decrypted".into()));
                     }

@@ -390,7 +390,7 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nThe plan for Tuesday\r\n";
         work: PgpWork::Protect { id: 4, raw: Private(raw.to_vec()), sign: true, encrypt_to, hide_subject: true },
     });
     let Event::Protected { id, raw: done, error, .. } = answer(&p, |e| matches!(e, Event::Protected { .. })) else { panic!("another answer") };
-    let sent = done.unwrap_or_else(|| panic!("not protected: {error:?}")).0;
+    let sent = done.unwrap_or_else(|| panic!("not protected: {error:?}")).into_bytes();
     assert_eq!(id, 4);
     let text = String::from_utf8_lossy(&sent);
     assert!(text.contains("multipart/encrypted") && text.contains("Subject: [...]") && !text.contains("The plan for Tuesday"), "{text}");
@@ -404,9 +404,8 @@ Content-Type: text/plain; charset=utf-8\r\n\r\nThe plan for Tuesday\r\n";
         account: a.clone(),
         work: PgpWork::Protect { id: 5, raw: Private(raw.to_vec()), sign: true, encrypt_to: Vec::new(), hide_subject: true },
     });
-    let Event::Protected { raw: Some(Private(signed)), .. } = answer(&p, |e| matches!(e, Event::Protected { id: 5, .. })) else {
-        panic!("not signed")
-    };
+    let Event::Protected { raw: Some(signed), .. } = answer(&p, |e| matches!(e, Event::Protected { id: 5, .. })) else { panic!("not signed") };
+    let signed = signed.into_bytes();
     assert!(matches!(quatrelle_mime::pgp::protection(&signed), quatrelle_mime::pgp::Protection::Signed { .. }));
     assert!(String::from_utf8_lossy(&signed).contains("Subject: Plan"));
     // Without a key, nothing goes: said in the keychain's words.

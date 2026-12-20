@@ -315,7 +315,7 @@ impl Pool {
                         account: account.id.clone(),
                         message: format!("the draft couldn't be encrypted, so it's saved as it is: {e}"),
                     });
-                    raw.0
+                    raw.into_bytes()
                 }
             };
             let account = account.id;

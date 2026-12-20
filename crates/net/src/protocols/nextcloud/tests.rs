@@ -8,6 +8,9 @@ use std::sync::atomic::AtomicBool;
 use serde_json::json;
 
 use super::*;
+
+#[cfg(target_os = "linux")]
+mod secrets;
 use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, Data, FLOW_TOKEN, LOGIN, LoginServer, PASSWORD, POLL_TOKEN, Room, Server};
 use crate::imap::base64;
 

@@ -37,3 +37,20 @@ fn a_key_the_keychain_holds_in_text_is_read_in_a_wiped_buffer_of_its_size() {
     assert_eq!(read.as_slice(), key.secret.as_slice());
     assert_eq!(read.capacity(), key.secret.len(), "no copy is left behind by a buffer that grew");
 }
+
+/// A message or key file handed to the pool (`Private`) is wiped when it is let go.
+#[test]
+fn a_private_text_let_go_is_wiped() {
+    let mut text = Zeroizing::new(String::from("the allocator's bookkeeping here"));
+    let mut raw = Zeroizing::new(vec![0u8; 32]);
+    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut raw[..]).unwrap();
+    for b in raw.iter() {
+        text.push_str(&format!("{b:02x}"));
+    }
+    let probe = Probe::of(&text.as_bytes()[32..]);
+    let private = quatrelle_model::Private(text.as_bytes().to_vec());
+    assert!(probe.in_memory(), "baseline: the probe sees the copy the text is made of");
+    drop(private);
+    drop(text);
+    assert!(!probe.in_memory(), "the text a Private held is left in memory");
+}

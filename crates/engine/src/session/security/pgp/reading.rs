@@ -293,8 +293,8 @@ impl Session {
         }
         let (verify_with, from) = self.pgp.asked.remove(&key).unwrap_or_default();
         match (content, error) {
-            (Some(Private(entity)), None) => {
-                self.keep_opened(&key, entity, true);
+            (Some(entity), None) => {
+                self.keep_opened(&key, entity.into_bytes(), true);
                 match signature {
                     Some(sig) => {
                         let by = self.pgp_signed_by(&key.account, &sig, &verify_with, &from, &from);
