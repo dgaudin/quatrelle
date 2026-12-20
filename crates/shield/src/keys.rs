@@ -58,8 +58,9 @@ pub fn key_place() -> KeyPlace {
     KEYS.place()
 }
 
-/// Wipes the key, as the last thing `main` does. Every secret sealed before can no longer be
-/// opened, by anyone.
+/// Wipes the key, as the last thing `main` does, or just before the process is ended by
+/// `std::process::exit`. Every secret sealed before can no longer be opened, by anyone. Called
+/// again, it does nothing.
 ///
 /// A thread that opens or seals a secret afterwards (a worker still finishing) waits until the
 /// process ends: it never gets an empty secret, which it could send to a server as the password

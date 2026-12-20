@@ -116,6 +116,10 @@ fn a_closed_keyring_never_opens_to_an_empty_secret() {
         // An empty secret needs no key: it's still empty, never mistaken for a wiped one.
         assert!(matches!(keys.try_open(&Sealed::default()), Ok(p) if p.is_empty()));
         assert_eq!(keys.place(), place, "the place the key was in");
+        // Wiped again (an exit after the app's own): nothing changes.
+        keys.close();
+        assert!(matches!(keys.try_open(&sealed), Err(Closed)) && matches!(keys.seal(b"hunter2"), Err(Closed)));
+        assert_eq!(keys.place(), place, "the place the key was in, still");
     }
 }
 

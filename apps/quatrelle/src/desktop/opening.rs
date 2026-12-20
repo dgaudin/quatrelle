@@ -126,7 +126,7 @@ pub(crate) fn stop(why: &Stop) -> ! {
                 .show();
         }
     }
-    std::process::exit(1)
+    crate::desktop::start::protect::exit_now(1)
 }
 
 #[cfg(test)]

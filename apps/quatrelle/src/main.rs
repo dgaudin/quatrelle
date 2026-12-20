@@ -205,7 +205,7 @@ impl App {
     fn end_after_panics(&mut self) -> ! {
         log::error!("the window panicked in frame after frame: ending");
         self.exiting();
-        std::process::exit(1)
+        desktop::start::protect::exit_now(1)
     }
 
     // Every frame, the window minimized or hidden too (when eframe runs no `ui`): started again,
@@ -266,7 +266,7 @@ impl App {
             // The window wouldn't close by itself: end here, the state kept as closing keeps it.
             log::warn!("the window didn't close once its picture was saved: ending");
             self.exiting();
-            std::process::exit(0);
+            desktop::start::protect::exit_now(0);
         }
     }
     fn exiting(&mut self) {
@@ -309,7 +309,7 @@ impl App {
         // nothing after it is needed: the window's state is saved, the log written and the data
         // files keep what they committed.
         if graphics::ends_before_teardown(cfg!(target_os = "macos"), self.lost.as_ref().is_some_and(graphics::LostWatch::lost)) {
-            std::process::exit(0);
+            desktop::start::protect::exit_now(0);
         }
     }
 }
@@ -514,7 +514,7 @@ fn main() -> eframe::Result {
         .set_description(cant_open(&failed))
         .set_buttons(rfd::MessageButtons::Ok)
         .show();
-    std::process::exit(1)
+    desktop::start::protect::exit_now(1)
 }
 
 /// The settings saved last time (`ui.json`), read once as Quatrelle starts: where the window was,
