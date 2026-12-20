@@ -8,8 +8,9 @@
 //! marks an answered one cancelled. Nothing is sent: the organizer hears only the user's own
 //! answer. Exchange, Microsoft 365 and grommunio put invitations in the calendar on their server:
 //! their accounts are left to it, and a CalDAV server that schedules (RFC 6638) is let say first,
-//! at the next sync of the calendars, whether it put the meeting there itself. File › Options ›
-//! Calendar turns it off.
+//! at the next sync of the calendars, whether it put the meeting there itself. Guests' answers to
+//! the user's meetings arriving the same way are recorded (`answers`, upstream #236). File ›
+//! Options › Calendar turns both off.
 //!
 //! What's hostile: mail comes from anyone. A copy is only ever made unanswered; what's in the
 //! calendar changes only from its organizer, and only for something newer (`invite_problem`); a
@@ -87,7 +88,7 @@ impl Session {
     /// Whether invitations coming into `account` are put in the calendar from here: the option
     /// on, and an account mail comes into from its server (a local one's comes from files and
     /// other accounts), not Exchange, Microsoft 365 or grommunio, which do it themselves.
-    fn takes_invitations(&self, account: &str) -> bool {
+    pub(super) fn takes_invitations(&self, account: &str) -> bool {
         self.prefs.process_meetings && self.account(account).is_some_and(|a| !a.is_local()) && !self.exchange_places_invites(account)
     }
 
@@ -245,6 +246,15 @@ impl Session {
             return;
         }
         let Some((cal, sender)) = self.message_invitation(key) else { return };
+        // A guest's answer to the user's meeting: recorded now, or left for Record the answer.
+        if cal.method.as_deref() == Some("REPLY") {
+            if self.take_answer(&account, key) == Ok(true) {
+                let uid = answers::answered_part(&cal).map(|e| e.uid.as_str()).unwrap_or_default();
+                let remote = self.pim.get(&account).is_some_and(|p| p.events.iter().any(|e| e.event.uid == uid && e.calendar != LOCAL));
+                *changed.entry(account).or_default() |= remote;
+            }
+            return;
+        }
         let Some(uid) = cal.events.first().map(|e| e.uid.clone()).filter(|u| !u.trim().is_empty()) else { return };
         let mine = self.my_addresses();
         // The user's own meeting (a copy to themselves, or one account inviting another): theirs.

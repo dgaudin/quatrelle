@@ -110,7 +110,10 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                     };
                     ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new(line).color(t.text));
-                        if inv.in_calendar && widgets::pill_button(ui, Icon::Calendar, "Record the answer", &t).clicked() {
+                        // The calendar has it already (recorded as it arrived): nothing to do.
+                        if inv.recorded {
+                            ui.label(RichText::new(tl!("Recorded in your calendar.")).color(t.dim));
+                        } else if inv.in_calendar && widgets::pill_button(ui, Icon::Calendar, "Record the answer", &t).clicked() {
                             acts.push(Action::Run("invite.apply", json!({})));
                         }
                     });

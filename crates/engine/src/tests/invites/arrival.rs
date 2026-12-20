@@ -11,13 +11,13 @@ use quatrelle_model::{Flags, MessageKind, ical};
 
 use super::*;
 
-const RILEY: &str = "riley@studio.example";
-const OWN: &str = "https://dav.example.org/cal/riley/personal/";
+pub(super) const RILEY: &str = "riley@studio.example";
+pub(super) const OWN: &str = "https://dav.example.org/cal/riley/personal/";
 const MALLORY: &str = "mallory@elsewhere.example";
 
 /// An IMAP account, its Inbox looked at once (so what comes next arrives). `found`: its
 /// calendars found already (none on a server: they're on this computer).
-fn imap_session(name: &str, found: bool) -> (Session, String) {
+pub(super) fn imap_session(name: &str, found: bool) -> (Session, String) {
     let mut s = Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(NOW, 0));
     let id = s.run("account.add", &json!({"email": RILEY, "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     let f = |p: &str, role| quatrelle_model::Folder { account: id.clone(), path: p.into(), role, selectable: true, ..Default::default() };
@@ -40,7 +40,7 @@ fn dav_synced(s: &mut Session, id: &str, server: Option<&str>) {
 
 /// A sync of the account's calendars, on the server at `cal` when there is one: whether it
 /// schedules, and the copies it holds.
-fn on_server(s: &mut Session, id: &str, server: Option<&str>, schedules: bool, events: Vec<StoredEvent>) {
+pub(super) fn on_server(s: &mut Session, id: &str, server: Option<&str>, schedules: bool, events: Vec<StoredEvent>) {
     let sync = match server {
         Some(cal) => DavSync {
             caldav_home: Some("https://dav.example.org/cal/riley/".into()),
@@ -90,7 +90,7 @@ fn message(n: u32, from: &str, method: &str, events: &[CalEvent]) -> Vec<u8> {
 
 /// Messages come into the account's Inbox at once, each as `(uid, source)`. `kept`: their sources
 /// are here (downloaded with the list); else only their header was read, their kind `kind`.
-fn arrive_all(s: &mut Session, id: &str, messages: &[(u32, Vec<u8>)], kept: bool, kind: MessageKind) -> Vec<MessageKey> {
+pub(super) fn arrive_all(s: &mut Session, id: &str, messages: &[(u32, Vec<u8>)], kept: bool, kind: MessageKind) -> Vec<MessageKey> {
     let store = s.store.clone().unwrap();
     let mut inbox = store.load_folder(id, "INBOX").unwrap();
     let mut keys = Vec::new();
@@ -112,7 +112,7 @@ fn arrive_all(s: &mut Session, id: &str, messages: &[(u32, Vec<u8>)], kept: bool
 }
 
 /// One message comes into the Inbox, its source with it.
-fn arrive(s: &mut Session, id: &str, n: u32, raw: Vec<u8>) -> MessageKey {
+pub(super) fn arrive(s: &mut Session, id: &str, n: u32, raw: Vec<u8>) -> MessageKey {
     arrive_all(s, id, &[(n, raw)], true, MessageKind::Unknown).remove(0)
 }
 
@@ -123,7 +123,7 @@ fn body_comes(s: &mut Session, key: &MessageKey, raw: &[u8]) {
 }
 
 /// The Inbox looked at again (a sync's pass over it), nothing new in it.
-fn look_again(s: &mut Session, id: &str) {
+pub(super) fn look_again(s: &mut Session, id: &str) {
     s.apply(Event::FolderChanged { account: id.into(), folder: "INBOX".into() });
 }
 
@@ -138,7 +138,7 @@ fn answer(e: &StoredEvent) -> String {
 }
 
 /// The messages sent since last looked at.
-fn sent(s: &mut Session) -> usize {
+pub(super) fn sent(s: &mut Session) -> usize {
     s.take_jobs().iter().filter(|j| matches!(j, Job::Send { .. })).count()
 }
 

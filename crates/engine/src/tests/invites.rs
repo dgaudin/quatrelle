@@ -18,6 +18,7 @@ mod finding;
 mod in_flight;
 mod inline_calendar;
 mod moving;
+mod recorded;
 mod scheduling;
 mod sequence;
 mod showing;

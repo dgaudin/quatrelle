@@ -12,7 +12,6 @@ use crate::session::pim::own_calendar;
 impl Session {
     /// The addresses of the account `account` (lower case): its own and its user name when that
     /// is one too, with none empty and none twice. Nothing for an account not known.
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by forwarding and proposing, next in the plan"))]
     pub(crate) fn addresses_in(&self, account: &str) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         let Some(a) = self.account(account) else { return out };
@@ -38,7 +37,6 @@ impl Session {
 
     /// The master copy of the meeting `uid` in `account`'s own calendars alone (another account's
     /// copy is its own: the organizer's, a guest's).
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by forwarding and proposing, next in the plan"))]
     pub(crate) fn newest_meeting_in(&self, account: &str, uid: &str) -> Option<CalEvent> {
         let p = self.pim.get(account)?;
         let masters = || p.events.iter().filter(|e| e.event.recurrence_id.is_none() && own_calendar(&e.calendar));
@@ -49,7 +47,6 @@ impl Session {
     /// (a changed occurrence), else made from the series (start and end moved, no rule), as
     /// Outlook forwards one. `None`: the series has no occurrence then (or it's taken out of it),
     /// or no such meeting.
-    #[cfg_attr(not(test), expect(dead_code, reason = "used by forwarding and proposing, next in the plan"))]
     pub(crate) fn occurrence_event_in(&self, account: &str, uid: &str, at: i64) -> Option<CalEvent> {
         let p = self.pim.get(account)?;
         let own = p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id == Some(at) && own_calendar(&e.calendar));

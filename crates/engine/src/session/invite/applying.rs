@@ -55,17 +55,14 @@ impl Session {
             }
             "REPLY" => {
                 let who = inv.replier.ok_or_else(|| CmdError::Disabled("the answer names no one".into()))?;
-                let p = self.pim_mut(&account);
-                let mut remote = false;
-                for e in p.events.iter_mut().filter(|e| e.event.uid == kept && (single || e.event.recurrence_id == inv.event.recurrence_id)) {
-                    match e.event.attendees.iter_mut().find(|a| a.email.eq_ignore_ascii_case(&who.email)) {
-                        Some(a) => a.partstat = who.partstat.clone(),
-                        None => e.event.attendees.push(Attendee { rsvp: false, ..who.clone() }),
-                    }
-                    remote |= e.calendar != LOCAL;
-                    e.dirty |= e.calendar != LOCAL;
+                // The occurrence it names (made from the series when it has no copy of its own);
+                // an appointment of its own stands for all of it.
+                let at = if single { None } else { inv.event.recurrence_id };
+                match self.record_answer(&account, &kept, at, &who) {
+                    answers::Recorded::Gone => return Err(CmdError::Disabled("the occurrence isn't in your calendar".into())),
+                    answers::Recorded::Same => {}
+                    answers::Recorded::Changed { remote } => self.after_pim_change(&account, remote),
                 }
-                self.after_pim_change(&account, remote);
                 Ok(serde_json::json!({"recorded": who.partstat}))
             }
             _ => Err(CmdError::Disabled("answer the invitation instead".into())),

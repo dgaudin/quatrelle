@@ -19,6 +19,9 @@ pub struct Invite {
     pub in_calendar: bool,
     /// For a reply: who answered, and how.
     pub replier: Option<Attendee>,
+    /// For a reply: the calendar has that answer already (recorded as it arrived, or by Record the
+    /// answer).
+    pub recorded: bool,
     /// Why it can't be taken into the calendar, when it can't.
     pub problem: Option<InviteProblem>,
 }

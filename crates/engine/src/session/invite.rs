@@ -15,6 +15,7 @@ use quatrelle_model::pim::{LOCAL, Pim, StoredEvent, Tombstone, same_meeting};
 
 use super::*;
 
+mod answers;
 mod applying;
 mod arrival;
 mod card;
@@ -221,7 +222,7 @@ impl Session {
         if !matches!(method.as_str(), "REQUEST" | "REPLY" | "CANCEL") {
             return None;
         }
-        let event = cal.events.iter().find(|e| e.recurrence_id.is_none()).or_else(|| cal.events.first())?.clone();
+        let event = answers::answered_part(&cal)?.clone();
         let mine = self.my_addresses();
         // An answer or a cancellation finds an appointment kept by its start too.
         let kept = if method == "REQUEST" { Some(event.uid.clone()) } else { self.kept_uid(Some(&r.key.account), &event.uid, named_start(&event)) };
@@ -241,11 +242,12 @@ impl Session {
             })
             .or_else(|| stored.as_ref().map(|e| e.my_answer.clone()).filter(|a| !a.is_empty()))
             .unwrap_or_else(|| "NEEDS-ACTION".into());
-        let replier = (method == "REPLY")
-            .then(|| event.attendees.iter().find(|a| same_address(&a.email, &sender)).or_else(|| event.attendees.first()).cloned())
-            .flatten();
+        // Who answered: the sender, among the guests of the part shown (never someone else it names).
+        let replier = (method == "REPLY").then(|| event.attendees.iter().find(|a| same_address(&a.email, &sender)).cloned()).flatten();
         let problem = self.invite_problem(&cal, &sender, &r.key.account);
-        Some(Invite { method, event, answer, in_calendar: !parts.is_empty(), replier, problem })
+        let (in_calendar, recorded) =
+            if method == "REPLY" { self.answer_in_calendar(&r.key.account, &parts, &event, replier.as_ref()) } else { (!parts.is_empty(), false) };
+        Some(Invite { method, event, answer, in_calendar, replier, recorded, problem })
     }
 
     /// Answer the invitation in the open message: the event goes into the calendar (or out of
