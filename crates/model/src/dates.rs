@@ -290,6 +290,22 @@ pub fn today(clock: &Clock) -> i64 {
     clock.local_day(clock.now)
 }
 
+/// The weekday (0 Monday … 6 Sunday) of a local day (days since 1970-01-01).
+pub fn weekday_index(day: i64) -> u32 {
+    u32::try_from(day.saturating_add(3).rem_euclid(7)).unwrap_or(0)
+}
+
+/// A date's ISO 8601 week number: weeks start on Monday and week 1 holds 4 January. Saturating:
+/// a day no calendar has gets a number all the same.
+pub fn iso_week(day: i64) -> u32 {
+    let thursday = day.saturating_sub(i64::from(weekday_index(day))).saturating_add(3);
+    let year = civil_from_days(thursday).0;
+    let jan4 = days_from_civil(year, 1, 4);
+    let first_monday = jan4.saturating_sub(i64::from(weekday_index(jan4)));
+    let week = thursday.saturating_sub(first_monday).div_euclid(7).saturating_add(1);
+    u32::try_from(week.clamp(1, 53)).unwrap_or(1)
+}
+
 /// A local day as `YYYY-MM-DD`.
 pub fn day_string(day: i64) -> String {
     let (y, m, d) = civil_from_days(day);
@@ -365,6 +381,23 @@ mod tests {
         assert_eq!(days_from_civil(9_000_000_000_000_000_000, 1, 1), i64::MAX);
         let c = civil(NOW, &Clock::new(NOW, 0));
         assert_eq!((c.year, c.month, c.day, c.hour, c.weekday), (2026, 10, 14, 12, 2));
+    }
+
+    #[test]
+    fn iso_week_follows_iso_8601() {
+        let week = |y, m, d| iso_week(days_from_civil(y, m, d));
+        assert_eq!(week(2021, 1, 3), 53);
+        assert_eq!(week(2021, 1, 4), 1);
+        assert_eq!(week(2020, 12, 28), 53);
+        assert_eq!(week(2024, 12, 30), 1);
+        assert_eq!(week(2026, 12, 31), 53);
+        assert_eq!(week(2015, 12, 31), 53);
+        assert_eq!(week(2016, 1, 1), 53);
+        assert_eq!(week(2021, 12, 31), 52);
+        assert_eq!(week(2022, 1, 3), 1);
+        for day in [i64::MAX, i64::MIN, i64::MAX - 3, i64::MIN + 3] {
+            assert!((1..=53).contains(&iso_week(day)));
+        }
     }
 
     #[test]

@@ -533,6 +533,11 @@ fn hover_card(resp: &egui::Response, s: &Session, t: &Tokens, item: &AgendaItem)
 /// A month view appointment's box: as tall as a line of its text and 6 points more, 20 at the
 /// least (17 points cut the lower part of the letters off, worst in a system font whose lines
 /// are taller); and from one box to the next, 2 points more.
+/// The width of the weeks' numbers' gutter in the Month view and the small months.
+pub(crate) const WEEK_NUMBER_W: f32 = 22.0;
+/// How far down a day's cell its number sits (its middle), and its week's number beside it.
+const DAY_NUMBER_Y: f32 = 12.0;
+
 pub(super) fn month_chip(ctx: &egui::Context) -> (f32, f32) {
     let row = ctx.fonts_mut(|f| f.row_height(&theme::regular(12.0)));
     let h = (row + 6.0).max(20.0).round();
@@ -546,18 +551,27 @@ fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i
     let now = today(s);
     let area = ui.available_rect_before_wrap().shrink2(vec2(10.0, 4.0));
     let head = 22.0;
-    let cw = area.width() / 7.0;
+    // The weeks' numbers, when asked, in a gutter before the days.
+    let gutter = if s.prefs.calendar_look.week_numbers { WEEK_NUMBER_W } else { 0.0 };
+    let days = Rect::from_min_size(area.min + vec2(gutter, 0.0), area.size() - vec2(gutter, 0.0));
+    let cw = days.width() / 7.0;
     let rh = ((area.height() - head) / 6.0).max(60.0);
     let (chip_h, pitch) = month_chip(ui.ctx());
     // Dragged to another day, as long as it was, at the same time.
-    let drag_area = drag::Area::Month { area, head, cw, rh, day0: d0 };
+    let drag_area = drag::Area::Month { area: days, head, cw, rh, day0: d0 };
     for (i, d) in DAYS.iter().enumerate() {
-        ui.painter().text(pos2(area.min.x + cw * (i as f32 + 0.5), area.min.y + 10.0), Align2::CENTER_CENTER, tl!(d), theme::regular(12.0), t.dim);
+        ui.painter().text(pos2(days.min.x + cw * (i as f32 + 0.5), area.min.y + 10.0), Align2::CENTER_CENTER, tl!(d), theme::regular(12.0), t.dim);
     }
     for w in 0..6 {
+        if gutter > 0.0 {
+            // On the line of its days' numbers, as the small months' sit beside their days.
+            let at = pos2(area.min.x + gutter / 2.0, area.min.y + head + rh * w as f32 + DAY_NUMBER_Y);
+            let number = dates::iso_week(d0 + w * 7).to_string();
+            ui.painter().text(at, Align2::CENTER_CENTER, number, theme::regular(12.0), t.faint);
+        }
         for i in 0..7 {
             let d = d0 + w * 7 + i;
-            let r = Rect::from_min_size(pos2(area.min.x + cw * i as f32, area.min.y + head + rh * w as f32), vec2(cw, rh));
+            let r = Rect::from_min_size(pos2(days.min.x + cw * i as f32, area.min.y + head + rh * w as f32), vec2(cw, rh));
             let bg = ui.interact(r, month_day_id(d), Sense::click_and_drag());
             // A press on the background begins a drag over the days: the one under the pointer
             // is the other end, in reading order. A press on an appointment never comes here:
@@ -585,7 +599,7 @@ fn month(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaItem], d0: i
             }
             ui.painter().rect_stroke(r, 0.0, egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
             let (_, m, dd) = civil_from_days(d);
-            let num_pos = r.min + vec2(14.0, 12.0);
+            let num_pos = r.min + vec2(14.0, DAY_NUMBER_Y);
             if d == now {
                 ui.painter().circle_filled(num_pos, 10.0, t.accent);
             }

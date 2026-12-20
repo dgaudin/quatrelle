@@ -42,6 +42,9 @@ pub struct CalendarLook {
     pub day_hours: BTreeMap<u8, DayHours>,
     /// The tasks and the flagged mail due on a day listed under it (Outlook's Daily Task List).
     pub daily_tasks: bool,
+    /// The ISO 8601 number of each week beside it in the month grids (File › Options › Calendar).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub week_numbers: bool,
     /// The arrangement shown ([`crate::CalMode::code`]); empty, or not one: a week.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub mode: String,
@@ -63,6 +66,7 @@ impl Default for CalendarLook {
             work_days: MONDAY_TO_FRIDAY,
             day_hours: BTreeMap::new(),
             daily_tasks: false,
+            week_numbers: false,
             mode: String::new(),
             schedule_account: String::new(),
             schedule_group: String::new(),

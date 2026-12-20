@@ -10,12 +10,14 @@ mod calendar;
 mod list;
 mod people;
 mod views;
+mod week;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = calendar::commands();
     all.extend(list::commands());
     all.extend(views::commands());
     all.extend(people::commands());
+    all.extend(week::commands());
     all.extend(vec![
         // View
         CommandSpec::new("view.readingPane", "Reading pane", "View › Layout", reading_pane).params(r#"{"value": "right"|"bottom"|"off"}"#),

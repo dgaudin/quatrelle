@@ -200,6 +200,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "calendar.timeScale",
             "calendar.workHours",
             "calendar.dailyTasks",
+            "calendar.weekNumbers",
             "calendar.remove",
             "calendar.restore",
             "calendar.schedule",

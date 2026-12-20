@@ -146,3 +146,19 @@ fn odd_work_settings_read_as_the_first_ones() {
     assert!(s.work_json().get("eachDay").is_none());
     done(s);
 }
+
+#[test]
+fn week_numbers_command_toggles_and_is_kept() {
+    let mut s = sample_session("week-numbers");
+    assert!(!s.prefs.calendar_look.week_numbers, "off at first");
+    assert_eq!(s.run("calendar.weekNumbers", &json!({"on": true})).unwrap()["on"], true);
+    assert_eq!(s.run("calendar.weekNumbers", &json!({})).unwrap()["on"], false, "the other way");
+    s.run("calendar.weekNumbers", &json!({"on": true})).unwrap();
+    let saved = serde_json::to_value(&s.prefs).unwrap();
+    assert_eq!(saved["calendarLook"]["weekNumbers"], true, "{saved}");
+    let back: crate::Prefs = serde_json::from_value(saved).unwrap();
+    assert!(back.calendar_look.week_numbers);
+    // Off, it isn't written: the file is as it was.
+    s.run("calendar.weekNumbers", &json!({"on": false})).unwrap();
+    assert!(serde_json::to_value(&s.prefs).unwrap()["calendarLook"].get("weekNumbers").is_none());
+}

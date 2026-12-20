@@ -572,9 +572,13 @@ pub(super) fn mini_month_to(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &m
             }
         });
     });
-    let w = ((ui.available_width() - 4.0) / 7.0).clamp(20.0, 34.0);
+    let gutter = if s.prefs.calendar_look.week_numbers { WEEK_NUMBER_W } else { 0.0 };
+    let w = ((ui.available_width() - gutter - 4.0) / 7.0).clamp(20.0, 34.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
+        if gutter > 0.0 {
+            ui.allocate_exact_size(vec2(gutter, 18.0), Sense::hover());
+        }
         for d in DAYS {
             let (r, _) = ui.allocate_exact_size(vec2(w, 18.0), Sense::hover());
             ui.painter().text(r.center(), Align2::CENTER_CENTER, weekday_letter(d), theme::regular(11.0), t.faint);
@@ -587,6 +591,11 @@ pub(super) fn mini_month_to(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &m
     for week in 0..6 {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
+            if gutter > 0.0 {
+                let (r, _) = ui.allocate_exact_size(vec2(gutter, 22.0), Sense::hover());
+                let number = dates::iso_week(start + week * 7).to_string();
+                ui.painter().text(r.center(), Align2::CENTER_CENTER, number, theme::regular(11.0), t.faint);
+            }
             for i in 0..7 {
                 let d = start + week * 7 + i;
                 let (r, resp) = ui.allocate_exact_size(vec2(w, 22.0), Sense::click());
