@@ -7,12 +7,12 @@
 
 use egui::{Button, RichText, Ui};
 use quatrelle_engine::model::ical::{CalEvent, ShowAs};
-use quatrelle_engine::{AgendaItem, Session, forwarding_allowed};
+use quatrelle_engine::{AgendaItem, Session, forwarding_allowed, proposals_allowed};
 use serde_json::json;
 
 use super::pick;
 use super::{Pick, open};
-use crate::dialogs::pim_dialogs::{ForwardForm, all_categories, show_as_label};
+use crate::dialogs::pim_dialogs::{ForwardForm, ProposeForm, all_categories, show_as_label};
 use crate::icons::Icon;
 use crate::{Action, Dialog, theme, widgets};
 
@@ -96,6 +96,7 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
         }
     }
     forward_entry(ui, s, item, event, acts);
+    propose_entry(ui, s, item, event, acts);
     // Ticked as the event changed is (a series, not an occurrence changed on its own).
     let (show_as, is_private) = event.map_or((item.show_as, item.private), |e| (e.show_as, e.private));
     ui.separator();
@@ -179,5 +180,19 @@ fn forward_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&Cal
             acts.push(ask(None));
             ui.close();
         }
+    }
+}
+
+/// Propose new time…, for a meeting someone else organizes where the organizer takes proposals
+/// (a series isn't offered: a proposal names one time).
+fn propose_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&CalEvent>, acts: &mut Vec<Action>) {
+    let Some(e) = event.filter(|e| !e.attendees.is_empty() && proposals_allowed(e)) else { return };
+    if item.organized || item.answer.is_none() || item.recurring {
+        return;
+    }
+    if ui.button((widgets::menu_icon(Some(Icon::Clock)), tl!("Propose new time…"))).clicked() {
+        let form = ProposeForm::new(Some(&item.uid), &item.summary, "tentative", e.all_day, e.start, e.end, s);
+        acts.push(Action::Dialog(Dialog::ProposeTime(form)));
+        ui.close();
     }
 }

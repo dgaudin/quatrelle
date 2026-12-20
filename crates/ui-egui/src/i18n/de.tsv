@@ -4003,3 +4003,7 @@ tick	Read	Gelesen
 	Propose new time	Neue Zeit vorschlagen
 	Accept proposal	Vorschlag annehmen
 	Proposal accepted: the meeting is at {when} now.	Vorschlag angenommen: Die Besprechung ist jetzt am {when}.
+	Propose new time…	Neue Zeit vorschlagen…
+	{name} proposes a new time: {when}	{name} schlägt eine neue Zeit vor: {when}
+	The meeting is at that time already.	Die Besprechung findet bereits zu dieser Zeit statt.
+	The organizer didn't take the new time you proposed.	Der Organisator hat die von Ihnen vorgeschlagene neue Zeit nicht übernommen.

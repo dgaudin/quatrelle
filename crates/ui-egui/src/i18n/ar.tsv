@@ -4012,3 +4012,7 @@ tick	Read	تمت القراءة
 	Propose new time	اقتراح وقت جديد
 	Accept proposal	قبول الاقتراح
 	Proposal accepted: the meeting is at {when} now.	تم قبول الاقتراح: الاجتماع الآن في {when}.
+	Propose new time…	اقتراح وقت جديد…
+	{name} proposes a new time: {when}	{name} يقترح وقتًا جديدًا: {when}
+	The meeting is at that time already.	الاجتماع في هذا الوقت بالفعل.
+	The organizer didn't take the new time you proposed.	لم يقبل المنظّم الوقت الجديد الذي اقترحته.

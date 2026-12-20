@@ -4006,3 +4006,7 @@ tick	Read	Letto
 	Propose new time	Proponi un nuovo orario
 	Accept proposal	Accetta proposta
 	Proposal accepted: the meeting is at {when} now.	Proposta accettata: la riunione ora è il {when}.
+	Propose new time…	Proponi un nuovo orario…
+	{name} proposes a new time: {when}	{name} propone un nuovo orario: {when}
+	The meeting is at that time already.	La riunione è già a quell’orario.
+	The organizer didn't take the new time you proposed.	L’organizzatore non ha accettato il nuovo orario che hai proposto.

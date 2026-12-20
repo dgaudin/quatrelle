@@ -4007,3 +4007,7 @@ tick	Read	Lu
 	Propose new time	Proposer un nouvel horaire
 	Accept proposal	Accepter la proposition
 	Proposal accepted: the meeting is at {when} now.	Proposition acceptée : la réunion a lieu maintenant le {when}.
+	Propose new time…	Proposer un nouvel horaire…
+	{name} proposes a new time: {when}	{name} propose un nouvel horaire : {when}
+	The meeting is at that time already.	La réunion a déjà lieu à cet horaire.
+	The organizer didn't take the new time you proposed.	L’organisateur n’a pas retenu le nouvel horaire que vous avez proposé.

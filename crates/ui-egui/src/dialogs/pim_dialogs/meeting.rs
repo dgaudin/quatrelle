@@ -11,9 +11,11 @@ use quatrelle_engine::model::ical::ShowAs;
 
 mod cancelling;
 mod forward;
+mod propose;
 pub use cancelling::{CancelForm, cancel};
 pub(crate) use forward::FORWARD_FIELD;
 pub use forward::{ForwardForm, forward};
+pub use propose::{ProposeForm, accepted_proposal, propose};
 
 use super::event::{reminder_choice, repeat_options};
 use super::*;

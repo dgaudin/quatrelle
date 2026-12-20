@@ -57,7 +57,7 @@ pub use files::{FilesOf, ItemFile};
 pub use guests::Guest;
 pub(crate) use meeting::FORWARD_FIELD;
 pub use meeting::meeting;
-pub use meeting::{CancelForm, ForwardForm, cancel, forward};
+pub use meeting::{CancelForm, ForwardForm, ProposeForm, accepted_proposal, cancel, forward, propose};
 pub(crate) use meeting::{prepare, show_as_label};
 pub use rooms::RoomFinderUi;
 pub use scheduling::SchedDrag;

@@ -91,6 +91,18 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                         let form = crate::pim_dialogs::ForwardForm::new(&e.uid, &key.account, &e.summary, None);
                         acts.push(Action::Dialog(crate::Dialog::ForwardMeeting(form)));
                     }
+                    // A new time proposed to the organizer, with a maybe or a decline (issue #238).
+                    if quatrelle_engine::proposals_allowed(e) {
+                        ui.menu_button((widgets::menu_icon(Some(Icon::Clock)), tl!("Propose new time")), |ui| {
+                            for (label, answer) in [("Tentative", "tentative"), ("Decline", "declined")] {
+                                if ui.button(tl!(label)).clicked() {
+                                    let form = crate::pim_dialogs::ProposeForm::new(None, &e.summary, answer, e.all_day, e.start, e.end, s);
+                                    acts.push(Action::Dialog(crate::Dialog::ProposeTime(form)));
+                                    ui.close();
+                                }
+                            }
+                        });
+                    }
                     if inv.in_calendar && ui.link(tl!("Show in calendar")).clicked() {
                         show_day(e.start, s, acts);
                     }
@@ -103,6 +115,34 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                         acts.push(Action::Run("invite.apply", json!({})));
                     }
                 });
+            }
+            // A guest's proposal of a new time for the user's meeting: taken, the meeting is opened at
+            // that time, to be sent as any change is (nothing goes before).
+            "COUNTER" => {
+                let who = inv.proposal.as_ref().map(|p| p.who.clone()).or_else(|| inv.replier.as_ref().map(|r| r.email.clone())).unwrap_or_default();
+                let Some(p) = &inv.proposal else {
+                    ui.label(RichText::new(tf!("{name} answered.", name = who)).color(t.text));
+                    return;
+                };
+                let when = if e.all_day {
+                    all_day_label(&s.clock, p.start)
+                } else {
+                    format!("{} – {}", crate::i18n::date(&dates::full_time(p.start, &s.clock)), crate::calendar::hm(p.end, s))
+                };
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(tf!("{name} proposes a new time: {when}", name = who, when = when)).color(t.text));
+                    if inv.recorded {
+                        ui.label(RichText::new(tl!("The meeting is at that time already.")).color(t.dim));
+                    } else if inv.in_calendar && widgets::pill_button(ui, Icon::Done, "Accept proposal", &t).clicked() {
+                        // One occurrence of a series is moved by the command, which asks first.
+                        let form = if p.occurrence.is_none() { crate::pim_dialogs::accepted_proposal(s, &e.uid, p) } else { None };
+                        acts.push(form.map_or_else(|| Action::Run("invite.acceptProposal", json!({})), Action::Dialog));
+                    }
+                });
+            }
+            // The organizer turned the user's proposal down: said, nothing to do.
+            "DECLINECOUNTER" => {
+                ui.label(RichText::new(tl!("The organizer didn't take the new time you proposed.")).color(t.text));
             }
             _ => {
                 if let Some(who) = &inv.replier {

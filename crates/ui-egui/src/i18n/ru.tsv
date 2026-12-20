@@ -4008,3 +4008,7 @@ tick	Read	Прочитано
 	Propose new time	Предложить другое время
 	Accept proposal	Принять предложение
 	Proposal accepted: the meeting is at {when} now.	Предложение принято: встреча теперь {when}.
+	Propose new time…	Предложить другое время…
+	{name} proposes a new time: {when}	{name} предлагает другое время: {when}
+	The meeting is at that time already.	Встреча уже назначена на это время.
+	The organizer didn't take the new time you proposed.	Организатор не принял предложенное вами другое время.

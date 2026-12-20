@@ -4004,3 +4004,7 @@ tick	Read	既読
 	Propose new time	新しい時間を提案
 	Accept proposal	提案を承諾
 	Proposal accepted: the meeting is at {when} now.	提案を承諾しました: 会議は {when} になりました。
+	Propose new time…	新しい時間を提案…
+	{name} proposes a new time: {when}	{name} さんが新しい時間を提案しています: {when}
+	The meeting is at that time already.	会議はすでにその時間です。
+	The organizer didn't take the new time you proposed.	主催者は、あなたが提案した新しい時間を採用しませんでした。

@@ -114,6 +114,7 @@ impl Dialog {
             Dialog::Vacation(f) => f.error = Some(e),
             Dialog::OpenSharedCalendar(f) => f.error = Some(e),
             Dialog::ForwardMeeting(f) => f.error = Some(e),
+            Dialog::ProposeTime(f) => f.error = Some(e),
             Dialog::Permissions(f) => f.error = Some(e),
             Dialog::Share(f) => f.error = Some(e),
             Dialog::CalendarChange(f) => f.error = Some(e),

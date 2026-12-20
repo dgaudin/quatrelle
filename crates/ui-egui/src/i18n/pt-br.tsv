@@ -4006,3 +4006,7 @@ tick	Read	Lida
 	Propose new time	Propor um novo horário
 	Accept proposal	Aceitar proposta
 	Proposal accepted: the meeting is at {when} now.	Proposta aceita: a reunião agora é em {when}.
+	Propose new time…	Propor um novo horário…
+	{name} proposes a new time: {when}	{name} propõe um novo horário: {when}
+	The meeting is at that time already.	A reunião já está nesse horário.
+	The organizer didn't take the new time you proposed.	O organizador não aceitou o novo horário que você propôs.

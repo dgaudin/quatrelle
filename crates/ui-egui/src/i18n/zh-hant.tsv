@@ -4018,3 +4018,7 @@ tick	Read	已讀
 	Propose new time	建議新時間
 	Accept proposal	接受提議
 	Proposal accepted: the meeting is at {when} now.	已接受提議：會議現在改為 {when}。
+	Propose new time…	建議新時間…
+	{name} proposes a new time: {when}	{name} 建議新時間：{when}
+	The meeting is at that time already.	會議已在該時間舉行。
+	The organizer didn't take the new time you proposed.	召集人沒有採用你建議的新時間。

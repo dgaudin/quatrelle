@@ -7,7 +7,7 @@ use super::*;
 use crate::tests::pim::calendar_menu::{choose, day_view, right_click, shown};
 
 /// The invitation of "Sound mix, version 3" open in the reading pane, its card drawn.
-fn invitation(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
+pub(super) fn invitation(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
     let (mut a, dir) = app(name);
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
@@ -19,7 +19,7 @@ fn invitation(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
     (a, dir, ctx)
 }
 
-fn sent_to(a: &MailApp, subject: &str, to: &str) -> bool {
+pub(super) fn sent_to(a: &MailApp, subject: &str, to: &str) -> bool {
     let sent = a.session.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
     sent.messages.iter().any(|m| m.subject == subject && m.to.iter().any(|t| t.email == to))
 }

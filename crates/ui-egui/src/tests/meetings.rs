@@ -16,6 +16,8 @@ use quatrelle_engine::MEETINGS_PROFILE;
 mod forwarding;
 /// A guest's answer to the user's meeting, on its card.
 mod invites;
+/// Proposing a new time, and taking a guest's, on the card.
+mod proposing;
 /// The sign-in and "Open in Teams" in the meetings browser's window.
 mod teams;
 

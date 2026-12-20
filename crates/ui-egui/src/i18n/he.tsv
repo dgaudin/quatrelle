@@ -4004,3 +4004,7 @@ tick	Read	נקרא
 	Propose new time	הצעת מועד חדש
 	Accept proposal	קבלת ההצעה
 	Proposal accepted: the meeting is at {when} now.	ההצעה התקבלה: הפגישה נקבעה כעת ל-{when}.
+	Propose new time…	הצעת מועד חדש…
+	{name} proposes a new time: {when}	{name} מציע/ה מועד חדש: {when}
+	The meeting is at that time already.	הפגישה כבר נקבעה למועד זה.
+	The organizer didn't take the new time you proposed.	המארגן לא קיבל את המועד החדש שהצעת.
