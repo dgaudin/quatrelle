@@ -6,6 +6,8 @@
 use super::*;
 use quatrelle_engine::mime::OpenRisk;
 
+mod kinds;
+
 /// The question before a file opens in another program (a message's attachment, an
 /// appointment's or a contact's file): its name and what opening it can do; Open and Cancel.
 fn risky_question(ui: &mut Ui, t: &Tokens, name: &str, risk: OpenRisk) -> (bool, bool) {
