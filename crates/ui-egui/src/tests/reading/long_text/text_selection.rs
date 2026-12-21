@@ -334,7 +334,7 @@ fn ctrl_a_takes_a_plain_message_whole_in_either_direction() {
     }
 }
 
-/// Right-to-left mail is selected with the pointer as it reads (gaps n° 2): dragged from its
+/// Right-to-left mail is selected with the pointer as it reads (gaps n° 24): dragged from its
 /// start, against the right edge, to its end on the left, it copies as written.
 #[test]
 fn a_hebrew_line_is_selected_with_the_pointer() {

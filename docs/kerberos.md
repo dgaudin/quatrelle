@@ -82,4 +82,4 @@ Kerberos-only refusal, the guard's refusals and lifts across the three clients (
 Autodiscover, notifications) and on an NTLM-only offer, the fallback on an unknown user and on a
 clock skew, the §4.5 advice, an IPv6 controller and server end to end, the probe, Autodiscover in
 Kerberos, the worker's sign-in, and no secret in the log. Not yet confirmed on a real domain
-(gaps.md #28).
+(gaps.md #27).

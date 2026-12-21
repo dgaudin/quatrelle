@@ -713,6 +713,6 @@ local-first, media-aware v1); the fuller request is
   stamp and flags on a header), read back after each write, and only the Calendar section's
   shortcuts read whole are touched. Microsoft 365's groups are made, renamed and deleted through
   Graph; Graph v1.0 can't move a calendar between groups or order them, so those entries are
-  greyed with the reason. The EWS writes have been tried on the fake Exchange only: `gaps.md` #16
+  greyed with the reason. The EWS writes have been tried on the fake Exchange only: `gaps.md` #38
   says what a real mailbox must still confirm, and that adding a calendar from Address Book or
   the Room List is still to come.
