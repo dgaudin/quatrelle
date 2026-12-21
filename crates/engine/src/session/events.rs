@@ -127,6 +127,7 @@ impl Session {
                 // A folder copy's step went with a connection stopped; one waiting goes on.
                 if stopped {
                     self.copies_stopped(&account);
+                    self.rules_out_lost(&account);
                 }
                 // Once a day, mail older than the account's age is looked for (archiving by age).
                 if connected {
@@ -367,9 +368,14 @@ impl Session {
                     self.outlook_rules_copy.remove(&account);
                 }
             }
-            Event::ServerRules { account, ids, others, cleared, error, watch, read } => {
-                // The rule watch audits every rule the server listed (or says the read failed).
-                self.rulewatch_audit(&account, watch, error.clone());
+            // An account removed meanwhile keeps nothing.
+            Event::ServerRules { account, .. } if self.account(&account).is_none() => {}
+            Event::ServerRules { account, ids, others, cleared, error, watch, read, change, now } => {
+                // The rule watch audits every rule the server listed (or says the read failed). A
+                // change that failed, or was lost, lists none and read none.
+                if change.is_none() || error.is_none() {
+                    self.rulewatch_audit(&account, watch, error.clone());
+                }
                 // The rules the server keeps that Quatrelle didn't make (or no longer does):
                 // listed as they are, whoever made them owns them.
                 // A refusal says nothing of the rules the server keeps: the list stays as it was
@@ -385,9 +391,14 @@ impl Session {
                         (a.account.as_str(), a.name.to_lowercase().as_str()).cmp(&(b.account.as_str(), b.name.to_lowercase().as_str()))
                     });
                 }
-                // A change's answer: the oldest still out (the server answers them in turn).
-                let before = if read { None } else { self.rule_change_answered(&account) };
                 if let Some(e) = error {
+                    // Another change after it on its way: that one's answer says what's shown.
+                    let later = change.is_some_and(|n| self.own_rules_out_after(&account, n));
+                    match change {
+                        Some(n) if !read && organize::refused_for_good(&e) => self.rule_change_refused(&account, n, now),
+                        Some(n) => self.rule_change_unsent(&account, n),
+                        None => {}
+                    }
                     // A read that failed (the rule watch's, one an IMAP account without ManageSieve
                     // can't answer) changed nothing on the server: only the watch says it's
                     // unavailable. Told as rules not changed, it marked the rules waiting to go
@@ -395,12 +406,12 @@ impl Session {
                     if read {
                         log::info!("rules: {account}'s rules couldn't be read: {e}");
                     } else {
-                        if let Some(before) = before.filter(|_| e.starts_with("the server refused")) {
-                            self.put_back_rules(&account, before);
-                        }
-                        self.server_rules_refused(&account, e);
+                        self.server_rules_refused(&account, e, later);
                     }
                 } else {
+                    if let Some(n) = change {
+                        self.rule_change_done(&account, n, &ids);
+                    }
                     // Those removed there first: an id that comes back for a rule is the one it
                     // has, though it was the one to remove (the rule given again without it,
                     // written over the server's own).
@@ -411,6 +422,7 @@ impl Session {
                         let Some((_, id)) = ids.iter().find(|(name, _)| name == &r.name) else { continue };
                         if r.remote_id.as_deref() != Some(id.as_str()) {
                             r.remote_id = Some(id.clone());
+                            r.refused = None;
                             changed = true;
                         }
                     }

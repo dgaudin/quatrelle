@@ -13,6 +13,9 @@ impl Data {
         let ok = |status: u16, v: Value| (status, v.to_string().into_bytes(), "application/json");
         let missing = || ok(404, json!({"error": {"code": "ErrorItemNotFound", "message": "Not found."}}));
         let ["me", "mailFolders", "inbox", "messageRules", rest @ ..] = parts else { return None };
+        if self.message_rule_refused.as_deref().is_some_and(|n| matches!(method, "POST" | "PATCH") && input["displayName"] == n) {
+            return Some(ok(400, json!({"error": {"code": "ErrorInvalidArgument", "message": "One of the parameters is invalid."}})));
+        }
         Some(match (method, rest) {
             ("GET", []) => ok(200, json!({ "value": self.message_rules })),
             ("POST", []) => {

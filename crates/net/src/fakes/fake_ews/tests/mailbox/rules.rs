@@ -21,7 +21,7 @@ fn start_at(url: &str, store: &Store) -> crate::worker::Pool {
 }
 
 fn turn_off(id: &str) -> Job {
-    Job::SetServerRuleEnabled { account: "a1".into(), id: id.into(), enabled: false, ours: Vec::new(), categories: Vec::new() }
+    Job::SetServerRuleEnabled { account: "a1".into(), id: id.into(), enabled: false, ours: Vec::new(), categories: Vec::new(), change: 1 }
 }
 
 /// Issue #214: the list of the rules says whether Outlook keeps its own copy of them, so the
@@ -138,7 +138,7 @@ fn a_server_rule_into_another_account_is_never_sent() {
         priority: None,
         refused: None,
     };
-    pool.submit(Job::SetServerRule { account: "a1".into(), id: "R1".into(), rule, ours: Vec::new(), categories: Vec::new() });
+    pool.submit(Job::SetServerRule { account: "a1".into(), id: "R1".into(), rule, ours: Vec::new(), categories: Vec::new(), change: 1 });
     let seen = until(&pool, "refused", |e| matches!(e, Event::ServerRules { error: Some(_), .. }));
     let Some(Event::ServerRules { error: Some(why), .. }) = seen.last() else { panic!("{seen:?}") };
     assert!(why.contains(ACROSS_ON_SERVER), "{why}");
@@ -173,7 +173,7 @@ fn a_rule_gone_from_the_server_is_made_anew_with_what_it_says_now() {
         priority: None,
         refused: None,
     };
-    let job = Job::SetServerRules { account: "a1".into(), rules: vec![rule], delete: vec!["R-old-gone".into()], categories: Vec::new() };
+    let job = Job::SetServerRules { account: "a1".into(), rules: vec![rule], delete: vec!["R-old-gone".into()], categories: Vec::new(), change: 1 };
     pool.submit(job);
     let seen = until(&pool, "answered", |e| matches!(e, Event::ServerRules { read: false, .. }));
     let Some(Event::ServerRules { ids, error, .. }) = seen.last() else { panic!("{seen:?}") };

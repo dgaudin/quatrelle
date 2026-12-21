@@ -271,6 +271,15 @@ pub enum Event {
         /// a change refused.
         #[serde(default)]
         read: bool,
+        /// The change it answers, by the number its job gave ([`Job::rule_change`](super::Job::rule_change));
+        /// `None`: a read. With `read` and an error, the change was made and the list couldn't be
+        /// read back after it, or it was lost before it went (its connection stopped).
+        #[serde(default)]
+        change: Option<u64>,
+        /// The rules the server has now, read again after it refused a change to Quatrelle's:
+        /// some of the change may be done (Graph writes rule by rule). `None`: not read.
+        #[serde(default)]
+        now: Option<Vec<crate::organize::ForeignRule>>,
     },
     /// Whether Outlook keeps its own copy of an Exchange mailbox's rules, as the last read of them
     /// said (`OutlookRuleBlobExists`): Exchange changes them only once that copy is removed, which

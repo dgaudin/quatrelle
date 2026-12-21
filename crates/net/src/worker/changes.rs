@@ -14,7 +14,7 @@ mod permissions;
 mod recovering;
 mod remote;
 mod replaying;
-mod rules;
+pub(super) mod rules;
 mod subject;
 
 /// How many times in all an IMAP change is tried when the server keeps refusing it for now
@@ -297,11 +297,21 @@ impl Worker {
                     }
                 }
             }
-            Job::SetServerRules { rules, delete, categories, .. } => self.set_server_rules(rules, delete, categories),
+            Job::SetServerRules { rules, delete, categories, change, .. } => self.set_server_rules(rules, delete, categories, change),
             Job::GetServerRules { ours, categories, .. } => match self.read_server_rules(ours, &categories) {
                 Ok((ids, others, cleared, watch)) => {
                     log::info!("{}: the server keeps {} rules ({} of ours, {} others)", self.id(), ids.len() + others.len(), ids.len(), others.len());
-                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch, read: true });
+                    self.sink.emit(Event::ServerRules {
+                        account: self.id(),
+                        ids,
+                        others,
+                        cleared,
+                        error: None,
+                        watch,
+                        read: true,
+                        change: None,
+                        now: None,
+                    });
                 }
                 // Read by itself on connecting: one that fails (the server busy, a connection
                 // dropped) is only logged — the list kept is still right, and a red "the server's
@@ -343,7 +353,17 @@ impl Worker {
             Job::AuditRules { ours, categories, .. } => match self.read_server_rules(ours, &categories) {
                 Ok((ids, others, cleared, watch)) => {
                     log::info!("{}: rule watch: the server keeps {} rules", self.id(), watch.len());
-                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch, read: true });
+                    self.sink.emit(Event::ServerRules {
+                        account: self.id(),
+                        ids,
+                        others,
+                        cleared,
+                        error: None,
+                        watch,
+                        read: true,
+                        change: None,
+                        now: None,
+                    });
                 }
                 Err(e) => {
                     log::warn!("{}: rule watch: the server's rules couldn't be read: {e}", self.id());
@@ -355,15 +375,19 @@ impl Worker {
                         error: Some(e.to_string()),
                         watch: Vec::new(),
                         read: true,
+                        change: None,
+                        now: None,
                     });
                     if e.is_fatal() || e.is_refused_sign_in() {
                         self.failed(e);
                     }
                 }
             },
-            Job::SetServerRuleEnabled { id, enabled, ours, categories, .. } => self.change_server_rule(&id, Some(enabled), false, ours, &categories),
-            Job::SetServerRule { id, rule, ours, categories, .. } => self.edit_server_rule(&id, &rule, ours, &categories),
-            Job::DeleteServerRule { id, ours, categories, .. } => self.change_server_rule(&id, None, true, ours, &categories),
+            Job::SetServerRuleEnabled { id, enabled, ours, categories, change, .. } => {
+                self.change_server_rule(&id, Some(enabled), false, ours, &categories, change)
+            }
+            Job::SetServerRule { id, rule, ours, categories, change, .. } => self.edit_server_rule(&id, &rule, ours, &categories, change),
+            Job::DeleteServerRule { id, ours, categories, change, .. } => self.change_server_rule(&id, None, true, ours, &categories, change),
             // The changes queued after it run on this connection with Outlook's copy removed.
             Job::ReplaceOutlookRules { .. } => {
                 if self.conn.is_none()

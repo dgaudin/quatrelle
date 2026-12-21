@@ -118,7 +118,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
         priority: None,
         refused: None,
     };
-    pool.submit(Job::SetServerRules { account: "a1".into(), rules: vec![rule.clone()], delete: Vec::new(), categories: Vec::new() });
+    pool.submit(Job::SetServerRules { account: "a1".into(), rules: vec![rule.clone()], delete: Vec::new(), categories: Vec::new(), change: 1 });
     let seen = until(&pool, "rules written", |e| matches!(e, Event::ServerRules { ids, error: None, .. } if !ids.is_empty()));
     let ids = seen
         .into_iter()
@@ -154,7 +154,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
     );
     assert!(cleared.is_empty());
     // The rule turned off: the script keeps the replies and loses the rule.
-    pool.submit(Job::SetServerRules { account: "a1".into(), rules: Vec::new(), delete: vec![ids[0].1.clone()], categories: Vec::new() });
+    pool.submit(Job::SetServerRules { account: "a1".into(), rules: Vec::new(), delete: vec![ids[0].1.clone()], categories: Vec::new(), change: 1 });
     until(&pool, "rules removed", |e| matches!(e, Event::ServerRules { ids, error: None, .. } if ids.is_empty()));
     {
         let f = sieve.lock().unwrap();
@@ -166,7 +166,7 @@ fn rules_reach_an_imap_accounts_sieve_script() {
     // A rule turned off here isn't written to the script, and its id still comes back (so
     // it isn't sent again until it changes).
     let off = Rule { enabled: false, ..rule.clone() };
-    pool.submit(Job::SetServerRules { account: "a1".into(), rules: vec![off], delete: vec![ids[0].1.clone()], categories: Vec::new() });
+    pool.submit(Job::SetServerRules { account: "a1".into(), rules: vec![off], delete: vec![ids[0].1.clone()], categories: Vec::new(), change: 1 });
     let seen = until(&pool, "off rule kept", |e| matches!(e, Event::ServerRules { ids, error: None, .. } if !ids.is_empty()));
     assert!(seen.iter().any(|e| matches!(e, Event::ServerRules { ids, .. } if ids.iter().any(|(_, id)| id == "sieve:Invoices"))));
     {
@@ -464,7 +464,7 @@ fn another_programs_reply_is_shown_and_never_doubled() {
         priority: None,
         refused: None,
     };
-    let set = || Job::SetServerRules { account: "a1".into(), rules: vec![rule.clone()], delete: Vec::new(), categories: Vec::new() };
+    let set = || Job::SetServerRules { account: "a1".into(), rules: vec![rule.clone()], delete: Vec::new(), categories: Vec::new(), change: 1 };
     pool.submit(set());
     until(&pool, "ours run", |e| matches!(e, Event::RulesNotRunning { not_running: false, .. }));
     // SOGo takes over.

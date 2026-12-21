@@ -13,10 +13,71 @@ const MAX_RULE_FOLDERS_LOOKED: usize = 500;
 /// No folder id is longer: a longer one a rule names is never looked for.
 const MAX_RULE_FOLDER_ID: usize = 1024;
 
+/// The answer to the change `change` of `account`'s rules when it failed, and why; `read`: the
+/// server refused nothing (the change is made, or never went); `now`, the rules read again.
+pub(crate) fn rules_failed(account: &str, change: u64, why: String, read: bool, now: Option<Vec<quatrelle_model::organize::ForeignRule>>) -> Event {
+    Event::ServerRules {
+        account: account.to_string(),
+        ids: Vec::new(),
+        others: Vec::new(),
+        cleared: Vec::new(),
+        error: Some(why),
+        watch: Vec::new(),
+        read,
+        change: Some(change),
+        now,
+    }
+}
+
+/// Why a change to a server's rules is answered though it never went: its connection stopped.
+const LOST: &str = "the account's connection stopped before the rules went to its server";
+
 impl Worker {
+    /// The changes to the rules still waiting as the account stops (working offline, its
+    /// settings changed) are answered: they're lost here, and whoever waits on them would
+    /// forever.
+    pub(crate) fn tell_rules_lost(&self) {
+        for change in self.queue.iter().filter_map(Job::rule_change) {
+            self.sink.emit(rules_failed(&self.acc.id, change, LOST.into(), true, None));
+        }
+    }
+
+    /// The change to the rules in hand when a panic stopped it, answered.
+    pub(crate) fn tell_rule_in_hand_lost(&mut self) {
+        if let Some(change) = self.rule_in_hand.take() {
+            self.sink.emit(rules_failed(&self.acc.id, change, LOST.into(), true, None));
+        }
+    }
+
+    /// Exchange's rules as the server has them now, after it refused a change; `None` when they
+    /// can't be read, or on another kind of server (a Sieve script is taken whole or not at all).
+    fn rules_now(&mut self) -> Option<Vec<quatrelle_model::organize::ForeignRule>> {
+        let read = match self.conn.as_ref() {
+            Some(Conn::Ews(c)) => c.inbox_rules(),
+            Some(Conn::Graph(c)) => c.message_rules_whole(),
+            _ => return None,
+        };
+        match read {
+            Ok(mut rules) => {
+                self.name_rule_folders(&mut rules, &mut []);
+                Some(rules)
+            }
+            Err(e) => {
+                log::warn!("{}: the server's rules couldn't be read again after its refusal: {e}", self.acc.id);
+                None
+            }
+        }
+    }
+
     /// Put the account's server-marked rules on its server (Exchange's inbox rules), so mail is
     /// filed while Quatrelle is closed, and remove the ones turned off or deleted here.
-    pub(crate) fn set_server_rules(&mut self, rules: Vec<quatrelle_model::organize::Rule>, delete: Vec<String>, categories: Vec<(String, String)>) {
+    pub(crate) fn set_server_rules(
+        &mut self,
+        rules: Vec<quatrelle_model::organize::Rule>,
+        delete: Vec<String>,
+        categories: Vec<(String, String)>,
+        change: u64,
+    ) {
         use quatrelle_model::organize::RuleAction;
         let r =
             (|| -> Result<(Vec<(String, String)>, Vec<quatrelle_model::organize::ForeignRule>, Vec<quatrelle_model::organize::rulewatch::Rule>)> {
@@ -119,21 +180,25 @@ impl Worker {
                 // Removed there: not one written over in the same change (taken as the server's
                 // own), which the server keeps.
                 let cleared = delete.into_iter().filter(|d| !ids.iter().any(|(_, id)| id == d)).collect();
-                self.sink.emit(Event::ServerRules { account: self.acc.id.clone(), ids, others, cleared, error: None, watch, read: false })
+                self.sink.emit(Event::ServerRules {
+                    account: self.acc.id.clone(),
+                    ids,
+                    others,
+                    cleared,
+                    error: None,
+                    watch,
+                    read: false,
+                    change: Some(change),
+                    now: None,
+                })
             }
             Err(e) => {
                 // What the server said, in the log too: a notice alone left a refused rule
                 // unexplained once it was gone from the screen.
                 log::warn!("{}: the server's rules weren't changed: {e}", self.acc.id);
-                self.sink.emit(Event::ServerRules {
-                    account: self.acc.id.clone(),
-                    ids: Vec::new(),
-                    others: Vec::new(),
-                    cleared: Vec::new(),
-                    error: Some(e.to_string()),
-                    watch: Vec::new(),
-                    read: false,
-                });
+                // Some of it may be done: what the server has now is what's shown.
+                let now = if matches!(e, NetError::No(_)) { self.rules_now() } else { None };
+                self.sink.emit(rules_failed(&self.acc.id, change, e.to_string(), false, now));
             }
         }
     }
@@ -308,7 +373,14 @@ impl Worker {
 
     /// Change one of the server's own rules (one Quatrelle didn't make): only that rule is sent,
     /// with the place it already has there, so the other rules and their order stay as they are.
-    pub(crate) fn edit_server_rule(&mut self, id: &str, rule: &quatrelle_model::organize::Rule, ours: Vec<String>, categories: &[(String, String)]) {
+    pub(crate) fn edit_server_rule(
+        &mut self,
+        id: &str,
+        rule: &quatrelle_model::organize::Rule,
+        ours: Vec<String>,
+        categories: &[(String, String)],
+        change: u64,
+    ) {
         use quatrelle_model::organize::RuleAction;
         let r = (|| -> Result<()> {
             // The server files mail in its own mailbox alone: said, and nothing sent (written
@@ -342,34 +414,34 @@ impl Worker {
         })();
         match r {
             Ok(()) => match self.read_server_rules(ours, categories) {
-                Ok((ids, others, cleared, watch)) => {
-                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch, read: false })
-                }
-                Err(e) => self.sink.emit(Event::ServerRules {
+                Ok((ids, others, cleared, watch)) => self.sink.emit(Event::ServerRules {
                     account: self.id(),
-                    ids: Vec::new(),
-                    others: Vec::new(),
-                    cleared: Vec::new(),
-                    error: Some(e.to_string()),
-                    watch: Vec::new(),
-                    read: true,
+                    ids,
+                    others,
+                    cleared,
+                    error: None,
+                    watch,
+                    read: false,
+                    change: Some(change),
+                    now: None,
                 }),
+                Err(e) => self.sink.emit(rules_failed(&self.acc.id, change, e.to_string(), true, None)),
             },
-            Err(e) => self.sink.emit(Event::ServerRules {
-                account: self.id(),
-                ids: Vec::new(),
-                others: Vec::new(),
-                cleared: Vec::new(),
-                error: Some(e.to_string()),
-                watch: Vec::new(),
-                read: false,
-            }),
+            Err(e) => self.sink.emit(rules_failed(&self.acc.id, change, e.to_string(), false, None)),
         }
     }
 
     /// Turn one of the server's own rules on or off, or remove it; then read them all back, so
     /// the dialog shows what the server now keeps.
-    pub(crate) fn change_server_rule(&mut self, id: &str, enabled: Option<bool>, delete: bool, ours: Vec<String>, categories: &[(String, String)]) {
+    pub(crate) fn change_server_rule(
+        &mut self,
+        id: &str,
+        enabled: Option<bool>,
+        delete: bool,
+        ours: Vec<String>,
+        categories: &[(String, String)],
+        change: u64,
+    ) {
         let r = (|| -> Result<()> {
             if self.conn.is_none() {
                 self.connect()?;
@@ -394,28 +466,20 @@ impl Worker {
         })();
         match r {
             Ok(()) => match self.read_server_rules(ours, categories) {
-                Ok((ids, others, cleared, watch)) => {
-                    self.sink.emit(Event::ServerRules { account: self.id(), ids, others, cleared, error: None, watch, read: false })
-                }
-                Err(e) => self.sink.emit(Event::ServerRules {
+                Ok((ids, others, cleared, watch)) => self.sink.emit(Event::ServerRules {
                     account: self.id(),
-                    ids: Vec::new(),
-                    others: Vec::new(),
-                    cleared: Vec::new(),
-                    error: Some(e.to_string()),
-                    watch: Vec::new(),
-                    read: true,
+                    ids,
+                    others,
+                    cleared,
+                    error: None,
+                    watch,
+                    read: false,
+                    change: Some(change),
+                    now: None,
                 }),
+                Err(e) => self.sink.emit(rules_failed(&self.acc.id, change, e.to_string(), true, None)),
             },
-            Err(e) => self.sink.emit(Event::ServerRules {
-                account: self.id(),
-                ids: Vec::new(),
-                others: Vec::new(),
-                cleared: Vec::new(),
-                error: Some(e.to_string()),
-                watch: Vec::new(),
-                read: false,
-            }),
+            Err(e) => self.sink.emit(rules_failed(&self.acc.id, change, e.to_string(), false, None)),
         }
     }
 
@@ -600,3 +664,6 @@ fn foreign_script(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod lost;

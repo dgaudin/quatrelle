@@ -8,6 +8,7 @@ use super::*;
 mod elsewhere;
 mod fraud;
 mod not_running;
+mod unsent;
 mod watch;
 
 /// A server's rule Quatrelle understands can be changed from here: only that rule goes, with
@@ -119,6 +120,8 @@ fn server_rules_go_to_the_server_and_keep_their_id() {
         error: None,
         watch: Vec::new(),
         read: false,
+        change: None,
+        now: None,
     });
     assert_eq!(s.rules[0].remote_id.as_deref(), Some("R1"));
     assert!(s.take_jobs().is_empty(), "the same rules aren't sent twice");
@@ -148,6 +151,8 @@ fn server_rules_go_to_the_server_and_keep_their_id() {
         error: None,
         watch: Vec::new(),
         read: false,
+        change: None,
+        now: None,
     });
     assert_eq!(s.foreign_rules.len(), 1, "{:?}", s.foreign_rules);
     assert_eq!(s.foreign_rules[0].name, "Outlook rule");
@@ -197,6 +202,8 @@ fn server_rules_go_to_the_server_and_keep_their_id() {
         error: Some("the server is busy".into()),
         watch: Vec::new(),
         read: false,
+        change: None,
+        now: None,
     });
     assert_eq!(s.foreign_rules.len(), 1, "Outlook's rules stay listed after a refusal");
     // Turned off: its server copy is removed, and the id with it.
@@ -256,6 +263,8 @@ fn a_rule_given_again_without_its_id_keeps_the_one_the_server_gave_back() {
         error: None,
         watch: Vec::new(),
         read: false,
+        change: None,
+        now: None,
     };
     s.apply(answer(Vec::new()));
     s.take_jobs();
@@ -307,6 +316,8 @@ fn a_refused_rule_waits_to_be_changed() {
         error: Some("the server refused: Outlook keeps its own copy of this mailbox's rules".into()),
         watch: Vec::new(),
         read: false,
+        change: None,
+        now: None,
     };
     let errors = |s: &Session| s.notices.iter().filter(|n| n.error).count();
     s.apply(refusal());
@@ -328,6 +339,8 @@ fn a_refused_rule_waits_to_be_changed() {
         error: Some("the server refused: access denied".into()),
         watch: Vec::new(),
         read: false,
+        change: None,
+        now: None,
     });
     assert_eq!(errors(&s), 2, "another reason is told");
     // Changed here (the editor clears the marker): sent again.
@@ -346,6 +359,8 @@ fn a_refused_rule_waits_to_be_changed() {
         error: Some("network: unreachable".into()),
         watch: Vec::new(),
         read: false,
+        change: None,
+        now: None,
     });
     assert_eq!(s.rules[0].refused, None);
     s.apply(quatrelle_model::Event::Status { account: account.clone(), status: SyncStatus::Offline });
@@ -397,6 +412,8 @@ fn a_read_of_the_rules_that_fails_is_no_refusal() {
         error: Some("the server refused: this server keeps no rules for Quatrelle (no ManageSieve)".into()),
         watch: Vec::new(),
         read,
+        change: None,
+        now: None,
     };
     let errors = |s: &Session| s.notices.iter().filter(|n| n.error).count();
     s.apply(answer(true));
@@ -489,6 +506,8 @@ fn outlooks_copy_of_the_rules_is_replaced_when_the_user_says_so() {
         error: Some("the server refused: Outlook keeps its own copy of this mailbox's rules".into()),
         watch: Vec::new(),
         read: false,
+        change: None,
+        now: None,
     });
     assert!(s.outlook_keeps_rules(&account) && s.rules[0].refused.is_some());
     let out = s.run("rules.replaceOutlookCopy", &json!({"account": account})).unwrap();

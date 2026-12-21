@@ -46,9 +46,8 @@ impl Session {
             self.rules.iter().filter(|r| r.server && r.account.as_deref() == Some(account) && r.refused.is_none()).cloned().collect();
         let n = rules.len();
         if !rules.is_empty() {
-            let before = self.rules.iter().filter(|r| r.account.as_deref() == Some(account)).cloned().collect();
-            let job = Job::SetServerRules { account: account.to_string(), rules, delete: Vec::new(), categories: self.rule_keywords() };
-            self.send_rule_change(job, Some(before));
+            let now = self.rules.clone();
+            self.send_own_rules(account, rules, Vec::new(), &now);
         }
         Ok(serde_json::json!({"replacing": account, "rules": n}))
     }

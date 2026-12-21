@@ -159,6 +159,8 @@ impl Worker {
         if let Some(Conn::Imap(c)) = self.conn.as_mut() {
             c.logout();
         }
+        self.drain(&rx);
+        self.tell_rules_lost();
         self.keep_unsent();
     }
 
@@ -172,16 +174,18 @@ impl Worker {
         }
     }
 
-    fn turn(&mut self, rx: &Receiver<Job>) -> bool {
+    pub(super) fn turn(&mut self, rx: &Receiver<Job>) -> bool {
         self.drain(rx);
         if self.closed {
             return false;
         }
         self.fresh_token();
         if let Some(job) = self.queue.pop_front() {
+            self.rule_in_hand = job.rule_change();
             #[cfg(test)]
             super::tests::trip(&job);
             self.handle(job);
+            self.rule_in_hand = None;
             return true;
         }
         if self.conn.is_none() {
@@ -236,6 +240,7 @@ impl Worker {
     /// connects again after a wait that grows while panics keep coming: one that comes back at
     /// every sync must not spin.
     pub(super) fn after_panic(&mut self, panics: &mut Panics) {
+        self.tell_rule_in_hand_lost();
         let wait = panics.wait(Instant::now());
         log::error!("{}: internal error: the account's work in hand was given up; going on in {} s", self.acc.id, wait.as_secs());
         self.gave_up(wait);

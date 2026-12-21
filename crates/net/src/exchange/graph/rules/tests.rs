@@ -131,3 +131,70 @@ fn a_rule_gone_from_the_server_is_made_anew_with_what_it_says_now() {
     assert_eq!(d.message_rules[0]["conditions"]["senderContains"], json!(["letters@example.org"]), "what it says now");
     assert!(!d.calls.iter().any(|c| c.starts_with("PATCH") || c.starts_with("DELETE")), "{:?}", d.calls);
 }
+
+/// Graph writes rule by rule: the third refused, the first is changed there and the second made.
+/// The answer gives the change's number back, and the rules as the server has them now, read
+/// again, the folder one files mail in by its path here; one with an exception, which Quatrelle
+/// can't say, without what it does.
+#[test]
+fn a_change_refused_in_the_middle_is_answered_with_what_the_server_has() {
+    use quatrelle_model::job::Secret;
+    use quatrelle_model::{AccountConfig, Event, Job, SyncStatus};
+    let mut data = Data::default();
+    let inbox = data.folder("Inbox", None, Some("inbox"));
+    let kept = |id: &str, name: &str, from: &str| {
+        json!({
+            "id": id, "displayName": name, "sequence": 1, "isEnabled": true,
+            "conditions": { "senderContains": [from], "subjectContains": null },
+            "actions": { "moveToFolder": inbox, "markAsRead": true, "stopProcessingRules": true },
+        })
+    };
+    data.message_rules =
+        vec![kept("R1", "News", "news@example.org"), kept("R2", "Letters", "letters@example.org"), kept("R3", "Not mine", "x@example.org")];
+    data.message_rules[2]["exceptions"] = json!({ "senderContains": ["ana@example.org"] });
+    data.message_rule_refused = Some("Letters".into());
+    let server = fake_graph::serve(data);
+    let store = crate::fake::tests_store("graph-rules-refused-midway");
+    let mut pool = crate::worker::Pool::new(store.clone(), std::sync::Arc::new(crate::worker::MemoryCredentials::default()));
+    let until = |pool: &crate::worker::Pool, f: fn(&Event) -> bool| {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while std::time::Instant::now() < end {
+            if let Some(e) = pool.wait(std::time::Duration::from_millis(100)).filter(f) {
+                return e;
+            }
+        }
+        panic!("never came");
+    };
+    let account = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
+    until(&pool, |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    let filed = |name: &str, from: &str, id: Option<&str>| Rule {
+        actions: vec![RuleAction::MoveTo("INBOX".into()), RuleAction::MarkRead],
+        stop: true,
+        remote_id: id.map(str::to_string),
+        ..news(name, from)
+    };
+    let rules = vec![
+        filed("News", "daily@example.org", Some("R1")),
+        filed("Receipts", "shop@example.org", None),
+        filed("Letters", "post@example.org", Some("R2")),
+    ];
+    pool.submit(Job::SetServerRules { account: "a1".into(), rules, delete: Vec::new(), categories: Vec::new(), change: 7 });
+    let Event::ServerRules { error: Some(why), read: false, change: Some(7), now: Some(now), .. } =
+        until(&pool, |e| matches!(e, Event::ServerRules { .. }))
+    else {
+        panic!("not a refusal of this change with the rules read again")
+    };
+    assert!(why.starts_with("the server refused"), "{why}");
+    let sender = |id: &str| {
+        let rule = now.iter().find(|f| f.id == id)?.rule.as_ref()?;
+        assert!(rule.stop && rule.actions.contains(&RuleAction::MoveTo("INBOX".into())) && rule.actions.contains(&RuleAction::MarkRead), "{rule:?}");
+        rule.conditions.first().cloned()
+    };
+    assert_eq!(sender("R1"), Some(Condition::From("daily@example.org".into())), "changed before the refusal");
+    assert_eq!(sender("rule-1"), Some(Condition::From("shop@example.org".into())), "made before it");
+    assert_eq!(sender("R2"), Some(Condition::From("letters@example.org".into())), "the one refused, as it was");
+    assert!(now.iter().any(|f| f.id == "R3" && f.rule.is_none()), "{now:?}");
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

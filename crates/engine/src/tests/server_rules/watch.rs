@@ -44,6 +44,8 @@ fn server_rules(s: &mut Session, account: &str, watch: Vec<Rule>, error: Option<
         error,
         watch,
         read: true,
+        change: None,
+        now: None,
     });
 }
 

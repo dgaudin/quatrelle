@@ -19,9 +19,9 @@ pub(super) const BROWSER_REVOCATION: &str = "the browser can't ask a certificate
 /// browser's accounts are JMAP, so the engine doesn't ask, but an answer keeps nothing waiting.
 pub(super) const BROWSER_FOLDERS: &str = "this is done by the Quatrelle desktop app, not in the browser";
 
-/// The answer to a job on Exchange's rules, which need the desktop app: to a read (`read`) or a
-/// change.
-pub(super) fn desktop_only_rules(account: String, read: bool) -> Event {
+/// The answer to a job on Exchange's rules, which need the desktop app: to a change, by its
+/// number, or a read (`None`).
+pub(super) fn desktop_only_rules(account: String, change: Option<u64>) -> Event {
     Event::ServerRules {
         account,
         ids: Vec::new(),
@@ -29,7 +29,9 @@ pub(super) fn desktop_only_rules(account: String, read: bool) -> Event {
         cleared: Vec::new(),
         error: Some("rules can only be put on Exchange from the desktop app".into()),
         watch: Vec::new(),
-        read,
+        read: change.is_none(),
+        change,
+        now: None,
     }
 }
 
@@ -146,12 +148,12 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         // A read (the rule watch's, the one on connecting) changed nothing: said as such, it isn't
         // told as a change refused.
         Job::GetServerRules { account, .. } | Job::AuditRules { account, .. } | Job::AuditSignals { account, .. } => {
-            emit(sh, desktop_only_rules(account, true))
+            emit(sh, desktop_only_rules(account, None))
         }
-        Job::SetServerRules { account, .. }
-        | Job::SetServerRule { account, .. }
-        | Job::SetServerRuleEnabled { account, .. }
-        | Job::DeleteServerRule { account, .. } => emit(sh, desktop_only_rules(account, false)),
+        Job::SetServerRules { account, change, .. }
+        | Job::SetServerRule { account, change, .. }
+        | Job::SetServerRuleEnabled { account, change, .. }
+        | Job::DeleteServerRule { account, change, .. } => emit(sh, desktop_only_rules(account, Some(change))),
         // A directory picture comes from Exchange, which the browser doesn't reach.
         Job::FetchPhoto { email, .. } => emit(
             sh,

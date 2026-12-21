@@ -568,6 +568,7 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   directory path, is read by their name), a new one goes by address, and a word among them makes
   the test words. A rule with exceptions, or with a person said by neither address nor name, is
   listed but neither run nor changed here: without them it would file other mail.
+- **Rules changed here and the server's answer:** see *Changes of the server's rules* below.
 - **A server rule's folder** comes by the id the server knows; the folder list here turns it into
   a path. One the list doesn't have (the account just added, its folders not listed yet, or the
   folder made in another program since) has the folders listed again, then the rules' folders
@@ -603,6 +604,10 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   server). The address kept in `ews.json` is in service, so the worker uses it as it is, before
   any Autodiscover and with no look at `Trust` (`worker/connect.rs`, `ews_url`): an account found
   before never asks. The one exception is a site the user removed: see below.
+- **An Autodiscover address that never answers** is left after 5 seconds without a first word (the
+  connection made, or the answer begun) when another address can still be asked; once it has
+  begun to answer it has the usual delays, and so has the last address. The time of each try is
+  in the log, by its rank and its outcome, with no host nor account.
 - **Calendars and contacts** (`crates/net/src/exchange/ews_pim.rs`) are the mailbox's Calendar and
   Contacts folders, synced like CalDAV / CardDAV: changes here first (appointments updated field
   by field, contacts made again, never any meeting mail), then both folders read by what changed
@@ -736,6 +741,22 @@ On IMAP hosts, automatic replies are a Sieve script (RFC 5228) with a `vacation`
 script the user already runs stays in charge of their other rules: ours `include`s it (RFC 6609).
 One answer of the server is capped as a whole (4 MB, 50,000 words, two minutes), the greeting
 read before STARTTLS included.
+
+## Changes of the server's rules (`crates/engine/src/session/organize/rules/unsent.rs`)
+
+The same for Exchange (EWS), Microsoft 365 (Graph) and Sieve:
+- **Each change carries a number** (`change` in the rule jobs) and `Event::ServerRules` says which
+  one it answers; a listing nobody asked for carries none. An answer is the business of its own
+  change alone: with a later one still on its way, its rules are shown at the later one's answer.
+- **After a refusal Exchange's list is read again on the server** (`now`), and that is what is
+  shown; a Sieve script is taken whole or not at all, so a refused one changes nothing there.
+  Graph writes rule by rule, so what came before the refusal is made; the rules as they were
+  before the change would be wrong. They come back only when the server can't be read either.
+- **A change that didn't reach the server** (no network, working offline, the worker stopped) is
+  kept in the account's `rules-unsent.json` and sent at the next coming online, as Outlook's
+  cached mode does: on Exchange the rules it touched alone, each at its place; with Sieve the
+  whole script. A refusal by the server is not sent again.
+- **A rule changed here and deleted elsewhere** meanwhile is made anew, as it now reads.
 
 ## Outlook data files (`crates/net/src/data_files/pst.rs`)
 

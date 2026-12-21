@@ -551,6 +551,15 @@ impl Pool {
                     mark,
                 });
             }
+            // Answered, so nothing waits for it: Quatrelle's own rules go once it's connected.
+            Job::SetServerRules { account, change, .. }
+            | Job::SetServerRuleEnabled { account, change, .. }
+            | Job::SetServerRule { account, change, .. }
+            | Job::DeleteServerRule { account, change, .. }
+                if !self.workers.contains_key(&account) =>
+            {
+                self.sink.emit(changes::rules::rules_failed(&account, change, "the account is offline".into(), false, None));
+            }
             Job::ReplaceOutlookRules { account } if !self.workers.contains_key(&account) => {
                 self.sink
                     .emit(Event::Notice { account, message: "the account is offline: connect it, then replace Outlook's copy of the rules".into() });
@@ -655,7 +664,10 @@ impl Pool {
                             },
                             None => other,
                         };
-                        if h.tx.send(other).is_err() {
+                        if let Err(mpsc::SendError(unsent)) = h.tx.send(other) {
+                            if let Some(change) = unsent.rule_change() {
+                                self.sink.emit(changes::rules::rules_failed(&id, change, "the account is offline".into(), false, None));
+                            }
                             self.sink.emit(Event::Notice {
                                 account: id,
                                 message: "the account's connection stopped; restart it from the account menu".into(),

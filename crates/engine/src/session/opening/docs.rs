@@ -114,6 +114,7 @@ impl Session {
                 });
             }
         }
+        self.load_unsent_rules();
         if marks_unread {
             self.notice("What replies waiting in the Outbox answer couldn't be read: that mail may not be marked as answered", true);
         }

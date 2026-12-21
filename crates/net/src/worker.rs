@@ -448,6 +448,8 @@ pub(crate) struct Worker {
     /// The folders server rules named that the folder list didn't have, each looked for once by
     /// listing the folders again ([`Worker::name_rule_folders`]); a bounded set.
     rule_folders_looked: HashSet<String>,
+    /// The change to the server's rules being made, answered as lost if a panic stops it.
+    rule_in_hand: Option<u64>,
     /// The folder list before couldn't be read, or is damaged: a zone a listing misses may have
     /// folders here the worker doesn't know of; no number is pruned, nor the list kept, till one
     /// misses none (whose save sets a damaged one aside first).
@@ -577,6 +579,7 @@ impl Worker {
             gone_meanwhile: Vec::new(),
             unlisted_kept: HashSet::new(),
             rule_folders_looked: HashSet::new(),
+            rule_in_hand: None,
             folders_unread,
             numbering_unread,
             removals,

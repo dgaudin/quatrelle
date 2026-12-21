@@ -20,10 +20,6 @@ use serde_json::{Value, json};
 use crate::output::progress;
 use crate::{Args, print};
 
-mod turns;
-
-use turns::RuleTurns;
-
 /// The most commands one `run` takes.
 const MOST_COMMANDS: usize = 64;
 
@@ -301,11 +297,10 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
         (Job::GetVacation { account } | Job::SetVacation { account, .. }, Event::Vacation { account: a, error, .. }) if a == account => {
             Some(said(error))
         }
-        // A read is answered by any list of the account's rules. A change, by the list read back
-        // after it (`read: false`), never by a read on connecting or the rule watch's: those may
-        // come before the change went, and the CLI quit then, the id of the rule made there never
-        // kept. A read that failed ends the wait too (the read back after a change that went
-        // through says so): the server isn't answering for its rules.
+        // A read is answered by any list of the account's rules. A change, by the answer that
+        // gives its number back, never by a read nor by the answer to another change (one the
+        // session sent again on connecting, whose success ended the wait though the command's own
+        // was refused after it).
         (Job::GetServerRules { account, .. } | Job::AuditRules { account, .. }, Event::ServerRules { account: a, error, .. }) if a == account => {
             Some(said(error))
         }
@@ -314,8 +309,8 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
             | Job::SetServerRuleEnabled { account, .. }
             | Job::SetServerRule { account, .. }
             | Job::DeleteServerRule { account, .. },
-            Event::ServerRules { account: a, error, read, .. },
-        ) if a == account && (!read || error.is_some()) => Some(said(error)),
+            Event::ServerRules { account: a, error, change: Some(n), .. },
+        ) if a == account && j.rule_change() == Some(*n) => Some(said(error)),
         // Each signal carries its own error: the read itself is answered.
         (Job::AuditSignals { account, .. }, Event::SignalsFetched { account: a, .. }) if a == account => Some(Ok(())),
         (Job::FolderPermissions { account, ask, .. }, Event::FolderPermissions { account: a, ask: k, error, .. }) if a == account && k == ask => {
@@ -387,8 +382,24 @@ struct Waiting {
     job: Job,
     account: String,
     what: &'static str,
-    /// Its number in the run, which a rule change's answer is told by ([`RuleTurns`]).
-    number: usize,
+}
+
+/// The jobs waiting that `e` answers, taken out of `waiting`; those it says weren't done go into
+/// `undone`, with why. `failed`: an account that won't come online, and why.
+fn settle(waiting: &mut Vec<Waiting>, e: &Event, failed: Option<&(String, String)>, undone: &mut Vec<(String, &'static str, String)>) {
+    let mut i = 0;
+    while let Some(w) = waiting.get(i) {
+        let outcome = answer(&w.job, e).or_else(|| failed.filter(|(a, _)| *a == w.account).map(|(_, why)| Err(why.clone())));
+        match outcome {
+            Some(r) => {
+                let w = waiting.remove(i);
+                if let Err(why) = r {
+                    undone.push((w.account, w.what, why));
+                }
+            }
+            None => i += 1,
+        }
+    }
 }
 
 /// Why no account's password can come from the environment or the terminal here, or `None`:
@@ -409,17 +420,13 @@ struct Accounts {
     pool: Pool,
     started: Vec<String>,
     refused: Vec<(String, String)>,
-    /// The changes to servers' rules handed to the pool, followed to their answers in turn.
-    turns: RuleTurns,
-    /// The jobs a command waited on so far in the run (each one's number).
-    numbered: usize,
 }
 
 impl Accounts {
     fn new(store: &Store) -> Accounts {
         let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
         pool.opts.parallel = 4;
-        Accounts { pool, started: Vec::new(), refused: Vec::new(), turns: RuleTurns::default(), numbered: 0 }
+        Accounts { pool, started: Vec::new(), refused: Vec::new() }
     }
 
     /// Start the accounts in `needed` not started yet, each with the password given for it
@@ -515,8 +522,7 @@ impl Accounts {
                 }
                 _ => None,
             };
-            let _ = self.turns.answered(&e);
-            let asked = applied(s, store, &mut self.pool, &self.started, &mut self.turns, e);
+            let asked = applied(s, store, &mut self.pool, &self.started, e);
             work.extend(asked.into_iter().filter(|(a, _)| a == account).map(|(_, r)| r));
             if let Some(why) = failed {
                 return Err(format!("{account}: {why}"));
@@ -561,12 +567,9 @@ impl Accounts {
                 continue;
             }
             let later = answered_later(&j);
-            let number = self.numbered;
-            self.turns.sent(&j, later.then_some(number));
             self.pool.submit(j.clone());
             if later {
-                waiting.push(Waiting { job: j, account, what, number });
-                self.numbered = number.saturating_add(1);
+                waiting.push(Waiting { job: j, account, what });
             }
         }
         if !waiting.is_empty() {
@@ -584,9 +587,8 @@ impl Accounts {
                 Event::Status { account, status: SyncStatus::Error { error } } => Some((account.clone(), format!("the connection failed: {error}"))),
                 _ => None,
             };
-            let turn = self.turns.answered(&e);
-            turns::settle(&mut waiting, &e, turn, failed.as_ref(), &mut undone);
-            applied(s, store, &mut self.pool, &self.started, &mut self.turns, e);
+            settle(&mut waiting, &e, failed.as_ref(), &mut undone);
+            applied(s, store, &mut self.pool, &self.started, e);
         }
         for w in waiting {
             undone.push((w.account, w.what, format!("no answer within {} s (--timeout SECS waits longer)", within.as_secs())));
@@ -609,11 +611,10 @@ impl Accounts {
 
 /// An event from the pool: said when it says something, applied to the session, and the jobs
 /// that brings handed on: changes to mail kept for `sync`, as `run` keeps them; the work of an
-/// account started for the command on its connection (a change to its rules followed in
-/// `turns`, whose answer is its own). Nothing else: no account is started or
+/// account started for the command on its connection. Nothing else: no account is started or
 /// signed in again (its worker would be stopped and started over), and none that wasn't started
 /// is reached. The asks of a mailbox's work time handed on: their accounts and numbers.
-fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], turns: &mut RuleTurns, e: Event) -> Vec<(String, u64)> {
+fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], e: Event) -> Vec<(String, u64)> {
     if let Some(p) = progress(&e) {
         errln!("{p}");
     }
@@ -630,7 +631,6 @@ fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], 
                 if let Job::WorkTime { account, request, .. } = &j {
                     asked.push((account.clone(), *request));
                 }
-                turns.sent(&j, None);
                 pool.submit(j);
             }
             _ => {}
@@ -723,35 +723,61 @@ mod tests {
         );
     }
 
-    /// A change to the server's rules is answered by the list read back after it (`read: false`),
-    /// not by a read on connecting or the rule watch's, which may come before it went: the CLI
-    /// quit then, and the id of the rule made there was never kept. A read is answered by any.
-    #[test]
-    fn a_rules_change_is_answered_by_its_own_read_back() {
-        let listed = |account: &str, read: bool, error: Option<&str>| Event::ServerRules {
+    /// The server's rules as an answer says them: to the change `change`, or a read (`None`).
+    fn listed(account: &str, change: Option<u64>, error: Option<&str>) -> Event {
+        Event::ServerRules {
             account: account.into(),
             ids: Vec::new(),
             others: Vec::new(),
             cleared: Vec::new(),
             error: error.map(str::to_string),
             watch: Vec::new(),
-            read,
-        };
+            read: change.is_none(),
+            change,
+            now: None,
+        }
+    }
+
+    fn set_rules(change: u64) -> Job {
+        Job::SetServerRules { account: "a1".into(), rules: Vec::new(), delete: Vec::new(), categories: Vec::new(), change }
+    }
+
+    /// A change to the server's rules is answered by the answer that gives its number back, not
+    /// by a read on connecting or the rule watch's, which may come before it went: the CLI
+    /// quit then, and the id of the rule made there was never kept. A read is answered by any.
+    #[test]
+    fn a_rules_change_is_answered_by_its_own_number() {
         let changes = [
-            Job::SetServerRules { account: "a1".into(), rules: Vec::new(), delete: Vec::new(), categories: Vec::new() },
-            Job::SetServerRuleEnabled { account: "a1".into(), id: "R1".into(), enabled: false, ours: Vec::new(), categories: Vec::new() },
-            Job::DeleteServerRule { account: "a1".into(), id: "R1".into(), ours: Vec::new(), categories: Vec::new() },
+            set_rules(4),
+            Job::SetServerRuleEnabled { account: "a1".into(), id: "R1".into(), enabled: false, ours: Vec::new(), categories: Vec::new(), change: 4 },
+            Job::DeleteServerRule { account: "a1".into(), id: "R1".into(), ours: Vec::new(), categories: Vec::new(), change: 4 },
         ];
         for job in &changes {
-            assert_eq!(answer(job, &listed("a1", true, None)), None, "{job:?}: a read isn't its answer");
-            assert_eq!(answer(job, &listed("a2", false, None)), None, "{job:?}");
-            assert_eq!(answer(job, &listed("a1", false, None)), Some(Ok(())), "{job:?}");
-            assert_eq!(answer(job, &listed("a1", false, Some("refused"))), Some(Err("refused".into())), "{job:?}");
-            assert_eq!(answer(job, &listed("a1", true, Some("unreadable"))), Some(Err("unreadable".into())), "{job:?}");
+            assert_eq!(answer(job, &listed("a1", None, None)), None, "{job:?}: a read isn't its answer");
+            assert_eq!(answer(job, &listed("a1", None, Some("unreadable"))), None, "{job:?}: nor one that failed");
+            assert_eq!(answer(job, &listed("a2", Some(4), None)), None, "{job:?}");
+            assert_eq!(answer(job, &listed("a1", Some(3), None)), None, "{job:?}: nor another change's");
+            assert_eq!(answer(job, &listed("a1", Some(4), None)), Some(Ok(())), "{job:?}");
+            assert_eq!(answer(job, &listed("a1", Some(4), Some("refused"))), Some(Err("refused".into())), "{job:?}");
         }
         let read = Job::GetServerRules { account: "a1".into(), ours: Vec::new(), categories: Vec::new() };
-        assert_eq!(answer(&read, &listed("a1", true, None)), Some(Ok(())));
-        assert_eq!(answer(&read, &listed("a1", false, None)), Some(Ok(())));
+        assert_eq!(answer(&read, &listed("a1", None, None)), Some(Ok(())));
+        assert_eq!(answer(&read, &listed("a1", Some(4), None)), Some(Ok(())));
+    }
+
+    /// The session sends a rule again on connecting, then the command's change goes: the first
+    /// answer (the rule made) isn't the command's; the second, refused, is, and the command's job
+    /// isn't done, with what the server said of the rule.
+    #[test]
+    fn a_rules_change_isnt_answered_by_the_one_before_it() {
+        let mut waiting = vec![Waiting { job: set_rules(2), account: "a1".into(), what: "the server's rules" }];
+        let mut undone = Vec::new();
+        settle(&mut waiting, &listed("a1", Some(1), None), None, &mut undone);
+        assert_eq!(waiting.len(), 1, "not answered by the change before it");
+        let why = "the server refused: The rule operations aren't valid. (ErrorInboxRulesValidationError): \"Invoices\": RuleId RuleNotFound";
+        settle(&mut waiting, &listed("a1", Some(2), Some(why)), None, &mut undone);
+        assert!(waiting.is_empty());
+        assert_eq!(undone, vec![("a1".to_string(), "the server's rules", why.to_string())], "not done, with why");
     }
 
     /// A change made with `run` waits for `sync` instead of being dropped.

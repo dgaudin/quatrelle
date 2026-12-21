@@ -609,11 +609,11 @@ fn an_export_has_the_marks_made_just_before_it() {
 }
 
 /// The job that panics in a test's account loop, standing for a bug met in an account's work.
-const TRIPS: &str = "a panic";
+pub(super) const TRIPS: &str = "a panic";
 
 /// Panics on [`TRIPS`]: called by the account's loop in tests, before it handles a job.
 pub(super) fn trip(job: &Job) {
-    if matches!(job, Job::GetVacation { account } if account == TRIPS) {
+    if matches!(job, Job::GetVacation { account } | Job::SetServerRules { account, .. } if account == TRIPS) {
         panic!("tripped on purpose");
     }
 }

@@ -277,6 +277,9 @@ pub enum Job {
         delete: Vec<String>,
         #[allow(clippy::type_complexity)]
         categories: Vec<(String, String)>,
+        /// This change's number, given back by its answer ([`Event::ServerRules`]).
+        #[serde(default)]
+        change: u64,
     },
     /// Read the rules the account's server keeps, with the ids Quatrelle's own rules have there
     /// (`ours`): those made elsewhere come back with them, to be listed.
@@ -312,6 +315,9 @@ pub enum Job {
         #[serde(default)]
         #[allow(clippy::type_complexity)]
         categories: Vec<(String, String)>,
+        /// This change's number, given back by its answer ([`Event::ServerRules`]).
+        #[serde(default)]
+        change: u64,
     },
     /// Change one of the server's own rules (its id at `rule.remote_id`): only that rule goes,
     /// with the place it has on the server, so the others keep theirs.
@@ -323,6 +329,9 @@ pub enum Job {
         #[serde(default)]
         #[allow(clippy::type_complexity)]
         categories: Vec<(String, String)>,
+        /// This change's number, given back by its answer ([`Event::ServerRules`]).
+        #[serde(default)]
+        change: u64,
     },
     /// Remove one of the server's own rules.
     DeleteServerRule {
@@ -332,6 +341,9 @@ pub enum Job {
         #[serde(default)]
         #[allow(clippy::type_complexity)]
         categories: Vec<(String, String)>,
+        /// This change's number, given back by its answer ([`Event::ServerRules`]).
+        #[serde(default)]
+        change: u64,
     },
     /// The user said so: the next change of the account's rules on Exchange removes the copy of
     /// them Outlook keeps in the mailbox, which makes Exchange refuse every change (the rules
@@ -599,6 +611,18 @@ pub enum Job {
 }
 
 impl Job {
+    /// The number of this change to a server's rules, which its answer gives back
+    /// ([`Event::ServerRules`]); `None`: another kind of job.
+    pub fn rule_change(&self) -> Option<u64> {
+        match self {
+            Job::SetServerRules { change, .. }
+            | Job::SetServerRuleEnabled { change, .. }
+            | Job::SetServerRule { change, .. }
+            | Job::DeleteServerRule { change, .. } => Some(*change),
+            _ => None,
+        }
+    }
+
     pub fn account(&self) -> &str {
         match self {
             Job::Start { account, .. } | Job::SmtpPassword { account, .. } => &account.id,

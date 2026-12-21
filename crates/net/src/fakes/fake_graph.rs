@@ -166,6 +166,8 @@ pub struct Data {
     /// were made, which names the next one.
     pub message_rules: Vec<Value>,
     pub message_rules_made: usize,
+    /// The rule of this name is refused, made or changed, as one with a value Graph won't take.
+    pub message_rule_refused: Option<String>,
     /// The `getSchedule` bodies seen.
     pub schedule_asked: Vec<Value>,
     /// A colleague's `workingHours`, as `getSchedule` gives it beside their free/busy time, by address.
