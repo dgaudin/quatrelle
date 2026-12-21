@@ -213,7 +213,10 @@ fn a_proposal_card_offers_accept() {
     let (mut a, dir, ctx, _) = proposal_card("proposal-card");
     let texts = drawn(&ctx, &mut a);
     let line = texts.iter().find(|t| t.starts_with("Zoe Park proposes a new time: ")).unwrap_or_else(|| panic!("no line: {texts:?}"));
-    assert!(line.contains("09:00") || line.contains("9:00") || line.contains(':'), "{line}");
+    // The time she proposes, its day and start in full and its end, as the card writes a time.
+    let day = crate::i18n::date(&quatrelle_engine::model::dates::full_time(LATER, &a.session.clock));
+    let when = format!("{day} – {}", crate::calendar::hm(LATER + 3600, &a.session));
+    assert_eq!(line.as_str(), format!("Zoe Park proposes a new time: {when}"));
     assert!(texts.iter().any(|t| t == "Accept proposal"), "{texts:?}");
     assert!(!texts.iter().any(|t| t == "Record the answer" || t == "Zoe Park answered."), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
