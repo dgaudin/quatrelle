@@ -11,7 +11,9 @@ use quatrelle_store::{FolderState, Store, StoreError};
 
 pub mod big;
 mod kinds;
+mod photos;
 mod pim;
+pub use photos::{give_photos, sample_photo_png};
 pub use pim::sample_pim;
 
 pub const SAMPLE_ACCOUNT: &str = "sample";
@@ -236,7 +238,7 @@ pub fn sample_banner_png() -> Vec<u8> {
     })
 }
 
-/// An RGB PNG of `w`×`h` from a colour per pixel (small: one uncompressed DEFLATE block).
+/// An RGB PNG of `w`×`h` from a colour per pixel (small: uncompressed DEFLATE blocks).
 fn png_of(w: u32, h: u32, pixel: impl Fn(u32, u32) -> [u8; 3]) -> Vec<u8> {
     // Uncompressed DEFLATE (stored blocks) keeps this dependency-free.
     let mut raw = Vec::new();
@@ -246,11 +248,16 @@ fn png_of(w: u32, h: u32, pixel: impl Fn(u32, u32) -> [u8; 3]) -> Vec<u8> {
             raw.extend_from_slice(&pixel(x, y));
         }
     }
-    let mut z = vec![0x78, 0x01, 0x01];
-    let len = u16::try_from(raw.len()).unwrap_or(0);
-    z.extend_from_slice(&len.to_le_bytes());
-    z.extend_from_slice(&(!len).to_le_bytes());
-    z.extend_from_slice(&raw);
+    let mut z = vec![0x78, 0x01];
+    let blocks = raw.chunks(usize::from(u16::MAX));
+    let last = blocks.len().saturating_sub(1);
+    for (i, block) in blocks.enumerate() {
+        z.push(u8::from(i == last));
+        let len = u16::try_from(block.len()).unwrap_or(0);
+        z.extend_from_slice(&len.to_le_bytes());
+        z.extend_from_slice(&(!len).to_le_bytes());
+        z.extend_from_slice(block);
+    }
     let (mut a, mut b) = (1u32, 0u32);
     for &x in &raw {
         a = (a + u32::from(x)) % 65_521;

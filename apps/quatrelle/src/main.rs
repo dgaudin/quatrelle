@@ -431,6 +431,9 @@ fn main() -> eframe::Result {
         say(&format!("the sample mailbox couldn't be created: {e}"));
     }
     let mut session = Session::open(store.clone(), Clock::new(now, offset));
+    if sample {
+        quatrelle_engine::sample::give_photos(&mut session);
+    }
     let desktop_data = store.as_ref().and_then(Store::data_files_dir);
     session.oauth_available = quatrelle_net::oauth::available();
     // S/MIME signers are trusted through the roots this computer trusts.

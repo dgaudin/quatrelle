@@ -100,6 +100,9 @@ pub fn start() {
                     }
                     let mut session = Session::open(Some(store.clone()), Clock::new(now, offset));
                     session.jmap_only = true;
+                    if sample {
+                        quatrelle_engine::sample::give_photos(&mut session);
+                    }
                     // The browser's randomness for its Message-IDs (Rust's own has none here); none
                     // given, the clock's alone, as before (never a panic).
                     let mut bits = [0u8; 8];
