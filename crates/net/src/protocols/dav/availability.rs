@@ -190,8 +190,10 @@ fn on_this_computer(host: &str) -> bool {
 
 /// How a `PROPPATCH`'s multistatus says it went: done when every status it gives (each
 /// propstat's, or a response's own) is 2xx and it gives one; else the first that isn't (403,
-/// 409, 424…), a refusal (403, 405) first, or 207 when it gives none.
-fn proppatch_status(xml: &str) -> std::result::Result<(), u16> {
+/// 409, 424…), a refusal (403, 405) first, or 207 when it gives none. Public for the fuzz target,
+/// which feeds it hostile answers.
+#[doc(hidden)]
+pub fn proppatch_status(xml: &str) -> std::result::Result<(), u16> {
     let doc = crate::ews::parse(xml);
     let mut responses = Vec::new();
     doc.all("response", &mut responses);

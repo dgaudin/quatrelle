@@ -41,6 +41,8 @@ use crate::http::{self, Request, Response, Url};
 use crate::{NetError, Result};
 pub use answers::{Item, multistatus};
 pub use availability::KEEPS_NONE;
+#[doc(hidden)]
+pub use availability::proppatch_status;
 pub use rooms::{precondition_in, refusal_in, rooms_in};
 pub use scheduling::Me;
 pub use syncing::{sync, sync_as};

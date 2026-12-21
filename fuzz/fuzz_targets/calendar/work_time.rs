@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The work hours document an Exchange mailbox keeps (MS-OXOCFG), as hostile XML: read only
 //! within its caps (one period that can be worked, a zone that can place it), changed in place
-//! only into a document that reads back as written, and one made again for what was read
-//! reading back the same. And a Microsoft 365 mailbox's (Graph's `workingHours`), as hostile
+//! only into a document that reads back as written (in the zone it had, or in another one given),
+//! and one made again for what was read reading back the same. And a Microsoft 365 mailbox's (Graph's `workingHours`), as hostile
 //! JSON: read within the same caps, written back in the zone it gave, reading back the same; its
 //! zone (by name, or one of the user's own with its changes of clocks) given back to Graph as
 //! Quatrelle writes one, placing hours the same.
@@ -11,7 +11,8 @@
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_model::pim::work_hours::{WorkHours, WorkPeriod, WorkZone};
-use quatrelle_net::work_time::{from_graph, from_xml, graph_hours, graph_zone, graph_zone_value, new_xml, with_work};
+use quatrelle_model::zone::Zone;
+use quatrelle_net::work_time::{from_graph, from_xml, graph_hours, graph_zone, graph_zone_value, new_xml, with_work, with_work_in};
 
 /// What any reader keeps: one period that can be worked, a zone's name within its cap.
 fn kept(h: &WorkHours) {
@@ -30,6 +31,10 @@ fn period(b: &[u8]) -> WorkPeriod {
 fuzz_target!(|data: &[u8]| {
     let text = String::from_utf8_lossy(data);
     let p = period(data);
+    // A zone of the input's choosing, by its bias alone (whatever its numbers); and one with its
+    // name and changes of clocks.
+    let zone = WorkZone { bias: i32::from(data.get(3).copied().unwrap_or(0)) * 13 - 1440, ..WorkZone::default() };
+    let sydney = Zone::named("Australia/Sydney").map(|z| WorkZone::of_zone(&z, 2026)).unwrap_or_default();
     if let Some(h) = from_xml(&text) {
         kept(&h);
         // Made again for what was read: read back the same.
@@ -38,14 +43,21 @@ fuzz_target!(|data: &[u8]| {
         // Changed in place: only into one that reads back as written, in the zone it had.
         if let Some(changed) = with_work(&text, p) {
             let back = from_xml(&changed).expect("a changed document reads back");
-            assert_eq!((back.periods, back.zone), (vec![p], h.zone));
+            assert_eq!((back.periods, back.zone), (vec![p], h.zone.clone()));
+        }
+        // Changed in place into another zone: only into one that reads back as written, in it.
+        for other in [&zone, &sydney] {
+            if let Some(changed) = with_work_in(&text, p, other) {
+                let back = from_xml(&changed).expect("a document changed into another zone reads back");
+                assert_eq!((&back.periods, &back.zone), (&vec![p], other), "{changed}");
+            }
         }
     } else {
         assert_eq!(with_work(&text, p), None);
+        assert_eq!(with_work_in(&text, p, &sydney), None);
     }
     // A document made for any zone, whatever its numbers, is never a panic; one for a zone
     // that can place hours reads back as written.
-    let zone = WorkZone { bias: i32::from(data.get(3).copied().unwrap_or(0)) * 13 - 1440, ..WorkZone::default() };
     let made = new_xml(p, &zone);
     assert_eq!(from_xml(&made).map(|h| h.periods), Some(vec![p]), "{made}");
     // Graph's, as JSON: written back for what was read, in the zone it gave, read back the same;

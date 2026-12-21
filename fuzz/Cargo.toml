@@ -18,6 +18,7 @@ bin = [
     { name = "delayed", bench = false, test = false, doc = false, path = "fuzz_targets/net/exchange/delayed.rs" }, # Delay Delivery on Exchange and Microsoft 365: a message looked for by its Message-ID, a draft's time read back
     { name = "work_time", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/work_time.rs" }, # a mailbox's work time: Exchange's document read, changed in place and made again; Graph's workingHours and its zone of one's own read and written back
     { name = "availability", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/availability.rs" }, # a CalDAV server's work time (RFC 7953 VAVAILABILITY): read whole within its caps, written back and read back the same
+    { name = "proppatch_status", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/proppatch_status.rs" }, # how a CalDAV server says a work time written went: a PROPPATCH's multistatus
     { name = "crossing", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/crossing.rs" }, # a CalDAV meeting crossed by an answer (412): the user's copy and the server's merged, that meeting only, no answer put back, nothing changed here lost
     { name = "ical", bench = false, test = false, doc = false, path = "fuzz_targets/ical.rs" }, # calendar files and WebDAV replies, rooms among them
     { name = "http", bench = false, test = false, doc = false, path = "fuzz_targets/http.rs" }, # HTTP answers, downloads' ranges, GitHub's release list
