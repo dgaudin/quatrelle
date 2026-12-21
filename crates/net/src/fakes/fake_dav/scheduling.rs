@@ -160,8 +160,9 @@ fn whether_it_schedules_is_read_from_the_dav_header() {
 }
 
 /// An `OPTIONS` answer that says nothing leaves what was known: a redirect (never followed, to
-/// the same site or another), a refusal, a server error, a head past the cap. A refused password
-/// stops the sync, as it does for any request.
+/// the same site or another), a refusal, a server error, a head past the cap, a success without
+/// a `DAV` header (not the calendar server's). A refused password stops the sync, as it does for
+/// any request.
 #[test]
 fn an_odd_options_answer_leaves_what_was_known() {
     let server = serve();
@@ -173,6 +174,8 @@ fn an_odd_options_answer_leaves_what_was_known() {
         ("403 Forbidden", vec![("DAV".to_string(), "calendar-auto-schedule".to_string())]),
         ("500 Internal Server Error", vec![]),
         ("200 OK", vec![("DAV".to_string(), giant.clone())]),
+        // A proxy in front of the server answering for it (a CORS rule): no `DAV` header at all.
+        ("204 No Content", vec![("Access-Control-Allow-Methods".to_string(), "OPTIONS, PROPFIND, PUT".to_string())]),
     ] {
         {
             let mut d = server.data.lock().unwrap();

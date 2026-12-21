@@ -267,15 +267,19 @@ impl Dav {
     /// Whether the server sends meeting invitations and answers itself as events are stored
     /// (RFC 6638 §2: `calendar-auto-schedule` in the `DAV` header of its `OPTIONS` answer). Asked
     /// of `url` alone (the account's calendar home): a redirect isn't followed and, as any answer
-    /// but a success, says nothing (an error); a password refused is `Auth`. The answer is
-    /// hostile: its head is capped as every answer's is.
+    /// but a success with a `DAV` header, says nothing (an error); a password refused is `Auth`.
+    /// The answer is hostile: its head is capped as every answer's is.
     pub fn schedules(&self, url: &str) -> Result<bool> {
         let here = Url::parse(url)?;
         self.reachable(&here)?;
         let req = Request { method: "OPTIONS".into(), url: url.into(), max: 1 << 16, ..Default::default() };
         let resp = self.send(req, &here)?;
+        // Without any `DAV` header the answer isn't the calendar server's (a proxy in front of it
+        // answering for it, as a CORS rule does): a DAV server always says one (RFC 4918 §10.1).
+        let dav = resp.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("DAV"));
         match resp.status {
-            200..=299 => Ok(schedules_in(&resp.headers)),
+            200..=299 if dav => Ok(schedules_in(&resp.headers)),
+            200..=299 => Err(NetError::No("OPTIONS answered without a DAV header".into())),
             401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
             s => Err(NetError::No(format!("OPTIONS answered HTTP {s}"))),
         }
