@@ -5,7 +5,8 @@
 //! syncs, and nothing is asked, or said, over and over.
 
 use quatrelle_model::ical::{self, CalEvent};
-use quatrelle_model::pim::Pim;
+use quatrelle_model::pim::{Pim, StoredCard};
+use quatrelle_model::vcard::{self, Card, Typed};
 use quatrelle_model::zone::Zone;
 
 use super::*;
@@ -63,4 +64,96 @@ fn a_calendar_whose_tag_fails_hides_no_other() {
     pim.caldav_home = Some(format!("{}/dav/nowhere/", server.base));
     let e = sync(&dav, USER, "imap.example", &pim, 300, Zone::UTC).unwrap_err().to_string();
     assert!(e.contains("404"), "{e}");
+}
+
+fn card(name: &str, email: &str) -> Card {
+    Card { uid: "zoe".into(), name: name.into(), emails: vec![Typed { value: email.into(), kind: String::new() }], ..Default::default() }
+}
+
+/// A contact read from the server, then changed here (`mine`, sent with the version `etag` it
+/// was made to, at `href`; none: new here), as the sync's start: the server, its session, what
+/// the engine keeps (the address book as last read) and where the card lives.
+fn contact_read(server: &Server) -> (Dav, Pim, String, String) {
+    let path = format!("{BOOK}zoe.vcf");
+    server.data.lock().unwrap().put(&path, &vcard::write(&card("Zoe Park", "zoe@studio.example")));
+    let dav = session(server, PASSWORD);
+    let mut pim = pim(server);
+    let out = sync(&dav, USER, "imap.example", &pim, 100, Zone::UTC).unwrap();
+    (pim.books, pim.cards) = (out.books.unwrap(), out.cards);
+    (dav, pim, path.clone(), format!("{}{path}", server.base))
+}
+
+/// The card changed here, made to the version `etag` of the server's copy at `href` (both empty:
+/// new here).
+fn mine(server: &Server, etag: &str, href: &str) -> StoredCard {
+    StoredCard {
+        book: format!("{}{BOOK}", server.base),
+        href: href.into(),
+        etag: etag.into(),
+        card: card("Zoe P.", "zoe@studio.example"),
+        dirty: true,
+    }
+}
+
+/// A contact changed here and on the server was refused (412) at every sync, "changed on the
+/// server meanwhile" said each time, and neither change ever went the other way. The server's
+/// copy wins, as Outlook's Cached Exchange Mode has it: nothing is stored over it, the change
+/// here is set aside (the engine keeps a copy), and the server's copy is read in its place.
+#[test]
+fn a_contact_changed_on_both_sides_takes_the_servers_copy() {
+    let server = serve();
+    let (dav, mut pim, path, href) = contact_read(&server);
+    let first = pim.cards[0].etag.clone();
+    server.data.lock().unwrap().put(&path, &vcard::write(&card("Zoe Park", "zoe@new.example")));
+    pim.cards = vec![mine(&server, &first, &href)];
+    let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
+    assert_eq!((out.errors.clone(), out.pushed_cards.len()), (Vec::<String>::new(), 0));
+    assert_eq!(out.cards_set_aside, ["zoe"], "the change here set aside");
+    assert_eq!(out.cards.iter().map(|c| c.card.emails[0].value.as_str()).collect::<Vec<_>>(), ["zoe@new.example"]);
+    assert!(server.data.lock().unwrap().items[&path].1.contains("zoe@new.example"), "the server's copy stays");
+}
+
+/// A contact the server refuses to have changed (403, for that card alone): the server's copy
+/// wins, said, and is read again in its place though neither its address book nor the card
+/// changed there.
+#[test]
+fn a_contact_refused_for_itself_takes_the_servers_copy() {
+    let server = serve();
+    let (dav, mut pim, path, href) = contact_read(&server);
+    let tag = pim.cards[0].etag.clone();
+    server.data.lock().unwrap().forbidden.push(path.clone());
+    pim.cards = vec![mine(&server, &tag, &href)];
+    let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
+    assert!(out.errors.len() == 1 && out.errors[0].contains("the server refused the change"), "{:?}", out.errors);
+    assert_eq!(out.cards_set_aside, ["zoe"]);
+    assert_eq!(out.cards.iter().map(|c| (c.card.name.as_str(), c.etag.as_str())).collect::<Vec<_>>(), [("Zoe Park", tag.as_str())]);
+}
+
+/// A contact changed here and deleted on the server meanwhile: the server wins, so it isn't
+/// brought back; it goes here too (the engine keeps a copy).
+#[test]
+fn a_contact_deleted_on_the_server_isnt_brought_back() {
+    let server = serve();
+    let (dav, mut pim, _, href) = contact_read(&server);
+    let tag = pim.cards[0].etag.clone();
+    server.data.lock().unwrap().items.clear();
+    pim.cards = vec![mine(&server, &tag, &href)];
+    let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
+    assert_eq!((out.errors.clone(), out.pushed_cards.len()), (Vec::<String>::new(), 0));
+    assert!(server.data.lock().unwrap().items.is_empty(), "not brought back");
+    assert_eq!((out.gone_cards, out.cards_set_aside), (vec![href], Vec::<String>::new()), "gone here too");
+}
+
+/// A contact new here, there already under its name (stored by a sync whose answer never came):
+/// stored over that copy, once.
+#[test]
+fn a_contact_stored_before_its_answer_was_lost_is_stored_over() {
+    let server = serve();
+    let (dav, mut pim, path, _) = contact_read(&server);
+    pim.cards = vec![mine(&server, "", "")];
+    let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
+    assert_eq!((out.errors.clone(), out.pushed_cards.len()), (Vec::<String>::new(), 1));
+    assert!(server.data.lock().unwrap().items[&path].1.contains("Zoe P."));
+    assert_eq!(out.pushed_cards[0].href, format!("{}{path}", server.base));
+    assert!(out.cards_set_aside.is_empty());
 }

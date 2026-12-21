@@ -76,6 +76,11 @@ impl Session {
         // messages that waited for them not sent with the server's copy.
         let (set_aside, unsent) = conflicts::set_aside_events(p, &sync.set_aside, now);
         gone.extend(set_aside);
+        // Contacts the server no longer has, or whose change its copy won over: gone here too, or
+        // no longer to send, the server's copy read in this sync in their place (a copy of each
+        // kept, below).
+        gone.extend(conflicts::drop_gone_cards(p, &sync.gone_cards));
+        gone.extend(conflicts::set_aside_cards(p, &sync.cards_set_aside));
         // Guests' copies answered over the server's own: the server takes the answer to the
         // organizer, so it isn't mailed from here as well.
         if !sync.servers_copies.is_empty() {

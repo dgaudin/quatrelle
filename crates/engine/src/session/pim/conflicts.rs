@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What a sync drops because the server no longer has it (an appointment or a task changed
-//! here, deleted there meanwhile), or because the server's copy won over the change made here
-//! (changed there in a way that can't go with it, or refused), kept as Outlook keeps it in Sync
-//! Issues › Conflicts: a mailbox on this computer only, made at the first one, never synced,
-//! with one message for each, the version that was here attached as a calendar file to open to
-//! put it back.
+//! What a sync drops because the server no longer has it (an appointment, a task or a contact
+//! changed here, deleted there meanwhile), or because the server's copy won over the change made
+//! here (changed there in a way that can't go with it, or refused), kept as Outlook keeps it in
+//! Sync Issues › Conflicts: a mailbox on this computer only, made at the first one, never synced,
+//! with one message for each, the version that was here attached as a calendar or contact file to
+//! open to put it back.
 
 use super::*;
 
@@ -46,13 +46,14 @@ const KEPT_SUBJECT: &str = "{item} — the server kept its version ({account})";
 const KEPT_BODY: &str = "The server kept its own version of {item}: it changed there while it was being changed here, or the server refused the change.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\n\
 The change made here was set aside. The attachment holds the version that was here: open it to put it back.";
 
-/// What went: its name, where it was (a calendar's name; empty for a task), the version that
-/// was here as a calendar file, and whether the server kept a version of its own (else it
-/// deleted it).
+/// What went: its name, where it was (a calendar's or an address book's name; empty for a
+/// task), the version that was here as a file (a calendar file, or a contact's for a `card`), and
+/// whether the server kept a version of its own (else it deleted it).
 pub(super) struct Dropped {
     name: String,
     place: String,
-    ics: String,
+    file: String,
+    card: bool,
     kept: bool,
 }
 
@@ -83,7 +84,7 @@ pub(super) fn drop_gone_events(p: &mut Pim, gone: &[String], now: i64) -> Vec<Dr
         let Some(first) = going.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| going.first()) else { continue };
         let place = p.calendars.iter().find(|c| c.id == first.calendar).map_or_else(|| first.calendar.clone(), |c| c.name.clone());
         let events: Vec<CalEvent> = going.iter().map(|e| e.event.clone()).collect();
-        out.push(Dropped { name: first.event.summary.clone(), place, ics: ical::write(&events, Some("PUBLISH"), now), kept: false });
+        out.push(Dropped { name: first.event.summary.clone(), place, file: ical::write(&events, Some("PUBLISH"), now), card: false, kept: false });
         series.extend(masters);
     }
     p.events.retain(|e| {
@@ -102,7 +103,7 @@ pub(super) fn drop_gone_tasks(p: &mut Pim, gone: &[String], now: i64) -> Vec<Dro
         .tasks
         .iter()
         .filter(|t| !t.href.is_empty() && gone.contains(&t.href))
-        .map(|t| Dropped { name: t.task.subject.clone(), place: String::new(), ics: ical::write_task(&t.task, now), kept: false })
+        .map(|t| Dropped { name: t.task.subject.clone(), place: String::new(), file: ical::write_task(&t.task, now), card: false, kept: false })
         .collect();
     p.tasks.retain(|t| t.href.is_empty() || !gone.contains(&t.href));
     out
@@ -127,7 +128,7 @@ pub(super) fn set_aside_events(p: &mut Pim, set_aside: &[(String, Option<i64>)],
         let Some(first) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else { continue };
         let place = p.calendars.iter().find(|c| c.id == first.calendar).map_or_else(|| first.calendar.clone(), |c| c.name.clone());
         let events: Vec<CalEvent> = parts.iter().map(|e| e.event.clone()).collect();
-        out.push(Dropped { name: first.event.summary.clone(), place, ics: ical::write(&events, Some("PUBLISH"), now), kept: true });
+        out.push(Dropped { name: first.event.summary.clone(), place, file: ical::write(&events, Some("PUBLISH"), now), card: false, kept: true });
     }
     let mut unsent: Vec<String> = Vec::new();
     p.notices.retain(|n| {
@@ -140,15 +141,45 @@ pub(super) fn set_aside_events(p: &mut Pim, set_aside: &[(String, Option<i64>)],
     (out, unsent)
 }
 
+/// The contacts the server no longer has, changed here (`gone`, by their item there): gone here
+/// too, each as it was.
+pub(super) fn drop_gone_cards(p: &mut Pim, gone: &[String]) -> Vec<Dropped> {
+    if gone.is_empty() {
+        return Vec::new();
+    }
+    let going = |c: &StoredCard| !c.href.is_empty() && gone.contains(&c.href);
+    let out = p.cards.iter().filter(|c| going(c)).map(|c| card_dropped(&p.books, c, false)).collect();
+    p.cards.retain(|c| !going(c));
+    out
+}
+
+/// The contacts whose change the server's copy won over (`set_aside`, by UID), each as it was
+/// here, to keep a copy and say so: no longer to send, the server's copy, read in the same sync,
+/// comes back in its place.
+pub(super) fn set_aside_cards(p: &mut Pim, set_aside: &[String]) -> Vec<Dropped> {
+    let mut out = Vec::new();
+    for c in p.cards.iter_mut().filter(|c| c.dirty && set_aside.contains(&c.card.uid)) {
+        out.push(card_dropped(&p.books, c, true));
+        c.dirty = false;
+    }
+    out
+}
+
+/// A contact as it was here, gone or set aside: where it was, its address book's name.
+fn card_dropped(books: &[quatrelle_model::pim::BookInfo], c: &StoredCard, kept: bool) -> Dropped {
+    let place = books.iter().find(|b| b.id == c.book && !b.name.trim().is_empty()).map_or_else(|| c.book.clone(), |b| b.name.clone());
+    Dropped { name: c.card.display(), place, file: quatrelle_model::vcard::write(&c.card), card: true, kept }
+}
+
 /// Most characters of an item's name in its file's name.
 const FILE_NAME_MAX: usize = 60;
 
-/// A file name for an item's copy: its name, without what file systems refuse.
-fn file_name(name: &str) -> String {
+/// A file name for an item's copy: its name, without what file systems refuse, and `ext`.
+fn file_name(name: &str, ext: &str) -> String {
     let clean: String =
         name.chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')).take(FILE_NAME_MAX).collect();
     let clean = clean.trim().trim_matches('.');
-    format!("{}.ics", if clean.is_empty() { "item" } else { clean })
+    format!("{}.{ext}", if clean.is_empty() { "item" } else { clean })
 }
 
 impl Session {
@@ -195,6 +226,7 @@ impl Session {
         let when = quatrelle_model::dates::full_time(now, &self.clock);
         let values = [("item", d.name.as_str()), ("account", who.as_str()), ("place", place), ("when", when.as_str())];
         let (subject, body) = if d.kept { (&words.kept_subject, &words.kept_body) } else { (&words.subject, &words.body) };
+        let (ext, mime) = if d.card { ("vcf", "text/vcard") } else { ("ics", "text/calendar; method=PUBLISH") };
         let draft = mime::Draft {
             reply_to: Vec::new(),
             to: Vec::new(),
@@ -205,9 +237,9 @@ impl Session {
             in_reply_to: String::new(),
             references: Vec::new(),
             attachments: vec![mime::OutAttachment {
-                name: file_name(&d.name),
-                mime: "text/calendar; method=PUBLISH".into(),
-                data: d.ics.clone().into_bytes(),
+                name: file_name(&d.name, ext),
+                mime: mime.into(),
+                data: d.file.clone().into_bytes(),
                 ..Default::default()
             }],
             html: None,
@@ -221,7 +253,7 @@ impl Session {
         let seed = {
             use std::hash::{Hash, Hasher};
             let mut h = std::hash::DefaultHasher::new();
-            (account, &d.name, &d.ics).hash(&mut h);
+            (account, &d.name, &d.file).hash(&mut h);
             h.finish()
         };
         let id = mime::new_message_id(&email, now, seed);

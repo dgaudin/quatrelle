@@ -5,7 +5,8 @@
 //! made at the first one, with one message for each, the version that was here attached.
 
 use quatrelle_model::ical::CalEvent;
-use quatrelle_model::pim::{CalendarInfo, DavSync, StoredEvent, StoredTask, Task};
+use quatrelle_model::pim::{BookInfo, CalendarInfo, DavSync, StoredCard, StoredEvent, StoredTask, Task};
+use quatrelle_model::vcard::{Card, Typed};
 
 use super::*;
 use crate::session::pim::{CONFLICTS, SYNC_ISSUES};
@@ -161,5 +162,58 @@ fn a_change_the_server_kept_its_version_over_is_set_aside() {
     // The next sync, nothing more.
     s.apply_dav(&id, &DavSync { synced_calendars: vec![MINE.into()], events: sync.events.clone(), ..Default::default() });
     assert_eq!(conflicts(&s).len(), 1);
+    done(s);
+}
+
+/// A contact changed here and on the server, or deleted there: the server wins as for an
+/// appointment. Its copy, read in the same sync, takes the place of the one changed here, or the
+/// contact goes; the version that was here is kept in Sync Issues › Conflicts as a contact file,
+/// to open to put it back.
+#[test]
+fn a_contact_the_server_won_over_is_kept_in_sync_issues_conflicts() {
+    let (mut s, id) = exchange("conflicts-card");
+    let book = "https://dav.example.com/card/main/";
+    let card = |uid: &str, name: &str, email: &str| Card {
+        uid: uid.into(),
+        name: name.into(),
+        emails: vec![Typed { value: email.into(), kind: String::new() }],
+        ..Default::default()
+    };
+    let stored = |card: Card, etag: &str, dirty: bool| StoredCard {
+        book: book.into(),
+        href: format!("{book}{}.vcf", card.uid),
+        etag: etag.into(),
+        card,
+        dirty,
+    };
+    let books = vec![BookInfo { id: book.into(), name: "Clients".into(), ..Default::default() }];
+    {
+        let p = s.pim_mut(&id);
+        p.books.clone_from(&books);
+        p.cards = vec![stored(card("zoe", "Zoe P.", "zoe@here.example"), "a", true), stored(card("max", "Max R.", "max@here.example"), "a", true)];
+    }
+    let theirs = stored(card("zoe", "Zoe Park", "zoe@new.example"), "b", false);
+    let sync = DavSync {
+        books: Some(books.clone()),
+        synced_books: vec![book.into()],
+        cards: vec![theirs.clone()],
+        cards_set_aside: vec!["zoe".into()],
+        gone_cards: vec![format!("{book}max.vcf")],
+        ..Default::default()
+    };
+    s.apply_dav(&id, &sync);
+    assert_eq!(s.pim[&id].cards, std::slice::from_ref(&theirs), "the server's copy in place of the one changed here");
+    let kept = conflicts(&s);
+    assert_eq!(kept.len(), 2);
+    let zoe = kept.iter().find(|k| k.0.starts_with("Zoe P. — the server kept its version (")).expect("Zoe's copy");
+    let (name, vcf) = attached(&zoe.1);
+    assert_eq!(name, "Zoe P.vcf");
+    assert!(vcf.contains("BEGIN:VCARD") && vcf.contains("zoe@here.example"), "the version that was here: {vcf}");
+    assert!(kept.iter().any(|k| k.0.starts_with("Max R. — deleted on the server (")), "{:?}", kept.iter().map(|k| &k.0).collect::<Vec<_>>());
+    let said: Vec<&str> = s.notices.iter().map(|n| n.text.as_str()).collect();
+    assert!(said.iter().any(|t| t.starts_with("Zoe P.: the server kept its own version")), "{said:?}");
+    // The next sync, nothing more.
+    s.apply_dav(&id, &DavSync { books: Some(books), synced_books: vec![book.into()], cards: vec![theirs], ..Default::default() });
+    assert_eq!(conflicts(&s).len(), 2);
     done(s);
 }

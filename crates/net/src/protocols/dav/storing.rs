@@ -6,6 +6,9 @@
 //! there; found there already (the answer to an earlier store lost); set aside, the server's copy
 //! kept (changed there in a way that can't go with the change made here, or refused for that
 //! item alone), as Outlook's Cached Exchange Mode keeps the server's; or tried again next time.
+//! The contacts the same way (`cards`).
+
+mod cards;
 
 use quatrelle_model::ical::{self, CalEvent};
 use quatrelle_model::pim::{DavSync, LOCAL, Pim, StoredEvent};
@@ -16,6 +19,7 @@ use super::scheduling::{Me, Role, given_answer, unanswered};
 use super::syncing::{in_home, resource_name};
 use super::{CALDAV, DAV, Dav, Stored, multistatus, xml_escape};
 use crate::{NetError, Result};
+pub(super) use cards::store_cards;
 
 /// The most items of a search by UID looked at.
 const FOUND_MAX: usize = 16;

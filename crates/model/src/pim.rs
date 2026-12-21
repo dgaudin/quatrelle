@@ -594,6 +594,10 @@ pub struct DavSync {
     /// Tasks changed here whose item the server no longer has, by that item: gone here too.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gone_tasks: Vec<String>,
+    /// Contacts changed here whose item the server no longer has (CardDAV: deleted there
+    /// meanwhile), by that item: gone here too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gone_cards: Vec<String>,
     /// Addresses opened as someone's calendar that are distribution groups' (issue #320), with
     /// their people: their calendars are opened instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -623,6 +627,11 @@ pub struct DavSync {
     /// and the meeting messages waiting for it go unsent, both said.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub set_aside: Vec<(String, Option<i64>)>,
+    /// Contacts changed here whose change the server's copy won over (CardDAV: changed there
+    /// meanwhile, or refused for that card alone), by UID: no longer sent, the version here set
+    /// aside as an appointment's is, and the server's copy, read in the same sync, in its place.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cards_set_aside: Vec<String>,
     /// Guests' own copies of meetings (never stored, [`Pim::guest_copies`]) found on the server
     /// as the server put them there, by UID, and answered over that copy: the server takes the
     /// answer to the organizer, so it isn't mailed from here.

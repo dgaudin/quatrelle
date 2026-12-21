@@ -386,37 +386,7 @@ pub(super) fn sync_from(
 
     // 2. Changes made here, per item (an event with its changed instances).
     let reread = storing::store_events(dav, me, pim, schedules, now, local, &mut out)?;
-    for c in pim.cards.iter().filter(|c| c.dirty && !is_local_book(&c.book)) {
-        // Moved here to another of the account's books: made there first, as a card of its own;
-        // the copy where it was is deleted once the engine knows it's made (CardDAV keeps no
-        // Deleted Items to take it back from).
-        let moved = !c.href.is_empty() && pim.card_bases.get(&c.href).is_some_and(|b| b.book != c.book);
-        let url = if c.href.is_empty() || moved {
-            format!("{}/{}", c.book.trim_end_matches('/'), resource_name(&c.card.uid, "vcf"))
-        } else {
-            c.href.clone()
-        };
-        let etag = (!c.href.is_empty() && !moved).then_some(c.etag.as_str());
-        // A picture too big to keep here stays the server's: read again from its card, it goes
-        // back with it. Not read, the card waits rather than lose it.
-        let mut card = std::borrow::Cow::Borrowed(&c.card);
-        if c.card.photo_left_out && c.card.photo.is_none() && !c.href.is_empty() {
-            let book = pim.card_bases.get(&c.href).map_or(c.book.as_str(), |b| b.book.as_str());
-            match dav.multiget(Kind::Contacts, book, std::slice::from_ref(&c.href)) {
-                Ok(got) => card.to_mut().extra.extend(got.iter().find_map(|(_, _, data)| vcard::photo_line(data))),
-                Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-                Err(e) => {
-                    out.errors.push(format!("{}: {e}", c.card.display()));
-                    continue;
-                }
-            }
-        }
-        match dav.put(&url, "text/vcard; charset=utf-8", &vcard::write(&card), etag) {
-            Ok(new) => out.pushed_cards.push(StoredCard { href: url, etag: new, dirty: false, ..c.clone() }),
-            Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-            Err(e) => out.errors.push(format!("{}: {e}", c.card.display())),
-        }
-    }
+    let reread_cards = storing::store_cards(dav, pim, &mut out)?;
 
     // 3. What the server has.
     if let Some(home) = &out.caldav_home {
@@ -478,11 +448,18 @@ pub(super) fn sync_from(
                 read_only: c.writable == Some(false),
                 ctag: ctag.clone(),
             };
-            let pushed_here = out.pushed_cards.iter().any(|x| x.book == c.href);
+            // A card whose server's copy won over the change made here: read again whatever its
+            // book's and its own versions say, to take the place of the version set aside.
+            let pushed_here = out.pushed_cards.iter().any(|x| x.book == c.href) || reread_cards.iter().any(|(book, _)| *book == c.href);
             if !ctag.is_empty() && known.is_some_and(|k| k.ctag == ctag) && !pushed_here {
                 out.unchanged_books.push(c.href.clone());
             } else {
-                let have: HashMap<&str, &str> = pim.cards.iter().filter(|x| x.book == c.href).map(|x| (x.href.as_str(), x.etag.as_str())).collect();
+                let have: HashMap<&str, &str> = pim
+                    .cards
+                    .iter()
+                    .filter(|x| x.book == c.href && !reread_cards.iter().any(|(_, at)| *at == x.href))
+                    .map(|x| (x.href.as_str(), x.etag.as_str()))
+                    .collect();
                 let listed = dav.etags(&c.href)?;
                 let fetch: Vec<String> = listed.iter().filter(|(h, t)| have.get(h.as_str()) != Some(&t.as_str())).map(|(h, _)| h.clone()).collect();
                 out.kept.extend(listed.iter().filter(|(h, _)| !fetch.contains(h)).map(|(h, _)| h.clone()));
