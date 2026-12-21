@@ -201,8 +201,9 @@ impl Worker {
     /// `seen` (an Exchange mailbox's, through EWS; a Microsoft 365 one's, through Graph; any
     /// other account's calendar server's, asked straight away, with no mail connection),
     /// answered with [`Event::WorkTime`]. A server that refuses it, or keeps one that can't be
-    /// read, is said as it is; one not reached, as [`WORK_TIME_UNREACHED`] (tried again with the
-    /// next sync, never said to the user). No address nor content of the mailbox in the log.
+    /// read, is said as it is; one not reached, or failing for a while (an answer cut short or
+    /// not understood, a server error, one too busy), as [`WORK_TIME_UNREACHED`] (tried again with
+    /// the next sync, never said to the user). No address nor content of the mailbox in the log.
     pub(super) fn work_time(&mut self, request: u64, set: Option<WorkHours>, seen: Option<WorkHours>) {
         let r = (|| -> Result<(Option<WorkHours>, bool)> {
             if self.acc.ews.is_none() && self.acc.graph.is_none() && super::dav::looks_for_calendars(&self.acc) {
@@ -223,7 +224,11 @@ impl Worker {
                 (work, written, None)
             }
             Err(e) => {
-                let refused = matches!(e, NetError::No(_) | NetError::Bad(_) | NetError::Refused(_) | NetError::Gone(_) | NetError::Protocol(_));
+                // An answer understood, or one far longer than a work time: a refusal. One that
+                // wasn't understood (`Protocol`: cut short, a proxy's page, a status with no
+                // answer) may pass, as a server error does.
+                let refused =
+                    matches!(e, NetError::No(_) | NetError::Bad(_) | NetError::Refused(_) | NetError::Gone(_)) || crate::http::is_too_big(&e);
                 let said = if refused { e.to_string() } else { format!("{WORK_TIME_UNREACHED}: {e}") };
                 log::warn!("work time: {said}");
                 if e.is_fatal() || e.is_refused_sign_in() {

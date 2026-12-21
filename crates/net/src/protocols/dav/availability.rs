@@ -70,7 +70,7 @@ impl Dav {
         );
         let resp = self.own(home, "PROPFIND", url, Some("0"), &body)?;
         if resp.status != 207 {
-            return Err(NetError::No(format!("PROPFIND answered HTTP {}", resp.status)));
+            return Err(failed(format!("PROPFIND answered HTTP {}", resp.status), resp.status));
         }
         Ok(multistatus(&String::from_utf8_lossy(&resp.body)))
     }
@@ -149,11 +149,18 @@ impl Dav {
                 *refused = true;
                 Err(NetError::No(format!("the calendar server doesn't keep a work time (HTTP {status})")))
             }
-            // Anything else (a 500, a conflict, a multistatus that says nothing) may pass: tried
-            // again with the next read.
-            Err(status) => Err(NetError::No(format!("the calendar server didn't keep the work time (HTTP {status})"))),
+            // A server error, or one too busy, may pass: tried again with the next sync. Anything
+            // else (a conflict, a multistatus that says nothing) is said, and tried again only
+            // when asked again.
+            Err(status) => Err(failed(format!("the calendar server didn't keep the work time (HTTP {status})"), status)),
         }
     }
+}
+
+/// A status that isn't what was asked for: one that may pass (a server error, a timeout, too many
+/// requests) as an answer to try again later; any other, a refusal.
+fn failed(why: String, status: u16) -> NetError {
+    if status >= 500 || matches!(status, 408 | 429) { NetError::Later(why) } else { NetError::No(why) }
 }
 
 /// The work time a `PROPFIND`'s answer gives, with its `UID` (CDATA and escaped text read alike).

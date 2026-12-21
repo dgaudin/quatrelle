@@ -100,21 +100,35 @@ fn sogo_refusal_is_asked_once() {
     assert_eq!(ask(&mut w, &pool, 3, None, None), (None, None, false));
 }
 
-/// A failure that may pass (a 500, a conflict): said, and tried again the next time.
+/// Whether an error is a server out of reach for a while: tried again with the next sync, never
+/// said to the user.
+fn unreached(error: &Option<String>, words: &str) -> bool {
+    error.as_deref().is_some_and(|e| e.contains(words) && e.starts_with(WORK_TIME_UNREACHED))
+}
+
+/// A failure that passes (a 500 or a 503, writing or reading, a server too busy): not reached,
+/// tried again with the next sync; a refusal of the value (a conflict) is said; none, it's written.
 #[test]
 fn a_500_is_tried_again_with_the_next_read() {
     let server = scheduling(None);
     server.data.lock().unwrap().refuses_availability = Some("500 Internal Server Error");
     let (mut w, pool) = caldav_worker(&server, "work-time-caldav-500");
     let (_, error, _) = ask(&mut w, &pool, 1, Some(berlin(9, 17)), None);
-    assert!(said(&error, "HTTP 500") && !error.as_deref().is_some_and(|e| e.contains("doesn't keep")), "{error:?}");
-    server.data.lock().unwrap().refuses_availability = Some("409 Conflict");
+    assert!(unreached(&error, "HTTP 500"), "{error:?}");
+    server.data.lock().unwrap().refuses_availability = Some("429 Too Many Requests");
     let (_, error, _) = ask(&mut w, &pool, 2, Some(berlin(9, 17)), None);
+    assert!(unreached(&error, "HTTP 429"), "{error:?}");
+    server.data.lock().unwrap().refuses_availability = Some("409 Conflict");
+    let (_, error, _) = ask(&mut w, &pool, 3, Some(berlin(9, 17)), None);
     assert!(said(&error, "HTTP 409"), "{error:?}");
     server.data.lock().unwrap().refuses_availability = None;
-    let (work, error, written) = ask(&mut w, &pool, 3, Some(berlin(9, 17)), None);
+    server.data.lock().unwrap().availability_unread = Some("503 Service Unavailable");
+    let (work, error, written) = ask(&mut w, &pool, 4, Some(berlin(9, 17)), None);
+    assert!(work.is_none() && !written && unreached(&error, "HTTP 503"), "{error:?}");
+    server.data.lock().unwrap().availability_unread = None;
+    let (work, error, written) = ask(&mut w, &pool, 5, Some(berlin(9, 17)), None);
     assert!(written && error.is_none() && work.is_some_and(|w| w.same(&berlin(9, 17))), "{error:?}");
-    assert_eq!(patched(&server), 3);
+    assert_eq!(patched(&server), 4);
 }
 
 /// Radicale has no scheduling inbox: the server keeps no work time, said as such (the engine

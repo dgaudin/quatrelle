@@ -55,6 +55,8 @@ pub struct Data {
     pub availability: Option<String>,
     /// What setting one answers instead (a status line: SOGo's 403, a 500 that passes).
     pub refuses_availability: Option<&'static str>,
+    /// What reading the inbox's work time answers instead (a status line: a 503 that passes).
+    pub availability_unread: Option<&'static str>,
     /// Name this (an absolute address, another server's) as the user's inbox.
     pub inbox_elsewhere: Option<String>,
     /// The inbox answers with a redirect to this address.

@@ -77,9 +77,10 @@ fn configuration_op(op: &str, inner: &str) -> String {
     )
 }
 
-/// What can't be read in the mailbox's answer.
+/// A work time the mailbox gave whole that can't be read: a refusal, not an answer that may
+/// pass.
 fn unreadable() -> NetError {
-    NetError::Protocol("the mailbox's work time couldn't be read".into())
+    NetError::No("the mailbox's work time couldn't be read".into())
 }
 
 impl crate::ews::Client {
@@ -98,7 +99,7 @@ impl crate::ews::Client {
         let data = m.find("XmlData").map(|x| x.text.trim()).unwrap_or("");
         // Base64 takes four bytes for three.
         if data.len() > XML_MAX.saturating_mul(4) / 3 + 4 {
-            return Err(NetError::Protocol("the mailbox's work time is too long to read".into()));
+            return Err(NetError::No("the mailbox's work time is too long to read".into()));
         }
         let bytes = crate::ews::unb64(data).ok_or_else(unreadable)?;
         // A byte-order mark before it, as .NET writes UTF-8.

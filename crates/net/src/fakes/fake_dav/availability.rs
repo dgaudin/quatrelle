@@ -3,8 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The fake server's scheduling inbox (RFC 6638 §2.2), when it schedules: the work time it keeps
 //! (`calendar-availability`, RFC 7953 §7.2.4), given in CDATA as Stalwart gives it; set with a
-//! `PROPPATCH`, refused as SOGo refuses it, or failed with a status given. And an inbox named on
-//! another server, or moved to one.
+//! `PROPPATCH`, refused as SOGo refuses it, or failed with a status given; read, or failed with
+//! a status given. And an inbox named on another server, or moved to one.
 
 use super::*;
 
@@ -34,6 +34,9 @@ impl Data {
             }
             ("PROPFIND" | "PROPPATCH", INBOX) if self.inbox_moved.is_some() => {
                 Some(("302 Found".into(), vec![("Location", self.inbox_moved.clone().unwrap_or_default())], String::new()))
+            }
+            ("PROPFIND", INBOX) if self.availability_unread.is_some() => {
+                Some((self.availability_unread.unwrap_or_default().into(), Vec::new(), String::new()))
             }
             ("PROPFIND", INBOX) => {
                 let kept = self.availability.as_ref().map(|a| format!("<c:calendar-availability><![CDATA[{a}]]></c:calendar-availability>"));

@@ -131,6 +131,22 @@ fn the_document_is_made_again_in_another_zone() {
     assert_eq!(asked_for(&server, "UpdateUserConfiguration"), 2);
 }
 
+/// Exchange failing for a while (a 500 with no SOAP answer, a proxy's page): not reached, tried
+/// again with the next sync, never said to be a mailbox that keeps no work time.
+#[test]
+fn an_exchange_failing_for_a_while_is_not_reached() {
+    let server = fake_ews::serve(Data::default());
+    let (mut w, pool) = worker(&server, "work-time-ews-500");
+    server.data.lock().unwrap().work_time.fails = Some(500);
+    for (request, set) in [(1, None), (2, Some(hours(9 * 60, 17 * 60)))] {
+        let (work, error, written) = ask(&mut w, &pool, request, set, None);
+        assert_eq!((work, written), (None, false));
+        assert!(error.as_deref().is_some_and(|e| e.starts_with(WORK_TIME_UNREACHED) && e.contains("HTTP 500")), "{error:?}");
+    }
+    server.data.lock().unwrap().work_time.fails = None;
+    assert_eq!(ask(&mut w, &pool, 3, None, None), (None, None, false));
+}
+
 #[test]
 fn grommunio_refusing_the_configuration_is_an_error_event() {
     let mut d = Data::default();

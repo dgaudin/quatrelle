@@ -562,6 +562,12 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             respond(&mut s, chunked, 500, &[], b"");
             continue;
         }
+        // The work hours scripted to fail.
+        if let Some(status) = d.work_time.fails.filter(|_| op.name.ends_with("UserConfiguration") && super::route::work_time::is_work_hours(&op)) {
+            drop(d);
+            respond(&mut s, chunked, status, &[], b"");
+            continue;
+        }
         // An operation grommunio doesn't know, or a configuration it won't keep.
         if (op.name == "FindPeople" && d.grommunio.unknown_find_people) || d.grommunio.refuses(&op) {
             drop(d);

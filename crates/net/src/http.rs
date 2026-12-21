@@ -624,6 +624,15 @@ fn parsed_head(buf: &mut Vec<u8>) -> Result<Option<(u16, Vec<(String, String)>, 
     Ok(Some((status, headers, std::mem::take(&mut rest))))
 }
 
+/// How an answer longer than the most a request reads begins: one too long to be what was
+/// asked for (a hostile server's, or one that went wrong), whole as far as it was read.
+const TOO_BIG: &str = "the response is larger than";
+
+/// Whether `e` is an answer longer than its request reads ([`TOO_BIG`]).
+pub(crate) fn is_too_big(e: &NetError) -> bool {
+    matches!(e, NetError::Protocol(m) if m.starts_with(TOO_BIG))
+}
+
 fn read_response<S: Read>(s: &mut S, max: usize, head_only: bool) -> Result<Response> {
     let mut tmp = [0u8; 16 << 10];
     let (status, headers, mut rest) = read_head(s)?;
@@ -633,7 +642,7 @@ fn read_response<S: Read>(s: &mut S, max: usize, head_only: bool) -> Result<Resp
     if head_only || status == 204 || status == 304 || (100..200).contains(&status) {
         return Ok(resp(Vec::new()));
     }
-    let too_big = || NetError::Protocol(format!("the response is larger than {} KB", max / 1024));
+    let too_big = || NetError::Protocol(format!("{TOO_BIG} {} KB", max / 1024));
     let mut fill = |rest: &mut Vec<u8>, want: usize| -> Result<bool> {
         while rest.len() < want {
             let n = s.read(&mut tmp)?;

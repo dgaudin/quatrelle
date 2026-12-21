@@ -15,6 +15,9 @@ pub struct WorkTime {
     /// Each mailbox's work hours document as Outlook wrote it (not base64), by address in lower
     /// case: empty for the account's own.
     pub documents: Vec<(String, String)>,
+    /// What an operation on the work hours answers instead: an HTTP status, with no SOAP answer
+    /// (a server failing for a while, a proxy's page).
+    pub fails: Option<u16>,
 }
 
 impl WorkTime {
