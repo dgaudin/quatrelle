@@ -63,17 +63,29 @@ pub(super) fn pending(c: &Client, pim: &Pim, out: &mut DavSync) {
     }
 }
 
+/// Why an answer with a new time isn't given: the organizer takes no proposals.
+const NO_PROPOSALS: &str = "the organizer takes no new time proposals";
+
 /// Give `e`'s answer on the meeting `id` in `calendar`, with the new time proposed when there's
-/// one ([`StoredEvent::proposed`]). An organizer who takes no proposals there (Graph refuses the
-/// time, HTTP 400): the answer goes without it, and the user is told, once (`out.errors`, which
-/// the engine says once a session).
+/// one ([`StoredEvent::proposed`]). An organizer who takes no proposals there (their copy says
+/// so, or Graph refuses the time, HTTP 400): nothing is sent, as a decline without the time
+/// would say something else than the user chose; the answer is refused, and the user is told,
+/// once (`out.errors`, which the engine says once a session).
 fn answer_with(c: &Client, out: &mut DavSync, e: &StoredEvent, calendar: &str, id: &str, answer: &str) -> Result<()> {
     let Some(proposed) = e.proposed else { return respond(c, calendar, id, answer, None) };
     match respond(c, calendar, id, answer, Some(proposed)) {
-        Err(NetError::No(why)) if why.starts_with("HTTP 400") => {
-            log::info!("{}: the new time proposed was refused ({why}); the answer goes without it", e.event.summary);
-            out.errors.push(format!("{}: the organizer takes no new time; your answer went without it", e.event.summary));
-            respond(c, calendar, id, answer, None)
+        Err(NetError::No(why)) if why.starts_with("HTTP 400") || why == NO_PROPOSALS => {
+            log::info!("{}: the new time proposed was refused ({why}); nothing was sent", e.event.summary);
+            out.errors.push(format!("{}: the organizer takes no new time; your answer wasn't sent", e.event.summary));
+            Err(NetError::No(why))
+        }
+        // It may have gone: counted as given, never sent again (the organizer would get the
+        // proposal twice), and said.
+        Err(NetError::Unconfirmed(why)) => {
+            log::warn!("{}: the server didn't say whether it took the answer ({why}); not sent again", e.event.summary);
+            out.errors
+                .push(format!("{}: the server didn't say whether it took your answer, which may have gone; it isn't sent again", e.event.summary));
+            Ok(())
         }
         r => r,
     }
@@ -118,13 +130,17 @@ fn respond(c: &Client, calendar: &str, id: &str, answer: &str, proposed: Option<
         return Err(NetError::No("that calendar isn't yours: an answer is given in its own".into()));
     }
     let path = format!("{}/events/{}", owner_path(calendar), seg(id));
-    let theirs = c.get_item(&format!("{path}?$select=responseStatus,isOrganizer,responseRequested"))?;
+    let theirs = c.get_item(&format!("{path}?$select=responseStatus,isOrganizer,responseRequested,allowNewTimeProposals"))?;
     let now = theirs.get("responseStatus").map(|r| s(r, "response")).unwrap_or_default();
     if theirs.get("isOrganizer").and_then(Value::as_bool) == Some(true) || now == "organizer" {
         return Err(NetError::No("it is your own meeting: there is nothing to answer".into()));
     }
-    // Graph takes a new time with a tentative answer or a decline, sent.
+    // Graph takes a new time with a tentative answer or a decline, sent; not from an organizer
+    // who takes none (then nothing goes: see `answer_with`).
     let proposed = proposed.filter(|_| action != "accept");
+    if proposed.is_some() && theirs.get("allowNewTimeProposals").and_then(Value::as_bool) == Some(false) {
+        return Err(NetError::No(NO_PROPOSALS.into()));
+    }
     if now == said && proposed.is_none() {
         return Ok(());
     }
@@ -134,7 +150,23 @@ fn respond(c: &Client, calendar: &str, id: &str, answer: &str, proposed: Option<
         None => json!({ "sendResponse": send }),
     };
     let body = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
-    c.post_item(&format!("{path}/{action}"), body).map(drop)
+    if proposed.is_none() {
+        return c.post_item(&format!("{path}/{action}"), body).map(drop);
+    }
+    // With a new time, sent once: it mails the organizer, and no read tells it was taken when the
+    // answer was the same before. The answer lost, the copy read again: it has the answer now,
+    // it went.
+    match c.post_item_once(&format!("{path}/{action}"), body) {
+        Err(NetError::Unconfirmed(why)) => {
+            let now = c.get_item(&format!("{path}?$select=responseStatus")).ok().and_then(|v| v.get("responseStatus").map(|r| s(r, "response")));
+            if now.is_some_and(|n| n == said) && theirs.get("responseStatus").map(|r| s(r, "response")).is_none_or(|was| was != said) {
+                Ok(())
+            } else {
+                Err(NetError::Unconfirmed(why))
+            }
+        }
+        r => r.map(drop),
+    }
 }
 
 /// The user's own answer to the meeting `v` (Graph's `responseStatus`): `ACCEPTED`, `TENTATIVE`,

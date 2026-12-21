@@ -25,7 +25,7 @@ use crate::{NetError, Result};
 const MAX_ITEMS: usize = 5000;
 /// The address book Graph's contacts go into.
 pub const CONTACTS: &str = "graph:contacts";
-const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isOnlineMeeting,onlineMeetingProvider,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,hasAttachments,responseStatus,originalStartTimeZone";
+const EVENT_FIELDS: &str = "id,iCalUId,subject,body,start,end,isAllDay,location,attendees,organizer,recurrence,changeKey,isCancelled,type,categories,onlineMeeting,isOnlineMeeting,onlineMeetingProvider,isReminderOn,reminderMinutesBeforeStart,sensitivity,showAs,hasAttachments,responseStatus,originalStartTimeZone,allowNewTimeProposals";
 /// Asks each event for Quatrelle's own property too, the Webex id (percent-encoded, as
 /// `graph.rs` writes its own).
 fn events_query() -> String {
@@ -355,6 +355,8 @@ pub fn event_of(v: &Value) -> Option<CalEvent> {
         // The zone it was made in (issue #365): its series repeats at that time of day there.
         tzid: if all_day { String::new() } else { zone_of_name(&s(v, "originalStartTimeZone")) },
         my_answer: answering::my_answer(v),
+        // Whether the organizer takes new times proposed, as EWS's `AllowNewTimeProposal` says.
+        no_new_times: v.get("allowNewTimeProposals").and_then(Value::as_bool) == Some(false),
         rrule: v.get("recurrence").filter(|r| !r.is_null()).and_then(rrule_of),
         organizer: v.get("organizer").and_then(person),
         attendees,

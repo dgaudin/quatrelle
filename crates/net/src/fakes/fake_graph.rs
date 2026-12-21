@@ -74,6 +74,9 @@ pub struct Data {
     /// The next To Do tasks made (`POST /me/todo/lists/{id}/tasks`) are made, then the connection
     /// closed before the answer, this many times.
     pub tasks_post_cut: usize,
+    /// The next meeting answers (`accept`, `tentativelyAccept`, `decline`) are taken, then the
+    /// connection closed before the answer, this many times.
+    pub answers_cut: usize,
     /// To Do tasks are made with an id past the bound (600 bytes).
     pub huge_task_id: bool,
     /// Votes sent: (subject, choice).
@@ -665,7 +668,12 @@ pub fn serve(data: Data) -> Server {
                     if task_made {
                         d.tasks_post_cut -= 1;
                     }
-                    let cut = sent || filed || task_made;
+                    let answering = ["/accept", "/tentativelyAccept", "/decline"].iter().any(|a| target.ends_with(a));
+                    let answered = method == "POST" && target.contains("/events/") && answering && status == 202 && d.answers_cut > 0;
+                    if answered {
+                        d.answers_cut -= 1;
+                    }
+                    let cut = sent || filed || task_made || answered;
                     (status, out, kind, cut, slow)
                 }
             };

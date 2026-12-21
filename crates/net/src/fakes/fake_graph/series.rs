@@ -105,8 +105,9 @@ impl Data {
             return (400, e.to_string().into_bytes(), "application/json");
         }
         // A new time proposed: only with a tentative answer or a decline, sent, where the
-        // organizer takes proposals.
-        if input.get("proposedNewTime").is_some() && (e["allowNewTimeProposals"] == false || action == "accept" || input["sendResponse"] != true) {
+        // organizer takes proposals (`refusesProposals`: refused though the copy doesn't say so).
+        let refused = e["allowNewTimeProposals"] == false || e["refusesProposals"] == true;
+        if input.get("proposedNewTime").is_some() && (refused || action == "accept" || input["sendResponse"] != true) {
             let e = json!({"error": {"code": "ErrorInvalidRequest", "message": "New times can't be proposed for this meeting."}});
             return (400, e.to_string().into_bytes(), "application/json");
         }
