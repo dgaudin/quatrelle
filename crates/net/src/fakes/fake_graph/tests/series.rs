@@ -156,6 +156,36 @@ fn changed_occurrences_go_both_ways_through_graph() {
     assert_eq!((back.event.summary.as_str(), back.event.start), ("Stand-up (moved)", second + 1800));
 }
 
+/// An occurrence of an accepted series that its organizer moved waits for the user's answer again:
+/// read with its own answer (`responseStatus`), never the series'.
+#[test]
+fn a_moved_occurrence_shows_its_own_answer_through_graph() {
+    let mut d = weekly();
+    let organizer = serde_json::json!({"emailAddress": {"name": "Ana Lima", "address": "ana@contoso.example"}});
+    d.events[0]["organizer"] = organizer.clone();
+    d.events[0]["responseStatus"] = serde_json::json!({"response": "accepted"});
+    let fourth = FIRST + 3 * WEEK;
+    let at = |t: i64| serde_json::json!({"dateTime": quatrelle_model::dates::utc_date_time(t), "timeZone": "UTC"});
+    let moved = d.instances[0].1.iter_mut().find(|o| o["id"] == "EV-weekly-4").unwrap();
+    for (k, v) in [
+        ("type", serde_json::json!("exception")),
+        ("subject", serde_json::json!("Stand-up")),
+        ("start", at(fourth + 3600)),
+        ("end", at(fourth + 5400)),
+        ("organizer", organizer),
+        ("responseStatus", serde_json::json!({"response": "notResponded"})),
+    ] {
+        moved[k] = v;
+    }
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    assert!(read.errors.is_empty(), "{:?}", read.errors);
+    let answer = |at: Option<i64>| read.events.iter().find(|e| e.event.recurrence_id == at).map(|e| e.event.my_answer.clone());
+    assert_eq!(answer(None).as_deref(), Some("ACCEPTED"), "the series");
+    assert_eq!(answer(Some(fourth)).as_deref(), Some("NEEDS-ACTION"), "the moved occurrence");
+}
+
 /// Review 1.8, Z1-1: a series the server fails on (HTTP 500 to its master asked with its changed
 /// occurrences) is said and left as listed, the rest read; what the sync sent is said all the
 /// same, so an appointment made here isn't made twice. Failing once it sent (the contacts not

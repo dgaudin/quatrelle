@@ -234,3 +234,81 @@ fn an_occurrence_cancelled_here_is_cancelled_by_the_server() {
         }
     }
 }
+
+/// The Global Object ID of [`accepted_standup`], written out as a server gives it for its `UID`
+/// ([MS-OXOCAL] 2.2.1.27: no day, the series').
+const STANDUP_GOID: &str = "040000008200E00074C5B7101A82E0080000000080C8A3D1F55BDC0100000000000000001000000041B2C3D4E5F60718293A4B5C6D7E8F90";
+
+/// A weekly meeting Ana organizes, accepted by the user (Riley): the series' answer is theirs.
+fn accepted_standup() -> El {
+    parse(&format!(
+        "<t:CalendarItem><t:Subject>Stand-up</t:Subject><t:Start>2026-10-05T09:00:00Z</t:Start><t:End>2026-10-05T09:15:00Z</t:End>\
+         <t:IsAllDayEvent>false</t:IsAllDayEvent><t:UID>{STANDUP_GOID}</t:UID><t:CalendarItemType>RecurringMaster</t:CalendarItemType>\
+         <t:MyResponseType>Accept</t:MyResponseType>\
+         <t:Organizer><t:Mailbox><t:Name>Ana Lima</t:Name><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+         <t:RequiredAttendees><t:Attendee><t:Mailbox><t:Name>Riley</t:Name><t:EmailAddress>riley@contoso.example</t:EmailAddress></t:Mailbox>\
+         <t:ResponseType>Unknown</t:ResponseType></t:Attendee></t:RequiredAttendees>\
+         <t:Recurrence><t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Monday</t:DaysOfWeek></t:WeeklyRecurrence>\
+         <t:NoEndRecurrence><t:StartDate>2026-10-05Z</t:StartDate></t:NoEndRecurrence></t:Recurrence></t:CalendarItem>"
+    ))
+    .kids[0]
+        .clone()
+}
+
+/// The third Monday of [`accepted_standup`] moved an hour later by its organizer: the server keeps
+/// it as an exception still to be answered ([MS-OXOCAL] 3.1.4.7.4.2: `NoResponseReceived`), its
+/// other fields the series'.
+fn moved_third() -> El {
+    parse(&format!(
+        "<t:CalendarItem><t:Subject>Stand-up</t:Subject><t:Start>2026-10-19T10:00:00Z</t:Start><t:End>2026-10-19T10:15:00Z</t:End>\
+         <t:OriginalStart>2026-10-19T09:00:00Z</t:OriginalStart>\
+         <t:IsAllDayEvent>false</t:IsAllDayEvent><t:UID>{STANDUP_GOID}</t:UID><t:CalendarItemType>Exception</t:CalendarItemType>\
+         <t:MyResponseType>NoResponseReceived</t:MyResponseType>\
+         <t:Organizer><t:Mailbox><t:Name>Ana Lima</t:Name><t:EmailAddress>ana@contoso.example</t:EmailAddress></t:Mailbox></t:Organizer>\
+         <t:RequiredAttendees><t:Attendee><t:Mailbox><t:Name>Riley</t:Name><t:EmailAddress>riley@contoso.example</t:EmailAddress></t:Mailbox>\
+         <t:ResponseType>Unknown</t:ResponseType></t:Attendee></t:RequiredAttendees></t:CalendarItem>"
+    ))
+    .kids[0]
+        .clone()
+}
+
+/// An occurrence of an accepted series that its organizer moved waits for the user's answer
+/// again, as the server keeps it: its own answer is read, never the series', and it's its
+/// series' occurrence whatever UID the server gives it (grommunio gives its own, dated). Read
+/// whole or by the calendar's changes, as Exchange or as grommunio answers. One the server
+/// doesn't give, shown from what its series says of it, waits for the answer too.
+#[test]
+fn a_moved_occurrence_shows_its_own_answer() {
+    for grommunio in [crate::fakes::fake_ews::Grommunio::default(), crate::fakes::fake_ews::Grommunio::all()] {
+        for given in [true, false] {
+            let mut d = Data { grommunio: grommunio.clone(), ..Default::default() };
+            d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+            let cal = d.folder("Calendar", None, Some("calendar"), "IPF.Appointment");
+            d.folder("Contacts", None, Some("contacts"), "IPF.Contact");
+            d.pim.push(("E1".into(), cal.clone(), accepted_standup()));
+            if !given {
+                d.refused.push("E1:occ3".into());
+            }
+            let server = serve(d);
+            let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
+            let third = quatrelle_jmap::utc_date("2026-10-19T09:00:00Z").unwrap();
+            let case = format!("{grommunio:?}, given {given}");
+            // The answers read for the third Monday (`Some`) or the series (`None`), each copy.
+            let answers_at = |s: &quatrelle_model::pim::DavSync, at: Option<i64>| -> Vec<String> {
+                s.events.iter().filter(|e| e.event.recurrence_id == at).map(|e| format!("{} {}", e.event.uid, e.event.my_answer)).collect()
+            };
+            let first = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_000).unwrap();
+            assert_eq!(answers_at(&first, None), [format!("{STANDUP_GOID} ACCEPTED")], "{case}");
+            // Moved on the server: read by the calendar's changes, then whole.
+            server.data.lock().unwrap().pim.push(("E1:occ3".into(), cal.clone(), moved_third()));
+            let pim = Pim { calendars: first.calendars.clone().unwrap_or_default(), events: first.events.clone(), ..Default::default() };
+            let by_changes = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+            assert!(by_changes.errors.is_empty(), "{case}: {:?}", by_changes.errors);
+            let awaited = [format!("{STANDUP_GOID} NEEDS-ACTION")];
+            assert_eq!(answers_at(&by_changes, Some(third)), awaited, "{case}: by its changes");
+            assert_eq!(answers_at(&by_changes, None), [format!("{STANDUP_GOID} ACCEPTED")], "{case}: the series keeps its answer");
+            let whole = crate::ews_pim::sync(&c, &Pim::default(), 1_792_000_200).unwrap();
+            assert_eq!(answers_at(&whole, Some(third)), awaited, "{case}: read whole");
+        }
+    }
+}

@@ -224,7 +224,8 @@ pub fn event_of(it: &El) -> Option<CalEvent> {
 }
 
 /// An occurrence of a series changed on its own (moved, renamed: Exchange's `Exception`) as an
-/// instance of its own, named by the occurrence it stands in for (`OriginalStart`).
+/// instance of its own, named by the occurrence it stands in for (`OriginalStart`), under its
+/// series' UID ([`series_uid`]).
 pub fn exception_of(it: &El) -> Option<CalEvent> {
     if !matches!(it.text_of("CalendarItemType"), Some("Occurrence" | "Exception")) {
         return None;
@@ -233,7 +234,26 @@ pub fn exception_of(it: &El) -> Option<CalEvent> {
     let original = quatrelle_jmap::utc_date(&text(it, "OriginalStart"))?;
     e.recurrence_id = Some(if e.all_day { day(original) } else { original });
     e.rrule = None;
+    e.uid = series_uid(&e.uid);
     Some(e)
+}
+
+/// The start of every Outlook Global Object ID written out ([MS-OXOCAL] 2.2.1.27: its Byte Array
+/// ID), as a server gives it for a `UID`.
+pub(crate) const GOID_ARRAY_ID: &str = "040000008200E00074C5B7101A82E008";
+
+/// A changed occurrence's `UID` as its series has it. A server that gives the occurrence's own
+/// Global Object ID (grommunio does) gives it with the occurrence's day in it (its YH, YL, M and D
+/// bytes, right after the Byte Array ID), where the series' has zeros ([MS-OXOCAL] 2.2.1.27, as
+/// `PidLidCleanGlobalObjectId` has them). Taken for another meeting, the occurrence wasn't its
+/// series': the series' copy of it was shown in its place, with the series' answer. Any other UID
+/// is the series' already.
+pub(crate) fn series_uid(uid: &str) -> String {
+    let goid = uid.len() >= 40 && uid.get(..32).is_some_and(|p| p.eq_ignore_ascii_case(GOID_ARRAY_ID));
+    match (goid, uid.get(..32), uid.get(40..)) {
+        (true, Some(head), Some(rest)) => format!("{head}00000000{rest}"),
+        _ => uid.to_string(),
+    }
 }
 
 /// An occurrence changed on its own as its series says of it (`o`, one of its
@@ -252,6 +272,26 @@ pub fn listed_exception(master: &CalEvent, o: &El) -> Option<CalEvent> {
     // Its own version isn't known (the series' is often higher): 0, never newer than an invitation.
     e.sequence = 0;
     Some(e)
+}
+
+/// An occurrence made from what its series says of it ([`listed_exception`]), its own item not
+/// given: when someone else (not `owner`, the calendar's mailbox) organizes the meeting and it
+/// isn't at its series' time any more, its organizer moved it, and it waits for the user's answer
+/// again, as the server keeps one the organizer changed ([MS-OXOCAL] 3.1.4.7.4.2). The series'
+/// answer, copied with the rest, isn't its own.
+pub(crate) fn awaited_if_moved(e: &mut CalEvent, master: &CalEvent, owner: &str) {
+    let theirs = e.organizer.as_ref().is_some_and(|o| !o.email.eq_ignore_ascii_case(owner));
+    let length = |x: &CalEvent| x.end.saturating_sub(x.start);
+    let moved = e.recurrence_id.is_some_and(|at| at != e.start) || length(e) != length(master);
+    if !theirs || !moved {
+        return;
+    }
+    if !e.my_answer.is_empty() {
+        e.my_answer = "NEEDS-ACTION".into();
+    }
+    for a in e.attendees.iter_mut().filter(|a| a.email.eq_ignore_ascii_case(owner)) {
+        a.partstat = "NEEDS-ACTION".into();
+    }
 }
 
 /// A series' occurrences changed on their own, as the series lists them (each with its item):

@@ -530,14 +530,19 @@ fn read_appointments(
     let mut changed: Vec<String> = Vec::new();
     // Each of those as its series says of it, for one the server doesn't give.
     let mut listed: Vec<(String, String, CalEvent)> = Vec::new();
+    // The series that listed each (by its item): the occurrence read is that series' whatever
+    // UID the server gives it.
+    let mut series_of: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for it in &list {
         if let Some(mut event) = event_of(it) {
             own_organizer(&mut event, it, owner);
             for o in modified_occurrences(it, Some(since)) {
                 let (href, etag) = id_of(o);
-                if let Some(e) = listed_exception(&event, o) {
+                if let Some(mut e) = listed_exception(&event, o) {
+                    awaited_if_moved(&mut e, &event, owner);
                     listed.push((href.clone(), etag, e));
                 }
+                series_of.insert(href.clone(), event.uid.clone());
                 changed.push(href);
             }
             let (href, etag) = id_of(it);
@@ -561,8 +566,11 @@ fn read_appointments(
     for it in &found {
         if let Some(mut event) = exception_of(it) {
             own_organizer(&mut event, it, owner);
-            given.extend(event.recurrence_id.map(|r| (event.uid.clone(), r)));
             let (href, etag) = id_of(it);
+            if let Some(uid) = series_of.get(&href) {
+                event.uid.clone_from(uid);
+            }
+            given.extend(event.recurrence_id.map(|r| (event.uid.clone(), r)));
             note(out, it);
             out.events.push(stored(href, etag, event));
         }

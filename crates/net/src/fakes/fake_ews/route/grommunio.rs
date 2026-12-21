@@ -13,6 +13,9 @@ pub enum GromAuth {
     Oidc,
 }
 
+/// The start of an Outlook Global Object ID written out ([MS-OXOCAL] 2.2.1.27: its Byte Array ID).
+const GOID_ARRAY_ID: &str = "040000008200E00074C5B7101A82E008";
+
 /// What the fake does as grommunio rather than as Exchange.
 #[derive(Clone, Debug, Default)]
 pub struct Grommunio {
@@ -101,6 +104,11 @@ pub struct Grommunio {
     /// The work hours configuration (`Get/Create/UpdateUserConfiguration` named `WorkHours`) is
     /// refused as an unknown request: the work time is the one set in Quatrelle.
     pub refuses_work_time: bool,
+    /// An occurrence changed on its own (`Exception`) is given the `UID` of its own Global Object
+    /// ID, which carries the day of the occurrence it stands in for ([MS-OXOCAL] 2.2.1.27, its
+    /// YH, YL, M and D bytes), not its series' as Exchange gives it. Read in gromox's code (its
+    /// `calendar:UID` is `PidLidGlobalObjectId`'s), and its answers match it.
+    pub dated_exception_uids: bool,
 }
 
 impl Grommunio {
@@ -130,6 +138,7 @@ impl Grommunio {
             refuses_moves_between_mailboxes: true,
             trash_move_fails: true,
             refuses_work_time: true,
+            dated_exception_uids: true,
             ..Default::default()
         }
     }
@@ -243,6 +252,18 @@ impl Grommunio {
                 .collect();
             if !entries.is_empty() {
                 item.kids.insert(at, crate::ews::El { kids: entries, ..whole });
+            }
+        }
+        if self.dated_exception_uids && item.text_of("CalendarItemType").map(str::trim) == Some("Exception") {
+            let day = item
+                .text_of("OriginalStart")
+                .and_then(quatrelle_jmap::utc_date)
+                .map(|t| quatrelle_model::dates::civil_from_days(t.div_euclid(86_400)));
+            if let (Some((y, m, d)), Some(uid)) = (day, item.kids.iter_mut().find(|k| k.name == "UID")) {
+                let goid = uid.text.trim();
+                if goid.len() >= 40 && goid.is_char_boundary(40) && goid.get(..32).is_some_and(|p| p.eq_ignore_ascii_case(GOID_ARRAY_ID)) {
+                    uid.text = format!("{}{y:04X}{m:02X}{d:02X}{}", &goid[..32], &goid[40..]);
+                }
             }
         }
     }

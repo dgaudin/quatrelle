@@ -524,7 +524,7 @@ pub use contact_folders::contact_folders_listed;
 use contacts::contact_xml;
 use contacts::{CONTACT_FIELDS, NOTE_FIELDS, note_xml, push_cards};
 pub use contacts::{card_of, note_of};
-use events::{event_fields, listed_exception, modified_occurrences, occurrence_item_id};
+use events::{awaited_if_moved, event_fields, listed_exception, modified_occurrences, occurrence_item_id};
 pub use events::{event_of, exception_of, own_organizer};
 pub use files::attachment;
 pub(crate) use files::{MAX_EVENT_FILES, MAX_FILE};
