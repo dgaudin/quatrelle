@@ -66,8 +66,11 @@ would install is never left looking ready.
 
 `.github/workflows/sign-release.yml` runs after `release.yml` drafts a release on the `release`
 branch (and after `release-from-run.yml`), given the tag and the release run whose packages the
-draft holds. What it signs is what the `release` branch built, not whatever the release holds by
-then (a token that may write to releases could have changed it since the draft was made):
+draft holds. Both pass it `QUATRELLE_UPDATE_KEY` by name (`secrets:`): GitHub gives a called
+workflow only the secrets its caller passes, an environment's included, and the value, the
+`release` environment's, reaches only the signing job, the one that names that environment. What it
+signs is what the `release` branch built, not whatever the release holds by then (a token that may
+write to releases could have changed it since the draft was made):
 
 1. `packaging/release-run.sh <run> <tag>` checks that the run is one of `release.yml`'s, built
    this repository's `release` branch (pushed or started by hand, its commit on that branch) and

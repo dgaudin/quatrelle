@@ -80,3 +80,8 @@ jobs:
     with:
       tag: v${{ needs.release.outputs.version }}
       run-id: ${{ github.run_id }}
+    # The key lives in the `release` environment only. Passed by its name (not `inherit`, which would
+    # pass every secret), it reaches the called workflow's signing job, which names that environment;
+    # not passed, it would come empty (sign-release.yml).
+    secrets:
+      QUATRELLE_UPDATE_KEY: ${{ secrets.QUATRELLE_UPDATE_KEY }}

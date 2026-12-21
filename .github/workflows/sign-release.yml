@@ -4,8 +4,13 @@ name: Sign a release
 # secret of the `release` environment) and uploads SHA256SUMS.txt.minisig beside it, for the copies that update themselves
 # (docs/updates.md). release.yml and release-from-run.yml call it after they draft a release; run it
 # by hand, from the release branch, for a draft that was made again. The logic is packaging/sign-sums.sh.
-# The job reads the secret from the `release` environment (not from the caller) and runs only on the
-# release branch, whichever way it is started (from another, the run fails). It signs only a draft not signed yet, of a release
+# Only the signing job names the `release` environment, so only it gets the key, and it runs only on
+# the release branch, whichever way it is started (from another, the run fails). A workflow that
+# calls this one must still pass the key by its name, as release.yml and release-from-run.yml do:
+# GitHub gives a called workflow only the secrets its caller passes, an environment's included, and
+# one not passed comes empty with no error ("The caller workflow must still pass the secret",
+# https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow).
+# Declared required, a caller that forgets it fails at once. It signs only a draft not signed yet, of a release
 # run that built the release branch (packaging/release-run.sh), for that run's version, and only
 # when every file the checksums list is the one that run built.
 on:
@@ -18,6 +23,11 @@ on:
       run-id:
         description: "The release run whose packages the draft holds (its id, from its address)"
         type: string
+        required: true
+    secrets:
+      # Passed by its name; the value is the `release` environment's, given to the signing job only.
+      QUATRELLE_UPDATE_KEY:
+        description: "The minisign secret key (docs/updates.md)"
         required: true
   workflow_dispatch:
     inputs:

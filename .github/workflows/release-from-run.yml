@@ -94,3 +94,6 @@ jobs:
     with:
       tag: ${{ needs.draft.outputs.tag }}
       run-id: ${{ inputs.run-id }}
+    # Passed by its name, as release.yml does: not passed, the key would come empty (sign-release.yml).
+    secrets:
+      QUATRELLE_UPDATE_KEY: ${{ secrets.QUATRELLE_UPDATE_KEY }}
