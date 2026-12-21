@@ -16,9 +16,13 @@ use crate::{Sealed, Zeroizing};
 /// Memory is read a megabyte at a time.
 #[cfg(unix)]
 const CHUNK: usize = 1 << 20;
-/// The scan stops after 2 GiB: a test process is far smaller.
+/// The scan stops after 16 GiB. The network crate's test process, its fake servers running,
+/// has close to 4 GiB readable: a scan that stopped at 2 GiB missed what lay past it.
 #[cfg(unix)]
-const LIMIT: u64 = 2 << 30;
+const LIMIT: u64 = 16 << 30;
+/// What a zone that can't be read is passed over by before the next try: a page.
+#[cfg(unix)]
+const PAGE: u64 = 4096;
 
 /// A marker as the probe keeps it: masked.
 #[cfg(unix)]
@@ -52,14 +56,17 @@ impl Probe {
         (0..=zone.len() - len).any(|i| zone[i] ^ k0 == m0 && self.is(&zone[i..i + len]))
     }
 
-    /// Whether the marker is in the process's readable memory (its first 2 GiB). A zone that
-    /// can't be read, or stops being readable, is skipped.
+    /// Whether the marker is in the process's readable memory (its first 16 GiB). The zones
+    /// that can be written are read first: the copies a test looks for are made while it runs,
+    /// so a marker is found without reading the rest. A page that can't be read (a zone let go
+    /// meanwhile by another thread) is passed over, not the rest of its zone.
     pub fn in_memory(&self) -> bool {
         let maps = std::fs::read_to_string("/proc/self/maps").expect("/proc/self/maps");
         let mem = File::open("/proc/self/mem").expect("/proc/self/mem");
         let overlap = self.mask.len().saturating_sub(1);
         let mut chunk = Zeroizing::new(vec![0u8; CHUNK]);
         let mut read = 0u64;
+        let mut zones: Vec<(bool, u64, u64)> = Vec::new();
         for line in maps.lines() {
             let mut fields = line.split_whitespace();
             let (Some(range), Some(perms)) = (fields.next(), fields.next()) else { continue };
@@ -68,11 +75,22 @@ impl Probe {
                 continue;
             }
             let Some((start, end)) = range.split_once('-') else { continue };
-            let (Ok(mut at), Ok(end)) = (u64::from_str_radix(start, 16), u64::from_str_radix(end, 16)) else { continue };
+            let (Ok(start), Ok(end)) = (u64::from_str_radix(start, 16), u64::from_str_radix(end, 16)) else { continue };
+            zones.push((!perms.starts_with("rw"), start, end));
+        }
+        // The writable zones first (`false` sorts before `true`), each kind in address order.
+        zones.sort_unstable();
+        for (_, mut at, end) in zones {
             while at < end && read < LIMIT {
                 let want = usize::try_from(end - at).unwrap_or(CHUNK).min(CHUNK);
                 let n = match mem.read_at(&mut chunk[..want], at) {
-                    Ok(0) | Err(_) => break,
+                    Ok(0) => break,
+                    Err(_) => {
+                        // Counted as read: a zone that fails page after page still ends the scan.
+                        at = at.saturating_add(PAGE) & !(PAGE - 1);
+                        read += PAGE;
+                        continue;
+                    }
                     Ok(n) => n,
                 };
                 if self.in_zone(&chunk[..n]) {
