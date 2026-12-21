@@ -347,7 +347,9 @@ fn dav_trusts_the_saved_homes_and_asks_once_about_another_site() {
     // Until the next start: nothing more, neither asked nor sent.
     w.sync_dav();
     assert_eq!(events(&pool), []);
-    assert_eq!(s.data.lock().unwrap().log.len(), before, "{:?}", s.data.lock().unwrap().log);
+    // Read once: the lock held while the assertion says what it saw would wait on itself.
+    let log = s.data.lock().unwrap().log.clone();
+    assert_eq!(log.len(), before, "{log:?}");
     // The next start (a new worker) asks again; the engine keeps one question per run.
     worker().sync_dav();
     assert_eq!(events(&pool), [Event::TrustAsked { account: "a1".into(), site: "localhost".into() }]);
