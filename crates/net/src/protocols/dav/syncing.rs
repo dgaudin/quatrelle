@@ -31,8 +31,7 @@ impl Dav {
     /// [`Dav::collections`], one the home names on a neighbour of the account's servers left out
     /// (nothing sent there), why said in `left_out`: the others sync all the same.
     fn collections_in(&self, kind: Kind, home: &str, left_out: &mut Vec<String>) -> Result<Vec<Item>> {
-        let props = "<d:resourcetype/><d:displayname/><cs:getctag/><d:sync-token/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/>";
-        let (items, at) = self.propfind(home, "1", props)?;
+        let (items, at, tagged) = self.listed(home)?;
         let want = if kind == Kind::Calendars { "calendar" } else { "addressbook" };
         let mut out = Vec::new();
         for mut i in items.into_iter().filter(|i| i.kinds.iter().any(|k| k == want)) {
@@ -49,9 +48,58 @@ impl Dav {
                 }
                 Err(e) => return Err(e),
             };
+            if !tagged {
+                self.tag(&mut i)?;
+            }
             out.push(i);
         }
         Ok(out)
+    }
+
+    /// What's in a home, where it was found, and whether each came with its tag. A server may fail
+    /// the whole listing (5xx) over the tag of one broken collection, as one did over a calendar
+    /// subscribed to that was gone: every calendar of the account's was missing, and the sync
+    /// stopped there, the contacts with it. Listed again without the tags, each is then asked
+    /// for its own ([`Dav::tag`]).
+    fn listed(&self, home: &str) -> Result<(Vec<Item>, String, bool)> {
+        let props = |tags: &str| {
+            format!("<d:resourcetype/><d:displayname/>{tags}<a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/>")
+        };
+        let status = match self.propfind_or(home, "1", &props(TAGS))? {
+            Ok((items, at)) => return Ok((items, at, true)),
+            Err(status) => status,
+        };
+        if status >= 500
+            && let Ok((items, at)) = self.propfind_or(home, "1", &props(""))?
+        {
+            return Ok((items, at, false));
+        }
+        Err(NetError::No(format!("PROPFIND answered HTTP {status}")))
+    }
+
+    /// The tag of a collection listed without: none when the server doesn't say it, and its items
+    /// are then compared by their etags at every sync.
+    fn tag(&self, collection: &mut Item) -> Result<()> {
+        if let Ok((found, _)) = self.propfind_or(&collection.href, "0", TAGS)?
+            && let Some(own) = found.into_iter().next()
+        {
+            collection.props.extend(own.props.into_iter().filter(|(k, _)| k == "getctag" || k == "sync-token"));
+        }
+        Ok(())
+    }
+
+    /// A PROPFIND of `props` ([`Dav::propfind`]): what it found and where, or the HTTP status the
+    /// server answered instead (`Err` inside), said in the log with what was asked.
+    fn propfind_or(&self, url: &str, depth: &str, props: &str) -> Result<std::result::Result<(Vec<Item>, String), u16>> {
+        let body = format!(
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"{DAV}\" xmlns:c=\"{CALDAV}\" xmlns:card=\"{CARDDAV}\" xmlns:cs=\"http://calendarserver.org/ns/\" xmlns:a=\"http://apple.com/ns/ical/\"><d:prop>{props}</d:prop></d:propfind>"
+        );
+        let (resp, at) = self.request("PROPFIND", url, Some(depth), &body, &[])?;
+        if resp.status != 207 {
+            log::info!("calendars and contacts: PROPFIND {} (Depth: {depth}) answered HTTP {}", path_of(&at), resp.status);
+            return Ok(Err(resp.status));
+        }
+        Ok(Ok((multistatus(&String::from_utf8_lossy(&resp.body)), at)))
     }
 
     /// The items in a collection and their etags.
@@ -95,6 +143,9 @@ impl Dav {
         Ok(out)
     }
 }
+
+/// What changes when anything in a collection does: CalendarServer's tag, and WebDAV's own.
+const TAGS: &str = "<cs:getctag/><d:sync-token/>";
 
 /// Whether `book` is a collection in the account's home `home`: on the same site, under its path
 /// (not the home itself), with no way up in it.

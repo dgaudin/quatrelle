@@ -23,6 +23,8 @@ pub const USER: &str = "me@studio.example";
 pub const PASSWORD: &str = "pw";
 pub const CAL: &str = "/dav/cal/work/";
 pub const BOOK: &str = "/dav/card/main/";
+/// A second calendar of events, listed after the first when [`Data::home`] says so.
+pub const HOME: &str = "/dav/cal/home/";
 
 #[derive(Default)]
 pub struct Data {
@@ -77,6 +79,11 @@ pub struct Data {
     /// The items (by path) whose storing is refused for themselves alone: 403, naming the
     /// condition, as RFC 6638 servers refuse a scheduling change.
     pub forbidden: Vec<String>,
+    /// A second calendar of events, "Home" ([`HOME`]), listed after the first.
+    pub home: bool,
+    /// A collection whose tag the server fails to give (500), alone or in its home's listing
+    /// (as a server did over a calendar subscribed to that was gone).
+    pub broken_tag: Option<String>,
 }
 
 /// The principals of the rooms collection: a room, equipment, and a person among them.
@@ -227,6 +234,12 @@ pub fn serve() -> Server {
                     let to = d.well_known.clone().unwrap_or_else(|| "/dav/".into());
                     respond(&mut s, "301 Moved", &[("Location", to)], "");
                 }
+                // A tag it can't give fails the whole answer, the home's listing too.
+                ("PROPFIND", p)
+                    if (body.contains("getctag") || body.contains("sync-token")) && d.broken_tag.as_deref().is_some_and(|b| b.starts_with(p)) =>
+                {
+                    respond(&mut s, "500 Internal Server Error", &[], "");
+                }
                 ("PROPFIND", p) if p != "/dav/" && p.starts_with("/dav/") && body.contains("current-user-principal") => respond(
                     &mut s,
                     "207 Multi-Status",
@@ -276,17 +289,21 @@ pub fn serve() -> Server {
                     } else {
                         ("<card:addressbook/>", BOOK, d.book_name.clone().unwrap_or_else(|| "Studio".into()))
                     };
+                    // The tags only when asked for.
+                    let tag = if body.contains("getctag") { format!("<cs:getctag>{}</cs:getctag>", d.ctag) } else { String::new() };
                     let col = |name: &str| {
                         format!(
-                            "<d:resourcetype><d:collection/>{kind}</d:resourcetype><d:displayname>{}</d:displayname><cs:getctag>{}</cs:getctag><d:current-user-privilege-set><d:privilege><d:write/></d:privilege></d:current-user-privilege-set>",
-                            esc(name),
-                            d.ctag
+                            "<d:resourcetype><d:collection/>{kind}</d:resourcetype><d:displayname>{}</d:displayname>{tag}<d:current-user-privilege-set><d:privilege><d:write/></d:privilege></d:current-user-privilege-set>",
+                            esc(name)
                         )
                     };
                     let mut rs = vec![
                         response(&path, "<d:resourcetype><d:collection/></d:resourcetype>"),
                         response(&format!("{}{child}", d.collections_at), &col(&name)),
                     ];
+                    if path == "/dav/cal/" && d.home {
+                        rs.push(response(&format!("{}{HOME}", d.collections_at), &col("Home")));
+                    }
                     if path == "/dav/card/" {
                         rs.extend(d.books.iter().map(|(href, name)| response(&format!("{}{href}", d.collections_at), &col(name))));
                     }
@@ -322,8 +339,12 @@ pub fn serve() -> Server {
                     d.ctag += 1;
                     respond(&mut s, "204 No Content", &[], "");
                 }
-                ("PROPFIND", p) if p == CAL || p == BOOK || d.books.contains_key(p) => {
-                    let kind = if p == CAL { "<c:calendar/>" } else { "<card:addressbook/>" };
+                // A collection's tag, asked of it alone.
+                ("PROPFIND", p) if (p == CAL || p == BOOK || (p == HOME && d.home) || d.books.contains_key(p)) && body.contains("getctag") => {
+                    respond(&mut s, "207 Multi-Status", &[], &multistatus(&[response(p, &format!("<cs:getctag>{}</cs:getctag>", d.ctag))]));
+                }
+                ("PROPFIND", p) if p == CAL || p == BOOK || (p == HOME && d.home) || d.books.contains_key(p) => {
+                    let kind = if p == CAL || p == HOME { "<c:calendar/>" } else { "<card:addressbook/>" };
                     let mut rs = vec![response(p, &format!("<d:resourcetype><d:collection/>{kind}</d:resourcetype>"))];
                     for (href, (etag, _)) in d.items.iter().filter(|(h, _)| h.starts_with(p)) {
                         rs.push(response(href, &format!("<d:getetag>{}</d:getetag><d:resourcetype/>", esc(etag))));
@@ -344,8 +365,8 @@ pub fn serve() -> Server {
                         .collect();
                     respond(&mut s, "207 Multi-Status", &[], &multistatus(&found));
                 }
-                ("REPORT", p) if p == CAL || p == BOOK || d.books.contains_key(p) => {
-                    let field = if p == CAL { "c:calendar-data" } else { "card:address-data" };
+                ("REPORT", p) if p == CAL || p == BOOK || (p == HOME && d.home) || d.books.contains_key(p) => {
+                    let field = if p == CAL || p == HOME { "c:calendar-data" } else { "card:address-data" };
                     let mut rs = Vec::new();
                     for href in body.split("<d:href>").skip(1).filter_map(|x| x.split("</d:href>").next()) {
                         if let Some((etag, data)) = d.items.get(href) {
@@ -409,6 +430,9 @@ pub fn serve() -> Server {
 }
 
 mod scheduling;
+
+#[cfg(test)]
+mod awkward;
 
 #[cfg(test)]
 mod tests;
