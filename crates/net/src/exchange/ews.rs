@@ -793,7 +793,7 @@ pub(crate) use requests::operation;
 pub(crate) use requests::property_refused;
 use requests::{Busy, Learnt};
 pub use requests::{check_message, messages};
-pub(crate) use requests::{masked, plain_words};
+pub(crate) use requests::{masked, plain_words, shown};
 #[cfg(test)]
 pub(crate) use shared::tags_read;
 pub use shared::{ItemPolicy, tags_listed};
@@ -802,7 +802,7 @@ pub use sync::{
     read_archive_tag, read_online, search, sync_folder, sync_folder_then,
 };
 pub use text_first::{fetch_text, text_first};
-pub use watch::rules::{rule_elements_listed, rule_read, rule_written, rule_written_over, rules_listed};
+pub use watch::rules::{rule_elements_listed, rule_read, rule_update_checked, rule_written, rule_written_over, rules_listed};
 #[doc(hidden)]
 pub use watch::{MAX_ASSOC, MAX_DELEGATES, MAX_HIDDEN, MAX_NAME, MAX_PERMS, Page, associated_listed, delegates_listed, hidden_listed, readers_of};
 pub use xml::{El, esc, parse, unb64};

@@ -18,7 +18,7 @@ pub(super) use negotiate::{KerberosPending, stream_answered, stream_token};
 pub(super) use refusals::Busy;
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
-pub(crate) use refusals::{masked, plain_words};
+pub(crate) use refusals::{masked, plain_words, shown};
 pub(crate) use refusals::{operation, property_refused};
 pub(super) use split::{SPLIT_TRIES, refusal_note, split_sign_in};
 

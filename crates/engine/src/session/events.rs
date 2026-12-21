@@ -392,20 +392,23 @@ impl Session {
                         self.server_rules_refused(&account, e);
                     }
                 } else {
+                    // Those removed there first: an id that comes back for a rule is the one it
+                    // has, though it was the one to remove (the rule given again without it,
+                    // written over the server's own).
+                    let mut changed = false;
+                    for r in &mut self.rules {
+                        let gone = r.remote_id.as_deref().is_some_and(|id| cleared.iter().any(|c| c == id) && !ids.iter().any(|(_, i)| i == id));
+                        if gone {
+                            r.remote_id = None;
+                            changed = true;
+                        }
+                    }
                     // Keep the id the server gave each rule: it's what changes or removes it
                     // there next time (nothing else may touch it).
-                    let mut changed = false;
                     for r in self.rules.iter_mut().filter(|r| r.account.as_deref() == Some(&account)) {
                         let Some((_, id)) = ids.iter().find(|(name, _)| name == &r.name) else { continue };
                         if r.remote_id.as_deref() != Some(id.as_str()) {
                             r.remote_id = Some(id.clone());
-                            changed = true;
-                        }
-                    }
-                    for r in &mut self.rules {
-                        let gone = r.remote_id.as_deref().is_some_and(|id| cleared.iter().any(|c| c == id));
-                        if gone {
-                            r.remote_id = None;
                             changed = true;
                         }
                     }

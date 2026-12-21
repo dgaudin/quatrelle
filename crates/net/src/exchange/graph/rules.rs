@@ -142,10 +142,16 @@ impl Client {
         let listed = self.listed_rules()?;
         let before: Vec<String> = listed.iter().filter_map(|r| r.get("id")?.as_str().map(str::to_string)).collect();
         let adopted = adopted_rules(wanted, &listed);
-        let known = |i: usize, r: &Rule| r.remote_id.clone().filter(|id| !id.is_empty()).or_else(|| adopted.get(i).cloned().flatten());
+        // The id each rule is written over, once: a rule that claims one an earlier one is
+        // written over is a copy of it, made.
+        let mut known: Vec<Option<String>> = Vec::with_capacity(wanted.len());
+        for (i, (r, _)) in wanted.iter().enumerate() {
+            let id = r.remote_id.clone().filter(|id| !id.is_empty()).or_else(|| adopted.get(i).cloned().flatten());
+            known.push(id.filter(|id| !known.iter().flatten().any(|k| k == id)));
+        }
         for (i, (r, folder)) in wanted.iter().enumerate() {
             let body = message_rule_json(r, folder.as_deref(), i + 1);
-            match known(i, r).as_deref() {
+            match known.get(i).and_then(Option::as_deref) {
                 Some(id) => {
                     let path = format!("/me/mailFolders/inbox/messageRules/{}", seg(id));
                     self.send_raw("PATCH", &path, "application/json", serde_json::to_vec(&body).map_err(|e| NetError::Protocol(e.to_string()))?)?;
@@ -155,16 +161,27 @@ impl Client {
                 }
             }
         }
-        for id in delete.iter().filter(|id| !id.is_empty()) {
+        let mut deleted: Vec<&str> = Vec::new();
+        for id in delete.iter().map(String::as_str).filter(|id| !id.is_empty()) {
+            // Written over just now (a rule given again without its id, taken as the server's
+            // own), or deleted once already: the server keeps it, or has deleted it.
+            if known.iter().flatten().any(|k| k == id) || deleted.contains(&id) {
+                continue;
+            }
+            deleted.push(id);
             let path = format!("/me/mailFolders/inbox/messageRules/{}", seg(id));
             self.send_raw("DELETE", &path, "application/json", Vec::new())?;
         }
         let after = self.message_rule_ids()?;
         let mut out = Vec::new();
         for (i, (r, _)) in wanted.iter().enumerate() {
-            let id = match known(i, r) {
+            let id = match known.get(i).cloned().flatten() {
                 Some(id) => Some(id),
-                None => after.iter().find(|(name, id)| name == &r.name && !before.contains(id)).map(|(_, id)| id.clone()),
+                // Made: the new one of its name no other made claims.
+                None => after
+                    .iter()
+                    .find(|(name, id)| name == &r.name && !before.contains(id) && !out.iter().any(|(_, o): &(String, String)| o == id))
+                    .map(|(_, id)| id.clone()),
             };
             match id {
                 Some(id) => out.push((r.name.clone(), id)),

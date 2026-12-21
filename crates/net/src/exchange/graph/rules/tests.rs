@@ -93,3 +93,24 @@ fn a_server_rule_is_taken_by_one_rule_only() {
     c.set_message_rules(&wanted, &[]).unwrap();
     assert_eq!(server.data.lock().unwrap().message_rules.len(), 2);
 }
+
+/// The rule taken as the server's own is the one the change was about: the id it had here, to be
+/// deleted, isn't deleted after it's written over (the rule was lost), nor twice.
+#[test]
+fn a_rule_taken_as_the_servers_own_is_not_deleted_after() {
+    let mut data = mailbox();
+    data.message_rules = vec![json!({
+        "id": "rule-kept",
+        "displayName": "News",
+        "conditions": { "senderContains": ["news@example.org"] },
+        "actions": { "markAsRead": true },
+    })];
+    let server = fake_graph::serve(data);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let gone = ["rule-kept".to_string(), "rule-kept".to_string()];
+    let ids = c.set_message_rules(&[(news("News", "news@example.org"), None)], &gone).unwrap();
+    assert_eq!(ids, vec![("News".to_string(), "rule-kept".to_string())]);
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.message_rules.len(), 1, "{:?}", d.message_rules);
+    assert!(!d.calls.iter().any(|c| c.starts_with("DELETE")), "{:?}", d.calls);
+}

@@ -41,6 +41,27 @@ impl Data {
             "UpdateInboxRules" if self.outlook_rules && op.text_of("RemoveOutlookRuleBlob") != Some("true") => {
                 out.push(err("ErrorOutlookRuleBlobExists"));
             }
+            "UpdateInboxRules" if !twice_on_one_rule(op).is_empty() => {
+                // One operation per rule ([MS-OXWSRULES]): each further one is a validation
+                // error, and nothing of the request is done.
+                let errors: String = twice_on_one_rule(op)
+                    .iter()
+                    .map(|(i, id)| {
+                        format!(
+                            "<t:RuleOperationError><t:OperationIndex>{i}</t:OperationIndex><t:ValidationErrors><t:Error>\
+                             <t:FieldURI>RuleId</t:FieldURI><t:ErrorCode>DuplicatedOperationOnTheSameRule</t:ErrorCode>\
+                             <t:ErrorMessage>A rule takes one operation in a request.</t:ErrorMessage><t:FieldValue>{}</t:FieldValue>\
+                             </t:Error></t:ValidationErrors></t:RuleOperationError>",
+                            esc(id)
+                        )
+                    })
+                    .collect();
+                out.push(format!(
+                    "<m:R ResponseClass=\"Error\"><m:MessageText>The rule operations aren't valid.</m:MessageText>\
+                     <m:ResponseCode>ErrorInboxRulesValidationError</m:ResponseCode><m:DescriptiveLinkKey>0</m:DescriptiveLinkKey>\
+                     <m:RuleOperationErrors>{errors}</m:RuleOperationErrors></m:R>"
+                ));
+            }
             "UpdateInboxRules" => {
                 self.outlook_rules = false;
                 let mut problem = None;
@@ -92,4 +113,25 @@ impl Data {
             self.rule_conditions.push((id.to_string(), xml(c)));
         }
     }
+}
+
+/// The operations of an `UpdateInboxRules` on a rule an earlier one of it is on already: each
+/// one's place in the request (from 0) and the rule's id.
+fn twice_on_one_rule(op: &El) -> Vec<(usize, String)> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    for (i, o) in op.child("Operations").map(|ops| ops.kids.as_slice()).unwrap_or_default().iter().enumerate() {
+        let id = match o.name.as_str() {
+            "SetRuleOperation" => o.child("Rule").and_then(|r| r.child("RuleId")),
+            "DeleteRuleOperation" => o.child("RuleId"),
+            _ => None,
+        };
+        let Some(id) = id.and_then(|r| r.attr("Id")).filter(|id| !id.is_empty()) else { continue };
+        if seen.iter().any(|s| s == id) {
+            out.push((i, id.to_string()));
+        } else {
+            seen.push(id.to_string());
+        }
+    }
+    out
 }

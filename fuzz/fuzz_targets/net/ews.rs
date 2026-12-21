@@ -4,7 +4,7 @@
 //! folder's changes (`SyncFolderItems`), the items a `FindItem` lists with their marks, response
 //! codes and refusals, the directory (`ResolveNames`, `FindPeople`, `ExpandDL`, a contact group
 //! read whole, its certificates), the Inbox rules (`GetInboxRules`, and the rule written back for
-//! it, new or over the server's own), the rule watch's delegates, hidden folders and the Inbox's associated items, reminders and
+//! it, new or over the server's own, and a refused change of them), the rule watch's delegates, hidden folders and the Inbox's associated items, reminders and
 //! archive tags. Never a panic: counts, names and items stay within their caps; a refusal is an
 //! `Err`, not a value.
 #![no_main]
@@ -35,6 +35,11 @@ fuzz_target!(|data: &[u8]| {
     let _ = ews::server_major(&root);
     let _ = ews::tags_listed(&root);
     let _ = ews::mail_tips_read(&root);
+    // A refused change of the rules, each operation said by its rule: bounded, on one line.
+    if let Err(e) = ews::rule_update_checked(&root, &["Newsletters".to_string(), String::new()]) {
+        let e = e.to_string();
+        assert!(e.chars().count() <= 4000 && !e.contains('\n'), "{e}");
+    }
 
     // The folder list: ids, shown names, parents and counts within their caps; Exchange's hidden
     // and system folders left out when the mailbox's own top folder is known.

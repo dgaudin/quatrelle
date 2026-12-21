@@ -45,3 +45,55 @@ fn a_rule_sent_again_without_its_id_is_the_servers_not_a_second() {
         assert_eq!(sent.matches("<t:SetRuleOperation>").count(), 1, "grommunio {grommunio}: {sent}");
     }
 }
+
+/// The rule taken as the server's own is the one the change was about: the id it had here, to be
+/// deleted, isn't deleted in the same request, nor twice. A server takes one operation per rule
+/// ([MS-OXWSRULES]: a second is refused, and nothing is done). Two rules claiming one id: the
+/// second is made.
+#[test]
+fn a_rule_taken_as_the_servers_own_is_not_deleted_in_the_same_request() {
+    for grommunio in [false, true] {
+        let server = served(grommunio, |d| {
+            d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        });
+        let c = signed_in(&server);
+        let first = c.set_inbox_rules(&[(rule("Newsletters", "newsletter"), None)], &[]).unwrap();
+        let [(_, id)] = &first[..] else { panic!("grommunio {grommunio}: {first:?}") };
+        let again = c
+            .set_inbox_rules(&[(rule("Newsletters", "newsletter"), None)], &[id.clone(), id.clone()])
+            .unwrap_or_else(|e| panic!("grommunio {grommunio}: {e}"));
+        assert_eq!(again, [("Newsletters".to_string(), id.clone())], "grommunio {grommunio}");
+        assert_eq!(server.data.lock().unwrap().rules.len(), 1, "grommunio {grommunio}: kept");
+        let sent = server.data.lock().unwrap().rule_updates.last().cloned().unwrap_or_default();
+        let ops = (sent.matches("<t:SetRuleOperation>").count(), sent.matches("<t:DeleteRuleOperation>").count());
+        assert_eq!(ops, (1, 0), "grommunio {grommunio}: {sent}");
+        // A copy of it that kept its id: made beside it.
+        let copy = Rule { remote_id: Some(id.clone()), ..rule("Newsletters", "newsletter") };
+        let both = c.set_inbox_rules(&[(copy.clone(), None), (copy, None)], &[]).unwrap_or_else(|e| panic!("grommunio {grommunio}: {e}"));
+        assert_eq!(server.data.lock().unwrap().rules.len(), 2, "grommunio {grommunio}");
+        assert!(both.get(1).is_some_and(|(_, i)| i != id), "grommunio {grommunio}: {both:?}");
+    }
+}
+
+/// A server refuses a request with two operations on one rule, all of it ([MS-OXWSRULES]
+/// `RuleOperationErrors`): what it said of each operation it refused is in the error, the rule
+/// it was about named.
+#[test]
+fn a_refused_rule_change_says_what_the_server_said_of_each_rule() {
+    for grommunio in [false, true] {
+        let server = served(grommunio, |d| {
+            d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+        });
+        let c = signed_in(&server);
+        let first = c.set_inbox_rules(&[(rule("Newsletters", "newsletter"), None)], &[]).unwrap();
+        let [(_, id)] = &first[..] else { panic!("grommunio {grommunio}: {first:?}") };
+        let delete = format!("<t:DeleteRuleOperation><t:RuleId Id=\"{id}\">{id}</t:RuleId></t:DeleteRuleOperation>");
+        let names = ["Newsletters".to_string(), "Newsletters".to_string()];
+        let e = c.update_rules(&format!("{delete}{delete}"), &names).map(|()| "done".to_string()).unwrap_or_else(|e| e.to_string());
+        assert!(e.starts_with("the server refused: "), "grommunio {grommunio}: {e}");
+        for said in ["ErrorInboxRulesValidationError", "\"Newsletters\": RuleId DuplicatedOperationOnTheSameRule ("] {
+            assert!(e.contains(said), "grommunio {grommunio}: {said} in {e}");
+        }
+        assert_eq!(server.data.lock().unwrap().rules.len(), 1, "grommunio {grommunio}: nothing done");
+    }
+}

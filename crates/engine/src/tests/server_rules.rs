@@ -225,6 +225,54 @@ fn server_rules_go_to_the_server_and_keep_their_id() {
     assert!(s.notices.iter().any(|n| n.text.contains("Newsletters")), "{:?}", s.notices);
 }
 
+/// A rule given again without its id on the server (from the command line, say) is taken there
+/// as the server's own and written over: the id that comes back for it stays, though it was the
+/// one to remove (it was the rule's own).
+#[test]
+fn a_rule_given_again_without_its_id_keeps_the_one_the_server_gave_back() {
+    use quatrelle_model::organize::{Condition, Rule, RuleAction};
+    let mut s = sample_session("server-rules-again");
+    let account = s.accounts[0].config.id.clone();
+    let rule = Rule {
+        name: "Invoices".into(),
+        enabled: true,
+        account: Some(account.clone()),
+        conditions: vec![Condition::Subject("invoice".into())],
+        match_all: true,
+        actions: vec![RuleAction::MarkRead],
+        stop: false,
+        server: true,
+        remote_id: None,
+        priority: None,
+        refused: None,
+    };
+    s.run("rules.set", &json!({ "rules": [rule.clone()] })).unwrap();
+    let answer = |cleared: Vec<String>| quatrelle_model::Event::ServerRules {
+        account: account.clone(),
+        ids: vec![("Invoices".into(), "R1".into())],
+        others: Vec::new(),
+        cleared,
+        error: None,
+        watch: Vec::new(),
+        read: false,
+    };
+    s.apply(answer(Vec::new()));
+    s.take_jobs();
+    s.run("rules.set", &json!({ "rules": [rule] })).unwrap();
+    let delete: Vec<String> = s
+        .take_jobs()
+        .into_iter()
+        .filter_map(|j| match j {
+            quatrelle_model::Job::SetServerRules { delete, .. } => Some(delete),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(delete, ["R1"], "its id, gone from it here");
+    s.apply(answer(delete));
+    assert_eq!(s.rules[0].remote_id.as_deref(), Some("R1"));
+}
+
 /// A rule the server refuses outright (Exchange won't change its rules while Outlook keeps its
 /// own copy of them) is marked with why, isn't sent again on every connection, and the reason
 /// is told once per account a session, not on every try. Changed here, or turned off and on, it

@@ -116,7 +116,10 @@ impl Worker {
             })();
         match r {
             Ok((ids, others, watch)) => {
-                self.sink.emit(Event::ServerRules { account: self.acc.id.clone(), ids, others, cleared: delete, error: None, watch, read: false })
+                // Removed there: not one written over in the same change (taken as the server's
+                // own), which the server keeps.
+                let cleared = delete.into_iter().filter(|d| !ids.iter().any(|(_, id)| id == d)).collect();
+                self.sink.emit(Event::ServerRules { account: self.acc.id.clone(), ids, others, cleared, error: None, watch, read: false })
             }
             Err(e) => {
                 // What the server said, in the log too: a notice alone left a refused rule

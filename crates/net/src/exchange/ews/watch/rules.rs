@@ -4,8 +4,10 @@
 
 use super::*;
 
+mod refused;
 mod writing;
 
+pub use refused::rule_update_checked;
 pub(crate) use writing::inbox_rule_xml;
 
 /// A rule's id: the element's attribute in the schema, its text from a server that keeps the
@@ -325,12 +327,13 @@ impl Client {
         let mut rule = self.rule_element(id)?.ok_or_else(|| NetError::No("that rule is no longer on the server".into()))?;
         rule.kids.retain(|k| k.name != "IsEnabled");
         rule.kids.push(El { name: "IsEnabled".into(), text: if enabled { "true".into() } else { "false".into() }, ..Default::default() });
-        self.update_rules(&format!("<t:SetRuleOperation>{}</t:SetRuleOperation>", xml_of(&rule)))
+        let name = rule.text_of("DisplayName").unwrap_or_default().trim().to_string();
+        self.update_rules(&format!("<t:SetRuleOperation>{}</t:SetRuleOperation>", xml_of(&rule)), &[name])
     }
 
     /// Remove one of the server's own rules.
     pub fn delete_rule(&self, id: &str) -> Result<()> {
-        self.update_rules(&format!("<t:DeleteRuleOperation><t:RuleId Id=\"{0}\">{0}</t:RuleId></t:DeleteRuleOperation>", esc(id)))
+        self.update_rules(&format!("<t:DeleteRuleOperation><t:RuleId Id=\"{0}\">{0}</t:RuleId></t:DeleteRuleOperation>", esc(id)), &[])
     }
 
     /// The element a rule is kept as, found by its id.
@@ -357,16 +360,11 @@ impl Client {
         format!("<m:UpdateInboxRules>{remove}<m:Operations>{operations}</m:Operations></m:UpdateInboxRules>")
     }
 
-    /// One `UpdateInboxRules`, its answer checked.
-    pub(crate) fn update_rules(&self, operations: &str) -> Result<()> {
+    /// One `UpdateInboxRules`, its answer checked: `names` says the rule each operation is about,
+    /// in order, for what a refusal says of it.
+    pub(crate) fn update_rules(&self, operations: &str, names: &[String]) -> Result<()> {
         let doc = self.call(&self.update_request(operations))?;
-        let messages = messages(&doc);
-        if messages.is_empty() {
-            check_message(operation(&doc, "UpdateInboxRulesResponse")?)?;
-        }
-        for m in messages {
-            check_message(m)?;
-        }
+        refused::rule_update_checked(&doc, names)?;
         // Done once: Outlook's copy is gone.
         if self.replace_outlook_rules.replace(false) {
             self.outlook_rules_copy.set(Some(false));
@@ -390,9 +388,19 @@ impl Client {
         let listed = self.inbox_rule_elements()?;
         let before: Vec<String> = listed.iter().map(rule_id).collect();
         let adopted = adopted_rules(wanted, &listed);
+        // A server takes one operation per rule in a request ([MS-OXWSRULES]: a second is a
+        // validation error, and nothing is done): the id each rule is written over, once.
+        let mut known: Vec<Option<String>> = Vec::with_capacity(wanted.len());
+        for (i, (r, _)) in wanted.iter().enumerate() {
+            let id = r.remote_id.as_deref().filter(|id| !id.is_empty()).or(adopted.get(i).and_then(Option::as_deref));
+            // A rule that claims the id an earlier one is written over is a copy of it: made.
+            known.push(id.filter(|id| !known.iter().flatten().any(|k| k == id)).map(str::to_string));
+        }
         let mut ops = String::new();
+        // The rule each operation is about, in order, for what a refusal says of it.
+        let mut names: Vec<String> = Vec::new();
         for (i, (r, folder)) in wanted.iter().enumerate() {
-            let known = r.remote_id.as_deref().filter(|id| !id.is_empty()).or(adopted.get(i).and_then(Option::as_deref));
+            let known = known.get(i).and_then(Option::as_deref);
             let rule = match known.and_then(|id| listed.iter().find(|e| rule_id(e) == id).map(|e| (id, e))) {
                 Some((id, was)) => writing::inbox_rule_over(r, folder.as_deref(), i + 1, id, was),
                 None => inbox_rule_xml(r, folder.as_deref(), i + 1, known),
@@ -402,30 +410,40 @@ impl Client {
             } else {
                 ops.push_str(&format!("<t:CreateRuleOperation>{rule}</t:CreateRuleOperation>"));
             }
+            names.push(r.name.clone());
         }
-        for id in delete.iter().filter(|id| !id.is_empty()) {
+        let mut deleted: Vec<&str> = Vec::new();
+        for id in delete.iter().map(String::as_str).filter(|id| !id.is_empty()) {
+            // Written over in this request (a rule given again without its id, taken as the
+            // server's own), or deleted once already: the server keeps it, or will have.
+            if known.iter().flatten().any(|k| k == id) || deleted.contains(&id) {
+                continue;
+            }
+            deleted.push(id);
             // The id travels both ways: as the attribute the schema names and as the text an
             // older answer shape uses (this Exchange 2016 writes the text).
             ops.push_str(&format!("<t:DeleteRuleOperation><t:RuleId Id=\"{0}\">{0}</t:RuleId></t:DeleteRuleOperation>", esc(id)));
+            let name = listed.iter().find(|e| rule_id(e) == id).and_then(|e| e.text_of("DisplayName")).map(str::trim).unwrap_or_default();
+            names.push(name.to_string());
+        }
+        if ops.is_empty() {
+            return Ok(Vec::new());
         }
         let doc = self.call(&self.update_request(&ops))?;
-        // As with GetInboxRules: a server may answer with the response element itself.
-        let messages = messages(&doc);
-        if messages.is_empty() {
-            check_message(operation(&doc, "UpdateInboxRulesResponse")?)?;
-        }
-        for m in messages {
-            check_message(m)?;
-        }
+        refused::rule_update_checked(&doc, &names)?;
         self.replace_outlook_rules.set(false);
         // Read the ids back: creating a rule answers none. A rule we sent without one is the
         // rule that appeared, under that name.
         let after = self.inbox_rule_ids()?;
         let mut out = Vec::new();
         for (i, (r, _)) in wanted.iter().enumerate() {
-            let id = match r.remote_id.as_deref().filter(|id| !id.is_empty()).or(adopted.get(i).and_then(Option::as_deref)) {
-                Some(id) => Some(id.to_string()),
-                None => after.iter().find(|(name, id)| name == &r.name && !before.contains(id)).map(|(_, id)| id.clone()),
+            let id = match known.get(i).cloned().flatten() {
+                Some(id) => Some(id),
+                // Made: the new one of its name no other made claims.
+                None => after
+                    .iter()
+                    .find(|(name, id)| name == &r.name && !before.contains(id) && !out.iter().any(|(_, o): &(String, String)| o == id))
+                    .map(|(_, id)| id.clone()),
             };
             match id {
                 Some(id) => out.push((r.name.clone(), id)),
