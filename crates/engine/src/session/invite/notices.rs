@@ -70,19 +70,19 @@ impl Session {
 
     /// Invite the guests of the user's meeting (`REQUEST`) or tell them of a change (`UPDATE`),
     /// from its copy `stored` (the series, or one occurrence): now, or once the account's
-    /// calendar server has that version, when it schedules.
-    pub(crate) fn mail_guests(&mut self, account: &str, stored: &StoredEvent, method: &str) -> Result<(), CmdError> {
+    /// calendar server has that version, when it schedules. True when it went now.
+    pub(crate) fn mail_guests(&mut self, account: &str, stored: &StoredEvent, method: &str) -> Result<bool, CmdError> {
         let wait =
             self.waits_for_server(account, &stored.calendar) && self.pim.get(account).is_some_and(|p| unsent(&own_parts(p, &stored.event.uid)));
         if !wait {
             self.send_invitations(&stored.event, account, method)?;
-            return Ok(());
+            return Ok(true);
         }
         self.add_meeting_message(
             account,
             Notice { uid: stored.event.uid.clone(), method: method.into(), event: stored.event.clone(), ..Default::default() },
         );
-        Ok(())
+        Ok(false)
     }
 
     /// Tell the guests of the user's meeting that it's off (`event`: the series, or the

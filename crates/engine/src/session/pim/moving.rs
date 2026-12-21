@@ -231,7 +231,8 @@ impl Session {
 
     /// Tell the guests of a meeting the user organizes of a change to it (`occurrence`: to that
     /// instance alone), the way its account does it; nothing when `send` is off, or when it's
-    /// nobody's meeting. Says who told them: `server`, `mail` or `none`.
+    /// nobody's meeting. Says who told them: `server`, `mail`, `later` (mailed once the calendar
+    /// server that schedules has the change, `invite::notices`) or `none`.
     pub(crate) fn tell_guests(
         &mut self,
         account: &str,
@@ -268,7 +269,7 @@ impl Session {
         }
         // A change is said as an update (issue #235: it went as "Invitation:" again); on a
         // calendar server that schedules, once it has the change (`invite::notices`).
-        self.mail_guests(account, &stored, if update { "UPDATE" } else { "REQUEST" })?;
-        Ok("mail")
+        let now = self.mail_guests(account, &stored, if update { "UPDATE" } else { "REQUEST" })?;
+        Ok(if now { "mail" } else { "later" })
     }
 }

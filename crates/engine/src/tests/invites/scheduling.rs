@@ -208,6 +208,22 @@ fn nothing_is_mailed_twice_or_for_nothing() {
     done(s);
 }
 
+/// A move of the user's meeting the server doesn't have yet: its mail waits for it, and the move
+/// says so rather than that it was mailed.
+#[test]
+fn a_move_whose_mail_waits_says_so() {
+    let (mut s, id) = imap_session("sched-told");
+    synced(&mut s, &id, true, Vec::new(), Vec::new(), Vec::new());
+    s.take_jobs();
+    let uid = create(&mut s, &id, "Planning");
+    let r = s.run("event.move", &json!({"uid": uid, "start": "2026-11-11T10:00"})).unwrap();
+    assert_eq!(r["told"], "later", "{r}");
+    assert!(sent(&mut s).is_empty());
+    stored(&mut s, &id, &uid, |_| {});
+    assert_eq!(sent(&mut s).len(), 1, "once the server has it");
+    done(s);
+}
+
 /// One occurrence of the user's series called off: its cancellation waits for the series to be
 /// stored without it, and goes as new as the version the server keeps.
 #[test]
