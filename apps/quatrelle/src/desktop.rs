@@ -783,10 +783,10 @@ pub(crate) fn drag_out(frame: &eframe::Frame, path: PathBuf) {
         log::info!("drag out: not an X11 window");
         return;
     };
-    let spawned = std::thread::Builder::new().name("drag-out".into()).spawn(move || {
-        if let Err(e) = xdnd::drag(None, own, &path) {
-            log::warn!("drag out: {e}");
-        }
+    let spawned = std::thread::Builder::new().name("drag-out".into()).spawn(move || match xdnd::drag(None, own, &path) {
+        Ok(true) => log::info!("drag out: done"),
+        Ok(false) => log::info!("drag out: no window took the file"),
+        Err(e) => log::warn!("drag out: {e}"),
     });
     if let Err(e) = spawned {
         log::warn!("drag out: {e}");
