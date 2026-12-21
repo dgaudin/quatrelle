@@ -602,6 +602,17 @@ pub struct DavSync {
     /// no longer sent (a refusal said once), and the server's copy read in the same sync kept.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused_changes: Vec<(String, Option<i64>)>,
+    /// Among [`DavSync::refused_changes`], those whose server's copy won (CalDAV: changed there in
+    /// a way that can't go with the change made here, or refused for that item alone), by UID and
+    /// occurrence: the version here is set aside (Sync Issues › Conflicts, as Outlook keeps it),
+    /// and the meeting messages waiting for it go unsent, both said.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub set_aside: Vec<(String, Option<i64>)>,
+    /// Guests' own copies of meetings (never stored, [`Pim::guest_copies`]) found on the server
+    /// as the server put them there, by UID, and answered over that copy: the server takes the
+    /// answer to the organizer, so it isn't mailed from here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub servers_copies: Vec<String>,
     /// Reminder answers the server took, or that can't apply there (the event is gone, or the
     /// server is older than Exchange 2013): no longer waiting. Whole, so an answer given again
     /// meanwhile (snoozed, then dismissed) still waits.

@@ -26,6 +26,7 @@ mod crossing;
 mod discovery;
 mod rooms;
 mod scheduling;
+mod storing;
 mod syncing;
 #[cfg(test)]
 mod tests;
@@ -39,7 +40,7 @@ use crate::http::{self, Request, Response, Url};
 use crate::{NetError, Result};
 pub use answers::{Item, multistatus};
 pub use availability::KEEPS_NONE;
-pub use rooms::{refusal_in, rooms_in};
+pub use rooms::{precondition_in, refusal_in, rooms_in};
 pub use scheduling::Me;
 pub use syncing::{sync, sync_as};
 
@@ -224,6 +225,16 @@ impl Dav {
 
     /// [`Dav::put`], an item changed on the server since it was read (412) told apart: `None`.
     pub fn put_unless_changed(&self, url: &str, content_type: &str, data: &str, etag: Option<&str>) -> Result<Option<String>> {
+        match self.store(url, content_type, data, etag)? {
+            Stored::Yes(etag) => Ok(Some(etag)),
+            Stored::Changed => Ok(None),
+            Stored::Refused(why) => Err(NetError::No(format!("not allowed ({why})"))),
+        }
+    }
+
+    /// [`Dav::put_unless_changed`], an item refused for itself alone (403) told apart: the
+    /// account's password and the rest of the sync have nothing to do with it.
+    pub fn store(&self, url: &str, content_type: &str, data: &str, etag: Option<&str>) -> Result<Stored> {
         let here = Url::parse(url)?;
         self.reachable(&here)?;
         let cond = match etag {
@@ -241,9 +252,10 @@ impl Dav {
         req = req.header(cond.0, &cond.1);
         let resp = self.send(req, &here)?;
         match resp.status {
-            200..=299 => Ok(Some(resp.header("ETag").unwrap_or_default().to_string())),
-            401 | 403 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
-            412 => Ok(None),
+            200..=299 => Ok(Stored::Yes(resp.header("ETag").unwrap_or_default().to_string())),
+            401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            403 => Ok(Stored::Refused(forbidden(&resp.body))),
+            412 => Ok(Stored::Changed),
             // A booking turned down as the meeting is stored (SOGo's room taken at that time).
             s => Err(NetError::No(match refusal_in(s, &resp.body) {
                 Some(why) => format!("the server turned it down: {why}"),
@@ -279,9 +291,30 @@ impl Dav {
         let resp = self.send(req, &here)?;
         match resp.status {
             200..=299 | 404 | 410 => Ok(()),
-            401 | 403 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            401 => Err(NetError::Auth("the calendar server refused the user name or password".into())),
+            403 => Err(NetError::No(format!("the server won't let it be deleted ({})", forbidden(&resp.body)))),
             s => Err(NetError::No(format!("the server didn't delete it (HTTP {s})"))),
         }
+    }
+}
+
+/// What became of an item stored ([`Dav::store`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Stored {
+    /// Stored: its new etag (empty when the server doesn't say).
+    Yes(String),
+    /// Changed on the server since it was read, or there already when stored as new (412).
+    Changed,
+    /// Refused for this item alone (403: a condition of the server's, RFC 4791 §5.3.2.1 and
+    /// RFC 6638 §3.2.4), said as the status and the condition's name.
+    Refused(String),
+}
+
+/// A 403 said: its status, and the condition the server names (`<D:error>`), when it names one.
+fn forbidden(body: &[u8]) -> String {
+    match precondition_in(body) {
+        Some(name) => format!("HTTP 403: {name}"),
+        None => "HTTP 403".into(),
     }
 }
 

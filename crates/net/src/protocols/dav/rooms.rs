@@ -123,6 +123,18 @@ pub fn refusal_in(status: u16, body: &[u8]) -> Option<String> {
     (!why.is_empty()).then_some(why)
 }
 
+/// The most characters of a condition's name kept.
+const CONDITION_MAX: usize = 64;
+
+/// The condition a server names in refusing a request (`<D:error><C:unique-scheduling-object-resource/></D:error>`,
+/// RFC 4918 §16): the first element's name in its `error`, its letters, digits and dashes only,
+/// [`CONDITION_MAX`] at most; `None` for any other answer.
+pub fn precondition_in(body: &[u8]) -> Option<String> {
+    let doc = crate::ews::parse(&String::from_utf8_lossy(body));
+    let name: String = doc.find("error")?.kids.first()?.name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(CONDITION_MAX).collect();
+    (!name.is_empty()).then_some(name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

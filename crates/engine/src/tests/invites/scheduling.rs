@@ -444,3 +444,52 @@ fn a_meeting_the_server_schedules_is_never_mailed() {
     assert!(sent(&mut s).is_empty(), "the server called it off");
     done(s);
 }
+
+/// A guest's own copy (an invitation put in the calendar as it came), answered, while the server
+/// had the meeting already (a colleague's, its invitation come before the sync that brings it):
+/// the network side found it and answered over the server's copy, so the server takes the
+/// answer to the organizer. Nothing is mailed from here, and the server's copy stays.
+#[test]
+fn an_answer_put_on_the_servers_own_copy_is_never_mailed() {
+    let (mut s, id) = imap_session("sched-servers-copy");
+    let mut copy = colleagues("m2", "ACCEPTED");
+    copy.href = String::new();
+    copy.etag = String::new();
+    copy.dirty = true;
+    copy.event.client_scheduled = false;
+    ical::mark_guest_copy(&mut copy.event);
+    {
+        let p = s.pim_mut(&id);
+        p.auto_schedule = true;
+        p.events = vec![copy.clone()];
+        p.guest_copies = vec!["m2".into()];
+        p.notices = vec![quatrelle_model::pim::Notice {
+            uid: "m2".into(),
+            method: "REPLY".into(),
+            answer: "ACCEPTED".into(),
+            event: copy.event.clone(),
+            by_mail: true,
+            ..Default::default()
+        }];
+    }
+    let href = format!("{OWN}server-made.ics");
+    let theirs = CalEvent { client_scheduled: false, ..colleagues("m2", "ACCEPTED").event };
+    let sync = DavSync {
+        caldav_home: Some("https://dav.example.org/cal/riley/".into()),
+        calendars: Some(vec![CalendarInfo { id: OWN.into(), name: "Personal".into(), ctag: "2".into(), ..Default::default() }]),
+        events: vec![StoredEvent { calendar: OWN.into(), href: href.clone(), etag: "\"9\"".into(), event: theirs.clone(), ..Default::default() }],
+        synced_calendars: vec![OWN.into()],
+        pushed_events: vec![StoredEvent { href: href.clone(), etag: "\"9\"".into(), dirty: false, ..copy }],
+        servers_copies: vec!["m2".into()],
+        auto_schedule: Some(true),
+        checked: NOW,
+        ..Default::default()
+    };
+    s.take_jobs();
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    assert!(sent(&mut s).is_empty(), "the server's to send");
+    assert!(s.pim[&id].notices.is_empty() && s.pim[&id].guest_copies.is_empty());
+    let here = copies(&s, &id, "m2");
+    assert!(here.len() == 1 && here[0].href == href && here[0].event == theirs, "{here:?}");
+    done(s);
+}

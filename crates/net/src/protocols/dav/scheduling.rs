@@ -90,9 +90,22 @@ pub(super) fn unanswered(partstat: &str) -> bool {
     partstat.trim().is_empty() || partstat.trim().eq_ignore_ascii_case("NEEDS-ACTION")
 }
 
-/// Whether the user has answered a meeting (any part of it).
-pub(super) fn answered(me: Me<'_>, parts: &[&StoredEvent]) -> bool {
-    parts.iter().flat_map(|p| p.event.attendees.iter()).any(|a| me.is(&a.email) && !unanswered(&a.partstat))
+/// The user's answer to a meeting (any part of it), upper case: the one whose message waits to
+/// go ([`Pim::notices`]), else the one the engine noted, else the one on their own address. An
+/// invitation sent to another of their addresses (another account's) is answered there, which
+/// only the first two say.
+pub(super) fn given_answer(me: Me<'_>, pim: &Pim, parts: &[&StoredEvent]) -> Option<String> {
+    let uid = parts.first()?.event.uid.as_str();
+    let waiting = pim
+        .notices
+        .iter()
+        .rev()
+        .find(|n| n.uid == uid && n.method.eq_ignore_ascii_case("REPLY") && !unanswered(&n.answer))
+        .map(|n| n.answer.as_str());
+    let noted = || parts.iter().map(|p| p.event.my_answer.as_str()).find(|a| !unanswered(a));
+    let own =
+        || parts.iter().flat_map(|p| p.event.attendees.iter()).find(|a| me.is(&a.email) && !unanswered(&a.partstat)).map(|a| a.partstat.as_str());
+    waiting.or_else(noted).or_else(own).map(|a| a.trim().to_ascii_uppercase())
 }
 
 #[cfg(test)]

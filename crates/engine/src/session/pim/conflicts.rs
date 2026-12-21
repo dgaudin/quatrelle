@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What a sync drops because the server no longer has it (an appointment or a task changed
-//! here, deleted there meanwhile), kept as Outlook keeps it in Sync Issues › Conflicts: a
-//! mailbox on this computer only, made at the first one, never synced, with one message for
-//! each, the version that was here attached as a calendar file to open to put it back.
+//! here, deleted there meanwhile), or because the server's copy won over the change made here
+//! (changed there in a way that can't go with it, or refused), kept as Outlook keeps it in Sync
+//! Issues › Conflicts: a mailbox on this computer only, made at the first one, never synced,
+//! with one message for each, the version that was here attached as a calendar file to open to
+//! put it back.
 
 use super::*;
 
@@ -13,17 +15,26 @@ pub const SYNC_ISSUES: &str = "sync-issues";
 pub const CONFLICTS: &str = "Conflicts";
 
 /// The words of a copy kept: its subject (`{item}`, `{account}`), its text (`{item}`,
-/// `{account}`, `{place}`, `{when}`) and the place of a task (the Tasks folder).
+/// `{account}`, `{place}`, `{when}`) and the place of a task (the Tasks folder); `kept_subject`
+/// and `kept_body` the same for a change the server's copy won over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConflictWords {
     pub subject: String,
     pub body: String,
     pub tasks: String,
+    pub kept_subject: String,
+    pub kept_body: String,
 }
 
 impl Default for ConflictWords {
     fn default() -> Self {
-        ConflictWords { subject: SUBJECT.into(), body: BODY.into(), tasks: "Tasks".into() }
+        ConflictWords {
+            subject: SUBJECT.into(),
+            body: BODY.into(),
+            tasks: "Tasks".into(),
+            kept_subject: KEPT_SUBJECT.into(),
+            kept_body: KEPT_BODY.into(),
+        }
     }
 }
 
@@ -31,12 +42,18 @@ const SUBJECT: &str = "{item} — deleted on the server ({account})";
 const BODY: &str = "{item} was deleted on the server while it was being changed here.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\n\
 The server's version was kept, so the change made here was dropped. The attachment holds the version that was here: open it to put it back.";
 
-/// What went: its name, where it was (a calendar's name; empty for a task), and the version
-/// that was here as a calendar file.
+const KEPT_SUBJECT: &str = "{item} — the server kept its version ({account})";
+const KEPT_BODY: &str = "The server kept its own version of {item}: it changed there while it was being changed here, or the server refused the change.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\n\
+The change made here was set aside. The attachment holds the version that was here: open it to put it back.";
+
+/// What went: its name, where it was (a calendar's name; empty for a task), the version that
+/// was here as a calendar file, and whether the server kept a version of its own (else it
+/// deleted it).
 pub(super) struct Dropped {
     name: String,
     place: String,
     ics: String,
+    kept: bool,
 }
 
 /// The appointments the server no longer has, changed here (`gone`, by their item there): the
@@ -66,7 +83,7 @@ pub(super) fn drop_gone_events(p: &mut Pim, gone: &[String], now: i64) -> Vec<Dr
         let Some(first) = going.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| going.first()) else { continue };
         let place = p.calendars.iter().find(|c| c.id == first.calendar).map_or_else(|| first.calendar.clone(), |c| c.name.clone());
         let events: Vec<CalEvent> = going.iter().map(|e| e.event.clone()).collect();
-        out.push(Dropped { name: first.event.summary.clone(), place, ics: ical::write(&events, Some("PUBLISH"), now) });
+        out.push(Dropped { name: first.event.summary.clone(), place, ics: ical::write(&events, Some("PUBLISH"), now), kept: false });
         series.extend(masters);
     }
     p.events.retain(|e| {
@@ -85,10 +102,42 @@ pub(super) fn drop_gone_tasks(p: &mut Pim, gone: &[String], now: i64) -> Vec<Dro
         .tasks
         .iter()
         .filter(|t| !t.href.is_empty() && gone.contains(&t.href))
-        .map(|t| Dropped { name: t.task.subject.clone(), place: String::new(), ics: ical::write_task(&t.task, now) })
+        .map(|t| Dropped { name: t.task.subject.clone(), place: String::new(), ics: ical::write_task(&t.task, now), kept: false })
         .collect();
     p.tasks.retain(|t| t.href.is_empty() || !gone.contains(&t.href));
     out
+}
+
+/// The appointments whose change the server's copy won over (`set_aside`, by UID and
+/// occurrence), each meeting as it was here, to keep a copy and say so (the server's copy, read
+/// in the same sync, comes back in its place); and the names of the meetings whose messages
+/// waited for that change: no longer waiting, they'd go with the server's copy, so they're said
+/// unsent. A cancellation waiting for an item to be deleted waits on.
+pub(super) fn set_aside_events(p: &mut Pim, set_aside: &[(String, Option<i64>)], now: i64) -> (Vec<Dropped>, Vec<String>) {
+    if set_aside.is_empty() {
+        return (Vec::new(), Vec::new());
+    }
+    let mut uids: Vec<&str> = set_aside.iter().map(|(u, _)| u.as_str()).collect();
+    uids.sort_unstable();
+    uids.dedup();
+    let mut out = Vec::new();
+    for uid in &uids {
+        let parts: Vec<&StoredEvent> =
+            p.events.iter().filter(|e| e.event.uid == *uid && set_aside.iter().any(|(u, at)| u == uid && *at == e.event.recurrence_id)).collect();
+        let Some(first) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else { continue };
+        let place = p.calendars.iter().find(|c| c.id == first.calendar).map_or_else(|| first.calendar.clone(), |c| c.name.clone());
+        let events: Vec<CalEvent> = parts.iter().map(|e| e.event.clone()).collect();
+        out.push(Dropped { name: first.event.summary.clone(), place, ics: ical::write(&events, Some("PUBLISH"), now), kept: true });
+    }
+    let mut unsent: Vec<String> = Vec::new();
+    p.notices.retain(|n| {
+        let waited = n.href.is_empty() && uids.contains(&n.uid.as_str());
+        if waited && !unsent.contains(&n.event.summary) {
+            unsent.push(n.event.summary.clone());
+        }
+        !waited
+    });
+    (out, unsent)
 }
 
 /// Most characters of an item's name in its file's name.
@@ -105,7 +154,18 @@ fn file_name(name: &str) -> String {
 impl Session {
     /// One item dropped from `account`: a copy kept in Sync Issues › Conflicts, and said once.
     pub(super) fn keep_conflict(&mut self, account: &str, d: Dropped) {
-        if self.file_conflict(account, &d) {
+        let filed = self.file_conflict(account, &d);
+        if d.kept {
+            if filed {
+                self.notice_with(
+                    "{event}: the server kept its own version; the change made here was set aside (a copy is in Sync Issues › Conflicts)",
+                    &[("event", &d.name)],
+                    true,
+                );
+            } else {
+                self.notice_with("{event}: the server kept its own version; the change made here was dropped", &[("event", &d.name)], true);
+            }
+        } else if filed {
             self.notice_with(
                 "{event}: deleted on the server meanwhile; the change made here was dropped (a copy is in Sync Issues › Conflicts)",
                 &[("event", &d.name)],
@@ -134,13 +194,14 @@ impl Session {
         let place = if d.place.is_empty() { words.tasks.as_str() } else { d.place.as_str() };
         let when = quatrelle_model::dates::full_time(now, &self.clock);
         let values = [("item", d.name.as_str()), ("account", who.as_str()), ("place", place), ("when", when.as_str())];
+        let (subject, body) = if d.kept { (&words.kept_subject, &words.kept_body) } else { (&words.subject, &words.body) };
         let draft = mime::Draft {
             reply_to: Vec::new(),
             to: Vec::new(),
             cc: Vec::new(),
             bcc: Vec::new(),
-            subject: crate::fill(&words.subject, &values),
-            body: crate::fill(&words.body, &values),
+            subject: crate::fill(subject, &values),
+            body: crate::fill(body, &values),
             in_reply_to: String::new(),
             references: Vec::new(),
             attachments: vec![mime::OutAttachment {

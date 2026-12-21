@@ -2036,6 +2036,11 @@ folder	Conflicts	충돌
 	{item} — deleted on the server ({account})	{item} — 서버에서 삭제됨 ({account})
 	{item} was deleted on the server while it was being changed here.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe server's version was kept, so the change made here was dropped. The attachment holds the version that was here: open it to put it back.	{item}이(가) 여기서 변경되는 동안 서버에서 삭제되었습니다.\n\n계정: {account}\n위치: {place}\n시간: {when}\n\n서버의 버전을 유지했으므로 여기서 한 변경 내용은 버려졌습니다. 첨부 파일에 여기 있던 버전이 들어 있습니다. 열어서 되돌릴 수 있습니다.
 	{event}: deleted on the server meanwhile; the change made here was dropped (a copy is in Sync Issues › Conflicts)	{event}: 그 사이 서버에서 삭제되었습니다. 여기서 한 변경 내용은 버려졌습니다 (사본은 동기화 문제 › 충돌에 있습니다)
+	{item} — the server kept its version ({account})	{item} — 서버가 자체 버전을 유지함 ({account})
+	The server kept its own version of {item}: it changed there while it was being changed here, or the server refused the change.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe change made here was set aside. The attachment holds the version that was here: open it to put it back.	서버가 {item}의 자체 버전을 유지했습니다. 여기서 변경되는 동안 서버에서 변경되었거나 서버가 변경을 거부했습니다.\n\n계정: {account}\n위치: {place}\n시간: {when}\n\n여기서 한 변경 내용은 따로 보관되었습니다. 첨부 파일에 여기 있던 버전이 들어 있습니다. 열어서 되돌릴 수 있습니다.
+	{event}: the server kept its own version; the change made here was set aside (a copy is in Sync Issues › Conflicts)	{event}: 서버가 자체 버전을 유지했습니다. 여기서 한 변경 내용은 따로 보관되었습니다 (사본은 동기화 문제 › 충돌에 있습니다)
+	{event}: the server kept its own version; the change made here was dropped	{event}: 서버가 자체 버전을 유지했습니다. 여기서 한 변경 내용은 버려졌습니다
+	{event}: the meeting message waiting for this change wasn't sent	{event}: 이 변경을 기다리던 모임 메시지를 보내지 못했습니다
 	Careful: you know {name} as {known}, but this comes from {real}.	주의: {name}님은 {known}(으)로 알고 있는 사람이지만, 이 메일은 {real}에서 왔습니다.
 	Careful: the signature gives {shown}, but this comes from {real}.	주의: 서명에는 {shown}(이)라고 되어 있지만, 이 메일은 {real}에서 왔습니다.
 	Careful: this says it comes from {real}, but the mail server couldn't confirm that (DMARC failed).	주의: 이 메시지는 {real}에서 왔다고 하지만 메일 서버가 이를 확인하지 못했습니다 (DMARC 실패).

@@ -2034,6 +2034,11 @@ folder	Conflicts	התנגשויות
 	{item} — deleted on the server ({account})	{item} — נמחק בשרת ({account})
 	{item} was deleted on the server while it was being changed here.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe server's version was kept, so the change made here was dropped. The attachment holds the version that was here: open it to put it back.	{item} נמחק בשרת בזמן ששונה כאן.\n\nחשבון: {account}\nב: {place}\nמתי: {when}\n\nהגרסה של השרת נשמרה, ולכן השינוי שנעשה כאן בוטל. הקובץ המצורף מכיל את הגרסה שהייתה כאן: פתחו אותו כדי להחזיר אותה.
 	{event}: deleted on the server meanwhile; the change made here was dropped (a copy is in Sync Issues › Conflicts)	{event}: נמחק בשרת בינתיים; השינוי שנעשה כאן בוטל (עותק נמצא בבעיות סנכרון › התנגשויות)
+	{item} — the server kept its version ({account})	{item} — השרת שמר את הגרסה שלו ({account})
+	The server kept its own version of {item}: it changed there while it was being changed here, or the server refused the change.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe change made here was set aside. The attachment holds the version that was here: open it to put it back.	השרת שמר את הגרסה שלו של {item}: הוא שונה שם בזמן ששונה כאן, או שהשרת דחה את השינוי.\n\nחשבון: {account}\nב: {place}\nמתי: {when}\n\nהשינוי שנעשה כאן הועבר הצידה. הקובץ המצורף מכיל את הגרסה שהייתה כאן: פתחו אותו כדי להחזיר אותה.
+	{event}: the server kept its own version; the change made here was set aside (a copy is in Sync Issues › Conflicts)	{event}: השרת שמר את הגרסה שלו; השינוי שנעשה כאן הועבר הצידה (עותק נמצא בבעיות סנכרון › התנגשויות)
+	{event}: the server kept its own version; the change made here was dropped	{event}: השרת שמר את הגרסה שלו; השינוי שנעשה כאן בוטל
+	{event}: the meeting message waiting for this change wasn't sent	{event}: הודעת הפגישה שחיכתה לשינוי הזה לא נשלחה
 	Careful: you know {name} as {known}, but this comes from {real}.	זהירות: אתם מכירים את {name} בכתובת {known}, אבל ההודעה הגיעה מ־{real}.
 	Careful: the signature gives {shown}, but this comes from {real}.	זהירות: בחתימה מופיע {shown}, אבל ההודעה הגיעה מ־{real}.
 	Careful: this says it comes from {real}, but the mail server couldn't confirm that (DMARC failed).	זהירות: ההודעה הזו טוענת שהיא מגיעה מ-{real}, אך שרת הדואר לא הצליח לאשר זאת (DMARC נכשל).

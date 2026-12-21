@@ -6,13 +6,13 @@
 
 use std::collections::HashMap;
 
-use quatrelle_model::ical::{self, CalEvent};
-use quatrelle_model::pim::{BookChange, BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent, is_local_book};
+use quatrelle_model::ical;
+use quatrelle_model::pim::{BookChange, BookInfo, CalendarInfo, DavSync, Pim, StoredCard, StoredEvent, is_local_book};
 use quatrelle_model::vcard;
 
-use super::crossing;
 use super::discovery::starts;
-use super::scheduling::{Me, Role, answered};
+use super::scheduling::Me;
+use super::storing;
 use super::{BATCH, CALDAV, CARDDAV, DAV, Dav, Item, Kind, multistatus, path_of, readable, xml_escape};
 use crate::http::{Request, Url};
 use crate::{NetError, Result};
@@ -78,7 +78,7 @@ impl Dav {
 
 /// Whether `book` is a collection in the account's home `home`: on the same site, under its path
 /// (not the home itself), with no way up in it.
-fn in_home(book: &str, home: &str) -> bool {
+pub(super) fn in_home(book: &str, home: &str) -> bool {
     let (Ok(b), Ok(h)) = (Url::parse(book), Url::parse(home)) else { return false };
     let home_path = if h.path.ends_with('/') { h.path.clone() } else { format!("{}/", h.path) };
     let up = b.path.split('/').any(|seg| matches!(seg.to_ascii_lowercase().as_str(), "." | ".." | "%2e" | "%2e%2e" | ".%2e" | "%2e."));
@@ -191,7 +191,7 @@ const NAME_KEEP: usize = 100;
 /// hash of the whole uid, so two uids alike in what's kept still get names of their own (a plain
 /// name never has a `~`). `@` is plain (an address's path may have it, RFC 3986): Quatrelle's own
 /// uids have one, and Zimbra takes an item only by its uid's name (#401).
-fn resource_name(uid: &str, ext: &str) -> String {
+pub(super) fn resource_name(uid: &str, ext: &str) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@');
     if !uid.is_empty() && uid.len() <= NAME_KEEP && uid.chars().all(plain) {
         return format!("{uid}.{ext}");
@@ -289,51 +289,7 @@ pub(super) fn sync_from(
     let schedules = out.auto_schedule.unwrap_or(pim.auto_schedule);
 
     // 2. Changes made here, per item (an event with its changed instances).
-    let mut uids: Vec<&str> = pim.events.iter().filter(|e| e.dirty && e.calendar != LOCAL).map(|e| e.event.uid.as_str()).collect();
-    uids.sort_unstable();
-    uids.dedup();
-    for uid in uids {
-        let parts: Vec<&StoredEvent> = pim.events.iter().filter(|e| e.event.uid == uid).collect();
-        let Some(master) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else { continue };
-        let url = if master.href.is_empty() {
-            format!("{}/{}", master.calendar.trim_end_matches('/'), resource_name(uid, "ics"))
-        } else {
-            master.href.clone()
-        };
-        // Who sends this meeting's invitations or answers (see `scheduling`). A guest's own copy
-        // not answered yet (an invitation from elsewhere, put in the calendar as it came) waits
-        // here for the answer: a server that schedules may answer the organizer itself for any
-        // answer changed in a copy it has, whatever `SCHEDULE-AGENT` says, though for none stored
-        // new with it. Stored new with the answer, the copy needs no change for it.
-        let role = Role::of(me, pim, &parts, schedules);
-        if role == Role::GuestCopy && master.href.is_empty() && !answered(me, &parts) {
-            continue;
-        }
-        let events: Vec<CalEvent> = parts.iter().map(|e| role.prepare(&e.event)).collect();
-        let data = ical::write_for_server(&events, now);
-        let etag = (!master.href.is_empty()).then_some(master.etag.as_str());
-        match dav.put_unless_changed(&url, "text/calendar; charset=utf-8", &data, etag) {
-            Ok(Some(new)) => {
-                // Each as the engine keeps it, saying whether the copy stored leaves its messages
-                // to Quatrelle.
-                for (p, stored) in parts.iter().zip(&events) {
-                    let event = CalEvent { client_scheduled: stored.client_scheduled, ..p.event.clone() };
-                    out.pushed_events.push(StoredEvent { href: url.clone(), etag: new.clone(), dirty: false, event, ..(*p).clone() });
-                }
-            }
-            // Changed on the server since it was read: a guest's answer written in there may
-            // have crossed one taken in here (see `crossing`). Stored once more with both, the
-            // server's copy, read again below, takes the place of the user's.
-            Ok(None) => match crossing::store_again(dav, me, pim, &parts, role, now, local) {
-                Ok(true) => out.refused_changes.extend(parts.iter().map(|p| (p.event.uid.clone(), p.event.recurrence_id))),
-                Ok(false) => out.errors.push(format!("{}: changed on the server meanwhile", master.event.summary)),
-                Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-                Err(e) => out.errors.push(format!("{}: {e}", master.event.summary)),
-            },
-            Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-            Err(e) => out.errors.push(format!("{}: {e}", master.event.summary)),
-        }
-    }
+    let reread = storing::store_events(dav, me, pim, schedules, now, local, &mut out)?;
     for c in pim.cards.iter().filter(|c| c.dirty && !is_local_book(&c.book)) {
         // Moved here to another of the account's books: made there first, as a card of its own;
         // the copy where it was is deleted once the engine knows it's made (CardDAV keeps no
@@ -382,7 +338,7 @@ pub(super) fn sync_from(
                 main: false,
                 not_own: false,
             };
-            let pushed_here = out.pushed_events.iter().any(|e| e.calendar == c.href);
+            let pushed_here = out.pushed_events.iter().any(|e| e.calendar == c.href) || reread.contains(&c.href);
             if !ctag.is_empty() && known.is_some_and(|k| k.ctag == ctag) && !pushed_here {
                 out.unchanged_calendars.push(c.href.clone());
             } else {

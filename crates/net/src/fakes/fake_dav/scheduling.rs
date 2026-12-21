@@ -343,8 +343,10 @@ fn has(answers: &[(String, String)], email: &str, partstat: &str) -> bool {
 
 /// The organizer's Quatrelle takes a guest's answer in from the mail while the server wrote
 /// another guest's in its copy (some servers write a colleague's): the same version, so the
-/// server's copy is stored again with the answer taken in, rather than kept without it. A change
-/// made here too isn't lost that way: the refusal stands, said, and the server's copy stays.
+/// server's copy is stored again with the answer taken in, rather than kept without it. Said
+/// stored as the copy the engine gave, with the version it was made from: a change made here
+/// meanwhile still goes (refused, and merged again). A change made here too that the server's
+/// copy can't take in: the server's copy wins, and the change is set aside, never sent again.
 #[test]
 fn an_answer_taken_in_while_the_server_took_another_keeps_both() {
     let server = serve();
@@ -370,9 +372,11 @@ fn an_answer_taken_in_while_the_server_took_another_keeps_both() {
     assert!(out.errors.is_empty(), "{:?}", out.errors);
     let answers = answers_of(&out, "m");
     assert!(has(&answers, "guest@elsewhere.example", "TENTATIVE") && has(&answers, "colleague@studio.example", "ACCEPTED"), "{answers:?}");
-    // The change taken in, the engine reads the server's copy in place of the user's.
-    assert_eq!(out.refused_changes, [("m".to_string(), None)]);
-    assert!(out.pushed_events.is_empty());
+    // The change taken in, the engine reads the server's copy in place of the user's: the copy
+    // it gave, at the version it was made from.
+    assert!(out.refused_changes.is_empty() && out.set_aside.is_empty());
+    let given = &out.pushed_events;
+    assert!(given.len() == 1 && given[0].etag == pim.events[0].etag && given[0].event == pim.events[0].event, "{given:?}");
 
     // Changed here too (its title, the same version): the server's kept, and that said.
     let mut renamed = pim.clone();
@@ -382,8 +386,9 @@ fn an_answer_taken_in_while_the_server_took_another_keeps_both() {
     renamed.events[0].event.summary = "Planning (renamed)".into();
     server.data.lock().unwrap().log.clear();
     let out = sync_at(&server, &renamed);
-    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
-    assert!(out.refused_changes.is_empty());
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    assert_eq!(out.set_aside, [("m".to_string(), None)]);
+    assert_eq!(out.refused_changes, out.set_aside);
     let d = server.data.lock().unwrap();
     assert!(!d.items[&href].1.contains("renamed"));
     // Sent once, read again, never stored over.
@@ -391,7 +396,7 @@ fn an_answer_taken_in_while_the_server_took_another_keeps_both() {
 }
 
 /// A server that changes its copy again and again (or refuses each version): the copy merged
-/// is stored once, refused, and the refusal stands; nothing more is tried in that sync.
+/// is stored once, refused, and the server's copy wins; nothing more is tried, then or later.
 #[test]
 fn a_crossing_is_tried_again_once() {
     let server = serve();
@@ -414,8 +419,8 @@ fn a_crossing_is_tried_again_once() {
     });
     server.data.lock().unwrap().refuse_puts = true;
     let out = sync_at(&server, &pim);
-    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
-    assert!(out.refused_changes.is_empty());
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    assert_eq!(out.set_aside, [("m".to_string(), None)]);
     let d = server.data.lock().unwrap();
     // The change, then the copy merged: no more.
     assert_eq!(d.log.iter().filter(|l| l.starts_with("PUT")).count(), 2, "{:?}", d.log);
@@ -486,7 +491,7 @@ fn a_guests_answer_crossing_another_guests_is_stored() {
     let mut unasked = pim.clone();
     unasked.notices.clear();
     let out = sync_at(&server, &unasked);
-    assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
+    assert_eq!(out.set_aside, [("theirs".to_string(), None)], "{:?}", out.errors);
     assert!(stored(&server.data.lock().unwrap(), "theirs").1.contains("PARTSTAT=ACCEPTED:mailto:me@studio.example"));
 
     let out = sync_at(&server, &pim);
@@ -503,7 +508,7 @@ fn a_guests_answer_crossing_another_guests_is_stored() {
 }
 
 /// The server's copy read again is hostile: another meeting in its place, or another version,
-/// is no crossing; the refusal stands and nothing is stored over it.
+/// is no crossing; the server's copy wins and nothing is stored over it.
 #[test]
 fn a_crossing_merges_the_same_meeting_only() {
     for (what, change) in [("another uid", 0), ("a newer version", 1)] {
@@ -531,8 +536,7 @@ fn a_crossing_merges_the_same_meeting_only() {
             ..Default::default()
         });
         let out = sync_at(&server, &pim);
-        assert_eq!(out.errors.len(), 1, "{what}: {:?}", out.errors);
-        assert!(out.refused_changes.is_empty(), "{what}");
+        assert_eq!(out.set_aside, [("m".to_string(), None)], "{what}: {:?}", out.errors);
         assert!(!server.data.lock().unwrap().items[&href].1.contains("TENTATIVE"), "{what}");
     }
 }

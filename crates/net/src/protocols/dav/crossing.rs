@@ -5,7 +5,8 @@
 //! answer crossed it there: some servers write each guest's answer in the organizer's copy, and
 //! in every other guest's, without a new version of the meeting. The server's copy is read again
 //! and stored once more, with the answers of both, when that loses nothing changed here; else the
-//! refusal stands, said as before.
+//! server's copy wins, and the change made here is set aside (`storing`). A meeting never stored
+//! here refused as new is the store before it, its answer lost, when the server's copy is it.
 //!
 //! The server's copy is hostile: only the same meeting is merged (its UID, the same version), and
 //! the work is bounded (events and guests per copy).
@@ -17,39 +18,98 @@ use quatrelle_model::pim::{Pim, StoredEvent};
 use quatrelle_model::zone::Zone;
 
 use super::scheduling::{Me, Role, unanswered};
-use super::{Dav, Kind};
+use super::{Dav, Kind, Stored};
 use crate::{NetError, Result};
 
 /// The most events (a series and its changed occurrences) a copy merged may hold, on either side.
-const MOST_EVENTS: usize = 500;
+pub(super) const MOST_EVENTS: usize = 500;
 
-/// After a 412 on a meeting (`parts`, its master first or not) stored before: its copy on the
-/// server read again and, when the answers crossing there and here can go together, stored with
-/// them, once, over that very version. Whether it was stored.
-pub(super) fn store_again(dav: &Dav, me: Me<'_>, pim: &Pim, parts: &[&StoredEvent], role: Role, now: i64, local: Zone) -> Result<bool> {
-    let Some(master) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else { return Ok(false) };
-    if master.href.is_empty() {
-        return Ok(false);
-    }
-    let Some((tag, theirs)) = server_item(dav, &master.calendar, &master.href, local)? else { return Ok(false) };
-    // No version to store over: never stored blind.
-    if tag.is_empty() {
-        return Ok(false);
-    }
-    let Some(merged) = merged(me, pim, parts, &theirs) else { return Ok(false) };
-    let merged: Vec<CalEvent> = merged.iter().map(|e| role.prepare(e)).collect();
-    // Once: refused again (changed again meanwhile), the refusal stands.
-    Ok(dav.put_unless_changed(&master.href, "text/calendar; charset=utf-8", &ical::write_for_server(&merged, now), Some(tag.as_str()))?.is_some())
+/// What became of an item refused for having changed on the server since it was read (412).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Again {
+    /// Stored once more, with the answers of both sides.
+    Merged,
+    /// Never stored here, and there already as it was sent (the answer to an earlier store
+    /// lost), or stored over that copy of it: its version.
+    There(String),
+    /// Gone from the server meanwhile: the server wins, the change made here goes.
+    Gone,
+    /// The server's copy wins: what changed there can't go with what changed here, or the
+    /// server refused the item once more. Never left to come back at every sync.
+    ServerWins,
+    /// Not settled this time (the server's copy couldn't be read): tried again next time, said.
+    Later(String),
 }
 
-/// The server's copy of an item: its etag and events. Not read (gone, refused, unreadable):
-/// none, and the refusal stands; the account's own problems stop the sync as anywhere.
-fn server_item(dav: &Dav, calendar: &str, href: &str, local: Zone) -> Result<Option<(String, Vec<CalEvent>)>> {
-    match dav.multiget(Kind::Calendars, calendar, &[href.to_string()]) {
-        Ok(got) => Ok(got.into_iter().find(|(h, _, _)| h == href).map(|(_, etag, data)| (etag, ical::parse_in(&data, local).events))),
-        Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => Err(e),
-        Err(_) => Ok(None),
+/// After a 412 on a meeting (`parts`, its master first or not) stored at `url`: its copy on the
+/// server read again. Stored before: when the answers crossing there and here can go together,
+/// stored with them, once, over that very version; else the server's wins. Never stored here:
+/// the server's copy is the one stored before, its answer lost, when it's the same meeting.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn store_again(dav: &Dav, me: Me<'_>, pim: &Pim, parts: &[&StoredEvent], url: &str, role: Role, now: i64, local: Zone) -> Result<Again> {
+    let Some(master) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else {
+        return Ok(Again::Later("changed on the server meanwhile".into()));
+    };
+    if master.href.is_empty() {
+        return found_there(dav, parts, &master.calendar, url, role, now, local);
     }
+    let theirs = match server_item(dav, &master.calendar, &master.href, local) {
+        Ok(Some(x)) => x,
+        Ok(None) => return Ok(Again::Gone),
+        Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
+        Err(e) => return Ok(Again::Later(format!("changed on the server meanwhile, and it couldn't be read again: {e}"))),
+    };
+    let (tag, theirs) = theirs;
+    // No version to store over: never stored blind.
+    if tag.is_empty() {
+        return Ok(Again::ServerWins);
+    }
+    let Some(merged) = merged(me, pim, parts, &theirs) else { return Ok(Again::ServerWins) };
+    let merged: Vec<CalEvent> = merged.iter().map(|e| role.prepare(e)).collect();
+    // Once: refused again (changed again meanwhile), the server's copy wins.
+    match dav.store(&master.href, "text/calendar; charset=utf-8", &ical::write_for_server(&merged, now), Some(tag.as_str()))? {
+        Stored::Yes(_) => Ok(Again::Merged),
+        Stored::Changed | Stored::Refused(_) => Ok(Again::ServerWins),
+    }
+}
+
+/// A meeting never stored here refused as new (412: something is at its address): the store
+/// before it went, its answer lost. The same meeting there, as it was sent (the answers its
+/// server has aside): stored. Changed since (here, or there to no newer version): stored over
+/// it, with those answers. A newer version there wins; another item there is left alone.
+fn found_there(dav: &Dav, parts: &[&StoredEvent], calendar: &str, url: &str, role: Role, now: i64, local: Zone) -> Result<Again> {
+    let (tag, theirs) = match server_item(dav, calendar, url, local) {
+        Ok(Some(x)) => x,
+        Ok(None) => return Ok(Again::Later("its address is taken on the server".into())),
+        Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
+        Err(e) => return Ok(Again::Later(format!("its address is taken on the server, and it couldn't be read: {e}"))),
+    };
+    let Some(master) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else {
+        return Ok(Again::Later("its address is taken on the server".into()));
+    };
+    let uid = ical::stored_uid(&master.event.uid);
+    if tag.is_empty() || theirs.is_empty() || theirs.len() > MOST_EVENTS || theirs.iter().any(|t| ical::stored_uid(&t.uid) != uid) {
+        return Ok(Again::Later("its address is taken on the server by another item".into()));
+    }
+    let ours = parts.iter().map(|p| p.event.sequence).max().unwrap_or_default();
+    if theirs.iter().any(|t| t.sequence > ours) {
+        return Ok(Again::ServerWins);
+    }
+    let mine: Vec<CalEvent> = parts.iter().map(|p| with_newer_answers(&p.event, &theirs)).collect();
+    if mine.iter().all(|m| theirs.iter().any(|t| has_all_of(t, m))) && theirs.len() == parts.len() {
+        return Ok(Again::There(tag));
+    }
+    let mine: Vec<CalEvent> = mine.iter().map(|e| role.prepare(e)).collect();
+    match dav.store(url, "text/calendar; charset=utf-8", &ical::write_for_server(&mine, now), Some(tag.as_str()))? {
+        Stored::Yes(new) => Ok(Again::There(new)),
+        Stored::Changed | Stored::Refused(_) => Ok(Again::ServerWins),
+    }
+}
+
+/// The server's copy of an item: its etag and events; none when the server has nothing there.
+fn server_item(dav: &Dav, calendar: &str, href: &str, local: Zone) -> Result<Option<(String, Vec<CalEvent>)>> {
+    let got = dav.multiget(Kind::Calendars, calendar, &[href.to_string()])?;
+    Ok(got.into_iter().find(|(h, _, _)| h == href).map(|(_, etag, data)| (etag, ical::parse_in(&data, local).events)))
 }
 
 /// What to store over the server's copy `theirs`, the same version as the user's `parts`:
@@ -62,7 +122,7 @@ fn server_item(dav: &Dav, calendar: &str, href: &str, local: Zone) -> Result<Opt
 ///   (the server asking again after a move) leaves the server's copy alone.
 ///
 /// None when that would lose something changed here (a title, a time…), or for another version.
-fn merged(me: Me<'_>, pim: &Pim, parts: &[&StoredEvent], theirs: &[CalEvent]) -> Option<Vec<CalEvent>> {
+pub(super) fn merged(me: Me<'_>, pim: &Pim, parts: &[&StoredEvent], theirs: &[CalEvent]) -> Option<Vec<CalEvent>> {
     let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
     if theirs.is_empty() || theirs.len() > MOST_EVENTS || parts.len() > MOST_EVENTS {
         return None;
@@ -114,7 +174,7 @@ fn answers(e: &CalEvent) -> HashMap<String, String> {
     e.attendees.iter().map(|a| (address(&a.email), a.partstat.trim().to_ascii_uppercase())).collect()
 }
 
-fn address(email: &str) -> String {
+pub(super) fn address(email: &str) -> String {
     let a = email.trim();
     let a = a.get(..7).filter(|p| p.eq_ignore_ascii_case("mailto:")).map_or(a, |_| a.get(7..).unwrap_or(""));
     a.trim().to_ascii_lowercase()

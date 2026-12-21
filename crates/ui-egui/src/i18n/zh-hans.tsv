@@ -2034,6 +2034,11 @@ folder	Conflicts	冲突
 	{item} — deleted on the server ({account})	{item} — 已在服务器上删除 ({account})
 	{item} was deleted on the server while it was being changed here.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe server's version was kept, so the change made here was dropped. The attachment holds the version that was here: open it to put it back.	{item} 在此处更改期间已在服务器上删除。\n\n帐户: {account}\n位置: {place}\n时间: {when}\n\n已保留服务器上的版本，因此在此所做的更改已放弃。附件中是此处原有的版本: 打开它即可恢复。
 	{event}: deleted on the server meanwhile; the change made here was dropped (a copy is in Sync Issues › Conflicts)	{event}: 期间已在服务器上删除；在此所做的更改已放弃 (副本在 同步问题 › 冲突 中)
+	{item} — the server kept its version ({account})	{item} — 服务器保留了其版本 ({account})
+	The server kept its own version of {item}: it changed there while it was being changed here, or the server refused the change.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe change made here was set aside. The attachment holds the version that was here: open it to put it back.	服务器保留了 {item} 的自身版本: 在此处更改期间它已在服务器上更改，或者服务器拒绝了此更改。\n\n帐户: {account}\n位置: {place}\n时间: {when}\n\n在此所做的更改已搁置。附件中是此处原有的版本: 打开它即可恢复。
+	{event}: the server kept its own version; the change made here was set aside (a copy is in Sync Issues › Conflicts)	{event}: 服务器保留了其自身版本；在此所做的更改已搁置 (副本在 同步问题 › 冲突 中)
+	{event}: the server kept its own version; the change made here was dropped	{event}: 服务器保留了其自身版本；在此所做的更改已放弃
+	{event}: the meeting message waiting for this change wasn't sent	{event}: 等待此更改的会议消息未发送
 	Careful: you know {name} as {known}, but this comes from {real}.	当心：你认识的 {name} 地址是 {known}，但这封邮件来自 {real}。
 	Careful: the signature gives {shown}, but this comes from {real}.	当心：签名显示的是 {shown}，但这封邮件来自 {real}。
 	Careful: this says it comes from {real}, but the mail server couldn't confirm that (DMARC failed).	注意：这封邮件自称来自 {real}，但邮件服务器无法确认（DMARC 未通过）。

@@ -68,6 +68,18 @@ impl Session {
         // Dropped, the server no longer having them: a copy of each is kept (below).
         let mut gone = conflicts::drop_gone_events(p, &sync.gone_events, now);
         gone.extend(conflicts::drop_gone_tasks(p, &sync.gone_tasks, now));
+        // Changes the server's copy won over: set aside (a copy kept, below), and the meeting
+        // messages that waited for them not sent with the server's copy.
+        let (set_aside, unsent) = conflicts::set_aside_events(p, &sync.set_aside, now);
+        gone.extend(set_aside);
+        // Guests' copies answered over the server's own: the server takes the answer to the
+        // organizer, so it isn't mailed from here as well.
+        if !sync.servers_copies.is_empty() {
+            p.guest_copies.retain(|u| !sync.servers_copies.contains(u));
+            for n in p.notices.iter_mut().filter(|n| n.method == "REPLY" && sync.servers_copies.contains(&n.uid)) {
+                n.by_mail = false;
+            }
+        }
         // A change the server refused for good (a field it won't let be set, issue #312): not sent
         // again, and the server's copy, read in this sync, comes back in its place. A changed
         // occurrence made here that the server never stored has no copy to come back: it goes,
@@ -320,6 +332,9 @@ impl Session {
         }
         for d in gone {
             self.keep_conflict(account, d);
+        }
+        for name in unsent {
+            self.notice_with("{event}: the meeting message waiting for this change wasn't sent", &[("event", name.as_str())], true);
         }
         // Invitations the server answered (and what was changed around their answer, to send), and
         // copies of invitations to answer instead.

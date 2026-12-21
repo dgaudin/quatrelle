@@ -110,3 +110,56 @@ fn a_task_dropped_is_kept_in_sync_issues_conflicts() {
     assert_eq!(conflicts(&s).len(), 1, "nothing added");
     done(s);
 }
+
+/// A change the server's copy won over (changed there in a way that can't go with it, or
+/// refused): the server's copy takes its place, as in Outlook's cached mode, and the version
+/// that was here is kept in Sync Issues › Conflicts, said. The meeting message that waited for
+/// that change isn't sent with the server's copy: it goes, said unsent; a cancellation waiting
+/// for an item to be deleted waits on.
+#[test]
+fn a_change_the_server_kept_its_version_over_is_set_aside() {
+    let (mut s, id) = exchange("conflicts-set-aside");
+    let start = 1_792_400_400;
+    let mine = CalEvent { uid: "m-1".into(), summary: "Planning".into(), location: "Room 2".into(), start, end: start + 1800, ..Default::default() };
+    let theirs = CalEvent { location: "Room 4".into(), sequence: 1, start: start - 3600, end: start - 1800, ..mine.clone() };
+    {
+        let p = s.pim_mut(&id);
+        p.calendars = vec![CalendarInfo { id: MINE.into(), name: "Calendar".into(), ..Default::default() }];
+        p.events =
+            vec![StoredEvent { calendar: MINE.into(), href: "M1".into(), etag: "a".into(), event: mine.clone(), dirty: true, ..Default::default() }];
+        let waiting = |method: &str, href: &str| quatrelle_model::pim::Notice {
+            uid: "m-1".into(),
+            method: method.into(),
+            event: mine.clone(),
+            href: href.into(),
+            ..Default::default()
+        };
+        p.notices = vec![waiting("UPDATE", ""), waiting("CANCEL", "OLD")];
+    }
+    let sync = DavSync {
+        calendars: Some(vec![CalendarInfo { id: MINE.into(), name: "Calendar".into(), ..Default::default() }]),
+        synced_calendars: vec![MINE.into()],
+        events: vec![StoredEvent { calendar: MINE.into(), href: "M1".into(), etag: "b".into(), event: theirs.clone(), ..Default::default() }],
+        refused_changes: vec![("m-1".into(), None)],
+        set_aside: vec![("m-1".into(), None)],
+        ..Default::default()
+    };
+    s.apply_dav(&id, &sync);
+    let here: Vec<&StoredEvent> = s.pim[&id].events.iter().collect();
+    assert!(here.len() == 1 && here[0].event == theirs && here[0].etag == "b" && !here[0].dirty, "{here:?}");
+    let kept = conflicts(&s);
+    assert_eq!(kept.len(), 1);
+    assert!(kept[0].0.starts_with("Planning — the server kept its version ("), "{}", kept[0].0);
+    let (_, ics) = attached(&kept[0].1);
+    let back = quatrelle_model::ical::parse(&ics, 0).events;
+    assert_eq!((back[0].location.as_str(), back[0].start), ("Room 2", start), "the version that was here");
+    let said: Vec<&str> = s.notices.iter().map(|n| n.text.as_str()).collect();
+    assert!(said.iter().any(|t| t.starts_with("Planning: the server kept its own version") && t.contains("Sync Issues › Conflicts")), "{said:?}");
+    assert!(said.contains(&"Planning: the meeting message waiting for this change wasn't sent"), "{said:?}");
+    let waiting: Vec<&str> = s.pim[&id].notices.iter().map(|n| n.method.as_str()).collect();
+    assert_eq!(waiting, ["CANCEL"]);
+    // The next sync, nothing more.
+    s.apply_dav(&id, &DavSync { synced_calendars: vec![MINE.into()], events: sync.events.clone(), ..Default::default() });
+    assert_eq!(conflicts(&s).len(), 1);
+    done(s);
+}
