@@ -481,10 +481,10 @@ impl Session {
                     if start >= to || end.max(start.saturating_add(1)) <= from {
                         continue;
                     }
-                    // Called off: no answer is awaited any more.
+                    // Called off: no answer is awaited any more. Answered (the answer shown):
+                    // none either, whatever the guest list says ([`ical::awaits_answer`]).
                     let cancelled = e.status.eq_ignore_ascii_case("CANCELLED");
-                    let needs_reply =
-                        !cancelled && e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION");
+                    let needs_reply = !cancelled && ical::awaits_answer(e, &mine);
                     let organizer_is_me = e.organizer.as_ref().is_some_and(|o| mine.contains(&o.email.to_ascii_lowercase()));
                     // Only in the user's own calendars: in a colleague's, even one the user may
                     // change, the meeting isn't the user's to answer.

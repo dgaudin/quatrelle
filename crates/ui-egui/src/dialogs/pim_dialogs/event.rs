@@ -259,7 +259,7 @@ impl EventForm {
                 .map(|a| Guest { name: shown(a), email: a.email.clone(), answer: a.partstat.clone() })
                 .collect(),
             cancelled,
-            needs_reply: !cancelled && e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
+            needs_reply: !cancelled && quatrelle_engine::model::ical::awaits_answer(e, &mine),
             guests: guest_list(&e.attendees, false),
             optional: guest_list(&e.attendees, true),
             inviting: e.attendees.iter().any(|a| !a.is_resource()),

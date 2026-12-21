@@ -102,6 +102,19 @@ pub fn show_as_answered(e: &mut CalEvent, partstat: &str) {
     }
 }
 
+/// Whether the user's answer to a meeting is still awaited (`mine`: the user's addresses, in
+/// lower case). The user's own answer as the server keeps it (`my_answer`, Exchange's
+/// `MyResponseType`) comes first, as the answer shown does: Exchange can leave the user's line
+/// among the guests waiting after the meeting was accepted from another program, and such a
+/// meeting asked for an answer already given. Without one, the user's line among the guests
+/// says. A meeting called off awaits nothing: the caller knows (an occurrence can be).
+pub fn awaits_answer(e: &CalEvent, mine: &[String]) -> bool {
+    if !e.my_answer.trim().is_empty() {
+        return e.my_answer.trim().eq_ignore_ascii_case("NEEDS-ACTION");
+    }
+    e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION")
+}
+
 /// Which kind of private something is. The lock shows one way, but each has its own word, kept
 /// through a change so that editing a title doesn't change what it is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -42,8 +42,8 @@ pub use availability::{AVAILABILITY_MAX, AVAILABLE_MAX, availability_uid, read_a
 pub use conference::{CONFERENCE_LABEL_MAX, Conference};
 pub use find::*;
 pub use meeting::{
-    OPTIONAL, PrivateKind, ShowAs, ask_guests_again, cutype_kept, intended_show_as, is_resource_type, is_series, moved_for_guests, show_as_answered,
-    significant_change, valid_webex_id,
+    OPTIONAL, PrivateKind, ShowAs, ask_guests_again, awaits_answer, cutype_kept, intended_show_as, is_resource_type, is_series, moved_for_guests,
+    show_as_answered, significant_change, valid_webex_id,
 };
 use notes::*;
 pub use notes::*;
