@@ -97,7 +97,7 @@ fn prepare(store: &Store, account: &str, folder: &str) -> Kept {
             return Kept::No;
         }
     };
-    kept::take_back(store, account, folder, kept, listed, &mut |key| store.read_body(key).map(|raw| Arc::from(mime::search_text(&raw))))
+    kept::take_back(store, account, folder, kept, listed, &mut |key| store.read_body(key).map(|raw| BodyWords::of(&raw)))
 }
 
 impl Session {

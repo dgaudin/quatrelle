@@ -209,7 +209,7 @@ proptest! {
         let query = Query::parse(&q);
         let m = quatrelle_model::Summary { subject, ..Default::default() };
         for body in [None, Some(q.as_str())] {
-            let _ = query.matches(&Doc { summary: &m, body, indexed: body.is_none(), awaiting: false });
+            let _ = query.matches(&Doc { summary: &m, body, names: None, indexed: body.is_none(), awaiting: false });
         }
         let _ = (query.index_words(), query.needs_body());
         let mut ix = Index::new();
@@ -233,7 +233,7 @@ proptest! {
         query.resolve(&clock);
         let m_ = quatrelle_model::Summary { date: t, received: now, ..Default::default() };
         let _ = query.dates_hold(&m_);
-        let _ = query.matches(&Doc { summary: &m_, body: None, indexed: false, awaiting: false });
+        let _ = query.matches(&Doc { summary: &m_, body: None, names: None, indexed: false, awaiting: false });
         let mut day = Query::parse(&format!("received:{y:04}-{m:02}-{d:02}"));
         prop_assert!(day.problems.is_empty());
         day.resolve(&clock);
@@ -252,7 +252,7 @@ proptest! {
         let query = Query::parse(&typed);
         prop_assert!(ix.candidates(&query).contains(&7), "{} in {}", typed, w);
         let m = quatrelle_model::Summary { subject: format!("Before {w} after"), ..Default::default() };
-        let found = query.matches(&Doc { summary: &m, body: None, indexed: false, awaiting: false });
+        let found = query.matches(&Doc { summary: &m, body: None, names: None, indexed: false, awaiting: false });
         prop_assert!(found, "{} in {}", typed, w);
     }
 

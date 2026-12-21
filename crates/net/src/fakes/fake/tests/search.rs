@@ -443,3 +443,23 @@ fn show_more_and_search(caps: &'static str) {
     until(&pool, "offline answer", |e| matches!(e, Event::ServerSearched { error: Some(_), .. }));
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// The names of the files attached (`attachment:`): Exchange's searches have the word; IMAP and
+/// JMAP have none, and are asked the rest without it, never as words of the text.
+#[test]
+fn a_files_name_is_asked_where_the_server_has_the_word() {
+    use crate::sync::{SearchArg, imap_criteria, word_query};
+    let words = |q: &str| word_query(q).map(|w| w.text);
+    assert_eq!(words("attachment:budget").as_deref(), Some("attachment:budget"));
+    assert_eq!(words("attachments:\"final plan\" -attachment:draft ana").as_deref(), Some("attachment:\"final plan\" NOT attachment:draft ana"));
+    let ana = Some(vec![SearchArg::Atom("FROM".into()), SearchArg::Str("ana".into())]);
+    for q in ["attachment:budget", "-attachment:budget", "attachment:budget,plan", "attachment:\"final plan\""] {
+        assert_eq!(imap_criteria(q), None, "{q}");
+        assert_eq!(quatrelle_jmap::search_filter(q), None, "{q}");
+        let with = format!("from:ana {q}");
+        assert_eq!(imap_criteria(&with), ana, "{with}");
+        assert_eq!(quatrelle_jmap::search_filter(&with), quatrelle_jmap::search_filter("from:ana"), "{with}");
+    }
+    assert_eq!(imap_criteria("attachment:budget OR from:ana"), None, "one side can't be asked: neither is");
+    assert_eq!(quatrelle_jmap::search_filter("attachment:budget OR from:ana"), None);
+}

@@ -21,6 +21,8 @@ pub(super) enum Field {
     To,
     Subject,
     Body,
+    /// The name of a file attached.
+    Attachment,
 }
 
 /// One word (or quoted words) of a search, as the search box's query gives it to Exchange.
@@ -67,10 +69,16 @@ impl Terms {
                 continue;
             }
             let lower = t.to_lowercase();
-            let (field, rest) = [("from:", Field::From), ("to:", Field::To), ("subject:", Field::Subject), ("body:", Field::Body)]
-                .iter()
-                .find(|(p, _)| lower.starts_with(p))
-                .map_or((Field::Any, lower.as_str()), |(p, f)| (*f, lower.get(p.len()..).unwrap_or_default()));
+            let (field, rest) = [
+                ("from:", Field::From),
+                ("to:", Field::To),
+                ("subject:", Field::Subject),
+                ("body:", Field::Body),
+                ("attachment:", Field::Attachment),
+            ]
+            .iter()
+            .find(|(p, _)| lower.starts_with(p))
+            .map_or((Field::Any, lower.as_str()), |(p, f)| (*f, lower.get(p.len()..).unwrap_or_default()));
             let text: String = rest.trim_matches('"').trim().chars().take(MAX_WORD).collect();
             if !text.is_empty() && out.len() < MAX_TERMS {
                 out.push(Term { not, field, text });
@@ -81,15 +89,15 @@ impl Terms {
     }
 
     /// The condition that finds the words in the fields a server searches (`None` when there is
-    /// none to ask, or a word is only for the body): each word in its field (anywhere: the
+    /// none to ask, or a word is only for the body or a file's name): each word in its field (anywhere: the
     /// subject, the sender, the people it went to; `narrow`: the subject and the sender only, for
     /// a server that won't take the others), every word needed.
     pub fn condition(&self, narrow: bool) -> Option<String> {
         let mut parts = Vec::new();
         for t in &self.0 {
             let fields: &[&str] = match (t.field, narrow) {
-                (Field::Body, _) if t.not => continue,
-                (Field::Body, _) => return None,
+                (Field::Body | Field::Attachment, _) if t.not => continue,
+                (Field::Body | Field::Attachment, _) => return None,
                 (Field::Subject, _) => &["item:Subject"],
                 (Field::From, _) => &["message:From"],
                 (Field::To, false) => &["item:DisplayTo", "item:DisplayCc"],
@@ -119,7 +127,7 @@ impl Terms {
     }
 
     /// Whether a message's subject, sender and recipients (as [`heard`] reads them) hold the
-    /// words: those for the body aren't checked here (never asked).
+    /// words: those for the body or a file's name aren't checked here (never asked).
     pub fn admits(&self, (subject, from, to): &(String, String, String)) -> bool {
         self.0.iter().all(|t| {
             let has = match t.field {
@@ -127,7 +135,7 @@ impl Terms {
                 Field::From => from.contains(&t.text),
                 Field::To => to.contains(&t.text),
                 Field::Any => subject.contains(&t.text) || from.contains(&t.text) || to.contains(&t.text),
-                Field::Body => return true,
+                Field::Body | Field::Attachment => return true,
             };
             has != t.not
         })

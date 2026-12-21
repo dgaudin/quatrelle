@@ -193,7 +193,7 @@ impl Session {
     /// nothing vouches for them, as the index does for what it found). One only its body, not
     /// here, would answer is left out, rather than every find shown.
     pub(crate) fn server_find_holds(full: &Query, recheck: &Query, m: &Summary, awaiting: bool) -> bool {
-        full.dates_hold(m) && recheck.matches(&quatrelle_model::search::Doc { summary: m, body: None, indexed: false, awaiting })
+        full.dates_hold(m) && recheck.matches(&quatrelle_model::search::Doc { summary: m, body: None, names: None, indexed: false, awaiting })
     }
 
     /// A slice more of the search's index (whatever is left, for a search asked for at once), and
@@ -441,7 +441,13 @@ impl Session {
     /// only when the index can't settle it.
     fn answers(&mut self, looking: &Looking<'_>, m: &Summary, has_body: bool) -> bool {
         let body = if has_body && looking.query.needs_body() { self.words_of(&m.key) } else { None };
-        looking.query.matches(&Doc { summary: m, body: body.as_deref(), indexed: true, awaiting: looking.awaiting.contains(&m.key) })
+        looking.query.matches(&Doc {
+            summary: m,
+            body: body.as_deref(),
+            names: body.as_ref().map(BodyWords::names),
+            indexed: true,
+            awaiting: looking.awaiting.contains(&m.key),
+        })
     }
 
     /// A message as its folder's list has it now, and where: looked at where it was first, else

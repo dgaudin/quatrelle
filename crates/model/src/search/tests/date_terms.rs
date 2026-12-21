@@ -55,7 +55,7 @@ fn received_is_a_period_in_the_local_zone() {
     let check = |s: &str, m: &Summary| {
         let mut query = Query::parse(s);
         query.resolve(&c);
-        query.matches(&Doc { summary: m, body: None, indexed: false, awaiting: false })
+        query.matches(&Doc { summary: m, body: None, names: None, indexed: false, awaiting: false })
     };
     m.date = local(2024, 1, 1, &c);
     assert!(check("received:2024", &m) && !check("received:2023", &m) && !check("-received:2024", &m));
@@ -174,7 +174,7 @@ fn junk_dates_are_problems() {
         for typed in ["received:today", "received:lastweek", "received:9999", "before:1970", "received:..9999-12-31", "after:yesterday"] {
             let mut query = Query::parse(typed);
             query.resolve(&Clock::new(now, i32::MAX));
-            let _ = query.matches(&Doc { summary: &sample(), body: None, indexed: false, awaiting: false });
+            let _ = query.matches(&Doc { summary: &sample(), body: None, names: None, indexed: false, awaiting: false });
         }
     }
 }
@@ -190,7 +190,7 @@ fn received_goes_by_when_it_came() {
     let check = |s: &str| {
         let mut query = Query::parse(s);
         query.resolve(&c);
-        (query.matches(&Doc { summary: &m, body: None, indexed: false, awaiting: false }), query.dates_hold(&m))
+        (query.matches(&Doc { summary: &m, body: None, names: None, indexed: false, awaiting: false }), query.dates_hold(&m))
     };
     for (typed, holds) in [
         ("received:2024", true),

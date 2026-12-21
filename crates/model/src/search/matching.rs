@@ -41,18 +41,35 @@ impl Query {
         self.clauses.iter().all(|c| holds(&c.term, c.negated, m))
     }
 
+    /// Whether a file of this name is one the query's `attachment:` looks for: a list of files
+    /// narrowed as the mail they're in is. Holds for every name when the query asks for none.
+    pub fn file_name_holds(&self, name: &str) -> bool {
+        fn holds(t: &Term, negated: bool, name: &str) -> bool {
+            match t {
+                Term::Words(Field::Attachment, ws) => has_words(name, ws) != negated,
+                Term::Phrase(Field::Attachment, p) => has_phrase(name, p) != negated,
+                Term::AnyOf(ts) if negated => ts.iter().all(|t| holds(t, negated, name)),
+                Term::AnyOf(ts) => ts.iter().any(|t| holds(t, negated, name)),
+                Term::All(cs) if negated => cs.iter().any(|c| holds(&c.term, !c.negated, name)),
+                Term::All(cs) => cs.iter().all(|c| holds(&c.term, c.negated, name)),
+                _ => true,
+            }
+        }
+        self.clauses.iter().all(|c| holds(&c.term, c.negated, name))
+    }
+
     pub fn matches(&self, doc: &Doc<'_>) -> bool {
         self.clauses.iter().all(|c| clause_matches(&c.term, doc, doc.indexed && !c.negated) != c.negated)
     }
 
     /// Whether checking a message found through the index needs its body: a phrase, words in the
-    /// body alone, words that must be missing, words on one side of an `OR` (the index doesn't
+    /// body alone, a file's name, words that must be missing, words on one side of an `OR` (the index doesn't
     /// say which side it found), or addresses (matched inside words). Plain words looked for
     /// anywhere, outside an `OR`, are settled by the index.
     pub fn needs_body(&self) -> bool {
         fn needs(t: &Term, negated: bool, either: bool) -> bool {
             match t {
-                Term::Phrase(Field::Any | Field::Body, _) | Term::Words(Field::Body, _) => true,
+                Term::Phrase(Field::Any | Field::Body | Field::Attachment, _) | Term::Words(Field::Body | Field::Attachment, _) => true,
                 Term::Words(Field::Any, ws) => negated || either || ws.iter().any(|w| w.contains(['@', '.'])),
                 Term::AnyOf(ts) => ts.iter().any(|t| needs(t, negated, true)),
                 Term::All(cs) => cs.iter().any(|c| needs(&c.term, negated != c.negated, either)),
@@ -73,6 +90,32 @@ pub(super) fn text_words(t: &Term) -> Vec<String> {
     }
 }
 
+/// The texts a term's words are looked for in, each on its own: a field's one text, or the name
+/// of each file (two files' names put together aren't one).
+fn field_texts(field: &Field, doc: &Doc<'_>) -> Vec<String> {
+    match field {
+        Field::Attachment => doc.names.unwrap_or_default().lines().map(str::to_string).collect(),
+        f => vec![field_text(f, doc)],
+    }
+}
+
+/// Whether a text has a phrase, folded a letter at a time on both sides, white space as one space.
+fn has_phrase(text: &str, p: &str) -> bool {
+    fold_spaced(text).contains(fold_spaced(p).as_str())
+}
+
+/// Whether a text has every one of these words, as the beginning of one of its own.
+fn has_words(text: &str, ws: &[String]) -> bool {
+    // A word, as one of the parts of one too (`word` in "site.word"), as the index has it.
+    let have: Vec<Cow<'_, str>> = words_and_parts(text).collect();
+    // An address is also found inside a word (`ana@studio.example` in `<ana@…>`).
+    let inside = ws.iter().any(|w| w.contains(['@', '.'])).then(|| fold_word(text));
+    ws.iter().all(|w| {
+        let w = fold_word(w);
+        have.iter().any(|h| h.starts_with(w.as_ref())) || (w.contains(['@', '.']) && inside.as_ref().is_some_and(|t| t.contains(w.as_ref())))
+    })
+}
+
 fn field_text(field: &Field, doc: &Doc<'_>) -> String {
     let m = doc.summary;
     match field {
@@ -83,6 +126,7 @@ fn field_text(field: &Field, doc: &Doc<'_>) -> String {
             s
         }
         Field::Subject => m.subject.clone(),
+        Field::Attachment => doc.names.unwrap_or_default().to_string(),
         Field::Body => doc.body.unwrap_or(&m.preview).to_string(),
         Field::Any => {
             let mut s = String::with_capacity(256);
@@ -118,21 +162,10 @@ fn clause_matches(term: &Term, doc: &Doc<'_>, vouched: bool) -> bool {
         Term::Size(false, b) => u64::from(m.size) < *b,
         Term::AnyOf(ts) => ts.iter().any(|t| clause_matches(t, doc, false)),
         Term::All(cs) => cs.iter().all(|c| clause_matches(&c.term, doc, vouched && !c.negated) != c.negated),
-        // Folded a letter at a time on both sides, white space as one space: the phrase's signs
-        // stay as typed, and a line break in the text is a space.
-        Term::Phrase(f, p) => fold_spaced(&field_text(f, doc)).contains(fold_spaced(p).as_str()),
+        // The phrase's signs stay as typed, and a line break in the text is a space.
+        Term::Phrase(f, p) => field_texts(f, doc).iter().any(|text| has_phrase(text, p)),
         // Found through the index for these words: they're there (summary or body).
         Term::Words(Field::Any, ws) if vouched && doc.body.is_none() && ws.iter().all(|w| !w.contains(['@', '.'])) => true,
-        Term::Words(f, ws) => {
-            let text = field_text(f, doc);
-            // A word, as one of the parts of one too (`word` in "site.word"), as the index has it.
-            let have: Vec<Cow<'_, str>> = words_and_parts(&text).collect();
-            // An address is also found inside a word (`ana@studio.example` in `<ana@…>`).
-            let inside = ws.iter().any(|w| w.contains(['@', '.'])).then(|| fold_word(&text));
-            ws.iter().all(|w| {
-                let w = fold_word(w);
-                have.iter().any(|h| h.starts_with(w.as_ref())) || (w.contains(['@', '.']) && inside.as_ref().is_some_and(|t| t.contains(w.as_ref())))
-            })
-        }
+        Term::Words(f, ws) => field_texts(f, doc).iter().any(|text| has_words(text, ws)),
     }
 }

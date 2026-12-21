@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use quatrelle_model::FolderRole;
-use quatrelle_model::search::{Doc, Query, fold_mapped, fold_word};
+use quatrelle_model::search::{Doc, Field, Query, Term, fold_mapped, fold_word};
 use quatrelle_model::{MessageKey, Summary};
 
 use super::*;
@@ -119,19 +119,38 @@ impl PersonActivity {
             return self.clone();
         }
         let q = Query::parse(query);
-        let words: Vec<String> =
-            query.split_whitespace().filter(|w| !w.contains(':')).map(|w| fold_word(w).into_owned()).filter(|w| !w.is_empty()).collect();
+        // The words looked for anywhere, in the other parts' names, addresses and titles.
+        let words: Vec<String> = q
+            .clauses
+            .iter()
+            .filter(|c| !c.negated)
+            .flat_map(|c| match &c.term {
+                Term::Words(Field::Any, ws) => ws.clone(),
+                Term::Phrase(Field::Any, p) => vec![p.clone()],
+                _ => Vec::new(),
+            })
+            .map(|w| fold_word(&w).into_owned())
+            .filter(|w| !w.is_empty())
+            .collect();
         let has = |text: &str| {
             let t = fold_mapped(text).0;
             words.iter().all(|w| t.contains(w.as_str()))
         };
+        // Each message's files' names, a line each (`attachment:`).
+        let mut names: HashMap<&MessageKey, String> = HashMap::new();
+        for f in &self.files {
+            let of = names.entry(&f.key).or_default();
+            of.push_str(&f.name);
+            of.push('\n');
+        }
         let mail = |m: &Arc<Summary>| {
-            let doc = Doc { summary: m, body: None, indexed: false, awaiting: false };
+            let names = names.get(&m.key).map(String::as_str);
+            let doc = Doc { summary: m, body: None, names, indexed: false, awaiting: false };
             if q.matches(&doc) {
                 return true;
             }
             q.needs_body()
-                && self.texts.get(&m.key).is_some_and(|text| q.matches(&Doc { summary: m, body: Some(text), indexed: false, awaiting: false }))
+                && self.texts.get(&m.key).is_some_and(|text| q.matches(&Doc { summary: m, body: Some(text), names, indexed: false, awaiting: false }))
         };
         let mut out = PersonActivity { threads: Vec::new(), ..self.clone() };
         for t in &self.threads {
@@ -140,7 +159,7 @@ impl PersonActivity {
                 out.threads.push(PersonThread { subject: t.subject.clone(), latest: t.latest, messages });
             }
         }
-        out.files.retain(|f| has(&f.name));
+        out.files.retain(|f| has(&f.name) && q.file_name_holds(&f.name));
         out.links.retain(|l| has(&l.url));
         out.meetings.retain(|m| has(&m.summary));
         out.people.retain(|p| has(&format!("{} {}", p.name, p.email)));

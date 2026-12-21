@@ -13,7 +13,7 @@ mod indexing;
 mod pace;
 use answer::Answer;
 pub use indexing::IndexWork;
-pub(crate) use indexing::SearchIndex;
+pub(crate) use indexing::{BodyWords, SearchIndex};
 pub(crate) use pace::Pace;
 pub use pace::SearchClock;
 pub use person::{PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread};
@@ -423,13 +423,17 @@ fn asks_awaiting(t: &quatrelle_model::search::Term) -> bool {
     }
 }
 
-/// Whether a search term looks for words a server was surely asked: a word or phrase anywhere or
+/// Whether a search term looks for words a server was surely asked: a file's name (Exchange's
+/// search alone has a word for it), a word or phrase anywhere or
 /// in the senders, recipients or subject, alone or as a list of them (IMAP's OR, JMAP's) when
 /// `lists` says the server is asked a list — not Exchange, which never is; a group is never
 /// asked.
 pub(super) fn asks_field_words(t: &quatrelle_model::search::Term, lists: bool) -> bool {
     use quatrelle_model::search::{Field, Term};
-    let field = |f: &Field| matches!(f, Field::Any | Field::From | Field::To | Field::Subject | Field::Body);
+    let field = |f: &Field| match f {
+        Field::Any | Field::From | Field::To | Field::Subject | Field::Body => true,
+        Field::Attachment => !lists,
+    };
     match t {
         Term::Words(f, _) | Term::Phrase(f, _) => field(f),
         // As `net::sync::imap_criteria` asks one: each a word or a phrase, sixteen at most.

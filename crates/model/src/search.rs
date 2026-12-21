@@ -5,7 +5,7 @@
 //!
 //! The syntax follows the familiar mail-client form: bare words match anywhere (as word
 //! prefixes, so `proj` finds "project"), `"quoted phrases"` match as written, and keywords narrow
-//! the field: `from:`, `to:` (also `cc:`), `subject:`, `body:`, `has:attachment` /
+//! the field: `from:`, `to:` (also `cc:`), `subject:`, `body:`, `attachment:` (the name of a file attached), `has:attachment` /
 //! `hasattachments:yes`, `is:unread` / `is:read`, `is:flagged`, `is:complete` (a follow-up
 //! marked complete), `is:awaiting` (sent and not
 //! answered yet), `larger:` / `smaller:` (a size: `100KB`, `2MB`, bytes alone), and dates:
@@ -63,6 +63,8 @@ pub enum Field {
     To,
     Subject,
     Body,
+    /// The names of the files attached, each on its own ([`Doc::names`]).
+    Attachment,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,6 +126,9 @@ pub enum Problem {
 pub struct Doc<'a> {
     pub summary: &'a Summary,
     pub body: Option<&'a str>,
+    /// The names of its files, a line each, when they're known: with its source on this computer.
+    /// Unknown, `attachment:` doesn't hold.
+    pub names: Option<&'a str>,
     /// It came from an [`Index`] search for the query's words: words looked for anywhere are known
     /// to be there, without its body (reading a big mailbox's bodies again for every search was
     /// most of its time). Only those every candidate has: a side of an `OR` is read in the text.

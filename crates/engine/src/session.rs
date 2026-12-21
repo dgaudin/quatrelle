@@ -647,7 +647,7 @@ pub struct Session {
     /// Each downloaded message's words for search (its text and attachment names), read from
     /// the cache once: the index is rebuilt whenever mail changes, and parsing every message
     /// again each time made typing in the search box hang.
-    body_words: HashMap<MessageKey, Arc<str>>,
+    body_words: HashMap<MessageKey, searching::BodyWords>,
     /// Their size, kept under [`BODY_WORDS_BYTES`].
     body_words_bytes: usize,
     registry: Arc<Registry>,

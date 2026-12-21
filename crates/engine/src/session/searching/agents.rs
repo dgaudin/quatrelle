@@ -44,30 +44,43 @@ impl Session {
         // An agent has no index to settle a word looked for anywhere with: the text is read
         // (the preview alone doesn't answer for the body), and counted.
         let wants_body = wants_body(&q);
+        let (names, leaves_out) = asks_names(&q);
         let mut hits: Vec<Arc<Summary>> = Vec::new();
-        let mut unsure: Vec<Arc<Summary>> = Vec::new();
+        // With whether they answer as long as their files' names aren't known.
+        let mut unsure: Vec<(Arc<Summary>, bool)> = Vec::new();
         for (a, f) in folders {
             for m in self.folder_state(a, f).messages.iter().filter(|m| !m.flags.deleted) {
-                let doc = Doc { summary: m, body: if wants_body { Some("") } else { None }, indexed: false, awaiting: false };
-                if q.matches(&doc) {
+                let doc = Doc { summary: m, body: if wants_body { Some("") } else { None }, names: None, indexed: false, awaiting: false };
+                if q.matches(&doc) && leaves_out && m.has_attachments {
+                    // Unless it has a file of a name left out: its source says.
+                    unsure.push((m.clone(), true));
+                } else if q.matches(&doc) {
                     hits.push(m.clone());
                 } else if wants_body || q.needs_body() {
                     // Its words decide it: read the text where it's kept.
-                    unsure.push(m.clone());
+                    unsure.push((m.clone(), false));
                 }
             }
         }
-        unsure.sort_by_key(|m| Reverse(m.date));
+        unsure.sort_by_key(|(m, _)| Reverse(m.date));
         let texts_left = unsure.len().saturating_sub(TEXTS_READ);
         let mut texts_read = 0;
-        for m in unsure.into_iter().take(TEXTS_READ) {
-            let Some(text) = self.body_raw(&m.key).and_then(|raw| quatrelle_mime::parse(&raw)).map(|p| p.text) else { continue };
+        for (m, otherwise) in unsure.drain(..unsure.len().min(TEXTS_READ)) {
+            let Some((raw, text)) = self.body_raw(&m.key).and_then(|raw| quatrelle_mime::parse(&raw).map(|p| (raw, p.text))) else {
+                if otherwise {
+                    hits.push(m);
+                }
+                continue;
+            };
             texts_read += 1;
-            let doc = Doc { summary: &m, body: Some(&text), indexed: false, awaiting: false };
+            let names = names.then(|| quatrelle_mime::index_doc(&raw).names.join("\n"));
+            let doc = Doc { summary: &m, body: Some(&text), names: names.as_deref(), indexed: false, awaiting: false };
             if q.matches(&doc) {
                 hits.push(m);
             }
         }
+        // Past the most read: as far as is known here, these answer.
+        hits.extend(unsure.into_iter().filter(|(_, otherwise)| *otherwise).map(|(m, _)| m));
         hits.sort_by_key(|m| Reverse(m.date));
         AgentFound { hits, texts_read, texts_left }
     }
@@ -86,4 +99,21 @@ fn wants_body(q: &Query) -> bool {
         }
     }
     q.clauses.iter().any(|c| any(&c.term))
+}
+
+/// Whether the query looks for the names of files (`attachment:`), and whether it leaves
+/// messages out by one (`-attachment:`): what a summary alone would let through.
+fn asks_names(q: &Query) -> (bool, bool) {
+    use quatrelle_model::search::{Field, Term};
+    fn look(t: &Term, negated: bool, out: &mut (bool, bool)) {
+        match t {
+            Term::Phrase(Field::Attachment, _) | Term::Words(Field::Attachment, _) => *out = (true, out.1 || negated),
+            Term::AnyOf(ts) => ts.iter().for_each(|t| look(t, negated, out)),
+            Term::All(cs) => cs.iter().for_each(|c| look(&c.term, negated != c.negated, out)),
+            _ => {}
+        }
+    }
+    let mut out = (false, false);
+    q.clauses.iter().for_each(|c| look(&c.term, c.negated, &mut out));
+    out
 }

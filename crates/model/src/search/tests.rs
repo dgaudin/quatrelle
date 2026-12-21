@@ -26,7 +26,7 @@ fn sample() -> Summary {
 }
 
 fn q(s: &str, m: &Summary) -> bool {
-    Query::parse(s).matches(&Doc { summary: m, body: None, indexed: false, awaiting: false })
+    Query::parse(s).matches(&Doc { summary: m, body: None, names: None, indexed: false, awaiting: false })
 }
 
 /// Whitespace between `field:` and its value is tolerated.
@@ -107,8 +107,8 @@ fn matching() {
     assert!(!q("is:complete", &m2) && q("-is:complete", &m2) && q("is:flagged", &m2));
     m2.flags.keywords.retain(|k| k != crate::FOLLOW_UP_COMPLETE);
     let label = Query { clauses: vec![Clause { term: Term::Categorized(vec!["$label1".into()]), negated: false }], problems: Vec::new() };
-    assert!(!label.matches(&Doc { summary: &m2, body: None, indexed: false, awaiting: false }));
-    assert!(Query::parse("").matches(&Doc { summary: &m, body: None, indexed: false, awaiting: false }));
+    assert!(!label.matches(&Doc { summary: &m2, body: None, names: None, indexed: false, awaiting: false }));
+    assert!(Query::parse("").matches(&Doc { summary: &m, body: None, names: None, indexed: false, awaiting: false }));
 }
 
 #[test]
@@ -181,8 +181,11 @@ fn the_index_settles_plain_words() {
     assert_eq!(ix.candidates(&q).into_iter().collect::<Vec<_>>(), [5]);
     assert!(!q.needs_body());
     let m = Summary { subject: "Weekly".into(), ..Default::default() };
-    assert!(q.matches(&Doc { summary: &m, body: None, indexed: true, awaiting: false }), "the index found both words");
-    assert!(!q.matches(&Doc { summary: &m, body: None, indexed: false, awaiting: false }), "without it, the words aren't in the summary");
+    assert!(q.matches(&Doc { summary: &m, body: None, names: None, indexed: true, awaiting: false }), "the index found both words");
+    assert!(
+        !q.matches(&Doc { summary: &m, body: None, names: None, indexed: false, awaiting: false }),
+        "without it, the words aren't in the summary"
+    );
     for needs in ["\"storyboard review\"", "-budget storyboard", "body:storyboard", "zoe@studio.example"] {
         assert!(Query::parse(needs).needs_body(), "{needs}");
     }
@@ -310,7 +313,7 @@ fn accents_are_read_away_both_ways() {
     let mut m = sample();
     m.subject = "Réunion Équipe".into();
     m.preview = "Le Résumé de la semaine".into();
-    let body = |q: &str, text: &str| Query::parse(q).matches(&Doc { summary: &m, body: Some(text), indexed: false, awaiting: false });
+    let body = |q: &str, text: &str| Query::parse(q).matches(&Doc { summary: &m, body: Some(text), names: None, indexed: false, awaiting: false });
     assert!(q("equipe", &m), "equipe finds Équipe");
     assert!(q("subject:reunion", &m) && q("EQUI", &m));
     assert!(q("resume", &m), "resume finds Résumé");
@@ -437,7 +440,9 @@ fn the_parts_of_a_dotted_word_are_words() {
     assert_eq!(ix.prefix("site").into_iter().collect::<Vec<_>>(), [1, 2]);
     assert_eq!(ix.prefix("site.word").into_iter().collect::<Vec<_>>(), [1]);
     let m = sample();
-    let t = |q: &str| Query::parse(q).matches(&Doc { summary: &m, body: Some("Report at site.word today"), indexed: false, awaiting: false });
+    let t = |q: &str| {
+        Query::parse(q).matches(&Doc { summary: &m, body: Some("Report at site.word today"), names: None, indexed: false, awaiting: false })
+    };
     assert_eq!((t("word"), t("site"), t("site.word"), t("-word")), (true, true, true, false));
     let mut subject = sample();
     subject.subject = "Notes on xx.word today".into();
@@ -449,7 +454,7 @@ fn the_parts_of_a_dotted_word_are_words() {
 #[test]
 fn a_phrase_is_found_across_a_line_break() {
     let m = sample();
-    let body = |q: &str, text: &str| Query::parse(q).matches(&Doc { summary: &m, body: Some(text), indexed: true, awaiting: false });
+    let body = |q: &str, text: &str| Query::parse(q).matches(&Doc { summary: &m, body: Some(text), names: None, indexed: true, awaiting: false });
     assert!(body("\"thank you for the update\"", "Thank you for the\nupdate."));
     assert!(body("\"thank you for the update\"", "Thank you  for\r\n\tthe update."));
     assert!(body("\"thank  you\"", "Thank you"), "spaces typed twice");
@@ -592,8 +597,37 @@ proptest::proptest! {
         proptest::prop_assert_eq!(&q, &again, "tokens joined back: {:?}", text);
         let m = sample();
         for body in [None, Some("the q3 plan with zoe at studio")] {
-            let d = Doc { summary: &m, body, indexed: false, awaiting: false };
+            let d = Doc { summary: &m, body, names: None, indexed: false, awaiting: false };
             proptest::prop_assert_eq!(q.matches(&d), again.matches(&d));
         }
+    }
+}
+
+/// `attachment:` reads each file's name on its own, and nothing else; without the names, it
+/// doesn't hold, and left out, it lets the message through.
+#[test]
+fn a_files_name_is_looked_for_in_each_name() {
+    let m = sample();
+    let named = |q: &str, names: Option<&str>| {
+        Query::parse(q).matches(&Doc { summary: &m, body: Some("budget in the text"), names, indexed: false, awaiting: false })
+    };
+    let files = Some("Résumé final.pdf\nplan-2026.xlsx");
+    for q in ["attachment:resume", "attachments:fin", "attachment:\"final.pdf\"", "attachment:2026.xlsx", "attachment:x,plan", "-attachment:budget"] {
+        assert!(named(q, files), "{q}");
+    }
+    for q in ["attachment:budget", "attachment:\"pdf plan\"", "attachment:\"resume plan\"", "-attachment:plan"] {
+        assert!(!named(q, files), "{q}");
+    }
+    assert!(!named("attachment:plan", None) && named("-attachment:plan", None));
+    assert!(Query::parse("attachment:plan").needs_body());
+    // A list of files is narrowed by it too.
+    let file = |q: &str| Query::parse(q).file_name_holds("plan-2026.xlsx");
+    for q in
+        ["attachment:plan", "attachment:x,plan ana", "ana", "-attachment:budget", "attachment:zz OR from:ana", "-(attachment:plan attachment:zz)"]
+    {
+        assert!(file(q), "{q}");
+    }
+    for q in ["attachment:budget ana", "-attachment:plan", "-attachment:zz,plan", "attachment:\"plan b\""] {
+        assert!(!file(q), "{q}");
     }
 }

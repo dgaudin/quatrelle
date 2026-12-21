@@ -72,7 +72,7 @@ pub(crate) fn take_back(
     folder: &str,
     mut kept: FolderIndex,
     now: Listed,
-    words: &mut dyn FnMut(&MessageKey) -> Option<Arc<str>>,
+    words: &mut dyn FnMut(&MessageKey) -> Option<BodyWords>,
 ) -> Kept {
     let Listed { stamp, keys, sums } = now;
     if kept.stamp == stamp {
@@ -107,7 +107,7 @@ pub(crate) fn take_back(
 
 /// The messages of a kept index without their body's words whose body is here now: their
 /// words added. Whether any were.
-fn bodies_came(store: &Store, kept: &mut FolderIndex, words: &mut dyn FnMut(&MessageKey) -> Option<Arc<str>>) -> bool {
+fn bodies_came(store: &Store, kept: &mut FolderIndex, words: &mut dyn FnMut(&MessageKey) -> Option<BodyWords>) -> bool {
     let mut changed = false;
     for i in 0..kept.keys.len() {
         let Some(key) = kept.keys.get(i).filter(|_| kept.has_body.get(i) == Some(&false)) else { continue };

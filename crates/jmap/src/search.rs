@@ -12,23 +12,26 @@ pub fn search_filter(query: &str) -> Option<Value> {
     use quatrelle_model::search::{Field, Query, Term};
     let q = Query::parse(query);
     let mut conds = Vec::new();
+    // JMAP has no condition for a file's name: that's left out, never asked as words of the text.
     let field = |f: &Field| match f {
-        Field::Any => "text",
-        Field::From => "from",
-        Field::To => "to",
-        Field::Subject => "subject",
-        Field::Body => "body",
+        Field::Any => Some("text"),
+        Field::From => Some("from"),
+        Field::To => Some("to"),
+        Field::Subject => Some("subject"),
+        Field::Body => Some("body"),
+        Field::Attachment => None,
     };
+    let holds = |f: &Field, text: &str| field(f).map(|f| json!({ f: text.chars().take(200).collect::<String>() }));
     let keyword = |k: &str, has: bool| if has { json!({"hasKeyword": k}) } else { json!({"notKeyword": k}) };
     for c in q.clauses.iter().take(16) {
         let not = |v: Value| if c.negated { json!({"operator": "NOT", "conditions": [v]}) } else { v };
         match &c.term {
             Term::Words(f, words) => {
                 for w in words.iter().filter(|w| !w.is_empty()).take(8) {
-                    conds.push(not(json!({ field(f): w.chars().take(200).collect::<String>() })));
+                    conds.extend(holds(f, w).map(not));
                 }
             }
-            Term::Phrase(f, p) if !p.is_empty() => conds.push(not(json!({ field(f): p.chars().take(200).collect::<String>() }))),
+            Term::Phrase(f, p) if !p.is_empty() => conds.extend(holds(f, p).map(not)),
             Term::Unread(on) => conds.push(keyword("$seen", *on == c.negated)),
             Term::Flagged(on) => conds.push(keyword("$flagged", *on != c.negated)),
             Term::HasAttachment(on) => conds.push(json!({"hasAttachment": *on != c.negated})),
@@ -39,8 +42,8 @@ pub fn search_filter(query: &str) -> Option<Value> {
                 let one: Vec<Value> = any
                     .iter()
                     .filter_map(|t| match t {
-                        Term::Words(f, w) if !w.is_empty() => Some(json!({ field(f): w.join(" ").chars().take(200).collect::<String>() })),
-                        Term::Phrase(f, p) if !p.is_empty() => Some(json!({ field(f): p.chars().take(200).collect::<String>() })),
+                        Term::Words(f, w) if !w.is_empty() => holds(f, &w.join(" ")),
+                        Term::Phrase(f, p) if !p.is_empty() => holds(f, p),
                         _ => None,
                     })
                     .take(16)

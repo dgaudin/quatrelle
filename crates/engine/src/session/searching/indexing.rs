@@ -11,6 +11,8 @@ mod ahead;
 pub use ahead::IndexWork;
 mod kept;
 use kept::Kept;
+mod words;
+pub(crate) use words::BodyWords;
 
 pub(crate) struct SearchIndex {
     /// Whether it reads the messages' words (summary and body); without, only the messages are
@@ -524,19 +526,19 @@ impl Session {
     }
 
     /// A downloaded message's words for search, read once (`None`: not downloaded).
-    pub(crate) fn words_of(&mut self, key: &MessageKey) -> Option<Arc<str>> {
+    pub(crate) fn words_of(&mut self, key: &MessageKey) -> Option<BodyWords> {
         if let Some(w) = self.body_words.get(key) {
             return Some(w.clone());
         }
         let raw = self.store.as_ref().and_then(|s| s.read_body(key))?;
-        let words: Arc<str> = Arc::from(mime::search_text(&raw));
+        let words = BodyWords::of(&raw);
         self.keep_words(key, words.clone());
         Some(words)
     }
 
     /// Keep a message's body words, the oldest kept going first past [`BODY_WORDS_BYTES`] (all
     /// at once: they're cheap to read again).
-    pub(crate) fn keep_words(&mut self, key: &MessageKey, words: Arc<str>) {
+    pub(crate) fn keep_words(&mut self, key: &MessageKey, words: BodyWords) {
         if self.body_words_bytes + words.len() > BODY_WORDS_BYTES {
             self.body_words.clear();
             self.body_words_bytes = 0;
@@ -550,7 +552,7 @@ impl Session {
     /// A body that came in joins the search index there is (rather than throwing it away), and
     /// the search's answer looks at its message again.
     pub(crate) fn index_body(&mut self, key: &MessageKey, raw: &[u8]) {
-        let words: Arc<str> = Arc::from(mime::search_text(raw));
+        let words = BodyWords::of(raw);
         // Kept even without an index: a search made later needs no reading again.
         self.keep_words(key, words.clone());
         let Some(ix) = self.index.as_mut() else { return };

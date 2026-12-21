@@ -17,7 +17,7 @@ fn sample() -> Summary {
 
 fn q(s: &str) -> bool {
     let m = sample();
-    Query::parse(s).matches(&Doc { summary: &m, body: None, indexed: false, awaiting: false })
+    Query::parse(s).matches(&Doc { summary: &m, body: None, names: None, indexed: false, awaiting: false })
 }
 
 fn clause(s: &str) -> Clause {

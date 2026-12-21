@@ -270,23 +270,27 @@ pub fn imap_criteria(query: &str) -> Option<Vec<SearchArg>> {
                 out.push(atom("NOT"));
             }
         };
+        // IMAP has no key for a file's name: that's left out, never asked as words of the text.
         let key = |f: &Field| match f {
-            Field::Any => "TEXT",
-            Field::From => "FROM",
-            Field::To => "TO",
-            Field::Subject => "SUBJECT",
-            Field::Body => "BODY",
+            Field::Any => Some("TEXT"),
+            Field::From => Some("FROM"),
+            Field::To => Some("TO"),
+            Field::Subject => Some("SUBJECT"),
+            Field::Body => Some("BODY"),
+            Field::Attachment => None,
         };
         match &c.term {
             Term::Words(f, words) => {
+                let Some(key) = key(f) else { continue };
                 for w in words.iter().filter(|w| !w.is_empty()).take(8) {
                     not(&mut out);
-                    out.extend([atom(key(f)), SearchArg::Str(w.chars().take(200).collect())]);
+                    out.extend([atom(key), SearchArg::Str(w.chars().take(200).collect())]);
                 }
             }
             Term::Phrase(f, p) if !p.is_empty() => {
+                let Some(key) = key(f) else { continue };
                 not(&mut out);
-                out.extend([atom(key(f)), SearchArg::Str(p.chars().take(200).collect())]);
+                out.extend([atom(key), SearchArg::Str(p.chars().take(200).collect())]);
             }
             Term::Unread(on) => out.push(atom(if *on != c.negated { "UNSEEN" } else { "SEEN" })),
             Term::Flagged(on) => out.push(atom(if *on != c.negated { "FLAGGED" } else { "UNFLAGGED" })),
@@ -299,8 +303,8 @@ pub fn imap_criteria(query: &str) -> Option<Vec<SearchArg>> {
                 let keys: Vec<(&str, String)> = any
                     .iter()
                     .filter_map(|t| match t {
-                        Term::Words(f, w) if w.len() == 1 => w.first().map(|w| (key(f), w.chars().take(200).collect())),
-                        Term::Phrase(f, p) if !p.is_empty() => Some((key(f), p.chars().take(200).collect())),
+                        Term::Words(f, w) if w.len() == 1 => key(f).zip(w.first().map(|w| w.chars().take(200).collect())),
+                        Term::Phrase(f, p) if !p.is_empty() => key(f).map(|k| (k, p.chars().take(200).collect())),
                         _ => None,
                     })
                     .take(16)
@@ -364,6 +368,7 @@ pub fn word_query(query: &str) -> Option<WordQuery> {
         Field::To => "to:",
         Field::Subject => "subject:",
         Field::Body => "body:",
+        Field::Attachment => "attachment:",
     };
     // A word as written when it's plain (a prefix match, as the list's own search), quoted
     // otherwise; quotes and backslashes can't be asked for and are dropped.

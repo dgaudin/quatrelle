@@ -24,6 +24,7 @@ pub(crate) fn aqs_of(query: &str) -> String {
                     Field::To => "to:",
                     Field::Subject => "subject:",
                     Field::Body => "body:",
+                    Field::Attachment => "attachment:",
                     Field::Any => "",
                 };
                 ws.iter().map(|w| format!("{prefix}{w}")).collect::<Vec<_>>().join(" ")
@@ -35,6 +36,7 @@ pub(crate) fn aqs_of(query: &str) -> String {
                     Field::To => "to:",
                     Field::Subject => "subject:",
                     Field::Body => "body:",
+                    Field::Attachment => "attachment:",
                     Field::Any => "",
                 };
                 format!("{prefix}\"{s}\"")

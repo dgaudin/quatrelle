@@ -97,7 +97,7 @@ the point: Rust is the language underneath, and the rust is what keeps it from f
 | **Assistant** | Optional, through any OpenAI-compatible server (OpenAI, Mistral, Ollama, LM Studio…): summarize a message or a conversation, propose a reply, suggest a folder and a category, rephrase what you write; its key stays in the keychain, and nothing is sent until you ask |
 | **Calendar and people** | Day, week and month views; events with recurrences and time zones; meeting invitations by mail (accept, tentative, decline, inviting guests); an address book; synced with CalDAV / CardDAV |
 | **Mailbox** | The File page: account settings, automatic replies (Sieve, JMAP or Exchange), the space used, emptying Deleted Items and Junk Email, rules, Options; Work offline; each account in one `.quatrelle` data file in Documents\Quatrelle Files, movable as Outlook's are |
-| **Search** | Offline, all folders or this folder; bare words match word prefixes; `"phrases"`, `from:`, `to:`, `subject:`, `body:`, `has:attachment`, `is:unread`, `is:flagged`, `-negation` |
+| **Search** | Offline, all folders or this folder; bare words match word prefixes; `"phrases"`, `from:`, `to:`, `subject:`, `body:`, `attachment:` (a file's name), `has:attachment`, `is:unread`, `is:flagged`, `-negation` |
 | **Keyboard** | Outlook's shortcuts; keys of your own, one key or two one after the other, from a `keymap.json` ([docs/keyboard.md](docs/keyboard.md)) |
 | **Languages** | English, Español, Français, Deutsch, Português (Brasil), Italiano, Русский, 日本語, 한국어, 简体中文, 繁體中文, العربية, עברית: following the system or chosen in Options; right-to-left mail reads right to left |
 | **Platforms** | Windows, macOS, Linux (egui on the GPU), and the browser (WebAssembly; JMAP accounts) |

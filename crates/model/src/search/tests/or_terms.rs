@@ -38,7 +38,7 @@ fn the_index_narrows_an_or_by_either_side() {
 #[test]
 fn which_side_of_an_or_is_there_is_read_in_the_text() {
     let m = Summary { subject: "Weekly".into(), from: EmailAddress::new("Zoe Park", "zoe@studio.example"), ..Default::default() };
-    let doc = |body| Doc { summary: &m, body, indexed: true, awaiting: false };
+    let doc = |body| Doc { summary: &m, body, names: None, indexed: true, awaiting: false };
     for q in ["plan OR budget", "plan OR from:ana", "weekly (plan OR budget)", "(plan budget) OR from:ana"] {
         let q = Query::parse(q);
         assert!(q.needs_body(), "{q:?}");

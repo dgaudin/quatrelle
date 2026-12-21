@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
+// Copyright (c) 2026 Didier Gaudin
+//! Engine tests: `attachment:` finds mail by the names of the files attached to it, in the search
+//! box and for AI agents.
+
+use super::*;
+
+const PROOF: &str = "Your proof for the festival poster is ready";
+const COLOURS: &str = "Storyboard review on Thursday";
+
+/// What the search box finds for `q` in every folder, by subject.
+fn found(s: &mut Session, q: &str) -> Vec<String> {
+    s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap();
+    let mut subjects: Vec<String> = s.list.iter().map(|m| m.subject.clone()).collect();
+    subjects.sort();
+    subjects
+}
+
+/// What `search_mail` finds for `q`, by subject, and how many messages it read for it.
+fn agents_find(s: &mut Session, q: &str) -> (Vec<String>, u64) {
+    let r = s.agent_read("search_mail", &json!({"query": q, "limit": 200})).unwrap();
+    let mut subjects: Vec<String> = r["messages"].as_array().unwrap().iter().map(|m| m["subject"].as_str().unwrap().to_string()).collect();
+    subjects.sort();
+    (subjects, r["textsRead"].as_u64().unwrap())
+}
+
+/// A name by its words, by its beginning, whole with its extension, as a phrase, one of a list;
+/// never by the words of the message, of its subject, or of two files put together.
+#[test]
+fn a_message_is_found_by_the_name_of_a_file_in_it() {
+    let mut s = sample_session("attachment-names");
+    for q in [
+        "attachment:festival",
+        "attachments:order",
+        "ATTACHMENT:Poster",
+        "attachment:order-4471.docx",
+        "attachment:4471.xlsx",
+        "attachment:\"poster-proof\"",
+        "attachment:nothing,festival",
+        "attachment: festival",
+        "attachment:order attachment:notes",
+        "attachment:proof from:orders",
+    ] {
+        assert_eq!(found(&mut s, q), [PROOF], "{q}");
+        assert_eq!(agents_find(&mut s, q).0, [PROOF], "agents: {q}");
+    }
+    for q in [
+        // Its text and its subject.
+        "attachment:approval",
+        "attachment:ready",
+        // Two files' names, never one.
+        "attachment:\"notes festival\"",
+        "attachment:\"docx order\"",
+        // The colour key is another message's.
+        "attachment:colour from:orders",
+        "attachment:nothing",
+    ] {
+        assert_eq!(found(&mut s, q), [""; 0], "{q}");
+        assert_eq!(agents_find(&mut s, q).0, [""; 0], "agents: {q}");
+    }
+    let (both, read) = agents_find(&mut s, "attachment:festival OR attachment:key");
+    assert_eq!(both, [COLOURS, PROOF]);
+    assert!(read > 0, "the names are read in the messages");
+    assert_eq!(found(&mut s, "attachment:festival OR attachment:key"), [COLOURS, PROOF]);
+    done(s);
+}
+
+/// Left out by a file's name: only the messages with such a file go; and the words looked for
+/// in the text aren't found in the names, nor the names' in the text.
+#[test]
+fn a_message_is_left_out_by_the_name_of_a_file_in_it() {
+    let mut s = sample_session("attachment-names-not");
+    let all = found(&mut s, "riley");
+    assert!(all.iter().any(|m| m == COLOURS) && all.len() > 1, "{all:?}");
+    let but: Vec<String> = all.iter().filter(|m| *m != COLOURS).cloned().collect();
+    assert_eq!(found(&mut s, "riley -attachment:key"), but);
+    assert_eq!(found(&mut s, "riley -(attachment:key)"), but);
+    let (agents, _) = agents_find(&mut s, "riley");
+    let but: Vec<String> = agents.iter().filter(|m| *m != COLOURS).cloned().collect();
+    assert_eq!(agents_find(&mut s, "riley -attachment:key").0, but, "agents");
+    assert_eq!(agents_find(&mut s, "from:zoe subject:storyboard -attachment:key").0.iter().filter(|m| *m == COLOURS).count(), 0);
+    done(s);
+}
+
+/// A message whose text isn't on this computer has no names known: it isn't found by one. One a
+/// server was asked by the name (Exchange's search has the word) is listed on its word; an IMAP
+/// server has none for it, so what it found for the rest isn't.
+#[test]
+fn a_server_is_believed_for_the_names_it_was_asked() {
+    for (exchange, listed) in [(true, 1), (false, 0)] {
+        let mut s = sample_session(if exchange { "attachment-names-ews" } else { "attachment-names-imap" });
+        if exchange {
+            s.accounts[0].config.ews = Some("https://mail.example.org/EWS/Exchange.asmx".into());
+        }
+        let q = "attachment:budget";
+        assert_eq!(found(&mut s, q), [""; 0]);
+        let key = MessageKey { account: "sample".into(), folder: "Archive".into(), validity: 1, uid: 9_001 };
+        let m = Summary { key, subject: "Figures".into(), has_attachments: true, date: 1_107_248_400, ..Default::default() };
+        s.apply(Event::Found { account: "sample".into(), query: q.into(), items: vec![m], error: None });
+        assert_eq!(s.list.len(), listed, "Exchange: {exchange}");
+        done(s);
+    }
+}
+
+/// Everything with one person, narrowed: their mail and its files by the files' names, a name in
+/// quotes too (it emptied the files), left out or looked for.
+#[test]
+fn the_files_with_someone_are_narrowed_by_their_names() {
+    let mut s = sample_session("attachment-names-person");
+    let mut files = |q: &str| {
+        let r = s.agent_read("everything_with", &json!({"email": "orders@printshop.example", "query": q})).unwrap();
+        let mut names: Vec<String> = r["files"].as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap().to_string()).collect();
+        names.sort();
+        (names, r["messages"].as_u64().unwrap())
+    };
+    let (all, _) = files("from:orders");
+    assert!(all.len() > 2, "{all:?}");
+    let poster = vec!["festival-poster-proof.pdf".to_string()];
+    for q in ["attachment:poster", "attachment:\"poster-proof\"", "attachment:nothing,festival"] {
+        assert_eq!(files(q), (poster.clone(), 1), "{q}");
+    }
+    let (left, _) = files("-attachment:poster");
+    assert_eq!(left.len(), all.len() - 1, "{left:?}");
+    assert_eq!(files("attachment:nothing"), (Vec::new(), 0));
+    done(s);
+}

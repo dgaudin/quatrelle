@@ -44,6 +44,8 @@ const FIELDS: &[&str] = &[
     "cc",
     "subject",
     "body",
+    "attachment",
+    "attachments",
     "has",
     "hasattachment",
     "hasattachments",
@@ -236,6 +238,7 @@ fn term_of(tok: String, problems: &mut Vec<Problem>) -> Option<Clause> {
                 "smaller" => size(v).map(|b| Term::Size(false, b)),
                 "subject" => text_term(Field::Subject, v),
                 "body" => text_term(Field::Body, v),
+                "attachment" | "attachments" => list_term(Field::Attachment, v),
                 "has" if v.eq_ignore_ascii_case("attachment") || v.eq_ignore_ascii_case("attachments") => Some(Term::HasAttachment(true)),
                 "hasattachment" | "hasattachments" => yes_no(v).map(Term::HasAttachment),
                 "is" => match v.to_ascii_lowercase().as_str() {

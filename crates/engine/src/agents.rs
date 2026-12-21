@@ -71,7 +71,7 @@ pub const AGENT_TOOLS: &[AgentTool] = &[
     AgentTool {
         name: "search_mail",
         title: "Search mail",
-        description: "Messages in every account's folders that match a search, newest first, as Quatrelle's search box finds them: words anywhere (in the text of the messages downloaded), from:, to:, subject:, has:attachment, is:unread, is:flagged, received:2026-11, before:/after: a date, category:, -word to leave out, \"a phrase\". Reading them changes nothing, and the search box keeps what it had.",
+        description: "Messages in every account's folders that match a search, newest first, as Quatrelle's search box finds them: words anywhere (in the text of the messages downloaded), from:, to:, subject:, attachment: (the name of a file attached), has:attachment, is:unread, is:flagged, received:2026-11, before:/after: a date, category:, -word to leave out, \"a phrase\". Reading them changes nothing, and the search box keeps what it had.",
         schema: || {
             object(
                 json!({
