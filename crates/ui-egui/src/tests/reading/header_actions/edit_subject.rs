@@ -20,7 +20,7 @@ fn subject_of(a: &MailApp, key: &MessageKey) -> String {
 }
 
 /// What a screen reader is told in pass `out`: each control named, where it is.
-fn names(out: &egui::FullOutput) -> Vec<(String, egui::Pos2)> {
+pub(in crate::tests) fn names(out: &egui::FullOutput) -> Vec<(String, egui::Pos2)> {
     let Some(tree) = out.platform_output.accesskit_update.as_ref() else { return Vec::new() };
     tree.nodes
         .iter()
@@ -32,12 +32,12 @@ fn names(out: &egui::FullOutput) -> Vec<(String, egui::Pos2)> {
 }
 
 /// Where the control named `label` is (the last of that name), in what was told.
-fn at(told: &[(String, egui::Pos2)], label: &str) -> Option<egui::Pos2> {
+pub(in crate::tests) fn at(told: &[(String, egui::Pos2)], label: &str) -> Option<egui::Pos2> {
     told.iter().filter(|(n, _)| n == label).map(|(_, p)| *p).next_back()
 }
 
 /// The main window's pass with `events`: what it told a screen reader.
-fn pass(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) -> Vec<(String, egui::Pos2)> {
+pub(in crate::tests) fn pass(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) -> Vec<(String, egui::Pos2)> {
     let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SCREEN)), events, ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
     out.textures_delta.clear();
@@ -124,13 +124,13 @@ fn escape_in_the_box_keeps_the_search() {
 /// window's (on this test's thread alone). What's given is the next window pass's input; what
 /// each window told a screen reader is kept, by window.
 #[derive(Default)]
-struct Desktop {
+pub(in crate::tests) struct Desktop {
     events: Vec<Event>,
     time: Option<f64>,
     drawn: Vec<(egui::ViewportId, Vec<(String, egui::Pos2)>)>,
 }
 
-fn desktop() -> (egui::Context, Rc<RefCell<Desktop>>) {
+pub(in crate::tests) fn desktop() -> (egui::Context, Rc<RefCell<Desktop>>) {
     let shared = Rc::new(RefCell::new(Desktop::default()));
     let seen = shared.clone();
     egui::Context::set_immediate_viewport_renderer(move |ctx, mut viewport| {
@@ -159,7 +159,7 @@ fn desktop() -> (egui::Context, Rc<RefCell<Desktop>>) {
 
 /// A main pass in which the message's window is given `events`: the windows drawn, each with
 /// what it told.
-fn in_window(
+pub(in crate::tests) fn in_window(
     ctx: &egui::Context,
     a: &mut MailApp,
     d: &Rc<RefCell<Desktop>>,
@@ -172,12 +172,12 @@ fn in_window(
 }
 
 /// What window `id` told in `drawn`.
-fn told_in(drawn: &[(egui::ViewportId, Vec<(String, egui::Pos2)>)], id: egui::ViewportId) -> Vec<(String, egui::Pos2)> {
+pub(in crate::tests) fn told_in(drawn: &[(egui::ViewportId, Vec<(String, egui::Pos2)>)], id: egui::ViewportId) -> Vec<(String, egui::Pos2)> {
     drawn.iter().find(|(v, _)| *v == id).map(|(_, t)| t.clone()).unwrap_or_default()
 }
 
 /// A click at `pos` in the message's window: the pointer coming, the button down, then up.
-fn click_in(ctx: &egui::Context, a: &mut MailApp, d: &Rc<RefCell<Desktop>>, pos: egui::Pos2) {
+pub(in crate::tests) fn click_in(ctx: &egui::Context, a: &mut MailApp, d: &Rc<RefCell<Desktop>>, pos: egui::Pos2) {
     let press = |pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
     in_window(ctx, a, d, vec![Event::PointerMoved(pos)]);
     in_window(ctx, a, d, vec![press(true)]);

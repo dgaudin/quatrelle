@@ -14,6 +14,8 @@ use quatrelle_engine::MEETINGS_PROFILE;
 
 /// Forwarding a meeting from its card and from its menu.
 mod forwarding;
+/// Proposing a new time and forwarding from an invitation's own window.
+mod from_window;
 /// A guest's answer to the user's meeting, on its card.
 mod invites;
 /// Proposing a new time, and taking a guest's, on the card.

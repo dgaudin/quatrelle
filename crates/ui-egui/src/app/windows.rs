@@ -6,7 +6,7 @@
 #[cfg(test)]
 use super::PanicAt;
 use super::{Caught, guarded_window};
-use crate::dialogs::people_field::{MEETING_WINDOWS, places};
+use crate::dialogs::people_field::{DIALOG_WINDOWS, MEETING_WINDOWS, places};
 use crate::*;
 
 mod event_changed;
@@ -73,7 +73,7 @@ impl MailApp {
         // dialog's (with an OK held for them), and a book's rows with its dialog: Select Names',
         // or a meeting's Select Attendees.
         let meetings = &self.ui.event_windows;
-        let dialog = self.ui.dialog.iter().flat_map(places::dialog_windows);
+        let dialog = self.ui.dialog.iter().chain(self.ui.window_dialog.iter().map(|(_, d)| d)).flat_map(places::dialog_windows);
         let windows: std::collections::HashSet<u64> =
             live.iter().copied().chain(meetings.iter().map(|(wid, _)| MEETING_WINDOWS | wid)).chain(dialog).collect();
         let mut books: std::collections::HashSet<u64> =
@@ -512,19 +512,29 @@ impl MailApp {
     /// that acts on the message shows in that window; any other in the main window, brought
     /// forward (an appointment's opens in a window of its own).
     pub(crate) fn act_in_window(&mut self, key: MessageKey, a: Action) {
+        self.in_window(key, |app, key| match a {
+            Action::FindInMessage => app.ui.find.bar(true, key).open(),
+            a => app.act(a),
+        });
+    }
+
+    /// `run` done for the message of its own window `key` (see [`Self::act_in_window`]). An OK it
+    /// starts holding for the names of the window's dialog goes on in that window.
+    pub(crate) fn in_window(&mut self, key: MessageKey, run: impl FnOnce(&mut Self, &MessageKey)) {
         let Some(scope) = self.session.enter_window_to_act(&key) else {
             // Its window gone (a file dialog's answer coming late): the reading pane's message
             // still takes it when it's the same one.
             if self.session.reading.as_ref().is_some_and(|r| r.key == key) {
-                self.act(a);
+                run(self, &key);
             }
             return;
         };
         let theirs = self.ui.window_dialog.take_if(|(k, _)| *k == key).map(|(_, d)| d);
         let main = std::mem::replace(&mut self.ui.dialog, theirs);
-        match a {
-            Action::FindInMessage => self.ui.find.bar(true, &key).open(),
-            a => self.act(a),
+        let held = self.ui.people.holding(DIALOG_WINDOWS);
+        run(self, &key);
+        if !held && self.ui.people.holding(DIALOG_WINDOWS) {
+            self.ui.held_in_window = Some(key.clone());
         }
         match std::mem::replace(&mut self.ui.dialog, main) {
             Some(d) if d.for_message_window() => self.ui.window_dialog = Some((key, d)),

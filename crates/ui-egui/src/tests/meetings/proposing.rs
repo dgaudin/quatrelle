@@ -20,7 +20,7 @@ fn person(who: (&str, &str), partstat: &str) -> Attendee {
 }
 
 /// A message from `from` to the user carrying `event` with `method`, in the Inbox and opened.
-fn deliver(a: &mut MailApp, from: (&str, &str), method: &str, event: &CalEvent, n: u32) {
+pub(super) fn deliver(a: &mut MailApp, from: (&str, &str), method: &str, event: &CalEvent, n: u32) {
     let d = Draft {
         to: vec![EmailAddress::new(RILEY.0, RILEY.1)],
         subject: format!("{method}: {}", event.summary),

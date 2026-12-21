@@ -27,17 +27,24 @@ impl MailApp {
                 pim_dialogs::prepare(f, &mut self.session, &mut self.ui.people);
             }
         }
-        // A held dialog's field likewise.
-        if self.ui.people.holding(DIALOG_WINDOWS)
-            && let Some(d) = self.ui.dialog.as_mut()
-        {
-            places::prepare(&mut self.ui.people, &mut self.session, d);
+        // A held dialog's field likewise: the main window's, or a message window's.
+        if self.ui.people.holding(DIALOG_WINDOWS) {
+            let d = match &self.ui.held_in_window {
+                Some(key) => self.ui.window_dialog.as_mut().filter(|(k, _)| k == key).map(|(_, d)| d),
+                None => self.ui.dialog.as_mut(),
+            };
+            if let Some(d) = d {
+                places::prepare(&mut self.ui.people, &mut self.session, d);
+            }
         }
         for (id, done) in self.ui.people.send_when_resolved(&mut self.session, now) {
             if is_meeting_window(id) {
                 self.meeting_resolved(id & !MEETING_WINDOWS, done, now);
             } else if is_dialog_window(id) {
-                self.dialog_resolved(done);
+                match self.ui.held_in_window.take() {
+                    Some(key) => self.in_window(key, |app, _| app.dialog_resolved(done)),
+                    None => self.dialog_resolved(done),
+                }
             } else {
                 match done {
                     Ok(params) => {
@@ -131,6 +138,8 @@ impl MailApp {
         if people.holding(DIALOG_WINDOWS) {
             return;
         }
+        // Held from here, it goes on here (a message window's says so once it's held).
+        self.ui.held_in_window = None;
         let now = self.ui.close_checked.unwrap_or(0.0);
         let held = match self.ui.dialog.as_mut() {
             Some(Dialog::OpenSharedCalendar(f)) => {

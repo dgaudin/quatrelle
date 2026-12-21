@@ -9,7 +9,7 @@ mod attachment_text;
 mod attachments;
 mod bars;
 mod find;
-mod header_actions;
+pub(in crate::tests) mod header_actions;
 mod linked_pictures;
 mod long_text;
 mod pgp;

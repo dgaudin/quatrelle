@@ -686,8 +686,9 @@ impl MailApp {
                 self.ui.people.prepare(&mut self.session, field, Some(&f.account), crate::dialogs::people_field::accepts_of(name), text);
             }
         }
-        // Add calendar's and Open another mailbox's field (and the former's address book), alike.
-        if let Some(d) = self.ui.dialog.as_mut() {
+        // Add calendar's and Open another mailbox's field (and the former's address book), alike;
+        // and Forward meeting's, in the main window or in a message's own.
+        for d in self.ui.dialog.iter_mut().chain(self.ui.window_dialog.iter_mut().map(|(_, d)| d)) {
             crate::dialogs::people_field::places::prepare(&mut self.ui.people, &mut self.session, d);
         }
         // Attach Item's list: the items of the kind and folder chosen, matching the words typed.

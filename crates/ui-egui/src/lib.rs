@@ -279,6 +279,7 @@ impl MailApp {
                 editors: HashMap::new(),
                 dialog_for: None,
                 window_dialog: None,
+                held_in_window: None,
                 files: Default::default(),
                 event_windows: Vec::new(),
                 event_window_ids: 0,

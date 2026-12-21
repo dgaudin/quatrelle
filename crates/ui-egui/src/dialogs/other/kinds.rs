@@ -62,6 +62,8 @@ impl Dialog {
                 | Dialog::QuickStep(_)
                 | Dialog::Preview { .. }
                 | Dialog::RiskyAttachment { .. }
+                | Dialog::ProposeTime(_)
+                | Dialog::ForwardMeeting(_)
         )
     }
 

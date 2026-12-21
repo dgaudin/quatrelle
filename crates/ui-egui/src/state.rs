@@ -191,6 +191,9 @@ pub struct UiState {
     /// The dialog of a message's own window (Move to…, the Deleted Items question…): shown in that
     /// window, acting on its message ([`Dialog::for_message_window`]).
     pub(crate) window_dialog: Option<(MessageKey, Dialog)>,
+    /// The message whose window's dialog holds an OK while its names are checked (Forward
+    /// meeting): it goes on there once they are, not in the main window.
+    pub(crate) held_in_window: Option<MessageKey>,
     /// The system's file dialog open, and what asked for it (`app/file_dialogs.rs`).
     pub(crate) files: app::FileDialogs,
     /// The appointments and meetings open in windows of their own, each with its number, and

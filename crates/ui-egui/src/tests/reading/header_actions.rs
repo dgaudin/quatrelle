@@ -7,7 +7,7 @@
 
 use super::*;
 
-mod edit_subject;
+pub(in crate::tests) mod edit_subject;
 
 /// The sample's first message open in a window `width` wide, with a language model set or not;
 /// the sender's name as the header writes it.
