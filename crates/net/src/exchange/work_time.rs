@@ -22,7 +22,7 @@ use crate::ews::El;
 use crate::{NetError, Result};
 
 mod ews_document;
-pub use ews_document::{from_xml, new_xml, with_work};
+pub use ews_document::{from_xml, new_xml, with_work, with_work_in};
 
 /// The weekdays as the document names them, 0 Monday … 6 Sunday.
 const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -119,11 +119,14 @@ impl crate::ews::Client {
         // Not asked to write, or changed since it was seen (in Outlook, meanwhile): as it is.
         let Some((set, _)) = set.filter(|(_, seen)| *seen == read.as_ref()) else { return Ok((read, false)) };
         let p = set.periods.first().copied().and_then(sound).ok_or_else(|| NetError::Bad("no work time to keep".into()))?;
-        // Changed in place when it keeps its zone; else (or with no time slot to change) made
-        // again, in `set`'s.
+        // Changed in place: its hours, and its zone too when `set`'s is another; made again, in
+        // `set`'s, only when it can't be changed so (no time slot or no zone to change).
         let same_zone = read.as_ref().is_some_and(|r| r.zone == set.zone);
         let (op, doc) = match now.as_deref() {
-            Some(doc) => ("UpdateUserConfiguration", with_work(doc, p).filter(|_| same_zone).unwrap_or_else(|| new_xml(p, &set.zone))),
+            Some(doc) => (
+                "UpdateUserConfiguration",
+                if same_zone { with_work(doc, p) } else { with_work_in(doc, p, &set.zone) }.unwrap_or_else(|| new_xml(p, &set.zone)),
+            ),
             None => ("CreateUserConfiguration", new_xml(p, &set.zone)),
         };
         let data = format!("<t:XmlData>{}</t:XmlData>", crate::imap::base64(doc.as_bytes()));

@@ -105,8 +105,9 @@ fn a_write_over_a_changed_work_time_writes_nothing() {
 }
 
 /// Hours written in another zone than the document's (the mailbox's hours would run past midnight
-/// in it): the document is made again in that zone, not changed in place in its own, and reads
-/// back as written; in the same zone, it's changed in place.
+/// in it): the document's zone is written again in that one, not its hours changed in its own,
+/// and it reads back as written, what it doesn't understand kept; in the same zone, it's changed
+/// in place.
 #[test]
 fn the_document_is_made_again_in_another_zone() {
     let server = fake_ews::serve(Data::default());
@@ -120,7 +121,10 @@ fn the_document_is_made_again_in_another_zone() {
     assert_eq!(ask(&mut w, &pool, 2, Some(ours.clone()), Some(paris)), (Some(ours.clone()), None, true));
     assert_eq!((asked_for(&server, "UpdateUserConfiguration"), asked_for(&server, "CreateUserConfiguration")), (1, 0));
     let made = server.data.lock().unwrap().work_time.own().map(str::to_string).unwrap_or_default();
-    assert!(made.contains("<Name>AUS Eastern Standard Time</Name>") && made.contains("<Bias>-600</Bias>") && !made.contains("<Extra>"), "{made}");
+    assert!(
+        made.contains("<Name>AUS Eastern Standard Time</Name>") && made.contains("<Bias>-600</Bias>") && made.contains("<Extra>x</Extra>"),
+        "{made}"
+    );
     // In the zone it's in now: changed in place.
     let later = WorkHours { periods: vec![WorkPeriod { days: MONDAY_TO_FRIDAY, start: 7 * 60, end: 15 * 60 }], ..ours.clone() };
     assert_eq!(ask(&mut w, &pool, 3, Some(later.clone()), Some(ours)), (Some(later), None, true));

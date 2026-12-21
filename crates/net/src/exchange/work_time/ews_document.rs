@@ -16,9 +16,13 @@
 //!
 //! What a server gives is hostile: a document over 64 KB, one that isn't well formed (cut
 //! short), one with no time slot, more names of days than a fortnight has, a bias past a day or
-//! a zone that isn't known here is none that can be read.
+//! a zone known only by a name not known here is none that can be read. A name not known here
+//! beside a bias is passed over: the bias places the hours.
+//!
+//! Written in another zone than its own, the document has its zone's elements written again
+//! where they are, and keeps the rest, as it keeps it when only its hours change.
 
-use quatrelle_model::pim::work_hours::{BIAS_MAX, ClockChange, PERIODS_MAX, WorkHours, WorkPeriod, WorkZone};
+use quatrelle_model::pim::work_hours::{BIAS_MAX, ClockChange, PERIODS_MAX, WorkHours, WorkPeriod, WorkZone, ZONE_NAME_MAX};
 use quick_xml::Reader;
 use quick_xml::events::Event as X;
 
@@ -120,7 +124,12 @@ fn xml_zone(z: &El) -> Option<WorkZone> {
         Some(e) => change(e)?,
         None => None,
     };
-    let name = z.text_of("Name").map(str::trim).filter(|n| !n.is_empty()).map(str::to_string);
+    // A name not known here (as an older Outlook or a Windows in another language writes it, or
+    // another program), or longer than a zone's, says no more than the bias beside it: the bias
+    // and the changes of clocks place the hours, as Microsoft Graph's are read. With no bias, the
+    // name was all there was.
+    let known = |n: &str| n.chars().count() <= ZONE_NAME_MAX && quatrelle_model::zone::Zone::named(n).is_some();
+    let name = z.text_of("Name").map(str::trim).filter(|n| !n.is_empty()).filter(|n| z.text_of("Bias").is_none() || known(n)).map(str::to_string);
     Some(WorkZone { bias: bias(z)?, standard, daylight, name })
 }
 
@@ -128,20 +137,39 @@ fn xml_zone(z: &El) -> Option<WorkZone> {
 /// specification asks what isn't understood to be kept); `None` when it can't be read, or
 /// couldn't be changed so.
 pub fn with_work(doc: &str, p: WorkPeriod) -> Option<String> {
+    edited(doc, p, None)
+}
+
+/// `doc` with `p`'s hours and days, in `zone`: the document's zone written again where it is (its
+/// bias, its changes of clocks and its name), all else in it kept as it was, in its zone as
+/// beside it; `None` when it can't be read, has no zone to write over, or couldn't be changed so.
+pub fn with_work_in(doc: &str, p: WorkPeriod, zone: &WorkZone) -> Option<String> {
+    edited(doc, p, Some(zone))
+}
+
+/// [`with_work`] and [`with_work_in`]: `doc` changed to `p` in place, and its zone written again
+/// as `zone` when given; only a document that reads back as asked is given.
+fn edited(doc: &str, p: WorkPeriod, zone: Option<&WorkZone>) -> Option<String> {
     let before = from_xml(doc)?;
     let p = sound(p)?;
     let slot = between(doc, "TimeSlot", 0)?;
     let days = esc(&day_names(p.days).join(" "));
+    // The new zone goes first in its element, the elements it says removed after it.
+    let mut edits = match zone {
+        Some(z) => zone_edits(doc, z)?,
+        None => Vec::new(),
+    };
     // Read, the document has its days (none worked is none that can be read).
-    let mut edits = vec![
+    edits.extend([
         (between(doc, "Start", slot.start)?, clock(p.start)),
         (between(doc, "End", slot.start)?, clock(p.end)),
         (between(doc, "WorkDays", 0)?, days),
-    ];
+    ]);
+    // Stable: the zone's insertion stays before a removal starting where it does.
     edits.sort_by_key(|(r, _)| r.start);
     // Each piece of the document between the places changed, kept; places that overlap (a
     // document whose tags nest oddly) are left to be made again.
-    let mut out = String::with_capacity(doc.len().saturating_add(64));
+    let mut out = String::with_capacity(doc.len().saturating_add(512));
     let mut at = 0;
     for (r, text) in edits {
         out.push_str(doc.get(at..r.start)?);
@@ -150,8 +178,54 @@ pub fn with_work(doc: &str, p: WorkPeriod) -> Option<String> {
     }
     out.push_str(doc.get(at..)?);
     // Found by its text, the time slot changed might not be the one read (one in a comment before
-    // it, say): only a document that reads back as `p`, in the zone it had, is written.
-    from_xml(&out).filter(|h| h.periods == [p] && h.zone == before.zone).map(|_| out)
+    // it, say): only a document that reads back as `p`, in the zone asked (or the one it had), is
+    // written.
+    let wanted = zone.unwrap_or(&before.zone);
+    from_xml(&out).filter(|h| h.periods == [p] && h.zone == *wanted).map(|_| out)
+}
+
+/// The elements of a zone the document says: its bias, its changes of clocks (Outlook's names
+/// and EWS's) and its name.
+const ZONE_PARTS: [&str; 6] = ["Bias", "Standard", "StandardTime", "DaylightSavings", "DaylightTime", "Name"];
+
+/// The changes writing `zone` over the document's zone: `zone` put first in its `<TimeZone>`, then
+/// each of its own elements that [`ZONE_PARTS`] names taken away, any other one kept; `None` when
+/// it has no zone, or one that isn't well formed.
+fn zone_edits(doc: &str, zone: &WorkZone) -> Option<Vec<(std::ops::Range<usize>, String)>> {
+    let inner = between(doc, "TimeZone", 0)?;
+    let mut edits = vec![(inner.start..inner.start, zone_xml(zone))];
+    let mut r = Reader::from_str(doc.get(inner.clone())?);
+    let at = |r: &Reader<&[u8]>| usize::try_from(r.buffer_position()).ok().map(|n| n.saturating_add(inner.start));
+    let ours = |name: &str| ZONE_PARTS.contains(&name);
+    let mut depth = 0usize;
+    // Where the element of the zone's own being read began, if it's one of [`ZONE_PARTS`].
+    let mut open: Option<usize> = None;
+    loop {
+        let from = at(&r)?;
+        match r.read_event() {
+            Ok(X::Start(e)) => {
+                if depth == 0 && ours(e.local_name().as_ref()) {
+                    open = Some(from);
+                }
+                depth = depth.saturating_add(1);
+                if depth > DEPTH_MAX {
+                    return None;
+                }
+            }
+            Ok(X::End(_)) => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0
+                    && let Some(start) = open.take()
+                {
+                    edits.push((start..at(&r)?, String::new()));
+                }
+            }
+            Ok(X::Empty(e)) if depth == 0 && ours(e.local_name().as_ref()) => edits.push((from..at(&r)?, String::new())),
+            Ok(X::Eof) => return (depth == 0).then_some(edits),
+            Ok(_) => {}
+            Err(_) => return None,
+        }
+    }
 }
 
 /// Where the text of the first `<name>…</name>` at or after `from` lies (unprefixed, as Outlook
@@ -166,6 +240,18 @@ fn between(doc: &str, name: &str, from: usize) -> Option<std::ops::Range<usize>>
 /// A new document for `p` in `zone` (the mailbox's, or this computer's for a mailbox that has
 /// none).
 pub fn new_xml(p: WorkPeriod, zone: &WorkZone) -> String {
+    format!(
+        "<?xml version=\"1.0\"?><Root xmlns=\"{NAMESPACE}\"><WorkHoursVersion1><TimeZone>{}</TimeZone>\
+         <TimeSlot><Start>{}</Start><End>{}</End></TimeSlot><WorkDays>{}</WorkDays></WorkHoursVersion1></Root>",
+        zone_xml(zone),
+        clock(p.start),
+        clock(p.end),
+        day_names(p.days).join(" ")
+    )
+}
+
+/// What a `<TimeZone>` holds for `zone`: its bias, its two changes of clocks, its name.
+fn zone_xml(zone: &WorkZone) -> String {
     let change = |name: &str, c: Option<ClockChange>| {
         // None: no change of clocks (month 0, as Windows writes a zone without one). One on no
         // weekday (a hand-edited setting) is none, as reading it takes it.
@@ -181,13 +267,9 @@ pub fn new_xml(p: WorkPeriod, zone: &WorkZone) -> String {
     };
     let name = zone.name.as_deref().map(|n| format!("<Name>{}</Name>", esc(n))).unwrap_or_default();
     format!(
-        "<?xml version=\"1.0\"?><Root xmlns=\"{NAMESPACE}\"><WorkHoursVersion1><TimeZone><Bias>{}</Bias>{}{}{name}</TimeZone>\
-         <TimeSlot><Start>{}</Start><End>{}</End></TimeSlot><WorkDays>{}</WorkDays></WorkHoursVersion1></Root>",
+        "<Bias>{}</Bias>{}{}{name}",
         zone.bias.clamp(-BIAS_MAX, BIAS_MAX),
         change("Standard", zone.standard),
-        change("DaylightSavings", zone.daylight),
-        clock(p.start),
-        clock(p.end),
-        day_names(p.days).join(" ")
+        change("DaylightSavings", zone.daylight)
     )
 }

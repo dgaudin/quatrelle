@@ -70,6 +70,61 @@ fn a_document_is_changed_in_place_and_keeps_what_it_does_not_understand() {
     assert_eq!(with_work(PARIS, WorkPeriod { days: 0, ..p }), None);
 }
 
+/// A zone's name not known here (as an older Outlook or a Windows in another language writes it,
+/// or another program): the document's bias and changes of clocks place the hours, as Microsoft
+/// Graph's are; changed in place, it keeps the name it had. With no bias, the name was all it
+/// had: none that can be read.
+#[test]
+fn a_zone_named_as_nothing_known_here_is_placed_by_its_bias() {
+    let named = from_xml(PARIS).unwrap();
+    for name in ["Paris, Madrid", "Mars Standard Time", &format!("{}/Europe/Paris", "x".repeat(90))] {
+        let local = PARIS.replace("Romance Standard Time", name);
+        let h = from_xml(&local).unwrap_or_else(|| panic!("{name}: not read"));
+        assert_eq!((&h.periods, &h.zone), (&named.periods, &WorkZone { name: None, ..named.zone.clone() }), "{name}");
+        // 1 July 2026 is summer there (UTC+2), 1 January winter (UTC+1).
+        assert_eq!((h.zone.offset_at(1_782_864_000), h.zone.offset_at(1_767_225_600)), (2 * 3600, 3600), "{name}");
+        let p = WorkPeriod { days: MONDAY_TO_FRIDAY, start: 7 * 60, end: 15 * 60 };
+        let doc = with_work(&local, p).unwrap_or_else(|| panic!("{name}: not changed in place"));
+        assert!(doc.contains(&format!("<Name>{name}</Name>")), "{doc}");
+        assert_eq!(from_xml(&doc), Some(WorkHours { periods: vec![p], zone: h.zone }), "{name}");
+    }
+    let no_bias = PARIS.replace("<TimeZone><Bias>-60</Bias>", "<TimeZone>").replace("Romance Standard Time", "Paris, Madrid");
+    assert_eq!(from_xml(&no_bias), None);
+}
+
+/// Made in another zone, the document keeps what it doesn't understand, in its zone and beside
+/// it, and reads back as written; one whose zone can't be found is made again from nothing.
+#[test]
+fn a_document_in_another_zone_keeps_what_it_does_not_understand() {
+    let p = WorkPeriod { days: MONDAY_TO_FRIDAY, start: 9 * 60, end: 18 * 60 };
+    let sydney = WorkZone::of_zone(&quatrelle_model::zone::Zone::named("Australia/Sydney").unwrap(), 2026);
+    let outlook = PARIS.replace("</WorkDays>", "</WorkDays><Later>kept too</Later>");
+    let doc = with_work_in(&outlook, p, &sydney).unwrap();
+    assert!(doc.contains("<Extra kind=\"x\">kept</Extra>") && doc.contains("<Later>kept too</Later>"), "{doc}");
+    assert!(doc.contains("<Name>AUS Eastern Standard Time</Name>") && !doc.contains("Romance"), "{doc}");
+    assert_eq!(from_xml(&doc), Some(WorkHours { periods: vec![p], zone: sydney.clone() }));
+    // Its zone's elements in any order, or EWS's names for them: each written once, in its place.
+    let shuffled = PARIS
+        .replace("<Name>Romance Standard Time</Name>", "")
+        .replace("<TimeZone><Bias>-60</Bias>", "<TimeZone><Name>Romance Standard Time</Name>")
+        .replace("<Extra kind=\"x\">kept</Extra></TimeZone>", "<Extra kind=\"x\">kept</Extra><Bias>-60</Bias></TimeZone>")
+        .replace("Standard>", "StandardTime>")
+        .replace("DaylightSavings>", "DaylightTime>");
+    assert!(from_xml(&shuffled).is_some(), "{shuffled}");
+    let doc = with_work_in(&shuffled, p, &sydney).unwrap();
+    assert_eq!(from_xml(&doc), Some(WorkHours { periods: vec![p], zone: sydney.clone() }));
+    assert!(doc.contains("<Extra kind=\"x\">kept</Extra>") && doc.matches("<Name>").count() == 1, "{doc}");
+    assert!(!doc.contains("StandardTime>") && !doc.contains("DaylightTime>"), "{doc}");
+    // In a zone with no summer time: no changes of clocks left from the one before.
+    let tokyo = WorkZone::of_zone(&quatrelle_model::zone::Zone::named("Asia/Tokyo").unwrap(), 2026);
+    assert_eq!(with_work_in(PARIS, p, &tokyo).and_then(|d| from_xml(&d)), Some(WorkHours { periods: vec![p], zone: tokyo }));
+    // No zone in it, or one that isn't read: not changed so (made again by the caller).
+    let no_zone = PARIS.get(..PARIS.find("<TimeZone>").unwrap()).unwrap().to_string() + PARIS.get(PARIS.find("<TimeSlot>").unwrap()..).unwrap();
+    assert!(from_xml(&no_zone).is_some());
+    assert_eq!(with_work_in(&no_zone, p, &sydney), None);
+    assert_eq!(with_work_in("<Root/>", p, &sydney), None);
+}
+
 #[test]
 fn a_made_again_document_reads_back_as_written() {
     let p = WorkPeriod { days: MONDAY_TO_FRIDAY, start: 9 * 60, end: 18 * 60 + 15 };
@@ -123,8 +178,10 @@ fn a_hostile_document_is_refused() {
         ("a bias past 32 bits", &PARIS.replace("<Bias>-60</Bias><Standard>", "<Bias>2147483648</Bias><Standard>")),
         ("a bias that isn't a number", &PARIS.replace("<Bias>-60</Bias><Standard>", "<Bias>x</Bias><Standard>")),
         ("a summer bias past a day", &PARIS.replace("<Bias>-60</Bias><ChangeDate>", "<Bias>-99999</Bias><ChangeDate>")),
-        ("a zone not known here", &PARIS.replace("Romance Standard Time", "Mars Standard Time")),
-        ("a zone's name too long", &PARIS.replace("Romance Standard Time", &format!("{}/Europe/Paris", "x".repeat(90)))),
+        (
+            "a zone not known here, with no bias",
+            &PARIS.replace("<TimeZone><Bias>-60</Bias>", "<TimeZone>").replace("Romance Standard Time", "Mars Standard Time"),
+        ),
         ("an end before the start", &PARIS.replace("17:00:00", "07:00:00")),
         ("no days", &PARIS.replace("Monday Tuesday Wednesday Thursday Friday", "")),
         ("an hour that isn't one", &PARIS.replace("08:00:00", "25:00:00")),
