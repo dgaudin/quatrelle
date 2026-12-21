@@ -245,35 +245,33 @@ fn on_graph_the_api_takes_the_new_time() {
     done(s);
 }
 
-/// Microsoft 365 refusing the time (the organizer takes no proposals there): the answer is given
-/// without it (`net`'s half), and what it said is told once, however many syncs say it.
+/// Microsoft 365 refusing the time (the organizer takes no proposals there): nothing is sent
+/// (`net`'s half, the answer refused), what it said is told once however many syncs say it, and
+/// the answer, refused again at the next sync, is let go with the time proposed.
 #[test]
 fn graph_refusing_proposals_is_said_once() {
     let mut s = on_exchange("propose-graph-refused", true, "EV-1", mix_review(RILEY));
     propose(&mut s, json!({"uid": UID, "start": LATER})).unwrap();
     s.take_jobs();
-    let said = "Mix review: the organizer takes no new time; your answer went without it";
-    let read = StoredEvent {
-        calendar: "calendar".into(),
-        href: "EV-1".into(),
-        etag: "ck2".into(),
-        event: s.pim["sample"].events[0].event.clone(),
-        ..Default::default()
-    };
+    let said = "Mix review: the organizer takes no new time; your answer wasn't sent";
+    // The server's copy, unchanged: nothing was taken.
+    let read = StoredEvent { calendar: "calendar".into(), href: "EV-1".into(), etag: "ck".into(), event: mix_review(RILEY), ..Default::default() };
     let sync = DavSync {
         calendars: Some(vec![CalendarInfo { id: "calendar".into(), name: "Calendar".into(), main: true, ..Default::default() }]),
         synced_calendars: vec!["calendar".into()],
         events: vec![read],
-        responded: vec![(UID.into(), "TENTATIVE".into())],
+        refused_answers: vec![(UID.into(), "the organizer takes no new time proposals".into())],
         errors: vec![said.into()],
         ..Default::default()
     };
     s.apply_dav("sample", &sync);
-    s.apply_dav("sample", &DavSync { responded: Vec::new(), ..sync });
+    let e = &s.pim["sample"].events[0];
+    assert!(e.respond.is_some() && e.proposed.is_some(), "refused once: sent again at the next sync: {e:?}");
+    s.apply_dav("sample", &sync);
     let told = s.notices.iter().filter(|n| n.text.contains(said)).count();
     assert_eq!(told, 1, "{:?}", s.notices.iter().map(|n| &n.text).collect::<Vec<_>>());
     let e = &s.pim["sample"].events[0];
-    assert!(e.respond.is_none() && e.proposed.is_none(), "the proposal dropped with the answer given: {e:?}");
+    assert!(e.respond.is_none() && e.proposed.is_none(), "refused again: let go, the time with it: {e:?}");
     done(s);
 }
 

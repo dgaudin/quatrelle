@@ -15,7 +15,8 @@
 //!   (`MessageDisposition="SaveOnly"`), and the same proposal is mailed from here.
 //! - Microsoft 365 (Graph): the server takes the answer and the time together
 //!   (`proposedNewTime`), and tells the organizer; nothing is mailed from here. Where the
-//!   organizer takes no proposals, the answer goes without it, said once.
+//!   organizer takes no proposals, nothing is sent: the answer is refused, said once, and let go
+//!   when it is refused again.
 //!
 //! On a CalDAV server that schedules (RFC 6638), a meeting the server put in the calendar itself
 //! (a colleague's there) has its answer taken to the organizer by the server, and the proposal
