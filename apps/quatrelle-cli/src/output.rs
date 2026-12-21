@@ -52,10 +52,43 @@ impl log::Log for CliLogger {
     }
     fn log(&self, r: &log::Record) {
         if self.enabled(r.metadata()) {
-            errln!("[{}] {}: {}", r.level(), r.target(), r.args());
+            errln!("{}", line(&stamp(), r.level(), r.target(), &r.args().to_string()));
         }
     }
     fn flush(&self) {}
+}
+
+/// A log line as the CLI writes it: when (the local time), how serious, where from, what.
+fn line(stamp: &str, level: log::Level, target: &str, msg: &str) -> String {
+    format!("{stamp} [{level}] {target}: {msg}")
+}
+
+thread_local! {
+    /// Whether this thread is finding the system's time zone for a log line: a line the time
+    /// zone library logs meanwhile (its zone not found) takes UTC, never looks for it again (and
+    /// again, without end).
+    static FINDING_ZONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Now, as `14:03:07.250` (the local time, to the millisecond: how soon a server's answer comes
+/// is a matter of a few hundred).
+fn stamp() -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let secs = i64::try_from(now.as_secs()).unwrap_or(0);
+    let offset = if FINDING_ZONE.replace(true) {
+        0
+    } else {
+        let offset = jiff::Timestamp::from_second(secs).map_or(0, |at| i64::from(jiff::tz::TimeZone::system().to_offset(at).seconds()));
+        FINDING_ZONE.set(false);
+        offset
+    };
+    stamp_at(secs, now.subsec_millis(), offset)
+}
+
+/// `secs` (Unix seconds and `millis`) as `HH:MM:SS.mmm`, `offset` seconds from UTC.
+fn stamp_at(secs: i64, millis: u32, offset: i64) -> String {
+    let t = secs.saturating_add(offset).rem_euclid(86_400);
+    format!("{:02}:{:02}:{:02}.{:03}", t / 3600, t % 3600 / 60, t % 60, millis.min(999))
 }
 
 /// What a command that waits on the network says about an event, on stderr.
@@ -124,6 +157,21 @@ mod tests {
         assert!(!wanted("trace", "tungstenite::protocol", Trace));
         assert!(!wanted("tungstenite=trace", "tungstenite::protocol", log::Level::Debug));
         assert!(wanted("trace", "tungstenite::protocol", Warn));
+    }
+
+    /// Each log line starts with the local time, to the millisecond.
+    #[test]
+    fn a_log_line_starts_with_the_local_time() {
+        // 2026-12-21 13:05:09 UTC, an hour east of it.
+        let at = 1_797_858_309;
+        assert_eq!(stamp_at(at, 42, 3600), "14:05:09.042");
+        assert_eq!(stamp_at(at, 999, -14 * 3600), "23:05:09.999", "the day before, west of it");
+        let l = line(&stamp(), log::Level::Debug, "quatrelle_net::worker", "rules read");
+        let (time, rest) = l.split_once(' ').unwrap();
+        assert_eq!(rest, "[DEBUG] quatrelle_net::worker: rules read");
+        let b = time.as_bytes();
+        assert!(time.len() == 12 && b[2] == b':' && b[5] == b':' && b[8] == b'.', "{time}");
+        assert!(time.chars().filter(char::is_ascii_digit).count() == 9, "{time}");
     }
 
     /// A calendar's discovery stopped at another site says so, as a connection stopped there does.
