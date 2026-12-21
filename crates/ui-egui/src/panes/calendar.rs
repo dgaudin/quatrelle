@@ -541,14 +541,14 @@ fn hover_card(resp: &egui::Response, s: &Session, t: &Tokens, item: &AgendaItem)
     });
 }
 
-/// A month view appointment's box: as tall as a line of its text and 6 points more, 20 at the
-/// least (17 points cut the lower part of the letters off, worst in a system font whose lines
-/// are taller); and from one box to the next, 2 points more.
 /// The width of the weeks' numbers' gutter in the Month view and the small months.
 pub(crate) const WEEK_NUMBER_W: f32 = 22.0;
 /// How far down a day's cell its number sits (its middle), and its week's number beside it.
 const DAY_NUMBER_Y: f32 = 12.0;
 
+/// A month view appointment's box: as tall as a line of its text and 6 points more, 20 at the
+/// least (17 points cut the lower part of the letters off, worst in a system font whose lines
+/// are taller); and from one box to the next, 2 points more.
 pub(super) fn month_chip(ctx: &egui::Context) -> (f32, f32) {
     let row = ctx.fonts_mut(|f| f.row_height(&theme::regular(12.0)));
     let h = (row + 6.0).max(20.0).round();
