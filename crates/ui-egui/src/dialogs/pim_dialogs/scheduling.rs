@@ -294,6 +294,18 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
         let label = widgets::one_line(ui, tl!("Everyone"), theme::regular(12.0), t.text, NAMES_W - 14.0);
         p.galley(pos2(row.min.x + 4.0, row.center().y - label.size().y / 2.0), label, t.text);
         let lane = lane_of(row);
+        // Someone's time not known (still coming, or not given): no information for everyone
+        // either, as on their row, under the busy times that are known; who, on hover.
+        let unknown: Vec<&str> = rows
+            .iter()
+            .filter(|r| !matches!(s.availability_now(&account, &r.email, day_from, day_to), Some(Fetched::Ready(a)) if a.error.is_none()))
+            .map(|r| r.name.as_str())
+            .collect();
+        if !unknown.is_empty() {
+            p.rect_filled(lane, 2.0, colors(BusyKind::NoData, t).0);
+            ui.interact(lane, id.with("sched-everyone-why"), Sense::hover())
+                .on_hover_text(tf!("No information for {names}", names = unknown.join(", ")));
+        }
         shade(lane, &work.iter().cloned().reduce(|a, b| overlap(&a, &b)).unwrap_or_default());
         let mut busy: Vec<&BusySlot> = rows
             .iter()

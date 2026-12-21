@@ -4013,3 +4013,4 @@ tick	Read	Letto
 	“{meeting}” moves to {when}.	«{meeting}» si sposta al {when}.
 	This occurrence of “{meeting}” moves to {when}.	Questa ricorrenza di «{meeting}» si sposta al {when}.
 	Its guests are told of the change: {guests}	I suoi invitati vengono avvisati della modifica: {guests}
+	No information for {names}	Nessuna informazione per {names}

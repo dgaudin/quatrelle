@@ -4025,3 +4025,4 @@ tick	Read	已讀
 	“{meeting}” moves to {when}.	「{meeting}」將改為 {when}。
 	This occurrence of “{meeting}” moves to {when}.	「{meeting}」的這一次將改為 {when}。
 	Its guests are told of the change: {guests}	來賓會收到變更通知：{guests}
+	No information for {names}	沒有 {names} 的資訊

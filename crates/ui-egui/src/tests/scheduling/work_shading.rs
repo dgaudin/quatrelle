@@ -335,3 +335,41 @@ fn a_shared_calendar_without_an_address_asks_nothing() {
     assert!(said.is_empty(), "nothing refused: {said:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The Scheduling Assistant's row of everyone says there's no information where a guest's time
+/// isn't known (here Ana's: her calendar isn't on this computer), as their own row does; once it
+/// comes, it shows only the busy times.
+#[test]
+fn assistant_everyone_row_says_what_isnt_known() {
+    let (mut a, dir) = app("assistant-everyone-unknown");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 900.0);
+    let (no_data, _) = crate::pim_dialogs::scheduling::colors(quatrelle_engine::model::scheduling::BusyKind::NoData, &a.ui.tokens);
+    frame_sized(&ctx, &mut a, vec![], size);
+    let start = NOW + 2 * 3600;
+    let mut d = Dialog::new_event(&a.session, Some(start));
+    if let Dialog::Event(f) = &mut d {
+        f.guests = "Ana <ana@example.com>".into();
+        f.scheduling = true;
+    }
+    a.ui.dialog = Some(d);
+    let everyone = |ctx: &egui::Context, a: &mut MailApp| {
+        let shapes = settled(ctx, a, size);
+        let w = a.ui.event_windows.first().map_or(0, |(w, _)| *w);
+        let timeline = ctx.read_response(crate::pim_dialogs::scheduling::timeline_id(w)).map(|r| r.rect).expect("the timeline is drawn");
+        let row_h = timeline.height() / 3.0;
+        filled(&shapes, no_data).into_iter().filter(|r| r.center().y > timeline.min.y && r.center().y < timeline.min.y + row_h).count()
+    };
+    assert!(everyone(&ctx, &mut a) > 0, "no information on everyone's row while Ana's isn't known");
+    let day_from = NOW - NOW.rem_euclid(86_400);
+    let people = vec![Availability { email: "ana@example.com".into(), ..Default::default() }];
+    a.session.apply(quatrelle_engine::model::job::Event::Availability {
+        account: "sample".into(),
+        from: day_from,
+        to: day_from + 86_400,
+        people,
+        error: None,
+    });
+    assert_eq!(everyone(&ctx, &mut a), 0, "known: only the busy times");
+    let _ = std::fs::remove_dir_all(dir);
+}

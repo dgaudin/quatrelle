@@ -4019,3 +4019,4 @@ tick	Read	تمت القراءة
 	“{meeting}” moves to {when}.	«{meeting}» يُنقل إلى {when}.
 	This occurrence of “{meeting}” moves to {when}.	هذا التكرار من «{meeting}» يُنقل إلى {when}.
 	Its guests are told of the change: {guests}	يُبلَّغ ضيوفه بالتغيير: {guests}
+	No information for {names}	لا توجد معلومات عن {names}

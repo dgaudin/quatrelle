@@ -4011,3 +4011,4 @@ tick	Read	既読
 	“{meeting}” moves to {when}.	「{meeting}」は {when} に移動します。
 	This occurrence of “{meeting}” moves to {when}.	「{meeting}」のこの回は {when} に移動します。
 	Its guests are told of the change: {guests}	ゲストに変更が通知されます: {guests}
+	No information for {names}	{names} の情報はありません

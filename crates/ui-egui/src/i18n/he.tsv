@@ -4011,3 +4011,4 @@ tick	Read	נקרא
 	“{meeting}” moves to {when}.	„{meeting}” יועבר ל-{when}.
 	This occurrence of “{meeting}” moves to {when}.	המופע הזה של „{meeting}” יועבר ל-{when}.
 	Its guests are told of the change: {guests}	האורחים יקבלו הודעה על השינוי: {guests}
+	No information for {names}	אין מידע עבור {names}

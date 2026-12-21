@@ -4010,3 +4010,4 @@ tick	Read	Gelesen
 	“{meeting}” moves to {when}.	„{meeting}“ wird auf {when} verschoben.
 	This occurrence of “{meeting}” moves to {when}.	Dieser Termin von „{meeting}“ wird auf {when} verschoben.
 	Its guests are told of the change: {guests}	Die Gäste werden über die Änderung informiert: {guests}
+	No information for {names}	Keine Informationen für {names}

@@ -4014,3 +4014,4 @@ tick	Read	Lu
 	“{meeting}” moves to {when}.	« {meeting} » aura lieu le {when}.
 	This occurrence of “{meeting}” moves to {when}.	Cette occurrence de la réunion « {meeting} » aura lieu le {when}.
 	Its guests are told of the change: {guests}	Ses invités sont prévenus du changement : {guests}
+	No information for {names}	Aucune information pour {names}

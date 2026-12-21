@@ -4012,3 +4012,4 @@ tick	Read	Gelezen
 	“{meeting}” moves to {when}.	“{meeting}” wordt verplaatst naar {when}.
 	This occurrence of “{meeting}” moves to {when}.	Deze keer van “{meeting}” wordt verplaatst naar {when}.
 	Its guests are told of the change: {guests}	De gasten krijgen bericht van de wijziging: {guests}
+	No information for {names}	Geen informatie voor {names}

@@ -4014,3 +4014,4 @@ tick	Read	Leído
 	“{meeting}” moves to {when}.	«{meeting}» pasa al {when}.
 	This occurrence of “{meeting}” moves to {when}.	Esta repetición de «{meeting}» pasa al {when}.
 	Its guests are told of the change: {guests}	Se avisa del cambio a sus invitados: {guests}
+	No information for {names}	No hay información de {names}
