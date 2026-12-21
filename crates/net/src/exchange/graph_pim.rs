@@ -472,6 +472,17 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
             fields.remove("isOnlineMeeting");
             fields.remove("onlineMeetingProvider");
         }
+        // Whether the guests may propose another time, the organizer's to say: a meeting made
+        // here says it, yes unless they said no, as Outlook makes one. Only when it's made: a
+        // change to one read before the server's answer was would put back what the organizer
+        // set elsewhere.
+        if e.href.is_empty()
+            && !organized_elsewhere(&e.event, me.as_deref())
+            && e.event.attendees.iter().any(|a| me.as_deref().is_none_or(|me| !a.email.trim().eq_ignore_ascii_case(me)))
+            && let Some(fields) = body.as_object_mut()
+        {
+            fields.insert("allowNewTimeProposals".into(), json!(!e.event.no_new_times));
+        }
         if from_before
             && !e.href.is_empty()
             && let Some(fields) = body.as_object_mut()

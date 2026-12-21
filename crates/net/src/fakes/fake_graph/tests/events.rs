@@ -354,3 +354,42 @@ fn a_series_goes_back_in_its_zone_but_a_guests_copy_in_utc() {
     assert!(theirs["start"]["dateTime"].as_str().is_some_and(|t| t.starts_with("2026-11-20T08:00:00")), "{theirs}");
     assert_eq!(theirs["reminderMinutesBeforeStart"], 30, "the change itself goes");
 }
+
+/// Whether the guests may propose another time is said when a meeting is made here: yes unless its
+/// organizer said no, as Outlook makes it. An appointment with no guests says nothing.
+#[test]
+fn a_meeting_made_here_says_whether_its_guests_may_propose_a_time() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let guest = quatrelle_model::ical::Attendee { email: "ana@contoso.example".into(), ..Default::default() };
+    let new = |uid: &str, summary: &str, guests: Vec<quatrelle_model::ical::Attendee>, no_new_times: bool| StoredEvent {
+        calendar: LOCAL.into(),
+        event: CalEvent {
+            uid: uid.into(),
+            summary: summary.into(),
+            start: 1_792_000_000,
+            end: 1_792_003_600,
+            attendees: guests,
+            no_new_times,
+            ..Default::default()
+        },
+        dirty: true,
+        ..Default::default()
+    };
+    let pim = Pim {
+        events: vec![new("n-1", "Open", vec![guest.clone()], false), new("n-2", "Closed", vec![guest], true), new("n-3", "Alone", Vec::new(), false)],
+        ..Default::default()
+    };
+    let sync = crate::graph_pim::sync(&c, &pim, 1_792_000_000).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    let d = server.data.lock().unwrap();
+    let made = |subject: &str| d.events.iter().find(|e| e["subject"] == subject).map(|e| e.get("allowNewTimeProposals").cloned()).unwrap();
+    assert_eq!(made("Open"), Some(json!(true)), "the guests may propose a time unless the organizer said no");
+    assert_eq!(made("Closed"), Some(json!(false)), "the organizer's no goes with the meeting");
+    assert_eq!(made("Alone"), None, "an appointment without guests says nothing of it");
+    drop(d);
+    assert!(stored(&sync, "Closed").event.no_new_times, "read back as made");
+}
