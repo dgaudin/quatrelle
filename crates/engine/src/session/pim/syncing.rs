@@ -55,6 +55,10 @@ impl Session {
         }
         if caldav_kept && carddav_kept {
             p.dav_checked = Some(sync.checked);
+            // Not unset by an Exchange's sync, which has no homes to check.
+            if sync.homes_checked {
+                p.dav_homes_checked = true;
+            }
         }
         if sync.looked {
             p.dav_untrusted.clone_from(&sync.untrusted);

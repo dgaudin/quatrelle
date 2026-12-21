@@ -91,8 +91,8 @@ pub struct Client(quatrelle_jmap::Client<Blocking>);
 
 impl Client {
     /// Fetch the session and check it offers mail. `bearer` signs in with an OAuth access token.
-    pub fn connect(url: &str, user: &str, secret: &str, bearer: bool, trusted: &[String]) -> Result<Client> {
-        Ok(Client(block_on(quatrelle_jmap::Client::connect(Blocking, url, user, secret, bearer, trusted))?))
+    pub fn connect(url: &str, user: &str, secret: &str, bearer: bool, trust: &quatrelle_model::addr::trust::Trust) -> Result<Client> {
+        Ok(Client(block_on(quatrelle_jmap::Client::connect(Blocking, url, user, secret, bearer, trust))?))
     }
 
     /// Carry a new OAuth access token from now on.

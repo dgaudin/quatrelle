@@ -6,7 +6,10 @@
 //! domain's `/.well-known/` addresses), signed in with the account's password. Nothing at all
 //! goes to a site the account doesn't trust ([`Trust`]): a request there is `Untrusted`. The
 //! password is never sent first: it answers a server that asks for it (a 401 offering Basic),
-//! and only one on a site of the account's servers, or one the user allowed.
+//! and only one on a site of the account's servers, or one the user allowed. On those sites,
+//! what discovery or a server's answer names (a principal, a home, a collection) is asked only on
+//! a host of the account's own ([`Trust::owns`]) or one the account's requests were led to: at a
+//! shared host a neighbour on the same site gets nothing (GHSA-fqq8-f723-24r4).
 //!
 //! A sync first sends what changed here (deletions, then edits and new items, each guarded by
 //! the item's etag so a newer copy on the server is never overwritten), then reads every
@@ -95,22 +98,43 @@ pub struct Dav {
     /// The servers (origins) that asked for the password and had it, this session: the next
     /// requests there carry it.
     signed_in: std::sync::Mutex<std::collections::BTreeSet<String>>,
+    /// The servers (origins) a redirect of the account's own led to, this session, as redirects
+    /// are followed: what they name on themselves is asked there as on the account's own.
+    vouched: std::sync::Mutex<std::collections::BTreeSet<String>>,
 }
+
+/// The most servers a session remembers being signed in to, or led to.
+const SERVERS_MAX: usize = 64;
 
 /// What an account's DAV session trusts: its own servers and allowed domains, and the homes
 /// found and saved before (`pim`'s), where the password has already gone, unless the user
 /// withdrew their site since.
 pub fn trust_of(acc: &AccountConfig, pim: &Pim) -> Trust {
-    let home = |h: &Option<String>| h.clone().unwrap_or_default();
-    Trust::of(acc, &[&home(&pim.caldav_home), &home(&pim.carddav_home)])
+    let homes = saved_homes(acc, pim);
+    Trust::of(acc, &homes.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
 /// Where an account's password may answer a DAV server that asks for it: the sites of its
 /// servers, the domains the user allowed and the homes saved before, not the address's own
 /// domain for being the address's (`Trust::of_servers`).
 pub fn password_trust_of(acc: &AccountConfig, pim: &Pim) -> Trust {
-    let home = |h: &Option<String>| h.clone().unwrap_or_default();
-    Trust::of_servers(acc, &[&home(&pim.caldav_home), &home(&pim.carddav_home)])
+    let homes = saved_homes(acc, pim);
+    Trust::of_servers(acc, &homes.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+/// The homes saved before that the account's session trusts as its own: all of them once a sync
+/// that gives discovery's addresses the password only on the account's own hosts checked them
+/// ([`Pim::dav_homes_checked`]); until then, not one on a neighbour of the account's servers (an
+/// earlier version took what a server named there, GHSA-fqq8): that one is looked for again.
+fn saved_homes(acc: &AccountConfig, pim: &Pim) -> Vec<String> {
+    let base = Trust::of(acc, &[]);
+    let neighbour = |h: &str| url_host(h).is_some_and(|host| base.allows(&host) && !base.owns(&host));
+    [&pim.caldav_home, &pim.carddav_home]
+        .into_iter()
+        .flatten()
+        .filter(|h| !h.is_empty() && (pim.dav_homes_checked || !neighbour(h)))
+        .cloned()
+        .collect()
 }
 
 impl Dav {
@@ -118,7 +142,13 @@ impl Dav {
     pub fn new(user: &str, password: &str, trust: Trust) -> Dav {
         let pair = Zeroizing::new(format!("{user}:{password}"));
         let auth = Zeroizing::new(format!("Basic {}", Zeroizing::new(crate::imap::base64(pair.as_bytes())).as_str()));
-        Dav { auth: Sealed::new(auth.as_bytes()), password: trust.clone(), trust, signed_in: std::sync::Mutex::default() }
+        Dav {
+            auth: Sealed::new(auth.as_bytes()),
+            password: trust.clone(),
+            trust,
+            signed_in: std::sync::Mutex::default(),
+            vouched: std::sync::Mutex::default(),
+        }
     }
 
     /// An account's session: requests go to the sites it trusts ([`trust_of`]), the password
@@ -157,7 +187,7 @@ impl Dav {
         if resp.status != 401 {
             let mut known = self.signed_in.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             // A session talks to a handful of servers; a cap all the same.
-            if known.len() < 64 {
+            if known.len() < SERVERS_MAX {
                 known.insert(origin);
             }
         }
@@ -166,12 +196,22 @@ impl Dav {
 
     /// One request, following redirects (WebDAV methods keep their method and body), signed in
     /// as [`Dav::send`] does. Nothing at all goes to a site the account doesn't trust, the
-    /// first address's or a redirect's: `Untrusted` names it instead.
+    /// first address's or a redirect's: `Untrusted` names it instead. The first address is one of
+    /// the account's ([`Dav::sendable`]); a redirect, the server's to give, is followed to any
+    /// site the account trusts, and where it led is noted ([`Dav::vouched`]).
     fn request(&self, method: &str, url: &str, depth: Option<&str>, body: &str, extra: &[(&str, &str)]) -> Result<(Response, String)> {
         let mut url = url.to_string();
-        for _ in 0..6 {
+        for hop in 0..6 {
             let here = Url::parse(&url)?;
-            self.reachable(&here)?;
+            if hop == 0 {
+                self.sendable(&here)?;
+            } else {
+                self.reachable(&here)?;
+                let mut led = self.vouched.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if led.len() < SERVERS_MAX {
+                    led.insert(here.origin());
+                }
+            }
             let mut req = if body.is_empty() {
                 Request { method: method.into(), url: url.clone(), max: MAX_BODY, ..Default::default() }
             } else {
@@ -239,7 +279,7 @@ impl Dav {
     /// account's password and the rest of the sync have nothing to do with it.
     pub fn store(&self, url: &str, content_type: &str, data: &str, etag: Option<&str>) -> Result<Stored> {
         let here = Url::parse(url)?;
-        self.reachable(&here)?;
+        self.sendable(&here)?;
         let cond = match etag {
             Some(e) if !e.is_empty() => ("If-Match", e.to_string()),
             _ => ("If-None-Match", "*".to_string()),
@@ -274,7 +314,7 @@ impl Dav {
     /// The answer is hostile: its head is capped as every answer's is.
     pub fn schedules(&self, url: &str) -> Result<bool> {
         let here = Url::parse(url)?;
-        self.reachable(&here)?;
+        self.sendable(&here)?;
         let req = Request { method: "OPTIONS".into(), url: url.into(), max: 1 << 16, ..Default::default() };
         let resp = self.send(req, &here)?;
         // Without any `DAV` header the answer isn't the calendar server's (a proxy in front of it
@@ -290,7 +330,7 @@ impl Dav {
 
     pub fn delete(&self, url: &str, etag: &str) -> Result<()> {
         let here = Url::parse(url)?;
-        self.reachable(&here)?;
+        self.sendable(&here)?;
         let mut req = Request { method: "DELETE".into(), url: url.into(), max: 1 << 20, ..Default::default() };
         if !etag.is_empty() {
             req = req.header("If-Match", etag);
@@ -364,18 +404,45 @@ impl Dav {
         if self.trust.allows(&host) { Ok(()) } else { Err(NetError::Untrusted { site: site(&host) }) }
     }
 
+    /// Whether an address the account didn't set may be asked at all: [`Dav::reachable`], and on
+    /// a host of the account's own ([`Trust::owns`]) or one a redirect of the account's led to
+    /// this session. A neighbour on the site of one of the account's servers is refused, nothing
+    /// sent there: at a shared host anyone may rent one (GHSA-fqq8-f723-24r4).
+    fn sendable(&self, url: &Url) -> Result<()> {
+        self.reachable(url)?;
+        let host = safe_host(url).unwrap_or_default();
+        let led = || self.vouched.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&url.origin());
+        if self.trust.owns(&host) || led() { Ok(()) } else { Err(neighbour(&host)) }
+    }
+
+    /// Whether a saved address is on a neighbour of the account's servers: on a site it trusts,
+    /// not on a host of its own ([`Dav::sendable`] refuses it).
+    fn on_a_neighbour(&self, url: &str) -> bool {
+        Url::parse(url).is_ok_and(|u| matches!(self.sendable(&u), Err(NetError::Refused(_))))
+    }
+
     /// An href (absolute, or a path) made absolute against the address it came from. The
     /// server's answer is no reason to go elsewhere: an href on a site the account doesn't
-    /// trust is `Untrusted`, and one from https down to plain http is refused.
+    /// trust is `Untrusted`, one on a neighbour of its servers refused ([`Dav::sendable`]), and
+    /// one from https down to plain http refused.
     fn absolute(&self, base: &str, href: &str) -> Result<String> {
         let from = Url::parse(base)?;
         let u = from.join(href.trim())?;
         if from.https && !u.https {
             return Err(NetError::Tls("an address the server gave goes from https down to http".into()));
         }
-        self.reachable(&u)?;
+        self.sendable(&u)?;
         Ok(format!("{}{}", u.origin(), u.path))
     }
+}
+
+/// A server's address on a neighbour of the account's servers, refused: said so, with what the
+/// user can do when it is in fact their provider's.
+fn neighbour(host: &str) -> NetError {
+    NetError::Refused(format!(
+        "{host} isn't one of this account's servers, though on the same site as one (at a shared host, another customer's may be there): nothing was sent there; if it is your provider's, allow {} in the account's server settings",
+        site(host)
+    ))
 }
 
 /// The host of an address as the trust writes it, when it reads one way only. (`Url` keeps an

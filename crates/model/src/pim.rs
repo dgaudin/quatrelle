@@ -389,6 +389,12 @@ pub struct Pim {
     /// once it's allowed, the home is looked for again at once rather than a day later.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dav_untrusted: Option<String>,
+    /// The homes saved were found or kept by a sync that gives what discovery names the password
+    /// only on the account's own hosts (GHSA-fqq8): they are trusted as they are. Without it, a
+    /// home on a neighbour of the account's servers, which an earlier version took, is looked for
+    /// again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dav_homes_checked: bool,
     /// Read this account's own calendar and contacts only, not other people's or public
     /// folders' (the calendar isn't shown: they're read once it is).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -497,6 +503,9 @@ pub struct DavSync {
     /// about. What has a home synced all the same.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub untrusted: Option<String>,
+    /// The homes were found or kept by the rule of [`Pim::dav_homes_checked`].
+    #[serde(default)]
+    pub homes_checked: bool,
     /// The server's calendars (`None`: no CalDAV).
     pub calendars: Option<Vec<CalendarInfo>>,
     /// The calendar groups the server keeps, in its order (Exchange's navigation shortcuts,

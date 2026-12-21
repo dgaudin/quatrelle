@@ -57,7 +57,7 @@ fn a_jmap_folder_keeps_more_than_one_get() {
     let dir = std::env::temp_dir().join(format!("quatrelle-jmap-pages-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
-    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[]).unwrap();
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
     let mut st = crate::jmap::State::default();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     let opts = |window| crate::sync::SyncOptions { window, prefetch: 0, ..Default::default() };
@@ -81,7 +81,7 @@ fn a_reply_to_all_sets_both_keywords() {
         .collect();
     let server = serve(d);
     let store = crate::fake::tests_store("jmap-replied-all");
-    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[]).unwrap();
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
     let mut st = crate::jmap::State::default();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
@@ -116,7 +116,7 @@ fn automatic_replies_keep_their_times_and_formatting_when_saved() {
         "fromDate": "2026-12-04T14:00:00Z", "toDate": "2026-12-07T08:30:00Z",
     });
     let server = serve(d);
-    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[]).unwrap();
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
     let read = c.vacation().unwrap();
     assert_eq!((read.starts.as_deref(), read.ends.as_deref()), (Some("2026-12-04T14:00:00Z"), Some("2026-12-07T08:30:00Z")));
     assert!(read.formatted && read.text == "Away until Monday", "{read:?}");

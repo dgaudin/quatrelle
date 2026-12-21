@@ -122,6 +122,25 @@ pub(super) fn allowed(host: &str, trust: &Trust) -> Result<()> {
     if trust.allows(host) { Ok(()) } else { Err(NetError::Untrusted { site: site(host) }) }
 }
 
+/// Whether the password may go where an Autodiscover answer says (an `EwsUrl`'s host, a
+/// `RedirectAddr`'s domain): [`allowed`], and a host of the account's own ([`Trust::owns`]: its
+/// address's domain, its servers and their provider's service hosts, a site the user allowed) or
+/// Microsoft 365's. A neighbour on the site of one of the account's servers is refused, never
+/// asked: at a shared host anyone may rent one (GHSA-fqq8-f723-24r4).
+pub(crate) fn owned(host: &str, trust: &Trust) -> Result<()> {
+    allowed(host, trust)?;
+    let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    let microsoft = h == "outlook.office365.com" || h.ends_with(".outlook.com");
+    if trust.owns(&h) || microsoft {
+        Ok(())
+    } else {
+        Err(NetError::Refused(format!(
+            "Autodiscover named {h}, which isn't one of this account's servers though on the same site as one (at a shared host, another customer's may be there): nothing was sent there; if it is your provider's, allow {} in the account's server settings",
+            site(&h)
+        )))
+    }
+}
+
 /// Tests: where a worker's Autodiscover asks about an address instead of its domain's servers
 /// (the fakes listen on 127.0.0.1 only), as (address, the addresses asked in turn); after a
 /// redirect, the first with the new domain for its host.
@@ -239,8 +258,9 @@ fn autodiscover_with(
             };
             match c.post(body.clone().into_bytes()) {
                 Ok(resp) if resp.ok() => match autodiscover_answer(&String::from_utf8_lossy(&resp.body)) {
-                    // The server the mailbox is on: only on a site the account trusts.
-                    (Some(found), _) => match url_host(&found).map(|h| allowed(&h, trust)) {
+                    // The server the mailbox is on: only on a site the account trusts, on a
+                    // host of its own.
+                    (Some(found), _) => match url_host(&found).map(|h| owned(&h, trust)) {
                         Some(Ok(())) => return Ok(found),
                         Some(Err(e)) => {
                             untrusted = Some(e);
@@ -251,7 +271,7 @@ fn autodiscover_with(
                     // Another address to ask about: only on a domain the account trusts, or
                     // the password would go there with the next question.
                     (None, Some(r)) if r != address && r.contains('@') => {
-                        if let Some(Err(e)) = address_domain(&r).map(|d| allowed(&d, trust)) {
+                        if let Some(Err(e)) = address_domain(&r).map(|d| owned(&d, trust)) {
                             untrusted = Some(e);
                             break;
                         }
@@ -278,9 +298,10 @@ fn autodiscover_with(
 /// Find a mailbox's EWS address with Autodiscover, signed in with a bearer token (an OpenID
 /// Connect account): asked only at the account's own `https://autodiscover.<domain>/…` (never
 /// the domain's plain address), a redirect to another domain is never followed, and the EWS
-/// address kept is over `https` on the account's domain or a subdomain of it, or on a site the
-/// user allowed — anything else is [`NetError::Untrusted`], asked before any token goes there.
-/// An `http` answer is refused outright. `base`: where to ask instead (tests).
+/// address kept is over `https` on the account's domain or a subdomain of it, or on a host of the
+/// account's own on a site it trusts ([`owned`]) — another site is [`NetError::Untrusted`], asked
+/// before any token goes there, and a neighbour of its servers refused. An `http` answer is
+/// refused outright. `base`: where to ask instead (tests).
 pub fn autodiscover_bearer(email: &str, token: &str, base: Option<&str>, agent: Option<&str>, trust: &Trust) -> Result<String> {
     let Some(domain) = address_domain(email) else { return Err(NetError::No("the address has no domain".into())) };
     let urls: Vec<String> = match base {
@@ -319,8 +340,8 @@ pub fn autodiscover_bearer(email: &str, token: &str, base: Option<&str>, agent: 
                 // or a site the account trusts — before any token goes there, asked if not.
                 (Some(found), _) => {
                     return match url_host(&found) {
-                        Some(host) if host == domain || host.ends_with(&format!(".{domain}")) || trust.allows(&host) => Ok(found),
-                        Some(host) => Err(NetError::Untrusted { site: site(&host) }),
+                        Some(host) if host == domain || host.ends_with(&format!(".{domain}")) => Ok(found),
+                        Some(host) => owned(&host, trust).map(|()| found),
                         None => Err(NetError::Protocol("Autodiscover named an address that can't be read safely".into())),
                     };
                 }

@@ -30,6 +30,9 @@ pub struct Data {
     pub items: BTreeMap<String, (String, String)>,
     pub ctag: u32,
     pub log: Vec<String>,
+    /// Each request's host (its `Host` header, without the port) and whether it carried the
+    /// password: two names of this one server told apart.
+    pub seen: Vec<(String, bool)>,
     /// Where the well-known addresses redirect (`/dav/` when not set).
     pub well_known: Option<String>,
     /// Put before the principal's href, and before the homes' (another site's base: a server
@@ -169,6 +172,7 @@ pub fn serve() -> Server {
                 continue;
             }
             let (mut len, mut authorized, mut if_match, mut if_none) = (0usize, false, None::<String>, false);
+            let mut host = String::new();
             loop {
                 let mut line = String::new();
                 if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
@@ -187,6 +191,9 @@ pub fn serve() -> Server {
                 if lower.starts_with("if-none-match:") {
                     if_none = true;
                 }
+                if let Some(v) = lower.strip_prefix("host:") {
+                    host = v.trim().split(':').next().unwrap_or_default().to_string();
+                }
             }
             let mut body = vec![0u8; len];
             let _ = reader.read_exact(&mut body);
@@ -195,6 +202,7 @@ pub fn serve() -> Server {
             let (method, path) = (parts.next().unwrap_or("").to_string(), parts.next().unwrap_or("/").to_string());
             let mut d = shared.lock().unwrap();
             d.log.push(format!("{method} {path}"));
+            d.seen.push((host.clone(), authorized));
             if !authorized {
                 respond(&mut s, "401 Unauthorized", &[("WWW-Authenticate", "Basic realm=\"dav\"".into())], "");
                 continue;

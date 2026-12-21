@@ -38,7 +38,7 @@ fn invoice(name: &str, change: impl FnOnce(&mut Data)) -> (Server, crate::jmap::
     change(&mut d);
     let server = serve(d);
     let store = Store::open(scratch(name)).unwrap();
-    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[]).unwrap();
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
     let mut st = crate::jmap::State::default();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions { window: 100, ..Default::default() }).unwrap();
@@ -246,7 +246,7 @@ fn a_message_without_a_message_id_is_left_as_it_is() {
     d.deliver(&inbox, b"From: Cron <cron@studio.example>\r\nSubject: Backup\r\n\r\nBackup ran.\r\n", &[], "2024-05-06T09:00:00Z");
     let server = serve(d);
     let store = Store::open(scratch("jmap-subject-no-id")).unwrap();
-    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[]).unwrap();
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
     let mut st = crate::jmap::State::default();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions { window: 100, ..Default::default() }).unwrap();

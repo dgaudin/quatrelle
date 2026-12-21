@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
+use quatrelle_model::addr::trust::Trust;
 use zeroize::Zeroizing;
 
 use super::*;
+
+/// The trust of an account whose user allowed these sites.
+fn allowing(sites: &[&str]) -> Trust {
+    Trust::of(&quatrelle_model::AccountConfig { trusted_domains: sites.iter().map(|s| s.to_string()).collect(), ..Default::default() }, &[])
+}
 
 #[test]
 fn an_empty_numbering_never_overwrites_the_one_on_disk() {
@@ -213,9 +219,15 @@ fn an_unreadable_sign_in_sends_no_request() {
     });
     let ok = |v: &Value| Response { status: 200, body: v.to_string().into_bytes(), url: None };
     let answer = ok(&json!({"methodResponses": []}));
-    let mut c =
-        block_on(Client::connect(Canned(vec![ok(&session), answer.clone(), answer.clone(), answer].into()), "h.example.com", "me", "pw", false, &[]))
-            .unwrap();
+    let mut c = block_on(Client::connect(
+        Canned(vec![ok(&session), answer.clone(), answer.clone(), answer].into()),
+        "h.example.com",
+        "me",
+        "pw",
+        false,
+        &Trust::default(),
+    ))
+    .unwrap();
     c.auth = Box::new(Unreadable);
     assert!(matches!(block_on(c.mailboxes()), Err(Error::Refused(_))));
     assert!(matches!(block_on(c.download("b1")), Err(Error::Refused(_))));
@@ -232,16 +244,17 @@ fn connect_checks_the_session() {
         "apiUrl": "/api/", "downloadUrl": "/d/{accountId}/{blobId}", "uploadUrl": "/u/{accountId}/",
     });
     let ok = |v: &Value| Response { status: 200, body: v.to_string().into_bytes(), url: None };
-    let c = block_on(Client::connect(Canned(vec![ok(&session)].into()), "jmap.example.com", "me", "pw", false, &[])).unwrap();
+    let c = block_on(Client::connect(Canned(vec![ok(&session)].into()), "jmap.example.com", "me", "pw", false, &Trust::default())).unwrap();
     assert_eq!(c.api, "https://jmap.example.com/api/");
     assert_eq!(c.authorization().unwrap().as_str(), "Basic bWU6cHc=");
     assert_eq!(c.events_url(), None);
-    let refused = block_on(Client::connect(Canned(vec![Response { status: 401, ..Default::default() }].into()), "h", "me", "x", false, &[]));
+    let refused =
+        block_on(Client::connect(Canned(vec![Response { status: 401, ..Default::default() }].into()), "h", "me", "x", false, &Trust::default()));
     assert!(matches!(refused, Err(Error::Auth(_))));
     let no_mail = json!({"capabilities": {}, "apiUrl": "/a"});
-    assert!(matches!(block_on(Client::connect(Canned(vec![ok(&no_mail)].into()), "h", "me", "x", true, &[])), Err(Error::Protocol(_))));
+    assert!(matches!(block_on(Client::connect(Canned(vec![ok(&no_mail)].into()), "h", "me", "x", true, &Trust::default())), Err(Error::Protocol(_))));
     let downgrade = json!({"capabilities": {"urn:ietf:params:jmap:mail": {}}, "primaryAccounts": {"urn:ietf:params:jmap:mail": "A"}, "apiUrl": "http://h/api", "downloadUrl": "/d", "uploadUrl": "/u"});
-    assert!(matches!(block_on(Client::connect(Canned(vec![ok(&downgrade)].into()), "h", "me", "x", true, &[])), Err(Error::Tls(_))));
+    assert!(matches!(block_on(Client::connect(Canned(vec![ok(&downgrade)].into()), "h", "me", "x", true, &Trust::default())), Err(Error::Tls(_))));
 }
 
 /// A canned server that keeps what it was asked.
@@ -267,7 +280,7 @@ fn the_session_is_fetched_within_the_trusted_sites() {
     });
     let at = |status: u16, url: &str, body: Vec<u8>| Response { status, body, url: Some(url.into()) };
     let http = Recorded(vec![at(401, "https://jmap.provider.test/session", Vec::new())].into(), Default::default());
-    match block_on(Client::connect(&http, "example.com", "me", "pw", false, &["example.com".into()])) {
+    match block_on(Client::connect(&http, "example.com", "me", "pw", false, &allowing(&["example.com"]))) {
         Err(Error::Untrusted { site }) => assert_eq!(site, "provider.test"),
         other => panic!("{:?}", other.err()),
     }
@@ -278,7 +291,7 @@ fn the_session_is_fetched_within_the_trusted_sites() {
     // Trusted, it ends there signed in, and the session's URLs are on its host.
     let body = session.to_string().into_bytes();
     let http = Recorded(vec![at(200, "https://jmap.provider.test/session", body)].into(), Default::default());
-    let c = block_on(Client::connect(&http, "example.com", "me", "pw", false, &["provider.test".into()])).unwrap();
+    let c = block_on(Client::connect(&http, "example.com", "me", "pw", false, &allowing(&["provider.test"]))).unwrap();
     assert_eq!(c.api, "https://jmap.provider.test/api/");
     assert_eq!(c.trusted, vec!["provider.test".to_string(), "example.com".to_string()]);
     assert!(http.1.borrow()[0].trusted.contains(&"provider.test".to_string()));
@@ -602,4 +615,45 @@ fn a_reader_takes_the_delta_links_and_gives_back_those_it_changed() {
     assert!(main.delta_refused && main.deltas.is_empty() && main.delta_since.is_empty());
     // And a refusal met here goes to the readers.
     assert!(main.reserve(10, &numbering).delta_refused);
+}
+
+/// GHSA-fqq8, a JMAP session's addresses: at a shared host, a neighbour of the session's host
+/// on its site (`vps123456.hoster.example` beside `ssl0.hoster.example`) gets no password. The
+/// API, downloads and uploads named there refuse the session; push named there is left unused.
+#[test]
+fn a_sessions_addresses_on_a_neighbour_get_no_password() {
+    let neighbour = "https://vps123456.hoster.example";
+    let session = |api: String, download: String, upload: String, events: String| {
+        json!({
+            "capabilities": {"urn:ietf:params:jmap:mail": {}},
+            "primaryAccounts": {"urn:ietf:params:jmap:mail": "A1"},
+            "apiUrl": api, "downloadUrl": download, "uploadUrl": upload, "eventSourceUrl": events,
+        })
+    };
+    let ok = |v: &Value| Response { status: 200, body: v.to_string().into_bytes(), url: None };
+    // The account's mail server is on the same site, so the site is trusted.
+    let account = quatrelle_model::AccountConfig {
+        email: "me@studio.example".into(),
+        imap: quatrelle_model::ServerConfig { host: "ssl0.hoster.example".into(), ..Default::default() },
+        ..Default::default()
+    };
+    let hosted = Trust::of(&account, &[]);
+    let connect =
+        |v: Value| block_on(Client::connect(Canned(vec![ok(&v)].into()), "https://ssl0.hoster.example/jmap/session", "me", "pw", false, &hosted));
+    let (api, download, upload, events) =
+        ("/api/".to_string(), "/d/{accountId}/{blobId}".to_string(), "/u/{accountId}/".to_string(), "/e/".to_string());
+    let refused = [
+        session(format!("{neighbour}/api/"), download.clone(), upload.clone(), events.clone()),
+        session(api.clone(), format!("{neighbour}/d/{{accountId}}/{{blobId}}"), upload.clone(), events.clone()),
+        session(api.clone(), download.clone(), format!("{neighbour}/u/{{accountId}}/"), events.clone()),
+    ]
+    .into_iter()
+    .map(|v| matches!(connect(v), Err(Error::Refused(_))))
+    .collect::<Vec<_>>();
+    let push_unused = connect(session(api.clone(), download.clone(), upload.clone(), format!("{neighbour}/e/"))).map(|c| c.events_url().is_none());
+    assert_eq!((refused, push_unused.ok()), (vec![true, true, true], Some(true)), "API, download, upload refused; push left unused");
+    // The session's own host keeps all of it.
+    let c = connect(session(api, download, upload, events)).unwrap();
+    assert_eq!(c.api, "https://ssl0.hoster.example/api/");
+    assert!(c.events_url().is_some());
 }

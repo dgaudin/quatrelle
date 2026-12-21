@@ -20,6 +20,17 @@ use crate::{NetError, Result};
 impl Dav {
     /// The collections in a home (calendars that hold events, or address books).
     pub fn collections(&self, kind: Kind, home: &str) -> Result<Vec<Item>> {
+        let mut left_out = Vec::new();
+        let found = self.collections_in(kind, home, &mut left_out);
+        for why in left_out {
+            log::warn!("calendars and contacts: a collection is left out: {why}");
+        }
+        found
+    }
+
+    /// [`Dav::collections`], one the home names on a neighbour of the account's servers left out
+    /// (nothing sent there), why said in `left_out`: the others sync all the same.
+    fn collections_in(&self, kind: Kind, home: &str, left_out: &mut Vec<String>) -> Result<Vec<Item>> {
         let props = "<d:resourcetype/><d:displayname/><cs:getctag/><d:sync-token/><a:calendar-color/><c:supported-calendar-component-set/><d:current-user-privilege-set/>";
         let (items, at) = self.propfind(home, "1", props)?;
         let want = if kind == Kind::Calendars { "calendar" } else { "addressbook" };
@@ -28,7 +39,16 @@ impl Dav {
             if kind == Kind::Calendars && !i.comps.is_empty() && !i.comps.iter().any(|c| c == "VEVENT") {
                 continue;
             }
-            i.href = self.absolute(&at, &i.href)?;
+            i.href = match self.absolute(&at, &i.href) {
+                Ok(href) => href,
+                Err(NetError::Refused(why)) => {
+                    if !left_out.contains(&why) {
+                        left_out.push(why);
+                    }
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
             out.push(i);
         }
         Ok(out)
@@ -169,7 +189,7 @@ impl Dav {
     /// its status, the password refused (401) an `Auth` error, a refusal (403) the caller's.
     fn book_request(&self, method: &str, url: &str, body: &str) -> Result<u16> {
         let here = Url::parse(url)?;
-        self.reachable(&here)?;
+        self.sendable(&here)?;
         let mut req = Request { method: method.into(), url: url.into(), max: 1 << 20, ..Default::default() };
         if !body.is_empty() {
             req = req.header("Content-Type", "application/xml; charset=utf-8");
@@ -236,20 +256,39 @@ pub(super) fn sync_from(
                 out.untrusted.get_or_insert(site);
                 Ok(None)
             }
+            // Found only on a neighbour of the account's servers: nothing sent there, said, and
+            // looked for again a day later.
+            Err(NetError::Refused(why)) => {
+                out.errors.push(why);
+                Ok(None)
+            }
             r => r,
         }
     };
-    out.caldav_home = match &pim.caldav_home {
-        Some(h) if !h.is_empty() => Some(h.clone()),
-        _ if retry => find(Kind::Calendars, &mut out)?,
-        _ => None,
+    // A home saved on a neighbour of the account's servers (an earlier version took what a
+    // server named there, GHSA-fqq8) has nothing sent to it: it is looked for again at once.
+    let saved = |h: &Option<String>| h.clone().filter(|h| !h.is_empty());
+    let from_before = |h: &str| {
+        let neighbour = dav.on_a_neighbour(h);
+        if neighbour {
+            log::warn!("calendars and contacts: a home kept on a neighbour of the account's servers is looked for again");
+        }
+        neighbour
     };
-    out.carddav_home = match &pim.carddav_home {
-        Some(h) if !h.is_empty() => Some(h.clone()),
-        _ if retry => find(Kind::Contacts, &mut out)?,
-        _ => None,
+    out.caldav_home = match saved(&pim.caldav_home) {
+        Some(h) if !from_before(&h) => Some(h),
+        Some(_) => find(Kind::Calendars, &mut out)?,
+        None if retry => find(Kind::Calendars, &mut out)?,
+        None => None,
+    };
+    out.carddav_home = match saved(&pim.carddav_home) {
+        Some(h) if !from_before(&h) => Some(h),
+        Some(_) => find(Kind::Contacts, &mut out)?,
+        None if retry => find(Kind::Contacts, &mut out)?,
+        None => None,
     };
     out.checked = now;
+    out.homes_checked = true;
     // 0. Address books made, renamed or deleted here (read again below, as the server has them).
     if let Some(home) = out.carddav_home.clone().filter(|h| !h.is_empty()) {
         book_changes(dav, &home, pim, &mut out)?;
@@ -266,6 +305,12 @@ pub(super) fn sync_from(
         }
         match dav.delete(&t.href, &t.etag) {
             Ok(()) => out.deleted.push(t.href.clone()),
+            // On a neighbour of the account's servers (an earlier version took a calendar a
+            // server named there): it can never be sent either.
+            Err(NetError::Refused(why)) => {
+                log::warn!("calendars and contacts: a deletion is dropped: {why}");
+                out.deleted.push(t.href.clone());
+            }
             // The account's own problems, not the item's: kept with the item's errors, they'd
             // come back at each sync (a tombstone would stay for good).
             Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
@@ -325,7 +370,7 @@ pub(super) fn sync_from(
     // 3. What the server has.
     if let Some(home) = &out.caldav_home {
         let mut calendars = Vec::new();
-        for (n, c) in dav.collections(Kind::Calendars, home)?.into_iter().enumerate() {
+        for (n, c) in dav.collections_in(Kind::Calendars, home, &mut out.errors)?.into_iter().enumerate() {
             let ctag = c.props.get("getctag").or_else(|| c.props.get("sync-token")).cloned().unwrap_or_default();
             let known = pim.calendars.iter().find(|k| k.id == c.href);
             let info = CalendarInfo {
@@ -373,7 +418,7 @@ pub(super) fn sync_from(
     }
     if let Some(home) = &out.carddav_home {
         let mut books = Vec::new();
-        for c in dav.collections(Kind::Contacts, home)? {
+        for c in dav.collections_in(Kind::Contacts, home, &mut out.errors)? {
             let ctag = c.props.get("getctag").or_else(|| c.props.get("sync-token")).cloned().unwrap_or_default();
             let known = pim.books.iter().find(|k| k.id == c.href);
             let info = BookInfo {

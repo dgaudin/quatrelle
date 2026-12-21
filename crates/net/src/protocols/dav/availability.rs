@@ -40,7 +40,7 @@ impl Dav {
     /// following no redirect.
     fn own(&self, home: &str, method: &str, url: &str, depth: Option<&str>, body: &str) -> Result<Response> {
         let (home_url, to) = (Url::parse(home)?, Url::parse(url)?);
-        self.reachable(&to)?;
+        self.sendable(&to)?;
         if to.origin() != home_url.origin() {
             return Err(NetError::Untrusted { site: safe_host(&to).map(|h| site(&h)).unwrap_or_default() });
         }

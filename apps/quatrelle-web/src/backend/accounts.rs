@@ -102,8 +102,8 @@ pub(super) async fn connect(sh: &Rcs, id: &str) {
     };
     status(sh, id, SyncStatus::Connecting);
     let user = if config.username.is_empty() { config.email.clone() } else { config.username.clone() };
-    let trusted = quatrelle_engine::model::addr::trust::Trust::of(&config, &[]).sites();
-    match Client::connect(Fetch, &url, &user, &password, false, &trusted).await {
+    let trust = quatrelle_engine::model::addr::trust::Trust::of(&config, &[]);
+    match Client::connect(Fetch, &url, &user, &password, false, &trust).await {
         Ok(c) => {
             let ops = {
                 let mut s = sh.borrow_mut();

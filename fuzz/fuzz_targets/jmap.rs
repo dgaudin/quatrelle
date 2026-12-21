@@ -42,7 +42,7 @@ fuzz_target!(|data: &[u8]| {
     }
     let server = Server { answers: data.split(|b| *b == 0x0c).collect(), next: Cell::new(0) };
     jmap::block_on(async {
-        let Ok(c) = Client::connect(server, "https://jmap.example/", "me", "pw", false, &[]).await else { return };
+        let Ok(c) = Client::connect(server, "https://jmap.example/", "me", "pw", false, &quatrelle_model::addr::trust::Trust::default()).await else { return };
         let _ = c.events_url();
         let store = Store::memory();
         let mut st = State::default();

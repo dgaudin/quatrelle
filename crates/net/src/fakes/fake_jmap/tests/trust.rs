@@ -7,6 +7,12 @@
 use super::*;
 use crate::NetError;
 
+/// The trust of an account whose user allowed these sites.
+fn allowing(sites: &[&str]) -> quatrelle_model::addr::trust::Trust {
+    let acc = quatrelle_model::AccountConfig { trusted_domains: sites.iter().map(|s| s.to_string()).collect(), ..Default::default() };
+    quatrelle_model::addr::trust::Trust::of(&acc, &[])
+}
+
 /// The requests the server saw on a host.
 fn seen_on(server: &Server, host: &str) -> Vec<String> {
     server.data.lock().unwrap().requests.iter().filter(|r| r.split(' ').next() == Some(host)).cloned().collect()
@@ -28,7 +34,7 @@ fn a_session_within_the_site_connects() {
     d.mailbox("Inbox", None, Some("inbox"));
     d.redirect_session = Some("127.0.0.1".into());
     let server = serve(d);
-    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[]).unwrap();
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
     let mut st = crate::jmap::State::default();
     assert_eq!(crate::jmap::list_folders(&c, &mut st, "a1").unwrap().len(), 1);
     let seen = seen_on(&server, "127.0.0.1");
@@ -44,18 +50,27 @@ fn a_session_url_on_another_site_is_refused_before_anything_is_sent() {
     d.mailbox("Inbox", None, Some("inbox"));
     d.elsewhere = vec!["apiUrl"];
     let server = serve(d);
-    assert_eq!(untrusted(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[])), "localhost");
+    assert_eq!(
+        untrusted(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default())),
+        "localhost"
+    );
     assert!(seen_on(&server, "localhost").is_empty());
     assert!(server.data.lock().unwrap().calls.is_empty());
     // The same for the push address.
     server.data.lock().unwrap().elsewhere = vec!["eventSourceUrl"];
-    assert_eq!(untrusted(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[])), "localhost");
+    assert_eq!(
+        untrusted(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default())),
+        "localhost"
+    );
     // And a well-known address redirected to another site: the credentials stay behind, and the
     // refusal it gets there says which site, not "wrong password".
     let server = serve(Data { redirect_session: Some("localhost".into()), ..Default::default() });
-    assert_eq!(untrusted(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[])), "localhost");
+    assert_eq!(
+        untrusted(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default())),
+        "localhost"
+    );
     // Trusted, it goes on with them.
-    assert!(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &["localhost".into()]).is_ok());
+    assert!(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &allowing(&["localhost"])).is_ok());
 }
 
 /// Fastmail's case: the downloads are on another site (`fastmailusercontent.com`). Untrusted
@@ -67,10 +82,13 @@ fn a_download_url_on_another_site_is_untrusted_then_works_once_trusted() {
     d.deliver(&inbox, &mail("Hello", "h1"), &[], "2024-05-01T09:00:00Z");
     d.elsewhere = vec!["downloadUrl"];
     let server = serve(d);
-    assert_eq!(untrusted(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &[])), "localhost");
+    assert_eq!(
+        untrusted(crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default())),
+        "localhost"
+    );
     assert!(seen_on(&server, "localhost").is_empty());
 
-    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &["localhost".into()]).unwrap();
+    let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &allowing(&["localhost"])).unwrap();
     let dir = std::env::temp_dir().join(format!("quatrelle-jmap-trust-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();

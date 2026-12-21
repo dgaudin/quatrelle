@@ -11,6 +11,9 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use crate::AccountConfig;
 
+mod own;
+pub use own::Own;
+
 /// Longest host name (RFC 1035 §2.3.4).
 const MAX_HOST: usize = 253;
 
@@ -95,10 +98,11 @@ pub fn withdrawn(acc: &AccountConfig, url: &str) -> bool {
     })
 }
 
-/// The sites an account sends its credentials to.
+/// The sites an account sends its credentials to, and the hosts on them that are its own.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trust {
     sites: BTreeSet<String>,
+    own: Own,
 }
 
 impl Trust {
@@ -108,7 +112,9 @@ impl Trust {
     /// CardDAV homes) unless its site was withdrawn. An empty or unreadable one is ignored.
     pub fn of(acc: &AccountConfig, extra: &[&str]) -> Trust {
         let mut t = Trust::of_servers(acc, extra);
-        t.add(acc.email.rsplit_once('@').map(|(_, d)| d));
+        let domain = acc.email.rsplit_once('@').map(|(_, d)| d);
+        t.add(domain);
+        t.own.domain(domain.unwrap_or_default());
         t
     }
 
@@ -118,19 +124,21 @@ impl Trust {
     /// often a website kept by someone else than the mail.
     pub fn of_servers(acc: &AccountConfig, extra: &[&str]) -> Trust {
         let mut t = Trust::default();
-        t.add(Some(&acc.imap.host));
-        t.add(Some(&acc.smtp.host));
-        t.add(acc.pop.as_ref().map(|p| p.host.as_str()));
-        for url in [&acc.jmap, &acc.graph, &acc.ews].into_iter().flatten().filter(|u| *u != crate::EWS_AUTODISCOVER) {
-            t.add(Some(url));
+        let servers = [Some(acc.imap.host.as_str()), Some(acc.smtp.host.as_str()), acc.pop.as_ref().map(|p| p.host.as_str())];
+        let urls = [&acc.jmap, &acc.graph, &acc.ews].into_iter().flatten().filter(|u| *u != crate::EWS_AUTODISCOVER).map(String::as_str);
+        for server in servers.into_iter().flatten().chain(urls) {
+            t.add(Some(server));
+            t.own.server(server);
         }
         for d in &acc.trusted_domains {
             t.add(Some(d));
+            t.own.accept(d);
         }
         for e in extra {
             let site_of = url_host(e).map(|h| site(&h));
             if !site_of.is_some_and(|s| acc.withdrawn_domains.contains(&s)) {
                 t.add(Some(e));
+                t.own.server(e);
             }
         }
         t
@@ -149,6 +157,13 @@ impl Trust {
     pub fn allows(&self, host: &str) -> bool {
         let s = site(host);
         !s.is_empty() && self.sites.contains(&s)
+    }
+
+    /// Whether this host (or URL's) is the account's own ([`Own`]): where an address that
+    /// discovery found may take the credentials. A neighbour on the site of one of its servers
+    /// isn't: at a shared host, anyone may rent one.
+    pub fn owns(&self, host: &str) -> bool {
+        self.own.allows(host)
     }
 
     /// The trusted sites, in order.

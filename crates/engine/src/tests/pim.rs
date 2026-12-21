@@ -281,10 +281,12 @@ fn dav_results_merge_without_losing_local_changes() {
         events: vec![ev("a", "Review", &format!("{cal}a.ics")), ev("b", "Lunch", &format!("{cal}b.ics"))],
         synced_calendars: vec![cal.clone()],
         checked: NOW,
+        homes_checked: true,
         ..Default::default()
     };
     s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(first) });
     let p = s.pim.get(&id).unwrap();
+    assert!(p.dav_homes_checked, "the homes are the account's own, checked (GHSA-fqq8)");
     assert_eq!(p.calendars.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Work"], "the empty calendar on this computer gives way");
     assert_eq!(p.events.len(), 2);
     assert!(s.agenda(NOW, NOW + 86_400).iter().any(|i| i.summary == "Review" && i.color == 2));
@@ -316,6 +318,7 @@ fn dav_results_merge_without_losing_local_changes() {
     };
     s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(second) });
     let p = s.pim.get(&id).unwrap();
+    assert!(p.dav_homes_checked, "not unset by a sync that checked no homes");
     assert_eq!(p.events.len(), 1, "Lunch is gone from the server");
     assert!(!p.events[0].dirty && p.events[0].etag == "\"2\"" && p.events[0].event.summary == "Review (moved)");
 

@@ -208,3 +208,49 @@ fn a_message_waits_in_the_outbox_for_the_answer() {
     eventually("out of the Outbox", || store.outbox("a1").is_empty());
     assert_eq!(store.load_account_doc::<String>("a1", "ews.json").unwrap(), server.url, "the server found is kept");
 }
+
+/// GHSA-fqq8 at a shared host: the account's mail server is `ssl0.hoster.example`, so the whole
+/// `hoster.example` site is trusted, and its neighbour `vps123456.hoster.example`, which anyone
+/// may rent, with it. `127.0.0.1` (the fake's address, standing for the address's own
+/// Autodiscover) is allowed.
+fn hosted() -> quatrelle_model::addr::trust::Trust {
+    let acc = AccountConfig {
+        email: "riley@contoso.example".into(),
+        imap: quatrelle_model::ServerConfig { host: "ssl0.hoster.example".into(), ..Default::default() },
+        ews: Some(crate::ews::AUTODISCOVER.into()),
+        trusted_domains: vec!["127.0.0.1".into()],
+        ..Default::default()
+    };
+    quatrelle_model::addr::trust::Trust::of(&acc, &[])
+}
+
+/// An `EwsUrl` Autodiscover names on a neighbour of the account's mail server is refused: the
+/// password never goes there. One on a host of the account's (its address's domain, a server named
+/// for its service beside its mail server) is taken as before.
+#[test]
+fn an_ews_url_on_a_neighbour_is_refused() {
+    let at = |url: &str| {
+        let server = serve(Data { ews_url_said: Some(url.into()), ..Default::default() });
+        ask(&server, &hosted())
+    };
+    let neighbour = at("https://vps123456.hoster.example/EWS/Exchange.asmx");
+    assert!(matches!(neighbour, Err(NetError::Refused(_))), "{neighbour:?}");
+    for own in [
+        "https://mail.contoso.example/EWS/Exchange.asmx",
+        "https://mail.hoster.example/EWS/Exchange.asmx",
+        "https://ssl0.hoster.example/EWS/Exchange.asmx",
+    ] {
+        assert_eq!(at(own).ok().as_deref(), Some(own));
+    }
+}
+
+/// A `RedirectAddr` to an address on a neighbour's domain isn't followed: its Autodiscover would
+/// be asked with the password.
+#[test]
+fn a_redirect_addr_to_a_neighbour_is_not_followed() {
+    let d = Data { redirect_addr: vec![("riley@contoso.example".into(), "riley@vps123456.hoster.example".into())], ..Default::default() };
+    let server = serve(d);
+    let r = ask(&server, &hosted());
+    assert!(matches!(r, Err(NetError::Refused(_))), "{r:?}");
+    assert_eq!(seen_on(&server.data, "vps123456.hoster.example"), 0);
+}

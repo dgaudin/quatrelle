@@ -238,9 +238,9 @@ pub fn mx(domain: &str) -> Vec<String> {
 pub const SRV_MAX: usize = 5;
 
 /// The best SRV target of `name` (RFC 2782: lowest priority, then highest weight); `.` means
-/// "not offered".
+/// "not offered". The first of [`srv_all`] (the tests' answers too).
 pub fn srv(name: &str) -> Option<(String, u16)> {
-    srv_sorted(lookup(name, SRV)).into_iter().next()
+    srv_all(name).into_iter().next()
 }
 
 /// Tests: SRV answers to give instead of the system resolver's, by name (in lower case).

@@ -17,22 +17,29 @@ impl Dav {
     /// site the account doesn't trust (a redirect, an href, an SRV target) is skipped, nothing
     /// sent there: the address's website commonly sends everything to a web host, and another
     /// start finding the home must not ask about it. Only when none finds one is the first such
-    /// site `Untrusted`.
+    /// site `Untrusted`. One that leads to a neighbour of the account's servers (refused, nothing
+    /// sent there either) is skipped the same way, and said when none finds one and there's no
+    /// site to ask about.
     pub(super) fn discover_from(&self, kind: Kind, starts: &[String]) -> Result<Option<String>> {
         let mut noted: Option<String> = None;
+        let mut refused: Option<String> = None;
         for start in starts {
             match self.home_from(kind, start) {
                 Ok(Some(h)) => return Ok(Some(h)),
                 Err(NetError::Untrusted { site }) => {
                     noted.get_or_insert(site);
                 }
+                Err(NetError::Refused(why)) => {
+                    refused.get_or_insert(why);
+                }
                 // A refused sign-in while looking (Google's servers want OAuth) means "not here".
                 Ok(None) | Err(_) => {}
             }
         }
-        match noted {
-            Some(site) => Err(NetError::Untrusted { site }),
-            None => Ok(None),
+        match (noted, refused) {
+            (Some(site), _) => Err(NetError::Untrusted { site }),
+            (None, Some(why)) => Err(NetError::Refused(why)),
+            (None, None) => Ok(None),
         }
     }
 

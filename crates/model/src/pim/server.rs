@@ -95,6 +95,7 @@ impl Pim {
         self.carddav_home = None;
         self.dav_checked = None;
         self.dav_untrusted = None;
+        self.dav_homes_checked = false;
     }
 }
 

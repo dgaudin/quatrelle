@@ -6,11 +6,13 @@
 
 use super::*;
 use quatrelle_model::EWS_FOUND_DOC;
-use quatrelle_model::addr::trust::withdrawn;
+use quatrelle_model::addr::trust::{url_host, withdrawn};
 use quatrelle_model::job::ServerRole;
 use quatrelle_shield::{Sealed, Zeroizing};
 
 mod auth;
+#[cfg(test)]
+mod tests;
 pub(crate) use auth::Auth;
 
 /// The connections made again at once with a renewed OAuth token, lately. A refusal after the
@@ -54,7 +56,8 @@ thread_local!(pub(super) static AUTODISCOVER_IN_TEST: std::cell::RefCell<Option<
 /// another domain than the user's address). The one exception is a site the user withdrew: its address
 /// counts for nothing, even saved after the removal by a connection already on its way, so
 /// Autodiscover runs again, and it asks before it follows an answer to a site the account doesn't
-/// trust (`Untrusted`).
+/// trust (`Untrusted`). The same for an address on a neighbour of the account's servers, which an
+/// earlier version took from Autodiscover (GHSA-fqq8): Autodiscover runs again, and refuses it.
 pub(super) fn ews_url(acc: &AccountConfig, store: &Store, user: &str, secret: &str, seen: u64) -> Result<String> {
     let Some(url) = &acc.ews else { return Err(NetError::No("not an Exchange account".into())) };
     if url != crate::ews::AUTODISCOVER {
@@ -65,7 +68,14 @@ pub(super) fn ews_url(acc: &AccountConfig, store: &Store, user: &str, secret: &s
         log::warn!("{}: the Exchange server found before couldn't be read: {e}", acc.id);
         String::new()
     });
-    if !kept.is_empty() && !withdrawn(acc, &kept) {
+    let on_a_neighbour = |url: &str| {
+        let refused = url_host(url).is_some_and(|h| matches!(crate::ews::autodiscover_may_name(&h, &Trust::of(acc, &[])), Err(NetError::Refused(_))));
+        if refused {
+            log::warn!("{}: the Exchange server kept is on a neighbour of the account's servers: looked for again", acc.id);
+        }
+        refused
+    };
+    if !kept.is_empty() && !withdrawn(acc, &kept) && !on_a_neighbour(&kept) {
         crate::stream::seen::watch_url(&acc.id, ServerRole::Ews, &kept);
         return Ok(kept);
     }
@@ -170,7 +180,7 @@ impl Worker {
         self.fresh_token();
         if let Some(job) = self.queue.pop_front() {
             #[cfg(test)]
-            tests::trip(&job);
+            super::tests::trip(&job);
             self.handle(job);
             return true;
         }
@@ -461,7 +471,7 @@ impl Worker {
             return Ok(());
         }
         if let Some(url) = &self.acc.jmap {
-            self.conn = Some(Conn::Jmap(jmap::Client::connect(url, &user, &secret, self.acc.oauth.is_some(), &Trust::of(&self.acc, &[]).sites())?));
+            self.conn = Some(Conn::Jmap(jmap::Client::connect(url, &user, &secret, self.acc.oauth.is_some(), &Trust::of(&self.acc, &[]))?));
             self.backoff = Duration::from_secs(5);
             return Ok(());
         }
@@ -648,7 +658,7 @@ pub(super) fn connect_for_sync(acc: &AccountConfig, store: &Store, secret: &str,
         return Ok(Conn::Ews(Box::new(c)));
     }
     if let Some(url) = &acc.jmap {
-        return Ok(Conn::Jmap(jmap::Client::connect(url, &user, secret, acc.oauth.is_some(), &Trust::of(acc, &[]).sites())?));
+        return Ok(Conn::Jmap(jmap::Client::connect(url, &user, secret, acc.oauth.is_some(), &Trust::of(acc, &[]))?));
     }
     let mut c = Client::connect(&acc.imap)?;
     if acc.oauth.is_some() {

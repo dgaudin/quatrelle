@@ -774,6 +774,7 @@ pub use mailbox::{changes_listed, items_listed, mailboxes_listed, summary_listed
 pub use super::ews_pim::mailtips::mail_tips_read;
 #[cfg(test)]
 pub(crate) use autodiscover::TEST_BASES;
+pub(crate) use autodiscover::owned as autodiscover_may_name;
 use autodiscover::{
     address_domain, alternative_mailboxes, archive_mailbox, autodiscover_legacy_dn, autodiscover_public, autodiscover_smtp, autodiscover_urls,
     clean_name,

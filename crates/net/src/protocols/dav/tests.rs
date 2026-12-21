@@ -8,6 +8,8 @@ use quatrelle_model::zone::Zone;
 use super::*;
 use crate::fakes::fake_dav::{self, BOOK, CAL, PASSWORD, USER};
 
+mod neighbours;
+
 /// What an account at the fake server's domain trusts, with these (URLs or hosts) besides.
 fn trusting(extra: &[&str]) -> Trust {
     Trust::of(&AccountConfig { email: USER.into(), ..Default::default() }, extra)

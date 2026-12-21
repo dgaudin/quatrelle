@@ -188,7 +188,7 @@ fn incoming(acc: &AccountConfig, secret: &str) -> Result<()> {
         return Ok(());
     }
     if let Some(url) = &acc.jmap {
-        jmap::Client::connect(url, user, secret, false, &Trust::of(acc, &[]).sites())?;
+        jmap::Client::connect(url, user, secret, false, &Trust::of(acc, &[]))?;
         return Ok(());
     }
     let mut c = Client::connect(&acc.imap)?;

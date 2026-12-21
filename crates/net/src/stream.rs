@@ -294,7 +294,15 @@ pub(crate) fn no_such_server(host: &str, e: &io::Error) -> NetError {
     ))
 }
 
+/// Tests: host names reached on this computer (`127.0.0.1`), as a resolver would answer for them:
+/// two hosts of one site (`ssl0.hoster.example` and its neighbour `vps123456.hoster.example`)
+/// served by the tests' own servers. Only in the tests: names resolve as usual otherwise.
+#[cfg(test)]
+pub(crate) static TEST_LOOPBACK: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
 fn connect(host: &str, port: u16, public_only: bool, until: Option<Instant>) -> Result<TcpStream> {
+    #[cfg(test)]
+    let host = if TEST_LOOPBACK.lock().is_ok_and(|names| names.iter().any(|n| n.eq_ignore_ascii_case(host))) { "127.0.0.1" } else { host };
     // A name that doesn't resolve is almost always a mistyped or guessed server name.
     let addrs = (host, port).to_socket_addrs().map_err(|e| no_such_server(host, &e))?;
     let mut last = io::Error::new(io::ErrorKind::NotFound, format!("{host}: no address"));
