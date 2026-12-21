@@ -166,7 +166,7 @@ fn a_forward_is_answered_through_the_pool() {
     let store = crate::fake::tests_store("graph-forward");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: ME.into(), graph: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret(TOKEN.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let to = vec![EmailAddress::new("Sam Okafor", "sam@contoso.example")];
     pool.submit(Job::ForwardEvent { account: "a1".into(), id: 5, item: "EV-1".into(), to: to.clone() });

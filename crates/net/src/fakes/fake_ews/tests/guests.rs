@@ -205,7 +205,7 @@ fn a_forwarded_meeting_goes_as_imip_through_the_server() {
         ews: Some(server.url.clone()),
         ..Default::default()
     };
-    pool.submit(Job::Start { account, password: Some(Secret(PASSWORD.into())) });
+    pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let meeting = CalEvent {
         uid: "fwd@soundlab.example".into(),
