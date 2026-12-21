@@ -10,7 +10,7 @@ use super::*;
 
 /// [`send`] within `within`, its redirects included.
 pub fn send_within(req: &Request, within: Duration) -> Result<Response> {
-    send_to(req, false, Instant::now().checked_add(within))
+    send_to(req, Bounds::Anywhere, Instant::now().checked_add(within))
 }
 
 /// [`send_within`] without following a redirect: a request that carries a password or a token
@@ -18,18 +18,18 @@ pub fn send_within(req: &Request, within: Duration) -> Result<Response> {
 pub fn send_within_unfollowed(req: &Request, within: Duration) -> Result<Response> {
     let url = Url::parse(&req.url)?;
     let until = Instant::now().checked_add(within).ok_or_else(|| NetError::Protocol("no time for the request".into()))?;
-    let r = once(req, &url, false, until)?;
+    let r = once(req, &url, stream::Reach::Anywhere, until)?;
     Ok(Response { url: Some(format!("{}{}", url.origin(), url.path)), ..r })
 }
 
 /// [`get_public`] within `within`, its redirects included.
 pub fn get_public_within(url: &str, max: usize, within: Duration) -> Result<Response> {
-    send_to(&Request::get(url, max), true, Instant::now().checked_add(within))
+    send_to(&Request::get(url, max), Bounds::Internet, Instant::now().checked_add(within))
 }
 
 /// One request on a connection of its own, made and answered by `until`.
-pub(super) fn once(req: &Request, url: &Url, public_only: bool, until: Instant) -> Result<Response> {
-    let sock = if public_only { stream::tcp_public_within(&url.host, url.port, until)? } else { stream::tcp_within(&url.host, url.port, until)? };
+pub(super) fn once(req: &Request, url: &Url, reach: stream::Reach, until: Instant) -> Result<Response> {
+    let sock = stream::tcp_reaching(&url.host, url.port, reach, Some(until))?;
     let mut s = if url.https { stream::tls_within(sock, &url.host, until)? } else { Stream::PlainWithin(stream::Timed::new(sock, until)) };
     exchange(&mut s, req, url)
 }

@@ -17,6 +17,10 @@ use crate::{NetError, Result};
 pub(crate) mod binding;
 pub mod kx;
 pub mod legacy;
+mod reach;
+pub use reach::Reach;
+#[cfg(test)]
+pub(crate) use reach::resolve_in_test;
 pub(crate) mod seen;
 pub(crate) mod trust;
 pub(crate) use trust::system_roots;
@@ -225,12 +229,18 @@ fn attempt_order(addrs: Vec<SocketAddr>, prefer_v4: bool) -> Vec<SocketAddr> {
 
 /// Open a TCP connection, trying each resolved address in turn.
 pub fn tcp(host: &str, port: u16) -> Result<TcpStream> {
-    connect(host, port, false, None)
+    connect(host, port, Reach::Anywhere, None)
 }
 
 /// [`tcp`], connected by `until` (each address tried waits no longer than what is left).
 pub fn tcp_within(host: &str, port: u16, until: Instant) -> Result<TcpStream> {
-    connect(host, port, false, Some(until))
+    connect(host, port, Reach::Anywhere, Some(until))
+}
+
+/// [`tcp`] to the addresses `reach` lets a connection go to, by `until` when there is one: the
+/// name's addresses are checked, and only those are connected to.
+pub fn tcp_reaching(host: &str, port: u16, reach: Reach, until: Option<Instant>) -> Result<TcpStream> {
+    connect(host, port, reach, until)
 }
 
 /// [`tcp`] to the internet only: never this computer, its network, or a link-local address,
@@ -238,12 +248,12 @@ pub fn tcp_within(host: &str, port: u16, until: Instant) -> Result<TcpStream> {
 /// picture address must not reach a router's or printer's web page, or a service on this
 /// computer. Checked on the addresses connected to, so a name that resolves to one is refused.
 pub fn tcp_public(host: &str, port: u16) -> Result<TcpStream> {
-    connect(host, port, true, None)
+    connect(host, port, Reach::Internet, None)
 }
 
 /// [`tcp_public`], connected by `until`.
 pub fn tcp_public_within(host: &str, port: u16, until: Instant) -> Result<TcpStream> {
-    connect(host, port, true, Some(until))
+    connect(host, port, Reach::Internet, Some(until))
 }
 
 /// Whether an address is on the public internet: not loopback, private (RFC 1918, IPv6 unique
@@ -300,17 +310,13 @@ pub(crate) fn no_such_server(host: &str, e: &io::Error) -> NetError {
 #[cfg(test)]
 pub(crate) static TEST_LOOPBACK: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
-fn connect(host: &str, port: u16, public_only: bool, until: Option<Instant>) -> Result<TcpStream> {
+fn connect(host: &str, port: u16, reach: Reach, until: Option<Instant>) -> Result<TcpStream> {
     #[cfg(test)]
     let host = if TEST_LOOPBACK.lock().is_ok_and(|names| names.iter().any(|n| n.eq_ignore_ascii_case(host))) { "127.0.0.1" } else { host };
-    // A name that doesn't resolve is almost always a mistyped or guessed server name.
-    let addrs = (host, port).to_socket_addrs().map_err(|e| no_such_server(host, &e))?;
+    let found = reach::resolve(host, port)?;
     let mut last = io::Error::new(io::ErrorKind::NotFound, format!("{host}: no address"));
-    let found: Vec<SocketAddr> = addrs.take(64).collect();
-    let reachable: Vec<SocketAddr> = if public_only { found.iter().copied().filter(|a| is_public(a.ip())).collect() } else { found.clone() };
-    if reachable.is_empty() && !found.is_empty() {
-        return Err(NetError::Protocol(format!("{host} is on this computer or its network: only addresses on the internet are fetched")));
-    }
+    // Checked here, and connected to as checked: a second answer of the DNS is never asked.
+    let reachable = reach::reachable(host, found, reach)?;
     let candidates = attempt_order(reachable, V4_LEADS.load(Ordering::Relaxed));
     let mut v6_missed = false;
     let mut left = candidates.len();
@@ -337,7 +343,7 @@ fn connect(host: &str, port: u16, public_only: bool, until: Option<Instant>) -> 
                 // Said, for a connection that took long: an IPv6 route that goes nowhere cost
                 // each first connection seconds (Gmail on one network, 29/10). Not for
                 // what a message makes Quatrelle fetch.
-                if left > 0 && !public_only {
+                if left > 0 && reach != Reach::Internet {
                     log::info!("{host}:{port}: {a} didn't answer ({e}); the next address is tried");
                 }
                 last = e;

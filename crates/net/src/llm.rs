@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The language model set in Options: an OpenAI-compatible `chat/completions` (a server on this
-//! computer, the organisation's, or an online service), asked one question at a time.
+//! computer, the organisation's, or an online service), asked one question at a time. In the
+//! clear (`http://`) it's reached on this computer or a private network only: the text of the
+//! messages asked about and the key never cross the internet unencrypted
+//! ([`http::send_private_in_clear`]).
 
 use quatrelle_model::AccountConfig;
 use quatrelle_shield::Zeroizing;
@@ -34,7 +37,7 @@ pub fn ask(url: &str, model: &str, key: Option<&str>, messages: &[(String, Strin
     if let Some(k) = key.map(str::trim).filter(|k| !k.is_empty()) {
         req = req.header("Authorization", &bearer(k));
     }
-    let resp = http::send(&req)?;
+    let resp = http::send_private_in_clear(&req)?;
     answer(resp.status, &resp.body)
 }
 
@@ -59,7 +62,7 @@ pub fn models(url: &str, key: Option<&str>) -> Result<Vec<String>> {
     if let Some(k) = key.map(str::trim).filter(|k| !k.is_empty()) {
         req = req.header("Authorization", &bearer(k));
     }
-    let resp = http::send(&req)?;
+    let resp = http::send_private_in_clear(&req)?;
     model_names(resp.status, &resp.body)
 }
 
@@ -172,5 +175,68 @@ mod tests {
         let request = server.join().unwrap();
         assert!(request.starts_with("POST /v1/chat/completions"), "{request}");
         assert!(request.contains("Bearer k1") && request.contains("\"model\":\"llama3\""), "{request}");
+    }
+
+    use quatrelle_model::addr::private_network::PUBLIC_IN_CLEAR;
+
+    fn refused_in_the_clear(r: Result<impl std::fmt::Debug>) -> bool {
+        matches!(&r, Err(NetError::Refused(m)) if m == PUBLIC_IN_CLEAR)
+    }
+
+    /// Owner's rule (1.12): the model's server in the clear (`http://`) at an address on the
+    /// internet is refused before anything is sent, the messages' text and the key included. A
+    /// documentation address stands for one; the error says why, in words the interface translates.
+    #[test]
+    fn a_public_address_in_the_clear_is_refused_before_anything_is_sent() {
+        let asked = std::time::Instant::now();
+        for url in ["http://203.0.113.5/v1", "http://[2001:db8::5]:8080/v1", "http://[::ffff:203.0.113.5]/v1"] {
+            assert!(refused_in_the_clear(models(url, Some("sk-secret"))), "{url}");
+            assert!(refused_in_the_clear(ask(url, "m", Some("sk-secret"), &[("user".into(), "the text".into())])), "{url}");
+        }
+        assert!(asked.elapsed() < std::time::Duration::from_secs(2), "no connection was tried: {:?}", asked.elapsed());
+    }
+
+    /// A name is judged on what it resolves to (here, without the DNS): one that resolves to the
+    /// internet is refused in the clear.
+    #[test]
+    fn a_name_that_resolves_to_the_internet_is_refused_in_the_clear() {
+        crate::stream::resolve_in_test("llm.example.com", &["203.0.113.5".parse().unwrap(), "2001:db8::5".parse().unwrap()]);
+        assert!(refused_in_the_clear(models("http://llm.example.com:11434/v1", Some("sk-secret"))));
+        assert!(refused_in_the_clear(ask("http://llm.example.com/v1", "m", None, &[("user".into(), "the text".into())])));
+    }
+
+    /// The owner's case: a model in the clear on this computer, or on the network under a name
+    /// that resolves to it, still answers; a name with a public address besides is connected to
+    /// at its private one only.
+    #[test]
+    fn a_server_on_this_computer_or_its_network_still_answers_in_the_clear() {
+        let url = crate::fakes::fake_llm::serve_llm(vec![crate::fakes::fake_llm::FakeLlm::Answer("Résumé".into())]);
+        assert_eq!(models(&url, None).unwrap(), ["fake"]);
+        assert_eq!(ask(&url, "fake", Some("k1"), &[("user".into(), "Bonjour".into())]).unwrap(), "Résumé");
+        let port = url.trim_end_matches("/v1").rsplit(':').next().unwrap().to_string();
+        crate::stream::resolve_in_test("llm.studio.example", &["203.0.113.5".parse().unwrap(), "127.0.0.1".parse().unwrap()]);
+        let asked = std::time::Instant::now();
+        assert_eq!(models(&format!("http://llm.studio.example:{port}/v1"), None).unwrap(), ["fake"]);
+        assert!(asked.elapsed() < std::time::Duration::from_secs(2), "the public address wasn't tried: {:?}", asked.elapsed());
+    }
+
+    /// A server on the network that sends the list of models elsewhere: a redirect in the clear
+    /// to the internet is refused as the first address would be, the key never sent there.
+    #[test]
+    fn a_redirect_to_the_internet_in_the_clear_is_refused() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for (to, conn) in ["http://203.0.113.5/v1/models", "http://models.example.com/v1/models"].into_iter().zip(l.incoming()) {
+                let mut s = conn.unwrap();
+                let _ = s.read(&mut [0u8; 4096]);
+                let _ = write!(s, "HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            }
+        });
+        crate::stream::resolve_in_test("models.example.com", &["203.0.113.9".parse().unwrap()]);
+        let url = format!("http://127.0.0.1:{port}/v1");
+        assert!(refused_in_the_clear(models(&url, Some("sk-secret"))), "to an address on the internet");
+        assert!(refused_in_the_clear(models(&url, Some("sk-secret"))), "to a name on the internet");
     }
 }

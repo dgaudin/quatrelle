@@ -49,7 +49,7 @@ pub(super) fn assistant(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Act
             }
             let status = s.llm_models.as_ref().filter(|m| m.url == url).map(|m| match (&m.error, m.asking) {
                 (_, true) => tl!("Looking for the server's models…").to_string(),
-                (Some(e), _) => tf!("The models couldn't be listed: {error}", error = e),
+                (Some(e), _) => tf!("The models couldn't be listed: {error}", error = crate::i18n::error(e)),
                 (None, _) => tf!("Models on this server: {n}", n = m.names.len()),
             });
             setting_row(ui, t, false, name(t, tl!("Model")), status.as_deref().map(|a| note(t, a)), |ui| model(s, t, ui, acts));

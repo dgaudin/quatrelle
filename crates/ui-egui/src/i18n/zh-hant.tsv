@@ -4080,3 +4080,4 @@ tick	Read	已讀
 	Neither signed nor encrypted	未簽章也未加密
 	the message has no sender to keep a key for	該郵件沒有可為其保存金鑰的寄件者
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	該郵件來自你自己的地址之一：你自己的金鑰在 檔案 › 資訊 › 安全性 中
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	此位址位於網際網路上且以 http:// 開頭，傳送給它的內容會未經加密穿越網際網路；未傳送任何內容。請使用其 https:// 位址，或此電腦或其網路上的伺服器

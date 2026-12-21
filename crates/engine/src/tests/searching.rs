@@ -292,6 +292,29 @@ fn the_assistant_summarizes_the_message_being_read() {
     assert!(s.assistant.is_none());
 }
 
+/// Owner's rule (1.12): the model's server in the clear (`http://`) at a public address written
+/// in it is refused as it's set, in words the interface translates; nothing is kept, no key goes
+/// to the keychain and nothing is asked. A private address, this computer's, a name (judged on
+/// what it resolves to, by the network layer) and `https://` are kept.
+#[test]
+fn the_assistant_in_the_clear_on_the_internet_is_refused_as_it_is_set() {
+    let mut s = sample_session("assistant-clear");
+    s.take_jobs();
+    for url in ["http://203.0.113.5/v1", "http://[2001:db8::5]:11434/v1", "HTTP://[::ffff:203.0.113.5]/v1"] {
+        let e = s.run("assistant.settings", &json!({"url": url, "model": "m", "key": "sk-1"})).unwrap_err();
+        assert!(matches!(&e, CmdError::Params(m) if m == quatrelle_model::addr::private_network::PUBLIC_IN_CLEAR), "{url}: {e}");
+        assert_eq!(s.prefs.llm_url, "", "{url}: not kept");
+        assert!(s.take_jobs().is_empty(), "{url}: nothing asked, no key kept");
+    }
+    for url in
+        ["http://10.0.0.5:11434/v1", "http://192.168.1.20/v1", "http://localhost:11434/v1", "http://llm.example.com/v1", "https://203.0.113.5/v1"]
+    {
+        s.run("assistant.settings", &json!({"url": url, "model": "m"})).unwrap();
+        assert_eq!(s.prefs.llm_url, url);
+    }
+    done(s);
+}
+
 /// The language model set in Options translates the message being read into the interface's
 /// language — or only a selection of its text — and the answer is kept for that question; without
 /// a model, or without a message open, the command says so.

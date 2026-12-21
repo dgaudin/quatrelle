@@ -18,11 +18,14 @@ use zeroize::Zeroizing;
 use crate::stream::{self, Stream};
 use crate::{NetError, Result};
 
+mod bounds;
 mod challenge;
 mod events;
 mod redirect;
 mod streamed;
 mod within;
+use bounds::Bounds;
+pub use bounds::send_private_in_clear;
 pub use challenge::{Challenge, challenges};
 pub use events::{BodyStream, EventStream, Opening, Sse, Streamed, open_events};
 use redirect::Chain;
@@ -261,7 +264,7 @@ fn without_query(url: &str) -> String {
 /// sites it [trusts](Request::trusting)) takes no `Authorization`, `Proxy-Authorization` or
 /// `Cookie` header along.
 pub fn send(req: &Request) -> Result<Response> {
-    send_to(req, false, None)
+    send_to(req, Bounds::Anywhere, None)
 }
 
 /// [`send`] for a request that mustn't go twice (a message to send), on a connection of its own,
@@ -289,13 +292,13 @@ pub(crate) fn gateway_lost(status: u16) -> bool {
 /// GET from the internet only ([`stream::tcp_public`]), every redirect included: what a message
 /// asks for (its pictures) never reaches this computer or its network.
 pub fn get_public(url: &str, max: usize) -> Result<Response> {
-    send_to(&Request::get(url, max), true, None)
+    send_to(&Request::get(url, max), Bounds::Internet, None)
 }
 
 /// Send a request to the internet only, as [`get_public`]: an address a message or a certificate
 /// names never reaches this computer or its network.
 pub fn send_public(req: &Request) -> Result<Response> {
-    send_to(req, true, None)
+    send_to(req, Bounds::Internet, None)
 }
 
 /// What a test gets for calling the real Webex.
@@ -311,8 +314,8 @@ fn is_real_webex(host: &str) -> bool {
 }
 
 /// `req` sent, its redirects followed, every connection by `until` when there is one
-/// ([`within`]).
-fn send_to(req: &Request, public_only: bool, until: Option<Instant>) -> Result<Response> {
+/// ([`within`]) and where `bounds` lets it go (each redirect's judged as the first).
+fn send_to(req: &Request, bounds: Bounds, until: Option<Instant>) -> Result<Response> {
     let mut url = Url::parse(&req.url)?;
     let mut chain = Chain::new(req, &url);
     for _ in 0..=MAX_REDIRECTS {
@@ -321,8 +324,8 @@ fn send_to(req: &Request, public_only: bool, until: Option<Instant>) -> Result<R
             return Err(NetError::Protocol(REAL_WEBEX.into()));
         }
         let resp = match until {
-            Some(until) => within::once(chain.current(), &url, public_only, until)?,
-            None => once(chain.current(), &url, public_only)?,
+            Some(until) => within::once(chain.current(), &url, bounds.reach(&url), until)?,
+            None => once(chain.current(), &url, bounds.reach(&url))?,
         };
         let follow = matches!(resp.status, 301 | 302 | 303 | 307 | 308) && (req.method == "GET" || req.method == "HEAD");
         match resp.header("Location").filter(|_| follow) {
@@ -345,8 +348,8 @@ pub fn get(url: &str, max: usize) -> Result<Response> {
     send(&Request::get(url, max))
 }
 
-fn once(req: &Request, url: &Url, public_only: bool) -> Result<Response> {
-    let sock = if public_only { stream::tcp_public(&url.host, url.port)? } else { stream::tcp(&url.host, url.port)? };
+fn once(req: &Request, url: &Url, reach: stream::Reach) -> Result<Response> {
+    let sock = stream::tcp_reaching(&url.host, url.port, reach, None)?;
     let mut s = if url.https { stream::tls(sock, &url.host)? } else { Stream::Plain(sock) };
     exchange(&mut s, req, url)
 }

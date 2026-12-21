@@ -7,6 +7,7 @@ use std::fmt;
 
 pub mod entries;
 pub mod kerberos;
+pub mod private_network;
 pub(crate) mod providers;
 pub mod trust;
 

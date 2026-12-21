@@ -4074,3 +4074,4 @@ tick	Read	تمت القراءة
 	Neither signed nor encrypted	غير موقَّعة وغير مشفَّرة
 	the message has no sender to keep a key for	لا مُرسِل لهذه الرسالة يُحفظ المفتاح له
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	الرسالة من أحد عناوينك أنت: مفاتيحك في ملف › معلومات › الأمان
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	هذا العنوان على الإنترنت ويبدأ بـ http://، لذا فإن ما يُرسل إليه سيعبر الإنترنت دون تشفير؛ لم يُرسل أي شيء. استخدم عنوانه https://، أو خادمًا على هذا الحاسوب أو على شبكته

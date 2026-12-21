@@ -103,7 +103,7 @@ pub(super) fn panel(s: &Session, t: &Tokens, ui: &mut Ui, key: &MessageKey, acts
                 }
             }
             Some(Err(e)) => {
-                ui.label(RichText::new(tf!("The language model couldn't answer: {error}", error = e)).color(t.warn));
+                ui.label(RichText::new(tf!("The language model couldn't answer: {error}", error = crate::i18n::error(e))).color(t.warn));
             }
         }
     });
@@ -178,7 +178,7 @@ pub(crate) fn rewrite_panel(t: &Tokens, ui: &mut Ui, c: &quatrelle_engine::Compo
                 }
             }
             Some(Err(e)) => {
-                ui.label(RichText::new(tf!("The language model couldn't answer: {error}", error = e)).color(t.warn));
+                ui.label(RichText::new(tf!("The language model couldn't answer: {error}", error = crate::i18n::error(e))).color(t.warn));
                 if widgets::pill_button(ui, Icon::Close, "Close", t).clicked() {
                     ed.refocus = Some(ed.sel.clone());
                     acts.push(Action::Run("assistant.endRewrite", json!({"use": false})));

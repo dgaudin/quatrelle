@@ -4065,3 +4065,4 @@ tick	Read	Gelesen
 	Neither signed nor encrypted	Weder signiert noch verschlüsselt
 	the message has no sender to keep a key for	die Nachricht hat keinen Absender, für den ein Schlüssel aufbewahrt werden könnte
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	die Nachricht kommt von einer Ihrer eigenen Adressen: Ihre eigenen Schlüssel finden Sie unter Datei › Informationen › Sicherheit
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	diese Adresse liegt im Internet und beginnt mit http://, also würde alles, was an sie gesendet wird, unverschlüsselt durch das Internet gehen; es wurde nichts gesendet. Verwenden Sie ihre https://-Adresse oder einen Server auf diesem Computer oder in seinem Netzwerk

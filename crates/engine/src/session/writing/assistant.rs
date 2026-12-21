@@ -597,6 +597,12 @@ impl Session {
             let shown: String = url.chars().take(80).collect();
             return Err(CmdError::Params(format!("`{shown}` isn't a web address (https://… or http://…)")));
         }
+        // In the clear to an address on the internet written as it is: refused now, so it's said
+        // as it's set. A name is judged on what it resolves to, by the network layer, which
+        // refuses this too (the guard that counts).
+        if quatrelle_model::addr::private_network::public_in_clear(url) {
+            return Err(CmdError::Params(quatrelle_model::addr::private_network::PUBLIC_IN_CLEAR.into()));
+        }
         let moved = url != self.prefs.llm_url;
         self.prefs.llm_url = url.to_string();
         self.prefs.llm_model = model.trim().chars().take(200).collect();

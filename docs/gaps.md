@@ -814,7 +814,11 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   what the server has: what wasn't changed goes back as the server wrote it.
 - **Assistant:** a language model the user sets in Options (an OpenAI-compatible
   `chat/completions`: Ollama, LM Studio, vLLM, OpenAI, Mistral…; the key in the keychain; the
-  Options say the text of the messages asked about is sent there). Its address, then its key,
+  Options say the text of the messages asked about is sent there). An `http://` address reaches
+  only this computer or a private network (127/8 and `::1`, 10/8, 172.16/12, 192.168/16,
+  100.64/10, 169.254/16 and fe80::/10, fc00::/7): what its name resolves to is checked at each
+  connection and each redirect, and connected to as checked; a server on the internet takes
+  `https://`, and is refused in words otherwise, nothing sent. Its address, then its key,
   then the model: picked from the ones the server lists (`GET …/models`, asked again when the
   address or key changes, or with the button beside), or typed. In the reading pane:
   Summarize (the whole conversation for a message in one), Suggest a reply (then Reply with this

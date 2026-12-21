@@ -293,6 +293,22 @@ fn sending_turned_off_has_a_line_in_every_catalog() {
     assert!(said.starts_with("Microsoft nimmt") && said.ends_with("5.7.139 SmtpClientAuthentication is disabled for the Tenant."), "{said}");
 }
 
+/// The language model's server set in the clear at an address on the internet
+/// (`model/src/addr/private_network.rs`): said whole as the setting is refused, and after the
+/// assistant's own words ("couldn't answer", "couldn't be listed"), in every catalog's language.
+#[test]
+fn a_public_address_in_the_clear_is_translated() {
+    let key = quatrelle_engine::model::addr::private_network::PUBLIC_IN_CLEAR;
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        let line = lang.catalog().get(key).unwrap_or_else(|| panic!("{}: no line for {key}", lang.code));
+        assert!(line.contains("http://") && line.contains("https://"), "{}: the two schemes stay as they are: {line}", lang.code);
+    }
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said = error(key);
+    set_current(Lang::EN);
+    assert!(said.starts_with("cette adresse est sur Internet") && said.contains("rien n’a été envoyé"), "{said}");
+}
+
 /// What a server that takes only older encryption chose (`net/src/stream.rs`,
 /// `OLDER_ENCRYPTION`, after `secure connection: `): Quatrelle's wording before the server's
 /// version, cipher and name, which stay as they came.

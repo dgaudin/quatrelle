@@ -4067,3 +4067,4 @@ tick	Read	Gelezen
 	Neither signed nor encrypted	Niet ondertekend en niet versleuteld
 	the message has no sender to keep a key for	het bericht heeft geen afzender om een sleutel voor te bewaren
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	het bericht komt van een van uw eigen adressen: uw eigen sleutels staan in Bestand › Info › Beveiliging
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	dit adres ligt op internet en begint met http://, dus wat ernaar wordt verzonden zou onversleuteld over internet gaan; er is niets verzonden. Gebruik het https://-adres, of een server op deze computer of in het eigen netwerk

@@ -4066,3 +4066,4 @@ tick	Read	נקרא
 	Neither signed nor encrypted	לא חתום ולא מוצפן
 	the message has no sender to keep a key for	להודעה אין שולח שאפשר לשמור עבורו מפתח
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	ההודעה נשלחה מאחת הכתובות שלך: המפתחות שלך נמצאים בקובץ › מידע › אבטחה
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	הכתובת הזו נמצאת באינטרנט ומתחילה ב-http://, ולכן מה שיישלח אליה יעבור באינטרנט ללא הצפנה; לא נשלח דבר. השתמש בכתובת ה-https:// שלה, או בשרת במחשב הזה או ברשת שלו

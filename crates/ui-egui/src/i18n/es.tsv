@@ -4069,3 +4069,4 @@ tick	Read	Leído
 	Neither signed nor encrypted	Ni firmado ni cifrado
 	the message has no sender to keep a key for	el mensaje no tiene remitente para el que guardar una clave
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	el mensaje viene de una de sus propias direcciones: sus propias claves están en Archivo › Información › Seguridad
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	esta dirección está en Internet y empieza por http://, así que lo que se le envíe cruzaría Internet sin cifrar; no se ha enviado nada. Use su dirección https://, o un servidor en este equipo o en su red

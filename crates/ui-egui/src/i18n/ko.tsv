@@ -4068,3 +4068,4 @@ tick	Read	읽음
 	Neither signed nor encrypted	서명 안 됨, 암호화 안 됨
 	the message has no sender to keep a key for	이 메시지에는 키를 보관할 보낸 사람이 없습니다
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	이 메시지는 내 주소 중 하나에서 왔습니다. 내 키는 파일 › 정보 › 보안에 있습니다
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	이 주소는 인터넷에 있고 http://로 시작하므로 보내는 내용이 암호화되지 않은 채 인터넷을 지나게 됩니다. 아무것도 보내지 않았습니다. https:// 주소나 이 컴퓨터 또는 그 네트워크의 서버를 사용하세요

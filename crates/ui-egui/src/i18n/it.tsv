@@ -4068,3 +4068,4 @@ tick	Read	Letto
 	Neither signed nor encrypted	Né firmato né crittografato
 	the message has no sender to keep a key for	il messaggio non ha un mittente per cui conservare una chiave
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	il messaggio viene da uno dei tuoi indirizzi: le tue chiavi sono in File › Informazioni › Sicurezza
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	questo indirizzo è su Internet e inizia con http://, quindi ciò che gli viene inviato attraverserebbe Internet senza crittografia; non è stato inviato nulla. Usa il suo indirizzo https://, oppure un server su questo computer o sulla sua rete
