@@ -14,7 +14,7 @@ pub use archive::ARCHIVE_READ_ONLY;
 pub use archive::MessagePolicy;
 pub(crate) use archive::{AgeState, Leaving, NOT_YET, PolicyState, none_offered};
 mod echo;
-pub(crate) use echo::{Echo, Echoes};
+pub(crate) use echo::{Echo, Echoes, change_message};
 mod directory;
 pub(crate) use directory::{Directory, bare_name, directory_key};
 pub use directory::{DirectoryAnswer, directory_people, fill_name};
@@ -24,7 +24,8 @@ mod follow_up;
 pub(crate) use follow_up::{FollowUpDays, MAX_FOLLOW_UP, written_message_id};
 mod mailbox_settings;
 mod nav;
-pub(crate) use nav::ListNav;
+pub use nav::ElsewhereWork;
+pub(crate) use nav::{Elsewhere, ListNav};
 mod patch;
 pub(super) mod people;
 
@@ -514,10 +515,12 @@ impl Session {
         if let Some(k) = standing.as_ref().filter(|k| !self.nav.holds(&list, k)) {
             self.window_left_list(k);
         }
+        self.elsewhere_follows(&list);
         // What's still in the list, by the index just built (a set of every key made for it was
         // a tenth of what a sync's change to a big folder cost).
-        let nav = &self.nav;
-        let alive = |k: &MessageKey| nav.holds(&list, k) || standing.as_ref() == Some(k);
+        // (One of the open conversation in another folder stays with it.)
+        let (nav, elsewhere) = (&self.nav, &self.elsewhere);
+        let alive = |k: &MessageKey| nav.holds(&list, k) || standing.as_ref() == Some(k) || elsewhere.get(k).is_some();
         self.selection.retain(|k| alive(k));
         if self.focus.as_ref().is_some_and(|k| !alive(k)) {
             self.focus = None;
@@ -566,10 +569,6 @@ impl Session {
 
     /// The open message's conversation again (conversations turned on or off).
     pub(crate) fn rethread_reading(&mut self) {
-        let Some(key) = self.reading.as_ref().map(|r| r.key.clone()) else { return };
-        let thread = self.thread_of(&key);
-        if let Some(r) = self.reading.as_mut() {
-            r.thread = thread;
-        }
+        self.rethread(false);
     }
 }

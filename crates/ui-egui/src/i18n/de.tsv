@@ -2715,6 +2715,8 @@ presence	Offline	Offline
 	Conversation settings	Unterhaltungseinstellungen
 	Always list a conversation's messages	Nachrichten einer Unterhaltung immer auflisten
 	Above the message read, the list of its conversation's messages stays unfolded	Über der gelesenen Nachricht bleibt die Liste der Nachrichten ihrer Unterhaltung aufgeklappt
+	Show messages from other folders	Nachrichten aus anderen Ordnern anzeigen
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Ihre Antworten unter „Gesendete Elemente“ und anderswo abgelegte Nachrichten, jeweils mit dem Namen ihres Ordners
 	Add columns	Spalten hinzufügen
 	The columns are those of the message list as a table	Diese Spalten gehören zur Nachrichtenliste in Tabellenform
 	Message icon	Nachrichtensymbol

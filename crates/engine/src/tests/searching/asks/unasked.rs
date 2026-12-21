@@ -159,6 +159,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "view.textNormal",
             "view.conversations",
             "view.expandConversation",
+            "view.conversationFolders",
             "view.preview",
             "view.compact",
             "view.todoBar",

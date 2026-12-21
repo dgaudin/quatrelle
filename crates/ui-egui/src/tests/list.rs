@@ -7,6 +7,7 @@ use super::*;
 
 mod columns;
 mod deleting;
+mod elsewhere;
 pub(in crate::tests) mod follow_up;
 mod kinds;
 mod look;

@@ -24,8 +24,7 @@ pub(crate) fn table_row(
     let hovered = ui.rect_contains_pointer(r) && !ui.ctx().is_being_dragged(id) || resp.hovered();
     // A conversation's row stands for all of it: selected while the one message selected is
     // any of its own, as the list's rows say it.
-    let selected = s.selection.contains(&m.key)
-        || count > 1 && s.selection.len() == 1 && s.reading.as_ref().is_some_and(|r| s.selection.contains(&r.key) && r.thread.contains(&m.key));
+    let selected = s.selection.contains(&m.key) || s.row_of_reading(&m.key, count);
     let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
     // What the sender check says about the sender, as the list's rows say it.
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };

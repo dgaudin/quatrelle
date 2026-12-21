@@ -2718,6 +2718,8 @@ presence	Offline	離線
 	Conversation settings	交談設定
 	Always list a conversation's messages	一律列出交談中的郵件
 	Above the message read, the list of its conversation's messages stays unfolded	在所讀郵件上方，其交談中的郵件清單保持展開
+	Show messages from other folders	顯示其他資料夾中的郵件
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	顯示「寄件備份」中您的回覆以及歸入其他資料夾的郵件，並各自標明資料夾名稱
 	Add columns	新增欄
 	The columns are those of the message list as a table	這些欄屬於以表格顯示的郵件清單
 	Message icon	郵件圖示

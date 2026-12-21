@@ -10,6 +10,9 @@ use quatrelle_model::Flags;
 
 use crate::*;
 
+mod ids;
+pub(crate) use ids::Stamps;
+pub use ids::{ThreadIds, message_ids, subject_id};
 mod marks;
 pub(crate) use marks::MARKS;
 pub use marks::MARKS_MAX;
@@ -263,6 +266,7 @@ impl Store {
         // The list and its pages together (one transaction in a data file).
         self.write_files(&writes)?;
         self.note_saved(account, folder, saved);
+        self.list_written(account, folder);
         // Pages the list no longer has.
         for i in file.pages.len()..old.pages.len() {
             let _ = self.files.remove_file(&dir.join(format!("state-{i}.json")));
@@ -318,7 +322,9 @@ impl Store {
     pub fn clear_folder(&self, account: &str, folder: &str) -> Result<()> {
         self.note_unknown(account, folder);
         let dir = self.folder_dir(account, folder);
-        match self.files.remove_dir_all(&dir) {
+        let removed = self.files.remove_dir_all(&dir);
+        self.list_written(account, folder);
+        match removed {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(io_err(&dir)(e)),
             _ => Ok(()),
         }
@@ -486,6 +492,8 @@ impl Store {
                             let _ = self.files.remove_dir_all(&dst);
                             self.files.rename(&src, &dst).map_err(io_err(&src))?;
                         }
+                        self.list_written(account, &f.path);
+                        self.list_written(account, &new);
                         f.path = new.clone();
                         moved.push(new);
                     }

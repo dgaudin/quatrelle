@@ -75,6 +75,14 @@ fn messages_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Ac
             {
                 acts.push(Action::Run("view.expandConversation", json!({"on": open})));
             }
+            let mut others = s.prefs.conversation_folders;
+            if ui
+                .checkbox(&mut others, tl!("Show messages from other folders"))
+                .on_hover_text(tl!("Your replies in Sent Items and messages filed in other folders, each with its folder's name"))
+                .clicked()
+            {
+                acts.push(Action::Run("view.conversationFolders", json!({"on": others})));
+            }
         });
         let mut v = s.prefs.focused_inbox;
         if ui.checkbox(&mut v, tl!("Focused Inbox")).on_hover_text(tl!("Put newsletters and automatic mail in Other")).clicked() {

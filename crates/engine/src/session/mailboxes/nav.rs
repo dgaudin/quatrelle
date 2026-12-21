@@ -12,6 +12,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
 
+mod elsewhere;
+mod looking;
+pub(crate) use elsewhere::Elsewhere;
+pub use looking::ElsewhereWork;
+
 /// No conversation (in [`ListNav::thread_of_list`]).
 const NO_THREAD: u32 = u32::MAX;
 
@@ -172,9 +177,10 @@ impl Session {
         self.nav.len == self.list.len()
     }
 
-    /// A message of the list; while a window acts, its message, wherever it is.
+    /// A message of the list; while a window acts, its message, wherever it is; and those of the
+    /// open message's conversation in other folders.
     pub fn summary(&self, key: &MessageKey) -> Option<&Summary> {
-        self.index_of(key).and_then(|i| self.list.get(i)).map(Arc::as_ref).or_else(|| self.window_unlisted(key).map(Arc::as_ref))
+        self.index_of(key).and_then(|i| self.list.get(i)).map(Arc::as_ref).or_else(|| self.unlisted(key).map(Arc::as_ref))
     }
 
     /// The selected messages (in list order), shared with the list but in a list of their own.
@@ -190,8 +196,9 @@ impl Session {
             let chosen: HashSet<&MessageKey> = self.selection.iter().collect();
             self.list.iter().filter(|m| chosen.contains(&m.key)).cloned().collect()
         };
-        // A window acting: its message, which the list on screen may not hold.
-        if let Some(m) = self.selection.iter().find_map(|k| self.window_unlisted(k))
+        // A window acting: its message, which the list on screen may not hold. Or one of the open
+        // conversation in another folder.
+        if let Some(m) = self.selection.iter().find_map(|k| self.unlisted(k))
             && !out.iter().any(|x| x.key == m.key)
         {
             out.push(m.clone());
@@ -212,7 +219,7 @@ impl Session {
             .filter_map(|k| self.index_of(k))
             .min()
             .and_then(|i| self.list.get(i))
-            .or_else(|| self.selection.iter().find_map(|k| self.window_unlisted(k)))
+            .or_else(|| self.selection.iter().find_map(|k| self.unlisted(k)))
             .map(Arc::as_ref)
     }
 
@@ -246,8 +253,15 @@ impl Session {
     }
 
     /// The conversation a message is in, shown above it in the reading pane: only while the list
-    /// is grouped by conversation (as Outlook's reading pane shows one message otherwise).
+    /// is grouped by conversation (as Outlook's reading pane shows one message otherwise). With
+    /// its messages found in other folders (`nav/elsewhere.rs`).
     pub(crate) fn thread_of(&self, key: &MessageKey) -> Vec<MessageKey> {
+        let from = if self.is_elsewhere(key) { self.elsewhere_anchor(&[]) } else { None };
+        self.with_elsewhere(key, self.thread_in_list(from.as_ref().unwrap_or(key)))
+    }
+
+    /// [`Session::thread_of`], its messages in the list alone.
+    pub(super) fn thread_in_list(&self, key: &MessageKey) -> Vec<MessageKey> {
         if !self.prefs.conversations {
             return Vec::new();
         }
@@ -310,6 +324,8 @@ impl Session {
     /// The message row a message is on: its own, or its conversation's (one read from the
     /// conversation shown above it in the reading pane has no row of its own).
     pub(crate) fn msg_row_of(&self, key: &MessageKey) -> Option<usize> {
+        let anchor = if self.is_elsewhere(key) { self.elsewhere_anchor(&[]) } else { None };
+        let key = anchor.as_ref().unwrap_or(key);
         let i = self.index_of(key)?;
         if self.nav.len == self.list.len() && self.nav.hashes.get(i) == Some(&key_hash(key)) {
             let p = *self.nav.msg_pos_of_list.get(i)?;

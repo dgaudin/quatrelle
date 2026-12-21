@@ -2715,6 +2715,8 @@ presence	Offline	离线
 	Conversation settings	对话设置
 	Always list a conversation's messages	始终列出对话中的邮件
 	Above the message read, the list of its conversation's messages stays unfolded	在所读邮件上方，其对话中的邮件列表保持展开
+	Show messages from other folders	显示其他文件夹中的邮件
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	显示“已发送邮件”中您的答复以及归入其他文件夹的邮件，并各自标明文件夹名称
 	Add columns	添加列
 	The columns are those of the message list as a table	这些列属于以表格显示的邮件列表
 	Message icon	邮件图标

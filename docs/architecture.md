@@ -444,6 +444,15 @@ Message-ID, parent links from `References`/`In-Reply-To` without creating loops,
 promoted away, then replies that lost their references grouped by base subject. Every message
 appears in exactly one conversation.
 
+**Messages from other folders** (`engine/src/session/mailboxes/nav/elsewhere.rs`, `looking.rs`):
+the conversation open also shows its messages in the same mailbox's other folders, from the cache
+only, never from Deleted Items or Junk. Each is shown with its folder's name and stays out of the
+open folder's list, total and unread. They are found by Message-ID: `Store::thread_ids` keeps, in
+memory, each folder's identifiers sorted by hash, page by page, and reads again only the pages
+that changed (`Store::list_stamp`). A conversation then costs a lookup per folder and the few
+pages holding its messages, both capped. The window does it on its `Finding` lane; without lanes
+(the browser) a page is read per frame; the command line doesn't look.
+
 ## HTML mail (`crates/mime`, `ui-egui/src/reading/body.rs`)
 
 There is no browser engine: an HTML body is read into Quatrelle's own model and drawn with

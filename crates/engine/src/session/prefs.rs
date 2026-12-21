@@ -274,6 +274,9 @@ pub struct Prefs {
     /// The reading pane always shows the list of a conversation's messages above the one read
     /// (View › Conversation settings), rather than folded to one line.
     pub expand_conversation: bool,
+    /// The conversation of the message read shows its messages in the account's other folders
+    /// too (View › Conversation settings), Sent Items' first, as Outlook does.
+    pub conversation_folders: bool,
     /// The buttons a message in the list shows under the pointer (issue #274), as chosen.
     #[serde(deserialize_with = "checked_row_actions")]
     pub row_actions: Vec<crate::RowAction>,
@@ -556,6 +559,7 @@ impl Default for Prefs {
             category_names: false,
             category_tint: false,
             expand_conversation: false,
+            conversation_folders: true,
             row_actions: crate::RowAction::DEFAULT.to_vec(),
             work_offline: false,
             ignored: BTreeSet::new(),

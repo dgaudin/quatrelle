@@ -157,13 +157,7 @@ impl Session {
             || bulk;
         if shown_by || !self.nav_fresh() {
             self.refresh_list();
-            if let Some(r) = self.reading.as_ref().filter(|r| r.key.account == k.0 && r.key.folder == k.1) {
-                let key = r.key.clone();
-                let thread = self.thread_of(&key);
-                if let Some(r) = self.reading.as_mut() {
-                    r.thread = thread;
-                }
-            }
+            self.rethread_after(&k.0, &k.1);
             return;
         }
         if let Some(m) = self.list.get_mut(i) {

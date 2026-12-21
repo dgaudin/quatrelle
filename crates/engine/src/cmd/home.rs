@@ -44,6 +44,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .asks_when(archives_off_the_server),
         CommandSpec::new("mail.ignore", "Ignore conversation", "Home › Delete", |s, _| s.ignore_selection()).on_selection(can_change_mail),
         CommandSpec::new("mail.cleanUp", "Clean up conversation", "Home › Delete › Clean Up", |s, _| {
+            s.conversations_selected();
             let sel = s.selected();
             let keys: Vec<quatrelle_model::MessageKey> = sel.iter().map(|m| m.key.clone()).collect();
             let mut folders: Vec<(String, String)> = sel.iter().map(|m| (m.key.account.clone(), m.key.folder.clone())).collect();

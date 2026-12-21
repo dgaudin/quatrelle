@@ -171,7 +171,8 @@ pub enum Lane {
     Searching,
     /// Reading the mail that comes into the cache for the fraud watch.
     Watching,
-    /// Looking through the folders' lists kept on the disk for one message (a task's).
+    /// Looking through the folders' lists kept on the disk for one message (a task's), or for the
+    /// open conversation's messages in other folders.
     Finding,
 }
 

@@ -160,8 +160,8 @@ impl Session {
             if !to_act && self.list.len() == m.listed_len {
                 (self.selection, self.focus, self.anchor, self.reading) = (m.selection, m.focus, m.anchor, m.reading);
             } else {
-                let here = |s: &Session, k: &Option<MessageKey>| k.as_ref().is_some_and(|k| s.index_of(k).is_some());
-                let selection: Vec<MessageKey> = m.selection.into_iter().filter(|k| self.index_of(k).is_some()).collect();
+                let here = |s: &Session, k: &Option<MessageKey>| k.as_ref().is_some_and(|k| s.index_of(k).is_some() || s.is_elsewhere(k));
+                let selection: Vec<MessageKey> = m.selection.into_iter().filter(|k| self.index_of(k).is_some() || self.is_elsewhere(k)).collect();
                 self.selection = selection;
                 self.focus = Some(m.focus).filter(|k| here(self, k)).flatten();
                 self.anchor = Some(m.anchor).filter(|k| here(self, k)).flatten();
@@ -261,7 +261,7 @@ impl Session {
     /// its message as it is now, for when the list on screen no longer holds it.
     pub(super) fn window_opened(&mut self, key: &MessageKey) {
         self.own_windows.zoom.insert(key.clone(), self.prefs.reading_zoom);
-        if let Some(m) = self.index_of(key).and_then(|i| self.list.get(i)).cloned() {
+        if let Some(m) = self.index_of(key).and_then(|i| self.list.get(i)).or_else(|| self.elsewhere.get(key)).cloned() {
             self.own_windows.seen.insert(key.clone(), m);
         }
     }

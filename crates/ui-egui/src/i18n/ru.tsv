@@ -2716,6 +2716,8 @@ presence	Offline	Не в сети
 	Conversation settings	Параметры бесед
 	Always list a conversation's messages	Всегда показывать список сообщений беседы
 	Above the message read, the list of its conversation's messages stays unfolded	Над прочитанным сообщением список сообщений его беседы остается развернутым
+	Show messages from other folders	Показывать сообщения из других папок
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Ваши ответы из папки «Отправленные» и сообщения, разложенные по другим папкам, с названием папки у каждого
 	Add columns	Добавить столбцы
 	The columns are those of the message list as a table	Это столбцы списка сообщений в виде таблицы
 	Message icon	Значок сообщения

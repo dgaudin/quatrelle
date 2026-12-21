@@ -69,6 +69,7 @@ impl Session {
         self.focus = None;
         self.anchor = None;
         self.reading = None;
+        self.forget_elsewhere();
         self.leave_reading(None);
         self.refresh_list();
     }
@@ -152,9 +153,14 @@ impl Session {
     }
 
     /// Open a message wherever it's kept: one from another folder (a To-Do List row, a reminder)
-    /// takes the view to that folder first, so the reading pane and the list agree.
+    /// takes the view to that folder first, so the reading pane and the list agree. One shown in
+    /// the conversation open is read there, its list as it is.
     pub fn open_any(&mut self, key: &MessageKey) {
-        if self.summary(key).is_none() && self.folder(&key.account, &key.folder).is_some() {
+        if self.index_of(key).is_none()
+            && !self.is_elsewhere(key)
+            && self.window_unlisted(key).is_none()
+            && self.folder(&key.account, &key.folder).is_some()
+        {
             self.open_view(View::Folder { account: key.account.clone(), folder: key.folder.clone() });
         }
         self.open_message(key);
@@ -167,9 +173,11 @@ impl Session {
         // one set aside for this message comes back.
         self.set_compose_aside(Some(key));
         self.take_up(key);
-        let kept_before = self.filter_keep.clone().filter(|k| k != key);
+        self.look_elsewhere(key, false);
+        // One of the conversation in another folder: its message in the list stays there, kept
+        // under the filter as it is.
+        let kept_before = if self.is_elsewhere(key) { None } else { self.filter_keep.replace(key.clone()).filter(|k| k != key) };
         self.leave_reading(Some(key));
-        self.filter_keep = Some(key.clone());
         self.selection = vec![key.clone()];
         self.focus = Some(key.clone());
         self.anchor = Some(key.clone());

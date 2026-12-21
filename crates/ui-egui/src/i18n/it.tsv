@@ -2714,6 +2714,8 @@ presence	Offline	Offline
 	Conversation settings	Impostazioni conversazioni
 	Always list a conversation's messages	Elenca sempre i messaggi di una conversazione
 	Above the message read, the list of its conversation's messages stays unfolded	Sopra il messaggio letto, l'elenco dei messaggi della sua conversazione resta aperto
+	Show messages from other folders	Mostra i messaggi di altre cartelle
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Le tue risposte in Posta inviata e i messaggi archiviati altrove, ciascuno con il nome della sua cartella
 	Add columns	Aggiungi colonne
 	The columns are those of the message list as a table	Queste colonne sono quelle dell'elenco dei messaggi mostrato come tabella
 	Message icon	Icona del messaggio

@@ -145,6 +145,7 @@ impl Session {
                 started: false,
             })),
             link_look: LinkLook::default(),
+            elsewhere: Default::default(),
             group_order_waiting: HashMap::new(),
             mail_stamp: 0,
             task_lists_memo: std::sync::Mutex::new(None),

@@ -2714,6 +2714,8 @@ presence	Offline	오프라인
 	Conversation settings	대화 설정
 	Always list a conversation's messages	대화의 메시지 항상 나열
 	Above the message read, the list of its conversation's messages stays unfolded	읽고 있는 메시지 위에 해당 대화의 메시지 목록이 펼쳐진 상태로 유지됩니다
+	Show messages from other folders	다른 폴더의 메시지 표시
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	보낸 편지함에 있는 내 답장과 다른 폴더에 보관한 메시지를 각각 폴더 이름과 함께 표시합니다
 	Add columns	열 추가
 	The columns are those of the message list as a table	이 열은 표 형식 메시지 목록의 열입니다
 	Message icon	메시지 아이콘

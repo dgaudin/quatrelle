@@ -102,6 +102,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .key("Mod+0"),
         CommandSpec::new("view.conversations", "Show as conversations", "View › Messages", |s, v| {
+            s.leave_elsewhere();
             s.prefs.conversations = p::bool(v, "on").unwrap_or(!s.prefs.conversations);
             s.refresh_list();
             s.rethread_reading();
@@ -113,6 +114,16 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.prefs.expand_conversation}))
         })
         .params(r#"{"on"?: bool (the reading pane lists them above the message read, unfolded; default: the other way)}"#),
+        CommandSpec::new("view.conversationFolders", "Show messages from other folders", "View › Messages", |s, v| {
+            let on = p::bool(v, "on").unwrap_or(!s.prefs.conversation_folders);
+            if on != s.prefs.conversation_folders {
+                s.leave_elsewhere();
+                s.prefs.conversation_folders = on;
+                s.rethread_reading();
+            }
+            Ok(json!({"on": on}))
+        })
+        .params(r#"{"on"?: bool (a conversation read also shows its messages in the account's other folders, Sent Items first; default: the other way)}"#),
         CommandSpec::new("view.preview", "Message preview", "View › Messages", |s, v| {
             s.prefs.show_preview = p::bool(v, "on").unwrap_or(!s.prefs.show_preview);
             Ok(json!({"on": s.prefs.show_preview}))

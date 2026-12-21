@@ -2713,6 +2713,8 @@ presence	Offline	Offline
 	Conversation settings	Gespreksinstellingen
 	Always list a conversation's messages	De berichten van een gesprek altijd tonen
 	Above the message read, the list of its conversation's messages stays unfolded	Boven het gelezen bericht blijft de lijst met berichten van het gesprek uitgevouwen
+	Show messages from other folders	Berichten uit andere mappen tonen
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Uw antwoorden in Verzonden items en elders opgeborgen berichten, elk met de naam van de map
 	Add columns	Kolommen toevoegen
 	The columns are those of the message list as a table	Deze kolommen horen bij de berichtenlijst als tabel
 	Message icon	Berichtpictogram

@@ -2715,6 +2715,8 @@ presence	Offline	Hors ligne
 	Conversation settings	Paramètres des conversations
 	Always list a conversation's messages	Toujours lister les messages d'une conversation
 	Above the message read, the list of its conversation's messages stays unfolded	Au-dessus du message lu, la liste des messages de sa conversation reste dépliée
+	Show messages from other folders	Afficher les messages des autres dossiers
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Vos réponses dans Éléments envoyés et les messages classés ailleurs, chacun avec le nom de son dossier
 	Add columns	Ajouter des colonnes
 	The columns are those of the message list as a table	Ces colonnes sont celles de la liste des messages affichée en tableau
 	Message icon	Icône du message

@@ -109,6 +109,7 @@ impl ListWriter {
             writes.push((marks, b"[]".to_vec()));
         }
         store.write_files(&writes)?;
+        store.list_written(&self.account, &self.folder);
         for i in file.pages.len()..old.pages.len() {
             let _ = store.files.remove_file(&dir.join(format!("state-{i}.json")));
         }

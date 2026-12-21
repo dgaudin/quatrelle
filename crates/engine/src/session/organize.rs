@@ -273,6 +273,8 @@ impl Session {
         self.nextcloud_checks_due();
         // A task's message the lane found opens.
         self.task_message_found();
+        // The open conversation's messages in other folders show once the lane has them.
+        self.elsewhere_found();
         // A new day moves the list's date headings (before the snoozes' early return).
         self.follow_the_day();
         let now = self.clock.now;
@@ -413,6 +415,7 @@ impl Session {
     /// goes to Deleted Items, and so does whatever arrives in them later. On conversations already
     /// ignored, stop ignoring them.
     pub fn ignore_selection(&mut self) -> CmdResult {
+        self.conversations_selected();
         let sel = self.selected();
         if sel.is_empty() {
             return Err(CmdError::Disabled("no message selected".into()));

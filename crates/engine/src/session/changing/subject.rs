@@ -501,6 +501,7 @@ impl Session {
             r.thread.iter_mut().for_each(follow);
         }
         self.own_windows.follow(from, to);
+        self.elsewhere_copied(from, to);
         self.sources.iter_mut().for_each(|s| follow(&mut s.key));
         // Marked read as it's shown or left; a reply's or a forward's Answered or Forwarded.
         if let Some((k, _)) = self.read_due.as_mut() {

@@ -54,6 +54,7 @@ pub use changing::{MarkWork, Undo};
 pub(crate) use listing::arrange_list;
 pub use listing::{ARRANGE_HEADINGS, Arrange, FolderRef, ListFilter, OUTBOX, PreviewWork, PreviewsRead, Row, View};
 use listing::{ArrangeKeys, Preview, arrange_list_with, arranged, flag_rank, importance_group, person, size_group, type_rank};
+pub use mailboxes::ElsewhereWork;
 pub use mailboxes::{
     ARCHIVE_READ_ONLY, CompactPhase, Compacted, DirectoryAnswer, Expansion, FIELD_NAMES, FieldId, FolderSizes, INDEX_MAX, MAX_SHOWN_MEMBERS,
     MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView, ROW_ACTIONS_MAX, RecoverBlock, Recovered, Recovering, RowAction,
@@ -123,7 +124,8 @@ pub struct Reading {
     /// Shared, so the pane and windows copy it each frame for nothing (a reply takes its own).
     pub parsed: Option<Arc<Parsed>>,
     pub error: Option<String>,
-    /// The other messages of its conversation in this list, oldest first.
+    /// The messages of its conversation in this list, and those found in the account's other
+    /// folders ([`Session::is_elsewhere`]), oldest first.
     pub thread: Vec<MessageKey>,
     /// Who it says it's from doesn't add up: a lookalike of a domain the user deals with,
     /// another address shown in the sender's name, or a known person's name on an address that
@@ -435,6 +437,8 @@ pub struct Session {
     /// The looks for tasks' messages through the folders' lists on the disk, on the window's
     /// lane ([`Session::take_link_work`]).
     pub(crate) link_look: LinkLook,
+    /// The open message's conversation in other folders (`mailboxes/nav/elsewhere.rs`).
+    pub(crate) elsewhere: mailboxes::Elsewhere,
     /// Each account's calendar groups as a move made here left them, and when: a read of the
     /// server still showing the order before the move is set aside until the move lands, or a
     /// while has passed ([`Session::take_calendar_groups`]).

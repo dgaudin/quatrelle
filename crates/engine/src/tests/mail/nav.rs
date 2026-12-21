@@ -13,6 +13,7 @@ use crate::model::{EmailAddress, MessageKey, MessageKind, Summary};
 use crate::session::{Arrange, arrange_list};
 
 mod arranging;
+mod elsewhere;
 mod list_look;
 mod mentions;
 mod patch;

@@ -340,7 +340,10 @@ impl Session {
     /// The message to show after `gone` leave the list: the next one down, else the one above.
     pub(crate) fn successor(&self, gone: &[MessageKey]) -> Option<MessageKey> {
         let gone: HashSet<&MessageKey> = gone.iter().collect();
-        let last = self.list.iter().rposition(|m| gone.contains(&m.key))?;
+        let Some(last) = self.list.iter().rposition(|m| gone.contains(&m.key)) else {
+            // One of the open conversation in another folder: back to its message in the list.
+            return if gone.iter().any(|k| self.is_elsewhere(k)) { self.elsewhere_anchor(&[]) } else { None };
+        };
         self.list
             .iter()
             .skip(last + 1)

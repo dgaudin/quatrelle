@@ -35,10 +35,10 @@ pub use quatrelle_smime as smime;
 pub use quatrelle_store as store;
 pub use session::{
     ACCOUNTS_UNREAD, ARCHIVE_READ_ONLY, ARRANGE_HEADINGS, AccountCheck, AccountPgp, AccountState, AgreedWork, Arrange, AssistKind, Assistant,
-    BodyWork, CalendarLook, Cancel, CardSearch, CompactPhase, Compacted, Compose, CtrlEnter, DayHours, DirectoryAnswer, DraftWork, Expansion,
-    FIELD_NAMES, FIND_MAX, FieldId, Filed, Filing, FindIn, Finding, FolderRef, FolderSizes, Found, FraudWork, HELD_SOURCE_MAX, HeldSource, INDEX_MAX,
-    ImportState, IndexWork, ItemChoice, ItemKind, KnownCert, LIST_COLUMNS, Learn, Learnt, ListFilter, ListLayout, Lock, Look, Loose, MAX_LOOSE,
-    MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MEETINGS_PROFILE, MailTipsState, MarkWork, MessagePolicy, MoveTarget, NAMES_NOT_FOUND,
+    BodyWork, CalendarLook, Cancel, CardSearch, CompactPhase, Compacted, Compose, CtrlEnter, DayHours, DirectoryAnswer, DraftWork, ElsewhereWork,
+    Expansion, FIELD_NAMES, FIND_MAX, FieldId, Filed, Filing, FindIn, Finding, FolderRef, FolderSizes, Found, FraudWork, HELD_SOURCE_MAX, HeldSource,
+    INDEX_MAX, ImportState, IndexWork, ItemChoice, ItemKind, KnownCert, LIST_COLUMNS, Learn, Learnt, ListFilter, ListLayout, Lock, Look, Loose,
+    MAX_LOOSE, MAX_SHOWN_MEMBERS, MAX_SUGGESTIONS, MAX_TOTAL, MEETINGS_PROFILE, MailTipsState, MarkWork, MessagePolicy, MoveTarget, NAMES_NOT_FOUND,
     NO_KEY_TO_ENCRYPT, NORMAL_TEXT, NOT_DOWNLOADED, NameChoice, NotesOrder, Outcome, OwnKey, OwnView, PANICS_CAUGHT, PEOPLE_COLUMNS_AT_FIRST,
     PEOPLE_DOC, PEOPLE_MAX, PGP_DOC, PaneSection, PeopleColumn, PeopleKeys, PeopleList, PeopleView, PermissionsRefusal, PermissionsView,
     PersonActivity, PersonFile, PersonKey, PersonLink, PersonMeeting, PersonPeer, PersonThread, PgpCard, Picture, PictureLoading, Prefs,

@@ -76,6 +76,7 @@ impl Session {
 
     /// Ctrl+click: a message in or out of the selection; the focus and the anchor go to it.
     pub fn toggle_selected(&mut self, key: &MessageKey) {
+        self.unselect_elsewhere();
         if let Some(i) = self.selection.iter().position(|x| x == key) {
             self.selection.remove(i);
         } else {
@@ -111,6 +112,7 @@ impl Session {
         let range: Vec<MessageKey> = (from.min(to)..=from.max(to)).filter_map(|p| self.row_key(p).cloned()).collect();
         let (anchor, focus) = (self.row_key(from).cloned(), self.row_key(to).cloned());
         if add {
+            self.unselect_elsewhere();
             let have: HashSet<MessageKey> = self.selection.iter().cloned().collect();
             self.selection.extend(range.into_iter().filter(|k| !have.contains(k)));
         } else {

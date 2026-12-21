@@ -196,4 +196,7 @@ fn columns_and_the_conversations_list_are_switched() {
     assert!(!s.prefs.expand_conversation);
     assert_eq!(s.run("view.expandConversation", &json!({})).unwrap()["on"], true);
     assert_eq!(s.run("view.expandConversation", &json!({"on": false})).unwrap()["on"], false);
+    assert!(s.prefs.conversation_folders, "on unless turned off, as in Outlook");
+    assert_eq!(s.run("view.conversationFolders", &json!({})).unwrap()["on"], false);
+    assert_eq!(s.run("view.conversationFolders", &json!({"on": true})).unwrap()["on"], true);
 }

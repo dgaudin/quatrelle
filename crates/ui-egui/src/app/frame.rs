@@ -748,6 +748,10 @@ impl MailApp {
         if self.session.task_message_looking() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+        // So do the open conversation's messages in other folders.
+        if self.session.looking_elsewhere() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
         if std::mem::take(&mut self.ui.focus_main) {
             ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
         }

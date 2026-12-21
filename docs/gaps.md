@@ -520,6 +520,12 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   shows the names Exchange gave them ("Postvak IN", "Verzonden items"). Special folders from
   Exchange (EWS and Graph) keep the server's name, shown as it is rather than translated; IMAP and
   JMAP folders are as before.
+- **Messages from other folders in a conversation:** the conversation above a message lists its
+  messages in the same mailbox's other folders too (your answers in Sent Items, what was filed
+  away), greyed and indented with their folder's name, from the mail kept on this computer; never
+  Deleted Items or Junk. The open folder's list and counts stay its own, and so does what's done
+  to a conversation from the list. View › Conversation settings › Show messages from other
+  folders (also in File › Options › Mail) turns it off.
 - **The conversation above a message:** the reading pane listed every message of a conversation
   above the one opened even when the list wasn't grouped by conversation, and nothing turned it
   off. As Outlook, it shows only while View › Conversations is on, and turning that on or off

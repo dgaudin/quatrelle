@@ -26,8 +26,7 @@ pub(super) fn message_row(
     // A conversation's row stands for all of it: selected while the one message selected is
     // any of its own (an older one, picked in the reading pane's conversation, or opened from
     // elsewhere; no row was selected).
-    let selected = s.selection.contains(&m.key)
-        || count > 1 && s.selection.len() == 1 && s.reading.as_ref().is_some_and(|r| s.selection.contains(&r.key) && r.thread.contains(&m.key));
+    let selected = s.selection.contains(&m.key) || s.row_of_reading(&m.key, count);
     let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
     // What the sender check says about the sender: a warning, their address, External (never
     // for the user's own mail, nor in Sent, which lists whom it went to).
@@ -256,11 +255,15 @@ fn whereabouts(s: &Session, m: &Summary) -> Option<String> {
     if by_account {
         return account_short(s, &m.key.account).map(|name| cut_middle(&name, PLACE_MOST));
     }
-    let name = crate::i18n::folder(s.folder(&m.key.account, &m.key.folder)?);
-    Some(match name.char_indices().nth(PLACE_MOST) {
+    Some(short_place(crate::i18n::folder(s.folder(&m.key.account, &m.key.folder)?)))
+}
+
+/// A folder's name in as many letters as a row has room for.
+pub(crate) fn short_place(name: String) -> String {
+    match name.char_indices().nth(PLACE_MOST) {
         Some((at, _)) => format!("{}…", name.get(..at).unwrap_or_default().trim_end()),
         None => name,
-    })
+    }
 }
 
 /// The most letters a row's folder or account takes (issue #106).

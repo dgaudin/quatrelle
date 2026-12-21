@@ -340,6 +340,7 @@ impl Store {
     pub fn remove_account(&self, account: &str) -> Result<Option<PathBuf>> {
         self.files.may_change().map_err(io_err(&self.root))?;
         let _gone = self.removing(account);
+        self.lists_removed(account);
         // What was held of its online archive goes with it.
         self.hold_folders(account, &[]);
         if self.forget_online(account) {

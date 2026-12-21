@@ -41,28 +41,7 @@ impl Echoes {
             if !op.keys().iter().any(|k| k.uid == m.key.uid && k.validity == m.key.validity) {
                 continue;
             }
-            match op {
-                Op::SetFlag { flag, on, all, .. } => flag.apply(&mut m.flags, *on, *all),
-                Op::SetKeyword { keyword, on, name, .. } => m.flags.set_category(keyword, name.as_deref(), *on),
-                Op::SetFollowUp { start, due, reminder, title, .. } => {
-                    // Only the fields the change names: an unnamed one keeps what it had.
-                    if let Some(c) = start {
-                        m.flags.follow_up.start = c.value().unwrap_or(0);
-                    }
-                    if let Some(c) = due {
-                        m.flags.follow_up.due = c.value().unwrap_or(0);
-                    }
-                    if let Some(c) = reminder {
-                        m.flags.follow_up.reminder = c.value().unwrap_or(0);
-                    }
-                    if let Some(t) = title {
-                        m.flags.follow_up.title = t.clone().unwrap_or_default();
-                    }
-                }
-                // A subject changed where it is (Exchange, Microsoft 365): read before it was.
-                Op::SetSubject { subject, .. } => m.subject = subject.clone(),
-                _ => {}
-            }
+            change_message(op, m);
         }
     }
 
@@ -209,5 +188,31 @@ fn same_change(a: &Op, b: &Op) -> bool {
             Op::SetFollowUp { start: s2, due: d2, reminder: r2, title: t2, .. },
         ) => s1 == s2 && d1 == d2 && r1 == r2 && t1 == t2,
         _ => false,
+    }
+}
+
+/// A flag, category, follow-up or subject change made on a message.
+pub(crate) fn change_message(op: &Op, m: &mut Summary) {
+    match op {
+        Op::SetFlag { flag, on, all, .. } => flag.apply(&mut m.flags, *on, *all),
+        Op::SetKeyword { keyword, on, name, .. } => m.flags.set_category(keyword, name.as_deref(), *on),
+        Op::SetFollowUp { start, due, reminder, title, .. } => {
+            // Only the fields the change names: an unnamed one keeps what it had.
+            if let Some(c) = start {
+                m.flags.follow_up.start = c.value().unwrap_or(0);
+            }
+            if let Some(c) = due {
+                m.flags.follow_up.due = c.value().unwrap_or(0);
+            }
+            if let Some(c) = reminder {
+                m.flags.follow_up.reminder = c.value().unwrap_or(0);
+            }
+            if let Some(t) = title {
+                m.flags.follow_up.title = t.clone().unwrap_or_default();
+            }
+        }
+        // A subject changed where it is (Exchange, Microsoft 365): read before it was.
+        Op::SetSubject { subject, .. } => m.subject = subject.clone(),
+        _ => {}
     }
 }

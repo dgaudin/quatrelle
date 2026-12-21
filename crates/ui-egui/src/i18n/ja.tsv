@@ -2712,6 +2712,8 @@ presence	Offline	オフライン
 	Conversation settings	スレッドの設定
 	Always list a conversation's messages	スレッドのメッセージを常に一覧表示
 	Above the message read, the list of its conversation's messages stays unfolded	読んでいるメッセージの上に、そのスレッドのメッセージの一覧を展開したまま表示します
+	Show messages from other folders	他のフォルダーのメッセージも表示
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	送信済みアイテムにある自分の返信と、他のフォルダーに整理したメッセージを、フォルダー名付きで表示します
 	Add columns	列の追加
 	The columns are those of the message list as a table	これらはメッセージ一覧を表形式で表示したときの列です
 	Message icon	メッセージのアイコン

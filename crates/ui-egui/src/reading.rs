@@ -555,9 +555,25 @@ fn thread_list(s: &Session, t: &Tokens, ui: &mut Ui, thread: &[MessageKey], open
                 }
                 let font = if !m.flags.seen { theme::bold(13.0) } else { theme::regular(13.0) };
                 let p = ui.painter_at(rect);
-                p.text(rect.left_center() + vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, m.from.display(), font, t.text);
+                // In another folder than the list's: set in and greyed, its folder's name first.
+                let place = s.elsewhere_folder(k).map(|f| crate::panes::list::short_place(crate::i18n::folder(f)));
+                let (inset, ink) = if place.is_some() { (22.0, t.dim) } else { (8.0, t.text) };
+                let names = p.with_clip_rect(egui::Rect::from_min_max(rect.min, egui::pos2(rect.min.x + 164.0, rect.max.y)));
+                names.text(rect.left_center() + vec2(inset, 0.0), egui::Align2::LEFT_CENTER, m.from.display(), font, ink);
+                let mut x = 170.0;
+                if let Some(place) = &place {
+                    let g = p.layout_no_wrap(place.clone(), theme::regular(12.0), t.faint);
+                    let (w, h) = (g.size().x, g.size().y);
+                    p.galley(rect.left_center() + vec2(x, -h / 2.0), g, t.faint);
+                    x += w + 10.0;
+                }
+                resp.widget_info(|| {
+                    let from = m.from.display();
+                    let said = place.as_ref().map_or_else(|| from.to_string(), |place| format!("{from}, {place}"));
+                    egui::WidgetInfo::selected(egui::Role::ListItem, true, current, said)
+                });
                 p.text(
-                    rect.left_center() + vec2(170.0, 0.0),
+                    rect.left_center() + vec2(x, 0.0),
                     egui::Align2::LEFT_CENTER,
                     widgets::shorten(s.preview_of(m), 70),
                     theme::regular(12.5),

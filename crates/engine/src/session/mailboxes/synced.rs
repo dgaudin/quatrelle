@@ -98,16 +98,7 @@ impl Session {
         if visible && !change.is_some_and(|(validity, upserts, removed)| self.patch_synced(account, folder, validity, upserts, removed)) {
             self.refresh_list();
         }
-        if let Some(r) = &self.reading
-            && r.key.account == account
-            && r.key.folder == folder
-        {
-            let key = r.key.clone();
-            let thread = self.thread_of(&key);
-            if let Some(r) = self.reading.as_mut() {
-                r.thread = thread;
-            }
-        }
+        self.rethread_after(account, folder);
     }
 
     /// Take a sync's change to a folder shown into the list as it stands; false when it must be

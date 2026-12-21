@@ -64,6 +64,16 @@ impl MailApp {
         }
     }
 
+    /// The open conversation's messages in other folders are looked for on the finding lane, or
+    /// here, a page of a folder's list a frame, when no lane takes it (shown at a next frame).
+    pub(crate) fn send_elsewhere_work(&mut self) {
+        let Some(work) = self.session.take_elsewhere_work() else { return };
+        let run = Box::new(move || work.run());
+        if let Err(work) = self.services.background(Lane::Finding, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
+            (work.run)();
+        }
+    }
+
     /// From now on, a message saved on its own has its copy built on the writing lane, where
     /// there is one (a message with tens of megabytes attached took the window a frame and more).
     pub fn defer_draft_building(&mut self) {
