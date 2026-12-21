@@ -236,6 +236,11 @@ impl EwsSample {
         d.rule_conditions.retain(|(r, _)| r != id);
     }
 
+    /// The mailbox's own work time, as Outlook keeps it (its `WorkHours` document's XML).
+    pub fn set_work_hours(&self, doc: &str) {
+        self.data.lock().unwrap_or_else(std::sync::PoisonError::into_inner).work_time.set_own(doc);
+    }
+
     /// An appointment in `owner`'s calendar, another mailbox of the server's that lets this one
     /// read it, from `start` to `end` (seconds since 1970).
     pub fn put_in_calendar_of(&self, owner: &str, subject: &str, start: i64, end: i64) {

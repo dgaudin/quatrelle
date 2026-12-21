@@ -30,8 +30,8 @@ const MOST_COMMANDS: usize = 64;
 /// `run [--online ACCOUNT] ID [JSON] [ID [JSON]]…`: each command in turn, in one session, each
 /// one's network work followed to its answer before the next (what the next needs may be in that
 /// answer: a folder's permissions read before they're changed). `--online` starts the account
-/// first and waits until it's online, its calendars and contacts read: what the server keeps
-/// (permissions, sharing) can be asked for then.
+/// first and waits until it's online, its calendars and contacts read (and an Exchange
+/// mailbox's work time): what the server keeps (permissions, sharing) can be asked for then.
 pub(crate) fn run_command(s: &mut Session, store: &Store, args: &Args) -> Result<(), String> {
     let commands = commands_of(args)?;
     let within = args.timeout(180);
@@ -461,7 +461,9 @@ impl Accounts {
     }
 
     /// Start `account` and wait until it's online and, an Exchange account, its calendars and
-    /// contacts are read (`within` at most; online without them, the run goes on, saying so).
+    /// contacts are read, and its mailbox's work time, asked once they are (`within` at most;
+    /// online without them, the run goes on, saying so). The work time's answer came after the
+    /// command before, and was lost with the run: the command saw the hours kept here.
     fn online(&mut self, s: &mut Session, store: &Store, account: &str, within: Duration) -> Result<(), String> {
         self.start(s, vec![account.to_string()], &[]);
         if let Some((_, why)) = self.refused.iter().find(|(a, _)| a == account) {
@@ -469,12 +471,18 @@ impl Accounts {
         }
         let mut pim = s.account(account).is_some_and(|a| a.config.ews.is_some());
         let mut online = false;
+        // The asks of the mailbox's work time handed on, by number, until each is answered.
+        let mut work: Vec<u64> = Vec::new();
         let end = Instant::now() + within;
-        while !(online && !pim) {
+        while !(online && !pim && work.is_empty()) {
             if Instant::now() >= end {
                 if online {
                     // What needs no calendar can still be done.
-                    errln!("{account}: its calendars and contacts weren't read after {} s", within.as_secs());
+                    if pim {
+                        errln!("{account}: its calendars and contacts weren't read after {} s", within.as_secs());
+                    } else {
+                        errln!("{account}: its mailbox's work time wasn't read after {} s", within.as_secs());
+                    }
                     break;
                 }
                 return Err(format!("{account}: it isn't online after {} s (--timeout SECS waits longer)", within.as_secs()));
@@ -495,10 +503,15 @@ impl Accounts {
                     pim = false;
                     None
                 }
+                Event::WorkTime { account: a, request, .. } if a == account => {
+                    work.retain(|r| r != request);
+                    None
+                }
                 _ => None,
             };
             let _ = self.turns.answered(&e);
-            applied(s, store, &mut self.pool, &self.started, &mut self.turns, e);
+            let asked = applied(s, store, &mut self.pool, &self.started, &mut self.turns, e);
+            work.extend(asked.into_iter().filter(|(a, _)| a == account).map(|(_, r)| r));
             if let Some(why) = failed {
                 return Err(format!("{account}: {why}"));
             }
@@ -593,12 +606,13 @@ impl Accounts {
 /// account started for the command on its connection (a change to its rules followed in
 /// `turns`, whose answer is its own). Nothing else: no account is started or
 /// signed in again (its worker would be stopped and started over), and none that wasn't started
-/// is reached.
-fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], turns: &mut RuleTurns, e: Event) {
+/// is reached. The asks of a mailbox's work time handed on: their accounts and numbers.
+fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], turns: &mut RuleTurns, e: Event) -> Vec<(String, u64)> {
     if let Some(p) = progress(&e) {
         errln!("{p}");
     }
     s.apply(e);
+    let mut asked = Vec::new();
     for j in s.take_jobs() {
         match (&j, work_of(&j)) {
             (Job::Apply { .. }, _) => {
@@ -607,12 +621,16 @@ fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], 
                 }
             }
             (_, Work::Account(_)) if started.iter().any(|a| a == j.account()) => {
+                if let Job::WorkTime { account, request, .. } = &j {
+                    asked.push((account.clone(), *request));
+                }
                 turns.sent(&j, None);
                 pool.submit(j);
             }
             _ => {}
         }
     }
+    asked
 }
 
 /// Changes to mail (moves, flags, deletions, folders) kept as the app keeps them: made in the

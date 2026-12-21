@@ -77,7 +77,9 @@ macro_rules! errln {
 // After the macros: the modules print with them.
 mod mcp;
 mod output;
+mod rules;
 mod running;
+mod settings;
 mod teams;
 #[cfg(windows)]
 mod windows_program;
@@ -300,8 +302,6 @@ fn version_line() -> String {
 const COMMANDS: [&str; 14] =
     ["sample", "accounts", "commands", "add", "test", "sync", "rules", "list", "read", "source", "search", "send", "run", "mcp"];
 
-const RULES_USAGE: &str = "usage: quatrelle-cli rules audit [--account X] [--json] [--timeout N]";
-
 /// Open the data folder's store: the data files in `files`, as the app has them.
 pub(crate) fn open_store(root: &std::path::Path, files: &std::path::Path) -> Result<Store, String> {
     Store::open_packed(root, files).map_err(|e| e.to_string())
@@ -336,7 +336,7 @@ fn run() -> Result<(), String> {
         return Err(format!("{cmd}: no such command (quatrelle-cli --help lists them)"));
     }
     if cmd == "rules" && args.positional(1).as_deref() != Some("audit") {
-        return Err(RULES_USAGE.into());
+        return Err(rules::RULES_USAGE.into());
     }
     let env_data = quatrelle_engine::store::env_data_dir();
     // A portable copy's own folder, beside it, as the app beside it keeps (issue #255: its MCP
@@ -387,7 +387,22 @@ fn run() -> Result<(), String> {
             return Err(format!("{}: close Quatrelle first", e.split_once(": ").map_or(e.as_str(), |(_, rest)| rest)));
         }
     }
-    match cmd.as_str() {
+    let settings = settings::load(&root, &mut s);
+    let done = command(&cmd, &args, &mut s, &store);
+    // Kept whatever came of the command: what it changed before it failed was changed.
+    settings.keep(&s);
+    if done? {
+        // The cache closed first: an exit skips what would close it.
+        drop(s);
+        drop(store);
+        std::process::exit(2);
+    }
+    Ok(())
+}
+
+/// `cmd` run on the session: whether it found something critical (`rules audit`).
+fn command(cmd: &str, args: &Args, s: &mut Session, store: &Store) -> Result<bool, String> {
+    match cmd {
         "accounts" => print(&s.run("account.list", &json!({})).map_err(|e| e.to_string())?),
         "commands" => print(&s.registry().describe()),
         "add" => {
@@ -444,7 +459,7 @@ fn run() -> Result<(), String> {
             print(&s.run("account.list", &json!({})).map_err(|e| e.to_string())?);
         }
         "test" | "sync" => {
-            let account = pick_account(&s, &args)?;
+            let account = pick_account(s, args)?;
             let test = cmd == "test";
             // No window says which calendars are looked at: a sync reads every one ticked,
             // colleagues' opened ones too, as the app's does with the calendar shown (away from
@@ -452,11 +467,11 @@ fn run() -> Result<(), String> {
             if !test {
                 s.module = quatrelle_engine::Module::Calendar;
             }
-            let mut pool = start(&mut s, &store, &account)?;
+            let mut pool = start(s, store, &account)?;
             let timeout = args.timeout(if test { 60 } else { 900 });
             let end = Instant::now() + timeout;
             let mut folders_seen = false;
-            let r = drive(&mut s, &mut pool, timeout, |e| match e {
+            let r = drive(s, &mut pool, timeout, |e| match e {
                 Event::Folders { folders, .. } if test && !folders_seen => {
                     folders_seen = true;
                     outln!("signed in; {} folders:", folders.len());
@@ -472,7 +487,7 @@ fn run() -> Result<(), String> {
                 _ => None,
             });
             if r.is_ok() && !test {
-                settle(&mut s, &mut pool, end.min(Instant::now() + SETTLE_MAX));
+                settle(s, &mut pool, end.min(Instant::now() + SETTLE_MAX));
             }
             finish(pool);
             r?;
@@ -480,90 +495,10 @@ fn run() -> Result<(), String> {
                 print(&s.run("account.list", &json!({})).map_err(|e| e.to_string())?);
             }
         }
-        "rules" => {
-            let account = pick_account(&s, &args)?;
-            let mut pool = start(&mut s, &store, &account)?;
-            // Queues the read; the answer here is the last audit's.
-            s.run("security.rules.audit", &json!({"account": account})).map_err(|e| e.to_string())?;
-            let timeout = args.timeout(120);
-            let acc = account.clone();
-            // Both reads answer: the rules' and the other signals' (whichever comes first).
-            let (mut rules_read, mut signals_read) = (false, false);
-            let answered = drive(&mut s, &mut pool, timeout, |e| {
-                match e {
-                    Event::ServerRules { account, .. } if *account == acc => rules_read = true,
-                    Event::SignalsFetched { account, .. } if *account == acc => signals_read = true,
-                    Event::Status { status: SyncStatus::NeedsPassword { error }, .. } => return Some(Err(format!("sign-in failed: {error}"))),
-                    Event::Status { status: SyncStatus::NeedsTrust { site }, .. } => {
-                        return Some(Err(format!("{site} isn't allowed for this account")));
-                    }
-                    _ => {}
-                }
-                (rules_read && signals_read).then_some(Ok(()))
-            });
-            // The account's thread is waited for before the CLI ends, whatever the answer.
-            finish(pool);
-            answered?;
-            let report = s.run("security.rules.audit", &json!({"account": account})).map_err(|e| e.to_string())?;
-            // The fraud watch's findings (bank account numbers, vanished messages) too.
-            let fraud = s.run("security.fraud.report", &json!({"account": account})).map_err(|e| e.to_string())?;
-            if args.flag("--json") {
-                let mut report = report.clone();
-                report["fraud"] = fraud.clone();
-                print(&report);
-            } else {
-                outln!("account {account}: {} rules on the server, watch {}", report["rules"], report["state"]);
-                if let Some(err) = report["lastError"].as_str() {
-                    outln!("  last error: {err}");
-                }
-                let findings = report["findings"].as_array().cloned().unwrap_or_default();
-                for f in &findings {
-                    outln!(
-                        "  {} {} \"{}\": {}",
-                        f["severity"].as_str().unwrap_or("?"),
-                        f["change"].as_str().unwrap_or("?"),
-                        f["ruleName"].as_str().unwrap_or(""),
-                        f["reasons"]
-                    );
-                }
-                if let Some(states) = report["signalStates"].as_object() {
-                    for (signal, state) in states {
-                        outln!("  signal {signal}: {state}");
-                    }
-                }
-                let signal_findings = report["signalFindings"].as_array().cloned().unwrap_or_default();
-                for f in &signal_findings {
-                    outln!(
-                        "  {} {} [{}] {}",
-                        f["severity"].as_str().unwrap_or("?"),
-                        f["change"].as_str().unwrap_or("?"),
-                        f["signal"].as_str().unwrap_or(""),
-                        f["reason"]
-                    );
-                }
-                let fraud_findings = fraud["findings"].as_array().cloned().unwrap_or_default();
-                for f in &fraud_findings {
-                    outln!("  {} fraud: {}", f["severity"].as_str().unwrap_or("?"), f["kind"]);
-                }
-                for v in fraud["vanished"].as_array().into_iter().flatten() {
-                    outln!("  vanished: {} from {}", v["at"], v["folder"]);
-                }
-                if findings.is_empty() && signal_findings.is_empty() && fraud_findings.is_empty() {
-                    outln!("  no finding");
-                }
-            }
-            // A Critical finding means a non-zero exit, for scripts.
-            let critical = |fs: &serde_json::Value| fs.as_array().is_some_and(|fs| fs.iter().any(|f| f["severity"] == "critical"));
-            if critical(&report["findings"]) || critical(&report["signalFindings"]) || critical(&fraud["findings"]) {
-                // The cache closed first: an exit skips what would close it.
-                drop(s);
-                drop(store);
-                std::process::exit(2);
-            }
-        }
+        "rules" => return rules::audit(s, store, args),
         "list" => {
             if let Some(folder) = args.opt("--folder") {
-                let account = pick_account(&s, &args)?;
+                let account = pick_account(s, args)?;
                 s.run("folder.open", &json!({"account": account, "folder": folder})).map_err(|e| e.to_string())?;
             } else if let Some(a) = args.opt("--account") {
                 let inbox = s
@@ -605,9 +540,9 @@ fn run() -> Result<(), String> {
             let mut r = s.run("message.read", &json!({"key": key})).map_err(|e| e.to_string())?;
             if r.get("pending").is_some() {
                 // Not cached: download it.
-                let mut pool = start(&mut s, &store, &k.account)?;
+                let mut pool = start(s, store, &k.account)?;
                 pool.submit(Job::FetchBody { key: k.clone() });
-                let got = drive(&mut s, &mut pool, Duration::from_secs(120), |e| match e {
+                let got = drive(s, &mut pool, Duration::from_secs(120), |e| match e {
                     Event::Body { key, .. } if *key == k => Some(Ok(())),
                     Event::BodyFailed { key, error } if *key == k => Some(Err(error.clone())),
                     _ => None,
@@ -641,9 +576,9 @@ fn run() -> Result<(), String> {
             let mut r = s.run("message.source", &params).map_err(|e| e.to_string())?;
             if r["pending"].as_bool() == Some(true) {
                 // Not cached: download it, whole (Exchange's text first comes as another event).
-                let mut pool = start(&mut s, &store, &k.account)?;
+                let mut pool = start(s, store, &k.account)?;
                 pool.submit(Job::FetchBody { key: k.clone() });
-                let got = drive(&mut s, &mut pool, Duration::from_secs(300), |e| match e {
+                let got = drive(s, &mut pool, Duration::from_secs(300), |e| match e {
                     Event::Body { key, .. } if *key == k => Some(Ok(())),
                     Event::BodyFailed { key, error } if *key == k => Some(Err(error.clone())),
                     _ => None,
@@ -676,7 +611,7 @@ fn run() -> Result<(), String> {
             }
         }
         "send" => {
-            let account = pick_account(&s, &args)?;
+            let account = pick_account(s, args)?;
             s.run("mail.new", &json!({"account": account})).map_err(|e| e.to_string())?;
             let body = args.opt("--body").unwrap_or_default();
             s.run("compose.update", &json!({"to": args.opt("--to").ok_or("--to is required")?, "cc": args.opt("--cc").unwrap_or_default(), "subject": args.opt("--subject").unwrap_or_default(), "body": body}))
@@ -691,17 +626,17 @@ fn run() -> Result<(), String> {
                 let sent = s.run("compose.send", &send).map_err(|e| e.to_string())?;
                 held(&sent)?;
                 print(&sent);
-                return Ok(());
+                return Ok(false);
             }
-            let pool = start(&mut s, &store, &account)?;
-            return send_and_file(&mut s, pool, &account, &send);
+            let pool = start(s, store, &account)?;
+            return send_and_file(s, pool, &account, &send).map(|()| false);
         }
-        "run" => running::run_command(&mut s, &store, &args)?,
+        "run" => running::run_command(s, store, args)?,
         _ => {
             outln!("{}", include_str!("help.txt"));
         }
     }
-    Ok(())
+    Ok(false)
 }
 
 /// The message being written sent from `account` (started in `pool`), waited for, then its copy
