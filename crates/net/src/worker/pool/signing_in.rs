@@ -19,27 +19,28 @@ impl Pool {
             let error = format!("signing in with {} isn't set up in this copy of Quatrelle", account.oauth.as_deref().unwrap_or("that provider"));
             return self.sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error } });
         };
-        let (sink, creds) = (self.sink.clone(), self.creds.clone());
+        let (sink, creds, attempt) = (self.sink.clone(), self.creds.clone(), self.attempt(&account.id));
         let spawned = std::thread::Builder::new().name("mail-sign-in".into()).spawn(move || {
             let mut open = |url: &str| -> std::result::Result<(), String> {
-                sink.emit(Event::OpenUrl { url: url.to_string() });
-                Ok(())
+                attempt.say(|| sink.emit(Event::OpenUrl { url: url.to_string() })).then_some(()).ok_or_else(|| "it was begun again".to_string())
             };
+            let failed = |error: String| Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error } };
             match crate::oauth::authorize(&p, &account.email, &mut open, Duration::from_secs(5 * 60)) {
                 Ok(t) => match t.refresh {
-                    Some(r) => match keep_refresh(&*creds, &account, &r) {
-                        Ok(()) => sink.emit(Event::SignedIn { account: account.id, user: t.user }),
-                        Err(e) => sink.emit(Event::Status {
-                            account: account.id,
-                            status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
-                        }),
+                    Some(r) => match attempt.finish(|| keep_refresh(&*creds, &account, &r), || creds.delete(&account)) {
+                        Some(Ok(())) => sink.emit(Event::SignedIn { account: account.id, user: t.user }),
+                        Some(Err(e)) => {
+                            attempt.say_finished(|| sink.emit(failed(format!("the sign-in couldn't be kept in the keychain: {e}"))));
+                        }
+                        None => too_late(&account),
                     },
-                    None => sink.emit(Event::Status {
-                        account: account.id,
-                        status: SyncStatus::NeedsPassword { error: format!("{} gave no lasting sign-in; try again", p.name) },
-                    }),
+                    None => {
+                        attempt.say_finished(|| sink.emit(failed(format!("{} gave no lasting sign-in; try again", p.name))));
+                    }
                 },
-                Err(e) => sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } }),
+                Err(e) => {
+                    attempt.say(|| sink.emit(failed(e.to_string())));
+                }
             }
         });
         if let Err(e) = spawned {
@@ -52,46 +53,56 @@ impl Pool {
     /// refresh token goes to the keychain. A sign-in that came back without a lasting token
     /// says so once: it will be asked again when the provider's session ends.
     fn sign_in_oidc(&mut self, account: AccountConfig) {
-        let (sink, creds, sign_ins) = (self.sink.clone(), self.creds.clone(), self.sign_ins.clone());
+        let (sink, creds, sign_ins, attempt) = (self.sink.clone(), self.creds.clone(), self.sign_ins.clone(), self.attempt(&account.id));
         let spawned = std::thread::Builder::new().name("oidc-sign-in".into()).spawn(move || {
             let mut open = |url: &str| -> std::result::Result<(), String> {
-                sink.emit(Event::OpenUrl { url: url.to_string() });
-                Ok(())
+                attempt.say(|| sink.emit(Event::OpenUrl { url: url.to_string() })).then_some(()).ok_or_else(|| "it was begun again".to_string())
             };
+            let failed = |error: String| Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error } };
             match crate::oauth::oidc::oidc_sign_in(&account, &mut open, Duration::from_secs(5 * 60)) {
                 Ok(s) => {
                     if !s.lasting {
-                        sink.emit(Event::Notice {
-                            account: account.id.clone(),
-                            message: "this sign-in isn't lasting: the provider will ask again when its session ends".into(),
+                        attempt.say_finished(|| {
+                            sink.emit(Event::Notice {
+                                account: account.id.clone(),
+                                message: "this sign-in isn't lasting: the provider will ask again when its session ends".into(),
+                            })
                         });
                     }
                     match &s.tokens.refresh {
-                        Some(r) => match keep_refresh(&*creds, &account, r) {
-                            Ok(()) => sink.emit(Event::SignedIn { account: account.id, user: s.tokens.user }),
-                            Err(e) => sink.emit(Event::Status {
-                                account: account.id,
-                                status: SyncStatus::NeedsPassword { error: format!("the sign-in couldn't be kept in the keychain: {e}") },
-                            }),
+                        Some(r) => match attempt.finish(|| keep_refresh(&*creds, &account, r), || creds.delete(&account)) {
+                            Some(Ok(())) => sink.emit(Event::SignedIn { account: account.id, user: s.tokens.user }),
+                            Some(Err(e)) => {
+                                attempt.say_finished(|| sink.emit(failed(format!("the sign-in couldn't be kept in the keychain: {e}"))));
+                            }
+                            None => too_late(&account),
                         },
-                        None if s.lasting => sink.emit(Event::Status {
-                            account: account.id,
-                            status: SyncStatus::NeedsPassword { error: "the provider gave no lasting sign-in; try again".into() },
-                        }),
+                        None if s.lasting => {
+                            attempt.say_finished(|| sink.emit(failed("the provider gave no lasting sign-in; try again".into())));
+                        }
                         // Not lasting and no refresh token: the access token is kept for the
                         // account's start (`start`), and serves while it runs; the sign-in will
                         // be asked again after.
                         None => {
                             let user = s.tokens.user.clone();
-                            sign_ins
-                                .lock()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                .insert(account.id.clone(), Auth::access_only(s.tokens));
-                            sink.emit(Event::SignedIn { account: account.id, user })
+                            let held = || sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                            let keep = || {
+                                held().insert(account.id.clone(), Auth::access_only(s.tokens));
+                                Ok(())
+                            };
+                            let forget = || {
+                                held().remove(&account.id);
+                            };
+                            match attempt.finish(keep, forget) {
+                                Some(_) => sink.emit(Event::SignedIn { account: account.id, user }),
+                                None => too_late(&account),
+                            }
                         }
                     }
                 }
-                Err(e) => sink.emit(Event::Status { account: account.id, status: SyncStatus::NeedsPassword { error: e.to_string() } }),
+                Err(e) => {
+                    attempt.say(|| sink.emit(failed(e.to_string())));
+                }
             }
         });
         if let Err(e) = spawned {
@@ -107,12 +118,20 @@ impl Pool {
     }
 }
 
+/// A page finished once its account was removed, or moved to Microsoft Graph, which signs in anew.
+fn too_late(account: &AccountConfig) {
+    log::info!("{}: signed in too late: the account isn't that one any more", account.id);
+}
+
 /// Keeps a refresh token in the keychain. One that can't be read is not kept (never an empty
 /// one, which would replace the good token the keychain has).
 fn keep_refresh(creds: &dyn Credentials, account: &AccountConfig, refresh: &quatrelle_shield::Sealed) -> std::result::Result<(), String> {
     let refresh = crate::oauth::unsealed(refresh).map_err(|e| e.to_string())?;
     creds.set(account, &refresh)
 }
+
+#[cfg(test)]
+mod pages;
 
 #[cfg(test)]
 mod tests {

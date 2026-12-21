@@ -141,6 +141,8 @@ pub struct Pool {
     creds: Arc<dyn Credentials>,
     /// Each running account's sign-in (see [`SignIns`]).
     sign_ins: SignIns,
+    /// The browser sign-ins of each account (`pool/attempts.rs`).
+    attempts: pool::AllAsked,
     sink: Sink,
     rx: Receiver<Event>,
     workers: HashMap<String, Handle>,

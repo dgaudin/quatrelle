@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod attempts;
+pub(super) use attempts::AllAsked;
 mod checking;
 pub(super) mod credentials;
 mod data_file;
@@ -147,6 +149,7 @@ impl Pool {
             store,
             creds,
             sign_ins,
+            attempts: AllAsked::default(),
             sink,
             rx,
             workers: HashMap::new(),

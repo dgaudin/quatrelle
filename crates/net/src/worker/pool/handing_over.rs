@@ -58,6 +58,7 @@ impl Pool {
     /// passwords and Kerberos tickets gone, and its settings, given back.
     pub(super) fn forget_but_keys(&mut self, account: &str) -> Option<AccountConfig> {
         crate::stream::seen::forget(account);
+        self.attempts_over(account);
         let c = self.configs.remove(account)?;
         crate::exchange::kerberos::forget_tickets_of(&c);
         self.creds.delete(&c);
