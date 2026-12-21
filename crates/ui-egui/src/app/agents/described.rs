@@ -10,10 +10,10 @@ use super::*;
 
 impl MailApp {
     /// What a command acts on as things are, beyond what its params name: the messages selected
-    /// (all of them) or the one open, when it names none; the draft it sends, as Send would
-    /// build it (its files by their bytes); the Quick Step it does, as it is now (adapted from
-    /// upstream 9d94ce4f, GHSA-j6hp-9m89-5m2c: a file changed in its bytes, a picture added, or
-    /// a step changed or put in another's place, was allowed with the question asked before).
+    /// (all of them) or the one open, when it names none; the Quick Step it does, as it is now
+    /// (adapted from upstream 9d94ce4f, GHSA-j6hp-9m89-5m2c: a step changed or put in another's
+    /// place was allowed with the question asked before). The draft a Send sends is compared by
+    /// its digest, made off the window's thread (`digest.rs`).
     pub(super) fn acts_on(&self, command: &str, params: &Value) -> Vec<String> {
         let s = &self.session;
         let mut out = Vec::new();
@@ -25,11 +25,6 @@ impl MailApp {
         }
         if !named && spec.is_some_and(|c| c.asks.is_some()) {
             out.extend(s.reading.as_ref().map(|r| r.key.to_id()));
-        }
-        if command == "compose.send"
-            && let Some(c) = &s.compose
-        {
-            out.push(c.send_digest());
         }
         if runs_quick_step(command) {
             out.push(serde_json::to_string(&self.quick_step_asked(command, params)).unwrap_or_default());

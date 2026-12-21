@@ -101,6 +101,112 @@ fn allow_sends_only_the_message_asked_about() {
     }
 }
 
+/// The work handed to the lanes, with its lane, kept for the test to run when it says.
+type HeldWork = std::sync::Arc<std::sync::Mutex<Vec<(crate::Lane, crate::Work)>>>;
+
+/// Services with lanes that keep the work handed to them.
+struct Held(HeldWork);
+
+impl crate::Services for Held {
+    fn clock(&self) -> (i64, i32) {
+        (NOW, 0)
+    }
+    fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
+        Ok(())
+    }
+    fn background(&mut self, lane: crate::Lane, work: crate::Work) -> Result<(), crate::Work> {
+        self.0.lock().unwrap().push((lane, work));
+        Ok(())
+    }
+    fn has_background(&self) -> bool {
+        true
+    }
+}
+
+/// The work held, each run on a thread of its own, as a lane's would be: how many.
+fn run_held(held: &HeldWork) -> usize {
+    let work = std::mem::take(&mut *held.lock().unwrap());
+    let n = work.len();
+    for (_, w) in work {
+        std::thread::spawn(w.run).join().unwrap();
+    }
+    n
+}
+
+/// Agents let in, a message being written with a file, and the lanes holding their work.
+fn held_send(name: &str) -> (MailApp, egui::Context, HeldWork) {
+    let (mut a, ctx) = agents_in(name);
+    let held = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    a.services = Box::new(Held(held.clone()));
+    a.run("mail.new", json!({"account": "sample", "to": "jane@studio.example"}));
+    let c = a.session.compose.as_mut().unwrap();
+    c.subject = "Pay".into();
+    c.attachments.push(OutAttachment { name: "pay.csv".into(), mime: "text/csv".into(), data: b"to,amount\nbo,10\n".to_vec(), ..Default::default() });
+    run_held(&held);
+    (a, ctx, held)
+}
+
+/// The digest Allow is bound to is made on a lane, never in the window (its files' bytes took
+/// the window's thread, at the question and again at Allow): what the question says is there at
+/// once, Allow before the digest came sends nothing, and the message goes once it has come.
+#[test]
+fn allow_waits_for_the_digest_made_on_a_lane() {
+    let (mut a, ctx, held) = held_send("agents-send-lane");
+    let AgentAnswer::Asking(t) = a.agent_request("engine.execute", &json!({"command": "compose.send", "params": {}})) else { panic!("asked") };
+    assert!(held.lock().unwrap().iter().any(|(l, _)| *l == crate::Lane::Writing), "the digest handed to a lane");
+    let about = a.ui.agents.asks.iter().find(|x| x.ticket == t).expect("asked").about.clone();
+    assert!(about.iter().any(|l| l.contains("pay.csv")), "said at once: {about:?}");
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    a.agent_decide(t, true, false);
+    frame(&ctx, &mut a, vec![]);
+    assert!(a.agent_decisions().is_empty(), "nothing sent before the digest came");
+    assert!(a.session.compose.as_ref().is_some_and(|c| !c.sending), "still being written");
+    assert!(a.ui.agents.asks.iter().any(|x| x.ticket == t && !x.changed), "still asked, not said changed");
+    let mut sent = Vec::new();
+    for _ in 0..4 {
+        run_held(&held);
+        frame(&ctx, &mut a, vec![]);
+        sent.extend(a.agent_decisions());
+        if !sent.is_empty() {
+            break;
+        }
+    }
+    assert!(matches!(sent.as_slice(), [(x, Ok(_))] if *x == t), "sent once the digest came: {sent:?}");
+}
+
+/// A message changed after Allow, while its digest is being made on the lane, isn't sent: it is
+/// asked about again, said changed, and goes once allowed as it is now.
+#[test]
+fn a_message_changed_while_allow_is_checked_is_asked_again() {
+    let (mut a, ctx, held) = held_send("agents-send-race");
+    let AgentAnswer::Asking(t) = a.agent_request("engine.execute", &json!({"command": "compose.send", "params": {}})) else { panic!("asked") };
+    run_held(&held);
+    frame(&ctx, &mut a, vec![]);
+    a.agent_decide(t, true, false);
+    // Same name, same size, another byte: after Allow, before its digest is made.
+    a.session.compose.as_mut().unwrap().attachments[0].data = b"to,amount\nev,10\n".to_vec();
+    for _ in 0..3 {
+        run_held(&held);
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(a.agent_decisions().is_empty(), "nothing sent");
+    assert!(a.session.compose.as_ref().is_some_and(|c| !c.sending), "still being written");
+    assert!(a.ui.agents.asks.iter().any(|x| x.ticket == t && x.changed), "asked again, said changed");
+    a.agent_decide(t, true, false);
+    let mut sent = Vec::new();
+    for _ in 0..4 {
+        run_held(&held);
+        frame(&ctx, &mut a, vec![]);
+        sent.extend(a.agent_decisions());
+        if !sent.is_empty() {
+            break;
+        }
+    }
+    assert!(matches!(sent.as_slice(), [(x, Ok(_))] if *x == t), "sent as it is now, once allowed: {sent:?}");
+}
+
 /// A Quick Step is done only as it was asked about: one changed meanwhile, or another put in
 /// its place, is asked about again.
 #[test]

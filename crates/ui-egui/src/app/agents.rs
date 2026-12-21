@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use crate::*;
 
 mod described;
+mod digest;
 
 /// What agents asked lately, kept for File › Info.
 const LOG_KEPT: usize = 50;
@@ -49,8 +50,26 @@ pub struct AgentAsk {
     /// What it acts on beyond its params, as it was asked ([`MailApp::acts_on`]): changed by
     /// Allow, it asks again.
     pub acts: Vec<String>,
+    /// For a Send, the digest of the message as it was asked about, made on a lane
+    /// ([`digest::SendDigest`]): Allow waits for it.
+    pub(crate) sent: Option<digest::SendDigest>,
+    /// A Send allowed, the message as it was then being digested, to be compared with the one
+    /// asked about.
+    pub(crate) allowing: Option<digest::Allowing>,
     /// Asked again: what it would do changed after it was asked.
     pub changed: bool,
+}
+
+impl AgentAsk {
+    /// Its digests no longer wanted: it was answered, withdrawn, refused or asked again.
+    fn stop(&self) {
+        if let Some(d) = &self.sent {
+            d.stop();
+        }
+        if let Some(a) = &self.allowing {
+            a.stop();
+        }
+    }
 }
 
 /// What an agent asked, and what came of it.
@@ -187,7 +206,10 @@ impl MailApp {
         let shown = shown_params(&params);
         let (about, all_said) = self.described(command, &params);
         let acts = self.acts_on(command, &params);
-        self.ui.agents.asks.push(AgentAsk { ticket, command: command.to_string(), label, params, shown, about, all_said, acts, changed: false });
+        let sent = self.sent_digest(command);
+        let ask =
+            AgentAsk { ticket, command: command.to_string(), label, params, shown, about, all_said, acts, sent, allowing: None, changed: false };
+        self.ui.agents.asks.push(ask);
         AgentAnswer::Asking(ticket)
     }
 
@@ -280,6 +302,7 @@ impl MailApp {
             match self.agent_gate(&ask.command, &ask.params) {
                 Ok(_) => self.ui.agents.asks.push(ask),
                 Err(e) => {
+                    ask.stop();
                     self.agent_log(ask.command.clone(), AgentOutcome::Failed(e.clone()));
                     self.ui.agents.decided.push((ask.ticket, Err(e)));
                 }
@@ -291,6 +314,9 @@ impl MailApp {
     /// or it waited too long. Whether it was still waiting.
     pub fn agent_withdraw(&mut self, ticket: u64) -> bool {
         let before = self.ui.agents.asks.len() + self.ui.agents.settling.len();
+        for a in self.ui.agents.asks.iter().filter(|a| a.ticket == ticket) {
+            a.stop();
+        }
         self.ui.agents.asks.retain(|a| a.ticket != ticket);
         self.ui.agents.settling.retain(|a| a.ticket != ticket);
         self.ui.agents.asks.len() + self.ui.agents.settling.len() != before
@@ -336,37 +362,57 @@ impl MailApp {
         // another one open since it asked (by the agent's next command, or the user meanwhile)
         // asks again, as things are now.
         if allow {
-            let ((about, _), acts) = (self.described(&ask.command, &ask.params), self.acts_on(&ask.command, &ask.params));
-            if about != ask.about || acts != ask.acts {
-                (ask.about, ask.acts, ask.changed) = (about, acts, true);
+            // Allowed already, its message being compared: once is enough.
+            if ask.allowing.is_some() {
                 self.ui.agents.asks.insert(i, ask);
                 return;
             }
-        }
-        let answer = if allow {
-            // As things are now, not as they were when it asked.
-            match self.agent_gate(&ask.command, &ask.params) {
-                Ok(_) => {
-                    if always {
-                        let _ = self.session.run("options.agentsAlways", &json!({"allow": ask.command}));
-                    }
-                    let ran = self.agent_run(&ask.command, &ask.params);
-                    if awaits_server(&ask.command, &ran) {
-                        self.ui.agents.settling.push(Settling { ticket, command: ask.command.clone(), params: ask.params.clone(), since: None });
-                        return;
-                    }
-                    ran
-                }
-                Err(e) => {
-                    self.agent_log(ask.command.clone(), AgentOutcome::Failed(e.clone()));
-                    Err(e)
-                }
+            let ((about, _), acts) = (self.described(&ask.command, &ask.params), self.acts_on(&ask.command, &ask.params));
+            let writing = ask.command == "compose.send" && self.session.compose.is_some();
+            if about != ask.about || acts != ask.acts || writing != ask.sent.is_some() {
+                self.ask_again(&mut ask);
+                self.ui.agents.asks.insert(i, ask);
+                return;
             }
+            // A Send goes once the message as it is now is digested, off the window's thread, and
+            // found the one asked about.
+            if ask.sent.is_some() {
+                self.ui.agents.asks.insert(i, ask);
+                self.allow_send(i, always);
+                return;
+            }
+        }
+        ask.stop();
+        if allow {
+            self.agent_allowed(ask, always);
         } else {
             self.agent_log(ask.command.clone(), AgentOutcome::Denied);
-            Err(format!("the user didn't allow `{}`", ask.command))
+            self.ui.agents.decided.push((ticket, Err(format!("the user didn't allow `{}`", ask.command))));
+        }
+    }
+
+    /// `ask` allowed (`always`: and its command from then on), as things are now, not as they
+    /// were when it asked: run, its answer given (or awaited from the server).
+    fn agent_allowed(&mut self, ask: AgentAsk, always: bool) {
+        ask.stop();
+        let answer = match self.agent_gate(&ask.command, &ask.params) {
+            Ok(_) => {
+                if always {
+                    let _ = self.session.run("options.agentsAlways", &json!({"allow": ask.command}));
+                }
+                let ran = self.agent_run(&ask.command, &ask.params);
+                if awaits_server(&ask.command, &ran) {
+                    self.ui.agents.settling.push(Settling { ticket: ask.ticket, command: ask.command, params: ask.params, since: None });
+                    return;
+                }
+                ran
+            }
+            Err(e) => {
+                self.agent_log(ask.command.clone(), AgentOutcome::Failed(e.clone()));
+                Err(e)
+            }
         };
-        self.ui.agents.decided.push((ticket, answer));
+        self.ui.agents.decided.push((ask.ticket, answer));
     }
 
     /// The answers the user gave since the last call, each under its ticket.
@@ -382,6 +428,7 @@ impl MailApp {
     /// Everything waiting is refused: agents were turned off, or the channel closed.
     pub fn agents_refuse_all(&mut self, why: &str) {
         for ask in std::mem::take(&mut self.ui.agents.asks) {
+            ask.stop();
             self.ui.agents.decided.push((ask.ticket, Err(why.to_string())));
         }
     }
@@ -480,6 +527,11 @@ impl MailApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
         self.agents_recheck();
+        // The Sends allowed whose messages have been digested on the lane: sent, or asked again.
+        self.agents_allowed();
+        if self.agents_comparing() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
         let Some(ask) = self.ui.agents.asks.first().cloned() else { return };
         // Easy to miss behind the agent's own window (issue #255: calls timed out waiting): each
         // ask, as it comes up, brings Quatrelle forward and is said in a notification.
@@ -528,11 +580,14 @@ impl MailApp {
                     ui.label(egui::RichText::new(tf!("{n} more waiting", n = self.ui.agents.asks.len() - 1)).color(t.dim).small());
                 }
                 ui.add_space(6.0);
+                // Allowed, while its message is compared with the one asked about: once is enough.
+                let open = ask.allowing.is_none();
                 ui.horizontal(|ui| {
-                    if ui.button(tl!("Allow")).clicked() {
+                    if ui.add_enabled(open, egui::Button::new(tl!("Allow"))).clicked() {
                         decided = Some((true, false));
                     }
-                    if ui.button(tl!("Always allow")).on_hover_text(tl!("Agents run this command from now on without asking")).clicked() {
+                    let always = ui.add_enabled(open, egui::Button::new(tl!("Always allow")));
+                    if always.on_hover_text(tl!("Agents run this command from now on without asking")).clicked() {
                         decided = Some((true, true));
                     }
                     if ui.button(tl!("Deny")).clicked() {

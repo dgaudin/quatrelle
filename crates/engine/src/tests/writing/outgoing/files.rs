@@ -31,3 +31,28 @@ fn a_file_of_the_message_written_is_saved_to_open() {
     assert!(!dir.join("tool.exe").exists());
     assert!(s.run("compose.saveAttachment", &json!({"index": 2, "path": dir.join("x").to_string_lossy()})).is_err(), "no third file");
 }
+
+/// What an AI agent's Send is bound to (adapted from upstream 9d94ce4f): the message as Send
+/// builds it, digested on the window's lane, and compared as it is ([`Compose::sends_as`]) with
+/// the copy that was digested. Both agree; a file's byte changes both; a file never passes for a
+/// picture with the same parts (each list is counted); what only the window keeps is in neither.
+#[test]
+fn a_message_is_digested_as_send_builds_it() {
+    let c = crate::Compose { id: 7, account: "sample".into(), to: "jane@studio.example".into(), subject: "Pay".into(), ..Default::default() };
+    let mut filed = c.clone();
+    filed.attachments.push(quatrelle_mime::OutAttachment { name: "a".into(), mime: "b".into(), content_id: "c".into(), data: b"d".to_vec() });
+    let mut pictured = c.clone();
+    pictured.inline.push(quatrelle_mime::InlinePicture { cid: "a".into(), name: "b".into(), mime: "c".into(), data: b"d".to_vec() });
+    assert!(filed.sends_as(&filed.clone()));
+    assert_eq!(filed.send_digest(), filed.clone().send_digest());
+    assert!(!filed.sends_as(&pictured) && !c.sends_as(&filed));
+    assert_ne!(filed.send_digest(), pictured.send_digest(), "a file isn't a picture");
+    let mut changed = filed.clone();
+    changed.attachments[0].data = b"e".to_vec();
+    assert!(!filed.sends_as(&changed));
+    assert_ne!(filed.send_digest(), changed.send_digest());
+    let mut saved = filed.clone();
+    (saved.saved_at, saved.window) = (Some(NOW), true);
+    assert!(filed.sends_as(&saved));
+    assert_eq!(filed.send_digest(), saved.send_digest());
+}
