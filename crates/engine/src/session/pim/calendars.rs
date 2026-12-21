@@ -12,6 +12,7 @@ use serde_json::json;
 
 use super::*;
 
+mod copies;
 mod copying;
 mod found_groups;
 mod saved_group;

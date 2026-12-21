@@ -9,6 +9,8 @@ use quatrelle_model::pim::{CalendarInfo, DavSync, Pim, StoredEvent};
 
 use super::*;
 
+mod shared_copies;
+
 const MINE: &str = "ews:calendar";
 
 #[test]

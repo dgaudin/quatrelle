@@ -790,7 +790,7 @@ use marks::{Found, flags, kind_of, take_marks};
 pub(crate) use marks::{VERB_FORWARD, VERB_REPLY, VERB_REPLY_ALL, replied_verb, verb_time};
 pub use reminders::{Listed, MAX_REMINDERS, reminders_listed, server_major};
 pub(crate) use requests::operation;
-pub(crate) use requests::property_refused;
+pub(crate) use requests::{ACCESS_DENIED, access_denied, property_refused};
 use requests::{Busy, Learnt};
 pub use requests::{check_message, messages};
 pub(crate) use requests::{masked, plain_words, shown};

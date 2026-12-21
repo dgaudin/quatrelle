@@ -143,6 +143,16 @@ pub(crate) fn property_refused(e: &NetError) -> bool {
     matches!(e, NetError::No(m) if PROPERTY_REFUSED.iter().any(|p| m.contains(p)))
 }
 
+/// Exchange's code for a refusal for want of rights, kept in the error's words (EWS's
+/// `ResponseCode`, Graph's `error.code`).
+pub(crate) const ACCESS_DENIED: &str = "ErrorAccessDenied";
+
+/// Whether a refusal was for want of rights on that item (a colleague's appointment in a
+/// calendar the user may only read): sent again, it's refused again, at every sync.
+pub(crate) fn access_denied(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m.contains(ACCESS_DENIED))
+}
+
 /// Whether a run of base64url/base64/JWT characters (`+` and `/` of the standard alphabet
 /// included) could be a token, masked in the log where a hostile server could have reflected the
 /// `Bearer` it was sent. A run is masked when it is 40 characters or more; or from 12 when it
@@ -287,7 +297,10 @@ pub fn check_message(m: &El) -> Result<()> {
                 "ErrorAccessDenied" if text.to_lowercase().contains("ews") => {
                     NetError::No(format!("EWS is disabled for this account, so its rules can't be read from here: {text}"))
                 }
-                "ErrorAccessDenied" => NetError::No(text),
+                // The code kept in the words: a change refused for want of rights is refused
+                // again at every sync, and is given up ([`access_denied`]).
+                "ErrorAccessDenied" if text.contains(ACCESS_DENIED) => NetError::No(text),
+                "ErrorAccessDenied" => NetError::No(format!("{text} ({ACCESS_DENIED})")),
                 // From an address the account may not send from.
                 "ErrorSendAsDenied" => NetError::No(
                     "this account isn't allowed to send from that address: Exchange's administrator gives Send As or Send on Behalf on it".into(),

@@ -22,8 +22,9 @@ pub fn sync(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
 /// appointment again (06/11).
 pub fn sync_changes(c: &Client, pim: &Pim, now: i64) -> Result<DavSync> {
     let mut out = DavSync { caldav_home: Some("ews".into()), carddav_home: Some("ews".into()), checked: now, partial: true, ..Default::default() };
-    let refused = delete_gone(c, pim.deleted.iter().filter(|t| !t.href.starts_with("task:") && !t.href.starts_with("note:")), &mut out);
+    let mut refused = delete_gone(c, pim.deleted.iter().filter(|t| !t.href.starts_with("task:") && !t.href.starts_with("note:")), &mut out);
     push_events(c, pim, &mut out);
+    refused.extend(changes_refused(pim, &out));
     push_cards(c, pim, &mut out);
     match read_own_changes(c, pim, now, &refused, &mut out) {
         Ok(()) => Ok(out),
@@ -103,8 +104,9 @@ fn sync_as(c: &Client, pim: &Pim, now: i64, calendars_only: bool) -> Result<DavS
     if !calendars_only {
         super::contact_folders::apply_changes(c, pim, &mut out)?;
     }
-    let refused = delete_gone(c, pim.deleted.iter().filter(|t| !calendars_only || !others(t)), &mut out);
+    let mut refused = delete_gone(c, pim.deleted.iter().filter(|t| !calendars_only || !others(t)), &mut out);
     push_events(c, pim, &mut out);
+    refused.extend(changes_refused(pim, &out));
     if !calendars_only {
         push_cards(c, pim, &mut out);
     }
@@ -355,6 +357,18 @@ pub(super) fn again_in(refused: &[Tombstone], id: &str) -> Vec<String> {
         .filter(|t| !["contact:", "note:", "task:"].iter().any(|p| t.href.starts_with(p)))
         .filter(|t| if id == CALENDAR { t.calendar.is_empty() || t.calendar == CALENDAR } else { t.calendar == id })
         .map(|t| t.href.clone())
+        .collect()
+}
+
+/// The appointments whose change the server refused for good ([`DavSync::refused_changes`]),
+/// read again with the deletions it refused: the server's copy comes back in place of the one
+/// changed here, which a calendar read by its changes kept (its item unchanged there).
+fn changes_refused(pim: &Pim, out: &DavSync) -> Vec<Tombstone> {
+    let refused = |e: &StoredEvent| out.refused_changes.iter().any(|(uid, at)| e.event.uid == *uid && e.event.recurrence_id == *at);
+    pim.events
+        .iter()
+        .filter(|e| e.dirty && !e.href.is_empty() && refused(e))
+        .map(|e| Tombstone { href: e.href.clone(), etag: String::new(), calendar: e.calendar.clone(), notify: false })
         .collect()
 }
 

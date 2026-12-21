@@ -61,6 +61,18 @@ impl Session {
         p.shared.retain(|e| *e != email);
         p.calendars.retain(|c| c.id != id);
         p.events.retain(|e| e.calendar != id);
+        // Its appointments set aside away from the calendar go too: the worker reads them with
+        // the calendar's, and they stood beside the user's own meetings under the same UIDs.
+        if let Some(store) = self.store.clone() {
+            let mut aside: Vec<StoredEvent> = store.load_account_doc(&account, quatrelle_model::pim::PARKED_DOC).unwrap_or_default();
+            let n = aside.len();
+            aside.retain(|e| e.calendar != id);
+            if aside.len() != n
+                && let Err(e) = store.save_account_doc(&account, quatrelle_model::pim::PARKED_DOC, &aside)
+            {
+                log::warn!("{account}: the closed calendar's appointments stay set aside: {e}");
+            }
+        }
         self.after_pim_change(&account, false);
         Ok(serde_json::json!({"closed": email}))
     }

@@ -206,7 +206,13 @@ pub(super) enum Pushed {
 /// it was.
 pub(super) fn push(c: &Client, pim: &Pim, e: &StoredEvent) -> Result<Pushed> {
     let Some(at) = e.event.recurrence_id else { return Ok(Pushed::Waiting) };
-    let series = pim.events.iter().find(|m| m.event.uid == e.event.uid && m.event.recurrence_id.is_none() && !m.href.is_empty());
+    // The series of the occurrence's own calendar: a meeting is under one UID in the user's
+    // calendar and in each colleague's opened here, and the user's occurrence asked of a
+    // colleague's series was refused there at every sync. One in another of the user's own
+    // calendars only when that calendar has none.
+    let theirs = |calendar: &str| quatrelle_model::pim::shared_calendar_owner(calendar).is_some();
+    let series = || pim.events.iter().filter(|m| m.event.uid == e.event.uid && m.event.recurrence_id.is_none() && !m.href.is_empty());
+    let series = series().find(|m| m.calendar == e.calendar).or_else(|| series().find(|m| !theirs(&m.calendar) && !theirs(&e.calendar)));
     let Some(series) = series else { return Ok(Pushed::Waiting) };
     let gone = if series.dirty { Pushed::Waiting } else { Pushed::Gone };
     let calendar = &series.calendar;

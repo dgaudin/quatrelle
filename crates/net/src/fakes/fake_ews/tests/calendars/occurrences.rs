@@ -8,6 +8,8 @@ use quatrelle_model::pim::Pim;
 
 use super::*;
 
+mod shared_copies;
+
 /// A weekly stand-up the user organizes, with a guest, from 5 October 2026.
 fn standup() -> El {
     parse(

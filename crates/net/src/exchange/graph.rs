@@ -186,6 +186,16 @@ pub(crate) fn status_error(status: u16, body: &[u8]) -> Result<()> {
         200..=299 => Ok(()),
         401 => Err(NetError::Auth("Microsoft refused the sign-in; sign in again".into())),
         429 | 500..=599 => Err(NetError::Closed(format!("HTTP {status}"))),
+        // A refusal for want of rights keeps its code: a change refused so is refused again at
+        // every sync, and is given up ([`crate::ews::access_denied`]).
+        403 if field("code") == crate::ews::ACCESS_DENIED => {
+            let said = detail();
+            Err(NetError::No(if said.contains(crate::ews::ACCESS_DENIED) {
+                format!("HTTP 403 {said}")
+            } else {
+                format!("HTTP 403 {said} ({})", crate::ews::ACCESS_DENIED)
+            }))
+        }
         s => Err(NetError::No(format!("HTTP {s} {}", detail()).trim().to_string())),
     }
 }
@@ -823,7 +833,7 @@ mod tests {
         assert!(matches!(status_error(401, b""), Err(NetError::Auth(_))));
         assert!(matches!(status_error(503, b""), Err(NetError::Closed(_))));
         let e = status_error(403, br#"{"error": {"code": "ErrorAccessDenied", "message": "Access is denied."}}"#);
-        assert!(matches!(e, Err(NetError::No(m)) if m == "HTTP 403 Access is denied."));
+        assert!(matches!(e, Err(NetError::No(m)) if m == "HTTP 403 Access is denied. (ErrorAccessDenied)"), "the code kept");
         assert!(Client::connect("http://graph.example.com/v1.0", "t").is_err(), "https only, except on this computer");
     }
 }

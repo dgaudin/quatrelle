@@ -16,10 +16,10 @@ pub(super) use gate::{Gate, Retry, SigningIn};
 pub(super) use learnt::Learnt;
 pub(super) use negotiate::{KerberosPending, stream_answered, stream_token};
 pub(super) use refusals::Busy;
+pub(crate) use refusals::{ACCESS_DENIED, access_denied, operation, property_refused};
 use refusals::{TRANSIENT, busy, not_offered};
 pub use refusals::{check_message, messages};
 pub(crate) use refusals::{masked, plain_words, shown};
-pub(crate) use refusals::{operation, property_refused};
 pub(super) use split::{SPLIT_TRIES, refusal_note, split_sign_in};
 
 /// What the server made of an NTLM sign-in's answer to its challenge.

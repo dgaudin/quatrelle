@@ -13,10 +13,7 @@ use super::*;
 pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
     for e in pim.events.iter().filter(|e| e.dirty) {
         // The series of an occurrence found gone already: it goes with it, said once.
-        if e.event.recurrence_id.is_some()
-            && e.href.is_empty()
-            && series_of(pim, out, &e.event.uid).is_some_and(|(h, _)| out.gone_events.contains(&h))
-        {
+        if e.event.recurrence_id.is_some() && e.href.is_empty() && series_of(pim, out, e).is_some_and(|(h, _)| out.gone_events.contains(&h)) {
             continue;
         }
         // An answer to an invitation: given by the server on the meeting it placed in the
@@ -43,7 +40,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
         let r = match e.event.recurrence_id.filter(|_| e.href.is_empty()) {
             // One occurrence of a series, changed on its own: the occurrence's item is asked for
             // by its place in the series, then changed as any appointment is.
-            Some(at) => match series_of(pim, out, &e.event.uid) {
+            Some(at) => match series_of(pim, out, e) {
                 Some((master_id, master)) => {
                     item.clone_from(&master_id);
                     occurrence_item_id(c, &master_id, &master, at)
@@ -102,7 +99,10 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
             // A field the server won't let be set on this item: sent again, it's refused again,
             // at every sync (issue #312). Said once, with the field the server names, and given
             // up: the server's copy, read in this sync, is kept.
-            Err(x) if crate::ews::property_refused(&x) => {
+            // The same for a change the server refuses for want of rights (a colleague's
+            // appointment in a calendar the user may only read): refused again at every sync, it
+            // stayed stuck here for good. (A new one refused so is said, and tried again.)
+            Err(x) if crate::ews::property_refused(&x) || (!item.is_empty() && crate::ews::access_denied(&x)) => {
                 out.refused_changes.push((e.event.uid.clone(), e.event.recurrence_id));
                 out.errors.push(format!("{}: {x}; the server's copy is kept", e.event.summary));
             }
@@ -134,7 +134,7 @@ pub(super) fn answer_pending(c: &Client, pim: &Pim, out: &mut DavSync) {
     // has an appointment of its own (`Single`, the series' UID kept), answered there once read.
     for e in pim.events.iter().filter(|e| e.dirty && e.href.is_empty()) {
         let (Some(answer), Some(at)) = (&e.respond, e.event.recurrence_id) else { continue };
-        if series_of(pim, out, &e.event.uid).is_some() {
+        if series_of(pim, out, e).is_some() {
             continue;
         }
         let kept = pim.events.iter().filter(|x| !x.href.is_empty() && out.kept.contains(&x.href));
@@ -163,7 +163,7 @@ pub(super) fn answer_pending(c: &Client, pim: &Pim, out: &mut DavSync) {
 fn answer_occurrence(c: &Client, pim: &Pim, out: &mut DavSync, e: &StoredEvent, at: i64, answer: &str) {
     let item = if !e.href.is_empty() {
         Ok(e.href.clone())
-    } else if let Some((master_id, master)) = series_of(pim, out, &e.event.uid) {
+    } else if let Some((master_id, master)) = series_of(pim, out, e) {
         occurrence_item_id(c, &master_id, &master, at).map(|(id, _)| id)
     } else {
         return;
@@ -316,14 +316,23 @@ fn delete_days_out(c: &Client, id: &str, master: &CalEvent, told: &[i64]) -> Day
     refused
 }
 
-/// A series' item on the server and the series itself: as kept here, or as just created.
-fn series_of(pim: &Pim, out: &DavSync, uid: &str) -> Option<(String, CalEvent)> {
-    pim.events
-        .iter()
-        .chain(out.pushed_events.iter())
-        .filter(|m| m.event.uid == uid && m.event.recurrence_id.is_none() && !m.href.is_empty())
+/// The item on the server of the series an occurrence `e` is of, and the series itself: as kept
+/// here, or as just created. The series of the occurrence's own calendar: a meeting is under one
+/// UID in the user's calendar and in each colleague's opened here, and the user's occurrence
+/// asked of a colleague's series was refused (`ErrorAccessDenied`) at every sync. One stored in
+/// another of the user's own calendars only when that calendar has none.
+fn series_of(pim: &Pim, out: &DavSync, e: &StoredEvent) -> Option<(String, CalEvent)> {
+    let theirs = |calendar: &str| quatrelle_model::pim::shared_calendar_owner(calendar).is_some() || calendar.starts_with("public:");
+    let series = || {
+        pim.events
+            .iter()
+            .chain(out.pushed_events.iter())
+            .filter(|m| m.event.uid == e.event.uid && m.event.recurrence_id.is_none() && !m.href.is_empty())
+    };
+    series()
+        .rfind(|m| m.calendar == e.calendar)
+        .or_else(|| series().rfind(|m| !theirs(&m.calendar) && !theirs(&e.calendar)))
         .map(|m| (m.href.clone(), m.event.clone()))
-        .next_back()
 }
 
 /// An appointment saved on the server: its item and change key, and the server's words when it

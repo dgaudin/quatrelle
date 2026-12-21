@@ -559,6 +559,9 @@ pub struct Session {
     /// The account the command running names (its `account`): whose copy of an event it acts on,
     /// when two of the user's accounts each have one (upstream #429; [`Session::find_event`]).
     pub(crate) event_account: Option<String>,
+    /// The calendar the command running names (its `calendar`, an id or a name): whose copy of an
+    /// event it acts on, when the user's and a colleague's both have one ([`Session::find_event`]).
+    pub(crate) event_calendar: Option<String>,
     /// Meeting mail come into an Inbox, to look at for its invitation, oldest first (bounded:
     /// `invite/arrival.rs`).
     pub(crate) arrived_invites: std::collections::VecDeque<MessageKey>,
@@ -706,8 +709,16 @@ impl Session {
         // command it runs keeps it, unless it names its own.
         let named = params.get("account").and_then(Value::as_str).map(str::to_string).or_else(|| self.event_account.clone());
         let was = std::mem::replace(&mut self.event_account, named);
+        let calendar = params
+            .get("calendar")
+            .and_then(Value::as_str)
+            .filter(|c| !c.trim().is_empty())
+            .map(str::to_string)
+            .or_else(|| self.event_calendar.clone());
+        let was_in = std::mem::replace(&mut self.event_calendar, calendar);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self, &params)));
         self.event_account = was;
+        self.event_calendar = was_in;
         match result {
             Ok(r) => {
                 if let Some(marks) = marks

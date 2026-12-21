@@ -22,8 +22,8 @@ impl Session {
             (None, Some(at)) => self.lone_occurrence(uid, at).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?,
             (None, None) => return Err(CmdError::Params(format!("no event `{uid}`"))),
         };
-        if self.pim.get(&account).is_some_and(|p| p.calendars.iter().any(|c| c.id == calendar && c.read_only)) {
-            return Err(CmdError::Params("this calendar can't be changed".into()));
+        if let Some(refused) = self.read_only_refusal(&account, &calendar) {
+            return Err(refused);
         }
         let others = self.find_event(&real).is_some_and(|(_, e)| self.organized_by_other(&e.event));
         // A meeting the user organizes, on Exchange: the server tells its guests it's off as it

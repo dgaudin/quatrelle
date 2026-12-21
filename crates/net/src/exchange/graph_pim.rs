@@ -442,6 +442,9 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
                         .push(format!("{}: the series on the server no longer has that occurrence; the server's copy is kept", e.event.summary));
                 }
                 Ok(occurrences::Pushed::Waiting) => {}
+                // Refused for want of rights (a colleague's meeting in a calendar the user may only
+                // read): refused again at every sync, it stayed stuck here for good.
+                Err(x) if crate::ews::access_denied(&x) => refuse_change(&mut out, e, &x),
                 Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
             }
             continue;
@@ -525,6 +528,9 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
                 dirty: false,
                 ..Default::default()
             }),
+            // The same for a change to an appointment there (a new one refused so is said, and
+            // tried again).
+            Err(x) if !e.href.is_empty() && crate::ews::access_denied(&x) => refuse_change(&mut out, e, &x),
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
         }
     }
@@ -571,6 +577,13 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
         );
     }
     Ok(out)
+}
+
+/// A change the server refused for want of rights: said once, and given up (the engine lets it
+/// go, and the server's copy, read in this sync, comes back in its place).
+fn refuse_change(out: &mut DavSync, e: &StoredEvent, why: &NetError) {
+    out.refused_changes.push((e.event.uid.clone(), e.event.recurrence_id));
+    out.errors.push(format!("{}: {why}; the server's copy is kept", e.event.summary));
 }
 
 #[cfg(test)]

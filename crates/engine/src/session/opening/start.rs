@@ -199,6 +199,7 @@ impl Session {
             print_paper: quatrelle_print::Paper::A4,
             open_urls: Vec::new(),
             event_account: None,
+            event_calendar: None,
             arrived_invites: Default::default(),
             arrival_bounds: Default::default(),
             waiting_calendars: Vec::new(),

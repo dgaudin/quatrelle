@@ -413,9 +413,12 @@ impl Session {
     /// Nothing is mailed from here: the server tells the organizer, of the new time `proposed` too.
     fn answer_by_server(&mut self, account: &str, uid: &str, invitation: Option<CalEvent>, stat: &str, proposed: Option<Proposed>) -> CmdResult {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        let server_copy = |e: &StoredEvent| same_meeting(&e.event.uid, uid) && !e.href.is_empty() && e.event.recurrence_id.is_none();
+        // The user's own copy: a colleague's calendar opened here has its own, theirs to answer.
+        let calendars = self.calendars_answered(account, server_copy);
         let p = self.pim_mut(account);
         let mut found = false;
-        for e in p.events.iter_mut().filter(|e| same_meeting(&e.event.uid, uid) && !e.href.is_empty() && e.event.recurrence_id.is_none()) {
+        for e in p.events.iter_mut().filter(|e| server_copy(e) && calendars.contains(&e.calendar)) {
             // A change made here before, not sent yet: it goes once the answer is given.
             e.changed_too |= e.dirty && e.respond.is_none();
             set_answer(&mut e.event, &mine, &me, stat);
@@ -440,10 +443,14 @@ impl Session {
     /// message; the user's own meetings are left alone.
     pub fn respond_to_event(&mut self, uid: &str, answer: &str) -> CmdResult {
         let stat = partstat(answer).ok_or_else(|| CmdError::Params(format!("`{answer}`: answer accepted, tentative or declined")))?;
-        let (account, organizer) = self
+        let (account, calendar, organizer) = self
             .find_event(uid)
-            .map(|(a, e)| (a.to_string(), e.event.organizer.as_ref().map(|o| without_mailto(&o.email).to_ascii_lowercase())))
+            .map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.organizer.as_ref().map(|o| without_mailto(&o.email).to_ascii_lowercase())))
             .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+        // Only in a calendar the user may only read: nothing to answer there, nothing changed.
+        if let Some(refused) = self.read_only_refusal(&account, &calendar) {
+            return Err(refused);
+        }
         let mut out = if self.server_answers(&account) {
             self.answer_by_server(&account, uid, None, stat, None)?
         } else {
@@ -470,9 +477,11 @@ impl Session {
         let me = self.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
         let mine = self.my_addresses();
         let mut master = None;
+        // The user's own copy: a colleague's calendar opened here has its own, theirs to answer.
+        let calendars = self.calendars_answered(account, |e| e.event.uid == uid);
         let p = self.pim_mut(account);
         let mut remote = false;
-        for e in p.events.iter_mut().filter(|e| e.event.uid == uid) {
+        for e in p.events.iter_mut().filter(|e| e.event.uid == uid && calendars.contains(&e.calendar)) {
             set_answer(&mut e.event, &mine, &me, stat);
             remote |= e.calendar != LOCAL;
             e.dirty |= e.calendar != LOCAL;

@@ -557,11 +557,14 @@ impl Session {
                 }
                 Ok(serde_json::json!({ "undone": "move", "count": n }))
             }
-            Undo::EventMove { account, uid, occurrence, start, end, send } => {
-                // The copy in the account it was moved in: another of the user's may keep one.
+            Undo::EventMove { account, calendar, uid, occurrence, start, end, send } => {
+                // The copy in the account and calendar it was moved in: another of the user's
+                // accounts, or a colleague's calendar opened here, may keep one.
                 let was = self.event_account.replace(account);
+                let was_in = self.event_calendar.replace(calendar);
                 let back = self.move_event_back(&uid, occurrence, start, end, send);
                 self.event_account = was;
+                self.event_calendar = was_in;
                 back?;
                 Ok(serde_json::json!({ "undone": "event", "uid": uid }))
             }

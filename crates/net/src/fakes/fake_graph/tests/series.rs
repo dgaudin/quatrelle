@@ -8,6 +8,8 @@ use quatrelle_model::pim::{Pim, StoredEvent};
 
 use super::*;
 
+mod shared_copies;
+
 /// 2026-11-02 09:00 UTC, a Monday: the weekly series' first occurrence.
 const FIRST: i64 = 1_793_610_000;
 const WEEK: i64 = 7 * 86_400;

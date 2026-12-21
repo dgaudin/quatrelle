@@ -29,9 +29,9 @@ pub enum Undo {
     /// put them back, by account, and each message's due and done days as they were, by its
     /// follow-up id.
     FollowUp { ops: Vec<(String, Vec<Op>)>, days: super::mailboxes::FollowUpDays },
-    /// An appointment moved (or one occurrence of it, `occurrence`) in `account`'s calendar: where
-    /// it was, and whether its guests were told (they're told of its return the same way).
-    EventMove { account: String, uid: String, occurrence: Option<i64>, start: i64, end: i64, send: bool },
+    /// An appointment moved (or one occurrence of it, `occurrence`) in `account`'s `calendar`:
+    /// where it was, and whether its guests were told (they're told of its return the same way).
+    EventMove { account: String, calendar: String, uid: String, occurrence: Option<i64>, start: i64, end: i64, send: bool },
     /// A message's subject changed (adapted from upstream 8b0e7fa): the message, and the subject
     /// it had.
     Subject { key: MessageKey, subject: String },

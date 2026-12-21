@@ -22,18 +22,25 @@ impl Session {
         proposed: Option<Proposed>,
     ) -> CmdResult {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
+        // The user's own copies: a colleague's calendar opened here has its own, theirs to answer.
+        let calendars = self.calendars_answered(account, |e| same_meeting(&e.event.uid, uid));
         let p = self.pim_mut(account);
-        let master =
-            p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none() && !e.href.is_empty()).map(|e| e.calendar.clone());
+        let mine_here = |e: &StoredEvent| calendars.is_empty() || calendars.contains(&e.calendar);
+        let master = p
+            .events
+            .iter()
+            .find(|e| e.event.uid == uid && e.event.recurrence_id.is_none() && !e.href.is_empty() && mine_here(e))
+            .map(|e| e.calendar.clone());
         let calendar = master.or_else(|| p.default_calendar().map(|c| c.id.clone())).unwrap_or_else(|| LOCAL.into());
         let mut answered = 0usize;
         for event in events.iter().filter(|e| e.recurrence_id.is_some()) {
-            let this = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id == event.recurrence_id;
+            let this = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id == event.recurrence_id && mine_here(e);
             // Invited to that occurrence alone, the user has no series: Exchange placed it in their
             // calendar as an appointment of its own (kept as `UID#start`), and the answer goes
             // there. A copy kept waiting for a series that won't come goes.
             let alone = |e: &StoredEvent| {
                 !e.href.is_empty()
+                    && mine_here(e)
                     && e.event.recurrence_id.is_none()
                     && e.event.rrule.is_none()
                     && same_meeting(&e.event.uid, uid)

@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Engine tests: a meeting a colleague organizes is under one UID in the user's own calendar and
+//! in the colleague's, opened here from an Exchange account. A command naming it by its UID acts
+//! on the user's own copy, then on one of a calendar the user may change, never on a read-only
+//! one while a copy the user may change is there; a command that finds only a read-only copy is
+//! refused at once, nothing written here; a `calendar` named picks the copy.
+
+use quatrelle_model::ical::{Attendee, CalEvent};
+use quatrelle_model::pim::{CalendarInfo, DavSync, StoredEvent};
+
+use super::*;
+
+const THEIRS: &str = "shared:ana@contoso.example";
+const UID: &str = "board-1";
+
+/// A weekly board meeting Ana organizes, from tomorrow, the user her guest.
+fn board(calendar: &str, href: &str) -> StoredEvent {
+    let start = NOW - NOW.rem_euclid(3600) + 86_400;
+    StoredEvent {
+        calendar: calendar.into(),
+        href: href.into(),
+        etag: "ck".into(),
+        event: CalEvent {
+            uid: UID.into(),
+            summary: "Board".into(),
+            start,
+            end: start + 3600,
+            rrule: Some("FREQ=WEEKLY".into()),
+            organizer: Some(Attendee { email: "ana@contoso.example".into(), name: "Ana".into(), ..Default::default() }),
+            attendees: vec![Attendee { email: "zoe@contoso.example".into(), partstat: "NEEDS-ACTION".into(), ..Default::default() }],
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
+/// The second occurrence's start.
+fn second(e: &StoredEvent) -> i64 {
+    e.event.start + 7 * 86_400
+}
+
+/// That occurrence, moved half an hour later in Ana's calendar (an item of its own there).
+fn moved_by_ana(series: &StoredEvent) -> StoredEvent {
+    let at = second(series);
+    StoredEvent {
+        href: "ana-occ".into(),
+        event: CalEvent { recurrence_id: Some(at), rrule: None, start: at + 1800, end: at + 5400, ..series.event.clone() },
+        ..series.clone()
+    }
+}
+
+/// An Exchange account whose calendars are its own and Ana's (`read_only` or not), with `events`.
+fn exchange(name: &str, read_only: bool, events: Vec<StoredEvent>) -> (Session, String) {
+    let mut s = Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(NOW, 0));
+    let id = s
+        .run("account.add", &json!({"email": "zoe@contoso.example", "password": "pw", "ews": "https://mail.contoso.example/EWS/Exchange.asmx"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    s.take_jobs();
+    let p = s.pim_mut(&id);
+    // Ana's listed first, as a pane may order them.
+    p.calendars = vec![
+        CalendarInfo { id: THEIRS.into(), name: "Ana".into(), read_only, ..Default::default() },
+        CalendarInfo { id: "ews:calendar".into(), name: "Calendar".into(), main: true, ..Default::default() },
+    ];
+    p.events = events;
+    (s, id)
+}
+
+fn copy_in<'a>(s: &'a Session, id: &str, calendar: &str, at: Option<i64>) -> Option<&'a StoredEvent> {
+    s.pim[id].events.iter().find(|e| e.calendar == calendar && e.event.uid == UID && e.event.recurrence_id == at)
+}
+
+/// One occurrence moved, then the whole series: the user's own copy changes, Ana's occurrence
+/// (read-only here) stays as she has it. What the server then stores of the user's occurrence
+/// goes to the user's copy alone: Ana's keeps its calendar and its item.
+#[test]
+fn a_meeting_changes_in_ones_own_calendar_not_in_a_colleagues() {
+    let theirs = board(THEIRS, "ana-series");
+    let at = second(&theirs);
+    let ana_moved = moved_by_ana(&theirs);
+    let (mut s, id) = exchange("shared-copies-move", true, vec![theirs.clone(), ana_moved.clone(), board("ews:calendar", "my-series")]);
+    s.run("event.move", &json!({"uid": UID, "occurrence": at, "start": at + 3600})).expect("moved in the user's calendar");
+    let mine = copy_in(&s, &id, "ews:calendar", Some(at)).cloned().expect("an occurrence of the user's own");
+    assert_eq!((mine.event.start, mine.dirty), (at + 3600, true));
+    assert_eq!(copy_in(&s, &id, THEIRS, Some(at)), Some(&ana_moved), "Ana's occurrence is hers");
+    // The server stored the user's occurrence.
+    let stored = StoredEvent { href: "my-occ".into(), etag: "ck2".into(), dirty: false, ..mine.clone() };
+    s.apply_dav(&id, &DavSync { pushed_events: vec![stored], partial: true, ..Default::default() });
+    assert_eq!(copy_in(&s, &id, "ews:calendar", Some(at)).map(|e| (e.href.as_str(), e.dirty)), Some(("my-occ", false)));
+    assert_eq!(copy_in(&s, &id, THEIRS, Some(at)), Some(&ana_moved), "Ana's occurrence keeps its calendar and its item");
+    // The whole series, a day later: its changed occurrences move with it, the user's alone.
+    let start = theirs.event.start;
+    s.run("event.move", &json!({"uid": UID, "start": start + 86_400})).expect("the series moved");
+    assert_eq!(copy_in(&s, &id, "ews:calendar", None).map(|e| e.event.start), Some(start + 86_400));
+    assert_eq!(copy_in(&s, &id, THEIRS, None), Some(&theirs), "Ana's series is hers");
+    assert_eq!(copy_in(&s, &id, THEIRS, Some(at)), Some(&ana_moved), "and so is her occurrence");
+    done(s);
+}
+
+/// A meeting found only in a calendar the user may only read: every command naming it is
+/// refused, saying so, and nothing here changes (nothing to send, nothing stuck).
+#[test]
+fn a_meeting_only_in_a_read_only_calendar_is_refused_and_nothing_changes() {
+    let theirs = board(THEIRS, "ana-series");
+    let at = second(&theirs);
+    let (mut s, id) = exchange("shared-copies-read-only", true, vec![theirs.clone(), moved_by_ana(&theirs)]);
+    let before = (s.pim[&id].events.clone(), s.pim[&id].deleted.clone());
+    for (cmd, params) in [
+        ("event.move", json!({"uid": UID, "occurrence": at, "start": at + 3600})),
+        ("event.move", json!({"uid": UID, "start": theirs.event.start + 3600})),
+        ("event.update", json!({"uid": UID, "location": "Room 4"})),
+        ("event.delete", json!({"uid": UID})),
+        ("event.delete", json!({"uid": UID, "occurrence": at})),
+        ("event.respond", json!({"uid": UID, "answer": "accepted"})),
+    ] {
+        let r = s.run(cmd, &params);
+        let why = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+        assert!(why.contains("read-only") && why.contains("Ana"), "{cmd} {params}: {r:?}");
+        assert_eq!((s.pim[&id].events.clone(), s.pim[&id].deleted.clone()), before, "{cmd} {params}: nothing changed here");
+    }
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "nothing to send");
+    done(s);
+}
+
+/// Ana lets the user change her calendar: by default the user's own copy is the one changed;
+/// `calendar` (its id or its name) names hers, and Undo puts back the copy that moved. A calendar
+/// without a copy finds nothing.
+#[test]
+fn the_calendar_named_is_the_copy_changed() {
+    let (mut s, id) = exchange("shared-copies-named", false, vec![board(THEIRS, "ana-series"), board("ews:calendar", "my-series")]);
+    s.run("event.update", &json!({"uid": UID, "location": "Room 4"})).unwrap();
+    assert_eq!(copy_in(&s, &id, "ews:calendar", None).map(|e| e.event.location.as_str()), Some("Room 4"));
+    assert_eq!(copy_in(&s, &id, THEIRS, None).map(|e| (e.event.location.as_str(), e.dirty)), Some(("", false)));
+    s.run("event.update", &json!({"uid": UID, "calendar": THEIRS, "location": "Room 5"})).unwrap();
+    s.run("event.update", &json!({"uid": UID, "calendar": "ana", "summary": "Board (Ana's)"})).unwrap();
+    let hers = copy_in(&s, &id, THEIRS, None).cloned().unwrap();
+    assert_eq!((hers.event.location.as_str(), hers.event.summary.as_str(), hers.dirty), ("Room 5", "Board (Ana's)", true));
+    assert_eq!(copy_in(&s, &id, "ews:calendar", None).map(|e| e.event.location.as_str()), Some("Room 4"), "the user's copy as it was");
+    assert!(s.run("event.update", &json!({"uid": UID, "calendar": "Holidays", "location": "Room 6"})).is_err(), "no copy there");
+    // Moved in Ana's calendar, then undone: hers goes back, the user's never moved.
+    let (start, mine) = (hers.event.start, copy_in(&s, &id, "ews:calendar", None).map(|e| e.event.start));
+    s.run("event.move", &json!({"uid": UID, "calendar": THEIRS, "start": start + 3600})).unwrap();
+    assert_eq!(copy_in(&s, &id, THEIRS, None).map(|e| e.event.start), Some(start + 3600));
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(copy_in(&s, &id, THEIRS, None).map(|e| e.event.start), Some(start), "hers back");
+    assert_eq!(copy_in(&s, &id, "ews:calendar", None).map(|e| e.event.start), mine, "the user's never moved");
+    done(s);
+}
+
+/// An answer to the invitation goes on the user's own copy alone: Ana's, read-only here, isn't
+/// answered (it was, and its answer went to the server under Ana's item at every sync).
+#[test]
+fn an_answer_goes_on_ones_own_copy_alone() {
+    let (mut s, id) = exchange("shared-copies-answer", true, vec![board(THEIRS, "ana-series"), board("ews:calendar", "my-series")]);
+    s.run("event.respond", &json!({"uid": UID, "answer": "accepted"})).unwrap();
+    assert_eq!(copy_in(&s, &id, "ews:calendar", None).and_then(|e| e.respond.as_deref()), Some("ACCEPTED"));
+    let hers = copy_in(&s, &id, THEIRS, None).unwrap();
+    assert_eq!((hers.respond.as_deref(), hers.dirty, hers.event.my_answer.as_str()), (None, false, ""), "Ana's copy isn't answered");
+    done(s);
+}
+
+/// A colleague's calendar closed while its appointments are set aside (away from the calendar):
+/// they leave their document too, which the worker reads with the calendar's. Left there, the
+/// closed calendar's series stood beside the user's under the same UID, and a change to the
+/// user's occurrence went on being asked of the colleague's.
+#[test]
+fn a_calendar_closed_takes_its_appointments_set_aside_with_it() {
+    use quatrelle_model::pim::{PARKED_DOC, shared_calendar_id};
+    let mut s = sample_session("shared-copies-closed");
+    let account = sample::SAMPLE_ACCOUNT;
+    let store = s.store.clone().unwrap();
+    let zoe = shared_calendar_id("zoe@studio.example");
+    let aside = |store: &Store| store.load_account_doc::<Vec<StoredEvent>>(account, PARKED_DOC).unwrap_or_default();
+    assert!(aside(&store).iter().any(|e| e.calendar == zoe), "set aside at the start");
+    s.run("calendar.closeShared", &json!({"email": "zoe@studio.example"})).unwrap();
+    assert!(!aside(&store).iter().any(|e| e.calendar == zoe), "gone with the calendar");
+    assert!(!aside(&store).is_empty(), "the other calendars' stay");
+    done(s);
+}

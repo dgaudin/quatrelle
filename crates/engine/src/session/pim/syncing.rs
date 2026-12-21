@@ -112,7 +112,13 @@ impl Session {
                     t.etag.clone_from(&x.etag);
                 }
             }
-            for e in p.events.iter_mut().filter(|e| e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id) {
+            // Its copy in the calendar it was stored in when there's one: a colleague's calendar
+            // opened here has its own copy of a meeting, which stays theirs; else the one not
+            // stored before, or stored under that item.
+            let this = |e: &StoredEvent| e.event.uid == x.event.uid && e.event.recurrence_id == x.event.recurrence_id;
+            let same_calendar = p.events.iter().any(|e| this(e) && e.calendar == x.calendar);
+            let stored = |e: &StoredEvent| this(e) && if same_calendar { e.calendar == x.calendar } else { e.href.is_empty() || e.href == x.href };
+            for e in p.events.iter_mut().filter(|e| stored(e)) {
                 e.href = x.href.clone();
                 e.etag = x.etag.clone();
                 // Stored in another calendar (a new event goes to the server's default one).

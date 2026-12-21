@@ -232,7 +232,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "send"?: bool (the guests of a meeting you organize hear of the change; default true), … the fields of event.create to change}"#).asks_when(attendees_given),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy, when a colleague's calendar opened here has one too: a calendar's id or name, as calendar.events gives it; default the account's own, then one you may change), "send"?: bool (the guests of a meeting you organize hear of the change; default true), … the fields of event.create to change}"#).asks_when(attendees_given),
         CommandSpec::new("event.move", "Move event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let occurrence = p::i64(v, "occurrence");
@@ -267,7 +267,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             s.move_event(&uid, occurrence, start, end, p::bool(v, "send").unwrap_or(true))
         })
-        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "start": "YYYY-MM-DD[THH:MM]" | unix seconds, "end"?: … (else as long as before), "occurrence"?: unix seconds (that occurrence of a recurring event alone, as calendar.events names it), "send"?: bool (the guests of a meeting you organize hear of it; default true)}"#).asks_when(attendees_given),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy, when a colleague's calendar opened here has one too: a calendar's id or name, as calendar.events gives it; default the account's own, then one you may change), "start": "YYYY-MM-DD[THH:MM]" | unix seconds, "end"?: … (else as long as before), "occurrence"?: unix seconds (that occurrence of a recurring event alone, as calendar.events names it), "send"?: bool (the guests of a meeting you organize hear of it; default true)}"#).asks_when(attendees_given),
         CommandSpec::new("event.delete", "Delete event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             // Where it was kept, decided before it's gone: a server that schedules hears of it first.
@@ -315,7 +315,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             }
             Ok(r)
         })
-        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange tells them itself), "message"?: string (said in the cancellation)}"#).asks(),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy, when a colleague's calendar opened here has one too: a calendar's id or name, as calendar.events gives it; default the account's own, then one you may change), "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange tells them itself), "message"?: string (said in the cancellation)}"#).asks(),
         CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| s.respond_to_invite(p::req_str(v, "answer")?))
             .params(r#"{"answer": "accepted"|"tentative"|"declined"}"#)
             .when(has_reading).asks(),
@@ -326,7 +326,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let uid = p::req_str(v, "uid")?.to_string();
             s.respond_to_event(&uid, p::req_str(v, "answer")?)
         })
-        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "answer": "accepted"|"tentative"|"declined"}"#).asks(),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy, when a colleague's calendar opened here has one too: a calendar's id or name, as calendar.events gives it; default the account's own, then one you may change), "answer": "accepted"|"tentative"|"declined"}"#).asks(),
         // A meeting the user is invited to, forwarded to someone else (issue #234), by the account
         // whose calendar or open invitation holds it (issue #469). Every refusal comes before
         // anything is sent; one's own meeting takes more guests in its form.
@@ -334,7 +334,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let to = crate::session::invite::forward_list(p::req_str(v, "to")?)?;
             s.forward_meeting(to, p::str(v, "uid"), p::str(v, "account"), p::i64(v, "occurrence"))
         })
-        .params(r#"{"to": string (addresses, as a recipient box has them), "uid"?: string (a meeting in the calendar; else the open invitation's), "account"?: string (whose copy, when two of the user's accounts have one; else the one whose calendar or open invitation holds it), "occurrence"?: unix seconds (that occurrence of a series alone, as calendar.events names it)}"#)
+        .params(r#"{"to": string (addresses, as a recipient box has them), "uid"?: string (a meeting in the calendar; else the open invitation's), "account"?: string (whose copy, when two of the user's accounts have one; else the one whose calendar or open invitation holds it), "calendar"?: string (whose copy, when a colleague's calendar opened here has one too: a calendar's id or name, as calendar.events gives it; default the account's own, then one you may change), "occurrence"?: unix seconds (that occurrence of a series alone, as calendar.events names it)}"#)
         .asks(),
         // A new time proposed to the organizer of a meeting the user is invited to, with a tentative
         // answer or a decline (issue #238). Every refusal comes before anything is answered or sent.

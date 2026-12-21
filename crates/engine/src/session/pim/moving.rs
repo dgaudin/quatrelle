@@ -91,15 +91,18 @@ impl Session {
     }
 
     fn move_event_to(&mut self, uid: &str, occurrence: Option<i64>, start: i64, end: i64, send: bool, remember: bool) -> CmdResult {
-        let (account, before) =
-            self.find_event(uid).map(|(a, e)| (a.to_string(), e.event.clone())).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+        let (account, calendar, before) = self
+            .find_event(uid)
+            .map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.clone()))
+            .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
         let real = before.uid.clone();
+        // Its copy in this calendar alone: a colleague's calendar opened here has its own.
+        let here = |e: &StoredEvent| e.calendar == calendar && e.event.uid == real;
         // One occurrence of a series: an instance of its own. (An occurrence asked of an event
         // that doesn't recur is the event itself.)
         let was = match occurrence.filter(|_| ical::is_series(&before)) {
             Some(at) => {
-                let instance =
-                    self.pim.get(&account).and_then(|p| p.events.iter().find(|e| e.event.uid == real && e.event.recurrence_id == Some(at)));
+                let instance = self.pim.get(&account).and_then(|p| p.events.iter().find(|e| here(e) && e.event.recurrence_id == Some(at)));
                 let (old_start, old_end) = instance.map_or((at, at + (before.end - before.start)), |e| (e.event.start, e.event.end));
                 self.update_occurrence(&real, at, |e| {
                     e.start = start;
@@ -125,7 +128,7 @@ impl Session {
                     let series = self.find_event(&real).map_or(before.sequence, |(_, e)| e.event.sequence);
                     let p = self.pim_mut(&account);
                     let mut remote = false;
-                    for e in p.events.iter_mut().filter(|e| e.event.uid == real && e.event.recurrence_id.is_some()) {
+                    for e in p.events.iter_mut().filter(|e| here(e) && e.event.recurrence_id.is_some()) {
                         let old = e.event.clone();
                         e.event.recurrence_id = e.event.recurrence_id.map(|r| r.saturating_add(delta));
                         e.event.start = e.event.start.saturating_add(delta);
@@ -150,7 +153,15 @@ impl Session {
         };
         let told = self.tell_guests(&account, &real, was.0, send, true)?;
         if remember {
-            self.remember(Undo::EventMove { account: account.clone(), uid: real.clone(), occurrence: was.0, start: was.1, end: was.2, send });
+            self.remember(Undo::EventMove {
+                account: account.clone(),
+                calendar: calendar.clone(),
+                uid: real.clone(),
+                occurrence: was.0,
+                start: was.1,
+                end: was.2,
+                send,
+            });
         }
         Ok(serde_json::json!({"uid": real, "occurrence": was.0, "start": start, "end": end, "allDay": before.all_day, "told": told}))
     }
@@ -165,8 +176,8 @@ impl Session {
         if !ical::is_series(&master.event) {
             return self.update_event(uid, change);
         }
-        if self.pim.get(&account).is_some_and(|p| p.calendars.iter().any(|c| c.id == master.calendar && c.read_only)) {
-            return Err(CmdError::Params("this calendar can't be changed".into()));
+        if let Some(refused) = self.read_only_refusal(&account, &master.calendar) {
+            return Err(refused);
         }
         // The occurrence must be one the rule gives (and not taken out already).
         if master.event.exdates.contains(&at) || !ical::starts(&master.event, at.saturating_add(1)).contains(&at) {
@@ -176,7 +187,8 @@ impl Session {
         let others = self.organized_by_other(&master.event);
         let mine = self.my_addresses();
         let p = self.pim_mut(&account);
-        let existing = p.events.iter().position(|e| e.event.uid == real && e.event.recurrence_id == Some(at));
+        // The instance of the series' own calendar: a colleague's calendar opened here has its own.
+        let existing = p.events.iter().position(|e| e.calendar == master.calendar && e.event.uid == real && e.event.recurrence_id == Some(at));
         let mut e = match existing.and_then(|i| p.events.get(i)) {
             Some(x) => x.event.clone(),
             None => {
@@ -241,9 +253,10 @@ impl Session {
         send: bool,
         update: bool,
     ) -> Result<&'static str, CmdError> {
-        let Some(stored) =
-            self.pim.get(account).and_then(|p| p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id == occurrence)).cloned()
-        else {
+        // The copy of the calendar the command means: a colleague's calendar opened here has its own.
+        let calendar = self.find_event_in(Some(account), uid).map(|(_, e)| e.calendar.clone());
+        let here = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id == occurrence && calendar.as_ref().is_none_or(|c| *c == e.calendar);
+        let Some(stored) = self.pim.get(account).and_then(|p| p.events.iter().find(|e| here(e))).cloned() else {
             return Ok("none");
         };
         if !self.organizes(&stored.event) {
@@ -255,7 +268,7 @@ impl Session {
             // still sent to its guests.
             let p = self.pim_mut(account);
             let mut changed = false;
-            for e in p.events.iter_mut().filter(|e| e.event.uid == uid && e.event.recurrence_id == occurrence) {
+            for e in p.events.iter_mut().filter(|e| here(e)) {
                 changed |= send && !e.notify;
                 e.notify |= send;
             }

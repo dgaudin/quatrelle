@@ -544,101 +544,6 @@ impl Session {
         u8::try_from(h % 8).unwrap_or(0)
     }
 
-    /// The event (master, not an instance) with a uid, and its account: the copy of the account
-    /// the command running names (its `account`), when two of the user's accounts each have one.
-    pub fn find_event(&self, uid: &str) -> Option<(&str, &StoredEvent)> {
-        let (account, at) = self.find_event_index_in(self.event_account.as_deref(), uid)?;
-        Some((account, self.pim.get(account)?.events.get(at)?))
-    }
-
-    /// The event with a uid in `account` alone when it names one of the user's accounts, else
-    /// the first account's that has it, in the accounts' order: a meeting one of the user's
-    /// accounts organizes and another is invited to is in both accounts' calendars, each copy
-    /// its own (upstream #429).
-    pub fn find_event_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, &StoredEvent)> {
-        let (a, at) = self.find_event_index_in(account, uid)?;
-        Some((a, self.pim.get(a)?.events.get(at)?))
-    }
-
-    /// Each account's calendars and address books, `first`'s first, then in the accounts' order
-    /// (the map's own order changes from run to run), then any left, by name.
-    pub(crate) fn pim_in_order(&self, first: Option<&str>) -> Vec<(&str, &quatrelle_model::pim::Pim)> {
-        let mut out: Vec<(&str, &quatrelle_model::pim::Pim)> = Vec::with_capacity(self.pim.len());
-        let ids = first.into_iter().chain(self.accounts.iter().map(|a| a.config.id.as_str()));
-        for id in ids {
-            if let Some((a, p)) = self.pim.get_key_value(id)
-                && !out.iter().any(|(x, _)| *x == a.as_str())
-            {
-                out.push((a.as_str(), p));
-            }
-        }
-        let mut rest: Vec<(&str, &quatrelle_model::pim::Pim)> =
-            self.pim.iter().map(|(a, p)| (a.as_str(), p)).filter(|(a, _)| !out.iter().any(|(x, _)| x == a)).collect();
-        rest.sort_by(|x, y| x.0.cmp(y.0));
-        out.extend(rest);
-        out
-    }
-
-    /// Where the event a dialog names is: its account and its place in that account's list.
-    ///
-    /// An appointment read from Exchange carries its start after a `#` in its UID (several items
-    /// can share a series' UID), and that start changes when the appointment moves. A dialog
-    /// opened before a sync therefore still names the old one, and asking for it by that name
-    /// gave "no event `…`" while the appointment was there all along: the name without its start
-    /// finds it again, as long as only one appointment answers to it.
-    ///
-    /// A meeting is under one UID in the user's calendar and in each colleague's shared calendar
-    /// that has it: the user's own copy is the one meant. The first one found was taken, a
-    /// colleague's copy as often as not — moved, or deleted, in a calendar the user may change.
-    /// When two of the user's accounts each have a copy, the one of `account` is the one meant
-    /// (upstream #429): `find_event_in`.
-    pub(super) fn find_event_index(&self, uid: &str) -> Option<(&str, usize)> {
-        self.find_event_index_in(self.event_account.as_deref(), uid)
-    }
-
-    /// As [`Session::find_event_index`], in `account`'s calendars alone when it names one of
-    /// the user's accounts, else the first account's that has it, in the accounts' order. The
-    /// account named without the copy (deleted already, a second click, a calendar not read
-    /// yet) finds nothing: another account's copy of the same meeting, the organizer's, was
-    /// deleted or changed in its place, its guests told.
-    pub(super) fn find_event_index_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, usize)> {
-        let own = |e: &StoredEvent| own_calendar(&e.calendar);
-        let exact = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id.is_none();
-        let pims: Vec<(&str, &quatrelle_model::pim::Pim)> = match account.filter(|a| self.account(a).is_some()) {
-            Some(a) => self.pim.get_key_value(a).map(|(a, p)| (a.as_str(), p)).into_iter().collect(),
-            None => self.pim_in_order(None),
-        };
-        for mine in [true, false] {
-            let hit = |e: &StoredEvent| exact(e) && own(e) == mine;
-            if let Some(found) = pims.iter().find_map(|(a, p)| p.events.iter().position(hit).map(|at| (*a, at))) {
-                return Some(found);
-            }
-        }
-        // Only a name carrying its start (`…#<start>`) stands for an appointment whose start
-        // may have changed: a series' own UID named every appointment read from it, and the
-        // lone occurrence of a series gone found (and deleted) a colleague's copy of one.
-        let (base, _) = uid.split_once('#')?;
-        for mine in [true, false] {
-            let mut found: Option<(&str, usize)> = None;
-            for &(account, p) in &pims {
-                for (at, e) in p.events.iter().enumerate() {
-                    if e.event.recurrence_id.is_some() || e.event.uid.split('#').next() != Some(base) || own(e) != mine {
-                        continue;
-                    }
-                    // Two of them: which one the dialog meant can't be told, so nothing is guessed.
-                    if found.is_some() {
-                        return None;
-                    }
-                    found = Some((account, at));
-                }
-            }
-            if found.is_some() {
-                return found;
-            }
-        }
-        None
-    }
-
     pub(super) fn new_uid(&mut self) -> String {
         let n = self.fresh_id();
         format!("{:016x}-{n}@quatrelle", self.seed)
@@ -685,15 +590,15 @@ impl Session {
             .and_then(|(a, at)| self.pim.get(a).and_then(|p| p.events.get(at)).map(|e| (a.to_string(), at, e.event.uid.clone())))
             .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
         let others = self.pim.get(&account).and_then(|p| p.events.get(at)).is_some_and(|s| self.organized_by_other(&s.event));
+        if let Some(refused) = self.pim.get(&account).and_then(|p| p.events.get(at)).and_then(|e| self.read_only_refusal(&account, &e.calendar)) {
+            return Err(refused);
+        }
         let mine = self.my_addresses();
         let p = self.pim_mut(&account);
         let Some(stored) = p.events.get_mut(at) else {
             return Err(CmdError::Params(format!("no event `{uid}`")));
         };
         let _ = &real;
-        if p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only) {
-            return Err(CmdError::Params("this calendar can't be changed".into()));
-        }
         let mut e = stored.event.clone();
         change(&mut e);
         check_event(&e)?;
