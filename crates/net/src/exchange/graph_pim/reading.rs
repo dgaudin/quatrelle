@@ -6,6 +6,7 @@
 //! answers waiting for a meeting not yet here, each series' lost and changed occurrences, the
 //! contacts.
 
+use super::contacts::CONTACT_FIELDS;
 use super::*;
 
 /// Read the calendars `calendars` (their events where `events_at` says) and the contacts into

@@ -256,9 +256,9 @@ mod meetings;
 mod opening;
 mod pgp;
 mod pool;
-pub use pool::credentials::{Credentials, MemoryCredentials};
 #[cfg(test)]
 pub(crate) use pool::count_journaled;
+pub use pool::credentials::{Credentials, MemoryCredentials};
 mod rest;
 mod scheduling;
 mod send;
