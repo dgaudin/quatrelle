@@ -57,6 +57,26 @@ pub(super) fn between_writes(account: &str) {
     then();
 }
 
+/// Tests: the next `n` changes to `account`, counted as each reaches the journal; with `hold`,
+/// the one of that number (from 1) kept that long before it goes on, as a loaded machine holds
+/// the edit writer back.
+#[cfg(test)]
+pub(crate) fn count_journaled(account: &str, n: usize, hold: Option<(usize, Duration)>) -> Arc<std::sync::atomic::AtomicUsize> {
+    let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut held = BETWEEN_WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    for i in 1..=n {
+        let (count, wait) = (count.clone(), hold.filter(|(at, _)| *at == i).map_or(Duration::ZERO, |(_, d)| d));
+        held.push((
+            account.to_string(),
+            Box::new(move || {
+                count.fetch_add(1, Ordering::SeqCst);
+                std::thread::sleep(wait);
+            }),
+        ));
+    }
+    count
+}
+
 /// The thread writing edits, in the order they were made, until the pool shuts down. It waits
 /// out a file another program holds for seconds ([`quatrelle_store::patient`]): an antivirus
 /// scanning a folder's list just written held it past a rename's short retries, and a mark

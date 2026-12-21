@@ -257,6 +257,8 @@ mod opening;
 mod pgp;
 mod pool;
 pub use pool::credentials::{Credentials, MemoryCredentials};
+#[cfg(test)]
+pub(crate) use pool::count_journaled;
 mod rest;
 mod scheduling;
 mod send;

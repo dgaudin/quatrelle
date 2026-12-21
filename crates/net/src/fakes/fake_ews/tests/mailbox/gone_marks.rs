@@ -9,6 +9,8 @@
 
 use quatrelle_model::job::FieldChange;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use super::*;
 
 /// A worker signed in to the fake holding `d`, its Inbox listed: (the server, the store, the
@@ -18,7 +20,7 @@ fn started(name: &str, d: Data) -> (super::super::super::server::Server, Store, 
     let store = crate::fake::tests_store(name);
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig {
-        id: "a1".into(),
+        id: name.into(),
         email: "riley@contoso.example".into(),
         username: format!("{DOMAIN}\\{USER}"),
         ews: Some(server.url.clone()),
@@ -26,32 +28,33 @@ fn started(name: &str, d: Data) -> (super::super::super::server::Server, Store, 
     };
     pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
-    eventually("listed", || store.load_folder("a1", "INBOX").is_ok_and(|st| !st.messages.is_empty()));
+    eventually("listed", || store.load_folder(name, "INBOX").is_ok_and(|st| !st.messages.is_empty()));
     (server, store, pool)
 }
 
-/// Every change made, sent: the worker's events until the queue is empty and the worker quiet.
-/// The change reaches the journal on the pool's edit writer, which a slow disk or a loaded
-/// machine can hold back: an empty queue counts only once the change was in it, or after 10 s
-/// (a change sent between two looks leaves nothing to see). An event heard meanwhile proves
-/// nothing: what is left of the first sync is still being told.
-fn sent(pool: &crate::worker::Pool, store: &Store) -> Vec<Event> {
+/// Every change made, sent: the worker's events until all `n` changes `journaled` counts were in
+/// the journal, the journal is empty again and the worker quiet. The changes reach the journal on
+/// the pool's edit writer, which a slow disk or a loaded machine can hold back: the journal empty
+/// before the last of them was in it proves nothing, nor does an event heard meanwhile (what is
+/// left of the first sync is still being told). Not all there within 30 s, the test fails.
+fn sent(pool: &crate::worker::Pool, store: &Store, id: &str, journaled: &AtomicUsize, n: usize) -> Vec<Event> {
     let mut seen = Vec::new();
-    let queued = Instant::now() + Duration::from_secs(10);
-    while Instant::now() < queued && store.first_op("a1").is_ok_and(|o| o.is_none()) {
-        if let Some(e) = pool.wait(Duration::from_millis(20)) {
-            seen.push(e);
-        }
-    }
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + Duration::from_secs(30);
     while Instant::now() < end {
         match pool.wait(Duration::from_millis(300)) {
             Some(e) => seen.push(e),
-            None if store.first_op("a1").is_ok_and(|o| o.is_none()) => return seen,
+            None if journaled.load(Ordering::SeqCst) >= n && store.first_op(id).is_ok_and(|o| o.is_none()) => return seen,
             None => {}
         }
     }
-    panic!("the changes weren't all sent; saw {seen:?}");
+    panic!("the changes weren't all sent ({} of {n} in the journal); saw {seen:?}", journaled.load(Ordering::SeqCst));
+}
+
+/// The next `n` changes to `id`, counted as each reaches the journal; the second held a second
+/// before it goes on, as a loaded machine holds the edit writer back (longer than the quiet
+/// [`sent`] waits for).
+fn counted(id: &str, n: usize) -> Arc<AtomicUsize> {
+    crate::worker::count_journaled(id, n, Some((2, Duration::from_secs(1))))
 }
 
 /// What the window would say: a change failed.
@@ -68,8 +71,9 @@ fn a_mark_on_a_message_gone_from_the_server_counts_as_done() {
         let mut d = Data { grommunio, ..Default::default() };
         let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
         d.deliver(&inbox, &super::mail("Storyboard", "m1"), false, "2026-12-14T09:00:00Z");
-        let (server, store, mut pool) = started("ews-gone-marks", d);
-        let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
+        let id = "ews-gone-marks";
+        let (server, store, mut pool) = started(id, d);
+        let key = store.load_folder(id, "INBOX").unwrap().messages[0].key.clone();
         server.data.lock().unwrap().items.clear();
         let keys = vec![key.clone()];
         let marks = [
@@ -87,14 +91,17 @@ fn a_mark_on_a_message_gone_from_the_server_counts_as_done() {
             Op::SetFlag { keys: keys.clone(), flag: Flag::Answered, on: true, all: true },
             Op::SetFlag { keys: keys.clone(), flag: Flag::Flagged, on: false, all: false },
         ];
+        let n = marks.len();
+        let journaled = counted(id, n);
         for op in marks {
-            pool.submit(Job::Apply { account: "a1".into(), op });
+            pool.submit(Job::Apply { account: id.into(), op });
         }
-        let events = sent(&pool, &store);
+        let events = sent(&pool, &store, id, &journaled, n);
+        assert_eq!(journaled.load(Ordering::SeqCst), n, "every change was in the journal before they were taken as sent");
         assert!(failed(&events).is_empty(), "{dialect}: a mark on a message gone isn't a failure: {:?}", failed(&events));
         // The server wins: its next sync takes the message off the list.
-        pool.submit(Job::SyncFolder { account: "a1".into(), folder: "INBOX".into() });
-        eventually("gone from the list", || store.load_folder("a1", "INBOX").is_ok_and(|st| st.find(key.uid).is_none()));
+        pool.submit(Job::SyncFolder { account: id.into(), folder: "INBOX".into() });
+        eventually("gone from the list", || store.load_folder(id, "INBOX").is_ok_and(|st| st.find(key.uid).is_none()));
         drop(pool);
         let _ = std::fs::remove_dir_all(store.root());
     }
@@ -109,16 +116,18 @@ fn in_a_batch_the_messages_still_there_keep_their_mark() {
         let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
         let kept = d.deliver(&inbox, &super::mail("Storyboard", "m1"), false, "2026-12-14T09:00:00Z");
         let gone = d.deliver(&inbox, &super::mail("Sound mix", "m2"), false, "2026-12-14T10:00:00Z");
-        let (server, store, mut pool) = started("ews-gone-marks-batch", d);
-        eventually("both listed", || store.load_folder("a1", "INBOX").is_ok_and(|st| st.messages.len() == 2));
-        let keys: Vec<_> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+        let id = "ews-gone-marks-batch";
+        let (server, store, mut pool) = started(id, d);
+        eventually("both listed", || store.load_folder(id, "INBOX").is_ok_and(|st| st.messages.len() == 2));
+        let keys: Vec<_> = store.load_folder(id, "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
         let data = server.data.clone();
         data.lock().unwrap().items.retain(|i| i.id != gone);
-        pool.submit(Job::Apply { account: "a1".into(), op: Op::SetFlag { keys, flag: Flag::Seen, on: true, all: false } });
-        let events = sent(&pool, &store);
+        let (n, journaled) = (1, counted(id, 1));
+        pool.submit(Job::Apply { account: id.into(), op: Op::SetFlag { keys, flag: Flag::Seen, on: true, all: false } });
+        let events = sent(&pool, &store, id, &journaled, n);
         assert!(failed(&events).is_empty(), "{dialect}: the batch doesn't fail: {:?}", failed(&events));
         assert!(data.lock().unwrap().items.iter().any(|i| i.id == kept && i.read), "{dialect}: read on the server");
-        let here = store.load_folder("a1", "INBOX").unwrap();
+        let here = store.load_folder(id, "INBOX").unwrap();
         let storyboard = here.messages.iter().find(|m| m.subject == "Storyboard").map(|m| m.flags.seen);
         assert_eq!(storyboard, Some(true), "{dialect}: read here");
         drop(pool);
@@ -135,16 +144,18 @@ fn a_delete_for_good_of_a_message_gone_counts_as_done_and_the_rest_goes() {
         let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
         let kept = d.deliver(&inbox, &super::mail("Storyboard", "m1"), false, "2026-12-14T09:00:00Z");
         let gone = d.deliver(&inbox, &super::mail("Sound mix", "m2"), false, "2026-12-14T10:00:00Z");
-        let (server, store, mut pool) = started("ews-gone-expunge", d);
-        eventually("both listed", || store.load_folder("a1", "INBOX").is_ok_and(|st| st.messages.len() == 2));
-        let keys: Vec<_> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+        let id = "ews-gone-expunge";
+        let (server, store, mut pool) = started(id, d);
+        eventually("both listed", || store.load_folder(id, "INBOX").is_ok_and(|st| st.messages.len() == 2));
+        let keys: Vec<_> = store.load_folder(id, "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
         let data = server.data.clone();
         data.lock().unwrap().items.retain(|i| i.id != gone);
-        pool.submit(Job::Apply { account: "a1".into(), op: Op::Expunge { keys, tidy: false } });
-        let events = sent(&pool, &store);
+        let (n, journaled) = (1, counted(id, 1));
+        pool.submit(Job::Apply { account: id.into(), op: Op::Expunge { keys, tidy: false } });
+        let events = sent(&pool, &store, id, &journaled, n);
         assert!(failed(&events).is_empty(), "{dialect}: the delete doesn't fail: {:?}", failed(&events));
         assert!(!data.lock().unwrap().items.iter().any(|i| i.id == kept), "{dialect}: the other one deleted on the server");
-        assert!(store.load_folder("a1", "INBOX").unwrap().messages.is_empty(), "{dialect}: neither listed here");
+        assert!(store.load_folder(id, "INBOX").unwrap().messages.is_empty(), "{dialect}: neither listed here");
         drop(pool);
         let _ = std::fs::remove_dir_all(store.root());
     }
@@ -158,11 +169,12 @@ fn a_subject_change_on_a_message_gone_is_still_said() {
         let mut d = Data { grommunio, ..Default::default() };
         let inbox = d.folder("Inbox", None, Some("inbox"), "IPF.Note");
         d.deliver(&inbox, &super::mail("Storyboard", "m1"), false, "2026-12-14T09:00:00Z");
-        let (server, store, mut pool) = started("ews-gone-subject", d);
-        let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();
+        let id = "ews-gone-subject";
+        let (server, store, mut pool) = started(id, d);
+        let key = store.load_folder(id, "INBOX").unwrap().messages[0].key.clone();
         server.data.lock().unwrap().items.clear();
         let op = Op::SetSubject { key, subject: "Storyboard v2".into(), was: "Storyboard".into() };
-        pool.submit(Job::Apply { account: "a1".into(), op });
+        pool.submit(Job::Apply { account: id.into(), op });
         until(&pool, &format!("{dialect}: the change said"), |e| matches!(e, Event::OpFailed { op: Op::SetSubject { .. }, .. }));
         drop(pool);
         let _ = std::fs::remove_dir_all(store.root());
