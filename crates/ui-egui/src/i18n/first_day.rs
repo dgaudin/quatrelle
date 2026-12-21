@@ -6,11 +6,11 @@ use super::*;
 
 impl Lang {
     /// The weekday the language's calendar weeks start on (0 Monday … 6 Sunday): Sunday for English,
-    /// Japanese, Korean, Chinese, Hebrew and Brazilian Portuguese, Saturday for Arabic, Monday for
-    /// the others.
+    /// Japanese, Korean, traditional Chinese (Taiwan's), Hebrew and Brazilian Portuguese, Saturday
+    /// for Arabic, Monday for the others, simplified Chinese (mainland China's) among them.
     pub fn first_day(self) -> u8 {
         match self.0.code {
-            "en" | "ja" | "ko" | "zh-hans" | "zh-hant" | "he" | "pt-br" => 6,
+            "en" | "ja" | "ko" | "zh-hant" | "he" | "pt-br" => 6,
             "ar" => 5,
             _ => 0,
         }
@@ -26,9 +26,10 @@ mod tests {
         assert_eq!(LANGUAGES.len(), 14);
         for info in &LANGUAGES {
             let expected = match info.code {
-                "en" | "ja" | "ko" | "zh-hans" | "zh-hant" | "he" | "pt-br" => 6,
+                "en" | "ja" | "ko" | "zh-hant" | "he" | "pt-br" => 6,
                 "ar" => 5,
-                "de" | "es" | "fr" | "it" | "nl" | "ru" => 0,
+                // Mainland China's weeks start on Monday (Taiwan's on Sunday).
+                "de" | "es" | "fr" | "it" | "nl" | "ru" | "zh-hans" => 0,
                 other => panic!("a language without a first day: {other}"),
             };
             assert_eq!(Lang(info).first_day(), expected, "{}", info.code);
