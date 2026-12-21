@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! An in-memory OpenID Connect issuer on localhost, for tests: discovery, the authorization
-//! page (answered with a redirect carrying a code), and the token endpoint with PKCE S256 and
-//! refresh tokens.
+//! page (answered with a redirect carrying a code), the token endpoint with PKCE S256 and
+//! refresh tokens, and a revocation endpoint (RFC 7009) when asked for.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -49,6 +49,14 @@ pub(crate) struct Knobs {
     /// No grant answers with a refresh token (a provider that gives none without
     /// `offline_access`, refused with `refuse_offline`).
     pub no_refresh: bool,
+    /// The discovery document publishes a revocation endpoint on this server.
+    pub revocation: bool,
+    /// The host of the revocation endpoint published, when it isn't this server's (an `https`
+    /// host): published whatever `revocation` says.
+    pub revocation_host: Option<String>,
+    /// What the revocation endpoint answers (0: 200, empty). Any other status comes with a body
+    /// that says the token back, as a careless server might.
+    pub revoke_status: u16,
 }
 
 impl Default for Knobs {
@@ -67,6 +75,9 @@ impl Default for Knobs {
             refuse_offline: None,
             refresh_refused: false,
             no_refresh: false,
+            revocation: false,
+            revocation_host: None,
+            revoke_status: 0,
         }
     }
 }
@@ -89,6 +100,8 @@ struct State {
     verifier: String,
     id_token_issued: String,
     count: usize,
+    /// The forms the revocation endpoint received, whole (test memory only).
+    revoked: Vec<String>,
 }
 
 impl State {
@@ -156,6 +169,11 @@ impl State {
                 if !self.knobs.no_s256 {
                     doc["code_challenge_methods_supported"] = json!([if self.knobs.plain_only { "plain" } else { "S256" }]);
                 }
+                match &self.knobs.revocation_host {
+                    Some(h) => doc["revocation_endpoint"] = json!(format!("https://{h}/realms/demo/revoke")),
+                    None if self.knobs.revocation => doc["revocation_endpoint"] = json!(format!("{base}/realms/demo/revoke")),
+                    None => {}
+                }
                 (200, doc, None)
             }
             ("GET", "/realms/demo/auth") => {
@@ -215,6 +233,15 @@ impl State {
                     _ => (400, json!({"error": "unsupported_grant_type"}), None),
                 }
             }
+            ("POST", "/realms/demo/revoke") => {
+                let text = String::from_utf8_lossy(body).to_string();
+                let token = field(&text, "token").unwrap_or_default();
+                self.revoked.push(text);
+                match self.knobs.revoke_status {
+                    0 | 200 => (200, Value::Null, None),
+                    status => (status, json!({"error": "server_error", "token": token}), None),
+                }
+            }
             _ => (404, json!({"error": "not_found"}), None),
         }
     }
@@ -270,6 +297,15 @@ impl FakeOidc {
     pub(crate) fn seen(&self) -> Vec<String> {
         self.state.lock().unwrap().seen.clone()
     }
+
+    /// The forms the revocation endpoint received, each decoded into its fields.
+    pub(crate) fn revoked(&self) -> Vec<Vec<(String, String)>> {
+        let forms = self.state.lock().unwrap().revoked.clone();
+        forms
+            .iter()
+            .map(|f| f.split('&').filter_map(|kv| kv.split_once('=')).map(|(k, v)| (unpct(k), unpct(&v.replace('+', " ")))).collect())
+            .collect()
+    }
 }
 
 /// Start the issuer; it runs until the test process ends. It serves plain HTTP on 127.0.0.1:
@@ -287,6 +323,7 @@ pub(crate) fn start(knobs: Knobs) -> FakeOidc {
         verifier: String::new(),
         id_token_issued: String::new(),
         count: 0,
+        revoked: Vec::new(),
     }));
     let shared = state.clone();
     let base2 = base.clone();

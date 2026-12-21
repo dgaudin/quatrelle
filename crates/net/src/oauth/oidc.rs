@@ -3,6 +3,8 @@
 //! OpenID Connect: an organisation's sign-in page found by its discovery document, and held to
 //! what it publishes (its issuer, https endpoints on its own host, PKCE S256).
 
+pub mod revoke;
+
 use std::time::Duration;
 
 use serde_json::Value;
@@ -24,6 +26,9 @@ pub struct Discovery {
     pub issuer: String,
     pub authorization_endpoint: String,
     pub token_endpoint: String,
+    /// Where a removed account's token is given back (RFC 7009): only one the issuer publishes
+    /// over https on its own host, as the token endpoint; none otherwise.
+    pub revocation_endpoint: Option<String>,
 }
 
 /// Whether a URL is one this code may talk to: `https` — except in tests, where the fakes on
@@ -86,6 +91,14 @@ pub(crate) fn checked(doc: &Value, issuer: &str) -> Result<Discovery> {
             "the discovery document's token endpoint is on another host ({token_host}) than the issuer ({issuer_host}): tokens would be sent elsewhere"
         )));
     }
+    // The revocation endpoint, kept only where a token may go: https, on the issuer's own host.
+    // Elsewhere (Google's is on another host) or absent, there's none, and a removed account's
+    // token is sent nowhere; never a refusal, the sign-in doesn't need it.
+    let revocation_endpoint = doc
+        .get("revocation_endpoint")
+        .and_then(Value::as_str)
+        .filter(|v| scheme_allowed(v) && !issuer_host.is_empty() && Url::parse(v).is_ok_and(|u| u.host.eq_ignore_ascii_case(&issuer_host)))
+        .map(str::to_string);
     // The document must declare S256; a provider that says nothing about its challenge methods
     // could hand the code out with `plain`, and a stolen code would then be enough.
     let has_s256 =
@@ -95,7 +108,12 @@ pub(crate) fn checked(doc: &Value, issuer: &str) -> Result<Discovery> {
             "the discovery document doesn't declare PKCE S256 (code_challenge_method=S256), so the sign-in code could be stolen".into(),
         ));
     }
-    Ok(Discovery { issuer: issuer.to_string(), authorization_endpoint: endpoints[0].clone(), token_endpoint: endpoints[1].clone() })
+    Ok(Discovery {
+        issuer: issuer.to_string(),
+        authorization_endpoint: endpoints[0].clone(),
+        token_endpoint: endpoints[1].clone(),
+        revocation_endpoint,
+    })
 }
 
 /// The provider for the browser sign-in: a public client (no secret), identified by the issuer,
@@ -280,6 +298,41 @@ mod tests {
         });
         let e = discover(&format!("http://127.0.0.1:{port}/realms/demo")).unwrap_err();
         assert!(format!("{e}").contains("larger than"), "{e}");
+    }
+
+    /// The revocation endpoint is kept on the issuer's own host only: another host (as Google's)
+    /// or none (as Microsoft's) leaves none, and discovery itself still succeeds.
+    #[test]
+    fn the_revocation_endpoint_stays_on_the_issuers_host() {
+        let f = start(Knobs { revocation: true, ..Default::default() });
+        assert_eq!(discover(&issuer(&f)).unwrap().revocation_endpoint, Some(format!("{}/realms/demo/revoke", f.base)));
+        let f = start(Knobs { revocation_host: Some("revoke.example.com".into()), ..Default::default() });
+        assert_eq!(discover(&issuer(&f)).unwrap().revocation_endpoint, None, "another host: none");
+        let f = start(Knobs::default());
+        assert_eq!(discover(&issuer(&f)).unwrap().revocation_endpoint, None, "none published");
+        // Over plain http (outside the tests' loopback), or on another host by a trick of case
+        // or port, as the document might say it.
+        let doc = |r: &str| {
+            serde_json::json!({
+                "issuer": "https://auth.example.org/realms/demo",
+                "authorization_endpoint": "https://auth.example.org/realms/demo/auth",
+                "token_endpoint": "https://auth.example.org/realms/demo/token",
+                "code_challenge_methods_supported": ["S256"],
+                "revocation_endpoint": r,
+            })
+        };
+        let kept = |r: &str| checked(&doc(r), "https://auth.example.org/realms/demo").unwrap().revocation_endpoint;
+        assert_eq!(kept("https://AUTH.example.org:8443/realms/demo/revoke").as_deref(), Some("https://AUTH.example.org:8443/realms/demo/revoke"));
+        for elsewhere in [
+            "http://auth.example.org/realms/demo/revoke",
+            "https://auth.example.org.example.com/revoke",
+            "https://example.org/revoke",
+            "https://auth.example.org@revoke.example.com/revoke",
+            "https:///revoke",
+            "not an address",
+        ] {
+            assert_eq!(kept(elsewhere), None, "{elsewhere}");
+        }
     }
 
     #[test]

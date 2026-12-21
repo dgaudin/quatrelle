@@ -78,6 +78,7 @@ fn moving_to_graph_takes_the_outbox_and_the_mail_being_written_along() {
     let signing = at(&|j| matches!(j, Job::SignIn { account } if account.id == new));
     assert!(handed.is_some() && handed < signing, "{jobs:?}");
     assert!(!jobs.iter().any(|j| matches!(j, Job::Remove { .. })), "{jobs:?}");
+    assert!(!jobs.iter().any(|j| matches!(j, Job::RevokeSignIn { .. })), "the sign-in goes on with the account it became: {jobs:?}");
     assert_eq!(store.outbox(&zoe).len(), 1, "the old Outbox went before it was handed over");
     assert_eq!(s.compose.as_ref().map(|c| (c.id, c.account.clone())), writing.map(|(id, _)| (id, new.clone())), "the message being written");
     // An account added meanwhile takes neither id.

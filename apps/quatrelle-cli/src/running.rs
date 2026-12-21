@@ -258,9 +258,15 @@ fn work_of(j: &Job) -> Work {
         | Job::SealDraft { .. }
         | Job::Pgp { .. } => App("keys and certificates"),
         Job::Apply { .. } | Job::FetchCalendar { .. } => Nothing,
-        Job::Remove { .. } | Job::HandOverOutbox { .. } | Job::WorkOffline { .. } | Job::SetSync { .. } | Job::StopSearch | Job::FindKdcs { .. } => {
-            Nothing
-        }
+        // The CLI's keychain is in memory and its sign-ins are left to the app: no token of an
+        // OpenID Connect issuer to give back.
+        Job::Remove { .. }
+        | Job::RevokeSignIn { .. }
+        | Job::HandOverOutbox { .. }
+        | Job::WorkOffline { .. }
+        | Job::SetSync { .. }
+        | Job::StopSearch
+        | Job::FindKdcs { .. } => Nothing,
     }
 }
 

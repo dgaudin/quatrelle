@@ -210,3 +210,45 @@ fn nulls_only_clear_an_oidc_mode_not_any_other_provider() {
     }
     done(s);
 }
+
+/// Removing an account with a sign-in (OpenID Connect, or Google's or Microsoft's) hands its
+/// sign-in to the network side to give back before the account's own removal, which wipes the
+/// token from the keychain; the account is gone from here at once, never waiting for the issuer.
+/// An account with a password has nothing to give back.
+#[test]
+fn removing_an_account_gives_its_sign_in_back_first() {
+    let mut s = session("oidc-remove-revokes");
+    s.oauth_available = vec!["microsoft".into()];
+    let id = s.run("account.add", &oidc_params("ana@example.org")).unwrap()["account"].as_str().unwrap().to_string();
+    let ms = s
+        .run(
+            "account.add",
+            &json!({"email": "zoe@example.com", "oauth": "microsoft", "imapHost": "imap.example.com", "smtpHost": "smtp.example.com"}),
+        )
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let pw = s
+        .run("account.add", &json!({"email": "max@example.net", "imapHost": "imap.example.net", "smtpHost": "smtp.example.net", "password": "pw"}))
+        .unwrap()["account"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    s.take_jobs();
+    for signed in [&id, &ms] {
+        s.run("account.remove", &json!({"account": signed})).unwrap();
+        assert!(s.account(signed).is_none(), "gone at once");
+        let jobs = s.take_jobs();
+        let at = |f: &dyn Fn(&Job) -> bool| jobs.iter().position(f);
+        let revoke = at(&|j| matches!(j, Job::RevokeSignIn { account } if account.id == *signed && account.oauth.is_some()));
+        let remove = at(&|j| matches!(j, Job::Remove { account } if account == signed));
+        assert!(revoke.is_some() && remove.is_some() && revoke < remove, "given back, then removed: {jobs:?}");
+        assert_eq!(jobs.iter().filter(|j| matches!(j, Job::RevokeSignIn { .. })).count(), 1, "{jobs:?}");
+    }
+    s.run("account.remove", &json!({"account": pw})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::Remove { account } if *account == pw)), "{jobs:?}");
+    assert!(!jobs.iter().any(|j| matches!(j, Job::RevokeSignIn { .. })), "a password has no sign-in to give back: {jobs:?}");
+    done(s);
+}

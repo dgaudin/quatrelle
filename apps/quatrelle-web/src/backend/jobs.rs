@@ -260,6 +260,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::CheckAccount { .. }
         | Job::SignIn { .. }
         | Job::ForgetSignIn { .. }
+        | Job::RevokeSignIn { .. }
         | Job::ImportPst { .. }
         | Job::StopImport { .. }
         | Job::ResumeImport { .. }

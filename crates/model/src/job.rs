@@ -251,6 +251,11 @@ pub enum Job {
     /// stopping it: the account's organisation sign-in page or client id changed, and the one
     /// kept for the old one is no good for the new one.
     ForgetSignIn { account: AccountConfig },
+    /// Give an account's sign-in back to its OpenID Connect issuer (RFC 7009) as the account is
+    /// removed: queued before [`Job::Remove`], which wipes the token from the keychain, so it's
+    /// read first; sent only to a revocation endpoint the issuer publishes on its own host over
+    /// https, on a thread of its own, the removal never waiting for it.
+    RevokeSignIn { account: AccountConfig },
     /// Work offline (every account's connection closed, changes and mail kept to send later), or
     /// connect again.
     WorkOffline { on: bool },
@@ -684,6 +689,7 @@ impl Job {
             | Job::Cloud { .. } => "",
             Job::SignIn { account }
             | Job::ForgetSignIn { account }
+            | Job::RevokeSignIn { account }
             | Job::ImportIdentity { account, .. }
             | Job::ForgetIdentity { account }
             | Job::ForgetOlderIdentity { account, .. }

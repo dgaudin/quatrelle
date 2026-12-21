@@ -399,6 +399,7 @@ impl Worker {
             | Job::CheckAccount { .. }
             | Job::SignIn { .. }
             | Job::ForgetSignIn { .. }
+            | Job::RevokeSignIn { .. }
             | Job::ImportPst { .. }
             | Job::StopImport { .. }
             | Job::ResumeImport { .. }

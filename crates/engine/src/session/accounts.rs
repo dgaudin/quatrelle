@@ -315,8 +315,9 @@ impl Session {
         // Its OpenPGP keys' secret parts go from the keychain, asked while its settings are here.
         self.forget_pgp_account(id);
         // So does its Nextcloud app password, revoked on its server first.
-        if let Some(config) = self.account(id).map(|a| a.config.clone()) {
-            self.nextcloud_leave(&config);
+        let config = self.account(id).map(|a| a.config.clone());
+        if let Some(config) = &config {
+            self.nextcloud_leave(config);
         }
         self.nextcloud.accounts.remove(id);
         self.accounts.retain(|a| a.config.id != id);
@@ -350,8 +351,13 @@ impl Session {
             self.notice_with("{email} removed. Its data file stays at {path}", &[("email", &email), ("path", &f.display().to_string())], false);
         }
         self.save_accounts()?;
-        // Handing its Outbox over stops it too (`Job::HandOverOutbox`, the caller's).
+        // Handing its Outbox over stops it too (`Job::HandOverOutbox`, the caller's), and the
+        // account it becomes keeps its sign-in. Otherwise its sign-in is given back to its
+        // issuer, read before `Remove` wipes it from the keychain; never waited for.
         if leaves != Leaves::Outbox {
+            if let Some(config) = config.filter(|c| c.oauth.is_some()) {
+                self.jobs.push(Job::RevokeSignIn { account: config });
+            }
             self.jobs.push(Job::Remove { account: id.to_string() });
         }
         if self.compose.as_ref().is_some_and(|c| c.account == id) {

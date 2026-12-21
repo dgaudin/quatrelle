@@ -14,6 +14,7 @@ mod importing;
 pub(super) use importing::{kept, said_copied};
 mod llm;
 mod signing_in;
+mod signing_out;
 pub(super) mod talk;
 pub(super) mod teams;
 
@@ -288,6 +289,7 @@ impl Pool {
             Job::ForgetSignIn { account } => {
                 self.creds.delete(&account);
             }
+            Job::RevokeSignIn { account } => self.revoke_sign_in(account),
             Job::Discover { email } => {
                 let sink = self.sink.clone();
                 let spawned = std::thread::Builder::new().name("mail-discover".into()).spawn(move || {
