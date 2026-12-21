@@ -279,6 +279,7 @@ impl MailApp {
                 compose_shown: Default::default(),
                 editors: HashMap::new(),
                 dialog_for: None,
+                pane_sizes: Default::default(),
                 window_dialog: None,
                 held_in_window: None,
                 files: Default::default(),

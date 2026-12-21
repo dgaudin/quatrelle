@@ -10,11 +10,13 @@ use super::chrome::caption::{self, TOP_BAR_H, TOP_BAR_MARGIN};
 
 mod closing;
 mod guard;
+mod pane_room;
 pub(crate) use guard::FrameGuard;
 pub use guard::FramePart;
 pub(crate) use guard::{Caught, guarded_window};
 #[cfg(test)]
 pub(crate) use guard::{PanicAt, panic_if};
+pub(crate) use pane_room::PaneSizes;
 
 /// How far one notch of a mouse wheel scrolls, in points: three rows of a pane (the message
 /// list's 26-point row, so 78), as the desktop's lists scroll three lines a notch (#392). egui's
@@ -478,9 +480,11 @@ impl MailApp {
             let mut expanded = !self.session.prefs.folder_pane_minimized;
             let strip =
                 start("nav-min").resizable(false).exact_size(32.0).frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(4, 8)));
+            let nav_at_first = if module == Module::Mail { 230.0 } else { 260.0 };
+            let nav_pane = self.ui.pane_sizes.give(ui, "nav", 0, nav_at_first, 170.0..=380.0);
             let full = start("nav")
                 .resizable(true)
-                .default_size(if module == Module::Mail { 230.0 } else { 260.0 })
+                .default_size(nav_at_first)
                 .size_range(170.0..=380.0)
                 .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(6, 8)));
             egui::Panel::show_switched(ui, &mut expanded, strip, full, |ui, wide| {
@@ -512,6 +516,7 @@ impl MailApp {
                     Module::Talk => crate::panes::talk::list(&self.session, &mut self.ui, ui, &mut acts),
                 }
             });
+            self.ui.pane_sizes.drawn(ui, nav_pane);
             // Dragged narrower than it goes: minimized, as the button does.
             if expanded == self.session.prefs.folder_pane_minimized {
                 acts.push(Action::Run("view.folderPane", json!({"minimized": !expanded})));
@@ -522,12 +527,14 @@ impl MailApp {
             // the far side, where the window has room for it.
             let room = if pane == ReadingPane::Right { 1100.0 } else { 800.0 };
             if module == Module::Mail && self.session.prefs.todo_bar().any() && ui.available_width() > room {
+                let bar = self.ui.pane_sizes.give(ui, "todo", 0, 230.0, 190.0..=320.0);
                 let end = if rtl { egui::Panel::left("todo") } else { egui::Panel::right("todo") };
                 end.resizable(true)
                     .default_size(230.0)
                     .size_range(190.0..=320.0)
                     .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(10, 8)))
                     .show(ui, |ui| calendar::todo_bar(&self.session, &mut self.ui, ui, &mut acts));
+                self.ui.pane_sizes.drawn(ui, bar);
             }
             match (module, pane) {
                 (Module::Calendar, _) => {
@@ -562,9 +569,11 @@ impl MailApp {
                 }
                 (Module::Mail, pane) => match pane {
                     ReadingPane::Right => {
+                        let beside = self.ui.pane_sizes.give(ui, "list", 0, 390.0, 280.0..=720.0);
                         start("list").resizable(true).default_size(390.0).size_range(280.0..=720.0).frame(list_frame).show(ui, |ui| {
                             list::show(&self.session, &mut self.ui, ui, &mut acts);
                         });
+                        self.ui.pane_sizes.drawn(ui, beside);
                         egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
                             reading::show(&mut self.session, &mut self.ui, ui, &mut acts);
                         });
@@ -574,12 +583,14 @@ impl MailApp {
                         // pane had saved, the whole height, and the pane had no room (issue #17).
                         // The pane always keeps some.
                         let most = (ui.available_height() - 160.0).max(140.0);
+                        let above = self.ui.pane_sizes.give(ui, "list-above", 1, 300.0, 140.0..=most);
                         egui::Panel::top("list-above").resizable(true).default_size(300.0).size_range(140.0..=most).frame(list_frame).show(
                             ui,
                             |ui| {
                                 list::show(&self.session, &mut self.ui, ui, &mut acts);
                             },
                         );
+                        self.ui.pane_sizes.drawn(ui, above);
                         egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
                             reading::show(&mut self.session, &mut self.ui, ui, &mut acts);
                         });

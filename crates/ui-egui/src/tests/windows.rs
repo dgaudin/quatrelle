@@ -12,6 +12,7 @@ mod greyed_reasons;
 mod guard;
 mod item_windows;
 mod mail_work;
+mod pane_sizes;
 mod reminder_buttons;
 mod ribbons;
 pub(super) use ribbons::main_ribbon;

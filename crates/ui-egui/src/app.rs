@@ -35,6 +35,7 @@ pub(crate) use file_dialogs::FileDialogs;
 pub use file_dialogs::PrintWhat;
 pub(crate) use frame::FrameGuard;
 pub use frame::FramePart;
+pub(crate) use frame::PaneSizes;
 #[cfg(test)]
 pub(crate) use frame::WHEEL_NOTCH;
 #[cfg(test)]
