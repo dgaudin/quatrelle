@@ -345,6 +345,11 @@ fn on_ews_it_goes_as_imip_through_the_server() {
     done(s);
 }
 
+/// The forwards asked of the server among `jobs`: a save or a sync asked meanwhile isn't one.
+fn forwards(jobs: Vec<Job>) -> Vec<Job> {
+    jobs.into_iter().filter(|j| matches!(j, Job::ForwardEvent { .. })).collect()
+}
+
 /// On Microsoft 365, as Outlook does there: the server forwards its copy (Graph's `forward`,
 /// which tells the organizer), the series' or a changed occurrence's own instance; nothing is
 /// mailed from here. An occurrence with no instance of its own kept here isn't forwarded as the
@@ -374,14 +379,14 @@ fn on_graph_it_goes_by_the_api() {
 
     // A changed occurrence: its own instance.
     forward(&mut s, json!({"uid": UID, "to": SAM, "occurrence": at(2)})).unwrap();
-    assert!(matches!(&s.take_jobs()[..], [Job::ForwardEvent { item, .. }] if item == "EV-occurrence-2"));
+    assert!(matches!(&forwards(s.take_jobs())[..], [Job::ForwardEvent { item, .. }] if item == "EV-occurrence-2"));
     // One with no instance kept here: refused, not the whole series.
     let r = forward(&mut s, json!({"uid": UID, "to": SAM, "occurrence": at(3)}));
     assert!(matches!(&r, Err(CmdError::Disabled(m)) if m.contains("whole series")), "{r:?}");
     assert!(nothing_went(&s.take_jobs()));
     // The server's answer settles it as a message sent does.
     forward(&mut s, json!({"uid": UID, "to": SAM})).unwrap();
-    let Some(Job::ForwardEvent { id, .. }) = s.take_jobs().pop() else { panic!("no forward") };
+    let Some(Job::ForwardEvent { id, .. }) = forwards(s.take_jobs()).pop() else { panic!("no forward") };
     s.apply(Event::Sent { account: "sample".into(), id });
     assert!(s.notices.last().is_some_and(|n| !n.error && n.text == "Message sent"), "{:?}", s.notices.last());
     done(s);
