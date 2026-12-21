@@ -154,7 +154,7 @@ fn a_meeting_is_forwarded_by_the_api() {
 }
 
 /// Through the pool, a forward is answered as a message sent is: [`Event::Sent`] for its id, or
-/// [`Event::SendFailed`] naming why.
+/// [`Event::SendFailed`] naming why; the account offline, at once (not lost behind a notice).
 #[test]
 fn a_forward_is_answered_through_the_pool() {
     use quatrelle_model::EmailAddress;
@@ -166,9 +166,10 @@ fn a_forward_is_answered_through_the_pool() {
     let store = crate::fake::tests_store("graph-forward");
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     let account = AccountConfig { id: "a1".into(), email: ME.into(), graph: Some(server.base.clone()), ..Default::default() };
-    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
-    until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let to = vec![EmailAddress::new("Sam Okafor", "sam@contoso.example")];
+    pool.submit(Job::ForwardEvent { account: "a1".into(), id: 4, item: "EV-1".into(), to: to.clone() });
+    until(&pool, "offline", |e| matches!(e, Event::SendFailed { id: 4, unconfirmed: false, .. }));
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     pool.submit(Job::ForwardEvent { account: "a1".into(), id: 5, item: "EV-1".into(), to: to.clone() });
     until(&pool, "forwarded", |e| matches!(e, Event::Sent { id: 5, .. }));
     pool.submit(Job::ForwardEvent { account: "a1".into(), id: 6, item: "EV-gone".into(), to });

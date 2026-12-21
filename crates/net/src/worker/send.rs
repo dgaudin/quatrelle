@@ -79,6 +79,7 @@ impl Worker {
                     | Job::SearchDirectory { .. }
                     | Job::ExpandList { .. }
                     | Job::WorkTime { .. }
+                    | Job::ForwardEvent { .. }
                     | Job::SyncCalendars { .. }) => self.handle(j),
                     // Anything else belongs to the main connection.
                     other => {

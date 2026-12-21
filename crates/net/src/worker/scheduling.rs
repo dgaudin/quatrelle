@@ -267,7 +267,8 @@ impl Worker {
 }
 
 /// Whether a job goes on the account's second connection: sending (not over JMAP, whose filing
-/// needs the main connection's mailbox ids), automatic replies, what a meeting being written
+/// needs the main connection's mailbox ids, and a meeting forwarded by Microsoft 365), automatic
+/// replies, what a meeting being written
 /// waits on (rooms, free/busy) and the work time, which must not sit behind a long sync; and a
 /// colleague's calendar just ticked (on-premises Exchange), which waited behind the sync of
 /// everything as the app started and the calendar's own read of every calendar (15 s, 29/10).
@@ -285,6 +286,8 @@ pub(super) fn quick_job(j: &Job, acc: &AccountConfig) -> bool {
         Job::FolderPermissions { folder, .. } => acc.ews.is_some() && !matches!(folder, quatrelle_model::job::PermissionFolder::Mail { .. }),
         Job::ServerFolderSizes { .. } | Job::FindCertificates { .. } | Job::SearchDirectory { .. } | Job::ExpandList { .. } => acc.ews.is_some(),
         Job::SyncCalendars { calendars, .. } => acc.ews.is_some() && !calendars.is_empty(),
+        // A meeting forwarded is sent as a message is, never behind a long sync.
+        Job::ForwardEvent { .. } => acc.graph.is_some(),
         _ => false,
     }
 }

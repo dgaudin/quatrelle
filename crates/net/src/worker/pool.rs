@@ -596,6 +596,16 @@ impl Pool {
                     write_edit(&self.store, &self.sink, account, op, worker, seen);
                 }
             }
+            // A meeting forwarded by Microsoft 365 is answered as a message sent is: one that
+            // can't go (the account offline, or not on Microsoft 365) is said not sent at once,
+            // rather than lost behind a notice, or waiting for the account's connection.
+            Job::ForwardEvent { account, id, .. }
+                if !self.workers.contains_key(&account) || self.configs.get(&account).is_none_or(|c| c.graph.is_none()) =>
+            {
+                let error =
+                    if self.workers.contains_key(&account) { "only Microsoft 365 forwards a meeting itself" } else { "the account is not connected" };
+                self.sink.emit(Event::SendFailed { account, id, error: error.into(), unconfirmed: false });
+            }
             other => {
                 let id = other.account().to_string();
                 let quick = self.configs.get(&id).is_some_and(|c| quick_job(&other, c));
