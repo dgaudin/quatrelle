@@ -3997,7 +3997,7 @@ tick	Read	Leído
 	The server of {account} keeps no work time we can read: the one set here stays	El servidor de {account} no guarda un horario laboral que podamos leer: se mantiene el configurado aquí
 	Time zone	Zona horaria
 	This computer's	La de este equipo
-	Your server's: the hours run past midnight in this computer's	La de tu servidor: en la de este equipo las horas pasan de la medianoche
+	Your server's: the hours run past midnight in this computer's	La de su servidor: en la de este equipo las horas pasan de la medianoche
 	Use this computer's time zone	Usar la zona horaria de este equipo
 	Forward meeting	Reenviar la reunión
 	Forward meeting…	Reenviar reunión…

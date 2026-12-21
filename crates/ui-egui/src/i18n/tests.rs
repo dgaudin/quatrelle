@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use super::*;
 mod imports;
 mod labels;
+mod register;
 
 /// The Rust files under `dir`, read from disk: tests and the catalogs' own code left out.
 fn rust_sources(dir: &std::path::Path) -> Vec<String> {

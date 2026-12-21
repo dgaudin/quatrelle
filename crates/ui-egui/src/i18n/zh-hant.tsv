@@ -1521,7 +1521,7 @@ month	May	5月
 	Move meeting invitations to Deleted Items once answered	回覆會議邀請後將其移到「刪除的郵件」
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	會議從行事曆移除後的取消通知，以及該會議先前的邀請，也一併移動。
 	Put invitations in the calendar and record answers as they arrive	邀請送達時放入行事曆並記錄回覆
-	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	新邀請會以未回覆狀態放入，在您回覆之前不會傳送任何內容。不適用於 Exchange、Microsoft 365 和 grommunio 帳戶：由其伺服器處理。
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	新邀請會以未回覆狀態放入，在你回覆之前不會傳送任何內容。不適用於 Exchange、Microsoft 365 和 grommunio 帳戶：由其伺服器處理。
 	Required ->	必要 ->
 	Optional ->	選用 ->
 	Resources ->	資源 ->
@@ -4000,11 +4000,11 @@ tick	Read	已讀
 	Everyone	所有人
 	Show week numbers	顯示週數
 	First day of week	每週的第一天
-	The calendar's weeks start on it	日曆中的每週從這一天開始
+	The calendar's weeks start on it	行事曆中的每週從這一天開始
 	As the interface language	跟隨介面語言
 	{day} (as the interface language)	{day}（跟隨介面語言）
-	Work time taken from your mailbox	已從您的信箱取得工作時間
-	Work time taken from your calendar server	已從您的行事曆伺服器取得工作時間
+	Work time taken from your mailbox	已從你的信箱取得工作時間
+	Work time taken from your calendar server	已從你的行事曆伺服器取得工作時間
 	The server of {account} keeps no work time we can read: the one set here stays	{account} 的伺服器沒有可讀取的工作時間：保留此處設定的工作時間
 	Time zone	時區
 	This computer's	這台電腦的時區
@@ -4026,7 +4026,7 @@ tick	Read	已讀
 	This occurrence of “{meeting}” moves to {when}.	「{meeting}」的這一次將改為 {when}。
 	Its guests are told of the change: {guests}	來賓會收到變更通知：{guests}
 	No information for {names}	沒有 {names} 的資訊
-	The meeting isn't in your calendar.	此會議不在您的行事曆中。
+	The meeting isn't in your calendar.	此會議不在你的行事曆中。
 	propose a time other than the meeting's	請建議一個與會議原定時間不同的時間
 	the new time ends before it starts	新時間的結束早於開始
 	the new time ends past what a calendar has	新時間的結束超出了行事曆能容納的範圍

@@ -4008,7 +4008,7 @@ tick	Read	읽음
 	Proposal accepted: the meeting is at {when} now.	제안을 수락했습니다: 이제 모임은 {when}입니다.
 	Propose new time…	새 시간 제안…
 	{name} proposes a new time: {when}	{name}님이 새 시간을 제안했습니다: {when}
-	The meeting is at that time already.	회의가 이미 그 시간입니다.
+	The meeting is at that time already.	모임은 이미 그 시간입니다.
 	The organizer didn't take the new time you proposed.	주최자가 제안하신 새 시간을 받아들이지 않았습니다.
 	“{meeting}” moves to {when}.	"{meeting}" 모임이 {when}(으)로 옮겨집니다.
 	This occurrence of “{meeting}” moves to {when}.	"{meeting}" 모임의 이번 회차가 {when}(으)로 옮겨집니다.

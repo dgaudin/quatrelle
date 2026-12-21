@@ -1519,7 +1519,7 @@ month	May	5月
 	Move meeting invitations to Deleted Items once answered	答复会议邀请后将其移到“已删除邮件”
 	Also a cancellation once its meeting is removed from the calendar, and the meeting's earlier invitations.	会议从日历中移除后的取消通知，以及该会议之前的邀请，也一并移动。
 	Put invitations in the calendar and record answers as they arrive	邀请到达时放入日历并记录答复
-	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	新邀请以未答复状态放入，在您答复之前不会发送任何内容。不适用于 Exchange、Microsoft 365 和 grommunio 帐户：由其服务器处理。
+	A new invitation goes in unanswered, and nothing is sent until you answer. Not for Exchange, Microsoft 365 and grommunio accounts: their server does it.	新邀请以未答复状态放入，在你答复之前不会发送任何内容。不适用于 Exchange、Microsoft 365 和 grommunio 帐户：由其服务器处理。
 	Required ->	必需 ->
 	Optional ->	可选 ->
 	Resources ->	资源 ->
@@ -4000,8 +4000,8 @@ tick	Read	已读
 	The calendar's weeks start on it	日历中的每周从这一天开始
 	As the interface language	跟随界面语言
 	{day} (as the interface language)	{day}（跟随界面语言）
-	Work time taken from your mailbox	已从您的邮箱获取工作时间
-	Work time taken from your calendar server	已从您的日历服务器获取工作时间
+	Work time taken from your mailbox	已从你的邮箱获取工作时间
+	Work time taken from your calendar server	已从你的日历服务器获取工作时间
 	The server of {account} keeps no work time we can read: the one set here stays	{account} 的服务器没有可读取的工作时间：保留此处设置的工作时间
 	Time zone	时区
 	This computer's	这台电脑的时区
@@ -4023,7 +4023,7 @@ tick	Read	已读
 	This occurrence of “{meeting}” moves to {when}.	“{meeting}”的这一次将改为 {when}。
 	Its guests are told of the change: {guests}	来宾会收到更改通知：{guests}
 	No information for {names}	没有 {names} 的信息
-	The meeting isn't in your calendar.	该会议不在您的日历中。
+	The meeting isn't in your calendar.	该会议不在你的日历中。
 	propose a time other than the meeting's	请建议一个与会议原定时间不同的时间
 	the new time ends before it starts	新时间的结束早于开始
 	the new time ends past what a calendar has	新时间的结束超出了日历能容纳的范围

@@ -4011,7 +4011,7 @@ tick	Read	Letto
 	The meeting is at that time already.	La riunione è già a quell’orario.
 	The organizer didn't take the new time you proposed.	L’organizzatore non ha accettato il nuovo orario che hai proposto.
 	“{meeting}” moves to {when}.	«{meeting}» si sposta al {when}.
-	This occurrence of “{meeting}” moves to {when}.	Questa ricorrenza di «{meeting}» si sposta al {when}.
+	This occurrence of “{meeting}” moves to {when}.	Questa ripetizione di «{meeting}» si sposta al {when}.
 	Its guests are told of the change: {guests}	I suoi invitati vengono avvisati della modifica: {guests}
 	No information for {names}	Nessuna informazione per {names}
 	The meeting isn't in your calendar.	La riunione non è nel calendario.
