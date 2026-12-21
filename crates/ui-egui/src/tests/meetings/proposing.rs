@@ -138,6 +138,28 @@ fn the_card_offers_propose_new_time() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A whole series' invitation offers no Propose new time on its card, as Outlook proposes a time
+/// for one meeting, never for every occurrence at once.
+#[test]
+fn a_series_card_offers_no_new_time() {
+    let (mut a, dir, ctx) = invitation("propose-series-card");
+    let weekly = CalEvent {
+        uid: "weekly@soundlab.example".into(),
+        summary: "Weekly mix".into(),
+        start: NOW + 86_400,
+        end: NOW + 90_000,
+        rrule: Some("FREQ=WEEKLY;COUNT=6".into()),
+        organizer: Some(person(ANA, "ACCEPTED")),
+        attendees: vec![person(RILEY, "NEEDS-ACTION")],
+        ..Default::default()
+    };
+    deliver(&mut a, ANA, "REQUEST", &weekly, 3);
+    let texts = drawn(&ctx, &mut a);
+    assert!(texts.iter().any(|t| t == "Weekly mix") && texts.iter().any(|t| t == "Accept"), "its card is there: {texts:?}");
+    assert!(!texts.iter().any(|t| t == "Propose new time"), "{texts:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The form sends `invite.propose` with the times typed and the answer: a refused time (an end
 /// before the start) is said in the form, which stays, and nothing goes; a good one goes to the
 /// organizer, and the form closes.

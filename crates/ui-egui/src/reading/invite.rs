@@ -91,8 +91,10 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                         let form = crate::pim_dialogs::ForwardForm::new(&e.uid, &key.account, &e.summary, None);
                         acts.push(Action::Dialog(crate::Dialog::ForwardMeeting(form)));
                     }
-                    // A new time proposed to the organizer, with a maybe or a decline (issue #238).
-                    if quatrelle_engine::proposals_allowed(e) {
+                    // A new time proposed to the organizer, with a maybe or a decline (issue #238),
+                    // for one meeting or one occurrence: never a whole series, as in Outlook.
+                    let series = quatrelle_engine::model::ical::is_series(e) && e.recurrence_id.is_none();
+                    if quatrelle_engine::proposals_allowed(e) && !series {
                         ui.menu_button((widgets::menu_icon(Some(Icon::Clock)), tl!("Propose new time")), |ui| {
                             for (label, answer) in [("Tentative", "tentative"), ("Decline", "declined")] {
                                 if ui.button(tl!(label)).clicked() {
