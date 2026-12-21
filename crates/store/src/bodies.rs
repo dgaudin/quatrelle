@@ -109,6 +109,16 @@ impl Store {
         }
     }
 
+    /// [`Store::write_bodies`] for mail that comes in: each noted as come, as
+    /// [`Store::write_body`] does.
+    pub fn keep_bodies(&self, bodies: &[(MessageKey, Vec<u8>)]) -> Result<()> {
+        self.write_bodies(bodies)?;
+        for (key, _) in bodies {
+            self.note_arrival(key);
+        }
+        Ok(())
+    }
+
     pub fn remove_body(&self, key: &MessageKey) {
         let _ = self.files.remove_file(&self.body_path(key));
     }

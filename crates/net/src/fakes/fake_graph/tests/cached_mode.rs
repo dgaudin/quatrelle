@@ -165,18 +165,22 @@ JVBERi0xLjQK\r\n--b--\r\n";
     ];
     d.unreadable.push(ids[4].clone());
     let server = serve(d);
-    let downloads = || -> Vec<String> {
+    // (Three at a time, they're asked for in no order of their own.)
+    let downloads = |since: usize| -> Vec<String> {
         let d = server.data.lock().unwrap();
-        d.calls.iter().filter_map(|c| c.strip_prefix("GET /me/messages/")?.strip_suffix("/$value").map(str::to_string)).collect()
+        let mut asked: Vec<String> =
+            d.calls.iter().filter_map(|c| c.strip_prefix("GET /me/messages/")?.strip_suffix("/$value").map(str::to_string)).skip(since).collect();
+        asked.sort();
+        asked
     };
     let (c, mut st, store) = connect(&server, "graph-whole");
     let full = SyncOptions { prefetch: 0, prefetch_max_bytes: 1000, full: true, ..Default::default() };
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &full).unwrap();
-    assert!(downloads().is_empty());
+    assert!(downloads(0).is_empty());
     assert_eq!(ahead(&c, &st, &store, &full, 2), 4);
-    assert_eq!(downloads(), ids[..2], "the newest first, attachments and all");
+    assert_eq!(downloads(0), ids[..2], "the newest first, attachments and all");
     assert_eq!(ahead(&c, &st, &store, &full, 2), 2);
-    assert_eq!(downloads()[2..], ids[2..4], "the large one too");
+    assert_eq!(downloads(2), ids[2..4], "the large one too");
     assert_eq!(ahead(&c, &st, &store, &full, 10), 1, "the one the server won't give is still to download");
     assert_eq!(ahead(&c, &st, &store, &full, 10), 1);
     assert_eq!(downloaded(&store), ["First", "Plans", "Long", "Fourth", "Sixth"]);
@@ -191,7 +195,7 @@ JVBERi0xLjQK\r\n--b--\r\n";
     server.data.lock().unwrap().calls.clear();
     assert_eq!(ahead(&c, &st, &some, &part, 10), 0);
     assert_eq!(
-        downloads(),
+        downloads(0),
         [ids[0].clone(), ids[2].clone(), ids[3].clone(), ids[4].clone(), ids[5].clone()],
         "no attachments; the large one asked for once"
     );
@@ -199,7 +203,7 @@ JVBERi0xLjQK\r\n--b--\r\n";
     let fs = some.load_folder("a1", "INBOX").unwrap();
     assert!(fs.messages.iter().any(|m| m.subject == "Long" && m.size > 1000), "its size kept");
     assert_eq!(ahead(&c, &st, &some, &part, 10), 0);
-    assert_eq!(downloads().len(), 5, "not asked for again");
+    assert_eq!(downloads(0).len(), 5, "not asked for again");
 
     // All of it: the newest come whole with the folder's list, whatever they hold.
     let with_list = crate::fake::tests_store("graph-whole-sync");

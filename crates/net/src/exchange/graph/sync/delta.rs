@@ -274,7 +274,7 @@ fn walk(c: &Client, url: String) -> Result<Walk> {
     let mut bytes = 0usize;
     for _ in 0..DELTA_PAGES {
         let r = c.authorized(Request::get(&url, MAX_JSON))?.header("Accept", "application/json").header("Prefer", DELTA_PREFER);
-        let resp = send_through_limits(&r)?;
+        let resp = c.send_through_limits(&r)?;
         // Past the bytes a round may bring in: given up as one past its count is.
         bytes = bytes.saturating_add(resp.body.len());
         if bytes > c.round_bytes {

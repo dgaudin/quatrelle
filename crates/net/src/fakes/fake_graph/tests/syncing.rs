@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Tests of a folder's sync itself: listed whole, or by what changed (delta queries).
 
+mod connections;
 mod delta;
 mod listing;
 mod todo;

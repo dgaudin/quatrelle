@@ -150,6 +150,8 @@ pub struct Client {
     plain_expand: Arc<AtomicBool>,
     /// Most bytes a delta round's pages, or a whole listing's, take in together ([`ROUND_BYTES`]).
     round_bytes: usize,
+    /// The connections kept open to the server, shared with its copies.
+    kept: Arc<conn::Kept>,
 }
 
 /// Most bytes the pages of one delta round, or of one listing taken whole, bring in together:
@@ -223,7 +225,7 @@ impl Client {
         if !url.https && !matches!(url.host.as_str(), "127.0.0.1" | "localhost") {
             return Err(NetError::Tls("the Graph address isn't https".into()));
         }
-        let c = Client { base, auth: bearer_of(token), plain_expand: Arc::default(), round_bytes: ROUND_BYTES };
+        let c = Client { base, auth: bearer_of(token), plain_expand: Arc::default(), round_bytes: ROUND_BYTES, kept: Arc::default() };
         c.get("/me/mailFolders/inbox?$select=id")?;
         Ok(c)
     }
@@ -245,7 +247,13 @@ impl Client {
     /// something on a thread of its own (a message's whole source, while the main session goes
     /// on). A token renewed here later isn't known to the copy.
     pub(crate) fn sibling(&self) -> Client {
-        Client { base: self.base.clone(), auth: self.auth.clone(), plain_expand: self.plain_expand.clone(), round_bytes: self.round_bytes }
+        Client {
+            base: self.base.clone(),
+            auth: self.auth.clone(),
+            plain_expand: self.plain_expand.clone(),
+            round_bytes: self.round_bytes,
+            kept: self.kept.clone(),
+        }
     }
 
     /// The mail folders, with roles for the well-known ones (the Outbox among them); Exchange's
@@ -417,7 +425,7 @@ impl Client {
     pub fn download(&self, id: &str, owner: Option<&str>) -> Result<Vec<u8>> {
         let r =
             Request::get(&format!("{}{}/messages/{}/$value", self.base, who(owner), seg(id)), MAX_MIME).header("Prefer", "IdType=\"ImmutableId\"");
-        let resp = send_through_limits(&self.authorized(r)?)?;
+        let resp = self.send_through_limits(&self.authorized(r)?)?;
         check(&resp)?;
         Ok(resp.body)
     }
@@ -483,7 +491,7 @@ impl Client {
         let r = Request::get(&format!("{}{path}", self.base), MAX_JSON)
             .header("Accept", "image/jpeg, image/png, image/gif")
             .header("Prefer", "IdType=\"ImmutableId\"");
-        let resp = http::send(&self.authorized(r)?)?;
+        let resp = self.sent(&self.authorized(r)?)?;
         if !resp.ok() {
             return Err(NetError::No("no picture for this person".into()));
         }
@@ -608,6 +616,7 @@ fn importance_header(m: &Value) -> String {
 }
 
 mod between;
+mod conn;
 mod delayed;
 mod filing;
 mod flags;
@@ -622,7 +631,7 @@ mod text_first;
 pub use super::missed::{Listed, Missed, PublicMissed};
 pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, send_at, time_kept};
 pub(crate) use requests::backoff_secs;
-use requests::{bearer_of, send_through_limits};
+use requests::bearer_of;
 pub use sync::{append, append_received, apply_remote, fetch_body, find_on_server, list_folders, send, sync_folder, vote};
 pub(crate) use sync::{download_ahead, shared_refusal_granted};
 pub use text_first::{fetch_text, text_first};

@@ -9,6 +9,7 @@ use quatrelle_model::job::SharedRefusal;
 
 use super::*;
 
+mod ahead;
 mod delta;
 
 /// Refresh the folder list (and the folder ids behind it), with the mailboxes of `shared` that
@@ -293,12 +294,8 @@ fn prefetch(c: &Client, st: &State, store: &Store, account: &str, folder: &str, 
     if wanted.is_empty() {
         return Ok(0);
     }
-    let filled = download_into(c, st, store, fs, &wanted, cap)?;
     // The same messages the sync just kept, a few of them filled in.
-    if !filled.is_empty() {
-        store.save_folder_changed(account, folder, fs, &filled)?;
-    }
-    Ok(filled.len())
+    ahead::download_into(c, st, store, (account, folder), fs, &wanted, (cap, ahead::lanes_beside(opts.parallel)))
 }
 
 /// The largest source kept ahead of reading: none when every message kept is downloaded whole.
@@ -311,45 +308,6 @@ fn ahead_cap(opts: &SyncOptions) -> Option<usize> {
 /// one already found larger than `cap`.
 fn worth_ahead(m: &Summary, opts: &SyncOptions, cap: Option<usize>) -> bool {
     opts.full || (!m.has_attachments && cap.is_none_or(|cap| m.size == 0 || usize::try_from(m.size).is_ok_and(|s| s <= cap)))
-}
-
-/// Download these messages' sources (key, server id) into the cache, and fill their list
-/// entries from them. A source larger than `cap` isn't kept, but its size is, so it isn't asked
-/// for again. The numbers of the entries filled.
-fn download_into(
-    c: &Client,
-    st: &State,
-    store: &Store,
-    fs: &mut FolderState,
-    wanted: &[(MessageKey, String)],
-    cap: Option<usize>,
-) -> Result<HashSet<u32>> {
-    let mut filled = HashSet::new();
-    let mut failures = crate::sync::AheadFailures::new();
-    for (key, id) in wanted {
-        let raw = match c.download(id, st.owner(&key.folder)) {
-            Ok(raw) => {
-                failures.ok();
-                raw
-            }
-            Err(e) => {
-                failures.failed(&format!("{}/{}: message {}", key.account, key.folder, key.uid), e)?;
-                continue;
-            }
-        };
-        let Some(m) = fs.find_mut(key.uid) else { continue };
-        if cap.is_some_and(|cap| raw.len() > cap) {
-            if m.size == 0 {
-                m.size = u32::try_from(raw.len()).unwrap_or(u32::MAX);
-                filled.insert(key.uid);
-            }
-            continue;
-        }
-        store.write_body(&m.key, &raw)?;
-        fill_from_source(m, &raw);
-        filled.insert(key.uid);
-    }
-    Ok(filled)
 }
 
 /// Whole downloads in the background, a few at a time while nothing else is asked: at most
@@ -369,10 +327,7 @@ pub(crate) fn download_ahead(c: &Client, st: &State, store: &Store, account: &st
     let wanted: Vec<(MessageKey, String)> =
         fs.messages.iter().filter(|m| to_get(m, &have)).take(budget).filter_map(|m| Some((m.key.clone(), st.id(m.key.uid)?))).collect();
     if !wanted.is_empty() {
-        let filled = download_into(c, st, store, &mut fs, &wanted, cap)?;
-        if !filled.is_empty() {
-            store.save_folder_changed(account, folder, &fs, &filled)?;
-        }
+        ahead::download_into(c, st, store, (account, folder), &mut fs, &wanted, (cap, ahead::LANES))?;
         have.extend(wanted.iter().filter(|(k, _)| store.has_body(k)).map(|(k, _)| k.uid));
     }
     Ok(fs.messages.iter().filter(|m| to_get(m, &have)).count())

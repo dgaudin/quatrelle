@@ -413,6 +413,12 @@ impl Conn {
         !self.closing && self.last.elapsed() < KEEP_IDLE
     }
 
+    /// [`Conn::usable`], and the server hasn't closed it since the last answer: asked of one kept
+    /// a while, before a request that can't be sent twice.
+    pub fn still_open(&mut self) -> bool {
+        self.usable() && self.s.quiet()
+    }
+
     /// Whether the last request failed on a connection the server had closed, before it was
     /// read: sending it again on a new connection is safe.
     pub fn failed_unanswered(&self) -> bool {

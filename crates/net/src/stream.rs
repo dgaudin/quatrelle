@@ -66,6 +66,32 @@ pub enum Stream {
     TlsWithin(Box<StreamOwned<ClientConnection, Timed<TcpStream>>>),
 }
 
+impl Stream {
+    /// Whether the connection is open and silent, as one kept between two requests is, without
+    /// waiting: the other side hasn't closed it, nor said anything since (a goodbye, most
+    /// likely). One closed a moment ago can still look open. One with a deadline is for a single
+    /// exchange: never.
+    pub(crate) fn quiet(&mut self) -> bool {
+        let sock = match self {
+            Stream::Plain(s) => s,
+            Stream::Tls(s) => {
+                // TLS's own goodbye may have been read with the last answer: nothing is left on
+                // the socket then, which can stay open a while.
+                if !s.conn.process_new_packets().is_ok_and(|io| !io.peer_has_closed() && io.plaintext_bytes_to_read() == 0) {
+                    return false;
+                }
+                &mut s.sock
+            }
+            Stream::PlainWithin(_) | Stream::TlsWithin(_) => return false,
+        };
+        if sock.set_nonblocking(true).is_err() {
+            return false;
+        }
+        let quiet = matches!(sock.peek(&mut [0u8; 1]), Err(e) if e.kind() == io::ErrorKind::WouldBlock);
+        sock.set_nonblocking(false).is_ok() && quiet
+    }
+}
+
 impl Read for Stream {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {
@@ -535,6 +561,48 @@ fn not_for_this_name(host: &str, presented: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// A server saying goodbye in TLS with its last answer, its socket left open, had that
+    /// connection taken for one still open, and the next request was lost on it.
+    #[test]
+    fn a_tls_goodbye_read_with_the_last_answer_is_seen() {
+        use super::seen::test_chains;
+        use super::*;
+        for goodbye in [false, true] {
+            let config =
+                rustls::ServerConfig::builder().with_no_client_auth().with_single_cert(test_chains::under_p256(), trust::test_certs::server_key());
+            let config = Arc::new(config.unwrap());
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let server = std::thread::spawn(move || {
+                let (mut sock, _) = listener.accept().unwrap();
+                let mut tls = rustls::ServerConnection::new(config).unwrap();
+                while tls.is_handshaking() || tls.wants_write() {
+                    tls.complete_io(&mut sock).unwrap();
+                }
+                tls.writer().write_all(b"ok").unwrap();
+                if goodbye {
+                    tls.send_close_notify();
+                }
+                let mut wire = Vec::new();
+                while tls.wants_write() {
+                    tls.write_tls(&mut wire).unwrap();
+                }
+                sock.write_all(&wire).unwrap();
+                // Left open, whatever was said on it.
+                sock
+            });
+            let roots = trust::root_store(&[test_chains::root()], trust::distrusted());
+            let config = trust::client_config(roots, Arc::clone(trust::distrusted())).unwrap();
+            let name = ServerName::try_from(test_chains::HOST).unwrap();
+            let sock = tcp("127.0.0.1", port).unwrap();
+            let mut s = Stream::Tls(Box::new(StreamOwned::new(ClientConnection::new(config, name).unwrap(), sock)));
+            let mut answer = [0u8; 2];
+            s.read_exact(&mut answer).unwrap();
+            let _open = server.join().unwrap();
+            assert_eq!((&answer, s.quiet()), (b"ok", !goodbye));
+        }
+    }
+
     /// What a message's pictures may reach: the internet, never this computer or its network.
     #[test]
     fn only_internet_addresses_are_public() {

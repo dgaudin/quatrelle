@@ -21,6 +21,12 @@ impl Client {
         self.auth.open_str(|auth| r.header("Authorization", auth)).ok_or_else(|| NetError::No("the saved token couldn't be read".into()))
     }
 
+    /// `r` sent on a connection kept open ([`Client::sent`]), and again while the server's limits
+    /// ask for it ([`through_limits`]).
+    pub(super) fn send_through_limits(&self, r: &Request) -> Result<Response> {
+        through_limits(r, &|r| self.sent(r))
+    }
+
     fn request(&self, r: Request) -> Result<Value> {
         self.request_as(r, false)
     }
@@ -28,16 +34,16 @@ impl Client {
     /// A request; `item`: about one item, whose `ErrorItemNotFound` (HTTP 404) says it was deleted
     /// on the server (`NetError::Gone`).
     fn request_as(&self, r: Request, item: bool) -> Result<Value> {
-        self.request_by(r, item, http::send)
+        self.request_by(r, item, &|r| self.sent(r))
     }
 
     /// [`Client::request_as`], each attempt sent by `send`.
-    fn request_by(&self, r: Request, item: bool, send: fn(&Request) -> Result<Response>) -> Result<Value> {
+    fn request_by(&self, r: Request, item: bool, send: &dyn Fn(&Request) -> Result<Response>) -> Result<Value> {
         self.request_counted(r, item, send).map(|(v, _)| v)
     }
 
     /// [`Client::request_by`], and how many bytes the answer's body was.
-    fn request_counted(&self, mut r: Request, item: bool, send: fn(&Request) -> Result<Response>) -> Result<(Value, usize)> {
+    fn request_counted(&self, mut r: Request, item: bool, send: &dyn Fn(&Request) -> Result<Response>) -> Result<(Value, usize)> {
         // Microsoft To Do rejects the mail preferences (`Prefer`), so they aren't sent there.
         let todo = r.url.split('?').next().unwrap_or_default().contains("/todo/");
         r = self.authorized(r)?.header("Accept", "application/json");
@@ -72,7 +78,7 @@ impl Client {
     /// content or an attached item's source.
     pub(crate) fn attachment_value(&self, path: &str) -> Result<Vec<u8>> {
         let r = Request::get(&format!("{}{path}/$value", self.base), MAX_MIME).header("Prefer", PREFER);
-        let resp = send_through_limits(&self.authorized(r)?)?;
+        let resp = self.send_through_limits(&self.authorized(r)?)?;
         check(&resp)?;
         Ok(resp.body)
     }
@@ -86,7 +92,7 @@ impl Client {
     /// A `POST` that mustn't go twice (a message to send): once it went out whole, an answer that
     /// doesn't come is `Unconfirmed` ([`http::send_once`]).
     pub(crate) fn post_once(&self, path: &str, content_type: &str, body: Vec<u8>) -> Result<Value> {
-        self.request_by(Request::post(&format!("{}{path}", self.base), content_type, body, MAX_JSON), false, http::send_once)
+        self.request_by(Request::post(&format!("{}{path}", self.base), content_type, body, MAX_JSON), false, &http::send_once)
     }
 
     /// A `POST` about one item (`path`): one already gone on the server is `NetError::Gone`.
@@ -98,7 +104,7 @@ impl Client {
     /// one already gone on the server is `NetError::Gone`; once it went out whole, an answer
     /// that doesn't come is `Unconfirmed` ([`http::send_once`]).
     pub(crate) fn post_item_once(&self, path: &str, body: Vec<u8>) -> Result<Value> {
-        self.request_by(Request::post(&format!("{}{path}", self.base), "application/json", body, MAX_JSON), true, http::send_once)
+        self.request_by(Request::post(&format!("{}{path}", self.base), "application/json", body, MAX_JSON), true, &http::send_once)
     }
 
     /// An item changed (`PATCH`): one deleted on the server meanwhile is `NetError::Gone`.
@@ -148,7 +154,7 @@ impl Client {
         let mut url = format!("{}{path}", self.base);
         let mut bytes = 0usize;
         for _ in 0..MAX_PAGES {
-            let (v, size) = self.request_counted(Request::get(&url, MAX_JSON), false, http::send)?;
+            let (v, size) = self.request_counted(Request::get(&url, MAX_JSON), false, &|r| self.sent(r))?;
             bytes = bytes.saturating_add(size);
             if bytes > self.round_bytes {
                 return Ok(None);
@@ -279,13 +285,9 @@ fn entry_retry_after(r: &Value) -> Option<String> {
     }
 }
 
-/// `http::send`, resubmitted while the answer is 429, up to [`BUSY_ROUNDS`] attempts.
-pub(super) fn send_through_limits(r: &Request) -> Result<Response> {
-    through_limits(r, http::send)
-}
-
-/// [`send_through_limits`], each attempt sent by `send` (a 429 says nothing was done).
-fn through_limits(r: &Request, send: fn(&Request) -> Result<Response>) -> Result<Response> {
+/// `r` sent by `send`, and again while the answer is 429 (which says nothing was done), up to
+/// [`BUSY_ROUNDS`] attempts.
+fn through_limits(r: &Request, send: &dyn Fn(&Request) -> Result<Response>) -> Result<Response> {
     let mut round = 0;
     loop {
         round += 1;
