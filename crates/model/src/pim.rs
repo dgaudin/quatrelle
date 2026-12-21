@@ -429,6 +429,12 @@ pub struct Pim {
     /// (it says `calendar-auto-schedule`, RFC 6638): Quatrelle tells it to leave them to Quatrelle.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_schedule: bool,
+    /// When the account's server was found to keep no work time Quatrelle can read (grommunio's
+    /// refusal, SOGo's, an inbox named elsewhere, one written and read back as none), in Unix
+    /// seconds: said to the user that once, and asked again a week later, or once the account's
+    /// settings change (0), saying nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_time_unkept: Option<i64>,
     /// Meetings (their uids) whose copy in the user's calendar on such a server Quatrelle put
     /// there as a guest, from the invitation's mail ([`crate::ical::GUEST_COPY`]): answers to them
     /// go by mail, as the server never had them. Known here as well as from the mark, which an

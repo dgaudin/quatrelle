@@ -41,8 +41,13 @@
 //! work week (a holiday in it) is left as it is (`net`'s `dav/availability.rs`).
 //!
 //! Nothing is written for a plain read: only a change made here, compared with what was agreed,
-//! writes. A server that keeps none Quatrelle can read is said once per account and run, and the
-//! work time set here stays.
+//! writes. A server that keeps none Quatrelle can read (refuses it, keeps one that can't be read,
+//! or takes one written and reads back none) is said once, the first time, and the work time set
+//! here stays: kept with the account's calendars (`Pim::work_time_unkept`), it's let be for a
+//! week, whatever asks, then asked again, or at once when the account's settings change, saying
+//! nothing. One not reached, or failing for a while, is asked again with the next sync. A
+//! calendar server that doesn't schedule (Radicale: it says no `calendar-auto-schedule`) has no
+//! inbox to keep one on, and is never asked.
 
 use std::collections::{HashMap, HashSet};
 
@@ -53,6 +58,8 @@ use crate::AgreedWork;
 
 /// How often a mailbox's work time is read again (with its calendar), to see what Outlook changed.
 const READ_EVERY: i64 = 3600;
+/// How long a server found to keep no work time Quatrelle can read is let be.
+const ASK_UNKEPT_EVERY: i64 = 7 * 86_400;
 
 /// What the engine keeps of the mailboxes' work time while it runs.
 #[derive(Debug, Default)]
@@ -64,16 +71,41 @@ pub(crate) struct WorkSync {
     pub(crate) asked: HashMap<String, (u64, Option<AgreedWork>)>,
     /// The number of the last ask, whatever the account.
     pub(crate) requests: u64,
-    /// The accounts whose server was said to keep no work time Quatrelle can read, this run.
+    /// The accounts whose server was said to keep no work time Quatrelle can read, this run
+    /// (for one whose calendars can't be saved, where that's kept).
     pub(crate) said: HashSet<String>,
 }
 
 impl Session {
     /// Whether an account's server keeps a work time Quatrelle keeps in step: Exchange's, through
-    /// EWS; Microsoft 365's, through Graph; a CalDAV server's, on the user's inbox (one with none
-    /// is said once, and the work time set here stays).
+    /// EWS; Microsoft 365's, through Graph; a CalDAV server's that schedules, on the user's inbox
+    /// (one that has none is said once, and the work time set here stays).
     pub(crate) fn keeps_work_time(&self, account: &str) -> bool {
-        self.server_schedules(account) || self.dav_lists_rooms(account)
+        self.server_schedules(account) || (self.dav_lists_rooms(account) && self.pim.get(account).is_some_and(|p| p.auto_schedule))
+    }
+
+    /// When the account's server was found to keep no work time Quatrelle can read, if it was.
+    fn work_unkept(&self, account: &str) -> Option<i64> {
+        self.pim.get(account).and_then(|p| p.work_time_unkept)
+    }
+
+    /// Keep with the account's calendars when its server was found to keep no work time
+    /// Quatrelle can read (`None`: it keeps one, or answered as one that can).
+    fn set_work_unkept(&mut self, account: &str, at: Option<i64>) {
+        if self.work_unkept(account) == at {
+            return;
+        }
+        self.pim_mut(account).work_time_unkept = at;
+        self.write_pim(account);
+    }
+
+    /// The account's settings changed: a server found to keep no work time is asked again with
+    /// the next sync (it may be another server now), saying nothing.
+    pub(crate) fn work_settings_changed(&mut self, account: &str) {
+        self.work_sync.read.remove(account);
+        if self.work_unkept(account).is_some() {
+            self.set_work_unkept(account, Some(0));
+        }
     }
 
     /// Quatrelle's days and hours as `account`'s server keeps them: each day's own (CalDAV), or
@@ -92,9 +124,13 @@ impl Session {
     }
 
     /// Read an account's work time from its mailbox, when it keeps one and it wasn't asked in the
-    /// last hour (or `now`). Not while working offline.
+    /// last hour (or `now`). Not while working offline, nor within a week of finding its server
+    /// keeps none Quatrelle can read, whatever asks (a clock put back since lets it be asked).
     pub(crate) fn read_mailbox_work(&mut self, account: &str, now: bool) {
         if !self.keeps_work_time(account) || self.prefs.work_offline {
+            return;
+        }
+        if self.work_unkept(account).is_some_and(|t| (0..ASK_UNKEPT_EVERY).contains(&self.clock.now.saturating_sub(t))) {
             return;
         }
         let last = self.work_sync.read.get(account).copied();
@@ -168,13 +204,21 @@ impl Session {
         let zone = self.prefs.calendar_look.work_zone.clone();
         let set_here = self.prefs.calendar_look.work_set;
         let Some(h) = work else {
+            // Written, and read back as none: a server that keeps none Quatrelle can use, not
+            // written again and again.
+            if written {
+                self.work_unread(account, "the work time written was read back as none");
+                return;
+            }
+            self.set_work_unkept(account, None);
             // None set there: Quatrelle's, in its zone, once it was set here.
-            if set_here && !written && !refused {
+            if set_here && !refused {
                 let set = WorkHours { periods: local, zone: self.zone_to_write(account) };
                 self.ask_work(account, Some(set), None);
             }
             return;
         };
+        self.set_work_unkept(account, None);
         // Exchange's one set of hours (its first, should it give more); a calendar server's all.
         let theirs: Vec<WorkPeriod> = h.periods.iter().take(if each_day { h.periods.len() } else { 1 }).copied().collect();
         if theirs.is_empty() {
@@ -273,8 +317,9 @@ impl Session {
     }
 
     /// A mailbox's work time that couldn't be read or written. Its server not reached (offline, a
-    /// connection that failed): asked again with the next sync. Else its server keeps none
-    /// Quatrelle can read: said once this run, and the work time set here stays.
+    /// connection that failed, a server failing for a while): asked again with the next sync. Else
+    /// its server keeps none Quatrelle can read: kept so, said the first time only, and the work
+    /// time set here stays.
     fn work_unread(&mut self, account: &str, error: &str) {
         if error.starts_with(WORK_TIME_UNREACHED) {
             log::info!("{account}: the mailbox's work time: {error}");
@@ -282,7 +327,9 @@ impl Session {
             return;
         }
         log::warn!("{account}: the mailbox's work time can't be kept in step: {error}");
-        if !self.work_sync.said.insert(account.to_string()) {
+        let known = self.work_unkept(account).is_some();
+        self.set_work_unkept(account, Some(self.clock.now));
+        if known || !self.work_sync.said.insert(account.to_string()) {
             return;
         }
         let email = self.account(account).map(|a| a.config.email.clone()).unwrap_or_default();

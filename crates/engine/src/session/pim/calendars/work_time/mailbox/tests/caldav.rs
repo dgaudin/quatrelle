@@ -12,11 +12,35 @@ const FROM_SERVER: &str = "Work time taken from your calendar server";
 
 /// An IMAP account whose calendars a sync found on a CalDAV server, in `s`; its read asked.
 fn calendars(s: &mut Session, email: &str) -> String {
+    calendars_on(s, email, Some(true))
+}
+
+/// [`calendars`], on a server that says it schedules (`calendar-auto-schedule`) as `schedules`
+/// says.
+fn calendars_on(s: &mut Session, email: &str, schedules: Option<bool>) -> String {
     let id = s.run("account.add", &json!({"email": email, "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     s.take_jobs();
-    let sync = quatrelle_model::pim::DavSync { caldav_home: Some("https://dav.studio.example/cal/".into()), ..Default::default() };
+    let sync =
+        quatrelle_model::pim::DavSync { caldav_home: Some("https://dav.studio.example/cal/".into()), auto_schedule: schedules, ..Default::default() };
     s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
     id
+}
+
+/// A calendar server that doesn't schedule (Radicale) has no inbox to keep a work time on: never
+/// asked, whatever asks; one that says it does, read with its calendar.
+#[test]
+fn a_calendar_server_that_doesnt_schedule_is_never_asked() {
+    let mut s = Session::open(Some(temp("caldav-work-no-inbox")), quatrelle_model::dates::Clock::new(NOW, 0));
+    for schedules in [None, Some(false)] {
+        let id = calendars_on(&mut s, &format!("zoe.{}@studio.example", schedules.is_some()), schedules);
+        s.run("calendar.workHours", &json!({"start": "09:00"})).unwrap();
+        s.clock.now += READ_EVERY;
+        synced(&mut s, &id);
+        assert_eq!(work_jobs(&mut s), [], "{schedules:?}: never asked");
+    }
+    let id = calendars(&mut s, "zoe@studio.example");
+    assert_eq!(work_jobs(&mut s), [(id, None, None)], "read with its calendar");
+    done(s);
 }
 
 /// A session with one such account, this computer at UTC.

@@ -556,6 +556,7 @@ impl Session {
             self.jobs.push(Job::ForgetSignIn { account: config.clone() });
         }
         if reconnect && !local {
+            self.work_settings_changed(&id);
             self.jobs.push(Job::Start { account: config, password });
         }
         // Public Favorites kept, or no longer: the sync is told which to follow.

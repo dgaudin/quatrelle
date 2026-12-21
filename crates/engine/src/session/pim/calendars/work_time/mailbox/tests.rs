@@ -256,39 +256,6 @@ fn an_answer_to_an_older_request_is_let_go() {
     done(s);
 }
 
-/// A server that keeps no work time Quatrelle can read (grommunio refusing the configuration, a
-/// document it can't read) is said once for the account and the run, and asked once an hour;
-/// one not reached (offline) is said nothing, and asked again with the next sync.
-#[test]
-fn a_server_that_keeps_none_is_said_once() {
-    let (mut s, id) = exchange("mailbox-work-refused");
-    s.run("calendar.workHours", &json!({"start": "09:00"})).unwrap();
-    work_jobs(&mut s);
-    let refusal = Some("the server refused: Unknown request 'GetUserConfiguration'.".to_string());
-    for _ in 0..2 {
-        s.clock.now += READ_EVERY;
-        synced(&mut s, &id);
-        synced(&mut s, &id);
-        let asks = work_jobs(&mut s);
-        assert_eq!(asks.len(), 1, "once an hour: {asks:?}");
-        let request = s.work_sync.asked.get(&id).map_or(0, |a| a.0);
-        s.apply(Event::WorkTime { account: id.clone(), request, work: None, error: refusal.clone(), written: false });
-    }
-    assert_eq!(told(&s, KEEPS_NONE), 1, "said once");
-    assert_eq!((s.work_time().start, work_jobs(&mut s)), (9 * 60, vec![]), "the one set here stays");
-    // Not reached: nothing said, asked again with the next sync.
-    let (mut s, id) = exchange("mailbox-work-offline");
-    synced(&mut s, &id);
-    work_jobs(&mut s);
-    let request = s.work_sync.asked.get(&id).map_or(0, |a| a.0);
-    let offline = Some(format!("{WORK_TIME_UNREACHED}: the account is offline"));
-    s.apply(Event::WorkTime { account: id.clone(), request, work: None, error: offline, written: false });
-    assert!(!s.notices.iter().any(|n| n.text.contains("work time")), "{:?}", s.notices);
-    synced(&mut s, &id);
-    assert_eq!(work_jobs(&mut s).len(), 1, "asked again");
-    done(s);
-}
-
 /// A read that finds what was agreed writes nothing, whether the work time was set here or not;
 /// nor does an account whose server keeps none ask.
 #[test]
@@ -347,7 +314,8 @@ fn graph_account_follows_the_same_rules() {
     changed_here_or_in_both_is_written();
     a_second_account_is_left_as_it_is();
     an_answer_to_an_older_request_is_let_go();
-    a_server_that_keeps_none_is_said_once();
+    unkept::a_server_that_keeps_none_is_said_once();
+    unkept::a_write_taken_and_not_kept_is_said_once();
     nothing_is_written_by_a_plain_read();
     an_agent_asks_before_changing_the_work_time();
     zones::a_far_mailboxs_hours_keep_its_zone();
@@ -360,4 +328,5 @@ fn graph_account_follows_the_same_rules() {
 }
 
 mod caldav;
+mod unkept;
 mod zones;
