@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: forwarding a meeting the user is invited to, from its card and from its menu in the
-//! calendar (`invite.forward`); the user's own meeting takes more guests in its form instead.
+//! calendar or its window (`invite.forward`); the user's own meeting takes more guests in its form
+//! instead.
 
+use super::from_window::settle;
 use super::*;
 use crate::tests::pim::calendar_menu::{choose, day_view, right_click, shown};
+use crate::tests::reading::header_actions::edit_subject::{at, click_in, desktop, pass, told_in};
 
 /// The invitation of "Sound mix, version 3" open in the reading pane, its card drawn.
 pub(super) fn invitation(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
@@ -112,5 +115,37 @@ fn forward_on_ones_own_meeting_opens_its_form() {
         _ => a.ui.event_windows.last().map(|(_, f)| f.summary.clone()),
     };
     assert_eq!(form.as_deref(), Some("Budget review"), "the meeting's form opened");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The window of a meeting someone else organizes has Forward meeting in its ribbon, as its menu
+/// in the calendar does: it asks to whom, for that meeting. An appointment without guests has
+/// none.
+#[test]
+fn a_meeting_window_offers_forward() {
+    let (mut a, dir) = app("forward-window");
+    let (ctx, d) = desktop();
+    pass(&ctx, &mut a, vec![]);
+    let window = |a: &mut MailApp, uid: &str| {
+        let start = a.session.find_event(uid).map(|(_, e)| e.event.start).unwrap();
+        a.ui.dialog = Dialog::open_event(&a.session, uid, start);
+        settle(&ctx, a, &d);
+        let w = a.ui.event_windows.last().map(|(w, _)| *w).unwrap();
+        (w, egui::ViewportId::from_hash_of(("event-window", w)))
+    };
+    let (_, lunch) = window(&mut a, "lunch@sample.quatrelle");
+    let drawn = settle(&ctx, &mut a, &d);
+    assert!(at(&told_in(&drawn, lunch), "Save & Close").is_some(), "the window drawn: {drawn:?}");
+    assert!(at(&told_in(&drawn, lunch), "Forward meeting").is_none(), "no guests, nothing to forward");
+    // Closed: the next click is the other window's (the first window drawn takes the input).
+    a.ui.event_windows.clear();
+    let (_, review) = window(&mut a, "review@sample.quatrelle");
+    let drawn = settle(&ctx, &mut a, &d);
+    let Some(button) = at(&told_in(&drawn, review), "Forward meeting") else { panic!("offered in the ribbon: {drawn:?}") };
+    click_in(&ctx, &mut a, &d, button);
+    settle(&ctx, &mut a, &d);
+    let Some(Dialog::ForwardMeeting(f)) = a.ui.dialog.as_ref() else { panic!("asked to whom: {:?}", a.ui.dialog) };
+    assert_eq!((f.uid.as_str(), f.account.as_str(), f.occurrence), ("review@sample.quatrelle", "sample", None));
+    assert_eq!(f.summary, "Storyboard review");
     let _ = std::fs::remove_dir_all(dir);
 }

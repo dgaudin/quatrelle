@@ -25,7 +25,7 @@ fn lowest(told: &[(String, egui::Pos2)], label: &str) -> Option<egui::Pos2> {
 }
 
 /// A few passes: the windows drawn, settled.
-fn settle(ctx: &egui::Context, a: &mut MailApp, d: &Rc<RefCell<Desktop>>) -> Drawn {
+pub(super) fn settle(ctx: &egui::Context, a: &mut MailApp, d: &Rc<RefCell<Desktop>>) -> Drawn {
     for _ in 0..3 {
         in_window(ctx, a, d, vec![]);
     }

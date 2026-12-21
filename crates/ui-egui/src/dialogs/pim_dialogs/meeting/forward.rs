@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Forwarding a meeting the user is invited to (issue #234), from its card or its menu in the
-//! calendar: to whom, in the contacts field every meeting form has. OK waits for the names still
+//! Forwarding a meeting the user is invited to (issue #234), from its card, its menu in the
+//! calendar or its window's ribbon: to whom, in the contacts field every meeting form has. OK waits for the names still
 //! being checked (`app/sending.rs`, `dialog_ok`), then `invite.forward` sends the organizer's
 //! invitation, by the account the meeting is in.
 
@@ -93,4 +93,35 @@ pub fn forward(ui: &mut Ui, f: &mut ForwardForm, s: &Session, people: &mut Peopl
         acts.push(Action::DialogOk);
     }
     !cancel
+}
+
+/// Forward meeting in the ribbon of a meeting someone else organizes, in a calendar the user can
+/// write, where its organizer allows it: it asks to whom, as the meeting's menu in the calendar
+/// does (a series, which part).
+pub(super) fn ribbon_button(ui: &mut Ui, t: &Tokens, f: &EventForm, s: &Session, acts: &mut Vec<Action>) {
+    if f.read_only || f.can_invite {
+        return;
+    }
+    let Some(uid) = f.uid.as_deref() else { return };
+    let Some((account, stored)) = s.find_event_in(Some(&f.account), uid) else { return };
+    let e = &stored.event;
+    if e.attendees.is_empty() || !quatrelle_engine::forwarding_allowed(e) {
+        return;
+    }
+    let ask = |occurrence: Option<i64>| Action::Dialog(crate::Dialog::ForwardMeeting(ForwardForm::new(uid, account, &e.summary, occurrence)));
+    let r = widgets::big_button(ui, Icon::Forward, "Forward meeting", t, true);
+    if f.recurring {
+        egui::Popup::menu(&r).show(|ui| {
+            if ui.button(tl!("Forward this occurrence…")).clicked() {
+                acts.push(ask(f.occurrence));
+                ui.close();
+            }
+            if ui.button(tl!("Forward the series…")).clicked() {
+                acts.push(ask(None));
+                ui.close();
+            }
+        });
+    } else if r.clicked() {
+        acts.push(ask(None));
+    }
 }

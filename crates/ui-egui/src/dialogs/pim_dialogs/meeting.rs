@@ -358,6 +358,7 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
             delete(None);
         }
     }
+    forward::ribbon_button(ui, &t, f, s, acts);
     // What the form holds, saved or not (upstream issue #329).
     if widgets::big_button(ui, Icon::Print, "Print", &t, true).clicked() {
         let params = f.params();
