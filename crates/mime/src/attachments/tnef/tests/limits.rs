@@ -40,7 +40,9 @@ fn the_pictures_a_body_shows_are_found_in_one_pass() {
 
 /// The review's case: a big body (16 MB of HTML from 2.8 KB of RTF there, 8 MB of HTML here)
 /// and 500 files with Outlook-length Content-IDs the body never shows. Each file looked through
-/// the whole body (13 s a pass in the review's release build); the body is now read once.
+/// the whole body (13 s a pass in the review's release build); the body is now read once. The bound
+/// leaves room for a debug build on a loaded machine (2.7 s seen with two test runs side by side),
+/// far below what a look per file takes there.
 #[test]
 fn many_pictures_and_a_big_body_read_in_one_pass() {
     let cids: Vec<String> = (0..500).map(|i| format!("{}{i}", "a".repeat(40))).collect();
@@ -55,7 +57,7 @@ fn many_pictures_and_a_big_body_read_in_one_pass() {
     let started = std::time::Instant::now();
     let data = crate::attachment_data(&raw, 499);
     assert_eq!(data.as_deref(), Some(&b"x"[..]));
-    assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
+    assert!(started.elapsed() < std::time::Duration::from_secs(10), "{:?}", started.elapsed());
 }
 
 /// Compressed RTF as the review's bench writes it: literals, and references repeating the last
