@@ -84,6 +84,9 @@ pub struct Data {
     /// A collection whose tag the server fails to give (500), alone or in its home's listing
     /// (as a server did over a calendar subscribed to that was gone).
     pub broken_tag: Option<String>,
+    /// Says who the user is, and where their homes are, whatever the password (a server that
+    /// lets anyone look): only the homes ask for the right one.
+    pub open_principals: bool,
 }
 
 /// The principals of the rooms collection: a room, equipment, and a person among them.
@@ -210,7 +213,8 @@ pub fn serve() -> Server {
             let mut d = shared.lock().unwrap();
             d.log.push(format!("{method} {path}"));
             d.seen.push((host.clone(), authorized));
-            if !authorized {
+            let open = d.open_principals && !path.starts_with("/dav/cal/") && !path.starts_with("/dav/card/");
+            if !authorized && !open {
                 respond(&mut s, "401 Unauthorized", &[("WWW-Authenticate", "Basic realm=\"dav\"".into())], "");
                 continue;
             }

@@ -7,7 +7,9 @@
 use std::collections::HashMap;
 
 use quatrelle_model::ical;
-use quatrelle_model::pim::{BookChange, BookInfo, CalendarInfo, DavSync, Pim, StoredCard, StoredEvent, is_local_book};
+use quatrelle_model::pim::{
+    BookChange, BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent, is_local_book, is_local_task_list, is_web_calendar,
+};
 use quatrelle_model::vcard;
 
 use super::discovery::starts;
@@ -271,6 +273,28 @@ pub(super) fn resource_name(uid: &str, ext: &str) -> String {
     format!("{safe}~{:016x}.{ext}", quatrelle_store::fnv64(uid))
 }
 
+/// Whether `e` is a refused sign-in of a server the user never asked for (upstream issue #485):
+/// its home found by itself in this sync from the mail account's domain (`found`), and nothing
+/// of that kind read from it before. A server that lets anyone look but isn't set up for the
+/// account refuses the mail's password, and that was said at every sync for calendars or
+/// contacts the user never had there. It's taken as none found: looked for again a day later,
+/// and written in the log. A home kept from before, or calendars or contacts read from it (the
+/// password changed since), and a refusal is said.
+fn unasked(found: bool, pim: &Pim, kind: Kind, e: &NetError) -> bool {
+    let read = match kind {
+        Kind::Calendars => {
+            pim.calendars.iter().any(|c| c.id != LOCAL && !is_web_calendar(&c.id)) || pim.task_lists.iter().any(|l| !is_local_task_list(&l.id))
+        }
+        Kind::Contacts => pim.books.iter().any(|b| !is_local_book(&b.id)),
+    };
+    let quiet = found && !read && matches!(e, NetError::Auth(_));
+    if quiet {
+        let what = if kind == Kind::Calendars { "calendars" } else { "contacts" };
+        log::info!("{what}: the server found from the account's domain refused the password: taken as none found");
+    }
+    quiet
+}
+
 /// Sync an account's calendars and address books with its server. `pim` is what the engine
 /// last saved; nothing is written here: the result is for the engine to merge.
 pub fn sync(dav: &Dav, email: &str, imap_host: &str, pim: &Pim, now: i64, local: quatrelle_model::zone::Zone) -> Result<DavSync> {
@@ -340,6 +364,9 @@ pub(super) fn sync_from(
     };
     out.checked = now;
     out.homes_checked = true;
+    // Found by itself in this sync, from the mail account's domain, not kept from a sync before.
+    let found_calendars = out.caldav_home.is_some() && out.caldav_home != saved(&pim.caldav_home);
+    let found_books = out.carddav_home.is_some() && out.carddav_home != saved(&pim.carddav_home);
     // 0. Address books made, renamed or deleted here (read again below, as the server has them).
     if let Some(home) = out.carddav_home.clone().filter(|h| !h.is_empty()) {
         book_changes(dav, &home, pim, &mut out)?;
@@ -375,6 +402,10 @@ pub(super) fn sync_from(
     if let Some(home) = out.caldav_home.as_deref().filter(|h| !h.is_empty()) {
         out.auto_schedule = match dav.schedules(home) {
             Ok(b) => Some(b),
+            Err(e) if unasked(found_calendars, pim, Kind::Calendars, &e) => {
+                out.caldav_home = None;
+                None
+            }
             Err(e @ NetError::Auth(_)) => return Err(e),
             Err(e) => {
                 log::info!("calendars: whether the server sends meeting messages itself isn't known this time: {e}");
@@ -389,9 +420,20 @@ pub(super) fn sync_from(
     let reread_cards = storing::store_cards(dav, pim, &mut out)?;
 
     // 3. What the server has.
-    if let Some(home) = &out.caldav_home {
+    let listed = match out.caldav_home.clone() {
+        Some(home) => match dav.collections_in(Kind::Calendars, &home, &mut out.errors) {
+            Ok(listed) => Some(listed),
+            Err(e) if unasked(found_calendars, pim, Kind::Calendars, &e) => {
+                out.caldav_home = None;
+                None
+            }
+            Err(e) => return Err(e),
+        },
+        None => None,
+    };
+    if let Some(listed) = listed {
         let mut calendars = Vec::new();
-        for (n, c) in dav.collections_in(Kind::Calendars, home, &mut out.errors)?.into_iter().enumerate() {
+        for (n, c) in listed.into_iter().enumerate() {
             let ctag = c.props.get("getctag").or_else(|| c.props.get("sync-token")).cloned().unwrap_or_default();
             let known = pim.calendars.iter().find(|k| k.id == c.href);
             let info = CalendarInfo {
@@ -437,9 +479,20 @@ pub(super) fn sync_from(
         }
         out.calendars = Some(calendars);
     }
-    if let Some(home) = &out.carddav_home {
+    let listed = match out.carddav_home.clone() {
+        Some(home) => match dav.collections_in(Kind::Contacts, &home, &mut out.errors) {
+            Ok(listed) => Some(listed),
+            Err(e) if unasked(found_books, pim, Kind::Contacts, &e) => {
+                out.carddav_home = None;
+                None
+            }
+            Err(e) => return Err(e),
+        },
+        None => None,
+    };
+    if let Some(listed) = listed {
         let mut books = Vec::new();
-        for c in dav.collections_in(Kind::Contacts, home, &mut out.errors)? {
+        for c in listed {
             let ctag = c.props.get("getctag").or_else(|| c.props.get("sync-token")).cloned().unwrap_or_default();
             let known = pim.books.iter().find(|k| k.id == c.href);
             let info = BookInfo {

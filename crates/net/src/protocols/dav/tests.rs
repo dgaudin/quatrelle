@@ -500,3 +500,28 @@ fn a_dav_authorization_that_cant_be_read_sends_no_request() {
     let sent = dav.send(Request::get("http://127.0.0.1:1/cal/", 1024), &here);
     assert!(matches!(sent, Err(NetError::No(_))), "{sent:?}");
 }
+
+/// Upstream issue #485: a mail account's domain had a calendar server that lets anyone look but
+/// wasn't set up for the account. Found by itself, it refused the mail's password, and that was
+/// said at every sync for calendars and contacts the user never had there. Found in this sync,
+/// with nothing of it read before, it's taken as none found (looked for again a day later); a
+/// home kept from before, or its calendars or contacts read before (the password changed since),
+/// and the refusal is said.
+#[test]
+fn a_server_found_by_itself_that_refuses_the_password_is_no_error() {
+    let s = fake_dav::serve();
+    s.data.lock().unwrap().open_principals = true;
+    let starts = |kind: Kind| vec![format!("{}{}", s.base, kind.well_known())];
+    let dav = Dav::new(USER, "the mail's", trusting(&["127.0.0.1"]));
+    let out = syncing::sync_from(&dav, &starts, Me::default(), &Pim::default(), 100, Zone::UTC).unwrap();
+    assert_eq!((out.caldav_home.clone(), out.carddav_home.clone(), out.errors.clone(), out.looked), (None, None, vec![], true));
+    assert_eq!((out.calendars, out.books), (None, None));
+
+    let refused = |pim: &Pim| matches!(syncing::sync_from(&dav, &starts, Me::default(), pim, 100, Zone::UTC), Err(NetError::Auth(_)));
+    let right = Dav::new(USER, PASSWORD, trusting(&["127.0.0.1"]));
+    let read = syncing::sync_from(&right, &starts, Me::default(), &Pim::default(), 100, Zone::UTC).unwrap();
+    assert!(refused(&Pim { calendars: read.calendars.clone().unwrap(), ..Pim::default() }), "its calendars read before");
+    assert!(refused(&Pim { books: read.books.clone().unwrap(), ..Pim::default() }), "its contacts read before");
+    let kept = Pim { caldav_home: read.caldav_home.clone(), carddav_home: read.carddav_home.clone(), dav_checked: Some(100), ..Pim::default() };
+    assert!(refused(&kept), "its homes kept from before");
+}
