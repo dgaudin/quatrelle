@@ -173,6 +173,16 @@ impl ContactForm {
         f
     }
 
+    /// The form of an Exchange contact with the picture its server has, which isn't in the card:
+    /// shown, to change or take away (sent only then).
+    pub(crate) fn with_server_photo(mut self: Box<Self>, s: &Session) -> Box<Self> {
+        if self.photo.is_none() && !self.photo_changed {
+            let theirs = self.uid.as_deref().and_then(|uid| s.contact_server_photo(uid));
+            self.photo = theirs.and_then(|p| p.bytes(quatrelle_engine::model::vcard::MAX_PHOTO)).map(std::sync::Arc::from);
+        }
+        self
+    }
+
     /// What the form says, as a number: a card opened twice as it stands gives the same one, a
     /// card changed meanwhile (its picture too) another.
     pub(crate) fn stamp(&self) -> u64 {
@@ -363,7 +373,7 @@ fn web_rows(ui: &mut Ui, t: &Tokens, f: &mut ContactForm) {
     }
 }
 
-/// `pictures`: the contact keeps a picture where it's saved (not in an Exchange account's
+/// `pictures`: the contact keeps a picture where it's saved (not in a Microsoft 365 account's
 /// contacts), so one can be added. `own_window`: the form fills a window of its own, not a dialog.
 pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, own_window: bool, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     if own_window {

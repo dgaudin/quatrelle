@@ -58,7 +58,8 @@ fn png_big(w: u32, h: u32, see_through: bool) -> Vec<u8> {
 /// pixels across at most, a JPEG), shown in the form's header and saved in the card, so the
 /// person's photo shows wherever they are; Remove picture takes it away again. One with
 /// see-through parts stays a PNG; a file that isn't a picture is refused with why, the form as
-/// it was. None is offered for an Exchange account's contacts, which don't keep one.
+/// it was. None is offered for a Microsoft 365 account's contacts, which
+/// don't keep one; an Exchange contact's is its server's.
 #[test]
 fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     let (mut a, _dir) = app("contact-picture");
@@ -107,11 +108,11 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     a.act(Action::Submit("contact.update", f.params()));
     assert!(a.session.find_person(&uid).unwrap().card.photo.is_none(), "taken away");
 
-    // In an Exchange account's contacts, which don't keep one, none is offered.
+    // In a Microsoft 365 account's contacts, which don't keep one, none is offered.
     let account = a.session.find_person(&uid).unwrap().account;
     {
         let p = a.session.pim_mut(&account);
-        p.carddav_home = Some("ews".into());
+        p.carddav_home = Some("graph".into());
         if let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) {
             c.book = "contacts".into();
         }
@@ -120,6 +121,35 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     a.ui.dialog = Some(Dialog::Contact(Box::new(f)));
     let texts = drawn(&ctx, &mut a);
     assert!(has(&texts, "Full name") && !has(&texts, "Add picture…"), "{texts:?}");
+
+    // An Exchange contact's is on its server, not in the card: the form shows it, and taking it
+    // away is sent.
+    {
+        let p = a.session.pim_mut(&account);
+        p.carddav_home = Some("ews".into());
+        if let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) {
+            c.href = "contact:C1".into();
+        }
+    }
+    a.session.apply(quatrelle_engine::model::Event::Photo {
+        email: "mira@colour.example".into(),
+        media: "image/png".into(),
+        data: png_big(40, 40, false),
+        error: None,
+    });
+    let card = a.session.find_person(&uid).unwrap().card;
+    assert!(card.photo.is_none());
+    a.act(Action::Dialog(Dialog::edit_contact(&card)));
+    let texts = drawn(&ctx, &mut a);
+    assert!(has(&texts, "Change picture…") && has(&texts, "Remove picture"), "{texts:?}");
+    let Some(Dialog::Contact(f)) = a.ui.dialog.as_mut() else { panic!("in the main window") };
+    assert!(f.params().get("photo").is_none(), "not sent as it stands");
+    f.photo = None;
+    f.photo_changed = true;
+    let params = f.params();
+    a.act(Action::Submit("contact.update", params));
+    assert!(a.ui.dialog.is_none(), "saved: {:?}", a.session.notices);
+    assert!(a.session.person_photo("mira@colour.example").is_none(), "gone from the window at once");
 
     // See-through parts: kept as a PNG.
     picked.borrow_mut().push(("contact-picture".into(), "alpha.png".into(), png_big(40, 40, true)));

@@ -545,7 +545,9 @@ fn merge_events(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
 
 /// The server's cards of the address books it read in place of those kept here: one gone from
 /// the server goes, one changed here stays, one the server has as it's kept here stays where it
-/// is, and the others take the place of any card with their UID. Each found by an index.
+/// is, and the others take the place of any card with their UID. Each found by an index. An
+/// Exchange contact's picture set here stays in its card while the item is as it was sent: the
+/// server's card comes without it.
 fn merge_cards(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
     let synced: HashSet<&str> = sync.synced_books.iter().map(String::as_str).collect();
     let kept: HashSet<&str> = sync.kept.iter().map(String::as_str).collect();
@@ -554,6 +556,16 @@ fn merge_cards(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
     // so does one moved to another account, its original kept there until the copy is made.
     let deleting: HashSet<&str> =
         p.deleted.iter().map(|t| t.href.as_str()).chain(p.moves_out.iter().map(|m| m.was.href.as_str())).filter(|h| !h.is_empty()).collect();
+    let pictures: HashMap<(String, String), quatrelle_model::vcard::Photo> = p
+        .cards
+        .iter()
+        .filter(|c| !c.etag.is_empty() && c.href.starts_with("contact:"))
+        .filter_map(|c| Some(((c.href.clone(), c.etag.clone()), c.card.photo.clone()?)))
+        .collect();
+    let pictured = |x: &StoredCard| {
+        let photo = if pictures.is_empty() || x.card.photo.is_some() { None } else { pictures.get(&(x.href.clone(), x.etag.clone())).cloned() };
+        photo.map(|photo| StoredCard { card: quatrelle_model::vcard::Card { photo: Some(photo), ..x.card.clone() }, ..x.clone() })
+    };
     p.cards.retain(|c| {
         !synced.contains(c.book.as_str()) || c.dirty || c.href.is_empty() || kept.contains(c.href.as_str()) || read.contains(c.card.uid.as_str())
     });
@@ -564,7 +576,7 @@ fn merge_cards(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
             by_uid.entry(c.card.uid.as_str()).or_default().push(i);
         }
         let mut gone: HashSet<usize> = HashSet::new();
-        let mut add: Vec<Option<&StoredCard>> = Vec::new();
+        let mut add: Vec<Option<StoredCard>> = Vec::new();
         let mut added: HashMap<&str, usize> = HashMap::new();
         for book in &sync.synced_books {
             for x in sync.cards.iter().filter(|x| &x.book == book) {
@@ -575,18 +587,19 @@ fn merge_cards(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
                 if let Some(slot) = added.remove(uid).and_then(|a| add.get_mut(a)) {
                     *slot = None;
                 }
+                let x = pictured(x).map_or(std::borrow::Cow::Borrowed(x), std::borrow::Cow::Owned);
                 let same: Vec<usize> = by_uid.get(uid).into_iter().flatten().copied().filter(|i| !gone.contains(i)).collect();
                 if let [one] = same.as_slice()
-                    && p.cards.get(*one) == Some(x)
+                    && p.cards.get(*one) == Some(x.as_ref())
                 {
                     continue;
                 }
                 gone.extend(same);
                 added.insert(uid, add.len());
-                add.push(Some(x));
+                add.push(Some(x.into_owned()));
             }
         }
-        (gone, add.into_iter().flatten().cloned().collect::<Vec<StoredCard>>())
+        (gone, add.into_iter().flatten().collect::<Vec<StoredCard>>())
     };
     if gone.is_empty() && add.is_empty() {
         return;

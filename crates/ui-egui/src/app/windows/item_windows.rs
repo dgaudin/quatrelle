@@ -141,7 +141,8 @@ impl MailApp {
             return;
         };
         if !self.session.person_read_only(&uid) && self.session.card_change_refused(&uid).is_none() {
-            self.contact_window(Box::new(pim_dialogs::ContactForm::edit(&p.card)));
+            let form = Box::new(pim_dialogs::ContactForm::edit(&p.card)).with_server_photo(&self.session);
+            self.contact_window(form);
             return;
         }
         match self.ui.item_windows.iter_mut().find(|w| matches!(&w.item, WindowItem::Person(u) if *u == uid)) {

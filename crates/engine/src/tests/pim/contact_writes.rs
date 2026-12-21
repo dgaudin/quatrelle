@@ -60,6 +60,42 @@ fn a_contact_changed_keeps_how_its_server_had_it_until_sent() {
     done(s);
 }
 
+/// An Exchange contact's picture, which its card doesn't have (it's read by the address): set, or
+/// taken away without having been read, it's a change to send; another field changed, it isn't.
+/// Set, it stays in the card while the server has the item as sent, and is the address's at once.
+#[test]
+fn an_exchange_contacts_picture_is_sent_only_when_changed() {
+    let (mut s, id) = exchange("contact-picture-exchange");
+    s.pim_mut(&id).carddav_home = Some("ews".into());
+    s.run("contact.update", &json!({"uid": "C1", "emails": ["zoe@park.example"]})).unwrap();
+    let base = |s: &Session| s.pim[&id].card_bases.get("contact:C1").map(|b| b.card.photo.clone());
+    assert_eq!((base(&s), card(&s, &id, "C1").card.photo.clone()), (Some(None), None), "nothing said of a picture");
+    s.run("contact.update", &json!({"uid": "C1", "photo": ""})).unwrap();
+    assert!(base(&s).flatten().is_some() && card(&s, &id, "C1").card.photo.is_none(), "taken away: unlike what the server may have");
+
+    let uri = format!("data:image/png;base64,{}", quatrelle_model::vcard::base64_encode(b"\x89PNG\r\n\x1a\n-picture"));
+    s.run("contact.update", &json!({"uid": "C1", "photo": uri})).unwrap();
+    let set = card(&s, &id, "C1").card.photo.clone();
+    assert!(set.is_some() && s.person_photo("zoe@park.example") == set.as_ref(), "shown at once");
+    let sent = StoredCard { etag: "k2".into(), dirty: false, ..card(&s, &id, "C1").clone() };
+    let read = StoredCard { card: Card { photo: None, note: "As the server writes it".into(), ..sent.card.clone() }, ..sent.clone() };
+    let sync = |etag: &str, pushed: Vec<StoredCard>| DavSync {
+        carddav_home: Some("ews".into()),
+        pushed_cards: pushed,
+        books: Some(vec![BookInfo { id: "ews:contacts".into(), name: "Contacts".into(), ..Default::default() }]),
+        synced_books: vec!["ews:contacts".into()],
+        cards: vec![StoredCard { etag: etag.into(), ..read.clone() }],
+        ..Default::default()
+    };
+    s.apply_dav(&id, &sync("k2", vec![sent]));
+    let after = card(&s, &id, "C1");
+    assert_eq!((after.dirty, after.card.photo.clone(), after.card.note.as_str()), (false, set, "As the server writes it"), "kept");
+    // Changed on the server since: its picture may be another, read again by the address.
+    s.apply_dav(&id, &sync("k3", Vec::new()));
+    assert!(card(&s, &id, "C1").card.photo.is_none());
+    done(s);
+}
+
 /// Moved between the account's books: the same contact with its item, to move at the next sync;
 /// a sync that was on its way with an earlier change doesn't take it back.
 #[test]
@@ -406,7 +442,7 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
     }
     assert_eq!(lines(&s), [format!("PHOTO;ENCODING=b;TYPE=PNG:{png_b64}")]);
 
-    // An Exchange account's contacts (sent to Graph and EWS field by field) don't keep one.
+    // A Microsoft 365 account's contacts (sent to Graph field by field) don't keep one.
     assert!(s.keeps_contact_picture(None, Some(&uid)) && s.keeps_contact_picture(Some("sample"), None));
     let p = s.pim_mut("sample");
     p.carddav_home = Some("graph".into());
@@ -415,9 +451,9 @@ fn a_contacts_picture_is_added_changed_and_taken_away() {
     }
     assert!(!s.keeps_contact_picture(None, Some(&uid)) && !s.keeps_contact_picture(Some("sample"), None));
     let e = s.run("contact.update", &json!({"uid": uid, "photo": uri("png", &png_b64)})).unwrap_err().to_string();
-    assert!(e.contains("Exchange"), "{e}");
+    assert!(e.contains("Microsoft 365"), "{e}");
     let e = s.run("contact.create", &json!({"name": "Sam", "photo": uri("png", &png_b64)})).unwrap_err().to_string();
-    assert!(e.contains("Exchange"), "{e}");
+    assert!(e.contains("Microsoft 365"), "{e}");
     s.run("contact.update", &json!({"uid": uid, "photo": ""})).unwrap();
     assert!(lines(&s).is_empty());
     done(s);

@@ -404,7 +404,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             picture_kept(s, None, Some(&uid), v)?;
             let current = s.find_person(&uid).map(|x| x.card).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
             let c = card_from(v, current)?;
-            s.update_card(&uid, |x| *x = c)
+            s.update_card_picture(&uid, p::str(v, "photo").is_some(), |x| *x = c)
         })
         .params(r#"{"uid": string, … the fields of contact.create to change}"#)
         .asks_when(gives_addresses),

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! A contact changed here, written where Exchange keeps it: only what changed since the server
 //! last had it ([`CardBase`]), field by field (`UpdateItem`), so what Quatrelle doesn't read of
-//! the item stays — its picture and files, the numbers and addresses it has no place for, the
+//! the item stays — its files, its picture while it isn't changed here ([`photo`]), the numbers and addresses it has no place for, the
 //! fields it doesn't know, its notes' formatting while they don't change. Its book changed, the
 //! item is then moved (`MoveItem`), which keeps all of it. A contact group (`DistributionList`,
 //! or any item of its class) is only ever moved, never written as a person. A new contact is made (`CreateItem`), as is one
@@ -24,11 +24,11 @@ pub(in crate::exchange::ews_pim) fn push_cards(c: &Client, pim: &Pim, out: &mut 
                 // Deleted on the server meanwhile (in Outlook): made again with what's here.
                 Err(NetError::Gone(why)) => {
                     log::info!("{}: not on the server any more ({why}): made again", k.card.display());
-                    create(c, k)
+                    create(c, k, &mut out.errors)
                 }
                 r => r,
             },
-            None => create(c, k),
+            None => create(c, k, &mut out.errors),
         };
         match result {
             Ok(mut stored) => {
@@ -65,8 +65,9 @@ fn kept_ims(c: &Client, stored: &mut StoredCard, out: &mut DavSync) {
     }
 }
 
-/// A new contact, made in its own address book.
-fn create(c: &Client, k: &StoredCard) -> Result<StoredCard> {
+/// A new contact, made in its own address book, then given its picture. One the server refuses is
+/// said in `errors`, and the contact handed back without it: the picture alone is left to send.
+fn create(c: &Client, k: &StoredCard, errors: &mut Vec<String>) -> Result<StoredCard> {
     if k.card.is_group() {
         return Err(NetError::No("a contact group isn't made from Quatrelle".into()));
     }
@@ -75,8 +76,19 @@ fn create(c: &Client, k: &StoredCard) -> Result<StoredCard> {
         "<m:CreateItem><m:SavedItemFolderId>{folder}</m:SavedItemFolderId><m:Items>{}</m:Items></m:CreateItem>",
         contact_xml(&k.card)
     ))?;
-    let (id, etag) = new_id(&m);
-    Ok(StoredCard { book: book.into(), href: format!("contact:{id}"), etag, card: k.card.clone(), dirty: false })
+    let (mut id, mut etag) = new_id(&m);
+    let mut card = k.card.clone();
+    if card.photo.is_some() && !id.is_empty() {
+        match photo::put(c, &id, card.photo.as_ref()) {
+            Ok(Some(now)) => (id, etag) = now,
+            Ok(None) => {}
+            Err(e) => {
+                errors.push(format!("{}: its picture: {e}", k.card.display()));
+                card.photo = None;
+            }
+        }
+    }
+    Ok(StoredCard { book: book.into(), href: format!("contact:{id}"), etag, card, dirty: false })
 }
 
 /// Contact `k`, item `id` on the server: what changed since its base written there, then moved to
@@ -88,9 +100,10 @@ fn write(c: &Client, pim: &Pim, k: &StoredCard, id: &str, errors: &mut Vec<Strin
     // what the server has now.
     let base = pim.card_bases.get(&k.href).cloned().unwrap_or_else(|| CardBase { book: k.book.clone(), card: card_of(&it).unwrap_or_default() });
     let mut changes = updates(&base.card, &k.card, &it);
+    let picture = base.card.photo != k.card.photo;
     // Written as a person only when it is one: a `Contact` whose class isn't a group's. What a
     // group was given here is let go, and the card goes back to what the server has.
-    let refused = (it.name != "Contact" || is_group_item(&it)) && !changes.is_empty();
+    let refused = (it.name != "Contact" || is_group_item(&it)) && (picture || !changes.is_empty());
     if refused {
         errors.push(format!("{}: a contact group is changed in Outlook, not here", k.card.display()));
         changes.clear();
@@ -111,6 +124,12 @@ fn write(c: &Client, pim: &Pim, k: &StoredCard, id: &str, errors: &mut Vec<Strin
             id = new;
         }
         etag = key;
+    }
+    if picture
+        && !refused
+        && let Some(now) = photo::put(c, &id, k.card.photo.as_ref())?
+    {
+        (id, etag) = now;
     }
     let (folder, book) = super::super::contact_folders::folder_of(&k.book);
     let (_, was_in) = super::super::contact_folders::folder_of(&base.book);

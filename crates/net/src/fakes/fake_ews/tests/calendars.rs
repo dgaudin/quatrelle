@@ -8,6 +8,7 @@ use super::*;
 mod cancelled;
 mod changed_fields;
 mod contact_folders;
+mod contact_photo;
 mod contacts;
 mod contacts_in_place;
 mod files;

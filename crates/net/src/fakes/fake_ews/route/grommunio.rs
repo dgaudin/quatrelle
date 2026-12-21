@@ -72,6 +72,9 @@ pub struct Grommunio {
     /// (`Categories`, `Importance`, `ReminderIsSet`, `ReminderDueBy`): they come only when named
     /// (`item:Categories`…).
     pub all_properties_partial: bool,
+    /// An item's files are listed only when named (`item:Attachments`), and none is said to be a
+    /// contact's picture (`IsContactPhoto`): its name tells (upstream #533, tried on grommunio).
+    pub attachments_only_named: bool,
     /// A contact's postal addresses never come whole (`contacts:PhysicalAddresses`, even named):
     /// only the parts named one by one (`IndexedFieldURI contacts:PhysicalAddress:<part>` and its
     /// entry, `Business`, `Home` or `Other`).
@@ -129,6 +132,7 @@ impl Grommunio {
             rooms_by_domain: true,
             cannot_find_user: true,
             all_properties_partial: true,
+            attachments_only_named: true,
             addresses_by_index_only: true,
             ignores_reminder_due_by_on_create: true,
             error_prefix: true,
@@ -226,6 +230,12 @@ impl Grommunio {
         if self.all_properties_partial {
             const UNLESS_NAMED: [&str; 4] = ["Categories", "Importance", "ReminderIsSet", "ReminderDueBy"];
             item.kids.retain(|k| !UNLESS_NAMED.contains(&k.name.as_str()) || named(&format!("item:{}", k.name)));
+        }
+        if self.attachments_only_named {
+            item.kids.retain(|k| k.name != "Attachments" || named("item:Attachments"));
+            for list in item.kids.iter_mut().filter(|k| k.name == "Attachments") {
+                list.kids.iter_mut().for_each(|a| a.kids.retain(|k| k.name != "IsContactPhoto"));
+            }
         }
         if self.addresses_by_index_only
             && let Some(at) = item.kids.iter().position(|k| k.name == "PhysicalAddresses")

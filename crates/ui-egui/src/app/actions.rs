@@ -322,6 +322,10 @@ impl MailApp {
             // window a dialog before it was for: a question for one message must never be
             // answered for another.
             Action::Dialog(d) => {
+                let d = match d {
+                    Dialog::Contact(f) => Dialog::Contact(f.with_server_photo(&self.session)),
+                    d => d,
+                };
                 // A contact's form has a window of its own, the main window's dialog left as it is.
                 if let Some(d) = self.window_of_its_own(d) {
                     self.ui.dialog_for = None;

@@ -417,6 +417,8 @@ pub struct Data {
     pub reminders: reminders::Reminders,
     /// The attachments `GetAttachment` was asked for, by id, in order.
     pub attachments_given: Vec<String>,
+    /// `CreateAttachment` is refused (`ErrorAttachmentSizeLimitExceeded`).
+    pub refuses_attachments: bool,
     /// The account's online archive (`archive.rs`), when it has one: Autodiscover names it.
     pub archive: Option<archive::ArchiveBox>,
     /// The archive policy: the tags it offers and the tag each message and folder carries (`policy.rs`).
@@ -612,6 +614,7 @@ impl Default for Data {
             told: std::collections::HashMap::new(),
             reminders: Default::default(),
             attachments_given: Vec::new(),
+            refuses_attachments: false,
             archive: None,
             policy: Policy::default(),
             found_in: Vec::new(),

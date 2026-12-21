@@ -6,6 +6,7 @@
 use super::*;
 use quatrelle_model::vcard::plain_links;
 
+mod photo;
 mod update;
 
 pub(super) use update::push_cards;

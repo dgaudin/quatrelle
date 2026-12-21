@@ -82,6 +82,8 @@ impl Data {
         }
         match op.name.as_str() {
             "GetAttachment" => out.extend(self.get_attachment(op)),
+            "CreateAttachment" => out.push(self.create_attachment(op)),
+            "DeleteAttachment" => out.extend(self.delete_attachment(op)),
             "GetUserPhoto" => {
                 let email = op.text_of("Email").unwrap_or_default();
                 if email.is_empty() || email.ends_with("@nophoto.example") {

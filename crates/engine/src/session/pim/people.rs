@@ -150,16 +150,17 @@ impl Session {
     }
 
     /// Whether a contact's picture is kept with its card (upstream issue #307): one on this
-    /// computer, or in a CardDAV address book, which takes the whole card; not in an Exchange
-    /// account's contacts, sent to Graph and EWS field by field without one, where a picture set
-    /// here would be gone at the next sync. `uid`: the contact's; `None`, a new one in `account`
+    /// computer, in a CardDAV address book, which takes the whole card, or in an Exchange
+    /// account's contacts (EWS), as the file Outlook keeps it in; not in a Microsoft 365 account's
+    /// (Graph), sent field by field without one, where a picture set here would be gone at the
+    /// next sync. `uid`: the contact's; `None`, a new one in `account`
     /// (or the account shown).
     pub fn keeps_contact_picture(&self, account: Option<&str>, uid: Option<&str>) -> bool {
         let (account, here) = match uid.and_then(|u| self.person_ref(u)) {
             Some(p) => (Some(p.account.to_string()), p.book == quatrelle_model::pim::LOCAL),
             None => (self.pim_account(account).ok(), false),
         };
-        here || account.and_then(|a| self.pim.get(&a)).is_none_or(|p| !matches!(p.carddav_home.as_deref(), Some("graph" | "ews")))
+        here || account.and_then(|a| self.pim.get(&a)).is_none_or(|p| !matches!(p.carddav_home.as_deref(), Some("graph")))
     }
 
     /// Add someone; returns their uid.
@@ -174,7 +175,11 @@ impl Session {
         let uid = card.uid.clone();
         p.cards.retain(|c| c.card.uid != uid);
         let remote = !quatrelle_model::pim::is_local_book(&book);
+        let pictured = (remote && on_exchange(p) && card.photo.is_some()).then(|| card.clone());
         p.cards.push(StoredCard { book: book.clone(), href: String::new(), etag: String::new(), card, dirty: remote });
+        if let Some(c) = pictured {
+            self.picture_set(&[&c], c.photo.clone());
+        }
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
@@ -278,11 +283,19 @@ impl Session {
     /// Change a contact. One its server has keeps, until it's sent, how the server last had it
     /// ([`Pim::card_bases`]): Exchange is then sent only what changed.
     pub fn update_card(&mut self, uid: &str, change: impl FnOnce(&mut Card)) -> CmdResult {
+        self.update_card_picture(uid, false, change)
+    }
+
+    /// [`Session::update_card`], `picture` when its picture is set or taken away. An Exchange
+    /// contact's picture isn't in its card (it comes by its address, [`Session::person_photo`]):
+    /// how the server had it then says there may be one, so taking it away is a change to send.
+    pub(crate) fn update_card_picture(&mut self, uid: &str, picture: bool, change: impl FnOnce(&mut Card)) -> CmdResult {
         let account = self.find_person(uid).map(|p| p.account).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
         if let Some(why) = self.card_change_refused(uid) {
             return Err(CmdError::Disabled(why.into()));
         }
         let p = self.pim_mut(&account);
+        let home = p.carddav_home.as_deref();
         let Some(c) = p.cards.iter_mut().find(|c| c.card.uid == uid) else { return Err(CmdError::Params(format!("no contact `{uid}`"))) };
         let mut card = c.card.clone();
         change(&mut card);
@@ -293,10 +306,40 @@ impl Session {
         if remote && !c.dirty && !c.href.is_empty() {
             p.card_bases.insert(c.href.clone(), quatrelle_model::pim::CardBase { book: c.book.clone(), card: c.card.clone() });
         }
-        c.card = card;
+        let pictured = picture && remote && home == Some("ews");
+        if pictured
+            && let Some(base) = p.card_bases.get_mut(&c.href)
+            && base.card.photo.is_none()
+        {
+            base.card.photo = Some(quatrelle_model::vcard::Photo::default());
+        }
+        let was = std::mem::replace(&mut c.card, card);
+        let now = c.card.clone();
         c.dirty |= remote;
+        if pictured {
+            self.picture_set(&[&was, &now], now.photo.clone());
+        }
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": uid}))
+    }
+
+    /// The picture of an Exchange contact's addresses is the one just set (or none), rather than
+    /// the one read from the server before.
+    fn picture_set(&mut self, cards: &[&Card], photo: Option<quatrelle_model::vcard::Photo>) {
+        for e in cards.iter().flat_map(|c| &c.emails) {
+            self.person_photos.insert(e.value.trim().to_ascii_lowercase(), photo.clone());
+        }
+    }
+
+    /// The picture an Exchange contact has on its server, when it isn't in the card and has been
+    /// read: what the contact's form shows, to change or take away.
+    pub fn contact_server_photo(&self, uid: &str) -> Option<&quatrelle_model::vcard::Photo> {
+        let p = self.pim.values().find(|p| p.cards.iter().any(|c| c.card.uid == uid)).filter(|p| on_exchange(p))?;
+        let c = p.cards.iter().find(|c| c.card.uid == uid)?;
+        if c.card.photo.is_some() || !c.href.starts_with("contact:") {
+            return None;
+        }
+        self.person_photo(&c.card.emails.first()?.value)
     }
 
     pub fn delete_card(&mut self, uid: &str) -> CmdResult {
@@ -322,6 +365,11 @@ impl Session {
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"deleted": uid}))
     }
+}
+
+/// Whether an account's contacts are an Exchange server's, through EWS.
+fn on_exchange(p: &quatrelle_model::pim::Pim) -> bool {
+    p.carddav_home.as_deref() == Some("ews")
 }
 
 pub(super) fn check_card(c: &Card) -> Result<(), CmdError> {

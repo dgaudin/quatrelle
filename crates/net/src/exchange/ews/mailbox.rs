@@ -750,32 +750,37 @@ impl Client {
         }
     }
 
-    /// The picture a contact item carries (Outlook keeps a contact's photo as an attachment of
-    /// the item, marked as the contact's picture): its bytes and type. `No` when the contact has
-    /// none.
-    pub fn contact_photo(&self, id: &str) -> Result<(String, Vec<u8>)> {
-        let doc = self.call(&format!(
+    /// The files a contact item has as its picture (Outlook keeps a contact's photo as an
+    /// attachment of the item, marked as the contact's picture), by their attachments' ids. A
+    /// server that doesn't say which file is the picture (grommunio) still gives it the name
+    /// Outlook gives it.
+    pub(crate) fn contact_pictures(&self, id: &str) -> Result<Vec<String>> {
+        let m = self.call_one(&format!(
             "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape>\
              <t:AdditionalProperties><t:FieldURI FieldURI=\"item:Attachments\"/></t:AdditionalProperties></m:ItemShape>\
              <m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
             esc(id)
         ))?;
-        let m = messages(&doc).first().copied().ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
-        check_message(m)?;
-        let mut files = Vec::new();
-        if let Some(items) = m.child("Items") {
-            items.all("FileAttachment", &mut files);
-        }
-        // Exchange marks it so; a server that doesn't name the picture as Outlook's does still
-        // gives it the name Outlook gives it.
-        let photo = files
+        let is_picture = |f: &El| match f.text_of("IsContactPhoto") {
+            Some(v) => v.trim() == "true",
+            None => f.text_of("Name").and_then(|n| n.trim().get(..15)).is_some_and(|n| n.eq_ignore_ascii_case("ContactPicture.")),
+        };
+        let files = m.child("Items").and_then(|i| i.kids.first()).and_then(|i| i.child("Attachments"));
+        Ok(files
             .iter()
-            .find(|f| f.attr("IsContactPhoto") == Some("true"))
-            .or_else(|| files.iter().find(|f| f.text_of("Name").is_some_and(|n| n.starts_with("ContactPicture"))));
-        let att = photo.and_then(|f| f.child("AttachmentId")).and_then(|a| a.attr("Id")).filter(|a| !a.is_empty());
-        let Some(att) = att else { return Err(NetError::No("no picture for this person".into())) };
+            .flat_map(|l| l.children("FileAttachment"))
+            .filter(|f| is_picture(f))
+            .filter_map(|f| f.child("AttachmentId")?.attr("Id"))
+            .filter(|a| !a.is_empty())
+            .map(str::to_string)
+            .collect())
+    }
+
+    /// The picture a contact item carries: its bytes and type. `No` when the contact has none.
+    pub fn contact_photo(&self, id: &str) -> Result<(String, Vec<u8>)> {
+        let Some(att) = self.contact_pictures(id)?.into_iter().next() else { return Err(NetError::No("no picture for this person".into())) };
         let doc =
-            self.call(&format!("<m:GetAttachment><m:AttachmentIds><t:AttachmentId Id=\"{}\"/></m:AttachmentIds></m:GetAttachment>", esc(att)))?;
+            self.call(&format!("<m:GetAttachment><m:AttachmentIds><t:AttachmentId Id=\"{}\"/></m:AttachmentIds></m:GetAttachment>", esc(&att)))?;
         let m = messages(&doc).first().copied().ok_or_else(|| NetError::Protocol("an empty answer".into()))?;
         check_message(m)?;
         // Inside the attachment, not directly under the response.
