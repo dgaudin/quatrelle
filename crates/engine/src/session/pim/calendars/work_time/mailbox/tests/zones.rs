@@ -207,9 +207,12 @@ pub(super) fn a_refused_write_is_taken_and_given_to_the_others_once() {
 pub(super) fn a_write_answer_is_agreed_as_the_work_time_it_was_given() {
     let (mut s, a) = exchange("mailbox-work-given");
     let b = another(&mut s, "riley@contoso.example");
+    // Both mailboxes are known (agreed) before the change here.
+    let old = mailbox(MONDAY_TO_FRIDAY, 8 * 60, 17 * 60, 0);
+    said(&mut s, &a, Some(old.clone()));
+    said(&mut s, &b, Some(old.clone()));
     s.run("calendar.workHours", &json!({"start": "09:00"})).unwrap();
     work_jobs(&mut s);
-    let old = mailbox(MONDAY_TO_FRIDAY, 8 * 60, 17 * 60, 0);
     answer(&mut s, &a, Some(old.clone()), false);
     answer(&mut s, &b, Some(old), false);
     assert_eq!(work_jobs(&mut s).len(), 2, "both written");

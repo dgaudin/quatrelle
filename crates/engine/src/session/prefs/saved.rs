@@ -98,14 +98,10 @@ impl Prefs {
     /// is in the answer), the others are kept. In a list (the categories, the Quick Steps…), the
     /// items that read are kept and each that doesn't is named (`list[place] (kind of error)`) and
     /// held as it was, to be saved again in its place ([`Prefs::to_saved`]). `None` when `saved`
-    /// isn't preferences at all. The work time saved before it was said set here
-    /// (`calendarLook.workSet`) was, when its days or hours aren't the ones at first.
+    /// isn't preferences at all. A work time saved without `calendarLook.workSet` is not said set
+    /// here: no earlier version wrote it to a server, so the mailbox's hours stand over it.
     pub fn from_saved(saved: &serde_json::Value) -> Option<(Prefs, Vec<String>)> {
-        let (mut p, unread) = Prefs::read_saved(saved)?;
-        if saved.get("calendarLook").is_some_and(|look| look.get("workSet").is_none()) {
-            let look = &mut p.calendar_look;
-            look.work_set = look.work_period() != quatrelle_model::pim::work_hours::WorkPeriod::default() || look.hours_each_day();
-        }
+        let (p, unread) = Prefs::read_saved(saved)?;
         Some((p, unread))
     }
 
@@ -257,16 +253,16 @@ mod tests {
         assert!(unread.len() <= MAX_UNREAD_ITEMS + 1, "{} names", unread.len());
     }
 
-    /// Whether the work time was set here, saved from the start; a file saved before says it by
-    /// its days and hours: set here when they aren't the ones at first.
+    /// Whether the work time was changed here (after a mailbox was known): saved from the start;
+    /// a file saved before it says so is never taken as having been, whatever its hours.
     #[test]
-    fn a_work_time_saved_before_it_was_said_set_here_is_by_its_hours() {
+    fn a_work_time_saved_before_it_was_said_set_here_is_not_set_here() {
         let set = |look: serde_json::Value| Prefs::from_saved(&json!({"calendarLook": look})).map(|(p, _)| p.calendar_look.work_set);
-        assert_eq!(set(json!({"timeScale": 15})), Some(false), "the hours at first");
-        assert_eq!(set(json!({"workStart": 540})), Some(true));
-        assert_eq!(set(json!({"workDays": 0b11_1111})), Some(true));
-        assert_eq!(set(json!({"dayHours": {"4": {"start": 480, "end": 780}}})), Some(true));
-        assert_eq!(set(json!({"workStart": 540, "workSet": false})), Some(false), "said: kept as said");
+        assert_eq!(set(json!({"timeScale": 15})), Some(false));
+        assert_eq!(set(json!({"workStart": 540})), Some(false), "old hours: the mailbox's stand");
+        assert_eq!(set(json!({"workDays": 0b11_1111})), Some(false));
+        assert_eq!(set(json!({"dayHours": {"4": {"start": 480, "end": 780}}})), Some(false));
+        assert_eq!(set(json!({"workStart": 540, "workSet": true})), Some(true), "said: kept as said");
         assert_eq!(Prefs::from_saved(&json!({"keepDays": 250})).map(|(p, _)| p.calendar_look.work_set), Some(false));
         let saved = Prefs::default().to_saved();
         assert_eq!(saved["calendarLook"]["workSet"], json!(false), "always written");

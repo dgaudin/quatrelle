@@ -6,11 +6,10 @@
 //! `calendar-availability` on the user's inbox, which Nextcloud's settings set and its free/busy
 //! times follow), alike.
 //!
-//! What wins when they differ: the first time a mailbox's is read, Quatrelle's once the work time
-//! was set here (it's written to the mailbox, as it is to one that has none: Outlook never set
-//! one); till then the mailbox's (Outlook set it, and colleagues see it), taken when it's the
-//! first mailbox met, else each left as it is. After that each side is compared with what it was
-//! when the two last agreed (`calendarLook.mailboxWork`): changed in Outlook alone, the mailbox's
+//! What wins when they differ: the first time a mailbox's is read, always the mailbox's (Outlook
+//! set it, and colleagues see it), taken when it's the first mailbox met, else each left as it is;
+//! Quatrelle's is written only to a mailbox that keeps none. After that each side is compared with what it was
+//! //! when the two last agreed (`calendarLook.mailboxWork`): changed in Outlook alone, the mailbox's
 //! is taken; changed here (or in both places), Quatrelle's is written. A change of clocks in one
 //! zone alone moves one against the other and is a change of neither: nothing is taken nor
 //! written.
@@ -258,8 +257,9 @@ impl Session {
         // year it was read in: the same across New Year. Exchange's are its own text, as it is.
         let mailbox_changed = was.is_none_or(|w| if each_day { !w.mailbox.same(&h) } else { w.mailbox != h });
         let local_changed = match was {
-            // Met for the first time: Quatrelle's goes once it was set here.
-            None => set_here,
+            // Met for the first time: never written over, whatever was set here before the
+            // mailbox was known; the mailbox is taken, or each keeps its own.
+            None => false,
             // One agreed before days had their own hours: as the one set it held.
             Some(w) => {
                 (if w.each_day.is_empty() { std::slice::from_ref(&w.local) } else { w.each_day.as_slice() }) != local.as_slice() || w.zone != zone

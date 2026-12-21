@@ -116,21 +116,22 @@ fn the_first_mailbox_met_gives_its_work_time_till_set_here() {
     done(s);
 }
 
-/// Set here, the work time wins over a mailbox's met for the first time: written over it, in
-/// its own zone, over what was read; a mailbox that has none gets it in this computer's zone.
+/// Changed here once a mailbox is known, the work time wins over the mailbox's: written over it,
+/// in its own zone, over what was read; a mailbox that has none gets it in this computer's zone.
 /// What the server keeps once written is agreed on.
 #[test]
 fn once_set_here_ours_is_written_over_the_mailboxs() {
     let (mut s, id) = exchange("mailbox-work-mine");
+    let theirs = mailbox(MONDAY_TO_FRIDAY, 9 * 60, 17 * 60, 60);
+    said(&mut s, &id, Some(theirs.clone()));
     s.run("calendar.workHours", &json!({"start": "09:30"})).unwrap();
     assert!(s.prefs.calendar_look.work_set);
     assert_eq!(work_jobs(&mut s), [(id.clone(), None, None)], "read at once, to be written over");
-    let theirs = mailbox(MONDAY_TO_FRIDAY, 9 * 60, 17 * 60, 60);
     answer(&mut s, &id, Some(theirs.clone()), false);
-    let ours = mailbox(MONDAY_TO_FRIDAY, 10 * 60 + 30, 18 * 60, 60);
+    let ours = mailbox(MONDAY_TO_FRIDAY, 10 * 60 + 30, 17 * 60, 60);
     assert_eq!(work_jobs(&mut s), [(id.clone(), Some(ours.clone()), Some(theirs))]);
     assert_eq!(s.work_time().start, 9 * 60 + 30, "Quatrelle's kept");
-    assert_eq!(told(&s, TAKEN), 0);
+    assert_eq!(told(&s, TAKEN), 1, "taken when first read, not by the write");
     answer(&mut s, &id, Some(ours), true);
     assert_eq!(work_jobs(&mut s), []);
     assert_eq!(s.prefs.calendar_look.mailbox_work.get(&id).map(|a| a.local), Some(s.work_time()), "agreed");
@@ -291,6 +292,49 @@ fn nothing_is_written_by_a_plain_read() {
     done(s);
 }
 
+/// Hours set here before the mailbox was ever read (a setting saved by an older version, which
+/// never wrote to a server) never overwrite what the mailbox keeps: the mailbox is taken, as in
+/// Outlook; a change made here once the mailbox is known is written.
+#[test]
+fn hours_set_before_the_mailbox_was_known_are_never_written() {
+    let (mut s, id) = exchange("mailbox-work-old-setting");
+    let (prefs, _) = Prefs::from_saved(&json!({"calendarLook": {"workStart": 510}})).unwrap();
+    s.prefs = prefs;
+    assert!(!s.prefs.calendar_look.work_set, "an old setting is not a change made here");
+    let theirs = mailbox(MONDAY_TO_FRIDAY, 9 * 60, 18 * 60, 0);
+    said(&mut s, &id, Some(theirs));
+    assert_eq!(work_jobs(&mut s), [], "nothing written over the mailbox's hours");
+    assert_eq!(s.work_time(), WorkPeriod { days: MONDAY_TO_FRIDAY, start: 9 * 60, end: 18 * 60 });
+    assert_eq!(told(&s, TAKEN), 1);
+    s.run("calendar.workHours", &json!({"start": "10:00"})).unwrap();
+    assert_eq!(work_jobs(&mut s).len(), 1, "read at once, to be written over");
+    answer(&mut s, &id, Some(mailbox(MONDAY_TO_FRIDAY, 9 * 60, 18 * 60, 0)), false);
+    let sets: Vec<_> = work_jobs(&mut s).into_iter().filter_map(|(_, set, _)| set).collect();
+    assert_eq!(sets, [mailbox(MONDAY_TO_FRIDAY, 10 * 60, 18 * 60, 0)]);
+    done(s);
+}
+
+/// An account added after the work time was changed here is met as a new mailbox: nothing is
+/// written over its hours.
+#[test]
+fn an_account_added_after_a_change_here_is_not_written_over() {
+    let (mut s, a) = exchange("mailbox-work-second-late");
+    said(&mut s, &a, Some(mailbox(MONDAY_TO_FRIDAY, 8 * 60, 17 * 60, 0)));
+    s.run("calendar.workHours", &json!({"start": "09:00"})).unwrap();
+    assert!(s.prefs.calendar_look.work_set);
+    work_jobs(&mut s);
+    let b = another(&mut s, "riley@contoso.example");
+    said(&mut s, &b, Some(mailbox(0b011_1110, 12 * 60, 20 * 60, 0)));
+    assert_eq!(work_jobs(&mut s), [], "the new mailbox keeps its hours");
+    let (mut s, _) = exchange("mailbox-work-first-late");
+    s.run("calendar.workHours", &json!({"start": "09:00"})).unwrap();
+    work_jobs(&mut s);
+    let b = another(&mut s, "riley@contoso.example");
+    said(&mut s, &b, Some(mailbox(0b011_1110, 12 * 60, 20 * 60, 0)));
+    assert_eq!(work_jobs(&mut s), [], "never written on a first meeting");
+    done(s);
+}
+
 /// The work time an Exchange mailbox keeps is seen by colleagues: an agent asks before changing it.
 #[test]
 fn an_agent_asks_before_changing_the_work_time() {
@@ -318,6 +362,8 @@ fn graph_account_follows_the_same_rules() {
     unkept::a_write_taken_and_not_kept_is_said_once();
     nothing_is_written_by_a_plain_read();
     an_agent_asks_before_changing_the_work_time();
+    hours_set_before_the_mailbox_was_known_are_never_written();
+    an_account_added_after_a_change_here_is_not_written_over();
     zones::a_far_mailboxs_hours_keep_its_zone();
     zones::hours_that_fit_are_moved_into_this_computers_zone();
     zones::put_back_in_this_computers_zone();
