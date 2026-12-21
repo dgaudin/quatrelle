@@ -130,6 +130,14 @@ const KNOWN_ERRORS: [&str; 2] = [
 /// couldn't be encrypted, so it isn't saved" (`DRAFT_NOT_ENCRYPTED`) through `i18n::error`.
 const SEAL_REFUSALS: [&str; 1] = ["your certificate only signs: import the one that decrypts in File › Info › Security"];
 
+/// Why a key attached to the open message isn't kept (`engine/src/session/security/pgp/people.rs`),
+/// said through `i18n::error` in the notice of the command refused.
+const ATTACHED_KEY_REFUSALS: [&str; 3] = [
+    "there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone",
+    "the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place",
+    "this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another",
+];
+
 /// What *Archive* says when it has nowhere to put the mail (`engine/src/session/mailboxes/archive.rs`).
 const ARCHIVE_REFUSALS: [&str; 2] = [
     "this account has no Archive folder on its server: to archive its mail on this computer, tick “Archive on this computer” in File › Info",
@@ -218,6 +226,7 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(POLICY_REFUSALS.map(str::to_string));
     out.extend(SUBJECT_REFUSALS.map(str::to_string));
     out.extend(SEAL_REFUSALS.map(str::to_string));
+    out.extend(ATTACHED_KEY_REFUSALS.map(str::to_string));
     // Why the draft of a message to be encrypted isn't saved (upstream GHSA-8cfv-w723-3rmf).
     out.insert(quatrelle_engine::model::job::DRAFT_NO_KEY.to_string());
     out.insert(quatrelle_engine::model::job::DRAFT_KEY_NOT_READY.to_string());
@@ -583,6 +592,10 @@ fn the_errors_translated_whole_are_what_the_network_says() {
     }
     for e in ARCHIVE_REFUSALS {
         assert!(archive.contains(&format!("\"{e}\"")), "not in the engine's archive.rs any more: {e}");
+    }
+    let people = include_str!("../../../engine/src/session/security/pgp/people.rs").replace("\r\n", "\n");
+    for e in ATTACHED_KEY_REFUSALS {
+        assert!(people.contains(&format!("\"{e}\"")), "not in the engine's people.rs any more: {e}");
     }
     assert_eq!(error_wording("the draft couldn't be saved: {k}").as_deref(), Some("the draft couldn't be saved: {error}"));
     assert_eq!(error_wording("the disk is almost full ({left} GB left): mail waits"), None);

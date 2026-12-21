@@ -307,12 +307,39 @@ fn a_key_imported_by_hand_is_never_replaced_from_mail() {
     let riley = pgp::generate("Riley", "riley@studio.example", NOW, &mut rand_core::UnwrapErr(getrandom::SysRng)).unwrap();
     assert!(matches!(s.run("pgp.importPublic", &json!({"data": riley.public})), Err(CmdError::Params(_))));
     assert!(matches!(s.run("pgp.importPublic", &json!({"data": b"not a key".to_vec()})), Err(CmdError::Params(_))));
-    // Attached to the open message: imported from there.
-    open_raw(&mut s, 9023, &with_key_attached("Zoe <zoe@studio.example>", &a.public));
+    done(s);
+}
+
+/// Where the key attached to the open message is among its attachments.
+fn attached_key(s: &Session) -> u64 {
     let attachments = s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.attachments.clone()).unwrap_or_default();
     let index = attachments.iter().find(|a| a.name == "key.asc").map(|a| a.index).expect("the key shows as an attachment");
-    s.run("pgp.importAttached", &json!({"index": index})).unwrap();
-    assert_eq!(s.person_key("sample", "bo@studio.example").unwrap().learnt, Learnt::ByHand);
+    u64::try_from(index).unwrap()
+}
+
+/// A key attached to the open message, imported from there, is kept for its sender alone, as a
+/// key that came with mail (upstream GHSA-h8qq-2hj9-h9vg: it was kept as one imported from a
+/// file, for every address it named): another person's key that a message brings isn't theirs
+/// for it, the import confirms nothing, and a key the user imported or confirmed keeps its place.
+#[test]
+fn an_attached_key_is_kept_for_its_sender_alone_as_come_with_mail() {
+    let mut s = sample_session("pgp-attached");
+    let (a, b) = (bo_key(), bo_key());
+    // Zoe's message bringing a key made out to Bo: not Bo's for it.
+    open_raw(&mut s, 9031, &with_key_attached("Zoe <zoe@studio.example>", &a.public));
+    assert!(s.run("pgp.importAttached", &json!({"index": attached_key(&s)})).is_err());
+    assert!(s.person_key("sample", "bo@studio.example").is_none(), "no key kept for Bo");
+    // Bo's own message: his key, as come with mail, not confirmed by the import.
+    open_raw(&mut s, 9032, &with_key_attached("Bo <bo@studio.example>", &a.public));
+    s.run("pgp.importAttached", &json!({"index": attached_key(&s)})).unwrap();
+    let k = s.person_key("sample", "bo@studio.example").unwrap();
+    assert_eq!((k.info.fingerprint.as_str(), k.learnt), (a.info.fingerprint.as_str(), Learnt::FromMail));
+    // Confirmed by the user: another key his mail brings doesn't take its place.
+    s.run("pgp.confirmPublic", &json!({"email": "bo@studio.example", "fingerprint": a.info.fingerprint})).unwrap();
+    open_raw(&mut s, 9033, &with_key_attached("Bo <bo@studio.example>", &b.public));
+    assert!(s.run("pgp.importAttached", &json!({"index": attached_key(&s)})).is_err());
+    let k = s.person_key("sample", "bo@studio.example").unwrap();
+    assert_eq!((k.info.fingerprint.as_str(), k.learnt), (a.info.fingerprint.as_str(), Learnt::Confirmed));
     done(s);
 }
 
@@ -375,5 +402,21 @@ fn key_files_given_as_bytes_have_the_caps_of_files() {
     }
     let e = s.run("pgp.importPublic", &json!({"data": [1, 2, 300]})).unwrap_err().to_string();
     assert!(e.contains("bytes"), "{e}");
+    done(s);
+}
+
+/// Which keys and certificates are trusted is the user's own (upstream GHSA-h8qq-2hj9-h9vg): an
+/// agent can't confirm someone's key, nor import one (from a file, a message, or the user's own
+/// key or certificate), nor choose the certificate found on a card; not even asked about, so one
+/// Allow can't make a forged message's key trusted.
+#[test]
+fn agents_neither_confirm_nor_import_a_key() {
+    let s = sample_session("pgp-agents");
+    for id in ["pgp.confirmPublic", "pgp.importAttached", "pgp.importPublic", "pgp.import", "security.import", "security.useKey"] {
+        assert!(s.agent_command(id).is_err(), "{id} offered to agents");
+    }
+    for id in ["pgp.known", "pgp.forgetPublic", "pgp.keys", "security.certificates"] {
+        assert!(s.agent_command(id).is_ok(), "{id}");
+    }
     done(s);
 }

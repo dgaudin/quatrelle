@@ -199,6 +199,12 @@ fn read_day(s: &str) -> Option<i64> {
     Some(quatrelle_model::dates::days_from_civil(y, m, d))
 }
 
+/// The commands that decide which keys and certificates are trusted (upstream
+/// GHSA-h8qq-2hj9-h9vg): the user's alone, never offered to agents, not even asked about, so
+/// that one Allow can't make a forged message's key trusted, nor put the agent's own key or
+/// certificate in the account's place.
+const USERS_ONLY: [&str; 6] = ["pgp.confirmPublic", "pgp.import", "pgp.importAttached", "pgp.importPublic", "security.import", "security.useKey"];
+
 impl Session {
     /// Whether agents may ask to run the command `id` at all (the window asks the user about
     /// each, unless the user always allows it): one there is, and not one of the agents' own
@@ -208,6 +214,9 @@ impl Session {
         let label = registry.get(id).map(|spec| spec.label).ok_or_else(|| format!("no command `{id}` (list_commands has them)"))?;
         if id.starts_with("options.agents") {
             return Err("agents' own settings are the user's to change, in File › Options".into());
+        }
+        if USERS_ONLY.contains(&id) {
+            return Err("which keys and certificates are trusted is the user's own: they compare a key's fingerprint with its owner, and import keys and certificates themselves, in File › Info › Security".into());
         }
         if id == "nextcloud.signInPassword" {
             return Err("a Nextcloud password is the user's to type, in File › Info; an agent may ask for nextcloud.signIn, where the user signs in in the browser".into());

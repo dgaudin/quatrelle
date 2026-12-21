@@ -426,6 +426,59 @@ impl Session {
         Ok(serde_json::json!({ "added": added }))
     }
 
+    /// Keep the key attached to the open message (`data`, the attachment's bytes) for its sender
+    /// alone, as a key that comes with mail (upstream GHSA-h8qq-2hj9-h9vg: it was kept as one
+    /// imported from a file, for every address it named, so a stranger's message made a key
+    /// trusted for anyone): only a key made out to the sender's address, learnt as the message's
+    /// `Autocrypt:` header would be ([`PeopleKeys::learn_from_mail`]), never in the place of one
+    /// the user imported or confirmed, and confirmed by nothing but the user comparing its
+    /// fingerprint.
+    pub fn import_attached_keys(&mut self, data: &[u8]) -> CmdResult {
+        let key = self.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
+        self.pgp_config(&key.account)?;
+        let now = self.clock.now;
+        // Its sender and date as the list has them, as for the keys mail brings ([`Session::learn_offered`]).
+        let Some((from, date)) = self.summary(&key).map(|m| (address(&m.from.email), m.date.min(m.received_at()).min(now))) else {
+            return Err(CmdError::Disabled("the message has no sender to keep a key for".into()));
+        };
+        if from.is_empty() {
+            return Err(CmdError::Disabled("the message has no sender to keep a key for".into()));
+        }
+        if self.own_address(&from) {
+            return Err(CmdError::Disabled("the message comes from one of your own addresses: your own keys are in File › Info › Security".into()));
+        }
+        let keys = openpgp::public_keys(data).map_err(|e| CmdError::Params(e.to_string()))?;
+        let people = self.pgp.people.entry(key.account.clone()).or_default();
+        let (mut for_sender, mut kept, mut vouched) = (false, false, false);
+        for public in keys.into_iter().take(OFFERED_MAX) {
+            let Ok(info) = openpgp::info(&public) else { continue };
+            if !info.is_for(&from) {
+                continue;
+            }
+            for_sender = true;
+            vouched |= people.get(&from).is_some_and(|k| k.learnt.vouched() && k.info.fingerprint != info.fingerprint);
+            if people.learn_from_mail(&from, &public, &info, date, now) != Learn::Kept {
+                kept = true;
+                break;
+            }
+        }
+        if !kept {
+            let why = if !for_sender {
+                "there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone"
+            } else if vouched {
+                "the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place"
+            } else {
+                "this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another"
+            };
+            return Err(CmdError::Params(why.into()));
+        }
+        self.save_people(&key.account);
+        // A key that changed is said on the message, as one its header brings.
+        self.show_again(&key);
+        self.notice_with("OpenPGP keys kept for {who}", &[("who", &from)], false);
+        Ok(serde_json::json!({ "added": [from] }))
+    }
+
     /// The user compared `email`'s key (`fingerprint`) with its owner: it's theirs from now on.
     pub fn confirm_public_key(&mut self, account: &str, email: &str, fingerprint: &str) -> CmdResult {
         self.pgp_config(account)?;

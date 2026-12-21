@@ -94,10 +94,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("pgp.importAttached", "Import key", "Reading pane › Attachments", |s, v| {
             let index = p::u64(v, "index").ok_or_else(|| CmdError::Params("`index`: which attachment".into()))?;
             let data = s.attachment_bytes(usize::try_from(index).unwrap_or(usize::MAX))?;
-            let account = s.reading.as_ref().map(|r| r.key.account.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
-            s.import_public_keys_data(&account, &data)
+            s.import_attached_keys(&data)
         })
-        .params(r#"{"index": number (an attached key file of the open message)}"#).asks(),
+        .params(r#"{"index": number (an attached key file of the open message: kept for its sender alone, as a key that comes with mail; the user's alone, never an agent's)}"#).asks(),
         CommandSpec::new("pgp.known", "People's OpenPGP keys", "File › Info › Security", |s, v| {
             let account = account_param(s, v)?;
             let now = s.clock.now;

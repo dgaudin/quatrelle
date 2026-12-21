@@ -4061,3 +4061,6 @@ tick	Read	已读
 	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	此邮件需要加密，但其帐户没有可用于加密草稿的证书或 OpenPGP 密钥，因此未保存草稿：请在 文件 › 信息 › 安全 中设置一个，或关闭此邮件的加密。之前保存的副本保持不变
 	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	此邮件需要加密，但其帐户的证书或 OpenPGP 密钥仍在设置中，因此尚未保存草稿：请稍后再保存一次
 	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	无法保存的待加密邮件：{n}。其帐户没有可用于加密草稿的证书或 OpenPGP 密钥。请先取消，然后关闭它们的加密，或在 文件 › 信息 › 安全 中设置一个；选择“不保存”会丢失它们。
+	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	其中没有发件人地址的密钥：随邮件而来的密钥只为其发件人保存
+	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	为该发件人保存的密钥是你导入或确认的：随邮件而来的密钥不会取代它
+	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	未保存此密钥：为该发件人保存的密钥来自更新的邮件，或已没有空间再保存一个

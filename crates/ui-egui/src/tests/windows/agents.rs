@@ -322,17 +322,11 @@ fn every_command_allowed_but_some_still_ask() {
         ("pgp.extend", json!({"fingerprint": "AB12"})),
         ("pgp.backup", json!({"fingerprint": "AB12", "passphrase": "made-up", "path": "C:/elsewhere/key.asc"})),
         ("pgp.exportPublic", json!({"path": "C:/elsewhere/pub.asc"})),
-        ("pgp.import", json!({"path": "C:/elsewhere/key.asc"})),
         ("pgp.forget", json!({"fingerprint": "AB12"})),
         ("pgp.use", json!({"fingerprint": "AB12"})),
         ("pgp.options", json!({"autocrypt": true})),
-        ("pgp.importPublic", json!({"path": "C:/elsewhere/pub.asc"})),
-        ("pgp.importAttached", json!({"index": 0})),
-        ("pgp.confirmPublic", json!({"email": "a@b.c", "fingerprint": "AB12"})),
         ("pgp.forgetPublic", json!({"email": "a@b.c"})),
-        ("security.import", json!({"path": "C:/elsewhere/c.p12", "password": "made-up"})),
         ("security.findKeys", json!({"module": "C:/elsewhere/pkcs11.dll"})),
-        ("security.useKey", json!({"index": 0})),
         ("security.forget", json!({})),
         ("security.useOlder", json!({"older": "AB:CD"})),
         ("security.defaults", json!({"sign": true})),
@@ -385,6 +379,19 @@ fn every_command_allowed_but_some_still_ask() {
     ] {
         asked(&mut a, command, params);
     }
+    // Which keys and certificates are trusted is the user's own (upstream GHSA-h8qq-2hj9-h9vg):
+    // refused at once, never asked about, always allowed or not.
+    for (command, params) in [
+        ("pgp.import", json!({"path": "C:/elsewhere/key.asc"})),
+        ("pgp.importPublic", json!({"path": "C:/elsewhere/pub.asc"})),
+        ("pgp.importAttached", json!({"index": 0})),
+        ("pgp.confirmPublic", json!({"email": "a@b.c", "fingerprint": "AB12"})),
+        ("security.import", json!({"path": "C:/elsewhere/c.p12", "password": "made-up"})),
+        ("security.useKey", json!({"index": 0})),
+    ] {
+        let answer = a.agent_request("engine.execute", &json!({"command": command, "params": params}));
+        assert!(matches!(answer, AgentAnswer::Now(Err(_))), "{command}: {answer:?}");
+    }
     // Reads stay reads: listing keys or certificates doesn't ask.
     ran(&mut a, "pgp.keys", json!({}));
     ran(&mut a, "pgp.known", json!({}));
@@ -422,10 +429,11 @@ fn every_command_allowed_but_some_still_ask() {
         "calendar.share",
         "teams.send",
         "webex.createMeeting",
-        "security.import",
     ] {
         assert_eq!(unasked(id), Some(json!(false)), "{id}");
     }
+    // Never offered to agents: not listed.
+    assert_eq!(unasked("security.import"), None, "the user's own");
     // A command that asks only for some params says so, not "without asking".
     assert_eq!(unasked("compose.attach"), Some(json!(null)), "compose.attach depends on its params");
     assert_eq!(unasked("pgp.keys"), Some(json!(true)), "a read runs without asking");
