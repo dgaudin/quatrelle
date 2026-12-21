@@ -13,7 +13,16 @@ use quatrelle_model::{EmailAddress, MessageKey, Summary};
 
 pub(crate) const NOW: i64 = 1_791_979_200;
 
+/// The test folders' names given so far in this run, each with the test it's for (its thread's
+/// name).
+static TAKEN: std::sync::Mutex<std::collections::BTreeMap<String, String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// A test's own folder, emptied. Each name for one test: two tests sharing a folder, side by side,
+/// would wipe each other's store as they go. A test may take its own again (a loop of cases).
 pub(crate) fn temp(name: &str) -> Store {
+    let test = std::thread::current().name().unwrap_or_default().to_string();
+    let owner = TAKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).entry(name.to_string()).or_insert_with(|| test.clone()).clone();
+    assert_eq!(owner, test, "the test folder `{name}` is another test's already: give this one a name of its own");
     let dir = std::env::temp_dir().join(format!("quatrelle-engine-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     Store::open(dir).unwrap()

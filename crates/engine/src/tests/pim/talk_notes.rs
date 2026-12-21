@@ -315,7 +315,7 @@ fn many_waiting_at_start_make_one_summary() {
 
 #[test]
 fn the_open_room_announces_nothing_but_rings() {
-    let mut s = started("talk-notes-11");
+    let mut s = started("talk-notes-13");
     s.module = Module::Talk;
     s.run("talk.open", &json!({"chat": row_id("sample", "r1")})).unwrap();
     s.talk_focus(true);

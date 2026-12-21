@@ -48,7 +48,7 @@ fn work_days_are_set_by_command() {
 
 #[test]
 fn the_work_week_shows_the_days_worked_alone() {
-    let mut s = sample_session("work-week");
+    let mut s = sample_session("work-week-days");
     week_of(&mut s, "workWeek");
     assert_eq!(s.cal_days(), (MONDAY, MONDAY + 5));
     s.run("calendar.workHours", &json!({"days": [0, 2, 4]})).unwrap();
