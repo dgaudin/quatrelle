@@ -410,3 +410,28 @@ fn a_change_of_clocks_alone_leaves_standard_time() {
         assert_eq!(read(z), None, "{why}");
     }
 }
+
+/// A zone said by its name alone, its changes of clocks left out or written in a way not read
+/// here (dates with dashes): a name known here says it all, summer time included, the changes
+/// kept as none. 08:45 to 16:45, Monday to Thursday, Paris time: 06:45 to 14:45 UTC in July,
+/// 07:45 to 15:45 in January.
+#[test]
+fn a_zone_known_by_its_name_alone_keeps_its_summer_time() {
+    let left_out = PARIS
+        .replace("<Standard><Bias>0</Bias><ChangeDate><Time>03:00:00</Time><Date>0000/10/05</Date><DayOfWeek>0</DayOfWeek></ChangeDate></Standard>", "")
+        .replace(
+            "<DaylightSavings><Bias>-60</Bias><ChangeDate><Time>02:00:00</Time><Date>0000/03/05</Date><DayOfWeek>0</DayOfWeek></ChangeDate></DaylightSavings>",
+            "",
+        );
+    let dashed = PARIS.replace("0000/10/05", "0000-10-05").replace("0000/03/05", "0000-03-05");
+    // Mondays: 6 July 2026 (summer) and 5 January 2026 (winter), at midnight UTC.
+    let (july, january) = (1_783_296_000, 1_767_571_200);
+    for (what, doc) in [("changes left out", left_out), ("dates with dashes", dashed)] {
+        let doc = doc.replace("08:00:00", "08:45:00").replace("17:00:00", "16:45:00").replace(" Friday", "");
+        let h = from_xml(&doc).unwrap_or_else(|| panic!("{what}: not read"));
+        assert_eq!((h.zone.standard, h.zone.daylight, h.zone.name.as_deref()), (None, None, Some("Romance Standard Time")), "{what}");
+        assert_eq!(h.periods, [WorkPeriod { days: 0b000_1111, start: 8 * 60 + 45, end: 16 * 60 + 45 }], "{what}");
+        assert_eq!(h.spans(july, july + 86_400), [(july + 6 * 3600 + 45 * 60, july + 14 * 3600 + 45 * 60)], "{what}: summer");
+        assert_eq!(h.spans(january, january + 86_400), [(january + 7 * 3600 + 45 * 60, january + 15 * 3600 + 45 * 60)], "{what}: winter");
+    }
+}
