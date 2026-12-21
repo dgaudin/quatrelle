@@ -21,6 +21,16 @@ const TASK_COMPLETE: &str = "<t:ExtendedFieldURI DistinguishedPropertySetId=\"Ta
 /// The day a task was done (PidLidTaskDateCompleted, 2.2.2.2.9): taken off a task no longer done.
 const DATE_COMPLETED: &str = "<t:ExtendedFieldURI DistinguishedPropertySetId=\"Task\" PropertyId=\"33039\" PropertyType=\"SystemTime\"/>";
 
+/// What else Outlook reads a task as done by: its flag marked complete, and when (PidTagFlagStatus,
+/// PidTagFlagCompleteTime, [MS-OXOFLAG] 2.2.1.1 and 2.2.1.3), which a task oughtn't have but
+/// Outlook may leave on one it ticked. They go from a task that isn't done, after its status: with
+/// its "complete" flag and its day done taken off alone, Outlook's To-Do List still struck it
+/// through (adapted from upstream 965cc01f).
+const FLAG_MARKS: [&str; 2] = [
+    r#"<t:ExtendedFieldURI PropertyTag="0x1090" PropertyType="Integer"/>"#,
+    r#"<t:ExtendedFieldURI PropertyTag="0x1091" PropertyType="SystemTime"/>"#,
+];
+
 /// What a task is read with, besides all its properties: its categories, importance, reminder and
 /// dates by name. A server may leave some out of `AllProperties` (grommunio gives neither the
 /// categories, nor the importance, nor the reminder), and a task written back from such a read
@@ -168,23 +178,33 @@ fn create_task(c: &Client, t: &Task, folder: &str) -> Result<(String, String)> {
 }
 
 /// A task changed field by field, over whatever the server has (as an appointment is when no
-/// one is to be told).
+/// one is to be told). One not done loses Outlook's flag marks of a done one ([`FLAG_MARKS`]); a
+/// server that won't have them taken off takes the rest of the change without them.
 fn update_task(c: &Client, id: &str, t: &Task) -> Result<(String, String)> {
     let (fields, absent) = task_fields(t);
+    let delete = |uri: &str| format!("<t:DeleteItemField>{}</t:DeleteItemField>", path(uri));
     let mut updates: String = fields.iter().map(|(uri, x)| format!("<t:SetItemField>{}<t:Task>{x}</t:Task></t:SetItemField>", path(uri))).collect();
-    for uri in absent {
-        updates.push_str(&format!("<t:DeleteItemField>{}</t:DeleteItemField>", path(uri)));
-    }
+    updates.extend(absent.into_iter().map(delete));
+    let marks: String = if t.status == TaskStatus::Completed { String::new() } else { FLAG_MARKS.into_iter().map(delete).collect() };
     // Deleted on the server: said as such (`NetError::Gone`).
-    super::push::call_item(
-        c,
-        &format!(
-            "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\"><m:ItemChanges><t:ItemChange><t:ItemId Id=\"{}\"/>\
-         <t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
-            esc(id)
-        ),
-    )
-    .map(|m| {
+    let send = |marks: &str| {
+        super::push::call_item(
+            c,
+            &format!(
+                "<m:UpdateItem ConflictResolution=\"AlwaysOverwrite\"><m:ItemChanges><t:ItemChange><t:ItemId Id=\"{}\"/>\
+                 <t:Updates>{updates}{marks}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
+                esc(id)
+            ),
+        )
+    };
+    let sent = match send(&marks) {
+        Err(x) if !marks.is_empty() && crate::ews::property_refused(&x) => {
+            log::info!("{}: the server keeps a task's flag marks for itself ({x}); the change goes without them", t.subject);
+            send("")
+        }
+        r => r,
+    };
+    sent.map(|m| {
         let (new, key) = new_id(&m);
         (if new.is_empty() { id.to_string() } else { new }, key)
     })

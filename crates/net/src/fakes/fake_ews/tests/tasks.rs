@@ -107,4 +107,5 @@ fn tasks_sync_with_the_tasks_folder() {
 }
 
 mod lists;
+mod marks;
 mod moves;

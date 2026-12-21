@@ -69,7 +69,14 @@ impl Data {
             .iter()
             .filter(|u| u.name == "SetItemField")
             .filter_map(|u| u.find("FieldURI").and_then(|f| f.attr("FieldURI")))
-            .find(|uri| self.unsettable.iter().any(|f| f == uri) || (occurrence && *uri == "calendar:Recurrence"))?;
+            .find(|uri| self.unsettable.iter().any(|f| f == uri) || (occurrence && *uri == "calendar:Recurrence"))
+            // A MAPI property named by its tag, set or taken off, that the server keeps for itself.
+            .or_else(|| {
+                updates
+                    .iter()
+                    .filter_map(|u| u.find("ExtendedFieldURI").and_then(|f| f.attr("PropertyTag")))
+                    .find(|tag| self.unsettable.iter().any(|f| f.eq_ignore_ascii_case(tag)))
+            })?;
         Some(format!(
             "<m:R ResponseClass=\"Error\"><m:MessageText>Set action is invalid for property.</m:MessageText>\
              <m:ResponseCode>ErrorInvalidPropertySet</m:ResponseCode><m:DescriptiveLinkKey>0</m:DescriptiveLinkKey>\

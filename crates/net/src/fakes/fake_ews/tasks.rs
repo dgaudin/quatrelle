@@ -20,9 +20,23 @@ fn set_kid(task: &mut El, name: &str, text: &str) {
     task.kids.push(El { name: name.into(), text: text.into(), ..Default::default() });
 }
 
+/// A MAPI property named by its tag (`0x1090`: Outlook's flag on a task), in lower case.
+fn tag_of(u: &El) -> Option<String> {
+    u.find("ExtendedFieldURI").and_then(|e| e.attr("PropertyTag")).map(str::to_ascii_lowercase)
+}
+
 /// After one `SetItemField` or `DeleteItemField` (`u`) was applied to `task`.
 pub(super) fn after_update(task: &mut El, u: &El) {
     let set = u.name == "SetItemField";
+    // One named by its tag is kept as itself, as Exchange keeps it: the value set in place of the
+    // one before, or none once taken off.
+    if let Some(tag) = tag_of(u) {
+        let tagged = |k: &El| k.name == "ExtendedProperty" && tag_of(k).as_deref() == Some(tag.as_str());
+        task.kids.retain(|k| !tagged(k));
+        if set && let Some(new) = u.find("ExtendedProperty") {
+            task.kids.push(new.clone());
+        }
+    }
     match task_property(u) {
         Some(COMPLETE) => {
             let on = set && u.find("Value").is_some_and(|v| v.text.trim() == "true");
