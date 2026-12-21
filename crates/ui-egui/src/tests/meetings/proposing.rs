@@ -182,11 +182,13 @@ fn the_propose_form_sends_invite_propose_with_the_times() {
     let Some(Dialog::ProposeTime(f)) = a.ui.dialog.as_ref() else { panic!("stays open: {:?}", a.ui.dialog) };
     assert!(f.error.is_some(), "the refusal is said");
     assert!(!sent_to(&a, "New time proposed: Sound mix playback", "ana@soundlab.example"), "nothing sent");
-    // A good one.
+    // A good one: the refusal goes once the time is changed, before it's sent.
     let Some(Dialog::ProposeTime(f)) = a.ui.dialog.as_mut() else { panic!("stays open") };
     f.end = "16:30".into();
     let date = f.date.clone();
     frames(&ctx, &mut a, 3);
+    let Some(Dialog::ProposeTime(f)) = a.ui.dialog.as_ref() else { panic!("stays open") };
+    assert_eq!(f.error, None, "the refusal was for the time before");
     click_named(&ctx, &mut a, "Propose new time");
     frames(&ctx, &mut a, 4);
     assert!(a.ui.dialog.is_none(), "sent: {:?}", a.ui.dialog);

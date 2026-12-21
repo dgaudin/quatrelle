@@ -28,6 +28,8 @@ pub struct ProposeForm {
     pub end_date: String,
     pub end: String,
     pub error: Option<String>,
+    /// What was last sent: a refusal is said until the time or the answer changes from it.
+    pub sent: Option<Value>,
 }
 
 impl ProposeForm {
@@ -45,6 +47,7 @@ impl ProposeForm {
             end_date: local_date(end, s),
             end: local_time(end, s),
             error: None,
+            sent: None,
         })
     }
 
@@ -88,6 +91,10 @@ pub fn propose(ui: &mut Ui, f: &mut ProposeForm, s: &Session, t: &Tokens, acts: 
         ui.selectable_value(&mut f.answer, "tentative", tl!("Tentative"));
         ui.selectable_value(&mut f.answer, "declined", tl!("Decline"));
     });
+    // A refusal is for what was sent: gone once the time or the answer is changed.
+    if f.error.is_some() && f.sent.as_ref() != Some(&f.params()) {
+        f.error = None;
+    }
     if let Some(e) = &f.error {
         ui.add_space(4.0);
         ui.add(egui::Label::new(RichText::new(e.as_str()).color(t.danger).small()).wrap());
@@ -96,6 +103,7 @@ pub fn propose(ui: &mut Ui, f: &mut ProposeForm, s: &Session, t: &Tokens, acts: 
     let mut keep = true;
     ui.allocate_ui_with_layout(vec2(ui.available_width(), 32.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if widgets::accent_button(ui, Icon::Clock, "Propose new time", t, true).clicked() || crate::dialogs::enter(ui) {
+            f.sent = Some(f.params());
             acts.push(Action::Submit("invite.propose", f.params()));
         }
         if ui.button(tl!("Cancel")).clicked() {
