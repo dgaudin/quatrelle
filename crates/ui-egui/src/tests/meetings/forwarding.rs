@@ -183,3 +183,43 @@ fn a_meeting_not_forwarded_leaves_no_empty_section_in_its_menu() {
     assert!(drawn.windows(2).all(|w| w[1] - w[0] > 12.0), "an entry between two lines: {drawn:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The invitation the user sent, opened (from Sent Items, say): their own meeting, nothing on its
+/// card to answer, forward or propose (forwarding it was refused only once the names were typed).
+#[test]
+fn ones_own_invitation_offers_nothing_to_answer() {
+    use quatrelle_engine::model::ical::{Attendee, CalEvent};
+    let (mut a, dir) = app("forward-own-card");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let riley = ("Riley Moreno", "riley@studio.example");
+    let own = CalEvent {
+        uid: "budget@studio.example".into(),
+        summary: "Budget review".into(),
+        start: NOW + 2 * 86_400,
+        end: NOW + 2 * 86_400 + 3600,
+        organizer: Some(Attendee { email: riley.1.into(), name: riley.0.into(), partstat: "ACCEPTED".into(), ..Default::default() }),
+        attendees: vec![Attendee {
+            email: "zoe@studio.example".into(),
+            name: "Zoe Park".into(),
+            partstat: "NEEDS-ACTION".into(),
+            rsvp: true,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    super::proposing::deliver(&mut a, riley, "REQUEST", &own, 1);
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    assert!(a.session.invite().is_some_and(|c| c.organized), "the user's own meeting");
+    let nodes = mail_test_nodes(&ctx, &mut a);
+    let at = |label: &str| nodes.iter().filter(|(n, _)| n == label).map(|(_, at)| *at).collect::<Vec<_>>();
+    for button in ["Accept", "Tentative", "Decline", "Propose new time"] {
+        assert!(at(button).is_empty(), "no {button}: {nodes:?}");
+    }
+    // The message's own Forward stays, in the ribbon and beside Reply all above the card.
+    let Some(header) = at("Reply all").iter().map(|p| p.y).max_by(f32::total_cmp) else { panic!("the message open: {nodes:?}") };
+    assert!(at("Forward").iter().all(|p| p.y <= header + 1.0), "no Forward on the card: {:?} {header}", at("Forward"));
+    let _ = std::fs::remove_dir_all(dir);
+}

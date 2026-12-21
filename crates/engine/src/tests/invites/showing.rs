@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: answering an invitation sets how the meeting shows in the calendar, and the
-//! answer sent carries no alarm (RFC 5546).
+//! answer sent carries no alarm (RFC 5546); the card of an invitation the user sent says it's
+//! their own meeting.
 
 use quatrelle_model::ical::ShowAs;
 
@@ -93,4 +94,18 @@ fn a_message_without_an_invitation_is_not_read_again_for_one() {
     assert_eq!(s.invite().unwrap().event.summary, "Card review");
     assert_eq!(store.reads(), reads + 1, "read once for the calendar's bytes");
     done(s);
+}
+
+/// The invitation the user sent (its organizer the account's address) is their own meeting on
+/// its card; someone else's isn't.
+#[test]
+fn the_card_of_ones_own_invitation_says_so() {
+    let mut s = sample_session("showing-own");
+    let mut own = invitation("own@studio.example", "Budget review");
+    own.organizer = Some(me("ACCEPTED"));
+    own.attendees = vec![Attendee { email: ANA.1.into(), name: ANA.0.into(), partstat: "NEEDS-ACTION".into(), ..Default::default() }];
+    deliver(&mut s, 1, ("Riley", "riley@studio.example"), "REQUEST", &[own], NOW);
+    assert!(s.invite().is_some_and(|c| c.organized), "the user's own meeting");
+    deliver(&mut s, 2, ANA, "REQUEST", &[invitation("theirs@soundlab.example", "Mix review")], NOW);
+    assert!(s.invite().is_some_and(|c| !c.organized), "Ana's meeting");
 }

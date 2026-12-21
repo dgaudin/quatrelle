@@ -30,6 +30,10 @@ pub struct Invite {
     /// For a guest's proposal (`COUNTER`): who proposes what. Accept proposal takes it when
     /// `in_calendar` holds (the user's own meeting), `problem` is `None` and it isn't `recorded`.
     pub proposal: Option<Proposal>,
+    /// The meeting is the user's own: its organizer is an address of the account the message is
+    /// in (an invitation they sent). Nothing to answer, forward or propose: they change it in its
+    /// form.
+    pub organized: bool,
 }
 
 /// A guest's proposal of a new time, as its card shows it.

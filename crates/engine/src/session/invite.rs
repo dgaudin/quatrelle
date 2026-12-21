@@ -279,7 +279,11 @@ impl Session {
         let problem = self.invite_problem(&cal, &sender, &r.key.account);
         let (in_calendar, recorded) =
             if method == "REPLY" { self.answer_in_calendar(&r.key.account, &parts, &event, replier.as_ref()) } else { (!parts.is_empty(), false) };
-        Some(self.with_proposal(Invite { method, event, answer, in_calendar, replier, recorded, problem, proposal: None }, &r.key.account, &sender))
+        // The user's own meeting, from the account's addresses (as forwarding and proposing tell).
+        let own = self.addresses_in(&r.key.account);
+        let organized = stored.as_ref().unwrap_or(&event).organizer.as_ref().is_some_and(|o| own.iter().any(|m| same_address(m, &o.email)));
+        let card = Invite { method, event, answer, in_calendar, replier, recorded, problem, proposal: None, organized };
+        Some(self.with_proposal(card, &r.key.account, &sender))
     }
 
     /// Answer the invitation in the open message: the event goes into the calendar (or out of

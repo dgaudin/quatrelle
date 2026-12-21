@@ -70,40 +70,44 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
         match inv.method.as_str() {
             "REQUEST" => {
                 ui.horizontal_wrapped(|ui| {
-                    let current = match inv.answer.as_str() {
-                        "ACCEPTED" => Some("You accepted."),
-                        "TENTATIVE" => Some("You said maybe."),
-                        "DECLINED" => Some("You declined."),
-                        _ => None,
-                    };
-                    if let Some(c) = current {
-                        ui.label(RichText::new(tl!(c)).color(t.text));
-                    }
-                    for (label, code, icon) in
-                        [("Accept", "accepted", Icon::Read), ("Tentative", "tentative", Icon::Clock), ("Decline", "declined", Icon::Close)]
-                    {
-                        if widgets::pill_button(ui, icon, label, &t).clicked() {
-                            acts.push(Action::Run("invite.respond", json!({"answer": code})));
+                    // The user's own meeting (an invitation they sent): nothing to answer,
+                    // forward or propose; it changes in its form.
+                    if !inv.organized {
+                        let current = match inv.answer.as_str() {
+                            "ACCEPTED" => Some("You accepted."),
+                            "TENTATIVE" => Some("You said maybe."),
+                            "DECLINED" => Some("You declined."),
+                            _ => None,
+                        };
+                        if let Some(c) = current {
+                            ui.label(RichText::new(tl!(c)).color(t.text));
                         }
-                    }
-                    // Passed on to someone else, where the organizer allows it (issue #234).
-                    if quatrelle_engine::forwarding_allowed(e) && widgets::pill_button(ui, Icon::Forward, "Forward", &t).clicked() {
-                        let form = crate::pim_dialogs::ForwardForm::new(&e.uid, &key.account, &e.summary, None);
-                        acts.push(Action::Dialog(crate::Dialog::ForwardMeeting(form)));
-                    }
-                    // A new time proposed to the organizer, with a maybe or a decline (issue #238),
-                    // for one meeting or one occurrence: never a whole series, as in Outlook.
-                    let series = quatrelle_engine::model::ical::is_series(e) && e.recurrence_id.is_none();
-                    if quatrelle_engine::proposals_allowed(e) && !series {
-                        ui.menu_button((widgets::menu_icon(Some(Icon::Clock)), tl!("Propose new time")), |ui| {
-                            for (label, answer) in [("Tentative", "tentative"), ("Decline", "declined")] {
-                                if ui.button(tl!(label)).clicked() {
-                                    let form = crate::pim_dialogs::ProposeForm::new(None, &e.summary, answer, e.all_day, e.start, e.end, s);
-                                    acts.push(Action::Dialog(crate::Dialog::ProposeTime(form)));
-                                    ui.close();
-                                }
+                        for (label, code, icon) in
+                            [("Accept", "accepted", Icon::Read), ("Tentative", "tentative", Icon::Clock), ("Decline", "declined", Icon::Close)]
+                        {
+                            if widgets::pill_button(ui, icon, label, &t).clicked() {
+                                acts.push(Action::Run("invite.respond", json!({"answer": code})));
                             }
-                        });
+                        }
+                        // Passed on to someone else, where the organizer allows it (issue #234).
+                        if quatrelle_engine::forwarding_allowed(e) && widgets::pill_button(ui, Icon::Forward, "Forward", &t).clicked() {
+                            let form = crate::pim_dialogs::ForwardForm::new(&e.uid, &key.account, &e.summary, None);
+                            acts.push(Action::Dialog(crate::Dialog::ForwardMeeting(form)));
+                        }
+                        // A new time proposed to the organizer, with a maybe or a decline (issue #238),
+                        // for one meeting or one occurrence: never a whole series, as in Outlook.
+                        let series = quatrelle_engine::model::ical::is_series(e) && e.recurrence_id.is_none();
+                        if quatrelle_engine::proposals_allowed(e) && !series {
+                            ui.menu_button((widgets::menu_icon(Some(Icon::Clock)), tl!("Propose new time")), |ui| {
+                                for (label, answer) in [("Tentative", "tentative"), ("Decline", "declined")] {
+                                    if ui.button(tl!(label)).clicked() {
+                                        let form = crate::pim_dialogs::ProposeForm::new(None, &e.summary, answer, e.all_day, e.start, e.end, s);
+                                        acts.push(Action::Dialog(crate::Dialog::ProposeTime(form)));
+                                        ui.close();
+                                    }
+                                }
+                            });
+                        }
                     }
                     if inv.in_calendar && ui.link(tl!("Show in calendar")).clicked() {
                         show_day(e.start, s, acts);
