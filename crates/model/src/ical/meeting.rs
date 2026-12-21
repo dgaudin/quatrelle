@@ -258,6 +258,20 @@ pub fn moved_for_guests(old: &CalEvent, new: &CalEvent) -> bool {
     old.start != new.start || old.end != new.end || old.all_day != new.all_day || old.rrule != new.rrule || old.rdates != new.rdates
 }
 
+/// Whether an event is a series: a rule repeats it, or days are added to it (`RDATE`), which a
+/// series can be made of alone.
+pub fn is_series(e: &CalEvent) -> bool {
+    e.rrule.is_some() || !e.rdates.is_empty()
+}
+
+/// Whether going from `old` to `new` is a change that makes a new version of the meeting, its
+/// `SEQUENCE` raised (RFC 5546 §2.1.4): it moves ([`moved_for_guests`]), takes days out of its
+/// series, or changes its status. Its title, notes, place or guests alone don't: the answers and
+/// proposals given for it still speak of it as it is.
+pub fn significant_change(old: &CalEvent, new: &CalEvent) -> bool {
+    moved_for_guests(old, new) || old.exdates != new.exdates || !old.status.trim().eq_ignore_ascii_case(new.status.trim())
+}
+
 /// Each guest of `e` asked to answer again (`PARTSTAT=NEEDS-ACTION`, `RSVP=TRUE`), the meeting
 /// having moved ([`moved_for_guests`]): all but those at `own` addresses (the user's own place, in
 /// any case, with or without `mailto:`) and those who handed theirs on, whose delegate is asked

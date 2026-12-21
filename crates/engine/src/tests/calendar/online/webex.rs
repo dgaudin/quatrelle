@@ -167,11 +167,11 @@ fn changing_the_link_reaches_the_notes() {
     let e = &s.find_event(&uid).unwrap().1.event;
     assert_eq!((e.location.as_str(), e.description.as_str()), (NEW_LINK, notes(NEW_LINK).as_str()));
     assert_eq!(e.join_link().as_deref(), Some(NEW_LINK));
-    assert_eq!(e.sequence, sequence + 1);
+    assert_eq!(e.sequence, sequence, "a new link isn't a new time: the same version");
     assert_eq!(invitations(&s), told + 1, "the guests hear of the new link");
     // The same link again: nothing to change, no one to tell.
     s.apply(Event::WebexUpdated { id: "m1".into(), meeting: Some(meeting(NEW_LINK)), error: None });
-    assert_eq!(s.find_event(&uid).unwrap().1.event.sequence, sequence + 1);
+    assert_eq!(s.find_event(&uid).unwrap().1.event.sequence, sequence);
     assert_eq!(invitations(&s), told + 1);
     done(s);
 }
@@ -619,7 +619,8 @@ fn a_lone_appointment_given_guests_keeps_its_meeting() {
 }
 
 /// Send Update on a lone appointment given guests does what Send does on a new meeting: the user
-/// organizes it, and the guests are invited, here by mail. Only its sequence tells them apart.
+/// organizes it, and the guests are invited, here by mail, at its version (guests given aren't a
+/// change of time: it stays).
 #[test]
 fn a_lone_appointment_given_guests_invites_them_as_a_new_meeting_does() {
     let mut s = signed_in("webex-gains-guests-invited");
@@ -633,7 +634,7 @@ fn a_lone_appointment_given_guests_invites_them_as_a_new_meeting_does() {
     assert_eq!(invitations(&s), 2);
     let given = s.find_event(&uid).unwrap().1.event.clone();
     assert_eq!(given.organizer, new.organizer);
-    assert_eq!((new.sequence, given.sequence), (0, 1));
+    assert_eq!((new.sequence, given.sequence), (0, 0));
     done(s);
 }
 

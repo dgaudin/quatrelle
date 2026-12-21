@@ -115,16 +115,17 @@ fn each_accounts_copy_of_a_meeting_is_its_own() {
     }
     assert_eq!(s.find_event_in(Some(&desk), &uid).map(|(a, _)| a), Some(desk.as_str()));
     assert_eq!(s.find_event_in(Some("nowhere"), &uid).map(|(a, _)| a), Some("sample"), "one it isn't in: the first");
-    // The organizer's copy changed: a new version there, the guest's copy as it was.
+    // The organizer's copy changed (its title: the same version, RFC 5546 §2.1.4), the guest's
+    // copy as it was.
     s.run("event.update", &json!({"account": desk, "uid": uid, "summary": "Mix, longer"})).unwrap();
     let copy = |s: &Session, a: &str| s.find_event_in(Some(a), &uid).map(|(_, e)| (e.event.summary.clone(), e.event.sequence)).unwrap();
-    assert_eq!(copy(&s, &desk), ("Mix, longer".to_string(), 3));
+    assert_eq!(copy(&s, &desk), ("Mix, longer".to_string(), 2));
     assert_eq!(copy(&s, "sample"), ("Mix".to_string(), 2));
     // The guest's copy: its own privacy, its version kept.
     s.run("event.update", &json!({"account": "sample", "uid": uid, "private": true})).unwrap();
     let private = |s: &Session, a: &str| s.find_event_in(Some(a), &uid).map(|(_, e)| e.event.private).unwrap();
     assert!(private(&s, "sample") && !private(&s, &desk));
-    assert_eq!(copy(&s, "sample"), ("Mix".to_string(), 3), "its own change, its own copy");
+    assert_eq!(copy(&s, "sample"), ("Mix".to_string(), 2), "its own change, its own copy");
     // Deleted from the guest's account alone; the organizer's copy stays.
     s.run("event.delete", &json!({"account": "sample", "uid": uid, "notify": false})).unwrap();
     assert!(s.find_event_in(Some(&desk), &uid).is_some());

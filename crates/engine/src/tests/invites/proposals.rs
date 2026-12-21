@@ -200,15 +200,20 @@ fn accepting_a_proposal_for_one_occurrence_moves_it_alone() {
 fn a_proposal_for_an_older_version_is_refused() {
     let (mut s, id) = imap_session("proposal-older", true);
     let own = meeting(&mut s, &id, false);
-    // Changed since, its guests told: the proposal is for the version before.
+    // A new title alone makes no new version: a proposal for the one before is still for it.
     s.run("event.update", &json!({"uid": own.uid, "summary": "Mix and master"})).unwrap();
+    assert_eq!(master(&s, &id, &own.uid).sequence, own.sequence);
+    let (_, inv) = comes(&mut s, &id, 1001, mail(1, ZOE, "COUNTER", &[proposal(&own, ZOE, LATER, LATER + 1800)], ""));
+    assert!(inv.in_calendar && inv.problem.is_none(), "{inv:?}");
+    // Moved since, its guests told: the proposal is for the version before.
+    s.run("event.update", &json!({"uid": own.uid, "start": NOW + 2 * 86_400, "end": NOW + 2 * 86_400 + 3600})).unwrap();
     let now = master(&s, &id, &own.uid);
     assert_eq!(now.sequence, own.sequence + 1);
-    let (key, inv) = comes(&mut s, &id, 1001, mail(1, ZOE, "COUNTER", &[proposal(&own, ZOE, LATER, LATER + 1800)], ""));
+    let (key, inv) = comes(&mut s, &id, 1002, mail(2, ZOE, "COUNTER", &[proposal(&own, ZOE, LATER, LATER + 1800)], ""));
     assert_eq!(inv.problem, Some(InviteProblem::OutOfDate), "{inv:?}");
     refused(&mut s, &key, "the proposal is for an earlier version");
     // One for the version as it is: taken.
-    comes(&mut s, &id, 1002, mail(2, ZOE, "COUNTER", &[proposal(&now, ZOE, LATER, LATER + 1800)], ""));
+    comes(&mut s, &id, 1003, mail(3, ZOE, "COUNTER", &[proposal(&now, ZOE, LATER, LATER + 1800)], ""));
     accept(&mut s).unwrap();
     assert_eq!(master(&s, &id, &own.uid).start, LATER);
     done(s);

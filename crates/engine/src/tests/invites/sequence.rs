@@ -48,6 +48,10 @@ fn changing_my_own_meeting_raises_its_sequence() {
         .unwrap();
     let uid = made["uid"].as_str().unwrap().to_string();
     let before = s.find_event(&uid).unwrap().1.event.sequence;
+    // A new room isn't a change that asks the guests again (RFC 5546 §2.1.4): the same version.
     s.run("event.update", &json!({"uid": uid, "location": "Room 2", "send": false})).unwrap();
+    assert_eq!(s.find_event(&uid).unwrap().1.event.sequence, before);
+    // A new time is.
+    s.run("event.update", &json!({"uid": uid, "start": "2026-12-01T11:00", "send": false})).unwrap();
     assert_eq!(s.find_event(&uid).unwrap().1.event.sequence, before + 1);
 }

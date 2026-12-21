@@ -455,3 +455,22 @@ fn recording_by_hand_is_the_servers_on_exchange_and_plain_answers_only() {
     assert_eq!(answer_of(&s, &id, &own.uid, None, ZOE.1).as_deref(), Some("NEEDS-ACTION"), "not a plain answer");
     done(s);
 }
+
+/// A new title makes no new version of the meeting: an answer to the one before is recorded. A
+/// move does: one to the version before waits.
+#[test]
+fn an_answer_to_the_version_before_a_new_title_is_recorded() {
+    let (mut s, id) = imap_session("recorded-title", true);
+    let own = meeting(&mut s, &id, false);
+    s.run("event.update", &json!({"uid": own.uid, "summary": "Mix, room 4"})).unwrap();
+    assert_eq!(master(&s, &id, &own.uid).sequence, own.sequence, "the same version");
+    s.take_jobs();
+    arrive(&mut s, &id, 1001, answer_mail(1, ZOE, &[reply(&own, ZOE, "ACCEPTED")], ""));
+    assert_eq!(answer_of(&s, &id, &own.uid, None, ZOE.1).as_deref(), Some("ACCEPTED"));
+    s.run("event.update", &json!({"uid": own.uid, "start": NOW + 2 * 86_400, "end": NOW + 2 * 86_400 + 3600})).unwrap();
+    assert_eq!(master(&s, &id, &own.uid).sequence, own.sequence + 1, "a new version");
+    s.take_jobs();
+    arrive(&mut s, &id, 1002, answer_mail(2, SAM, &[reply(&own, SAM, "ACCEPTED")], ""));
+    assert_eq!(answer_of(&s, &id, &own.uid, None, SAM.1).as_deref(), Some("NEEDS-ACTION"), "for the time before");
+    done(s);
+}

@@ -571,8 +571,21 @@ impl Session {
             let lines = w.when_where(&when, &event.location);
             (MailWords::fill(head, &[("summary", summary)]), format!("{summary}\n{lines}\n\n{}", event.description))
         };
+        // A series goes with its occurrences changed on their own, in the same message, so its
+        // guests' calendars keep them as they are (an update of the series alone left them as the
+        // series has them).
+        let mut parts = vec![e];
+        if method == "REQUEST" && event.recurrence_id.is_none() && ical::is_series(event) {
+            let changed = self.pim.get(account).into_iter().flat_map(|p| p.events.iter()).filter(|x| {
+                x.event.uid == event.uid
+                    && x.event.recurrence_id.is_some()
+                    && own_calendar(&x.calendar)
+                    && !x.event.status.eq_ignore_ascii_case("CANCELLED")
+            });
+            parts.extend(changed.take(MAX_EXDATES).map(|x| x.event.clone()));
+        }
         let n = to.len();
-        self.send_itip(account, to, method, &[e], &subject, &body)?;
+        self.send_itip(account, to, method, &parts, &subject, &body)?;
         Ok(n)
     }
 

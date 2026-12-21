@@ -697,9 +697,10 @@ impl Session {
         let mut e = stored.event.clone();
         change(&mut e);
         check_event(&e)?;
-        // Moved, the user's meeting asks its guests to answer again.
+        // Moved, the user's meeting asks its guests to answer again; a new version of it only
+        // for a change that makes one (RFC 5546 §2.1.4: not its title or notes alone).
         Self::guests_answer_again(&mine, &stored.event, &mut e);
-        if !others {
+        if !others && ical::significant_change(&stored.event, &e) {
             e.sequence = e.sequence.saturating_add(1);
         }
         let remote = stored.calendar != LOCAL;

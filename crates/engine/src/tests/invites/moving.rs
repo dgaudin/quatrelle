@@ -48,6 +48,13 @@ fn update_sent(s: &Session) -> Vec<(String, String, bool)> {
     e.attendees.iter().map(|a| (a.email.clone(), a.partstat.clone(), a.rsvp)).collect()
 }
 
+/// The meeting's parts in the newest message in Sent.
+fn parts_sent(s: &Session) -> Vec<CalEvent> {
+    let st = s.store.as_ref().unwrap().load_folder("sample", "Sent").unwrap();
+    let m = st.messages.iter().max_by_key(|m| m.key.uid).expect("an update sent");
+    s.message_calendar(&m.key).expect("a calendar in it").events
+}
+
 #[test]
 fn guests_answer_again_when_their_meeting_moves() {
     let mut s = sample_session("moving-asks");
@@ -122,5 +129,26 @@ fn one_occurrence_moved_asks_again_for_it_alone() {
     assert_eq!(zoe_in(&s, &uid, None).0, "NEEDS-ACTION");
     let moved = NOW + 86_400 + 1800 + 7 * 86_400;
     assert_eq!(zoe_in(&s, &uid, Some(moved)).0, "NEEDS-ACTION", "moved with its series");
+    done(s);
+}
+
+/// A series' update carries its occurrences changed on their own, so its guests' calendars keep
+/// them; moved with the series, each is a new version of itself too.
+#[test]
+fn a_series_update_carries_its_changed_occurrences() {
+    let mut s = sample_session("moving-exceptions");
+    let uid = weekly(&mut s, true);
+    let second = NOW + 86_400 + 7 * 86_400;
+    s.run("event.move", &json!({"uid": uid, "occurrence": second, "start": second + 3600})).unwrap();
+    s.run("event.update", &json!({"uid": uid, "summary": "Weekly sync"})).unwrap();
+    let parts = parts_sent(&s);
+    let changed = parts.iter().find(|e| e.recurrence_id == Some(second)).expect("the changed occurrence with it");
+    assert_eq!((parts.len(), changed.start), (2, second + 3600), "{parts:?}");
+    let before = changed.sequence;
+    s.run("event.move", &json!({"uid": uid, "start": NOW + 86_400 + 1800})).unwrap();
+    let parts = parts_sent(&s);
+    let moved = parts.iter().find(|e| e.recurrence_id == Some(second + 1800)).expect("moved with its series");
+    assert_eq!((parts.len(), moved.start), (2, second + 3600 + 1800), "{parts:?}");
+    assert!(moved.sequence > before, "a new version of it");
     done(s);
 }

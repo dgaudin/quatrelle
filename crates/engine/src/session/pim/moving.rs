@@ -117,9 +117,12 @@ impl Session {
                         *x = x.saturating_add(delta);
                     }
                 })?;
-                // So do the occurrences changed on their own: each keeps its place in the series.
-                if before.rrule.is_some() && delta != 0 {
+                // So do the occurrences changed on their own: each keeps its place in the series,
+                // a new version of itself as the series is (its guests are asked again for it).
+                if ical::is_series(&before) && delta != 0 {
                     let mine = self.my_addresses();
+                    let others = self.organized_by_other(&before);
+                    let series = self.find_event(&real).map_or(before.sequence, |(_, e)| e.event.sequence);
                     let p = self.pim_mut(&account);
                     let mut remote = false;
                     for e in p.events.iter_mut().filter(|e| e.event.uid == real && e.event.recurrence_id.is_some()) {
@@ -127,8 +130,10 @@ impl Session {
                         e.event.recurrence_id = e.event.recurrence_id.map(|r| r.saturating_add(delta));
                         e.event.start = e.event.start.saturating_add(delta);
                         e.event.end = e.event.end.saturating_add(delta);
-                        // Moved with its series, its guests are asked again for it.
                         Self::guests_answer_again(&mine, &old, &mut e.event);
+                        if !others {
+                            e.event.sequence = e.event.sequence.saturating_add(1).max(series);
+                        }
                         e.dirty |= e.calendar != LOCAL;
                         remote |= e.calendar != LOCAL;
                     }
@@ -198,7 +203,9 @@ impl Session {
         e.sequence = e.sequence.max(master.event.sequence);
         // Moved, the occurrence asks its guests to answer again, as the series does.
         Self::guests_answer_again(&mine, &old, &mut e);
-        if !others {
+        // A new version of it only for a change that makes one (RFC 5546 §2.1.4): its title or
+        // notes changed, the answers and proposals given for it still speak of it.
+        if !others && ical::significant_change(&old, &e) {
             e.sequence = e.sequence.saturating_add(1);
         }
         let remote = master.calendar != LOCAL;

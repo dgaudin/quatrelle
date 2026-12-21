@@ -317,11 +317,11 @@ fn a_new_link_replaces_the_old_in_the_notes_the_place_and_the_conference() {
     assert_eq!((e.location.as_str(), e.description.as_str()), (NEW_LINK, block(NEW_LINK).as_str()));
     assert_eq!(e.conference, conference(NEW_LINK));
     assert_eq!(e.join_link().as_deref(), Some(NEW_LINK));
-    assert_eq!(e.sequence, sequence + 1);
+    assert_eq!(e.sequence, sequence, "a new link isn't a new time: the same version");
     assert_eq!(invitations(&s), told + 1, "the guests hear of the new link");
     // The same link again: nothing to change, no one to tell.
     teams(&mut s, teams::Event::MeetingUpdated { id: "m1".into(), meeting: Some(meeting(NEW_LINK)), error: None });
-    assert_eq!(s.find_event(&uid).unwrap().1.event.sequence, sequence + 1);
+    assert_eq!(s.find_event(&uid).unwrap().1.event.sequence, sequence);
     assert_eq!(invitations(&s), told + 1);
     assert!(s.notices.iter().all(|n| !n.error));
     done(s);
