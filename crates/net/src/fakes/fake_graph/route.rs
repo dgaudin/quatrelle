@@ -301,6 +301,11 @@ impl Data {
                 }
                 ok(v)
             }),
+            ("PATCH", ["me", "messages", _]) if self.patch_conflicts > 0 => {
+                self.patch_conflicts -= 1;
+                let e = json!({"error": {"code": "ErrorIrresolvableConflict", "message": "The change key doesn't match the item's."}});
+                (412, e.to_string().into_bytes(), "application/json")
+            }
             ("PATCH", ["me", "messages", _]) if self.subject_refusal(&input).is_some() => self.subject_refusal(&input).unwrap_or_else(not_found),
             ("PATCH", ["me", "messages", id]) => match self.messages.iter_mut().find(|m| m.id == plain_id(id)) {
                 Some(m) => {

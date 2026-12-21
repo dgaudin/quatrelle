@@ -43,10 +43,10 @@ pub(super) fn flags(m: &Value) -> Flags {
         f.completed = time("completedDateTime").unwrap_or(0);
     }
     // Its follow-up dates (Graph's `message.flag`): no reminder, which Graph has nowhere for.
-    // Graph keeps them as instants; the day is the local one, kept as the floating midnight
+    // Graph keeps them as instants; each is a day ([`day_of`]), kept as the floating midnight
     // (`day * 86_400`) Exchange's `PidLidTask*Date` uses, so one convention serves both.
     let zone = crate::system_zone();
-    let as_floating = |t: i64| (t + zone.offset_at(t)).div_euclid(86_400).saturating_mul(86_400);
+    let as_floating = |t: i64| day_of(t, &zone).saturating_mul(86_400);
     f.follow_up = quatrelle_model::FollowUp {
         start: time("startDateTime").map(as_floating).unwrap_or(0),
         due: time("dueDateTime").map(as_floating).unwrap_or(0),
@@ -67,6 +67,16 @@ pub(super) fn flags(m: &Value) -> Flags {
     f
 }
 
+/// The day (since 1970) of a follow-up date Graph gives as the instant `t`: the date it's written
+/// at, when that's a midnight UTC (Microsoft To Do, and [`flag_patch`]); the day that starts here
+/// then, when it's a midnight here (Outlook, and Quatrelle up to 1.12); otherwise the nearest date,
+/// another zone's midnight being less than half a day from it.
+fn day_of(t: i64, zone: &quatrelle_model::zone::Zone) -> i64 {
+    const DAY: i64 = 86_400;
+    let here = t.saturating_add(zone.offset_at(t));
+    if t.rem_euclid(DAY) != 0 && here.rem_euclid(DAY) == 0 { here.div_euclid(DAY) } else { t.saturating_add(DAY / 2).div_euclid(DAY) }
+}
+
 /// The change a flag or follow-up op makes to a message on the server (`None`: nothing Graph
 /// keeps). Graph's one `flagStatus` holds both the flag and the follow-up marked complete: the
 /// engine sends the keyword taken off before the flag is set, and put on after it (adapted from
@@ -81,12 +91,14 @@ pub(super) fn flag_patch(op: &Op) -> Option<Value> {
         // Its follow-up dates (Graph's `message.flag.startDateTime`/`dueDateTime`, in UTC): only
         // the fields the change names are sent — a date taken off is nulled, an unnamed one left
         // as the server has it. Graph has no reminder on a flag. A day comes as its floating
-        // midnight (`day * 86_400`) and goes as that midnight in the local zone, so Outlook shows
-        // the same day whatever the zone.
+        // midnight (`day * 86_400`) and goes as its date at midnight UTC, not as the instant it
+        // starts where the user is: Microsoft To Do and Outlook show the date as written, which
+        // east of UTC was the day before's.
         Op::SetFollowUp { start, due, .. } => {
-            let zone = crate::system_zone();
             let time = |c: Option<FieldChange>| match c {
-                Some(FieldChange::Set(t)) => Some(json!({"dateTime": utc(zone.to_utc(t)).trim_end_matches('Z'), "timeZone": "UTC"})),
+                Some(FieldChange::Set(t)) => {
+                    Some(json!({"dateTime": utc(t.saturating_sub(t.rem_euclid(86_400))).trim_end_matches('Z'), "timeZone": "UTC"}))
+                }
                 Some(FieldChange::Clear) => Some(Value::Null),
                 None => None,
             };
@@ -128,6 +140,35 @@ pub(super) fn flag_patch(op: &Op) -> Option<Value> {
     }
 }
 
+/// How many times a message's change is sent while the server answers that the message is being
+/// changed there too (HTTP 412, `ErrorIrresolvableConflict`).
+const CONFLICT_ROUNDS: u32 = 3;
+
+/// Make these changes to messages (`PATCH`), each sent again to those the server says are being
+/// changed there too (412: a flag, its day and its mark go one after the other), as it comes out
+/// the same sent twice. One that's gone is fine, as in [`Client::batch_ok`]. Every message is seen
+/// to before a refusal is said: one refused doesn't leave the others without the change.
+pub(super) fn patch_all(c: &Client, mut changes: Vec<(&str, String, Option<Value>)>) -> Result<()> {
+    let mut refused = Ok(());
+    for round in 1..=CONFLICT_ROUNDS {
+        let answers = c.batch(&changes)?;
+        let mut again = Vec::new();
+        for (change, (status, body)) in changes.into_iter().zip(answers) {
+            match status {
+                412 if round < CONFLICT_ROUNDS => again.push(change),
+                404 => log::info!("graph: an item not on the server any more, passed over"),
+                _ => refused = refused.and_then(|()| status_error_of(status, Some(&body))),
+            }
+        }
+        if again.is_empty() {
+            break;
+        }
+        changes = again;
+        std::thread::sleep(std::time::Duration::from_millis(u64::from(round) * 50));
+    }
+    refused
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,5 +205,20 @@ mod tests {
         assert_eq!(marked(Flag::Answered, false), (Some("102".into()), Some("261".into())));
         assert_eq!(marked(Flag::Forwarded, true), (Some("104".into()), Some("262".into())));
         assert_eq!(flag_patch(&Op::SetFlag { keys, flag: Flag::Forwarded, on: false, all: false }), None);
+    }
+
+    /// A follow-up's day is the same wherever the user is: written as its date at midnight UTC
+    /// (Microsoft To Do, and Quatrelle), or as the instant it starts there (Outlook, and Quatrelle
+    /// up to 1.12).
+    #[test]
+    fn a_follow_ups_day_is_read_as_written_in_every_zone() {
+        let day = quatrelle_model::dates::days_from_civil(2026, 11, 25);
+        for hours in [14, 13, 12, 5, 1, 0, -5, -8, -11] {
+            let zone = quatrelle_model::zone::Zone::Fixed(hours * 3600);
+            assert_eq!(day_of(day * 86_400, &zone), day, "midnight UTC, read at UTC{hours:+}");
+            assert_eq!(day_of(zone.to_utc(day * 86_400), &zone), day, "midnight there, read at UTC{hours:+}");
+        }
+        // Another person's midnight (the mailbox's zone isn't this computer's): the nearest day.
+        assert_eq!(day_of(day * 86_400 - 2 * 3600, &quatrelle_model::zone::Zone::Fixed(-5 * 3600)), day);
     }
 }

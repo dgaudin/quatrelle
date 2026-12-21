@@ -405,7 +405,7 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     let patch_all = |keys: &[MessageKey], patch: Value| -> Result<()> {
         let reqs: Vec<(&str, String, Option<Value>)> =
             ids(keys).into_iter().map(|(id, f)| ("PATCH", format!("{}/messages/{}", at(&f), seg(&id)), Some(patch.clone()))).collect();
-        c.batch_ok(&reqs)
+        flags::patch_all(c, reqs)
     };
     match op {
         Op::SetFlag { keys, .. } | Op::SetKeyword { keys, .. } | Op::SetFollowUp { keys, .. } => match flag_patch(op) {

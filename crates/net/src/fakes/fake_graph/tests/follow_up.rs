@@ -89,20 +89,19 @@ fn follow_up_dates_go_both_ways_and_no_reminder_is_sent() {
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     let at = |text: &str| crate::jmap::utc_date(text).unwrap();
 
-    // As Outlook set it: read as the local day's floating midnight, whatever the zone.
-    let zone = crate::system_zone();
-    let float = |t: i64| (t + zone.offset_at(t)).div_euclid(86_400).saturating_mul(86_400);
+    // A date at midnight UTC, as Microsoft To Do writes it: that day, whatever the zone.
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
     let m = store.load_folder("a1", "INBOX").unwrap().messages[0].clone();
     assert_eq!(
         (m.flags.follow_up.start, m.flags.follow_up.due, m.flags.follow_up.reminder),
-        (float(at("2026-11-02T00:00:00Z")), float(at("2026-11-06T00:00:00Z")), 0),
+        (at("2026-11-02T00:00:00Z"), at("2026-11-06T00:00:00Z"), 0),
         "{:?}",
         m.flags.follow_up
     );
 
-    // Set here: Graph gets both, and no reminder (it has nowhere for one). A day comes as its
-    // floating midnight and goes as that midnight in the local zone, so Outlook shows the day.
+    // Set here: Graph gets both, and no reminder (it has nowhere for one). A day goes as
+    // its date at midnight UTC: Microsoft To Do and Outlook show the date as written, the day
+    // before's when it was sent as the instant the day starts east of UTC.
     let start = at("2026-12-01T00:00:00Z");
     let due = at("2026-12-04T00:00:00Z");
     let keys = vec![m.key];
@@ -123,7 +122,7 @@ fn follow_up_dates_go_both_ways_and_no_reminder_is_sent() {
         let m = d.message(&id).unwrap();
         assert_eq!(
             (m.start.as_deref().and_then(crate::jmap::utc_date), m.due.as_deref().and_then(crate::jmap::utc_date)),
-            (Some(zone.to_utc(start)), Some(zone.to_utc(due))),
+            (Some(start), Some(due)),
             "{m:?}"
         );
     }
@@ -195,7 +194,6 @@ fn a_due_date_alone_is_refused_without_a_start_and_kept_with_one() {
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
     let m = store.load_folder("a1", "INBOX").unwrap().messages.into_iter().find(|m| m.subject == "due only").unwrap();
-    let zone = crate::system_zone();
     let at = |text: &str| crate::jmap::utc_date(text).unwrap();
 
     // The rule itself: a PATCH setting dueDateTime alone on a message with no start is a 400.
@@ -234,7 +232,7 @@ fn a_due_date_alone_is_refused_without_a_start_and_kept_with_one() {
         let mm = d.message(&id).unwrap();
         assert_eq!(
             (mm.start.as_deref().and_then(crate::jmap::utc_date), mm.due.as_deref().and_then(crate::jmap::utc_date)),
-            (Some(zone.to_utc(start0)), Some(zone.to_utc(due))),
+            (Some(start0), Some(due)),
             "the due landed alone, the start stayed: {mm:?}"
         );
     }
@@ -243,4 +241,54 @@ fn a_due_date_alone_is_refused_without_a_start_and_kept_with_one() {
     let m = store.load_folder("a1", "INBOX").unwrap().messages.into_iter().find(|m| m.subject == "due only").unwrap();
     assert_eq!((m.flags.follow_up.start, m.flags.follow_up.due), (start0, due), "{:?}", m.flags.follow_up);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An Inbox of `n` messages synced from a server `change`d before: the server, the client, the
+/// numbering and the messages' keys.
+fn synced(
+    name: &str,
+    n: u32,
+    change: impl FnOnce(&mut Data),
+) -> (Server, crate::graph::Client, crate::jmap::State, Vec<quatrelle_model::MessageKey>) {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    for i in 1..=n {
+        d.deliver(&inbox, &mail(&format!("Call {i}"), &format!("call{i}")), false, &format!("2024-05-{i:02}T09:00:00Z"));
+    }
+    change(&mut d);
+    let server = serve(d);
+    let store = crate::fake::store(name);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut st = crate::jmap::State::default();
+    crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
+    let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
+    crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
+    let keys = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.key.clone()).collect();
+    (server, c, st, keys)
+}
+
+fn flagged(keys: &[quatrelle_model::MessageKey]) -> Op {
+    Op::SetFlag { keys: keys.to_vec(), flag: Flag::Flagged, on: true, all: false }
+}
+
+/// A message being changed on the server just as its flag is sent (HTTP 412,
+/// `ErrorIrresolvableConflict`): the change is sent again, not given up; those not in a conflict
+/// aren't sent twice.
+#[test]
+fn a_change_in_conflict_is_sent_again() {
+    let (server, c, st, keys) = synced("graph-conflict", 3, |d| d.patch_conflicts = 2);
+    crate::graph::apply_remote(&c, &st, &flagged(&keys)).unwrap();
+    let d = server.data.lock().unwrap();
+    assert!(d.messages.iter().all(|m| m.flagged), "{:?}", d.messages);
+    assert_eq!((d.patch_conflicts, d.calls.iter().filter(|c| c.starts_with("PATCH /me/messages/")).count()), (0, 5));
+}
+
+/// A conflict that doesn't pass is said after three tries, not taken as done nor tried for ever;
+/// the other messages have their change.
+#[test]
+fn a_conflict_that_stays_is_said() {
+    let (server, c, st, keys) = synced("graph-conflict-stays", 3, |d| d.patch_conflicts = 100);
+    let said = crate::graph::apply_remote(&c, &st, &flagged(&keys));
+    assert!(matches!(&said, Err(crate::NetError::No(m)) if m.starts_with("HTTP 412")), "{said:?}");
+    assert_eq!(server.data.lock().unwrap().patch_conflicts, 91);
 }

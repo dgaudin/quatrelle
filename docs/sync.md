@@ -349,7 +349,9 @@ switched IMAP off.
   HTTP 429 answers, top-level or per entry, are retried after `Retry-After` (at most 4 attempts,
   20 s per wait). Sources come from `/messages/{id}/$value`; mail with attachments downloads when
   opened.
-- **Changes** are `PATCH`es (`isRead`, `flag`), `move`, `DELETE` and folder calls, batched.
+- **Changes** are `PATCH`es (`isRead`, `flag`), `move`, `DELETE` and folder calls, batched. A
+  follow-up's day goes as its date at midnight UTC, the date Microsoft To Do and Outlook show. A
+  `PATCH` answered 412 (the message is being changed there too) is sent again, three times at most.
 - **Sending** posts the MIME source to `sendMail`, which files the copy in Sent Items; recipients
   only on the envelope go in a `Bcc:` header, which Exchange strips. Drafts are made from MIME and
   moved where they belong.

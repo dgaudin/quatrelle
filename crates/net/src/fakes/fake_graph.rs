@@ -142,6 +142,8 @@ pub struct Data {
     /// permission an administrator grants (from 31 December 2026), 400 as Microsoft's reference
     /// has it (updatable only on a draft).
     pub subject_refused: Option<u16>,
+    /// So many changes to messages are answered 412, as when each is being changed there too.
+    pub patch_conflicts: u32,
     /// A message's text first (`$expand=attachments`) is refused with this status.
     pub text_status: Option<u16>,
     /// Messages that are meeting invitations: Graph types them `eventMessage`, unasked.
