@@ -33,6 +33,7 @@ mod settling;
 mod tidy;
 mod words;
 
+pub(crate) use arrival::ArrivalBounds;
 pub use card::{Invite, InviteProblem, Proposal};
 pub use counter::proposals_allowed;
 pub use forward::MAX_FORWARD;

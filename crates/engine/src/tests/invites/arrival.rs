@@ -424,20 +424,23 @@ fn on_a_server_that_schedules_the_next_sync_tells() {
 #[test]
 fn arrivals_beyond_the_bounds_wait_or_are_dropped() {
     let (mut s, id) = imap_session("arrival-bounds", true);
+    // The bounds a tenth of what they are (200 a pass, 1000 waiting), and the burst with them.
+    assert_eq!((s.arrival_bounds.pass, s.arrival_bounds.kept), (200, 1000));
+    s.set_arrival_bounds(20, 100);
     let invitation = |n: u32| (n, message(n, ANA.1, "REQUEST", &[meeting(&format!("b{n}@soundlab.example"), 0, "Burst")]));
-    let burst: Vec<(u32, Vec<u8>)> = (1001..=2200).map(invitation).collect();
+    let burst: Vec<(u32, Vec<u8>)> = (1001..=1120).map(invitation).collect();
     arrive_all(&mut s, &id, &burst, true, MessageKind::Unknown);
     let taken = |s: &Session| s.pim[&id].events.len();
-    assert_eq!(taken(&s), 200, "200 a pass");
-    assert_eq!(s.arrived_invites.len(), 1000, "the rest wait");
+    assert_eq!(taken(&s), 20, "20 a pass");
+    assert_eq!(s.arrived_invites.len(), 100, "the rest wait");
     look_again(&mut s, &id);
-    assert_eq!((taken(&s), s.arrived_invites.len()), (400, 800));
+    assert_eq!((taken(&s), s.arrived_invites.len()), (40, 80));
     // More than can wait: the oldest go, the newest wait.
-    let more: Vec<(u32, Vec<u8>)> = (3001..=4200).map(|n| (n, b"From: a@b.example\r\n\r\nhi".to_vec())).collect();
+    let more: Vec<(u32, Vec<u8>)> = (3001..=3120).map(|n| (n, b"From: a@b.example\r\n\r\nhi".to_vec())).collect();
     arrive_all(&mut s, &id, &more, false, MessageKind::Unknown);
-    assert_eq!(taken(&s), 600);
-    assert_eq!(s.arrived_invites.len(), 1000);
-    assert_eq!(s.arrived_invites.back().map(|k| k.uid), Some(4200));
+    assert_eq!(taken(&s), 60);
+    assert_eq!(s.arrived_invites.len(), 100);
+    assert_eq!(s.arrived_invites.back().map(|k| k.uid), Some(3120));
     assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::FetchBody { .. } | Job::Send { .. })));
     done(s);
 }

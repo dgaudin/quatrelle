@@ -562,6 +562,9 @@ pub struct Session {
     /// Meeting mail come into an Inbox, to look at for its invitation, oldest first (bounded:
     /// `invite/arrival.rs`).
     pub(crate) arrived_invites: std::collections::VecDeque<MessageKey>,
+    /// How many of them are looked at in a pass, and how many wait at most (the tests make them
+    /// smaller).
+    pub(crate) arrival_bounds: invite::ArrivalBounds,
     /// Invitations waiting for a sync of their account's calendars (not found yet, or on a server
     /// that may have put the meeting there itself), put there after it.
     pub(crate) waiting_calendars: Vec<MessageKey>,

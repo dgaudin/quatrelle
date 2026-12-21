@@ -38,6 +38,19 @@ pub(crate) const MAX_ARRIVALS_KEPT: usize = 1000;
 /// Most invitations waiting for their account's calendars to be found.
 pub(crate) const MAX_WAITING_CALENDARS: usize = 200;
 
+/// How many arrived messages are looked at in a pass, and how many wait at most.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ArrivalBounds {
+    pub(crate) pass: usize,
+    pub(crate) kept: usize,
+}
+
+impl Default for ArrivalBounds {
+    fn default() -> Self {
+        Self { pass: MAX_ARRIVED_INVITES, kept: MAX_ARRIVALS_KEPT }
+    }
+}
+
 /// The answer that isn't one yet.
 const UNANSWERED: &str = "NEEDS-ACTION";
 
@@ -94,6 +107,12 @@ impl Session {
         self.prefs.process_meetings && self.account(account).is_some_and(|a| !a.is_local()) && !self.exchange_places_invites(account)
     }
 
+    /// Make the bounds of the arrivals' queue smaller, to try them on a few messages.
+    #[cfg(test)]
+    pub(crate) fn set_arrival_bounds(&mut self, pass: usize, kept: usize) {
+        self.arrival_bounds = ArrivalBounds { pass, kept };
+    }
+
     /// Turn the option on or off. Off, what was waiting is let go: back on, nothing that came
     /// meanwhile is taken.
     pub(crate) fn process_meetings(&mut self, on: bool) {
@@ -125,14 +144,14 @@ impl Session {
             if !(meeting || m.kind.is_unknown()) || self.sender_blocked(&m.from.email) || self.arrived_invites.contains(&m.key) {
                 continue;
             }
-            if meeting && asked < MAX_ARRIVED_INVITES && !self.source_here(&m.key) {
+            if meeting && asked < self.arrival_bounds.pass && !self.source_here(&m.key) {
                 self.jobs.push(quatrelle_model::Job::FetchBody { key: m.key.clone() });
                 asked += 1;
             }
             self.arrived_invites.push_back(m.key.clone());
         }
         self.invitations_pass();
-        let over = self.arrived_invites.len().saturating_sub(MAX_ARRIVALS_KEPT);
+        let over = self.arrived_invites.len().saturating_sub(self.arrival_bounds.kept);
         if over > 0 {
             self.arrived_invites.drain(..over);
             log::warn!("{account}: {over} new messages not looked at for a meeting invitation: too many at once");
@@ -168,7 +187,7 @@ impl Session {
     fn invitations_pass(&mut self) {
         let mut changed = BTreeMap::new();
         let mut later = Vec::new();
-        for _ in 0..MAX_ARRIVED_INVITES {
+        for _ in 0..self.arrival_bounds.pass {
             let Some(key) = self.arrived_invites.pop_front() else { break };
             if self.source_here(&key) {
                 self.take_arrived(&key, &mut changed, false);
