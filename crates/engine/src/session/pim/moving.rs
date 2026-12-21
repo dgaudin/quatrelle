@@ -269,7 +269,6 @@ impl Session {
         }
         // A change is said as an update (issue #235: it went as "Invitation:" again); on a
         // calendar server that schedules, once it has the change (`invite::notices`).
-        let now = self.mail_guests(account, &stored, if update { "UPDATE" } else { "REQUEST" })?;
-        Ok(if now { "mail" } else { "later" })
+        self.mail_guests(account, &stored, if update { "UPDATE" } else { "REQUEST" })
     }
 }

@@ -29,8 +29,9 @@ impl Me<'_> {
 pub(super) enum Role {
     /// The server doesn't schedule: nothing is said.
     Plain,
-    /// The user's own meeting on a server that schedules: Quatrelle sends its messages
-    /// (`SCHEDULE-AGENT=CLIENT`).
+    /// The user's own meeting on a server that schedules, made here or already left to
+    /// Quatrelle: Quatrelle sends its messages (`SCHEDULE-AGENT=CLIENT`). One the server already
+    /// schedules (stored there without that) stays the server's: [`Role::AsItIs`].
     Organizer,
     /// The user's own copy of someone else's meeting, put on the server by Quatrelle (the server
     /// never had it): Quatrelle answers, and the copy is marked as such.
@@ -49,7 +50,8 @@ impl Role {
         }
         let Some(organizer) = master.event.organizer.as_ref() else { return Role::AsItIs };
         if me.is(&organizer.email) {
-            return if parts.iter().any(|p| !p.event.attendees.is_empty()) { Role::Organizer } else { Role::AsItIs };
+            let guests = parts.iter().any(|p| !p.event.attendees.is_empty());
+            return if guests && !server_schedules(parts) { Role::Organizer } else { Role::AsItIs };
         }
         // Never stored there (an invitation taken from the mail), or known to be the user's own
         // copy from before (its mark, or the list kept here, as an update from the organizer's
@@ -72,6 +74,15 @@ impl Role {
         }
         e
     }
+}
+
+/// Whether the server already schedules the user's meeting: it has it (stored by another
+/// program, or by Quatrelle before it said who sends), and its copy doesn't leave the messages to
+/// Quatrelle. It goes on sending them: said now, it would call the meeting off for the guests it
+/// mailed (SabreDAV does), and they'd hear of it from two senders.
+pub(super) fn server_schedules(parts: &[&StoredEvent]) -> bool {
+    let stored = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()).is_some_and(|m| !m.href.is_empty());
+    stored && !parts.iter().any(|p| p.event.client_scheduled)
 }
 
 /// An answer still to come.

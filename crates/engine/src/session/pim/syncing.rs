@@ -105,6 +105,9 @@ impl Session {
                 e.etag = x.etag.clone();
                 // Stored in another calendar (a new event goes to the server's default one).
                 e.calendar = x.calendar.clone();
+                // Whether the copy stored leaves the meeting's messages to Quatrelle, as the
+                // server now has it.
+                e.event.client_scheduled = x.event.client_scheduled;
                 e.dirty &= e.event != x.event;
                 // The server told the guests with that change; a later change asks again.
                 e.notify &= e.dirty;

@@ -314,8 +314,11 @@ pub(super) fn sync_from(
         let etag = (!master.href.is_empty()).then_some(master.etag.as_str());
         match dav.put_unless_changed(&url, "text/calendar; charset=utf-8", &data, etag) {
             Ok(Some(new)) => {
-                for p in parts {
-                    out.pushed_events.push(StoredEvent { href: url.clone(), etag: new.clone(), dirty: false, ..(*p).clone() });
+                // Each as the engine keeps it, saying whether the copy stored leaves its messages
+                // to Quatrelle.
+                for (p, stored) in parts.iter().zip(&events) {
+                    let event = CalEvent { client_scheduled: stored.client_scheduled, ..p.event.clone() };
+                    out.pushed_events.push(StoredEvent { href: url.clone(), etag: new.clone(), dirty: false, event, ..(*p).clone() });
                 }
             }
             // Changed on the server since it was read: a guest's answer written in there may

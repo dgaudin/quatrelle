@@ -69,14 +69,22 @@ fn copies<'a>(s: &'a Session, id: &str, uid: &str) -> Vec<&'a StoredEvent> {
 
 /// The server stored what was sent of the meeting `uid`, and its copy is read again, with what
 /// the server changed in it (`change`).
+/// The user's meeting is stored saying Quatrelle sends its messages, as the network side does.
 fn stored(s: &mut Session, id: &str, uid: &str, change: impl Fn(&mut CalEvent)) {
+    let says = |e: &CalEvent| e.client_scheduled || (e.organizer.as_ref().is_some_and(|o| o.email == RILEY) && !e.attendees.is_empty());
     let mine: Vec<StoredEvent> = copies(s, id, uid).into_iter().cloned().collect();
     let href = format!("{OWN}{uid}.ics");
-    let pushed = mine.iter().map(|e| StoredEvent { href: href.clone(), etag: "\"2\"".into(), dirty: false, ..e.clone() }).collect();
+    let pushed = mine
+        .iter()
+        .map(|e| {
+            let event = CalEvent { client_scheduled: says(&e.event), ..e.event.clone() };
+            StoredEvent { href: href.clone(), etag: "\"2\"".into(), dirty: false, event, ..e.clone() }
+        })
+        .collect();
     let read = mine
         .iter()
         .map(|e| {
-            let mut x = e.event.clone();
+            let mut x = CalEvent { client_scheduled: says(&e.event), ..e.event.clone() };
             change(&mut x);
             StoredEvent { calendar: OWN.into(), href: href.clone(), etag: format!("\"{}\"", x.sequence + 7), event: x, ..Default::default() }
         })
@@ -404,4 +412,35 @@ fn waiting_mail_is_bounded() {
     assert_eq!(waiting.len(), MAX_NOTICES);
     assert_eq!(waiting, uids.iter().skip(600 - MAX_NOTICES).map(String::as_str).collect::<Vec<_>>(), "the newest wait");
     assert!(sent(&mut s).is_empty());
+}
+
+/// The user's meeting the server already schedules (stored there by another program, or by
+/// Quatrelle before it said who sends): the server tells the guests of a change, and calls it off
+/// as it deletes it. Quatrelle mails nothing of it, nor makes anything wait.
+#[test]
+fn a_meeting_the_server_schedules_is_never_mailed() {
+    let (mut s, id) = imap_session("sched-server");
+    let theirs = CalEvent {
+        uid: "s1".into(),
+        summary: "Planning".into(),
+        start: NOW + 86_400,
+        end: NOW + 90_000,
+        organizer: Some(Attendee { email: RILEY.into(), ..Default::default() }),
+        attendees: vec![Attendee { email: ANN.into(), partstat: "NEEDS-ACTION".into(), rsvp: true, ..Default::default() }],
+        ..Default::default()
+    };
+    let copy = StoredEvent { calendar: OWN.into(), href: format!("{OWN}s1.ics"), etag: "\"1\"".into(), event: theirs, ..Default::default() };
+    synced(&mut s, &id, true, Vec::new(), vec![copy], Vec::new());
+    s.take_jobs();
+    s.run("event.update", &json!({"uid": "s1", "summary": "Planning (moved)"})).unwrap();
+    assert!(s.pim[&id].notices.is_empty(), "{:?}", s.pim[&id].notices);
+    // Stored as it was: the server's copy still schedules it.
+    let now: Vec<StoredEvent> = copies(&s, &id, "s1").into_iter().map(|e| StoredEvent { etag: "\"2\"".into(), dirty: false, ..e.clone() }).collect();
+    synced(&mut s, &id, true, now.clone(), now, Vec::new());
+    assert!(sent(&mut s).is_empty(), "the server told the guests");
+    s.run("event.delete", &json!({"uid": "s1"})).unwrap();
+    assert!(s.pim[&id].notices.is_empty(), "{:?}", s.pim[&id].notices);
+    synced(&mut s, &id, true, Vec::new(), Vec::new(), vec![format!("{OWN}s1.ics")]);
+    assert!(sent(&mut s).is_empty(), "the server called it off");
+    done(s);
 }

@@ -46,6 +46,15 @@ fn unsent(parts: &[&StoredEvent]) -> bool {
     parts.iter().any(|e| e.dirty || (e.href.is_empty() && e.calendar != LOCAL))
 }
 
+/// Whether the server already schedules the user's meeting: it has it, and its copy doesn't
+/// leave the messages to Quatrelle (stored by another program, or by Quatrelle before it said
+/// who sends). The server goes on telling the guests; Quatrelle stores it as it is
+/// (`quatrelle_net`'s DAV scheduling), and mails nothing of it.
+fn server_schedules(parts: &[&StoredEvent]) -> bool {
+    let stored = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()).is_some_and(|m| !m.href.is_empty());
+    stored && !parts.iter().any(|e| e.event.client_scheduled)
+}
+
 /// The part of a meeting a message speaks of (`at`: an occurrence), as kept now.
 fn part_at(parts: &[&StoredEvent], at: Option<i64>) -> Option<CalEvent> {
     parts.iter().find(|e| e.event.recurrence_id == at).map(|e| e.event.clone())
@@ -70,19 +79,29 @@ impl Session {
 
     /// Invite the guests of the user's meeting (`REQUEST`) or tell them of a change (`UPDATE`),
     /// from its copy `stored` (the series, or one occurrence): now, or once the account's
-    /// calendar server has that version, when it schedules. True when it went now.
-    pub(crate) fn mail_guests(&mut self, account: &str, stored: &StoredEvent, method: &str) -> Result<bool, CmdError> {
-        let wait =
-            self.waits_for_server(account, &stored.calendar) && self.pim.get(account).is_some_and(|p| unsent(&own_parts(p, &stored.event.uid)));
+    /// calendar server has that version, when it schedules. Says who tells them: `mail` (gone
+    /// now), `later` (once the server has the change) or `server` (a meeting the server schedules:
+    /// it tells them itself).
+    pub(crate) fn mail_guests(&mut self, account: &str, stored: &StoredEvent, method: &str) -> Result<&'static str, CmdError> {
+        let on_server = self.waits_for_server(account, &stored.calendar);
+        let (unsent, servers) = self.pim.get(account).map_or((false, false), |p| {
+            let parts = own_parts(p, &stored.event.uid);
+            (unsent(&parts), server_schedules(&parts))
+        });
+        // The server schedules it: it tells the guests of the change itself.
+        if on_server && servers {
+            return Ok("server");
+        }
+        let wait = on_server && unsent;
         if !wait {
             self.send_invitations(&stored.event, account, method)?;
-            return Ok(true);
+            return Ok("mail");
         }
         self.add_meeting_message(
             account,
             Notice { uid: stored.event.uid.clone(), method: method.into(), event: stored.event.clone(), ..Default::default() },
         );
-        Ok(false)
+        Ok("later")
     }
 
     /// Tell the guests of the user's meeting that it's off (`event`: the series, or the
@@ -98,12 +117,15 @@ impl Session {
         let before = p.notices.len();
         p.notices.retain(|n| !(n.uid == event.uid && invites(&n.method) && (whole || n.event.recurrence_id == event.recurrence_id)));
         let dropped = p.notices.len() != before;
+        // A meeting the server schedules: it calls it off itself as it deletes it (or stores the
+        // series without the occurrence).
+        let by_server = !href.is_empty() && !event.client_scheduled && self.waits_for_server(account, calendar);
         // Never invited; or nothing stored there to delete first, told now.
-        if never_invited || !self.waits_for_server(account, calendar) || (whole && href.is_empty()) {
+        if never_invited || by_server || !self.waits_for_server(account, calendar) || (whole && href.is_empty()) {
             if dropped {
                 self.write_pim(account);
             }
-            if !never_invited {
+            if !never_invited && !by_server {
                 self.send_invitations(event, account, "CANCEL")?;
             }
             return Ok(());

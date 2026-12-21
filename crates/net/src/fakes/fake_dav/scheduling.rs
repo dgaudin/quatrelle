@@ -22,7 +22,7 @@ struct Raw {
     organizer_client: bool,
     /// The guests (the user aside) the server would mail itself: those not said to be left to
     /// Quatrelle.
-    guests_to_server: usize,
+    guests_to_server: Vec<String>,
     /// The user's own answer, when they're a guest.
     my_answer: Option<String>,
 }
@@ -43,7 +43,7 @@ fn raw(data: &str) -> Raw {
             "ATTENDEE" if who == USER => {
                 r.my_answer = upper.split(';').find_map(|p| p.strip_prefix("PARTSTAT=")).map(str::to_string);
             }
-            "ATTENDEE" if !client => r.guests_to_server += 1,
+            "ATTENDEE" if !client => r.guests_to_server.push(who),
             _ => {}
         }
     }
@@ -51,15 +51,27 @@ fn raw(data: &str) -> Raw {
 }
 
 /// What a server that schedules would mail itself as an item is stored over `before` (RFC 6638
-/// §3.2): the user's meeting to each guest not left to Quatrelle (`SCHEDULE-AGENT=CLIENT`); the
-/// user's answer changed in a guest's copy it had, unless the organizer is left to Quatrelle. For
-/// a guest's copy stored new it answers nothing.
+/// §3.2): the user's meeting to each guest not left to Quatrelle (`SCHEDULE-AGENT=CLIENT`), and a
+/// cancellation to each guest it mailed before that it no longer does (gone, or now left to
+/// Quatrelle: SabreDAV calls the meeting off for them); the user's answer changed in a guest's
+/// copy it had, unless the organizer is left to Quatrelle. For a guest's copy stored new it
+/// answers nothing.
 pub(super) fn would_mail(before: Option<&str>, after: &str) -> Vec<String> {
     let now = raw(after);
     let Some(uid) = now.uid.clone() else { return Vec::new() };
     match (now.organizer.as_deref(), before) {
-        (Some(USER), _) if now.guests_to_server > 0 => vec![format!("REQUEST {uid}")],
-        (Some(o), Some(before)) if o != USER && !now.organizer_client && now.my_answer != raw(before).my_answer => vec![format!("REPLY {uid}")],
+        (Some(USER), before) => {
+            let was = before.map(raw).filter(|b| b.organizer.as_deref() == Some(USER)).map(|b| b.guests_to_server).unwrap_or_default();
+            let mut mail = Vec::new();
+            if !now.guests_to_server.is_empty() {
+                mail.push(format!("REQUEST {uid}"));
+            }
+            if was.iter().any(|g| !now.guests_to_server.contains(g)) {
+                mail.push(format!("CANCEL {uid}"));
+            }
+            mail
+        }
+        (Some(_), Some(before)) if !now.organizer_client && now.my_answer != raw(before).my_answer => vec![format!("REPLY {uid}")],
         _ => Vec::new(),
     }
 }
@@ -69,7 +81,7 @@ pub(super) fn would_mail(before: Option<&str>, after: &str) -> Vec<String> {
 pub(super) fn would_cancel(old: &str) -> Vec<String> {
     let was = raw(old);
     match (was.uid, was.organizer.as_deref()) {
-        (Some(uid), Some(USER)) if was.guests_to_server > 0 => vec![format!("CANCEL {uid}")],
+        (Some(uid), Some(USER)) if !was.guests_to_server.is_empty() => vec![format!("CANCEL {uid}")],
         _ => Vec::new(),
     }
 }
@@ -524,3 +536,5 @@ fn a_crossing_merges_the_same_meeting_only() {
         assert!(!server.data.lock().unwrap().items[&href].1.contains("TENTATIVE"), "{what}");
     }
 }
+
+mod storing;
