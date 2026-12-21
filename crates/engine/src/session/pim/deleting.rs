@@ -19,8 +19,8 @@ impl Session {
         let found = self.find_event(uid).map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.uid.clone()));
         let (account, calendar, real) = match (found, occurrence) {
             (Some(f), _) => f,
-            (None, Some(at)) => self.lone_occurrence(uid, at).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?,
-            (None, None) => return Err(CmdError::Params(format!("no event `{uid}`"))),
+            (None, Some(at)) => self.lone_occurrence(uid, at).ok_or_else(|| self.no_event(uid))?,
+            (None, None) => return Err(self.no_event(uid)),
         };
         if let Some(refused) = self.read_only_refusal(&account, &calendar) {
             return Err(refused);

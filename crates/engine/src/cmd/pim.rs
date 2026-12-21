@@ -211,7 +211,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let (account, current, calendar) = s
                 .find_event(&uid)
                 .map(|(a, e)| (a.to_string(), e.event.clone(), e.calendar.clone()))
-                .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+                .ok_or_else(|| s.no_event(&uid))?;
             let mut e = event_from(s, v, current.clone())?;
             // Marked here: only in a Microsoft 365 mailbox's calendar (one read so stays so).
             if !current.teams_online {
@@ -236,7 +236,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("event.move", "Move event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
             let occurrence = p::i64(v, "occurrence");
-            let master = s.find_event(&uid).map(|(_, e)| e.event.clone()).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+            let master = s.find_event(&uid).map(|(_, e)| e.event.clone()).ok_or_else(|| s.no_event(&uid))?;
             // How long it is now: that occurrence's own length when it has one of its own.
             let current = occurrence
                 .and_then(|at| s.find_event(&uid).and_then(|(a, _)| s.pim.get(a)).and_then(|p| p.events.iter().find(|e| e.event.uid == master.uid && e.event.recurrence_id == Some(at))))
@@ -322,7 +322,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             let uid = p::req_str(v, "uid")?.to_string();
             let Some(part) = s.cancelled_part(&uid, p::i64(v, "occurrence")) else {
                 if s.find_event(&uid).is_none() {
-                    return Err(CmdError::Params(format!("no event `{uid}`")));
+                    return Err(s.no_event(&uid));
                 }
                 return Err(CmdError::Disabled("only a meeting its organizer cancelled is removed from the calendar: delete this one".into()));
             };

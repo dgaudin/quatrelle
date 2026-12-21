@@ -91,10 +91,8 @@ impl Session {
     }
 
     fn move_event_to(&mut self, uid: &str, occurrence: Option<i64>, start: i64, end: i64, send: bool, remember: bool) -> CmdResult {
-        let (account, calendar, before) = self
-            .find_event(uid)
-            .map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.clone()))
-            .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+        let (account, calendar, before) =
+            self.find_event(uid).map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.clone())).ok_or_else(|| self.no_event(uid))?;
         let real = before.uid.clone();
         // Its copy in this calendar alone: a colleague's calendar opened here has its own.
         let here = |e: &StoredEvent| e.calendar == calendar && e.event.uid == real;
@@ -171,8 +169,7 @@ impl Session {
     /// the server with the series (CalDAV writes them together; Exchange is asked for the
     /// occurrence's own item).
     pub fn update_occurrence(&mut self, uid: &str, at: i64, change: impl FnOnce(&mut CalEvent)) -> CmdResult {
-        let (account, master) =
-            self.find_event(uid).map(|(a, e)| (a.to_string(), e.clone())).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+        let (account, master) = self.find_event(uid).map(|(a, e)| (a.to_string(), e.clone())).ok_or_else(|| self.no_event(uid))?;
         if !ical::is_series(&master.event) {
             return self.update_event(uid, change);
         }

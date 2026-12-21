@@ -611,7 +611,7 @@ impl Session {
         let (account, at, real) = self
             .find_event_index(uid)
             .and_then(|(a, at)| self.pim.get(a).and_then(|p| p.events.get(at)).map(|e| (a.to_string(), at, e.event.uid.clone())))
-            .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+            .ok_or_else(|| self.no_event(uid))?;
         let others = self.pim.get(&account).and_then(|p| p.events.get(at)).is_some_and(|s| self.organized_by_other(&s.event));
         if let Some(refused) = self.pim.get(&account).and_then(|p| p.events.get(at)).and_then(|e| self.read_only_refusal(&account, &e.calendar)) {
             return Err(refused);

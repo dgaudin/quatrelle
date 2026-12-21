@@ -240,3 +240,91 @@ fn a_meeting_set_aside_in_a_read_only_calendar_is_refused_as_read_only() {
     assert!(r.as_ref().err().map(ToString::to_string).unwrap_or_default().contains("no event"), "{r:?}");
     done(s);
 }
+
+/// A meeting's own UID (its GOID), as other programs give it: an appointment read from Exchange
+/// carries its start after it (`<GOID>#<start>`, as `calendar.events` names it).
+const GOID: &str = "040000008200E00074C5B7101A82E00800000000A0FB60422C61DD01";
+
+/// Ana's one-off meeting as read from Exchange into `calendar`, starting `start`, the user her
+/// guest: named by its GOID and its start.
+fn read_from_exchange(calendar: &str, href: &str, start: i64) -> StoredEvent {
+    let mut e = board(calendar, href);
+    e.event.uid = format!("{GOID}#{start}");
+    e.event.start = start;
+    e.event.end = start + 3600;
+    e.event.rrule = None;
+    e
+}
+
+fn by_name<'a>(s: &'a Session, id: &str, calendar: &str, name: &str) -> Option<&'a StoredEvent> {
+    s.pim[id].events.iter().find(|e| e.calendar == calendar && e.event.uid == name)
+}
+
+/// Named by its GOID alone, without the start `calendar.events` puts after it, a meeting is
+/// found all the same, answered, changed and moved: the user's own copy, Ana's untouched. It
+/// said "no event `<GOID>`".
+#[test]
+fn a_meeting_named_by_its_goid_alone_is_found() {
+    let start = NOW - NOW.rem_euclid(3600) + 86_400;
+    let name = format!("{GOID}#{start}");
+    let theirs = read_from_exchange(THEIRS, "ana-item", start);
+    let (mut s, id) = exchange("goid-alone-found", true, vec![theirs.clone(), read_from_exchange("ews:calendar", "my-item", start)]);
+    // Answered by its GOID: the user's own copy, by its full name (its answer looks for it so).
+    s.run("event.respond", &json!({"uid": GOID, "answer": "accepted"})).expect("answered by its GOID");
+    assert_eq!(by_name(&s, &id, "ews:calendar", &name).and_then(|e| e.respond.as_deref()), Some("ACCEPTED"));
+    s.run("event.update", &json!({"uid": GOID, "location": "Room 4"})).expect("found by its GOID");
+    s.run("event.move", &json!({"uid": GOID, "start": start + 3600})).expect("moved by its GOID");
+    let mine = by_name(&s, &id, "ews:calendar", &name).map(|e| (e.event.location.as_str(), e.event.start, e.dirty));
+    assert_eq!(mine, Some(("Room 4", start + 3600, true)), "the user's own copy");
+    assert_eq!(by_name(&s, &id, THEIRS, &name), Some(&theirs), "Ana's is hers");
+    done(s);
+}
+
+/// Named by its GOID alone, a meeting only in calendars the user may only read is refused as
+/// read-only, as by its full name, and nothing changes: in memory, or set aside away from the
+/// calendar (each run of the CLI), the same copy in two colleagues' calendars or one.
+#[test]
+fn a_meeting_named_by_its_goid_alone_only_in_read_only_calendars_is_refused_as_read_only() {
+    let start = NOW - NOW.rem_euclid(3600) + 86_400;
+    let bob = "shared:bob@contoso.example";
+    for aside in [false, true] {
+        let (mut s, id) = exchange(&format!("goid-alone-read-only-{aside}"), true, vec![read_from_exchange(THEIRS, "ana-item", start)]);
+        let p = s.pim_mut(&id);
+        p.calendars.push(CalendarInfo { id: bob.into(), name: "Bob".into(), read_only: true, ..Default::default() });
+        p.events.push(read_from_exchange(bob, "bob-item", start));
+        let mut s = if aside { reopened(s, &id) } else { s };
+        for (cmd, params) in [
+            ("event.move", json!({"uid": GOID, "start": start + 3600})),
+            ("event.update", json!({"uid": GOID, "location": "Room 4"})),
+            ("event.delete", json!({"uid": GOID})),
+            ("event.respond", json!({"uid": GOID, "answer": "accepted"})),
+            ("invite.forward", json!({"uid": GOID, "to": "carl@contoso.example"})),
+        ] {
+            let r = s.run(cmd, &params);
+            let why = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+            assert!(why.contains("read-only"), "{cmd} {params} (set aside: {aside}): {r:?}");
+        }
+        assert!(s.pim[&id].events.iter().all(|e| !e.dirty && e.event.start == start), "nothing changed here");
+        assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. } | Job::Send { .. })), "nothing to send");
+        done(s);
+    }
+}
+
+/// A GOID two different appointments answer to (a series some servers hand Exchange as so many
+/// one-off appointments, each under the series' UID) names neither: refused, saying to name the
+/// one meant as `calendar.events` does, and nothing changes. Its full name finds it.
+#[test]
+fn a_goid_two_appointments_answer_to_names_neither() {
+    let start = NOW - NOW.rem_euclid(3600) + 86_400;
+    let (first, next) = (read_from_exchange("ews:calendar", "item-1", start), read_from_exchange("ews:calendar", "item-2", start + 7 * 86_400));
+    let (mut s, id) = exchange("goid-alone-two", true, vec![first.clone(), next.clone()]);
+    let r = s.run("event.move", &json!({"uid": GOID, "start": start + 3600}));
+    let why = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    assert!(why.contains("several appointments") && why.contains("calendar.events") && !why.contains("no event"), "{r:?}");
+    assert_eq!(s.pim[&id].events, vec![first.clone(), next], "nothing changed");
+    s.run("event.move", &json!({"uid": first.event.uid, "start": start + 3600})).expect("its full name finds it");
+    assert_eq!(by_name(&s, &id, "ews:calendar", &first.event.uid).map(|e| e.event.start), Some(start + 3600));
+    let r = s.run("event.move", &json!({"uid": "nowhere-1", "start": start}));
+    assert!(r.as_ref().err().map(ToString::to_string).unwrap_or_default().contains("no event"), "{r:?}");
+    done(s);
+}

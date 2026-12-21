@@ -443,10 +443,16 @@ impl Session {
     /// message; the user's own meetings are left alone.
     pub fn respond_to_event(&mut self, uid: &str, answer: &str) -> CmdResult {
         let stat = partstat(answer).ok_or_else(|| CmdError::Params(format!("`{answer}`: answer accepted, tentative or declined")))?;
-        let (account, calendar, organizer) = self
+        let (account, calendar, organizer, real) = self
             .find_event(uid)
-            .map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.organizer.as_ref().map(|o| without_mailto(&o.email).to_ascii_lowercase())))
-            .ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
+            .map(|(a, e)| {
+                let organizer = e.event.organizer.as_ref().map(|o| without_mailto(&o.email).to_ascii_lowercase());
+                (a.to_string(), e.calendar.clone(), organizer, e.event.uid.clone())
+            })
+            .ok_or_else(|| self.no_event(uid))?;
+        // The meeting by its own name from here on: one named without the start its name carries
+        // (`…#<start>`) is answered all the same, where each copy answered is looked for by it.
+        let uid = real.as_str();
         // Only in a calendar the user may only read: nothing to answer there, nothing changed.
         if let Some(refused) = self.read_only_refusal(&account, &calendar) {
             return Err(refused);

@@ -41,6 +41,19 @@ fn named_is(p: &Pim, calendar: &str, named: Option<&str>) -> bool {
     named.is_none_or(|n| calendar == n || p.calendars.iter().any(|c| c.id == calendar && c.name.eq_ignore_ascii_case(n.trim())))
 }
 
+/// The ranks of the calendars a copy is looked for in, the one meant first.
+const RANKS: [Rank; 3] = [Rank::Own, Rank::Writable, Rank::ReadOnly];
+
+/// What answers to a name that isn't any event's own ([`Session::by_name_without_start`]).
+enum Answering<'a> {
+    /// One appointment: its account and its place in that account's list.
+    One(&'a str, usize),
+    /// Several different ones: which is meant can't be told.
+    Several,
+    /// None.
+    Nobody,
+}
+
 impl Session {
     /// The event (master, not an instance) with a uid, and its account: the copy of the account
     /// the command running names (its `account`), when two of the user's accounts each have one,
@@ -103,44 +116,95 @@ impl Session {
     pub(in crate::session) fn find_event_index_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, usize)> {
         let named = self.event_calendar.as_deref();
         let exact = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id.is_none();
-        let pims: Vec<(&str, &Pim)> = match account.filter(|a| self.account(a).is_some()) {
-            Some(a) => self.pim.get_key_value(a).map(|(a, p)| (a.as_str(), p)).into_iter().collect(),
-            None => self.pim_in_order(None),
-        };
-        let ranks = [Rank::Own, Rank::Writable, Rank::ReadOnly];
-        for rank in ranks {
+        let pims = self.pims_of(account);
+        for rank in RANKS {
             let hit = |p: &Pim, e: &StoredEvent| exact(e) && named_is(p, &e.calendar, named) && rank_of(p, &e.calendar) == rank;
             if let Some(found) = pims.iter().find_map(|(a, p)| p.events.iter().position(|e| hit(p, e)).map(|at| (*a, at))) {
                 return Some(found);
             }
         }
-        // Only a name carrying its start (`…#<start>`) stands for an appointment whose start
-        // may have changed: a series' own UID named every appointment read from it, and the
-        // lone occurrence of a series gone found (and deleted) a colleague's copy of one.
-        let (base, _) = uid.split_once('#')?;
-        for rank in ranks {
-            let mut found: Option<(&str, usize)> = None;
-            for &(account, p) in &pims {
+        match self.by_name_without_start(&pims, uid) {
+            Answering::One(a, at) => Some((a, at)),
+            Answering::Several | Answering::Nobody => None,
+        }
+    }
+
+    /// The calendars and address books a copy is looked for in: `account`'s alone when it names
+    /// one of the user's accounts, else every account's, in the accounts' order.
+    fn pims_of(&self, account: Option<&str>) -> Vec<(&str, &Pim)> {
+        match account.filter(|a| self.account(a).is_some()) {
+            Some(a) => self.pim.get_key_value(a).map(|(a, p)| (a.as_str(), p)).into_iter().collect(),
+            None => self.pim_in_order(None),
+        }
+    }
+
+    /// What answers to `uid`, no event's own name, as an appointment read from Exchange named
+    /// without the start its name carries (`…#<start>`), or with one it no longer has: the
+    /// same ranks, in the calendar the command names when it names one.
+    ///
+    /// A name carrying a start stands for an appointment whose start may have changed. A name
+    /// without one is the meeting's own UID (its GOID) as other programs give it, and
+    /// `calendar.events` gave the same with the start after it: only an appointment whose name
+    /// carries a start answers to it. A series' own UID is its own name, found as such: never
+    /// another appointment read from it, nor, a series gone, a colleague's copy of one (it was
+    /// deleted for it once).
+    ///
+    /// Two different appointments answering (two starts): which one was meant can't be told, so
+    /// nothing is guessed ([`Session::no_event`] says to give the full name). The same one in
+    /// two calendars of a rank, two colleagues' copies of a meeting, is the first, as by its full
+    /// name; a name carrying a start keeps refusing that, as it did.
+    fn by_name_without_start<'a>(&'a self, pims: &[(&'a str, &'a Pim)], uid: &str) -> Answering<'a> {
+        let named = self.event_calendar.as_deref();
+        let (base, bare) = match uid.split_once('#') {
+            Some((base, _)) => (base, false),
+            None => (uid, true),
+        };
+        if base.trim().is_empty() {
+            return Answering::Nobody;
+        }
+        // A series' own name, kept by an occurrence of it here (its series gone, or not read
+        // yet): the series is meant, never an appointment whose name carries it.
+        if bare && pims.iter().any(|(_, p)| p.events.iter().any(|e| e.event.uid == uid)) {
+            return Answering::Nobody;
+        }
+        for rank in RANKS {
+            let mut found: Option<(&str, usize, &str)> = None;
+            for &(account, p) in pims {
                 for (at, e) in p.events.iter().enumerate() {
+                    let name = e.event.uid.as_str();
                     if e.event.recurrence_id.is_some()
-                        || e.event.uid.split('#').next() != Some(base)
+                        || name.split('#').next() != Some(base)
+                        || (bare && !name.contains('#'))
                         || !named_is(p, &e.calendar, named)
                         || rank_of(p, &e.calendar) != rank
                     {
                         continue;
                     }
-                    // Two of them: which one the dialog meant can't be told, so nothing is guessed.
-                    if found.is_some() {
-                        return None;
+                    match found {
+                        Some((_, _, first)) if bare && first == name => {}
+                        Some(_) => return Answering::Several,
+                        None => found = Some((account, at, name)),
                     }
-                    found = Some((account, at));
                 }
             }
-            if found.is_some() {
-                return found;
+            if let Some((account, at, _)) = found {
+                return Answering::One(account, at);
             }
         }
-        None
+        Answering::Nobody
+    }
+
+    /// The refusal of a command naming an event by `uid` that finds none: several different
+    /// appointments answering to a name given without its start are told apart by their full
+    /// names, as `calendar.events` gives them; else there's no such event.
+    pub(crate) fn no_event(&self, uid: &str) -> CmdError {
+        let pims = self.pims_of(self.event_account.as_deref());
+        if !uid.contains('#') && matches!(self.by_name_without_start(&pims, uid), Answering::Several) {
+            return CmdError::Params(format!(
+                "several appointments answer to `{uid}`: name the one meant by its uid as calendar.events gives it (`{uid}#<start>`)"
+            ));
+        }
+        CmdError::Params(format!("no event `{uid}`"))
     }
 
     /// The calendars of `account` whose copies of a meeting (those `of` takes) an answer goes on:

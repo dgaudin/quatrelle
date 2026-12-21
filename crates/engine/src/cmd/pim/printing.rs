@@ -232,7 +232,7 @@ impl Session {
     /// unsaved (Outlook prints what the form shows); none, a new one of these fields.
     pub fn event_doc(&self, v: &Value) -> Result<print::Doc, CmdError> {
         let found = match p::str(v, "uid") {
-            Some(uid) => Some((uid, self.find_event(uid).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?)),
+            Some(uid) => Some((uid, self.find_event(uid).ok_or_else(|| self.no_event(uid))?)),
             None => None,
         };
         let base = match (found, p::i64(v, "occurrence")) {
