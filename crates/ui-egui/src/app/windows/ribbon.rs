@@ -105,7 +105,7 @@ fn groups(ui: &mut Ui, s: &Session, tokens: &Tokens, w: &quatrelle_engine::Readi
     });
     // Asked first where it's for good, as the Delete key does.
     if widgets::big_button(ui, Icon::Delete, "Delete", &t, on("mail.delete")).on_hover_text(tl!("Delete (Del)")).clicked() {
-        acts.push(Action::DeleteMail { for_good: false });
+        acts.push(Action::delete_mail(ui));
     }
     if widgets::big_button(ui, Icon::Archive, "Archive", &t, on("mail.archive")).clicked() {
         acts.push(Action::Run("mail.archive", json!({})));

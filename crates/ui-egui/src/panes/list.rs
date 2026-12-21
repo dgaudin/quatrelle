@@ -596,7 +596,7 @@ fn row_input(
             ui.menu_button((widgets::menu_icon(Some(Icon::Junk)), tl!("Junk")), |ui| crate::junk_menu(ui, s, acts));
         });
         change(ui, acts, Icon::Ignore, tl!("Ignore"), Action::Run("mail.ignore", json!({})));
-        change(ui, acts, Icon::Delete, tl!("Delete"), Action::DeleteMail { for_good: false });
+        change(ui, acts, Icon::Delete, tl!("Delete"), Action::delete_mail(ui));
         ui.separator();
         // Find related, as Outlook's: the conversation, or everything from the sender.
         ui.menu_button((widgets::menu_icon(Some(Icon::Search)), tl!("Find related")), |ui| {

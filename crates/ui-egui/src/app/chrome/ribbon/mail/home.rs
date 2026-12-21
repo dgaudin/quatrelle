@@ -144,7 +144,7 @@ fn respond_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Act
 fn delete_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     let enabled = |id: &str| can_run(s, id);
     if widgets::big_button(ui, Icon::Delete, "Delete", t, enabled("mail.delete")).on_hover_text(tl!("Delete (Del)")).clicked() {
-        acts.push(Action::DeleteMail { for_good: false });
+        acts.push(Action::delete_mail(ui));
     }
     let ignoring = !s.selection.is_empty() && s.selected_iter().all(|m| s.is_ignored(m));
     // Ignore the conversation and clean up, as Outlook's Delete drop-down.

@@ -315,6 +315,49 @@ fn the_question_says_an_exchange_server_keeps_the_mail_a_while() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Shift held, a Delete button deletes for good, as Shift+Delete does and asked first like it
+/// (upstream #495): the button a row shows, its menu's, the ribbon's. The row's is for its own
+/// message: Shift+click there doesn't take the rows between into the selection.
+#[test]
+fn shift_click_on_a_delete_button_deletes_for_good() {
+    const UNSELECTED: &str = "Your proof for the festival poster is ready";
+    let (mut a, dir, ctx) = opened("shift-click-delete");
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let click = |a: &mut MailApp, at: egui::Pos2| {
+        super::selecting::click(&ctx, a, at, egui::PointerButton::Primary, Modifiers::SHIFT);
+        frame(&ctx, a, vec![]);
+    };
+    // The row's button, on a row not selected.
+    let r = row(&ctx, &mut a, UNSELECTED);
+    frame(&ctx, &mut a, vec![Event::PointerMoved(r.center())]);
+    let at = buttons(&ctx, &mut a, "Delete").into_iter().find(|b| r.contains(b.center())).expect("the row hovered shows Delete");
+    click(&mut a, at.center());
+    assert!(asking(&a, 1), "asked first, for that message alone: {:?}", a.ui.dialog);
+    assert!(kept_as(&a, "INBOX", UNSELECTED), "nothing deleted before the answer");
+    press(&ctx, &mut a, Key::Enter, Modifiers::NONE);
+    assert!(!kept_as(&a, "INBOX", UNSELECTED) && !kept_as(&a, "Trash", UNSELECTED), "deleted for good");
+    assert!(kept(&a, "INBOX"), "only that one");
+
+    // The row's menu.
+    let r = row(&ctx, &mut a, SUBJECT);
+    super::selecting::click(&ctx, &mut a, r.center(), egui::PointerButton::Secondary, Modifiers::NONE);
+    let all = buttons(&ctx, &mut a, "Delete");
+    let at = all.iter().find(|b| (b.min.x - r.center().x).abs() < 40.0 && b.width() > 60.0).unwrap_or_else(|| panic!("{r:?} {all:?}"));
+    click(&mut a, at.center());
+    assert!(asking(&a, 1), "the menu's asks for good");
+    press(&ctx, &mut a, Key::Escape, Modifiers::NONE);
+    assert!(kept(&a, "INBOX"));
+
+    // The ribbon's.
+    let at = buttons(&ctx, &mut a, "Delete").into_iter().find(|b| b.max.y < r.min.y).expect("the ribbon has Delete");
+    click(&mut a, at.center());
+    assert!(asking(&a, 1), "the ribbon's asks for good");
+    press(&ctx, &mut a, Key::Enter, Modifiers::NONE);
+    assert!(!kept(&a, "INBOX") && !kept(&a, "Trash"), "deleted for good");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The question to empty Deleted Items says an Exchange server keeps the mail a while (and how to
 /// bring it back); anywhere else (IMAP here) it can't be undone.
 #[test]

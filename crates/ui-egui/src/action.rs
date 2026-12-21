@@ -288,3 +288,16 @@ pub enum Action {
     /// What a Teams conversation's box asks of the window: the file dialog, the clipboard's picture.
     Teams(conversations::TeamsAct),
 }
+
+/// Whether a Delete button pressed now deletes for good: with Shift held, as Shift+Delete does
+/// and as in Outlook (upstream #495).
+pub(crate) fn for_good(ui: &egui::Ui) -> bool {
+    ui.input(|i| i.modifiers.shift_only())
+}
+
+impl Action {
+    /// What a Delete button pressed now does: [`Action::DeleteMail`], for good with Shift held.
+    pub(crate) fn delete_mail(ui: &egui::Ui) -> Action {
+        Action::DeleteMail { for_good: for_good(ui) }
+    }
+}

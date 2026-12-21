@@ -228,7 +228,7 @@ pub(super) fn message_row(
                     if !selected {
                         acts.push(Action::Run("list.select", json!({"key": m.key.to_id()})));
                     }
-                    acts.push(Action::DeleteMail { for_good: false });
+                    acts.push(Action::delete_mail(ui));
                 } else if selected {
                     // As the ribbon's: what's selected.
                     acts.push(Action::Run(cmd, params));
