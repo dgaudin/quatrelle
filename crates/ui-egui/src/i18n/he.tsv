@@ -4054,3 +4054,13 @@ tick	Read	נקרא
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	המפתח השמור לשולח יובא או אושר על ידך: מפתח שמגיע עם הודעה אינו בא במקומו
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	המפתח הזה לא נשמר: המפתח השמור לשולח הגיע עם דואר חדש יותר, או שאין מקום למפתח נוסף
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	לא ניתן היה להעביר במחזיק המפתחות את האישורים ואת מפתחות OpenPGP לחשבון ב־Microsoft Graph: יש לייבא אותם שוב בקובץ › מידע › אבטחה: {error}
+	From: {who}	מאת: {who}
+	Cc: {who}	עותק: {who}
+	Bcc: {who}	עותק מוסתר: {who}
+	Replies go to: {who}	התשובות נשלחות אל: {who}
+	Sent at {when}	יישלח ב־{when}
+	Attachments ({n}): {names}	קבצים מצורפים ({n}): {names}
+	Signed and encrypted	חתום ומוצפן
+	Signed, not encrypted	חתום, לא מוצפן
+	Encrypted, not signed	מוצפן, לא חתום
+	Neither signed nor encrypted	לא חתום ולא מוצפן

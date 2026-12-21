@@ -4068,3 +4068,13 @@ tick	Read	已讀
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	為該寄件者保存的金鑰是你匯入或確認的：隨郵件而來的金鑰不會取代它
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	未保存此金鑰：為該寄件者保存的金鑰來自較新的郵件，或已沒有空間再保存一個
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	無法在鑰匙圈中將憑證和 OpenPGP 金鑰轉到 Microsoft Graph 上的帳戶：請在 檔案 › 資訊 › 安全性 中重新匯入：{error}
+	From: {who}	寄件者：{who}
+	Cc: {who}	副本：{who}
+	Bcc: {who}	密件副本：{who}
+	Replies go to: {who}	回覆寄往：{who}
+	Sent at {when}	傳送時間：{when}
+	Attachments ({n}): {names}	附件（{n}）：{names}
+	Signed and encrypted	已簽章並加密
+	Signed, not encrypted	已簽章，未加密
+	Encrypted, not signed	已加密，未簽章
+	Neither signed nor encrypted	未簽章也未加密

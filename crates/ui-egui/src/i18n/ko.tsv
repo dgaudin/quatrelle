@@ -4056,3 +4056,13 @@ tick	Read	읽음
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	보낸 사람용으로 보관된 키는 직접 가져오거나 확인한 키입니다. 메시지와 함께 온 키가 이를 대신하지 않습니다
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	이 키는 보관되지 않습니다. 보낸 사람용으로 보관된 키가 더 최근 메일과 함께 왔거나, 더 보관할 공간이 없습니다
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	키 집합에서 인증서와 OpenPGP 키를 Microsoft Graph의 계정으로 옮기지 못했습니다. 파일 › 정보 › 보안에서 다시 가져오세요: {error}
+	From: {who}	보낸 사람: {who}
+	Cc: {who}	참조: {who}
+	Bcc: {who}	숨은 참조: {who}
+	Replies go to: {who}	회신 받을 주소: {who}
+	Sent at {when}	보내는 시각: {when}
+	Attachments ({n}): {names}	첨부 파일({n}): {names}
+	Signed and encrypted	서명 및 암호화됨
+	Signed, not encrypted	서명됨, 암호화 안 됨
+	Encrypted, not signed	암호화됨, 서명 안 됨
+	Neither signed nor encrypted	서명 안 됨, 암호화 안 됨

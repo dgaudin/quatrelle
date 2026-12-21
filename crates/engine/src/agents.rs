@@ -235,6 +235,12 @@ impl Session {
             );
         }
         let label = self.agent_command(id)?;
+        // The checks before a message goes (a lookalike address, many people shown each
+        // other's addresses, a file said but not attached) are the user's to pass, never an
+        // agent's to say were passed (adapted from upstream 9d94ce4f, GHSA-j6hp-9m89-5m2c).
+        if id == "compose.send" && crate::p::bool(params, "checked") == Some(true) {
+            return Err("only the user says a message was checked before it goes: send it without `checked`, and the window asks them about what the checks find".into());
+        }
         if let Some(a) = self.agent_hidden_in(params, 0) {
             return Err(format!("the account `{a}` is kept from AI agents"));
         }

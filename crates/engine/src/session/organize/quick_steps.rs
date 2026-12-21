@@ -151,6 +151,17 @@ impl Session {
         Ok(serde_json::json!({ "deleted": gone.name }))
     }
 
+    /// The Quick Step [`Session::run_quick_step`] would do with `name` or `index`, as the list is
+    /// now: what an AI agent's question about it is about.
+    pub fn quick_step_asked(&self, name: Option<&str>, index: Option<usize>) -> Option<&QuickStep> {
+        let at = match (name, index) {
+            (Some(n), _) => self.quick_step_at(n)?,
+            (None, Some(i)) => i,
+            (None, None) => return None,
+        };
+        self.prefs.quick_steps.get(at)
+    }
+
     /// Do a Quick Step (by name, or its place in the list) to the selection: its marks first,
     /// then its move, which Undo brings back.
     pub fn run_quick_step(&mut self, name: Option<&str>, index: Option<usize>) -> CmdResult {

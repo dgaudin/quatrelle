@@ -4056,3 +4056,13 @@ tick	Read	Letto
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	la chiave conservata per il mittente l’hai importata o confermata tu: una arrivata con un messaggio non la sostituisce
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	questa chiave non è conservata: quella del mittente è arrivata con posta più recente, oppure non c’è spazio per un’altra
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	non è stato possibile spostare nel portachiavi i certificati e le chiavi OpenPGP all’account su Microsoft Graph: importali di nuovo in File › Informazioni › Sicurezza: {error}
+	From: {who}	Da: {who}
+	Cc: {who}	Cc: {who}
+	Bcc: {who}	Ccn: {who}
+	Replies go to: {who}	Le risposte vanno a: {who}
+	Sent at {when}	Inviato il {when}
+	Attachments ({n}): {names}	Allegati ({n}): {names}
+	Signed and encrypted	Firmato e crittografato
+	Signed, not encrypted	Firmato, non crittografato
+	Encrypted, not signed	Crittografato, non firmato
+	Neither signed nor encrypted	Né firmato né crittografato

@@ -4058,3 +4058,13 @@ tick	Read	Прочитано
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	ключ, сохранённый для отправителя, импортирован или подтверждён вами: ключ, пришедший с письмом, его не заменяет
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	этот ключ не сохранён: ключ отправителя пришёл с более новым письмом, или для ещё одного нет места
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	не удалось перенести в связке ключей сертификаты и ключи OpenPGP в учётную запись в Microsoft Graph: импортируйте их снова в разделе Файл › Сведения › Безопасность: {error}
+	From: {who}	От: {who}
+	Cc: {who}	Копия: {who}
+	Bcc: {who}	Скрытая копия: {who}
+	Replies go to: {who}	Ответы идут на: {who}
+	Sent at {when}	Отправка: {when}
+	Attachments ({n}): {names}	Вложения ({n}): {names}
+	Signed and encrypted	Подписано и зашифровано
+	Signed, not encrypted	Подписано, не зашифровано
+	Encrypted, not signed	Зашифровано, не подписано
+	Neither signed nor encrypted	Не подписано и не зашифровано

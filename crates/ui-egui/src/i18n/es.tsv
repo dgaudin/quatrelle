@@ -4057,3 +4057,13 @@ tick	Read	Leído
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	la clave guardada para el remitente la importó o la confirmó usted: una que llega con un mensaje no la sustituye
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	esta clave no se guarda: la guardada para el remitente llegó con correo más reciente, o no hay sitio para otra
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	no se pudieron trasladar en el llavero los certificados y las claves OpenPGP a la cuenta en Microsoft Graph: impórtelos de nuevo en Archivo › Información › Seguridad: {error}
+	From: {who}	De: {who}
+	Cc: {who}	CC: {who}
+	Bcc: {who}	CCO: {who}
+	Replies go to: {who}	Las respuestas van a: {who}
+	Sent at {when}	Se envía el {when}
+	Attachments ({n}): {names}	Datos adjuntos ({n}): {names}
+	Signed and encrypted	Firmado y cifrado
+	Signed, not encrypted	Firmado, sin cifrar
+	Encrypted, not signed	Cifrado, sin firmar
+	Neither signed nor encrypted	Ni firmado ni cifrado

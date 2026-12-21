@@ -4057,3 +4057,13 @@ tick	Read	Lu
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	la clé gardée pour l’expéditeur a été importée ou confirmée par vous : une clé jointe à un message ne la remplace pas
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	cette clé n’est pas gardée : celle de l’expéditeur est venue avec un courrier plus récent, ou il n’y a plus de place pour une autre
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	les certificats et les clés OpenPGP n’ont pas pu passer, dans le trousseau, au compte sur Microsoft Graph : importez-les à nouveau dans Fichier › Informations › Sécurité : {error}
+	From: {who}	De : {who}
+	Cc: {who}	Cc : {who}
+	Bcc: {who}	Cci : {who}
+	Replies go to: {who}	Les réponses vont à : {who}
+	Sent at {when}	Envoyé le {when}
+	Attachments ({n}): {names}	Pièces jointes ({n}) : {names}
+	Signed and encrypted	Signé et chiffré
+	Signed, not encrypted	Signé, non chiffré
+	Encrypted, not signed	Chiffré, non signé
+	Neither signed nor encrypted	Ni signé ni chiffré

@@ -4053,3 +4053,13 @@ tick	Read	Gelesen
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	den für den Absender aufbewahrten Schlüssel haben Sie importiert oder bestätigt: ein Schlüssel, der mit einer Nachricht kommt, tritt nicht an seine Stelle
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	dieser Schlüssel wird nicht aufbewahrt: der für den Absender aufbewahrte kam mit neuerer Post, oder es ist kein Platz für einen weiteren
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	die Zertifikate und OpenPGP-Schlüssel konnten im Schlüsselbund nicht zum Konto auf Microsoft Graph verschoben werden: importieren Sie sie erneut unter Datei › Informationen › Sicherheit: {error}
+	From: {who}	Von: {who}
+	Cc: {who}	Cc: {who}
+	Bcc: {who}	Bcc: {who}
+	Replies go to: {who}	Antworten gehen an: {who}
+	Sent at {when}	Gesendet am {when}
+	Attachments ({n}): {names}	Anlagen ({n}): {names}
+	Signed and encrypted	Signiert und verschlüsselt
+	Signed, not encrypted	Signiert, nicht verschlüsselt
+	Encrypted, not signed	Verschlüsselt, nicht signiert
+	Neither signed nor encrypted	Weder signiert noch verschlüsselt

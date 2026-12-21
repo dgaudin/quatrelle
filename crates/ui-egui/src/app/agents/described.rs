@@ -10,7 +10,10 @@ use super::*;
 
 impl MailApp {
     /// What a command acts on as things are, beyond what its params name: the messages selected
-    /// (all of them) or the one open, when it names none, and the draft it sends, whole.
+    /// (all of them) or the one open, when it names none; the draft it sends, as Send would
+    /// build it (its files by their bytes); the Quick Step it does, as it is now (adapted from
+    /// upstream 9d94ce4f, GHSA-j6hp-9m89-5m2c: a file changed in its bytes, a picture added, or
+    /// a step changed or put in another's place, was allowed with the question asked before).
     pub(super) fn acts_on(&self, command: &str, params: &Value) -> Vec<String> {
         let s = &self.session;
         let mut out = Vec::new();
@@ -26,10 +29,23 @@ impl MailApp {
         if command == "compose.send"
             && let Some(c) = &s.compose
         {
-            out.extend([&c.account, &c.from, &c.to, &c.cc, &c.bcc, &c.subject, &c.body].map(|x| x.to_string()));
-            out.extend(c.attachments.iter().map(|a| format!("{} {}", a.name, a.data.len())));
+            out.push(c.send_digest());
+        }
+        if runs_quick_step(command) {
+            out.push(serde_json::to_string(&self.quick_step_asked(command, params)).unwrap_or_default());
         }
         out
+    }
+
+    /// The Quick Step `command` does (`quickStep.run` with `params`, or `quickStep.N`), as the
+    /// list is now.
+    fn quick_step_asked(&self, command: &str, params: &Value) -> Option<&quatrelle_engine::QuickStep> {
+        let (name, index) = if command == "quickStep.run" {
+            (params.get("name").and_then(Value::as_str), params.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok()))
+        } else {
+            (None, Some(command.strip_prefix("quickStep.")?.parse::<usize>().ok()?.checked_sub(1)?))
+        };
+        self.session.quick_step_asked(name, index)
     }
 
     /// What a command's params name, in words: the event or task, the occurrence, the
@@ -118,22 +134,7 @@ impl MailApp {
         match command {
             "compose.send" => {
                 if let Some(c) = &s.compose {
-                    let to = [&c.to, &c.cc, &c.bcc]
-                        .iter()
-                        .flat_map(|t| t.split([',', ';']))
-                        .map(str::trim)
-                        .filter(|t| !t.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    if !to.is_empty() {
-                        out.push(tf!("To: {who}", who = to));
-                    }
-                    if !c.subject.trim().is_empty() {
-                        out.push(tf!("Subject: {subject}", subject = c.subject.trim()));
-                    }
-                    if !c.attachments.is_empty() {
-                        out.push(tf!("Attachments: {n}", n = c.attachments.len()));
-                    }
+                    out.extend(sending(s, c));
                 }
             }
             "calendar.share" | "contacts.share" => {
@@ -208,8 +209,18 @@ impl MailApp {
                     said.extend(["value", "on"]);
                 }
             }
-            "rules.run" | "rules.server.run" | "quickStep.run" => {
+            "rules.run" | "rules.server.run" => {
                 if let Some(n) = text("name") {
+                    out.push(tf!("Run “{name}”", name = n));
+                    said.push("name");
+                }
+            }
+            // The step that runs, by its name as it is now: by its place too.
+            c if runs_quick_step(c) => {
+                if let Some(q) = self.quick_step_asked(c, params) {
+                    out.push(tf!("Run “{name}”", name = q.name));
+                    said.extend(["name", "index"]);
+                } else if let Some(n) = text("name") {
                     out.push(tf!("Run “{name}”", name = n));
                     said.push("name");
                 }
@@ -224,6 +235,61 @@ impl MailApp {
         }
         out
     }
+}
+
+/// Whether `command` does a Quick Step: `quickStep.run`, or `quickStep.N`.
+fn runs_quick_step(command: &str) -> bool {
+    command == "quickStep.run" || command.strip_prefix("quickStep.").is_some_and(|n| n.parse::<usize>().is_ok())
+}
+
+/// What a Send sends, in words (adapted from upstream 9d94ce4f, GHSA-j6hp-9m89-5m2c: it said
+/// "To" with every recipient together, and nothing of Bcc, where replies go, when, the files,
+/// nor how it's signed and encrypted): from whom, to, cc and bcc each, where replies go, when it
+/// goes, the subject, the files by name and whether it's signed and encrypted.
+fn sending(s: &quatrelle_engine::Session, c: &quatrelle_engine::Compose) -> Vec<String> {
+    let mut out = Vec::new();
+    let list = |t: &str| t.split([',', ';']).map(str::trim).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", ");
+    let from =
+        if c.from.trim().is_empty() { s.account(&c.account).map(|a| a.config.email.clone()).unwrap_or_default() } else { c.from.trim().to_string() };
+    if !from.is_empty() {
+        out.push(tf!("From: {who}", who = from));
+    }
+    let (to, cc, bcc, replies) = (list(&c.to), list(&c.cc), list(&c.bcc), list(&c.reply_to));
+    if !to.is_empty() {
+        out.push(tf!("To: {who}", who = to));
+    }
+    if !cc.is_empty() {
+        out.push(tf!("Cc: {who}", who = cc));
+    }
+    if !bcc.is_empty() {
+        out.push(tf!("Bcc: {who}", who = bcc));
+    }
+    if !replies.is_empty() {
+        out.push(tf!("Replies go to: {who}", who = replies));
+    }
+    if let Some(t) = c.send_after {
+        out.push(tf!("Sent at {when}", when = crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &s.clock))));
+    }
+    if !c.subject.trim().is_empty() {
+        out.push(tf!("Subject: {subject}", subject = c.subject.trim()));
+    }
+    if !c.attachments.is_empty() {
+        let mut names = c.attachments.iter().take(10).map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
+        if c.attachments.len() > 10 {
+            names.push_str(", …");
+        }
+        out.push(tf!("Attachments ({n}): {names}", n = c.attachments.len(), names = names));
+    }
+    out.push(
+        match (c.sign, c.encrypt) {
+            (true, true) => tl!("Signed and encrypted"),
+            (true, false) => tl!("Signed, not encrypted"),
+            (false, true) => tl!("Encrypted, not signed"),
+            (false, false) => tl!("Neither signed nor encrypted"),
+        }
+        .to_string(),
+    );
+    out
 }
 
 /// The servers, addresses and sign-ins `params` names, in words, wherever a password, the

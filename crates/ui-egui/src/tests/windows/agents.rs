@@ -645,3 +645,5 @@ fn a_search_reaching_an_account_kept_from_agents_stops_their_commands_whatever_i
     a.session.run("view.mail", &json!({})).unwrap();
     assert!(!refused(&mut a), "back to the other account's mail");
 }
+
+mod sending;

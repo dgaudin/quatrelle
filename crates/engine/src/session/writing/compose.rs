@@ -7,6 +7,7 @@ use super::*;
 use mime::rich::mention::MentionIds;
 
 mod cloud;
+mod digest;
 mod links;
 mod sent_links;
 mod templates;
