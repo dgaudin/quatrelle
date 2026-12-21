@@ -187,9 +187,11 @@ fn the_error_names_a_few_refused_guests_and_counts_the_others() {
 /// A meeting forwarded on Exchange goes as Outlook builds it there: the invitation made by
 /// Quatrelle (iMIP, `method="REQUEST"`) submitted as MIME and sent, the server never asked to
 /// forward its item (`ForwardItem`); Microsoft 365's own forward, asked of an EWS account, is
-/// refused without a request.
+/// refused without a request. What it shows is the fake server carrying the iTIP as it came: a
+/// real Exchange turns the message into a meeting item and writes its source again, which only
+/// a capture of a real one can show.
 #[test]
-fn a_forwarded_meeting_goes_as_imip_through_the_server() {
+fn a_forward_built_here_is_carried_as_imip_by_the_fake_exchange() {
     use quatrelle_model::EmailAddress;
     let mut d = Data::default();
     d.folder("Inbox", None, Some("inbox"), "IPF.Note");

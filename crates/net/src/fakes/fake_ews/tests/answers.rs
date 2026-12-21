@@ -168,9 +168,11 @@ fn the_status_the_organizer_meant_is_read() {
 /// Answered with a new time proposed (Propose New Time, on Exchange as Outlook does it there): the
 /// server keeps the answer without sending it to the organizer (`SaveOnly`); answered without
 /// one, it's sent as ever. The proposal goes as a message the server sends (iMIP,
-/// `method=COUNTER`), made by the engine (its half: `tests/invites/proposing.rs`).
+/// `method=COUNTER`), made by the engine (its half: `tests/invites/proposing.rs`): here, the fake
+/// server carries it as it came (a real Exchange writes the source again, which only a capture
+/// of a real one can show).
 #[test]
-fn on_ews_the_answer_stays_quiet_and_the_proposal_is_mailed() {
+fn on_ews_the_answer_stays_quiet_and_the_fake_carries_the_proposal() {
     use quatrelle_model::EmailAddress;
     use quatrelle_model::ical::Attendee;
     use quatrelle_model::pim::Proposed;
@@ -219,12 +221,13 @@ fn on_ews_the_answer_stays_quiet_and_the_proposal_is_mailed() {
     assert!(ics.contains("METHOD:COUNTER") && ics.contains("UID:mtg-1") && ics.contains("PARTSTAT=TENTATIVE"), "{ics}");
 }
 
-/// A guest's proposal of a new time for the user's meeting, as Exchange gives it: the message's
-/// MIME source carries the `COUNTER` (MS-OXCICAL), read as any message is; taken, the meeting
-/// moved here is saved with the server telling the guests (`SendToAllAndSaveCopy`), nothing
-/// mailed from here (the engine's half: `tests/invites/proposals.rs`).
+/// A guest's proposal of a new time for the user's meeting, its message's MIME source carrying
+/// the `COUNTER` as it was sent (the fake server keeps it so; a real Exchange writes it again,
+/// MS-OXCICAL, which only a capture of a real one can show), read as any message is; taken, the
+/// meeting moved here is saved with the server telling the guests (`SendToAllAndSaveCopy`),
+/// nothing mailed from here (the engine's half: `tests/invites/proposals.rs`).
 #[test]
-fn a_proposal_is_read_from_its_message_and_taken_through_the_server() {
+fn a_proposal_carried_as_sent_by_the_fake_exchange_is_read_and_taken() {
     use quatrelle_model::EmailAddress;
     use quatrelle_model::ical::Attendee;
     let mut d = Data::default();

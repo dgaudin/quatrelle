@@ -281,12 +281,13 @@ fn a_proposal_whose_answer_was_lost_goes_once() {
     }
 }
 
-/// A guest's proposal of a new time for the user's meeting, as Microsoft 365 gives it: the
-/// message's MIME source carries the `COUNTER`, read as any message is; taken, the meeting moved
-/// here goes to the server as a change of its event, which Microsoft 365 sends the guests itself,
-/// nothing mailed from here (the engine's half: `tests/invites/proposals.rs`).
+/// A guest's proposal of a new time for the user's meeting, its message's MIME source carrying
+/// the `COUNTER` as it was sent (the fake server keeps it so; Microsoft 365 writes it again,
+/// which only a capture of a real one can show), read as any message is; taken, the meeting
+/// moved here goes to the server as a change of its event, which Microsoft 365 sends the guests
+/// itself, nothing mailed from here (the engine's half: `tests/invites/proposals.rs`).
 #[test]
-fn a_proposal_is_read_from_its_message_and_taken_by_the_api() {
+fn a_proposal_carried_as_sent_by_the_fake_graph_is_read_and_taken() {
     use quatrelle_model::EmailAddress;
     use quatrelle_model::ical::{Attendee, CalEvent};
     let mut d = Data::default();
