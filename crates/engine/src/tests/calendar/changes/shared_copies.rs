@@ -181,3 +181,62 @@ fn a_calendar_closed_takes_its_appointments_set_aside_with_it() {
     assert!(!aside(&store).is_empty(), "the other calendars' stay");
     done(s);
 }
+
+/// The session opened again on its cache, as each run of the CLI opens it: away from the
+/// calendar, Ana's appointments are set aside at the first look (out of memory, in a document of
+/// their own); the user's own stay.
+fn reopened(mut s: Session, id: &str) -> Session {
+    s.write_pim(id);
+    let store = s.store.clone().unwrap();
+    drop(s);
+    let mut s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW, 0));
+    s.take_jobs();
+    assert!(copy_in(&s, id, THEIRS, None).is_none(), "Ana's appointments set aside");
+    s
+}
+
+fn refused_as_read_only(r: &Result<Value, CmdError>, what: &str) {
+    let why = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    assert!(why.contains("read-only") && why.contains("Ana"), "{what}: {r:?}");
+}
+
+/// Away from the calendar (a run of the CLI, the app on its mail), Ana's appointments are set
+/// aside: a command naming her meeting found no copy, and said "no event" of a meeting that's
+/// there, in a calendar the user may only read. Brought back for the command, it's refused as
+/// read-only, Ana's calendar named (the user's own copy there too) or the meeting only in hers,
+/// and nothing changes; a UID found nowhere is still "no event".
+#[test]
+fn a_meeting_set_aside_in_a_read_only_calendar_is_refused_as_read_only() {
+    let theirs = board(THEIRS, "ana-series");
+    let at = second(&theirs);
+    let (s, id) = exchange("shared-copies-aside-named", true, vec![theirs.clone(), board("ews:calendar", "my-series")]);
+    let mut s = reopened(s, &id);
+    for (cmd, params) in [
+        ("event.move", json!({"uid": UID, "calendar": THEIRS, "occurrence": at, "start": at + 3600})),
+        ("event.update", json!({"uid": UID, "calendar": THEIRS, "location": "Room 4"})),
+        ("event.delete", json!({"uid": UID, "calendar": THEIRS})),
+    ] {
+        let r = s.run(cmd, &params);
+        refused_as_read_only(&r, &format!("{cmd} {params}"));
+    }
+    let mine = copy_in(&s, &id, "ews:calendar", None).map(|e| (e.event.start, e.dirty));
+    assert_eq!(mine, Some((theirs.event.start, false)), "the user's own copy as it was");
+    done(s);
+    let (s, id) = exchange("shared-copies-aside-only", true, vec![theirs.clone(), moved_by_ana(&theirs)]);
+    let mut s = reopened(s, &id);
+    for (cmd, params) in [
+        ("event.move", json!({"uid": UID, "occurrence": at, "start": at + 3600})),
+        ("event.update", json!({"uid": UID, "location": "Room 4"})),
+        ("event.delete", json!({"uid": UID, "occurrence": at})),
+        ("event.respond", json!({"uid": UID, "answer": "accepted"})),
+        ("invite.forward", json!({"uid": UID, "to": "bob@contoso.example"})),
+    ] {
+        let r = s.run(cmd, &params);
+        refused_as_read_only(&r, &format!("{cmd} {params}"));
+    }
+    assert!(s.pim[&id].events.iter().all(|e| e.calendar == THEIRS && !e.dirty), "nothing changed here");
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. } | Job::Send { .. })), "nothing to send");
+    let r = s.run("event.move", &json!({"uid": "nowhere-1", "start": at}));
+    assert!(r.as_ref().err().map(ToString::to_string).unwrap_or_default().contains("no event"), "{r:?}");
+    done(s);
+}

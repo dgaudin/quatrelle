@@ -107,6 +107,22 @@ impl Session {
         }
     }
 
+    /// Other people's appointments brought back, as [`Session::bring_back_aside`] does, for a
+    /// command about an event (`event.…`, `invite.…`) whose `uid` isn't in memory. Away from the
+    /// calendar (each run of the CLI, the app on its mail), a meeting only in a colleague's
+    /// calendar, or in the calendar the command names, was set aside: the command said "no
+    /// event" of a meeting that's there, and one in a read-only calendar wasn't refused as such.
+    /// One in memory brings nothing back.
+    pub(crate) fn bring_back_named(&mut self, id: &str, params: &serde_json::Value) {
+        if self.parked.is_empty() || !(id.starts_with("event.") || id.starts_with("invite.")) {
+            return;
+        }
+        let Some(uid) = params.get("uid").and_then(serde_json::Value::as_str) else { return };
+        if self.find_event_index(uid).is_none() {
+            self.bring_back_aside();
+        }
+    }
+
     /// An account's appointments set aside now (none when they're in memory): read, not
     /// brought back.
     pub(crate) fn set_aside(&self, account: &str) -> Vec<StoredEvent> {

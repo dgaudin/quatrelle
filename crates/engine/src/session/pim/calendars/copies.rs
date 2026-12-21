@@ -170,11 +170,26 @@ impl Session {
     /// only read, saying whose it is; `None` when it may be changed. Refused before anything
     /// changes here: a change kept here that the server refuses is nothing but trouble.
     pub(crate) fn read_only_refusal(&self, account: &str, calendar: &str) -> Option<CmdError> {
+        self.read_only_said(account, calendar, "this appointment can't be changed there")
+    }
+
+    /// [`Session::read_only_refusal`], saying `what` can't be done there.
+    fn read_only_said(&self, account: &str, calendar: &str, what: &str) -> Option<CmdError> {
         let c = self.pim.get(account)?.calendars.iter().find(|c| c.id == calendar && c.read_only)?;
         let name = Some(c.name.trim()).filter(|n| !n.is_empty()).unwrap_or(calendar);
         Some(CmdError::Params(match quatrelle_model::pim::shared_calendar_owner(calendar) {
-            Some(_) => format!("{name}'s calendar is read-only for you: this appointment can't be changed there"),
-            None => format!("{name} is read-only: this appointment can't be changed there"),
+            Some(_) => format!("{name}'s calendar is read-only for you: {what}"),
+            None => format!("{name} is read-only: {what}"),
         }))
+    }
+
+    /// The refusal of `what` for the meeting `uid` when the copy a command finds of it
+    /// ([`Session::find_event_index`]) is in a calendar the user may only read; `None` when there's
+    /// none, or it may be changed. What finds only the user's own copies (forwarding) says so of a
+    /// meeting in a colleague's read-only calendar alone, rather than "no meeting".
+    pub(crate) fn read_only_copy(&self, uid: &str, what: &str) -> Option<CmdError> {
+        let (account, at) = self.find_event_index(uid)?;
+        let calendar = &self.pim.get(account)?.events.get(at)?.calendar;
+        self.read_only_said(account, calendar, what)
     }
 }

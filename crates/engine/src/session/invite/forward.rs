@@ -38,6 +38,8 @@ const MAX_NAME: usize = 200;
 const MAX_ADDRESS: usize = 254;
 /// The longest UID looked for.
 const MAX_UID: usize = 1000;
+/// What's said of a meeting found only in a calendar the user may only read (a colleague's).
+const NOT_FORWARDED: &str = "this meeting can't be forwarded from there";
 
 /// Whether the organizer lets `e` be forwarded (Outlook's "Allow forwarding", written
 /// `X-MICROSOFT-DONOTFORWARDMEETING:TRUE` when it's off, with parameters or not).
@@ -149,13 +151,12 @@ impl Session {
             Some(a) => Some(a.to_string()),
             None => self.event_account(&uid).or_else(|| open.as_ref().and(reading.clone())),
         }
-        .ok_or_else(|| CmdError::Params(format!("no meeting `{}`", short(&uid))))?;
+        .ok_or_else(|| self.read_only_copy(&uid, NOT_FORWARDED).unwrap_or_else(|| CmdError::Params(format!("no meeting `{}`", short(&uid)))))?;
         // The copy in that account's calendar, else the invitation not in it yet.
         let from_invitation = open.as_ref().filter(|_| reading.as_deref() == Some(account.as_str())).map(|i| i.event.clone());
-        let master = self
-            .newest_meeting_in(&account, &uid)
-            .or_else(|| from_invitation.clone())
-            .ok_or_else(|| CmdError::Params(format!("no meeting `{}` in this account", short(&uid))))?;
+        let master = self.newest_meeting_in(&account, &uid).or_else(|| from_invitation.clone()).ok_or_else(|| {
+            self.read_only_copy(&uid, NOT_FORWARDED).unwrap_or_else(|| CmdError::Params(format!("no meeting `{}` in this account", short(&uid))))
+        })?;
         let mine = self.addresses_in(&account);
         if master.organizer.as_ref().is_none_or(|o| mine.iter().any(|m| same_address(m, &o.email))) {
             return Err(CmdError::Disabled("one's own meeting takes more guests in its form, not forwarded".into()));

@@ -720,7 +720,10 @@ impl Session {
             .map(str::to_string)
             .or_else(|| self.event_calendar.clone());
         let was_in = std::mem::replace(&mut self.event_calendar, calendar);
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self, &params)));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.bring_back_named(id, &params);
+            run(self, &params)
+        }));
         self.event_account = was;
         self.event_calendar = was_in;
         match result {
