@@ -17,6 +17,11 @@
 //!   (`proposedNewTime`), and tells the organizer; nothing is mailed from here. Where the
 //!   organizer takes no proposals, the answer goes without it, said once.
 //!
+//! On a CalDAV server that schedules (RFC 6638), a meeting the server put in the calendar itself
+//! (a colleague's there) has its answer taken to the organizer by the server, and the proposal
+//! mailed besides: the organizer gets both. No server carries a proposal, and a guest's copy may
+//! not keep its answer from the server (RFC 6638 §3.2.2.1), so the one message isn't to be had.
+//!
 //! Hostile: the meeting comes from a server or from a message received (its times, its length,
 //! its `SEQUENCE`, its organizer), the time proposed from a form or a `--cmd`. Times are bounded
 //! and their sums checked; the proposal goes only to the organizer of the copy kept here (the
