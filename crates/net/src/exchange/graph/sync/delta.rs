@@ -8,6 +8,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use quatrelle_jmap::LinkOf;
+
 use super::*;
 
 /// Preferences sent with a delta query's pages: [`PREFER`]'s, and pages as big as a listing's
@@ -21,8 +23,9 @@ const DELTA_PAGES: usize = 1_000;
 /// the whole account.
 const DELTA_MAX: usize = 20_000;
 /// The biggest window a first round brings in: a delta query filtered by when mail came says
-/// 5,000 messages at most (Microsoft's documentation), and Keep all messages has no window to
-/// filter by. A bigger one is listed whole, as before.
+/// 5,000 messages at most (Microsoft's documentation). A bigger one is listed whole, as before,
+/// but for Keep all messages (no window, [`usize::MAX`]): one round of the whole folder,
+/// unfiltered, which a delta query says however big ([`whole`]).
 pub(super) const DELTA_WINDOW: usize = 5_000;
 
 /// How a delta round ended.
@@ -37,50 +40,110 @@ pub(super) enum Walk {
     Refused(String),
 }
 
-/// [`super::sync_folder`]'s work when a link is kept for the folder: what changed is applied to
-/// the cache, and the link to ask next kept. `None`: the folder is listed whole instead (no
-/// link, the cache not filled from this server, or the link gone or refused).
-pub(super) fn sync(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<Option<SyncReport>> {
+/// How a folder is brought up to date.
+pub(super) enum Way {
+    /// It was, by what a delta query said.
+    Done(SyncReport),
+    /// It's to be listed, after a first delta round when `first`; what `report` has came in
+    /// already.
+    List { first: bool, report: SyncReport },
+}
+
+/// [`super::sync_folder`]'s work by a delta query. When a link is kept for the folder, what
+/// changed is applied to the cache, and the link to ask next kept; a folder that keeps every
+/// message is brought in by one round of all of it ([`whole`]). Otherwise the folder is listed.
+pub(super) fn sync(
+    c: &Client,
+    st: &mut State,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    opts: &SyncOptions,
+    on_the_way: &mut OnTheWay,
+) -> Result<Way> {
     let id = st.mailbox(folder)?.to_string();
-    if st.delta_refused || opts.window > DELTA_WINDOW || st.owner(folder).is_some() {
+    let every = opts.window == usize::MAX;
+    if !every {
+        st.drop_round(&id);
+    }
+    let list = |first| Way::List { first, report: SyncReport::default() };
+    if st.delta_refused || (opts.window > DELTA_WINDOW && !every) || st.owner(folder).is_some() {
         // (A link of a smaller window's, from before, isn't asked of the list kept now. A
         // folder of another mailbox is listed whole, as before: its id is not under `/me`.)
         st.drop_delta(&id);
-        return Ok(None);
+        return Ok(list(false));
     }
     // What changed is asked of a list filled from this server, as big as is wanted now, and with
     // the age of mail kept then (a folder asked to keep more, or another age, is listed again).
+    let fs = store.load_folder(account, folder)?;
+    let of = st.delta_of.get(&id).copied();
+    let kept_then = st.delta_since.get(&id).copied();
+    let covers = match of {
+        None => !every && kept_then == Some(opts.since_days),
+        Some(of) => {
+            // (Less time kept: what's older now leaves the list.)
+            let within = kept_then.is_some_and(|was| was == opts.since_days || (opts.since_days != 0 && (was == 0 || was > opts.since_days)));
+            every && fs.window == usize::MAX && within && (of == LinkOf::Whole || fs.messages.len() <= DELTA_WINDOW)
+        }
+    };
     // A list from before summaries knew when the server received its mail (received 0), with an
     // age kept, is listed whole once to learn them — a delta round says only what changed.
-    let fs = store.load_folder(account, folder)?;
-    let learned = opts.since_days == 0 || fs.messages.iter().all(|m| m.received != 0);
-    let current = fs.validity == VALIDITY && fs.window >= opts.window && st.delta_since.get(&id) == Some(&opts.since_days) && learned;
+    let learned = opts.since_days == 0 || of == Some(LinkOf::Whole) || fs.messages.iter().all(|m| m.received != 0);
+    let current = fs.validity == VALIDITY && fs.window >= opts.window && (every || fs.window != usize::MAX) && covers && learned;
     drop(fs);
-    let Some(link) = st.deltas.get(&id).filter(|_| current).cloned() else { return Ok(None) };
-    match walk(c, link)? {
-        Walk::Done { items, gone, link } => {
-            if let Some(r) = apply(c, st, store, account, folder, &id, opts, items, gone, link)? {
-                return Ok(Some(r));
+    if let Some(link) = st.deltas.get(&id).filter(|_| current).cloned() {
+        match walk(c, link)? {
+            Walk::Done { items, gone, link } => {
+                if let Some(r) = apply(c, st, store, account, folder, &id, opts, items, gone, (link, of))? {
+                    return Ok(Way::Done(r));
+                }
+                // Mail left a window older mail would fill: listed whole, a new link kept.
             }
-            // Mail left a window older mail would fill: listed whole, a new link kept.
-            st.drop_delta(&id);
-        }
-        Walk::Gone => st.drop_delta(&id),
-        Walk::Refused(why) => {
-            log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
-            st.refuse_deltas();
+            Walk::Gone => {}
+            Walk::Refused(why) => {
+                refused(st, account, &why);
+                return Ok(list(false));
+            }
         }
     }
-    Ok(None)
+    st.drop_delta(&id);
+    // Every message of the time kept, few enough for a round to say by date: only those are asked
+    // for. Otherwise the whole folder is, once.
+    if !every || time_kept_is_small(c, &id, opts.since(super::now()))? {
+        return Ok(list(true));
+    }
+    let mut report = SyncReport::default();
+    match whole::sync(c, st, store, whole::Place { account, folder, id: &id }, opts, &mut report, on_the_way)? {
+        Some(()) => Ok(Way::Done(report)),
+        None => Ok(Way::List { first: false, report }),
+    }
 }
 
-/// The link to ask folder `id` next, kept with the age of mail kept then; those of folders no
-/// longer listed forgotten.
-pub(super) fn keep_link(st: &mut State, id: &str, link: String, since_days: u32) {
-    st.keep_delta(id, link, since_days);
+/// Whether mail kept for a time is no more than a delta query asked by date says.
+fn time_kept_is_small(c: &Client, id: &str, since: Option<i64>) -> Result<bool> {
+    if since.is_none_or(|t| t <= 0) {
+        return Ok(false);
+    }
+    match c.has_beyond(id, DELTA_WINDOW, since) {
+        Err(NetError::No(_)) => Ok(false),
+        r => r.map(|beyond| !beyond),
+    }
+}
+
+/// The server doesn't do delta queries as asked: its folders are listed whole on this run.
+pub(super) fn refused(st: &mut State, account: &str, why: &str) {
+    log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
+    st.refuse_deltas();
+}
+
+/// The link to ask folder `id` next, kept with the age of mail kept then and what it says the
+/// changes of; those of folders no longer listed forgotten.
+pub(super) fn keep_link(st: &mut State, id: &str, link: String, since_days: u32, of: Option<LinkOf>) {
+    st.keep_delta(id, link, since_days, of);
     let listed: HashSet<String> = st.mailboxes.values().cloned().collect();
     st.deltas.retain(|folder, _| listed.contains(folder));
     st.delta_since.retain(|folder, _| listed.contains(folder));
+    st.delta_of.retain(|folder, _| listed.contains(folder));
 }
 
 /// Apply what a delta round said to the folder's cache: those gone out, those new or changed in
@@ -98,7 +161,7 @@ fn apply(
     opts: &SyncOptions,
     items: Vec<Value>,
     gone: Vec<String>,
-    link: String,
+    (link, of): (String, Option<LinkOf>),
 ) -> Result<Option<SyncReport>> {
     let mut fs = store.load_folder(account, folder)?;
     let mut report = SyncReport::default();
@@ -130,13 +193,19 @@ fn apply(
     let mut gone_uids: HashSet<u32> = gone.iter().filter_map(|g| st.known(g)).collect();
     gone_uids.extend(extra_numbers.iter().filter(|n| !wanted.contains_key(n)));
     gone_uids.extend(fs.messages.iter().filter(|m| old(m)).map(|m| m.key.uid));
+    // Older than the time kept, and not here: not brought in (a link of the whole folder says it).
+    let too_old = |m: &Value| since.is_some_and(|t| received(m).is_none_or(|r| r < t));
     // Mail left: what stays, with what comes in, of the time kept (a find of the server older
     // than it isn't what a listing gives), is it still the window, or all the server has of it?
     // Short of both, a full listing makes it up with older mail, as it would have.
-    if fs.messages.iter().any(|m| gone_uids.contains(&m.key.uid)) {
+    // (Every message kept, there's no more to fill it with.)
+    if opts.window != usize::MAX && fs.messages.iter().any(|m| gone_uids.contains(&m.key.uid)) {
         let of_time = |m: &Summary| !since.is_some_and(|t| m.received != 0 && m.received < t);
         let stay = fs.messages.iter().filter(|m| !gone_uids.contains(&m.key.uid) && of_time(m)).count();
-        let come = said.iter().filter(|(gid, _)| st.known(gid).is_some_and(|n| fs.find(n).is_none())).count();
+        let come = items
+            .iter()
+            .filter(|m| !too_old(m) && m.get("id").and_then(Value::as_str).and_then(|i| st.known(i)).is_some_and(|n| fs.find(n).is_none()))
+            .count();
         let after = stay.saturating_add(come);
         if after < opts.window && usize::try_from(total).unwrap_or(usize::MAX) > after && c.has_beyond(id, after, since)? {
             return Ok(None);
@@ -152,36 +221,17 @@ fn apply(
     for m in &mut fs.messages {
         // Flags and what it is, as a full listing says them (sync_folder's merge).
         if let Some(f) = wanted.get(&m.key.uid) {
-            let mut next = m.flags.clone();
-            next.seen = f.seen;
-            next.flagged = f.flagged;
-            next.draft = f.draft;
-            next.set_keyword(quatrelle_model::FOLLOW_UP_COMPLETE, f.follow_up_complete());
-            next.completed = f.completed;
-            next.follow_up = f.follow_up.clone();
-            if f.answered || f.forwarded {
-                (next.answered, next.forwarded, next.acted) = (f.answered, f.forwarded, f.acted);
-                next.set_keyword(quatrelle_model::REPLIED_ALL, f.replied_all());
-            }
-            if next != m.flags {
-                m.flags = next;
-                report.changed += 1;
-            }
+            report.changed += usize::from(take_flags(m, f));
         }
         if let Some(item) = by_uid.get(&m.key.uid) {
-            let (kind, smime) = kind_of(item);
-            let (kind, smime) = (m.kind.told_by_server(kind), if m.smime.is_none() { smime } else { m.smime });
-            if (kind, smime) != (m.kind, m.smime) {
-                (m.kind, m.smime) = (kind, smime);
-                report.changed += 1;
-            }
+            report.changed += usize::from(take_kind(m, kind_of(item)));
         }
     }
     // New or changed: those the cache doesn't have come in whole.
     for m in &items {
         let Some(gid) = m.get("id").and_then(Value::as_str) else { continue };
         let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(gid) };
-        if fs.find(key.uid).is_none() {
+        if fs.find(key.uid).is_none() && !too_old(m) {
             fs.messages.push(message_summary(m, key));
             report.new += 1;
         }
@@ -203,10 +253,10 @@ fn apply(
     }
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
     store.save_folder(account, folder, &fs)?;
+    keep_link(st, id, link, opts.since_days, of);
     report.fetched = prefetch(c, st, store, account, folder, &mut fs, opts)?;
     report.total = total;
     report.unread = unread;
-    keep_link(st, id, link, opts.since_days);
     Ok(Some(report))
 }
 
@@ -215,11 +265,15 @@ fn apply(
 /// The round asks from when the window's oldest message came, or the age of mail kept, whichever
 /// is newer.
 pub(super) fn first_round(c: &Client, id: &str, window: usize, since: Option<i64>) -> Result<Walk> {
-    let oldest = c.get(&format!(
-        "/me/mailFolders/{}/messages?$top=1&$skip={}&$orderby=receivedDateTime%20desc&$select=receivedDateTime",
-        seg(id),
-        window.max(1) - 1
-    ))?;
+    let oldest = if window == usize::MAX {
+        Value::Null
+    } else {
+        c.get(&format!(
+            "/me/mailFolders/{}/messages?$top=1&$skip={}&$orderby=receivedDateTime%20desc&$select=receivedDateTime",
+            seg(id),
+            window.max(1) - 1
+        ))?
+    };
     let oldest = oldest
         .get("value")
         .and_then(Value::as_array)
@@ -234,21 +288,18 @@ pub(super) fn first_round(c: &Client, id: &str, window: usize, since: Option<i64
     // The round's messages are asked with the listing's fields and properties, so what changed
     // comes whole (flags, what it is); a server that refused the longer `$expand` still does
     // delta queries, by the shorter one (as a listing is asked then).
-    let path = |expand: &str| {
-        let mut p = format!("/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{expand}", seg(id));
-        if let Some(at) = at {
-            p.push_str(&format!("&$filter=receivedDateTime%20ge%20{}", http::pct(&super::super::utc(at))));
-        }
-        format!("{}{p}", c.base)
+    let path = |plain: bool| {
+        let filter = at.map(|at| format!("&$filter=receivedDateTime%20ge%20{}", http::pct(&super::super::utc(at))));
+        url_of(c, id, plain) + &filter.unwrap_or_default()
     };
     if c.plain_expand.load(std::sync::atomic::Ordering::Relaxed) {
-        return walk(c, path(VERB_EXPAND));
+        return walk(c, path(true));
     }
-    match walk(c, path(KINDS_VERB_EXPAND)) {
+    match walk(c, path(false)) {
         Ok(Walk::Refused(_)) => {
             // Asked again without the kinds: only if that one goes through was the refusal the
             // kinds' (a delta query refused anyway leaves the listings asking them).
-            let plain = walk(c, path(VERB_EXPAND));
+            let plain = walk(c, path(true));
             if matches!(plain, Ok(Walk::Done { .. })) {
                 c.plain_expand.store(true, std::sync::atomic::Ordering::Relaxed);
                 log::warn!("Graph refused asking what messages are in a delta query; not asked again in this session");
@@ -259,38 +310,35 @@ pub(super) fn first_round(c: &Client, id: &str, window: usize, since: Option<i64
     }
 }
 
+/// The address of folder `id`'s first delta round, with no date to filter by: the whole folder,
+/// asked by the shorter `$expand` when `plain`.
+pub(super) fn url_of(c: &Client, id: &str, plain: bool) -> String {
+    let expand = if plain { VERB_EXPAND } else { KINDS_VERB_EXPAND };
+    format!("{}/me/mailFolders/{}/messages/delta?$select={LIST_FIELDS}&{expand}", c.base, seg(id))
+}
+
 /// A delta round from `url` (a delta link, or a first round's address): its pages followed, on
 /// the same server only, to the link it ends with.
-fn walk(c: &Client, url: String) -> Result<Walk> {
-    let origin = http::Url::parse(&c.base)?.origin();
-    let same = |link: &str| http::Url::parse(link).is_ok_and(|u| u.origin() == origin);
-    if !same(&url) {
-        return Ok(Walk::Gone);
-    }
+fn walk(c: &Client, mut url: String) -> Result<Walk> {
     // Each message as the round last said it: changed, or gone (a later page wins).
     let mut last: HashMap<String, Option<Value>> = HashMap::new();
     let mut order: Vec<String> = Vec::new();
-    let mut url = url;
     let mut bytes = 0usize;
     for _ in 0..DELTA_PAGES {
-        let r = c.authorized(Request::get(&url, MAX_JSON))?.header("Accept", "application/json").header("Prefer", DELTA_PREFER);
-        let resp = c.send_through_limits(&r)?;
+        let (items, next, size) = match page(c, &url)? {
+            Page::Said(items, next, size) => (items, next, size),
+            Page::Stop(stop) => return Ok(stop),
+        };
         // Past the bytes a round may bring in: given up as one past its count is.
-        bytes = bytes.saturating_add(resp.body.len());
+        bytes = bytes.saturating_add(size);
         if bytes > c.round_bytes {
             return Ok(Walk::Gone);
         }
-        let body: Option<Value> = serde_json::from_slice(&resp.body).ok();
-        if let Some(stop) = stopped(resp.status, body.as_ref()) {
-            return Ok(stop);
-        }
-        status_error_of(resp.status, body.as_ref())?;
-        let page = body.ok_or_else(|| NetError::Protocol("Graph: a delta page that isn't JSON".into()))?;
-        for m in page.get("value").and_then(Value::as_array).into_iter().flatten() {
-            let Some(id) = m.get("id").and_then(Value::as_str) else { continue };
-            let now = if m.get("@removed").is_some() { None } else { Some(m.clone()) };
-            if last.insert(id.to_string(), now).is_none() {
-                order.push(id.to_string());
+        for m in items {
+            let Some(id) = m.get("id").and_then(Value::as_str).map(str::to_string) else { continue };
+            let now = if m.get("@removed").is_some() { None } else { Some(m) };
+            if last.insert(id.clone(), now).is_none() {
+                order.push(id);
             }
         }
         // Past the round's bound: this folder alone is listed again (the delta queries aren't
@@ -298,27 +346,68 @@ fn walk(c: &Client, url: String) -> Result<Walk> {
         if last.len() > DELTA_MAX {
             return Ok(Walk::Gone);
         }
-        if let Some(link) = page.get("@odata.deltaLink").and_then(Value::as_str) {
-            if !same(link) {
-                return Ok(Walk::Refused("a delta link to another server".into()));
-            }
-            let (mut items, mut gone) = (Vec::new(), Vec::new());
-            for id in order {
-                match last.remove(&id) {
-                    Some(Some(m)) => items.push(m),
-                    Some(None) => gone.push(id),
-                    None => {}
+        match next {
+            Next::Link(link) => {
+                let (mut items, mut gone) = (Vec::new(), Vec::new());
+                for id in order {
+                    match last.remove(&id) {
+                        Some(Some(m)) => items.push(m),
+                        Some(None) => gone.push(id),
+                        None => {}
+                    }
                 }
+                return Ok(Walk::Done { items, gone, link });
             }
-            return Ok(Walk::Done { items, gone, link: link.to_string() });
-        }
-        match page.get("@odata.nextLink").and_then(Value::as_str) {
-            Some(next) if same(next) => url = next.to_string(),
-            _ => return Ok(Walk::Refused("a round that ended without a delta link".into())),
+            Next::Page(next) => url = next,
         }
     }
     // A round this long is past its time bound: this folder alone is listed again.
     Ok(Walk::Gone)
+}
+
+/// A page of a delta round.
+pub(super) enum Page {
+    /// What it said (messages, and those gone, `@removed`), what to ask next, and its bytes.
+    Said(Vec<Value>, Next, usize),
+    /// The round ends otherwise.
+    Stop(Walk),
+}
+
+/// What a page of a round ends with.
+pub(super) enum Next {
+    Page(String),
+    /// The round is whole: the link that says what changed since.
+    Link(String),
+}
+
+/// The page of a delta round at `url`, asked of the account's own server only, as is what it
+/// says to ask next.
+pub(super) fn page(c: &Client, url: &str) -> Result<Page> {
+    let origin = http::Url::parse(&c.base)?.origin();
+    let same = |link: &str| http::Url::parse(link).is_ok_and(|u| u.origin() == origin);
+    if !same(url) {
+        return Ok(Page::Stop(Walk::Gone));
+    }
+    let r = c.authorized(Request::get(url, MAX_JSON))?.header("Accept", "application/json").header("Prefer", DELTA_PREFER);
+    let resp = c.send_through_limits(&r)?;
+    let body: Option<Value> = serde_json::from_slice(&resp.body).ok();
+    if let Some(stop) = stopped(resp.status, body.as_ref()) {
+        return Ok(Page::Stop(stop));
+    }
+    status_error_of(resp.status, body.as_ref())?;
+    let mut page = body.ok_or_else(|| NetError::Protocol("Graph: a delta page that isn't JSON".into()))?;
+    let link = |k: &str| page.get(k).and_then(Value::as_str).map(str::to_string);
+    let next = match (link("@odata.deltaLink"), link("@odata.nextLink")) {
+        (Some(link), _) if same(&link) => Next::Link(link),
+        (Some(_), _) => return Ok(Page::Stop(Walk::Refused("a delta link to another server".into()))),
+        (None, Some(next)) if same(&next) => Next::Page(next),
+        _ => return Ok(Page::Stop(Walk::Refused("a round that ended without a delta link".into()))),
+    };
+    let items = match page.get_mut("value").map(Value::take) {
+        Some(Value::Array(items)) => items,
+        _ => Vec::new(),
+    };
+    Ok(Page::Said(items, next, resp.body.len()))
 }
 
 /// How an answer ends a round, other than with its pages: a link Graph no longer knows (410

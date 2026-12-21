@@ -226,6 +226,8 @@ pub struct Data {
     /// Microsoft's documentation allows).
     pub delta_gone_status: Option<u16>,
     pub delta_refused: bool,
+    /// The pages of delta rounds this far into them (in messages) are answered 500.
+    pub delta_stops_at: Option<usize>,
     /// Run once, when a sync has both listed the folder and begun a delta round, before the
     /// request being answered sees the data: what a test changes between the listing and the
     /// round (whichever comes second).

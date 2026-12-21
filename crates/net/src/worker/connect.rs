@@ -630,6 +630,8 @@ pub(super) enum SyncDone {
     /// out must stop the sync, not pass for "no such folder"); with the numbers given meanwhile,
     /// and what its saves changed in its list.
     Folder(String, std::result::Result<SyncReport, NetError>, Vec<(String, u32)>, quatrelle_store::Noted),
+    /// Part of a big folder's list, on the way: the numbers given, and what changed there.
+    Part(String, Vec<(String, u32)>, quatrelle_store::Noted),
     /// The numbers it gave while reading, when it's done.
     State(Box<jmap::State>),
     /// It couldn't connect: this account syncs on one connection.
@@ -698,7 +700,11 @@ pub(super) fn sync_folders(
         let r = match &mut conn {
             Conn::Imap(c) => sync_folder(c, &store, &acc.id, &path, &opts),
             Conn::Jmap(c) => jmap::sync_folder(c, &mut state, &store, &acc.id, &path, &opts),
-            Conn::Graph(c) => crate::graph::sync_folder(c, &mut state, &store, &acc.id, &path, &opts),
+            Conn::Graph(c) => {
+                // (No one left to tell: the account's sync is over.)
+                let mut on_the_way = |st: &mut jmap::State| tx.send(SyncDone::Part(path.clone(), st.take_given(), noting.so_far())).is_ok();
+                crate::graph::sync_folder_then(c, &mut state, &store, &acc.id, &path, &opts, &mut on_the_way)
+            }
             Conn::Ews(c) => crate::ews::sync_folder(c, &mut state, &store, &acc.id, &path, &opts),
             Conn::Pop => Err(NetError::No("POP accounts read mail on one connection".into())),
         };

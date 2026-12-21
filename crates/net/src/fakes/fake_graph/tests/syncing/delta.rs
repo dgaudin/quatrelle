@@ -12,7 +12,7 @@ use super::*;
 
 /// A server whose Inbox holds `n` messages, a day apart (`Note 0` the oldest), and a folder
 /// beside it: the server, the Inbox's id, the other's and the messages'.
-fn inbox_of(n: u32) -> (Server, String, String, Vec<String>) {
+pub(super) fn inbox_of(n: u32) -> (Server, String, String, Vec<String>) {
     let mut d = Data::default();
     let inbox = d.folder("Inbox", None, Some("inbox"));
     let other = d.folder("Kept", None, None);
@@ -22,19 +22,19 @@ fn inbox_of(n: u32) -> (Server, String, String, Vec<String>) {
 }
 
 /// Signed in, the folders listed: the client, its state and a store.
-fn signed_in(server: &Server, name: &str) -> (crate::graph::Client, crate::jmap::State, Store) {
+pub(super) fn signed_in(server: &Server, name: &str) -> (crate::graph::Client, crate::jmap::State, Store) {
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
     let mut st = crate::jmap::State::default();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     (c, st, crate::fake::store(name))
 }
 
-fn options(window: usize) -> crate::sync::SyncOptions {
+pub(super) fn options(window: usize) -> crate::sync::SyncOptions {
     crate::sync::SyncOptions { window, prefetch: 0, ..Default::default() }
 }
 
 /// The Inbox synced: what it changed, and the requests it made.
-fn sync(
+pub(super) fn sync(
     server: &Server,
     (c, st, store): &mut (crate::graph::Client, crate::jmap::State, Store),
     window: usize,
@@ -44,13 +44,13 @@ fn sync(
     (r, server.data.lock().unwrap().calls.clone())
 }
 
-fn subjects(store: &Store) -> Vec<String> {
+pub(super) fn subjects(store: &Store) -> Vec<String> {
     store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.subject.clone()).collect()
 }
 
 /// Whether a request listed the folder's messages whole (not what changed in it, nor which is
 /// the window's oldest).
-fn listing(call: &str) -> bool {
+pub(super) fn listing(call: &str) -> bool {
     call.contains("/messages?$top=") && !call.contains("$skip=")
 }
 
@@ -171,19 +171,17 @@ fn a_link_graph_forgot_with_a_404_lists_the_folder_again() {
     assert!(s.1.deltas.contains_key(&inbox), "a new link");
 }
 
-/// Keep all messages (no window), or a window past what a filtered delta query says (5,000):
-/// the folder is listed whole, as before; back to a smaller window, what changed is asked again.
+/// A window past what a filtered delta query says (5,000): the folder is listed whole, as
+/// before; back to a smaller window, what changed is asked again.
 #[test]
 fn a_window_past_what_a_delta_query_says_is_listed_whole() {
     let (server, inbox, _, _) = inbox_of(4);
     let mut s = signed_in(&server, "graph-delta-all");
-    for window in [usize::MAX, 5_001] {
-        let (r, calls) = sync(&server, &mut s, window);
-        assert!(!calls.iter().any(|c| c.contains("/messages/delta?") || c.contains("$skip=")), "{calls:?}");
-        assert!(calls.iter().any(|c| listing(c)), "{calls:?}");
-        assert_eq!(subjects(&s.2).len(), 4, "{r:?}");
-        assert!(!s.1.deltas.contains_key(&inbox));
-    }
+    let (r, calls) = sync(&server, &mut s, 5_001);
+    assert!(!calls.iter().any(|c| c.contains("/messages/delta?") || c.contains("$skip=")), "{calls:?}");
+    assert!(calls.iter().any(|c| listing(c)), "{calls:?}");
+    assert_eq!(subjects(&s.2).len(), 4, "{r:?}");
+    assert!(!s.1.deltas.contains_key(&inbox));
     let (_, calls) = sync(&server, &mut s, 1000);
     assert!(calls.iter().any(|c| c.contains("/messages/delta?")), "{calls:?}");
 }

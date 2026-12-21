@@ -89,6 +89,11 @@ impl Data {
         self.delta_page(&format!("{}-0", self.delta_pages.len() - 1), path, base)
     }
 
+    /// The rounds being read are forgotten: their next pages are no longer known.
+    pub fn forget_rounds(&mut self) {
+        self.delta_pages.clear();
+    }
+
     /// A page of a delta round being read (`$skiptoken`: the round, and how far into it).
     fn delta_page(&mut self, page: &str, path: &str, base: &str) -> (u16, Vec<u8>, &'static str) {
         let err = |status: u16, code: &str, message: &str| {
@@ -99,6 +104,9 @@ impl Data {
             return err(400, "BadRequest", "The skip token is not valid.");
         };
         let (round, from) = at.unwrap_or_default();
+        if self.delta_stops_at.is_some_and(|n| from >= n) {
+            return err(500, "InternalServerError", "Stopped here.");
+        }
         let size = self
             .cur_prefer
             .split(',')

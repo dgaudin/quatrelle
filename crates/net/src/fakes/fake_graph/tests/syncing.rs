@@ -8,5 +8,6 @@ mod delta;
 mod listing;
 mod todo;
 mod watching;
+mod whole;
 
 use super::*;

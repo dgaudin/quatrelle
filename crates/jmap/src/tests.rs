@@ -594,15 +594,15 @@ fn a_try_noted_by_tries_near_the_cap_is_found_after() {
 #[test]
 fn a_reader_takes_the_delta_links_and_gives_back_those_it_changed() {
     let mut main = State::default();
-    main.keep_delta("inbox", "L-inbox".into(), 0);
-    main.keep_delta("old", "L-old".into(), 0);
-    main.keep_delta("other", "L-other".into(), 0);
+    main.keep_delta("inbox", "L-inbox".into(), 0, None);
+    main.keep_delta("old", "L-old".into(), 0, None);
+    main.keep_delta("other", "L-other".into(), 0, None);
     let numbering = main.numbering();
     let mut reader = main.reserve(10, &numbering);
     assert_eq!(reader.deltas, main.deltas, "the reader asks what changed, as this connection would");
-    reader.keep_delta("inbox", "L-inbox-2".into(), 30);
+    reader.keep_delta("inbox", "L-inbox-2".into(), 30, None);
     reader.drop_delta("old");
-    main.keep_delta("other", "L-other-2".into(), 0);
+    main.keep_delta("other", "L-other-2".into(), 0, None);
     main.absorb(reader);
     assert_eq!(main.deltas.get("inbox").map(String::as_str), Some("L-inbox-2"));
     assert_eq!(main.delta_since.get("inbox"), Some(&30));
@@ -615,6 +615,25 @@ fn a_reader_takes_the_delta_links_and_gives_back_those_it_changed() {
     assert!(main.delta_refused && main.deltas.is_empty() && main.delta_since.is_empty());
     // And a refusal met here goes to the readers.
     assert!(main.reserve(10, &numbering).delta_refused);
+}
+
+/// A whole folder's round a reader stopped on the way is gone on with on this connection, and one
+/// it finished isn't; what a link says the changes of comes back with it.
+#[test]
+fn a_reader_gives_back_the_rounds_it_stopped_on() {
+    let round = |next: &str| Round { next: next.into(), ..Default::default() };
+    let mut main = State::default();
+    main.keep_round("inbox", round("page 2"));
+    main.keep_round("sent", round("page 5"));
+    let mut reader = main.reserve(10, &main.numbering());
+    assert_eq!(reader.take_round("inbox").map(|r| r.next).as_deref(), Some("page 2"));
+    reader.keep_delta("inbox", "L".into(), 0, Some(LinkOf::Whole));
+    reader.keep_round("new", round("page 7"));
+    main.absorb(reader);
+    assert!(main.take_round("inbox").is_none(), "finished");
+    assert_eq!(main.delta_of.get("inbox"), Some(&LinkOf::Whole));
+    assert_eq!(main.take_round("new").map(|r| r.next).as_deref(), Some("page 7"));
+    assert_eq!(main.take_round("sent").map(|r| r.next).as_deref(), Some("page 5"), "not the reader's");
 }
 
 /// GHSA-fqq8, a JMAP session's addresses: at a shared host, a neighbour of the session's host

@@ -275,7 +275,7 @@ impl Worker {
         let noting = store.note_changes(&id, path);
         // An edit still waiting is put back on the list once it's read (`apply_report`): the
         // list isn't shown before then, or it would show the server's old state a moment.
-        let early = matches!(self.conn, Some(Conn::Ews(_))) && !self.waiting_in(path);
+        let early = matches!(self.conn, Some(Conn::Ews(_) | Conn::Graph(_))) && !self.waiting_in(path);
         let result = match self.conn.as_mut() {
             Some(Conn::Imap(_)) => self.sync_imap_folder(path, &store, &opts),
             Some(Conn::Jmap(c)) => {
@@ -284,7 +284,18 @@ impl Worker {
                 r
             }
             Some(Conn::Graph(c)) => {
-                let r = crate::graph::sync_folder(c, &mut self.jstate, &store, &id, path, &opts);
+                // A whole folder shows as it comes in, its numbers kept first.
+                let sink = &self.sink;
+                let mut on_the_way = |st: &mut jmap::State| {
+                    if let Err(e) = st.save(&store, &id) {
+                        log::warn!("{id}: {e}");
+                    }
+                    if early {
+                        tell_noted(sink, &id, path, noting.so_far());
+                    }
+                    true
+                };
+                let r = crate::graph::sync_folder_then(c, &mut self.jstate, &store, &id, path, &opts, &mut on_the_way);
                 self.save_jstate();
                 r
             }
@@ -493,6 +504,17 @@ impl Worker {
                                 self.inbox_read_in_full_sync(inbox_read);
                             }
                         }
+                    }
+                }
+                // Part of a big folder: shown at once, its numbers known (and kept) here first.
+                Ok(SyncDone::Part(path, given, noted)) => {
+                    self.jstate.learn(given);
+                    self.save_jstate();
+                    if self.waiting_in(&path) {
+                        self.reapply_waiting(&path);
+                        self.sink.emit(Event::FolderChanged { account: self.acc.id.clone(), folder: path });
+                    } else {
+                        tell_noted(&self.sink, &self.acc.id, &path, noted);
                     }
                 }
                 Ok(SyncDone::State(state)) => {

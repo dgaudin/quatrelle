@@ -11,6 +11,7 @@ use super::*;
 
 mod ahead;
 mod delta;
+mod whole;
 
 /// Refresh the folder list (and the folder ids behind it), with the mailboxes of `shared` that
 /// couldn't be listed this time ([`Listed::missed`]) and why ([`Listed::refused`]).
@@ -77,28 +78,44 @@ fn now() -> i64 {
 /// them. Older mail goes, its source with it, at every sync (a folder nothing happened in
 /// too), except what a search of the server found: that stays while the folder has it.
 pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, opts: &SyncOptions) -> Result<SyncReport> {
+    sync_folder_then(c, st, store, account, folder, opts, &mut |_| true)
+}
+
+/// Told each time a big folder's list took more of it on the way (the numbers given till then
+/// in the state); `false` stops the sync there.
+pub type OnTheWay<'a> = dyn FnMut(&mut State) -> bool + 'a;
+
+/// [`sync_folder`], `on_the_way` told as a whole folder comes in.
+pub fn sync_folder_then(
+    c: &Client,
+    st: &mut State,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    opts: &SyncOptions,
+    on_the_way: &mut OnTheWay,
+) -> Result<SyncReport> {
     // Graph's delta query (issue #460): with a link kept from a sync before, only what changed
     // is asked; else the folder is listed whole, and a first round's link kept for the next.
-    if let Some(r) = delta::sync(c, st, store, account, folder, opts)? {
-        return Ok(r);
-    }
+    let (ask_first, mut report) = match delta::sync(c, st, store, account, folder, opts, on_the_way)? {
+        delta::Way::Done(r) => return Ok(r),
+        delta::Way::List { first, report } => (first, report),
+    };
     let id = st.mailbox(folder)?.to_string();
     let owner = st.owner(folder).map(str::to_string);
     let owner = owner.as_deref();
     // The first delta round runs BEFORE the folder is listed whole: its link then says what
     // changed since before the listing, and the next round re-says what changed during it
     // (applying a change twice is harmless: a message already there is updated, one already
-    // gone left alone). A folder of another mailbox is listed whole, as before: its id is
-    // not under `/me`, no delta link for it.
-    let first = if st.delta_refused || opts.window > delta::DELTA_WINDOW || owner.is_some() {
+    // gone left alone).
+    let first = if !ask_first {
         None
     } else {
         match delta::first_round(c, &id, opts.window, opts.since(now())) {
             // Only its link is kept for after the listing, not what it said.
             Ok(delta::Walk::Done { link, .. }) => Some(link),
             Ok(delta::Walk::Refused(why)) => {
-                log::info!("{account}: Microsoft Graph refused a delta query ({why}); folders are listed whole");
-                st.refuse_deltas();
+                delta::refused(st, account, &why);
                 None
             }
             Ok(delta::Walk::Gone) => None,
@@ -112,7 +129,6 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     let (listed, (total, unread)) = c.newest(&id, opts.window, since, owner)?;
     let newest: Vec<(String, Flags)> = listed.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), flags(m)))).collect();
     let mut fs = store.load_folder(account, folder)?;
-    let mut report = SyncReport::default();
     if fs.validity != VALIDITY && (fs.validity != 0 || !fs.messages.is_empty()) {
         store.clear_folder(account, folder)?;
         fs = FolderState::default();
@@ -145,48 +161,25 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     for m in &gone {
         store.remove_body(&m.key);
     }
-    report.removed = gone.len();
+    report.removed += gone.len();
     fs.messages = kept;
     for m in &mut fs.messages {
-        // Categories stay as they are here; replied to (to all, or not) or forwarded, the last of
-        // them, once the server says one (as over EWS).
         if let Some(f) = wanted.get(&m.key.uid) {
-            let mut next = m.flags.clone();
-            next.seen = f.seen;
-            next.flagged = f.flagged;
-            next.draft = f.draft;
-            // Graph's one flag status: complete, and when; its dates too, which Graph keeps
-            // (`message.flag.startDateTime`, `dueDateTime`), and no reminder.
-            next.set_keyword(quatrelle_model::FOLLOW_UP_COMPLETE, f.follow_up_complete());
-            next.completed = f.completed;
-            next.follow_up = f.follow_up.clone();
-            if f.answered || f.forwarded {
-                (next.answered, next.forwarded, next.acted) = (f.answered, f.forwarded, f.acted);
-                next.set_keyword(quatrelle_model::REPLIED_ALL, f.replied_all());
-            }
-            if next != m.flags {
-                m.flags = next;
-                report.changed += 1;
-            }
+            report.changed += usize::from(take_flags(m, f));
         }
-        // What it is, said at last for mail kept from before; ordinary, or not said, never undoes one.
-        if let Some((kind, smime)) = said.get(&m.key.uid) {
-            let (kind, smime) = (m.kind.told_by_server(*kind), if m.smime.is_none() { *smime } else { m.smime });
-            if (kind, smime) != (m.kind, m.smime) {
-                (m.kind, m.smime) = (kind, smime);
-                report.changed += 1;
-            }
+        if let Some(what) = said.get(&m.key.uid) {
+            report.changed += usize::from(take_kind(m, *what));
         }
     }
     let missing: Vec<String> = newest.iter().filter(|(id, _)| fs.find(st.number(id)).is_none()).map(|(id, _)| id.clone()).collect();
     // Small gap: per-message GETs with internet headers. Big gap: reuse the listing entries.
-    let details = if missing.len() <= FEW {
-        c.headers(&missing, owner)?
-    } else {
-        let mut sorted = missing.clone();
-        sorted.sort_unstable();
-        listed.iter().filter(|m| m["id"].as_str().is_some_and(|i| sorted.binary_search_by(|x| x.as_str().cmp(i)).is_ok())).cloned().collect()
-    };
+    let mut details = if missing.len() <= FEW { c.headers(&missing, owner)? } else { Vec::new() };
+    // (One the server didn't give, too busy past its retries, comes as listed: a delta link past
+    // it wouldn't say it again.)
+    let came: HashSet<&str> = details.iter().filter_map(|m| m["id"].as_str()).collect();
+    let as_listed: HashSet<&str> = missing.iter().map(String::as_str).filter(|i| !came.contains(i)).collect();
+    let more: Vec<Value> = listed.iter().filter(|m| m["id"].as_str().is_some_and(|i| as_listed.contains(i))).cloned().collect();
+    details.extend(more);
     for m in details {
         let Some(id) = m.get("id").and_then(Value::as_str) else { continue };
         let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id) };
@@ -199,14 +192,47 @@ pub fn sync_folder(c: &Client, st: &mut State, store: &Store, account: &str, fol
     sort_newest_first(&mut fs.messages);
     fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
     store.save_folder(account, folder, &fs)?;
+    // The listing succeeded: the first round's link is kept for the next sync (before the
+    // downloads: one that fails doesn't have the folder listed again).
+    if let Some(link) = first {
+        let of = (opts.window == usize::MAX).then_some(quatrelle_jmap::LinkOf::TimeKept);
+        delta::keep_link(st, &id, link, opts.since_days, of);
+    }
     report.fetched = prefetch(c, st, store, account, folder, &mut fs, opts)?;
     report.total = total;
     report.unread = unread;
-    // The listing succeeded: the first round's link is kept for the next sync.
-    if let Some(link) = first {
-        delta::keep_link(st, &id, link, opts.since_days);
-    }
     Ok(report)
+}
+
+/// The flags the server says of a message kept here; whether they changed. Categories stay as
+/// they are here; replied to (to all, or not) or forwarded, the last of them, once the server
+/// says one (as over EWS).
+fn take_flags(m: &mut Summary, f: &Flags) -> bool {
+    let mut next = m.flags.clone();
+    next.seen = f.seen;
+    next.flagged = f.flagged;
+    next.draft = f.draft;
+    // Graph's one flag status: complete, and when; its dates too, which Graph keeps
+    // (`message.flag.startDateTime`, `dueDateTime`), and no reminder.
+    next.set_keyword(quatrelle_model::FOLLOW_UP_COMPLETE, f.follow_up_complete());
+    next.completed = f.completed;
+    next.follow_up = f.follow_up.clone();
+    if f.answered || f.forwarded {
+        (next.answered, next.forwarded, next.acted) = (f.answered, f.forwarded, f.acted);
+        next.set_keyword(quatrelle_model::REPLIED_ALL, f.replied_all());
+    }
+    let changed = next != m.flags;
+    m.flags = next;
+    changed
+}
+
+/// What the server says a message is, for mail kept from before it was read here; whether that
+/// changed. Ordinary, or not said, never undoes one.
+fn take_kind(m: &mut Summary, (kind, smime): (MessageKind, Smime)) -> bool {
+    let next = (m.kind.told_by_server(kind), if m.smime.is_none() { smime } else { m.smime });
+    let changed = next != (m.kind, m.smime);
+    (m.kind, m.smime) = next;
+    changed
 }
 
 /// A message's list entry from its details.

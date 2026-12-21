@@ -330,7 +330,14 @@ switched IMAP off.
   `jmap.json` — says what changed since at the next sync, where every sync listed the whole window
   again. A link Graph no longer knows (410, or another 40X with a lost sync state) lists the
   folder again; a server that refuses delta queries has its folders listed whole, and so does a
-  window past 5,000 (Keep all messages), what a delta query filtered by date says at most. The
+  window past 5,000, what a delta query filtered by date says at most. **Every message kept** (the
+  app's own setting, with or without a time to keep: `graph/sync/whole.rs`): when the time kept
+  holds 5,000 messages at most, they're asked by date in the same way; otherwise the first round is
+  the whole folder, unfiltered. Its newest 1,000 are listed first, its pages go into the list as
+  they come (each part shown), mail older than the time kept is left out, and a round that stops on
+  the way goes on from there at the next sync of the same run (its place is in memory only:
+  `State::rounds`). A list brought in by part has no window (0), so no link is asked of it; what
+  each link covers is kept beside it (`delta_of`), and one is never asked for another window. The
   Inbox is looked at between the folders of a full sync that takes long, as an Exchange account's.
 - **A folder sync** pages through `/mailFolders/{id}/messages` with the summary fields
   (`LIST_FIELDS`; `internetMessageHeaders` excluded because it slows listings to the point of

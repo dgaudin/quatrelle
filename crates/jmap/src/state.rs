@@ -40,6 +40,13 @@ pub struct State {
     /// The age of mail kept when each delta link was kept: another one lists the folder again.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub delta_since: BTreeMap<String, u32>,
+    /// What each delta link says the changes of, but for those of a folder's newest window.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub delta_of: BTreeMap<String, LinkOf>,
+    /// First delta rounds of whole folders that stopped on the way, by folder id: gone on with on
+    /// this run, begun again on the next.
+    #[serde(skip)]
+    rounds: BTreeMap<String, Arc<Round>>,
     /// The server refused a delta query on this run: its folders are listed whole.
     #[serde(skip)]
     pub delta_refused: bool,
@@ -82,6 +89,26 @@ pub struct State {
     /// A reader's: the numbers it gave since it last told ([`State::take_given`]).
     #[serde(skip)]
     given: Vec<(String, u32)>,
+}
+
+/// The messages a folder's delta link says the changes of, when it isn't asked for its newest
+/// window: a link of one is never asked of a list kept for another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkOf {
+    /// All of the time kept, asked by date: few enough for a delta query to say.
+    TimeKept,
+    /// The whole folder.
+    Whole,
+}
+
+/// A whole folder's delta round read in part, all it said so far in the folder's list.
+#[derive(Clone, Debug, Default)]
+pub struct Round {
+    /// The address of its next page.
+    pub next: String,
+    /// The numbers of the messages it said.
+    pub said: std::collections::HashSet<u32>,
 }
 
 /// An account's numbering as it was when a full sync handed folders to readers of their own:
@@ -169,6 +196,12 @@ impl State {
         self.replies.hash(&mut h);
         self.kinds.hash(&mut h);
         self.follow_ups.hash(&mut h);
+        // Which folders have a link, and of what (not the link itself, new at every sync: an
+        // older one says what changed since then too). A folder whose messages were all numbered
+        // before is asked what changed at the next start, not said whole again.
+        for id in self.deltas.keys() {
+            (id, self.delta_since.get(id), self.delta_of.get(id)).hash(&mut h);
+        }
         h.finish()
     }
 
@@ -256,6 +289,8 @@ impl State {
             // folder, the reader's new links thrown away with it.
             deltas: self.deltas.clone(),
             delta_since: self.delta_since.clone(),
+            delta_of: self.delta_of.clone(),
+            rounds: self.rounds.clone(),
             delta_refused: self.delta_refused,
             delta_touched: std::collections::BTreeSet::new(),
             marks: self.marks.clone(),
@@ -320,17 +355,26 @@ impl State {
         } else {
             for id in other.delta_touched {
                 match (other.deltas.get(&id), other.delta_since.get(&id)) {
-                    (Some(link), Some(days)) => self.keep_delta(&id, link.clone(), *days),
+                    (Some(link), Some(days)) => self.keep_delta(&id, link.clone(), *days, other.delta_of.get(&id).copied()),
                     _ => self.drop_delta(&id),
                 }
+                match other.rounds.get(&id) {
+                    Some(round) => self.rounds.insert(id, round.clone()),
+                    None => self.rounds.remove(&id),
+                };
             }
         }
     }
 
-    /// Keep folder `id`'s delta link, with the age of mail kept then.
-    pub fn keep_delta(&mut self, id: &str, link: String, since_days: u32) {
+    /// Keep folder `id`'s delta link, with the age of mail kept then and what it says the changes
+    /// of (`None`: its newest window).
+    pub fn keep_delta(&mut self, id: &str, link: String, since_days: u32, of: Option<LinkOf>) {
         self.deltas.insert(id.to_string(), link);
         self.delta_since.insert(id.to_string(), since_days);
+        match of {
+            Some(of) => self.delta_of.insert(id.to_string(), of),
+            None => self.delta_of.remove(id),
+        };
         self.touch_delta(id);
     }
 
@@ -338,7 +382,28 @@ impl State {
     pub fn drop_delta(&mut self, id: &str) {
         self.deltas.remove(id);
         self.delta_since.remove(id);
+        self.delta_of.remove(id);
         self.touch_delta(id);
+    }
+
+    /// Keep folder `id`'s round, stopped on the way, to go on with.
+    pub fn keep_round(&mut self, id: &str, round: Round) {
+        self.rounds.insert(id.to_string(), Arc::new(round));
+        self.touch_delta(id);
+    }
+
+    /// Folder `id`'s round that stopped on the way, taken to be gone on with.
+    pub fn take_round(&mut self, id: &str) -> Option<Round> {
+        let round = self.rounds.remove(id)?;
+        self.touch_delta(id);
+        Some(Arc::unwrap_or_clone(round))
+    }
+
+    /// Let go of folder `id`'s round.
+    pub fn drop_round(&mut self, id: &str) {
+        if self.rounds.remove(id).is_some() {
+            self.touch_delta(id);
+        }
     }
 
     /// The server refused a delta query: every folder is listed whole on this run.
@@ -346,6 +411,8 @@ impl State {
         self.delta_refused = true;
         self.deltas.clear();
         self.delta_since.clear();
+        self.delta_of.clear();
+        self.rounds.clear();
     }
 
     fn touch_delta(&mut self, id: &str) {
