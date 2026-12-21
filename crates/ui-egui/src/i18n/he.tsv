@@ -4013,3 +4013,31 @@ tick	Read	נקרא
 	Its guests are told of the change: {guests}	האורחים יקבלו הודעה על השינוי: {guests}
 	No information for {names}	אין מידע עבור {names}
 	The meeting isn't in your calendar.	הפגישה אינה בלוח השנה שלך.
+	propose a time other than the meeting's	יש להציע מועד שונה ממועד הפגישה
+	the new time ends before it starts	המועד החדש מסתיים לפני שהוא מתחיל
+	the new time ends past what a calendar has	המועד החדש מסתיים מעבר למה שלוח שנה יכול להכיל
+	the organizer doesn't take proposals for a new time	המארגן אינו מקבל הצעות למועד חדש
+	one's own meeting is moved in its form, not proposed a new time	פגישה שלך מזיזים בטופס שלה, ולא מציעים לה מועד חדש
+	the meeting's organizer has no address to send a new time to	למארגן הפגישה אין כתובת שאליה אפשר לשלוח מועד חדש
+	open the invitation first	יש לפתוח קודם את ההזמנה
+	say who to forward it to: not yourself, nor someone already invited	יש לציין למי להעביר: לא לעצמך, ולא למי שכבר הוזמן
+	the organizer doesn't let this meeting be forwarded	המארגן אינו מתיר להעביר את הפגישה הזו
+	on Microsoft 365, this occurrence is forwarded only with its whole series	ב-Microsoft 365 אפשר להעביר את המופע הזה רק עם כל הסדרה
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	הפגישה עדיין אינה בלוח השנה של השרת: יש להעביר אותה אחרי שלוח השנה ייקרא
+	one's own meeting takes more guests in its form, not forwarded	לפגישה שלך מוסיפים מוזמנים בטופס שלה, ולא מעבירים אותה
+	the list of people is longer than a recipient box holds	רשימת האנשים ארוכה ממה שתיבת נמענים מכילה
+	a meeting is forwarded to 100 people at most	אפשר להעביר פגישה ל-100 אנשים לכל היותר
+	this message proposes no new time	ההודעה הזו אינה מציעה מועד חדש
+	the proposal isn't for a meeting you organize from this account	ההצעה אינה לפגישה שמאורגנת מהחשבון הזה
+	the proposal doesn't say which occurrence of the series it's for	ההצעה אינה מציינת לאיזה מופע בסדרה היא מתייחסת
+	the occurrence the proposal is for was cancelled	המופע שההצעה מתייחסת אליו בוטל
+	the proposal wasn't sent by the guest it's from	ההצעה לא נשלחה על ידי המוזמן שבשמו היא נכתבה
+	the proposal's sender isn't among the meeting's guests	שולח ההצעה אינו בין המוזמנים לפגישה
+	the proposal's sender can't be confirmed	לא ניתן לאמת את שולח ההצעה
+	the proposal is for an earlier version	ההצעה מתייחסת לגרסה קודמת
+	add an account to send mail	הוסף חשבון כדי לשלוח דואר
+	mail can't be sent from an Outlook data file: add an account to send mail	לא ניתן לשלוח דואר מקובץ נתונים של Outlook: הוסף חשבון כדי לשלוח דואר
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	לא ניתן לשלוח דואר מתיבת דואר שנשמרת רק במחשב הזה: הוסף חשבון כדי לשלוח דואר
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	לחשבון אין שרת דואר יוצא (SMTP): הוסף אחד בהגדרות שלו כדי לשלוח דואר
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	ההתחלה אינה תאריך (YYYY-MM-DD או YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	הסיום אינו תאריך (YYYY-MM-DD או YYYY-MM-DDTHH:MM)

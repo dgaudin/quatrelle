@@ -4021,3 +4021,31 @@ tick	Read	تمت القراءة
 	Its guests are told of the change: {guests}	يُبلَّغ ضيوفه بالتغيير: {guests}
 	No information for {names}	لا توجد معلومات عن {names}
 	The meeting isn't in your calendar.	الاجتماع ليس في التقويم.
+	propose a time other than the meeting's	اقترح وقتاً غير وقت الاجتماع
+	the new time ends before it starts	ينتهي الوقت الجديد قبل أن يبدأ
+	the new time ends past what a calendar has	ينتهي الوقت الجديد بعد ما يمكن أن يحويه التقويم
+	the organizer doesn't take proposals for a new time	لا يقبل المنظّم اقتراح وقت جديد
+	one's own meeting is moved in its form, not proposed a new time	يُنقل اجتماعك في نموذجه، ولا يُقترح له وقت جديد
+	the meeting's organizer has no address to send a new time to	ليس لمنظّم الاجتماع عنوان يُرسل إليه الوقت الجديد
+	open the invitation first	افتح الدعوة أولاً
+	say who to forward it to: not yourself, nor someone already invited	حدّد من تُعاد توجيهه إليه: لا أنت، ولا أحد مدعو من قبل
+	the organizer doesn't let this meeting be forwarded	لا يسمح المنظّم بإعادة توجيه هذا الاجتماع
+	on Microsoft 365, this occurrence is forwarded only with its whole series	في Microsoft 365، لا يُعاد توجيه هذا التكرار إلا مع سلسلته كاملة
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	الاجتماع ليس في تقويم الخادم بعد: أعد توجيهه بعد قراءة التقويم
+	one's own meeting takes more guests in its form, not forwarded	يُضاف الضيوف إلى اجتماعك في نموذجه، ولا يُعاد توجيهه
+	the list of people is longer than a recipient box holds	قائمة الأشخاص أطول مما يتسع له مربع المستلمين
+	a meeting is forwarded to 100 people at most	يُعاد توجيه الاجتماع إلى 100 شخص على الأكثر
+	this message proposes no new time	لا تقترح هذه الرسالة وقتاً جديداً
+	the proposal isn't for a meeting you organize from this account	الاقتراح ليس لاجتماع تنظّمه من هذا الحساب
+	the proposal doesn't say which occurrence of the series it's for	لا يذكر الاقتراح أي تكرار من السلسلة يخصّ
+	the occurrence the proposal is for was cancelled	أُلغي التكرار الذي يخصّه الاقتراح
+	the proposal wasn't sent by the guest it's from	لم يُرسل هذا الاقتراحَ الضيفُ الذي يُنسب إليه
+	the proposal's sender isn't among the meeting's guests	مرسل الاقتراح ليس من ضيوف الاجتماع
+	the proposal's sender can't be confirmed	لا يمكن التحقق من مرسل الاقتراح
+	the proposal is for an earlier version	الاقتراح لنسخة سابقة
+	add an account to send mail	أضف حساباً لإرسال البريد
+	mail can't be sent from an Outlook data file: add an account to send mail	لا يمكن إرسال البريد من ملف بيانات Outlook: أضف حساباً لإرسال البريد
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	لا يمكن إرسال البريد من صندوق بريد محفوظ على هذا الكمبيوتر فقط: أضف حساباً لإرسال البريد
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	لا يملك الحساب خادماً صادراً (SMTP): أضف واحداً في إعداداته لإرسال البريد
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	البداية ليست تاريخاً (YYYY-MM-DD أو YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	النهاية ليست تاريخاً (YYYY-MM-DD أو YYYY-MM-DDTHH:MM)

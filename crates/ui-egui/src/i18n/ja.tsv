@@ -4013,3 +4013,31 @@ tick	Read	既読
 	Its guests are told of the change: {guests}	ゲストに変更が通知されます: {guests}
 	No information for {names}	{names} の情報はありません
 	The meeting isn't in your calendar.	この会議は予定表にありません。
+	propose a time other than the meeting's	会議の時間とは別の時間を提案してください
+	the new time ends before it starts	新しい時間の終了が開始より前になっています
+	the new time ends past what a calendar has	新しい時間の終了が予定表で扱える範囲を超えています
+	the organizer doesn't take proposals for a new time	開催者は新しい時間の提案を受け付けていません
+	one's own meeting is moved in its form, not proposed a new time	自分の会議はそのフォームで移動します。新しい時間は提案しません
+	the meeting's organizer has no address to send a new time to	会議の開催者には新しい時間を送るアドレスがありません
+	open the invitation first	先に招待を開いてください
+	say who to forward it to: not yourself, nor someone already invited	転送先を指定してください。自分自身や、すでに招待されている人は指定できません
+	the organizer doesn't let this meeting be forwarded	開催者はこの会議の転送を許可していません
+	on Microsoft 365, this occurrence is forwarded only with its whole series	Microsoft 365 では、この回はシリーズ全体と一緒にしか転送できません
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	会議はまだサーバーの予定表にありません。予定表の読み込み後に転送してください
+	one's own meeting takes more guests in its form, not forwarded	自分の会議には、転送ではなくそのフォームで出席者を追加します
+	the list of people is longer than a recipient box holds	人の一覧が長すぎて宛先欄に収まりません
+	a meeting is forwarded to 100 people at most	会議を転送できるのは 100 人までです
+	this message proposes no new time	このメッセージは新しい時間を提案していません
+	the proposal isn't for a meeting you organize from this account	この提案は、このアカウントで開催している会議に対するものではありません
+	the proposal doesn't say which occurrence of the series it's for	この提案は、シリーズのどの回に対するものかを示していません
+	the occurrence the proposal is for was cancelled	提案の対象の回は取り消されました
+	the proposal wasn't sent by the guest it's from	この提案は本人の出席者から送られたものではありません
+	the proposal's sender isn't among the meeting's guests	提案の差出人は会議の出席者に含まれていません
+	the proposal's sender can't be confirmed	提案の差出人を確認できません
+	the proposal is for an earlier version	この提案は以前のバージョンに対するものです
+	add an account to send mail	メールを送信するには、アカウントを追加してください
+	mail can't be sent from an Outlook data file: add an account to send mail	Outlook データ ファイルからはメールを送信できません。メールを送信するには、アカウントを追加してください
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	このコンピューターにのみ保存されているメールボックスからはメールを送信できません。メールを送信するには、アカウントを追加してください
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	このアカウントには送信 (SMTP) サーバーがありません。メールを送信するには、アカウントの設定で追加してください
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	開始が日付ではありません (YYYY-MM-DD または YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	終了が日付ではありません (YYYY-MM-DD または YYYY-MM-DDTHH:MM)

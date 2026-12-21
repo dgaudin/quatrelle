@@ -4024,3 +4024,31 @@ tick	Read	已读
 	Its guests are told of the change: {guests}	来宾会收到更改通知：{guests}
 	No information for {names}	没有 {names} 的信息
 	The meeting isn't in your calendar.	该会议不在您的日历中。
+	propose a time other than the meeting's	请建议一个与会议原定时间不同的时间
+	the new time ends before it starts	新时间的结束早于开始
+	the new time ends past what a calendar has	新时间的结束超出了日历能容纳的范围
+	the organizer doesn't take proposals for a new time	组织者不接受新时间的建议
+	one's own meeting is moved in its form, not proposed a new time	自己的会议在其表单中更改时间，而不是建议新时间
+	the meeting's organizer has no address to send a new time to	会议的组织者没有可接收新时间的地址
+	open the invitation first	请先打开邀请
+	say who to forward it to: not yourself, nor someone already invited	请指定转发给谁：不能是你自己，也不能是已受邀的人
+	the organizer doesn't let this meeting be forwarded	组织者不允许转发此会议
+	on Microsoft 365, this occurrence is forwarded only with its whole series	在 Microsoft 365 中，这一次只能与整个系列一起转发
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	会议尚未出现在服务器的日历中：请在日历读取后再转发
+	one's own meeting takes more guests in its form, not forwarded	自己的会议在其表单中添加来宾，而不是转发
+	the list of people is longer than a recipient box holds	人员列表超出了收件人框能容纳的长度
+	a meeting is forwarded to 100 people at most	会议最多转发给 100 人
+	this message proposes no new time	此邮件未建议新时间
+	the proposal isn't for a meeting you organize from this account	此建议针对的不是你从此帐户组织的会议
+	the proposal doesn't say which occurrence of the series it's for	此建议没有说明针对系列中的哪一次
+	the occurrence the proposal is for was cancelled	此建议针对的那一次已取消
+	the proposal wasn't sent by the guest it's from	此建议并非由对应的来宾发送
+	the proposal's sender isn't among the meeting's guests	建议的发件人不在会议的来宾之中
+	the proposal's sender can't be confirmed	无法确认建议的发件人
+	the proposal is for an earlier version	此建议针对的是较早的版本
+	add an account to send mail	添加帐户以发送邮件
+	mail can't be sent from an Outlook data file: add an account to send mail	无法从 Outlook 数据文件发送邮件：添加帐户以发送邮件
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	无法从仅保存在此电脑上的邮箱发送邮件：添加帐户以发送邮件
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	此帐户没有外发 (SMTP) 服务器：请在其设置中添加一个以发送邮件
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	开始不是日期（YYYY-MM-DD 或 YYYY-MM-DDTHH:MM）
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	结束不是日期（YYYY-MM-DD 或 YYYY-MM-DDTHH:MM）

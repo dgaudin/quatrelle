@@ -208,6 +208,30 @@ fn the_propose_form_sends_invite_propose_with_the_times() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The form's refusal is said in the interface's language: in French, the meeting's own time
+/// proposed again (the form opens on it) says so in French on the form's error line.
+#[test]
+fn the_propose_forms_refusal_is_in_the_interface_language() {
+    let (mut a, dir, ctx) = invitation("propose-french");
+    click_named(&ctx, &mut a, "Propose new time");
+    frames(&ctx, &mut a, 2);
+    click_named(&ctx, &mut a, "Tentative");
+    frames(&ctx, &mut a, 3);
+    a.ui.language = "fr".into();
+    frames(&ctx, &mut a, 3);
+    let propose = crate::i18n::t("Propose new time").to_string();
+    click_named(&ctx, &mut a, &propose);
+    frames(&ctx, &mut a, 4);
+    let error = match a.ui.dialog.as_ref() {
+        Some(Dialog::ProposeTime(f)) => f.error.clone(),
+        other => panic!("stays open: {other:?}"),
+    };
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert_eq!(propose, "Proposer un nouvel horaire");
+    assert_eq!(error.as_deref(), Some("proposez un autre horaire que celui de la réunion"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A guest's proposal for a meeting that isn't in the calendar (deleted since, say) says so on
 /// its card, with nothing to take.
 #[test]

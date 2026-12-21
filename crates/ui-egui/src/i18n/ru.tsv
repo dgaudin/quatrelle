@@ -4017,3 +4017,31 @@ tick	Read	Прочитано
 	Its guests are told of the change: {guests}	Гости получат уведомление об изменении: {guests}
 	No information for {names}	Нет сведений: {names}
 	The meeting isn't in your calendar.	Этой встречи нет в календаре.
+	propose a time other than the meeting's	предложите время, отличное от времени встречи
+	the new time ends before it starts	новое время заканчивается раньше, чем начинается
+	the new time ends past what a calendar has	новое время заканчивается за пределами того, что вмещает календарь
+	the organizer doesn't take proposals for a new time	организатор не принимает предложения другого времени
+	one's own meeting is moved in its form, not proposed a new time	свою встречу переносят в её форме, а не предлагают для неё другое время
+	the meeting's organizer has no address to send a new time to	у организатора встречи нет адреса, на который можно отправить другое время
+	open the invitation first	сначала откройте приглашение
+	say who to forward it to: not yourself, nor someone already invited	укажите, кому её переслать: не себе и не тому, кто уже приглашён
+	the organizer doesn't let this meeting be forwarded	организатор не разрешает пересылать эту встречу
+	on Microsoft 365, this occurrence is forwarded only with its whole series	в Microsoft 365 это повторение пересылается только вместе со всей серией
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	встречи ещё нет в календаре на сервере: перешлите её, когда календарь будет прочитан
+	one's own meeting takes more guests in its form, not forwarded	в свою встречу гостей добавляют в её форме, а не пересылают её
+	the list of people is longer than a recipient box holds	список людей длиннее, чем вмещает поле получателей
+	a meeting is forwarded to 100 people at most	встречу можно переслать не более чем 100 людям
+	this message proposes no new time	в этом сообщении не предлагается другое время
+	the proposal isn't for a meeting you organize from this account	предложение относится не к встрече, которую вы организуете из этой учётной записи
+	the proposal doesn't say which occurrence of the series it's for	в предложении не сказано, к какому повторению серии оно относится
+	the occurrence the proposal is for was cancelled	повторение, к которому относится предложение, отменено
+	the proposal wasn't sent by the guest it's from	предложение отправил не тот гость, от имени которого оно написано
+	the proposal's sender isn't among the meeting's guests	отправителя предложения нет среди гостей встречи
+	the proposal's sender can't be confirmed	отправителя предложения невозможно подтвердить
+	the proposal is for an earlier version	предложение относится к более ранней версии
+	add an account to send mail	добавьте учётную запись, чтобы отправлять почту
+	mail can't be sent from an Outlook data file: add an account to send mail	из файла данных Outlook почту отправить нельзя: добавьте учётную запись, чтобы отправлять почту
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	из почтового ящика, который хранится только на этом компьютере, почту отправить нельзя: добавьте учётную запись, чтобы отправлять почту
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	у учётной записи нет сервера исходящей почты (SMTP): добавьте его в её настройках, чтобы отправлять почту
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	начало — не дата (YYYY-MM-DD или YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	конец — не дата (YYYY-MM-DD или YYYY-MM-DDTHH:MM)

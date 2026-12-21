@@ -4014,3 +4014,31 @@ tick	Read	Gelezen
 	Its guests are told of the change: {guests}	De gasten krijgen bericht van de wijziging: {guests}
 	No information for {names}	Geen informatie voor {names}
 	The meeting isn't in your calendar.	De vergadering staat niet in uw agenda.
+	propose a time other than the meeting's	stel een andere tijd voor dan die van de vergadering
+	the new time ends before it starts	de nieuwe tijd eindigt voordat hij begint
+	the new time ends past what a calendar has	de nieuwe tijd eindigt voorbij wat een agenda kan bevatten
+	the organizer doesn't take proposals for a new time	de organisator accepteert geen voorstellen voor een nieuwe tijd
+	one's own meeting is moved in its form, not proposed a new time	een eigen vergadering verplaatst u in het formulier ervan, in plaats van een nieuwe tijd voor te stellen
+	the meeting's organizer has no address to send a new time to	de organisator van de vergadering heeft geen adres om een nieuwe tijd naartoe te sturen
+	open the invitation first	open eerst de uitnodiging
+	say who to forward it to: not yourself, nor someone already invited	geef aan naar wie ze moet worden doorgestuurd: niet uzelf en niemand die al is uitgenodigd
+	the organizer doesn't let this meeting be forwarded	de organisator staat niet toe dat deze vergadering wordt doorgestuurd
+	on Microsoft 365, this occurrence is forwarded only with its whole series	bij Microsoft 365 wordt deze keer alleen met de hele reeks doorgestuurd
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	de vergadering staat nog niet in de agenda van de server: stuur ze door zodra de agenda is gelezen
+	one's own meeting takes more guests in its form, not forwarded	voor een eigen vergadering nodigt u meer gasten uit in het formulier ervan, in plaats van ze door te sturen
+	the list of people is longer than a recipient box holds	de lijst met personen is langer dan een geadresseerdenvak kan bevatten
+	a meeting is forwarded to 100 people at most	een vergadering wordt naar hoogstens 100 personen doorgestuurd
+	this message proposes no new time	dit bericht stelt geen nieuwe tijd voor
+	the proposal isn't for a meeting you organize from this account	het voorstel is niet voor een vergadering die u vanuit dit account organiseert
+	the proposal doesn't say which occurrence of the series it's for	het voorstel zegt niet voor welke keer uit de reeks het is
+	the occurrence the proposal is for was cancelled	de keer waarvoor het voorstel is, is geannuleerd
+	the proposal wasn't sent by the guest it's from	het voorstel is niet verstuurd door de gast van wie het afkomstig zou zijn
+	the proposal's sender isn't among the meeting's guests	de afzender van het voorstel is geen gast van de vergadering
+	the proposal's sender can't be confirmed	de afzender van het voorstel kan niet worden bevestigd
+	the proposal is for an earlier version	het voorstel is voor een eerdere versie
+	add an account to send mail	voeg een account toe om e-mail te verzenden
+	mail can't be sent from an Outlook data file: add an account to send mail	vanuit een Outlook-gegevensbestand kan geen e-mail worden verzonden: voeg een account toe om e-mail te verzenden
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	vanuit een postvak dat alleen op deze computer staat, kan geen e-mail worden verzonden: voeg een account toe om e-mail te verzenden
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	het account heeft geen server voor uitgaande e-mail (SMTP): voeg er een toe in de instellingen ervan om e-mail te verzenden
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	het begin is geen datum (YYYY-MM-DD of YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	het einde is geen datum (YYYY-MM-DD of YYYY-MM-DDTHH:MM)

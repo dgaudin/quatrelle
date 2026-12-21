@@ -4012,3 +4012,31 @@ tick	Read	Gelesen
 	Its guests are told of the change: {guests}	Die Gäste werden über die Änderung informiert: {guests}
 	No information for {names}	Keine Informationen für {names}
 	The meeting isn't in your calendar.	Die Besprechung ist nicht in Ihrem Kalender.
+	propose a time other than the meeting's	schlagen Sie eine andere Zeit als die der Besprechung vor
+	the new time ends before it starts	die neue Zeit endet, bevor sie beginnt
+	the new time ends past what a calendar has	die neue Zeit endet jenseits dessen, was ein Kalender fasst
+	the organizer doesn't take proposals for a new time	der Organisator nimmt keine Vorschläge für eine neue Zeit an
+	one's own meeting is moved in its form, not proposed a new time	eine eigene Besprechung verschieben Sie in ihrem Formular, statt eine neue Zeit vorzuschlagen
+	the meeting's organizer has no address to send a new time to	der Organisator der Besprechung hat keine Adresse, an die eine neue Zeit gesendet werden kann
+	open the invitation first	öffnen Sie zuerst die Einladung
+	say who to forward it to: not yourself, nor someone already invited	geben Sie an, an wen sie weitergeleitet wird: nicht an Sie selbst und an niemanden, der schon eingeladen ist
+	the organizer doesn't let this meeting be forwarded	der Organisator lässt nicht zu, dass diese Besprechung weitergeleitet wird
+	on Microsoft 365, this occurrence is forwarded only with its whole series	bei Microsoft 365 wird dieser Termin nur mit der ganzen Serie weitergeleitet
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	die Besprechung ist noch nicht im Kalender des Servers: leiten Sie sie weiter, sobald der Kalender gelesen ist
+	one's own meeting takes more guests in its form, not forwarded	zu einer eigenen Besprechung laden Sie weitere Gäste in ihrem Formular ein, statt sie weiterzuleiten
+	the list of people is longer than a recipient box holds	die Liste der Personen ist länger, als ein Empfängerfeld fasst
+	a meeting is forwarded to 100 people at most	eine Besprechung wird an höchstens 100 Personen weitergeleitet
+	this message proposes no new time	diese Nachricht schlägt keine neue Zeit vor
+	the proposal isn't for a meeting you organize from this account	der Vorschlag betrifft keine Besprechung, die Sie von diesem Konto aus organisieren
+	the proposal doesn't say which occurrence of the series it's for	der Vorschlag sagt nicht, für welchen Termin der Serie er gilt
+	the occurrence the proposal is for was cancelled	der Termin, für den der Vorschlag gilt, wurde abgesagt
+	the proposal wasn't sent by the guest it's from	der Vorschlag stammt nicht von dem Gast, in dessen Namen er geschrieben ist
+	the proposal's sender isn't among the meeting's guests	der Absender des Vorschlags gehört nicht zu den Gästen der Besprechung
+	the proposal's sender can't be confirmed	der Absender des Vorschlags kann nicht bestätigt werden
+	the proposal is for an earlier version	der Vorschlag gilt für eine frühere Version
+	add an account to send mail	fügen Sie ein Konto hinzu, um E-Mails zu senden
+	mail can't be sent from an Outlook data file: add an account to send mail	aus einer Outlook-Datendatei kann keine E-Mail gesendet werden: fügen Sie ein Konto hinzu, um E-Mails zu senden
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	aus einem nur auf diesem Computer gespeicherten Postfach kann keine E-Mail gesendet werden: fügen Sie ein Konto hinzu, um E-Mails zu senden
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	das Konto hat keinen Postausgangsserver (SMTP): fügen Sie in seinen Einstellungen einen hinzu, um E-Mails zu senden
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	der Beginn ist kein Datum (YYYY-MM-DD oder YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	das Ende ist kein Datum (YYYY-MM-DD oder YYYY-MM-DDTHH:MM)

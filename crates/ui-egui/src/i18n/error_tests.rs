@@ -369,3 +369,97 @@ fn a_certificate_for_one_use_only_is_said_translated() {
         }
     }
 }
+
+/// What the meeting forms' commands refuse, said on the form's error line: Propose new time
+/// (`engine/src/session/invite/counter.rs`), Forward meeting (`forward.rs`), Accept proposal
+/// (`proposals.rs`), and why a message can't go from the account (`writing/sending.rs`). They
+/// were said in English.
+const PROPOSE_REFUSALS: [&str; 7] = [
+    "propose a time other than the meeting's",
+    "the new time ends before it starts",
+    "the new time ends past what a calendar has",
+    "the organizer doesn't take proposals for a new time",
+    "one's own meeting is moved in its form, not proposed a new time",
+    "the meeting's organizer has no address to send a new time to",
+    "open the invitation first",
+];
+const FORWARD_REFUSALS: [&str; 7] = [
+    "say who to forward it to: not yourself, nor someone already invited",
+    "the organizer doesn't let this meeting be forwarded",
+    "on Microsoft 365, this occurrence is forwarded only with its whole series",
+    "the meeting isn't in the server's calendar yet: forward it once the calendar is read",
+    "one's own meeting takes more guests in its form, not forwarded",
+    "the list of people is longer than a recipient box holds",
+    "open the invitation first",
+];
+const ACCEPT_REFUSALS: [&str; 8] = [
+    "this message proposes no new time",
+    "the proposal isn't for a meeting you organize from this account",
+    "the proposal doesn't say which occurrence of the series it's for",
+    "the occurrence the proposal is for was cancelled",
+    "the proposal wasn't sent by the guest it's from",
+    "the proposal's sender isn't among the meeting's guests",
+    "the proposal's sender can't be confirmed",
+    "the proposal is for an earlier version",
+];
+const SEND_BLOCKS: [&str; 4] = [
+    "add an account to send mail",
+    "mail can't be sent from an Outlook data file: add an account to send mail",
+    "mail can't be sent from a mailbox kept only on this computer: add an account to send mail",
+    "the account has no outgoing (SMTP) server: add one in its settings to send mail",
+];
+/// A date typed that isn't one, in the Propose new time form (`engine/src/cmd/pim.rs`).
+const NOT_A_DATE: &str = "is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)";
+/// How many people a meeting is forwarded to at most, its number written in.
+fn at_most() -> String {
+    format!("a meeting is forwarded to {} people at most", quatrelle_engine::MAX_FORWARD)
+}
+
+/// Every refusal the meeting forms show is still the engine's wording, and every catalog has a
+/// line for it (the number of people forwarded to kept).
+#[test]
+fn the_meeting_forms_refusals_have_a_line_in_every_catalog() {
+    let sources = [
+        (include_str!("../../../engine/src/session/invite/counter.rs"), &PROPOSE_REFUSALS[..]),
+        (include_str!("../../../engine/src/session/invite/forward.rs"), &FORWARD_REFUSALS[..]),
+        (include_str!("../../../engine/src/session/invite/proposals.rs"), &ACCEPT_REFUSALS[..]),
+        (include_str!("../../../engine/src/session/writing/sending.rs"), &SEND_BLOCKS[..]),
+    ];
+    for (code, refusals) in sources {
+        for r in refusals {
+            assert!(code.contains(&format!("\"{r}\"")), "not in the engine any more: {r}");
+        }
+    }
+    let forward = include_str!("../../../engine/src/session/invite/forward.rs");
+    assert!(forward.contains("\"a meeting is forwarded to {MAX_FORWARD} people at most\""), "not in the engine any more");
+    let cmd = include_str!("../../../engine/src/cmd/pim.rs");
+    assert!(cmd.contains(&format!("\"`{{k}}` {NOT_A_DATE}\"")), "not in the engine any more");
+    let dates = [format!("`start` {NOT_A_DATE}"), format!("`end` {NOT_A_DATE}")];
+    let all = sources.iter().flat_map(|(_, r)| r.iter().map(|r| r.to_string())).chain(dates).chain([at_most()]);
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        for key in all.clone() {
+            let line = lang.catalog().get(&key).unwrap_or_else(|| panic!("{}: no line for {key}", lang.code));
+            if key == at_most() {
+                assert!(line.contains(&quatrelle_engine::MAX_FORWARD.to_string()), "{}: the number changed: {line}", lang.code);
+            }
+            if key.contains(NOT_A_DATE) {
+                assert!(line.contains("YYYY-MM-DDTHH:MM"), "{}: the form a date is typed in changed: {line}", lang.code);
+            }
+        }
+    }
+}
+
+/// Said in the interface's language, after "not available" for a refusal of what can't be done.
+#[test]
+fn the_meeting_forms_refusals_are_translated() {
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let same = error(PROPOSE_REFUSALS[0]);
+    let organizer = error(&format!("not available: {}", FORWARD_REFUSALS[1]));
+    let smtp = error(&format!("not available: {}", SEND_BLOCKS[3]));
+    let date = error(&format!("`end` {NOT_A_DATE}"));
+    set_current(Lang::EN);
+    assert_eq!(same, "proposez un autre horaire que celui de la réunion");
+    assert_eq!(organizer, "indisponible : l’organisateur ne permet pas de transférer cette réunion");
+    assert!(smtp.starts_with("indisponible : ") && smtp.contains("SMTP") && !smtp.contains("outgoing"), "{smtp}");
+    assert!(date.contains("fin") && !date.contains("not a date"), "{date}");
+}

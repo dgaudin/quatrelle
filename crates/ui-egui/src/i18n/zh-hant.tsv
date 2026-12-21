@@ -4027,3 +4027,31 @@ tick	Read	已讀
 	Its guests are told of the change: {guests}	來賓會收到變更通知：{guests}
 	No information for {names}	沒有 {names} 的資訊
 	The meeting isn't in your calendar.	此會議不在您的行事曆中。
+	propose a time other than the meeting's	請建議一個與會議原定時間不同的時間
+	the new time ends before it starts	新時間的結束早於開始
+	the new time ends past what a calendar has	新時間的結束超出了行事曆能容納的範圍
+	the organizer doesn't take proposals for a new time	召集人不接受新時間的建議
+	one's own meeting is moved in its form, not proposed a new time	自己的會議在其表單中變更時間，而不是建議新時間
+	the meeting's organizer has no address to send a new time to	會議的召集人沒有可接收新時間的地址
+	open the invitation first	請先開啟邀請
+	say who to forward it to: not yourself, nor someone already invited	請指定轉寄給誰：不能是你自己，也不能是已受邀的人
+	the organizer doesn't let this meeting be forwarded	召集人不允許轉寄此會議
+	on Microsoft 365, this occurrence is forwarded only with its whole series	在 Microsoft 365 中，這一次只能與整個系列一起轉寄
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	會議尚未出現在伺服器的行事曆中：請在行事曆讀取後再轉寄
+	one's own meeting takes more guests in its form, not forwarded	自己的會議在其表單中新增來賓，而不是轉寄
+	the list of people is longer than a recipient box holds	人員清單超出了收件者方塊能容納的長度
+	a meeting is forwarded to 100 people at most	會議最多轉寄給 100 人
+	this message proposes no new time	此郵件未建議新時間
+	the proposal isn't for a meeting you organize from this account	此建議針對的不是你從此帳戶召集的會議
+	the proposal doesn't say which occurrence of the series it's for	此建議沒有說明針對系列中的哪一次
+	the occurrence the proposal is for was cancelled	此建議針對的那一次已取消
+	the proposal wasn't sent by the guest it's from	此建議並非由對應的來賓寄出
+	the proposal's sender isn't among the meeting's guests	建議的寄件者不在會議的來賓之中
+	the proposal's sender can't be confirmed	無法確認建議的寄件者
+	the proposal is for an earlier version	此建議針對的是較早的版本
+	add an account to send mail	新增帳戶以傳送郵件
+	mail can't be sent from an Outlook data file: add an account to send mail	無法從 Outlook 資料檔傳送郵件：新增帳戶以傳送郵件
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	無法從僅保存在此電腦上的信箱傳送郵件：新增帳戶以傳送郵件
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	此帳戶沒有外寄 (SMTP) 伺服器：請在其設定中新增一個以傳送郵件
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	開始不是日期（YYYY-MM-DD 或 YYYY-MM-DDTHH:MM）
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	結束不是日期（YYYY-MM-DD 或 YYYY-MM-DDTHH:MM）

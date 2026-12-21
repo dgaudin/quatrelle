@@ -4015,3 +4015,31 @@ tick	Read	Lida
 	Its guests are told of the change: {guests}	Os convidados são avisados da mudança: {guests}
 	No information for {names}	Sem informações de {names}
 	The meeting isn't in your calendar.	A reunião não está no seu calendário.
+	propose a time other than the meeting's	proponha um horário diferente do da reunião
+	the new time ends before it starts	o novo horário termina antes de começar
+	the new time ends past what a calendar has	o novo horário termina além do que um calendário comporta
+	the organizer doesn't take proposals for a new time	o organizador não aceita propostas de novo horário
+	one's own meeting is moved in its form, not proposed a new time	uma reunião própria é alterada no formulário dela, sem propor um novo horário
+	the meeting's organizer has no address to send a new time to	o organizador da reunião não tem um endereço para onde enviar um novo horário
+	open the invitation first	abra o convite primeiro
+	say who to forward it to: not yourself, nor someone already invited	diga para quem encaminhá-la: nem para você mesmo, nem para alguém já convidado
+	the organizer doesn't let this meeting be forwarded	o organizador não permite encaminhar esta reunião
+	on Microsoft 365, this occurrence is forwarded only with its whole series	no Microsoft 365, esta ocorrência só é encaminhada com toda a série
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	a reunião ainda não está no calendário do servidor: encaminhe-a quando o calendário tiver sido lido
+	one's own meeting takes more guests in its form, not forwarded	a uma reunião própria se adicionam convidados no formulário dela, sem encaminhá-la
+	the list of people is longer than a recipient box holds	a lista de pessoas é maior do que uma caixa de destinatários comporta
+	a meeting is forwarded to 100 people at most	uma reunião é encaminhada a no máximo 100 pessoas
+	this message proposes no new time	esta mensagem não propõe um novo horário
+	the proposal isn't for a meeting you organize from this account	a proposta não é para uma reunião que você organiza a partir desta conta
+	the proposal doesn't say which occurrence of the series it's for	a proposta não diz a qual ocorrência da série se refere
+	the occurrence the proposal is for was cancelled	a ocorrência a que a proposta se refere foi cancelada
+	the proposal wasn't sent by the guest it's from	a proposta não foi enviada pelo convidado a quem pertence
+	the proposal's sender isn't among the meeting's guests	o remetente da proposta não está entre os convidados da reunião
+	the proposal's sender can't be confirmed	não é possível confirmar o remetente da proposta
+	the proposal is for an earlier version	a proposta é para uma versão anterior
+	add an account to send mail	adicione uma conta para enviar emails
+	mail can't be sent from an Outlook data file: add an account to send mail	não é possível enviar emails de um arquivo de dados do Outlook: adicione uma conta para enviar emails
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	não é possível enviar emails de uma caixa de correio guardada só neste computador: adicione uma conta para enviar emails
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	a conta não tem servidor de saída (SMTP): adicione um nas configurações dela para enviar emails
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	o início não é uma data (YYYY-MM-DD ou YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	o término não é uma data (YYYY-MM-DD ou YYYY-MM-DDTHH:MM)

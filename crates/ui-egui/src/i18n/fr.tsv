@@ -4016,3 +4016,31 @@ tick	Read	Lu
 	Its guests are told of the change: {guests}	Ses invités sont prévenus du changement : {guests}
 	No information for {names}	Aucune information pour {names}
 	The meeting isn't in your calendar.	La réunion n’est pas dans votre calendrier.
+	propose a time other than the meeting's	proposez un autre horaire que celui de la réunion
+	the new time ends before it starts	le nouvel horaire se termine avant de commencer
+	the new time ends past what a calendar has	le nouvel horaire se termine au-delà de ce qu’un calendrier contient
+	the organizer doesn't take proposals for a new time	l’organisateur n’accepte pas les propositions de nouvel horaire
+	one's own meeting is moved in its form, not proposed a new time	une réunion que vous organisez se déplace dans son formulaire, sans proposition de nouvel horaire
+	the meeting's organizer has no address to send a new time to	l’organisateur de la réunion n’a pas d’adresse où envoyer un nouvel horaire
+	open the invitation first	ouvrez d’abord l’invitation
+	say who to forward it to: not yourself, nor someone already invited	indiquez à qui la transférer : ni vous-même, ni quelqu’un de déjà invité
+	the organizer doesn't let this meeting be forwarded	l’organisateur ne permet pas de transférer cette réunion
+	on Microsoft 365, this occurrence is forwarded only with its whole series	sur Microsoft 365, cette occurrence ne se transfère qu’avec toute sa série
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	la réunion n’est pas encore dans le calendrier du serveur : transférez-la une fois le calendrier lu
+	one's own meeting takes more guests in its form, not forwarded	une réunion que vous organisez reçoit d’autres invités dans son formulaire, sans être transférée
+	the list of people is longer than a recipient box holds	la liste des personnes dépasse ce qu’une zone de destinataires peut contenir
+	a meeting is forwarded to 100 people at most	une réunion se transfère à 100 personnes au plus
+	this message proposes no new time	ce message ne propose pas de nouvel horaire
+	the proposal isn't for a meeting you organize from this account	la proposition ne concerne pas une réunion que vous organisez depuis ce compte
+	the proposal doesn't say which occurrence of the series it's for	la proposition ne dit pas pour quelle occurrence de la série elle est faite
+	the occurrence the proposal is for was cancelled	l’occurrence visée par la proposition a été annulée
+	the proposal wasn't sent by the guest it's from	la proposition n’a pas été envoyée par l’invité au nom duquel elle est faite
+	the proposal's sender isn't among the meeting's guests	l’expéditeur de la proposition ne fait pas partie des invités de la réunion
+	the proposal's sender can't be confirmed	l’expéditeur de la proposition ne peut pas être confirmé
+	the proposal is for an earlier version	la proposition porte sur une version antérieure
+	add an account to send mail	ajoutez un compte pour envoyer du courrier
+	mail can't be sent from an Outlook data file: add an account to send mail	on ne peut pas envoyer de courrier depuis un fichier de données Outlook : ajoutez un compte pour envoyer du courrier
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	on ne peut pas envoyer de courrier depuis une boîte gardée seulement sur cet ordinateur : ajoutez un compte pour envoyer du courrier
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	le compte n’a pas de serveur sortant (SMTP) : ajoutez-en un dans ses paramètres pour envoyer du courrier
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	le début n’est pas une date (YYYY-MM-DD ou YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	la fin n’est pas une date (YYYY-MM-DD ou YYYY-MM-DDTHH:MM)

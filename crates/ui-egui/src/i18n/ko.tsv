@@ -4015,3 +4015,31 @@ tick	Read	읽음
 	Its guests are told of the change: {guests}	참석자에게 변경 사항이 알려집니다: {guests}
 	No information for {names}	{names}의 정보가 없습니다
 	The meeting isn't in your calendar.	이 모임은 일정에 없습니다.
+	propose a time other than the meeting's	모임 시간과 다른 시간을 제안하세요
+	the new time ends before it starts	새 시간의 종료가 시작보다 앞섭니다
+	the new time ends past what a calendar has	새 시간의 종료가 일정에서 다룰 수 있는 범위를 넘습니다
+	the organizer doesn't take proposals for a new time	주최자가 새 시간 제안을 받지 않습니다
+	one's own meeting is moved in its form, not proposed a new time	내 모임은 양식에서 옮기며, 새 시간을 제안하지 않습니다
+	the meeting's organizer has no address to send a new time to	모임 주최자에게 새 시간을 보낼 주소가 없습니다
+	open the invitation first	먼저 초대를 여세요
+	say who to forward it to: not yourself, nor someone already invited	전달할 사람을 지정하세요. 본인이나 이미 초대된 사람은 안 됩니다
+	the organizer doesn't let this meeting be forwarded	주최자가 이 모임의 전달을 허용하지 않습니다
+	on Microsoft 365, this occurrence is forwarded only with its whole series	Microsoft 365에서는 이 회차를 반복 모임 전체와 함께만 전달할 수 있습니다
+	the meeting isn't in the server's calendar yet: forward it once the calendar is read	모임이 아직 서버 일정에 없습니다. 일정을 읽은 뒤에 전달하세요
+	one's own meeting takes more guests in its form, not forwarded	내 모임은 전달하지 않고 양식에서 참석자를 추가합니다
+	the list of people is longer than a recipient box holds	사람 목록이 받는 사람 상자에 들어가는 것보다 깁니다
+	a meeting is forwarded to 100 people at most	모임은 최대 100명에게 전달할 수 있습니다
+	this message proposes no new time	이 메시지는 새 시간을 제안하지 않습니다
+	the proposal isn't for a meeting you organize from this account	이 제안은 이 계정에서 주최하는 모임에 대한 것이 아닙니다
+	the proposal doesn't say which occurrence of the series it's for	이 제안은 반복 모임의 어느 회차에 대한 것인지 밝히지 않습니다
+	the occurrence the proposal is for was cancelled	제안 대상인 회차가 취소되었습니다
+	the proposal wasn't sent by the guest it's from	이 제안은 해당 참석자가 보낸 것이 아닙니다
+	the proposal's sender isn't among the meeting's guests	제안을 보낸 사람이 모임 참석자가 아닙니다
+	the proposal's sender can't be confirmed	제안을 보낸 사람을 확인할 수 없습니다
+	the proposal is for an earlier version	이 제안은 이전 버전에 대한 것입니다
+	add an account to send mail	메일을 보내려면 계정을 추가하세요
+	mail can't be sent from an Outlook data file: add an account to send mail	Outlook 데이터 파일에서는 메일을 보낼 수 없습니다. 메일을 보내려면 계정을 추가하세요
+	mail can't be sent from a mailbox kept only on this computer: add an account to send mail	이 컴퓨터에만 보관된 사서함에서는 메일을 보낼 수 없습니다. 메일을 보내려면 계정을 추가하세요
+	the account has no outgoing (SMTP) server: add one in its settings to send mail	계정에 보내는 (SMTP) 서버가 없습니다. 메일을 보내려면 계정 설정에서 추가하세요
+	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	시작이 날짜가 아닙니다 (YYYY-MM-DD 또는 YYYY-MM-DDTHH:MM)
+	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	종료가 날짜가 아닙니다 (YYYY-MM-DD 또는 YYYY-MM-DDTHH:MM)
