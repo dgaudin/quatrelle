@@ -93,6 +93,18 @@ fn the_plain_marker_is_found() {
     drop(marker);
 }
 
+/// A probe that reaches its limit with memory left unread can't tell the marker isn't there: it
+/// says so, never that it's absent.
+#[test]
+#[should_panic(expected = "left unread")]
+fn a_probe_stopped_by_its_limit_says_so() {
+    let _one = one_at_a_time();
+    let probe = Probe::of(&random_marker());
+    // A megabyte read at most: far from the whole process.
+    let found = probe.in_memory_within(1);
+    eprintln!("the probe answered {found}");
+}
+
 /// Runs `f` deep in the stack, below a frame of 64 KiB, as a worker deep in its calls would: what
 /// `f` leaves in the stack stays there while the scan, from up here, uses only the top of it.
 #[inline(never)]
