@@ -519,13 +519,23 @@ impl Session {
     }
 
     /// The To-Do bar's appointments overlapping `[from, to)`, as [`Session::agenda`] has them, of
-    /// the user's own calendars whether they're ticked in the calendar or not (upstream #433: one
-    /// unticked there to look at colleagues' alone emptied the bar). A calendar subscribed to by
-    /// its link (holidays) as it's ticked: one hidden for its noise stays hidden.
+    /// each account's main calendar whether it's ticked in the calendar or not (upstream #433:
+    /// unticked there to look at colleagues' alone, it emptied the bar), and of its others, a
+    /// subscribed one (holidays) too, as they're ticked: one hidden for its noise stays hidden
+    /// (upstream #509). Never someone else's.
     pub fn todo_appointments(&self, from: i64, to: i64) -> Vec<AgendaItem> {
         self.agenda_of(from, to, &|account, cal| {
-            own_calendar(cal) || (quatrelle_model::pim::is_web_calendar(cal) && self.calendar_shown(account, cal))
+            (own_calendar(cal) || quatrelle_model::pim::is_web_calendar(cal))
+                && (self.calendar_shown(account, cal) || (self.main_calendar(account) == Some(cal) && !self.calendar_removed(account, cal)))
         })
+    }
+
+    /// An account's main calendar: the one its server says is, else the first of its own that
+    /// takes new events.
+    fn main_calendar(&self, account: &str) -> Option<&str> {
+        let own = |c: &&quatrelle_model::pim::CalendarInfo| own_calendar(&c.id) && !c.not_own;
+        let all = &self.pim.get(account)?.calendars;
+        all.iter().filter(own).find(|c| c.main).or_else(|| all.iter().filter(own).find(|c| !c.read_only)).map(|c| c.id.as_str())
     }
 
     /// The user's answer to a meeting someone else organizes: the organizer is known and isn't

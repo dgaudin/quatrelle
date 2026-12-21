@@ -283,3 +283,38 @@ fn the_bars_appointments_dont_follow_the_calendars_ticks() {
     assert_eq!(bar(&s), ["Mine"], "the bar keeps the user's own");
     done(s);
 }
+
+/// An account's other calendars, unticked in the calendar, stay out of the To-Do bar (upstream
+/// #509): only its main one is there whatever is ticked — the one its server says is, wherever
+/// it's listed, else the one its new events go to. Someone else's listed among its own follows
+/// its tick.
+#[test]
+fn the_bars_other_calendars_follow_their_ticks() {
+    let mut s = sample_session("todo-others-unticked");
+    let account = s.accounts[0].config.id.clone();
+    let ids = ["https://dav.example/ann/astronomy/", "https://dav.example/ann/personal/", "https://dav.example/ann/theirs/"];
+    let p = s.pim_mut(&account);
+    p.calendars.clear();
+    p.events.clear();
+    for (id, name) in ids.iter().zip(["Astronomy", "Personal", "Theirs"]) {
+        p.calendars.push(CalendarInfo { id: (*id).into(), name: name.into(), not_own: name == "Theirs", ..Default::default() });
+        let event = CalEvent { uid: name.into(), summary: name.into(), start: NOW + 3600, end: NOW + 7200, ..Default::default() };
+        p.events.push(StoredEvent { calendar: (*id).into(), event, ..Default::default() });
+    }
+    let bar = |s: &Session| {
+        let of_account = s.todo_appointments(NOW, NOW + 86_400).into_iter().filter(|i| i.account == account);
+        let mut n: Vec<String> = of_account.map(|i| i.summary).collect();
+        n.sort();
+        n
+    };
+    assert_eq!(bar(&s), ["Astronomy", "Personal", "Theirs"], "all ticked");
+    for id in ids {
+        s.run("calendar.show", &json!({"account": account, "calendar": id, "shown": false})).unwrap();
+    }
+    assert_eq!(bar(&s), ["Astronomy"], "the one new events go to");
+    s.pim_mut(&account).calendars[1].main = true;
+    assert_eq!(bar(&s), ["Personal"], "the one the server says is the main one");
+    s.run("calendar.show", &json!({"account": account, "calendar": ids[0], "shown": true})).unwrap();
+    assert_eq!(bar(&s), ["Astronomy", "Personal"], "ticked again, it's back");
+    done(s);
+}
