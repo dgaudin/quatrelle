@@ -3,7 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The next time a meeting's guests, its rooms and the user are all free (upstream issue #277;
 //! Outlook's AutoPick Next in its Scheduling Assistant): on the half hour, within the working
-//! hours of a working day, from a moment on, as far as six weeks.
+//! hours of a working day (where they are kept: a far mailbox's zone, as the views shade them),
+//! from a moment on, as far as six weeks.
 //!
 //! What a guest's server says is a stranger's data: the guests and rooms looked at are capped
 //! ([`MAX_PEOPLE`]), the stretches of each ([`MAX_SLOTS`], kept so by the answer's reading), and
@@ -116,28 +117,19 @@ impl Session {
                 .map(|it| (it.start, it.end.max(it.start + 1))),
         );
         let taken = merged(taken);
-        let work = self.work_time();
-        let hours = |day: i64| {
-            let (from, to) = self.day_hours(u32::try_from((day + 3).rem_euclid(7)).unwrap_or(0));
-            (i64::from(from) * 60, i64::from(to) * 60)
-        };
         // A meeting longer than the longest working day can't fit in one: any time of any day.
         let longest = self.work_periods().iter().map(|p| i64::from(p.end) - i64::from(p.start)).max().unwrap_or(0) * 60;
-        let whole_days = length > longest;
-        let first_day = self.clock.local_day(lo);
-        for day in first_day..first_day.saturating_add(NEXT_FREE_DAYS + 1) {
-            let midnight = self.clock.midnight(day);
-            if midnight >= hi {
-                break;
-            }
-            let (open, close) = if whole_days {
-                (midnight, self.clock.midnight(day + 1))
-            } else if work.works(day) {
-                let (work_from, work_to) = hours(day);
-                (self.clock.utc(day * 86_400 + work_from), self.clock.utc(day * 86_400 + work_to))
-            } else {
-                continue;
-            };
+        let open_hours: Vec<(i64, i64)> = if length > longest {
+            let first_day = self.clock.local_day(lo);
+            (first_day..first_day.saturating_add(NEXT_FREE_DAYS + 1))
+                .map(|day| (self.clock.midnight(day), self.clock.midnight(day.saturating_add(1))))
+                .take_while(|(midnight, _)| *midnight < hi)
+                .collect()
+        } else {
+            // The working hours where they're kept (a far mailbox's zone), as the views shade them.
+            self.work_spans(lo, hi)
+        };
+        for (open, close) in open_hours {
             let close = close.min(hi);
             let mut start = self.on_the_half_hour(open.max(lo));
             while start.saturating_add(length) <= close {

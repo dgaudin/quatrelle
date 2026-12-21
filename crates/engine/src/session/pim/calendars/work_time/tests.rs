@@ -7,6 +7,7 @@ use serde_json::json;
 use super::*;
 use crate::tests::{NOW, done, sample_session};
 use crate::{CmdError, NextFree};
+use quatrelle_model::pim::work_hours::WorkZone;
 
 /// 2026-10-19 was a Monday.
 const MONDAY: i64 = 20_745;
@@ -132,6 +133,28 @@ fn next_free_follows_the_days_and_the_hours() {
     s.run("calendar.workHours", &json!({"days": [0, 1, 2, 3, 4, 6]})).unwrap();
     let found = s.next_free_time("sample", &[], at(5, 12), 3600, None);
     assert_eq!(found, NextFree::At(at(6, 8)), "{found:?} (now {NOW})");
+    done(s);
+}
+
+/// Work hours kept in another zone than this computer's (as taken from a far mailbox) are looked
+/// in where they're kept, as the views shade them: 08:00 to 17:00 in Tokyo, this computer at UTC,
+/// is 23:00 the day before to 08:00.
+#[test]
+fn next_free_looks_in_the_hours_where_they_are_kept() {
+    let mut s = sample_session("next-free-far-zone");
+    let at = |d: i64, h: i64| (MONDAY + 28 + d) * 86_400 + h * 3600;
+    s.prefs.calendar_look.work_zone = Some(WorkZone { name: Some("Asia/Tokyo".into()), ..WorkZone::default() });
+    // Monday 12:00 here is 21:00 in Tokyo, past its working hours: Tuesday 08:00 there.
+    let found = s.next_free_time("sample", &[], at(0, 12), 3600, None);
+    assert_eq!(found, NextFree::At(at(0, 23)), "{found:?}");
+    assert!(s.work_spans(at(0, 0), at(2, 0)).iter().any(|(a, b)| *a <= at(0, 23) && at(0, 24) <= *b), "within the shaded hours");
+    // Friday 07:30 here is 16:30 there: Friday's last half hour.
+    let found = s.next_free_time("sample", &[], at(4, 7) + 1800, 1800, None);
+    assert_eq!(found, NextFree::At(at(4, 7) + 1800), "{found:?}");
+    // Friday 08:00 here is past Friday there; Saturday and Sunday aren't worked: Monday 08:00
+    // there, Sunday 23:00 here.
+    let found = s.next_free_time("sample", &[], at(4, 8), 3600, None);
+    assert_eq!(found, NextFree::At(at(6, 23)), "{found:?}");
     done(s);
 }
 
