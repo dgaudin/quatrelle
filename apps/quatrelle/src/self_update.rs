@@ -513,7 +513,7 @@ impl Updater {
                 list
             }
         };
-        let Some(release) = pick(&current_version(), build_sha, &releases) else { return Ok(()) };
+        let Some(release) = pick(&current_version(), build_sha, &releases, stable()) else { return Ok(()) };
         if passed_over(&self.shared.mismatched.lock().unwrap_or_else(PoisonError::into_inner), &release.tag, asked) {
             return Ok(());
         }
@@ -624,12 +624,12 @@ fn current_version() -> String {
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
 }
 
-/// The newest release (a stable copy's: no test build) newer than this one with an installer of this copy's kind: since
+/// The newest release (a `stable` copy's: no test build) newer than this one with an installer of this copy's kind: since
 /// 28/10 the test builds are Linux's only (Windows, macOS and FreeBSD have the stable releases),
 /// and one without it is passed over rather than failed on at every check.
-fn pick(version: &str, build_sha: Option<&str>, releases: &[Release]) -> Option<Release> {
+fn pick(version: &str, build_sha: Option<&str>, releases: &[Release], stable: bool) -> Option<Release> {
     let usable: Vec<Release> = releases.iter().filter(|r| !r.download.is_empty()).cloned().collect();
-    newer_release(version, build_sha, &usable, stable()).cloned()
+    newer_release(version, build_sha, &usable, stable).cloned()
 }
 
 /// Whether the updater looks at the releases: by itself when "Update Quatrelle automatically" is

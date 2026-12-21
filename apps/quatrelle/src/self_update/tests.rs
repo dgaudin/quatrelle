@@ -463,7 +463,9 @@ fn the_window_sees_where_the_update_is() {
 
 /// Test builds are Linux's only since 28/10 (Windows, macOS and FreeBSD have the stable releases):
 /// a copy installed from a Windows test build passes over one without its installer, rather than
-/// failing to update every hour, and takes the next one that has it.
+/// failing to update every hour, and takes the next one that has it. A stable copy takes none of
+/// them. The channel is named, not the one this test was compiled with: compiled on the release
+/// branch (FreeBSD's tests run there), the copy is a stable one.
 #[test]
 fn a_test_build_without_this_installer_is_passed_over() {
     let build = |n: u32, download: &str| Release {
@@ -476,9 +478,10 @@ fn a_test_build_without_this_installer_is_passed_over() {
     };
     let mine = "88888888abcdef";
     let linux_only = [build(88, "https://example.com/quatrelle-0.22.0-windows-x64.msi"), build(89, "")];
-    assert_eq!(pick("0.22.0", Some(mine), &linux_only), None, "nothing newer to install");
+    assert_eq!(pick("0.22.0", Some(mine), &linux_only, false), None, "nothing newer to install");
     let later = [linux_only[0].clone(), linux_only[1].clone(), build(90, "https://example.com/quatrelle-0.22.0-windows-x64.msi")];
-    assert_eq!(pick("0.22.0", Some(mine), &later).map(|r| r.tag), Some("v0.22.0-test.90".into()));
+    assert_eq!(pick("0.22.0", Some(mine), &later, false).map(|r| r.tag), Some("v0.22.0-test.90".into()));
+    assert_eq!(pick("0.22.0", Some(mine), &later, true), None, "a stable copy takes no test build");
 }
 
 #[test]
