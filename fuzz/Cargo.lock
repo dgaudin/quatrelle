@@ -2939,7 +2939,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-jmap"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "log",
  "quatrelle-mime",
@@ -2953,7 +2953,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-keys"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "cryptoki",
  "quatrelle-smime",
@@ -2965,7 +2965,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-mime"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "encodify",
  "flate2",
@@ -2982,7 +2982,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-model"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "jiff",
  "jiff-tzdb",
@@ -2995,7 +2995,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-net"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "blake2",
  "cfb",
@@ -3042,7 +3042,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-pgp"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "pgp",
  "rand_core 0.10.1",
@@ -3053,7 +3053,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-shield"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "aes-gcm 0.11.1",
  "getrandom 0.4.3",
@@ -3065,7 +3065,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-smime"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm 0.11.1",
@@ -3097,7 +3097,7 @@ dependencies = [
 
 [[package]]
 name = "quatrelle-store"
-version = "1.11.0"
+version = "1.12.0"
 dependencies = [
  "dirs",
  "flate2",
