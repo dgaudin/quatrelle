@@ -12,6 +12,8 @@ use std::rc::Rc;
 use crate::BrowserProfile;
 use quatrelle_engine::MEETINGS_PROFILE;
 
+/// A meeting its organizer called off: said so in the calendar, removed from it.
+mod cancelled;
 /// Forwarding a meeting from its card and from its menu.
 mod forwarding;
 /// Proposing a new time and forwarding from an invitation's own window.

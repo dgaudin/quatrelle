@@ -2,8 +2,9 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The menu a right click on an appointment opens, anywhere in the grid: open it, join its
 //! meeting; in a calendar the user can write, answer it, how it shows, its categories, private,
-//! delete it. How it shows, its categories and private tell no one (`"send": false`); on a
-//! series they change the series, as its window does.
+//! delete it; a meeting its organizer called off, remove it from the calendar. How it shows,
+//! its categories and private tell no one (`"send": false`); on a series they change the series,
+//! as its window does.
 
 use egui::{Button, RichText, Ui};
 use quatrelle_engine::model::ical::{CalEvent, ShowAs};
@@ -78,6 +79,15 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
         return;
     }
     let uid = item.uid.as_str();
+    // Called off by its organizer: kept until removed from here, nothing else to answer or change.
+    if item.cancelled() {
+        ui.separator();
+        if ui.button((widgets::menu_icon(Some(Icon::MeetingCanceled)), tl!("Remove from calendar"))).clicked() {
+            acts.push(Action::Run("event.removeCancelled", json!({"uid": uid, "occurrence": item.occurrence})));
+            ui.close();
+        }
+        return;
+    }
     // Someone else's meeting: the user's answer, ticked; another one changes it.
     if let Some(answer) = &item.answer {
         ui.separator();

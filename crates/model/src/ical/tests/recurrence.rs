@@ -34,3 +34,34 @@ fn an_unknown_frequency_is_no_rule() {
     let daily = CalEvent { uid: "d".into(), start, end: start + 1800, rrule: Some("freq=daily;count=3".into()), ..Default::default() };
     assert_eq!(starts(&daily, i64::MAX).len(), 3, "a known one in any case");
 }
+
+/// A cancelled meeting is left out, unless the caller keeps it: a series called off then has its
+/// occurrences, and an occurrence called off alone takes its place in its series whether it's
+/// kept or not.
+#[test]
+fn cancelled_events_are_left_out_unless_kept() {
+    let mon = at(2026, 10, 5, 9, 0);
+    let series = CalEvent { uid: "s".into(), start: mon, end: mon + 3600, rrule: Some("FREQ=DAILY;COUNT=3".into()), ..Default::default() };
+    let off_alone = CalEvent {
+        recurrence_id: Some(mon + 86_400),
+        start: mon + 86_400,
+        end: mon + 86_400 + 3600,
+        rrule: None,
+        status: "CANCELLED".into(),
+        ..series.clone()
+    };
+    let single = CalEvent { uid: "one".into(), start: mon + 7200, end: mon + 9000, status: "CANCELLED".into(), ..Default::default() };
+    let events = [series.clone(), off_alone, single];
+    let starts_of = |o: Vec<Occurrence>| o.iter().map(|o| (o.event, o.start)).collect::<Vec<_>>();
+    let window = (mon - 86_400, mon + 10 * 86_400);
+    assert_eq!(starts_of(occurrences(&events, window.0, window.1)), [(0, mon), (0, mon + 2 * 86_400)], "the cancelled ones left out");
+    assert_eq!(
+        starts_of(occurrences_keeping(&events, window.0, window.1, &|_| true)),
+        [(0, mon), (2, mon + 7200), (1, mon + 86_400), (0, mon + 2 * 86_400)],
+        "kept: in their places"
+    );
+    assert_eq!(starts_of(occurrences_keeping(&events, window.0, window.1, &|e| e.uid == "one")), [(0, mon), (2, mon + 7200), (0, mon + 2 * 86_400)]);
+    let called_off = CalEvent { status: "CANCELLED".into(), ..series };
+    assert!(occurrences(std::slice::from_ref(&called_off), window.0, window.1).is_empty());
+    assert_eq!(occurrences_keeping(&[called_off], window.0, window.1, &|_| true).len(), 3, "a series called off, kept");
+}

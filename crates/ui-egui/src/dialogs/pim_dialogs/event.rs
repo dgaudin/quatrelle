@@ -70,6 +70,8 @@ pub struct EventForm {
     pub can_invite: bool,
     /// The user was invited and hasn't answered.
     pub needs_reply: bool,
+    /// Its organizer called it off (the occurrence opened, or the whole meeting).
+    pub cancelled: bool,
     /// Its reminder: minutes before the start (0: when it starts); `None`: none.
     pub reminder: Option<i64>,
     pub read_only: bool,
@@ -222,6 +224,7 @@ impl EventForm {
         let (start, end) = if e.all_day { (s.clock.utc(e.start), s.clock.utc(e.end - 86_400)) } else { (e.start, e.end) };
         let mine: Vec<String> = s.accounts.iter().map(|a| a.config.email.to_ascii_lowercase()).collect();
         let shown = |a: &quatrelle_engine::model::ical::Attendee| if a.name.is_empty() { a.email.clone() } else { a.name.clone() };
+        let cancelled = s.cancelled_part(uid, Some(occurrence)).is_some();
         Some(EventForm {
             uid: Some(uid.to_string()),
             account: account.to_string(),
@@ -255,7 +258,8 @@ impl EventForm {
                 .filter(|a| !a.is_resource())
                 .map(|a| Guest { name: shown(a), email: a.email.clone(), answer: a.partstat.clone() })
                 .collect(),
-            needs_reply: e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
+            cancelled,
+            needs_reply: !cancelled && e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION"),
             guests: guest_list(&e.attendees, false),
             optional: guest_list(&e.attendees, true),
             inviting: e.attendees.iter().any(|a| !a.is_resource()),

@@ -391,6 +391,14 @@ fn within_days(e: &CalEvent, rule: &Rule, step: i64, zone: Option<&EventZone>, b
 /// The events may be borrowed (`&[&CalEvent]`): one can carry files, which a calendar drawn each
 /// frame shouldn't copy.
 pub fn occurrences<E: std::borrow::Borrow<CalEvent>>(events: &[E], from: i64, to: i64) -> Vec<Occurrence> {
+    occurrences_keeping(events, from, to, &|_| false)
+}
+
+/// [`occurrences`], the cancelled events `kept` takes in as well (a series, or an instance on
+/// its own): a meeting someone else called off stays in the user's calendar, as Outlook keeps
+/// it, until they remove it. A cancelled instance not kept still takes its occurrence's place.
+pub fn occurrences_keeping<E: std::borrow::Borrow<CalEvent>>(events: &[E], from: i64, to: i64, kept: &dyn Fn(&CalEvent) -> bool) -> Vec<Occurrence> {
+    let off = |e: &CalEvent| e.status == "CANCELLED" && !kept(e);
     let mut out = Vec::new();
     let events = events.iter().map(E::borrow);
     // The moved or changed occurrences of each series, gathered once (not per event: a big
@@ -403,7 +411,7 @@ pub fn occurrences<E: std::borrow::Borrow<CalEvent>>(events: &[E], from: i64, to
     }
     let none = Vec::new();
     for (i, e) in events.clone().enumerate() {
-        if e.recurrence_id.is_some() || e.status == "CANCELLED" {
+        if e.recurrence_id.is_some() || off(e) {
             continue;
         }
         let len = e.end.saturating_sub(e.start).max(0);
@@ -424,7 +432,7 @@ pub fn occurrences<E: std::borrow::Borrow<CalEvent>>(events: &[E], from: i64, to
         }
     }
     for (i, e) in events.enumerate() {
-        if e.recurrence_id.is_some() && e.status != "CANCELLED" && e.start < to && e.end.max(e.start.saturating_add(1)) > from {
+        if e.recurrence_id.is_some() && !off(e) && e.start < to && e.end.max(e.start.saturating_add(1)) > from {
             out.push(Occurrence { event: i, start: e.start, end: e.end });
         }
     }

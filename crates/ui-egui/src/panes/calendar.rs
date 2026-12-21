@@ -268,7 +268,9 @@ fn chip(ui: &mut Ui, s: &Session, st: &mut UiState, rect: Rect, item: &AgendaIte
     }
     let picked = st.cal_pick.as_ref().is_some_and(|p| p.is(item));
     let c = item_color(item, t);
-    let tentative = item.needs_reply || item.status == "TENTATIVE";
+    // Called off, it's drawn as one not answered yet, its words greyed.
+    let tentative = item.needs_reply || item.status == "TENTATIVE" || item.cancelled();
+    let ink = if item.cancelled() { t.dim } else { t.text };
     // Stronger under the pointer, with its colour round it.
     let hovered = resp.hovered();
     let fill = match (tentative, hovered) {
@@ -300,7 +302,7 @@ fn chip(ui: &mut Ui, s: &Session, st: &mut UiState, rect: Rect, item: &AgendaIte
     let width = (rect.width() - TEXT_X - 2.0 - if locked { 14.0 } else { 0.0 }).max(4.0);
     let rows = ((rect.height() - 4.0) / row).floor().max(1.0) as usize;
     let lay = |ui: &mut Ui, text: String, rows: usize| {
-        let mut job = egui::text::LayoutJob::simple(text, font.clone(), t.text, width);
+        let mut job = egui::text::LayoutJob::simple(text, font.clone(), ink, width);
         job.wrap.max_rows = rows;
         job.wrap.overflow_character = Some('…');
         ui.fonts_mut(|f| f.layout_job(job))
@@ -317,10 +319,10 @@ fn chip(ui: &mut Ui, s: &Session, st: &mut UiState, rect: Rect, item: &AgendaIte
         for (i, w) in words.iter().take(rows).enumerate() {
             let more = i + 1 == rows && words.len() > rows;
             let galley = lay(ui, if more { format!("{w}…") } else { (*w).to_string() }, 1);
-            painter.galley(rect.min + vec2(TEXT_X, down + row * i as f32), galley, t.text);
+            painter.galley(rect.min + vec2(TEXT_X, down + row * i as f32), galley, ink);
         }
     } else {
-        painter.galley(rect.min + vec2(TEXT_X, down), lay(ui, text.to_string(), rows), t.text);
+        painter.galley(rect.min + vec2(TEXT_X, down), lay(ui, text.to_string(), rows), ink);
     }
     // Outlook's card when the pointer rests on it: what it is, when, where, and its calendar
     // (not while something is dragged: the card would hide where it's going).
@@ -336,9 +338,15 @@ const STRIP: f32 = 5.0;
 const TEXT_X: f32 = 8.0;
 
 /// What an appointment is called in the grid: its subject, or "Private appointment" for a
-/// private one given without it (a colleague's), rather than a blank box.
+/// private one given without it (a colleague's), rather than a blank box. A meeting its organizer
+/// called off says so before it, as shown only (the event keeps its subject).
 pub(crate) fn title(item: &AgendaItem) -> String {
-    if item.private && item.summary.trim().is_empty() { tl!("Private appointment").to_string() } else { item.summary.clone() }
+    let title = if item.private && item.summary.trim().is_empty() { tl!("Private appointment").to_string() } else { item.summary.clone() };
+    if !item.cancelled() {
+        return title;
+    }
+    let title = if title.trim().is_empty() { tl!("(no title)").to_string() } else { title };
+    tf!("Cancelled: {title}", title = title)
 }
 
 /// How the strip at a chip's left is drawn, by how the appointment shows the user's time.

@@ -156,7 +156,7 @@ pub struct AgendaItem {
     /// The colour of its first category (an index into the category palette), which Outlook
     /// draws an appointment in rather than its calendar's.
     pub category: Option<u8>,
-    /// `TENTATIVE`, `CANCELLED`…
+    /// `TENTATIVE`, `CANCELLED` (a meeting someone else called off: [`AgendaItem::cancelled`])…
     pub status: String,
     /// The user's reply is awaited (`NEEDS-ACTION`).
     pub needs_reply: bool,
@@ -174,6 +174,13 @@ pub struct AgendaItem {
     /// The user's answer (`ACCEPTED`, `TENTATIVE`, `DECLINED` or `NEEDS-ACTION`) when it's a
     /// meeting someone else organizes in a calendar the user can write; `None` otherwise.
     pub answer: Option<String>,
+}
+
+impl AgendaItem {
+    /// A meeting someone else called off, kept in the calendar until the user removes it.
+    pub fn cancelled(&self) -> bool {
+        self.status.eq_ignore_ascii_case("CANCELLED")
+    }
 }
 
 /// A calendar colour of this or above is an account's colour ([`Session::calendar_color`]).
@@ -464,14 +471,20 @@ impl Session {
                 // Borrowed, not copied: this runs each frame the calendar is drawn, and an
                 // imported event can carry files.
                 let events: Vec<&CalEvent> = stored.iter().map(|e| &e.event).collect();
-                // All-day events are dates, not times: widen the window by a day each way.
-                for o in ical::occurrences(&events, from.saturating_sub(86_400), to.saturating_add(86_400)) {
+                // All-day events are dates, not times: widen the window by a day each way. A
+                // meeting someone else called off stays, as Outlook keeps it, until the user
+                // removes it (`event.removeCancelled`); the user's own is gone.
+                let kept = |e: &CalEvent| self.organized_by_other(e);
+                for o in ical::occurrences_keeping(&events, from.saturating_sub(86_400), to.saturating_add(86_400), &kept) {
                     let Some(e) = events.get(o.event) else { continue };
                     let (start, end) = if e.all_day { (self.clock.utc(o.start), self.clock.utc(o.end)) } else { (o.start, o.end) };
                     if start >= to || end.max(start.saturating_add(1)) <= from {
                         continue;
                     }
-                    let needs_reply = e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION");
+                    // Called off: no answer is awaited any more.
+                    let cancelled = e.status.eq_ignore_ascii_case("CANCELLED");
+                    let needs_reply =
+                        !cancelled && e.attendees.iter().any(|a| mine.contains(&a.email.to_ascii_lowercase()) && a.partstat == "NEEDS-ACTION");
                     let organizer_is_me = e.organizer.as_ref().is_some_and(|o| mine.contains(&o.email.to_ascii_lowercase()));
                     // Only in the user's own calendars: in a colleague's, even one the user may
                     // change, the meeting isn't the user's to answer.

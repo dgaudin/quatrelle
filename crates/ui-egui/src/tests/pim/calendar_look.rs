@@ -59,6 +59,15 @@ fn a_private_appointment_without_a_subject_has_a_title() {
     assert_eq!(title(&AgendaItem { summary: "Lunch with Jun".into(), ..private }), "Lunch with Jun");
 }
 
+/// A meeting its organizer called off says so before its title, as shown only.
+#[test]
+fn a_cancelled_meeting_says_so_in_its_title() {
+    let off = AgendaItem { summary: "Budget review".into(), status: "CANCELLED".into(), ..Default::default() };
+    assert_eq!(title(&off), "Cancelled: Budget review");
+    assert_eq!(title(&AgendaItem { summary: " ".into(), ..off.clone() }), "Cancelled: (no title)");
+    assert_eq!(title(&AgendaItem { status: "TENTATIVE".into(), ..off }), "Budget review");
+}
+
 /// Every Show As, private or not, one without a subject: the Week and Month views draw each
 /// appointment, nothing panics.
 #[test]

@@ -470,8 +470,10 @@ impl Session {
         self.print_doc(&title, Vec::new(), "", blocks)
     }
 
+    /// An appointment's title, as the calendar shows it: a meeting called off says so.
     fn event_title(&self, i: &AgendaItem) -> String {
-        if i.summary.trim().is_empty() { self.word("(no title)") } else { short(&i.summary) }
+        let title = if i.summary.trim().is_empty() { self.word("(no title)") } else { short(&i.summary) };
+        if i.cancelled() { MailWords::fill(&self.word("Cancelled: {title}"), &[("title", &title)]) } else { title }
     }
 
     /// Each day with something on it: a heading, then its events, each its times beside its

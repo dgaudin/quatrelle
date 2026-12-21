@@ -96,6 +96,26 @@ impl Session {
         Ok(serde_json::json!({"deleted": real}))
     }
 
+    /// What removing the meeting `uid`, called off by its organizer, takes out of the calendar
+    /// (`occurrence`: the occurrence the user is on): the whole meeting when it was called off
+    /// (`Some(None)`), else that occurrence when it alone was (`Some(Some(at))`); `None` when it
+    /// wasn't called off, or isn't here. As [`Session::find_event`] finds it (the calendar a
+    /// command names first).
+    pub fn cancelled_part(&self, uid: &str, occurrence: Option<i64>) -> Option<Option<i64>> {
+        let off = |e: &CalEvent| e.status.eq_ignore_ascii_case("CANCELLED");
+        let (account, calendar, real) = match self.find_event(uid) {
+            Some((a, e)) => (a.to_string(), e.calendar.clone(), e.event.uid.clone()),
+            None => self.lone_occurrence(uid, occurrence?)?,
+        };
+        let p = self.pim.get(&account)?;
+        let mut parts = p.events.iter().filter(|e| e.calendar == calendar && e.event.uid == real).map(|e| &e.event);
+        if parts.clone().any(|e| e.recurrence_id.is_none() && off(e)) {
+            return Some(None);
+        }
+        let at = occurrence?;
+        parts.any(|e| e.recurrence_id == Some(at) && off(e)).then_some(Some(at))
+    }
+
     /// An occurrence changed on its own whose series is in no calendar of the account any more
     /// (`at`: its place in the series): its account, calendar and UID. Kept as Exchange
     /// read it then, the series is now its single appointments: the change could never be

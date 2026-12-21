@@ -63,6 +63,7 @@ pub const PRINT_WORDS: &[&str] = &[
     "Birthday",
     "Business",
     "Calendar",
+    "Cancelled: {title}",
     "Categories",
     "Company",
     "Completed",

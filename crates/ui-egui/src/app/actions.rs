@@ -302,7 +302,7 @@ impl MailApp {
                     self.ui.search_text.clear();
                 }
                 // An appointment deleted: nothing selected in the calendar any more.
-                if id == "event.delete" {
+                if matches!(id, "event.delete" | "event.removeCancelled") {
                     self.ui.cal_pick = None;
                 }
                 self.run(id, p);

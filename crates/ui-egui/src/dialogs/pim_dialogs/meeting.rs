@@ -115,6 +115,10 @@ pub fn meeting(ui: &mut Ui, f: &mut EventForm, s: &Session, people: &mut PeopleF
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
     ui.painter().rect_filled(r, 0.0, t.border);
     ui.add_space(8.0);
+    if f.cancelled {
+        ui.label(RichText::new(tl!("This event was cancelled.")).color(t.danger));
+        ui.add_space(4.0);
+    }
     let waits = [
         (checking, tl!("Checking names…")),
         (f.webex_wait.is_some(), tl!("Creating the Webex meeting…")),
@@ -400,6 +404,16 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
             if widgets::big_button(ui, icon, label, &t, true).clicked() {
                 acts.push(Action::Submit("event.respond", json!({"uid": uid, "answer": code})));
             }
+        }
+        groups.end(ui, &t, "Respond");
+    }
+    // Called off by its organizer: taken out of the calendar from here, no one told.
+    if f.cancelled
+        && writable
+        && let Some(uid) = f.uid.clone()
+    {
+        if widgets::big_button(ui, Icon::MeetingCanceled, "Remove from calendar", &t, true).clicked() {
+            acts.push(Action::Submit("event.removeCancelled", json!({"uid": uid, "occurrence": f.occurrence})));
         }
         groups.end(ui, &t, "Respond");
     }

@@ -316,6 +316,20 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(r)
         })
         .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy, when a colleague's calendar opened here has one too: a calendar's id or name, as calendar.events gives it; default the account's own, then one you may change), "occurrence"?: unix seconds (only that occurrence), "notify"?: bool (the guests of one's own meeting told: default true; Exchange tells them itself), "message"?: string (said in the cancellation)}"#).asks(),
+        // A meeting its organizer called off stays in the calendar, as Outlook keeps it, until
+        // the user removes it: here and on the server, no one told (the organizer knows).
+        CommandSpec::new("event.removeCancelled", "Remove from calendar", "Calendar › Event", |s, v| {
+            let uid = p::req_str(v, "uid")?.to_string();
+            let Some(part) = s.cancelled_part(&uid, p::i64(v, "occurrence")) else {
+                if s.find_event(&uid).is_none() {
+                    return Err(CmdError::Params(format!("no event `{uid}`")));
+                }
+                return Err(CmdError::Disabled("only a meeting its organizer cancelled is removed from the calendar: delete this one".into()));
+            };
+            let r = s.delete_event(&uid, part, false)?;
+            Ok(json!({"removed": r["deleted"], "occurrence": part}))
+        })
+        .params(r#"{"uid": string, "occurrence"?: unix seconds (the occurrence you are on, as calendar.events names it: removed alone when only it was cancelled), "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy: a calendar's id or name, as calendar.events gives it)}"#).asks(),
         CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| s.respond_to_invite(p::req_str(v, "answer")?))
             .params(r#"{"answer": "accepted"|"tentative"|"declined"}"#)
             .when(has_reading).asks(),

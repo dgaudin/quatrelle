@@ -8,6 +8,7 @@ use quatrelle_model::pim::{CalendarInfo, DavSync, StoredEvent};
 
 use super::*;
 
+mod cancelled;
 mod groups;
 
 const DAY: i64 = 86_400;

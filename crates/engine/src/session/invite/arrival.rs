@@ -414,8 +414,8 @@ impl Session {
     }
 
     /// A cancellation from the organizer: a copy never answered goes, as if it hadn't come; an
-    /// answered one is marked cancelled (out of the calendar's view, and of the user's time), on
-    /// its server too. The whole meeting, or the occurrences it names.
+    /// answered one is marked cancelled (shown as called off until the user removes it, out of
+    /// their time), on its server too. The whole meeting, or the occurrences it names.
     fn cancel_copy(&mut self, account: &str, uid: &str, parts: &[StoredEvent], events: &[CalEvent], mine: &[String]) -> Option<bool> {
         if self.servers_copy(account, uid, parts) {
             return None;
@@ -427,8 +427,8 @@ impl Session {
         let by_part: BTreeMap<Option<i64>, &StoredEvent> = parts.iter().rev().map(|s| (s.event.recurrence_id, s)).collect();
         let calendar = by_part.get(&None).or_else(|| by_part.values().next()).map(|s| s.calendar.clone()).unwrap_or_else(|| LOCAL.into());
         let unanswered = unanswered(parts, mine);
-        // An occurrence with no copy of its own gets one, cancelled, which keeps it out of the
-        // calendar with the answer given.
+        // An occurrence with no copy of its own gets one, cancelled, which takes its place in
+        // the calendar with the answer given.
         let alone: Vec<CalEvent> = events
             .iter()
             .filter(|m| !whole && !unanswered && m.recurrence_id.is_some() && !by_part.contains_key(&m.recurrence_id))
