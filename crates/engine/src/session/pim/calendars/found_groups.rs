@@ -71,7 +71,9 @@ impl Session {
                     true,
                 );
             }
-            self.after_pim_change(account, true);
+            let opened: Vec<String> =
+                people.iter().filter(|e| self.pim.get(account).is_some_and(|p| p.shared.contains(e))).map(|e| shared_calendar_id(e)).collect();
+            self.read_opened_calendars(account, opened);
         }
     }
 }

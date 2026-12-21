@@ -2,10 +2,11 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: someone else's Contacts and Tasks opened from an Exchange account by their
 //! address — read-only, read with the next sync, their tasks kept apart where no task command
-//! finds them — and closed.
+//! finds them — and closed; their calendar opened away from the calendar.
 
+use quatrelle_model::ical::CalEvent;
 use quatrelle_model::job::Job;
-use quatrelle_model::pim::{DavSync, StoredCard, StoredTask, Task, shared_book_id, shared_tasks_id};
+use quatrelle_model::pim::{CalendarInfo, DavSync, StoredCard, StoredEvent, StoredTask, Task, shared_book_id, shared_calendar_id, shared_tasks_id};
 use quatrelle_model::vcard::Card;
 
 use super::*;
@@ -89,5 +90,44 @@ fn only_an_exchange_account_opens_someone_elses() {
     let mut s = sample_session("others-imap");
     assert!(matches!(s.run("contacts.openShared", &json!({"email": "ana@contoso.example"})), Err(CmdError::Disabled(_))));
     assert!(matches!(s.run("tasks.openShared", &json!({"email": "ana@contoso.example"})), Err(CmdError::Disabled(_))));
+    done(s);
+}
+
+/// Someone's calendar opened away from the calendar (from the CLI, or by an assistant): read at
+/// once, alone, as a sync of Exchange's there reads the account's own calendar only; kept from
+/// one start to the next; and its appointments, set aside while the calendar isn't shown, still
+/// answer `calendar.events`.
+#[test]
+fn someones_calendar_opened_away_from_the_calendar_is_read_at_once_and_listed() {
+    let (mut s, id) = exchange("others-calendar");
+    assert_ne!(s.module, crate::Module::Calendar);
+    s.run("calendar.openShared", &json!({"email": "ana@contoso.example"})).unwrap();
+    let cal = shared_calendar_id("ana@contoso.example");
+    let jobs = s.take_jobs();
+    assert!(jobs.iter().any(|j| matches!(j, Job::SyncCalendars { calendars, .. } if *calendars == [cal.clone()])), "{jobs:?}");
+    let event = CalEvent { uid: "b1".into(), summary: "Budget review".into(), start: NOW + 3600, end: NOW + 7200, ..Default::default() };
+    let sync = DavSync {
+        checked: NOW,
+        partial: true,
+        calendars: Some(vec![CalendarInfo { id: cal.clone(), name: "ana@contoso.example".into(), read_only: true, ..Default::default() }]),
+        synced_calendars: vec![cal.clone()],
+        events: vec![StoredEvent { calendar: cal.clone(), href: "S1".into(), event, ..Default::default() }],
+        ..Default::default()
+    };
+    s.apply(Event::DavSynced { account: id.clone(), sync: Box::new(sync) });
+    // Started again: kept, and its appointments set aside as the calendar isn't shown.
+    let store = s.store.clone().unwrap();
+    drop(s);
+    let mut s = Session::open(Some(store), quatrelle_model::dates::Clock::new(NOW + 60, 0));
+    s.take_jobs();
+    let p = &s.pim[&id];
+    assert_eq!(p.shared, ["ana@contoso.example"]);
+    assert!(p.calendars.iter().any(|c| c.id == cal && c.read_only), "listed, read-only");
+    assert!(p.events.iter().all(|e| e.calendar != cal), "set aside");
+    let span = json!({"from": (NOW).to_string(), "to": (NOW + 86_400).to_string()});
+    let events = s.run("calendar.events", &span).unwrap();
+    let ours: Vec<&Value> = events.as_array().unwrap().iter().filter(|e| e["calendar"] == json!(cal)).collect();
+    assert_eq!(ours.len(), 1, "{events}");
+    assert_eq!(ours[0]["summary"], "Budget review");
     done(s);
 }

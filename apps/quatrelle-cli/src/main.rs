@@ -445,8 +445,14 @@ fn run() -> Result<(), String> {
         }
         "test" | "sync" => {
             let account = pick_account(&s, &args)?;
-            let mut pool = start(&mut s, &store, &account)?;
             let test = cmd == "test";
+            // No window says which calendars are looked at: a sync reads every one ticked,
+            // colleagues' opened ones too, as the app's does with the calendar shown (away from
+            // it, Exchange's reads the account's own alone).
+            if !test {
+                s.module = quatrelle_engine::Module::Calendar;
+            }
+            let mut pool = start(&mut s, &store, &account)?;
             let timeout = args.timeout(if test { 60 } else { 900 });
             let end = Instant::now() + timeout;
             let mut folders_seen = false;

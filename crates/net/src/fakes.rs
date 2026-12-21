@@ -216,6 +216,23 @@ impl EwsSample {
         let at = crate::ews_pim::utc(received);
         self.data.lock().unwrap_or_else(std::sync::PoisonError::into_inner).deliver(&self.inbox, raw, false, &at);
     }
+
+    /// An appointment in `owner`'s calendar, another mailbox of the server's that lets this one
+    /// read it, from `start` to `end` (seconds since 1970).
+    pub fn put_in_calendar_of(&self, owner: &str, subject: &str, start: i64, end: i64) {
+        let item = format!(
+            "<t:CalendarItem><t:Subject>{}</t:Subject><t:Start>{}</t:Start><t:End>{}</t:End><t:IsAllDayEvent>false</t:IsAllDayEvent>\
+             <t:UID>{}-{start}</t:UID></t:CalendarItem>",
+            crate::ews::esc(subject),
+            crate::ews_pim::utc(start),
+            crate::ews_pim::utc(end),
+            crate::ews::esc(owner)
+        );
+        let item = crate::ews::parse(&item).kids.into_iter().next().unwrap_or_default();
+        let mut d = self.data.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let id = format!("S{}", d.pim.len() + 1);
+        d.pim.push((id, format!("mailbox:{owner}"), item));
+    }
 }
 
 /// Start a fake on-premises Exchange server with Riley's mailbox: an Inbox with a message, Sent

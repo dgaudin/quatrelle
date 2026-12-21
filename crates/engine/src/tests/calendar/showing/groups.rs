@@ -43,7 +43,13 @@ fn a_group_opened_as_a_calendar_opens_its_peoples() {
     let p = &s.pim[&id];
     assert_eq!(p.shared, ["ana@contoso.example", "ben@contoso.example"], "its people open, once; the user and a non-address left out");
     assert_eq!(s.notices.len(), said, "nothing refused");
-    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "their calendars are read at once");
+    let (ana, ben) =
+        (quatrelle_model::pim::shared_calendar_id("ana@contoso.example"), quatrelle_model::pim::shared_calendar_id("ben@contoso.example"));
+    let jobs = s.take_jobs();
+    assert!(
+        jobs.iter().any(|j| matches!(j, Job::SyncCalendars { calendars, .. } if *calendars == [ana.clone(), ben.clone()])),
+        "their calendars are read at once, on their own: {jobs:?}"
+    );
 
     // Closed meanwhile: nothing opens in its place.
     let before = s.pim[&id].shared.clone();

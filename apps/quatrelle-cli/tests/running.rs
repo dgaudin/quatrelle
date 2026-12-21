@@ -236,3 +236,44 @@ fn the_cli_says_an_oidc_account_needs_the_app() {
     assert!(!r.stderr.contains("Password for"), "no password asked: {}", r.stderr);
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// Someone else's calendar opened from the command line (Outlook's Open Shared Calendar): read
+/// from the server at once, listed with its appointments, read-only as its owner shares it; kept
+/// for the next run, and read again by the next sync. The server is a fake Exchange of the test's
+/// own.
+#[test]
+fn a_shared_calendar_opened_from_the_cli_is_read_at_once_and_kept() {
+    let ews = quatrelle_net::ews_sample();
+    let now = i64::try_from(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()).unwrap();
+    let tomorrow = now - now.rem_euclid(3600) + 86_400;
+    ews.put_in_calendar_of("ana@contoso.example", "Budget review", tomorrow, tomorrow + 3600);
+    let data = std::env::temp_dir().join(format!("quatrelle-cli-shared-calendar-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let add = format!(r#"{{"email":"{}","ews":"{}","username":"{}","deferSignIn":true}}"#, ews.email, ews.url, ews.username.replace('\\', "\\\\"));
+    let r = cli(&data, &["run", "account.add", &add], None, Duration::from_secs(30));
+    assert!(r.ok, "{}", r.stderr);
+    let open = r#"{"account":"a1","email":"ana@contoso.example"}"#;
+    let r = cli(&data, &["run", "--online", "a1", "calendar.openShared", open], Some(ews.password), Duration::from_secs(150));
+    assert!(r.ok, "{} / {}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("shared:ana@contoso.example"), "{}", r.stdout);
+    // The next run, offline: the calendar is listed, with Ana's appointment.
+    let events = |data: &std::path::Path| {
+        let span = format!(r#"{{"from":"{}","to":"{}"}}"#, tomorrow - 86_400, tomorrow + 86_400);
+        let r = cli(data, &["run", "calendar.events", &span], None, Duration::from_secs(30));
+        assert!(r.ok, "{}", r.stderr);
+        r.stdout
+    };
+    let listed = events(&data);
+    assert!(listed.contains("Budget review") && listed.contains("shared:ana@contoso.example"), "{listed}");
+    let show = r#"{"account":"a1","calendar":"shared:ana@contoso.example","shown":true}"#;
+    let r = cli(&data, &["run", "calendar.show", show], None, Duration::from_secs(30));
+    assert!(r.ok, "{} / {}", r.stdout, r.stderr);
+    // Changed on the server: the next sync reads it again.
+    ews.put_in_calendar_of("ana@contoso.example", "Site visit", tomorrow + 7200, tomorrow + 10_800);
+    let r = cli(&data, &["sync"], Some(ews.password), Duration::from_secs(150));
+    assert!(r.ok, "{} / {}", r.stdout, r.stderr);
+    let listed = events(&data);
+    assert!(listed.contains("Site visit"), "{listed}");
+    let _ = std::fs::remove_dir_all(&data);
+}

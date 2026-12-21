@@ -427,7 +427,7 @@ fn shared_calendars_open_from_exchange_accounts_and_close() {
     s.run("calendar.openShared", &json!({"email": "Ana@Contoso.example"})).unwrap();
     s.run("calendar.openShared", &json!({"email": "ana@contoso.example"})).unwrap();
     assert_eq!(s.pim[&id].shared, vec!["ana@contoso.example".to_string()], "once, lower-case");
-    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })));
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncCalendars { .. })), "read at once");
     // The server shows it: read-only, with its events; closing takes it and them away.
     let cal = quatrelle_model::pim::shared_calendar_id("ana@contoso.example");
     let sync = quatrelle_model::pim::DavSync {
