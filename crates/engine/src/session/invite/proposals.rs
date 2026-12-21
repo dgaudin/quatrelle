@@ -6,7 +6,9 @@
 //! to that time (the whole meeting, or the one occurrence the proposal names) the way the
 //! calendar moves it, and its guests hear of the change as after any move, asked to answer again
 //! (mailed from here; on Exchange and Microsoft 365 by the server, at the next sync); the message
-//! then goes the way of an answered invitation. The organizer's refusal of the user's own proposal
+//! then goes the way of an answered invitation. Undo puts the meeting back in the account it moved
+//! in, its guests told once more, as after any move undone (the message comes back first, a step
+//! of its own). The organizer's refusal of the user's own proposal
 //! (`DECLINECOUNTER`) is shown, nothing more: Quatrelle sends none, as Outlook doesn't. On Exchange
 //! and Microsoft 365 a proposal is read from its message as the server gives it (its MIME source,
 //! `METHOD:COUNTER`, as MS-OXCICAL exports a meeting forward notification or a counter proposal).

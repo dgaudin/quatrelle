@@ -150,7 +150,7 @@ impl Session {
         };
         let told = self.tell_guests(&account, &real, was.0, send, true)?;
         if remember {
-            self.remember(Undo::EventMove { uid: real.clone(), occurrence: was.0, start: was.1, end: was.2, send });
+            self.remember(Undo::EventMove { account: account.clone(), uid: real.clone(), occurrence: was.0, start: was.1, end: was.2, send });
         }
         Ok(serde_json::json!({"uid": real, "occurrence": was.0, "start": start, "end": end, "allDay": before.all_day, "told": told}))
     }

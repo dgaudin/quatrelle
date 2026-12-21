@@ -396,3 +396,40 @@ fn a_proposal_naming_no_occurrence_of_a_series_is_refused() {
     assert_eq!((instance.event.start, instance.event.end), (second + 7200, second + 10_800));
     done(s);
 }
+
+/// Undo after Accept proposal: the message comes back first, then the meeting goes back to its
+/// time in the account it was moved in (another of the user's accounts, invited to it and first
+/// in their order, keeps its own copy), its guests told once more, as after any move undone.
+#[test]
+fn undoing_an_accepted_proposal_puts_the_meeting_back_where_it_was() {
+    let (mut s, id) = imap_session("proposal-undo", true);
+    let own = meeting(&mut s, &id, false);
+    let home =
+        s.run("account.add", &json!({"email": "riley.home@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.accounts.rotate_right(1);
+    let theirs = StoredEvent { calendar: quatrelle_model::pim::LOCAL.into(), event: own.clone(), ..Default::default() };
+    s.pim_mut(&home).events.push(theirs.clone());
+    let raw = mail(1, ZOE, "COUNTER", &[proposal(&own, ZOE, LATER, LATER + 1800)], "");
+    comes(&mut s, &id, 1001, raw.clone());
+    accept(&mut s).unwrap();
+    assert_eq!(master(&s, &id, &own.uid).start, LATER);
+    // The server has moved the message to Deleted Items.
+    let store = s.store.clone().unwrap();
+    let there = MessageKey { account: id.clone(), folder: "Trash".into(), validity: 7, uid: 1 };
+    let mut trash = quatrelle_store::FolderState { validity: 7, uid_next: 2, ..Default::default() };
+    trash.messages.push(quatrelle_mime::summary_from_full(&raw, there, quatrelle_model::Flags::default(), 0, NOW));
+    store.save_folder(&id, "Trash", &trash).unwrap();
+    s.forget_echoes(&id);
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "Trash".into() });
+    s.take_jobs();
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(master(&s, &id, &own.uid).start, LATER, "the message back first");
+    s.run("edit.undo", &json!({})).unwrap();
+    let back = master(&s, &id, &own.uid);
+    assert_eq!((back.start, back.end), (own.start, own.end), "back where it was");
+    assert_eq!(s.pim[&home].events, [theirs], "the other account's copy as it was");
+    let sent = mailed(&s.take_jobs());
+    assert_eq!(sent.len(), 1, "one update for its return");
+    assert_eq!(sent[0].account, id);
+    done(s);
+}

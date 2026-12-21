@@ -557,8 +557,12 @@ impl Session {
                 }
                 Ok(serde_json::json!({ "undone": "move", "count": n }))
             }
-            Undo::EventMove { uid, occurrence, start, end, send } => {
-                self.move_event_back(&uid, occurrence, start, end, send)?;
+            Undo::EventMove { account, uid, occurrence, start, end, send } => {
+                // The copy in the account it was moved in: another of the user's may keep one.
+                let was = self.event_account.replace(account);
+                let back = self.move_event_back(&uid, occurrence, start, end, send);
+                self.event_account = was;
+                back?;
                 Ok(serde_json::json!({ "undone": "event", "uid": uid }))
             }
             Undo::Subject { key, subject } => self.subject_back(key, subject),
