@@ -4066,3 +4066,5 @@ tick	Read	Lida
 	Signed, not encrypted	Assinado, não criptografado
 	Encrypted, not signed	Criptografado, não assinado
 	Neither signed nor encrypted	Nem assinado nem criptografado
+	the message has no sender to keep a key for	a mensagem não tem remetente para quem guardar uma chave
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	a mensagem vem de um dos seus próprios endereços: suas próprias chaves estão em Arquivo › Informações › Segurança

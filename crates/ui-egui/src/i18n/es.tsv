@@ -4067,3 +4067,5 @@ tick	Read	Leído
 	Signed, not encrypted	Firmado, sin cifrar
 	Encrypted, not signed	Cifrado, sin firmar
 	Neither signed nor encrypted	Ni firmado ni cifrado
+	the message has no sender to keep a key for	el mensaje no tiene remitente para el que guardar una clave
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	el mensaje viene de una de sus propias direcciones: sus propias claves están en Archivo › Información › Seguridad

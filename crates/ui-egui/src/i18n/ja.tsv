@@ -4064,3 +4064,5 @@ tick	Read	既読
 	Signed, not encrypted	署名済み・暗号化なし
 	Encrypted, not signed	暗号化済み・署名なし
 	Neither signed nor encrypted	署名なし・暗号化なし
+	the message has no sender to keep a key for	このメッセージには鍵を保存する差出人がいません
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	このメッセージはあなた自身のアドレスから届いています。あなたの鍵は ファイル › 情報 › セキュリティ にあります

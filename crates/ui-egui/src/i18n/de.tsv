@@ -4063,3 +4063,5 @@ tick	Read	Gelesen
 	Signed, not encrypted	Signiert, nicht verschlüsselt
 	Encrypted, not signed	Verschlüsselt, nicht signiert
 	Neither signed nor encrypted	Weder signiert noch verschlüsselt
+	the message has no sender to keep a key for	die Nachricht hat keinen Absender, für den ein Schlüssel aufbewahrt werden könnte
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	die Nachricht kommt von einer Ihrer eigenen Adressen: Ihre eigenen Schlüssel finden Sie unter Datei › Informationen › Sicherheit

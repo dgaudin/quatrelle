@@ -4072,3 +4072,5 @@ tick	Read	تمت القراءة
 	Signed, not encrypted	موقَّعة، غير مشفَّرة
 	Encrypted, not signed	مشفَّرة، غير موقَّعة
 	Neither signed nor encrypted	غير موقَّعة وغير مشفَّرة
+	the message has no sender to keep a key for	لا مُرسِل لهذه الرسالة يُحفظ المفتاح له
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	الرسالة من أحد عناوينك أنت: مفاتيحك في ملف › معلومات › الأمان

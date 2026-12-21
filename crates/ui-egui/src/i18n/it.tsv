@@ -4066,3 +4066,5 @@ tick	Read	Letto
 	Signed, not encrypted	Firmato, non crittografato
 	Encrypted, not signed	Crittografato, non firmato
 	Neither signed nor encrypted	Né firmato né crittografato
+	the message has no sender to keep a key for	il messaggio non ha un mittente per cui conservare una chiave
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	il messaggio viene da uno dei tuoi indirizzi: le tue chiavi sono in File › Informazioni › Sicurezza

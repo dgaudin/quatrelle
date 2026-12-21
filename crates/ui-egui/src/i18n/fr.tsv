@@ -4067,3 +4067,5 @@ tick	Read	Lu
 	Signed, not encrypted	Signé, non chiffré
 	Encrypted, not signed	Chiffré, non signé
 	Neither signed nor encrypted	Ni signé ni chiffré
+	the message has no sender to keep a key for	le message n’a pas d’expéditeur pour qui garder une clé
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	le message vient de l’une de vos propres adresses : vos propres clés sont dans Fichier › Informations › Sécurité

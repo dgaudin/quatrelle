@@ -4078,3 +4078,5 @@ tick	Read	已讀
 	Signed, not encrypted	已簽章，未加密
 	Encrypted, not signed	已加密，未簽章
 	Neither signed nor encrypted	未簽章也未加密
+	the message has no sender to keep a key for	該郵件沒有可為其保存金鑰的寄件者
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	該郵件來自你自己的地址之一：你自己的金鑰在 檔案 › 資訊 › 安全性 中

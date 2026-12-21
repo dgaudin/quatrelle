@@ -132,7 +132,9 @@ const SEAL_REFUSALS: [&str; 1] = ["your certificate only signs: import the one t
 
 /// Why a key attached to the open message isn't kept (`engine/src/session/security/pgp/people.rs`),
 /// said through `i18n::error` in the notice of the command refused.
-const ATTACHED_KEY_REFUSALS: [&str; 3] = [
+const ATTACHED_KEY_REFUSALS: [&str; 5] = [
+    "the message has no sender to keep a key for",
+    "the message comes from one of your own addresses: your own keys are in File › Info › Security",
     "there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone",
     "the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place",
     "this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another",

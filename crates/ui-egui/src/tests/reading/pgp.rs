@@ -257,3 +257,37 @@ fn the_security_bar_says_an_rsa_key_is_too_short() {
     assert!(has(&t, "The signature doesn't hold: it was made with an RSA key too short to prove who signed it."), "{t:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Import key on an attached key that can't be kept for its sender (the message has none, or it
+/// comes from one of the account's own addresses) says why, in the interface's language, as its
+/// other refusals do: these two were "not available", only logged, and never shown.
+#[test]
+fn import_key_says_why_it_keeps_nothing_in_the_interfaces_language() {
+    let (mut a, dir) = app_later("pgp-attached-refused");
+    let key = String::from_utf8(pgpdata("riley.asc")).unwrap().replace("\r\n", "\n").replace('\n', "\r\n");
+    for (from, why) in [
+        (
+            "From: Riley Moreno <riley@studio.example>\r\n",
+            "the message comes from one of your own addresses: your own keys are in File › Info › Security",
+        ),
+        ("", "the message has no sender to keep a key for"),
+    ] {
+        let raw = format!(
+            "{from}To: riley@studio.example\r\nSubject: My key\r\nDate: Sat, 24 Oct 2026 09:00:00 +0000\r\nMIME-Version: 1.0\r\n\
+             Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n--b1\r\nContent-Type: text/plain\r\n\r\nMy key.\r\n--b1\r\n\
+             Content-Type: application/pgp-keys; name=\"key.asc\"\r\nContent-Disposition: attachment; filename=\"key.asc\"\r\n\r\n{key}\r\n--b1--\r\n"
+        );
+        open(&mut a, raw.as_bytes());
+        let index = a.session.reading.as_ref().and_then(|r| r.parsed.as_ref()).and_then(|p| p.attachments.iter().find(|x| x.name == "key.asc"));
+        let index = index.map(|x| x.index).expect("the key shows as an attachment");
+        a.run("pgp.importAttached", json!({"index": index}));
+        let last = a.session.notices.last().cloned();
+        assert_eq!(last.as_ref().map(|n| n.text.as_str()), Some(why), "said");
+        crate::i18n::set_current(crate::i18n::Lang::from_code("fr").unwrap());
+        let said = last.as_ref().map(crate::i18n::notice).unwrap_or_default();
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+        assert!(said != why && (said.contains("expéditeur") || said.contains("vos propres adresses")), "in French: {said}");
+    }
+    assert!(a.session.pgp_people("sample").is_empty(), "nothing kept");
+    let _ = std::fs::remove_dir_all(dir);
+}

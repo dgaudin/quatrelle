@@ -4064,3 +4064,5 @@ tick	Read	נקרא
 	Signed, not encrypted	חתום, לא מוצפן
 	Encrypted, not signed	מוצפן, לא חתום
 	Neither signed nor encrypted	לא חתום ולא מוצפן
+	the message has no sender to keep a key for	להודעה אין שולח שאפשר לשמור עבורו מפתח
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	ההודעה נשלחה מאחת הכתובות שלך: המפתחות שלך נמצאים בקובץ › מידע › אבטחה

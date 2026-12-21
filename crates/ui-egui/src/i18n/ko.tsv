@@ -4066,3 +4066,5 @@ tick	Read	읽음
 	Signed, not encrypted	서명됨, 암호화 안 됨
 	Encrypted, not signed	암호화됨, 서명 안 됨
 	Neither signed nor encrypted	서명 안 됨, 암호화 안 됨
+	the message has no sender to keep a key for	이 메시지에는 키를 보관할 보낸 사람이 없습니다
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	이 메시지는 내 주소 중 하나에서 왔습니다. 내 키는 파일 › 정보 › 보안에 있습니다

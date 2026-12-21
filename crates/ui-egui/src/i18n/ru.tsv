@@ -4068,3 +4068,5 @@ tick	Read	Прочитано
 	Signed, not encrypted	Подписано, не зашифровано
 	Encrypted, not signed	Зашифровано, не подписано
 	Neither signed nor encrypted	Не подписано и не зашифровано
+	the message has no sender to keep a key for	у письма нет отправителя, для которого можно сохранить ключ
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	письмо пришло с одного из ваших собственных адресов: ваши ключи находятся в Файл › Сведения › Безопасность

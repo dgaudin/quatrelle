@@ -438,14 +438,16 @@ impl Session {
         self.pgp_config(&key.account)?;
         let now = self.clock.now;
         // Its sender and date as the list has them, as for the keys mail brings ([`Session::learn_offered`]).
+        // Why nothing is kept is said, as the refusals below are (not "not available", which the
+        // window only logs), and translated (`i18n/tests.rs`, ATTACHED_KEY_REFUSALS).
         let Some((from, date)) = self.summary(&key).map(|m| (address(&m.from.email), m.date.min(m.received_at()).min(now))) else {
-            return Err(CmdError::Disabled("the message has no sender to keep a key for".into()));
+            return Err(CmdError::Params("the message has no sender to keep a key for".into()));
         };
         if from.is_empty() {
-            return Err(CmdError::Disabled("the message has no sender to keep a key for".into()));
+            return Err(CmdError::Params("the message has no sender to keep a key for".into()));
         }
         if self.own_address(&from) {
-            return Err(CmdError::Disabled("the message comes from one of your own addresses: your own keys are in File › Info › Security".into()));
+            return Err(CmdError::Params("the message comes from one of your own addresses: your own keys are in File › Info › Security".into()));
         }
         let keys = openpgp::public_keys(data).map_err(|e| CmdError::Params(e.to_string()))?;
         let people = self.pgp.people.entry(key.account.clone()).or_default();

@@ -4065,3 +4065,5 @@ tick	Read	Gelezen
 	Signed, not encrypted	Ondertekend, niet versleuteld
 	Encrypted, not signed	Versleuteld, niet ondertekend
 	Neither signed nor encrypted	Niet ondertekend en niet versleuteld
+	the message has no sender to keep a key for	het bericht heeft geen afzender om een sleutel voor te bewaren
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	het bericht komt van een van uw eigen adressen: uw eigen sleutels staan in Bestand › Info › Beveiliging
