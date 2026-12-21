@@ -4069,3 +4069,9 @@ tick	Read	Lida
 	the message has no sender to keep a key for	a mensagem não tem remetente para quem guardar uma chave
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	a mensagem vem de um dos seus próprios endereços: suas próprias chaves estão em Arquivo › Informações › Segurança
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	este endereço está na internet e começa com http://, então o que for enviado a ele atravessaria a internet sem criptografia; nada foi enviado. Use o endereço https:// dele, ou um servidor neste computador ou na rede dele
+	Rename account…	Renomear conta…
+	Rename account	Renomear conta
+	The folder pane shows {email} by this name. Left empty, it shows the address.	O painel de pastas mostra {email} com este nome. Se ficar vazio, mostra o endereço.
+	Account name	Nome da conta
+	The folder pane shows its address.	O painel de pastas mostra o endereço.
+	The folder pane shows it as {name}.	O painel de pastas a mostra como {name}.

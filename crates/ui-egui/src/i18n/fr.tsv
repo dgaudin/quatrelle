@@ -4070,3 +4070,9 @@ tick	Read	Lu
 	the message has no sender to keep a key for	le message n’a pas d’expéditeur pour qui garder une clé
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	le message vient de l’une de vos propres adresses : vos propres clés sont dans Fichier › Informations › Sécurité
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	cette adresse est sur Internet et commence par http://, donc ce qui lui serait envoyé traverserait Internet sans chiffrement ; rien n’a été envoyé. Utilisez son adresse https://, ou un serveur sur cet ordinateur ou son réseau
+	Rename account…	Renommer le compte…
+	Rename account	Renommer le compte
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Le volet Dossiers affiche {email} sous ce nom. Laissé vide, il affiche l'adresse.
+	Account name	Nom du compte
+	The folder pane shows its address.	Le volet Dossiers affiche son adresse.
+	The folder pane shows it as {name}.	Le volet Dossiers l'affiche sous le nom {name}.

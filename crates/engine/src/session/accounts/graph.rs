@@ -82,6 +82,7 @@ impl Session {
             let config = AccountConfig {
                 name: c.name,
                 email: c.email,
+                account_name: c.account_name,
                 username: String::new(),
                 signature: c.signature,
                 oauth: Some("microsoft".into()),

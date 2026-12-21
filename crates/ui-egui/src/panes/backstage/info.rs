@@ -60,10 +60,10 @@ pub(super) fn info(
     let id = a.config.id.clone();
     // The account picker.
     ui.horizontal(|ui| {
-        let current = format!("{}   ·   {}", a.config.email, tl!(kind(a)));
+        let current = picker_line(a);
         egui::ComboBox::from_id_salt("backstage-account").width(420.0).selected_text(current).show_ui(ui, |ui| {
             for x in &s.accounts {
-                if ui.selectable_label(x.config.id == id, format!("{}   ·   {}", x.config.email, tl!(kind(x)))).clicked() {
+                if ui.selectable_label(x.config.id == id, picker_line(x)).clicked() {
                     b.account = Some(x.config.id.clone());
                 }
             }
@@ -92,6 +92,14 @@ pub(super) fn info(
 
     // What AI agents asked lately, whichever account (upstream #255).
     super::options::agents_log(s, t, agents, ui);
+}
+
+/// An account in the picker: its own name when it has one, its address and its kind.
+fn picker_line(a: &AccountState) -> String {
+    match a.own_name() {
+        Some(name) => format!("{name}   ·   {}   ·   {}", a.config.email, tl!(kind(a))),
+        None => format!("{}   ·   {}", a.config.email, tl!(kind(a))),
+    }
 }
 
 /// Account settings: where it connects, and every change to it, each with its own button.
@@ -136,6 +144,17 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
                 acts.push(Action::Dialog(Dialog::edit_account(&a.config)));
             }
         });
+        if a.config.id != quatrelle_engine::SYNC_ISSUES {
+            let called = match a.own_name() {
+                Some(n) => tf!("The folder pane shows it as {name}.", name = n),
+                None => tl!("The folder pane shows its address.").to_string(),
+            };
+            setting_row(ui, t, false, name(t, tl!("Account name")), Some(note(t, &called)), |ui| {
+                if ui.button(tl!("Rename…")).clicked() {
+                    acts.push(Action::Dialog(Dialog::rename_account(&a.config)));
+                }
+            });
+        }
         if !a.connections.is_empty() {
             connections(t, ui, &a.connections);
         }

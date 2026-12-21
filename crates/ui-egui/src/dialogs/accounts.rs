@@ -13,6 +13,7 @@ mod editing;
 mod forms;
 pub(crate) mod kerberos;
 pub(crate) use kerberos::note_for_error;
+mod naming;
 mod nextcloud;
 
 use adding::add_account;
@@ -110,6 +111,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut People
             }
             !(yes || no)
         }
+        Dialog::RenameAccount { account, name, error } => naming::draw(ui, account, name, error, s, t, acts),
         Dialog::RemoveAccount { account, email } => {
             ui.set_width(380.0);
             title(ui, t, "Remove account?");

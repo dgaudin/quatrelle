@@ -5,6 +5,7 @@
 
 use std::fmt;
 
+pub mod account;
 pub mod entries;
 pub mod kerberos;
 pub mod private_network;

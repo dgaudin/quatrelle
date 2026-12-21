@@ -4067,3 +4067,9 @@ tick	Read	נקרא
 	the message has no sender to keep a key for	להודעה אין שולח שאפשר לשמור עבורו מפתח
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	ההודעה נשלחה מאחת הכתובות שלך: המפתחות שלך נמצאים בקובץ › מידע › אבטחה
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	הכתובת הזו נמצאת באינטרנט ומתחילה ב-http://, ולכן מה שיישלח אליה יעבור באינטרנט ללא הצפנה; לא נשלח דבר. השתמש בכתובת ה-https:// שלה, או בשרת במחשב הזה או ברשת שלו
+	Rename account…	שנה שם חשבון…
+	Rename account	שינוי שם חשבון
+	The folder pane shows {email} by this name. Left empty, it shows the address.	חלונית התיקיות מציגה את {email} בשם זה. אם הוא ריק, מוצגת הכתובת.
+	Account name	שם החשבון
+	The folder pane shows its address.	חלונית התיקיות מציגה את הכתובת שלו.
+	The folder pane shows it as {name}.	חלונית התיקיות מציגה אותו בשם {name}.

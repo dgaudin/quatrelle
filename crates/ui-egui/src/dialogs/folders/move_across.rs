@@ -51,7 +51,7 @@ pub(super) fn other_accounts(
                 continue;
             }
             ui.add_space(6.0);
-            ui.label(RichText::new(&other.config.email).strong().color(t.dim));
+            ui.label(RichText::new(other.shown_name()).strong().color(t.dim));
             for f in folders {
                 let indent = "    ".repeat(f.depth());
                 row(ui, format!("{indent}{}", crate::i18n::folder(f)).into(), (other.config.id.clone(), f.path.clone()), None);

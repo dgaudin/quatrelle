@@ -4071,3 +4071,9 @@ tick	Read	Прочитано
 	the message has no sender to keep a key for	у письма нет отправителя, для которого можно сохранить ключ
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	письмо пришло с одного из ваших собственных адресов: ваши ключи находятся в Файл › Сведения › Безопасность
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	этот адрес находится в интернете и начинается с http://, поэтому отправленное на него прошло бы через интернет без шифрования; ничего не отправлено. Используйте его адрес https:// или сервер на этом компьютере или в его сети
+	Rename account…	Переименовать учётную запись…
+	Rename account	Переименовать учётную запись
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Область папок показывает {email} под этим именем. Если оставить пустым, показывается адрес.
+	Account name	Имя учётной записи
+	The folder pane shows its address.	Область папок показывает её адрес.
+	The folder pane shows it as {name}.	Область папок показывает её как {name}.

@@ -337,6 +337,12 @@ pub enum Dialog {
         name: String,
         error: Option<String>,
     },
+    /// An account's own name, for the folder pane (Outlook's Account name).
+    RenameAccount {
+        account: String,
+        name: String,
+        error: Option<String>,
+    },
     /// Move a folder, or copy it (`copy`: with every folder in it, on its server), into another
     /// of the same account.
     MoveFolder {
@@ -635,6 +641,7 @@ fn body(
         | Dialog::TrustDomain { .. }
         | Dialog::ImportChanged { .. }
         | Dialog::RemoveAccount { .. }
+        | Dialog::RenameAccount { .. }
         | Dialog::MailboxClosed { .. }
         | Dialog::GraphCalendar { .. }
         | Dialog::EditAccount(..)

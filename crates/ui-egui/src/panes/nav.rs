@@ -266,6 +266,8 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             ui.painter().circle_filled(rect.min + vec2(26.0, 15.0), 4.0, theme::account_color(a.config.color));
             let label = if a.config.id == quatrelle_engine::SYNC_ISSUES {
                 tl!("Sync Issues").to_string()
+            } else if let Some(name) = a.own_name() {
+                name.to_string()
             } else if a.config.role == Some(quatrelle_engine::model::AccountRole::Archives) {
                 a.config.name.clone()
             } else if a.is_data_file() {
@@ -280,6 +282,8 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             if resp.clicked() {
                 acts.push(Action::Run("view.collapse", json!({"key": key})));
             }
+            // By a name of its own, its address is said on hover.
+            let resp = if a.own_name().is_some() { resp.on_hover_text(a.config.email.as_str()) } else { resp };
             let config = a.config.clone();
             resp.context_menu(|ui| {
                 if ui.button(tl!("Send / Receive")).clicked() {
@@ -313,6 +317,10 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 }
                 if !a.is_local() && ui.button(tl!("Account settings…")).clicked() {
                     acts.push(Action::Dialog(Dialog::edit_account(&config)));
+                    ui.close();
+                }
+                if config.id != quatrelle_engine::SYNC_ISSUES && ui.button(tl!("Rename account…")).clicked() {
+                    acts.push(Action::Dialog(Dialog::rename_account(&config)));
                     ui.close();
                 }
                 if ui.button(tl!("Signature…")).clicked() {
@@ -623,7 +631,7 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
     let name = match s.account(&f.account) {
         _ if favorite && let Some(top) = shared_top => format!("{} · {top}", crate::i18n::folder(f)),
         Some(a) if favorite && s.accounts.len() > 1 => {
-            format!("{} · {}", crate::i18n::folder(f), a.config.email.split('@').next().unwrap_or_default())
+            format!("{} · {}", crate::i18n::folder(f), a.short_name())
         }
         _ => crate::i18n::folder(f),
     };

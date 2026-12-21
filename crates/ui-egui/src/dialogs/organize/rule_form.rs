@@ -49,7 +49,7 @@ pub(super) fn edit_rule(ui: &mut Ui, f: &mut RuleForm, s: &Session, people: &mut
             let l = ui.label(tl!("For mail to"));
             let said = |x: &Option<String>| match x {
                 None => tl!("Every account").to_string(),
-                Some(id) => s.account(id).map_or_else(|| id.clone(), |a| a.config.email.clone()),
+                Some(id) => s.account(id).map_or_else(|| id.clone(), |a| a.shown_name().to_string()),
             };
             egui::ComboBox::from_id_salt("rule-scope")
                 .width(300.0)
@@ -159,12 +159,16 @@ pub(super) fn edit_rule(ui: &mut Ui, f: &mut RuleForm, s: &Session, people: &mut
                         .as_deref()
                         .and_then(|id| s.folder(id, &a.target))
                         .map(|x| {
-                            format!("{} ({})", crate::i18n::folder(x), s.account(&x.account).map(|a| a.config.email.as_str()).unwrap_or_default())
+                            format!(
+                                "{} ({})",
+                                crate::i18n::folder(x),
+                                s.account(&x.account).map(quatrelle_engine::AccountState::shown_name).unwrap_or_default()
+                            )
                         })
                         .unwrap_or_else(|| tl!("Choose…").into());
                     egui::ComboBox::from_id_salt(("rule-folder", i)).width(240.0).selected_text(shown).show_ui(ui, |ui| {
                         for acc in &offered {
-                            ui.label(RichText::new(&acc.config.email).small().color(t.faint));
+                            ui.label(RichText::new(acc.shown_name()).small().color(t.faint));
                             // An account this rule's mail can't go to: its folders aren't offered,
                             // and that's said.
                             if let Some(from) = f.account.as_deref()

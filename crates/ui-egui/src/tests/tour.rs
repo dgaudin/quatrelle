@@ -68,6 +68,7 @@ pub(crate) fn tour() {
         for d in [
             Dialog::add_account(),
             Dialog::move_to(),
+            Dialog::RenameAccount { account: "sample".into(), name: "Band mail".into(), error: Some("no".into()) },
             Dialog::ConfirmDelete { count: 2, exchange: false, keys: Vec::new() },
             Dialog::ConfirmDelete { count: 1, exchange: true, keys: Vec::new() },
             Dialog::ConfirmDelete { count: 2, exchange: true, keys: Vec::new() },

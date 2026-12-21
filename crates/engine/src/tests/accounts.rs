@@ -12,6 +12,7 @@ mod data_files;
 mod graph;
 mod importing;
 mod kerberos;
+mod naming;
 mod nextcloud;
 mod oidc;
 mod read_receipts;

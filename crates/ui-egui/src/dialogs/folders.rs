@@ -119,7 +119,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             title(ui, t, if rename.is_some() { "Rename folder" } else { "New folder" });
             if rename.is_none() {
                 let place = parent.as_deref().and_then(|p| s.folder(account, p)).map(Folder::display_name);
-                let who = s.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
+                let who = s.account(account).map(|a| a.shown_name().to_string()).unwrap_or_default();
                 let text = match place {
                     Some(p) => tf!("Inside {folder} ({account})", folder = p, account = who),
                     None => tf!("At the top of {account}", account = who),

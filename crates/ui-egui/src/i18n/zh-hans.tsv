@@ -4078,3 +4078,9 @@ tick	Read	已读
 	the message has no sender to keep a key for	该邮件没有可为其保存密钥的发件人
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	该邮件来自你自己的地址之一：你自己的密钥在 文件 › 信息 › 安全 中
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	此地址位于互联网上且以 http:// 开头，发送给它的内容会未经加密穿过互联网；未发送任何内容。请使用其 https:// 地址，或此计算机或其网络上的服务器
+	Rename account…	重命名帐户…
+	Rename account	重命名帐户
+	The folder pane shows {email} by this name. Left empty, it shows the address.	文件夹窗格以此名称显示 {email}。留空则显示地址。
+	Account name	帐户名称
+	The folder pane shows its address.	文件夹窗格显示其地址。
+	The folder pane shows it as {name}.	文件夹窗格将其显示为 {name}。

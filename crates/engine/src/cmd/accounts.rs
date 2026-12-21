@@ -111,6 +111,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.move_account(&id, by.clamp(-1000, 1000))
         })
         .params(r#"{"account": string, "by": number (-1 moves it up, 1 down)}"#),
+        CommandSpec::new("account.rename", "Rename account", "Folder pane › account menu", |s, v| {
+            let id = p::req_str(v, "account")?.to_string();
+            s.rename_account(&id, p::str(v, "name").unwrap_or_default())
+        })
+        .params(r#"{"account": string, "name"?: string (what the folder pane calls it, 100 characters at most; none or "" for its address)}"#).asks(),
         CommandSpec::new("folderPane.move", "Move mailbox", "Folder pane › mailbox menu", |s, v| {
             let key = p::req_str(v, "key")?.to_string();
             let by = p::i64(v, "by").ok_or_else(|| CmdError::Params("`by` is required: -1 (up) or 1 (down)".into()))?;
@@ -347,6 +352,7 @@ pub(super) fn new_account(s: &Session, v: &Value) -> Result<NewAccount, CmdError
         id: String::new(),
         name: p::str(v, "name").map(str::to_string).unwrap_or(guess.name.clone()),
         email: email.to_string(),
+        account_name: String::new(),
         username: p::str(v, "username").map(str::to_string).unwrap_or(guess.username.clone()),
         imap: if plain || pop.is_some() { ServerConfig::default() } else { server(v, "imap", &guess.imap)? },
         smtp: if plain { ServerConfig::default() } else { server(v, "smtp", &guess.smtp)? },
@@ -714,6 +720,7 @@ pub(super) fn list_accounts(s: &mut Session, _: &Value) -> CmdResult {
             "account": a.config.id,
             "email": a.config.email,
             "name": a.config.name,
+            "accountName": a.config.account_name,
             "graph": a.config.graph,
             "pop": a.config.pop.as_ref().map(|p| format!("{}:{} ({})", p.host, p.port, p.security.code())),
             "ews": a.config.ews,

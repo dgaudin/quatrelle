@@ -112,6 +112,7 @@ impl Dialog {
                 f.check.refused();
             }
             Dialog::FolderName { error, .. }
+            | Dialog::RenameAccount { error, .. }
             | Dialog::MoveFolder { error, .. }
             | Dialog::DeleteFolder { error, .. }
             | Dialog::TalkNew { error, .. }

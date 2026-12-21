@@ -4068,3 +4068,9 @@ tick	Read	Gelezen
 	the message has no sender to keep a key for	het bericht heeft geen afzender om een sleutel voor te bewaren
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	het bericht komt van een van uw eigen adressen: uw eigen sleutels staan in Bestand › Info › Beveiliging
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	dit adres ligt op internet en begint met http://, dus wat ernaar wordt verzonden zou onversleuteld over internet gaan; er is niets verzonden. Gebruik het https://-adres, of een server op deze computer of in het eigen netwerk
+	Rename account…	Account hernoemen…
+	Rename account	Account hernoemen
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Het mappenvenster toont {email} met deze naam. Leeg gelaten toont het het adres.
+	Account name	Accountnaam
+	The folder pane shows its address.	Het mappenvenster toont het adres.
+	The folder pane shows it as {name}.	Het mappenvenster toont het als {name}.

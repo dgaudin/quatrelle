@@ -229,6 +229,7 @@ impl AccountConfig {
             id: String::new(),
             name: email.split('@').next().unwrap_or_default().to_string(),
             email: email.to_string(),
+            account_name: String::new(),
             username: email.to_string(),
             imap: ServerConfig { host: imap_host, port: 993, security: Security::Tls },
             smtp,

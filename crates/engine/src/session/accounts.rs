@@ -13,6 +13,7 @@ pub(crate) use downloading::DownloadAll;
 mod graph;
 pub(crate) use graph::OUTBOX_MOVES;
 mod importing;
+mod naming;
 mod unread;
 mod work;
 pub(in crate::session) use importing::ImportReport;

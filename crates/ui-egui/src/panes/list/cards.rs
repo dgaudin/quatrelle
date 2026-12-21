@@ -285,9 +285,14 @@ fn cut_middle(name: &str, most: usize) -> String {
 }
 
 /// An account as a row of All Inboxes names it: its address up to the @, as Favorites names it,
-/// unless another account's starts the same, when it's the whole address.
+/// unless another account's starts the same, when it's the whole address. One with a name of its
+/// own goes by it.
 fn account_short(s: &Session, id: &str) -> Option<String> {
-    let email = &s.account(id)?.config.email;
+    let account = s.account(id)?;
+    if let Some(name) = account.own_name() {
+        return Some(name.to_string());
+    }
+    let email = &account.config.email;
     let local = |e: &str| e.split('@').next().unwrap_or_default().to_lowercase();
     let mine = local(email);
     let shared = s.accounts.iter().any(|a| a.config.id != id && local(&a.config.email) == mine);

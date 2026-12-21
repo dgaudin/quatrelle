@@ -69,8 +69,10 @@ fn moving_to_graph_takes_the_outbox_and_the_mail_being_written_along() {
     s.run("mail.new", &json!({})).unwrap();
     let writing = s.compose.as_ref().map(|c| (c.id, c.account.clone()));
     assert_eq!(writing.as_ref().map(|w| w.1.as_str()), Some(zoe.as_str()));
+    s.run("account.rename", &json!({"account": zoe, "name": "Band"})).unwrap();
     s.take_jobs();
     let new = s.run("account.useGraph", &json!({"account": zoe})).unwrap()["account"].as_str().unwrap().to_string();
+    assert_eq!(s.account(&new).unwrap().shown_name(), "Band", "still called what the user calls it");
     assert_ne!(new, zoe, "the new account took the old one's id: its files are the old one's");
     let jobs = s.take_jobs();
     let at = |f: &dyn Fn(&Job) -> bool| jobs.iter().position(f);
