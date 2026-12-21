@@ -31,13 +31,14 @@ fn started(name: &str, d: Data) -> (super::super::super::server::Server, Store, 
 }
 
 /// Every change made, sent: the worker's events until the queue is empty and the worker quiet.
-/// The change reaches the journal on the pool's edit writer, which a slow disk can hold back
-/// (seen on Windows): an empty queue counts only once the change was in it, something was heard,
-/// or 5 s passed (a change sent between two looks leaves nothing to see).
+/// The change reaches the journal on the pool's edit writer, which a slow disk or a loaded
+/// machine can hold back: an empty queue counts only once the change was in it, or after 10 s
+/// (a change sent between two looks leaves nothing to see). An event heard meanwhile proves
+/// nothing: what is left of the first sync is still being told.
 fn sent(pool: &crate::worker::Pool, store: &Store) -> Vec<Event> {
     let mut seen = Vec::new();
-    let queued = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < queued && seen.is_empty() && store.first_op("a1").is_ok_and(|o| o.is_none()) {
+    let queued = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < queued && store.first_op("a1").is_ok_and(|o| o.is_none()) {
         if let Some(e) = pool.wait(Duration::from_millis(20)) {
             seen.push(e);
         }
