@@ -3,6 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! EWS: Autodiscover — a server's address found from an email address, and what its answer says about a mailbox.
 
+use std::time::{Duration, Instant};
+
 use quatrelle_model::addr::kerberos::{KDC_PORT, KerberosConfig, KerberosProposal, proposed_realm};
 use quatrelle_model::addr::trust::{Trust, site, url_host};
 
@@ -98,6 +100,57 @@ pub(super) fn address_domain(email: &str) -> Option<String> {
     let domain = email.rsplit_once('@').map(|(_, d)| d.trim().to_ascii_lowercase()).unwrap_or_default();
     let ok = !domain.is_empty() && domain.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
     ok.then_some(domain)
+}
+
+/// How long an address asked has to answer its first word (connection and encryption included)
+/// while another can be asked after it.
+#[cfg(not(test))]
+pub(crate) const FIRST_ANSWER: Duration = Duration::from_secs(5);
+#[cfg(test)]
+pub(crate) const FIRST_ANSWER: Duration = Duration::from_secs(2);
+
+/// How long the address before `after` in a discovery has for its first word: [`FIRST_ANSWER`]
+/// while one of `after` is to be asked (`asked`), the usual delays (`None`) for the last.
+pub(super) fn patience(after: &[String], asked: impl Fn(&str) -> bool) -> Option<Duration> {
+    after.iter().any(|u| asked(u)).then_some(FIRST_ANSWER)
+}
+
+/// Every address of a discovery is to be asked.
+pub(super) fn any_address(_: &str) -> bool {
+    true
+}
+
+/// A discovery's address asked, for the log: which one of how many, what came of it and the time
+/// it took. Neither the address nor an error's words, which name the account's domain.
+pub(super) fn log_try(which: usize, of: usize, began: Instant, came: &Result<Response>) {
+    let what = match came {
+        Ok(resp) => format!("HTTP {}", resp.status),
+        Err(NetError::Io(e)) if e.kind() == std::io::ErrorKind::TimedOut => "no answer in time".into(),
+        Err(NetError::Io(_) | NetError::Closed(_)) => "no connection".into(),
+        Err(NetError::Tls(_)) => "no secure connection".into(),
+        Err(NetError::Auth(_) | NetError::Split(_) | NetError::Kerberos(_)) => "the sign-in failed".into(),
+        Err(_) => "no usable answer".into(),
+    };
+    log::info!("autodiscover: address {which} of {of}: {what}, {:.1} s", began.elapsed().as_secs_f32());
+}
+
+impl Client {
+    /// The same session, its server given `within` to answer its first word (it may not be
+    /// there); once it has, the usual delays, for a sign-in that takes its time. `None`: those
+    /// from the start.
+    #[must_use]
+    pub(super) fn answering(self, within: Option<Duration>) -> Client {
+        self.first_answer.set(within);
+        self
+    }
+
+    /// [`Client::post`] of a discovery's question, its time in the log ([`log_try`]).
+    pub(super) fn post_try(&self, body: &str, which: usize, of: usize) -> Result<Response> {
+        let began = Instant::now();
+        let came = self.post(body.as_bytes().to_vec());
+        log_try(which, of, began, &came);
+        came
+    }
 }
 
 /// Where Autodiscover is asked (POX, MS-OXDSCLI): the domain's `autodiscover.` host, then the
@@ -227,11 +280,12 @@ fn autodiscover_with(
         // takes it: the domain's other address isn't asked (its web server's 401 would read as a
         // wrong password, and the question would never come).
         let mut untrusted = None;
-        for url in urls {
+        let trusted = |url: &str| round == 0 || url_host(url).is_some_and(|h| allowed(&h, trust).is_ok());
+        for (i, url) in urls.iter().enumerate() {
             // After a redirect, each address asked must itself be on a trusted site: a domain
             // allowed that is a public suffix itself mustn't widen what is asked.
             if round > 0 {
-                match url_host(&url).map(|h| allowed(&h, trust)) {
+                match url_host(url).map(|h| allowed(&h, trust)) {
                     Some(Ok(())) => {}
                     Some(Err(e)) => {
                         untrusted.get_or_insert(e);
@@ -243,9 +297,9 @@ fn autodiscover_with(
                     }
                 }
             }
-            let c = match Client::new(&url, user, password, email) {
+            let c = match Client::new(url, user, password, email) {
                 Ok(c) => {
-                    let c = c.with_agent(agent);
+                    let c = c.with_agent(agent).answering(patience(urls.get(i + 1..).unwrap_or_default(), trusted));
                     match kerberos {
                         Some(k) => c.with_kerberos(k),
                         None => c,
@@ -256,7 +310,7 @@ fn autodiscover_with(
                     continue;
                 }
             };
-            match c.post(body.clone().into_bytes()) {
+            match c.post_try(&body, i + 1, urls.len()) {
                 Ok(resp) if resp.ok() => match autodiscover_answer(&String::from_utf8_lossy(&resp.body)) {
                     // The server the mailbox is on: only on a site the account trusts, on a
                     // host of its own.
@@ -326,15 +380,15 @@ pub fn autodiscover_bearer(email: &str, token: &str, base: Option<&str>, agent: 
         esc(email)
     );
     let mut last = NetError::No("Autodiscover found no Exchange server for this address".into());
-    for url in urls {
-        let c = match Client::bearer_client(&url, email, token, email) {
-            Ok(c) => c.with_agent(agent),
+    for (i, url) in urls.iter().enumerate() {
+        let c = match Client::bearer_client(url, email, token, email) {
+            Ok(c) => c.with_agent(agent).answering(patience(urls.get(i + 1..).unwrap_or_default(), any_address)),
             Err(e) => {
                 last = e;
                 continue;
             }
         };
-        match c.post(body.clone().into_bytes()) {
+        match c.post_try(&body, i + 1, urls.len()) {
             Ok(resp) if resp.ok() => match autodiscover_answer(&String::from_utf8_lossy(&resp.body)) {
                 // The server the mailbox is on: https, on the account's domain or a subdomain,
                 // or a site the account trusts — before any token goes there, asked if not.
@@ -388,14 +442,20 @@ pub fn kerberos_proposal(email: &str, user: &str, base: Option<&str>, trust: &Tr
          <Request><EMailAddress>{}</EMailAddress><AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema></Request></Autodiscover>",
         esc(email)
     );
-    for url in &urls {
+    let trusted = |url: &str| url_host(url).is_some_and(|h| allowed(&h, trust).is_ok());
+    for (i, url) in urls.iter().enumerate() {
         // Only a host the account trusts is asked at all.
-        match url_host(url).map(|h| allowed(&h, trust)) {
-            Some(Ok(())) => {}
-            _ => continue,
+        if !trusted(url) {
+            continue;
         }
         let req = Request::post(url, "text/xml; charset=utf-8", body.clone().into_bytes(), MAX_ANSWER);
-        let Ok(resp) = crate::http::send(&req) else { continue };
+        let began = Instant::now();
+        let came = match patience(urls.get(i + 1..).unwrap_or_default(), trusted) {
+            Some(within) => crate::http::send_within(&req, within),
+            None => crate::http::send(&req),
+        };
+        log_try(i + 1, urls.len(), began, &came);
+        let Ok(resp) = came else { continue };
         if resp.status != 401 {
             continue;
         }

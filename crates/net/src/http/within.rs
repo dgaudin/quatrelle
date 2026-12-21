@@ -34,6 +34,18 @@ pub(super) fn once(req: &Request, url: &Url, reach: stream::Reach, until: Instan
     exchange(&mut s, req, url)
 }
 
+impl Conn {
+    /// [`Conn::open`] to a server that may not be there: connected, secured and its first request
+    /// answered by `within` from now; once it has answered, the usual delays.
+    pub fn open_answering(url: &str, within: Duration) -> Result<Conn> {
+        let url = Url::parse(url)?;
+        let until = Instant::now().checked_add(within).ok_or_else(|| NetError::Protocol("no time for the request".into()))?;
+        let sock = stream::tcp_within(&url.host, url.port, until)?;
+        let s = if url.https { stream::tls_within(sock, &url.host, until)? } else { Stream::PlainWithin(stream::Timed::new(sock, until)) };
+        Ok(Conn { s, url, closing: false, last: Instant::now(), answered: 0, unanswered: false, lost: false })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{Read, Write};

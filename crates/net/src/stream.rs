@@ -122,6 +122,18 @@ impl Write for Stream {
     }
 }
 
+impl Stream {
+    /// The deadline the connection was opened with, if any, no longer holds: each read and write
+    /// has the usual [`IO_TIMEOUT`] from now on.
+    pub fn lift_deadline(&mut self) {
+        match self {
+            Stream::PlainWithin(s) => s.until = None,
+            Stream::TlsWithin(s) => s.sock.until = None,
+            Stream::Plain(_) | Stream::Tls(_) => {}
+        }
+    }
+}
+
 impl Timeouts for Stream {
     fn set_read_timeout(&mut self, t: Option<Duration>) -> io::Result<()> {
         match self {
@@ -157,7 +169,8 @@ impl Timeouts for TcpStream {
 /// at a time, however steadily, can't hold the connection longer than that.
 pub struct Timed<S> {
     inner: S,
-    until: Instant,
+    /// `None` once lifted ([`Stream::lift_deadline`]).
+    until: Option<Instant>,
 }
 
 impl<S> Timed<S> {
@@ -169,12 +182,13 @@ impl<S> Timed<S> {
 
 impl<S: Timeouts> Timed<S> {
     pub fn new(inner: S, until: Instant) -> Self {
-        Timed { inner, until }
+        Timed { inner, until: Some(until) }
     }
 
     /// What is left before the deadline, at most [`IO_TIMEOUT`]; past it, the error.
     fn left(&self) -> io::Result<Duration> {
-        match left_until(self.until) {
+        let Some(until) = self.until else { return Ok(IO_TIMEOUT) };
+        match left_until(until) {
             Some(left) => Ok(left.min(IO_TIMEOUT)),
             None => Err(past_deadline()),
         }
@@ -184,7 +198,7 @@ impl<S: Timeouts> Timed<S> {
     /// (less than [`IO_TIMEOUT`]) that ran out is the deadline's even when the clock still says a
     /// few milliseconds are left: a system timer can end it a tick early (Windows' is 15.6 ms).
     fn judged(&self, e: io::Error, wait: Duration) -> io::Error {
-        if nothing_yet(&e) && (wait < IO_TIMEOUT || left_until(self.until).is_none()) { past_deadline() } else { e }
+        if nothing_yet(&e) && self.until.is_some_and(|until| wait < IO_TIMEOUT || left_until(until).is_none()) { past_deadline() } else { e }
     }
 }
 

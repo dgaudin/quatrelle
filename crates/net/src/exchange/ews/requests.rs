@@ -97,11 +97,16 @@ impl Client {
             if !fresh {
                 return Err((NetError::Closed("the server dropped the connection while signing in".into()), false));
             }
-            *slot = Some(Kept { conn: Conn::open(&self.url).map_err(|e| (e, false))?, signed_in: false });
+            let opened = match self.first_answer.get() {
+                Some(within) => Conn::open_answering(&self.url, within),
+                None => Conn::open(&self.url),
+            };
+            *slot = Some(Kept { conn: opened.map_err(|e| (e, false))?, signed_in: false });
         }
         let Some(kept) = slot.as_mut() else { return Err((NetError::Closed("no connection".into()), false)) };
         match kept.conn.send_then(req, sent) {
             Ok(r) => {
+                self.first_answer.set(None);
                 self.lost.set(message && crate::http::gateway_lost(r.status));
                 Ok(r)
             }

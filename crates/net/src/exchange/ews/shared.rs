@@ -585,11 +585,12 @@ impl Client {
         );
         let urls = autodiscover_targets(&self.url, &self.email, address, own, *self.scheme.borrow() == Scheme::Bearer);
         let mut last = NetError::No("Autodiscover didn't answer".into());
-        for url in urls {
-            let c = match Client::new(&url, &self.user, "", &self.email) {
+        for (i, url) in urls.iter().enumerate() {
+            let c = match Client::new(url, &self.user, "", &self.email) {
                 Ok(c) => {
                     // The password goes along sealed, never opened for it.
                     let mut c = Client { password: self.password.clone(), ..c }.with_agent(self.user_agent.as_deref());
+                    c = c.answering(patience(urls.get(i + 1..).unwrap_or_default(), any_address));
                     // A bearer session's own Autodiscover carries the same token, sealed too.
                     if *self.scheme.borrow() == Scheme::Bearer
                         && let Some(t) = self.bearer.borrow().clone()
@@ -610,7 +611,7 @@ impl Client {
                     continue;
                 }
             };
-            match c.post(body.clone().into_bytes()) {
+            match c.post_try(&body, i + 1, urls.len()) {
                 Ok(resp) if resp.ok() => return Ok(String::from_utf8_lossy(&resp.body).into_owned()),
                 Ok(resp) => last = NetError::Protocol(format!("Autodiscover answered HTTP {}", resp.status)),
                 Err(e) => last = e,

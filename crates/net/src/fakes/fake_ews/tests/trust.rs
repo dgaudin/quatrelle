@@ -254,3 +254,66 @@ fn a_redirect_addr_to_a_neighbour_is_not_followed() {
     assert!(matches!(r, Err(NetError::Refused(_))), "{r:?}");
     assert_eq!(seen_on(&server.data, "vps123456.hoster.example"), 0);
 }
+
+/// An address of a domain that takes the connection and never answers: its Autodiscover address.
+/// Its connections are held open (closed, they'd be an answer).
+fn mute() -> String {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://127.0.0.1:{}/autodiscover/autodiscover.xml", l.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        let mut held = Vec::new();
+        for s in l.incoming().flatten() {
+            held.push(s);
+        }
+    });
+    url
+}
+
+/// The first address takes the connection and never answers (as a host whose packets are lost):
+/// the next one is asked within seconds, where a whole connection's delays were waited for. What
+/// each try took is in the log, with nothing of the account in it.
+#[test]
+fn an_address_that_never_answers_is_left_within_seconds() {
+    let server = serve(Data::default());
+    let email = "mute-first@contoso.example";
+    crate::ews::TEST_BASES.lock().unwrap().push((email.into(), vec![mute(), server.url.clone()]));
+    let log = crate::fakes::logs::tap(|l| l.starts_with("autodiscover: address "));
+    let (done, came) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let r = crate::ews::autodiscover(email, &format!("{DOMAIN}\\{USER}"), PASSWORD, None, &trusting(&["127.0.0.1"]));
+        let _ = done.send(r);
+    });
+    let found = came.recv_timeout(std::time::Duration::from_secs(12)).expect("still waiting on the address that never answers");
+    assert_eq!(found.unwrap(), server.url);
+    let lines = log.lines();
+    assert!(lines.iter().any(|l| l.starts_with("autodiscover: address 1 of 2: no answer in time, ") && l.ends_with(" s")), "{lines:?}");
+    assert!(lines.iter().any(|l| l.starts_with("autodiscover: address 2 of 2: ")), "{lines:?}");
+    for told in [email, "contoso", USER, DOMAIN, "127.0.0.1"] {
+        assert!(!lines.iter().any(|l| l.contains(told)), "{told}: {lines:?}");
+    }
+}
+
+/// The delay is for the first word of an answer: an address slow over the sign-in that follows
+/// (a loaded server) isn't cut off, though another could be asked after it.
+#[test]
+fn an_address_that_answers_has_the_usual_delays_for_the_rest() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://127.0.0.1:{}/autodiscover/autodiscover.xml", l.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        let ews = "https://mail.contoso.example/EWS/Exchange.asmx";
+        let found = format!(
+            "<Autodiscover><Response><Account><Protocol><Type>EXPR</Type><EwsUrl>{ews}</EwsUrl></Protocol></Account></Response></Autodiscover>"
+        );
+        let Ok((mut s, _)) = l.accept() else { return };
+        let mut buf = [0u8; 8192];
+        let _ = std::io::Read::read(&mut s, &mut buf);
+        let _ = std::io::Write::write_all(&mut s, b"HTTP/1.1 401 X\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\n\r\n");
+        let _ = std::io::Read::read(&mut s, &mut buf);
+        std::thread::sleep(crate::ews::FIRST_ANSWER + std::time::Duration::from_millis(500));
+        let _ = std::io::Write::write_all(&mut s, format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{found}", found.len()).as_bytes());
+    });
+    let email = "slow-sign-in@contoso.example";
+    crate::ews::TEST_BASES.lock().unwrap().push((email.into(), vec![url, "http://127.0.0.1:1/autodiscover/autodiscover.xml".into()]));
+    let found = crate::ews::autodiscover(email, &format!("{DOMAIN}\\{USER}"), PASSWORD, None, &trusting(&[]));
+    assert_eq!(found.unwrap(), "https://mail.contoso.example/EWS/Exchange.asmx");
+}

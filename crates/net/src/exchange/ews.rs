@@ -237,6 +237,9 @@ pub struct Client {
     /// The request going carries a message to send ([`Client::send_mime`]): once it went out
     /// whole, it isn't sent again, whatever became of its answer.
     once: Cell<bool>,
+    /// How long the server has to answer its first word, when it may not be there
+    /// ([`Client::answering`]); `None` once it has, or for a server known.
+    first_answer: Cell<Option<std::time::Duration>>,
     /// The last request carrying a message went out whole and no answer of Exchange's came (the
     /// connection lost, a gateway's 502 or 504): it may have been sent.
     lost: Cell<bool>,
@@ -358,6 +361,7 @@ impl Client {
             server_major: Cell::new(None),
             spent: Cell::new(Timing::default()),
             once: Cell::new(false),
+            first_answer: Cell::new(None),
             lost: Cell::new(false),
             learnt: Learnt::default(),
         })
@@ -406,6 +410,7 @@ impl Client {
             server_major: self.server_major.clone(),
             spent: Cell::new(Timing::default()),
             once: Cell::new(false),
+            first_answer: Cell::new(None),
             lost: Cell::new(false),
             learnt: self.learnt.clone(),
         }
@@ -772,12 +777,12 @@ pub use directory::{certificates_listed, group_listed, members_listed, people_li
 pub use mailbox::{changes_listed, items_listed, mailboxes_listed, summary_listed};
 
 pub use super::ews_pim::mailtips::mail_tips_read;
-#[cfg(test)]
-pub(crate) use autodiscover::TEST_BASES;
 pub(crate) use autodiscover::owned as autodiscover_may_name;
+#[cfg(test)]
+pub(crate) use autodiscover::{FIRST_ANSWER, TEST_BASES};
 use autodiscover::{
-    address_domain, alternative_mailboxes, archive_mailbox, autodiscover_legacy_dn, autodiscover_public, autodiscover_smtp, autodiscover_urls,
-    clean_name,
+    address_domain, alternative_mailboxes, any_address, archive_mailbox, autodiscover_legacy_dn, autodiscover_public, autodiscover_smtp,
+    autodiscover_urls, clean_name, patience,
 };
 pub use autodiscover::{archive_named, autodiscover, autodiscover_as, autodiscover_bearer, autodiscover_kerberos, kerberos_proposal};
 pub(crate) use changes::exchange_subject;

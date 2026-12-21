@@ -468,6 +468,8 @@ impl Conn {
                 return Err(timed_out(e));
             }
         };
+        // One opened to answer soon ([`Conn::open_answering`]) did.
+        self.s.lift_deadline();
         self.answered = self.answered.saturating_add(1);
         self.last = Instant::now();
         self.closing = resp.header("Connection").is_some_and(|c| c.eq_ignore_ascii_case("close"))
