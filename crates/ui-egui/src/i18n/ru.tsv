@@ -1894,7 +1894,7 @@ month	May	Май
 	snoozed mail couldn't be saved: {error}	Не удалось сохранить отложенную почту: {error}
 	the S/MIME settings could not be saved: {error}	Не удалось сохранить настройки S/MIME: {error}
 	the certificate isn't on the card or in the keychain any more	сертификата больше нет ни на карте, ни в связке ключей
-	the draft couldn't be encrypted, so it's saved as it is: {error}	не удалось зашифровать черновик, поэтому он сохранён как есть: {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	не удалось зашифровать черновик, поэтому он не сохранён: {error}
 	the draft couldn't be kept: {error}	не удалось сберечь черновик: {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	не удалось сохранить черновик на сервере; он остаётся на этом компьютере и будет сохранён там, когда учётная запись подключится
 	the draft couldn't be saved: {error}	не удалось сохранить черновик: {error}
@@ -4051,3 +4051,6 @@ tick	Read	Прочитано
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	у учётной записи нет сервера исходящей почты (SMTP): добавьте его в её настройках, чтобы отправлять почту
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	начало — не дата (YYYY-MM-DD или YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	конец — не дата (YYYY-MM-DD или YYYY-MM-DDTHH:MM)
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	это сообщение нужно зашифровать, а у его учётной записи нет сертификата или ключа OpenPGP, чтобы зашифровать черновик, поэтому черновик не сохранён: настройте его в Файл › Сведения › Безопасность или отключите шифрование для этого сообщения. Копия, сохранённая ранее, остаётся как была
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	это сообщение нужно зашифровать, а сертификат или ключ OpenPGP его учётной записи ещё настраивается, поэтому черновик пока не сохранён: сохраните его снова через мгновение
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Сообщения для шифрования, которые нельзя сохранить: {n}. У их учётной записи нет сертификата или ключа OpenPGP, чтобы зашифровать черновики. Нажмите «Отмена», затем отключите их шифрование или настройте его в Файл › Сведения › Безопасность; «Не сохранять» их потеряет.

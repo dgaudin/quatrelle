@@ -1892,7 +1892,7 @@ month	May	מאי
 	snoozed mail couldn't be saved: {error}	לא ניתן היה לשמור דואר שנדחה לאחר כך: {error}
 	the S/MIME settings could not be saved: {error}	לא ניתן היה לשמור את הגדרות S/MIME: {error}
 	the certificate isn't on the card or in the keychain any more	האישור כבר לא נמצא בכרטיס או במחזיק המפתחות
-	the draft couldn't be encrypted, so it's saved as it is: {error}	לא ניתן היה להצפין את הטיוטה, ולכן היא נשמרת כמו שהיא: {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	לא ניתן היה להצפין את הטיוטה, ולכן היא לא נשמרה: {error}
 	the draft couldn't be kept: {error}	לא ניתן היה להחזיק את הטיוטה: {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	לא ניתן היה לשמור את הטיוטה בשרת; היא נשארת במחשב הזה ותישמר שם כשהחשבון יתחבר
 	the draft couldn't be saved: {error}	לא ניתן היה לשמור את הטיוטה: {error}
@@ -4047,3 +4047,6 @@ tick	Read	נקרא
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	לחשבון אין שרת דואר יוצא (SMTP): הוסף אחד בהגדרות שלו כדי לשלוח דואר
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	ההתחלה אינה תאריך (YYYY-MM-DD או YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	הסיום אינו תאריך (YYYY-MM-DD או YYYY-MM-DDTHH:MM)
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	ההודעה הזו אמורה להיות מוצפנת, ולחשבון שלה אין תעודה או מפתח OpenPGP להצפנת הטיוטה, ולכן הטיוטה לא נשמרה: הגדר אחד בקובץ › מידע › אבטחה, או כבה את ההצפנה להודעה הזו. עותק שנשמר קודם נשאר כפי שהיה
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	ההודעה הזו אמורה להיות מוצפנת, והתעודה או מפתח ה-OpenPGP של החשבון עדיין בהגדרה, ולכן הטיוטה עוד לא נשמרה: שמור אותה שוב בעוד רגע
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	הודעות שאמורות להיות מוצפנות ולא ניתן לשמור אותן: {n}. לחשבון שלהן אין תעודה או מפתח OpenPGP להצפנת הטיוטות שלהן. בחר ביטול, ואז כבה את ההצפנה שלהן או הגדר אחד בקובץ › מידע › אבטחה; אל תשמור יאבד אותן.

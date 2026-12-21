@@ -1892,7 +1892,7 @@ month	May	5月
 	snoozed mail couldn't be saved: {error}	无法保存暂停提醒的邮件: {error}
 	the S/MIME settings could not be saved: {error}	无法保存 S/MIME 设置: {error}
 	the certificate isn't on the card or in the keychain any more	证书已不在智能卡或钥匙串中
-	the draft couldn't be encrypted, so it's saved as it is: {error}	无法加密草稿，因此按原样保存: {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	无法加密草稿，因此未保存: {error}
 	the draft couldn't be kept: {error}	无法保留草稿: {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	无法将草稿保存到服务器；草稿保留在这台电脑上，帐户连接后再保存到服务器
 	the draft couldn't be saved: {error}	无法保存草稿: {error}
@@ -4058,3 +4058,6 @@ tick	Read	已读
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	此帐户没有外发 (SMTP) 服务器：请在其设置中添加一个以发送邮件
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	开始不是日期（YYYY-MM-DD 或 YYYY-MM-DDTHH:MM）
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	结束不是日期（YYYY-MM-DD 或 YYYY-MM-DDTHH:MM）
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	此邮件需要加密，但其帐户没有可用于加密草稿的证书或 OpenPGP 密钥，因此未保存草稿：请在 文件 › 信息 › 安全 中设置一个，或关闭此邮件的加密。之前保存的副本保持不变
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	此邮件需要加密，但其帐户的证书或 OpenPGP 密钥仍在设置中，因此尚未保存草稿：请稍后再保存一次
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	无法保存的待加密邮件：{n}。其帐户没有可用于加密草稿的证书或 OpenPGP 密钥。请先取消，然后关闭它们的加密，或在 文件 › 信息 › 安全 中设置一个；选择“不保存”会丢失它们。

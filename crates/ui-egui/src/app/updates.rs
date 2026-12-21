@@ -76,6 +76,7 @@ impl MailApp {
             self.ui.restart_wanted = false;
             self.ui.update_answered = false;
             self.ui.quitting = false;
+            self.ui.returned_at_close = None;
         }
     }
 

@@ -49,6 +49,7 @@ impl Session {
         let config = self.account(account).map(|a| a.config.clone()).ok_or_else(|| CmdError::Params(format!("no account `{account}`")))?;
         let key = self.cards.keys.get(index).cloned().ok_or_else(|| CmdError::Params(format!("no certificate {index} was found")))?;
         let pin = pin.filter(|p| !p.0.is_empty());
+        self.keys_coming.insert(account.to_string());
         self.jobs.push(Job::UseHeldKey { account: config, at: key.at, cert: key.cert, pin });
         Ok(serde_json::json!({ "using": key.label }))
     }

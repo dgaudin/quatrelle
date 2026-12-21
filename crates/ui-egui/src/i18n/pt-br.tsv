@@ -1894,7 +1894,7 @@ month	May	maio
 	snoozed mail couldn't be saved: {error}	Não foi possível salvar os emails adiados: {error}
 	the S/MIME settings could not be saved: {error}	Não foi possível salvar as configurações de S/MIME: {error}
 	the certificate isn't on the card or in the keychain any more	o certificado não está mais no cartão nem no chaveiro
-	the draft couldn't be encrypted, so it's saved as it is: {error}	não foi possível criptografar o rascunho, então ele é salvo como está: {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	não foi possível criptografar o rascunho, então ele não é salvo: {error}
 	the draft couldn't be kept: {error}	não foi possível guardar o rascunho: {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	não foi possível salvar o rascunho no servidor; ele fica neste computador e será salvo lá quando a conta se conectar
 	the draft couldn't be saved: {error}	não foi possível salvar o rascunho: {error}
@@ -4049,3 +4049,6 @@ tick	Read	Lida
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	a conta não tem servidor de saída (SMTP): adicione um nas configurações dela para enviar emails
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	o início não é uma data (YYYY-MM-DD ou YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	o término não é uma data (YYYY-MM-DD ou YYYY-MM-DDTHH:MM)
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	esta mensagem deve ser criptografada, e a conta dela não tem certificado nem chave OpenPGP para criptografar o rascunho, então o rascunho não é salvo: configure um em Arquivo › Informações › Segurança ou desative a criptografia desta mensagem. Uma cópia salva antes continua como estava
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	esta mensagem deve ser criptografada, e o certificado ou a chave OpenPGP da conta dela ainda está sendo configurado, então o rascunho ainda não é salvo: salve-o de novo em um instante
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Mensagens a criptografar que não podem ser salvas: {n}. A conta delas não tem certificado nem chave OpenPGP para criptografar os rascunhos. Clique em Cancelar e depois desative a criptografia delas ou configure um em Arquivo › Informações › Segurança; Não salvar as perde.

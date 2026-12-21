@@ -20,6 +20,20 @@ pub const NOT_FOR_YOU: &str = "it was encrypted to a key Quatrelle doesn't have"
 /// Why the browser does no OpenPGP work with the account's own keys (yet): what it answers.
 pub const NOT_IN_BROWSER: &str = "OpenPGP isn't available in the browser yet: your keys are used by the Quatrelle desktop app";
 
+/// Why the draft of a message to be encrypted isn't saved: its account has no certificate and no
+/// OpenPGP key to encrypt it with (a reply from another account, a draft kept encrypted opened
+/// again). Saved as it is, the server would keep in the clear what is to go encrypted.
+pub const DRAFT_NO_KEY: &str = "this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was";
+
+/// Why the draft of a message to be encrypted isn't saved yet: the certificate or OpenPGP key it
+/// would be encrypted with is still being imported or made.
+pub const DRAFT_KEY_NOT_READY: &str = "this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment";
+
+/// What an error says when a draft couldn't be encrypted on its way to Drafts (a smart card taken
+/// out, a key gone from the keychain): the start of the error, why after it. It isn't saved, and
+/// comes back to be opened again ([`Event::DraftReturned`](super::Event::DraftReturned)).
+pub const DRAFT_NOT_ENCRYPTED: &str = "the draft couldn't be encrypted, so it isn't saved";
+
 /// What [`Job::Pgp`](super::Job::Pgp) does.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "work", rename_all = "camelCase")]
@@ -71,15 +85,14 @@ pub enum PgpWork {
 /// What a place without OpenPGP of one's own (the browser, for now) does with [`PgpWork`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unavailable {
-    /// Answered at once, with why.
+    /// Answered at once, with why: a draft to seal comes back unsaved, never saved as it is.
     Answer(super::Event),
-    /// A draft to seal, saved as it is instead (this job), the user told why (this notice).
-    Saved(Box<super::Job>, super::Event),
 }
 
 impl PgpWork {
     /// The answer that says `account`'s work couldn't be done, `why` (in the user's words): an
-    /// error to each job; to a draft to seal, the notice that it's saved as it is.
+    /// error to each job; a draft to seal comes back unsaved, to be opened again (saved as it is,
+    /// the server would keep in the clear what is to go encrypted).
     pub fn failed(&self, account: &str, why: &str) -> super::Event {
         use super::Event;
         let (account, error) = (account.to_string(), Some(why.to_string()));
@@ -92,22 +105,17 @@ impl PgpWork {
                 Event::PgpDecrypted { key: key.clone(), ask: *ask, content: None, signature: None, keys: Vec::new(), error }
             }
             PgpWork::Protect { id, .. } => Event::Protected { account, id: *id, raw: None, error },
-            PgpWork::SealDraft { .. } => {
-                Event::Notice { account, message: format!("the draft couldn't be encrypted, so it's saved as it is: {why}") }
+            PgpWork::SealDraft { raw, .. } => {
+                Event::DraftReturned { account, raw: raw.0.clone(), error: format!("{DRAFT_NOT_ENCRYPTED}: {why}"), encrypt: true }
             }
         }
     }
 
     /// What `account`'s work comes to where OpenPGP can't be done, `why` (in the user's words):
     /// every job is answered with it, as an error, so nothing waits for an answer that won't come
-    /// and nothing goes unprotected; a draft is saved as it is, and the user told.
+    /// and nothing goes unprotected; a draft comes back unsaved ([`PgpWork::failed`]).
     pub fn unavailable(self, account: &str, why: &str) -> Unavailable {
-        let answer = self.failed(account, why);
-        let PgpWork::SealDraft { raw, folder, replaces, keep } = self else { return Unavailable::Answer(answer) };
-        let (account, raw) = (account.to_string(), raw.into_bytes());
-        let job =
-            if keep { super::Job::KeepDraft { account, raw, folder, replaces } } else { super::Job::SaveDraft { account, raw, folder, replaces } };
-        Unavailable::Saved(Box::new(job), answer)
+        Unavailable::Answer(self.failed(account, why))
     }
 }
 
@@ -158,11 +166,11 @@ pub enum PgpChange {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Event, Job};
+    use super::super::Event;
     use super::*;
 
     /// The browser answers every OpenPGP job at once, with why: a message to decrypt or to sign
-    /// and encrypt is never left waiting, nor sent as it is; a draft is saved as it is, said.
+    /// and encrypt is never left waiting, nor sent as it is; nor is a draft saved as it is.
     #[test]
     fn the_browser_answers_every_openpgp_job() {
         let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid: 7 };
@@ -184,16 +192,17 @@ mod tests {
         );
         let backup = PgpWork::Backup { fingerprint: "AB".into(), passphrase: Secret::from("p"), path: "k.asc".into() };
         assert!(matches!(backup.unavailable("a1", NOT_IN_BROWSER), Unavailable::Answer(Event::PgpBackedUp { error: Some(_), .. })));
-        let seal = PgpWork::SealDraft { raw: Private(b"draft".to_vec()), folder: "Drafts".into(), replaces: None, keep: false };
-        match seal.unavailable("a1", NOT_IN_BROWSER) {
-            Unavailable::Saved(job, Event::Notice { message, .. }) => {
-                let Job::SaveDraft { raw, folder, .. } = *job else { panic!("{job:?}") };
-                assert_eq!((raw.as_slice(), folder.as_str()), (b"draft".as_slice(), "Drafts"));
-                assert!(message.contains(NOT_IN_BROWSER));
+        // A draft to seal is never saved as it is (upstream GHSA-8cfv-w723-3rmf): it comes back
+        // whole, as a draft the server couldn't keep, said why.
+        for keep in [false, true] {
+            let seal = PgpWork::SealDraft { raw: Private(b"draft".to_vec()), folder: "Drafts".into(), replaces: None, keep };
+            match seal.unavailable("a1", NOT_IN_BROWSER) {
+                Unavailable::Answer(Event::DraftReturned { account, raw, error, .. }) => {
+                    assert_eq!((account.as_str(), raw.as_slice()), ("a1", b"draft".as_slice()));
+                    assert!(error.contains("isn't saved") && error.contains(NOT_IN_BROWSER), "{error}");
+                }
+                other => panic!("{other:?}"),
             }
-            other => panic!("{other:?}"),
         }
-        let kept = PgpWork::SealDraft { raw: Private(b"draft".to_vec()), folder: "Drafts".into(), replaces: None, keep: true };
-        assert!(matches!(kept.unavailable("a1", NOT_IN_BROWSER), Unavailable::Saved(job, _) if matches!(*job, Job::KeepDraft { .. })));
     }
 }

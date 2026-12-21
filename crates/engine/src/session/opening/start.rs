@@ -92,6 +92,8 @@ impl Session {
             clock,
             notices: Vec::new(),
             quiet_saves: HashSet::new(),
+            keys_coming: HashSet::new(),
+            drafts_returned: 0,
             draft_builds: Default::default(),
             filed: Vec::new(),
             opened_file: None,

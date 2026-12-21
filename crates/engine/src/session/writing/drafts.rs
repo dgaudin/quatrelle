@@ -6,6 +6,7 @@
 //! aside when another message is read, as Outlook sets it aside, and taken up again; a draft from
 //! Drafts carried on; the messages a reply waits for, marked in the list.
 
+use quatrelle_model::job::{DRAFT_KEY_NOT_READY, DRAFT_NO_KEY};
 use quatrelle_model::thread::norm_id;
 
 use super::*;
@@ -31,6 +32,9 @@ impl Session {
     /// as Quatrelle closes). The new copy's key when it's known at once (a local account's), and
     /// the `Message-ID` the copies go by.
     pub(super) fn file_draft(&mut self, c: &Compose, keep: bool) -> Result<(Option<MessageKey>, String), CmdError> {
+        if let Some(e) = self.draft_refusal(c) {
+            return Err(e);
+        }
         let (raw, folder, mid) = self.draft_bytes(c)?;
         self.file_draft_bytes(c, raw, folder, mid, keep)
     }
@@ -45,6 +49,10 @@ impl Session {
         mid: String,
         keep: bool,
     ) -> Result<(Option<MessageKey>, String), CmdError> {
+        // Before anything is changed: a copy saved before stays as it was.
+        if let Some(e) = self.draft_refusal(c) {
+            return Err(e);
+        }
         // Its follow-up kept with the draft, in Quatrelle's own data, never in the message.
         self.keep_draft_follow_up(c, &mid);
         // Being written again: its copies are wanted.
@@ -236,8 +244,14 @@ impl Session {
                 }
                 self.notice("Draft saved", false);
             }
-            // It can't go in Drafts (the account has none): in a window of its own, not lost.
-            Err(_) => self.composes.push(Compose { window: true, ..c }),
+            // It can't go in Drafts (the account has none, or nothing to encrypt it with): in a
+            // window of its own, not lost; a refusal said, as no save is.
+            Err(e) => {
+                if self.draft_refusal(&c).is_some() {
+                    self.notice(format!("The message being written couldn't be saved in Drafts: {e}"), true);
+                }
+                self.composes.push(Compose { window: true, ..c });
+            }
         }
         self.note_drafts();
     }
@@ -390,6 +404,28 @@ impl Session {
             }
         }
         kept
+    }
+
+    /// Why `c`'s draft can't be filed now (upstream GHSA-8cfv-w723-3rmf): the message is to be
+    /// encrypted, its drafts go to a server, and there's nothing to encrypt the draft with, no
+    /// certificate and no OpenPGP key in use ([`DRAFT_NO_KEY`]), or not yet, being imported or
+    /// made ([`DRAFT_KEY_NOT_READY`]). Filed as it is, the server would keep in the clear what is
+    /// to go encrypted. A local account's drafts, and a POP account's, stay on this computer.
+    pub(crate) fn draft_refusal(&self, c: &Compose) -> Option<CmdError> {
+        if !c.encrypt || self.seals_with_pgp(c) || self.identity(&c.account).is_some() {
+            return None;
+        }
+        if !self.account(&c.account).is_some_and(|a| !a.is_local() && a.config.pop.is_none()) {
+            return None;
+        }
+        let why = if self.keys_coming.contains(&c.account) { DRAFT_KEY_NOT_READY } else { DRAFT_NO_KEY };
+        Some(CmdError::Failed(why.into()))
+    }
+
+    /// How many messages being written couldn't be kept as drafts now
+    /// ([`Session::draft_refusal`]): closing Quatrelle says so, as they would be lost.
+    pub fn drafts_refused(&self) -> usize {
+        self.all_composes().filter(|c| self.written(c) && !c.sending && self.draft_refusal(c).is_some()).count()
     }
 
     /// The job filing `c`'s draft `raw` in `folder` on the server in place of `replaces`

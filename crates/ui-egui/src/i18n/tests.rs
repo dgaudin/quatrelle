@@ -126,8 +126,8 @@ const KNOWN_ERRORS: [&str; 2] = [
     "this account isn't allowed to send from that address: Exchange's administrator gives Send As or Send on Behalf on it",
 ];
 
-/// Why a draft to encrypt is saved as it is (`net/src/worker/smime.rs`), said after "the draft
-/// couldn't be encrypted, so it's saved as it is" through `i18n::error`.
+/// Why a draft to encrypt isn't saved (`net/src/worker/smime.rs`), said after "the draft
+/// couldn't be encrypted, so it isn't saved" (`DRAFT_NOT_ENCRYPTED`) through `i18n::error`.
 const SEAL_REFUSALS: [&str; 1] = ["your certificate only signs: import the one that decrypts in File › Info › Security"];
 
 /// What *Archive* says when it has nowhere to put the mail (`engine/src/session/mailboxes/archive.rs`).
@@ -218,6 +218,10 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(POLICY_REFUSALS.map(str::to_string));
     out.extend(SUBJECT_REFUSALS.map(str::to_string));
     out.extend(SEAL_REFUSALS.map(str::to_string));
+    // Why the draft of a message to be encrypted isn't saved (upstream GHSA-8cfv-w723-3rmf).
+    out.insert(quatrelle_engine::model::job::DRAFT_NO_KEY.to_string());
+    out.insert(quatrelle_engine::model::job::DRAFT_KEY_NOT_READY.to_string());
+    out.insert(format!("{}: {{error}}", quatrelle_engine::model::job::DRAFT_NOT_ENCRYPTED));
     // Why mail isn't moved between two Microsoft 365 mailboxes (engine and network alike).
     out.insert(quatrelle_engine::model::job::GRAPH_MOVE_BETWEEN_REFUSED.to_string());
     // Why a subject's copy may stay beside its message (IMAP and JMAP alike).

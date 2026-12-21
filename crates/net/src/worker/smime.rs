@@ -7,6 +7,7 @@
 //! the card's PIN), and signing and decrypting happen there ([`quatrelle_keys`]).
 
 use quatrelle_keys::KeyRef;
+use quatrelle_model::job::DRAFT_NOT_ENCRYPTED;
 use quatrelle_model::{Private, Revocation};
 use quatrelle_smime as smime;
 use serde::{Deserialize, Serialize};
@@ -151,7 +152,7 @@ pub(crate) fn protect(
 }
 
 /// Why a draft isn't encrypted when no certificate of the account's can be encrypted to (said
-/// after "the draft couldn't be encrypted, so it's saved as it is").
+/// after [`DRAFT_NOT_ENCRYPTED`]).
 pub(crate) const ONLY_SIGNS: &str = "your certificate only signs: import the one that decrypts in File › Info › Security";
 
 /// What a job is answered when its work panicked (a parser on a hostile certificate, message or
@@ -187,9 +188,10 @@ fn identity(account: String, done: std::result::Result<kept::Has, String>) -> Ev
 impl Pool {
     /// A draft encrypted to the account's own certificate, at once (it may be the last thing
     /// before Quatrelle closes): the one the Sent copy is encrypted to, which decrypts (the one in
-    /// use, or one kept beside it when that one only signs). Without one it stays as it is, and
-    /// the user is told.
-    pub(super) fn seal(&self, account: &AccountConfig, raw: Vec<u8>) -> Vec<u8> {
+    /// use, or one kept beside it when that one only signs). Without one it isn't saved: it
+    /// comes back to be opened again ([`Event::DraftReturned`], upstream GHSA-8cfv-w723-3rmf),
+    /// never saved as it is, the server keeping in the clear what is to go encrypted.
+    pub(super) fn seal(&self, account: &AccountConfig, raw: Vec<u8>) -> Option<Vec<u8>> {
         let sealed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             kept(self.creds.as_ref(), account).and_then(|me| {
                 let current = me.chain.first().ok_or_else(|| "the certificate is missing".to_string())?;
@@ -201,13 +203,11 @@ impl Pool {
         .unwrap_or_else(|_| Err(STOPPED.to_string()));
         forget_wrong_pin(self.creds.as_ref(), account, None, &sealed);
         match sealed {
-            Ok(s) => s,
+            Ok(s) => Some(s),
             Err(e) => {
-                self.sink.emit(Event::Notice {
-                    account: account.id.clone(),
-                    message: format!("the draft couldn't be encrypted, so it's saved as it is: {e}"),
-                });
-                raw
+                let error = format!("{DRAFT_NOT_ENCRYPTED}: {e}");
+                self.sink.emit(Event::DraftReturned { account: account.id.clone(), raw, error, encrypt: true });
+                None
             }
         }
     }
@@ -353,7 +353,7 @@ mod tests {
 
     /// A panic while S/MIME works is an answer, an error, to what was asked: nothing waits for
     /// one that never comes, and the jobs after it are served. A draft to seal, on the pool's own
-    /// thread, is saved as it is, and said.
+    /// thread, comes back unsaved, and said.
     #[test]
     fn a_panic_on_the_smime_thread_is_answered_and_the_next_job_served() {
         let store = crate::fake::tests_store("smime-panic");
@@ -383,10 +383,13 @@ mod tests {
             panic!("another answer")
         };
         assert!(said == other && error.is_some_and(|e| !e.contains("unexpectedly")));
-        // A draft to seal: saved as it is, the user told.
-        p.submit(Job::SealDraft { account: broken, raw, folder: "Drafts".into(), replaces: None, keep: false });
-        let Event::Notice { message, .. } = answer(&p, |e| matches!(e, Event::Notice { .. })) else { panic!("another answer") };
-        assert!(message.contains("saved as it is"), "{message}");
+        // A draft to seal: never saved as it is (upstream GHSA-8cfv-w723-3rmf); it comes back
+        // whole, as a draft the server couldn't keep, said why.
+        p.submit(Job::SealDraft { account: broken, raw: raw.clone(), folder: "Drafts".into(), replaces: None, keep: false });
+        let back = answer(&p, |e| matches!(e, Event::DraftReturned { .. } | Event::DraftNotice { .. }));
+        let Event::DraftReturned { raw: back, error, .. } = back else { panic!("saved as it is: {back:?}") };
+        assert!(back == raw.0 && error.contains("isn't saved") && error.contains("unexpectedly"), "{error}");
+        assert!(!p.poll().iter().any(|e| matches!(e, Event::DraftNotice { .. })), "nor kept to be filed later");
     }
 
     fn pem(name: &str) -> Vec<u8> {
@@ -394,7 +397,7 @@ mod tests {
     }
 
     /// Found in review: the draft of a message to encrypt was encrypted to the certificate in
-    /// use whatever it was, and saved as it is when that one only signs (post-quantum keys come
+    /// use whatever it was, and wasn't saved when that one only signs (post-quantum keys come
     /// one per use: ML-DSA's signs, ML-KEM's decrypts). It's encrypted to the one that can be,
     /// as the Sent copy is, and reads back with it.
     #[test]
@@ -407,7 +410,7 @@ mod tests {
         assert!(smime::cert::signs(&has.chain[0]) && !smime::cert::encrypts_to(&has.chain[0]), "ML-DSA's in use, to sign");
         let p = Pool::new(crate::fake::tests_store("smime-seal-pq"), creds.clone());
         let raw = b"From: Pat <pat@example.org>\r\nTo: zoe@example.org\r\nSubject: Plan\r\n\r\nThe plan\r\n".to_vec();
-        let sealed = p.seal(&pat, raw);
+        let sealed = p.seal(&pat, raw).unwrap_or_else(|| panic!("not saved: {:?}", p.poll()));
         let quatrelle_mime::smime::Protection::Encrypted(cms) = quatrelle_mime::smime::protection(&sealed) else {
             panic!("saved as it is: {:?}", p.poll())
         };

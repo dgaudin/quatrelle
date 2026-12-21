@@ -8,6 +8,7 @@
 //! (File › Info › Security › Unlock…), which opens every one it's the password of. Signing,
 //! encrypting and decrypting are the desktop's own code.
 
+use quatrelle_engine::model::job::DRAFT_NOT_ENCRYPTED;
 use quatrelle_engine::model::{Event, Job, Private};
 use quatrelle_engine::smime::own::{Entry, Own, Taken};
 use quatrelle_engine::{SMIME_DOC, SmimeSettings, mime, smime};
@@ -240,20 +241,20 @@ pub(super) fn job(sh: &Rcs, id: &str, j: Job) {
             };
             emit(sh, e);
         }
-        // Encrypted to the account's own certificate first, as on the desktop.
+        // Encrypted to the account's own certificate first, as on the desktop; one that can't be
+        // comes back unsaved, to be opened again, never saved as it is.
         Job::SealDraft { raw, folder, replaces, .. } => {
             let sealed = current(sh, id).and_then(|me| {
                 let own = me.chain.first().cloned().ok_or_else(|| "the certificate is missing".to_string())?;
                 protect(&raw.0, &me, false, &[own], true, false)
             });
-            let raw = match sealed {
-                Ok(s) => s,
+            match sealed {
+                Ok(raw) => enqueue(sh, id, Task::Job(Job::SaveDraft { account: id.to_string(), raw, folder, replaces })),
                 Err(e) => {
-                    notice(sh, id, format!("the draft couldn't be encrypted, so it's saved as it is: {e}"));
-                    raw.into_bytes()
+                    let error = format!("{DRAFT_NOT_ENCRYPTED}: {e}");
+                    emit(sh, Event::DraftReturned { account: id.to_string(), raw: raw.into_bytes(), error, encrypt: true });
                 }
-            };
-            enqueue(sh, id, Task::Job(Job::SaveDraft { account: id.to_string(), raw, folder, replaces }));
+            }
         }
         _ => {}
     }

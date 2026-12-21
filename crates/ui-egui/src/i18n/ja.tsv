@@ -1892,7 +1892,7 @@ month	May	5月
 	snoozed mail couldn't be saved: {error}	再通知のメールを保存できませんでした: {error}
 	the S/MIME settings could not be saved: {error}	S/MIME 設定を保存できませんでした: {error}
 	the certificate isn't on the card or in the keychain any more	証明書がカードにもキーチェーンにもありません
-	the draft couldn't be encrypted, so it's saved as it is: {error}	下書きを暗号化できなかったため、そのまま保存します: {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	下書きを暗号化できなかったため、保存しません: {error}
 	the draft couldn't be kept: {error}	下書きを保持できませんでした: {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	下書きをサーバーに保存できませんでした。このコンピューターに保持し、アカウントが接続したときにサーバーに保存します
 	the draft couldn't be saved: {error}	下書きを保存できませんでした: {error}
@@ -4047,3 +4047,6 @@ tick	Read	既読
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	このアカウントには送信 (SMTP) サーバーがありません。メールを送信するには、アカウントの設定で追加してください
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	開始が日付ではありません (YYYY-MM-DD または YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	終了が日付ではありません (YYYY-MM-DD または YYYY-MM-DDTHH:MM)
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	このメッセージは暗号化する設定ですが、そのアカウントには下書きを暗号化する証明書も OpenPGP キーもないため、下書きを保存しません: ファイル › 情報 › セキュリティ で設定するか、このメッセージの暗号化をオフにしてください。以前に保存したコピーはそのまま残ります
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	このメッセージは暗号化する設定ですが、そのアカウントの証明書または OpenPGP キーをまだ設定中のため、下書きはまだ保存しません: 少ししてからもう一度保存してください
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	保存できない暗号化予定のメッセージ: {n}。そのアカウントには下書きを暗号化する証明書も OpenPGP キーもありません。キャンセルしてから暗号化をオフにするか、ファイル › 情報 › セキュリティ で設定してください。保存しない を選ぶと失われます。

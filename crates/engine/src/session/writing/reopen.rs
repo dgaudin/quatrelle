@@ -19,8 +19,11 @@ impl Session {
     /// never gone without being on the server, on the disk or on the screen.
     /// One still being written isn't opened again: its message says no time of saving that
     /// nothing vouches for (the copy kept before, if any), its next look saves it again, and a
-    /// save on its own says so once (the browser offline gives back every one).
-    pub(in crate::session) fn draft_returned(&mut self, account: &str, raw: &[u8], error: &str) {
+    /// save on its own says so once (the browser offline gives back every one). One that
+    /// couldn't be encrypted (`encrypt`) opens again still to be encrypted. Each is counted
+    /// ([`Session::drafts_returned`]).
+    pub(in crate::session) fn draft_returned(&mut self, account: &str, raw: &[u8], error: &str, encrypt: bool) {
+        self.drafts_returned = self.drafts_returned.wrapping_add(1);
         let mid = written_message_id(raw);
         let writing = self.all_composes().find(|c| !mid.is_empty() && norm_id(&c.saved_id) == mid).map(|c| c.id);
         if let Some(id) = writing {
@@ -45,6 +48,10 @@ impl Session {
         });
         // Still being written in a window or the pane: that one is the draft; no second copy.
         let open = !c.saved_id.is_empty() && self.all_composes().any(|o| o.saved_id == c.saved_id);
+        if encrypt {
+            // As chosen, whatever the account does by itself: sent as it opens, it went in the clear.
+            (c.encrypt, c.encrypt_auto) = (true, false);
+        }
         if !open {
             c.window = true;
             self.composes.push(c);

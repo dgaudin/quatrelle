@@ -362,9 +362,15 @@ impl Pool {
             Job::Teams { job } => self.teams_job(job),
             Job::Talk { job } => self.talk_job(job),
             Job::SealDraft { account, raw, folder, replaces, keep } => {
-                let raw = self.seal(&account, raw.into_bytes());
-                let account = account.id;
-                self.submit(if keep { Job::KeepDraft { account, raw, folder, replaces } } else { Job::SaveDraft { account, raw, folder, replaces } });
+                // One that couldn't be encrypted came back unsaved ([`Pool::seal`]).
+                if let Some(raw) = self.seal(&account, raw.into_bytes()) {
+                    let account = account.id;
+                    self.submit(if keep {
+                        Job::KeepDraft { account, raw, folder, replaces }
+                    } else {
+                        Job::SaveDraft { account, raw, folder, replaces }
+                    });
+                }
             }
             Job::ExportPst { account, path, name, marks } => self.export_pst(account, path, name, marks),
             Job::SetSync { days, messages, full } => {
@@ -481,6 +487,7 @@ impl Pool {
                         account,
                         raw: raw_kept,
                         error: format!("the account is offline and this computer's disk refused the draft: {e}"),
+                        encrypt: false,
                     }),
                 }
             }

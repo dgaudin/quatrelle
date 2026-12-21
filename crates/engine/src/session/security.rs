@@ -288,6 +288,7 @@ impl Session {
         if data.len() > 1 << 20 {
             return Err(CmdError::Params("that file is too big for a certificate".into()));
         }
+        self.keys_coming.insert(account.to_string());
         self.jobs.push(Job::ImportIdentity { account: config, data, password });
         Ok(serde_json::json!({ "importing": account }))
     }

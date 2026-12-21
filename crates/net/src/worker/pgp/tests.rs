@@ -371,7 +371,7 @@ pub(crate) fn open_sent(sent: &[u8], secret: &[u8], signer: &[u8]) -> (Vec<u8>, 
 /// Sending (adapted from upstream f32b54b): the message signed with the key in the keychain,
 /// then encrypted to each key given; each recipient's secret opens it, a good signature inside,
 /// and the subject outside is `[...]`. A draft to seal is encrypted to the key in use and saved;
-/// without a key, it's saved as it is, and said.
+/// without a key, it isn't encrypted (and the pool doesn't save it: it comes back).
 #[test]
 fn mail_is_signed_then_encrypted_with_the_key_in_the_keychain() {
     let store = crate::fake::tests_store("pgp-protect");
@@ -465,7 +465,7 @@ impl Credentials for Panicking {
 
 /// A panic while OpenPGP works is an answer, an error, to what was asked: nothing waits for one
 /// that never comes, and the jobs after it are served. A draft to seal, on the pool's own
-/// thread, is saved as it is, and said.
+/// thread, comes back unsaved, and said.
 #[test]
 fn a_panic_on_the_openpgp_thread_is_answered_and_the_next_job_served() {
     let store = crate::fake::tests_store("pgp-panic");
@@ -498,14 +498,17 @@ fn a_panic_on_the_openpgp_thread_is_answered_and_the_next_job_served() {
         panic!("another answer")
     };
     assert!(keys.len() == 1 && error.is_none(), "{error:?}");
-    // A draft to seal: saved as it is, the user told.
-    p.submit(Job::Pgp { account: broken, work: PgpWork::SealDraft { raw, folder: "Drafts".into(), replaces: None, keep: false } });
-    let Event::Notice { message, .. } = answer(&p, |e| matches!(e, Event::Notice { .. })) else { panic!("another answer") };
-    assert!(message.contains("saved as it is"), "{message}");
+    // A draft to seal: never saved as it is (upstream GHSA-8cfv-w723-3rmf); it comes back whole,
+    // as a draft the server couldn't keep, said why.
+    p.submit(Job::Pgp { account: broken, work: PgpWork::SealDraft { raw: raw.clone(), folder: "Drafts".into(), replaces: None, keep: false } });
+    let back = answer(&p, |e| matches!(e, Event::DraftReturned { .. } | Event::DraftNotice { .. }));
+    let Event::DraftReturned { raw: back, error, .. } = back else { panic!("saved as it is: {back:?}") };
+    assert!(back == raw.0 && error.contains("isn't saved"), "{error}");
+    assert!(!p.poll().iter().any(|e| matches!(e, Event::DraftNotice { .. })), "nor kept to be filed later");
 }
 
 /// Found in review: the draft of a message to encrypt was encrypted to the key in use whatever it
-/// was, and saved as it is when that one can't be encrypted to (run out, here). It's encrypted to
+/// was, and not encrypted when that one can't be encrypted to (run out, here). It's encrypted to
 /// another of the account's keys that can be, and reads back with it.
 #[test]
 fn a_draft_is_encrypted_to_a_key_that_can_be() {

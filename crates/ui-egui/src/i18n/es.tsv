@@ -1894,7 +1894,7 @@ month	May	mayo
 	snoozed mail couldn't be saved: {error}	No se pudo guardar el correo pospuesto: {error}
 	the S/MIME settings could not be saved: {error}	No se pudo guardar la configuración de S/MIME: {error}
 	the certificate isn't on the card or in the keychain any more	el certificado ya no está en la tarjeta ni en el llavero
-	the draft couldn't be encrypted, so it's saved as it is: {error}	no se pudo cifrar el borrador, así que se guarda tal cual: {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	no se pudo cifrar el borrador, así que no se guarda: {error}
 	the draft couldn't be kept: {error}	no se pudo conservar el borrador: {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	no se pudo guardar el borrador en el servidor; se conserva en este equipo y se guardará allí cuando la cuenta se conecte
 	the draft couldn't be saved: {error}	no se pudo guardar el borrador: {error}
@@ -4050,3 +4050,6 @@ tick	Read	Leído
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	la cuenta no tiene servidor de salida (SMTP): agregue uno en su configuración para enviar correo
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	el inicio no es una fecha (YYYY-MM-DD o YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	el final no es una fecha (YYYY-MM-DD o YYYY-MM-DDTHH:MM)
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	este mensaje se va a cifrar y su cuenta no tiene ningún certificado ni clave OpenPGP con los que cifrar el borrador, así que el borrador no se guarda: configura uno en Archivo › Información › Seguridad o desactiva el cifrado de este mensaje. Una copia guardada antes se queda como estaba
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	este mensaje se va a cifrar y el certificado o la clave OpenPGP de su cuenta aún se está configurando, así que el borrador todavía no se guarda: vuelve a guardarlo en un momento
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Mensajes que se van a cifrar y no se pueden guardar: {n}. Su cuenta no tiene ningún certificado ni clave OpenPGP con los que cifrar sus borradores. Pulsa Cancelar y luego desactiva su cifrado o configura uno en Archivo › Información › Seguridad; con No guardar se pierden.

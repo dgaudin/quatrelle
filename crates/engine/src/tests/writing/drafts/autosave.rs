@@ -102,7 +102,7 @@ fn a_draft_saved_on_its_own_back_unkept_is_not_said_saved() {
     let back = |s: &mut Session| {
         let jobs = s.take_jobs();
         let Some(Job::SaveDraft { raw, .. }) = jobs.into_iter().find(|j| matches!(j, Job::SaveDraft { .. })) else { panic!("no save") };
-        s.apply(Event::DraftReturned { account: id.clone(), raw, error: "the account is offline".into() });
+        s.apply(Event::DraftReturned { account: id.clone(), raw, error: "the account is offline".into(), encrypt: false });
     };
     later(&mut s, 180);
     back(&mut s);

@@ -316,6 +316,12 @@ pub struct Session {
     /// The accounts whose last draft save was one made on its own (issue #327): where that
     /// draft went ([`Event::DraftNotice`]) isn't said, as the message says it was saved.
     pub(crate) quiet_saves: HashSet<String>,
+    /// The accounts whose certificate or OpenPGP key is being imported or made: the draft of a
+    /// message to be encrypted waits for it, saved in a moment, never as it is meanwhile.
+    pub(crate) keys_coming: HashSet<String>,
+    /// How many drafts came back unsaved ([`Event::DraftReturned`]): a close under way stops on
+    /// one, so that the message opened again isn't closed with the window.
+    pub drafts_returned: u64,
     /// The copies of messages saved on their own, built on the window's lane
     /// ([`Session::take_draft_work`]).
     pub(crate) draft_builds: writing::DraftBuilds,

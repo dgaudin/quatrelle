@@ -6,7 +6,7 @@
 use super::*;
 use crate::UpdateState;
 
-pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, _s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
         Dialog::LostOnClose { unsent, changes, sending } => {
             ui.set_width(420.0);
@@ -58,6 +58,17 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, _s: &Session, t: &Tokens, acts: 
                 tf!("{n} messages are being written. They're kept in Drafts if you save them.", n = n)
             };
             ui.add(egui::Label::new(RichText::new(about).color(t.dim)).wrap());
+            // To be encrypted with nothing to encrypt their drafts: they can't be saved, and
+            // closing would lose them (upstream GHSA-8cfv-w723-3rmf).
+            let refused = s.drafts_refused();
+            if refused > 0 {
+                ui.add_space(6.0);
+                let why = tf!(
+                    "Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.",
+                    n = refused
+                );
+                ui.add(egui::Label::new(RichText::new(why).color(t.warn)).wrap());
+            }
             ui.add_space(10.0);
             let mut keep = true;
             button_row(ui, |ui| {
@@ -68,7 +79,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, _s: &Session, t: &Tokens, acts: 
                     acts.push(Action::CloseAnyway);
                     keep = false;
                 }
-                if widgets::accent_button(ui, crate::icons::Icon::Drafts, "Save", t, true).clicked() || enter(ui) {
+                let save = widgets::accent_button(ui, crate::icons::Icon::Drafts, "Save", t, refused == 0);
+                if (save.clicked() || enter(ui)) && refused == 0 {
                     acts.push(Action::Run("compose.keepAll", json!({})));
                     acts.push(Action::CloseAnyway);
                     keep = false;

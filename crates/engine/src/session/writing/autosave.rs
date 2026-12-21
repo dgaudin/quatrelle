@@ -115,6 +115,12 @@ impl Session {
         if c.autosave.saved_fp == Some(fp) {
             return;
         }
+        // To be encrypted with nothing to encrypt its draft: never saved as it is, said once.
+        if let Some(e) = self.draft_refusal(c) {
+            let account = c.account.clone();
+            self.quiet_save_failed(id, &account, &e);
+            return;
+        }
         // Its copy still being built, or its last save not back from the network: sent again
         // behind it, the whole message (its files with it) went once more, and the copy the
         // server hadn't listed yet stayed as a second draft. The next look saves what changed.

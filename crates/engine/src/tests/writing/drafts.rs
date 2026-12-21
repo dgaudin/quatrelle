@@ -765,3 +765,4 @@ fn a_draft_opened_again_keeps_its_fonts() {
 }
 
 mod autosave;
+mod sealed;

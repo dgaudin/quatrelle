@@ -1894,7 +1894,7 @@ month	May	maggio
 	snoozed mail couldn't be saved: {error}	Non è stato possibile salvare la posta posticipata: {error}
 	the S/MIME settings could not be saved: {error}	Non è stato possibile salvare le impostazioni S/MIME: {error}
 	the certificate isn't on the card or in the keychain any more	il certificato non è più sulla carta né nel portachiavi
-	the draft couldn't be encrypted, so it's saved as it is: {error}	non è stato possibile cifrare la bozza, quindi viene salvata così com'è: {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	non è stato possibile cifrare la bozza, quindi non viene salvata: {error}
 	the draft couldn't be kept: {error}	non è stato possibile conservare la bozza: {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	non è stato possibile salvare la bozza sul server; resta su questo computer e verrà salvata lì quando l'account si connette
 	the draft couldn't be saved: {error}	non è stato possibile salvare la bozza: {error}
@@ -4049,3 +4049,6 @@ tick	Read	Letto
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	l'account non ha un server in uscita (SMTP): aggiungine uno nelle sue impostazioni per inviare posta
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	l'inizio non è una data (YYYY-MM-DD o YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	la fine non è una data (YYYY-MM-DD o YYYY-MM-DDTHH:MM)
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	questo messaggio deve essere cifrato e il suo account non ha un certificato né una chiave OpenPGP con cui cifrare la bozza, quindi la bozza non viene salvata: configurane uno in File › Informazioni › Sicurezza, oppure disattiva la cifratura per questo messaggio. Una copia salvata prima resta com'era
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	questo messaggio deve essere cifrato e il certificato o la chiave OpenPGP del suo account è ancora in configurazione, quindi la bozza non viene ancora salvata: salvala di nuovo tra un momento
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Messaggi da cifrare che non si possono salvare: {n}. Il loro account non ha un certificato né una chiave OpenPGP con cui cifrare le bozze. Scegli Annulla, poi disattiva la loro cifratura o configurane uno in File › Informazioni › Sicurezza; con Non salvare vanno persi.

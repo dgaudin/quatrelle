@@ -12,7 +12,7 @@ fn a_draft_nothing_could_keep_opens_again_with_the_cause() {
     let account = "sample".to_string();
     let raw = b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: Plans\r\nMessage-ID: <d@studio.example>\r\n\r\nto finish\r\n".to_vec();
     let before = s.all_composes().count();
-    s.apply(Event::DraftReturned { account, raw, error: "the disk is full".into() });
+    s.apply(Event::DraftReturned { account, raw, error: "the disk is full".into(), encrypt: false });
     assert_eq!(s.all_composes().count(), before + 1, "back on the screen");
     let back = s.all_composes().last().unwrap();
     assert_eq!(back.subject, "Plans");

@@ -456,11 +456,14 @@ pub enum Event {
     /// A draft nothing could keep: the server refused it (or the account is offline) and this
     /// computer's disk refused its copy. It comes back whole, to be opened in a window again,
     /// `error` saying why: a draft is never gone without being on the server, on the disk or on
-    /// the screen.
+    /// the screen. `encrypt`: the message was to be encrypted, and its draft couldn't be
+    /// ([`DRAFT_NOT_ENCRYPTED`](super::DRAFT_NOT_ENCRYPTED)): it opens again still to be.
     DraftReturned {
         account: String,
         raw: Vec<u8>,
         error: String,
+        #[serde(default)]
+        encrypt: bool,
     },
     /// Something the user should see in the status bar.
     Notice {

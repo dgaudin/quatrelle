@@ -35,6 +35,10 @@ impl Session {
             }
             _ => None,
         };
+        // The certificate or key awaited came, or won't: a draft to be encrypted no longer waits.
+        if let Event::Identity { account, .. } | Event::PgpKeys { account, .. } = &e {
+            self.keys_coming.remove(account);
+        }
         match e {
             e @ (Event::Identity { .. }
             | Event::Protected { .. }
@@ -512,9 +516,9 @@ impl Session {
                 }
                 self.after_outbox_change();
             }
-            Event::DraftReturned { account, raw, error } => {
+            Event::DraftReturned { account, raw, error, encrypt } => {
                 self.draft_word(&account, false);
-                self.draft_returned(&account, &raw, &error)
+                self.draft_returned(&account, &raw, &error, encrypt)
             }
             Event::ArchiveTags { account, tags } => self.tags_told(account, tags),
             Event::ArchiveTagRead { key, tag, date, retention_tag, retention_date } => {

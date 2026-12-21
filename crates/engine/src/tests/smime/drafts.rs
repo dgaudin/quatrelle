@@ -195,3 +195,34 @@ fn answers_for_an_outbox_row_coming_out_of_order_stay_with_their_messages() {
     assert!(body.contains("What Bo wrote.") && !body.contains("What Ana wrote."), "{body}");
     done(s);
 }
+
+/// A server account of Riley's, with its Inbox and Drafts, and a message to ann being written
+/// there to be encrypted.
+fn riley_on_a_server(name: &str) -> (Session, String) {
+    let mut s = Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(LATER, 0));
+    let id = s.run("account.add", &json!({"email": "riley@studio.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    let f = |p: &str, role| quatrelle_model::Folder { account: id.clone(), path: p.into(), role, selectable: true, ..Default::default() };
+    s.apply(Event::Folders { account: id.clone(), folders: vec![f("INBOX", FolderRole::Inbox), f("Drafts", FolderRole::Drafts)] });
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.update", &json!({"to": "ann@example.org", "subject": "Figures", "body": "The figures"})).unwrap();
+    s.compose.as_mut().unwrap().encrypt = true;
+    s.take_jobs();
+    (s, id)
+}
+
+/// While the account's certificate is being imported, a draft to be encrypted waits for it: said
+/// as such, nothing handed out as it is; once it's there, the draft is encrypted to it.
+#[test]
+fn a_draft_to_be_encrypted_waits_for_the_certificate_being_imported() {
+    let (mut s, id) = riley_on_a_server("smime-draft-coming");
+    s.run("security.import", &json!({"path": path("riley-aes.p12"), "password": "secret", "account": id})).unwrap();
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::ImportIdentity { .. })));
+    let e = s.run("compose.saveDraft", &json!({})).unwrap_err().to_string();
+    assert!(e.contains("still being set up"), "{e}");
+    assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::SaveDraft { .. } | Job::KeepDraft { .. })), "nothing handed out as it is");
+    s.apply(Event::Identity { account: id.clone(), chain: riley().chain, older: Vec::new(), for_reading: false, error: None });
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    let jobs = s.take_jobs();
+    assert!(matches!(jobs.as_slice(), [Job::SealDraft { .. }]), "encrypted first: {jobs:?}");
+    let _ = std::fs::remove_dir_all(s.store.as_ref().unwrap().root());
+}

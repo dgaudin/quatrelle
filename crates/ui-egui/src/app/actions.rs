@@ -213,6 +213,8 @@ impl MailApp {
             Action::SendConfirmed => self.ui.send_confirmed = self.session.compose.as_ref().map(|c| c.id),
             Action::Quit => self.quit(),
             Action::CloseAnyway => {
+                // A draft kept now that comes back unsaved stops the close (`frame/closing.rs`).
+                self.ui.returned_at_close.get_or_insert(self.session.drafts_returned);
                 // What becomes of an update is still said before Quatrelle goes; its answer closes
                 // (and Cancel there leaves the next close asking everything again).
                 if self.ask_about_update() {

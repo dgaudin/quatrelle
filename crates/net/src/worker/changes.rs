@@ -270,6 +270,7 @@ impl Worker {
                                 account: self.id(),
                                 raw: raw_kept,
                                 error: format!("{e}; and this computer's disk refused its copy: {k}"),
+                                encrypt: false,
                             }),
                         }
                         self.failed(e);

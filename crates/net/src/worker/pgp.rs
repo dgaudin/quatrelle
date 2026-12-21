@@ -10,7 +10,7 @@
 //! key leaves nothing behind, and says so ([`NO_KEYCHAIN`]).
 
 use quatrelle_model::Private;
-use quatrelle_model::job::{NO_KEYCHAIN, NOT_FOR_YOU, PgpChange, PgpSignature, PgpWork, Weakness};
+use quatrelle_model::job::{DRAFT_NOT_ENCRYPTED, NO_KEYCHAIN, NOT_FOR_YOU, PgpChange, PgpSignature, PgpWork, Weakness};
 use quatrelle_pgp as pgp;
 
 use super::smime::kept::{hex_secret, unhex_secret};
@@ -305,17 +305,16 @@ fn work(creds: &dyn Credentials, account: &AccountConfig, work: PgpWork) -> Opti
 impl Pool {
     pub(super) fn pgp(&mut self, account: AccountConfig, job: PgpWork) {
         // A draft is sealed at once (it may be the last thing before Quatrelle closes), then
-        // saved; without the key it's saved as it is, and the user is told.
+        // saved; without the key it isn't: it comes back to be opened again, never saved as it
+        // is (upstream GHSA-8cfv-w723-3rmf).
         if let PgpWork::SealDraft { raw, folder, replaces, keep } = job {
             let sealed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| seal(self.creds.as_ref(), &account, &raw.0)));
             let raw = match sealed.unwrap_or_else(|_| Err(STOPPED.to_string())) {
                 Ok(sealed) => sealed,
                 Err(e) => {
-                    self.sink.emit(Event::Notice {
-                        account: account.id.clone(),
-                        message: format!("the draft couldn't be encrypted, so it's saved as it is: {e}"),
-                    });
-                    raw.into_bytes()
+                    let error = format!("{DRAFT_NOT_ENCRYPTED}: {e}");
+                    self.sink.emit(Event::DraftReturned { account: account.id.clone(), raw: raw.into_bytes(), error, encrypt: true });
+                    return;
                 }
             };
             let account = account.id;

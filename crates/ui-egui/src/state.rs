@@ -15,6 +15,9 @@ pub struct UiState {
     /// Closing was confirmed though it loses online-only accounts' unsent mail (issue #4); and
     /// the window is to close on the next frame.
     pub closing_anyway: bool,
+    /// How many drafts had come back unsaved when the close was confirmed: one more since stops
+    /// it ([`quatrelle_engine::Session::drafts_returned`]).
+    pub(crate) returned_at_close: Option<u64>,
     /// The window's GPU device is gone: nothing is drawn any more, and Quatrelle closes
     /// ([`MailApp::graphics_lost`]).
     pub graphics_lost: bool,

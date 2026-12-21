@@ -107,7 +107,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         // isn't said saved then, says so (once, saved on its own) and saves it at its next look.
         Job::SaveDraft { raw, folder, replaces, .. } | Job::KeepDraft { raw, folder, replaces, .. } => {
             let Some(c) = client(sh, id) else {
-                return emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: "the account is offline".into() });
+                return emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: "the account is offline".into(), encrypt: false });
             };
             let st = state(sh, id);
             let r = async {
@@ -121,7 +121,7 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
             match r {
                 Ok(()) => sync_one(sh, id, &folder).await,
                 Err(e) => {
-                    emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: e.to_string() });
+                    emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: e.to_string(), encrypt: false });
                     let _ = account_failed(sh, id, e);
                 }
             }

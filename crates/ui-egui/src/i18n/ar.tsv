@@ -1892,7 +1892,7 @@ month	May	مايو
 	snoozed mail couldn't be saved: {error}	تعذّر حفظ البريد المؤجّل: {error}
 	the S/MIME settings could not be saved: {error}	تعذّر حفظ إعدادات S/MIME: {error}
 	the certificate isn't on the card or in the keychain any more	لم تعد الشهادة على البطاقة ولا في سلسلة المفاتيح
-	the draft couldn't be encrypted, so it's saved as it is: {error}	تعذّر تشفير المسودة، لذا حُفظت كما هي: {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	تعذّر تشفير المسودة، لذا لم تُحفظ: {error}
 	the draft couldn't be kept: {error}	تعذّر الاحتفاظ بالمسودة: {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	تعذّر حفظ المسودة على الخادم؛ ستبقى على هذا الكمبيوتر وتُحفظ هناك عند اتصال الحساب
 	the draft couldn't be saved: {error}	تعذّر حفظ المسودة: {error}
@@ -4055,3 +4055,6 @@ tick	Read	تمت القراءة
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	لا يملك الحساب خادماً صادراً (SMTP): أضف واحداً في إعداداته لإرسال البريد
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	البداية ليست تاريخاً (YYYY-MM-DD أو YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	النهاية ليست تاريخاً (YYYY-MM-DD أو YYYY-MM-DDTHH:MM)
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	هذه الرسالة مُعدّة للتشفير، وليس لحسابها شهادة أو مفتاح OpenPGP لتشفير المسودة به، لذا لم تُحفظ المسودة: أعدّ واحدًا في ملف › معلومات › الأمان، أو أوقف التشفير لهذه الرسالة. تبقى النسخة المحفوظة سابقًا كما كانت
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	هذه الرسالة مُعدّة للتشفير، وما زالت شهادة حسابها أو مفتاح OpenPGP قيد الإعداد، لذا لم تُحفظ المسودة بعد: احفظها مرة أخرى بعد لحظة
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	رسائل مُعدّة للتشفير لا يمكن حفظها: {n}. ليس لحسابها شهادة أو مفتاح OpenPGP لتشفير مسوداتها به. اختر إلغاء، ثم أوقف تشفيرها أو أعدّ واحدًا في ملف › معلومات › الأمان؛ عدم الحفظ يُضيّعها.

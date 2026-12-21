@@ -1894,7 +1894,7 @@ month	May	mai
 	snoozed mail couldn't be saved: {error}	Le courrier reporté n’a pas pu être enregistré : {error}
 	the S/MIME settings could not be saved: {error}	Les paramètres S/MIME n’ont pas pu être enregistrés : {error}
 	the certificate isn't on the card or in the keychain any more	le certificat n’est plus sur la carte ni dans le trousseau
-	the draft couldn't be encrypted, so it's saved as it is: {error}	le brouillon n’a pas pu être chiffré, il est donc enregistré tel quel : {error}
+	the draft couldn't be encrypted, so it isn't saved: {error}	le brouillon n’a pas pu être chiffré, il n’est donc pas enregistré : {error}
 	the draft couldn't be kept: {error}	le brouillon n’a pas pu être conservé : {error}
 	the draft couldn't be saved to the server; it's kept on this computer and saved there when the account connects	le brouillon n’a pas pu être enregistré sur le serveur ; il est conservé sur cet ordinateur et y sera enregistré à la connexion du compte
 	the draft couldn't be saved: {error}	le brouillon n’a pas pu être enregistré : {error}
@@ -4050,3 +4050,6 @@ tick	Read	Lu
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	le compte n’a pas de serveur sortant (SMTP) : ajoutez-en un dans ses paramètres pour envoyer du courrier
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	le début n’est pas une date (YYYY-MM-DD ou YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	la fin n’est pas une date (YYYY-MM-DD ou YYYY-MM-DDTHH:MM)
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	ce message doit être chiffré, et son compte n’a ni certificat ni clé OpenPGP pour chiffrer le brouillon, donc le brouillon n’est pas enregistré : configurez-en un dans Fichier › Informations › Sécurité, ou désactivez le chiffrement de ce message. Une copie enregistrée avant reste telle qu’elle était
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	ce message doit être chiffré, et le certificat ou la clé OpenPGP de son compte est encore en cours de configuration, donc le brouillon n’est pas encore enregistré : enregistrez-le de nouveau dans un instant
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Messages à chiffrer qui ne peuvent pas être enregistrés : {n}. Leur compte n’a ni certificat ni clé OpenPGP pour chiffrer leurs brouillons. Annulez, puis désactivez leur chiffrement ou configurez-en un dans Fichier › Informations › Sécurité ; Ne pas enregistrer les perd.

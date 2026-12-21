@@ -229,6 +229,7 @@ impl Session {
     pub fn create_pgp_key(&mut self, account: &str) -> CmdResult {
         let config = self.pgp_config(account)?;
         let work = PgpWork::Make { name: config.name.clone(), email: config.email.trim().to_string(), now: self.clock.now };
+        self.keys_coming.insert(account.to_string());
         self.jobs.push(Job::Pgp { account: config, work });
         Ok(serde_json::json!({ "making": account }))
     }
@@ -289,6 +290,7 @@ impl Session {
             return Err(CmdError::Params("that file is too big for an OpenPGP key".into()));
         }
         let work = PgpWork::Import { file: Private(data), passphrase };
+        self.keys_coming.insert(account.to_string());
         self.jobs.push(Job::Pgp { account: config, work });
         Ok(serde_json::json!({ "importing": account }))
     }
