@@ -33,7 +33,8 @@ mod tests;
 
 use quatrelle_model::AccountConfig;
 use quatrelle_model::addr::trust::{Trust, site, url_host};
-use quatrelle_model::pim::Pim;
+use quatrelle_model::ical::CalEvent;
+use quatrelle_model::pim::{Pim, StoredEvent};
 use quatrelle_shield::{Sealed, Zeroizing};
 
 use crate::http::{self, Request, Response, Url};
@@ -300,6 +301,13 @@ impl Dav {
             s => Err(NetError::No(format!("the server didn't delete it (HTTP {s})"))),
         }
     }
+}
+
+/// The meeting `parts` (the user's copy) and the server's copy `theirs` crossing it, merged as a
+/// sync merges them after a 412 (`crossing`): for the fuzz target, which feeds it hostile copies.
+#[doc(hidden)]
+pub fn merge_crossing(me: Me<'_>, pim: &Pim, parts: &[&StoredEvent], theirs: &[CalEvent]) -> Option<Vec<CalEvent>> {
+    crossing::merged(me, pim, parts, theirs)
 }
 
 /// What became of an item stored ([`Dav::store`]).
