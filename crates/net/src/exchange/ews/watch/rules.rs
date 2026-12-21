@@ -387,6 +387,7 @@ impl Client {
         // changed is written over what it was (issue #214).
         let listed = self.inbox_rule_elements()?;
         let before: Vec<String> = listed.iter().map(rule_id).collect();
+        let wanted = &still_there(wanted, &before);
         let adopted = adopted_rules(wanted, &listed);
         // A server takes one operation per rule in a request ([MS-OXWSRULES]: a second is a
         // validation error, and nothing is done): the id each rule is written over, once.
@@ -415,8 +416,9 @@ impl Client {
         let mut deleted: Vec<&str> = Vec::new();
         for id in delete.iter().map(String::as_str).filter(|id| !id.is_empty()) {
             // Written over in this request (a rule given again without its id, taken as the
-            // server's own), or deleted once already: the server keeps it, or will have.
-            if known.iter().flatten().any(|k| k == id) || deleted.contains(&id) {
+            // server's own), deleted once already, or gone from the server (deleted elsewhere):
+            // the server keeps it, or will have, or has no such rule to delete.
+            if known.iter().flatten().any(|k| k == id) || deleted.contains(&id) || !before.iter().any(|b| b == id) {
                 continue;
             }
             deleted.push(id);
@@ -452,6 +454,24 @@ impl Client {
         }
         Ok(out)
     }
+}
+
+/// The rules to send, those whose id the server no longer has (`listed`: deleted elsewhere since,
+/// in Outlook or on the web) taken as new: made anew with what they say now, never written over
+/// a rule that isn't there (refused, and nothing of the request done) — nor left for the
+/// rule's old content to come back. Shared with Graph's.
+pub(crate) fn still_there(wanted: &[(Rule, Option<String>)], listed: &[String]) -> Vec<(Rule, Option<String>)> {
+    wanted
+        .iter()
+        .map(|(r, folder)| {
+            let mut r = r.clone();
+            if r.remote_id.as_deref().is_some_and(|id| !id.is_empty() && !listed.iter().any(|l| l == id)) {
+                log::info!("the rule {} is no longer on the server: made anew", r.name);
+                r.remote_id = None;
+            }
+            (r, folder.clone())
+        })
+        .collect()
 }
 
 /// For each rule to send with no id on the server, the server's own rule it is, if any: one of the

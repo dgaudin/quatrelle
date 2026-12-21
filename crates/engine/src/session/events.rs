@@ -381,6 +381,8 @@ impl Session {
                         (a.account.as_str(), a.name.to_lowercase().as_str()).cmp(&(b.account.as_str(), b.name.to_lowercase().as_str()))
                     });
                 }
+                // A change's answer: the oldest still out (the server answers them in turn).
+                let before = if read { None } else { self.rule_change_answered(&account) };
                 if let Some(e) = error {
                     // A read that failed (the rule watch's, one an IMAP account without ManageSieve
                     // can't answer) changed nothing on the server: only the watch says it's
@@ -389,20 +391,16 @@ impl Session {
                     if read {
                         log::info!("rules: {account}'s rules couldn't be read: {e}");
                     } else {
+                        if let Some(before) = before.filter(|_| e.starts_with("the server refused")) {
+                            self.put_back_rules(&account, before);
+                        }
                         self.server_rules_refused(&account, e);
                     }
                 } else {
                     // Those removed there first: an id that comes back for a rule is the one it
                     // has, though it was the one to remove (the rule given again without it,
                     // written over the server's own).
-                    let mut changed = false;
-                    for r in &mut self.rules {
-                        let gone = r.remote_id.as_deref().is_some_and(|id| cleared.iter().any(|c| c == id) && !ids.iter().any(|(_, i)| i == id));
-                        if gone {
-                            r.remote_id = None;
-                            changed = true;
-                        }
-                    }
+                    let mut changed = self.rules_cleared(&account, &cleared, &ids, read);
                     // Keep the id the server gave each rule: it's what changes or removes it
                     // there next time (nothing else may touch it).
                     for r in self.rules.iter_mut().filter(|r| r.account.as_deref() == Some(&account)) {

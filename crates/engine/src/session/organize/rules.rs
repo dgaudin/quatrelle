@@ -6,6 +6,32 @@
 
 use super::*;
 
+/// The most changes to an account's rules followed to their answers at once.
+const RULES_OUT_MAX: usize = 64;
+
+/// A change to Quatrelle's own rules on its way to the account's server
+/// ([`Session::send_rule_change`]).
+pub(crate) struct RuleChangeOut {
+    /// The account's rules before it: put back if the server refuses it.
+    before: Vec<Rule>,
+    /// The account's rules as it asked for them, ids left out ([`asked`]): put back only while
+    /// they still are (an answer taken for another change's puts nothing back).
+    asked: Vec<Rule>,
+}
+
+/// An account's rules as asked of its server: what the server answers (its ids, a refusal) left
+/// out.
+fn asked<'a>(rules: impl Iterator<Item = &'a Rule>) -> Vec<Rule> {
+    rules
+        .map(|r| {
+            let mut r = r.clone();
+            r.remote_id = None;
+            r.refused = None;
+            r
+        })
+        .collect()
+}
+
 /// What a server would be told for these rules (Quatrelle's ids left out): comparing it says
 /// whether a change is worth a round trip to the server.
 fn server_shape(rules: &[Rule], kind: &impl Fn(&str) -> Option<ServerKind>) -> Vec<String> {
@@ -110,7 +136,7 @@ impl Session {
             return Err(CmdError::Failed("Your rules couldn't be read, so they aren't saved over".into()));
         }
         let before = server_shape(&self.rules, &|a| self.server_kind(a));
-        self.rules = rules;
+        let was = std::mem::replace(&mut self.rules, rules);
         if let Some(store) = &self.store
             && let Err(e) = store.save_doc(RULES_DOC, &self.rules)
         {
@@ -131,7 +157,9 @@ impl Session {
                 let wanted: Vec<Rule> = self.rules.iter().filter(|r| r.server && r.account.as_deref() == Some(&account)).cloned().collect();
                 let remove = delete.remove(&account).unwrap_or_default();
                 if !wanted.is_empty() || !remove.is_empty() {
-                    self.jobs.push(Job::SetServerRules { account, rules: wanted, delete: remove, categories: self.rule_keywords() });
+                    let before = was.iter().filter(|r| r.account.as_deref() == Some(&account)).cloned().collect();
+                    let job = Job::SetServerRules { account, rules: wanted, delete: remove, categories: self.rule_keywords() };
+                    self.send_rule_change(job, Some(before));
                 }
             }
         }
@@ -220,7 +248,100 @@ impl Session {
         if pending.is_empty() {
             return;
         }
-        self.jobs.push(Job::SetServerRules { account: account.to_string(), rules: pending, delete: Vec::new(), categories: self.rule_keywords() });
+        let job = Job::SetServerRules { account: account.to_string(), rules: pending, delete: Vec::new(), categories: self.rule_keywords() };
+        self.send_rule_change(job, Some(self.account_rules(account)));
+    }
+
+    /// A change to an account's rules on its server, queued and followed to its answer (the
+    /// server answers them in turn, [`Session::rules_out`]): `before`, for a change to
+    /// Quatrelle's own rules (made here already), is the account's rules as they were, put back
+    /// if it's refused.
+    pub(crate) fn send_rule_change(&mut self, job: Job, before: Option<Vec<Rule>>) {
+        let account = job.account().to_string();
+        let change =
+            before.map(|before| RuleChangeOut { before, asked: asked(self.rules.iter().filter(|r| r.account.as_deref() == Some(&account))) });
+        let out = self.rules_out.entry(account).or_default();
+        // Answers lost (a worker stopped): the oldest are let go.
+        if out.len() >= RULES_OUT_MAX {
+            out.pop_front();
+        }
+        out.push_back(change);
+        self.jobs.push(job);
+    }
+
+    /// The account's rules as they are now.
+    fn account_rules(&self, account: &str) -> Vec<Rule> {
+        self.rules.iter().filter(|r| r.account.as_deref() == Some(account)).cloned().collect()
+    }
+
+    /// The server answered the oldest change to the account's rules still out: what the
+    /// account's rules were before it, if it was a change to Quatrelle's own and they're still
+    /// as it asked (changed since, or the answer another's, nothing is to be put back).
+    pub(crate) fn rule_change_answered(&mut self, account: &str) -> Option<Vec<Rule>> {
+        let change = self.rules_out.get_mut(account).and_then(std::collections::VecDeque::pop_front).flatten()?;
+        let now = asked(self.rules.iter().filter(|r| r.account.as_deref() == Some(account)));
+        (now == change.asked).then_some(change.before)
+    }
+
+    /// Whether a change to Quatrelle's own rules is still out to the account's server.
+    fn own_rules_out(&self, account: &str) -> bool {
+        self.rules_out.get(account).is_some_and(|out| out.iter().any(Option::is_some))
+    }
+
+    /// The server refused a change to Quatrelle's rules (it does nothing of a refused request):
+    /// the account's rules go back to what they were before it, which is what the server has,
+    /// not what was asked of it (shown, they said the server ran what it didn't). The rules the
+    /// change made stay, waiting ([`Session::server_rules_refused`] marks them refused); other
+    /// accounts' are left alone.
+    pub(crate) fn put_back_rules(&mut self, account: &str, mut before: Vec<Rule>) {
+        let mine = |r: &Rule| r.account.as_deref() == Some(account);
+        let mut made: Vec<Rule> =
+            self.rules.iter().filter(|r| mine(r) && r.server && r.remote_id.is_none() && !before.iter().any(|b| b.name == r.name)).cloned().collect();
+        let mut rules = Vec::with_capacity(self.rules.len().saturating_add(before.len()));
+        let mut placed = false;
+        for r in std::mem::take(&mut self.rules) {
+            if !mine(&r) {
+                rules.push(r);
+            } else if !placed {
+                rules.append(&mut before);
+                rules.append(&mut made);
+                placed = true;
+            }
+        }
+        rules.append(&mut before);
+        rules.append(&mut made);
+        log::info!("rules: {account}'s server refused the change, its rules are as it has them");
+        self.rules = rules;
+        self.save_rules();
+    }
+
+    /// The rules of Quatrelle's the account's server no longer has (`cleared`, by a read of it).
+    /// On Exchange, with no change of them on its way there, they were deleted elsewhere (in
+    /// Outlook, on the web), and they go here too, as in Outlook: sent again, they came back
+    /// with their old content. Otherwise they're made there again: an IMAP account's Sieve
+    /// script removed takes them all, and a change on its way writes them anew. Whether any
+    /// changed.
+    pub(crate) fn rules_cleared(&mut self, account: &str, cleared: &[String], ids: &[(String, String)], read: bool) -> bool {
+        let gone = |r: &Rule| r.remote_id.as_deref().is_some_and(|id| cleared.iter().any(|c| c == id) && !ids.iter().any(|(_, i)| i == id));
+        let elsewhere = read && matches!(self.server_kind(account), Some(ServerKind::Exchange)) && !self.own_rules_out(account);
+        let before = self.rules.len();
+        if elsewhere {
+            self.rules.retain(|r| {
+                let keep = !(r.account.as_deref() == Some(account) && gone(r));
+                if !keep {
+                    log::info!("rules: {account}'s server no longer has \"{}\": deleted elsewhere, so here too", r.name);
+                }
+                keep
+            });
+        }
+        let mut changed = self.rules.len() != before;
+        for r in &mut self.rules {
+            if gone(r) {
+                r.remote_id = None;
+                changed = true;
+            }
+        }
+        changed
     }
 
     /// Make Quatrelle's rules on an IMAP account's server run again (issue #243), after another
@@ -236,7 +357,8 @@ impl Session {
         if wanted.is_empty() {
             return Err(CmdError::Disabled("Quatrelle keeps no rules on that server".into()));
         }
-        self.jobs.push(Job::SetServerRules { account: account.to_string(), rules: wanted, delete: Vec::new(), categories: self.rule_keywords() });
+        let job = Job::SetServerRules { account: account.to_string(), rules: wanted, delete: Vec::new(), categories: self.rule_keywords() };
+        self.send_rule_change(job, Some(self.account_rules(account)));
         Ok(serde_json::json!({ "resumed": account }))
     }
 
@@ -256,13 +378,8 @@ impl Session {
             return Err(e);
         }
         let ours = self.our_server_ids(account);
-        self.jobs.push(Job::SetServerRuleEnabled {
-            account: account.to_string(),
-            id: id.to_string(),
-            enabled,
-            ours,
-            categories: self.rule_keywords(),
-        });
+        let job = Job::SetServerRuleEnabled { account: account.to_string(), id: id.to_string(), enabled, ours, categories: self.rule_keywords() };
+        self.send_rule_change(job, None);
         Ok(serde_json::json!({ "enabled": enabled }))
     }
 
@@ -276,7 +393,10 @@ impl Session {
             return Err(e);
         }
         let ours = self.our_server_ids(account);
-        self.jobs.push(Job::DeleteServerRule { account: account.to_string(), id: id.to_string(), ours, categories: self.rule_keywords() });
+        self.send_rule_change(
+            Job::DeleteServerRule { account: account.to_string(), id: id.to_string(), ours, categories: self.rule_keywords() },
+            None,
+        );
         Ok(serde_json::json!({ "deleted": id }))
     }
 
@@ -309,7 +429,10 @@ impl Session {
         rule.account = Some(account.to_string());
         self.rule_folders_as_kept(&mut rule);
         let ours = self.our_server_ids(account);
-        self.jobs.push(Job::SetServerRule { account: account.to_string(), id: id.to_string(), rule, ours, categories: self.rule_keywords() });
+        self.send_rule_change(
+            Job::SetServerRule { account: account.to_string(), id: id.to_string(), rule, ours, categories: self.rule_keywords() },
+            None,
+        );
         Ok(serde_json::json!({ "saved": id }))
     }
 

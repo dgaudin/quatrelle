@@ -141,6 +141,8 @@ impl Client {
         // it has already, sent before the answer was lost, is written over (`adopted_rules`).
         let listed = self.listed_rules()?;
         let before: Vec<String> = listed.iter().filter_map(|r| r.get("id")?.as_str().map(str::to_string)).collect();
+        // One whose id the server no longer has (deleted elsewhere) is made anew, as Exchange's.
+        let wanted = &crate::ews::still_there(wanted, &before);
         let adopted = adopted_rules(wanted, &listed);
         // The id each rule is written over, once: a rule that claims one an earlier one is
         // written over is a copy of it, made.
@@ -164,8 +166,9 @@ impl Client {
         let mut deleted: Vec<&str> = Vec::new();
         for id in delete.iter().map(String::as_str).filter(|id| !id.is_empty()) {
             // Written over just now (a rule given again without its id, taken as the server's
-            // own), or deleted once already: the server keeps it, or has deleted it.
-            if known.iter().flatten().any(|k| k == id) || deleted.contains(&id) {
+            // own), deleted once already, or gone from the server: the server keeps it, or has
+            // deleted it.
+            if known.iter().flatten().any(|k| k == id) || deleted.contains(&id) || !before.iter().any(|b| b == id) {
                 continue;
             }
             deleted.push(id);

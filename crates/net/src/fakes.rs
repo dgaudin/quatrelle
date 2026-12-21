@@ -217,6 +217,25 @@ impl EwsSample {
         self.data.lock().unwrap_or_else(std::sync::PoisonError::into_inner).deliver(&self.inbox, raw, false, &at);
     }
 
+    /// The Inbox rules it keeps: each one's id, name and conditions (as written to it).
+    pub fn rules(&self) -> Vec<(String, String, String)> {
+        let d = self.data.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        d.rules
+            .iter()
+            .map(|(id, name)| {
+                let conditions = d.rule_conditions.iter().find(|(r, _)| r == id).map(|(_, c)| c.clone()).unwrap_or_default();
+                (id.clone(), name.clone(), conditions)
+            })
+            .collect()
+    }
+
+    /// An Inbox rule deleted, as another program (Outlook, the web) would.
+    pub fn delete_rule(&self, id: &str) {
+        let mut d = self.data.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        d.rules.retain(|(r, _)| r != id);
+        d.rule_conditions.retain(|(r, _)| r != id);
+    }
+
     /// An appointment in `owner`'s calendar, another mailbox of the server's that lets this one
     /// read it, from `start` to `end` (seconds since 1970).
     pub fn put_in_calendar_of(&self, owner: &str, subject: &str, start: i64, end: i64) {

@@ -20,6 +20,10 @@ use serde_json::{Value, json};
 use crate::output::progress;
 use crate::{Args, print};
 
+mod turns;
+
+use turns::RuleTurns;
+
 /// The most commands one `run` takes.
 const MOST_COMMANDS: usize = 64;
 
@@ -377,6 +381,8 @@ struct Waiting {
     job: Job,
     account: String,
     what: &'static str,
+    /// Its number in the run, which a rule change's answer is told by ([`RuleTurns`]).
+    number: usize,
 }
 
 /// Why no account's password can come from the environment or the terminal here, or `None`:
@@ -397,13 +403,17 @@ struct Accounts {
     pool: Pool,
     started: Vec<String>,
     refused: Vec<(String, String)>,
+    /// The changes to servers' rules handed to the pool, followed to their answers in turn.
+    turns: RuleTurns,
+    /// The jobs a command waited on so far in the run (each one's number).
+    numbered: usize,
 }
 
 impl Accounts {
     fn new(store: &Store) -> Accounts {
         let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
         pool.opts.parallel = 4;
-        Accounts { pool, started: Vec::new(), refused: Vec::new() }
+        Accounts { pool, started: Vec::new(), refused: Vec::new(), turns: RuleTurns::default(), numbered: 0 }
     }
 
     /// Start the accounts in `needed` not started yet, each with the password given for it
@@ -487,7 +497,8 @@ impl Accounts {
                 }
                 _ => None,
             };
-            applied(s, store, &mut self.pool, &self.started, e);
+            let _ = self.turns.answered(&e);
+            applied(s, store, &mut self.pool, &self.started, &mut self.turns, e);
             if let Some(why) = failed {
                 return Err(format!("{account}: {why}"));
             }
@@ -531,9 +542,12 @@ impl Accounts {
                 continue;
             }
             let later = answered_later(&j);
+            let number = self.numbered;
+            self.turns.sent(&j, later.then_some(number));
             self.pool.submit(j.clone());
             if later {
-                waiting.push(Waiting { job: j, account, what });
+                waiting.push(Waiting { job: j, account, what, number });
+                self.numbered = number.saturating_add(1);
             }
         }
         if !waiting.is_empty() {
@@ -551,20 +565,9 @@ impl Accounts {
                 Event::Status { account, status: SyncStatus::Error { error } } => Some((account.clone(), format!("the connection failed: {error}"))),
                 _ => None,
             };
-            let mut i = 0;
-            while let Some(w) = waiting.get(i) {
-                let outcome = answer(&w.job, &e).or_else(|| failed.as_ref().filter(|(a, _)| *a == w.account).map(|(_, why)| Err(why.clone())));
-                match outcome {
-                    Some(r) => {
-                        let w = waiting.remove(i);
-                        if let Err(why) = r {
-                            undone.push((w.account, w.what, why));
-                        }
-                    }
-                    None => i += 1,
-                }
-            }
-            applied(s, store, &mut self.pool, &self.started, e);
+            let turn = self.turns.answered(&e);
+            turns::settle(&mut waiting, &e, turn, failed.as_ref(), &mut undone);
+            applied(s, store, &mut self.pool, &self.started, &mut self.turns, e);
         }
         for w in waiting {
             undone.push((w.account, w.what, format!("no answer within {} s (--timeout SECS waits longer)", within.as_secs())));
@@ -587,10 +590,11 @@ impl Accounts {
 
 /// An event from the pool: said when it says something, applied to the session, and the jobs
 /// that brings handed on: changes to mail kept for `sync`, as `run` keeps them; the work of an
-/// account started for the command on its connection. Nothing else: no account is started or
+/// account started for the command on its connection (a change to its rules followed in
+/// `turns`, whose answer is its own). Nothing else: no account is started or
 /// signed in again (its worker would be stopped and started over), and none that wasn't started
 /// is reached.
-fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], e: Event) {
+fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], turns: &mut RuleTurns, e: Event) {
     if let Some(p) = progress(&e) {
         errln!("{p}");
     }
@@ -602,7 +606,10 @@ fn applied(s: &mut Session, store: &Store, pool: &mut Pool, started: &[String], 
                     errln!("a change couldn't be kept: {e}");
                 }
             }
-            (_, Work::Account(_)) if started.iter().any(|a| a == j.account()) => pool.submit(j),
+            (_, Work::Account(_)) if started.iter().any(|a| a == j.account()) => {
+                turns.sent(&j, None);
+                pool.submit(j);
+            }
             _ => {}
         }
     }

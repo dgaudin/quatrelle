@@ -114,3 +114,20 @@ fn a_rule_taken_as_the_servers_own_is_not_deleted_after() {
     assert_eq!(d.message_rules.len(), 1, "{:?}", d.message_rules);
     assert!(!d.calls.iter().any(|c| c.starts_with("DELETE")), "{:?}", d.calls);
 }
+
+/// A rule of Quatrelle's deleted elsewhere, then changed here: the server no longer has its id,
+/// so it's made anew with what it says now, as Exchange's. Written over the id that isn't there,
+/// Graph answered 404 and the change stopped; deleting one already gone asks nothing.
+#[test]
+fn a_rule_gone_from_the_server_is_made_anew_with_what_it_says_now() {
+    let server = fake_graph::serve(mailbox());
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let mut changed = news("News", "letters@example.org");
+    changed.remote_id = Some("rule-gone".into());
+    let ids = c.set_message_rules(&[(changed, None)], &["rule-old-gone".to_string()]).unwrap();
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.message_rules.len(), 1, "{:?}", d.message_rules);
+    assert_eq!(ids, vec![("News".to_string(), d.message_rules[0]["id"].as_str().unwrap_or_default().to_string())]);
+    assert_eq!(d.message_rules[0]["conditions"]["senderContains"], json!(["letters@example.org"]), "what it says now");
+    assert!(!d.calls.iter().any(|c| c.starts_with("PATCH") || c.starts_with("DELETE")), "{:?}", d.calls);
+}

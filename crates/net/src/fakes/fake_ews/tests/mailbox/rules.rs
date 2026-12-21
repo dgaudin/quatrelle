@@ -147,3 +147,46 @@ fn a_server_rule_into_another_account_is_never_sent() {
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A rule of Quatrelle's deleted elsewhere (in Outlook, on the web), then changed here: the
+/// server no longer has its id, so it's made anew with what it says now. Written over the id
+/// that isn't there, the request was refused whole (`ErrorRuleNotFound`), and nothing changed;
+/// deleting it again asks nothing of the server.
+#[test]
+fn a_rule_gone_from_the_server_is_made_anew_with_what_it_says_now() {
+    use quatrelle_model::organize::{Condition, Rule, RuleAction};
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+    let server = serve(d);
+    let store = crate::fake::tests_store("ews-rule-gone-made-anew");
+    let mut pool = start_at(&server.url, &store);
+    let rule = Rule {
+        name: "Invoices".into(),
+        enabled: true,
+        account: Some("a1".into()),
+        conditions: vec![Condition::Subject("invoice due".into())],
+        match_all: true,
+        actions: vec![RuleAction::MarkRead],
+        stop: false,
+        server: true,
+        remote_id: Some("R-gone".into()),
+        priority: None,
+        refused: None,
+    };
+    let job = Job::SetServerRules { account: "a1".into(), rules: vec![rule], delete: vec!["R-old-gone".into()], categories: Vec::new() };
+    pool.submit(job);
+    let seen = until(&pool, "answered", |e| matches!(e, Event::ServerRules { read: false, .. }));
+    let Some(Event::ServerRules { ids, error, .. }) = seen.last() else { panic!("{seen:?}") };
+    assert_eq!(error, &None);
+    let d = server.data.lock().unwrap();
+    assert_eq!(d.rules.len(), 1, "{:?}", d.rules);
+    let (id, name) = &d.rules[0];
+    assert_eq!(name, "Invoices");
+    assert_ne!(id, "R-gone");
+    assert_eq!(ids, &vec![("Invoices".to_string(), id.clone())], "its new id kept");
+    let conditions = d.rule_conditions.iter().find(|(r, _)| r == id).map(|(_, c)| c.clone()).unwrap_or_default();
+    assert!(conditions.contains("invoice due"), "what it says now: {conditions}");
+    drop(d);
+    drop(pool);
+    let _ = std::fs::remove_dir_all(store.root());
+}

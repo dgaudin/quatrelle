@@ -13,6 +13,7 @@ pub mod junk;
 mod outlook_rules;
 pub mod quick_steps;
 mod rules;
+pub(crate) use rules::RuleChangeOut;
 pub mod search_folders;
 
 /// The folder snoozed mail waits in.

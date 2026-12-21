@@ -277,3 +277,48 @@ fn a_shared_calendar_opened_from_the_cli_is_read_at_once_and_kept() {
     assert!(listed.contains("Site visit"), "{listed}");
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// A rule of Quatrelle's deleted on the server by another program, then changed here with
+/// `rules.set` (its old id still in the list): made anew with what it says now, never written
+/// over the id that's gone (refused) nor brought back with its old content; the list here then
+/// has what the server runs. The server is a fake Exchange of the test's own.
+#[test]
+fn a_rule_deleted_elsewhere_then_changed_here_is_made_anew_as_it_now_reads() {
+    let ews = quatrelle_net::ews_sample();
+    let data = std::env::temp_dir().join(format!("quatrelle-cli-rule-gone-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let add = format!(r#"{{"email":"{}","ews":"{}","username":"{}","deferSignIn":true}}"#, ews.email, ews.url, ews.username.replace('\\', "\\\\"));
+    let r = cli(&data, &["run", "account.add", &add], None, Duration::from_secs(30));
+    assert!(r.ok, "{}", r.stderr);
+    let rules = |word: &str, id: Option<&str>| {
+        let rule = serde_json::json!({
+            "name": "Invoices", "enabled": true, "account": "a1", "server": true, "remoteId": id,
+            "conditions": [{"if": "subject", "value": word}], "actions": [{"do": "markRead"}],
+        });
+        serde_json::json!({ "rules": [rule] }).to_string()
+    };
+    let set = |rules: &str| cli(&data, &["run", "--online", "a1", "rules.set", rules], Some(ews.password), Duration::from_secs(150));
+    let r = set(&rules("invoice", None));
+    assert!(r.ok, "{} / {}", r.stdout, r.stderr);
+    let made = ews.rules();
+    assert_eq!(made.len(), 1, "{made:?} / {}", r.stderr);
+    let old = made[0].0.clone();
+    // Deleted elsewhere; changed here, with the id it had.
+    ews.delete_rule(&old);
+    let r = set(&rules("invoice due", Some(&old)));
+    assert!(r.ok, "{} / {}", r.stdout, r.stderr);
+    let now = ews.rules();
+    assert_eq!(now.len(), 1, "made once, the old one not back: {now:?} / {}", r.stderr);
+    let (id, name, conditions) = &now[0];
+    assert!(name == "Invoices" && id != &old && conditions.contains("invoice due"), "{now:?}");
+    // What the list here says is what the server runs.
+    let r = cli(&data, &["run", "rules.list"], None, Duration::from_secs(30));
+    assert!(r.ok, "{}", r.stderr);
+    let listed: serde_json::Value = serde_json::from_str(&r.stdout).unwrap();
+    let ours: Vec<&serde_json::Value> = listed.as_array().map(|a| a.iter().collect()).unwrap_or_default();
+    assert_eq!(ours.len(), 1, "{listed}");
+    assert_eq!(ours[0]["remoteId"], serde_json::json!(id), "{listed}");
+    assert!(ours[0]["conditions"].to_string().contains("invoice due"), "{listed}");
+    let _ = std::fs::remove_dir_all(&data);
+}

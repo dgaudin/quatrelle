@@ -802,6 +802,7 @@ pub use sync::{
     read_archive_tag, read_online, search, sync_folder, sync_folder_then,
 };
 pub use text_first::{fetch_text, text_first};
+pub(crate) use watch::rules::still_there;
 pub use watch::rules::{rule_elements_listed, rule_read, rule_update_checked, rule_written, rule_written_over, rules_listed};
 #[doc(hidden)]
 pub use watch::{MAX_ASSOC, MAX_DELEGATES, MAX_HIDDEN, MAX_NAME, MAX_PERMS, Page, associated_listed, delegates_listed, hidden_listed, readers_of};

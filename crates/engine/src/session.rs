@@ -353,6 +353,10 @@ pub struct Session {
     /// The last reason each account's server gave for refusing its rules that was told this
     /// session: the same one isn't told again on every try.
     rules_refused_told: HashMap<String, String>,
+    /// The changes to each account's rules sent to its server and not answered yet, in the order
+    /// sent (it answers them in turn): for a change to Quatrelle's own rules, the account's rules
+    /// as they were before it, put back if the server refuses it ([`Session::send_rule_change`]).
+    rules_out: HashMap<String, std::collections::VecDeque<Option<organize::RuleChangeOut>>>,
     /// The DAV (calendar/contacts/tasks) sync errors already told this session, per account:
     /// the same error isn't noticed again on every sync. Bounded: past 32 per account, the oldest
     /// fall out.
