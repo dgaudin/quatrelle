@@ -11,9 +11,11 @@
 //! names occurrences (`RECURRENCE-ID`) without the series changes those occurrences only.
 
 use quatrelle_model::ical::{self, Attendee, CalEvent, ICalendar};
-use quatrelle_model::pim::{LOCAL, Pim, Proposed, StoredEvent, Tombstone, same_meeting};
+use quatrelle_model::pim::{LOCAL, Pim, Proposed, StoredEvent, same_meeting};
 
 use super::*;
+use crate::session::pim::own_calendar;
+use placing::{delete_items, drop_occurrence, drop_occurrences, put_occurrence, put_parts};
 
 mod answers;
 mod applying;
@@ -25,6 +27,7 @@ mod finding;
 mod forward;
 mod notices;
 mod occurrences;
+mod placing;
 mod proposals;
 mod settling;
 mod tidy;
@@ -42,6 +45,14 @@ pub use words::{MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords};
 const MAX_EXDATES: usize = 1000;
 /// The most occurrences (without their series) one answer to an invitation goes to.
 const MAX_OCCURRENCES_ANSWERED: usize = 50;
+/// The most parts of one meeting (its series, and its occurrences changed on their own) a message
+/// is taken with: a series with as many occurrences changed as one message can take out of it.
+/// Past it, nothing of the message goes into the calendar, as it arrives or by hand.
+const MAX_PARTS: usize = 1 + MAX_EXDATES;
+/// The largest calendar read from a message. Big invitations (a long agenda written twice, as
+/// text and as HTML, in each of a series' parts) come to a few hundred kilobytes; this leaves
+/// room for ten times that and keeps a stranger's file from being read through on every look.
+const MAX_CALENDAR: usize = 4 << 20;
 
 /// The answers a guest can give.
 pub fn partstat(answer: &str) -> Option<&'static str> {
@@ -133,7 +144,7 @@ impl Session {
     /// The calendar in part `index` of a message's source, from `from`.
     fn calendar_at(&self, raw: &[u8], index: usize, from: String) -> Option<(ICalendar, String)> {
         // Read in the charset the part names: its bytes are as they came.
-        let text = mime::attachment_text(raw, index)?;
+        let text = mime::attachment_text(raw, index).filter(|t| t.len() <= MAX_CALENDAR)?;
         let cal = ical::parse_in(&text, self.clock.local_zone());
         (!cal.events.is_empty()).then_some((cal, from))
     }
@@ -203,17 +214,31 @@ impl Session {
                 // A cancellation finds an appointment kept by its start too (`kept_uid`).
                 let at = msg.iter().find(|e| e.recurrence_id.is_none()).or_else(|| msg.first()).map(|e| named_start(e))?;
                 let kept = if cal.method.as_deref() == Some("CANCEL") { self.kept_uid(Some(account), uid, at)? } else { uid.to_string() };
+                // Only what's in the user's own calendars: a calendar they subscribe to keeps
+                // what its owner published.
                 let (_, parts) = self.stored_parts_in(Some(account), &kept)?;
+                let parts: Vec<&StoredEvent> = parts.into_iter().filter(|e| own_calendar(&e.calendar)).collect();
                 let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
+                let organizer = master.event.organizer.as_ref().map(|o| without_mailto(&o.email).to_ascii_lowercase()).unwrap_or_default();
+                // The user's own meeting changes only from here: a message about it saying it
+                // comes from them (anyone can write their address) is someone else's writing, as
+                // is one from another of their accounts naming another organizer.
+                let others = msg.iter().any(|m| !m.organizer.as_ref().is_some_and(|o| same_address(&o.email, &organizer)));
+                if self.addresses_in(account).contains(&organizer) || (self.my_addresses().contains(&organizer) && others) {
+                    return Some(InviteProblem::NotFromOrganizer);
+                }
                 // The very invitation put in the calendar as it arrived, unanswered: answered
                 // from its message whoever sent it (`arrival`).
                 let as_arrived = cal.method.as_deref() == Some("REQUEST") && self.as_arrived(account, &msg, &parts);
-                if !as_arrived && !master.event.organizer.as_ref().is_some_and(|o| same_address(&o.email, sender)) {
+                if !as_arrived && !same_address(&organizer, sender) {
                     return Some(InviteProblem::NotFromOrganizer);
                 }
                 // An appointment of its own stands for whatever of the meeting the message names.
                 let single = kept != uid;
-                let stale = msg.iter().any(|m| parts.iter().any(|s| (single || s.event.recurrence_id == m.recurrence_id) && older(m, &s.event)));
+                let by_part = parts_by_occurrence(&parts);
+                let stale = msg.iter().any(|m| {
+                    if single { parts.iter().any(|s| older(m, &s.event)) } else { by_part.get(&m.recurrence_id).is_some_and(|s| older(m, &s.event)) }
+                });
                 stale.then_some(InviteProblem::OutOfDate)
             }
             _ => None,
@@ -294,6 +319,12 @@ impl Session {
         let me = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
         let uid = cal.events.first().map(|e| e.uid.clone()).unwrap_or_default();
         let mut events: Vec<CalEvent> = cal.events.into_iter().filter(|e| e.uid == uid).collect();
+        if events.len() > MAX_PARTS {
+            return Err(CmdError::Disabled(format!(
+                "this invitation names {} parts of the meeting; more than {MAX_PARTS} aren't taken",
+                events.len()
+            )));
+        }
         // Occurrences without their series are each answered on their own (on Exchange, a
         // request to the server each): a stranger's file naming thousands isn't answered.
         if events.iter().all(|e| e.recurrence_id.is_some()) && events.len() > MAX_OCCURRENCES_ANSWERED {
@@ -314,19 +345,21 @@ impl Session {
         }
         let whole = events.iter().any(|e| e.recurrence_id.is_none());
         let p = self.pim_mut(&account);
-        let existing: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid).cloned().collect();
+        // The user's own copy: a calendar they subscribe to keeps what its owner published.
+        let existing: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && own_calendar(&e.calendar)).cloned().collect();
         let calendar =
             existing.first().map(|e| e.calendar.clone()).or_else(|| p.default_calendar().map(|c| c.id.clone())).unwrap_or_else(|| LOCAL.into());
         let mut remote = false;
         if whole {
             // The series: into the calendar, replacing an earlier copy (an updated
             // invitation); out if declined.
-            p.events.retain(|e| e.event.uid != uid);
+            p.events.retain(|e| !(e.event.uid == uid && own_calendar(&e.calendar)));
             if stat == "DECLINED" {
                 remote |= delete_items(p, &existing);
             } else {
+                let old: BTreeMap<Option<i64>, &StoredEvent> = existing.iter().rev().map(|x| (x.event.recurrence_id, x)).collect();
                 for e in &events {
-                    let old = existing.iter().find(|x| x.event.recurrence_id == e.recurrence_id);
+                    let old = old.get(&e.recurrence_id);
                     p.events.push(StoredEvent {
                         calendar: calendar.clone(),
                         href: old.map(|o| o.href.clone()).unwrap_or_default(),
@@ -611,81 +644,9 @@ pub(super) fn set_answer(e: &mut CalEvent, mine: &[String], me: &str, stat: &str
     ical::show_as_answered(e, stat);
 }
 
-/// Delete these parts of an event on the server: each item once. True when the server has
-/// something to learn.
-fn delete_items(p: &mut Pim, gone: &[StoredEvent]) -> bool {
-    let mut remote = false;
-    for g in gone {
-        if g.href.is_empty() {
-            // Not on the server as far as this computer knows, but a sync may be making it
-            // there now: held until a result says where (see `Pim::held`).
-            pim::hold_unsent(p, g, false);
-            continue;
-        }
-        if !p.deleted.iter().any(|t| t.href == g.href) {
-            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: false });
-        }
-        remote = true;
-    }
-    remote
-}
-
-/// Take one occurrence out of a series (declined, or cancelled by the organizer): an exception
-/// on the series, and a changed copy of it goes. On the server only that copy's own item is
-/// deleted; one it shares with the rest of the series (CalDAV keeps a series in one item) is
-/// written again without it. True when the server has something to learn.
-fn drop_occurrence(p: &mut Pim, uid: &str, at: i64) -> bool {
-    let gone: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && e.event.recurrence_id == Some(at)).cloned().collect();
-    p.events.retain(|e| !(e.event.uid == uid && e.event.recurrence_id == Some(at)));
-    let mut remote = false;
-    for g in &gone {
-        if g.href.is_empty() {
-            pim::hold_unsent(p, g, false);
-            continue;
-        }
-        match p.events.iter_mut().find(|e| e.event.uid == uid && e.href == g.href) {
-            Some(rest) => rest.dirty = true,
-            None => {
-                delete_items(p, std::slice::from_ref(g));
-            }
-        }
-        remote = true;
-    }
-    if let Some(m) = p.events.iter_mut().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()) {
-        if !m.event.exdates.contains(&at) && m.event.exdates.len() < MAX_EXDATES {
-            m.event.exdates.push(at);
-        }
-        let r = m.calendar != LOCAL;
-        m.dirty |= r;
-        remote |= r;
-    }
-    remote
-}
-
-/// Put one changed occurrence of a series in the calendar, replacing an earlier copy of it (and
-/// bringing it back if it had been taken out). True when the server has something to learn.
-fn put_occurrence(p: &mut Pim, calendar: &str, e: CalEvent) -> bool {
-    let at = e.recurrence_id;
-    let old = p.events.iter().find(|x| x.event.uid == e.uid && x.event.recurrence_id == at).cloned();
-    p.events.retain(|x| !(x.event.uid == e.uid && x.event.recurrence_id == at));
-    if let Some(at) = at
-        && let Some(m) = p.events.iter_mut().find(|x| x.event.uid == e.uid && x.event.recurrence_id.is_none())
-        && m.event.exdates.contains(&at)
-    {
-        m.event.exdates.retain(|x| *x != at);
-        m.dirty |= m.calendar != LOCAL;
-    }
-    let calendar = old.as_ref().map_or_else(|| calendar.to_string(), |o| o.calendar.clone());
-    let remote = calendar != LOCAL;
-    p.events.push(StoredEvent {
-        href: old.as_ref().map(|o| o.href.clone()).unwrap_or_default(),
-        etag: old.map(|o| o.etag).unwrap_or_default(),
-        calendar,
-        event: e,
-        dirty: remote,
-        ..Default::default()
-    });
-    remote
+/// A meeting's parts by the occurrence they are (none: the series); the first of two for the same.
+fn parts_by_occurrence<'a>(parts: &[&'a StoredEvent]) -> BTreeMap<Option<i64>, &'a StoredEvent> {
+    parts.iter().rev().map(|s| (s.event.recurrence_id, *s)).collect()
 }
 
 /// A message's calendar part (its `text/calendar` part or `.ics` file), and who it's from.

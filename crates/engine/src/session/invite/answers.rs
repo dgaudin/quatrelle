@@ -15,13 +15,16 @@
 //! the reading pane shows, `opening/senders.rs`) has nothing to say about its sender, nor did its
 //! receiving server find that the sender's domain doesn't vouch for it. An answer naming one
 //! occurrence changes that occurrence alone; one naming an occurrence or a meeting gone changes
-//! nothing.
+//! nothing. One written before the guest's answer recorded last (its `DTSTAMP`, then its
+//! `SEQUENCE`, RFC 5546 §2.1.5: `Pim::answer_stamps`) changes nothing either: an old answer come
+//! late (the messages' sources come in any order), or sent again by someone else.
+
+use quatrelle_model::pim::{AnswerStamp, MAX_ANSWER_STAMPS};
 
 use super::*;
-use crate::session::pim::own_calendar;
 
 /// The answers recorded as they arrive: a guest's own. Any other (delegating it, or none) waits.
-const PLAIN_ANSWERS: [&str; 3] = ["ACCEPTED", "TENTATIVE", "DECLINED"];
+pub(super) const PLAIN_ANSWERS: [&str; 3] = ["ACCEPTED", "TENTATIVE", "DECLINED"];
 
 /// What recording an answer did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,7 +67,8 @@ impl Session {
     pub(super) fn record_answer(&mut self, account: &str, uid: &str, at: Option<i64>, who: &Attendee) -> Recorded {
         let stat = who.partstat.trim().to_ascii_uppercase();
         let Some(p) = self.pim.get(account) else { return Recorded::Gone };
-        let own_part = p.events.iter().any(|e| e.event.uid == uid && e.event.recurrence_id == at);
+        // Only the user's own copy: a calendar they subscribe to keeps what its owner published.
+        let own_part = p.events.iter().any(|e| e.event.uid == uid && e.event.recurrence_id == at && own_calendar(&e.calendar));
         if let (Some(t), false) = (at, own_part) {
             let Some(mut e) = self.occurrence_event_in(account, uid, t) else { return Recorded::Gone };
             if says(&e, &who.email, &stat) {
@@ -84,7 +88,7 @@ impl Session {
             return Recorded::Gone;
         }
         let (mut changed, mut remote) = (false, false);
-        for e in self.pim_mut(account).events.iter_mut().filter(|e| e.event.uid == uid && e.event.recurrence_id == at) {
+        for e in self.pim_mut(account).events.iter_mut().filter(|e| e.event.uid == uid && e.event.recurrence_id == at && own_calendar(&e.calendar)) {
             if says(&e.event, &who.email, &stat) {
                 continue;
             }
@@ -96,24 +100,19 @@ impl Session {
         if changed { Recorded::Changed { remote } } else { Recorded::Same }
     }
 
-    /// An arrived message (`key`, in `account`) that answers one of the user's meetings: the
-    /// answer recorded when it's one to record without asking (see the module), its message left
-    /// where it is. `Ok(true)`: the calendar changed (not saved: the caller saves it); `Ok(false)`:
-    /// nothing to record (not an answer, not the user's meeting, what it answers gone, the calendar
-    /// says so already, or the account's server records it); `Err`: it waits for Record the answer.
-    pub(super) fn take_answer(&mut self, account: &str, key: &MessageKey) -> Result<bool, InviteProblem> {
-        if !self.takes_invitations(account) {
-            return Ok(false);
+    /// An arrived message (`parsed`, in `account`; its calendar `cal`, from `sender`) that answers
+    /// one of the user's meetings: the answer recorded when it's one to record without asking (see
+    /// the module), its message left where it is. `Ok(Some(remote))`: the account changed (not
+    /// saved: the caller saves it), and its server has something to learn when `remote`;
+    /// `Ok(None)`: nothing to record (not an answer, not the user's meeting, what it answers gone,
+    /// an older answer, or the account's server records it); `Err`: it waits for Record the answer.
+    pub(super) fn take_answer(&mut self, account: &str, parsed: &mime::Parsed, cal: &ICalendar, sender: &str) -> Result<Option<bool>, InviteProblem> {
+        if !self.takes_invitations(account) || cal.method.as_deref() != Some("REPLY") {
+            return Ok(None);
         }
-        let Some(raw) = self.readable_raw(key) else { return Ok(false) };
-        let Some(parsed) = mime::parse(&raw) else { return Ok(false) };
-        let Some((cal, sender)) = calendar_part(&parsed).and_then(|(index, from)| self.calendar_at(&raw, index, from)) else { return Ok(false) };
-        if cal.method.as_deref() != Some("REPLY") {
-            return Ok(false);
-        }
-        let Some(answer) = answered_part(&cal).filter(|e| !e.uid.trim().is_empty()) else { return Ok(false) };
+        let Some(answer) = answered_part(cal).filter(|e| !e.uid.trim().is_empty()) else { return Ok(None) };
         // From the guest it names: its sender, by address (an alias or a list waits).
-        let Some(who) = answer.attendees.iter().find(|a| same_address(&a.email, &sender)).cloned() else {
+        let Some(who) = answer.attendees.iter().find(|a| same_address(&a.email, sender)).cloned() else {
             return Err(InviteProblem::NotFromGuest);
         };
         let stat = who.partstat.trim().to_ascii_uppercase();
@@ -126,15 +125,15 @@ impl Session {
             .pim
             .get(account)
             .and_then(|p| p.events.iter().find(|e| e.event.uid == answer.uid && e.event.recurrence_id.is_none() && own_calendar(&e.calendar)));
-        let Some(meeting) = master.map(|e| e.event.clone()) else { return Ok(false) };
+        let Some(meeting) = master.map(|e| e.event.clone()) else { return Ok(None) };
         if !meeting.organizer.as_ref().is_some_and(|o| mine.contains(&without_mailto(&o.email).to_ascii_lowercase())) {
-            return Ok(false);
+            return Ok(None);
         }
         // What it answers: the occurrence it names (gone: nothing changes), else the series.
         let answered = match answer.recurrence_id {
             Some(at) => match self.occurrence_event_in(account, &answer.uid, at) {
                 Some(e) => e,
-                None => return Ok(false),
+                None => return Ok(None),
             },
             None => meeting,
         };
@@ -144,20 +143,50 @@ impl Session {
         if answer.sequence < answered.sequence {
             return Err(InviteProblem::OutOfDate);
         }
-        if says(&answered, &who.email, &stat) {
-            return Ok(false);
-        }
-        if self.doubtful_sender(&parsed) {
+        if self.doubtful_sender(parsed) {
             return Err(InviteProblem::NotFromGuest);
         }
+        if !self.latest_answer(account, answer, &who.email) {
+            return Ok(None);
+        }
+        if says(&answered, &who.email, &stat) {
+            return Ok(Some(false));
+        }
         let (uid, at) = (answer.uid.clone(), answer.recurrence_id);
-        Ok(matches!(self.record_answer(account, &uid, at, &who), Recorded::Changed { .. }))
+        Ok(Some(match self.record_answer(account, &uid, at, &who) {
+            Recorded::Changed { remote } => remote,
+            Recorded::Gone | Recorded::Same => false,
+        }))
+    }
+
+    /// Whether `answer`, `who`'s, was written after the one of theirs recorded last for its
+    /// meeting (its occurrence): then it's the one recorded last. An older one, come late or sent
+    /// again, isn't. A `DTSTAMP` more than a day ahead of the clock counts as a day ahead.
+    fn latest_answer(&mut self, account: &str, answer: &CalEvent, who: &str) -> bool {
+        let guest = without_mailto(who).to_ascii_lowercase();
+        let dtstamp = answer.dtstamp.min(self.clock.now.saturating_add(86_400));
+        let p = self.pim_mut(account);
+        let here = p.answer_stamps.iter().position(|s| s.uid == answer.uid && s.at == answer.recurrence_id && s.guest == guest);
+        if here.and_then(|i| p.answer_stamps.get(i)).is_some_and(|s| s.after(dtstamp, answer.sequence)) {
+            return false;
+        }
+        match here {
+            Some(i) => {
+                p.answer_stamps.remove(i);
+            }
+            None if p.answer_stamps.len() >= MAX_ANSWER_STAMPS => {
+                p.answer_stamps.remove(0);
+            }
+            None => {}
+        }
+        p.answer_stamps.push(AnswerStamp { uid: answer.uid.clone(), at: answer.recurrence_id, guest, dtstamp, sequence: answer.sequence });
+        true
     }
 
     /// Whether a message's sender is in doubt: the sender check says something about them (what
     /// the reading pane warns of), or the receiving server wrote that the sender's domain doesn't
     /// vouch for them (anyone can write a `From`). No check gathered: no telling, so in doubt.
-    fn doubtful_sender(&mut self, parsed: &mime::Parsed) -> bool {
+    pub(super) fn doubtful_sender(&mut self, parsed: &mime::Parsed) -> bool {
         self.keep_senders();
         self.sender_in_doubt(parsed)
     }

@@ -20,7 +20,7 @@ const MAX_CANDIDATES: usize = 200;
 /// Most of their sources read in one go.
 const MAX_READ: usize = 16 << 20;
 /// A message bigger than this isn't looked through for a calendar.
-const MAX_MESSAGE: usize = 8 << 20;
+pub(super) const MAX_MESSAGE: usize = 8 << 20;
 /// A shorter title (trimmed) names no subject: "ab" is in too many of them.
 const MIN_TITLE: usize = 3;
 

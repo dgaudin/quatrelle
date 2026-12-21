@@ -2,7 +2,10 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! A guest's answer, or the organizer's cancellation, taken into the calendar from the open
-//! message.
+//! message. A guest's answer is a plain one (accepted, tentative, declined): any other word isn't
+//! written in the calendar. Exchange, Microsoft 365 and grommunio record the answers themselves:
+//! there, the calendar is read again for it, nothing is written from here (an occurrence's answer
+//! would make a changed occurrence the server doesn't take).
 
 use super::*;
 
@@ -34,17 +37,20 @@ impl Session {
                 // Cancelled by the organizer: no answer is sent. The whole series, or the
                 // occurrences it names.
                 let cancelled_parts: Vec<CalEvent> = cal.events.iter().filter(|e| e.uid == uid).cloned().collect();
-                let cancelled: Vec<Option<i64>> = cancelled_parts.iter().map(|e| e.recurrence_id).collect();
+                if cancelled_parts.len() > MAX_PARTS {
+                    return Err(CmdError::Disabled(format!("this cancellation names more than {MAX_PARTS} parts of the meeting")));
+                }
+                let whole = cancelled_parts.iter().any(|e| e.recurrence_id.is_none());
                 let p = self.pim_mut(&account);
                 let mut remote = false;
-                if single || cancelled.iter().any(Option::is_none) {
-                    let gone: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == kept).cloned().collect();
+                // In the user's own calendars: one they subscribe to keeps what its owner published.
+                let mine = |e: &StoredEvent| e.event.uid == kept && own_calendar(&e.calendar);
+                if single || whole {
+                    let gone: Vec<StoredEvent> = p.events.iter().filter(|e| mine(e)).cloned().collect();
                     remote |= delete_items(p, &gone);
-                    p.events.retain(|e| e.event.uid != kept);
+                    p.events.retain(|e| !mine(e));
                 } else {
-                    for at in cancelled.into_iter().flatten() {
-                        remote |= drop_occurrence(p, &uid, at);
-                    }
+                    remote |= drop_occurrences(p, &uid, &cancelled_parts.iter().filter_map(|e| e.recurrence_id).collect());
                 }
                 self.after_pim_change(&account, remote);
                 // Out of the calendar: the cancellation, and the meeting's invitations in the
@@ -55,6 +61,13 @@ impl Session {
             }
             "REPLY" => {
                 let who = inv.replier.ok_or_else(|| CmdError::Disabled("the answer names no one".into()))?;
+                if !answers::PLAIN_ANSWERS.contains(&who.partstat.trim().to_ascii_uppercase().as_str()) {
+                    return Err(CmdError::Disabled("only an answer accepted, tentative or declined is recorded".into()));
+                }
+                if self.exchange_places_invites(&account) {
+                    self.ask_pim_sync(&account);
+                    return Ok(serde_json::json!({"recorded": who.partstat, "byServer": true}));
+                }
                 // The occurrence it names (made from the series when it has no copy of its own);
                 // an appointment of its own stands for all of it.
                 let at = if single { None } else { inv.event.recurrence_id };

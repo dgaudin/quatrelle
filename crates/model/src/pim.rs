@@ -30,7 +30,7 @@ pub mod work_hours;
 pub use books::{BOOK_NAME_CHARS, BookChange, BookDeleting, CardBase, CardMoveOut, LOCAL_BOOK, MAX_BOOK_CHANGES, MAX_MOVES_OUT, is_local_book};
 pub use groups::FoundGroup;
 pub use notes::{NOTE_COLORS, NOTE_MAX_SIDE, NOTE_MIN_HEIGHT, NOTE_MIN_WIDTH, NOTE_YELLOW, Note, StoredNote, note_side};
-pub use notices::{MAX_NOTICES, Notice};
+pub use notices::{AnswerStamp, EarlyCancel, MAX_ANSWER_STAMPS, MAX_EARLY_CANCELS, MAX_NOTICES, Notice};
 pub use others::{
     MAX_OTHERS_TASKS, MAX_SHARED_FOLDERS, shared_book_id, shared_book_owner, shared_calendar_id, shared_calendar_owner, shared_tasks_id,
     shared_tasks_owner,
@@ -440,6 +440,14 @@ pub struct Pim {
     /// with another guest's answer the server wrote in its copy meanwhile, it isn't lost.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notices: Vec<Notice>,
+    /// The guests' answers to the user's meetings the calendar has, by when they were written
+    /// ([`AnswerStamp`]); at most [`MAX_ANSWER_STAMPS`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answer_stamps: Vec<AnswerStamp>,
+    /// Cancellations come before their invitation was put in the calendar ([`EarlyCancel`]); at
+    /// most [`MAX_EARLY_CANCELS`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub early_cancels: Vec<EarlyCancel>,
 }
 
 /// What [`Pim::version`] is now: 1, Exchange Online's Show As and Private read and written.

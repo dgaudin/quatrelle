@@ -239,12 +239,16 @@ fn an_answer_or_a_cancellation_finds_a_single_appointment_kept_by_its_start() {
     s.apply_dav("sample", &DavSync { events: all, ..read(&kept(&trailer, "S1")) });
     assert_eq!(s.pim["sample"].events.len(), 3);
 
-    // Zoe's answer is recorded on the user's meeting.
+    // Zoe's answer finds the user's meeting; the server records it, read again for it, nothing
+    // written from here.
     deliver(&mut s, 1, ("Zoe Park", "zoe@contoso.example"), "REPLY", &[CalEvent { attendees: vec![zoe("ACCEPTED")], ..trailer.clone() }], NOW);
-    assert_eq!(s.run("invite.apply", &json!({})).unwrap()["recorded"], "ACCEPTED");
+    s.take_jobs();
+    let r = s.run("invite.apply", &json!({})).unwrap();
+    assert_eq!((r["recorded"].as_str(), r["byServer"].as_bool()), (Some("ACCEPTED"), Some(true)));
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "the calendar is read again");
     let mine = copies(&s, &trailer.uid);
     let [one] = &mine[..] else { panic!("{mine:?}") };
-    assert_eq!(one.event.attendees.iter().find(|a| a.email == "zoe@contoso.example").map(|a| a.partstat.as_str()), Some("ACCEPTED"));
+    assert!(!one.dirty, "{one:?}");
 
     // A stranger's cancellation of Ana's meeting changes nothing.
     let cancelled = |e: &CalEvent| CalEvent { status: "CANCELLED".into(), sequence: 1, ..e.clone() };

@@ -11,6 +11,8 @@ use quatrelle_model::{Flags, MessageKind, ical};
 
 use super::*;
 
+mod checks;
+
 pub(super) const RILEY: &str = "riley@studio.example";
 pub(super) const OWN: &str = "https://dav.example.org/cal/riley/personal/";
 const MALLORY: &str = "mallory@elsewhere.example";
@@ -117,7 +119,7 @@ pub(super) fn arrive(s: &mut Session, id: &str, n: u32, raw: Vec<u8>) -> Message
 }
 
 /// A message's source comes later, as the network brings it: kept, then told.
-fn body_comes(s: &mut Session, key: &MessageKey, raw: &[u8]) {
+pub(super) fn body_comes(s: &mut Session, key: &MessageKey, raw: &[u8]) {
     s.store.as_ref().unwrap().write_body(key, raw).unwrap();
     s.apply(Event::Body { key: key.clone(), raw: raw.to_vec() });
 }

@@ -10,7 +10,7 @@
 use quatrelle_model::pim::LOCAL;
 use quatrelle_model::{MessageKind, ical};
 
-use super::arrival::{OWN, RILEY, arrive, arrive_all, imap_session, look_again, on_server, sent};
+use super::arrival::{OWN, RILEY, arrive, arrive_all, body_comes, imap_session, look_again, on_server, sent};
 use super::*;
 use crate::Invite;
 
@@ -60,7 +60,12 @@ fn for_occurrence(reply: CalEvent, at: i64) -> CalEvent {
 /// A message from `from` carrying `events` as an answer (`REPLY`), with `head` (whole header
 /// lines) before its own header.
 fn answer_mail(n: u32, from: (&str, &str), events: &[CalEvent], head: &str) -> Vec<u8> {
-    let ics = ical::write(events, Some("REPLY"), NOW);
+    answer_mail_at(n, from, events, head, NOW)
+}
+
+/// [`answer_mail`], written at `stamp` (its `DTSTAMP`).
+fn answer_mail_at(n: u32, from: (&str, &str), events: &[CalEvent], head: &str, stamp: i64) -> Vec<u8> {
+    let ics = ical::write(events, Some("REPLY"), stamp);
     let d = quatrelle_mime::Draft {
         to: vec![EmailAddress::new("Riley", RILEY)],
         subject: format!("Answer {n}"),
@@ -382,5 +387,71 @@ fn an_answer_whose_body_comes_after_it_is_recorded() {
     s.store.as_ref().unwrap().write_body(&key, &raw).unwrap();
     look_again(&mut s, &id);
     assert_eq!(answer_of(&s, &id, &own.uid, None, ZOE.1).as_deref(), Some("ACCEPTED"), "recorded");
+    done(s);
+}
+
+/// Zoe accepts, then declines a minute later; their sources come the other way round: her
+/// decline stands. Her acceptance sent again later changes nothing; a newer answer does.
+#[test]
+fn an_older_answer_coming_later_changes_nothing() {
+    let (mut s, id) = imap_session("recorded-order", true);
+    let own = meeting(&mut s, &id, false);
+    let accept = answer_mail_at(1, ZOE, &[reply(&own, ZOE, "ACCEPTED")], "", NOW + 60);
+    let decline = answer_mail_at(2, ZOE, &[reply(&own, ZOE, "DECLINED")], "", NOW + 120);
+    let keys = arrive_all(&mut s, &id, &[(1001, accept.clone()), (1002, decline.clone())], false, MessageKind::Unknown);
+    body_comes(&mut s, &keys[1], &decline);
+    body_comes(&mut s, &keys[0], &accept);
+    assert_eq!(answer_of(&s, &id, &own.uid, None, ZOE.1).as_deref(), Some("DECLINED"), "her latest");
+    arrive(&mut s, &id, 1003, accept);
+    assert_eq!(answer_of(&s, &id, &own.uid, None, ZOE.1).as_deref(), Some("DECLINED"), "an old one sent again");
+    arrive(&mut s, &id, 1004, answer_mail_at(4, ZOE, &[reply(&own, ZOE, "TENTATIVE")], "", NOW + 180));
+    assert_eq!(answer_of(&s, &id, &own.uid, None, ZOE.1).as_deref(), Some("TENTATIVE"), "a newer one");
+    assert_eq!(sent(&mut s), 0);
+    done(s);
+}
+
+/// The user's meeting published as well in a calendar they subscribe to: a guest's answer is
+/// recorded in the user's own copy, the published one left as it was.
+#[test]
+fn an_answer_leaves_a_calendar_not_the_users_alone() {
+    let (mut s, id) = imap_session("recorded-web", true);
+    let own = meeting(&mut s, &id, false);
+    let web = quatrelle_model::pim::web_calendar_id("https://team.example/calendar.ics");
+    let published = StoredEvent { calendar: web, href: "w1".into(), event: own.clone(), ..Default::default() };
+    s.pim_mut(&id).events.push(published.clone());
+    let key = arrive(&mut s, &id, 1001, answer_mail(1, ZOE, &[reply(&own, ZOE, "ACCEPTED")], ""));
+    assert_eq!(answer_of(&s, &id, &own.uid, None, ZOE.1).as_deref(), Some("ACCEPTED"));
+    assert!(s.pim[&id].events.contains(&published), "the published one as it was");
+    card(&mut s, &key);
+    s.run("invite.apply", &json!({})).unwrap();
+    assert!(s.pim[&id].events.contains(&published), "by hand too");
+    done(s);
+}
+
+/// On Exchange, Record the answer leaves the answer to the server: the calendar is read again,
+/// nothing is made here. And by hand, only a plain answer is recorded.
+#[test]
+fn recording_by_hand_is_the_servers_on_exchange_and_plain_answers_only() {
+    let (mut s, id) = imap_session("recorded-hand-exchange", true);
+    let own = meeting(&mut s, &id, true);
+    if let Some(a) = s.accounts.iter_mut().find(|a| a.config.id == id) {
+        a.config.ews = Some("https://mail.studio.example/EWS/Exchange.asmx".into());
+    }
+    let week2 = own.start + 2 * WEEK;
+    let key = arrive(&mut s, &id, 1001, answer_mail(1, ZOE, &[for_occurrence(reply(&own, ZOE, "DECLINED"), week2)], ""));
+    card(&mut s, &key);
+    s.take_jobs();
+    let before = s.pim[&id].events.clone();
+    s.run("invite.apply", &json!({})).unwrap();
+    assert_eq!(s.pim[&id].events, before, "nothing made here");
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::SyncDav { .. })), "the calendar read again");
+    done(s);
+
+    let (mut s, id) = imap_session("recorded-hand-plain", true);
+    let own = meeting(&mut s, &id, false);
+    let key = arrive(&mut s, &id, 1001, answer_mail(1, ZOE, &[reply(&own, ZOE, "DELEGATED")], ""));
+    card(&mut s, &key);
+    assert!(s.run("invite.apply", &json!({})).is_err());
+    assert_eq!(answer_of(&s, &id, &own.uid, None, ZOE.1).as_deref(), Some("NEEDS-ACTION"), "not a plain answer");
     done(s);
 }
