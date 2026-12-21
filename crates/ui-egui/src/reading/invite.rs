@@ -139,7 +139,10 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                     ui.label(RichText::new(tf!("{name} proposes a new time: {when}", name = who, when = when)).color(t.text));
                     if inv.recorded {
                         ui.label(RichText::new(tl!("The meeting is at that time already.")).color(t.dim));
-                    } else if inv.in_calendar && widgets::pill_button(ui, Icon::Done, "Accept proposal", &t).clicked() {
+                    } else if !inv.in_calendar {
+                        // Deleted since, or never this account's: nothing to move, and why.
+                        ui.label(RichText::new(tl!("The meeting isn't in your calendar.")).color(t.dim));
+                    } else if widgets::pill_button(ui, Icon::Done, "Accept proposal", &t).clicked() {
                         // The meeting's form at that time, or a question first: nothing moves
                         // nor goes before the user has seen it.
                         acts.push(Action::Dialog(crate::pim_dialogs::accepted_proposal(s, key, p)));

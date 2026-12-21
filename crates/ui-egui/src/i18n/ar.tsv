@@ -4020,3 +4020,4 @@ tick	Read	تمت القراءة
 	This occurrence of “{meeting}” moves to {when}.	هذا التكرار من «{meeting}» يُنقل إلى {when}.
 	Its guests are told of the change: {guests}	يُبلَّغ ضيوفه بالتغيير: {guests}
 	No information for {names}	لا توجد معلومات عن {names}
+	The meeting isn't in your calendar.	الاجتماع ليس في التقويم.

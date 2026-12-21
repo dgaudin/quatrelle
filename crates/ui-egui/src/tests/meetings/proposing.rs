@@ -208,6 +208,20 @@ fn the_propose_form_sends_invite_propose_with_the_times() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A guest's proposal for a meeting that isn't in the calendar (deleted since, say) says so on
+/// its card, with nothing to take.
+#[test]
+fn a_proposal_for_a_meeting_not_in_the_calendar_says_why() {
+    let (mut a, dir, ctx, uid) = proposal_card("proposal-gone");
+    a.session.pim_mut("sample").events.retain(|e| e.event.uid != uid);
+    a.session.pim_revision += 1;
+    let texts = drawn(&ctx, &mut a);
+    assert!(texts.iter().any(|t| t.starts_with("Zoe Park proposes a new time: ")), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "The meeting isn't in your calendar."), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "Accept proposal"), "{texts:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A guest's proposal on the card of the user's meeting: who and when, and Accept proposal; no
 /// "Record the answer" (that is for a reply).
 #[test]

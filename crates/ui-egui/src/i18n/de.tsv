@@ -4011,3 +4011,4 @@ tick	Read	Gelesen
 	This occurrence of “{meeting}” moves to {when}.	Dieser Termin von „{meeting}“ wird auf {when} verschoben.
 	Its guests are told of the change: {guests}	Die Gäste werden über die Änderung informiert: {guests}
 	No information for {names}	Keine Informationen für {names}
+	The meeting isn't in your calendar.	Die Besprechung ist nicht in Ihrem Kalender.

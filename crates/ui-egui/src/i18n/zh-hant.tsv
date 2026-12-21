@@ -4026,3 +4026,4 @@ tick	Read	已讀
 	This occurrence of “{meeting}” moves to {when}.	「{meeting}」的這一次將改為 {when}。
 	Its guests are told of the change: {guests}	來賓會收到變更通知：{guests}
 	No information for {names}	沒有 {names} 的資訊
+	The meeting isn't in your calendar.	此會議不在您的行事曆中。

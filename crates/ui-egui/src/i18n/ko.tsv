@@ -4014,3 +4014,4 @@ tick	Read	읽음
 	This occurrence of “{meeting}” moves to {when}.	"{meeting}" 모임의 이번 회차가 {when}(으)로 옮겨집니다.
 	Its guests are told of the change: {guests}	참석자에게 변경 사항이 알려집니다: {guests}
 	No information for {names}	{names}의 정보가 없습니다
+	The meeting isn't in your calendar.	이 모임은 일정에 없습니다.

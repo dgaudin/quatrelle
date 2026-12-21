@@ -4015,3 +4015,4 @@ tick	Read	Leído
 	This occurrence of “{meeting}” moves to {when}.	Esta repetición de «{meeting}» pasa al {when}.
 	Its guests are told of the change: {guests}	Se avisa del cambio a sus invitados: {guests}
 	No information for {names}	No hay información de {names}
+	The meeting isn't in your calendar.	La reunión no está en su calendario.

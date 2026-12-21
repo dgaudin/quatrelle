@@ -4016,3 +4016,4 @@ tick	Read	Прочитано
 	This occurrence of “{meeting}” moves to {when}.	Это повторение «{meeting}» переносится на {when}.
 	Its guests are told of the change: {guests}	Гости получат уведомление об изменении: {guests}
 	No information for {names}	Нет сведений: {names}
+	The meeting isn't in your calendar.	Этой встречи нет в календаре.

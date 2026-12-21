@@ -4013,3 +4013,4 @@ tick	Read	Gelezen
 	This occurrence of “{meeting}” moves to {when}.	Deze keer van “{meeting}” wordt verplaatst naar {when}.
 	Its guests are told of the change: {guests}	De gasten krijgen bericht van de wijziging: {guests}
 	No information for {names}	Geen informatie voor {names}
+	The meeting isn't in your calendar.	De vergadering staat niet in uw agenda.
