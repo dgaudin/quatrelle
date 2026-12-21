@@ -13,6 +13,7 @@ use crate::look::people_field::{Piece, input_id};
 
 mod all_inboxes;
 mod folder_pane;
+mod lists_back;
 mod row_buttons;
 mod rules_across;
 mod rules_undo;

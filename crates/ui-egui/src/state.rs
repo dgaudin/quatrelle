@@ -147,6 +147,9 @@ pub struct UiState {
     /// are drawn compact, and their columns ([`widgets::GroupFit`]).
     pub(super) ribbon_groups: HashMap<String, RibbonGroups>,
     pub dialog: Option<Dialog>,
+    /// The list the dialog open was opened from (Rules, for a rule of it), back once that one is
+    /// done with (upstream #492).
+    pub(crate) dialog_list: Option<Dialog>,
     /// The panes' sizes as the user has them, whatever the window has room for (upstream #488).
     pub(crate) pane_sizes: crate::app::PaneSizes,
     /// The pictures of the messages shown: attachment thumbnails, pictures in HTML, a picture or

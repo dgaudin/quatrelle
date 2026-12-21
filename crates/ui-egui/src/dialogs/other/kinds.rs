@@ -45,6 +45,19 @@ impl Dialog {
         matches!(self, Dialog::SaveOnClose(_) | Dialog::LostOnClose { .. } | Dialog::UpdateOnClose(_))
     }
 
+    /// Whether this is the list `d` was opened from, back once `d` is done with (upstream #492):
+    /// Rules, for one of its rules or a question about one; a folder's Properties, for the sizes
+    /// asked for there.
+    pub(crate) fn lists(&self, d: &Dialog) -> bool {
+        match self {
+            Dialog::Rules => {
+                matches!(d, Dialog::EditRule(_) | Dialog::ConfirmDeleteServerRule { back: true, .. } | Dialog::ReplaceOutlookRules { back: true, .. })
+            }
+            Dialog::FolderProperties { .. } => matches!(d, Dialog::FolderSize { .. }),
+            _ => false,
+        }
+    }
+
     /// One only to look at, put away by a click beside it as well; any other keeps what's in it
     /// until Escape or one of its buttons.
     pub fn closes_on_a_click_beside(&self) -> bool {

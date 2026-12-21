@@ -325,7 +325,7 @@ impl MailApp {
                 // A contact's form has a window of its own, the main window's dialog left as it is.
                 if let Some(d) = self.window_of_its_own(d) {
                     self.ui.dialog_for = None;
-                    self.ui.dialog = Some(d);
+                    self.dialog_over_its_list(d);
                 }
             }
             Action::DeleteMail { for_good } => self.delete_mail(for_good),

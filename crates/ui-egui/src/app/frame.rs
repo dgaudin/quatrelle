@@ -719,6 +719,7 @@ impl MailApp {
         for a in acts {
             self.act(a);
         }
+        self.list_back(&ctx);
         // A big mailbox's search index goes on a slice at a time: keep going while there's more,
         // one slice per frame, with the window drawing between them (as Outlook's search does).
         // Carried on as itself: in its own scope, a Search Folder's staying one.

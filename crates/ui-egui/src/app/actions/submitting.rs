@@ -43,4 +43,25 @@ impl MailApp {
             Err(e) => self.refused(&e.to_string()),
         }
     }
+    /// Opens dialog `d`, keeping the list it's opened from (Rules, for a rule), also when a
+    /// question about it came between the two.
+    pub(super) fn dialog_over_its_list(&mut self, d: Dialog) {
+        let lists = |l: &mut Dialog| l.lists(&d);
+        self.ui.dialog_list = self.ui.dialog.take_if(lists).or_else(|| self.ui.dialog_list.take_if(lists));
+        self.ui.dialog = Some(d);
+    }
+
+    /// As a frame ends: the dialog opened from a list is done with (saved, cancelled, put away
+    /// with Esc), and the list is back. Another dialog in its place ends the list too.
+    pub(in crate::app) fn list_back(&mut self, ctx: &egui::Context) {
+        let Some(list) = self.ui.dialog_list.take() else { return };
+        match &self.ui.dialog {
+            None => {
+                self.ui.dialog = Some(list);
+                ctx.request_repaint();
+            }
+            Some(d) if list.lists(d) => self.ui.dialog_list = Some(list),
+            Some(_) => {}
+        }
+    }
 }
