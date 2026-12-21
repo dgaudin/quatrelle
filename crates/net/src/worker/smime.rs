@@ -17,7 +17,7 @@ use zeroize::Zeroizing;
 use super::*;
 
 pub(super) mod kept;
-pub(crate) use kept::forget_all;
+pub(crate) use kept::{carry_all, forget_all};
 use kept::{forget_wrong_pin, kept};
 
 /// An account's own certificate and its private key.

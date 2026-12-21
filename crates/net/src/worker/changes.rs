@@ -156,6 +156,7 @@ impl Worker {
                 }
             }
             Job::SaveDraft { raw, folder, replaces, .. } => {
+                let folder = self.drafts_here(folder);
                 let (raw_kept, replaces_kept) = (raw.clone(), replaces.clone());
                 let mut filed = folder.clone();
                 let r = (|| -> Result<()> {

@@ -201,6 +201,36 @@ pub(crate) fn forget_all(creds: &dyn Credentials, account: &AccountConfig) {
     creds.delete_secret(account, SECRET);
 }
 
+/// Account `from`'s certificates, with their keys, kept again for `to`, the account it became
+/// (moving to Microsoft Graph, adapted from upstream 2895c556): before `from`'s are forgotten,
+/// so that it still signs and opens mail encrypted to them.
+pub(crate) fn carry_all(creds: &dyn Credentials, from: &AccountConfig, to: &AccountConfig) -> std::result::Result<(), String> {
+    let _changing = changing();
+    let mut entries = vec![SECRET.to_string(), OLDER.to_string()];
+    entries.extend(older_list(creds, from).iter().map(|fp| older_entry(fp)));
+    carry_entries(creds, from, to, &entries)
+}
+
+/// Each of `entries` that `from` has, kept again for `to` under the same name (the keychain
+/// names an account's entries by its id), but one `to` has already: never put in the place of
+/// what it has (a certificate imported since, a hand-over done again at the next start). The
+/// first the keychain refuses stops it: said, and `from`'s are left as they are.
+pub(in crate::worker) fn carry_entries(
+    creds: &dyn Credentials,
+    from: &AccountConfig,
+    to: &AccountConfig,
+    entries: &[String],
+) -> std::result::Result<(), String> {
+    for what in entries {
+        if let Some(secret) = creds.get_secret(from, what)
+            && creds.get_secret(to, what).is_none()
+        {
+            creds.set_secret(to, what, &secret)?;
+        }
+    }
+    Ok(())
+}
+
 /// The older certificates (each one's own, DER), as the engine shows them.
 pub(super) fn older_certs(creds: &dyn Credentials, account: &AccountConfig) -> Vec<Vec<u8>> {
     older_list(creds, account).iter().filter_map(|fp| kept_older(creds, account, fp).ok()).map(|m| m.certificate().to_vec()).collect()

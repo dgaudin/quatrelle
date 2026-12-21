@@ -4061,3 +4061,4 @@ tick	Read	تمت القراءة
 	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	لا يحتوي على مفتاح لعنوان المرسل: المفتاح المرفق برسالة يُحفظ لمرسلها وحده
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	المفتاح المحفوظ للمرسل استوردتَه أو أكّدتَه بنفسك: المفتاح المرفق برسالة لا يحلّ محلّه
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	لم يُحفظ هذا المفتاح: المفتاح المحفوظ للمرسل جاء مع بريد أحدث، أو لا يتّسع المكان لمفتاح آخر
+	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	تعذّر نقل الشهادات ومفاتيح OpenPGP في سلسلة المفاتيح إلى الحساب على Microsoft Graph: استوردها من جديد في ملف › معلومات › الأمان: {error}

@@ -55,6 +55,26 @@ fn draft_id(raw: &[u8]) -> Option<String> {
 }
 
 impl Worker {
+    /// Where a draft for `folder` is filed: on an API server that has no folder by that name (a
+    /// draft kept for the IMAP account this one was, before it moved to Microsoft Graph: adapted
+    /// from upstream 2895c556, whose folders have other names), its Drafts, found by its role
+    /// among the folders listed (before, when this connection hasn't listed them yet).
+    pub(super) fn drafts_here(&mut self, folder: String) -> String {
+        let api = self.acc.jmap.is_some() || self.acc.graph.is_some() || self.acc.ews.is_some();
+        if !api || self.jstate.mailbox(&folder).is_ok() {
+            return folder;
+        }
+        if self.folders.is_empty()
+            && let Ok(listed) = self.store.load_folders(&self.acc.id)
+        {
+            self.folders = listed;
+        }
+        if self.folders.iter().any(|f| f.path == folder) {
+            return folder;
+        }
+        self.folders.iter().find(|f| f.role == FolderRole::Drafts).map(|f| f.path.clone()).unwrap_or(folder)
+    }
+
     /// The copies of a draft (its Message-ID) in `folder` on an API server, as this computer last
     /// listed it (each filing lists it again), but the copy the filing replaces (`but`): its own,
     /// as the session finds the copy it sends from Drafts by its Message-ID. Sixteen at most.

@@ -215,6 +215,16 @@ impl Session {
         }
     }
 
+    /// Account `from`'s certificates and S/MIME settings given to `to`, the account it became
+    /// moving to Microsoft Graph (adapted from upstream 2895c556), and saved there: the network
+    /// layer keeps their keys for it.
+    pub(in crate::session) fn give_smime(&mut self, from: &str, to: &str) {
+        if let Some(s) = self.smime.get(from).cloned() {
+            self.smime.insert(to.to_string(), s);
+            self.save_smime(to);
+        }
+    }
+
     /// An account's S/MIME settings.
     pub fn smime_settings(&self, account: &str) -> SmimeSettings {
         self.smime.get(account).cloned().unwrap_or_default()

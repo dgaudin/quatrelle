@@ -329,6 +329,31 @@ impl Session {
         Ok(out)
     }
 
+    /// Account `from`'s own OpenPGP keys and its correspondents', taken from it as it moves to
+    /// Microsoft Graph (adapted from upstream 2895c556), before it's dropped: then nothing asks
+    /// the keychain to forget them ([`Session::forget_pgp_account`]); the network layer keeps
+    /// their secret parts for the account it becomes.
+    pub(in crate::session) fn take_pgp(&mut self, from: &str) -> (Option<AccountPgp>, Option<PeopleKeys>) {
+        (self.pgp.accounts.remove(from), self.pgp.people.get(from).cloned())
+    }
+
+    /// What [`Session::take_pgp`] took, given to account `to`: back to the one it was taken
+    /// from when the move didn't happen, or to the account it became, and saved there.
+    pub(in crate::session) fn give_pgp(&mut self, to: &str, (own, people): (Option<AccountPgp>, Option<PeopleKeys>), save: bool) {
+        if let Some(own) = own {
+            self.pgp.accounts.insert(to.to_string(), own);
+            if save {
+                self.save_pgp(to);
+            }
+        }
+        if let Some(people) = people {
+            self.pgp.people.insert(to.to_string(), people);
+            if save {
+                self.save_people(to);
+            }
+        }
+    }
+
     /// An account going: each of its keys' secret parts asked to go from the keychain, and its
     /// OpenPGP documents (its keys', its correspondents') from its data file, which stays.
     pub(in crate::session) fn forget_pgp_account(&mut self, account: &str) {

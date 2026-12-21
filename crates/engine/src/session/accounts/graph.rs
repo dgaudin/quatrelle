@@ -74,6 +74,10 @@ impl Session {
         // calendars) goes with it, minus what came from the old server.
         let mut here = self.pim.get(id).cloned().unwrap_or_default();
         here.leave_server();
+        // Its OpenPGP keys go with it, as its certificates do (adapted from upstream 2895c556:
+        // dropped, it asked the keychain to forget their secret parts, and a key with no copy
+        // elsewhere was lost): taken before it's dropped.
+        let keys = self.take_pgp(id);
         let added = self.drop_account(id, Leaves::Outbox).and_then(|_| {
             let config = AccountConfig {
                 name: c.name,
@@ -103,6 +107,10 @@ impl Session {
                 if self.account(id).is_none() {
                     self.jobs.push(Job::Remove { account: id.to_string() });
                 }
+                // Still here: its keys are its own again (gone: forgotten with it).
+                if self.account(id).is_some() {
+                    self.give_pgp(id, keys, false);
+                }
                 self.composes.extend(written);
                 if current.is_some() {
                     self.composes.extend(self.compose.take());
@@ -117,6 +125,8 @@ impl Session {
         }
         *self.pim_mut(&new) = here;
         self.after_pim_change(&new, false);
+        self.give_smime(id, &new);
+        self.give_pgp(&new, keys, true);
         self.save_outbox_moves();
         // Ahead of the new account's sign-in.
         self.jobs.insert(mark.min(self.jobs.len()), Job::HandOverOutbox { from: id.to_string(), to: new.clone() });

@@ -4064,3 +4064,4 @@ tick	Read	已读
 	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	其中没有发件人地址的密钥：随邮件而来的密钥只为其发件人保存
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	为该发件人保存的密钥是你导入或确认的：随邮件而来的密钥不会取代它
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	未保存此密钥：为该发件人保存的密钥来自更新的邮件，或已没有空间再保存一个
+	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	无法在钥匙串中将证书和 OpenPGP 密钥转到 Microsoft Graph 上的帐户：请在 文件 › 信息 › 安全 中重新导入：{error}

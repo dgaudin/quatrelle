@@ -144,6 +144,15 @@ pub(crate) fn forget_all(creds: &dyn Credentials, account: &AccountConfig) {
     creds.delete_secret(account, LIST);
 }
 
+/// Account `from`'s keys kept again for `to`, the account it became (moving to Microsoft Graph,
+/// adapted from upstream 2895c556): before `from`'s are forgotten.
+pub(crate) fn carry_all(creds: &dyn Credentials, from: &AccountConfig, to: &AccountConfig) -> std::result::Result<(), String> {
+    let _changing = changing();
+    let mut entries = vec![LIST.to_string()];
+    entries.extend(list(creds, from).iter().map(|fp| entry(fp)));
+    super::smime::kept::carry_entries(creds, from, to, &entries)
+}
+
 /// The most keys attached inside a decrypted message handed back, and the largest such message
 /// looked through for them (as the engine looks through one that isn't encrypted).
 const INSIDE_MAX: usize = 4;

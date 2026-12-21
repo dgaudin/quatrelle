@@ -190,3 +190,32 @@ fn moving_to_graph_takes_the_outbox_along_each_message_sent_once() {
     assert_eq!(heard.messages(), 0, "sent by SMTP");
     pool.submit(Job::Remove { account: "a2".into() });
 }
+
+/// The account moving to Graph keeps what the keychain holds of its certificates and OpenPGP
+/// keys, and the drafts kept on this computer for its server (upstream 2895c556f: forgotten with
+/// the account it was): written for the account it becomes, then the old one's entries gone;
+/// the drafts to be filed in the new account's Drafts, replacing nothing on the old server.
+#[test]
+fn moving_to_graph_carries_the_keys_and_the_drafts_kept_here() {
+    let store = Store::memory();
+    let creds = Arc::new(MemoryCredentials::default());
+    let (a1, a2) = (AccountConfig { id: "a1".into(), ..Default::default() }, AccountConfig { id: "a2".into(), ..Default::default() });
+    let kept =
+        [("smime", "certificate"), ("smime.older", r#"["AB:12"]"#), ("smime.older.ab12", "older"), ("pgp", r#"["CD34"]"#), ("pgp.cd34", "key")];
+    for (what, secret) in kept {
+        creds.set_secret(&a1, what, secret).unwrap();
+    }
+    let replaced = quatrelle_model::MessageKey { account: "a1".into(), folder: "Drafts".into(), validity: 1, uid: 4 };
+    let draft = b"Message-ID: <d1@example.org>\r\nSubject: Plan\r\n\r\nThe plan\r\n".to_vec();
+    keep_draft(&store, "a1", "Drafts", Some(replaced), draft.clone()).unwrap();
+    let mut pool = Pool::new(store.clone(), creds.clone());
+    pool.submit(Job::HandOverOutbox { from: "a1".into(), to: "a2".into() });
+    let handed = crate::worker::pgp::tests::answer(&pool, |e| matches!(e, Event::OutboxHandedOver { .. }));
+    assert!(matches!(&handed, Event::OutboxHandedOver { error: None, .. }), "{handed:?}");
+    for (what, secret) in kept {
+        assert_eq!(creds.get_secret(&a2, what).as_deref().map(String::as_str), Some(secret), "{what} not carried");
+        assert!(creds.get_secret(&a1, what).is_none(), "{what} left under the old id");
+    }
+    let pending: Vec<PendingDraft> = store.load_account_doc("a2", PENDING_DRAFTS).unwrap();
+    assert!(matches!(pending.as_slice(), [d] if d.raw == draft && d.replaces.is_none() && d.folder == "Drafts"), "the draft kept here");
+}

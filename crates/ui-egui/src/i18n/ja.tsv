@@ -4053,3 +4053,4 @@ tick	Read	既読
 	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	差出人のアドレスの鍵が含まれていません。メッセージに付いてきた鍵は、その差出人の鍵としてのみ保存されます
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	差出人用に保存されている鍵は、あなたがインポートまたは確認したものです。メッセージに付いてきた鍵で置き換えられることはありません
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	この鍵は保存されません。差出人用に保存されている鍵がより新しいメールで届いたか、これ以上保存する余地がありません
+	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	証明書と OpenPGP 鍵をキーチェーン内で Microsoft Graph のアカウントに移せませんでした。ファイル › 情報 › セキュリティ でもう一度インポートしてください: {error}

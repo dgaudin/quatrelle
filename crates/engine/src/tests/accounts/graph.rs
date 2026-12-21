@@ -170,3 +170,37 @@ fn moving_to_graph_keeps_the_lists_and_books_made_here() {
     assert_eq!(cards, [("Grandma", book.as_str())], "its contact");
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A move to Microsoft Graph keeps the account's certificate, its own OpenPGP key and the
+/// people's keys it learnt (upstream 2895c556f: only the public side went along, and the
+/// keychain lost the secret parts, so it couldn't sign, seal a draft or open mail encrypted to
+/// them): no secret part is asked to be forgotten, and the account it becomes has them, on disk
+/// too.
+#[test]
+fn moving_to_graph_keeps_the_certificate_and_the_keys() {
+    use quatrelle_model::job::{PgpChange, PgpWork};
+    let store = temp("graph-keys");
+    let mut s = session(&store);
+    let zoe = add(&mut s, json!({"email": "zoe@hotmail.com", "oauth": "microsoft"}));
+    let p12 = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../smime/testdata/riley-aes.p12")).unwrap();
+    let chain = quatrelle_smime::read_p12(&p12, "secret").unwrap().chain;
+    s.apply(Event::Identity { account: zoe.clone(), chain, older: Vec::new(), for_reading: false, error: None });
+    let rng = &mut rand_core::UnwrapErr(getrandom::SysRng);
+    let own = quatrelle_pgp::generate("Zoe", "zoe@hotmail.com", NOW, rng).unwrap();
+    let changed = Some(PgpChange::Made { fingerprint: own.info.fingerprint.clone() });
+    s.apply(Event::PgpKeys { account: zoe.clone(), keys: vec![own.public.clone()], changed, error: None });
+    let bo = quatrelle_pgp::generate("Bo", "bo@studio.example", NOW, rng).unwrap();
+    s.run("pgp.importPublic", &json!({"data": bo.public, "account": zoe})).unwrap();
+    assert!(s.identity(&zoe).is_some() && s.pgp_active(&zoe));
+    s.take_jobs();
+    let new = s.run("account.useGraph", &json!({"account": zoe})).unwrap()["account"].as_str().unwrap().to_string();
+    let jobs = s.take_jobs();
+    assert!(!jobs.iter().any(|j| matches!(j, Job::Pgp { work: PgpWork::Forget { .. }, .. })), "a secret part asked to be forgotten: {jobs:?}");
+    assert!(s.identity(&new).is_some(), "its certificate");
+    assert!(s.pgp_active(&new), "its OpenPGP key");
+    assert!(s.person_key(&new, "bo@studio.example").is_some(), "the people's keys");
+    let again = session(&store);
+    assert!(again.identity(&new).is_some() && again.pgp_active(&new), "on disk");
+    assert!(again.person_key(&new, "bo@studio.example").is_some(), "on disk");
+    let _ = std::fs::remove_dir_all(store.root());
+}

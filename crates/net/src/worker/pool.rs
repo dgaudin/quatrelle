@@ -776,11 +776,7 @@ impl Pool {
 
     /// An account gone: its passwords, its certificates' keys and its OpenPGP keys go with it.
     fn forget(&mut self, account: &str) {
-        crate::stream::seen::forget(account);
-        if let Some(c) = self.configs.remove(account) {
-            crate::exchange::kerberos::forget_tickets_of(&c);
-            self.creds.delete(&c);
-            self.creds.delete_smtp(&c);
+        if let Some(c) = self.forget_but_keys(account) {
             smime::forget_all(self.creds.as_ref(), &c);
             pgp::forget_all(self.creds.as_ref(), &c);
         }
