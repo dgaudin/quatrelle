@@ -156,6 +156,9 @@ impl Session {
                 e.talk_link_taken_off &= x.event.talk_link.is_some();
             }
         }
+        // A series just stored that the server names by a uid of its own: its changed occurrences
+        // still to send go under that uid (adapted from upstream 00b1194c).
+        let renamed = occurrences_follow(p, sync);
         // Occurrences to cancel with their series' change: done once the series is on the server
         // (one the server refused stays there, and was said); the series gone, nothing to do.
         if !p.cancel_occurrences.is_empty() {
@@ -255,7 +258,7 @@ impl Session {
             }
             let listed: HashSet<&str> = list.iter().map(|c| c.id.as_str()).collect();
             p.events.retain(|e| e.calendar == LOCAL || listed.contains(e.calendar.as_str()) || e.dirty);
-            merge_events(p, sync);
+            merge_events(p, sync, &renamed);
             p.calendars = list;
         }
         if let Some(my) = &sync.my_calendar_group {
@@ -392,6 +395,11 @@ impl Session {
         }
         // Contacts moved here from another account: their originals go once their copies are made.
         self.settle_moves_out(account);
+        // The occurrences that took a series' new uid go now, under it.
+        if !renamed.is_empty() {
+            log::info!("{account}: {} series named anew by the server, their changed occurrences to send", renamed.len());
+            self.ask_pim_sync(account);
+        }
         // Invitations that arrived before the calendars were found.
         self.place_waiting_invitations(account);
     }
@@ -468,7 +476,7 @@ fn events_digest(events: &[StoredEvent]) -> u64 {
 /// the series' UID — and each is kept, since the server's address tells them apart. One CalDAV
 /// item holds a series and its moved occurrences: each is kept too. Each is found by an index,
 /// not by a pass through them all.
-fn merge_events(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
+fn merge_events(p: &mut Pim, sync: &quatrelle_model::pim::DavSync, renamed: &HashSet<String>) {
     type Key<'a> = (&'a str, Option<i64>);
     // The events the server sent, each under the uid kept here for it (see `as_kept`).
     let events = as_kept(&p.events, &sync.events);
@@ -494,7 +502,9 @@ fn merge_events(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) {
         for (i, e) in p.events.iter().enumerate() {
             if e.dirty {
                 edited_href.insert(&e.href);
-                if e.href.is_empty() {
+                // (An occurrence still to send whose series the server just named anew doesn't
+                // hold that series back: it's the server's copy that comes in.)
+                if e.href.is_empty() && !renamed.contains(&e.event.uid) {
                     edited_uid.insert(&e.event.uid);
                 }
             } else if e.href.is_empty() && !is_web_calendar(&e.calendar) {
@@ -647,4 +657,43 @@ fn as_kept<'a>(here: &[StoredEvent], server: &'a [StoredEvent]) -> std::borrow::
         }
     }
     std::borrow::Cow::Owned(server)
+}
+
+/// A series stored on the server, which the server named by a uid of its own (Exchange makes one
+/// when none is given), read back so, whether by the sync that sent it or a later one: its changed
+/// occurrences still to send take that uid, as they go to the server by their series. Under the
+/// old one they had no series any more, and were never sent ("the series isn't on the server yet"
+/// at every sync). The uids taken.
+fn occurrences_follow(p: &mut Pim, sync: &quatrelle_model::pim::DavSync) -> HashSet<String> {
+    let mut renamed = HashSet::new();
+    let waiting =
+        |e: &StoredEvent| e.dirty && e.href.is_empty() && e.event.recurrence_id.is_some() && e.calendar != LOCAL && !is_web_calendar(&e.calendar);
+    let old: HashSet<&str> = p.events.iter().filter(|e| waiting(e)).map(|e| e.event.uid.as_str()).collect();
+    if old.is_empty() {
+        return renamed;
+    }
+    // The server's series as read, each under the uid kept here for it (`as_kept`), by where it is.
+    let read = as_kept(&p.events, &sync.events);
+    let theirs: HashMap<(&str, &str), &str> = read
+        .iter()
+        .filter(|x| x.event.recurrence_id.is_none() && !x.href.is_empty() && !x.event.uid.is_empty())
+        .map(|x| ((x.calendar.as_str(), x.href.as_str()), x.event.uid.as_str()))
+        .collect();
+    // The old uid and the calendar: the new uid.
+    let mut to: HashMap<(String, String), String> = HashMap::new();
+    for e in p.events.iter().filter(|e| e.event.recurrence_id.is_none() && !e.href.is_empty() && !e.dirty && old.contains(e.event.uid.as_str())) {
+        if let Some(uid) = theirs.get(&(e.calendar.as_str(), e.href.as_str())).filter(|uid| **uid != e.event.uid) {
+            to.insert((e.event.uid.clone(), e.calendar.clone()), (*uid).to_string());
+        }
+    }
+    if to.is_empty() {
+        return renamed;
+    }
+    for e in &mut p.events {
+        if let Some(uid) = to.get(&(e.event.uid.clone(), e.calendar.clone())) {
+            e.event.uid.clone_from(uid);
+            renamed.insert(uid.clone());
+        }
+    }
+    renamed
 }
