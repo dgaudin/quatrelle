@@ -5,13 +5,15 @@
 //! menu. Those sent with it are taken out of it and decoded with its others ([`Pictures`]).
 
 use super::*;
+use crate::look::portraits;
 
 mod cache;
 mod decode;
 
 pub(crate) use cache::{Got, Pictures, Want};
+pub(crate) use decode::SMALL_DRAWING;
 pub(super) use decode::decode_with;
-pub(crate) use decode::{color_image, decode_bounded, decode_pixels, decode_pixels_bounded, decode_round, decode_sized, png_of};
+pub(crate) use decode::{color_image, decode_bounded, decode_pixels, decode_pixels_bounded, decode_sized, png_of};
 
 /// Draw one picture of an HTML message at the size the message sets (`size`), in `width`, `zoom`
 /// times (wider than that when zoomed in); `false` when it can't be shown (yet), else with the
@@ -42,6 +44,7 @@ pub(super) fn picture(
     // Tracking pixels and spacers that set no size: nothing to see. Its room beside it comes
     // out of the width it may take.
     let Some(at) = shown_size(own, size, beside(size, width)) else { return (true, None) };
+    let tex = shown_smaller(s, st, ui.ctx(), key, p, src, &tex, at * zoom).unwrap_or(tex);
     let r = drawn(ui, &tex, at * zoom, size, zoom);
     if r.secondary_clicked() {
         super::body::text_selection::take_right_click(ui.ctx());
@@ -382,6 +385,29 @@ pub(super) fn picture_texture(
     }
 }
 
+/// The picture `tex` shrunk to about the size it's drawn at (`at`, points), once it's made: a
+/// graphics card shrinking it several times over skips most of its pixels, and shows grain. `None`
+/// when it's hardly shrunk, or meanwhile (the whole one is drawn).
+#[allow(clippy::too_many_arguments)]
+fn shown_smaller(
+    s: &Session,
+    st: &mut UiState,
+    ctx: &egui::Context,
+    key: &MessageKey,
+    p: &mime::Parsed,
+    src: &str,
+    tex: &egui::TextureHandle,
+    at: Vec2,
+) -> Option<egui::TextureHandle> {
+    let px = portraits::reduced(ctx, tex.size(), at)?;
+    if let Some(quatrelle_engine::Picture::Ready(bytes)) = s.pictures.get(src) {
+        return portraits::web_fit(ctx, bytes, px);
+    }
+    let small = st.pictures.get(key, sent_with(p, src)?, Want::Body(px)).ready()?;
+    // (With no room left among the pictures kept, a smaller one is given.)
+    small.size().iter().any(|side| *side >= px as usize).then_some(small)
+}
+
 /// A picture carried with what's drawn (a signature's, by `cid:`), as a message's: at the size
 /// its HTML sets (a signature's logo often does), else its own, up to `width`, `zoom` times.
 pub(super) fn carried_picture(
@@ -398,6 +424,8 @@ pub(super) fn carried_picture(
     match shown_picture(st, &name, || decode_sized(&ctx, &name, &pic.data, most)) {
         Pic::Ready(tex, own) => {
             let at = shown_size(own, size, beside(size, width))?;
+            let small = portraits::reduced(&ctx, tex.size(), at * zoom).and_then(|px| portraits::carried_fit(&ctx, &pic.data, px));
+            let tex = small.unwrap_or(tex);
             Some(drawn(ui, &tex, at * zoom, size, zoom))
         }
         Pic::Loading | Pic::Missing => {

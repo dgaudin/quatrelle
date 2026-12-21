@@ -632,10 +632,9 @@ fn avatar(p: &Pane, ui: &mut Ui, at: egui::Pos2, sender: &Sender) {
         Sender::Nobody | Sender::Deleted => "",
     };
     if let Sender::User { id, .. } = sender
-        && let Some(tex) = p.pics.photo(id)
+        && let Some(photo) = p.pics.photo(id)
     {
-        let r = egui::Rect::from_center_size(at, vec2(32.0, 32.0));
-        egui::Image::new(tex).corner_radius(16.0).paint_at(ui, r);
+        photo.round(ui, at, 16.0);
         return;
     }
     let initials: String = name.split(' ').filter_map(|w| w.chars().find(|c| c.is_alphanumeric())).take(2).flat_map(char::to_uppercase).collect();

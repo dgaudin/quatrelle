@@ -4,6 +4,7 @@
 //! small, the parts View › To-Do Bar ticks.
 
 use super::*;
+use crate::look::portraits;
 
 /// Beside the mail, as Outlook's To-Do bar: the parts View › To-Do Bar ticks, in that order —
 /// the calendar, People (the favorite people kept here), and the To-Do List small.
@@ -216,16 +217,11 @@ fn people_part(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             p.card
                 .photo
                 .as_ref()
-                .and_then(|ph| crate::people::card_picture(ui, &p.card.uid, ph))
-                .or_else(|| crate::people::address_picture(ui, s, email))
+                .and_then(|ph| portraits::person(ui, ph, portraits::Cut::Round, 24.0))
+                .or_else(|| crate::people::address_picture(ui, s, email, 24.0))
         });
         match texture {
-            Some(tex) => {
-                let side = ar.width().min(ar.height());
-                let r = egui::Rect::from_center_size(ar.center(), vec2(side, side));
-                let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                ui.painter().image(tex.id(), r, uv, egui::Color32::WHITE);
-            }
+            Some(photo) => photo.round(ui, ar.center(), 12.0),
             None => {
                 let initials: String = name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
                 widgets::avatar(ui, ar.center(), 12.0, &initials, theme::avatar_color(email, t.dark));

@@ -11,6 +11,8 @@ mod bench;
 mod bodies;
 mod contact;
 mod inline;
+mod portraits;
+mod raster;
 mod reading;
 mod threads;
 mod videos;

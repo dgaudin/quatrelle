@@ -131,9 +131,8 @@ fn people_lay_out_as_a_list_cards_or_a_phone_list() {
         frame(&ctx, &mut a, vec![]);
     }
     // The card's picture was decoded and drawn (egui keeps the texture while it's shown).
-    if let Some(uid) = &pictured {
-        let id = egui::Id::unique(("contact-photo", uid.as_str(), photo_base64.len()));
-        let drawn = ctx.data(|d| d.get_temp::<Option<egui::TextureHandle>>(id)).flatten().is_some();
+    if pictured.is_some() {
+        let drawn = ctx.tex_manager().read().allocated().any(|(_, m)| m.name == "portrait");
         assert!(drawn, "the business card draws the contact's picture");
     }
     // The layout is remembered with the window's other settings.

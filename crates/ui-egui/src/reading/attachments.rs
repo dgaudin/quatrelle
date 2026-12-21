@@ -135,7 +135,7 @@ fn keep_preview(st: &mut UiState, ctx: &egui::Context, id: (MessageKey, usize), 
 /// Decode a picture from mail or the web into a texture, at most `max` pixels on a side.
 /// Pictures are hostile input: size and allocation are capped before decoding.
 pub(crate) fn decode(ctx: &egui::Context, name: &str, data: &[u8], max: u32) -> Option<egui::TextureHandle> {
-    decode_with(ctx, name, data, max, false)
+    decode_with(ctx, name, data, max)
 }
 
 /// An attachment as Outlook shows one: a small chip with a thumbnail (or the kind's icon), the

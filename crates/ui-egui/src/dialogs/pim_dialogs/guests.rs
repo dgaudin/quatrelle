@@ -81,11 +81,8 @@ fn people(ui: &mut Ui, s: &Session, t: &Tokens, head: &str, these: &[(String, Em
                 let pic = egui::Rect::from_center_size(egui::pos2(r.left() + PHOTO / 2.0, r.center().y), vec2(side, side));
                 // Their photo where the address book keeps one for their address (read here
                 // only, nothing is asked of the network), their initials otherwise.
-                match crate::people::address_picture(ui, s, &who.email) {
-                    Some(tex) => {
-                        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                        ui.painter().image(tex.id(), pic, uv, egui::Color32::WHITE);
-                    }
+                match crate::people::address_picture(ui, s, &who.email, PHOTO) {
+                    Some(photo) => photo.round(ui, pic.center(), PHOTO / 2.0),
                     None => widgets::avatar(ui, pic.center(), PHOTO / 2.0, &who.initials(), theme::avatar_color(&who.email, t.dark)),
                 }
                 ui.painter().galley(egui::pos2(r.left() + PHOTO + 6.0, r.center().y - galley.size().y / 2.0), galley, t.text);

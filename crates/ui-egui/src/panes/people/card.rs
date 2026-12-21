@@ -46,11 +46,8 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
                     acts.push(Action::Run("contact.photo", json!({ "email": email })));
                 }
                 let photo = picture(s, c);
-                let texture = photo.and_then(|p| photo_texture(ui, &c.uid, p));
-                match texture {
-                    Some(tex) => {
-                        ui.put(r, egui::Image::new(&tex).fit_to_exact_size(r.size()));
-                    }
+                match photo.and_then(|p| portraits::person(ui, p, Cut::Whole, 72.0)) {
+                    Some(photo) => photo.whole(ui, r),
                     None => {
                         let initials: String = name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
                         widgets::avatar(ui, r.center(), 34.0, &initials, theme::avatar_color(&name, t.dark));

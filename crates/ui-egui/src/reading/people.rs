@@ -4,6 +4,7 @@
 //! The reading pane: the people in a message's header, their menus and contact cards.
 
 use super::*;
+use crate::look::portraits;
 
 /// Most people named in To or Cc above a message (the rest say how many more).
 pub(super) const MAX_PEOPLE_SHOWN: usize = 50;
@@ -153,14 +154,9 @@ pub(super) fn contact_card(
     ui.set_max_width(360.0);
     ui.horizontal(|ui| {
         let (ar, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-        let photo = known.and_then(|c| c.photo.clone()).or_else(|| s.person_photo(a.email.trim()).cloned());
-        match photo.and_then(|p| crate::people::card_picture(ui, &a.email.to_ascii_lowercase(), &p)) {
-            Some(tex) => {
-                let side = ar.width().min(ar.height());
-                let r = egui::Rect::from_center_size(ar.center(), vec2(side, side));
-                let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                ui.painter().image(tex.id(), r, uv, egui::Color32::WHITE);
-            }
+        let photo = known.and_then(|c| c.photo.as_ref()).or_else(|| s.person_photo(a.email.trim()));
+        match photo.and_then(|p| portraits::person(ui, p, portraits::Cut::Round, 40.0)) {
+            Some(photo) => photo.round(ui, ar.center(), 20.0),
             None => widgets::avatar(ui, ar.center(), 19.0, &a.initials(), theme::avatar_color(&a.email, t.dark)),
         }
         ui.add_space(4.0);

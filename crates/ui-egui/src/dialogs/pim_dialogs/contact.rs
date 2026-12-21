@@ -385,7 +385,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, own_window: boo
     let initials: String = f.name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
     let badge = if initials.is_empty() { Ok(Icon::Person) } else { Err(initials) };
     let title = if f.uid.is_some() { "Edit contact" } else { "New contact" };
-    match picture::texture(ui, f.photo.as_ref()) {
+    match picture::portrait(ui, f.photo.as_ref()) {
         Some(photo) => form_header_photo(ui, t, &photo, title),
         None => form_header(ui, t, badge, title),
     }

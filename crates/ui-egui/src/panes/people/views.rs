@@ -56,19 +56,11 @@ pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                         if c.photo.is_none() && !s.person_photo_known(email) && s.photo_possible_for(email) && ui.clip_rect().intersects(r) {
                             acts.push(Action::Run("contact.photo", json!({ "email": email })));
                         }
-                        let texture = picture(s, c).and_then(|p| photo_texture(ui, &c.uid, p));
-                        match texture {
-                            Some(tex) if tex.size_vec2().x > 0.0 && tex.size_vec2().y > 0.0 => {
-                                // At the top of the band, its shape kept.
-                                let side = band.width() - 8.0;
-                                let cell = egui::Rect::from_min_size(band.min + vec2(4.0, 4.0), vec2(side, side));
-                                let size = tex.size_vec2();
-                                let scale = (side / size.x).min(side / size.y);
-                                let rect = egui::Rect::from_center_size(cell.center(), size * scale);
-                                let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                                ui.painter().image(tex.id(), rect, uv, egui::Color32::WHITE);
-                            }
-                            _ => {
+                        // At the top of the band, its shape kept.
+                        let side = band.width() - 8.0;
+                        match picture(s, c).and_then(|p| portraits::person(ui, p, Cut::Whole, side)) {
+                            Some(photo) => photo.whole(ui, egui::Rect::from_min_size(band.min + vec2(4.0, 4.0), vec2(side, side))),
+                            None => {
                                 widgets::avatar(ui, band.center(), 24.0, &initials(&name), color);
                             }
                         }

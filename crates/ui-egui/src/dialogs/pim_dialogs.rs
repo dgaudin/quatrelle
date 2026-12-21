@@ -176,10 +176,10 @@ pub(super) fn form_header(ui: &mut Ui, t: &Tokens, badge: Result<Icon, String>, 
 
 /// [`form_header`] with a person's picture where the initials' badge would be (upstream issue
 /// #307).
-pub(super) fn form_header_photo(ui: &mut Ui, t: &Tokens, photo: &egui::TextureHandle, title: &str) {
+pub(super) fn form_header_photo(ui: &mut Ui, t: &Tokens, photo: &crate::look::portraits::Portrait, title: &str) {
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-        crate::look::widgets::photo_round(ui, photo, r.center(), 20.0);
+        photo.round(ui, r.center(), 20.0);
         ui.add_space(6.0);
         ui.label(RichText::new(tl!(title)).font(theme::bold(19.0)).color(t.text));
     });

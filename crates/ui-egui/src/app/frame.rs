@@ -237,6 +237,8 @@ impl MailApp {
         let held = |k: &MessageKey| session.held_raw(k).or_else(|| attached.get(k).cloned());
         self.ui.pictures.end_frame(ctx, session.store.as_ref(), open, &held, &self.ui.fonts, &mut *self.services);
         self.ui.videos.end_frame(ctx, &mut *self.services);
+        // People's pictures, and those of messages shrunk to what they're shown at.
+        crate::look::portraits::end_frame(ctx, &mut *self.services);
     }
 
     /// The whole window.

@@ -52,13 +52,8 @@ pub(super) fn header(
         if !s.person_photo_known(&p.from.email) && s.photo_possible_for(&p.from.email) {
             acts.push(Action::Run("contact.photo", json!({ "email": p.from.email.trim() })));
         }
-        match crate::people::address_picture(ui, s, &p.from.email) {
-            Some(tex) => {
-                let side = ar.width().min(ar.height());
-                let r = egui::Rect::from_center_size(ar.center(), vec2(side, side));
-                let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-                ui.painter().image(tex.id(), r, uv, egui::Color32::WHITE);
-            }
+        match crate::people::address_picture(ui, s, &p.from.email, 44.0) {
+            Some(photo) => photo.round(ui, ar.center(), 22.0),
             None => widgets::avatar(ui, ar.center(), 21.0, &p.from.initials(), theme::avatar_color(&p.from.email, t.dark)),
         }
         ui.add_space(4.0);

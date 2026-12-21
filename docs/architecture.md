@@ -351,6 +351,12 @@ their licences on the About page. It is an optional build input, never a Cargo d
 `CRAFT_FONTS_DIR=<checkout>` makes `crates/ui-egui/build.rs` embed what its manifest lists;
 unset, the table is empty and nothing changes.
 
+People's pictures are drawn by `ui-egui/src/look/portraits.rs`, wherever they show: decoded on
+`Lane::Pictures`, shrunk by a filter that weighs every pixel to the very pixels they cover on this
+screen (`egui-wgpu` keeps no mipmaps, so a texture shrunk by the graphics card shows grain), kept by
+content within a budget, their round edge drawn by egui. A message's picture shown much smaller than
+it is gets a smaller copy the same way (`portraits::reduced`).
+
 Emoji are pictures, not line drawings: egui draws text from outlines in the text's colour, so
 its own emoji fonts give black outlines. `ui-egui/src/look/emoji.rs` reads the system's colour
 emoji font once through `Services::emoji_font` (Noto Color Emoji on Linux, found by fontconfig's

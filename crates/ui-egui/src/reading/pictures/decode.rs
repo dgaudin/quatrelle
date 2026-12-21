@@ -1,42 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Pictures read, within limits (they are hostile input), into pixels or textures: whole, shrunk
-//! to fit, or cut to a circle (a person's picture).
+//! Pictures read, within limits (they are hostile input), into pixels or textures: whole or
+//! shrunk to fit. (A person's picture is drawn by `look/portraits.rs`.)
 
 use super::*;
 
-/// A picture cut to a circle: its middle square is kept (a picture that isn't square would
-/// otherwise fill a square box stretched, its circle an oval), then everything outside the
-/// circle goes, with a pixel of smoothing at its edge.
-fn round_pixels(img: image::RgbaImage) -> ([usize; 2], Vec<u8>) {
-    let (w, h) = (img.width(), img.height());
-    let side = w.min(h);
-    let square = if side == 0 || (w == side && h == side) {
-        img
-    } else {
-        image::imageops::crop_imm(&img, (w - side) / 2, (h - side) / 2, side, side).to_image()
-    };
-    let (w, h) = (square.width() as f32, square.height() as f32);
-    let mut ci = egui::ColorImage::from_rgba_unmultiplied([square.width() as usize, square.height() as usize], square.as_raw());
-    let (cx, cy, r) = (w / 2.0, h / 2.0, w.min(h) / 2.0);
-    for (i, px) in ci.pixels.iter_mut().enumerate() {
-        let (x, y) = ((i % square.width() as usize) as f32 + 0.5, (i / square.width() as usize) as f32 + 0.5);
-        let d = ((x - cx).powi(2) + (y - cy).powi(2)).sqrt();
-        if d > r {
-            px[3] = 0;
-        } else if d > r - 1.0 {
-            px[3] = (f32::from(px[3]) * (r - d)) as u8;
-        }
-    }
-    let bytes = ci.pixels.iter().flat_map(|p| p.to_array()).collect();
-    ([square.width() as usize, square.height() as usize], bytes)
-}
-
-/// A picture cut to a circle: what a person's picture looks like in a round avatar.
-pub(crate) fn decode_round(ctx: &egui::Context, name: &str, data: &[u8], max: u32) -> Option<egui::TextureHandle> {
-    decode_with(ctx, name, data, max, true)
-}
+/// How a small drawing (pixel art, a swatch) is drawn: its pixels stay crisp when it's enlarged,
+/// and are weighed when it's shrunk.
+pub(crate) const SMALL_DRAWING: egui::TextureOptions =
+    egui::TextureOptions { minification: egui::TextureFilter::Linear, ..egui::TextureOptions::NEAREST };
 
 /// The most bytes a picture's pixels may take once decoded, in [`decoded`].
 const MAX_DECODED: u64 = 256 << 20;
@@ -119,19 +92,15 @@ pub(crate) fn png_of(img: &egui::ColorImage) -> Option<Vec<u8>> {
     Some(png)
 }
 
-pub(in crate::reading) fn decode_with(ctx: &egui::Context, name: &str, data: &[u8], max: u32, round: bool) -> Option<egui::TextureHandle> {
-    decode_sized_with(ctx, name, data, max, round).map(|(tex, _)| tex)
+pub(in crate::reading) fn decode_with(ctx: &egui::Context, name: &str, data: &[u8], max: u32) -> Option<egui::TextureHandle> {
+    decode_sized(ctx, name, data, max).map(|(tex, _)| tex)
 }
 
 /// [`attachments::decode`], with the picture's own size (in pixels, the texture's being smaller
 /// when it was shrunk).
 pub(crate) fn decode_sized(ctx: &egui::Context, name: &str, data: &[u8], max: u32) -> Option<(egui::TextureHandle, Vec2)> {
-    decode_sized_with(ctx, name, data, max, false)
-}
-
-fn decode_sized_with(ctx: &egui::Context, name: &str, data: &[u8], max: u32, round: bool) -> Option<(egui::TextureHandle, Vec2)> {
     let limit = ctx.input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
-    let (ci, filter, own) = pixels_of(data, max, limit, round)?;
+    let (ci, filter, own) = decode_pixels(data, max, limit)?;
     Some((ctx.load_texture(name, ci, filter), own))
 }
 
@@ -139,7 +108,7 @@ fn decode_sized_with(ctx: &egui::Context, name: &str, data: &[u8], max: u32, rou
 /// card's largest), how to draw them, and the picture's own size; pure, so it can run off the
 /// window's thread (from upstream 321bef2). Pictures are hostile input: see [`decoded`].
 pub(crate) fn decode_pixels(data: &[u8], max: u32, limit: u32) -> Option<(egui::ColorImage, egui::TextureOptions, Vec2)> {
-    pixels_of(data, max, limit, false)
+    Some(pixels_of_decoded(decoded(data)?, max, limit))
 }
 
 /// [`decode_pixels`], but behind `catch_unwind` and with the header's size checked before
@@ -151,24 +120,18 @@ pub(crate) fn decode_pixels_bounded(data: &[u8], max: u32, limit: u32) -> Option
         return None;
     }
     let decoded = decode_bounded(data, 12_000 * 12_000, MAX_DECODED)?;
-    Some(pixels_of_decoded(decoded, max, limit, false))
+    Some(pixels_of_decoded(decoded, max, limit))
 }
 
-fn pixels_of(data: &[u8], max: u32, limit: u32, round: bool) -> Option<(egui::ColorImage, egui::TextureOptions, Vec2)> {
-    let decoded = decoded(data)?;
-    Some(pixels_of_decoded(decoded, max, limit, round))
-}
-
-fn pixels_of_decoded(decoded: image::DynamicImage, max: u32, limit: u32, round: bool) -> (egui::ColorImage, egui::TextureOptions, Vec2) {
+fn pixels_of_decoded(decoded: image::DynamicImage, max: u32, limit: u32) -> (egui::ColorImage, egui::TextureOptions, Vec2) {
     let own = vec2(decoded.width() as f32, decoded.height() as f32);
     // Never bigger than the graphics card takes (a software or browser one may take 2048 only).
     let max = max.min(limit).max(1);
     // Shrink large pictures; never enlarge small ones (the painter scales them crisply).
     let img = if decoded.width() > max || decoded.height() > max { decoded.thumbnail(max, max) } else { decoded }.to_rgba8();
-    let (size, pixels) = if round { round_pixels(img) } else { ([img.width() as usize, img.height() as usize], img.into_raw()) };
-    let ci = egui::ColorImage::from_rgba_unmultiplied(size, &pixels);
-    // Pixel art and tiny swatches stay crisp when scaled up.
-    let filter = if size[0].max(size[1]) < 96 { egui::TextureOptions::NEAREST } else { egui::TextureOptions::LINEAR };
+    let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+    // Pixel art and tiny swatches stay crisp when scaled up (not a bigger picture shrunk that far).
+    let filter = if own.x.max(own.y) < 96.0 { SMALL_DRAWING } else { egui::TextureOptions::LINEAR };
     (ci, filter, own)
 }
 
@@ -226,19 +189,11 @@ mod tests {
         assert!(decode_pixels(&picture, 512, 4096).is_some());
     }
 
-    /// A picture that isn't square is cut to its middle square before the circle: drawn in a
-    /// square box, a wide one was stretched and its "circle" came out an oval.
+    /// A small drawing is enlarged crisply; a big picture shrunk to as few pixels is not one.
     #[test]
-    fn a_round_picture_keeps_its_middle_square() {
-        let wide = image::RgbaImage::from_pixel(8, 4, image::Rgba([200, 100, 50, 255]));
-        let (size, pixels) = round_pixels(wide);
-        assert_eq!(size, [4, 4], "cut to the middle square, not stretched");
-        assert_eq!(pixels.len(), 4 * 4 * 4, "one RGBA for each pixel of the square");
-        let alpha = |i: usize| pixels[i * 4 + 3];
-        assert_eq!((alpha(0), alpha(3)), (0, 0), "the corners fall outside the circle");
-        assert!(alpha(5) > 0 || alpha(6) > 0, "the middle is kept");
-        // A square picture is left as it is.
-        let square = image::RgbaImage::from_pixel(16, 16, image::Rgba([1, 2, 3, 255]));
-        assert_eq!(round_pixels(square).0, [16, 16]);
+    fn only_a_small_drawing_keeps_its_pixels_crisp() {
+        assert_eq!(decode_pixels(&png(48, 48), 512, 4096).unwrap().1, SMALL_DRAWING);
+        let (image, filter, own) = decode_pixels(&png(400, 200), 64, 4096).unwrap();
+        assert_eq!((image.size, filter, own), ([64, 32], egui::TextureOptions::LINEAR, vec2(400.0, 200.0)));
     }
 }

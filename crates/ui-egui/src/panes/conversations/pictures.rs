@@ -25,7 +25,8 @@ use egui::{ColorImage, TextureHandle, TextureOptions};
 use quatrelle_engine::Session;
 use quatrelle_engine::model::pim::teams::Picture;
 
-use crate::reading::pictures::decode_bounded;
+use crate::look::portraits::Portrait;
+use crate::reading::pictures::{SMALL_DRAWING, decode_bounded};
 
 /// The most pixels a picture may have, and the most bytes its decoding may take.
 pub(crate) const MAX_PIXELS: u64 = 40_000_000;
@@ -216,7 +217,7 @@ pub(crate) struct TeamsPictures {
     whole_asked: bool,
     /// Photos by user, for the session; a photo that couldn't be shown isn't kept (the initials
     /// stay).
-    photos: HashMap<String, TextureHandle>,
+    photos: HashMap<String, Portrait>,
     /// The frames made so far.
     frame: u64,
     /// The account and the chat they were for.
@@ -355,9 +356,13 @@ impl TeamsPictures {
             if !self.wanted(&picture) {
                 continue;
             }
+            if let Picture::Photo { user } = picture {
+                self.keep_photo(user, pixels);
+                continue;
+            }
             let texture = pixels.map(|ci| {
                 let bytes = ci.size[0].saturating_mul(ci.size[1]).saturating_mul(4);
-                let filter = if ci.size[0].max(ci.size[1]) < 96 { TextureOptions::NEAREST } else { TextureOptions::LINEAR };
+                let filter = if ci.size[0].max(ci.size[1]) < 96 { SMALL_DRAWING } else { TextureOptions::LINEAR };
                 (ctx.load_texture("teams-picture", ci, filter), bytes)
             });
             if whole {
@@ -404,13 +409,20 @@ impl TeamsPictures {
         self.decoding.contains(p)
     }
 
+    /// A person's photo decoded (or not one: the initials stay). It's shrunk smoothly to each
+    /// size it's drawn at ([`Portrait`]).
+    fn keep_photo(&mut self, user: String, pixels: Option<ColorImage>) {
+        // Past the most kept, a new one's person keeps their initials.
+        if (self.photos.len() < PHOTOS_MAX || self.photos.contains_key(&user))
+            && let Some(photo) = pixels.and_then(|image| Portrait::new("teams-photo", image))
+        {
+            self.photos.insert(user, photo);
+        }
+    }
+
     fn keep(&mut self, picture: Picture, shown: Shown, bytes: usize) {
-        if let Picture::Photo { user } = picture {
-            // Past the most kept, a new one's person keeps their initials.
-            let Shown::Ready(tex) = shown else { return };
-            if self.photos.len() < PHOTOS_MAX || self.photos.contains_key(&user) {
-                self.photos.insert(user, tex);
-            }
+        // A photo given up leaves its person their initials.
+        if matches!(picture, Picture::Photo { .. }) {
             return;
         }
         self.decoding.remove(&picture);
@@ -490,7 +502,7 @@ impl TeamsPictures {
     }
 
     /// A person's photo, once it came.
-    pub(crate) fn photo(&self, user: &str) -> Option<&TextureHandle> {
+    pub(crate) fn photo(&self, user: &str) -> Option<&Portrait> {
         self.photos.get(user)
     }
 

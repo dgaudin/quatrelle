@@ -139,8 +139,9 @@ fn a_photo_is_drawn_on_its_row() {
     assert!(has_text(&texts_of(&before), "PD"), "the initials first");
     a.session.teams_apply(teams::Event::Picture { picture: Picture::Photo { user: "u-paul".into() }, bytes: png(48, 48) });
     decoded(&ctx, &mut a);
-    let id = a.ui.teams_queue.pictures.photo("u-paul").map(egui::TextureHandle::id).expect("decoded");
+    assert!(a.ui.teams_queue.pictures.photo("u-paul").is_some(), "decoded");
     let after = frame_shapes(&ctx, &mut a, vec![], size);
+    let id = ctx.tex_manager().read().allocated().find(|(_, m)| m.name == "teams-photo").map(|(id, _)| *id).expect("made to be drawn");
     assert!(textured(&after, id), "the photo drawn");
     assert!(!has_text(&texts_of(&after), "PD"), "instead of the initials");
     let _ = std::fs::remove_dir_all(dir);

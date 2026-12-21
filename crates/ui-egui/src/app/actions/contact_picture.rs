@@ -178,8 +178,7 @@ impl MailApp {
                 Err(TryRecvError::Disconnected) => None,
             };
             let ask = self.header_photos.remove(i);
-            let texture = pixels.map(|(image, options)| ctx.load_texture("contact-form-photo", image, options));
-            crate::pim_dialogs::keep_header_photo(ctx, ask.bytes, texture);
+            crate::pim_dialogs::keep_header_photo(ctx, ask.bytes, pixels);
         }
     }
 

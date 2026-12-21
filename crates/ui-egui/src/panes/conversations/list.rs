@@ -360,7 +360,7 @@ fn row(
     match picture_of(r) {
         RowPicture::Person { user, initials } => {
             match pics.photo(&user) {
-                Some(tex) => egui::Image::new(tex).corner_radius(18.0).paint_at(ui, Rect::from_center_size(c, vec2(36.0, 36.0))),
+                Some(photo) => photo.round(ui, c, 18.0),
                 None => widgets::avatar(ui, c, 18.0, &initials, theme::avatar_color(&user, t.dark)),
             }
             let presence = s.teams.presence.get(&user).copied().unwrap_or_default();

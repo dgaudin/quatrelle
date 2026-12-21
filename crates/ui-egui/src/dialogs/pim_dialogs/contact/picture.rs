@@ -11,10 +11,11 @@ use std::sync::Arc;
 use image::ImageEncoder as _;
 
 use super::*;
+use crate::look::portraits::{self, Portrait};
 
 /// The most pixels across a contact's picture is kept at: larger than it's ever shown, and small
 /// enough for any server to keep in a card.
-const SIDE: u32 = 256;
+const SIDE: u32 = portraits::SIDE;
 /// The largest picture a card is given (as `contact.update` takes one).
 const MAX_BYTES: usize = 512 * 1024;
 
@@ -56,8 +57,8 @@ pub(super) fn data_uri(data: &[u8]) -> String {
     format!("data:image/{kind};base64,{}", quatrelle_engine::model::vcard::base64_encode(data))
 }
 
-/// What a form's picture is decoded to for its header: its pixels and how they're drawn.
-pub(crate) type HeaderPixels = Option<(egui::ColorImage, egui::TextureOptions)>;
+/// What a form's picture is decoded to for its header: its pixels.
+pub(crate) type HeaderPixels = Option<egui::ColorImage>;
 
 /// The header's picture being made on the pictures lane: the bytes it's made from (held, so it's
 /// known by what it is), the work's answer, and its stop flag.
@@ -74,7 +75,7 @@ pub(crate) struct HeaderPhotoAsk {
 #[derive(Clone)]
 struct HeaderPhoto {
     bytes: Arc<[u8]>,
-    texture: Option<egui::TextureHandle>,
+    picture: Option<Portrait>,
 }
 
 fn header_id() -> egui::Id {
@@ -85,7 +86,7 @@ fn header_id() -> egui::Id {
 /// `catch_unwind` (a card's picture comes from its server, or a file from anyone), shrunk to
 /// [`SIDE`]. Pure: it runs on the pictures lane, never in the window.
 pub(crate) fn header_pixels(photo: &[u8], limit: u32) -> HeaderPixels {
-    crate::reading::decode_pixels_bounded(photo, SIDE, limit).map(|(image, options, _)| (image, options))
+    crate::reading::decode_pixels_bounded(photo, SIDE, limit).map(|(image, _, _)| image)
 }
 
 /// Whether the header's picture for `photo` is made already.
@@ -93,12 +94,13 @@ pub(crate) fn header_photo_made(ctx: &egui::Context, photo: &Arc<[u8]>) -> bool 
     ctx.data_mut(|d| d.get_temp_mut_or_default::<Vec<HeaderPhoto>>(header_id()).iter().any(|h| h.bytes == *photo))
 }
 
-/// Keep `texture` as the header's picture for `photo`, in place of one made before from the same.
-pub(crate) fn keep_header_photo(ctx: &egui::Context, photo: Arc<[u8]>, texture: Option<egui::TextureHandle>) {
+/// Keep `pixels` as the header's picture for `photo`, in place of one made before from the same.
+pub(crate) fn keep_header_photo(ctx: &egui::Context, photo: Arc<[u8]>, pixels: HeaderPixels) {
+    let picture = pixels.and_then(|image| Portrait::new("contact-form-photo", image));
     ctx.data_mut(|d| {
         let kept = d.get_temp_mut_or_default::<Vec<HeaderPhoto>>(header_id());
         kept.retain(|h| h.bytes != photo);
-        kept.push(HeaderPhoto { bytes: photo, texture });
+        kept.push(HeaderPhoto { bytes: photo, picture });
     });
 }
 
@@ -117,10 +119,10 @@ pub(crate) fn keep_header_photos(ctx: &egui::Context, wanted: &[Arc<[u8]>]) {
 /// The header's picture for `photo` once it's made off the window's thread
 /// (`MailApp::contact_header_photo`); `None` meanwhile (the initials show), or when there's none
 /// or it can't be read.
-pub(super) fn texture(ui: &Ui, photo: Option<&Arc<[u8]>>) -> Option<egui::TextureHandle> {
+pub(super) fn portrait(ui: &Ui, photo: Option<&Arc<[u8]>>) -> Option<Portrait> {
     let photo = photo?;
     ui.ctx()
-        .data_mut(|d| d.get_temp_mut_or_default::<Vec<HeaderPhoto>>(header_id()).iter().find(|h| h.bytes == *photo).and_then(|h| h.texture.clone()))
+        .data_mut(|d| d.get_temp_mut_or_default::<Vec<HeaderPhoto>>(header_id()).iter().find(|h| h.bytes == *photo).and_then(|h| h.picture.clone()))
 }
 
 /// The row that adds the picture, or changes or takes away the one there is.

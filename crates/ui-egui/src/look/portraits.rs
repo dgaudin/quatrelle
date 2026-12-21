@@ -1,0 +1,466 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! People's pictures, drawn smoothly at any size and on any screen: each is shrunk to the very
+//! pixels it covers there (a graphics card reading a picture of 240 pixels in a round of 44 looks
+//! at a few of them only and skips the rest: grain), and its round edge is drawn on the screen by
+//! egui, softened over a pixel, never cut in the picture.
+//!
+//! What is hostile here: the pictures (a card's or a directory's bytes, a sender's web picture).
+//! They're decoded within limits and behind `catch_unwind`
+//! ([`crate::reading::decode_pixels_bounded`]) on the pictures lane, off the window's thread, and
+//! kept by what they are, never by whose they're said to be. How much: [`OUT`] with the lane at
+//! once, [`HELD`] bytes and [`ENTRIES`] pictures kept (those on screen always are), and
+//! [`SIZES`] sizes of each. Where there's no lane (the browser, the tests), [`INLINE`] a frame are
+//! made in the window. Only a picture already at most [`SIDE`] pixels on a side is shrunk again
+//! while drawing, when it's shown at another size.
+
+use std::hash::{Hash as _, Hasher as _};
+use std::sync::atomic::AtomicBool;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use egui::emath::GuiRounding as _;
+use egui::{Color32, ColorImage, Pos2, Rect, TextureHandle, TextureOptions, Ui, vec2};
+use quatrelle_engine::model::vcard::{MAX_PHOTO, Photo, base64_decode};
+
+use crate::services::{Lane, Services, Work};
+
+/// The most pixels on a side a person's picture is kept at: enough for the largest shown (72
+/// points) on a screen at three times.
+pub(crate) const SIDE: u32 = 256;
+/// The most sizes of a person's picture kept as textures (the least recently drawn goes).
+const SIZES: usize = 6;
+/// The most pictures with the lane at once, and made in a frame where there's none.
+const OUT: usize = 16;
+const INLINE: usize = 2;
+/// The most bytes of pictures kept, and the most pictures (one that can't be read counts too).
+const HELD: usize = 64 << 20;
+const ENTRIES: usize = 2_000;
+
+/// How a person's picture is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Cut {
+    /// The middle square of it, in a round.
+    Round,
+    /// The whole of it, its shape kept.
+    Whole,
+}
+
+/// A lock that outlives a panic elsewhere (what it guards is whole between steps).
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A size of a picture as pixels: how it's cut, how big, and its texture.
+type Size = (Cut, [u32; 2], TextureHandle);
+
+/// A person's picture, and a texture of it for each size it's drawn at.
+#[derive(Clone)]
+pub(crate) struct Portrait(Arc<Kept>);
+
+struct Kept {
+    /// Its textures' name.
+    name: &'static str,
+    image: ColorImage,
+    sizes: Mutex<Vec<Size>>,
+}
+
+impl Portrait {
+    /// A picture decoded already (off the window's thread), at most [`SIDE`] on a side; `None`
+    /// for an empty one.
+    pub(crate) fn new(name: &'static str, image: ColorImage) -> Option<Portrait> {
+        (image.size[0] > 0 && image.size[1] > 0).then(|| Portrait(Arc::new(Kept { name, image, sizes: Mutex::default() })))
+    }
+
+    /// Drawn in a round of `radius` about `center`: the middle of a picture that isn't square.
+    pub(crate) fn round(&self, ui: &Ui, center: Pos2, radius: f32) {
+        let scale = ui.pixels_per_point();
+        let px = pixels(radius * 2.0, scale);
+        let side = px as f32 / scale;
+        // On whole pixels, so the picture's fall on the screen's.
+        let rect = Rect::from_min_size((center - vec2(radius, radius)).round_to_pixels(scale), vec2(side, side));
+        let tex = self.texture(ui.ctx(), Cut::Round, [px, px]);
+        // (egui rounds no more than half a side: a circle.)
+        egui::Image::new((tex.id(), rect.size())).corner_radius((side / 2.0).ceil()).paint_at(ui, rect);
+    }
+
+    /// Drawn whole in `room`, as big as fits, in its middle.
+    pub(crate) fn whole(&self, ui: &Ui, room: Rect) {
+        let scale = ui.pixels_per_point();
+        let to = whole_size(&self.0.image, [room.width(), room.height()].map(|v| pixels(v, scale)));
+        let size = vec2(to[0] as f32, to[1] as f32) / scale;
+        let rect = Rect::from_min_size((room.center() - size / 2.0).round_to_pixels(scale), size);
+        let tex = self.texture(ui.ctx(), Cut::Whole, to);
+        egui::Image::new((tex.id(), rect.size())).paint_at(ui, rect);
+    }
+
+    /// Its texture for `to` pixels, made the first time it's drawn that big.
+    fn texture(&self, ctx: &egui::Context, cut: Cut, to: [u32; 2]) -> TextureHandle {
+        let mut sizes = lock(&self.0.sizes);
+        if let Some(i) = sizes.iter().position(|(c, s, _)| *c == cut && *s == to) {
+            let found = sizes.remove(i);
+            let tex = found.2.clone();
+            sizes.push(found);
+            return tex;
+        }
+        self.add(ctx, &mut sizes, cut, to, shrunk(&self.0.image, cut, to))
+    }
+
+    fn add(&self, ctx: &egui::Context, sizes: &mut Vec<Size>, cut: Cut, to: [u32; 2], image: ColorImage) -> TextureHandle {
+        while sizes.len() >= SIZES {
+            drop(sizes.remove(0));
+        }
+        let tex = ctx.load_texture(self.0.name, image, TextureOptions::LINEAR);
+        sizes.push((cut, to, tex.clone()));
+        tex
+    }
+}
+
+/// `points` in whole pixels, one at least (no more than any screen has).
+fn pixels(points: f32, scale: f32) -> u32 {
+    (points * scale).round().clamp(1.0, 4096.0) as u32
+}
+
+/// The pixels a whole picture takes in `room`, its shape kept.
+fn whole_size(image: &ColorImage, room: [u32; 2]) -> [u32; 2] {
+    let [w, h] = image.size.map(|v| v.max(1) as f32);
+    let by = (room[0] as f32 / w).min(room[1] as f32 / h);
+    [w, h].map(|v| (v * by).round().max(1.0) as u32)
+}
+
+/// `image` (its middle square for a round) shrunk to `to` pixels by a smooth filter that weighs
+/// every pixel. One smaller than that stays as it is: the screen enlarges it smoothly.
+fn shrunk(image: &ColorImage, cut: Cut, to: [u32; 2]) -> ColorImage {
+    let [w, h] = image.size.map(|v| u32::try_from(v).unwrap_or(0));
+    // Weighed as they are kept (their colours already times their opacity): what's see-through
+    // doesn't bleed its hidden colour into the edges.
+    let bytes = image.pixels.iter().flat_map(|p| p.to_array()).collect();
+    let Some(pixels) = image::RgbaImage::from_raw(w, h, bytes) else { return image.clone() };
+    let (x, y, w, h) = match cut {
+        Cut::Round => (w.saturating_sub(h) / 2, h.saturating_sub(w) / 2, w.min(h), w.min(h)),
+        Cut::Whole => (0, 0, w, h),
+    };
+    let part = image::imageops::crop_imm(&pixels, x, y, w, h);
+    let to = [to[0].clamp(1, w.max(1)), to[1].clamp(1, h.max(1))];
+    let small = if to == [w, h] { part.to_image() } else { image::imageops::resize(&*part, to[0], to[1], image::imageops::FilterType::CatmullRom) };
+    let colours = small
+        .pixels()
+        // The filter can go a little past what it weighs: a colour is never more than its opacity.
+        .map(|image::Rgba([r, g, b, a])| Color32::from_rgba_premultiplied(*r.min(a), *g.min(a), *b.min(a), *a))
+        .collect();
+    ColorImage::new([small.width() as usize, small.height() as usize], colours)
+}
+
+/// A picture's bytes as whoever shows it has them.
+#[derive(Clone, Copy)]
+enum Given<'a> {
+    /// A card's, in base64.
+    Text(&'a str),
+    /// A picture from the web, as the session keeps it.
+    Web(&'a Arc<Vec<u8>>),
+    /// One carried with what's drawn (a signature's).
+    Plain(&'a [u8]),
+}
+
+/// The same, held while the picture is kept.
+#[derive(Clone)]
+enum Source {
+    Text(Arc<str>),
+    Web(Arc<Vec<u8>>),
+    Plain(Arc<[u8]>),
+}
+
+impl Given<'_> {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Given::Text(t) => t.as_bytes(),
+            Given::Web(b) => b,
+            Given::Plain(b) => b,
+        }
+    }
+
+    /// A quick look at it, to tell most pictures apart: its length and a few pieces of it.
+    fn look(&self) -> u64 {
+        const PIECE: usize = 32;
+        let bytes = self.bytes();
+        let mut h = std::hash::DefaultHasher::new();
+        bytes.len().hash(&mut h);
+        for piece in bytes.chunks(PIECE).step_by((bytes.len() / PIECE / 16).max(1)) {
+            piece.hash(&mut h);
+        }
+        h.finish()
+    }
+
+    /// Whether it's the very one held (all of it, not only as it looks).
+    fn is(&self, held: &Source) -> bool {
+        match (self, held) {
+            (Given::Text(a), Source::Text(b)) => **a == **b,
+            (Given::Web(a), Source::Web(b)) => Arc::ptr_eq(a, b) || a == &b,
+            (Given::Plain(a), Source::Plain(b)) => **a == **b,
+            _ => false,
+        }
+    }
+
+    fn hold(&self) -> Source {
+        match self {
+            Given::Text(t) => Source::Text((*t).into()),
+            Given::Web(b) => Source::Web((*b).clone()),
+            Given::Plain(b) => Source::Plain((*b).into()),
+        }
+    }
+}
+
+impl Source {
+    /// The bytes only this holds.
+    fn own_bytes(&self) -> usize {
+        match self {
+            Source::Text(t) => t.len(),
+            Source::Web(_) => 0,
+            Source::Plain(b) => b.len(),
+        }
+    }
+}
+
+/// What a picture is wanted as.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Want {
+    /// A person's.
+    Person,
+    /// One in a message, at most so many pixels on a side.
+    Fit(u32),
+}
+
+/// What the lane made: the picture, and for a person's, the size asked for.
+struct Made {
+    image: ColorImage,
+    options: TextureOptions,
+    sized: Option<(Cut, [u32; 2], ColorImage)>,
+}
+
+enum State {
+    /// To be made, at this size first.
+    Waiting(Cut, [u32; 2]),
+    Asked(Receiver<Option<Made>>),
+    /// Not a picture that can be shown.
+    Failed,
+    Person(Portrait),
+    Fit(TextureHandle),
+}
+
+struct Entry {
+    look: u64,
+    source: Source,
+    want: Want,
+    state: State,
+    bytes: usize,
+    /// The frame it was last drawn in.
+    used: u64,
+}
+
+/// The pictures kept, for all the windows.
+#[derive(Default)]
+struct Shelf {
+    entries: Vec<Entry>,
+    frame: u64,
+}
+
+fn shelf(ctx: &egui::Context) -> Arc<Mutex<Shelf>> {
+    ctx.data_mut(|d| d.get_temp_mut_or_default::<Arc<Mutex<Shelf>>>(egui::Id::unique("portraits")).clone())
+}
+
+/// A person's picture, to draw `cut` in `side` points; `None` until it's made (off the window's
+/// thread: the initials show meanwhile), or when it can't be read.
+pub(crate) fn person(ui: &Ui, photo: &Photo, cut: Cut, side: f32) -> Option<Portrait> {
+    // Base64 takes a third more; what's further past the most a photo may be isn't even held.
+    if photo.base64.is_empty() || photo.base64.len() > MAX_PHOTO * 2 {
+        return None;
+    }
+    let px = pixels(side, ui.pixels_per_point());
+    let shelf = shelf(ui.ctx());
+    let mut shelf = lock(&shelf);
+    match &shelf.get(ui.ctx(), Given::Text(&photo.base64), Want::Person, (cut, [px, px])).state {
+        State::Person(p) => Some(p.clone()),
+        _ => None,
+    }
+}
+
+/// A picture of a message from the web, or carried with what's drawn, shrunk to at most `px`
+/// pixels on a side: `None` until it's made (the whole one is drawn meanwhile).
+pub(crate) fn web_fit(ctx: &egui::Context, data: &Arc<Vec<u8>>, px: u32) -> Option<TextureHandle> {
+    fit(ctx, Given::Web(data), px)
+}
+
+pub(crate) fn carried_fit(ctx: &egui::Context, data: &[u8], px: u32) -> Option<TextureHandle> {
+    fit(ctx, Given::Plain(data), px)
+}
+
+fn fit(ctx: &egui::Context, given: Given<'_>, px: u32) -> Option<TextureHandle> {
+    let shelf = shelf(ctx);
+    let mut shelf = lock(&shelf);
+    match &shelf.get(ctx, given, Want::Fit(px), (Cut::Whole, [px, px])).state {
+        State::Fit(t) => Some(t.clone()),
+        _ => None,
+    }
+}
+
+/// The size to shrink a picture in a message to when it's shown `at` (points): `None` when its
+/// texture (`tex` pixels) is hardly bigger than that, or is a small drawing. A few sizes only, so
+/// a window being resized doesn't make one for each width it goes through.
+pub(crate) fn reduced(ctx: &egui::Context, tex: [usize; 2], at: egui::Vec2) -> Option<u32> {
+    let [w, h] = tex.map(|v| v.max(1) as f32);
+    let (side, scale) = (w.max(h), ctx.pixels_per_point());
+    let by = (at.x * scale / w).max(at.y * scale / h);
+    if side < 96.0 || !at.is_finite() || by * 1.5 >= 1.0 {
+        return None;
+    }
+    let shown = (side * by).ceil();
+    // 64, 96, 128, 192, 256…
+    let mut step = 64.0f32;
+    while step < shown {
+        step = if step * 1.5 >= shown { step * 1.5 } else { step * 2.0 };
+    }
+    (step < side).then_some(step as u32)
+}
+
+impl Shelf {
+    /// The picture `given`, asked for (at `first`) when it isn't here yet.
+    fn get(&mut self, ctx: &egui::Context, given: Given<'_>, want: Want, first: (Cut, [u32; 2])) -> &Entry {
+        let look = given.look();
+        let at = match self.entries.iter().position(|e| e.look == look && e.want == want && given.is(&e.source)) {
+            Some(i) => i,
+            None => {
+                let source = given.hold();
+                let state = State::Waiting(first.0, first.1);
+                self.entries.push(Entry { look, bytes: source.own_bytes(), source, want, state, used: 0 });
+                // It's asked of the lane once this frame is drawn.
+                ctx.request_repaint();
+                self.entries.len() - 1
+            }
+        };
+        let e = &mut self.entries[at];
+        e.used = self.frame;
+        e
+    }
+}
+
+/// Once a frame, after drawing: the pictures drawn that aren't made yet go to the pictures lane
+/// (or are made here, a few a frame, where there's none), those it made are taken, and those shown
+/// least recently are let go past what's kept.
+pub(crate) fn end_frame(ctx: &egui::Context, services: &mut dyn Services) {
+    let shelf = shelf(ctx);
+    let mut shelf = lock(&shelf);
+    let frame = shelf.frame;
+    shelf.frame = frame.wrapping_add(1);
+    if shelf.entries.is_empty() {
+        return;
+    }
+    // Scrolled by before its turn came: asked for again if it's shown again.
+    shelf.entries.retain(|e| e.used == frame || !matches!(e.state, State::Waiting(..)));
+    let limit = ctx.input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
+    let mut out = shelf.entries.iter().filter(|e| matches!(e.state, State::Asked(_))).count();
+    let mut here = 0;
+    for e in &mut shelf.entries {
+        if let State::Waiting(cut, first) = e.state {
+            if out >= OUT || here >= INLINE {
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                break;
+            }
+            let (tx, rx) = channel();
+            let (source, want, ctx) = (e.source.clone(), e.want, ctx.clone());
+            let work = Work {
+                run: Box::new(move || {
+                    let _ = tx.send(make(&source, want, cut, first, limit));
+                    ctx.request_repaint();
+                }),
+                cancelled: Arc::new(AtomicBool::new(false)),
+                // Small, and in sight: before a message's pictures.
+                first: true,
+            };
+            e.state = State::Asked(rx);
+            out += 1;
+            if let Err(work) = services.background(Lane::Pictures, work) {
+                (work.run)();
+                here += 1;
+            }
+        }
+        if let State::Asked(rx) = &e.state {
+            match rx.try_recv() {
+                Ok(made) => {
+                    e.land(ctx, made);
+                    ctx.request_repaint();
+                }
+                // The work ended without an answer: none to show.
+                Err(TryRecvError::Disconnected) => e.state = State::Failed,
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+    }
+    shelf.let_go(frame, HELD, ENTRIES);
+}
+
+/// A picture made from its bytes. Pure: it runs on the pictures lane. A panic (the decoder's are
+/// caught there already) is no picture.
+fn make(source: &Source, want: Want, cut: Cut, first: [u32; 2], limit: u32) -> Option<Made> {
+    std::panic::catch_unwind(|| {
+        let decode = |data: &[u8]| match want {
+            Want::Person => crate::reading::decode_pixels_bounded(data, SIDE, limit),
+            Want::Fit(px) => crate::reading::decode_pixels_bounded(data, px, limit),
+        };
+        let (image, options, _) = match source {
+            Source::Text(t) => decode(&base64_decode(t).filter(|b| b.len() <= MAX_PHOTO)?)?,
+            Source::Web(b) => decode(b)?,
+            Source::Plain(b) => decode(b)?,
+        };
+        let sized = (want == Want::Person).then(|| {
+            let to = if cut == Cut::Whole { whole_size(&image, first) } else { first };
+            (cut, to, shrunk(&image, cut, to))
+        });
+        Some(Made { image, options, sized })
+    })
+    .ok()
+    .flatten()
+}
+
+impl Entry {
+    fn land(&mut self, ctx: &egui::Context, made: Option<Made>) {
+        let state = made.and_then(|m| {
+            self.bytes = self.source.own_bytes().saturating_add(m.image.pixels.len().saturating_mul(4));
+            Some(match self.want {
+                Want::Person => {
+                    let p = Portrait::new("portrait", m.image)?;
+                    if let Some((cut, to, image)) = m.sized {
+                        let _ = p.add(ctx, &mut lock(&p.0.sizes), cut, to, image);
+                    }
+                    State::Person(p)
+                }
+                Want::Fit(_) => State::Fit(ctx.load_texture("picture-fit", m.image, m.options)),
+            })
+        });
+        self.state = state.unwrap_or(State::Failed);
+    }
+}
+
+impl Shelf {
+    /// The pictures shown least recently let go, never one drawn in `frame`, until at most `bytes`
+    /// and `count` are kept.
+    fn let_go(&mut self, frame: u64, bytes: usize, count: usize) {
+        let mut held = self.entries.iter().map(|e| e.bytes).fold(0, usize::saturating_add);
+        if held <= bytes && self.entries.len() <= count {
+            return;
+        }
+        // The most recently drawn last.
+        self.entries.sort_by_key(|e| e.used);
+        let mut left = self.entries.len();
+        self.entries.retain(|e| {
+            let go = e.used != frame && (held > bytes || left > count);
+            if go {
+                held = held.saturating_sub(e.bytes);
+                left -= 1;
+            }
+            !go
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -11,6 +11,7 @@ pub(crate) mod fields;
 pub mod icons;
 pub mod motion;
 pub(crate) mod people_field;
+pub(crate) mod portraits;
 pub(crate) mod secret_box;
 pub mod theme;
 pub(crate) mod thumbs;
