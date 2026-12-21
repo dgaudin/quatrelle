@@ -99,15 +99,16 @@ fn quatrelle_on(bus: &Bus) -> zbus::Connection {
 /// How the test's portal answers.
 #[derive(Clone, Copy)]
 struct Portal {
-    /// `ReadOne` is answered once this is past (the portal starting meanwhile).
-    reads_from: Instant,
+    /// `ReadOne` is answered this long after the first one came (the portal starting meanwhile),
+    /// counted from the call's arrival, so a slow machine can't make the wait shorter than meant.
+    reads_after: Duration,
     /// `OpenFile` is never answered; `SaveFile` is refused at once.
     open_file_answered: bool,
 }
 
 /// A portal of the test's own on `bus`: each call it gets goes to `seen` (its method and path).
-/// Ping and `Request.Close` are answered at once, `ReadOne` once [`Portal::reads_from`] is
-/// past, `SaveFile` refused, and `OpenFile` never answered.
+/// Ping and `Request.Close` are answered at once, `ReadOne` once [`Portal::reads_after`] has
+/// passed since the first one, `SaveFile` refused, and `OpenFile` never answered.
 fn portal_on(bus: &Bus, how: Portal, seen: mpsc::Sender<(String, String)>) -> zbus::Connection {
     let portal = zbus::block_on(async {
         let portal = zbus::connection::Builder::address(bus.address.as_str()).build().await.unwrap();
@@ -118,6 +119,7 @@ fn portal_on(bus: &Bus, how: Portal, seen: mpsc::Sender<(String, String)>) -> zb
     std::thread::spawn(move || {
         zbus::block_on(async move {
             let mut calls = zbus::MessageStream::from(&serving);
+            let mut first_read = None;
             while let Some(Ok(call)) = calls.next().await {
                 let header = call.header();
                 if header.message_type() != zbus::message::Type::MethodCall {
@@ -129,7 +131,8 @@ fn portal_on(bus: &Bus, how: Portal, seen: mpsc::Sender<(String, String)>) -> zb
                 let _ = match method.as_str() {
                     "Ping" | "Close" => serving.reply(&header, &()).await,
                     "ReadOne" => {
-                        std::thread::sleep(how.reads_from.saturating_duration_since(Instant::now()));
+                        let first: Instant = *first_read.get_or_insert_with(Instant::now);
+                        std::thread::sleep((first + how.reads_after).saturating_duration_since(Instant::now()));
                         serving.reply(&header, &Variant::U32(1)).await
                     }
                     "SaveFile" => serving.reply_error(&header, "org.freedesktop.DBus.Error.AccessDenied", &"refused").await,
@@ -174,7 +177,7 @@ fn a_portal_that_never_answers_is_given_up() {
 fn the_first_read_waits_for_a_portal_still_starting() {
     let Some(bus) = private_bus("slow-portal") else { return };
     let (seen, calls) = mpsc::channel();
-    let how = Portal { reads_from: Instant::now() + CALL_LIMIT + Duration::from_secs(1), open_file_answered: true };
+    let how = Portal { reads_after: CALL_LIMIT + Duration::from_secs(1), open_file_answered: true };
     let _portal = portal_on(&bus, how, seen);
     let quatrelle = quatrelle_on(&bus);
     let began = Instant::now();
@@ -237,7 +240,7 @@ fn a_failed_first_read_is_tried_again_once_a_minute_at_most() {
 fn a_call_given_up_closes_its_request() {
     let Some(bus) = private_bus("open-file") else { return };
     let (seen, calls) = mpsc::channel();
-    let how = Portal { reads_from: Instant::now(), open_file_answered: false };
+    let how = Portal { reads_after: Duration::ZERO, open_file_answered: false };
     let _portal = portal_on(&bus, how, seen);
     let quatrelle = quatrelle_on(&bus);
     let unique = quatrelle.unique_name().map(|n| n.to_string()).expect("a name on the bus");
