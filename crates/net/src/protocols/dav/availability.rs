@@ -17,6 +17,11 @@
 //! said instead. Quatrelle's is written only while the server's is still as the engine saw it
 //! (`seen`, compared with [`WorkHours::same`], so the one read on 31 December is the one read on
 //! 1 January). A server that refused to keep one (403, 405) isn't asked to again.
+//!
+//! The read and the write are two requests: a change made on the server between them (in its own
+//! settings) is written over. A `PROPPATCH` takes no condition on a property (an `If-Match` would
+//! be on the inbox, not on what it keeps): the moment is a fraction of a second, a change made by
+//! hand rarely falls in it, and what's kept is read again after the write.
 
 use quatrelle_model::ical;
 use quatrelle_model::pim::work_hours::WorkHours;

@@ -48,6 +48,14 @@
 //! nothing. One not reached, or failing for a while, is asked again with the next sync. A
 //! calendar server that doesn't schedule (Radicale: it says no `calendar-auto-schedule`) has no
 //! inbox to keep one on, and is never asked.
+//!
+//! Reading what a server keeps and writing over it are two requests, not one: a change made
+//! there (in Outlook, in Nextcloud's settings) in the moment between them is written over. None
+//! of the three protocols writes on a condition for this (EWS's configuration item is written
+//! without its change key, Graph's mailbox settings take no `If-Match`, a `PROPPATCH` none), the
+//! moment is a fraction of a second against changes made by hand, and what's there is read again
+//! after every write: what's lost is that one change, never a document Quatrelle can't read,
+//! which is never written over.
 
 use std::collections::{HashMap, HashSet};
 

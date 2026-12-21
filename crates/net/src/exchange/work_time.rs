@@ -13,6 +13,13 @@
 //! ones (`24:00` as an end only), and a zone that can place them: by a name of 100 characters at
 //! most known here, or one of the user's own making whose bias and changes of clocks are within
 //! a day and exist. Graph's zone is written back as the mailbox gave it.
+//!
+//! What's written is written only over what was seen, read again just before: but the read and
+//! the write are two requests, and a change made in Outlook between them is written over. Neither
+//! API writes on a condition here (the configuration item is updated without its change key;
+//! Graph's mailbox settings take no `If-Match`): the moment is a fraction of a second, a change
+//! made by hand rarely falls in it, and what's kept is read again after the write. A document
+//! that can't be read is never written over.
 
 use quatrelle_model::pim::work_hours::{BIAS_MAX, ClockChange, PERIODS_MAX, WorkHours, WorkPeriod, WorkZone, ZONE_NAME_MAX, clock_minute};
 use quatrelle_model::zone::Zone;
@@ -107,8 +114,8 @@ impl crate::ews::Client {
     }
 
     /// The mailbox's work time, first changed to `set` (its hours and days, in its zone: the
-    /// mailbox's own, or another the document is then made again in; its zone for a mailbox that
-    /// has none) when given and the mailbox's is still as seen (`None`: it had none); `None` when
+    /// mailbox's own, or another the document's zone is then written as; its zone for a mailbox
+    /// that has none) when given and the mailbox's is still as seen (`None`: it had none); `None` when
     /// it has none, and whether it was written. A document that can't be read is an error, and is
     /// never written over.
     pub fn work_time(&self, set: Option<(&WorkHours, Option<&WorkHours>)>) -> Result<(Option<WorkHours>, bool)> {
