@@ -116,7 +116,8 @@ fn month_view_starts_on_the_first_day_with_the_weeks_numbers_of_its_rows() {
 }
 
 /// File › Options › Calendar names the first day, the language's until one is chosen, and lists
-/// the work days from it.
+/// the work days from it, as a line reads: from the left in English, from the right in Hebrew;
+/// the working hours too, from their start to their end.
 #[test]
 fn options_first_day_row_names_the_language_default() {
     use crate::backstage::Page;
@@ -134,15 +135,32 @@ fn options_first_day_row_names_the_language_default() {
     let texts = drawn(&ctx, &mut a);
     assert!(texts.iter().any(|t| t == "First day of week"), "{texts:?}");
     assert!(texts.iter().any(|t| t == "Sunday (as the interface language)"), "English starts its weeks on Sunday: {texts:?}");
-    let x = |ctx: &egui::Context, a: &mut MailApp, name: &str| crate::tests::settled_text_at(ctx, a, name, size).map(|p| p.x).unwrap_or(f32::NAN);
+    let at = |ctx: &egui::Context, a: &mut MailApp, name: &str| {
+        crate::tests::settled_text_at(ctx, a, name, size).unwrap_or(egui::pos2(f32::NAN, f32::NAN))
+    };
+    let x = |ctx: &egui::Context, a: &mut MailApp, name: &str| at(ctx, a, name).x;
     let (sunday, monday) = (x(&ctx, &mut a, "Sunday"), x(&ctx, &mut a, "Monday"));
-    // The row is laid out from the right edge, its first day the rightmost.
-    assert!(sunday > monday, "the work days from Sunday: {sunday} {monday}");
+    assert!(sunday < monday, "the work days from Sunday, on the left: {sunday} {monday}");
+    // The working hours from their start to their end, "to" between.
+    let (from, until) = a.session.prefs.calendar_look.work_hours();
+    let (from, until) = (quatrelle_engine::time_of_day_text(from), quatrelle_engine::time_of_day_text(until));
+    let (start, end) = (at(&ctx, &mut a, &from), at(&ctx, &mut a, &until));
+    assert!((start.y - end.y).abs() < 4.0, "one row: {start:?} {end:?}");
+    assert!(start.x < end.x, "the start first: {start:?} {end:?}");
     a.run("calendar.firstDay", json!({"day": 0}));
     let texts = drawn(&ctx, &mut a);
     assert!(texts.iter().any(|t| t == "Monday"), "{texts:?}");
     assert!(!texts.iter().any(|t| t.contains("(as the interface language)")), "{texts:?}");
     let (saturday, sunday) = (x(&ctx, &mut a, "Saturday"), x(&ctx, &mut a, "Sunday"));
-    assert!(saturday > sunday, "the work days from Monday end on Sunday: {saturday} {sunday}");
+    assert!(saturday < sunday, "the work days from Monday end on Sunday, on the right: {saturday} {sunday}");
+    // Hebrew reads from the right: the first day there, the start of the hours too.
+    a.run("calendar.firstDay", json!({"day": 6}));
+    a.ui.language = "he".into();
+    drawn(&ctx, &mut a);
+    let (sunday, monday) = (x(&ctx, &mut a, "יום ראשון"), x(&ctx, &mut a, "יום שני"));
+    let (start, end) = (at(&ctx, &mut a, &from), at(&ctx, &mut a, &until));
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert!(sunday > monday, "the work days from Sunday, on the right: {sunday} {monday}");
+    assert!(start.x > end.x, "the start first, on the right: {start:?} {end:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

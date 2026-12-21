@@ -8,7 +8,7 @@
 
 use quatrelle_engine::{WORK_STEP, time_of_day_text};
 
-use super::work_days::WEEKDAYS;
+use super::work_days::{WEEKDAYS, in_reading_order};
 use super::*;
 
 /// The setting's rows: one set of hours for all the days worked, or (the switch) each day's own.
@@ -86,7 +86,8 @@ fn hours_choice(ui: &mut Ui, t: &Tokens, salt: &str, (start, end): (u16, u16), d
         }
         Action::Run("calendar.workHours", params)
     };
-    ui.horizontal(|ui| {
+    // From the start to the end, as a line of the language reads.
+    in_reading_order(ui, |ui| {
         let steps: Vec<u16> = (0..=24 * 60 / WORK_STEP).map(|i| i * WORK_STEP).collect();
         egui::ComboBox::from_id_salt(format!("options-{salt}-start")).width(80.0).selected_text(time_of_day_text(start)).show_ui(ui, |ui| {
             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
