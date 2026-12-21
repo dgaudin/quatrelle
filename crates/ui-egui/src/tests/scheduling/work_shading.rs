@@ -310,3 +310,28 @@ fn schedule_asks_the_owners_of_shared_rows() {
     assert_eq!(availability_asked(&jobs).len(), 1, "once");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A shared calendar whose owner has no address free/busy can be asked about, beside the user's:
+/// shaded by the user's own hours, and nothing asked (asked anyway, the refusal came back at
+/// every frame), as the Schedule view does.
+#[test]
+fn a_shared_calendar_without_an_address_asks_nothing() {
+    let (mut a, dir) = app("shades-shared-no-address");
+    let ctx = egui::Context::default();
+    let off = off_color(&a.ui.tokens);
+    let (id, _, jobs) = with_anas_calendar(&mut a);
+    let p = a.session.pim_mut(&id);
+    p.calendars.retain(|c| c.name != "Ana");
+    let room = shared_calendar_id("studio-b");
+    p.calendars.push(CalendarInfo { id: room, name: "Studio B".into(), group: "Team".into(), ..Default::default() });
+    a.session.prefs.calendars_side_by_side = true;
+    a.run("view.module", json!({"name": "calendar"}));
+    a.run("calendar.view", json!({"mode": "day", "date": "2026-10-14"}));
+    let notices = a.session.notices.len();
+    let columns = by_column(&filled(&settled(&ctx, &mut a, SIZE), off));
+    assert!(columns.len() >= 2 && columns.iter().all(|c| c.len() == 2), "the user's own hours everywhere: {columns:?}");
+    assert!(availability_asked(&jobs).is_empty(), "nothing asked");
+    let said: Vec<&str> = a.session.notices.iter().skip(notices).map(|n| n.text.as_str()).collect();
+    assert!(said.is_empty(), "nothing refused: {said:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

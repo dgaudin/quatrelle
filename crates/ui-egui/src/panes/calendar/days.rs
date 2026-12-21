@@ -12,6 +12,7 @@
 //! worked: three columns).
 
 use quatrelle_engine::model::pim::shared_calendar_owner;
+use quatrelle_engine::{RowSource, ScheduleRow};
 
 use super::*;
 use drag::Area;
@@ -295,16 +296,26 @@ pub(super) fn days(s: &Session, st: &mut UiState, ui: &mut Ui, items: &[AgendaIt
             let shade = off_color(&t);
             let mut asking: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
             for j in 0..k {
-                let owner = pane_cal(j).and_then(|(account, id, _, _)| Some((account, shared_calendar_owner(id)?)));
+                let owner = pane_cal(j).and_then(|(account, id, _, _)| Some((account, id, shared_calendar_owner(id)?)));
                 let work = match owner {
-                    Some((account, email)) => {
-                        if s.server_schedules(account)
-                            && s.work_of(account, email).is_none()
-                            && s.availability_now(account, email, start, end).is_none()
-                        {
+                    Some((account, id, email)) => {
+                        // Asked as the Schedule view asks for the owner of a shared calendar's
+                        // row: an address free/busy can be asked about (else refused, and asked
+                        // again at every frame), whose hours aren't known nor asked yet.
+                        let row = ScheduleRow {
+                            account: account.clone(),
+                            calendar: id.clone(),
+                            name: String::new(),
+                            color: 0,
+                            email: email.to_string(),
+                            own: false,
+                            room: false,
+                            source: RowSource::Events,
+                        };
+                        if s.owner_unasked(&row, start, end) {
                             asking.entry(account.as_str()).or_default().push(email);
                         }
-                        s.person_work_spans(account, email, start, end)
+                        s.row_work_spans(&row, start, end)
                     }
                     None => s.work_spans(start, end),
                 };
