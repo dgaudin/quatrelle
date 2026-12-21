@@ -9,7 +9,7 @@ use quatrelle_engine::model::ical::ShowAs;
 use super::*;
 use crate::calendar::chip_id;
 
-pub(super) const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
+pub(in crate::tests) const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 /// The sample in the Day view, `step` days on from today, its chips settled (the day scrolled to
 /// the working hours).

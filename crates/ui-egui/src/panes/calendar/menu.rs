@@ -95,8 +95,10 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
             }
         }
     }
-    forward_entry(ui, s, item, event, acts);
-    propose_entry(ui, s, item, event, acts);
+    // Forward and Propose new time, under a line of their own when either is offered.
+    let mut section = false;
+    forward_entry(ui, s, item, event, &mut section, acts);
+    propose_entry(ui, s, item, event, &mut section, acts);
     // Ticked as the event changed is (a series, not an occurrence changed on its own).
     let (show_as, is_private) = event.map_or((item.show_as, item.private), |e| (e.show_as, e.private));
     ui.separator();
@@ -154,17 +156,18 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
 
 /// Forward meeting…, for a meeting with guests: someone else's, where its organizer allows it, asks
 /// to whom (a series, which part); the user's own opens its form, to add guests there.
-fn forward_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&CalEvent>, acts: &mut Vec<Action>) {
+fn forward_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&CalEvent>, section: &mut bool, acts: &mut Vec<Action>) {
     let Some(e) = event.filter(|e| !e.attendees.is_empty()) else { return };
     let icon = widgets::menu_icon(Some(Icon::Forward));
     let ask = |occurrence: Option<i64>| Action::Dialog(Dialog::ForwardMeeting(ForwardForm::new(&item.uid, &item.account, &item.summary, occurrence)));
-    ui.separator();
     if item.organized {
+        line_above(ui, section);
         if ui.button((icon, tl!("Forward meeting…"))).clicked() {
             acts.extend(open(s, item));
             ui.close();
         }
     } else if item.answer.is_some() && forwarding_allowed(e) {
+        line_above(ui, section);
         if item.recurring {
             ui.menu_button((icon, tl!("Forward meeting…")), |ui| {
                 if ui.button(tl!("Forward this occurrence…")).clicked() {
@@ -185,14 +188,22 @@ fn forward_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&Cal
 
 /// Propose new time…, for a meeting someone else organizes where the organizer takes proposals
 /// (a series isn't offered: a proposal names one time).
-fn propose_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&CalEvent>, acts: &mut Vec<Action>) {
+fn propose_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&CalEvent>, section: &mut bool, acts: &mut Vec<Action>) {
     let Some(e) = event.filter(|e| !e.attendees.is_empty() && proposals_allowed(e)) else { return };
     if item.organized || item.answer.is_none() || item.recurring {
         return;
     }
+    line_above(ui, section);
     if ui.button((widgets::menu_icon(Some(Icon::Clock)), tl!("Propose new time…"))).clicked() {
         let form = ProposeForm::new(Some(&item.uid), &item.summary, "tentative", e.all_day, e.start, e.end, s);
         acts.push(Action::Dialog(Dialog::ProposeTime(form)));
         ui.close();
+    }
+}
+
+/// The line that opens a section of the menu, before its first entry only.
+fn line_above(ui: &mut Ui, section: &mut bool) {
+    if !std::mem::replace(section, true) {
+        ui.separator();
     }
 }

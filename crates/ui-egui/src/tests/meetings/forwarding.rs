@@ -149,3 +149,37 @@ fn a_meeting_window_offers_forward() {
     assert_eq!(f.summary, "Storyboard review");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The menu of a meeting someone else organizes, which its organizer neither lets be forwarded
+/// nor takes new times for: no Forward meeting…, and no line left for it, two lines in a row.
+#[test]
+fn a_meeting_not_forwarded_leaves_no_empty_section_in_its_menu() {
+    use crate::tests::pim::calendar_menu::SIZE;
+    let (mut a, dir, ctx) = day_view("forward-closed-menu", 1);
+    let mix = a.session.pim_mut("sample").events.iter_mut().find(|e| e.event.summary == "Sound mix playback").unwrap();
+    mix.event.extra.push("X-MICROSOFT-DONOTFORWARDMEETING:TRUE".into());
+    mix.event.no_new_times = true;
+    a.session.pim_revision += 1;
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    // The menu's lines: those the frame draws once it's open, across, by their height.
+    let lines = |shapes: &[egui::Shape]| -> Vec<f32> {
+        shapes
+            .iter()
+            .filter_map(|s| match s {
+                egui::Shape::LineSegment { points: [p, q], .. } if (p.y - q.y).abs() < 0.5 && (q.x - p.x).abs() > 20.0 => Some(p.y),
+                _ => None,
+            })
+            .collect()
+    };
+    let before = lines(&frame_shapes(&ctx, &mut a, vec![], SIZE));
+    let mix = shown(&a, "Sound mix playback");
+    let menu = right_click(&ctx, &mut a, &mix);
+    assert!(menu.iter().any(|t| t == "Accept") && !menu.iter().any(|t| t == "Forward meeting…"), "{menu:?}");
+    let mut drawn: Vec<f32> = lines(&frame_shapes(&ctx, &mut a, vec![], SIZE)).into_iter().filter(|y| !before.contains(y)).collect();
+    drawn.sort_by(f32::total_cmp);
+    assert!(drawn.len() >= 2, "the menu's lines: {drawn:?}");
+    assert!(drawn.windows(2).all(|w| w[1] - w[0] > 12.0), "an entry between two lines: {drawn:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
