@@ -4019,3 +4019,6 @@ tick	Read	已读
 	{name} proposes a new time: {when}	{name} 建议新时间：{when}
 	The meeting is at that time already.	会议已在该时间举行。
 	The organizer didn't take the new time you proposed.	组织者没有采用你建议的新时间。
+	“{meeting}” moves to {when}.	“{meeting}”将改为 {when}。
+	This occurrence of “{meeting}” moves to {when}.	“{meeting}”的这一次将改为 {when}。
+	Its guests are told of the change: {guests}	来宾会收到更改通知：{guests}

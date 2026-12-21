@@ -136,9 +136,9 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                     if inv.recorded {
                         ui.label(RichText::new(tl!("The meeting is at that time already.")).color(t.dim));
                     } else if inv.in_calendar && widgets::pill_button(ui, Icon::Done, "Accept proposal", &t).clicked() {
-                        // One occurrence of a series is moved by the command, which asks first.
-                        let form = if p.occurrence.is_none() { crate::pim_dialogs::accepted_proposal(s, &e.uid, p) } else { None };
-                        acts.push(form.map_or_else(|| Action::Run("invite.acceptProposal", json!({})), Action::Dialog));
+                        // The meeting's form at that time, or a question first: nothing moves
+                        // nor goes before the user has seen it.
+                        acts.push(Action::Dialog(crate::pim_dialogs::accepted_proposal(s, key, p)));
                     }
                 });
             }

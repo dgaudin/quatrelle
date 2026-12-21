@@ -4012,3 +4012,6 @@ tick	Read	Прочитано
 	{name} proposes a new time: {when}	{name} предлагает другое время: {when}
 	The meeting is at that time already.	Встреча уже назначена на это время.
 	The organizer didn't take the new time you proposed.	Организатор не принял предложенное вами другое время.
+	“{meeting}” moves to {when}.	«{meeting}» переносится на {when}.
+	This occurrence of “{meeting}” moves to {when}.	Это повторение «{meeting}» переносится на {when}.
+	Its guests are told of the change: {guests}	Гости получат уведомление об изменении: {guests}

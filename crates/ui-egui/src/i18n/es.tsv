@@ -4011,3 +4011,6 @@ tick	Read	Leído
 	{name} proposes a new time: {when}	{name} propone una nueva hora: {when}
 	The meeting is at that time already.	La reunión ya es a esa hora.
 	The organizer didn't take the new time you proposed.	El organizador no aceptó la nueva hora que propuso.
+	“{meeting}” moves to {when}.	«{meeting}» pasa al {when}.
+	This occurrence of “{meeting}” moves to {when}.	Esta repetición de «{meeting}» pasa al {when}.
+	Its guests are told of the change: {guests}	Se avisa del cambio a sus invitados: {guests}

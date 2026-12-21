@@ -220,10 +220,12 @@ fn a_proposal_card_offers_accept() {
 }
 
 /// Accept proposal opens the meeting at the proposed time, for its organizer to send; before
-/// that click on the update, the calendar is as it was and nothing has gone.
+/// that click on the update, the calendar is as it was and nothing has gone. Once the update has
+/// gone, the proposal goes to Deleted Items, as an answered invitation does.
 #[test]
 fn accepting_opens_the_meeting_at_the_proposed_time() {
     let (mut a, dir, ctx, uid) = proposal_card("proposal-accept");
+    let proposal = a.session.reading.as_ref().map(|r| r.key.clone()).unwrap();
     let before = a.session.find_event(&uid).unwrap().1.event.clone();
     let sent = sent_subjects(&a);
     frames(&ctx, &mut a, 3);
@@ -239,6 +241,117 @@ fn accepting_opens_the_meeting_at_the_proposed_time() {
     // Nothing changed nor went.
     assert_eq!(a.session.find_event(&uid).unwrap().1.event, before, "the meeting stays where it was");
     assert_eq!(sent_subjects(&a), sent, "nothing sent");
+    assert!(a.session.folder_state("sample", "INBOX").messages.iter().any(|m| m.key == proposal), "the proposal still there");
+    // Sent: the guests have the update, and the proposal is dealt with.
+    let w = a.ui.event_windows.last().map(|(w, _)| *w).unwrap();
+    a.for_event(w, "event.update", form.params());
+    frames(&ctx, &mut a, 2);
+    assert!(a.ui.event_windows.is_empty(), "sent");
+    assert!(sent_subjects(&a).len() > sent.len(), "the update went");
+    assert!(!a.session.folder_state("sample", "INBOX").messages.iter().any(|m| m.key == proposal), "the proposal left the Inbox");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// On Exchange, the user's meeting kept as `UID#start`, and a guest's proposal naming its UID
+/// alone: Accept proposal opens it in its form at the time proposed, and nothing moves nor goes
+/// before its update is sent; sent, the proposal goes to Deleted Items, as an answered
+/// invitation does.
+#[test]
+fn accepting_on_exchange_opens_the_meeting_kept_under_its_start() {
+    let (mut a, dir) = app("proposal-accept-ews");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let made = a
+        .session
+        .run(
+            "event.create",
+            &json!({"summary": "Trailer review", "start": NOW + 86_400, "end": NOW + 90_000, "attendees": "Zoe Park <zoe@studio.example>"}),
+        )
+        .unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    let mut counter = a.session.find_event(&uid).unwrap().1.event.clone();
+    // Exchange's copy: kept under its start, the account's server telling the guests.
+    let kept = format!("{uid}#{}", counter.start);
+    for e in &mut a.session.pim_mut("sample").events {
+        if e.event.uid == uid {
+            e.event.uid = kept.clone();
+        }
+    }
+    if let Some(acc) = a.session.accounts.iter_mut().find(|x| x.config.id == "sample") {
+        acc.config.ews = Some("https://mail.studio.example/EWS/Exchange.asmx".into());
+    }
+    counter.attendees = vec![person(ZOE, "TENTATIVE")];
+    (counter.start, counter.end) = (LATER, LATER + 3600);
+    deliver(&mut a, ZOE, "COUNTER", &counter, 1);
+    let proposal = a.session.reading.as_ref().map(|r| r.key.clone()).unwrap();
+    let before = a.session.pim["sample"].events.clone();
+    let sent = sent_subjects(&a);
+    frames(&ctx, &mut a, 3);
+    click_named(&ctx, &mut a, "Accept proposal");
+    frames(&ctx, &mut a, 4);
+    assert_eq!(a.session.pim["sample"].events, before, "the meeting stays where it was");
+    assert!(!a.session.take_jobs().iter().any(|j| matches!(j, quatrelle_engine::model::job::Job::SyncDav { .. })), "nothing asked of the server");
+    assert_eq!(sent_subjects(&a), sent, "nothing sent");
+    let (w, form) = a.ui.event_windows.last().map(|(w, f)| (*w, f.clone())).unwrap_or_else(|| panic!("the meeting opened: {:?}", a.ui.dialog));
+    assert_eq!((form.summary.as_str(), form.uid.as_deref()), ("Trailer review", Some(kept.as_str())));
+    let from = quatrelle_engine::model::dates::civil(LATER, &a.session.clock);
+    assert_eq!(form.start, format!("{:02}:{:02}", from.hour, from.minute));
+    // Its update sent: the proposal is dealt with.
+    a.for_event(w, "event.update", form.params());
+    frames(&ctx, &mut a, 2);
+    assert!(a.ui.event_windows.is_empty(), "sent: {:?}", a.ui.event_windows.last().map(|(_, f)| &f.error));
+    assert_eq!(a.session.find_event(&kept).map(|(_, e)| e.event.start), Some(LATER), "moved by its update");
+    assert!(!a.session.folder_state("sample", "INBOX").messages.iter().any(|m| m.key == proposal), "the proposal left the Inbox");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A guest's proposal for one occurrence of the user's series: its form can't move it alone,
+/// so Accept proposal asks first, naming the meeting and who is told; nothing moves nor goes
+/// before Yes, and then the occurrence moves.
+#[test]
+fn accepting_for_one_occurrence_asks_first() {
+    let (mut a, dir) = app("proposal-accept-occurrence");
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let made = a
+        .session
+        .run(
+            "event.create",
+            &json!({"summary": "Weekly cut", "start": NOW + 86_400, "end": NOW + 90_000, "repeat": "weekly", "attendees": "Zoe Park <zoe@studio.example>"}),
+        )
+        .unwrap();
+    let uid = made["uid"].as_str().unwrap().to_string();
+    a.session.take_jobs();
+    let series = a.session.find_event(&uid).unwrap().1.event.clone();
+    let second = series.start + 7 * 86_400;
+    let counter = CalEvent {
+        rrule: None,
+        recurrence_id: Some(second),
+        start: second + 7200,
+        end: second + 10_800,
+        attendees: vec![person(ZOE, "TENTATIVE")],
+        ..series.clone()
+    };
+    deliver(&mut a, ZOE, "COUNTER", &counter, 1);
+    let before = a.session.pim["sample"].events.clone();
+    let sent = sent_subjects(&a);
+    frames(&ctx, &mut a, 3);
+    click_named(&ctx, &mut a, "Accept proposal");
+    let texts = drawn(&ctx, &mut a);
+    assert_eq!(a.session.pim["sample"].events, before, "nothing moved");
+    assert_eq!(sent_subjects(&a), sent, "nothing sent");
+    assert!(texts.iter().any(|t| t.starts_with("This occurrence of “Weekly cut” moves to ")), "asked: {texts:?}");
+    assert!(texts.iter().any(|t| t == "Its guests are told of the change: Zoe Park"), "{texts:?}");
+    // Yes: the occurrence moves, its guests told.
+    click_named(&ctx, &mut a, "Accept proposal");
+    frames(&ctx, &mut a, 3);
+    assert!(a.ui.dialog.is_none(), "{:?}", a.ui.dialog);
+    let moved = a.session.pim["sample"].events.iter().find(|e| e.event.recurrence_id == Some(second)).map(|e| e.event.start);
+    assert_eq!(moved, Some(second + 7200), "that occurrence alone moved");
+    assert_ne!(sent_subjects(&a), sent, "its guests told");
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -8,6 +8,7 @@
 //! change is.
 
 use quatrelle_engine::Proposal;
+use quatrelle_engine::model::MessageKey;
 
 use super::*;
 
@@ -104,14 +105,87 @@ pub fn propose(ui: &mut Ui, f: &mut ProposeForm, s: &Session, t: &Tokens, acts: 
     keep
 }
 
-/// The user's meeting `uid` opened at the time a guest proposes, for the organizer to send as an
-/// update; nothing is sent or changed until then. `None` when the calendar has no such meeting.
-pub fn accepted_proposal(s: &Session, uid: &str, proposal: &Proposal) -> Option<Dialog> {
-    let (_, kept) = s.find_event(uid)?;
-    let all_day = kept.event.all_day;
-    let Some(Dialog::Event(mut form)) = Dialog::open_event(s, uid, kept.event.start) else { return None };
-    // An all-day meeting's end is the day after its last, where its form has the last.
-    let (start, end) = if all_day { (s.clock.utc(proposal.start), s.clock.utc(proposal.end - 86_400)) } else { (proposal.start, proposal.end) };
-    form.set_times(s, start, end);
-    Some(Dialog::Event(form))
+/// Accept proposal on the card of a guest's proposal (`key`'s), as Outlook takes one: the
+/// user's meeting opened in its form at the time proposed, for its organizer to send as an
+/// update (the proposal's message then goes the way of an answered invitation). One occurrence
+/// of a series, which its form doesn't change alone, or a meeting the form would find in another
+/// of the user's accounts, is asked about first instead, naming the meeting, its new time and
+/// who is told. Nothing moves nor goes before either.
+pub fn accepted_proposal(s: &Session, key: &MessageKey, proposal: &Proposal) -> Dialog {
+    if proposal.occurrence.is_none()
+        && let Some(kept) = proposal.kept.as_deref()
+        && let Some((account, stored)) = s.find_event(kept)
+        && account == proposal.account
+        && let all_day = stored.event.all_day
+        && let Some(Dialog::Event(mut form)) = Dialog::open_event(s, kept, stored.event.start)
+    {
+        // An all-day meeting's end is the day after its last, where its form has the last.
+        let (start, end) = if all_day { (s.clock.utc(proposal.start), s.clock.utc(proposal.end - 86_400)) } else { (proposal.start, proposal.end) };
+        form.set_times(s, start, end);
+        form.proposal_mail = Some(key.clone());
+        return Dialog::Event(form);
+    }
+    let when = format!("{} – {}", crate::i18n::date(&dates::full_time(proposal.start, &s.clock)), crate::calendar::hm(proposal.end, s));
+    Dialog::AcceptProposal(Box::new(AcceptProposalAsk {
+        key: key.clone(),
+        meeting: proposal.meeting.clone(),
+        when,
+        occurrence: proposal.occurrence.is_some(),
+        guests: proposal.guests.clone(),
+        error: None,
+    }))
+}
+
+/// Accept proposal asked about first ([`accepted_proposal`]).
+#[derive(Clone, Debug)]
+pub struct AcceptProposalAsk {
+    /// The proposal's message: taken only while it's the one open (its window's, or the reading
+    /// pane's).
+    pub key: MessageKey,
+    pub meeting: String,
+    /// The time proposed, as the card writes it.
+    pub when: String,
+    /// One occurrence of a series moves, not all of it.
+    pub occurrence: bool,
+    /// Who is told of the change.
+    pub guests: Vec<String>,
+    pub error: Option<String>,
+}
+
+/// The question; whether it stays open. Yes runs `invite.acceptProposal`.
+pub fn accept_proposal(ui: &mut Ui, f: &mut AcceptProposalAsk, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+    ui.set_width(460.0);
+    form_header(ui, t, Ok(Icon::Done), "Accept proposal");
+    let line = if f.occurrence {
+        tf!("This occurrence of “{meeting}” moves to {when}.", meeting = f.meeting, when = f.when)
+    } else {
+        tf!("“{meeting}” moves to {when}.", meeting = f.meeting, when = f.when)
+    };
+    ui.add(egui::Label::new(RichText::new(line).color(t.text)).wrap());
+    if !f.guests.is_empty() {
+        ui.add_space(4.0);
+        egui::ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
+            let told = tf!("Its guests are told of the change: {guests}", guests = f.guests.join("; "));
+            ui.add(egui::Label::new(RichText::new(told).color(t.dim)).wrap());
+        });
+    }
+    if let Some(e) = &f.error {
+        ui.add_space(4.0);
+        ui.add(egui::Label::new(RichText::new(e.as_str()).color(t.danger).small()).wrap());
+    }
+    footer_rule(ui, t);
+    let mut keep = true;
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 32.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if widgets::accent_button(ui, Icon::Done, "Accept proposal", t, true).clicked() || crate::dialogs::enter(ui) {
+            if s.reading.as_ref().is_some_and(|r| r.key == f.key) {
+                acts.push(Action::Submit("invite.acceptProposal", json!({})));
+            } else {
+                f.error = Some(crate::i18n::error("this message proposes no new time"));
+            }
+        }
+        if ui.button(tl!("Cancel")).clicked() {
+            keep = false;
+        }
+    });
+    keep
 }

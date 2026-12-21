@@ -4010,3 +4010,6 @@ tick	Read	읽음
 	{name} proposes a new time: {when}	{name}님이 새 시간을 제안했습니다: {when}
 	The meeting is at that time already.	회의가 이미 그 시간입니다.
 	The organizer didn't take the new time you proposed.	주최자가 제안하신 새 시간을 받아들이지 않았습니다.
+	“{meeting}” moves to {when}.	"{meeting}" 모임이 {when}(으)로 옮겨집니다.
+	This occurrence of “{meeting}” moves to {when}.	"{meeting}" 모임의 이번 회차가 {when}(으)로 옮겨집니다.
+	Its guests are told of the change: {guests}	참석자에게 변경 사항이 알려집니다: {guests}

@@ -4010,3 +4010,6 @@ tick	Read	Lida
 	{name} proposes a new time: {when}	{name} propõe um novo horário: {when}
 	The meeting is at that time already.	A reunião já está nesse horário.
 	The organizer didn't take the new time you proposed.	O organizador não aceitou o novo horário que você propôs.
+	“{meeting}” moves to {when}.	“{meeting}” passa para {when}.
+	This occurrence of “{meeting}” moves to {when}.	Esta ocorrência de “{meeting}” passa para {when}.
+	Its guests are told of the change: {guests}	Os convidados são avisados da mudança: {guests}

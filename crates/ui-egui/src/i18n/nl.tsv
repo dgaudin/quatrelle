@@ -4009,3 +4009,6 @@ tick	Read	Gelezen
 	{name} proposes a new time: {when}	{name} stelt een nieuwe tijd voor: {when}
 	The meeting is at that time already.	De vergadering is al op dat tijdstip.
 	The organizer didn't take the new time you proposed.	De organisator heeft de door u voorgestelde nieuwe tijd niet overgenomen.
+	“{meeting}” moves to {when}.	“{meeting}” wordt verplaatst naar {when}.
+	This occurrence of “{meeting}” moves to {when}.	Deze keer van “{meeting}” wordt verplaatst naar {when}.
+	Its guests are told of the change: {guests}	De gasten krijgen bericht van de wijziging: {guests}

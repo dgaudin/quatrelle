@@ -4008,3 +4008,6 @@ tick	Read	נקרא
 	{name} proposes a new time: {when}	{name} מציע/ה מועד חדש: {when}
 	The meeting is at that time already.	הפגישה כבר נקבעה למועד זה.
 	The organizer didn't take the new time you proposed.	המארגן לא קיבל את המועד החדש שהצעת.
+	“{meeting}” moves to {when}.	„{meeting}” יועבר ל-{when}.
+	This occurrence of “{meeting}” moves to {when}.	המופע הזה של „{meeting}” יועבר ל-{when}.
+	Its guests are told of the change: {guests}	האורחים יקבלו הודעה על השינוי: {guests}

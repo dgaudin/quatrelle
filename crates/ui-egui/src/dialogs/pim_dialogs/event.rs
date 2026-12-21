@@ -157,6 +157,9 @@ pub struct EventForm {
     /// What it said as it opened ([`EventForm::stamp_of`]): Save compares it with what it says
     /// then. `None` for a new one.
     pub(crate) was: Option<u64>,
+    /// The guest's proposal whose Accept proposal opened it: once the update is sent, that
+    /// message goes the way of an answered invitation.
+    pub(crate) proposal_mail: Option<quatrelle_engine::model::MessageKey>,
 }
 
 /// What an appointment's window asks before Teams can make its meeting (`pub`, as the form's

@@ -4016,3 +4016,6 @@ tick	Read	تمت القراءة
 	{name} proposes a new time: {when}	{name} يقترح وقتًا جديدًا: {when}
 	The meeting is at that time already.	الاجتماع في هذا الوقت بالفعل.
 	The organizer didn't take the new time you proposed.	لم يقبل المنظّم الوقت الجديد الذي اقترحته.
+	“{meeting}” moves to {when}.	«{meeting}» يُنقل إلى {when}.
+	This occurrence of “{meeting}” moves to {when}.	هذا التكرار من «{meeting}» يُنقل إلى {when}.
+	Its guests are told of the change: {guests}	يُبلَّغ ضيوفه بالتغيير: {guests}

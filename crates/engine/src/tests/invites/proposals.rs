@@ -15,7 +15,7 @@ use quatrelle_model::ical;
 use super::arrival::{RILEY, arrive, imap_session};
 use super::forwarding::{UID, mailed, mix_review, nothing_went, on_exchange, with_meeting};
 use super::*;
-use crate::{Invite, Proposal};
+use crate::Invite;
 
 const ZOE: (&str, &str) = ("Zoe Park", "zoe@studio.example");
 const SAM: (&str, &str) = ("Sam", "sam@studio.example");
@@ -124,7 +124,10 @@ fn a_guests_proposal_shows_who_and_when() {
     let own = meeting(&mut s, &id, false);
     let (_, inv) = comes(&mut s, &id, 1001, mail(1, ZOE, "COUNTER", &[proposal(&own, ZOE, LATER, LATER + 1800)], ""));
     assert_eq!(inv.method, "COUNTER");
-    assert_eq!(inv.proposal, Some(Proposal { who: ZOE.0.into(), start: LATER, end: LATER + 1800, occurrence: None }));
+    let p = inv.proposal.clone().expect("a proposal");
+    assert_eq!((p.who.as_str(), p.start, p.end, p.occurrence), (ZOE.0, LATER, LATER + 1800, None));
+    assert_eq!((p.account.as_str(), p.kept.as_deref(), p.meeting.as_str()), (id.as_str(), Some(own.uid.as_str()), own.summary.as_str()));
+    assert_eq!(p.guests, own.attendees.iter().map(|a| if a.name.is_empty() { a.email.clone() } else { a.name.clone() }).collect::<Vec<_>>());
     assert!(inv.in_calendar && !inv.recorded && inv.problem.is_none(), "{inv:?}");
     assert_eq!(inv.replier.map(|a| a.email), Some(ZOE.1.to_string()));
     // Neither an invitation to answer nor an answer to record.

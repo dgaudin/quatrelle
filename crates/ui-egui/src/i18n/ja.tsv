@@ -4008,3 +4008,6 @@ tick	Read	既読
 	{name} proposes a new time: {when}	{name} さんが新しい時間を提案しています: {when}
 	The meeting is at that time already.	会議はすでにその時間です。
 	The organizer didn't take the new time you proposed.	主催者は、あなたが提案した新しい時間を採用しませんでした。
+	“{meeting}” moves to {when}.	「{meeting}」は {when} に移動します。
+	This occurrence of “{meeting}” moves to {when}.	「{meeting}」のこの回は {when} に移動します。
+	Its guests are told of the change: {guests}	ゲストに変更が通知されます: {guests}

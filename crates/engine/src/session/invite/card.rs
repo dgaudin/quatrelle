@@ -44,6 +44,14 @@ pub struct Proposal {
     pub end: i64,
     /// The occurrence it's for (its `RECURRENCE-ID`), when it names one of a series.
     pub occurrence: Option<i64>,
+    /// The account it came to, and the UID the user's meeting is kept under there (an Exchange
+    /// appointment of its own as `UID#start`), when it's the user's meeting there.
+    pub account: String,
+    pub kept: Option<String>,
+    /// That meeting's title, and its guests (their names, else their addresses) of what it's
+    /// for: told of the change when the proposal is taken.
+    pub meeting: String,
+    pub guests: Vec<String>,
 }
 
 /// Why an invitation can't be taken into the calendar.

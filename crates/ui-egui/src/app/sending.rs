@@ -209,10 +209,17 @@ impl MailApp {
             return;
         }
         let unmoved = self.event_window_unmoved(w);
+        // The proposal it was opened to take, dealt with once the update has gone.
+        let proposal = self.ui.event_windows.iter().find(|(x, _)| *x == w).and_then(|(_, f)| f.proposal_mail.clone().zip(f.uid.clone()));
         match self.session.run(id, &p) {
             Ok(v) => {
                 if id == "event.move" {
                     self.moved_event(&v);
+                }
+                if id == "event.update"
+                    && let Some((key, uid)) = &proposal
+                {
+                    self.session.proposal_dealt_with(key, uid);
                 }
                 if matches!(id, "event.create" | "event.update") {
                     self.talk_saved(w, &p);

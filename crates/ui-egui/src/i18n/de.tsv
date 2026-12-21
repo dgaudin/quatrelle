@@ -4007,3 +4007,6 @@ tick	Read	Gelesen
 	{name} proposes a new time: {when}	{name} schlägt eine neue Zeit vor: {when}
 	The meeting is at that time already.	Die Besprechung findet bereits zu dieser Zeit statt.
 	The organizer didn't take the new time you proposed.	Der Organisator hat die von Ihnen vorgeschlagene neue Zeit nicht übernommen.
+	“{meeting}” moves to {when}.	„{meeting}“ wird auf {when} verschoben.
+	This occurrence of “{meeting}” moves to {when}.	Dieser Termin von „{meeting}“ wird auf {when} verschoben.
+	Its guests are told of the change: {guests}	Die Gäste werden über die Änderung informiert: {guests}

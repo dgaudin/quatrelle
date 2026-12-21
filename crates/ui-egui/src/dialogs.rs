@@ -416,6 +416,8 @@ pub enum Dialog {
     LinkRights(Box<RightsForm>),
     /// A file of this computer too big for the message, offered as a link to Nextcloud.
     BigFile(BigFileForm),
+    /// Accept proposal for one occurrence of a series: asked first, as its form can't show it.
+    AcceptProposal(Box<crate::pim_dialogs::AcceptProposalAsk>),
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
@@ -695,6 +697,7 @@ fn body(
         Dialog::OpenSharedCalendar(f) => calendars::draw(ui, f, s, people, t, acts),
         Dialog::ForwardMeeting(f) => pim_dialogs::forward(ui, f, s, people, t, acts),
         Dialog::ProposeTime(f) => pim_dialogs::propose(ui, f, s, t, acts),
+        Dialog::AcceptProposal(f) => pim_dialogs::accept_proposal(ui, f, s, t, acts),
         Dialog::Permissions(f) => folders::draw_permissions(ui, f, s, t, acts),
         Dialog::Share(f) => folders::draw_share(ui, f, s, t, acts),
         Dialog::CalendarChange(f) => calendars::draw_change(ui, f, s, t, acts),

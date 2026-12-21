@@ -94,6 +94,8 @@ impl Session {
             self.event_account = was;
             moved?.get("told").and_then(Value::as_str).unwrap_or("none").to_string()
         };
+        // Dealt with, as an answered invitation: its window closes, and it goes to Deleted Items.
+        self.close_window(&plan.key);
         let moved = self.tidy_meeting_mail(&account, &plan.uid, &[], None, &[], Some(&plan.key));
         if !plan.taken {
             let when = quatrelle_model::dates::full_time(plan.time.start, &self.clock);
@@ -110,6 +112,21 @@ impl Session {
             "told": told,
             "moved": moved,
         }))
+    }
+
+    /// The guest's proposal in message `key` dealt with by the update the user's meeting `uid` (as
+    /// kept in the account the message came to) was sent with, from its form (Accept proposal
+    /// opens it there): as an answered invitation, its window closes and it goes to Deleted Items.
+    /// A message that isn't a proposal for that meeting stays where it is. How many moved.
+    pub fn proposal_dealt_with(&mut self, key: &MessageKey, uid: &str) -> usize {
+        let Some((cal, _)) = self.message_invitation(key).filter(|(c, _)| c.method.as_deref() == Some("COUNTER")) else { return 0 };
+        let Some(part) = answers::answered_part(&cal) else { return 0 };
+        if self.kept_uid(Some(&key.account), &part.uid, named_start(part)).as_deref() != Some(uid) {
+            return 0;
+        }
+        let named = part.uid.clone();
+        self.close_window(key);
+        self.tidy_meeting_mail(&key.account, &named, &[], None, &[], Some(key))
     }
 
     /// What [`Session::accept_proposal`] does, or why it doesn't.
@@ -205,7 +222,23 @@ impl Session {
                     Some(a) => without_mailto(&a.email).to_string(),
                     None => without_mailto(sender).to_string(),
                 };
-                card.proposal = look.time.ok().map(|t| Proposal { who, start: t.start, end: t.end, occurrence: look.occurrence });
+                let meeting = look.meeting.as_ref().map(|m| m.summary.clone()).unwrap_or_default();
+                let guests = look
+                    .meeting
+                    .iter()
+                    .flat_map(|m| &m.attendees)
+                    .map(|a| if a.name.trim().is_empty() { without_mailto(&a.email).to_string() } else { a.name.trim().to_string() })
+                    .collect();
+                card.proposal = look.time.ok().map(|t| Proposal {
+                    who,
+                    start: t.start,
+                    end: t.end,
+                    occurrence: look.occurrence,
+                    account: account.to_string(),
+                    kept: look.kept.clone(),
+                    meeting,
+                    guests,
+                });
                 card.replier = look.who;
             }
             "DECLINECOUNTER" => {
