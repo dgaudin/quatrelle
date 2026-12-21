@@ -360,3 +360,39 @@ fn a_declined_proposal_is_shown() {
     assert_eq!(inv.problem, Some(InviteProblem::NotFromGuest), "{inv:?}");
     done(s);
 }
+
+/// A proposal for a series that names no occurrence and doesn't say it's for all of it (no rule
+/// with it: an Exchange guest's appointment of its own sends it so) can't tell which occurrence
+/// it's for: nothing to take, the series stays. A series made of added days alone (`RDATE`) has
+/// the occurrence a proposal names moved alone, as one with a rule.
+#[test]
+fn a_proposal_naming_no_occurrence_of_a_series_is_refused() {
+    let (mut s, id) = imap_session("proposal-unnamed", true);
+    let own = meeting(&mut s, &id, true);
+    let at = own.start + 2 * WEEK;
+    let (key, inv) = comes(&mut s, &id, 1001, mail(1, ZOE, "COUNTER", &[proposal(&own, ZOE, at + 7200, at + 10_800)], ""));
+    assert!(!inv.in_calendar, "{inv:?}");
+    refused(&mut s, &key, "doesn't say which occurrence");
+    assert_eq!(master(&s, &id, &own.uid), own);
+    // One for the whole series says so, its rule with it.
+    let whole = CalEvent { rrule: own.rrule.clone(), ..proposal(&own, ZOE, LATER, LATER + 1800) };
+    let (_, inv) = comes(&mut s, &id, 1002, mail(2, ZOE, "COUNTER", &[whole], ""));
+    assert!(inv.in_calendar && inv.problem.is_none(), "{inv:?}");
+    done(s);
+
+    let (mut s, id) = imap_session("proposal-rdates", true);
+    let mut own = meeting(&mut s, &id, false);
+    let (second, third) = (own.start + 3 * 86_400, own.start + 10 * 86_400);
+    for e in s.pim_mut(&id).events.iter_mut().filter(|e| e.event.uid == own.uid) {
+        e.event.rdates = vec![second, third];
+    }
+    own.rdates = vec![second, third];
+    let (_, inv) = comes(&mut s, &id, 1001, mail(1, ZOE, "COUNTER", &[for_occurrence(&own, ZOE, second, second + 7200, second + 10_800)], ""));
+    assert_eq!(inv.proposal.as_ref().and_then(|p| p.occurrence), Some(second), "{inv:?}");
+    accept(&mut s).unwrap();
+    let series = master(&s, &id, &own.uid);
+    assert_eq!((series.start, &series.rdates), (own.start, &own.rdates), "the series stays");
+    let instance = s.pim[&id].events.iter().find(|e| e.event.uid == own.uid && e.event.recurrence_id == Some(second)).expect("its own");
+    assert_eq!((instance.event.start, instance.event.end), (second + 7200, second + 10_800));
+    done(s);
+}

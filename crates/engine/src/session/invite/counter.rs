@@ -189,6 +189,19 @@ impl Session {
         }
         let kept = stored.as_ref().map_or_else(|| meeting.uid.clone(), |s| s.uid.clone());
         let base = invitation_uid(&kept, config.ews.is_some()).to_string();
+        // An Exchange appointment kept on its own (`UID#start`) may be one occurrence of the
+        // organizer's series: the proposal names it (its `RECURRENCE-ID`), as the invitation open
+        // does, else by the start it's kept under when the account keeps others of the meeting so
+        // (a series that reached Exchange as so many appointments). One alone can't be told from
+        // a meeting that doesn't recur: it goes as it is, and an organizer's series refuses it
+        // rather than move (`proposals.rs`).
+        let occurrence = meeting.recurrence_id.or_else(|| {
+            let start = kept.rsplit_once('#').and_then(|(_, t)| t.parse::<i64>().ok()).filter(|_| kept != base)?;
+            let siblings = self.pim.get(&account).is_some_and(|p| {
+                p.events.iter().any(|e| e.event.uid != kept && invitation_uid(&e.event.uid, true) == base && own_calendar(&e.calendar))
+            });
+            open.as_ref().and_then(|i| i.event.recurrence_id).or(siblings.then_some(start))
+        });
         let mail = (!graph).then(|| {
             let who = if config.name.trim().is_empty() { config.email.trim().to_string() } else { config.name.trim().to_string() };
             let me = meeting
@@ -199,6 +212,7 @@ impl Session {
                 .unwrap_or_else(|| (config.email.trim().to_string(), config.name.trim().to_string()));
             let mut counter = meeting.clone();
             counter.uid = base.clone();
+            counter.recurrence_id = occurrence;
             counter.all_day = meeting.all_day && by_whole_days(&meeting, proposed);
             (counter.start, counter.end) = (proposed.start, proposed.end);
             counter.organizer = Some(organizer.clone());
@@ -216,7 +230,7 @@ impl Session {
         });
         let message = if from_open { reading } else { None };
         let lone = lone.filter(|_| message.is_none());
-        Ok(CounterPlan { account, kept, uid: base, stat, proposed, message, occurrence: meeting.recurrence_id, lone, by_server, mail })
+        Ok(CounterPlan { account, kept, uid: base, stat, proposed, message, occurrence, lone, by_server, mail })
     }
 
     /// The account whose own calendar holds an occurrence of the meeting `uid` without its series

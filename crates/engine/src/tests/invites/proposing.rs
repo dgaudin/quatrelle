@@ -207,6 +207,25 @@ fn on_ews_the_answer_stays_quiet_and_the_proposal_is_mailed() {
     done(s);
 }
 
+/// On Exchange, an appointment kept on its own (`UID#start`) beside others of the same meeting
+/// (a series that reached the server as so many appointments) is one occurrence of it: the
+/// proposal names that occurrence alone (`RECURRENCE-ID`), never the whole series.
+#[test]
+fn on_ews_an_occurrence_kept_alone_is_named() {
+    let mut s = on_exchange("propose-ews-occurrence", false, "AAMk-E1", mix_review(RILEY));
+    let week = NOW + 8 * 86_400;
+    let mut other = s.pim["sample"].events[0].clone();
+    (other.href, other.event.uid, other.event.start, other.event.end) = ("AAMk-E2".into(), format!("{UID}#{week}"), week, week + 3600);
+    s.pim_mut("sample").events.push(other);
+    let r = propose(&mut s, json!({"uid": format!("{UID}#{week}"), "start": week + 7200})).unwrap();
+    assert_eq!(r["occurrence"].as_i64(), Some(week));
+    let sent = mailed(&s.take_jobs());
+    assert_eq!(sent.len(), 1);
+    let e = &sent[0].calendar.events[0];
+    assert_eq!((e.uid.as_str(), e.recurrence_id, e.start, e.end), (UID, Some(week), week + 7200, week + 10_800), "that occurrence alone");
+    done(s);
+}
+
 /// On Microsoft 365, the answer waits on the server's copy with the time proposed, for Graph to
 /// take both (`proposedNewTime`, `net`'s half); nothing is mailed from here. An answer given
 /// after it, without one, takes the proposal back.

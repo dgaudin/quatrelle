@@ -96,7 +96,7 @@ impl Session {
         let real = before.uid.clone();
         // One occurrence of a series: an instance of its own. (An occurrence asked of an event
         // that doesn't recur is the event itself.)
-        let was = match occurrence.filter(|_| before.rrule.is_some()) {
+        let was = match occurrence.filter(|_| ical::is_series(&before)) {
             Some(at) => {
                 let instance =
                     self.pim.get(&account).and_then(|p| p.events.iter().find(|e| e.event.uid == real && e.event.recurrence_id == Some(at)));
@@ -162,7 +162,7 @@ impl Session {
     pub fn update_occurrence(&mut self, uid: &str, at: i64, change: impl FnOnce(&mut CalEvent)) -> CmdResult {
         let (account, master) =
             self.find_event(uid).map(|(a, e)| (a.to_string(), e.clone())).ok_or_else(|| CmdError::Params(format!("no event `{uid}`")))?;
-        if master.event.rrule.is_none() {
+        if !ical::is_series(&master.event) {
             return self.update_event(uid, change);
         }
         if self.pim.get(&account).is_some_and(|p| p.calendars.iter().any(|c| c.id == master.calendar && c.read_only)) {

@@ -14,7 +14,9 @@
 //! What's hostile: the message, which anyone can write. A proposal is taken only when all of this
 //! holds, else its card shows it with nothing to do: it's for a meeting the user organizes from
 //! the account it came to (`addresses_in`), in that account's own calendars, and for an occurrence
-//! still in the series when it names one; its sender is the guest it names (the `From` address);
+//! still in the series when it names one (a series' proposal that names none, and doesn't say
+//! it's for all of it with its rule, is for no telling which: an Exchange guest's appointment of
+//! its own sends it so); its sender is the guest it names (the `From` address);
 //! that guest is on the list of the copy kept here; it's for the meeting as it is (its `SEQUENCE`
 //! not older); and the sender check has nothing to say about its sender (the one an arriving
 //! answer goes through, `answers`). Its times are bounded and their sums checked. Taking it tells
@@ -40,6 +42,8 @@ struct Look {
     meeting: Option<CalEvent>,
     /// The occurrence of a series it's for.
     occurrence: Option<i64>,
+    /// For a series, but naming no occurrence of it nor saying it's for all of it.
+    unnamed: bool,
     /// That guest is on the list of what it's for.
     listed: bool,
     /// For the meeting as it is: its `SEQUENCE` not older.
@@ -118,6 +122,9 @@ impl Session {
             return Err(CmdError::Disabled("the proposal isn't for a meeting you organize from this account".into()));
         };
         let Some(meeting) = look.meeting.clone() else {
+            if look.unnamed {
+                return Err(CmdError::Disabled("the proposal doesn't say which occurrence of the series it's for".into()));
+            }
             return Err(CmdError::Disabled("the occurrence the proposal is for was cancelled".into()));
         };
         if look.who.is_none() {
@@ -153,18 +160,21 @@ impl Session {
         let kept = self.kept_uid(Some(account), &part.uid, named_start(part));
         let series = kept.as_deref().and_then(|k| self.newest_meeting_in(account, k).filter(|m| m.uid == k && organizes(m)));
         let kept = kept.filter(|_| series.is_some());
-        // The occurrence it names, of a series kept here (gone from it: nothing); an appointment
-        // kept on its own (`UID#start`), or a meeting that doesn't recur, stands for all of it.
-        let (meeting, occurrence) = match (series, part.recurrence_id) {
-            (Some(m), Some(at)) if m.rrule.is_some() && m.uid == part.uid => (self.occurrence_event_in(account, &m.uid, at), Some(at)),
-            (m, _) => (m, None),
+        // The occurrence it names, of a series kept here (by its rule or its added days; gone from
+        // it: nothing); an appointment kept on its own (`UID#start`), or a meeting that doesn't
+        // recur, stands for all of it. One for a series naming no occurrence, and without the
+        // series' rule or days to say it's for all of it, can't be told: nothing.
+        let (meeting, occurrence, unnamed) = match (series, part.recurrence_id) {
+            (Some(m), Some(at)) if ical::is_series(&m) && m.uid == part.uid => (self.occurrence_event_in(account, &m.uid, at), Some(at), false),
+            (Some(m), None) if ical::is_series(&m) && m.uid == part.uid && !ical::is_series(part) => (None, None, true),
+            (m, _) => (m, None, false),
         };
         let listed = meeting.as_ref().is_some_and(|m| who.as_ref().is_some_and(|w| m.attendees.iter().any(|a| same_address(&a.email, &w.email))));
         let current = meeting.as_ref().is_some_and(|m| part.sequence >= m.sequence);
         // No end of its own (none written, or none after its start): as long as the meeting.
         let end = (part.end > part.start).then_some(part.end);
         let time = time_asked(part.start, end, meeting.as_ref().unwrap_or(part)).map(|t| on_whole_days(meeting.as_ref(), t));
-        Look { who, kept, meeting, occurrence, listed, current, time }
+        Look { who, kept, meeting, occurrence, unnamed, listed, current, time }
     }
 
     /// The card of a guest's proposal (`COUNTER`) or of the organizer's refusal of the user's own
