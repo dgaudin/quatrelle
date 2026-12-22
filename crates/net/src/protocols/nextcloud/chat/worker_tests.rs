@@ -77,6 +77,10 @@ pub(super) fn harness_with(store: Store, server: Option<Arc<Server>>, connect: C
     let events: Arc<Mutex<Vec<Event>>> = Arc::default();
     let sink = events.clone();
     let emit: Emit = Arc::new(move |e| sink.lock().unwrap().push(e));
+    if let Some(server) = &server {
+        let now = clock.clone();
+        server.data.lock().unwrap().dated_by = Some(Box::new(move || now.unix()));
+    }
     let (tx, rx) = mpsc::channel();
     let d = Deps { store: store.clone(), emit, connect, clock: clock.clone(), timing: timing(), files_dir: None };
     let (w, _) = Worker::new(d, ACCOUNT, base, user, tx).unwrap();

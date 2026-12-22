@@ -120,6 +120,9 @@ pub struct Data {
     /// What time it is on the server (the `Date` of its answers), in seconds since 1970; none: no
     /// answer is dated.
     pub date: Option<i64>,
+    /// [`date`](Self::date) by a clock that goes on (the test's), asked at each answer, when `date`
+    /// says nothing: a real server's answers aren't all of the same second.
+    pub dated_by: Option<Box<dyn Fn() -> i64 + Send + Sync>>,
     /// The next answers, (status, raw body), in place of what any request would get.
     pub next: VecDeque<(u16, String)>,
     /// The conversations.
@@ -264,7 +267,7 @@ impl Data {
             },
         });
         self.headers_out.clear();
-        if let Some(date) = self.date {
+        if let Some(date) = self.date.or_else(|| self.dated_by.as_ref().map(|now| now())) {
             self.headers_out.push(("Date".into(), crate::fake_graph::http_date(date)));
         }
         self.raw_out = None;

@@ -12,6 +12,7 @@ use quatrelle_store::Store;
 use serde_json::{Value, json};
 
 use super::super::store::{Copy, Identity, RoomRecord};
+use super::super::worker::Clock;
 use super::super::worker_tests::{ACCOUNT, Harness, connecting, harness, harness_with, ids, news_in};
 use crate::fake_nextcloud::{ChatRoom, FakeHit, Message};
 
@@ -181,10 +182,16 @@ fn a_server_that_still_gives_what_expired_here_is_not_asked_for_ever() {
     assert_eq!(kept(&h), Vec::<i64>::new());
 }
 
+/// The server's answers dated by `date` of this computer's time.
+fn dated(h: &Harness, date: impl Fn(i64) -> i64 + Send + Sync + 'static) {
+    let clock = h.clock.clone();
+    h.server().data.lock().unwrap().dated_by = Some(Box::new(move || date(clock.unix())));
+}
+
 /// `opened`, the server's clock `ahead` of this computer's.
 fn opened_with_clocks(messages: Vec<Message>, ahead: i64) -> Harness {
     let mut h = harness(vec![ChatRoom { messages, ..ChatRoom::new("abc123", "Budget", 2) }]);
-    h.server().data.lock().unwrap().date = Some(NOW + ahead);
+    dated(&h, move |now| now + ahead);
     h.open("abc123", true);
     h.settle();
     h
@@ -233,6 +240,57 @@ fn how_far_the_clocks_are_is_known_at_the_next_start() {
         let h = harness_with(h.store.clone(), h.server.clone(), Arc::new(|| None), h.clock.clone(), &base, "ana");
         assert_eq!(said_ahead(&h.take()), Vec::<i64>::new(), "{bytes}");
     }
+}
+
+/// This computer was an hour behind, then put right while Quatrelle was closed: the lead kept takes
+/// nothing out of the copy before the server says it again, and it doesn't.
+#[test]
+fn a_lead_kept_from_before_loses_nothing_at_the_next_start() {
+    let h = opened_with_clocks(vec![lasting(1, 0), lasting(2, 3_600 + 1_800)], 3_600);
+    assert_eq!((kept(&h), h.w.copy.ahead()), (vec![1, 2], 3_600));
+    h.clock.sleep(3_600);
+    let base = h.server().base.clone();
+    let mut h = harness_with(h.store.clone(), h.server.clone(), connecting(h.server.as_ref().unwrap()), h.clock.clone(), &base, "ana");
+    let events = h.take();
+    assert_eq!((kept(&h), told(&events), said_ahead(&events)), (vec![1, 2], vec![vec![1, 2]], vec![]));
+    h.w.expiring();
+    h.settle();
+    assert_eq!((kept(&h), said_ahead(&h.take())), (vec![1, 2], vec![]));
+    h.w.set_offline(true);
+    h.pass_time(1_800);
+    assert_eq!(kept(&h), [1], "at its end");
+}
+
+/// The lead still true: the first answer says it, and it counts from then on.
+#[test]
+fn a_lead_the_server_says_again_counts() {
+    let h = opened_with_clocks(vec![lasting(1, 0), lasting(2, 3_600 + 60)], 3_600);
+    h.advance(60);
+    let (base, server) = (h.server().base.clone(), h.server.clone());
+    let mut h = harness_with(h.store.clone(), server.clone(), connecting(server.as_ref().unwrap()), h.clock.clone(), &base, "ana");
+    dated(&h, |now| now + 3_600);
+    assert_eq!(kept(&h), [1, 2], "over by the server's clock alone, which hasn't said it");
+    h.settle();
+    assert_eq!((kept(&h), said_ahead(&h.take())), (vec![1], vec![3_600]));
+}
+
+/// A server half a second ahead says 0, then 1, then 0: nothing is written nor told for it.
+#[test]
+fn a_clock_a_second_off_by_turns_is_neither_written_nor_told() {
+    let mut h = opened(vec![lasting(1, 0)]);
+    h.take();
+    let turn = std::sync::atomic::AtomicI64::new(0);
+    dated(&h, move |now| now + turn.fetch_add(1, std::sync::atomic::Ordering::SeqCst) % 2);
+    for _ in 0..10 {
+        h.advance(31);
+        h.settle();
+    }
+    assert_eq!((said_ahead(&h.take()), h.w.copy.ahead()), (vec![], 0));
+    // Three seconds are a clock that was moved.
+    dated(&h, |now| now + 3);
+    h.advance(31);
+    h.settle();
+    assert_eq!((said_ahead(&h.take()), h.w.copy.ahead()), (vec![3], 3));
 }
 
 /// A date a day and more away is a server's or a proxy's mistake, or a way to have every message

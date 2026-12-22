@@ -6,11 +6,19 @@
 //! What is hostile here: the date, a server's or a proxy's. One that puts the server more than a
 //! day away from this computer is not believed, and an answer moves what is known only as far as
 //! it must: the server dated it between the request and the answer, however long it was waited for.
+//! Both write whole seconds, so what is known stays for less than [`MOVED`].
+//!
+//! What was known before Quatrelle was closed may no longer be so (this computer's clock was put
+//! right since). A lead would then end messages early, for good: it counts once an answer says it
+//! again. A lag only keeps them a while longer, and counts at once.
 
 use std::sync::atomic::{AtomicI64, Ordering};
 
 /// The farthest a server's clock is believed to be from this computer's, in seconds: a day.
 pub(crate) const FARTHEST: i64 = 86_400;
+
+/// How far from what is known an answer must put the server for it to change, in seconds.
+const MOVED: u64 = 2;
 
 /// A server's clock beside this computer's.
 pub(crate) struct ServerClock {
@@ -21,9 +29,10 @@ pub(crate) struct ServerClock {
 }
 
 impl ServerClock {
-    /// `ahead`: what was known of it before; 0 for nothing, and in place of what isn't believed.
+    /// `ahead`: what was known of it before; 0 for nothing, in place of what isn't believed, and
+    /// of a lead until an answer says it.
     pub(crate) fn new(local: impl Fn() -> i64 + Send + Sync + 'static, ahead: i64) -> ServerClock {
-        ServerClock { local: Box::new(local), ahead: AtomicI64::new(if believed(ahead) { ahead } else { 0 }) }
+        ServerClock { local: Box::new(local), ahead: AtomicI64::new(if believed(ahead) { ahead.min(0) } else { 0 }) }
     }
 
     pub(crate) fn local(&self) -> i64 {
@@ -46,8 +55,9 @@ impl ServerClock {
             // This computer's clock was put back meanwhile: the next answer will say.
             return;
         }
-        let ahead = self.ahead().clamp(date.saturating_sub(got), date.saturating_sub(sent));
-        if believed(ahead) {
+        let known = self.ahead();
+        let ahead = known.clamp(date.saturating_sub(got), date.saturating_sub(sent));
+        if believed(ahead) && ahead.abs_diff(known) >= MOVED {
             self.ahead.store(ahead, Ordering::SeqCst);
         }
     }
@@ -74,11 +84,38 @@ mod tests {
 
     #[test]
     fn an_answer_says_how_far_the_server_is() {
-        for ahead in [-3_600, -1, 0, 1, 3_600, FARTHEST, -FARTHEST] {
+        for ahead in [-3_600, -2, 0, 2, 3_600, FARTHEST, -FARTHEST] {
             let (c, _) = clock(0);
             c.heard(NOW, NOW + ahead);
             assert_eq!((c.ahead(), c.now()), (ahead, NOW + ahead));
         }
+    }
+
+    /// Both write whole seconds: for a server a fraction of one ahead, answers a moment apart say 0,
+    /// then 1. What is known moves for two seconds and more.
+    #[test]
+    fn a_second_more_or_less_is_no_change() {
+        let (c, _) = clock(0);
+        for n in 0..10 {
+            c.heard(NOW, NOW + n % 2);
+            assert_eq!(c.ahead(), 0, "{n}");
+        }
+        c.heard(NOW, NOW - 2);
+        assert_eq!(c.ahead(), -2);
+        for n in 0..10 {
+            c.heard(NOW, NOW - 3 + n % 3);
+            assert_eq!(c.ahead(), -2, "{n}");
+        }
+    }
+
+    /// A lead kept from before counts for nothing until an answer says it again; a lag does.
+    #[test]
+    fn a_lead_kept_waits_for_an_answer() {
+        assert_eq!(clock(3_600).0.ahead(), 0);
+        assert_eq!(clock(-3_600).0.ahead(), -3_600);
+        let (c, _) = clock(3_600);
+        c.heard(NOW, NOW + 3_600);
+        assert_eq!(c.ahead(), 3_600);
     }
 
     /// A date a day away or more, or one no calendar has, isn't believed: what was known stays.

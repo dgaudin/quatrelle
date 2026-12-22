@@ -8,7 +8,8 @@
 //!
 //! The time is the server's, which dated the end ([`ServerClock`](super::super::ServerClock)): this
 //! computer's clock, an hour ahead, would lose the message an hour early. How far the two are is
-//! kept in the copy, for the next start, and told to the engine.
+//! kept in the copy, for the next start (where a lead takes nothing out before the server says it
+//! again), and told to the engine.
 //!
 //! What is hostile here: the ends, dates of a server's or of a damaged file's (checked as they are
 //! read; a page is looked at again only while it has one that is past), and a server that still
