@@ -299,6 +299,7 @@ none is made or voted in where the user can't write.
   Quatrelle doesn't make it again by itself.
 - **Very long polls.** One of more than 100 answers is shown cut, and voted in from Talk: a vote
   from here would take the place of a choice that isn't shown.
+  A poll with thousands of named votes is shown cut the same way.
 
 ### Voice messages
 
@@ -382,7 +383,8 @@ ticks.
 A conversation can be set, in Talk, to let its messages expire. Past its time a message goes from
 the conversation, from the copy kept on this computer, from the list's last line, from the quotes
 of it, the pinned band and the results of a search, without a word: with the server out of reach
-too, and at the start for what expired while Quatrelle was closed.
+too, and at the start for what expired while Quatrelle was closed. Where the server's clock is
+ahead of this computer's, one of those can be seen again until the server first answers.
 
 The time is the server's, not this computer's alone: Quatrelle learns from the server's answers how
 far apart the two clocks are, so a computer that is an hour ahead doesn't lose a message an hour
