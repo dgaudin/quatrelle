@@ -6,8 +6,8 @@
 //! addresses become links, the text and the objects read are capped, and every name is brought
 //! to one line. Never a panic.
 
-use quatrelle_model::pim::talk::{MAX_OBJECTS, MAX_TEXT, RichObject, preview_of};
-use quatrelle_model::pim::teams::{Attachment, Block, BlockKind, ChatText, Mention, Run, is_bidi, one_line};
+use quatrelle_model::pim::talk::{MAX_OBJECTS, MAX_TEXT, POLL_QUESTION, RichObject, poll_number, preview_of};
+use quatrelle_model::pim::teams::{Attachment, Block, BlockKind, ChatText, Mention, Run, is_bidi, one_line, short_line};
 
 /// Most mentions kept; the ones after are shown as their plain name.
 const MAX_MENTIONS: usize = 256;
@@ -20,8 +20,11 @@ const MAX_DEPTH: u8 = 8;
 /// Longest path or link of a shared file kept, in characters.
 const MAX_PATH: usize = 1_024;
 
+/// The type of an object that is a poll.
+pub const POLL: &str = "talk-poll";
+
 /// A Talk message read: its text, the mentions in it (each run's `mention` is one's `id`) and the
-/// files it shares (one for each file, however often the text names it).
+/// files and polls it shares (one for each, however often the text names it).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TalkText {
     pub body: ChatText,
@@ -65,7 +68,7 @@ struct Reader<'a> {
     objects: &'a [RichObject],
     mentions: Vec<Mention>,
     files: Vec<Attachment>,
-    /// The keys of the objects already given as files.
+    /// The keys of the objects already given as files or polls.
     shared: Vec<&'a str>,
 }
 
@@ -124,6 +127,11 @@ fn kept(text: &Option<String>, web: bool) -> Option<String> {
     (ok && (!web || web_address(text))).then(|| text.to_string())
 }
 
+/// Whether a file's type is a sound's (`audio/…`).
+fn is_sound(mime: &str) -> bool {
+    mime.split_once('/').is_some_and(|(kind, _)| kind.trim().eq_ignore_ascii_case("audio"))
+}
+
 impl<'a> Reader<'a> {
     fn push(&mut self, blocks: &mut Vec<Block>, kind: BlockKind, line: &str, md: bool) {
         if kind == BlockKind::Paragraph && self.is_card_only(line) {
@@ -173,23 +181,32 @@ impl<'a> Reader<'a> {
         objects.iter().find(|o| o.key == key && !one_line(&o.name).is_empty())
     }
 
-    /// Whether `line` is only the marker of a file that is, or now becomes, a card: the card says
-    /// it, the text has no line for it.
+    /// Whether `line` is only the marker of a file or a poll that is, or now becomes, a card: the
+    /// card says it, the text has no line for it.
     fn is_card_only(&mut self, line: &str) -> bool {
         let Some(key) = line.trim().strip_prefix('{').and_then(|l| l.strip_suffix('}')) else { return false };
         match self.object(key) {
-            Some(object) if object.kind == "file" => self.share(object),
+            Some(object) if object.kind == "file" || object.kind == POLL => self.share(object),
             _ => false,
         }
     }
 
-    /// The file `object` as a shared file, once; whether it is one (made now or before).
+    /// The file or the poll `object` as what the message shares, once; whether it is so (made now or
+    /// before). A poll without a plain number can't be asked for: it stays its name.
     fn share(&mut self, object: &'a RichObject) -> bool {
         if self.shared.contains(&object.key.as_str()) {
             return true;
         }
         if self.files.len() >= MAX_OBJECTS {
             return false;
+        }
+        if object.kind == POLL {
+            if poll_number(&object.id).is_none() {
+                return false;
+            }
+            self.shared.push(&object.key);
+            self.files.push(Attachment::Poll { id: object.id.clone(), question: short_line(&object.name, POLL_QUESTION) });
+            return true;
         }
         self.shared.push(&object.key);
         self.files.push(Attachment::Shared {
@@ -200,14 +217,14 @@ impl<'a> Reader<'a> {
             size: object.size,
             mime: object.mime.clone().filter(|m| m.chars().count() <= 255 && !m.chars().any(char::is_control)),
             preview: preview_of(object),
-            // Said by the message's own type and the file's (`chat/messages.rs`).
-            audio: false,
+            audio: object.mime.as_deref().is_some_and(is_sound),
+            // Said by the message's own type (`chat/messages.rs`).
             voice: false,
         });
         true
     }
 
-    /// The run an object stands for; a file also becomes a shared file.
+    /// The run an object stands for; a file or a poll is also shared.
     fn object_run(&mut self, object: &'a RichObject, style: Style) -> Run {
         let name = one_line(&object.name);
         let people = ["user", "guest", "user-group", "group", "call", "federated_user", "federated-user"];
@@ -217,7 +234,7 @@ impl<'a> Reader<'a> {
             self.mentions.push(Mention { id, text: text.clone(), user_id: Some(object.id.clone()).filter(|i| !i.is_empty()) });
             return Run { mention: Some(id), ..run(&text, style) };
         }
-        if object.kind == "file" {
+        if object.kind == "file" || object.kind == POLL {
             self.share(object);
         }
         run(&name, style)

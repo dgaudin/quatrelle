@@ -48,9 +48,45 @@ fn a_shared_file_never_links_off_the_web() {
 
 #[test]
 fn other_objects_are_their_name_and_unknown_keys_stay() {
-    let t = talk_text("{inconnu} {poll}", &[object("poll", "talk-poll", "3", "Dej ?")], false);
+    let t = talk_text("{inconnu} {poll}", &[object("poll", "deck-card", "3", "Dej ?")], false);
     assert_eq!(t.body.plain(), "{inconnu} Dej ?");
     assert!(t.mentions.is_empty() && t.files.is_empty());
+}
+
+/// A poll is what its type says, alone on its line or among words, and one card however often it is
+/// named; without a number it can be asked for by, it stays its name.
+#[test]
+fn a_poll_is_a_card_with_its_number_and_question() {
+    let question = format!("Which day? {}", "x".repeat(200));
+    let poll = |id: &str| object("object", "talk-poll", id, &question);
+    let card = vec![Attachment::Poll { id: "7".into(), question: question.clone() }];
+    let t = talk_text("{object}", &[poll("7")], true);
+    assert_eq!((t.body.plain(), t.files), (String::new(), card.clone()));
+    let t = talk_text("Ana ended {object}, {object}", &[poll("7")], false);
+    assert!(t.body.plain().starts_with("Ana ended Which day?"));
+    assert_eq!(t.files, card);
+    for id in ["", "0", "-7", "7/../8", "007", "9223372036854775808"] {
+        let t = talk_text("{object}", &[poll(id)], true);
+        assert!(t.files.is_empty() && t.body.plain().starts_with("Which day?"), "{id:?}");
+    }
+    let voted = talk_text("{object}", &[object("object", "talk-poll-voted", "7", "Which day?")], true);
+    assert!(voted.files.is_empty());
+    let hostile = talk_text("{object}", &[object("object", "talk-poll", "7", "a\n\u{202E}b")], true);
+    assert_eq!(hostile.files, [Attachment::Poll { id: "7".into(), question: "a b".into() }]);
+}
+
+#[test]
+fn a_sound_is_told_by_its_type() {
+    let audio = |mime: Option<&str>| {
+        let file = RichObject { mime: mime.map(Into::into), ..object("file", "file", "1", "a.mp3") };
+        match talk_text("{file}", &[file], false).files.first() {
+            Some(Attachment::Shared { audio, voice: false, .. }) => *audio,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!(audio(Some("audio/mpeg")) && audio(Some("Audio/wav")));
+    // The name of the file says nothing.
+    assert!(!audio(None) && !audio(Some("video/mp4")) && !audio(Some("audio")) && !audio(Some("x-audio/wav")));
 }
 
 #[test]

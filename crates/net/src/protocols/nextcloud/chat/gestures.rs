@@ -80,12 +80,14 @@ pub(super) fn quote_of(v: &Value) -> Option<Quote> {
     })
 }
 
-/// The names of the files a message shares, for a line that has no words.
-fn names_of(files: &[quatrelle_model::pim::teams::Attachment]) -> String {
+/// The names of the files a message shares and the questions of its polls, for a line that has no
+/// words.
+fn names_of(files: &[Attachment]) -> String {
     let names: Vec<&str> = files
         .iter()
         .filter_map(|a| match a {
-            quatrelle_model::pim::teams::Attachment::Shared { name, .. } => Some(name.as_str()),
+            Attachment::Shared { name, .. } => Some(name.as_str()),
+            Attachment::Poll { question, .. } => Some(question.as_str()),
             _ => None,
         })
         .collect();

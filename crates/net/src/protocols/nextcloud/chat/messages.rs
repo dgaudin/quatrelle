@@ -3,9 +3,9 @@
 //! A room's messages: read by long polling or as history, one sent, one found again by its
 //! reference, the read marker; and a message read as hostile JSON.
 
-use quatrelle_mime::rich::talk::talk_text;
-use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_SIDE, MAX_TEXT, RichObject};
-use quatrelle_model::pim::teams::{ChatMessage, MessageKind};
+use quatrelle_mime::rich::talk::{POLL, talk_text};
+use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_SIDE, MAX_TEXT, POLL_QUESTION, POLLS_KEPT, RichObject, poll_number};
+use quatrelle_model::pim::teams::{Attachment, ChatMessage, MessageKind, short_line};
 
 use super::gestures::{changed_of, quote_of, reactions_of};
 use super::*;
@@ -56,7 +56,7 @@ pub struct Page {
     /// (`{actor} …`, not a system message): worded again later, they may read differently.
     pub unsettled: Vec<i64>,
     /// The polls the page says someone voted in, or that ended, by number: at most
-    /// [`POLLS_KEPT`](quatrelle_model::pim::talk::POLLS_KEPT), each once. Read again only while the window shows them (`gestures/polls.rs`).
+    /// [`POLLS_KEPT`], each once. Read again only while the window shows them (`gestures/polls.rs`).
     pub polls: Vec<i64>,
     /// How far the others have read (`X-Chat-Last-Common-Read`), when the server says it.
     pub common_read: Option<i64>,
@@ -216,6 +216,12 @@ pub(super) fn merge_changes(kept: &mut std::collections::BTreeMap<i64, (i64, Cha
 const CHANGES: [&str; 5] = ["reaction", "reaction_deleted", "reaction_revoked", "message_edited", "message_deleted"];
 /// Other system messages that are not shown (a vote).
 const HIDDEN: [&str; 1] = ["poll_voted"];
+/// The system messages that say a poll changed (a vote, its end), told by their name: what type
+/// their `poll` has is not relied on.
+const POLL_CHANGES: [&str; 2] = ["poll_voted", "poll_closed"];
+/// The system message that shares an object, and the kind of message a voice message is.
+const OBJECT_SHARED: &str = "object_shared";
+const VOICE_MESSAGE: &str = "voice-message";
 
 /// What a chat answer holds.
 pub(super) struct Read {
@@ -270,9 +276,31 @@ pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> 
 }
 
 /// The polls the system messages of a chat answer speak of (a vote, an end), by number, each once,
-/// at most [`POLLS_KEPT`](quatrelle_model::pim::talk::POLLS_KEPT). None yet.
-fn polls_said(_data: &Value) -> Vec<i64> {
-    Vec::new()
+/// at most [`POLLS_KEPT`]: the newest ones, whichever way the page goes.
+fn polls_said(data: &Value) -> Vec<i64> {
+    let mut said: Vec<(i64, i64)> = data
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(MAX_READ)
+        .filter(|m| POLL_CHANGES.contains(&text(m.get("systemMessage"))))
+        .filter_map(|m| {
+            let poll = match m.pointer("/messageParameters/poll/id")? {
+                Value::String(id) => poll_number(id),
+                Value::Number(id) => id.as_i64().filter(|id| *id > 0),
+                _ => None,
+            };
+            Some((int(m.get("id")), poll?))
+        })
+        .collect();
+    said.sort_unstable_by(|a, b| b.cmp(a));
+    let mut polls = Vec::new();
+    for (_, poll) in said {
+        if polls.len() < POLLS_KEPT && !polls.contains(&poll) {
+            polls.push(poll);
+        }
+    }
+    polls
 }
 
 /// The marker Talk leaves in a text it words for the reader at the time it is read.
@@ -296,9 +324,22 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
     let created = millis(v.get("timestamp"));
     let objects = objects_of(v.get("messageParameters"));
     let deleted = text(v.get("messageType")) == "comment_deleted";
-    let said = if deleted { Default::default() } else { talk_text(text(v.get("message")), &objects, markdown_of(v)) };
+    let mut said = if deleted { Default::default() } else { talk_text(text(v.get("message")), &objects, markdown_of(v)) };
+    if text(v.get("messageType")) == VOICE_MESSAGE {
+        for file in &mut said.files {
+            if let Attachment::Shared { audio, voice, .. } = file {
+                (*audio, *voice) = (true, true);
+            }
+        }
+    }
     let edited = Some(millis(v.get("lastEditTimestamp"))).filter(|at| *at > 0);
-    let system = !text(v.get("systemMessage")).is_empty();
+    // A poll put in the conversation is someone's message, however the server names it.
+    let shared_poll = || said.files.iter().any(|a| matches!(a, Attachment::Poll { .. }));
+    let system = match text(v.get("systemMessage")) {
+        "" => false,
+        OBJECT_SHARED => !shared_poll(),
+        _ => true,
+    };
     Some(ChatMessage {
         id: id.to_string(),
         chat: token.into(),
@@ -355,11 +396,18 @@ pub(super) fn objects_of(v: Option<&Value>) -> Vec<RichObject> {
                 Some(Value::String(s)) => s.trim().parse().ok(),
                 _ => None,
             };
+            let kind = word(text(o.get("type")), 64);
+            // A poll's name is its question: whole, it is what its card says until it is read.
+            let name = if kind == POLL {
+                short_line(text(o.get("name")), POLL_QUESTION)
+            } else {
+                one_line(text(o.get("name"))).chars().take(MAX_NAME).collect()
+            };
             RichObject {
                 key: key.clone(),
-                kind: word(text(o.get("type")), 64),
+                kind,
                 id,
-                name: one_line(text(o.get("name"))).chars().take(MAX_NAME).collect(),
+                name,
                 path: optional("path"),
                 link: optional("link"),
                 size,
