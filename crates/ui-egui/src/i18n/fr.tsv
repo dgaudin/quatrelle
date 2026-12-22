@@ -4182,21 +4182,21 @@ tick	Read	Lu
 	This poll has more answers than Quatrelle shows: vote in Talk	Ce sondage a plus de réponses que Quatrelle n’en montre : votez dans Talk
 	The poll may have been created: look at the conversation before trying again	Le sondage a peut-être été créé : regardez la conversation avant de réessayer
 	The server refused this poll: the question or an answer may be too long	Le serveur a refusé ce sondage : la question ou une réponse est peut-être trop longue
-	Talk can't be reached: polls need the network	Talk est injoignable : les sondages ont besoin du réseau
-	This poll is no longer there	Ce sondage n’est plus là
+	Talk can't be reached: polls need the network	Talk est injoignable : il faut être en ligne pour les sondages
+	This poll is no longer there	Ce sondage n’existe plus
 	This poll has ended	Ce sondage est terminé
 	Only its author or a moderator can end this poll	Seul son auteur ou un modérateur peut clore ce sondage
-	Talk didn't take this vote	Talk n’a pas pris ce vote
+	Talk didn't take this vote	Talk n’a pas enregistré ce vote
 	Nothing can be written in this conversation now	On ne peut rien écrire dans cette conversation pour le moment
-	This conversation can't have polls	Cette conversation ne peut pas avoir de sondages
-	A poll needs a question	Un sondage a besoin d’une question
-	The question is at most 1,000 characters	La question fait au plus 1 000 caractères
-	A poll needs at least two answers	Un sondage a besoin d’au moins deux réponses
-	A poll has at most 20 answers	Un sondage a au plus 20 réponses
+	This conversation can't have polls	Pas de sondage possible dans cette conversation
+	A poll needs a question	Un sondage doit avoir une question
+	The question is at most 1,000 characters	La question est limitée à 1 000 caractères
+	A poll needs at least two answers	Il faut au moins deux réponses
+	A poll has at most 20 answers	Un sondage est limité à 20 réponses
 	An answer is empty	Une réponse est vide
-	An answer is at most 500 characters	Une réponse fait au plus 500 caractères
-	Two answers are the same	Deux réponses sont les mêmes
-	The answers are too long together	Les réponses sont trop longues à elles toutes
+	An answer is at most 500 characters	Une réponse est limitée à 500 caractères
+	Two answers are the same	Deux réponses sont identiques
+	The answers are too long together	L’ensemble des réponses est trop long
 	Record a voice message	Enregistrer un message vocal
 	Recording…	Enregistrement…
 	Opening the microphone…	Ouverture du micro…
@@ -4209,14 +4209,14 @@ tick	Read	Lu
 	This computer has no speakers or headphones	Cet ordinateur n’a ni haut-parleurs ni casque
 	Another program is using the microphone or the speakers	Un autre programme utilise le micro ou les haut-parleurs
 	Quatrelle can't play this sound: open it with another app	Quatrelle ne sait pas lire ce son : ouvrez-le avec une autre application
-	The recording couldn't be saved on this computer	L’enregistrement n’a pas pu être gardé sur cet ordinateur
-	The sound stopped: the microphone or the speakers are no longer there	Le son s’est arrêté : le micro ou les haut-parleurs ne sont plus là
+	The recording couldn't be saved on this computer	L’enregistrement n’a pas pu être sauvegardé sur cet ordinateur
+	The sound stopped: the microphone or the speakers are no longer there	Le son s’est arrêté : le micro ou les haut-parleurs ne sont plus disponibles
 	Recordings stop after 10 minutes	L’enregistrement s’arrête au bout de 10 minutes
 	The voice message wasn't sent; it is kept here	Le message vocal n’est pas parti ; il est gardé ici
 	Discard this recording?	Abandonner cet enregistrement ?
 	Play	Lire
 	Pause	Pause
-	Playback speed: the voice gets higher with it	Vitesse de lecture : la voix devient plus aiguë avec elle
+	Playback speed: the voice gets higher with it	Vitesse de lecture (la voix devient plus aiguë)
 	Read a poll	Lire un sondage
 	End the poll	Clore le sondage
 	Listen	Écouter
@@ -4226,14 +4226,14 @@ tick	Read	Lu
 	E-mail	Courriel
 	Other server	Autre serveur
 	Unknown kind	Type inconnu
-	Everyone in the group or team joins; people added to it later may join too	Tous les membres du groupe ou de l’équipe entrent ; ceux qui y seront ajoutés plus tard pourront entrer aussi
-	The server sends them an invitation; guests may then join with the link	Le serveur leur envoie une invitation ; des invités pourront alors entrer par le lien
-	This server only lets you write to one person at a time	Ce serveur ne laisse écrire qu’à une personne à la fois
+	Everyone in the group or team joins; people added to it later may join too	Tous les membres du groupe ou de l’équipe rejoignent la conversation ; ceux qui y seront ajoutés plus tard pourront la rejoindre aussi
+	The server sends them an invitation; guests may then join with the link	Le serveur leur envoie une invitation ; des invités pourront ensuite rejoindre la conversation par son lien
+	This server only lets you write to one person at a time	Ce serveur ne permet d’écrire qu’à une personne à la fois
 	Talk didn't create the conversation	Talk n’a pas créé la conversation
 	The conversation may have been created: look at the list before trying again	La conversation a peut-être été créée : regardez la liste avant de réessayer
-	Talk can't be reached: a conversation is created online	Talk est injoignable : une conversation se crée en ligne
+	Talk can't be reached: a conversation is created online	Talk est injoignable : il faut être en ligne pour créer une conversation
 	No one could be added: your message wasn't sent	Personne n’a pu être ajouté : votre message n’est pas parti
-	Not added: {names}	Non ajoutés : {names}
+	Not added: {names}	Ajout impossible : {names}
 	not found	introuvable
 	banned from this conversation	banni de cette conversation
 	people of other servers aren't allowed here	les personnes d’autres serveurs ne sont pas admises ici
@@ -4251,7 +4251,7 @@ tick	Read	Lu
 	Take back moderator rights	Retirer les droits de modérateur
 	Remove {name} from “{chat}”?	Retirer {name} de la conversation « {chat} » ?
 	They will no longer see its messages.	Cette personne n’en verra plus les messages.
-	The people who are here only through this group leave with it.	Les personnes présentes seulement par ce groupe partent avec lui.
+	The people who are here only through this group leave with it.	Les personnes présentes uniquement grâce à ce groupe partent avec lui.
 	Only moderators add or remove people	Seuls les modérateurs ajoutent ou retirent des personnes
 	Only moderators see who is here	Seuls les modérateurs voient qui est là
 	The last moderator can't be removed	Le dernier modérateur ne peut pas être retiré
@@ -4259,7 +4259,7 @@ tick	Read	Lu
 	This person is no longer in the conversation	Cette personne n’est plus dans la conversation
 	The first {n} people	Les {n} premières personnes
 	A new group is made; this conversation stays as it is	Un nouveau groupe est créé ; cette conversation reste telle quelle
-	Guests can now join this conversation with its link	Des invités peuvent maintenant entrer dans cette conversation par son lien
+	Guests can now join this conversation with its link	Des invités peuvent maintenant rejoindre cette conversation par son lien
 	Start a conversation with people	Démarrer une conversation avec des personnes
 	People in a conversation	Personnes d’une conversation
 	Remove someone	Retirer quelqu’un
