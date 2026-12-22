@@ -69,7 +69,7 @@ fn a_calendar_services_invitation_is_answered_on_exchange() {
 /// The door opens to that very meeting alone: the server's copy at another time (the organizer
 /// moved it since), or of another version, is no reason to take a stranger's word; nor is a copy
 /// in a calendar server that isn't Exchange, which doesn't place invitations itself. (Graph's
-/// copies, kept by the invitation's UID; a lone one EWS keeps as `UID#start` isn't looked at.)
+/// copies, kept by the invitation's UID; EWS's lone ones: [`a_strangers_move_of_a_lone_meeting_is_said`].)
 #[test]
 fn only_the_copy_exchange_put_there_opens_the_door() {
     let event = colour_test(false);
@@ -93,4 +93,65 @@ fn only_the_copy_exchange_put_there_opens_the_door() {
     deliver(&mut s, 1, SERVICE, "REQUEST", std::slice::from_ref(&event), NOW);
     assert_eq!(s.invite().and_then(|i| i.problem), Some(InviteProblem::NotFromOrganizer), "not Exchange");
     done(s);
+}
+
+/// Who sent `event`'s invitation, read on EWS where `kept` are the meeting's copies: what's said of
+/// it, and whether it can be answered.
+fn said_of(name: &str, from: (&str, &str), event: &CalEvent, kept: &[StoredEvent]) -> (Option<InviteProblem>, bool) {
+    let mut s = on_exchange(name, false);
+    s.pim_mut("sample").events = kept.to_vec();
+    s.take_jobs();
+    deliver(&mut s, 1, from, "REQUEST", std::slice::from_ref(event), NOW);
+    let problem = s.invite().expect("an invitation").problem;
+    let answered = s.run("invite.respond", &json!({"answer": "accepted"})).is_ok();
+    done(s);
+    (problem, answered)
+}
+
+/// A lone meeting, which EWS keeps as `UID#start`, is checked as a series is: an update moving it
+/// that its organizer didn't send is said and can't be answered, whichever of several appointments
+/// under that UID it names or none; so is a stranger's word on the user's own meeting. Its
+/// organizer's own update is taken, and one older than the calendar's is out of date.
+#[test]
+fn a_strangers_move_of_a_lone_meeting_is_said() {
+    const STRANGER: (&str, &str) = ("Mallory", "mallory@example.org");
+    let refused = (Some(InviteProblem::NotFromOrganizer), false);
+    let event = colour_test(false);
+    let copy = put_there(&event, false);
+    let moved = CalEvent { start: event.start + 7200, end: event.end + 7200, sequence: 3, ..event.clone() };
+    assert_eq!(said_of("lone-stranger", STRANGER, &moved, std::slice::from_ref(&copy)), refused);
+    assert_eq!(said_of("lone-organizer", ANA, &moved, std::slice::from_ref(&copy)), (None, true), "Ana moves her own");
+    // Several appointments under one UID, none starting then.
+    let mut second = copy.clone();
+    second.href = "S3".into();
+    (second.event.start, second.event.end) = (event.start + 86_400, event.end + 86_400);
+    second.event.uid = format!("{}#{}", event.uid, second.event.start);
+    let both = [copy.clone(), second];
+    assert_eq!(said_of("lone-several", STRANGER, &moved, &both), refused);
+    assert_eq!(said_of("lone-several-organizer", ANA, &moved, &both), (None, true));
+    // The user's own meeting.
+    let mut own = copy.clone();
+    own.event.organizer = Some(me(""));
+    assert_eq!(said_of("lone-own", ANA, &moved, std::slice::from_ref(&own)), refused);
+    // A version the calendar is past.
+    let mut newer = copy.clone();
+    newer.event.sequence = 5;
+    assert_eq!(said_of("lone-stale", ANA, &moved, std::slice::from_ref(&newer)), (Some(InviteProblem::OutOfDate), false));
+}
+
+/// What Exchange put there for one occurrence the user alone was invited to is an appointment of
+/// its own: the service's invitation to that occurrence is answered. So is a colleague's meeting
+/// whose organizer the server names by no address (Exchange's own naming), at the times it has;
+/// at others, no one can say who moves it.
+#[test]
+fn a_lone_meeting_as_exchange_put_it_there_is_answered() {
+    let event = colour_test(false);
+    let copy = put_there(&event, false);
+    let one = CalEvent { recurrence_id: Some(event.start), ..event.clone() };
+    assert_eq!(said_of("lone-occurrence", SERVICE, &one, std::slice::from_ref(&copy)), (None, true));
+    let mut unnamed = copy;
+    unnamed.event.organizer = None;
+    assert_eq!(said_of("lone-unnamed", ANA, &event, std::slice::from_ref(&unnamed)), (None, true));
+    let moved = CalEvent { start: event.start + 7200, end: event.end + 7200, ..event };
+    assert_eq!(said_of("lone-unnamed-moved", ANA, &moved, std::slice::from_ref(&unnamed)), (Some(InviteProblem::NotFromOrganizer), false));
 }

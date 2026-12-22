@@ -205,6 +205,15 @@ impl Session {
         }
     }
 
+    /// One of the appointments of their own `account` keeps of meeting `uid` (`UID#start`), in the
+    /// user's own calendars, if there is any.
+    fn any_single(&self, account: &str, uid: &str) -> Option<String> {
+        let single = |e: &&StoredEvent| {
+            own_calendar(&e.calendar) && e.event.uid.strip_prefix(uid).and_then(|r| r.strip_prefix('#')).is_some_and(|r| r.parse::<i64>().is_ok())
+        };
+        self.pim.get(account)?.events.iter().find(single).map(|e| e.event.uid.clone())
+    }
+
     /// Why the calendar in a message (from `sender`) can't be taken in, if it can't.
     fn invite_problem(&self, cal: &ICalendar, sender: &str, account: &str) -> Option<InviteProblem> {
         let uid = cal.events.first().map(|e| e.uid.as_str())?;
@@ -214,9 +223,15 @@ impl Session {
             Some("REQUEST" | "CANCEL") => {
                 // A new invitation can come from anyone; what's in the calendar changes only
                 // from its organizer, and only for something newer.
-                // A cancellation finds an appointment kept by its start too (`kept_uid`).
+                // Exchange's appointment kept by its start is found too (`kept_uid`); an
+                // invitation moving one of several under its UID to where none starts names none
+                // of them, and is checked against any, whose organizer is the same.
                 let at = msg.iter().find(|e| e.recurrence_id.is_none()).or_else(|| msg.first()).map(|e| named_start(e))?;
-                let kept = if cal.method.as_deref() == Some("CANCEL") { self.kept_uid(Some(account), uid, at)? } else { uid.to_string() };
+                let request = cal.method.as_deref() == Some("REQUEST");
+                let in_own = |k: &String| self.stored_parts_in(Some(account), k).is_some_and(|(_, p)| p.iter().any(|e| own_calendar(&e.calendar)));
+                let named = self.kept_uid(Some(account), uid, at).filter(in_own);
+                let which = named.is_some();
+                let kept = named.or_else(|| if request { self.any_single(account, uid) } else { None })?;
                 // Only what's in the user's own calendars: a calendar they subscribe to keeps
                 // what its owner published.
                 let (_, parts) = self.stored_parts_in(Some(account), &kept)?;
@@ -232,9 +247,9 @@ impl Session {
                 }
                 // The very invitation put in the calendar as it arrived, unanswered: answered
                 // from its message whoever sent it (`arrival`).
-                let as_arrived = cal.method.as_deref() == Some("REQUEST") && self.as_arrived(account, &msg, &parts);
+                let as_arrived = request && self.as_arrived(account, &msg, &parts);
                 // So the invitation to the very meeting Exchange put there as it delivered it.
-                let as_placed = cal.method.as_deref() == Some("REQUEST") && self.as_placed(account, &msg, &parts);
+                let as_placed = request && self.as_placed(account, &msg, &parts);
                 if !as_arrived && !as_placed && !same_address(&organizer, sender) {
                     return Some(InviteProblem::NotFromOrganizer);
                 }
@@ -244,7 +259,7 @@ impl Session {
                 let stale = msg.iter().any(|m| {
                     if single { parts.iter().any(|s| older(m, &s.event)) } else { by_part.get(&m.recurrence_id).is_some_and(|s| older(m, &s.event)) }
                 });
-                stale.then_some(InviteProblem::OutOfDate)
+                (which && stale).then_some(InviteProblem::OutOfDate)
             }
             _ => None,
         }

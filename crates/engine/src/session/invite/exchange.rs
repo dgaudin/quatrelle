@@ -16,9 +16,14 @@ use super::*;
 
 /// Whether the server's copy of a meeting (`stored`) is what an invitation to it (`msg`) says:
 /// its organizer's, at its times, and of its version, unless the copy says none (Exchange's has
-/// neither `SEQUENCE` nor `DTSTAMP`).
-fn as_it_says(msg: &CalEvent, stored: &CalEvent) -> bool {
-    let organizer = msg.organizer.as_ref().zip(stored.organizer.as_ref()).is_some_and(|(a, b)| same_address(&a.email, &b.email));
+/// neither `SEQUENCE` nor `DTSTAMP`). An appointment of its own (`lone`, EWS's `UID#start`) whose
+/// organizer the server names by no address is told by the rest.
+fn as_it_says(msg: &CalEvent, stored: &CalEvent, lone: bool) -> bool {
+    let organizer = match (&msg.organizer, &stored.organizer) {
+        (Some(a), Some(b)) => same_address(&a.email, &b.email),
+        (Some(_), None) => lone,
+        _ => false,
+    };
     let unsaid = stored.sequence == 0 && stored.dtstamp == 0;
     organizer && (unsaid || msg.sequence == stored.sequence) && (msg.start, msg.end, msg.all_day) == (stored.start, stored.end, stored.all_day)
 }
@@ -34,9 +39,16 @@ impl Session {
     /// upstream ece3e00a).
     pub(super) fn as_placed(&self, account: &str, msg: &[&CalEvent], parts: &[&StoredEvent]) -> bool {
         let on_server = |s: &StoredEvent| !s.href.is_empty() && s.calendar != quatrelle_model::pim::LOCAL;
-        self.exchange_places_invites(account)
-            && !msg.is_empty()
-            && msg.iter().all(|m| parts.iter().any(|s| on_server(s) && s.event.recurrence_id == m.recurrence_id && as_it_says(m, &s.event)))
+        // An appointment of its own is the whole of what the user is invited to, one occurrence too.
+        let lone = |m: &CalEvent, s: &StoredEvent| {
+            let kept_by_start = s.event.uid.strip_prefix(m.uid.as_str()).is_some_and(|r| r.starts_with('#'));
+            kept_by_start && s.event.recurrence_id.is_none()
+        };
+        let placed = |m: &CalEvent, s: &StoredEvent| {
+            let lone = lone(m, s);
+            on_server(s) && (lone || s.event.recurrence_id == m.recurrence_id) && as_it_says(m, &s.event, lone)
+        };
+        self.exchange_places_invites(account) && !msg.is_empty() && msg.iter().all(|m| parts.iter().any(|s| placed(m, s)))
     }
 
     /// Whether `account`'s calendar is on Exchange (on premises through EWS, or Microsoft 365
