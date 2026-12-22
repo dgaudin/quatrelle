@@ -10,6 +10,7 @@
 //! answer goes with it there too (`proposedNewTime`), and so do the user's words (`comment`); an
 //! answer the organizer isn't to be told of is kept there unsent (`sendResponse` false).
 
+use quatrelle_model::pim::notices::warnings::{self, Said};
 use quatrelle_model::pim::{AnswerReply, Proposed, owned, same_meeting};
 
 use super::*;
@@ -22,7 +23,7 @@ pub(super) fn give(c: &Client, pim: &Pim, calendars: &[CalendarInfo], out: &mut 
     let Some(answer) = e.respond.as_deref() else { return };
     // Someone else's, listed among the account's own: their copy, theirs to answer.
     if !e.href.is_empty() && !owned(calendars, &e.calendar) {
-        return note(out, e, answer, Err(NetError::No("that calendar isn't yours: an answer is given in its own".into())));
+        return note(out, e, answer, Err(NetError::No(warnings::NOT_YOUR_CALENDAR.into())));
     }
     let r = match e.event.recurrence_id {
         None if e.href.is_empty() => return,
@@ -39,7 +40,7 @@ pub(super) fn give(c: &Client, pim: &Pim, calendars: &[CalendarInfo], out: &mut 
             let calendar = series.map_or(e.calendar.as_str(), |m| m.calendar.as_str());
             match id {
                 Ok(Some(id)) => answer_with(c, out, e, calendar, &id, answer),
-                Ok(None) => Err(NetError::No("the series has no such occurrence on the server".into())),
+                Ok(None) => Err(NetError::No(warnings::NO_SUCH_OCCURRENCE.into())),
                 Err(x) => Err(x),
             }
         }
@@ -68,9 +69,6 @@ pub(super) fn pending(c: &Client, pim: &Pim, out: &mut DavSync) {
     }
 }
 
-/// Why an answer with a new time isn't given: the organizer takes no proposals.
-const NO_PROPOSALS: &str = "the organizer takes no new time proposals";
-
 /// Give `e`'s answer on the meeting `id` in `calendar`, with the new time proposed when there's
 /// one ([`StoredEvent::proposed`]). An organizer who takes no proposals there (their copy says
 /// so, or Graph refuses the time, HTTP 400): nothing is sent, as a decline without the time
@@ -78,17 +76,16 @@ const NO_PROPOSALS: &str = "the organizer takes no new time proposals";
 /// once (`out.errors`, which the engine says once a session).
 fn answer_with(c: &Client, out: &mut DavSync, e: &StoredEvent, calendar: &str, id: &str, answer: &str) -> Result<()> {
     match respond(c, calendar, id, answer, e.proposed, &e.reply) {
-        Err(NetError::No(why)) if e.proposed.is_some() && (why.starts_with("HTTP 400") || why == NO_PROPOSALS) => {
+        Err(NetError::No(why)) if e.proposed.is_some() && (why.starts_with("HTTP 400") || why == warnings::NO_NEW_TIMES) => {
             log::info!("{}: the new time proposed was refused ({why}); nothing was sent", e.event.summary);
-            out.errors.push(format!("{}: the organizer takes no new time; your answer wasn't sent", e.event.summary));
+            out.warn(Said::NoNewTimes, &e.event.summary, "", "");
             Err(NetError::No(why))
         }
         // It may have gone (a proposal, the user's words, an answer sent again): counted as
         // given, never sent again (the organizer would get it twice), and said.
         Err(NetError::Unconfirmed(why)) => {
             log::warn!("{}: the server didn't say whether it took the answer ({why}); not sent again", e.event.summary);
-            out.errors
-                .push(format!("{}: the server didn't say whether it took your answer, which may have gone; it isn't sent again", e.event.summary));
+            out.warn(Said::AnswerUnsure, &e.event.summary, "", "");
             Ok(())
         }
         r => r,
@@ -123,7 +120,7 @@ fn note(out: &mut DavSync, e: &StoredEvent, answer: &str, r: Result<()>) {
             log::warn!("{}: the server refused the answer: {why}", e.event.summary);
             out.refused_answers.push((e.event.uid.clone(), why));
         }
-        Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+        Err(x) => out.warn(Said::Failed, &e.event.summary, "", &x.to_string()),
     }
 }
 
@@ -141,19 +138,19 @@ fn respond(c: &Client, calendar: &str, id: &str, answer: &str, proposed: Option<
         other => return Err(NetError::No(format!("no answer `{other}`"))),
     };
     if quatrelle_model::pim::shared_calendar_owner(calendar).is_some() {
-        return Err(NetError::No("that calendar isn't yours: an answer is given in its own".into()));
+        return Err(NetError::No(warnings::NOT_YOUR_CALENDAR.into()));
     }
     let path = format!("{}/events/{}", owner_path(calendar), seg(id));
     let theirs = c.get_item(&format!("{path}?$select=responseStatus,isOrganizer,responseRequested,allowNewTimeProposals"))?;
     let now = theirs.get("responseStatus").map(|r| s(r, "response")).unwrap_or_default();
     if theirs.get("isOrganizer").and_then(Value::as_bool) == Some(true) || now == "organizer" {
-        return Err(NetError::No("it is your own meeting: there is nothing to answer".into()));
+        return Err(NetError::No(warnings::YOUR_OWN_MEETING.into()));
     }
     // Graph takes a new time with a tentative answer or a decline, sent; not from an organizer
     // who takes none (then nothing goes: see `answer_with`).
     let proposed = proposed.filter(|_| action != "accept");
     if proposed.is_some() && theirs.get("allowNewTimeProposals").and_then(Value::as_bool) == Some(false) {
-        return Err(NetError::No(NO_PROPOSALS.into()));
+        return Err(NetError::No(warnings::NO_NEW_TIMES.into()));
     }
     let noted = proposed.is_none() && !reply.quiet && !reply.note.is_empty();
     let send = !reply.quiet && (noted || theirs.get("responseRequested").and_then(Value::as_bool) != Some(false));

@@ -13,6 +13,7 @@
 //! series' occurrences taken out or changed go both ways ([`occurrences`]).
 
 use quatrelle_model::ical::{Attendee, CalEvent};
+use quatrelle_model::pim::notices::warnings::Said;
 use quatrelle_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, RefusedChange, StoredCard, StoredEvent, TaskListInfo};
 use quatrelle_model::vcard::{Card, PostalAddress, Typed};
 use quatrelle_model::zone::Zone;
@@ -450,14 +451,13 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
                 Ok(occurrences::Pushed::Stored(x)) => out.pushed_events.push(*x),
                 Ok(occurrences::Pushed::Gone) => {
                     out.refused_changes.push(RefusedChange::of(e));
-                    out.errors
-                        .push(format!("{}: the series on the server no longer has that occurrence; the server's copy is kept", e.event.summary));
+                    out.warn(Said::OccurrenceGone, &e.event.summary, "", "");
                 }
                 Ok(occurrences::Pushed::Waiting) => {}
                 // Refused for want of rights (a colleague's meeting in a calendar the user may only
                 // read): refused again at every sync, it stayed stuck here for good.
                 Err(x) if crate::ews::access_denied(&x) => refuse_change(&mut out, e, &x),
-                Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+                Err(x) => out.warn(Said::Failed, &e.event.summary, "", &x.to_string()),
             }
             continue;
         }
@@ -548,7 +548,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
             // The same for a change to an appointment there (a new one refused so is said, and
             // tried again).
             Err(x) if !e.href.is_empty() && crate::ews::access_denied(&x) => refuse_change(&mut out, e, &x),
-            Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+            Err(x) => out.warn(Said::Failed, &e.event.summary, "", &x.to_string()),
         }
     }
     // Reminders dismissed or snoozed here (issue #40).
@@ -600,7 +600,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
 /// go, and the server's copy, read in this sync, comes back in its place).
 fn refuse_change(out: &mut DavSync, e: &StoredEvent, why: &NetError) {
     out.refused_changes.push(RefusedChange::of(e));
-    out.errors.push(format!("{}: {why}; the server's copy is kept", e.event.summary));
+    out.warn(Said::ServersKept, &e.event.summary, "", &why.to_string());
 }
 
 #[cfg(test)]

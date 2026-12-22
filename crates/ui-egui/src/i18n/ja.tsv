@@ -1884,9 +1884,30 @@ month	May	5月
 	bad parameters: {error}	パラメーターが正しくありません: {error}
 	calendar and contacts could not be saved: {error}	予定表と連絡先を保存できませんでした: {error}
 	calendars, contacts and tasks: {error}	予定表と連絡先とタスク: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 保存しましたが、サーバーが出席者に通知しませんでした ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: その間にサーバーで出席者が変更されました。ここで外した人はサーバーに残ります
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 出席者は変更されませんでした: サーバーのコピーを読み取れませんでした。次の同期でもう一度試します
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: サーバーで 1 回分を取り消せませんでした。その回は残り、出席者にも通知されていません: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: 定期的な予定から外した日をサーバーで削除できませんでした: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}。サーバーのコピーが残ります
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: サーバーの定期的な予定にその回はもうありません。サーバーのコピーが残ります
+	{event}: the server refused the change ({error})	{event}: サーバーが変更を拒否しました ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: 開催者は新しい時刻を受け付けません。返答は送信されませんでした
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: 返答を受け取ったかどうかサーバーから応答がありません。送信された可能性があるため、再送しません
+	changed on the server meanwhile	その間にサーバーで変更されました
+	its address is taken on the server	そのアドレスはサーバーですでに使われています
+	its address is taken on the server by another item	そのアドレスはサーバーで別のアイテムに使われています
+	the series isn't on the server yet	その定期的な予定はまだサーバーにありません
+	the series has no such occurrence on the server	サーバーの定期的な予定にその回はありません
+	that calendar isn't yours: an answer is given in its own	その予定表は自分のものではありません: 返答は自分の予定表で行います
+	it is your own meeting: there is nothing to answer	自分の会議です: 返答するものはありません
+	the organizer takes no new time proposals	開催者は新しい時刻の提案を受け付けません
+	changed on the server meanwhile, and it couldn't be read again: {error}	その間にサーバーで変更され、もう一度読み取れませんでした: {error}
+	its address is taken on the server, and it couldn't be read: {error}	そのアドレスはサーバーですでに使われており、読み取れませんでした: {error}
 	Open in my calendar	自分の予定表で開く
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	これは予定表「{name}」にある自分の会議のコピーです。ここで行った変更は出席者に通知されません。
 	Sent by {sender}, not by the organizer, {organizer}.	開催者 {organizer} ではなく、{sender} から送信されました。
+	calendars, contacts and tasks: {event}: {error}	予定表と連絡先とタスク: {event}: {error}
 	export: {error}	エクスポート: {error}
 	import: {error}	インポート: {error}
 	network: {error}	ネットワーク: {error}

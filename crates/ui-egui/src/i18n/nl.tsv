@@ -1884,9 +1884,30 @@ month	May	mei
 	bad parameters: {error}	onjuiste parameters: {error}
 	calendar and contacts could not be saved: {error}	Agenda en contactpersonen konden niet worden opgeslagen: {error}
 	calendars, contacts and tasks: {error}	agenda's, contactpersonen en taken: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: opgeslagen, maar de server wilde de gasten niet inlichten ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: de gasten zijn intussen op de server gewijzigd; wie hier is verwijderd, blijft daar staan
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: de gasten zijn niet gewijzigd: de kopie van de server kon niet worden gelezen; nieuwe poging bij de volgende synchronisatie
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: een exemplaar kon op de server niet worden geannuleerd; het blijft staan en de gasten zijn niet ingelicht: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: een dag die uit de reeks is gehaald, kon op de server niet worden verwijderd: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}; de kopie van de server blijft behouden
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: de reeks op de server heeft dat exemplaar niet meer; de kopie van de server blijft behouden
+	{event}: the server refused the change ({error})	{event}: de server heeft de wijziging geweigerd ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: de organisator neemt geen nieuwe tijd aan; je antwoord is niet verzonden
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: de server zei niet of je antwoord is aangenomen; het is misschien verzonden en wordt niet opnieuw verzonden
+	changed on the server meanwhile	intussen op de server gewijzigd
+	its address is taken on the server	het adres ervan is op de server al bezet
+	its address is taken on the server by another item	het adres ervan is op de server al bezet door een ander item
+	the series isn't on the server yet	de reeks staat nog niet op de server
+	the series has no such occurrence on the server	de reeks heeft dat exemplaar niet op de server
+	that calendar isn't yours: an answer is given in its own	die agenda is niet van jou: een antwoord geef je in je eigen agenda
+	it is your own meeting: there is nothing to answer	het is je eigen vergadering: er valt niets te beantwoorden
+	the organizer takes no new time proposals	de organisator neemt geen voorstellen voor een nieuwe tijd aan
+	changed on the server meanwhile, and it couldn't be read again: {error}	intussen op de server gewijzigd en niet opnieuw te lezen: {error}
+	its address is taken on the server, and it couldn't be read: {error}	het adres ervan is op de server al bezet en niet te lezen: {error}
 	Open in my calendar	Openen in mijn agenda
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	Dit is de kopie van je vergadering in de agenda "{name}": de gasten worden niet ingelicht over een wijziging die hier wordt gemaakt.
 	Sent by {sender}, not by the organizer, {organizer}.	Verzonden door {sender}, niet door de organisator, {organizer}.
+	calendars, contacts and tasks: {event}: {error}	agenda's, contactpersonen en taken: {event}: {error}
 	export: {error}	export: {error}
 	import: {error}	import: {error}
 	network: {error}	netwerk: {error}

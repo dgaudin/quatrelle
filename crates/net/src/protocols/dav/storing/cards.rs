@@ -8,6 +8,7 @@
 //! set aside (the engine keeps a copy); or tried again next time. A card changed on both sides
 //! was refused (412) at every sync, said each time, and neither change ever went the other way.
 
+use quatrelle_model::pim::notices::warnings;
 use quatrelle_model::pim::{DavSync, Pim, StoredCard, is_local_book};
 use quatrelle_model::vcard;
 
@@ -100,15 +101,15 @@ fn changed_there(dav: &Dav, c: &StoredCard, url: &str, data: &str, stored_before
     let theirs = match dav.multiget(Kind::Contacts, &c.book, &[url.to_string()]) {
         Ok(got) => got.into_iter().find(|(h, _, _)| h == url),
         Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-        Err(e) => return Ok(Again::Later(format!("changed on the server meanwhile, and it couldn't be read again: {e}"))),
+        Err(e) => return Ok(Again::Later(format!("{}: {e}", warnings::CHANGED_THERE_UNREAD))),
     };
     if stored_before {
         return Ok(if theirs.is_some() { Again::ServerWins } else { Again::Gone });
     }
-    let Some((_, tag, theirs)) = theirs else { return Ok(Again::Later("its address is taken on the server".into())) };
+    let Some((_, tag, theirs)) = theirs else { return Ok(Again::Later(warnings::ADDRESS_TAKEN.into())) };
     let cards = vcard::parse(&theirs);
     if tag.is_empty() || cards.len() != 1 || cards.iter().any(|t| t.uid != c.card.uid) {
-        return Ok(Again::Later("its address is taken on the server by another item".into()));
+        return Ok(Again::Later(warnings::ADDRESS_TAKEN_BY_ANOTHER.into()));
     }
     // As it was sent: nothing to store again.
     if cards.first() == Some(&c.card) {

@@ -1886,9 +1886,30 @@ month	May	mayo
 	bad parameters: {error}	parámetros incorrectos: {error}
 	calendar and contacts could not be saved: {error}	No se pudieron guardar el calendario y los contactos: {error}
 	calendars, contacts and tasks: {error}	calendarios, contactos y tareas: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: guardado, pero el servidor no quiso avisar a los invitados ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: sus invitados se cambiaron en el servidor mientras tanto; los que se quitaron aquí siguen allí
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: sus invitados no se cambiaron: no se pudo leer la copia del servidor; se intentará de nuevo en la próxima sincronización
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: no se pudo cancelar una repetición en el servidor; se queda, y no se avisó a sus invitados: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: no se pudo eliminar en el servidor un día quitado de la serie: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}; se conserva la copia del servidor
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: la serie del servidor ya no tiene esa repetición; se conserva la copia del servidor
+	{event}: the server refused the change ({error})	{event}: el servidor rechazó el cambio ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: el organizador no acepta otra hora; tu respuesta no se envió
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: el servidor no dijo si recibió tu respuesta, que quizá haya salido; no se envía de nuevo
+	changed on the server meanwhile	cambiado en el servidor mientras tanto
+	its address is taken on the server	su dirección está ocupada en el servidor
+	its address is taken on the server by another item	su dirección está ocupada en el servidor por otro elemento
+	the series isn't on the server yet	la serie aún no está en el servidor
+	the series has no such occurrence on the server	la serie no tiene esa repetición en el servidor
+	that calendar isn't yours: an answer is given in its own	ese calendario no es tuyo: una respuesta se da en el propio
+	it is your own meeting: there is nothing to answer	es tu propia reunión: no hay nada que responder
+	the organizer takes no new time proposals	el organizador no acepta propuestas de otra hora
+	changed on the server meanwhile, and it couldn't be read again: {error}	cambiado en el servidor mientras tanto, y no se pudo volver a leer: {error}
+	its address is taken on the server, and it couldn't be read: {error}	su dirección está ocupada en el servidor, y no se pudo leer: {error}
 	Open in my calendar	Abrir en mi calendario
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	Esta es la copia de tu reunión en el calendario «{name}»: a sus invitados no se les avisa de un cambio hecho aquí.
 	Sent by {sender}, not by the organizer, {organizer}.	Enviado por {sender}, no por el organizador, {organizer}.
+	calendars, contacts and tasks: {event}: {error}	calendarios, contactos y tareas: {event}: {error}
 	export: {error}	exportación: {error}
 	import: {error}	importación: {error}
 	network: {error}	red: {error}

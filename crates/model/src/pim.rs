@@ -687,6 +687,9 @@ pub struct DavSync {
     pub answered: Vec<ReminderAnswer>,
     /// What couldn't be stored or deleted (tried again next time).
     pub errors: Vec<String>,
+    /// Those of them said of an appointment, for the interface to say in its language.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<notices::warnings::EventWarning>,
     /// Only some calendars and address books were looked at ([`Pim::own_only`]): those not
     /// listed stay as they are.
     #[serde(default)]

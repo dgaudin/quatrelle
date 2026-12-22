@@ -71,7 +71,7 @@ pub(crate) fn salvage(out: DavSync, refused: &[Tombstone], e: NetError) -> Resul
         return Err(e);
     }
     log::info!("calendars and contacts: the sync stopped once what changed here was sent ({e}): what it did is kept");
-    let mut errors = out.errors;
+    let (mut errors, warnings) = (out.errors, out.warnings);
     errors.push(e.to_string());
     Ok(DavSync {
         caldav_home: out.caldav_home,
@@ -89,6 +89,7 @@ pub(crate) fn salvage(out: DavSync, refused: &[Tombstone], e: NetError) -> Resul
         refused_changes: out.refused_changes,
         answered: out.answered,
         errors,
+        warnings,
         partial: true,
         ..Default::default()
     })

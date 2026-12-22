@@ -182,7 +182,7 @@ fn the_error_names_a_few_refused_guests_and_counts_the_others() {
     let out = crate::ews_pim::sync(&c, &pim, 1_793_600_000).unwrap();
     assert_eq!(out.errors.len(), 1, "{:?}", out.errors);
     let error = &out.errors[0];
-    assert!(error.contains("and 39 others") || error.contains("others"), "{error}");
+    assert!(error.contains("(+38)"), "{error}");
     assert!(error.len() < 400, "{} bytes: {error}", error.len());
 }
 

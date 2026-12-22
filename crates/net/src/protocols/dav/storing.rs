@@ -11,6 +11,7 @@
 mod cards;
 
 use quatrelle_model::ical::{self, CalEvent};
+use quatrelle_model::pim::notices::warnings::Said;
 use quatrelle_model::pim::{DavSync, LOCAL, Pim, RefusedChange, StoredEvent};
 use quatrelle_model::zone::Zone;
 
@@ -135,17 +136,17 @@ pub(super) fn store_events(dav: &Dav, me: Me<'_>, pim: &Pim, schedules: bool, no
                 Ok(Again::There(tag)) => stored(out, &url, &tag),
                 Ok(Again::Gone) => out.gone_events.push(master.href.clone()),
                 Ok(Again::ServerWins) => set_aside(out, &mut reread),
-                Ok(Again::Later(why)) => out.errors.push(format!("{}: {why}", master.event.summary)),
+                Ok(Again::Later(why)) => out.warn(Said::Failed, &master.event.summary, "", &why),
                 Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-                Err(e) => out.errors.push(format!("{}: {e}", master.event.summary)),
+                Err(e) => out.warn(Said::Failed, &master.event.summary, "", &e.to_string()),
             },
             // Refused for that item alone (a condition of the server's): the server's copy wins.
             Ok(Stored::Refused(why)) => {
-                out.errors.push(format!("{}: the server refused the change ({why})", master.event.summary));
+                out.warn(Said::Refused, &master.event.summary, "", &why);
                 set_aside(out, &mut reread);
             }
             Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-            Err(e) => out.errors.push(format!("{}: {e}", master.event.summary)),
+            Err(e) => out.warn(Said::Failed, &master.event.summary, "", &e.to_string()),
         }
     }
     Ok(reread)

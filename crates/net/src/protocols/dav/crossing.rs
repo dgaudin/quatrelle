@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 
 use quatrelle_model::ical::{self, CalEvent, ShowAs};
+use quatrelle_model::pim::notices::warnings;
 use quatrelle_model::pim::{Pim, StoredEvent};
 use quatrelle_model::zone::Zone;
 
@@ -48,7 +49,7 @@ pub(super) enum Again {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn store_again(dav: &Dav, me: Me<'_>, pim: &Pim, parts: &[&StoredEvent], url: &str, role: Role, now: i64, local: Zone) -> Result<Again> {
     let Some(master) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else {
-        return Ok(Again::Later("changed on the server meanwhile".into()));
+        return Ok(Again::Later(warnings::CHANGED_THERE.into()));
     };
     if master.href.is_empty() {
         return found_there(dav, parts, &master.calendar, url, role, now, local);
@@ -57,7 +58,7 @@ pub(super) fn store_again(dav: &Dav, me: Me<'_>, pim: &Pim, parts: &[&StoredEven
         Ok(Some(x)) => x,
         Ok(None) => return Ok(Again::Gone),
         Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-        Err(e) => return Ok(Again::Later(format!("changed on the server meanwhile, and it couldn't be read again: {e}"))),
+        Err(e) => return Ok(Again::Later(format!("{}: {e}", warnings::CHANGED_THERE_UNREAD))),
     };
     let (tag, theirs) = theirs;
     // No version to store over: never stored blind.
@@ -80,16 +81,16 @@ pub(super) fn store_again(dav: &Dav, me: Me<'_>, pim: &Pim, parts: &[&StoredEven
 fn found_there(dav: &Dav, parts: &[&StoredEvent], calendar: &str, url: &str, role: Role, now: i64, local: Zone) -> Result<Again> {
     let (tag, theirs) = match server_item(dav, calendar, url, local) {
         Ok(Some(x)) => x,
-        Ok(None) => return Ok(Again::Later("its address is taken on the server".into())),
+        Ok(None) => return Ok(Again::Later(warnings::ADDRESS_TAKEN.into())),
         Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
-        Err(e) => return Ok(Again::Later(format!("its address is taken on the server, and it couldn't be read: {e}"))),
+        Err(e) => return Ok(Again::Later(format!("{}: {e}", warnings::ADDRESS_TAKEN_UNREAD))),
     };
     let Some(master) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else {
-        return Ok(Again::Later("its address is taken on the server".into()));
+        return Ok(Again::Later(warnings::ADDRESS_TAKEN.into()));
     };
     let uid = ical::stored_uid(&master.event.uid);
     if tag.is_empty() || theirs.is_empty() || theirs.len() > MOST_EVENTS || theirs.iter().any(|t| ical::stored_uid(&t.uid) != uid) {
-        return Ok(Again::Later("its address is taken on the server by another item".into()));
+        return Ok(Again::Later(warnings::ADDRESS_TAKEN_BY_ANOTHER.into()));
     }
     let ours = parts.iter().map(|p| p.event.sequence).max().unwrap_or_default();
     if theirs.iter().any(|t| t.sequence > ours) {

@@ -7,6 +7,8 @@
 //! answers them, by the server.
 
 use super::events::{appointment, guests_written, occurrence_of};
+use quatrelle_model::pim::notices::warnings::{self, Said};
+
 use super::*;
 
 mod fields;
@@ -68,7 +70,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     item.clone_from(master_id);
                     occurrence_item_id(c, master_id, master, *at).and_then(|(id, key)| update_item(c, &id, &key, &change, notify))
                 }
-                None => Err(NetError::No("the series isn't on the server yet".into())),
+                None => Err(NetError::No(warnings::SERIES_NOT_THERE.into())),
             },
             None if e.href.is_empty() => create_item(c, owner, own, &e.event, notify),
             None => update_item(c, &e.href, &e.etag, &change, notify),
@@ -86,18 +88,15 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
             Ok(Saved { href, etag, untold, guests_kept, guests_waiting }) => {
                 // Saved, but the server wouldn't send to its guests: said once, not tried again.
                 if let Some(why) = untold {
-                    out.errors.push(format!("{}: saved, but the server wouldn't tell the guests ({}): {why}", e.event.summary, some_names(&guests)));
+                    out.warn(Said::GuestsNotTold, &e.event.summary, &some_names(&guests), &why);
                 }
                 if guests_kept {
-                    out.errors.push(format!("{}: its guests were changed on the server meanwhile; those taken off here stay there", e.event.summary));
+                    out.warn(Said::GuestsChangedThere, &e.event.summary, "", "");
                 }
                 // The server's copy unreadable as the change went: the rest is stored, the guests
                 // still to go, and to be told, at the next sync.
                 if guests_waiting {
-                    out.errors.push(format!(
-                        "{}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync",
-                        e.event.summary
-                    ));
+                    out.warn(Said::GuestsWaiting, &e.event.summary, "", "");
                     out.guests_waiting.push(href.clone());
                 }
                 // The days taken out of a series: its fields say nothing of them, each occurrence
@@ -107,13 +106,10 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     let told: Vec<i64> = pim.cancel_occurrences.iter().filter(|(uid, _)| *uid == e.event.uid).map(|(_, at)| *at).collect();
                     let r = delete_days_out(c, &href, &e.event, &told);
                     if let Some(x) = r.told {
-                        out.errors.push(format!(
-                            "{}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {x}",
-                            e.event.summary
-                        ));
+                        out.warn(Said::NotCancelled, &e.event.summary, "", &x.to_string());
                     }
                     if let Some(x) = r.others {
-                        out.errors.push(format!("{}: a day taken out of it couldn't be deleted on the server: {x}", e.event.summary));
+                        out.warn(Said::DayNotDeleted, &e.event.summary, "", &x.to_string());
                     }
                 }
                 out.pushed_events.push(StoredEvent {
@@ -140,9 +136,9 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
             // stayed stuck here for good. (A new one refused so is said, and tried again.)
             Err(x) if crate::ews::property_refused(&x) || (!item.is_empty() && crate::ews::access_denied(&x)) => {
                 out.refused_changes.push(quatrelle_model::pim::RefusedChange::of(e));
-                out.errors.push(format!("{}: {x}; the server's copy is kept", e.event.summary));
+                out.warn(Said::ServersKept, &e.event.summary, "", &x.to_string());
             }
-            Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+            Err(x) => out.warn(Said::Failed, &e.event.summary, "", &x.to_string()),
         }
     }
 }
@@ -229,7 +225,7 @@ fn note_answer(out: &mut DavSync, e: &StoredEvent, answer: &str, r: Result<()>) 
             log::warn!("{}: the server refused the answer: {why}", e.event.summary);
             out.refused_answers.push((e.event.uid.clone(), why));
         }
-        Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),
+        Err(x) => out.warn(Said::Failed, &e.event.summary, "", &x.to_string()),
     }
 }
 
@@ -414,7 +410,7 @@ fn some_names(names: &[&str]) -> String {
     let shown = names.iter().take(NAMES_SHOWN).copied().collect::<Vec<_>>().join(", ");
     match names.len().saturating_sub(NAMES_SHOWN) {
         0 => shown,
-        n => format!("{shown} and {n} others"),
+        n => format!("{shown} (+{n})"),
     }
 }
 

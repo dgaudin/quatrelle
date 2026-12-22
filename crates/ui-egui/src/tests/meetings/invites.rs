@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: a guest's answer to the user's meeting, on its card; an invitation someone other than
-//! its organizer sent, said so there.
+//! its organizer sent, said so there. What a calendar sync says of a meeting it
+//! couldn't store whole, in the language shown.
 
 use super::*;
 
@@ -114,4 +115,36 @@ fn an_invitation_sent_by_someone_else_says_so() {
             let _ = std::fs::remove_dir_all(dir);
         }
     }
+}
+
+/// What a sync couldn't store of a meeting is said in the language shown, its title, its guests
+/// and the server's words put in as they are; a reason in Quatrelle's own words too.
+#[test]
+fn a_meetings_sync_warnings_are_in_the_language_shown() {
+    use quatrelle_engine::model::pim::notices::warnings::{SERIES_NOT_THERE, Said};
+    let (mut a, dir) = app("sync-warnings");
+    crate::i18n::set_current(crate::i18n::Lang::from_code("fr").expect("French"));
+    for (said, names, error, line) in [
+        (
+            Said::GuestsNotTold,
+            "Ana",
+            "ErrorInvalidRecipients",
+            "Board: v2 : enregistré, mais le serveur n’a pas voulu prévenir les invités (Ana) : ErrorInvalidRecipients",
+        ),
+        (
+            Said::GuestsWaiting,
+            "",
+            "",
+            "Board: v2 : ses invités n’ont pas été modifiés : la copie du serveur n’a pas pu être lue ; nouvel essai à la prochaine synchronisation",
+        ),
+        (Said::Failed, "", SERIES_NOT_THERE, "calendriers, contacts et tâches : Board: v2 : la série n’est pas encore sur le serveur"),
+    ] {
+        let mut sync = quatrelle_engine::model::pim::DavSync { partial: true, ..Default::default() };
+        sync.warn(said, "Board: v2", names, error);
+        a.session.apply_dav("sample", &sync);
+        let shown = a.session.notices.last().map(crate::i18n::notice);
+        assert_eq!(shown.as_deref(), Some(line), "{said:?}");
+    }
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    let _ = std::fs::remove_dir_all(dir);
 }

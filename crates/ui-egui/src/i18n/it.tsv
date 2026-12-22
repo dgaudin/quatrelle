@@ -1886,9 +1886,30 @@ month	May	maggio
 	bad parameters: {error}	parametri non validi: {error}
 	calendar and contacts could not be saved: {error}	Non è stato possibile salvare calendario e contatti: {error}
 	calendars, contacts and tasks: {error}	calendari, contatti e attività: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: salvato, ma il server non ha voluto avvisare gli invitati ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: gli invitati sono stati modificati sul server nel frattempo; quelli tolti qui restano lì
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: gli invitati non sono stati modificati: non è stato possibile leggere la copia del server; nuovo tentativo alla prossima sincronizzazione
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: non è stato possibile annullare un'occorrenza sul server; resta, e i suoi invitati non sono stati avvisati: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: non è stato possibile eliminare sul server un giorno tolto dalla serie: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}; la copia del server viene mantenuta
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: la serie sul server non ha più quell'occorrenza; la copia del server viene mantenuta
+	{event}: the server refused the change ({error})	{event}: il server ha rifiutato la modifica ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: l'organizzatore non accetta un nuovo orario; la tua risposta non è stata inviata
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: il server non ha detto se ha preso la tua risposta, che potrebbe essere partita; non viene inviata di nuovo
+	changed on the server meanwhile	modificato sul server nel frattempo
+	its address is taken on the server	il suo indirizzo è già occupato sul server
+	its address is taken on the server by another item	il suo indirizzo è già occupato sul server da un altro elemento
+	the series isn't on the server yet	la serie non è ancora sul server
+	the series has no such occurrence on the server	la serie non ha quell'occorrenza sul server
+	that calendar isn't yours: an answer is given in its own	quel calendario non è tuo: una risposta si dà nel proprio
+	it is your own meeting: there is nothing to answer	è la tua riunione: non c'è nulla a cui rispondere
+	the organizer takes no new time proposals	l'organizzatore non accetta proposte di un nuovo orario
+	changed on the server meanwhile, and it couldn't be read again: {error}	modificato sul server nel frattempo, e non è stato possibile rileggerlo: {error}
+	its address is taken on the server, and it couldn't be read: {error}	il suo indirizzo è già occupato sul server, e non è stato possibile leggerlo: {error}
 	Open in my calendar	Apri nel mio calendario
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	Questa è la copia della tua riunione nel calendario "{name}": i suoi invitati non vengono avvisati di una modifica fatta qui.
 	Sent by {sender}, not by the organizer, {organizer}.	Inviato da {sender}, non dall'organizzatore, {organizer}.
+	calendars, contacts and tasks: {event}: {error}	calendari, contatti e attività: {event}: {error}
 	export: {error}	esportazione: {error}
 	import: {error}	importazione: {error}
 	network: {error}	rete: {error}

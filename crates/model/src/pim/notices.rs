@@ -8,6 +8,8 @@
 //! the meeting messages that came are weighed against: the version of each guest's answer
 //! recorded, and the cancellations come before their invitation.
 
+pub mod warnings;
+
 use serde::{Deserialize, Serialize};
 
 use crate::ical::CalEvent;

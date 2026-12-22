@@ -1884,9 +1884,30 @@ month	May	5月
 	bad parameters: {error}	参数错误: {error}
 	calendar and contacts could not be saved: {error}	无法保存日历和联系人: {error}
 	calendars, contacts and tasks: {error}	日历、联系人和任务: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 已保存，但服务器未通知参与者 ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: 期间参与者已在服务器上更改；在此移除的参与者仍保留在服务器上
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 参与者未更改: 无法读取服务器上的副本；下次同步时重试
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: 无法在服务器上取消其中一次；该次仍保留，其参与者未收到通知: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: 无法在服务器上删除从系列中移除的一天: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}；保留服务器上的副本
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: 服务器上的系列已没有该次事件；保留服务器上的副本
+	{event}: the server refused the change ({error})	{event}: 服务器拒绝了更改 ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: 组织者不接受新时间；你的答复未发送
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: 服务器未说明是否收到你的答复，它可能已发出；不会再次发送
+	changed on the server meanwhile	期间已在服务器上更改
+	its address is taken on the server	其地址在服务器上已被占用
+	its address is taken on the server by another item	其地址在服务器上已被另一项目占用
+	the series isn't on the server yet	该系列尚未在服务器上
+	the series has no such occurrence on the server	服务器上的系列没有该次事件
+	that calendar isn't yours: an answer is given in its own	该日历不是你的: 答复应在自己的日历中给出
+	it is your own meeting: there is nothing to answer	这是你自己的会议: 无需答复
+	the organizer takes no new time proposals	组织者不接受新时间建议
+	changed on the server meanwhile, and it couldn't be read again: {error}	期间已在服务器上更改，且无法重新读取: {error}
+	its address is taken on the server, and it couldn't be read: {error}	其地址在服务器上已被占用，且无法读取: {error}
 	Open in my calendar	在我的日历中打开
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	这是你的会议在日历“{name}”中的副本：在此所做的更改不会通知参与者。
 	Sent by {sender}, not by the organizer, {organizer}.	由 {sender} 发送，而非组织者 {organizer}。
+	calendars, contacts and tasks: {event}: {error}	日历、联系人和任务: {event}: {error}
 	export: {error}	导出: {error}
 	import: {error}	导入: {error}
 	network: {error}	网络: {error}

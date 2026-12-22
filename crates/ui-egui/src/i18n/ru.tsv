@@ -1886,9 +1886,30 @@ month	May	Май
 	bad parameters: {error}	неверные параметры: {error}
 	calendar and contacts could not be saved: {error}	Не удалось сохранить календарь и контакты: {error}
 	calendars, contacts and tasks: {error}	календари, контакты и задачи: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: сохранено, но сервер не стал уведомлять гостей ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: тем временем гостей изменили на сервере; убранные здесь остаются там
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: гости не изменены: не удалось прочитать копию на сервере; повтор при следующей синхронизации
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: не удалось отменить повторение на сервере; оно остаётся, и его гости не уведомлены: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: не удалось удалить на сервере день, исключённый из серии: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}; сохранена копия сервера
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: в серии на сервере больше нет этого повторения; сохранена копия сервера
+	{event}: the server refused the change ({error})	{event}: сервер отклонил изменение ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: организатор не принимает другое время; ваш ответ не отправлен
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: сервер не сообщил, принял ли он ваш ответ; возможно, он ушёл, и повторно не отправляется
+	changed on the server meanwhile	тем временем изменено на сервере
+	its address is taken on the server	его адрес на сервере уже занят
+	its address is taken on the server by another item	его адрес на сервере уже занят другим элементом
+	the series isn't on the server yet	серии ещё нет на сервере
+	the series has no such occurrence on the server	в серии на сервере нет такого повторения
+	that calendar isn't yours: an answer is given in its own	это не ваш календарь: ответ даётся в своём
+	it is your own meeting: there is nothing to answer	это ваша собственная встреча: отвечать не на что
+	the organizer takes no new time proposals	организатор не принимает предложений другого времени
+	changed on the server meanwhile, and it couldn't be read again: {error}	тем временем изменено на сервере, и прочитать заново не удалось: {error}
+	its address is taken on the server, and it couldn't be read: {error}	его адрес на сервере уже занят, и прочитать его не удалось: {error}
 	Open in my calendar	Открыть в моём календаре
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	Это копия вашей встречи в календаре «{name}»: её гости не узнают об изменении, сделанном здесь.
 	Sent by {sender}, not by the organizer, {organizer}.	Отправил {sender}, а не организатор, {organizer}.
+	calendars, contacts and tasks: {event}: {error}	календари, контакты и задачи: {event}: {error}
 	export: {error}	экспорт: {error}
 	import: {error}	импорт: {error}
 	network: {error}	сеть: {error}

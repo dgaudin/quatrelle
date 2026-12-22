@@ -223,6 +223,11 @@ fn notice_wordings() -> BTreeSet<String> {
     }
     out.extend(KNOWN_ERRORS.map(str::to_string));
     out.extend(KEPT_REASONS.map(str::to_string));
+    // What a sync says of an appointment it couldn't store whole, and why.
+    use quatrelle_engine::model::pim::notices::warnings;
+    out.extend(warnings::Said::ALL.map(|w| w.template().to_string()));
+    out.extend(warnings::REASONS.map(str::to_string));
+    out.extend(warnings::REASONS_BEFORE.map(|r| format!("{r}: {{error}}")));
     out.extend(ARCHIVE_REFUSALS.map(str::to_string));
     // Why mail doesn't go from one account to another (engine and network alike).
     out.extend(quatrelle_engine::model::job::transfer::TRANSFER_REFUSALS.iter().map(|s| s.to_string()));

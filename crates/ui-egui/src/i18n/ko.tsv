@@ -1886,9 +1886,30 @@ month	May	5월
 	bad parameters: {error}	잘못된 매개변수: {error}
 	calendar and contacts could not be saved: {error}	일정과 연락처를 저장하지 못했습니다: {error}
 	calendars, contacts and tasks: {error}	일정과 연락처, 작업: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 저장했지만 서버가 참석자에게 알리지 않았습니다 ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: 그 사이 서버에서 참석자가 변경되었습니다. 여기서 뺀 참석자는 서버에 남아 있습니다
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 참석자를 변경하지 못했습니다: 서버의 사본을 읽을 수 없습니다. 다음 동기화 때 다시 시도합니다
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: 서버에서 한 회차를 취소하지 못했습니다. 그 회차는 남아 있으며 참석자에게 알리지 않았습니다: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: 반복 일정에서 뺀 날을 서버에서 삭제하지 못했습니다: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}. 서버의 사본이 유지됩니다
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: 서버의 반복 일정에 그 회차가 더 이상 없습니다. 서버의 사본이 유지됩니다
+	{event}: the server refused the change ({error})	{event}: 서버가 변경을 거부했습니다 ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: 주최자가 새 시간을 받지 않습니다. 응답을 보내지 않았습니다
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: 서버가 응답을 받았는지 알리지 않았습니다. 이미 전송되었을 수 있어 다시 보내지 않습니다
+	changed on the server meanwhile	그 사이 서버에서 변경되었습니다
+	its address is taken on the server	해당 주소가 서버에서 이미 사용 중입니다
+	its address is taken on the server by another item	해당 주소가 서버에서 다른 항목에 사용 중입니다
+	the series isn't on the server yet	반복 일정이 아직 서버에 없습니다
+	the series has no such occurrence on the server	서버의 반복 일정에 그런 회차가 없습니다
+	that calendar isn't yours: an answer is given in its own	내 일정이 아닙니다: 응답은 자신의 일정에서 합니다
+	it is your own meeting: there is nothing to answer	내가 주최한 모임입니다: 응답할 것이 없습니다
+	the organizer takes no new time proposals	주최자가 새 시간 제안을 받지 않습니다
+	changed on the server meanwhile, and it couldn't be read again: {error}	그 사이 서버에서 변경되었으며 다시 읽을 수 없습니다: {error}
+	its address is taken on the server, and it couldn't be read: {error}	해당 주소가 서버에서 이미 사용 중이며 읽을 수 없습니다: {error}
 	Open in my calendar	내 일정에서 열기
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	'{name}' 일정에 있는 내 모임의 사본입니다. 여기서 변경해도 참석자에게 알리지 않습니다.
 	Sent by {sender}, not by the organizer, {organizer}.	주최자 {organizer}이(가) 아니라 {sender}이(가) 보냈습니다.
+	calendars, contacts and tasks: {event}: {error}	일정과 연락처, 작업: {event}: {error}
 	export: {error}	내보내기: {error}
 	import: {error}	가져오기: {error}
 	network: {error}	네트워크: {error}

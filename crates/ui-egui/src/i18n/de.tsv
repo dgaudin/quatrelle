@@ -1886,9 +1886,30 @@ month	May	Mai
 	bad parameters: {error}	falsche Parameter: {error}
 	calendar and contacts could not be saved: {error}	Kalender und Kontakte konnten nicht gespeichert werden: {error}
 	calendars, contacts and tasks: {error}	Kalender, Kontakte und Aufgaben: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: gespeichert, aber der Server wollte die Gäste nicht benachrichtigen ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: Die Gäste wurden inzwischen auf dem Server geändert; die hier entfernten bleiben dort
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: Die Gäste wurden nicht geändert: Die Kopie des Servers konnte nicht gelesen werden; neuer Versuch bei der nächsten Synchronisierung
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: Ein Vorkommen konnte auf dem Server nicht abgesagt werden; es bleibt, und seine Gäste wurden nicht benachrichtigt: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: Ein herausgenommener Tag konnte auf dem Server nicht gelöscht werden: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}; die Kopie des Servers bleibt erhalten
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: Die Serie auf dem Server hat dieses Vorkommen nicht mehr; die Kopie des Servers bleibt erhalten
+	{event}: the server refused the change ({error})	{event}: Der Server hat die Änderung abgelehnt ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: Der Organisator nimmt keine neue Zeit an; Ihre Antwort wurde nicht gesendet
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: Der Server hat nicht gemeldet, ob er Ihre Antwort angenommen hat; sie ist vielleicht angekommen und wird nicht erneut gesendet
+	changed on the server meanwhile	inzwischen auf dem Server geändert
+	its address is taken on the server	seine Adresse ist auf dem Server belegt
+	its address is taken on the server by another item	seine Adresse ist auf dem Server durch ein anderes Element belegt
+	the series isn't on the server yet	die Serie ist noch nicht auf dem Server
+	the series has no such occurrence on the server	die Serie hat auf dem Server kein solches Vorkommen
+	that calendar isn't yours: an answer is given in its own	dieser Kalender gehört Ihnen nicht: eine Antwort wird im eigenen gegeben
+	it is your own meeting: there is nothing to answer	es ist Ihre eigene Besprechung: es gibt nichts zu beantworten
+	the organizer takes no new time proposals	der Organisator nimmt keine Vorschläge für eine neue Zeit an
+	changed on the server meanwhile, and it couldn't be read again: {error}	inzwischen auf dem Server geändert und nicht erneut lesbar: {error}
+	its address is taken on the server, and it couldn't be read: {error}	seine Adresse ist auf dem Server belegt und nicht lesbar: {error}
 	Open in my calendar	In meinem Kalender öffnen
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	Dies ist die Kopie Ihrer Besprechung im Kalender „{name}“: Die Gäste erfahren nichts von einer Änderung, die hier gemacht wird.
 	Sent by {sender}, not by the organizer, {organizer}.	Gesendet von {sender}, nicht vom Organisator, {organizer}.
+	calendars, contacts and tasks: {event}: {error}	Kalender, Kontakte und Aufgaben: {event}: {error}
 	export: {error}	Export: {error}
 	import: {error}	Import: {error}
 	network: {error}	Netzwerk: {error}

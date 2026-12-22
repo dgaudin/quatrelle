@@ -356,6 +356,11 @@ impl Session {
             }
         }
         for e in &fresh {
+            // Of an appointment: in its own wording, which the interface has in its language.
+            if let Some(w) = sync.warning_of(e) {
+                self.notice_with(w.said.template(), &w.values(), true);
+                continue;
+            }
             self.notice_with("calendars, contacts and tasks: {error}", &[("error", e.as_str())], true);
         }
         let left_out = sync.pushed_cards.iter().filter(|x| sync.ims_kept_first.contains(&x.card.uid));

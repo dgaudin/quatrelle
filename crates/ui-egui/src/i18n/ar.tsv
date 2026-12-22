@@ -1884,9 +1884,30 @@ month	May	مايو
 	bad parameters: {error}	معلمات غير صحيحة: {error}
 	calendar and contacts could not be saved: {error}	تعذّر حفظ التقويم وجهات الاتصال: {error}
 	calendars, contacts and tasks: {error}	التقويمات وجهات الاتصال والمهام: {error}
+	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: حُفظ، لكن الخادم لم يُبلغ الضيوف ({names}): {error}
+	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: تغيّر ضيوفه على الخادم في هذه الأثناء؛ ومن أُزيلوا هنا يبقون هناك
+	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: لم يتغيّر ضيوفه: تعذّرت قراءة نسخة الخادم؛ ستُعاد المحاولة عند المزامنة التالية
+	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: تعذّر إلغاء تكرار على الخادم؛ فهو باقٍ ولم يُبلَّغ ضيوفه: {error}
+	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: تعذّر حذف يوم أُخرج من السلسلة على الخادم: {error}
+	{event}: {error}; the server's copy is kept	{event}: {error}؛ وأُبقي على نسخة الخادم
+	{event}: the series on the server no longer has that occurrence; the server's copy is kept	{event}: لم يعد هذا التكرار في السلسلة على الخادم؛ وأُبقي على نسخة الخادم
+	{event}: the server refused the change ({error})	{event}: رفض الخادم التغيير ({error})
+	{event}: the organizer takes no new time; your answer wasn't sent	{event}: لا يقبل المنظّم وقتًا جديدًا؛ ولم يُرسل ردّك
+	{event}: the server didn't say whether it took your answer, which may have gone; it isn't sent again	{event}: لم يذكر الخادم هل تلقّى ردّك، وربما أُرسل؛ ولن يُرسل مرة أخرى
+	changed on the server meanwhile	تغيّر على الخادم في هذه الأثناء
+	its address is taken on the server	عنوانه مستخدم على الخادم
+	its address is taken on the server by another item	عنوانه مستخدم على الخادم لعنصر آخر
+	the series isn't on the server yet	السلسلة ليست على الخادم بعد
+	the series has no such occurrence on the server	لا يوجد هذا التكرار في السلسلة على الخادم
+	that calendar isn't yours: an answer is given in its own	هذا التقويم ليس لك: يُعطى الرد في تقويم صاحبه
+	it is your own meeting: there is nothing to answer	هذا اجتماعك: لا شيء للرد عليه
+	the organizer takes no new time proposals	لا يقبل المنظّم اقتراحات بوقت جديد
+	changed on the server meanwhile, and it couldn't be read again: {error}	تغيّر على الخادم في هذه الأثناء، وتعذّرت قراءته من جديد: {error}
+	its address is taken on the server, and it couldn't be read: {error}	عنوانه مستخدم على الخادم، وتعذّرت قراءته: {error}
 	Open in my calendar	فتح في تقويمي
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	هذه نسخة اجتماعك في التقويم «{name}»: لا يُبلَّغ ضيوفه بتغيير يُجرى هنا.
 	Sent by {sender}, not by the organizer, {organizer}.	أرسله {sender}، وليس المنظّم {organizer}.
+	calendars, contacts and tasks: {event}: {error}	التقويمات وجهات الاتصال والمهام: {event}: {error}
 	export: {error}	التصدير: {error}
 	import: {error}	الاستيراد: {error}
 	network: {error}	الشبكة: {error}
