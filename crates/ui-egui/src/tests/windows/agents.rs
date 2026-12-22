@@ -646,4 +646,5 @@ fn a_search_reaching_an_account_kept_from_agents_stops_their_commands_whatever_i
     assert!(!refused(&mut a), "back to the other account's mail");
 }
 
+mod mailing;
 mod sending;

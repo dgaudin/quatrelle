@@ -4076,6 +4076,7 @@ tick	Read	Letto
 	Replies go to: {who}	Le risposte vanno a: {who}
 	Sent at {when}	Inviato il {when}
 	Attachments ({n}): {names}	Allegati ({n}): {names}
+	Pictures in the text: {n}	Immagini nel testo: {n}
 	Signed and encrypted	Firmato e crittografato
 	Signed, not encrypted	Firmato, non crittografato
 	Encrypted, not signed	Crittografato, non firmato

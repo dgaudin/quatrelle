@@ -4073,6 +4073,7 @@ tick	Read	Gelesen
 	Replies go to: {who}	Antworten gehen an: {who}
 	Sent at {when}	Gesendet am {when}
 	Attachments ({n}): {names}	Anlagen ({n}): {names}
+	Pictures in the text: {n}	Bilder im Text: {n}
 	Signed and encrypted	Signiert und verschlüsselt
 	Signed, not encrypted	Signiert, nicht verschlüsselt
 	Encrypted, not signed	Verschlüsselt, nicht signiert

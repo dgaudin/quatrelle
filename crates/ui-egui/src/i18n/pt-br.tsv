@@ -4076,6 +4076,7 @@ tick	Read	Lida
 	Replies go to: {who}	As respostas vão para: {who}
 	Sent at {when}	Enviado em {when}
 	Attachments ({n}): {names}	Anexos ({n}): {names}
+	Pictures in the text: {n}	Imagens no texto: {n}
 	Signed and encrypted	Assinado e criptografado
 	Signed, not encrypted	Assinado, não criptografado
 	Encrypted, not signed	Criptografado, não assinado

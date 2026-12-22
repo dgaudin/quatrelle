@@ -9,7 +9,7 @@ use super::*;
 use quatrelle_engine::mime::OutAttachment;
 
 /// Agents let in, asking to run commands.
-fn agents_in(name: &str) -> (MailApp, egui::Context) {
+pub(super) fn agents_in(name: &str) -> (MailApp, egui::Context) {
     let (mut a, _) = app(name);
     let ctx = egui::Context::default();
     ctx.enable_accesskit();

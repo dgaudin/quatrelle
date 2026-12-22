@@ -48,21 +48,45 @@ impl MailApp {
     /// what they are about: who a message is sent to, where a file goes, whom a folder is
     /// shared with, which rule runs, which server, address or program. Only what's found here:
     /// the JSON says the rest, and the second value says whether there is any (every param said
-    /// in words, but the secrets the JSON masks anyway).
+    /// in words, but the secrets the JSON masks anyway). Whom it writes to comes first (the
+    /// notification shows the first lines), and each line stays one ([`one_line`]).
     pub(super) fn described(&self, command: &str, params: &Value) -> (Vec<String>, bool) {
+        let (said, every) = self.in_words(command, params);
+        (said.iter().map(|l| one_line(l)).collect(), every)
+    }
+
+    fn in_words(&self, command: &str, params: &Value) -> (Vec<String>, bool) {
         let s = &self.session;
+        // Send takes the message being written: what goes is that message, and only it is said.
+        if command == "compose.send" {
+            let said = s.compose.as_ref().map(|c| sending(s, c)).unwrap_or_default();
+            return (said, params.as_object().is_none_or(serde_json::Map::is_empty));
+        }
         let text = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
         let when = |t: i64| crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &s.clock));
         let mut out = Vec::new();
         let mut said: Vec<&'static str> = Vec::new();
+        // An invitation, a meeting changed, an answer, a vote: mail with no message shown.
+        let told = s.agent_writes_to(command, params);
+        if !told.is_empty() {
+            out.push(tf!("To: {who}", who = counted(&told)));
+            said.extend(["attendees", "optional", "rooms"]);
+        }
+        let event = |e: &quatrelle_engine::model::ical::CalEvent| tf!("Event: “{name}”, {when}", name = e.summary, when = when(e.start));
         if let Some(uid) = text("uid") {
-            if let Some((_, e)) = s.find_event(uid) {
-                out.push(tf!("Event: “{name}”, {when}", name = e.event.summary, when = when(e.event.start)));
+            // In the copy the command takes, when two accounts or calendars have one.
+            if let Some((_, e)) = s.find_event_copy(text("account").unwrap_or_default(), text("calendar").unwrap_or_default(), uid) {
+                out.push(event(&e.event));
                 said.push("uid");
             } else if let Some(t) = s.task_ref(uid) {
                 out.push(tf!("Task: “{name}”", name = t.task.subject));
                 said.push("uid");
             }
+        } else if command.starts_with("invite.")
+            && let Some(i) = s.invite()
+        {
+            // The open invitation's.
+            out.push(event(&i.event));
         }
         if let Some(at) = params.get("occurrence").and_then(Value::as_i64) {
             out.push(tf!("This occurrence: {when}", when = when(at)));
@@ -94,7 +118,10 @@ impl MailApp {
             }
         }
         if let Some(to) = text("to") {
-            out.push(tf!("To: {who}", who = to));
+            // (An invitation forwarded: said already, first.)
+            if told.is_empty() {
+                out.push(tf!("To: {who}", who = to));
+            }
             said.push("to");
         }
         if let Some(a) = text("account").and_then(|a| s.account(a)) {
@@ -127,11 +154,6 @@ impl MailApp {
             said.extend(["path", "dir"]);
         };
         match command {
-            "compose.send" => {
-                if let Some(c) = &s.compose {
-                    out.extend(sending(s, c));
-                }
-            }
             "calendar.share" | "contacts.share" => {
                 if let (Some(email), level) = (text("email"), text("level").unwrap_or("")) {
                     out.push(tf!("Share with {email} as {level}", email = email, level = level));
@@ -199,15 +221,17 @@ impl MailApp {
                 }
             }
             "view.pictures" | "message.showPictures" | "loose.showPictures" => {
-                if let Some(v) = text("value").or_else(|| params.get("on").and_then(Value::as_bool).map(|b| if b { "always" } else { "ask" })) {
+                if let Some(v) = text("value").or_else(|| (params.get("always").and_then(Value::as_bool) == Some(true)).then_some("always")) {
                     out.push(tf!("Load pictures: {value}", value = v));
-                    said.extend(["value", "on"]);
+                    said.extend(["value", "always"]);
                 }
             }
-            "rules.run" | "rules.server.run" => {
-                if let Some(n) = text("name") {
-                    out.push(tf!("Run “{name}”", name = n));
-                    said.push("name");
+            // The rule that runs, by its name as it is now.
+            "rules.run" => {
+                let index = params.get("index").and_then(Value::as_u64).and_then(|i| usize::try_from(i).ok());
+                if let Some(r) = index.and_then(|i| s.rules.get(i)) {
+                    out.push(tf!("Run “{name}”", name = r.name));
+                    said.push("index");
                 }
             }
             // The step that runs, by its name as it is now: by its place too.
@@ -237,18 +261,43 @@ fn runs_quick_step(command: &str) -> bool {
     command == "quickStep.run" || command.strip_prefix("quickStep.").is_some_and(|n| n.parse::<usize>().is_ok())
 }
 
+/// A line of the question, on one line and read in its own order: a line break in a subject or a
+/// name someone else wrote made a line of its own, read as one of the question's, and a mark that
+/// turns the reading direction hid what followed.
+fn one_line(line: &str) -> String {
+    let marks = |c: &char| matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{061C}');
+    let plain: String = line.chars().filter(|c| !marks(c)).map(|c| if c.is_control() { ' ' } else { c }).collect();
+    plain.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// People, addresses or names in a line: how many first when there are several, which a line cut
+/// short or scrolled still says.
+fn counted(all: &[String]) -> String {
+    let list = all.join(", ");
+    if all.len() > 1 { format!("({}) {list}", all.len()) } else { list }
+}
+
+/// The first ten `names`, and how many more there are.
+fn first_named(names: &[&str]) -> String {
+    let first = names.iter().take(10).copied().collect::<Vec<_>>().join(", ");
+    match names.len().saturating_sub(10) {
+        0 => first,
+        n => format!("{first}, {}", tf!("and {n} more", n = n)),
+    }
+}
+
 /// What a Send sends, in words (adapted from upstream 9d94ce4f, GHSA-j6hp-9m89-5m2c: it said
 /// "To" with every recipient together, and nothing of Bcc, where replies go, when, the files,
-/// nor how it's signed and encrypted): from whom, to, cc and bcc each, where replies go, when it
-/// goes, the subject, the files by name and whether it's signed and encrypted.
+/// nor how it's signed and encrypted): to, cc and bcc each, where replies go, from whom, when it
+/// goes, the subject, the files (the first by name, how many more, what they weigh), the files
+/// its links open on the user's cloud, how many pictures, and whether it's signed and encrypted.
 fn sending(s: &quatrelle_engine::Session, c: &quatrelle_engine::Compose) -> Vec<String> {
     let mut out = Vec::new();
-    let list = |t: &str| t.split([',', ';']).map(str::trim).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", ");
-    let from =
-        if c.from.trim().is_empty() { s.account(&c.account).map(|a| a.config.email.clone()).unwrap_or_default() } else { c.from.trim().to_string() };
-    if !from.is_empty() {
-        out.push(tf!("From: {who}", who = from));
-    }
+    // As they read; a list that doesn't is said as it was typed.
+    let list = |t: &str| match quatrelle_engine::model::addr::parse_list(t) {
+        Ok(people) => counted(&people.iter().map(ToString::to_string).collect::<Vec<_>>()),
+        Err(_) => t.trim().to_string(),
+    };
     let (to, cc, bcc, replies) = (list(&c.to), list(&c.cc), list(&c.bcc), list(&c.reply_to));
     if !to.is_empty() {
         out.push(tf!("To: {who}", who = to));
@@ -262,6 +311,11 @@ fn sending(s: &quatrelle_engine::Session, c: &quatrelle_engine::Compose) -> Vec<
     if !replies.is_empty() {
         out.push(tf!("Replies go to: {who}", who = replies));
     }
+    let from =
+        if c.from.trim().is_empty() { s.account(&c.account).map(|a| a.config.email.clone()).unwrap_or_default() } else { c.from.trim().to_string() };
+    if !from.is_empty() {
+        out.push(tf!("From: {who}", who = from));
+    }
     if let Some(t) = c.send_after {
         out.push(tf!("Sent at {when}", when = crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &s.clock))));
     }
@@ -269,11 +323,18 @@ fn sending(s: &quatrelle_engine::Session, c: &quatrelle_engine::Compose) -> Vec<
         out.push(tf!("Subject: {subject}", subject = c.subject.trim()));
     }
     if !c.attachments.is_empty() {
-        let mut names = c.attachments.iter().take(10).map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
-        if c.attachments.len() > 10 {
-            names.push_str(", …");
-        }
+        let names: Vec<&str> = c.attachments.iter().map(|a| a.name.as_str()).collect();
+        let weight = c.attachments.iter().fold(0usize, |n, a| n.saturating_add(a.data.len()));
+        let names = format!("{} ({})", first_named(&names), crate::widgets::human_size(weight));
         out.push(tf!("Attachments ({n}): {names}", n = c.attachments.len(), names = names));
+    }
+    // Whoever gets the message opens these on the user's cloud, a whole folder too.
+    if !c.links.is_empty() {
+        let paths: Vec<&str> = c.links.iter().map(|l| if l.path.is_empty() { l.name.as_str() } else { l.path.as_str() }).collect();
+        out.push(format!("{} {}", tl!("Files shared as links:"), first_named(&paths)));
+    }
+    if !c.inline.is_empty() {
+        out.push(tf!("Pictures in the text: {n}", n = c.inline.len()));
     }
     out.push(
         match (c.sign, c.encrypt) {

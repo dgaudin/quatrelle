@@ -4075,6 +4075,7 @@ tick	Read	Gelezen
 	Replies go to: {who}	Antwoorden gaan naar: {who}
 	Sent at {when}	Verzonden op {when}
 	Attachments ({n}): {names}	Bijlagen ({n}): {names}
+	Pictures in the text: {n}	Afbeeldingen in de tekst: {n}
 	Signed and encrypted	Ondertekend en versleuteld
 	Signed, not encrypted	Ondertekend, niet versleuteld
 	Encrypted, not signed	Versleuteld, niet ondertekend

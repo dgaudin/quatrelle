@@ -4076,6 +4076,7 @@ tick	Read	읽음
 	Replies go to: {who}	회신 받을 주소: {who}
 	Sent at {when}	보내는 시각: {when}
 	Attachments ({n}): {names}	첨부 파일({n}): {names}
+	Pictures in the text: {n}	본문의 그림: {n}
 	Signed and encrypted	서명 및 암호화됨
 	Signed, not encrypted	서명됨, 암호화 안 됨
 	Encrypted, not signed	암호화됨, 서명 안 됨

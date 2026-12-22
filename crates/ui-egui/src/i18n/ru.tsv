@@ -4078,6 +4078,7 @@ tick	Read	Прочитано
 	Replies go to: {who}	Ответы идут на: {who}
 	Sent at {when}	Отправка: {when}
 	Attachments ({n}): {names}	Вложения ({n}): {names}
+	Pictures in the text: {n}	Изображений в тексте: {n}
 	Signed and encrypted	Подписано и зашифровано
 	Signed, not encrypted	Подписано, не зашифровано
 	Encrypted, not signed	Зашифровано, не подписано

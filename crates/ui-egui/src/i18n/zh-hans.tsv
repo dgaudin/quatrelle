@@ -4085,6 +4085,7 @@ tick	Read	已读
 	Replies go to: {who}	回复发往：{who}
 	Sent at {when}	发送时间：{when}
 	Attachments ({n}): {names}	附件（{n}）：{names}
+	Pictures in the text: {n}	正文中的图片：{n}
 	Signed and encrypted	已签名并加密
 	Signed, not encrypted	已签名，未加密
 	Encrypted, not signed	已加密，未签名

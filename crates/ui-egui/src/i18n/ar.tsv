@@ -4082,6 +4082,7 @@ tick	Read	تمت القراءة
 	Replies go to: {who}	تذهب الردود إلى: {who}
 	Sent at {when}	يُرسَل في {when}
 	Attachments ({n}): {names}	المرفقات ({n}): {names}
+	Pictures in the text: {n}	الصور في النص: {n}
 	Signed and encrypted	موقَّعة ومشفَّرة
 	Signed, not encrypted	موقَّعة، غير مشفَّرة
 	Encrypted, not signed	مشفَّرة، غير موقَّعة

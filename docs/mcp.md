@@ -85,7 +85,8 @@ included: `find_people` gives what it answered before). `list_commands`,
 
 Each command an agent wants to run is shown in a small window of its own in Quatrelle, above the
 rest (a dialog you're filling in stays): what it is and its params, then **Allow**, **Always
-allow** (that command, from then on), or **Deny**. The call waits for your answer, ten minutes at
+allow** (that command, from then on), or **Deny**. A param the command doesn't take is refused
+before you're asked, by its name: what you read is what it does. The call waits for your answer, ten minutes at
 most (then nothing runs), and the agent's other calls wait with it; Deny is the agent's answer. A
 command that may no longer run by the time you answer (agents not let ask any more, an account
 kept meanwhile) isn't run, nor one the agent took back. One whose target changed before you
@@ -118,8 +119,11 @@ server (Deleted Items or Junk emptied, a folder, mail in Deleted Items — anoth
 search or not —, mail in the Outbox, which is then never sent, mail archived on this computer, a
 whole calendar, address book or task list, a contact, task, note or template, a message being
 written thrown away or closed unsaved, a Teams message thrown away). An event with no guests mails
-nobody, so it runs. The asking window says in words what the command is about — whom a message
-goes to and its subject, where a file goes, whom a folder is shared with, which rule runs, the
+nobody, so it runs; one with guests asks, whatever changes it (moved, or its move undone). The
+asking window says in words what the command is about — first whom it writes to, a message as an
+invitation, an answer or a change of a meeting; a message's subject, its files (the first ten by
+name, how many more and their size), the files of your cloud its links open, how many pictures;
+where a file goes, whom a folder is shared with, which rule runs, the
 server, address or program it sets (an account's servers and sign-in name, the assistant's server,
 a calendar's or a picture's web address, the browser a meeting opens in) — with its details open
 when the words don't say all its params, and never shows a password, passphrase, PIN or token in

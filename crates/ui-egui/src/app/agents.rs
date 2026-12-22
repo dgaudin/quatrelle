@@ -21,6 +21,9 @@ mod digest;
 const LOG_KEPT: usize = 50;
 /// The most commands waiting for the user at once; past that, one is refused.
 const ASKS_MAX: usize = 8;
+/// The most characters of each line of a question its notification shows: a hundred recipients
+/// don't push out the next line's.
+const NOTIFIED: usize = 160;
 /// The most characters of a command's params the asking window shows; past that, it says so.
 const PARAMS_SHOWN: usize = 20_000;
 
@@ -542,12 +545,14 @@ impl MailApp {
             let mut body = tf!("An AI agent wants to: {command}", command = tl!(ask.label));
             for line in ask.about.iter().take(3) {
                 body.push('\n');
-                body.push_str(line);
+                body.push_str(&crate::widgets::shorten(line, NOTIFIED));
             }
             self.services.notify(tl!("An AI agent asks"), &body);
         }
         let t = self.ui.tokens;
         let mut decided = None;
+        // However much there is to say, its first lines and its buttons stay on the screen.
+        let room = ctx.content_rect().height();
         egui::Window::new(tl!("An AI agent asks"))
             .id(egui::Id::unique("agents-asking"))
             .collapsible(false)
@@ -562,16 +567,18 @@ impl MailApp {
                 }
                 // What it's about, in words; the command and its params as sent, folded away when the
                 // words say every one.
-                for line in &ask.about {
-                    ui.add(egui::Label::new(egui::RichText::new(line.as_str()).color(t.text)).wrap());
-                }
+                egui::ScrollArea::vertical().id_salt(("agent-about", ask.ticket)).max_height((room * 0.4).max(60.0)).show(ui, |ui| {
+                    for line in &ask.about {
+                        ui.add(egui::Label::new(egui::RichText::new(line.as_str()).color(t.text)).wrap());
+                    }
+                });
                 egui::CollapsingHeader::new(tl!("Details"))
                     .id_salt(("agent-ask", ask.ticket))
                     .default_open(ask.about.is_empty() || !ask.all_said)
                     .show(ui, |ui| {
                         ui.label(egui::RichText::new(ask.command.as_str()).monospace().color(t.dim));
                         if ask.params.as_object().is_some_and(|o| !o.is_empty()) {
-                            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                            egui::ScrollArea::vertical().max_height((room * 0.25).clamp(60.0, 220.0)).show(ui, |ui| {
                                 ui.label(egui::RichText::new(ask.shown.as_str()).monospace().small());
                             });
                         }

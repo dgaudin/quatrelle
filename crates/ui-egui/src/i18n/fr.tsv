@@ -4077,6 +4077,7 @@ tick	Read	Lu
 	Replies go to: {who}	Les réponses vont à : {who}
 	Sent at {when}	Envoyé le {when}
 	Attachments ({n}): {names}	Pièces jointes ({n}) : {names}
+	Pictures in the text: {n}	Images dans le texte : {n}
 	Signed and encrypted	Signé et chiffré
 	Signed, not encrypted	Signé, non chiffré
 	Encrypted, not signed	Chiffré, non signé
