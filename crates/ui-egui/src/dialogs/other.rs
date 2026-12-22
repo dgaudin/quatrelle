@@ -4,6 +4,7 @@
 //! Dialogs: previews, calendars and people.
 
 use super::*;
+use crate::look::portraits::Place;
 use quatrelle_engine::mime::OpenRisk;
 
 mod kinds;
@@ -251,14 +252,19 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             ui.set_width(w);
             title(ui, t, name);
             // Its message's text alone here: the picture comes with the whole of it.
-            let got = if s.text_first(key) { crate::reading::Got::Pending } else { pics.get(key, *index, crate::reading::Want::Big) };
+            let most = crate::reading::OPENED_PX;
+            let fitted = |own: egui::Vec2| crate::reading::fitted(own, vec2(w, h));
+            let place = |own| Some(Place { at: fitted(own), near: true });
+            let got = if s.text_first(key) {
+                crate::reading::Got::Pending
+            } else {
+                pics.fitting(ui.ctx(), key, *index, crate::reading::Want::Big(most), place)
+            };
             match got {
-                crate::reading::Got::Ready(tex, _) => {
-                    let sz = tex.size_vec2();
-                    let scale = (w / sz.x).min(h / sz.y).min(1.0);
-                    ui.vertical_centered(|ui| ui.add(egui::Image::new(&tex).fit_to_exact_size(sz * scale)));
+                crate::reading::Got::Ready(tex, own) => {
+                    ui.vertical_centered(|ui| ui.add(egui::Image::new(&tex).maintain_aspect_ratio(false).fit_to_exact_size(fitted(own))));
                 }
-                crate::reading::Got::Pending => {
+                crate::reading::Got::Pending | crate::reading::Got::Unseen(_) => {
                     ui.vertical_centered(|ui| ui.spinner());
                 }
                 crate::reading::Got::Failed => {

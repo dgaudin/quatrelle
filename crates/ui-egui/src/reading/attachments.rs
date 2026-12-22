@@ -3,7 +3,10 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The reading pane: attachments, their cards and their previews (pictures, PDF, video, Office files).
 
+use egui::emath::GuiRounding as _;
+
 use super::*;
+use crate::look::portraits::{self, Place, Portrait};
 
 mod attached;
 use attached::attached_message;
@@ -32,6 +35,16 @@ impl UiState {
     }
 }
 
+/// The side of a chip's thumbnail, in points.
+const THUMB: f32 = 30.0;
+
+/// A chip's thumbnail: a texture made for it (a picture, a PDF), or a video's frame, shrunk to it
+/// as a person's picture is.
+enum Thumbnail {
+    Made(egui::TextureHandle),
+    Frame(Portrait),
+}
+
 /// A picture or PDF attachment's thumbnail, once made: taken out of its message with its others,
 /// in one read, and decoded a step at a time (each read the whole message again in the frame
 /// drawing it: upstream 321bef2). Its message's text alone here: none.
@@ -43,13 +56,7 @@ fn thumbnail(s: &Session, st: &mut UiState, key: &MessageKey, index: usize, want
 }
 
 /// A frame of a video attachment, asked of the platform (which may take a moment).
-pub(super) fn video_preview(
-    s: &Session,
-    st: &mut UiState,
-    ctx: &egui::Context,
-    key: &MessageKey,
-    a: &mime::AttachmentInfo,
-) -> Option<egui::TextureHandle> {
+pub(super) fn video_preview(s: &Session, st: &mut UiState, ctx: &egui::Context, key: &MessageKey, a: &mime::AttachmentInfo) -> Option<Portrait> {
     // Its text alone here: nothing of it is read, so no absence is kept for the whole message.
     if s.text_first(key) {
         return None;
@@ -93,9 +100,9 @@ pub(super) fn video_preview(
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
         return None;
     };
-    let tex = pixels.map(|(image, options)| ctx.load_texture(format!("video-{}-{}", key.to_id(), a.index), image, options));
-    keep_preview(st, ctx, id, tex.clone());
-    tex
+    let frame = pixels.and_then(|(image, options)| Portrait::drawing("video", image, options));
+    keep_preview(st, ctx, id, frame.clone());
+    frame
 }
 
 /// Most video thumbnails kept: those shown least recently go first, never one shown in this
@@ -103,7 +110,7 @@ pub(super) fn video_preview(
 const PREVIEWS: usize = 64;
 
 /// A video thumbnail kept (`Some(None)`: the attachment has none), marked as shown in this frame.
-fn kept_preview(st: &mut UiState, ctx: &egui::Context, id: &(MessageKey, usize)) -> Option<Option<egui::TextureHandle>> {
+fn kept_preview(st: &mut UiState, ctx: &egui::Context, id: &(MessageKey, usize)) -> Option<Option<Portrait>> {
     let now = ctx.cumulative_frame_nr();
     st.video_thumbs.get_mut(id).map(|(t, used)| {
         *used = now;
@@ -120,7 +127,7 @@ fn room_for_preview(st: &UiState, ctx: &egui::Context) -> bool {
 }
 
 /// Keep a thumbnail made in this frame, letting go of the one shown least recently if need be.
-fn keep_preview(st: &mut UiState, ctx: &egui::Context, id: (MessageKey, usize), tex: Option<egui::TextureHandle>) {
+fn keep_preview(st: &mut UiState, ctx: &egui::Context, id: (MessageKey, usize), frame: Option<Portrait>) {
     let now = ctx.cumulative_frame_nr();
     while st.video_thumbs.len() >= PREVIEWS {
         let oldest = st.video_thumbs.iter().filter(|(_, (_, used))| *used < now).min_by_key(|(_, (_, used))| *used).map(|(k, _)| k.clone());
@@ -128,7 +135,7 @@ fn keep_preview(st: &mut UiState, ctx: &egui::Context, id: (MessageKey, usize), 
         st.video_thumbs.remove(&oldest);
     }
     if st.video_thumbs.len() < PREVIEWS {
-        st.video_thumbs.insert(id, (tex, now));
+        st.video_thumbs.insert(id, (frame, now));
     }
 }
 
@@ -156,10 +163,12 @@ pub(super) fn attachment_card(
     // A PDF or a video shows its kind's icon until the user asks to see it (a click on the
     // chip, or its preview open): only then is it handed to a decoder.
     let asked = st.thumbs_asked.contains(&(key.clone(), a.index)) || st.attachment_view.as_ref().is_some_and(|(k, i)| k == key && *i == a.index);
+    // Made at the very pixels it covers there.
+    let px = (THUMB * ui.pixels_per_point()).round().clamp(1.0, 480.0) as u32;
     let thumb = match kind {
-        AttachmentKind::Image => thumbnail(s, st, key, a.index, Want::Thumb),
-        AttachmentKind::Pdf if asked => thumbnail(s, st, key, a.index, Want::PdfFirst),
-        AttachmentKind::Video if asked => video_preview(s, st, ui.ctx(), key, a),
+        AttachmentKind::Image => thumbnail(s, st, key, a.index, Want::Thumb(px)).map(Thumbnail::Made),
+        AttachmentKind::Pdf if asked => thumbnail(s, st, key, a.index, Want::PdfFirst(px)).map(Thumbnail::Made),
+        AttachmentKind::Video if asked => video_preview(s, st, ui.ctx(), key, a).map(Thumbnail::Frame),
         _ => None,
     };
     // The Craft app for the file, when it's installed.
@@ -285,14 +294,17 @@ pub(super) fn attachment_card(
             p.rect_filled(more_rect, 3.0, t.hover_row);
         }
         icons::paint(p, icons::centered(more_rect, 13.0), Icon::ChevronDown, if on_more { t.text } else { t.dim });
-        let r = Rect::from_min_size(egui::pos2(rect.left() + 6.0, rect.center().y - 15.0), vec2(30.0, 30.0));
+        let r = Rect::from_min_size(egui::pos2(rect.left() + 6.0, rect.center().y - THUMB / 2.0), vec2(THUMB, THUMB));
         match &thumb {
-            Some(tex) => {
-                let sz = tex.size_vec2();
-                let scale = (30.0 / sz.x).min(30.0 / sz.y);
+            Some(thumb) => {
                 p.rect_filled(r, 3.0, t.chrome);
-                let img = Rect::from_center_size(r.center(), sz * scale);
-                p.image(tex.id(), img, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+                match thumb {
+                    Thumbnail::Made(tex) => {
+                        let img = portraits::seated(tex.size(), r, ui.pixels_per_point());
+                        p.image(tex.id(), img, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+                    }
+                    Thumbnail::Frame(frame) => frame.whole(ui, r),
+                }
             }
             None => {
                 p.rect_filled(r, 4.0, t.accent_soft);
@@ -455,13 +467,15 @@ pub(super) fn attachment_preview(s: &Session, st: &mut UiState, ui: &mut Ui, key
     };
     let width = ui.available_width();
     match shown.as_ref() {
-        Shown::Picture => match st.pictures.get(key, a.index, Want::Big) {
-            Got::Ready(tex, _) => {
-                let sz = tex.size_vec2();
-                let scale = (width / sz.x).min(1.0);
-                ui.add(egui::Image::new(&tex).fit_to_exact_size(sz * scale));
+        Shown::Picture => match st
+            .pictures
+            .fitting(ui.ctx(), key, a.index, Want::Big(OPENED_PX), |own| Some(Place { at: fitted(own, vec2(width, f32::INFINITY)), near: true }))
+        {
+            Got::Ready(tex, own) => {
+                let at = fitted(own, vec2(width, f32::INFINITY));
+                ui.add(egui::Image::new(&tex).maintain_aspect_ratio(false).fit_to_exact_size(at));
             }
-            Got::Pending => {
+            Got::Pending | Got::Unseen(_) => {
                 ui.add_space(30.0);
                 ui.vertical_centered(|ui| ui.spinner());
             }
@@ -502,6 +516,13 @@ pub(super) fn attachment_preview(s: &Session, st: &mut UiState, ui: &mut Ui, key
         Shown::Office(p) => office_preview(&t, ui, p, a.index),
         Shown::Nothing => no_preview(&t, ui, a, acts),
     }
+}
+
+/// How big a picture opened shows in `room`, its own size being `own`: a pixel a point, at most
+/// [`OPENED_PX`] of them, and no bigger than the room, its shape kept.
+pub(crate) fn fitted(own: Vec2, room: Vec2) -> Vec2 {
+    let own = own.max(vec2(1.0, 1.0));
+    own * (room.x / own.x).min(room.y / own.y).min(OPENED_PX as f32 / own.max_elem()).min(1.0)
 }
 
 /// Read an attachment once for its preview (a picture or a PDF needs no bytes here).
@@ -572,15 +593,16 @@ pub(super) const PDF_PAGES: usize = 60;
 /// each page read the whole message again, one a frame).
 pub(super) fn pdf_pages(st: &mut UiState, ui: &mut Ui, key: &MessageKey, a: &mime::AttachmentInfo, width: f32, acts: &mut Vec<Action>) {
     let t = st.tokens;
-    // Made at the next 100 pixels up and drawn to the width: a window being resized doesn't
-    // make the pages again for each pixel.
-    let px = ((width * ui.ctx().pixels_per_point()).clamp(200.0, 2400.0) / 100.0).ceil() as u32 * 100;
+    // Made as wide as it shows, a pixel for each of the screen's (its fine lines don't come and
+    // go): a window being resized shows it as it was, the page made again off its thread.
+    let scale = ui.pixels_per_point();
+    let px = (width * scale).round().clamp(200.0, 2400.0) as u32;
     let count = st.pictures.pages(key, a.index);
     // A4's shape until a page is drawn.
     let mut shape = 297.0 / 210.0;
     for n in 0..count.unwrap_or(1).min(PDF_PAGES) {
         let guess = Rect::from_min_size(ui.cursor().min, vec2(width, width * shape));
-        let got = if ui.is_rect_visible(guess) { st.pictures.get(key, a.index, Want::PdfPage { n, px }) } else { Got::Pending };
+        let got = if ui.is_rect_visible(guess) { st.pictures.page(ui.ctx(), key, a.index, n, px) } else { Got::Pending };
         if n == 0 && matches!(got, Got::Failed) {
             no_preview(&t, ui, a, acts);
             return;
@@ -591,14 +613,19 @@ pub(super) fn pdf_pages(st: &mut UiState, ui: &mut Ui, key: &MessageKey, a: &mim
                 if sz.x >= 1.0 {
                     shape = sz.y / sz.x;
                 }
-                ui.add(egui::Image::new(&tex).fit_to_exact_size(vec2(width, width * shape))).rect
+                let (r, response) = ui.allocate_exact_size(vec2(width, width * shape), Sense::hover());
+                response.widget_info(|| egui::WidgetInfo::new(egui::Role::Image));
+                // On the screen's whole pixels when it's made for this width.
+                let at = if (sz.x - width * scale).abs() < 1.0 { Rect::from_min_size(r.min.round_to_pixels(scale), sz / scale) } else { r };
+                egui::Image::new(&tex).maintain_aspect_ratio(false).fit_to_exact_size(at.size()).paint_at(ui, at);
+                r
             }
-            Got::Pending | Got::Failed => {
+            Got::Pending | Got::Unseen(_) | Got::Failed => {
                 let (r, _) = ui.allocate_exact_size(vec2(width, width * shape), Sense::hover());
                 if ui.is_rect_visible(r) {
                     let label = widgets::one_line(ui, &tf!("Page {n}", n = n + 1), theme::regular(11.5), t.dim, width);
                     ui.painter().galley(r.center() + vec2(-label.size().x / 2.0, 14.0), label, t.dim);
-                    if matches!(got, Got::Pending) {
+                    if !matches!(got, Got::Failed) {
                         egui::Spinner::new().paint_at(ui, Rect::from_center_size(r.center(), vec2(18.0, 18.0)));
                     }
                 }

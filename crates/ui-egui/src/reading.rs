@@ -38,8 +38,8 @@ mod security;
 mod videos;
 mod warnings;
 pub(crate) use attachments::attached_window;
-pub(crate) use attachments::decode;
 use attachments::*;
+pub(crate) use attachments::{decode, fitted};
 #[cfg(test)]
 pub(crate) use attachments::{previewed_formatted, previewed_text};
 pub(crate) use bodies::Bodies;
@@ -68,7 +68,7 @@ pub(crate) use long_text::{CHUNK, chunks};
 #[cfg(test)]
 pub(crate) use pictures::color_image;
 use pictures::*;
-pub(crate) use pictures::{Got, Pictures, Want, decode_bounded, decode_pixels, decode_pixels_bounded, png_of};
+pub(crate) use pictures::{Got, OPENED_PX, Pictures, Want, decode_bounded, decode_pixels, decode_pixels_bounded, png_of};
 pub(crate) use videos::Videos;
 pub(crate) use warnings::{external_tag, scam_banner, scam_headline, sender_warning, watch, watch_banner};
 

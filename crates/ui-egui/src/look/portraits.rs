@@ -11,9 +11,15 @@
 //! kept by what they are, never by whose they're said to be. How much: [`OUT`] with the lane at
 //! once, [`HELD`] bytes and [`ENTRIES`] pictures kept (those on screen always are), and
 //! [`SIZES`] sizes of each. Where there's no lane (the browser, the tests), [`INLINE`] a frame are
-//! made in the window. Only a picture already at most [`SIDE`] pixels on a side is shrunk again
-//! while drawing, when it's shown at another size.
+//! made in the window. Only a picture already small (at most [`SIDE`] pixels on a side, a
+//! conversation's thumbnail's 480) is shrunk again while drawing, when it's shown at another size.
+//!
+//! The pictures of a message, from the web ([`web`]) or carried with what's drawn ([`carried`]),
+//! are made the same way, at about the pixels they cover ([`sized`]): first at most [`FIRST`] on
+//! a side, which says how big each is, then the size it's drawn at, the first one let go. Those
+//! far from what's in sight keep their room only ([`Place`]).
 
+use std::collections::HashMap;
 use std::hash::{Hash as _, Hasher as _};
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -23,6 +29,7 @@ use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Pos2, Rect, TextureHandle, TextureOptions, Ui, vec2};
 use quatrelle_engine::model::vcard::{MAX_PHOTO, Photo, base64_decode};
 
+use crate::reading::Got;
 use crate::services::{Lane, Services, Work};
 
 /// The most pixels on a side a person's picture is kept at: enough for the largest shown (72
@@ -33,6 +40,8 @@ const SIZES: usize = 6;
 /// The most pictures with the lane at once, and made in a frame where there's none.
 const OUT: usize = 16;
 const INLINE: usize = 2;
+/// The most pixels on a side a message's picture is first made at, before its own size is known.
+const FIRST: u32 = 1024;
 /// The most bytes of pictures kept, and the most pictures (one that can't be read counts too).
 const HELD: usize = 64 << 20;
 const ENTRIES: usize = 2_000;
@@ -62,6 +71,7 @@ struct Kept {
     /// Its textures' name.
     name: &'static str,
     image: ColorImage,
+    options: TextureOptions,
     sizes: Mutex<Vec<Size>>,
 }
 
@@ -69,7 +79,33 @@ impl Portrait {
     /// A picture decoded already (off the window's thread), at most [`SIDE`] on a side; `None`
     /// for an empty one.
     pub(crate) fn new(name: &'static str, image: ColorImage) -> Option<Portrait> {
-        (image.size[0] > 0 && image.size[1] > 0).then(|| Portrait(Arc::new(Kept { name, image, sizes: Mutex::default() })))
+        Portrait::drawing(name, image, TextureOptions::LINEAR)
+    }
+
+    /// The same, drawn as `options` say when it's enlarged (a small drawing stays crisp).
+    pub(crate) fn drawing(name: &'static str, image: ColorImage, options: TextureOptions) -> Option<Portrait> {
+        (image.size[0] > 0 && image.size[1] > 0).then(|| Portrait(Arc::new(Kept { name, image, options, sizes: Mutex::default() })))
+    }
+
+    /// Its size in pixels, as it's kept.
+    pub(crate) fn size(&self) -> egui::Vec2 {
+        let [w, h] = self.0.image.size;
+        vec2(w as f32, h as f32)
+    }
+
+    /// Drawn whole in `rect` (its shape and size as its owner sets them), on whole pixels, its
+    /// corners `corner` round.
+    pub(crate) fn framed(&self, ui: &Ui, rect: Rect, corner: f32) {
+        let scale = ui.pixels_per_point();
+        let to = [rect.width(), rect.height()].map(|v| pixels(v, scale));
+        let rect = Rect::from_min_size(rect.min.round_to_pixels(scale), vec2(to[0] as f32, to[1] as f32) / scale);
+        let tex = self.texture(ui.ctx(), Cut::Whole, to);
+        egui::Image::new((tex.id(), rect.size())).corner_radius(corner).paint_at(ui, rect);
+    }
+
+    /// Its texture for `to` pixels, whole, made already (off the window's thread): `image`.
+    pub(crate) fn ready_at(&self, ctx: &egui::Context, to: [u32; 2], image: ColorImage) {
+        let _ = self.add(ctx, &mut lock(&self.0.sizes), Cut::Whole, to, image);
     }
 
     /// Drawn in a round of `radius` about `center`: the middle of a picture that isn't square.
@@ -110,7 +146,7 @@ impl Portrait {
         while sizes.len() >= SIZES {
             drop(sizes.remove(0));
         }
-        let tex = ctx.load_texture(self.0.name, image, TextureOptions::LINEAR);
+        let tex = ctx.load_texture(self.0.name, image, self.0.options);
         sizes.push((cut, to, tex.clone()));
         tex
     }
@@ -151,6 +187,29 @@ fn shrunk(image: &ColorImage, cut: Cut, to: [u32; 2]) -> ColorImage {
     ColorImage::new([small.width() as usize, small.height() as usize], colours)
 }
 
+/// `image` shrunk to at most `px` pixels on a side as a person's is: a message's picture, a PDF's
+/// page for its chip.
+pub(crate) fn within_side(image: ColorImage, px: u32) -> ColorImage {
+    if image.size.iter().all(|v| *v <= px as usize) {
+        return image;
+    }
+    shrunk(&image, Cut::Whole, whole_size(&image, [px, px]))
+}
+
+/// `image` shrunk whole to exactly `to` pixels (no more than it has), for [`Portrait::ready_at`].
+pub(crate) fn shrunk_to(image: &ColorImage, to: [u32; 2]) -> ColorImage {
+    shrunk(image, Cut::Whole, to)
+}
+
+/// Where a texture made to fit `room` goes: in its middle, on the screen's whole pixels, a pixel
+/// for each of its own when it was made for them (else as big as fits).
+pub(crate) fn seated(tex: [usize; 2], room: Rect, scale: f32) -> Rect {
+    let px = vec2(tex[0].max(1) as f32, tex[1].max(1) as f32);
+    let by = (room.width() / px.x).min(room.height() / px.y);
+    let size = if (by * scale - 1.0).abs() * px.max_elem() < 1.0 { px / scale } else { px * by };
+    Rect::from_min_size((room.center() - size / 2.0).round_to_pixels(scale), size)
+}
+
 /// A picture's bytes as whoever shows it has them.
 #[derive(Clone, Copy)]
 enum Given<'a> {
@@ -160,6 +219,8 @@ enum Given<'a> {
     Web(&'a Arc<Vec<u8>>),
     /// One carried with what's drawn (a signature's).
     Plain(&'a [u8]),
+    /// A conversation's, as its pane keeps it.
+    File(&'a Arc<[u8]>),
 }
 
 /// The same, held while the picture is kept.
@@ -176,6 +237,7 @@ impl Given<'_> {
             Given::Text(t) => t.as_bytes(),
             Given::Web(b) => b,
             Given::Plain(b) => b,
+            Given::File(b) => b,
         }
     }
 
@@ -197,6 +259,7 @@ impl Given<'_> {
             (Given::Text(a), Source::Text(b)) => **a == **b,
             (Given::Web(a), Source::Web(b)) => Arc::ptr_eq(a, b) || a == &b,
             (Given::Plain(a), Source::Plain(b)) => **a == **b,
+            (Given::File(a), Source::Plain(b)) => Arc::ptr_eq(a, b) || ***a == **b,
             _ => false,
         }
     }
@@ -206,6 +269,7 @@ impl Given<'_> {
             Given::Text(t) => Source::Text((*t).into()),
             Given::Web(b) => Source::Web((*b).clone()),
             Given::Plain(b) => Source::Plain((*b).into()),
+            Given::File(b) => Source::Plain((*b).clone()),
         }
     }
 }
@@ -217,6 +281,16 @@ impl Source {
             Source::Text(t) => t.len(),
             Source::Web(_) => 0,
             Source::Plain(b) => b.len(),
+        }
+    }
+
+    /// Whether both hold the very same bytes, in one place.
+    fn same(&self, other: &Source) -> bool {
+        match (self, other) {
+            (Source::Text(a), Source::Text(b)) => Arc::ptr_eq(a, b),
+            (Source::Web(a), Source::Web(b)) => Arc::ptr_eq(a, b),
+            (Source::Plain(a), Source::Plain(b)) => Arc::ptr_eq(a, b),
+            _ => false,
         }
     }
 }
@@ -234,6 +308,8 @@ enum Want {
 struct Made {
     image: ColorImage,
     options: TextureOptions,
+    /// The picture's own size, in pixels.
+    own: egui::Vec2,
     sized: Option<(Cut, [u32; 2], ColorImage)>,
 }
 
@@ -244,7 +320,8 @@ enum State {
     /// Not a picture that can be shown.
     Failed,
     Person(Portrait),
-    Fit(TextureHandle),
+    /// Its texture, and the picture's own size.
+    Fit(TextureHandle, egui::Vec2),
 }
 
 struct Entry {
@@ -253,8 +330,10 @@ struct Entry {
     want: Want,
     state: State,
     bytes: usize,
-    /// The frame it was last drawn in.
+    /// The frame it was last drawn in, and last asked for in at this very size (another size of
+    /// it is drawn while the one asked is made).
     used: u64,
+    asked: u64,
 }
 
 /// The pictures kept, for all the windows.
@@ -262,6 +341,9 @@ struct Entry {
 struct Shelf {
     entries: Vec<Entry>,
     frame: u64,
+    /// How big messages' pictures are, by their look, once each was made: one let go for room
+    /// keeps its place in its message.
+    known: HashMap<u64, egui::Vec2>,
 }
 
 fn shelf(ctx: &egui::Context) -> Arc<Mutex<Shelf>> {
@@ -284,21 +366,79 @@ pub(crate) fn person(ui: &Ui, photo: &Photo, cut: Cut, side: f32) -> Option<Port
     }
 }
 
-/// A picture of a message from the web, or carried with what's drawn, shrunk to at most `px`
-/// pixels on a side: `None` until it's made (the whole one is drawn meanwhile).
-pub(crate) fn web_fit(ctx: &egui::Context, data: &Arc<Vec<u8>>, px: u32) -> Option<TextureHandle> {
-    fit(ctx, Given::Web(data), px)
+/// Where a picture of a message goes: how big it's drawn (points), and whether that's in sight
+/// or near it. One far from it isn't made (nor kept), only its room.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Place {
+    pub(crate) at: egui::Vec2,
+    pub(crate) near: bool,
 }
 
-pub(crate) fn carried_fit(ctx: &egui::Context, data: &[u8], px: u32) -> Option<TextureHandle> {
-    fit(ctx, Given::Plain(data), px)
+/// A picture of a message from the web, at most `most` pixels on a side, made for where it goes
+/// (`place`, from its own size; `None` when there's nothing of it to see).
+pub(crate) fn web(ctx: &egui::Context, data: &Arc<Vec<u8>>, most: u32, place: impl FnOnce(egui::Vec2) -> Option<Place>) -> Got {
+    placed(ctx, Given::Web(data), most, place)
+}
+
+/// The same of one carried with what's drawn (a signature's).
+pub(crate) fn carried(ctx: &egui::Context, data: &[u8], most: u32, place: impl FnOnce(egui::Vec2) -> Option<Place>) -> Got {
+    placed(ctx, Given::Plain(data), most, place)
+}
+
+/// A conversation's picture shrunk to at most `px` pixels on a side: `None` until it's made (the
+/// whole one is drawn meanwhile).
+pub(crate) fn file_fit(ctx: &egui::Context, data: &Arc<[u8]>, px: u32) -> Option<TextureHandle> {
+    fit(ctx, Given::File(data), px)
+}
+
+/// The pixels on a side a message's picture is first made at, when it may take `most`.
+pub(crate) fn first(most: u32) -> u32 {
+    most.min(FIRST)
+}
+
+/// The pixels on a side to make a message's picture at, `own` big and at most `most`, when it's
+/// drawn `at` (points): about those it covers ([`reduced`]).
+pub(crate) fn sized(ctx: &egui::Context, own: egui::Vec2, most: u32, at: egui::Vec2) -> u32 {
+    let side = own.max_elem().max(1.0);
+    let by = (most as f32 / side).min(1.0);
+    match reduced(ctx, [own.x, own.y].map(|v| (v * by).max(1.0) as usize), at) {
+        Some(px) => px,
+        // Whole as it was first made.
+        None if side <= first(most) as f32 => first(most),
+        None => most,
+    }
+}
+
+fn placed(ctx: &egui::Context, given: Given<'_>, most: u32, place: impl FnOnce(egui::Vec2) -> Option<Place>) -> Got {
+    let shelf = shelf(ctx);
+    let mut shelf = lock(&shelf);
+    let look = given.look();
+    let own = shelf.known.get(&look).copied();
+    let px = match own {
+        None => first(most),
+        Some(own) => match place(own) {
+            None => return Got::Unseen(own),
+            Some(p) if !p.near => return shelf.standing(look, &given, false).map_or(Got::Unseen(own), |t| Got::Ready(t, own)),
+            Some(p) => sized(ctx, own, most, p.at),
+        },
+    };
+    match &shelf.get(ctx, given, Want::Fit(px), (Cut::Whole, [px, px])).state {
+        State::Fit(tex, own) => return Got::Ready(tex.clone(), *own),
+        State::Failed => return Got::Failed,
+        _ => {}
+    }
+    // Another size of it, until this one is made.
+    match (shelf.standing(look, &given, true), own) {
+        (Some(tex), Some(own)) => Got::Ready(tex, own),
+        _ => Got::Pending,
+    }
 }
 
 fn fit(ctx: &egui::Context, given: Given<'_>, px: u32) -> Option<TextureHandle> {
     let shelf = shelf(ctx);
     let mut shelf = lock(&shelf);
     match &shelf.get(ctx, given, Want::Fit(px), (Cut::Whole, [px, px])).state {
-        State::Fit(t) => Some(t.clone()),
+        State::Fit(t, _) => Some(t.clone()),
         _ => None,
     }
 }
@@ -329,9 +469,11 @@ impl Shelf {
         let at = match self.entries.iter().position(|e| e.look == look && e.want == want && given.is(&e.source)) {
             Some(i) => i,
             None => {
-                let source = given.hold();
+                // Held once, whatever its sizes.
+                let held = self.entries.iter().find(|e| e.look == look && given.is(&e.source)).map(|e| e.source.clone());
+                let source = held.unwrap_or_else(|| given.hold());
                 let state = State::Waiting(first.0, first.1);
-                self.entries.push(Entry { look, bytes: source.own_bytes(), source, want, state, used: 0 });
+                self.entries.push(Entry { look, bytes: source.own_bytes(), source, want, state, used: 0, asked: 0 });
                 // It's asked of the lane once this frame is drawn.
                 ctx.request_repaint();
                 self.entries.len() - 1
@@ -339,7 +481,20 @@ impl Shelf {
         };
         let e = &mut self.entries[at];
         e.used = self.frame;
+        e.asked = self.frame;
         e
+    }
+
+    /// The biggest texture there is of a message's picture; counted as drawn in this frame when
+    /// it `counts`.
+    fn standing(&mut self, look: u64, given: &Given<'_>, counts: bool) -> Option<TextureHandle> {
+        let frame = self.frame;
+        let side = |e: &Entry| if let State::Fit(t, _) = &e.state { t.size().into_iter().max() } else { None };
+        let e = self.entries.iter_mut().filter(|e| e.look == look && side(e).is_some() && given.is(&e.source)).max_by_key(|e| side(e))?;
+        if counts {
+            e.used = frame;
+        }
+        if let State::Fit(t, _) = &e.state { Some(t.clone()) } else { None }
     }
 }
 
@@ -359,6 +514,7 @@ pub(crate) fn end_frame(ctx: &egui::Context, services: &mut dyn Services) {
     let limit = ctx.input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
     let mut out = shelf.entries.iter().filter(|e| matches!(e.state, State::Asked(_))).count();
     let mut here = 0;
+    let mut landed: Vec<(u64, u32, Source, egui::Vec2)> = Vec::new();
     for e in &mut shelf.entries {
         if let State::Waiting(cut, first) = e.state {
             if out >= OUT || here >= INLINE {
@@ -387,6 +543,9 @@ pub(crate) fn end_frame(ctx: &egui::Context, services: &mut dyn Services) {
             match rx.try_recv() {
                 Ok(made) => {
                     e.land(ctx, made);
+                    if let (State::Fit(_, own), Want::Fit(px)) = (&e.state, e.want) {
+                        landed.push((e.look, px, e.source.clone(), *own));
+                    }
                     ctx.request_repaint();
                 }
                 // The work ended without an answer: none to show.
@@ -394,6 +553,14 @@ pub(crate) fn end_frame(ctx: &egui::Context, services: &mut dyn Services) {
                 Err(TryRecvError::Empty) => {}
             }
         }
+    }
+    for (look, px, source, own) in landed {
+        // The bigger one drawn meanwhile isn't needed any more.
+        shelf.entries.retain(|e| !(e.asked != frame && e.look == look && matches!(e.want, Want::Fit(p) if p > px) && e.source.same(&source)));
+        if shelf.known.len() >= ENTRIES && !shelf.known.contains_key(&look) {
+            shelf.known.clear();
+        }
+        shelf.known.insert(look, own);
     }
     shelf.let_go(frame, HELD, ENTRIES);
 }
@@ -406,7 +573,7 @@ fn make(source: &Source, want: Want, cut: Cut, first: [u32; 2], limit: u32) -> O
             Want::Person => crate::reading::decode_pixels_bounded(data, SIDE, limit),
             Want::Fit(px) => crate::reading::decode_pixels_bounded(data, px, limit),
         };
-        let (image, options, _) = match source {
+        let (image, options, own) = match source {
             Source::Text(t) => decode(&base64_decode(t).filter(|b| b.len() <= MAX_PHOTO)?)?,
             Source::Web(b) => decode(b)?,
             Source::Plain(b) => decode(b)?,
@@ -415,7 +582,7 @@ fn make(source: &Source, want: Want, cut: Cut, first: [u32; 2], limit: u32) -> O
             let to = if cut == Cut::Whole { whole_size(&image, first) } else { first };
             (cut, to, shrunk(&image, cut, to))
         });
-        Some(Made { image, options, sized })
+        Some(Made { image, options, own, sized })
     })
     .ok()
     .flatten()
@@ -433,7 +600,7 @@ impl Entry {
                     }
                     State::Person(p)
                 }
-                Want::Fit(_) => State::Fit(ctx.load_texture("picture-fit", m.image, m.options)),
+                Want::Fit(_) => State::Fit(ctx.load_texture("picture-fit", m.image, m.options), m.own),
             })
         });
         self.state = state.unwrap_or(State::Failed);

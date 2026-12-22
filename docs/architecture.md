@@ -359,8 +359,11 @@ unset, the table is empty and nothing changes.
 People's pictures are drawn by `ui-egui/src/look/portraits.rs`, wherever they show: decoded on
 `Lane::Pictures`, shrunk by a filter that weighs every pixel to the very pixels they cover on this
 screen (`egui-wgpu` keeps no mipmaps, so a texture shrunk by the graphics card shows grain), kept by
-content within a budget, their round edge drawn by egui. A message's picture shown much smaller than
-it is gets a smaller copy the same way (`portraits::reduced`).
+content within a budget, their round edge drawn by egui. Every other picture is made by the
+same code at about the pixels it covers (`portraits::sized`): an attachment's thumbnail and preview,
+a picture in a message (sent with it, on the web, or behind a box), a conversation's; none is
+decoded in the window. One more than a window's height from what's in sight keeps its room only
+(`portraits::Place`), so a message of 200 pictures holds those around the ones being read.
 
 A contact's own picture and the one the directory keeps for their address are kept apart
 (`engine/src/session/pim/people/photos.rs`): the first is read by the contact item's id, again once

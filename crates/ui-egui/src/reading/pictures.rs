@@ -5,15 +5,15 @@
 //! menu. Those sent with it are taken out of it and decoded with its others ([`Pictures`]).
 
 use super::*;
-use crate::look::portraits;
+use crate::look::portraits::{self, Place};
 
 mod cache;
 mod decode;
 
-pub(crate) use cache::{Got, Pictures, Want};
+pub(crate) use cache::{Got, OPENED_PX, Pictures, Want};
 pub(crate) use decode::SMALL_DRAWING;
 pub(super) use decode::decode_with;
-pub(crate) use decode::{color_image, decode_bounded, decode_pixels, decode_pixels_bounded, decode_sized, png_of};
+pub(crate) use decode::{color_image, decode_bounded, decode_pixels, decode_pixels_bounded, png_of};
 
 /// Draw one picture of an HTML message at the size the message sets (`size`), in `width`, `zoom`
 /// times (wider than that when zoomed in); `false` when it can't be shown (yet), else with the
@@ -33,19 +33,22 @@ pub(super) fn picture(
     zoom: f32,
     acts: &mut Vec<Action>,
 ) -> (bool, Option<egui::Response>) {
-    let (tex, own) = match picture_texture(s, st, ui.ctx(), key, p, src, allowed, zoom) {
-        Pic::Ready(tex, own) => (tex, own),
+    // Its room beside it comes out of the width it may take. Tracking pixels and spacers that set
+    // no size: nothing to see.
+    let (room, view, from) = (beside(size, width), ui.clip_rect(), ui.cursor().min);
+    let shown = |own: Vec2| shown_size(own, size, room);
+    let place = |own: Vec2| shown(own).map(|at| placed(view, Rect::from_min_size(from, at * zoom)));
+    let (tex, own) = match picture_texture(s, st, ui.ctx(), key, p, src, allowed, zoom, place) {
+        Pic::Ready(tex, own) => (Some(tex), own),
+        Pic::Unseen(own) => (None, own),
         Pic::Loading => {
             ui.spinner();
             return (true, None);
         }
         Pic::Missing => return (false, None),
     };
-    // Tracking pixels and spacers that set no size: nothing to see. Its room beside it comes
-    // out of the width it may take.
-    let Some(at) = shown_size(own, size, beside(size, width)) else { return (true, None) };
-    let tex = shown_smaller(s, st, ui.ctx(), key, p, src, &tex, at * zoom).unwrap_or(tex);
-    let r = drawn(ui, &tex, at * zoom, size, zoom);
+    let Some(at) = shown(own) else { return (true, None) };
+    let r = drawn(ui, tex.as_ref(), at * zoom, size, zoom);
     if r.secondary_clicked() {
         super::body::text_selection::take_right_click(ui.ctx());
     }
@@ -64,6 +67,14 @@ pub(super) fn picture(
         }
     });
     (true, Some(r))
+}
+
+/// Where a picture drawn in `rect` goes, `view` being what's in sight: near it down to a window's
+/// height over and under, so one scrolled to is there already.
+fn placed(view: Rect, rect: Rect) -> Place {
+    let more = view.height().max(0.0);
+    let near = !more.is_finite() || (rect.top() <= view.bottom() + more && rect.bottom() >= view.top() - more);
+    Place { at: rect.size(), near }
 }
 
 /// The attachment a picture sent with the message is (named by `cid:`, or by the name or
@@ -141,19 +152,21 @@ fn beside(size: Option<mime::ImageSize>, width: f32) -> f32 {
 
 /// A picture drawn `at` big (points, zoomed), as the message draws it (`size`): with the room it
 /// leaves around it (`margin`, `zoom` times) and its corners as round as it says
-/// (`border-radius`, [`corner`]). Its response is the picture's alone, not its room's.
-fn drawn(ui: &mut Ui, tex: &egui::TextureHandle, at: Vec2, size: Option<mime::ImageSize>, zoom: f32) -> egui::Response {
+/// (`border-radius`, [`corner`]); its room alone without `tex` (far from what's in sight). Its
+/// response is the picture's alone, not its room's.
+fn drawn(ui: &mut Ui, tex: Option<&egui::TextureHandle>, at: Vec2, size: Option<mime::ImageSize>, zoom: f32) -> egui::Response {
     let look = size.unwrap_or_default();
-    let image =
-        egui::Image::new(tex).fit_to_exact_size(at).maintain_aspect_ratio(false).corner_radius(corner(look.radius, at, zoom)).sense(Sense::click());
-    if look.margin == [0; 4] {
-        return ui.add(image);
-    }
     let [top, right, bottom, left] = look.margin.map(|m| f32::from(m) * zoom);
-    let (room, around) = ui.allocate_exact_size(at + vec2(left + right, top + bottom), Sense::hover());
-    let rect = Rect::from_min_size(room.min + vec2(left, top), at);
-    let r = ui.interact(rect, around.id.with("picture"), Sense::click());
-    image.paint_at(ui, rect);
+    let (rect, r) = if look.margin == [0; 4] {
+        ui.allocate_exact_size(at, Sense::click())
+    } else {
+        let (room, around) = ui.allocate_exact_size(at + vec2(left + right, top + bottom), Sense::hover());
+        let rect = Rect::from_min_size(room.min + vec2(left, top), at);
+        (rect, ui.interact(rect, around.id.with("picture"), Sense::click()))
+    };
+    if let Some(tex) = tex {
+        egui::Image::new(tex).fit_to_exact_size(at).maintain_aspect_ratio(false).corner_radius(corner(look.radius, at, zoom)).paint_at(ui, rect);
+    }
     r.widget_info(|| egui::WidgetInfo::new(egui::Role::Image));
     r
 }
@@ -334,12 +347,16 @@ pub(super) enum Pic {
     Ready(egui::TextureHandle, Vec2),
     /// Being downloaded.
     Loading,
+    /// Far from what's in sight and not kept, or nothing of it to see: its own size.
+    Unseen(Vec2),
     /// Not in the message, not allowed yet, or not a picture.
     Missing,
 }
 
 /// A picture of an HTML message: one inside it (`cid:`) always, one on the web once allowed;
-/// decoded for `zoom`.
+/// made for where it goes (`place`, from its own size), `zoom` times its size at most. Those of
+/// the web are decoded off the window's thread as the others are (each was in the frame that
+/// first showed it).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn picture_texture(
     s: &Session,
@@ -350,6 +367,7 @@ pub(super) fn picture_texture(
     src: &str,
     allowed: bool,
     zoom: f32,
+    place: impl FnOnce(Vec2) -> Option<Place>,
 ) -> Pic {
     let most = shown_pixels(ctx, zoom);
     // One sent with the message: by `cid:`, or by the name or address it was sent under.
@@ -366,46 +384,27 @@ pub(super) fn picture_texture(
         let Some(index) = sent_with(p, src) else { return Pic::Missing };
         // Taken out with the message's others, in one read, and decoded a step at a time (each
         // read the whole message again, all in the frame that first showed it: upstream 321bef2).
-        return match st.pictures.get(key, index, Want::Body(most)) {
-            Got::Ready(tex, own) => Pic::Ready(tex, own),
-            Got::Pending => Pic::Loading,
-            Got::Failed => Pic::Missing,
-        };
+        return st.pictures.fitting(ctx, key, index, Want::Body(most), place).into();
     }
     if !allowed {
         return Pic::Missing;
     }
     match s.pictures.get(src) {
-        Some(quatrelle_engine::Picture::Ready(bytes)) => {
-            let name = format!("web-{most}-{src}");
-            shown_picture(st, &name, || decode_sized(ctx, &name, bytes, most))
-        }
+        Some(quatrelle_engine::Picture::Ready(bytes)) => portraits::web(ctx, bytes, most, place).into(),
         Some(quatrelle_engine::Picture::Loading) => Pic::Loading,
         _ => Pic::Missing,
     }
 }
 
-/// The picture `tex` shrunk to about the size it's drawn at (`at`, points), once it's made: a
-/// graphics card shrinking it several times over skips most of its pixels, and shows grain. `None`
-/// when it's hardly shrunk, or meanwhile (the whole one is drawn).
-#[allow(clippy::too_many_arguments)]
-fn shown_smaller(
-    s: &Session,
-    st: &mut UiState,
-    ctx: &egui::Context,
-    key: &MessageKey,
-    p: &mime::Parsed,
-    src: &str,
-    tex: &egui::TextureHandle,
-    at: Vec2,
-) -> Option<egui::TextureHandle> {
-    let px = portraits::reduced(ctx, tex.size(), at)?;
-    if let Some(quatrelle_engine::Picture::Ready(bytes)) = s.pictures.get(src) {
-        return portraits::web_fit(ctx, bytes, px);
+impl From<Got> for Pic {
+    fn from(got: Got) -> Pic {
+        match got {
+            Got::Ready(tex, own) => Pic::Ready(tex, own),
+            Got::Pending => Pic::Loading,
+            Got::Unseen(own) => Pic::Unseen(own),
+            Got::Failed => Pic::Missing,
+        }
     }
-    let small = st.pictures.get(key, sent_with(p, src)?, Want::Body(px)).ready()?;
-    // (With no room left among the pictures kept, a smaller one is given.)
-    small.size().iter().any(|side| *side >= px as usize).then_some(small)
 }
 
 /// A picture carried with what's drawn (a signature's, by `cid:`), as a message's: at the size
@@ -418,44 +417,29 @@ pub(super) fn carried_picture(
     size: Option<mime::ImageSize>,
     zoom: f32,
 ) -> Option<egui::Response> {
-    let ctx = ui.ctx().clone();
-    let most = shown_pixels(&ctx, zoom);
-    let name = format!("carried-{}-{}-{most}", pic.cid, pic.data.len());
-    match shown_picture(st, &name, || decode_sized(&ctx, &name, &pic.data, most)) {
-        Pic::Ready(tex, own) => {
-            let at = shown_size(own, size, beside(size, width))?;
-            let small = portraits::reduced(&ctx, tex.size(), at * zoom).and_then(|px| portraits::carried_fit(&ctx, &pic.data, px));
-            let tex = small.unwrap_or(tex);
-            Some(drawn(ui, &tex, at * zoom, size, zoom))
+    let (room, view, from) = (beside(size, width), ui.clip_rect(), ui.cursor().min);
+    let shown = |own: Vec2| shown_size(own, size, room);
+    let place = |own: Vec2| shown(own).map(|at| placed(view, Rect::from_min_size(from, at * zoom)));
+    let (tex, own) = match portraits::carried(ui.ctx(), &pic.data, shown_pixels(ui.ctx(), zoom), place) {
+        Got::Ready(tex, own) => (Some(tex), own),
+        Got::Unseen(own) => (None, own),
+        Got::Pending => {
+            ui.spinner();
+            return None;
         }
-        Pic::Loading | Pic::Missing => {
+        Got::Failed => {
             ui.label(RichText::new(format!("[{}]", pic.name)).color(st.tokens.faint));
-            None
+            return None;
         }
-    }
+    };
+    let at = shown(own)?;
+    Some(drawn(ui, tex.as_ref(), at * zoom, size, zoom))
 }
 
-/// Most web and carried pictures kept decoded.
-const SHOWN_PICTURES: usize = 200;
-
-/// A picture decoded once (`decode`) and kept by `name` while messages are read. Those shown
-/// least recently go (never one shown in this frame: a message with more than were kept decoded
-/// all of them again every frame); past that many shown at once it's kept anyway, and let go
-/// once no longer shown (from upstream 321bef2).
-fn shown_picture(st: &mut UiState, name: &str, decode: impl FnOnce() -> Option<(egui::TextureHandle, Vec2)>) -> Pic {
-    let now = st.pictures.frame();
-    if let Some((t, used)) = st.shown_pictures.get_mut(name) {
-        *used = now;
-        return t.clone().map_or(Pic::Missing, |(tex, own)| Pic::Ready(tex, own));
-    }
-    let t = decode();
-    while st.shown_pictures.len() >= SHOWN_PICTURES {
-        let oldest = st.shown_pictures.iter().filter(|(_, (_, used))| *used < now).min_by_key(|(_, (_, used))| *used).map(|(k, _)| k.clone());
-        let Some(oldest) = oldest else { break };
-        st.shown_pictures.remove(&oldest);
-    }
-    st.shown_pictures.insert(name.to_string(), (t.clone(), now));
-    t.map_or(Pic::Missing, |(tex, own)| Pic::Ready(tex, own))
+/// Where a picture of its own size `own` covering `rect` goes: as big as it takes to cover it.
+pub(super) fn covering(ui: &Ui, own: Vec2, rect: Rect) -> Option<Place> {
+    let by = (rect.width() / own.x.max(1.0)).max(rect.height() / own.y.max(1.0));
+    (own.x >= 1.0 && own.y >= 1.0 && by.is_finite() && by > 0.0).then(|| Place { at: own * by, ..placed(ui.clip_rect(), rect) })
 }
 
 /// A picture covering `rect`, cropped to keep its shape (CSS's `background-size: cover`).
@@ -472,6 +456,7 @@ pub(super) fn cover(tex: &egui::TextureHandle, rect: egui::Rect) -> egui::Shape 
 
 #[cfg(test)]
 mod tests {
+    use super::decode::decode_sized;
     use super::*;
 
     #[test]

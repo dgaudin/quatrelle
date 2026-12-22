@@ -98,7 +98,7 @@ pub(in crate::reading) fn decode_with(ctx: &egui::Context, name: &str, data: &[u
 
 /// [`attachments::decode`], with the picture's own size (in pixels, the texture's being smaller
 /// when it was shrunk).
-pub(crate) fn decode_sized(ctx: &egui::Context, name: &str, data: &[u8], max: u32) -> Option<(egui::TextureHandle, Vec2)> {
+pub(super) fn decode_sized(ctx: &egui::Context, name: &str, data: &[u8], max: u32) -> Option<(egui::TextureHandle, Vec2)> {
     let limit = ctx.input(|i| i.max_texture_side).try_into().unwrap_or(u32::MAX);
     let (ci, filter, own) = decode_pixels(data, max, limit)?;
     Some((ctx.load_texture(name, ci, filter), own))
@@ -127,9 +127,13 @@ fn pixels_of_decoded(decoded: image::DynamicImage, max: u32, limit: u32) -> (egu
     let own = vec2(decoded.width() as f32, decoded.height() as f32);
     // Never bigger than the graphics card takes (a software or browser one may take 2048 only).
     let max = max.min(limit).max(1);
-    // Shrink large pictures; never enlarge small ones (the painter scales them crisply).
-    let img = if decoded.width() > max || decoded.height() > max { decoded.thumbnail(max, max) } else { decoded }.to_rgba8();
+    // Shrink large pictures; never enlarge small ones (the painter scales them crisply). A quick
+    // average to twice the size at least, then the smooth filter people's pictures go through:
+    // the average alone leaves grain in what's nearly as fine as the pixels.
+    let twice = max.saturating_mul(2);
+    let img = if decoded.width() > twice || decoded.height() > twice { decoded.thumbnail(twice, twice) } else { decoded }.to_rgba8();
     let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+    let ci = crate::look::portraits::within_side(ci, max);
     // Pixel art and tiny swatches stay crisp when scaled up (not a bigger picture shrunk that far).
     let filter = if own.x.max(own.y) < 96.0 { SMALL_DRAWING } else { egui::TextureOptions::LINEAR };
     (ci, filter, own)

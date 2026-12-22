@@ -153,7 +153,7 @@ fn work_on_a_thread_asks_for_frames_and_stops_when_left() {
         (w.run)();
     }
     assert_eq!(a.ui.pictures.counts(), (1, 7), "the six thumbnails and the one big, from one read; none of the one left");
-    assert_eq!(a.ui.pictures.waiting().first(), Some(&(4, crate::reading::Want::Big)), "the picture opened big first");
+    assert_eq!(a.ui.pictures.waiting().first(), Some(&(4, crate::reading::Want::Big(1024))), "the picture opened big first");
     assert_eq!(a.ui.pictures.steps(), (0, 7), "a frame asked for after each");
     let (frames, _) = pump(&ctx, &mut a, WINDOW, 5, |a| a.ui.pictures.ready() == 7);
     assert!(frames < 5, "all shown ({} ready)", a.ui.pictures.ready());

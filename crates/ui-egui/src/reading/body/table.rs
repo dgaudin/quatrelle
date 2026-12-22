@@ -107,7 +107,6 @@ impl Body<'_> {
     ) {
         let tbg = theme::box_color(table.background, page, &st.tokens);
         let page = tbg.unwrap_or(page);
-        let behind = table.background_image.as_deref().and_then(|src| self.background(st, ui.ctx(), src));
         // Rows meet when its cells draw borders (a receipt's grid: one line between two cells);
         // otherwise they're as far apart as the message sets (`cellspacing`, HTML's 2 when not
         // said: none for a newsletter's blocks of `cellspacing="0"`, which touch as in Outlook,
@@ -138,8 +137,11 @@ impl Body<'_> {
                     }
                     slot
                 });
-                if let Some(tex) = &behind {
-                    ui.painter().set(framed.inner, cover(tex, framed.response.rect));
+                // The picture behind it, made for its size.
+                if let Some(src) = &table.background_image
+                    && let Some(shape) = self.background(st, ui, src, framed.response.rect)
+                {
+                    ui.painter().set(framed.inner, shape);
                 }
                 // Its borders (a signature's rule down its left edge, a grid's outer line).
                 if !round {
@@ -245,7 +247,6 @@ impl Body<'_> {
         let cell = |this: &mut Self, st: &mut UiState, ui: &mut Ui, c: &mime::layout::Cell, w: f32, pad: Margin, n: usize, h: Option<f32>| -> Drawn {
             let bg = theme::box_color(c.background, page, &st.tokens);
             let fill = bg.map_or(Color32::TRANSPARENT, |b| Color32::from_rgb(b[0], b[1], b[2]));
-            let behind = c.background_image.as_deref().and_then(|src| this.background(st, ui.ctx(), src));
             // How far down the row its content goes.
             let offset = match (c.valign, h, row_h) {
                 (VAlign::Middle, Some(h), Some(rh)) => ((rh - h) / 2.0).max(0.0),
@@ -288,12 +289,14 @@ impl Body<'_> {
                 let rect = framed.response.rect;
                 // In a round frame, the picture behind as the frame is; a square box's, with its
                 // fill and borders, down to its row's bottom.
-                let behind = match behind {
-                    Some(tex) if round => {
-                        ui.painter().set(slot, cover(&tex, rect));
+                let behind = match &c.background_image {
+                    Some(src) if round => {
+                        if let Some(shape) = this.background(st, ui, src, rect) {
+                            ui.painter().set(slot, shape);
+                        }
                         None
                     }
-                    tex => tex.map(|t| (slot, t)),
+                    src => src.clone().map(|src| (slot, src)),
                 };
                 // A button (a box of one link's words): all of it opens the link, as a browser
                 // makes the link's box one, its room around the words too.
@@ -340,7 +343,7 @@ impl Body<'_> {
                         cell(self, st, ui, c, full - left - right, pads.get(i).copied().unwrap_or_default(), first.saturating_add(i), None)
                     })
                     .inner;
-                d.finish(ui, d.rect.bottom(), page, &t);
+                d.finish(self, st, ui, d.rect.bottom(), page, &t);
             }
         } else {
             ui.horizontal_top(|ui| {
@@ -366,7 +369,7 @@ impl Body<'_> {
                 // and its lines go down to the row's bottom, the lines down the table unbroken.
                 let bottom = drawn.iter().fold(f32::MIN, |b, d| b.max(d.rect.bottom()));
                 for d in &drawn {
-                    d.finish(ui, bottom, page, &t);
+                    d.finish(self, st, ui, bottom, page, &t);
                 }
             });
         }
@@ -433,20 +436,22 @@ impl Body<'_> {
 struct Drawn {
     rect: Rect,
     fill: Option<(egui::layers::ShapeIdx, Color32)>,
-    behind: Option<(egui::layers::ShapeIdx, egui::TextureHandle)>,
+    behind: Option<(egui::layers::ShapeIdx, String)>,
     /// `None` when its round frame drew them.
     borders: Option<mime::layout::Edges>,
 }
 
 impl Drawn {
     /// Its fill, picture and borders, from its top down to `bottom` (never above its own).
-    fn finish(&self, ui: &Ui, bottom: f32, page: [u8; 3], t: &Tokens) {
+    fn finish(&self, body: &mut Body<'_>, st: &mut UiState, ui: &Ui, bottom: f32, page: [u8; 3], t: &Tokens) {
         let rect = Rect::from_min_max(self.rect.min, egui::pos2(self.rect.right(), bottom.max(self.rect.bottom())));
         if let Some((slot, fill)) = self.fill {
             ui.painter().set(slot, egui::Shape::rect_filled(rect, 0.0, fill));
         }
-        if let Some((slot, tex)) = &self.behind {
-            ui.painter().set(*slot, cover(tex, rect));
+        if let Some((slot, src)) = &self.behind
+            && let Some(shape) = body.background(st, ui, src, rect)
+        {
+            ui.painter().set(*slot, shape);
         }
         if let Some(b) = &self.borders {
             edges(ui, rect, b, page, t);

@@ -195,15 +195,15 @@ impl Batch {
         shared.stats.decodes.fetch_add(1, Ordering::Relaxed);
         let fonts = || self.fonts.clone();
         let (image, pages) = match want {
-            Want::PdfFirst => match thumbs::pdf_page(&data, 0, Fit::Longer(want.max_side()), self.limit, fonts()) {
-                Some((img, n)) => (Some(page(img)), Some(n)),
+            Want::PdfFirst(px) => match thumbs::pdf_page(&data, 0, Fit::Longer(px.max(PDF_CHIP_PX)), self.limit, fonts()) {
+                Some((img, n)) => (Some(page(portraits::within_side(img, px))), Some(n)),
                 None => (None, None),
             },
             Want::PdfPage { n, px } => match thumbs::pdf_page(&data, n, Fit::Width(px), self.limit, fonts()) {
                 Some((img, count)) => (Some(page(img)), Some(count)),
                 None => (None, None),
             },
-            Want::Thumb | Want::Body(_) | Want::Big => (crate::reading::decode_pixels(&data, want.max_side(), self.limit), None),
+            Want::Thumb(px) | Want::Body(px) | Want::Big(px) => (crate::reading::decode_pixels(&data, px, self.limit), None),
         };
         Some(Done { key: self.key.clone(), index, want, image, pages })
     }

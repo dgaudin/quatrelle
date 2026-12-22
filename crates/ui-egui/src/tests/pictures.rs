@@ -11,9 +11,11 @@ mod bench;
 mod bodies;
 mod contact;
 mod inline;
+mod memory;
 mod portraits;
 pub(in crate::tests) mod raster;
 mod reading;
+mod reduced;
 mod threads;
 mod videos;
 

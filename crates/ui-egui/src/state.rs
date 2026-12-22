@@ -157,13 +157,10 @@ pub struct UiState {
     pub(crate) pictures: reading::Pictures,
     /// Video attachments' thumbnails, and the frame each was last shown in
     /// (`reading/attachments.rs`).
-    pub(super) video_thumbs: HashMap<(MessageKey, usize), (Option<egui::TextureHandle>, u64)>,
+    pub(super) video_thumbs: HashMap<(MessageKey, usize), (Option<crate::look::portraits::Portrait>, u64)>,
     /// The PDF and video attachments the user asked to see (a click on the chip): only those
     /// are handed to a decoder for a thumbnail ([`UiState::ask_thumbnail`]).
     pub(crate) thumbs_asked: std::collections::HashSet<(MessageKey, usize)>,
-    /// Web and carried pictures as shown (texture, own size), by address, and the frame each was
-    /// last shown in (the oldest go when there are too many).
-    pub(super) shown_pictures: HashMap<String, (Option<(egui::TextureHandle, egui::Vec2)>, u64)>,
     /// The heights of HTML messages' table cells as last drawn, for their rows' alignment.
     pub(super) cell_heights: reading::CellHeights,
     /// The notices on show or waiting their turn, the critical ones first.

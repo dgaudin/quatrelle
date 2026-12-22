@@ -202,19 +202,62 @@ fn a_messages_picture_is_reduced_to_a_few_sizes() {
     assert_eq!(reduced(&ctx, [900, 450], vec2(f32::NAN, 0.0)), None);
 }
 
-/// A picture from the web and one carried with what's drawn are shrunk too, once each is made;
-/// one that isn't a picture stays as it was.
+/// A picture from the web, one carried with what's drawn and a conversation's are shrunk too:
+/// whole first, which says how big it is, then about the pixels it covers, and the whole one is
+/// let go; one that isn't a picture is said not to be.
 #[test]
 fn web_and_carried_pictures_are_shrunk() {
     let ctx = egui::Context::default();
-    let web = Arc::new(png(400, 200, |x, _| [x as u8, 0, 0, 255]));
+    let web_png = Arc::new(png(400, 200, |x, _| [x as u8, 0, 0, 255]));
+    let plain = png(300, 300, |_, y| [0, y as u8, 0, 255]);
+    let file: Arc<[u8]> = plain.clone().into();
     let bad = Arc::new(b"no picture".to_vec());
+    let at = |side: f32| move |own: egui::Vec2| Some(Place { at: own * (side / own.max_elem()), near: true });
+    let size = |got: Got| match got {
+        Got::Ready(t, own) => Some((t.size(), own)),
+        _ => None,
+    };
     let mut sizes = Vec::new();
-    for _ in 0..4 {
+    let mut failed = false;
+    for i in 0..8 {
         frame(&ctx, 1.0, |_| {
-            assert!(web_fit(&ctx, &bad, 128).is_none());
-            sizes = [web_fit(&ctx, &web, 128), carried_fit(&ctx, &web, 64)].into_iter().flatten().map(|t| t.size()).collect();
+            let bad = web(&ctx, &bad, 900, at(100.0));
+            failed = matches!(bad, Got::Failed);
+            let shown = [size(web(&ctx, &web_png, 900, at(100.0))), size(carried(&ctx, &plain, 900, at(50.0)))];
+            if i > 1 {
+                assert!(shown.iter().all(Option::is_some), "one size or another, always");
+            }
+            sizes = shown.into_iter().flatten().collect();
+            sizes.extend(file_fit(&ctx, &file, 128).map(|t| (t.size(), vec2(300.0, 300.0))));
         });
     }
-    assert_eq!(sizes, [[128, 64], [64, 32]]);
+    assert!(failed);
+    assert_eq!(sizes, [([128, 64], vec2(400.0, 200.0)), ([64, 64], vec2(300.0, 300.0)), ([128, 128], vec2(300.0, 300.0))]);
+    let shelf = shelf(&ctx);
+    let wants: Vec<Want> = lock(&shelf).entries.iter().filter(|e| matches!(e.state, State::Fit(..))).map(|e| e.want).collect();
+    assert_eq!(wants.len(), 3, "the whole ones let go");
+}
+
+/// A message's picture far from what's in sight keeps its room only: its size is known, and it's
+/// not made again once let go.
+#[test]
+fn a_picture_far_from_sight_is_not_made() {
+    let ctx = egui::Context::default();
+    let data = Arc::new(png(400, 200, |x, _| [x as u8, 0, 0, 255]));
+    let mut last = None;
+    let mut go = |near: bool, frames: usize| {
+        for _ in 0..frames {
+            frame(&ctx, 1.0, |_| last = Some(web(&ctx, &data, 900, |own| Some(Place { at: own / 4.0, near }))));
+        }
+        last.take()
+    };
+    assert!(matches!(go(true, 4), Some(Got::Ready(..))));
+    // Let go for room, once it's far.
+    go(false, 1);
+    let shelf = shelf(&ctx);
+    let now = lock(&shelf).frame;
+    lock(&shelf).let_go(now, 0, 0);
+    assert!(matches!(go(false, 3), Some(Got::Unseen(own)) if own == vec2(400.0, 200.0)));
+    assert!(lock(&shelf).entries.is_empty(), "not made again");
+    assert!(matches!(go(true, 4), Some(Got::Ready(..))), "made again once near");
 }

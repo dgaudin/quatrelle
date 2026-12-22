@@ -122,3 +122,83 @@ fn sample(t: &egui::ColorImage, filter: egui::TextureFilter, u: f32, v: f32) -> 
     let (a, b, c, d) = (get(x, y), get(x + 1, y), get(x, y + 1), get(x + 1, y + 1));
     std::array::from_fn(|i| (a[i] * (1.0 - fx) + b[i] * fx) * (1.0 - fy) + (c[i] * (1.0 - fx) + d[i] * fx) * fy)
 }
+
+/// A picture `w` by `h`, each pixel as `f` says, as a PNG.
+pub(in crate::tests) fn png_from(w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 3]) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_fn(w, h, |x, y| image::Rgb(f(x, y))).write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+/// A picture `w` by `h` of black and white squares of `side` pixels: grey from afar.
+pub(in crate::tests) fn fine(w: u32, h: u32, side: u32) -> Vec<u8> {
+    png_from(w, h, |x, y| if (x / side + y / side).is_multiple_of(2) { [255; 3] } else { [0; 3] })
+}
+
+/// Where the pictures are in what a frame drew (all with a texture that isn't the fonts').
+pub(in crate::tests) fn pictures_in(out: &egui::FullOutput) -> Vec<Rect> {
+    fn walk(s: &Shape, found: &mut Vec<Rect>) {
+        let (r, tex) = match s {
+            Shape::Vec(v) => return v.iter().for_each(|s| walk(s, found)),
+            Shape::Mesh(m) => (m.calc_bounds(), m.texture_id),
+            Shape::Rect(r) => (r.rect, r.fill_texture_id()),
+            _ => return,
+        };
+        if tex != egui::TextureId::default() {
+            found.push(r);
+        }
+    }
+    let mut found = Vec::new();
+    out.shapes.iter().for_each(|c| walk(&c.shape, &mut found));
+    found
+}
+
+/// The picture drawn about `w` by `h` points.
+pub(in crate::tests) fn picture_of(out: &egui::FullOutput, w: f32, h: f32) -> Rect {
+    let all = pictures_in(out);
+    let found = all.iter().find(|r| (r.width() - w).abs() < 2.0 && (r.height() - h).abs() < 2.0);
+    *found.unwrap_or_else(|| panic!("no picture of {w} by {h}: {all:?}"))
+}
+
+/// Fails on grain in what the screen shows of a picture that is an even grey from afar.
+pub(in crate::tests) fn assert_smooth(what: &str, shown: &image::RgbaImage) {
+    let all: Vec<f32> = shown.pixels().map(|p| f32::from(p.0[1])).collect();
+    assert!(all.len() > 100, "{what}: hardly anything shown");
+    let mean = all.iter().sum::<f32>() / all.len() as f32;
+    let spread = (all.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / all.len() as f32).sqrt();
+    eprintln!("{what}: mean {mean:.1}, spread {spread:.1}");
+    assert!((mean - 127.5).abs() < 12.0 && spread < 16.0, "grain, {what}: mean {mean:.1}, spread {spread:.1}");
+}
+
+/// A scene with fine detail (branches, a fence, tiles) to look at, `w` by `h`.
+pub(in crate::tests) fn scene(w: u32, h: u32) -> Vec<u8> {
+    png_from(w, h, |px, py| {
+        let (x, y) = (px as f32 / w as f32, py as f32 / h as f32);
+        let mix = |a: [f32; 3], b: [f32; 3], t: f32| std::array::from_fn(|i| (a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0)) as u8);
+        let sun = ((x - 0.78).powi(2) + (y - 0.2).powi(2)).sqrt();
+        if y > 0.72 {
+            // Boards going away.
+            let board = ((x - 0.5) / (y - 0.6) * 9.0).rem_euclid(1.0);
+            return if board < 0.12 { [70, 46, 34] } else { mix([176.0, 130.0, 92.0], [214.0, 172.0, 126.0], y) };
+        }
+        if y > 0.52 && (x * 60.0).rem_euclid(1.0) < 0.4 {
+            return [246, 244, 238];
+        }
+        if (x - 0.25).abs() < 0.2 && y > 0.18 && ((x * 38.0 + y * 21.0).sin() * (y * 47.0 - x * 19.0).sin()).abs() < 0.12 {
+            return [44, 36, 32];
+        }
+        if sun < 0.09 { [255, 236, 170] } else { mix([112.0, 164.0, 214.0], [232.0, 214.0, 196.0], y * 1.6) }
+    })
+}
+
+/// Pictures saved in one, one under the other, to look at.
+pub(in crate::tests) fn save_under_each_other(all: &[image::RgbaImage], path: &std::path::Path) {
+    let (w, h) = (all.iter().map(|s| s.width()).max().unwrap(), all.iter().map(|s| s.height() + 8).sum());
+    let mut out = image::RgbaImage::from_pixel(w, h, image::Rgba([255; 4]));
+    let mut y = 0i64;
+    for s in all {
+        image::imageops::replace(&mut out, s, 0, y);
+        y += i64::from(s.height()) + 8;
+    }
+    out.save_with_format(path, image::ImageFormat::Png).unwrap();
+}

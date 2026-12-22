@@ -11,7 +11,9 @@
 //! A message's work goes to the pictures lane's thread ([`Services::background`]), which asks
 //! for a frame after each picture it decodes; where there are no threads (the browser, the
 //! tests) it's done a step a frame instead. Results come back as pixels, and the window makes
-//! textures of so many bytes a frame. What's kept is bounded: textures by [`BUDGET`] (the least
+//! textures of so many bytes a frame. A picture is made at about the pixels it covers
+//! ([`Pictures::fitting`], `look/portraits.rs`'s sizes), and one far from what's in sight keeps
+//! its room only, once its own size is known. What's kept is bounded: textures by [`BUDGET`] (the least
 //! recently shown go first; those shown now never), results waiting by [`DONE_MAX`], files
 //! taken out by [`SOURCES_MAX`]. Pictures are hostile input: a step that panics fails the rest
 //! of its message's pictures and nothing else.
@@ -25,6 +27,7 @@ use quatrelle_engine::mime::{self, AttachmentInfo, AttachmentKind};
 use quatrelle_engine::model::MessageKey;
 use quatrelle_engine::store::Store;
 
+use crate::look::portraits::{self, Place};
 use crate::services::{Lane, Services, Work};
 use crate::thumbs::{self, Fit, Fonts};
 
@@ -57,21 +60,27 @@ const READS: u8 = 2;
 const MAX_SLOTS: usize = 2048;
 /// Narrowest a PDF page is drawn when there's no room for it wider.
 const MIN_PAGE_PX: u32 = 200;
-/// A picture opened big, when there's no room for it: as an HTML message shows one.
+/// A picture opened big, when there's no room for it: as an HTML message shows one; and that one,
+/// when there's none either.
 const BODY_PX: u32 = 1200;
+const SMALL_PX: u32 = 160;
+/// A picture opened, at most, before it's shrunk to where it goes.
+pub(crate) const OPENED_PX: u32 = 2048;
+/// A PDF's page drawn for its chip, before it's shrunk to it: its lines are weighed, not lost.
+const PDF_CHIP_PX: u32 = 260;
 
 /// What a picture is wanted for, which sets its size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Want {
-    /// An attachment chip's thumbnail.
-    Thumb,
+    /// An attachment chip's thumbnail, so many pixels on a side.
+    Thumb(u32),
     /// A picture inside an HTML message, at most so many pixels on a side (as it can be shown
     /// on this screen at the reading pane's zoom).
     Body(u32),
-    /// A picture at the reading pane's or a dialog's size.
-    Big,
-    /// A PDF's first page, for its chip.
-    PdfFirst,
+    /// A picture opened, in the reading pane or a dialog, at most so many pixels on a side.
+    Big(u32),
+    /// A PDF's first page, for its chip, so many pixels on a side.
+    PdfFirst(u32),
     /// A PDF's page `n` (from 0), `px` pixels wide.
     PdfPage { n: usize, px: u32 },
 }
@@ -80,33 +89,37 @@ impl Want {
     /// The same picture smaller, when there's no room for this one.
     fn smaller(self) -> Option<Want> {
         match self {
-            Want::Big => Some(Want::Body(BODY_PX)),
-            Want::Body(_) => Some(Want::Thumb),
+            Want::Big(px) if px > BODY_PX => Some(Want::Body(BODY_PX)),
+            Want::Big(_) | Want::Body(_) => Some(Want::Thumb(SMALL_PX)),
             Want::PdfPage { n, px } if px / 2 >= MIN_PAGE_PX => Some(Want::PdfPage { n, px: px / 2 }),
             _ => None,
         }
     }
 
-    /// Most pixels on a picture's side (a chip's thumbnail is 30 points: 160 is sharp at 4x,
-    /// and a ninth of the bytes of the 480 it was).
+    /// Most pixels on a picture's side.
     fn max_side(self) -> u32 {
         match self {
-            Want::Thumb => 160,
-            Want::Body(px) => px,
-            Want::Big => 2048,
-            Want::PdfFirst => 260,
-            Want::PdfPage { px, .. } => px,
+            Want::Thumb(px) | Want::Body(px) | Want::Big(px) | Want::PdfFirst(px) | Want::PdfPage { px, .. } => px,
+        }
+    }
+
+    /// A message's picture (inside it, or opened) at another size; the others stay as they are.
+    fn at(self, px: u32) -> Want {
+        match self {
+            Want::Body(_) => Want::Body(px),
+            Want::Big(_) => Want::Big(px),
+            other => other,
         }
     }
 
     /// Shown big: decoded before the thumbnails waiting.
     fn first(self) -> bool {
-        matches!(self, Want::Big | Want::PdfPage { .. })
+        matches!(self, Want::Big(_) | Want::PdfPage { .. })
     }
 
     /// A chip's picture: one of so many a message has (the others were opened by the user).
     fn chip(self) -> bool {
-        matches!(self, Want::Thumb | Want::PdfFirst)
+        matches!(self, Want::Thumb(_) | Want::PdfFirst(_))
     }
 }
 
@@ -117,6 +130,8 @@ pub(crate) enum Got {
     Ready(egui::TextureHandle, egui::Vec2),
     /// Being read or decoded: ask again next frame.
     Pending,
+    /// Far from what's in sight and not kept, or nothing of it to see: its own size only.
+    Unseen(egui::Vec2),
     /// Not a picture that can be shown.
     Failed,
 }
@@ -125,7 +140,7 @@ impl Got {
     pub(crate) fn ready(self) -> Option<egui::TextureHandle> {
         match self {
             Got::Ready(t, _) => Some(t),
-            Got::Pending | Got::Failed => None,
+            Got::Pending | Got::Unseen(_) | Got::Failed => None,
         }
     }
 }
@@ -144,8 +159,17 @@ struct Slot {
     state: State,
     /// Its texture's bytes (RGBA).
     bytes: usize,
-    /// The frame it was last asked for in.
+    /// The frame it was last shown in, and last asked for in at this very size (another size of
+    /// it is shown while the one asked is made).
     used: u64,
+    asked: u64,
+}
+
+impl Slot {
+    /// Its texture's longest side in pixels, once it has one.
+    fn side(&self) -> Option<usize> {
+        if let State::Ready(t, _) = &self.state { t.size().into_iter().max() } else { None }
+    }
 }
 
 /// A decoded picture (or none), on its way to the window.
@@ -194,6 +218,10 @@ pub(crate) struct Pictures {
     touched: HashSet<MessageKey>,
     /// A PDF's page count, by (message, attachment).
     pages: HashMap<(MessageKey, usize), usize>,
+    /// How wide a PDF's pages are asked at, in pixels, and since which frame.
+    widths: HashMap<(MessageKey, usize), (u32, u64)>,
+    /// How big a picture is itself, by (message, attachment), once it was decoded at any size.
+    own: HashMap<(MessageKey, usize), egui::Vec2>,
     /// The open message's source, read already to show it ([`Pictures::give_source`]): its
     /// work's first read takes it rather than reading the cache again. Kept a frame.
     given: Option<(MessageKey, Arc<[u8]>)>,
@@ -215,6 +243,8 @@ impl Default for Pictures {
             shared: Arc::default(),
             touched: HashSet::new(),
             pages: HashMap::new(),
+            widths: HashMap::new(),
+            own: HashMap::new(),
             given: None,
             #[cfg(test)]
             panic_at: None,
@@ -226,11 +256,10 @@ impl Pictures {
     /// Attachment `index` of a message, for `want`; the caller draws the kind's icon (or a
     /// spinner) until it's ready. Asked again each frame it's shown.
     pub(crate) fn get(&mut self, key: &MessageKey, index: usize, want: Want) -> Got {
-        if !self.touched.contains(key) {
-            self.touched.insert(key.clone());
-        }
+        self.touch(key);
         let id = (key.clone(), index, want);
         if let Some(slot) = self.slots.get_mut(&id) {
+            slot.asked = self.frame;
             if slot.used != self.frame {
                 slot.used = self.frame;
                 self.frame_bytes = self.frame_bytes.saturating_add(slot.bytes);
@@ -246,15 +275,113 @@ impl Pictures {
         if self.frame_bytes >= self.budget {
             return self.smaller(key, index, want);
         }
-        if want.chip() && self.slots.keys().filter(|(k, _, w)| k == key && w.chip()).count() >= MAX_PER_MESSAGE {
+        // (Those of a screen it's no longer on, at another scale, don't count.)
+        let same = |w: &Want| w.chip() && w.max_side() == want.max_side();
+        if want.chip() && self.slots.keys().filter(|(k, _, w)| k == key && same(w)).count() >= MAX_PER_MESSAGE {
             return Got::Failed;
         }
         if let Want::PdfPage { n, px } = want {
             self.drop_other_widths(key, index, n, px);
         }
-        self.slots.insert(id.clone(), Slot { state: State::Pending, bytes: 0, used: self.frame });
+        self.slots.insert(id.clone(), Slot { state: State::Pending, bytes: 0, used: self.frame, asked: self.frame });
         self.wanted.push(id);
         Got::Pending
+    }
+
+    /// The message's pictures are shown this frame.
+    fn touch(&mut self, key: &MessageKey) {
+        if !self.touched.contains(key) {
+            self.touched.insert(key.clone());
+        }
+    }
+
+    /// Picture `index` of a message (`want`: inside it, or opened, at most so big), made at about
+    /// the pixels it covers where it goes (`place`, from its own size; `None` when there's nothing
+    /// of it to see). Its first decoding says how big it is; until the size it needs is made, the
+    /// biggest there is of it is shown.
+    pub(crate) fn fitting(
+        &mut self,
+        ctx: &egui::Context,
+        key: &MessageKey,
+        index: usize,
+        want: Want,
+        place: impl FnOnce(egui::Vec2) -> Option<Place>,
+    ) -> Got {
+        let most = want.max_side();
+        let Some(own) = self.own.get(&(key.clone(), index)).copied() else {
+            return self.get(key, index, want.at(portraits::first(most)));
+        };
+        let px = match place(own) {
+            Some(p) if p.near => portraits::sized(ctx, own, most, p.at),
+            seen => {
+                self.touch(key);
+                let kept = seen.and_then(|_| self.standing(key, index, 0, false));
+                return kept.map_or(Got::Unseen(own), |t| Got::Ready(t, own));
+            }
+        };
+        let got = self.get(key, index, want.at(px));
+        // As many pixels as it needs, or as it has.
+        let enough = (own.max_elem().min(px as f32) as usize).saturating_sub(1);
+        let least = match &got {
+            Got::Failed => return got,
+            Got::Ready(t, _) => {
+                let side = t.size().into_iter().max().unwrap_or(0);
+                if side >= enough {
+                    return got;
+                }
+                side
+            }
+            // Not its chip's few pixels, spread.
+            _ => enough.min(SMALL_PX as usize),
+        };
+        self.standing(key, index, least, true).map_or(got, |t| Got::Ready(t, own))
+    }
+
+    /// The biggest texture kept of picture `index`, at least `least` pixels on its longest side;
+    /// counted as shown this frame when it `counts`.
+    fn standing(&mut self, key: &MessageKey, index: usize, least: usize, counts: bool) -> Option<egui::TextureHandle> {
+        let picture = |w: &Want| matches!(w, Want::Thumb(_) | Want::Body(_) | Want::Big(_));
+        self.kept(key, index, picture, least, counts)
+    }
+
+    fn kept(&mut self, key: &MessageKey, index: usize, is: impl Fn(&Want) -> bool, least: usize, counts: bool) -> Option<egui::TextureHandle> {
+        let slot = self
+            .slots
+            .iter_mut()
+            .filter(|((k, i, w), s)| *i == index && is(w) && s.side().is_some_and(|side| side >= least) && k == key)
+            .map(|(_, s)| s)
+            .max_by_key(|s| s.side())?;
+        if counts && slot.used != self.frame {
+            slot.used = self.frame;
+            self.frame_bytes = self.frame_bytes.saturating_add(slot.bytes);
+        }
+        if let State::Ready(t, _) = &slot.state { Some(t.clone()) } else { None }
+    }
+
+    /// A PDF's page `n`, `px` pixels wide: at the width it last had until it's made, and while
+    /// that width changes from a frame to the next (a window being resized).
+    pub(crate) fn page(&mut self, ctx: &egui::Context, key: &MessageKey, index: usize, n: usize, px: u32) -> Got {
+        let frame = self.frame;
+        let width = self.widths.entry((key.clone(), index)).or_insert((px, frame));
+        if width.0 != px {
+            *width = (px, frame);
+        }
+        let settled = width.1 < frame;
+        let same = |w: &Want| matches!(w, Want::PdfPage { n: m, .. } if *m == n);
+        if !settled && let Some(t) = self.kept(key, index, same, 0, true) {
+            self.touch(key);
+            ctx.request_repaint();
+            let own = t.size_vec2();
+            return Got::Ready(t, own);
+        }
+        let got = self.get(key, index, Want::PdfPage { n, px });
+        if !matches!(got, Got::Pending) {
+            return got;
+        }
+        self.kept(key, index, same, 0, true).map_or(Got::Pending, |t| {
+            let own = t.size_vec2();
+            Got::Ready(t, own)
+        })
     }
 
     /// The same picture smaller, when there's no room for this one. With none smaller, a chip
@@ -271,33 +398,33 @@ impl Pictures {
         }
     }
 
-    /// A PDF's page asked at a new width: the page at other widths, not shown this frame, is
-    /// let go and not decoded, so a window being resized doesn't keep (or make) a page for
-    /// each width it goes through.
+    /// A PDF's page asked at a new width: the page at other widths isn't decoded any more, and the
+    /// last one shown alone is kept, until this one is made ([`Pictures::land`]): a window being
+    /// resized doesn't keep (or make) a page for each width it goes through.
     fn drop_other_widths(&mut self, key: &MessageKey, index: usize, n: usize, px: u32) {
-        let frame = self.frame;
-        let mut gone: Vec<Want> = Vec::new();
-        let mut freed = 0usize;
-        self.slots.retain(|(k, i, w), s| {
-            let other = matches!(w, Want::PdfPage { n: m, px: q } if *m == n && *q != px);
-            if other && s.used < frame && k == key && *i == index {
-                gone.push(*w);
-                freed = freed.saturating_add(s.bytes);
-                return false;
-            }
-            true
-        });
-        self.bytes = self.bytes.saturating_sub(freed);
-        if !gone.is_empty()
-            && let Some(b) = self.batches.iter().find(|b| b.key == *key)
-        {
-            lock(&b.queue).retain(|(i, w)| !(*i == index && gone.contains(w)));
-        }
+        let other = |(k, i, w): &PicId| matches!(w, Want::PdfPage { n: m, px: q } if *m == n && *q != px) && *i == index && k == key;
+        let last = self.slots.iter().filter(|(id, s)| other(id) && s.side().is_some()).map(|(_, s)| s.used).max();
+        self.drop_slots(key, index, |id, s| other(id) && (s.side().is_none() || Some(s.used) != last));
     }
 
-    /// Frames ended so far (what's shown least recently goes first elsewhere too).
-    pub(crate) fn frame(&self) -> u64 {
-        self.frame
+    /// The slots `gone` says let go, with what waits in the queue of `key`'s work for them.
+    fn drop_slots(&mut self, key: &MessageKey, index: usize, gone: impl Fn(&PicId, &Slot) -> bool) {
+        let mut dropped: Vec<Want> = Vec::new();
+        let mut freed = 0usize;
+        self.slots.retain(|id, s| {
+            let go = gone(id, s);
+            if go {
+                dropped.push(id.2);
+                freed = freed.saturating_add(s.bytes);
+            }
+            !go
+        });
+        self.bytes = self.bytes.saturating_sub(freed);
+        if !dropped.is_empty()
+            && let Some(b) = self.batches.iter().find(|b| b.key == *key)
+        {
+            lock(&b.queue).retain(|(i, w)| !(*i == index && dropped.contains(w)));
+        }
     }
 
     /// How many pages a PDF attachment has, once one was drawn.
@@ -348,6 +475,12 @@ impl Pictures {
         lock(&self.shared.sources).remove_if(|k| !shown(k, &self.touched));
         if self.pages.len() > MAX_SLOTS {
             self.pages.retain(|(k, _), _| shown(k, &self.touched));
+        }
+        if self.widths.len() > MAX_SLOTS {
+            self.widths.retain(|(k, _), _| shown(k, &self.touched));
+        }
+        if self.own.len() > MAX_SLOTS {
+            self.own.retain(|(k, _), _| shown(k, &self.touched));
         }
         for b in self.start(ctx, store, open, held, fonts) {
             let work = Work {
@@ -500,11 +633,27 @@ impl Pictures {
         if !self.slots.get(&id).is_some_and(|s| matches!(s.state, State::Pending)) {
             return;
         }
+        if let Some((_, _, own)) = &done.image
+            && !matches!(done.want, Want::PdfFirst(_) | Want::PdfPage { .. })
+        {
+            self.own.insert((id.0.clone(), id.1), *own);
+        }
         let state = match done.image {
             None => State::Failed,
             // Bigger than all the room there is: nothing is let go for it.
             Some(_) if bytes > self.budget => State::Over,
             Some((image, options, own)) => {
+                // What was shown until it was made isn't needed any more: a bigger one of the
+                // same picture, a page at another width.
+                let (frame, (key, index, want)) = (self.frame, id.clone());
+                self.drop_slots(&key, index, |(k, i, w), s| {
+                    let instead = match (want, w) {
+                        (Want::PdfPage { n, px }, Want::PdfPage { n: m, px: q }) => n == *m && px != *q,
+                        (Want::Body(px) | Want::Big(px), Want::Body(q) | Want::Big(q)) => *q > px,
+                        _ => false,
+                    };
+                    instead && s.side().is_some() && s.asked != frame && *i == index && *k == key
+                });
                 // Room is made among the textures not shown this frame.
                 self.evict_to(self.budget.saturating_sub(bytes));
                 if self.bytes.saturating_add(bytes) > self.budget {
@@ -590,6 +739,12 @@ impl Pictures {
         let last = self.frame.wrapping_sub(1);
         let mine = || self.slots.iter().filter(|((k, _, _), _)| k == key);
         (mine().count(), mine().filter(|(_, s)| matches!(s.state, State::Ready(..)) && s.used == last).count())
+    }
+
+    /// Whether picture `index`, opened, was shown last frame.
+    pub(crate) fn shown_big(&self, key: &MessageKey, index: usize) -> bool {
+        let last = self.frame.wrapping_sub(1);
+        self.slots.iter().any(|((k, i, w), s)| k == key && *i == index && matches!(w, Want::Big(_)) && s.side().is_some() && s.used == last)
     }
 
     /// The pictures ready, and the work running.

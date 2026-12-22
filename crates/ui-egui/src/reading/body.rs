@@ -501,15 +501,15 @@ impl Body<'_> {
         }
     }
 
-    /// A picture to put behind a box, when it can be shown (one inside the message, or one on the
+    /// A picture to put behind a box, `rect` once it's drawn, when it can be shown (one inside the message, or one on the
     /// web once pictures are allowed); counted as shown either way, so it isn't added after the text.
-    pub(super) fn background(&mut self, st: &mut UiState, ctx: &egui::Context, src: &str) -> Option<egui::TextureHandle> {
+    pub(super) fn background(&mut self, st: &mut UiState, ui: &Ui, src: &str, rect: Rect) -> Option<egui::Shape> {
         if !self.shown.iter().any(|x| x == src) {
             self.shown.push(src.to_string());
         }
-        match picture_texture(self.s, st, ctx, self.key, self.p, src, self.allowed, 1.0) {
-            Pic::Ready(tex, _) => Some(tex),
-            Pic::Loading | Pic::Missing => None,
+        match picture_texture(self.s, st, ui.ctx(), self.key, self.p, src, self.allowed, 1.0, |own| covering(ui, own, rect)) {
+            Pic::Ready(tex, _) => Some(cover(&tex, rect)),
+            Pic::Loading | Pic::Unseen(_) | Pic::Missing => None,
         }
     }
 
