@@ -311,6 +311,13 @@ fn kept_marks(it: &El) -> (Vec<String>, Vec<(String, String)>) {
     (categories, marks)
 }
 
+/// Whether a Message-ID can be looked for exactly as the server writes it, its brackets included:
+/// [`plain_message_id`] reads what's inside them, blanks trimmed, so it doesn't see a line break
+/// left there.
+fn kept_whole(mid: &str) -> bool {
+    plain_message_id(mid).is_some() && mid.len() <= 998 && !mid.chars().any(char::is_control)
+}
+
 /// A `GetItem` answer's message (its response message, `m`) read to be copied: its source,
 /// read state, date of arrival and Message-ID. Without a source or a read state, an error.
 pub fn copy_source_read(m: &El) -> Result<CopySource> {
@@ -323,7 +330,7 @@ pub fn copy_source_read(m: &El) -> Result<CopySource> {
         _ => return Err(NetError::Protocol("the server didn't say whether the message was read".into())),
     };
     let received = it.text_of("DateTimeReceived").map(str::trim).filter(|t| plain_time(t)).map(str::to_string);
-    let message_id = it.text_of("InternetMessageId").map(str::trim).filter(|m| plain_message_id(m).is_some()).map(str::to_string);
+    let message_id = it.text_of("InternetMessageId").map(str::trim).filter(|m| kept_whole(m)).map(str::to_string);
     let (categories, marks) = kept_marks(it);
     Ok(CopySource { raw, read, draft: false, received, message_id, categories, marks })
 }
@@ -501,5 +508,36 @@ fn retired(c: &Client, id: &str, why: &str) -> NetError {
             log::warn!("ews: a copy filed in another mailbox couldn't be taken away again: {}", quatrelle_model::job::refusal_for_log(&plain(&e)));
             NetError::No(format!("{why}, and that copy couldn't be taken away again ({})", plain(&e)))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Message-ID a `GetItem` answer gives, as [`copy_source_read`] keeps it.
+    fn kept(mid: &str) -> Option<String> {
+        let xml = format!(
+            "<m:GetItemResponseMessage><m:Items><t:Message><t:MimeContent>RnJvbTogYQ0KDQpi</t:MimeContent>\
+             <t:InternetMessageId>{}</t:InternetMessageId><t:IsRead>true</t:IsRead></t:Message></m:Items></m:GetItemResponseMessage>",
+            esc(mid)
+        );
+        let root = crate::ews::parse(&xml);
+        copy_source_read(root.find("GetItemResponseMessage").unwrap()).unwrap().message_id
+    }
+
+    /// Kept as the server writes it only when it can be looked for as it is: a line break just
+    /// inside its brackets was let through (found by fuzzing), and the copy was then looked for
+    /// under an id it doesn't have.
+    #[test]
+    fn a_message_id_is_kept_only_when_it_can_be_looked_for_as_it_is() {
+        assert_eq!(kept("<a@example.org>").as_deref(), Some("<a@example.org>"));
+        assert_eq!(kept(" <a@example.org>\r\n").as_deref(), Some("<a@example.org>"), "blanks around it aren't its own");
+        for bad in ["<\na@example.org>", "<a@example.org\t>", "<a\n@example.org>", "<>", "< >"] {
+            assert_eq!(kept(bad), None, "{bad:?}");
+        }
+        let longest = format!("<{}>", "a".repeat(996));
+        assert_eq!(kept(&longest).as_deref(), Some(longest.as_str()));
+        assert_eq!(kept(&format!("<{}>", "a".repeat(997))), None, "a header line's limit, its brackets counted");
     }
 }
