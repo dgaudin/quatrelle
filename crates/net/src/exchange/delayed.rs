@@ -77,19 +77,26 @@ pub(crate) enum Recalled {
     Nowhere,
     /// It's in its Outbox still, taking it out refused: why.
     Still(String),
+    /// It's in its Outbox still, taking it out refused, but the server said it won't send it.
+    Left(String),
+    /// It's out of there, but the server didn't say it won't send it.
+    Unsure,
 }
 
 /// Take a message back from the server's Outbox. `waiting`: its copies there, by their ids;
-/// `sent`: whether it's in Sent Items; `take_out`: take one out, whether it was there. The server
+/// `sent`: whether it's in Sent Items; `call_off`: ask the server not to send those copies, whether
+/// it said it won't (`None`: there's no asking it, one out of its Outbox isn't sent); `take_out`: take one out, whether it was there, called off or not. The server
 /// is asked again once they're out: only what it says then tells.
 pub(crate) fn recall(
     waiting: impl Fn() -> Result<Vec<String>, NetError>,
     sent: impl Fn() -> Result<bool, NetError>,
+    call_off: impl FnOnce(&[String]) -> Option<bool>,
     take_out: impl Fn(&str) -> Result<bool, NetError>,
 ) -> Result<Recalled, NetError> {
     let copies = waiting()?;
     let mut all = !copies.is_empty();
     let mut refused = None;
+    let off = if copies.is_empty() { None } else { call_off(&copies) };
     for id in &copies {
         match take_out(id) {
             Ok(there) => all &= there,
@@ -99,13 +106,18 @@ pub(crate) fn recall(
         }
     }
     if !copies.is_empty() && !waiting()?.is_empty() {
-        return Ok(Recalled::Still(refused.unwrap_or_else(|| "it's still in the server's Outbox".into())));
+        let why = refused.unwrap_or_else(|| "it's still in the server's Outbox".into());
+        return Ok(if off == Some(true) { Recalled::Left(why) } else { Recalled::Still(why) });
     }
     // One that left as it was taken out went.
     if sent()? {
         return Ok(Recalled::Sent);
     }
-    Ok(if all { Recalled::Back } else { Recalled::Nowhere })
+    Ok(match (all, off) {
+        (true, Some(false)) => Recalled::Unsure,
+        (true, _) => Recalled::Back,
+        (false, _) => Recalled::Nowhere,
+    })
 }
 
 /// The time as the servers take a `SystemTime` property: `2026-12-18T09:00:00Z`.

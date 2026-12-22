@@ -6,6 +6,8 @@
 
 use super::*;
 use crate::exchange::delayed::{self, DEFERRED_SEND_TIME, Found, Recalled, TIME_NOT_KEPT, message_id, same_id, utc, with_bcc};
+use crate::exchange::mapi::abort::{Aborted, abort};
+use crate::exchange::mapi::submit::Known;
 
 /// Make a message that the server is to send at `at` (Unix seconds), as Outlook leaves it to
 /// Exchange: in the account's Outbox there, unsent, carrying `PidTagDeferredSendTime`
@@ -64,6 +66,8 @@ const ENTRY_ID: &str = "0x0FFF";
 /// 2.2.1.6): the server's to send.
 const MESSAGE_FLAGS: &str = "0x0E07";
 const SUBMITTED: i64 = 0x04;
+/// Its flag of a message not sent (`mfUnsent`), a draft: not the server's to send.
+const UNSENT: i64 = 0x08;
 
 /// Whether a message read back (`m`, hostile: `GetItem`'s answer) is still a draft and keeps the
 /// very time `at` as its `PidTagDeferredSendTime`: nothing less lets it be sent.
@@ -99,10 +103,11 @@ fn delete(c: &Client, id: &str) -> Result<bool> {
 }
 
 /// Take copies of a message that weren't submitted ([`Found::Unsent`]) out of the server's
-/// Outbox, so they never go from there. Whether every one was still there: one that left
-/// meanwhile may have gone.
-pub(crate) fn take_back(c: &Client, ids: &[String]) -> Result<bool> {
-    let mut all = true;
+/// Outbox, so they never go from there: those it doesn't say are drafts are called off first.
+/// Whether every one was still there and won't go: one that left meanwhile may have gone.
+pub(crate) fn take_back(c: &Client, known: &mut Known, ids: &[String]) -> Result<bool> {
+    let unsaid: Vec<Waiting> = looked_at(c, ids)?.into_iter().filter(|w| w.flags.is_none_or(|f| f & UNSENT == 0)).collect();
+    let mut all = call_off(c, known, &unsaid);
     for id in ids {
         all &= delete(c, id)?;
     }
@@ -110,10 +115,88 @@ pub(crate) fn take_back(c: &Client, ids: &[String]) -> Result<bool> {
 }
 
 /// The message `mid` (its Message-ID, without brackets), handed to the server to be sent at its
-/// time, taken back from its Outbox.
-pub(crate) fn recall(c: &Client, mid: &str) -> Result<Recalled> {
+/// time, taken back from its Outbox: called off ([`call_off`]), then deleted there.
+pub(crate) fn recall(c: &Client, known: &mut Known, mid: &str) -> Result<Recalled> {
     let waiting = || Ok(in_folder(c, "outbox", mid)?.into_iter().map(|h| h.id).collect());
-    delayed::recall(waiting, || Ok(!in_folder(c, "sentitems", mid)?.is_empty()), |id| delete(c, id))
+    let off = |ids: &[String]| match looked_at(c, ids) {
+        Ok(there) => Some(call_off(c, known, &there)),
+        Err(e) => {
+            log::warn!("ews: a message to call off couldn't be looked at: {e}");
+            Some(false)
+        }
+    };
+    delayed::recall(waiting, || Ok(!in_folder(c, "sentitems", mid)?.is_empty()), off, |id| delete(c, id))
+}
+
+/// A message of the server's Outbox, looked at before it's taken out of there.
+pub(crate) struct Waiting {
+    /// Its Message-ID, without its angle brackets; empty when it has none.
+    pub(crate) message_id: String,
+    /// What the server says of it (`PidTagMessageFlags`), when it says it.
+    flags: Option<i64>,
+    /// Its EntryID, as EWS gives it.
+    entry: Vec<u8>,
+}
+
+impl Waiting {
+    /// The server says it was submitted.
+    pub(crate) fn is_submitted(&self) -> bool {
+        self.flags.is_some_and(|f| f & SUBMITTED != 0)
+    }
+}
+
+/// The most messages looked at in one request.
+const LOOKED_AT_ONCE: usize = 50;
+
+/// The messages `ids`, those the server still has.
+pub(crate) fn looked_at(c: &Client, ids: &[String]) -> Result<Vec<Waiting>> {
+    let mut there = Vec::new();
+    for some in ids.chunks(LOOKED_AT_ONCE) {
+        let items: String = some.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect();
+        let doc = c.call(&format!(
+            "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI=\"message:InternetMessageId\"/>\
+             <t:ExtendedFieldURI PropertyTag=\"{MESSAGE_FLAGS}\" PropertyType=\"Integer\"/>\
+             <t:ExtendedFieldURI PropertyTag=\"{ENTRY_ID}\" PropertyType=\"Binary\"/></t:AdditionalProperties></m:ItemShape>\
+             <m:ItemIds>{items}</m:ItemIds></m:GetItem>"
+        ))?;
+        for m in messages(&doc) {
+            if m.text_of("ResponseCode").map(str::trim) == Some("ErrorItemNotFound") {
+                continue;
+            }
+            check_message(m)?;
+            let Some(it) = m.find("Items").and_then(|i| i.kids.first()) else { continue };
+            let entry = extended_text(it, ENTRY_ID).map(str::trim).filter(|v| v.len() <= 128).and_then(unb64);
+            let mid = it.text_of("InternetMessageId").unwrap_or_default().trim();
+            there.push(Waiting {
+                message_id: mid.trim_start_matches('<').trim_end_matches('>').to_string(),
+                flags: extended(it, MESSAGE_FLAGS),
+                entry: entry.unwrap_or_default(),
+            });
+        }
+    }
+    Ok(there)
+}
+
+/// Ask the server not to send those messages ([`crate::exchange::mapi::abort`]): whether it said
+/// it won't send any of them.
+pub(crate) fn call_off(c: &Client, known: &mut Known, waiting: &[Waiting]) -> bool {
+    let entries: Vec<Vec<u8>> = waiting.iter().map(|w| w.entry.clone()).collect();
+    abort(c, known, &entries).iter().all(|said| *said == Aborted::Off)
+}
+
+/// The most messages of the server's Outbox looked at before it's emptied.
+const OUTBOX_LOOKED_AT: usize = 200;
+
+/// The messages of the server's Outbox, by their ids: the first [`OUTBOX_LOOKED_AT`].
+pub(crate) fn outbox_ids(c: &Client) -> Result<Vec<String>> {
+    let m = c.call_one(&format!(
+        "<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape>\
+         <m:IndexedPageItemView MaxEntriesReturned=\"{OUTBOX_LOOKED_AT}\" Offset=\"0\" BasePoint=\"Beginning\"/>\
+         <m:ParentFolderIds><t:DistinguishedFolderId Id=\"outbox\"/></m:ParentFolderIds></m:FindItem>"
+    ))?;
+    let items = m.find("Items").map(|i| i.kids.as_slice()).unwrap_or_default();
+    let ids = items.iter().take(OUTBOX_LOOKED_AT).filter_map(|it| it.child("ItemId")?.attr("Id"));
+    Ok(ids.map(str::trim).filter(|id| !id.is_empty()).map(str::to_string).collect())
 }
 
 /// Whether the message `mid` is in the server's Outbox, submitted or not.

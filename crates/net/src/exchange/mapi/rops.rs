@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! MAPI: the seven operations ("ROPs", [MS-OXCROPS] 2.2) a submission takes, each buffer of them
+//! MAPI: the eight operations ("ROPs", [MS-OXCROPS] 2.2) a submission takes, and calling it off, each buffer of them
 //! written whole and its answer read whole. A buffer is the list of operations, its length before
 //! it (which counts itself), then the table of the handles they name by their place
 //! ([MS-OXCROPS] 2.2.1).
 //!
-//! Four buffers, in this order: [`logon`], [`short_ids`], [`open`], [`submit`].
+//! Four buffers, in this order: [`logon`], [`short_ids`], [`open`], [`submit`]; to call one off,
+//! [`abort`] after the first two.
 
 use super::ids::{LongTermId, server_id};
 use super::{Cut, Fail, Read};
@@ -15,8 +16,12 @@ const OPEN_MESSAGE: u8 = 0x03;
 const SET_PROPERTIES: u8 = 0x0A;
 const SAVE_CHANGES: u8 = 0x0C;
 const SUBMIT_MESSAGE: u8 = 0x32;
+const ABORT_SUBMIT: u8 = 0x34;
 const ID_FROM_LONG_TERM_ID: u8 = 0x44;
 const LOGON: u8 = 0xFE;
+
+/// `ecNotInQueue`: the message isn't waiting to be sent ([MS-OXOMSG] 3.3.5.2).
+const NOT_IN_QUEUE: u32 = 0x8004_0601;
 
 /// A handle's place for one the server is to give.
 const NO_HANDLE: u32 = 0xFFFF_FFFF;
@@ -179,6 +184,25 @@ pub fn submit(mailbox: &Mailbox, message: u32) -> Option<Vec<u8>> {
     ops.extend_from_slice(&[SUBMIT_MESSAGE, 0, 1, 0]);
     ops.extend_from_slice(&[RELEASE, 0, 1]);
     buffer(&ops, &[mailbox.handle, message])
+}
+
+/// `RopAbortSubmit` ([MS-OXCROPS] 2.2.7.2): the message submitted isn't to be sent.
+pub fn abort(mailbox: &Mailbox, folder: ShortId, message: ShortId) -> Option<Vec<u8>> {
+    let mut ops = vec![ABORT_SUBMIT, 0, 0];
+    ops.extend_from_slice(&folder);
+    ops.extend_from_slice(&message);
+    buffer(&ops, &[mailbox.handle])
+}
+
+/// [`abort`]'s answer: the message won't be sent, called off or not waiting to be.
+pub fn aborted(held: &[u8]) -> Read<()> {
+    let (mut c, _) = answers(held, 1)?;
+    let said = done(&mut c, ABORT_SUBMIT, 0);
+    ended(&c)?;
+    match said {
+        Err(Fail::Rop { value: NOT_IN_QUEUE, .. }) => Ok(()),
+        said => said,
+    }
 }
 
 /// What the server made of a submission.

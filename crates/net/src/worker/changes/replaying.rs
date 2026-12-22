@@ -4,6 +4,7 @@
 //! An account's worker: the changes made offline replayed on the server, oldest first, and the
 //! edits still waiting made again on a folder's list.
 
+use super::calling_off::CalledOff;
 use super::*;
 
 impl Worker {
@@ -172,7 +173,9 @@ impl Worker {
             let connected = self.conn.is_some();
             // A message the server replaced by a checked copy with its new subject.
             let mut replaced: Option<subject::Replacement> = None;
-            let r = if let Err(e) = self.check_old_numbers(op.keys()) {
+            // Messages the server was to send at their time, leaving its Outbox by this change.
+            let mut called_off = CalledOff::default();
+            let r = if let Err(e) = self.check_old_numbers(op.keys()).and_then(|()| self.call_off_first(&op)).map(|off| called_off = off) {
                 Err(e)
             } else if let Op::SetSubject { key, subject, .. } = &op {
                 self.set_subject(key, subject, trash.as_deref()).map(|r| replaced = r)
@@ -206,6 +209,7 @@ impl Worker {
                     self.waiting = None;
                     self.broken = None;
                     retried = false;
+                    self.told_of_called_off(&called_off);
                     match &op {
                         Op::Move { to, .. } | Op::Copy { to, .. } => destinations.push(to.clone()),
                         Op::RenameFolder { to, .. } => {

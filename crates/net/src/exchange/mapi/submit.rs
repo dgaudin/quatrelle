@@ -57,6 +57,22 @@ pub(crate) struct Known {
     pub(crate) panics_at: Option<Step>,
 }
 
+impl Known {
+    /// Whether the server's MAPI was refused, and isn't asked again.
+    pub(super) fn is_off(&self) -> bool {
+        self.refused
+    }
+
+    /// Where the account's mailbox is reached, asked once.
+    pub(super) fn endpoint(&mut self, c: &Client) -> std::result::Result<Endpoint, Fail> {
+        if let Some(end) = &self.endpoint {
+            return Ok(end.clone());
+        }
+        let end = endpoint(c.url(), &c.ask_mapi_address()?)?;
+        Ok(self.endpoint.insert(end).clone())
+    }
+}
+
 /// A step of the submission, for the log.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
@@ -167,15 +183,8 @@ pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[S
 /// The whole way, from Autodiscover to the server's word on the submission.
 fn attempt(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at: i64, word: &mut dyn Word) -> std::result::Result<(), Stop> {
     let at_step = |step: Step| move |why: Fail| Stop::Mapi(step, why);
-    let end = match &known.endpoint {
-        Some(end) => end.clone(),
-        None => {
-            let xml = c.ask_mapi_address().map_err(at_step(Step::Autodiscover))?;
-            let end = endpoint(c.url(), &xml).map_err(at_step(Step::Autodiscover))?;
-            known.endpoint.insert(end).clone()
-        }
-    };
-    let mut s = Session::connect(c, &end).map_err(at_step(Step::Connect))?;
+    let end = known.endpoint(c).map_err(at_step(Step::Autodiscover))?;
+    let mut s = Session::connect(c, &end, known).map_err(at_step(Step::Connect))?;
     let done = hand_over(c, &mut s, &end, known, raw, recipients, at, word);
     // Its connection lost, there's nothing to say goodbye on.
     if !matches!(&done, Err(Stop::Mapi(_, Fail::Net(_)) | Stop::Unclear(Fail::Net(_)))) {
@@ -198,8 +207,7 @@ fn hand_over(
 ) -> std::result::Result<(), Stop> {
     let at_step = |step: Step| move |why: Fail| Stop::Mapi(step, why);
     let too_long = || Fail::Unreadable("ids too long to ask with");
-    let mailbox: Mailbox =
-        s.execute(rops::logon(&end.dn).ok_or_else(too_long)).and_then(|held| rops::logged_on(&held)).map_err(at_step(Step::Logon))?;
+    let mailbox = open_mailbox(s, end).map_err(at_step(Step::Logon))?;
     if !word.still() {
         return Err(Stop::NotAnyMore);
     }
@@ -242,6 +250,11 @@ fn hand_over(
     }
 }
 
+/// The account's mailbox opened, in the session `s`.
+pub(super) fn open_mailbox(s: &mut Session, end: &Endpoint) -> std::result::Result<Mailbox, Fail> {
+    s.execute(rops::logon(&end.dn).ok_or(Fail::Unreadable("ids too long to ask with"))).and_then(|held| rops::logged_on(&held))
+}
+
 /// A submission without an answer that tells.
 enum Sent {
     /// It didn't go out whole, or the sign-in refused it unread: it wasn't submitted.
@@ -251,7 +264,7 @@ enum Sent {
 
 /// A MAPI session: its own connection (NTLM signs in a connection), its cookies, and what names
 /// it to the server, drawn for it alone. One request at a time.
-struct Session {
+pub(super) struct Session {
     client: Client,
     jar: wire::Jar,
     /// A GUID, `{…}`.
@@ -260,7 +273,7 @@ struct Session {
 }
 
 impl Session {
-    fn connect(c: &Client, end: &Endpoint) -> std::result::Result<Session, Fail> {
+    pub(super) fn connect(c: &Client, end: &Endpoint, _known: &mut Known) -> std::result::Result<Session, Fail> {
         let client = c.beside(&end.url).map_err(Fail::Net)?.lasting(LASTS);
         let mut s = Session { client, jar: wire::Jar::default(), id: guid()?, count: 0 };
         let answer = s.ask("Connect", bodies::connect(&end.dn))?;
@@ -296,7 +309,7 @@ impl Session {
     }
 
     /// Operations that may be asked again: what they answer.
-    fn execute(&mut self, ops: std::result::Result<Vec<u8>, Fail>) -> std::result::Result<Vec<u8>, Fail> {
+    pub(super) fn execute(&mut self, ops: std::result::Result<Vec<u8>, Fail>) -> std::result::Result<Vec<u8>, Fail> {
         let body = bodies::execute(&ops?).ok_or(Fail::Unreadable("ids too long to ask with"))?;
         let answer = self.ask("Execute", body)?;
         bodies::executed(&answer)
@@ -313,7 +326,7 @@ impl Session {
     }
 
     /// Told it's over, as well as can be: the server lets go of it by itself otherwise.
-    fn disconnect(mut self) {
+    pub(super) fn disconnect(mut self) {
         let said = self.ask("Disconnect", bodies::disconnect()).and_then(|answer| bodies::disconnected(&answer));
         if let Err(why) = said {
             log::info!("mapi: Disconnect: {why}");

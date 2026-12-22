@@ -192,9 +192,10 @@ fn ews(rig: &Rig) -> std::sync::MutexGuard<'_, fake_ews::Data> {
     }
 }
 
-/// The server won't let go of what it holds.
+/// The server won't let go of what it holds, nor call it off.
 fn keeps(rig: &Rig) {
     let mut d = ews(rig);
+    d.mapi.script.refused = Some((0x34, 0x8004_0114));
     d.undeletable = d.deferred.held.iter().map(|(id, _)| id.clone()).collect();
 }
 
@@ -212,6 +213,16 @@ fn what_the_server_keeps_is_said() {
     assert!(w.relist());
     w.flush_outbox();
     assert_eq!(rig.sent(), 1, "sent from here too");
+    // Called off, though its copy stays: it goes from here, once.
+    let (rig, store, _, mut w, at) = after(Now, |rig, _| {
+        keeps(rig);
+        ews(rig).mapi.script.refused = None;
+    });
+    assert!(rig.sent() == 1 && store.outbox("a1").is_empty());
+    rig.clock(at + 1);
+    assert!(w.relist());
+    w.flush_outbox();
+    assert_eq!(rig.sent(), 1, "sent from there too");
 }
 
 /// It went before the word came: said, and not sent again.

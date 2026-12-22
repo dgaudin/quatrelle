@@ -17,6 +17,7 @@ use std::fmt;
 
 use crate::NetError;
 
+pub(crate) mod abort;
 pub mod bodies;
 pub mod discover;
 pub mod ids;

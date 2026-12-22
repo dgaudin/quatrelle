@@ -85,6 +85,10 @@ pub struct Mapi {
     sessions: Vec<Session>,
     /// Messages submitted, and whether they said where their copy goes once sent.
     pub submitted: Vec<(String, bool)>,
+    /// Their sources, as they were submitted.
+    pub submitted_raw: Vec<(String, Vec<u8>)>,
+    /// Messages called off (`RopAbortSubmit`) while they waited.
+    pub aborted: Vec<String>,
     /// Run once, as the request `asked` says so is answered (carried out, its answer not gone
     /// yet): what the user does at that moment.
     #[allow(clippy::type_complexity)]

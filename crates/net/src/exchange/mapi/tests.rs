@@ -102,6 +102,26 @@ fn only_the_servers_own_word_says_it_was_submitted() {
     assert!(matches!(read(&[set(0, &[17, 0]), saved(0), sent(0)]), Submitted::Unclear(Fail::Unreadable(_))));
 }
 
+/// `RopAbortSubmit`, asked as the fake server reads it; called off, or not waiting to be sent, the
+/// message won't go; any other word, or none, says nothing of the kind.
+#[test]
+fn only_the_servers_own_word_says_it_was_called_off() {
+    let mailbox = Mailbox { handle: 7, guid: fake::MAILBOX_GUID, outbox: [1; 8], sent: [2; 8] };
+    let (ops, handles) = fake::rops::split(&rops::abort(&mailbox, [3; 8], [4; 8]).unwrap()).unwrap();
+    assert_eq!((ops, handles), ([[0x34, 0, 0].as_slice(), &[3; 8], &[4; 8]].concat(), vec![7]));
+    let read = |rop: u8, value: u32| rops::aborted(&fake::rops::answered(&[fake::rops::answer(rop, 0, value, &[])], &[7]));
+    assert!(read(0x34, 0).is_ok() && read(0x34, 0x8004_0601).is_ok());
+    for refused in [0x8004_0114, 0x8004_0102, 0x8004_010F] {
+        assert!(matches!(read(0x34, refused), Err(Fail::Rop { rop: 0x34, value }) if value == refused));
+    }
+    assert!(read(0x32, 0).is_err());
+    let good = fake::rops::answered(&[fake::rops::answer(0x34, 0, 0, &[])], &[7]);
+    for cut in 0..good.len() {
+        assert!(rops::aborted(&good[..cut]).is_err(), "cut at {cut}");
+    }
+    assert!(rops::aborted(&fake::rops::answered(&[fake::rops::answer(0x34, 0, 0, &[]), fake::rops::answer(0x34, 0, 0, &[])], &[7])).is_err());
+}
+
 #[test]
 fn connects_answer_is_read_within_its_bounds() {
     assert!(bodies::connected(&fake::connect_answer(0)).is_ok());

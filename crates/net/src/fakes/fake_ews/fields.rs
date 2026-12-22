@@ -434,7 +434,7 @@ impl Data {
             x.push_str(&text_fields(it, &p));
         }
         x.push_str(&flag_xml(it.flagged, it.complete, it.complete_time.as_deref(), &it.verb, &it.follow_up));
-        x.push_str(&ext("0x0E07", if it.draft { 8 } else { 1 }));
+        x.push_str(&ext("0x0E07", self.outbox_flags(it).map_or(if it.draft { 8 } else { 1 }, i64::from)));
         if !it.voting.is_empty() {
             x.push_str(&format!(
                 "<t:ExtendedProperty><t:ExtendedFieldURI DistinguishedPropertySetId=\"Common\" PropertyId=\"34080\" PropertyType=\"Binary\"/><t:Value>{}</t:Value></t:ExtendedProperty>",

@@ -123,6 +123,10 @@ pub struct Grommunio {
     pub always_files_sent: bool,
     /// `RopSubmitMessage`'s `NeedsSpooler` has the time a message is to go at ignored.
     pub spooler_ignores_time: bool,
+    /// A message submitted for later, then taken out of the Outbox (deleted, moved) isn't sent.
+    /// Off, it goes at its time all the same unless it was called off (`RopAbortSubmit`): what
+    /// Exchange may do, its way not being written anywhere.
+    pub deleting_cancels: bool,
 }
 
 impl Grommunio {
@@ -158,6 +162,7 @@ impl Grommunio {
             keeps_exch: true,
             always_files_sent: true,
             spooler_ignores_time: true,
+            deleting_cancels: true,
             ..Default::default()
         }
     }

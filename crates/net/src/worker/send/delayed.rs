@@ -189,7 +189,7 @@ impl Worker {
         };
         log::info!("{}: message {id} is in the server's Outbox but was never submitted: taken back from there", self.acc.id);
         let taken = match &self.conn {
-            Some(Conn::Ews(c)) => crate::ews::take_back(c, &copies),
+            Some(Conn::Ews(c)) => crate::ews::take_back(c, &mut self.mapi, &copies),
             _ => Err(NetError::Closed("not connected".into())),
         };
         match taken {

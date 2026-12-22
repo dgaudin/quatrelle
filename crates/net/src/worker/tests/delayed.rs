@@ -13,6 +13,7 @@ use super::*;
 use crate::exchange::delayed::{TIME_NOT_KEPT, utc};
 use crate::fakes::{fake_ews, fake_graph};
 
+mod called_off;
 mod last_word;
 mod mapi;
 
@@ -571,7 +572,8 @@ fn the_ews_half_keeps_its_rules() {
     assert_eq!(rig.in_folder("outbox").len(), 1);
     let id = made.unwrap();
     assert_eq!(crate::ews::found_on_server(&c(&rig), &raw).unwrap(), Some(Found::Unsent(vec![id.clone()])));
-    assert!(crate::ews::take_back(&c(&rig), std::slice::from_ref(&id)).unwrap() && !crate::ews::take_back(&c(&rig), &[id]).unwrap());
+    let known = &mut Default::default();
+    assert!(crate::ews::take_back(&c(&rig), known, std::slice::from_ref(&id)).unwrap() && !crate::ews::take_back(&c(&rig), known, &[id]).unwrap());
     assert_eq!(crate::ews::found_on_server(&c(&rig), &raw).unwrap(), None);
     for (rig, what) in [(Rig::ews(|d| d.deferred.ignored = true), "ignored"), (Rig::ews(|d| d.deferred.refused = true), "refused")] {
         let mut made = None;

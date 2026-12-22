@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The fake server's MAPI operations ([MS-OXCROPS] 2.2), read and answered on the mailbox the
 //! fake EWS shows: a logon, ids made short, a message opened, a property set, saved, submitted,
-//! let go of. Anything else is refused (`ecNotSupported`).
+//! called off, let go of. Anything else is refused (`ecNotSupported`).
 
 use super::*;
 
@@ -11,6 +11,7 @@ pub const STORE_GUID: [u8; 16] = *b"contoso-store-01";
 
 const NOT_FOUND: u32 = 0x8004_010F;
 const NOT_SUPPORTED: u32 = 0x8004_0102;
+const NOT_IN_QUEUE: u32 = 0x8004_0601;
 const NULL_OBJECT: u32 = 0x4B9;
 const WRONG_SERVER: u32 = 0x478;
 
@@ -213,6 +214,18 @@ impl Data {
                     };
                     out.push(answer(rop, index, value, &[]));
                 }
+                0x34 => {
+                    let folder: [u8; 8] = asked.next(8)?.try_into().ok()?;
+                    let message: [u8; 8] = asked.next(8)?.try_into().ok()?;
+                    let there = self.items.iter().find(|i| short(&i.id) == message && short(&i.folder) == folder).map(|i| i.id.clone());
+                    let value = match (refused(rop), object, there) {
+                        (Some(v), ..) => v,
+                        (None, Some(Object::Store), Some(item)) => self.called_off(&item),
+                        (None, Some(Object::Store), None) => NOT_FOUND,
+                        _ => NULL_OBJECT,
+                    };
+                    out.push(answer(rop, index, value, &[]));
+                }
                 0x01 => {
                     if let Some(o) = objects.0.get_mut(handle as usize) {
                         *o = Object::Gone;
@@ -228,12 +241,25 @@ impl Data {
         Some((ids, (!lost).then(|| answered(&out, &handles))))
     }
 
+    /// `RopAbortSubmit` on the message `item`: a draft again, if it was waiting to go.
+    fn called_off(&mut self, item: &str) -> u32 {
+        let Some(at) = self.deferred.held.iter().position(|(i, _)| i == item) else { return NOT_IN_QUEUE };
+        self.deferred.held.remove(at);
+        self.deferred.cancelled.push(item.to_string());
+        self.mapi.aborted.push(item.to_string());
+        if let Some(it) = self.items.iter_mut().find(|i| i.id == item) {
+            it.draft = true;
+        }
+        0
+    }
+
     /// `RopSubmitMessage` on the message `item`: held until the time it was given, or sent now.
     fn submitted(&mut self, item: &str, sent: bool, spooler: bool) -> u32 {
         let now = self.server_now();
         let at = self.deferred.given.iter().rev().find(|(i, _)| i == item).and_then(|(_, at)| quatrelle_jmap::utc_date(at));
         let Some(it) = self.items.iter_mut().find(|i| i.id == item) else { return NOT_FOUND };
         it.draft = false;
+        self.mapi.submitted_raw.push((item.to_string(), it.raw.clone()));
         self.mapi.submitted.push((item.to_string(), sent));
         // Left to the spooler, its time isn't looked at.
         let at = at.filter(|_| !(spooler && self.grommunio.spooler_ignores_time)).unwrap_or(now);

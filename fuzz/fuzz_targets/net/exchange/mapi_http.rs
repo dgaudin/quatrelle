@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! MAPI over HTTP, what an Exchange server answers read as hostile. The input's first byte says
 //! what the rest is read as: a whole answer (its progress lines, its own header fields), the
-//! answers to `Connect` and `Disconnect`, `Execute`'s for each of the four buffers a submission
-//! takes, Autodiscover's `mapiHttp`, the cookies set, an EntryID. Never a panic, and what's taken
+//! answers to `Connect` and `Disconnect`, `Execute`'s for each of the five buffers a submission
+//! and calling it off take, Autodiscover's `mapiHttp`, the cookies set, an EntryID. Never a panic, and what's taken
 //! is within its bounds.
 #![no_main]
 
@@ -46,6 +46,9 @@ fuzz_target!(|data: &[u8]| {
                 }
                 5 => assert!(rops::opened(&held).ok() != Some(u32::MAX), "a message without a handle"),
                 _ => {
+                    if rops::aborted(&held).is_ok() {
+                        assert!(held.windows(2).any(|w| w == [0x34, 0]), "called off though it doesn't say so");
+                    }
                     if matches!(rops::submitted(&held), rops::Submitted::Taken) {
                         // The operation's own answer: 0x32, its handle's place, 0.
                         assert!(held.windows(6).any(|w| w == [0x32, 1, 0, 0, 0, 0]), "taken though it doesn't say so");

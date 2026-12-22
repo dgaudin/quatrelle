@@ -34,6 +34,9 @@ pub(crate) const HELD_THERE: &str = "the server has it to send at its time and w
 /// Kept with a message asked for now that the server took, and has nowhere any more.
 pub(crate) const NOWHERE_THERE: &str = "the server took it to send at its time, and it's neither in its Outbox nor in Sent Items any more";
 
+/// Kept with a message asked for now that's out of the server's Outbox, but that it didn't say it won't send.
+pub(crate) const NOT_CALLED_OFF: &str = "it was taken back from the server, which didn't say it won't send it at its time, so it wasn't sent now; if it isn't in Sent Items after that time, send it again";
+
 /// A message this account's server was given to send at its time, or may have been.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -131,6 +134,10 @@ enum Back {
     Went,
     /// It isn't there, neither waiting nor sent.
     Nowhere,
+    /// It won't send it, but a copy of it stays in its Outbox: why.
+    Left(String),
+    /// It's out of its Outbox, but nothing says it won't send it.
+    Unsure,
     /// It keeps it, or won't be asked.
     Refused(String),
     /// It couldn't be asked for now.
@@ -227,8 +234,8 @@ impl Worker {
             Back::Went => self.notice(WENT_ALREADY),
             // Its submission had no answer, which the user knew.
             Back::Nowhere if !h.taken && h.told => {}
-            Back::Nowhere => self.notice(MAY_STILL_GO),
-            Back::Refused(why) => {
+            Back::Nowhere | Back::Unsure => self.notice(MAY_STILL_GO),
+            Back::Refused(why) | Back::Left(why) => {
                 log::warn!("{}: message {id} couldn't be taken back from the server: {why}", self.acc.id);
                 self.notice(MAY_STILL_GO);
             }
@@ -305,6 +312,12 @@ impl Worker {
                 self.not_there(item.id);
                 return Some(true);
             }
+            // Called off, it goes from here; its copy there never does.
+            Back::Left(why) => {
+                log::warn!("{}: message {} was called off, to go now; its copy stays in the server's Outbox: {why}", self.acc.id, item.id);
+                self.not_there(item.id);
+                return Some(true);
+            }
             Back::Went => {
                 self.taken_by_server(item, raw, crate::exchange::delayed::Found::Sent);
                 return Some(false);
@@ -319,6 +332,7 @@ impl Worker {
                 return Some(true);
             }
             Back::Nowhere => NOWHERE_THERE.to_string(),
+            Back::Unsure => NOT_CALLED_OFF.to_string(),
             Back::Refused(why) => {
                 log::warn!("{}: message {} couldn't be taken back from the server to go now: {why}", self.acc.id, item.id);
                 HELD_THERE.to_string()
@@ -354,6 +368,8 @@ impl Worker {
             Ok(Recalled::Back) => Back::Here,
             Ok(Recalled::Sent) => Back::Went,
             Ok(Recalled::Nowhere) => Back::Nowhere,
+            Ok(Recalled::Left(why)) => Back::Left(why),
+            Ok(Recalled::Unsure) => Back::Unsure,
             Ok(Recalled::Still(why)) => Back::Refused(why),
             Err(e) if e.is_retryable() => Back::Later(e),
             Err(e) => Back::Refused(e.to_string()),
@@ -366,7 +382,7 @@ impl Worker {
         }
         match &self.conn {
             Some(Conn::Graph(c)) => crate::graph::recall(c, message_id),
-            Some(Conn::Ews(c)) => crate::ews::recall(c, message_id),
+            Some(Conn::Ews(c)) => crate::ews::recall(c, &mut self.mapi, message_id),
             _ => Err(NetError::Closed("not connected".into())),
         }
     }

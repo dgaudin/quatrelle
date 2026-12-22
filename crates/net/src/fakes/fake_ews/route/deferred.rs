@@ -4,7 +4,8 @@
 //! draft given `PidTagDeferredSendTime`, `0x3FEF`, or `CreateItem` with `SendAndSaveCopy`
 //! carrying it) while that time is later than the server's clock is filed in the account's Outbox
 //! and not sent; once the clock passes its time (looked at as each request comes) it is sent, and
-//! moved to Sent Items. One taken out of the Outbox before then (moved, deleted) is never sent. A
+//! moved to Sent Items. One taken out of the Outbox before then (moved, deleted) is never sent,
+//! but one submitted through MAPI, which goes unless it was called off (grommunio's way aside). A
 //! time already past sends it at once. A draft's time is given back when asked for (`GetItem`).
 
 use super::*;
@@ -148,7 +149,16 @@ impl Data {
         let sent = self.folders.iter().find(|f| f.owner.is_empty() && f.known.as_deref() == Some("sentitems")).map(|f| f.id.clone());
         for (id, _) in due {
             let Some(it) = self.items.iter_mut().find(|i| i.id == id && Some(&i.folder) == outbox.as_ref()) else {
-                self.deferred.cancelled.push(id);
+                // Submitted through MAPI and never called off.
+                let given = self.mapi.submitted_raw.iter().find(|(i, _)| *i == id).map(|(_, raw)| raw.clone());
+                match given.filter(|_| !self.grommunio.deleting_cancels) {
+                    Some(raw) => {
+                        self.delivered.push(self.grommunio.delivered(&raw));
+                        self.sent.push(raw);
+                        self.sent_from.push(String::new());
+                    }
+                    None => self.deferred.cancelled.push(id),
+                }
                 continue;
             };
             it.folder = sent.clone().unwrap_or_default();
