@@ -8,6 +8,32 @@
 
 use super::*;
 
+/// The copies of a meeting an answer was given on: those its settling touches.
+pub(super) struct Answered {
+    /// The calendars with a copy whose answer waits.
+    calendars: Vec<String>,
+    /// The calendars that are the user's own, when it waits on a copy the server didn't have yet:
+    /// the server's may be in another of them.
+    own: Vec<String>,
+}
+
+impl Answered {
+    /// Those of the copies `this` takes.
+    pub(super) fn among(p: &Pim, this: impl Fn(&StoredEvent) -> bool) -> Self {
+        let waiting: Vec<&StoredEvent> = p.events.iter().filter(|e| e.respond.is_some() && this(e)).collect();
+        let own = if waiting.iter().any(|e| e.href.is_empty()) {
+            p.calendars.iter().filter(|c| c.is_own()).map(|c| c.id.clone()).collect()
+        } else {
+            Vec::new()
+        };
+        Self { calendars: waiting.iter().map(|e| e.calendar.clone()).collect(), own }
+    }
+
+    pub(super) fn takes(&self, e: &StoredEvent) -> bool {
+        self.calendars.contains(&e.calendar) || self.own.contains(&e.calendar)
+    }
+}
+
 impl Session {
     /// After a sync: the invitations the server answered take their answer (a declined one leaves
     /// the calendar, as the server took it out), and what waited for it goes. (Those whose answer
@@ -28,6 +54,9 @@ impl Session {
         for (uid, stat) in &sync.responded {
             // One answered again here since that sync left still waits.
             let this = |e: &StoredEvent| answer_for(&e.event.uid, uid) && !telling::answered_since(e, sync);
+            // On the copy answered alone: a colleague's calendar has its own, with their answer.
+            let on = Answered::among(p, this);
+            let this = |e: &StoredEvent| this(e) && on.takes(e);
             p.events.retain(|e| !(this(e) && (e.href.is_empty() || stat == "DECLINED")));
             for e in p.events.iter_mut().filter(|e| this(e)) {
                 set_answer(&mut e.event, &mine, &me, stat);
@@ -55,12 +84,18 @@ impl Session {
             .filter_map(|e| {
                 mine_answer(&e.event).filter(|s| matches!(s.as_str(), "ACCEPTED" | "TENTATIVE" | "DECLINED")).map(|s| (e.event.uid.clone(), s))
             })
-            .filter(|(uid, _)| p.events.iter().any(|x| !x.href.is_empty() && x.event.recurrence_id.is_none() && same_meeting(&x.event.uid, uid)))
+            .filter(|(uid, _)| {
+                p.events
+                    .iter()
+                    .any(|x| !x.href.is_empty() && p.owns(&x.calendar) && x.event.recurrence_id.is_none() && same_meeting(&x.event.uid, uid))
+            })
             .collect();
         for (uid, stat) in &copies {
             log::info!("{account}: an invitation's copy made here ({uid}) becomes the answer on the server's meeting");
             p.events.retain(|e| !(e.href.is_empty() && same_meeting(&e.event.uid, uid)));
-            for e in p.events.iter_mut().filter(|e| !e.href.is_empty() && e.event.recurrence_id.is_none() && same_meeting(&e.event.uid, uid)) {
+            for e in p.events.iter_mut().filter(|e| {
+                !e.href.is_empty() && e.event.recurrence_id.is_none() && same_meeting(&e.event.uid, uid) && owned(&p.calendars, &e.calendar)
+            }) {
                 set_answer(&mut e.event, &mine, &me, stat);
                 e.respond = Some(stat.clone());
                 e.dirty = true;
@@ -102,12 +137,15 @@ impl Session {
             }
             self.refused_once.remove(&key);
             let p = self.pim_mut(account);
-            let summary = p.events.iter().find(|e| same_meeting(&e.event.uid, uid)).map(|e| e.event.summary.clone()).unwrap_or_default();
+            // Of the copy answered alone, here too.
+            let on = Answered::among(p, |e| same_meeting(&e.event.uid, uid));
+            let this = |e: &StoredEvent| same_meeting(&e.event.uid, uid) && on.takes(e);
+            let summary = p.events.iter().find(|e| this(e)).map(|e| e.event.summary.clone()).unwrap_or_default();
             // The user's words to the organizer: given back, else they went with the answer.
             let words: Vec<crate::RefusedAnswer> = p
                 .events
                 .iter()
-                .filter(|e| same_meeting(&e.event.uid, uid) && !e.reply.note.trim().is_empty())
+                .filter(|e| this(e) && !e.reply.note.trim().is_empty())
                 .filter_map(|e| {
                     Some(crate::RefusedAnswer {
                         account: account.to_string(),
@@ -120,9 +158,9 @@ impl Session {
                     })
                 })
                 .collect();
-            p.events.retain(|e| !(e.href.is_empty() && same_meeting(&e.event.uid, uid)));
+            p.events.retain(|e| !(e.href.is_empty() && this(e)));
             // What was changed besides still goes, as any change does.
-            for e in p.events.iter_mut().filter(|e| same_meeting(&e.event.uid, uid)) {
+            for e in p.events.iter_mut().filter(|e| this(e)) {
                 e.respond = None;
                 e.proposed = None;
                 e.reply = Default::default();

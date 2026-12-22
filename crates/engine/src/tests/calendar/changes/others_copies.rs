@@ -3,10 +3,11 @@
 //! Engine tests: a colleague's calendar Microsoft 365 lists among the account's own, under an
 //! ordinary id (`not_own`), which the user may change. A meeting there is the colleague's to
 //! answer, and one the user organizes is a guest's copy there: changed or deleted as such, the
-//! meeting's guests told nothing, the user's own copy left alone.
+//! meeting's guests told nothing, the user's own copy left alone. What came of an answer settles
+//! on the copy answered alone.
 
 use quatrelle_model::ical::{Attendee, CalEvent};
-use quatrelle_model::pim::{CalendarInfo, StoredEvent};
+use quatrelle_model::pim::{CalendarInfo, DavSync, StoredEvent};
 
 use super::super::deleting::{Server, asked, session};
 use super::*;
@@ -136,5 +137,38 @@ fn a_meeting_made_in_a_colleagues_calendar_invites_its_guests() {
     s.run("event.create", &json!({"summary": "Budget", "calendar": ANAS, "start": "2026-10-21T15:00", "attendees": BOB, "account": id})).unwrap();
     let e = s.pim[&id].events.iter().find(|e| e.event.summary == "Budget").expect("made");
     assert_eq!((e.calendar.as_str(), e.notify), (ANAS, true));
+    done(s);
+}
+
+/// The answer the server took settles on the copy answered: a declined meeting leaves the user's
+/// calendar, not Ana's; an accepted one leaves what was changed on hers waiting to go.
+#[test]
+fn an_answer_settles_on_the_copy_answered_alone() {
+    for (answer, stat) in [("declined", "DECLINED"), ("accepted", "ACCEPTED")] {
+        let (mut s, id) = with_anas(&format!("others-settle-{answer}"), vec![copy(MAIN, BOB), copy(ANAS, BOB)]);
+        s.run("event.respond", &json!({"uid": UID, "calendar": MAIN, "answer": answer})).unwrap();
+        // Changed on hers while the answer goes.
+        s.run("event.update", &json!({"uid": UID, "calendar": ANAS, "private": true})).unwrap();
+        let hers = kept(&s, &id, ANAS).cloned().unwrap();
+        s.apply_dav(&id, &DavSync { responded: vec![(UID.into(), stat.into())], partial: true, ..Default::default() });
+        assert_eq!(kept(&s, &id, ANAS), Some(&hers), "{answer}: hers as it was, her change still to go");
+        let mine = kept(&s, &id, MAIN).map(|e| (e.respond.clone(), e.dirty, e.event.my_answer.clone()));
+        assert_eq!(mine, (stat != "DECLINED").then(|| (None, false, stat.to_string())), "{answer}: the user's settled");
+        done(s);
+    }
+}
+
+/// The same for one the server refused for good: what was changed on Ana's copy still goes.
+#[test]
+fn an_answer_refused_is_let_go_on_the_copy_answered_alone() {
+    let (mut s, id) = with_anas("others-refused", vec![copy(MAIN, BOB), copy(ANAS, BOB)]);
+    s.run("event.respond", &json!({"uid": UID, "calendar": MAIN, "answer": "accepted"})).unwrap();
+    s.run("event.update", &json!({"uid": UID, "calendar": ANAS, "private": true})).unwrap();
+    let hers = kept(&s, &id, ANAS).cloned().unwrap();
+    for _ in 0..2 {
+        s.apply_dav(&id, &DavSync { refused_answers: vec![(UID.into(), "no".into())], partial: true, ..Default::default() });
+    }
+    assert_eq!(kept(&s, &id, MAIN).map(|e| e.respond.clone()), Some(None), "let go");
+    assert_eq!(kept(&s, &id, ANAS), Some(&hers), "hers as it was");
     done(s);
 }

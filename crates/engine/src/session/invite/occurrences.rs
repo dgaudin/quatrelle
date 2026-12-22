@@ -86,6 +86,8 @@ impl Session {
         let mut changed_too = false;
         for (uid, at, stat) in &sync.responded_at {
             let this = |e: &StoredEvent| e.event.uid == *uid && e.event.recurrence_id == Some(*at) && !telling::answered_since(e, sync);
+            let on = settling::Answered::among(p, this);
+            let this = |e: &StoredEvent| this(e) && on.takes(e);
             p.events.retain(|e| !(this(e) && (e.href.is_empty() || stat == "DECLINED")));
             for e in p.events.iter_mut().filter(|e| this(e)) {
                 set_answer(&mut e.event, &mine, &me, stat);
