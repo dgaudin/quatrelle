@@ -165,6 +165,9 @@ pub struct NextcloudCaps {
     pub edit_messages: bool,
     /// Messages can be deleted (`delete-messages`).
     pub delete_messages: bool,
+    /// Messages can be deleted at any time, not only in their first hours
+    /// (`delete-messages-unlimited`).
+    pub delete_messages_unlimited: bool,
     /// A message can be read with what surrounds it (`chat-get-context`).
     pub chat_context: bool,
     /// A room says how far the others have read it (`chat-read-last`: `lastCommonReadMessage`).
@@ -223,6 +226,7 @@ impl Default for NextcloudCaps {
             reactions: false,
             edit_messages: false,
             delete_messages: false,
+            delete_messages_unlimited: false,
             chat_context: false,
             chat_read_last: false,
             user_status: false,

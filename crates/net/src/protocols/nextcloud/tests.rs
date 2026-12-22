@@ -610,6 +610,16 @@ fn gesture_capabilities_are_read() {
 }
 
 #[test]
+fn a_server_that_deletes_at_any_time_says_so_by_a_feature_of_its_own() {
+    let unlimited = |chat: Chat| {
+        let server = fake_nextcloud::serve(Data { chat, ..Data::default() });
+        signed_in(&server).capabilities().unwrap().delete_messages_unlimited
+    };
+    assert!(!unlimited(Chat { caps: true, ..Chat::default() }), "an older server keeps its limit");
+    assert!(unlimited(Chat { caps: true, delete_unlimited: true, ..Chat::default() }));
+}
+
+#[test]
 fn nextcloud_sign_is_sealed() {
     let app = Nextcloud::on("http://cloud.example.org").with_app_password("me", Secret::from("pw"));
     assert_eq!(app.authorization().as_deref().map(String::as_str), Some("Basic bWU6cHc="));

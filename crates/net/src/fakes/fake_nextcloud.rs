@@ -391,6 +391,9 @@ impl Data {
                 if !self.chat.no_read_last {
                     features.push("chat-read-last");
                 }
+                if self.chat.delete_unlimited {
+                    features.push("delete-messages-unlimited");
+                }
                 config["chat"] = json!({"max-length": self.chat.max_length});
                 config["attachments"] = json!({"folder": "/Talk"});
             }

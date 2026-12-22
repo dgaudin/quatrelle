@@ -8,8 +8,9 @@
 //! What may be done: only where the server's `spreed` says it can (`reactions`, `edit-messages`,
 //! `delete-messages`); an edit only of the user's own message (not a system line, nor one with a
 //! file, nor deleted) in the day it was written ([`EDIT_SECS`]), a deletion in its first six hours
-//! ([`DELETE_SECS`]); a reaction an emoji ([`reactable`]), at most [`MAX_REACTIONS`] kinds on a
-//! message; a reply to a message the open room's window shows and Talk lets be answered.
+//! ([`DELETE_SECS`]) or, where the server says so (`delete-messages-unlimited`), at any time; a
+//! reaction an emoji ([`reactable`]), at most [`MAX_REACTIONS`] kinds on a message; a reply to a
+//! message the open room's window shows and Talk lets be answered.
 //!
 //! What is hostile here: the commands' params (a message's id, an emoji, a text, a reply's
 //! target), checked before anything is drawn or sent, and the answer to "who reacted" (cut to a
@@ -24,7 +25,8 @@ use super::*;
 
 /// How long after it was written the user's message can be edited, in seconds.
 pub const EDIT_SECS: i64 = 86_400;
-/// How long after it was written the user's message can be deleted, in seconds.
+/// How long after it was written the user's message can be deleted, in seconds, on a server that
+/// has a limit.
 pub const DELETE_SECS: i64 = 21_600;
 /// The most names kept of "who reacted", over every emoji of the message.
 const REACTORS_MAX: usize = 100;
@@ -37,6 +39,8 @@ pub(super) struct Can {
     pub(super) reactions: bool,
     pub(super) edit: bool,
     pub(super) delete: bool,
+    /// A deletion has no time limit.
+    pub(super) delete_old: bool,
 }
 
 /// A message's id as the server numbers it: digits, as `to_string` writes them.
@@ -73,9 +77,10 @@ impl TalkChats {
     }
 
     /// Whether `m` may be deleted now: their own message, not a system line, not deleted, written
-    /// less than six hours ago, not being deleted, on a server that deletes.
+    /// less than six hours ago (at any time on a server without that limit), not being deleted, on
+    /// a server that deletes.
     pub fn deletable(&self, m: &ChatMessage, me: &str, now: i64) -> bool {
-        self.can(|c| c.delete) && own(m, me) && fresh(m, now, DELETE_SECS) && !self.deleting(&m.id)
+        self.can(|c| c.delete) && own(m, me) && (self.can(|c| c.delete_old) || fresh(m, now, DELETE_SECS)) && !self.deleting(&m.id)
     }
 
     /// The answer to a "who reacted" asked for: kept when it is the one waited for and the room

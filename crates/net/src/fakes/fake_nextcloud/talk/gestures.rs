@@ -97,7 +97,7 @@ impl Data {
         if m.actor_id != LOGIN {
             return ocs(403, json!({}));
         }
-        if self.chat.now > 0 && self.chat.now - m.timestamp > DELETE_WITHIN {
+        if !self.chat.delete_unlimited && self.chat.now > 0 && self.chat.now - m.timestamp > DELETE_WITHIN {
             return ocs(400, json!({}));
         }
         let token = self.chat.rooms[at].token.clone();

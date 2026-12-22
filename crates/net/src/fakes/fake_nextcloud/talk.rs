@@ -261,6 +261,8 @@ pub struct Chat {
     pub no_context: bool,
     /// The server doesn't have `chat-read-last`.
     pub no_read_last: bool,
+    /// The server deletes one's own message whatever its age (`delete-messages-unlimited`).
+    pub delete_unlimited: bool,
     /// The longest message taken, in characters.
     pub max_length: usize,
     pub rooms: Vec<ChatRoom>,
@@ -321,6 +323,7 @@ impl Default for Chat {
             caps: false,
             no_context: false,
             no_read_last: false,
+            delete_unlimited: false,
             max_length: 32_000,
             rooms: Vec::new(),
             invitations: Vec::new(),

@@ -493,7 +493,13 @@ impl Session {
             .iter()
             .filter_map(|a| {
                 let c = self.nextcloud.accounts.get(&a.config.id)?.caps.as_ref()?;
-                Some((a.config.id.clone(), gestures::Can { reactions: c.reactions, edit: c.edit_messages, delete: c.delete_messages }))
+                let can = gestures::Can {
+                    reactions: c.reactions,
+                    edit: c.edit_messages,
+                    delete: c.delete_messages,
+                    delete_old: c.delete_messages_unlimited,
+                };
+                Some((a.config.id.clone(), can))
             })
             .collect();
         self.talk_chats.status_apps = self

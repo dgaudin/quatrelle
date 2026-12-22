@@ -157,6 +157,34 @@ fn only_ones_own_recent_message_can_be_edited_or_deleted() {
     done(s);
 }
 
+/// `delete-messages-unlimited`: the age of a message no longer counts for its deletion, and only
+/// for that; without `delete-messages` nothing is deleted.
+#[test]
+fn a_server_without_a_time_limit_deletes_an_old_message() {
+    let mut s = started("talk-gestures-unlimited");
+    let unlimited = |s: &mut Session, delete: bool| {
+        let c = NextcloudCaps { delete_messages_unlimited: true, ..caps(true, true, delete) };
+        s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(c), error: None, token_user: None });
+        s.take_jobs();
+    };
+    unlimited(&mut s, true);
+    let mut gone = said(3, "ana", 400 * 24);
+    gone.deleted = Some(NOW * 1000);
+    show(&mut s, vec![said(1, "ana", 400 * 24), said(2, "bob", 1), gone]);
+    let verdicts = |s: &Session| -> Vec<(bool, bool)> {
+        s.talk_chats.window.iter().map(|m| (s.talk_chats.editable(m, "ana", NOW), s.talk_chats.deletable(m, "ana", NOW))).collect()
+    };
+    // In creation order: the two old ones, then bob's.
+    assert_eq!(verdicts(&s), [(false, true), (false, false), (false, false)]);
+    unlimited(&mut s, false);
+    assert!(verdicts(&s).iter().all(|(_, delete)| !delete), "a server that doesn't delete");
+    unlimited(&mut s, true);
+    s.run("talk.delete", &json!({"chat": chat(), "message": "1"})).unwrap();
+    let jobs = talk_jobs(&mut s);
+    assert!(matches!(jobs.as_slice(), [talk::Job::Change { what: OutKind::Delete { message, .. }, .. }] if message == "1"), "{jobs:?}");
+    done(s);
+}
+
 #[test]
 fn no_gesture_without_its_capability() {
     let mut s = started("talk-gestures-4");
