@@ -167,11 +167,14 @@ fn a_recording_that_isnt_sent_stays_to_be_sent_again() {
     r.went(3, Some("http://evil.example/ <b>stole</b> it"));
     assert!(r.sees("Send again") && !r.texts().iter().any(|t| t.contains("evil")));
     r.click("Send again");
-    // An answer to an earlier try isn't this one's.
+    // An earlier try that failed says nothing of this one; one that went after all does: the server
+    // has it.
+    r.went(1, Some(VOICE_KEPT));
+    assert!(r.kept() == [(chat, Stage::Sending)]);
     r.went(1, None);
-    assert_eq!(r.kept().len(), 1);
-    r.went(4, None);
     assert!(r.kept().is_empty());
+    r.went(4, None);
+    assert!(r.kept().is_empty() && r.file.exists());
 }
 
 /// Failed while the user is in another conversation: said there.

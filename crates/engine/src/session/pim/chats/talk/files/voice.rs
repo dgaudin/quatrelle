@@ -7,7 +7,8 @@
 //!
 //! A voice message goes to the room it was recorded for, or not at all, and how it went is told
 //! with its file ([`Session::take_talk_voice_sent`]): the file is kept until the server has the
-//! message, so nothing the user said is lost, and nothing waits in the outbox. One sound is
+//! message, so nothing the user said is lost, and nothing waits in the outbox. One said not to have
+//! gone because its account stopped may still arrive: that is heard too. One sound is
 //! fetched at a time: another asked for takes its place, and what comes once its room was left
 //! is let go.
 //!
@@ -29,6 +30,8 @@ use super::*;
 
 /// The most voice messages on their way.
 const SENDING_MAX: usize = 8;
+/// The most followed once their account's worker stopped.
+const LEFT_MAX: usize = 32;
 /// The most ended ones waiting for the window.
 const SENT_MAX: usize = 16;
 
@@ -78,6 +81,9 @@ struct Fetching {
 #[derive(Clone, Debug, Default)]
 pub struct Sounds {
     sending: HashMap<u64, Sending>,
+    /// Said not to have gone as their account's worker stopped, and going on without it: the last
+    /// [`LEFT_MAX`] of them.
+    left: BTreeMap<u64, Sending>,
     fetching: Option<Fetching>,
     /// The command running is the window's own, for one of its recordings.
     by_window: bool,
@@ -88,7 +94,8 @@ pub struct Sounds {
 
 impl Sounds {
     /// `account`'s worker stopped: what was asked of it isn't waited for. A voice message on its
-    /// way is said not to have gone, its file kept.
+    /// way is said not to have gone, its file kept; should it arrive all the same, that is still
+    /// heard, or it would be sent twice.
     pub(in super::super) fn forget(&mut self, account: &str) {
         self.fetching.take_if(|f| f.account == account);
         self.heard.take_if(|(chat, _)| talk::split_row_id(chat).is_some_and(|(a, _)| a == account));
@@ -96,8 +103,12 @@ impl Sounds {
         left.sort_unstable();
         for ask in left {
             if let Some(s) = self.sending.remove(&ask) {
-                self.told(TalkVoiceSent { ask, chat: s.chat, path: s.path, error: Some(VOICE_KEPT.into()) });
+                self.told(TalkVoiceSent { ask, chat: s.chat.clone(), path: s.path.clone(), error: Some(VOICE_KEPT.into()) });
+                self.left.insert(ask, s);
             }
+        }
+        while self.left.len() > LEFT_MAX {
+            self.left.pop_first();
         }
     }
 
@@ -291,13 +302,15 @@ impl Session {
         self.talk_chats.sounds.sent.pop_front()
     }
 
-    /// [`talk::Event::VoiceSent`]. Taken only for one asked, of that account.
+    /// [`talk::Event::VoiceSent`]. Taken only for one asked, of that account: one that went after its
+    /// worker had stopped too, but not one that didn't, which was said then.
     pub(in super::super) fn talk_voice_sent(&mut self, account: &str, ask: u64, error: Option<String>) {
         let sounds = &mut self.talk_chats.sounds;
-        if sounds.sending.get(&ask).is_none_or(|s| s.account != account) {
+        if sounds.sending.get(&ask).or_else(|| sounds.left.get(&ask)).is_none_or(|s| s.account != account) {
             return;
         }
-        let Some(s) = sounds.sending.remove(&ask) else { return };
+        let late = sounds.left.remove(&ask).filter(|_| error.is_none());
+        let Some(s) = sounds.sending.remove(&ask).or(late) else { return };
         if error.is_none() {
             recording_done(&s.path, s.was);
         }

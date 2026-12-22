@@ -388,9 +388,11 @@ fn failed(why: &str) -> Stage {
 }
 
 /// How a recording sent went: no longer kept once the server has it, else kept to be sent again,
-/// which is said when its conversation isn't the one on screen.
+/// which is said when its conversation isn't the one on screen. An earlier try than the last may
+/// have gone after all (its account had stopped meanwhile): the server has it all the same.
 fn went(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, sent: TalkVoiceSent) {
-    let Some(k) = now.kept.iter_mut().find(|k| k.ask == Some(sent.ask) && k.chat == sent.chat) else { return };
+    let it = |k: &Kept| k.ask == Some(sent.ask) || (sent.error.is_none() && k.path == std::path::Path::new(&sent.path));
+    let Some(k) = now.kept.iter_mut().find(|k| k.chat == sent.chat && it(k)) else { return };
     let n = k.n;
     match sent.error {
         None => let_go(audio, now, n, false),

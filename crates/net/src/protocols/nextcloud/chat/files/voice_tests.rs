@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use quatrelle_model::pim::talk::{Event, Job, LISTEN_MAX, VOICE_MAX};
 use quatrelle_model::zone::Zone;
 
-use super::super::worker_tests::{ACCOUNT, Harness, connecting, harness, room, serving};
+use super::super::worker_tests::{ACCOUNT, Harness, Moved, connecting, harness, harness_after, room, serving};
+use super::Voices;
 use super::voice::voice_name;
 use crate::fake_nextcloud::{ChatRoom, Data, Message};
 
@@ -79,9 +80,13 @@ fn recorded(dir: &Path) -> String {
 
 /// The event a thread of a transfer tells, waited for.
 fn told(h: &Harness, wanted: impl Fn(&Event) -> bool) -> Event {
+    told_in(&h.events, wanted)
+}
+
+fn told_in(events: &std::sync::Mutex<Vec<Event>>, wanted: impl Fn(&Event) -> bool) -> Event {
     let until = Instant::now() + Duration::from_secs(60);
     while Instant::now() < until {
-        let mut events = h.events.lock().unwrap();
+        let mut events = events.lock().unwrap();
         if let Some(i) = events.iter().position(&wanted) {
             return events.remove(i);
         }
@@ -164,6 +169,76 @@ fn sent_again_after_a_lost_answer_it_is_looked_for_first() {
     assert_eq!(sent(&mut h, 2, &file, None), None);
     assert_eq!((puts(&h), h.routes_matching("/shares").len()), (1, 1));
     assert_eq!(with(&h, |d| d.chat.rooms[0].messages.iter().filter(|m| m.voice).count()), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Two workers of the same account on the same server, as when it stops and starts again (its
+/// sign-in lost and made again, the server's answer about Talk cut): the second comes after the
+/// first, ready before the test begins.
+fn one_after_the_other() -> (Harness, Harness) {
+    let server = serving(vec![room("abc123", 1..=3)]);
+    let voices = Voices::default();
+    let ready = || {
+        let who = (server.base.as_str(), "ana");
+        let mut h = harness_after(quatrelle_store::Store::memory(), Some(server.clone()), connecting(&server), Moved::new(), who, voices.clone());
+        h.settle();
+        h.take();
+        h
+    };
+    let (first, second) = (ready(), ready());
+    with(&first, |d| {
+        d.dav.folders.insert("/Talk".into());
+        d.calls.clear();
+    });
+    (first, second)
+}
+
+/// The account's worker ends: what is on its way goes on, on a thread of its own.
+fn stopped(h: Harness) -> Arc<std::sync::Mutex<Vec<Event>>> {
+    let Harness { mut w, events, .. } = h;
+    assert!(!w.job(Job::Stop { account: ACCOUNT.into(), forget: false }));
+    events
+}
+
+fn voices_in(h: &Harness) -> usize {
+    with(h, |d| d.chat.rooms[0].messages.iter().filter(|m| m.voice).count())
+}
+
+/// The answer lost, then the worker stopped: the next one, asked to send it again, looks for it in
+/// the room first, as the same worker would have.
+#[test]
+fn a_new_worker_looks_for_what_the_last_one_shared() {
+    let dir = temp("next-worker");
+    let file = recorded(&dir);
+    let (mut first, mut second) = one_after_the_other();
+    with(&first, |d| (d.dav.lose_next_share, d.chat.busy) = (true, 1));
+    assert!(sent(&mut first, 1, &file, None).is_some());
+    stopped(first);
+    assert_eq!(sent(&mut second, 2, &file, None), None);
+    assert_eq!((puts(&second), second.routes_matching("/shares").len(), voices_in(&second)), (1, 1, 1));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The worker stopped while the sound goes up: the user is told it didn't go, and it goes all the
+/// same. Sent again meanwhile, it isn't put twice; sent again after, it is there: one message.
+#[test]
+fn sent_again_while_the_last_worker_still_sends_it_makes_one_message() {
+    let dir = temp("still-going");
+    let file = recorded(&dir);
+    let (mut first, mut second) = one_after_the_other();
+    let hold: Arc<_> = Arc::default();
+    with(&first, |d| d.dav.hold_put = Some(Arc::clone(&hold)));
+    first.job(Job::Voice { account: ACCOUNT.into(), room: "abc123".into(), ask: 1, file: file.clone(), reply_to: None });
+    hold.come();
+    let events = stopped(first);
+    assert!(sent(&mut second, 2, &file, None).is_some_and(|why| why.contains("already")));
+    hold.let_go();
+    told_in(&events, |e| matches!(e, Event::VoiceSent { ask: 1, error: None, .. }));
+    assert_eq!(sent(&mut second, 3, &file, None), None, "it went: said so");
+    assert_eq!((puts(&second), second.routes_matching("/shares").len(), voices_in(&second)), (1, 1, 1));
+    // Said once: the same sound given again on purpose goes again.
+    assert_eq!(sent(&mut second, 4, &file, None), None);
+    assert_eq!(voices_in(&second), 2);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

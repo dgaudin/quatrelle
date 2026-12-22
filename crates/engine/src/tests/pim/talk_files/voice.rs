@@ -326,18 +326,32 @@ fn only_a_sound_of_the_users_server_is_listened_to() {
 }
 
 /// The account signed out while a voice message was going: it is said not to have gone, and kept.
+/// It goes on without its account, and may arrive: then it is said, and the recording goes, for it
+/// would be sent a second time. That it didn't is no news.
 #[test]
-fn signing_out_keeps_the_recording() {
+fn signing_out_keeps_the_recording_until_it_is_known_to_have_gone() {
     let mut s = speaking("talk-voice-out", vec![sound("1", None)]);
-    let path = recording("out");
-    let ask = send(&mut s, &path);
+    let (path, other) = (recording("out"), recording("out-2"));
+    let (ask, second) = (send(&mut s, &path), send(&mut s, &other));
+    assert_eq!(s.talk_voices_sending(), 2);
     listen(&mut s, "1").unwrap();
     s.run("nextcloud.signOut", &json!({"account": "sample"})).unwrap();
     s.apply(Event::NextcloudSignedOut { account: "sample".into(), error: None });
-    let sent = s.take_talk_voice_sent().expect("said");
-    assert!(sent.ask == ask && sent.path == path && sent.error.is_some());
+    for (ask, path) in [(ask, &path), (second, &other)] {
+        let sent = s.take_talk_voice_sent().expect("said");
+        assert!(sent.ask == ask && sent.path == *path && sent.error.is_some());
+        assert!(std::path::Path::new(path).exists());
+    }
+    assert_eq!(s.talk_voices_sending(), 0);
+    answered(&mut s, "another", ask, None);
+    answered(&mut s, "sample", second, Some("it failed"));
+    assert!(s.take_talk_voice_sent().is_none() && std::path::Path::new(&other).exists());
     answered(&mut s, "sample", ask, None);
-    assert!(std::path::Path::new(&path).exists() && s.take_talk_voice_sent().is_none());
-    let _ = std::fs::remove_file(&path);
+    assert_eq!(s.take_talk_voice_sent(), Some(TalkVoiceSent { ask, chat: chat(), path: path.clone(), error: None }));
+    assert!(!std::path::Path::new(&path).exists(), "it went");
+    answered(&mut s, "sample", ask, None);
+    answered(&mut s, "sample", second, None);
+    assert!(s.take_talk_voice_sent().is_none(), "once");
+    let _ = std::fs::remove_file(&other);
     done(s);
 }

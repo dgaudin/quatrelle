@@ -25,6 +25,7 @@ mod voice_tests;
 pub(super) use previews::Previews;
 pub use previews::preview_kind;
 pub(super) use voice::Listening;
+pub(crate) use voice::Voices;
 
 use super::worker::{Worker, token_of};
 use super::{FEDERATED_FILES, MAX_DOWNLOAD, Nextcloud};

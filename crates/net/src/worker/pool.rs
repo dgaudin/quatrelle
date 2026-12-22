@@ -171,6 +171,7 @@ impl Pool {
             teams: None,
             talk: HashMap::new(),
             talk_locks: HashMap::new(),
+            talk_voices: Default::default(),
             #[cfg(test)]
             teams_test: teams::Test::default(),
             #[cfg(test)]

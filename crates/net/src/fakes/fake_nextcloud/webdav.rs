@@ -35,6 +35,8 @@ pub struct Files {
     pub lose_next_share: bool,
     /// A `GET` of a file waits here once it has come, until the test lets it go.
     pub hold: Option<Arc<Hold>>,
+    /// The same for a `PUT`, before anything of it is kept.
+    pub hold_put: Option<Arc<Hold>>,
     /// The permissions of a folder or file (`oc:permissions`), by path; `RGDNVW` when not set.
     pub perms: BTreeMap<String, String>,
     /// The public links made (and other shares a test puts there), taken off ones kept as gone.
@@ -139,6 +141,9 @@ impl Data {
                 (201, Value::Null)
             }
             "PUT" => {
+                if let Some(hold) = self.dav.hold_put.clone() {
+                    hold.wait();
+                }
                 if let Some(status) = self.dav.refuse_put.take() {
                     return (status, Value::Null);
                 }

@@ -179,6 +179,9 @@ pub struct Pool {
     /// two workers of one copy from running at once.
     talk: HashMap<String, crate::nextcloud::chat_worker::Handle>,
     talk_locks: HashMap<String, Arc<Mutex<()>>>,
+    /// The voice messages not known to have gone: a worker started again looks for those of the
+    /// one before.
+    talk_voices: crate::nextcloud::chat_worker::Voices,
     /// Tests: where the Teams worker is sent, and how many were started.
     #[cfg(test)]
     pub(crate) teams_test: pool::teams::Test,

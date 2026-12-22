@@ -13,6 +13,7 @@ use quatrelle_model::pim::talk::{Event, Job, TalkInvitation};
 use quatrelle_model::pim::teams::{OutState, Status, Unsent};
 use quatrelle_store::Store;
 
+use super::files::Voices;
 use super::store::{Copy, Identity, Opened, account_name};
 use super::worker::{Clock, Connect, Deps, Emit, Msg, Timing, Worker};
 use super::*;
@@ -74,6 +75,18 @@ pub(super) fn connecting(server: &Arc<Server>) -> Connect {
 }
 
 pub(super) fn harness_with(store: Store, server: Option<Arc<Server>>, connect: Connect, clock: Arc<Moved>, base: &str, user: &str) -> Harness {
+    harness_after(store, server, connect, clock, (base, user), Voices::default())
+}
+
+/// A worker that comes after others, which left these voice messages.
+pub(super) fn harness_after(
+    store: Store,
+    server: Option<Arc<Server>>,
+    connect: Connect,
+    clock: Arc<Moved>,
+    (base, user): (&str, &str),
+    voices: Voices,
+) -> Harness {
     let events: Arc<Mutex<Vec<Event>>> = Arc::default();
     let sink = events.clone();
     let emit: Emit = Arc::new(move |e| sink.lock().unwrap().push(e));
@@ -82,7 +95,7 @@ pub(super) fn harness_with(store: Store, server: Option<Arc<Server>>, connect: C
         server.data.lock().unwrap().dated_by = Some(Box::new(move || now.unix()));
     }
     let (tx, rx) = mpsc::channel();
-    let d = Deps { store: store.clone(), emit, connect, clock: clock.clone(), timing: timing(), files_dir: None };
+    let d = Deps { store: store.clone(), emit, connect, clock: clock.clone(), timing: timing(), files_dir: None, voices };
     let (w, _) = Worker::new(d, ACCOUNT, base, user, tx).unwrap();
     let mut h = Harness { w, rx, events, clock, server, store };
     h.w.begin();

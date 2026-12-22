@@ -67,6 +67,10 @@ impl Session {
             | E::MemberChanged { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
+            // A voice message on its way as the account stopped may arrive all the same.
+            if let E::VoiceSent { ask, error, .. } = e {
+                self.talk_voice_sent(&account, ask, error);
+            }
             return;
         }
         // What shows the server answering: the previews it couldn't be asked for are asked again.

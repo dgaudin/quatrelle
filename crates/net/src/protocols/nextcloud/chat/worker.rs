@@ -43,6 +43,7 @@ use quatrelle_model::pim::talk::{Event, Job, TalkInvitation, split_row_id, valid
 use quatrelle_model::pim::teams::Status;
 use quatrelle_store::Store;
 
+pub(crate) use super::files::Voices;
 use super::noticing::Noting;
 use super::outbox::OutRecord;
 use super::rooms::{Joining, Pending, Reminders, Watch};
@@ -171,6 +172,8 @@ pub(crate) struct Deps {
     /// Where a file opened without a place chosen is saved, when it isn't the user's folder of
     /// files handed to other apps (the tests').
     pub(crate) files_dir: Option<std::path::PathBuf>,
+    /// The voice messages not known to have gone, whichever worker sent them (`files/voice.rs`).
+    pub(crate) voices: Voices,
 }
 
 /// What the loop is handed.
