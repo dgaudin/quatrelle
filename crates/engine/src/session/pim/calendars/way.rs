@@ -27,11 +27,7 @@ impl Session {
         }
         // A calendar of its server's is listed (CalDAV's home, given by hand, says so), or the
         // notice was hidden.
-        if self
-            .pim
-            .get(account)
-            .is_some_and(|p| p.hide_not_synced || p.calendars.iter().any(|x| x.id != quatrelle_model::pim::LOCAL && own_calendar(&x.id)))
-        {
+        if self.pim.get(account).is_some_and(|p| p.hide_not_synced || p.calendars.iter().any(|x| x.id != quatrelle_model::pim::LOCAL && x.is_own())) {
             return None;
         }
         if self.can_use_graph(account) {

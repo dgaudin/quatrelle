@@ -11,6 +11,7 @@ use super::*;
 
 mod elsewhere;
 mod new_series;
+mod others_copies;
 mod shared_copies;
 
 const MINE: &str = "ews:calendar";

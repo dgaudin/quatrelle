@@ -212,11 +212,14 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .asks_when(|_, v| p::str(v, "key").is_some_and(crate::session::pim::is_chat_key)),
         CommandSpec::new("event.update", "Edit event", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
-            let (account, current, calendar) = s
+            let (account, current, calendar, guests) = s
                 .find_event(&uid)
-                .map(|(a, e)| (a.to_string(), e.event.clone(), e.calendar.clone()))
+                .map(|(a, e)| (a.to_string(), e.event.clone(), e.calendar.clone(), s.guests_copy(a, e)))
                 .ok_or_else(|| s.no_event(&uid))?;
             let mut e = event_from(s, v, current.clone())?;
+            if guests {
+                s.same_guests(&current, &mut e)?;
+            }
             // Marked here: only in a Microsoft 365 mailbox's calendar (one read so stays so).
             if !current.teams_online {
                 e.teams_online &= s.teams_online_kept(&account, Some(&calendar));
@@ -227,9 +230,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                 e.organizer = Some(organizer_of(s, &account));
             }
             let r = s.update_event(&uid, |x| *x = e.clone())?;
-            s.webex_follow(Some(&current), &e);
-            s.talk_follow(&account, Some(&current), &e);
-            s.teams_meeting_follow(Some(&current), &e);
+            // Not from a guest's copy: the meeting itself is as it was.
+            if !guests {
+                s.webex_follow(Some(&current), &e);
+                s.talk_follow(&account, Some(&current), &e);
+                s.teams_meeting_follow(Some(&current), &e);
+            }
             // The user's own meeting: the guests hear of the change.
             if let Some((account, real)) = s.find_event(&uid).map(|(a, e)| (a.to_string(), e.event.uid.clone())) {
                 s.tell_guests(&account, &real, None, p::bool(v, "send").unwrap_or(true), true)?;
@@ -280,6 +286,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             // The guests told unless asked not to (issue #235: as Outlook, the window asks first),
             // with the user's own words when they wrote some.
             let notify = p::bool(v, "notify") != Some(false);
+            // A guest's copy of the user's meeting: it alone goes, the meeting stays on.
+            let guests = s.find_event(&uid).is_some_and(|(a, e)| s.guests_copy(a, e));
+            let before = before.filter(|_| !guests);
             let r = s.delete_event(&uid, occurrence, notify)?;
             if let Some((account, e, _, _)) = &before {
                 s.webex_gone(e, occurrence);

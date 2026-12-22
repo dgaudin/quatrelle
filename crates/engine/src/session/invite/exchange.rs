@@ -182,7 +182,7 @@ impl Session {
                     !x.href.is_empty()
                         && x.event.recurrence_id == *at
                         && answer_for(&x.event.uid, uid)
-                        && crate::session::pim::own_calendar(&x.calendar)
+                        && owned(&p.calendars, &x.calendar)
                         && answer_of(&x.event).is_some_and(|a| a.eq_ignore_ascii_case(given))
                 })
             })

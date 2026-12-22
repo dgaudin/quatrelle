@@ -5,7 +5,7 @@
 //! again from the link every few hours (as often as the calendar asks, within limits), and at
 //! once on Refresh.
 //!
-//! Such a calendar isn't the account's own ([`own_calendar`]): its appointments are set aside
+//! Such a calendar isn't the account's own (`CalendarInfo::is_own`): its appointments are set aside
 //! with other people's away from the calendar (`parking.rs`), and its alarms aren't reminders.
 
 use quatrelle_model::pim::{CalendarInfo, StoredEvent, WebCalendar, calendar_link, is_web_calendar, web_calendar_id};

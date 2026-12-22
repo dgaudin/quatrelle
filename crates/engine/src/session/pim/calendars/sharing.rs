@@ -87,7 +87,7 @@ impl Session {
     /// Whether a calendar may be sent by mail: one of the user's own, not someone else's shared
     /// with them, a public folder's or one subscribed to by its link.
     pub fn calendar_mailable(&self, account: &str, calendar: &str) -> bool {
-        self.pim.get(account).and_then(|p| p.calendars.iter().find(|c| c.id == calendar)).is_some_and(|c| !c.not_own && own_calendar(&c.id))
+        self.pim.get(account).and_then(|p| p.calendars.iter().find(|c| c.id == calendar)).is_some_and(quatrelle_model::pim::CalendarInfo::is_own)
     }
 
     /// The calendar file of `calendar` over `days` ([`MailedDays`]): each appointment with an

@@ -124,7 +124,7 @@ impl Session {
             let same = n.uid == uid && n.method == "REPLY" && (event.recurrence_id.is_none() || n.event.recurrence_id == event.recurrence_id);
             !same
         });
-        let on_server = |e: &StoredEvent| e.event.uid == uid && e.calendar != LOCAL && own_calendar(&e.calendar);
+        let on_server = |e: &StoredEvent| e.event.uid == uid && e.calendar != LOCAL && owned(&p.calendars, &e.calendar);
         let mut kept = false;
         for e in p.events.iter_mut().filter(|e| on_server(e)) {
             kept = true;

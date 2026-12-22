@@ -16,7 +16,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::own_calendar;
+use super::kept_with_own;
 use crate::pim::StoredEvent;
 
 /// The copy of an appointment whose change the server refused or set aside.
@@ -70,7 +70,7 @@ impl RefusedChange {
         if !self.calendar.is_empty() {
             return e.calendar == self.calendar;
         }
-        !own_calendar(&e.calendar) || !events.iter().any(|x| same(x) && !own_calendar(&x.calendar))
+        !kept_with_own(&e.calendar) || !events.iter().any(|x| same(x) && !kept_with_own(&x.calendar))
     }
 }
 

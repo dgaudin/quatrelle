@@ -1884,6 +1884,8 @@ month	May	5月
 	bad parameters: {error}	参数错误: {error}
 	calendar and contacts could not be saved: {error}	无法保存日历和联系人: {error}
 	calendars, contacts and tasks: {error}	日历、联系人和任务: {error}
+	Open in my calendar	在我的日历中打开
+	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	这是你的会议在日历“{name}”中的副本：在此所做的更改不会通知参与者。
 	export: {error}	导出: {error}
 	import: {error}	导入: {error}
 	network: {error}	网络: {error}

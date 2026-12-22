@@ -22,9 +22,10 @@ pub(super) const PARK_AFTER: i64 = 5 * 60;
 pub use quatrelle_model::pim::PARKED_DOC;
 
 /// Whether an appointment is set aside away from the calendar: another person's, not waiting to
-/// go to the server.
+/// go to the server. By where its calendar is kept, not whose it is: a colleague's that Microsoft
+/// 365 lists among the account's own is read with them at every sync, and stays with them.
 fn parks(e: &StoredEvent) -> bool {
-    !own_calendar(&e.calendar) && !e.dirty && !e.notify && e.respond.is_none()
+    !kept_with_own(&e.calendar) && !e.dirty && !e.notify && e.respond.is_none()
 }
 
 impl Session {
@@ -135,7 +136,7 @@ impl Session {
     /// The calendars a sync read again while theirs were set aside: what it read wins.
     pub(super) fn read_while_parked(&mut self, account: &str, sync: &quatrelle_model::pim::DavSync) {
         if self.parked.contains(account) {
-            self.read_aside.entry(account.to_string()).or_default().extend(sync.synced_calendars.iter().filter(|c| !own_calendar(c)).cloned());
+            self.read_aside.entry(account.to_string()).or_default().extend(sync.synced_calendars.iter().filter(|c| !kept_with_own(c)).cloned());
         }
     }
 

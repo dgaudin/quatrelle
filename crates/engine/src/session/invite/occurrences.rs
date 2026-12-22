@@ -18,7 +18,10 @@ impl Session {
         // The user's own copies: a colleague's calendar opened here has its own, theirs to answer.
         let calendars = self.calendars_answered(account, |e| same_meeting(&e.event.uid, uid));
         let p = self.pim_mut(account);
-        let mine_here = |e: &StoredEvent| calendars.is_empty() || calendars.contains(&e.calendar);
+        // None on the server yet: what waits here for the answer, in the user's own calendars.
+        let own: Vec<String> = p.calendars.iter().filter(|c| c.is_own()).map(|c| c.id.clone()).collect();
+        let mine_here =
+            |e: &StoredEvent| if calendars.is_empty() { e.href.is_empty() || own.contains(&e.calendar) } else { calendars.contains(&e.calendar) };
         let master = p
             .events
             .iter()

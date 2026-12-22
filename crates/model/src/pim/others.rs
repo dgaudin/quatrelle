@@ -4,6 +4,8 @@
 //! Other people's folders opened here by their address (Outlook's Open Calendar, Open Shared
 //! Contacts, Open Shared Tasks): the ids they're kept under, read-only.
 
+use super::{CalendarInfo, Pim, StoredEvent};
+
 mod refused;
 
 pub use refused::RefusedChange;
@@ -18,10 +20,41 @@ pub fn shared_calendar_owner(id: &str) -> Option<&str> {
     id.strip_prefix("shared:").filter(|e| !e.is_empty())
 }
 
-/// Whether a calendar is the user's own: not a colleague's shared one, nor a public folder's,
-/// nor one subscribed to by its link (a holiday list is someone else's, as Outlook has it).
-pub fn own_calendar(id: &str) -> bool {
+/// Whether a calendar is kept among the account's own by its id: not one opened by its owner's
+/// address, nor a public folder's, nor one subscribed to by its link. That says where it's read
+/// and kept, not whose it is: Microsoft 365 lists a colleague's calendar among the account's own,
+/// under an ordinary id. Whose it is: [`Pim::owns`].
+pub fn kept_with_own(id: &str) -> bool {
     shared_calendar_owner(id).is_none() && !id.starts_with("public:") && !super::is_web_calendar(id)
+}
+
+impl CalendarInfo {
+    /// Whether this calendar is the user's own: not a colleague's, opened by their address or
+    /// listed by the server among the account's own ([`CalendarInfo::not_own`]), nor a public
+    /// folder's, nor one subscribed to by its link (a holiday list is someone else's, as Outlook
+    /// has it).
+    pub fn is_own(&self) -> bool {
+        !self.not_own && kept_with_own(&self.id)
+    }
+}
+
+/// Whether `calendar` is the user's own among `calendars`, an account's ([`CalendarInfo::is_own`]):
+/// the one rule for the whole engine and interface. One not listed goes by its id.
+pub fn owned(calendars: &[CalendarInfo], calendar: &str) -> bool {
+    kept_with_own(calendar) && !calendars.iter().any(|c| c.not_own && c.id == calendar)
+}
+
+impl Pim {
+    /// Whether `calendar` is the user's own ([`owned`]).
+    pub fn owns(&self, calendar: &str) -> bool {
+        owned(&self.calendars, calendar)
+    }
+
+    /// Whether `e` is in someone else's calendar and on its server: a guest's copy, when the user
+    /// organizes the meeting (one made here and not sent yet is still theirs).
+    pub fn guests_copy(&self, e: &StoredEvent) -> bool {
+        !e.href.is_empty() && !self.owns(&e.calendar)
+    }
 }
 
 /// The most other people's address books, and task lists, an account opens; the most tasks kept
@@ -52,6 +85,19 @@ pub fn shared_tasks_owner(id: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A colleague's calendar the server lists among the account's own, under an ordinary id,
+    /// isn't the user's; one not listed goes by its id.
+    #[test]
+    fn a_calendar_is_the_users_by_whose_it_is_not_by_its_id_alone() {
+        let c = |id: &str, not_own: bool| CalendarInfo { id: id.into(), not_own, ..Default::default() };
+        let p = Pim { calendars: vec![c("AAMkMine", false), c("AAMkAna", true), c("shared:ana@example.com", false)], ..Default::default() };
+        for (id, own) in [("AAMkMine", true), ("AAMkAna", false), ("shared:ana@example.com", false), ("public:x", false), ("AAMkUnlisted", true)] {
+            assert_eq!(p.owns(id), own, "{id}");
+        }
+        assert!(p.calendars[0].is_own() && !p.calendars[1].is_own() && !p.calendars[2].is_own());
+        assert!(kept_with_own("AAMkAna"), "read and kept with the account's own all the same");
+    }
 
     #[test]
     fn other_peoples_folders_are_told_by_their_ids() {

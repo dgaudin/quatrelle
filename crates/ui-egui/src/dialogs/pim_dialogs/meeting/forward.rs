@@ -105,7 +105,7 @@ pub fn forward(ui: &mut Ui, f: &mut ForwardForm, s: &Session, people: &mut Peopl
 /// write, where its organizer allows it: it asks to whom, as the meeting's menu in the calendar
 /// does (a series, which part).
 pub(super) fn ribbon_button(ui: &mut Ui, t: &Tokens, f: &EventForm, s: &Session, acts: &mut Vec<Action>) {
-    if f.read_only || f.can_invite {
+    if f.read_only || f.can_invite || f.guests_copy.is_some() {
         return;
     }
     let Some(uid) = f.uid.as_deref() else { return };

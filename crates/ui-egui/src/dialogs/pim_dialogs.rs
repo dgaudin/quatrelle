@@ -52,6 +52,7 @@ pub(crate) use collections::{draw_delete_task, draw_task_list_change};
 pub use contact::{ContactForm, contact};
 pub(crate) use contact::{HeaderPhotoAsk, header_photo_made, header_pixels, keep_header_photo, keep_header_photos, picture_for_contact};
 pub(crate) use event::TeamsPrompt;
+pub(crate) use event::own_copy::open_own;
 pub use event::{EventCopy, EventForm, event};
 pub use files::{FilesOf, ItemFile};
 pub use guests::Guest;

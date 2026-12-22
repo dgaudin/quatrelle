@@ -27,7 +27,6 @@ use std::collections::{HashMap, HashSet};
 use quatrelle_model::pim::{MAX_NOTICES, Notice};
 
 use super::*;
-use crate::session::pim::own_calendar;
 
 /// A message inviting the guests: the invitation itself, or a change (sent as one, said as an
 /// update).
@@ -37,7 +36,7 @@ fn invites(method: &str) -> bool {
 
 /// The user's copy of the meeting `uid`: its parts in the account's own calendars.
 fn own_parts<'a>(p: &'a Pim, uid: &str) -> Vec<&'a StoredEvent> {
-    p.events.iter().filter(|e| e.event.uid == uid && own_calendar(&e.calendar)).collect()
+    p.events.iter().filter(|e| e.event.uid == uid && owned(&p.calendars, &e.calendar)).collect()
 }
 
 /// Whether the server has yet to store something of a meeting: a part changed here and not sent,
@@ -74,7 +73,7 @@ impl Session {
             && self.pim.get(account).is_some_and(|p| p.auto_schedule)
             && !calendar.is_empty()
             && calendar != LOCAL
-            && own_calendar(calendar)
+            && self.calendar_is_mine(account, calendar)
     }
 
     /// Invite the guests of the user's meeting (`REQUEST`) or tell them of a change (`UPDATE`),
@@ -235,7 +234,7 @@ impl Session {
         {
             let uids: HashSet<&str> = notices.iter().map(|n| n.uid.as_str()).collect();
             let mut parts: HashMap<&str, Vec<&StoredEvent>> = HashMap::new();
-            for e in p.events.iter().filter(|e| uids.contains(e.event.uid.as_str()) && own_calendar(&e.calendar)) {
+            for e in p.events.iter().filter(|e| uids.contains(e.event.uid.as_str()) && owned(&p.calendars, &e.calendar)) {
                 parts.entry(e.event.uid.as_str()).or_default().push(e);
             }
             let deleting: HashSet<&str> = p.deleted.iter().map(|t| t.href.as_str()).filter(|h| !h.is_empty()).collect();

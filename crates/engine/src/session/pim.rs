@@ -7,7 +7,7 @@
 
 use quatrelle_model::dates::{civil_from_days, days_from_civil};
 use quatrelle_model::ical::{self, CalEvent};
-use quatrelle_model::pim::{LOCAL, Pim, StoredCard, StoredEvent, Tombstone, is_todo_task, todo_task_list};
+use quatrelle_model::pim::{LOCAL, Pim, StoredCard, StoredEvent, Tombstone, is_todo_task, kept_with_own, todo_task_list};
 use quatrelle_model::vcard::Card;
 
 use super::*;
@@ -31,12 +31,6 @@ mod tasks;
 pub(crate) mod web;
 mod webex;
 
-/// Whether a calendar is the user's own: not a colleague's shared one, nor a public folder's,
-/// nor one subscribed to by its link (a holiday list is someone else's, as Outlook has it: set
-/// aside away from the calendar, its alarms not reminders).
-pub(super) fn own_calendar(id: &str) -> bool {
-    quatrelle_model::pim::own_calendar(id)
-}
 pub(crate) use calendars::WorkSync;
 pub use calendars::{
     CALENDAR_COPY_MAX, CALENDAR_MAIL_DAYS, CALENDAR_MAIL_EVENTS, CalendarRefusal, CalendarWay, CopyRefusal, GroupRefusal, MailedDays,
@@ -262,7 +256,7 @@ impl Session {
             p.events.iter_mut().for_each(|e| e.event.adopt_kept_conference());
             // Other people's appointments not among the calendar's: set aside when it was last
             // left (brought back when it's shown; see `parking.rs`).
-            if p.events.iter().all(|e| own_calendar(&e.calendar)) {
+            if p.events.iter().all(|e| kept_with_own(&e.calendar)) {
                 self.parked.insert(a.config.id.clone());
             }
             self.pim.insert(a.config.id.clone(), p);
@@ -484,19 +478,22 @@ impl Session {
                     // Answered only in the user's own calendars: in a colleague's, even one the
                     // user may change, the meeting isn't the user's to answer, and awaits no
                     // answer there either (their time it takes isn't tentative for it).
-                    let answered_here = !cal.read_only && own_calendar(&cal.id);
+                    let answered_here = !cal.read_only && cal.is_own();
                     // Called off: no answer is awaited any more. Answered (the answer shown):
                     // none either, whatever the guest list says ([`ical::awaits_answer`]).
                     let cancelled = e.status.eq_ignore_ascii_case("CANCELLED");
                     let needs_reply = answered_here && !cancelled && ical::awaits_answer(e, &mine);
+                    // The user's own meeting is theirs to move, and its guests theirs to tell, on
+                    // their own copy: on a guest's, it's that guest's copy ([`Session::guests_copy`]).
                     let organizer_is_me = e.organizer.as_ref().is_some_and(|o| mine.contains(&o.email.to_ascii_lowercase()));
+                    let guests = stored.get(o.event).is_some_and(|s| p.guests_copy(s)) && organizer_is_me;
                     let answer = if answered_here { self.answer_to(e, &mine) } else { None };
                     out.push(AgendaItem {
                         private: e.private,
                         show_as: e.show_as,
                         answer,
-                        movable: !cal.read_only && (e.attendees.is_empty() || e.organizer.is_none() || organizer_is_me),
-                        organized: organizer_is_me && self.has_guests(e),
+                        movable: !cal.read_only && (e.attendees.is_empty() || e.organizer.is_none() || (organizer_is_me && !guests)),
+                        organized: organizer_is_me && !guests && self.has_guests(e),
                         account: account.clone(),
                         calendar: cal.id.clone(),
                         uid: e.uid.clone(),
@@ -524,10 +521,11 @@ impl Session {
     /// each account's main calendar whether it's ticked in the calendar or not (upstream #433:
     /// unticked there to look at colleagues' alone, it emptied the bar), and of its others, a
     /// subscribed one (holidays) too, as they're ticked: one hidden for its noise stays hidden
-    /// (upstream #509). Never someone else's.
+    /// (upstream #509). Someone else's that Microsoft 365 lists among the account's own follows
+    /// its tick too; any other's is never there.
     pub fn todo_appointments(&self, from: i64, to: i64) -> Vec<AgendaItem> {
         self.agenda_of(from, to, &|account, cal| {
-            (own_calendar(cal) || quatrelle_model::pim::is_web_calendar(cal))
+            (kept_with_own(cal) || quatrelle_model::pim::is_web_calendar(cal))
                 && (self.calendar_shown(account, cal) || (self.main_calendar(account) == Some(cal) && !self.calendar_removed(account, cal)))
         })
     }
@@ -535,7 +533,7 @@ impl Session {
     /// An account's main calendar: the one its server says is, else the first of its own that
     /// takes new events.
     fn main_calendar(&self, account: &str) -> Option<&str> {
-        let own = |c: &&quatrelle_model::pim::CalendarInfo| own_calendar(&c.id) && !c.not_own;
+        let own = |c: &&quatrelle_model::pim::CalendarInfo| c.is_own();
         let all = &self.pim.get(account)?.calendars;
         all.iter().filter(own).find(|c| c.main).or_else(|| all.iter().filter(own).find(|c| !c.read_only)).map(|c| c.id.as_str())
     }
@@ -621,7 +619,10 @@ impl Session {
             .find_event_index(uid)
             .and_then(|(a, at)| self.pim.get(a).and_then(|p| p.events.get(at)).map(|e| (a.to_string(), at, e.event.uid.clone())))
             .ok_or_else(|| self.no_event(uid))?;
-        let others = self.pim.get(&account).and_then(|p| p.events.get(at)).is_some_and(|s| self.organized_by_other(&s.event));
+        let stored = self.pim.get(&account).and_then(|p| p.events.get(at));
+        // A guest's copy asks no one again, and leaves the version the organizer set.
+        let guests = stored.is_some_and(|s| self.guests_copy(&account, s));
+        let others = guests || stored.is_some_and(|s| self.organized_by_other(&s.event));
         if let Some(refused) = self.pim.get(&account).and_then(|p| p.events.get(at)).and_then(|e| self.read_only_refusal(&account, &e.calendar)) {
             return Err(refused);
         }
@@ -636,7 +637,9 @@ impl Session {
         check_event(&e)?;
         // Moved, the user's meeting asks its guests to answer again; a new version of it only
         // for a change that makes one (RFC 5546 §2.1.4: not its title or notes alone).
-        Self::guests_answer_again(&mine, &stored.event, &mut e);
+        if !guests {
+            Self::guests_answer_again(&mine, &stored.event, &mut e);
+        }
         if !others && ical::significant_change(&stored.event, &e) {
             e.sequence = e.sequence.saturating_add(1);
         }

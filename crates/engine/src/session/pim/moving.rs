@@ -94,6 +94,7 @@ impl Session {
         let (account, calendar, before) =
             self.find_event(uid).map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.clone())).ok_or_else(|| self.no_event(uid))?;
         let real = before.uid.clone();
+        let guests = self.find_event(uid).is_some_and(|(a, e)| self.guests_copy(a, e));
         // Its copy in this calendar alone: a colleague's calendar opened here has its own.
         let here = |e: &StoredEvent| e.calendar == calendar && e.event.uid == real;
         // One occurrence of a series: an instance of its own. (An occurrence asked of an event
@@ -122,7 +123,7 @@ impl Session {
                 // a new version of itself as the series is (its guests are asked again for it).
                 if ical::is_series(&before) && delta != 0 {
                     let mine = self.my_addresses();
-                    let others = self.organized_by_other(&before);
+                    let others = guests || self.organized_by_other(&before);
                     let series = self.find_event(&real).map_or(before.sequence, |(_, e)| e.event.sequence);
                     let p = self.pim_mut(&account);
                     let mut remote = false;
@@ -132,7 +133,9 @@ impl Session {
                         e.event.recurrence_id = e.event.recurrence_id.map(|r| r.saturating_add(delta));
                         e.event.start = e.event.start.saturating_add(delta);
                         e.event.end = e.event.end.saturating_add(delta);
-                        Self::guests_answer_again(&mine, &old, &mut e.event);
+                        if !guests {
+                            Self::guests_answer_again(&mine, &old, &mut e.event);
+                        }
                         if !others {
                             e.event.sequence = e.event.sequence.saturating_add(1).max(series);
                         }
@@ -142,7 +145,8 @@ impl Session {
                     self.after_pim_change(&account, remote);
                 }
                 // Undo comes through here as well, and the Webex, Talk and Teams meetings follow it back.
-                if let Some(after) = self.find_event(&real).map(|(_, e)| e.event.clone()) {
+                // (Not from a guest's copy: the meeting itself hasn't moved.)
+                if let Some(after) = self.find_event(&real).filter(|_| !guests).map(|(_, e)| e.event.clone()) {
                     self.webex_follow(Some(&before), &after);
                     self.talk_follow(&account, Some(&before), &after);
                     self.teams_meeting_follow(Some(&before), &after);
@@ -182,7 +186,8 @@ impl Session {
             return Err(CmdError::Params(format!("the series has no occurrence at {at}")));
         }
         let real = master.event.uid.clone();
-        let others = self.organized_by_other(&master.event);
+        let guests = self.guests_copy(&account, &master);
+        let others = guests || self.organized_by_other(&master.event);
         let mine = self.my_addresses();
         let p = self.pim_mut(&account);
         // The instance of the series' own calendar: a colleague's calendar opened here has its own.
@@ -212,7 +217,9 @@ impl Session {
         e.rdates.clear();
         e.sequence = e.sequence.max(master.event.sequence);
         // Moved, the occurrence asks its guests to answer again, as the series does.
-        Self::guests_answer_again(&mine, &old, &mut e);
+        if !guests {
+            Self::guests_answer_again(&mine, &old, &mut e);
+        }
         // A new version of it only for a change that makes one (RFC 5546 §2.1.4): its title or
         // notes changed, the answers and proposals given for it still speak of it.
         if !others && ical::significant_change(&old, &e) {
@@ -242,9 +249,9 @@ impl Session {
     }
 
     /// Tell the guests of a meeting the user organizes of a change to it (`occurrence`: to that
-    /// instance alone), the way its account does it; nothing when `send` is off, or when it's
-    /// nobody's meeting. Says who told them: `server`, `mail`, `later` (mailed once the calendar
-    /// server that schedules has the change, `invite::notices`) or `none`.
+    /// instance alone), the way its account does it; nothing when `send` is off, when it's
+    /// nobody's meeting, or on a guest's copy of it ([`Session::guests_copy`]). Says who told
+    /// them: `server`, `mail`, `later` (mailed once the calendar server that schedules has the change, `invite::notices`) or `none`.
     pub(crate) fn tell_guests(
         &mut self,
         account: &str,
@@ -259,7 +266,7 @@ impl Session {
         let Some(stored) = self.pim.get(account).and_then(|p| p.events.iter().find(|e| here(e))).cloned() else {
             return Ok("none");
         };
-        if !self.organizes(&stored.event) {
+        if !self.organizes(&stored.event) || self.guests_copy(account, &stored) {
             return Ok("none");
         }
         if self.server_tells_guests(account) {

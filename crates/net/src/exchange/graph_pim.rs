@@ -441,7 +441,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
     for e in pim.events.iter().filter(|e| e.dirty) {
         // An answer to a meeting: given there, on its copy; never made an appointment of its own.
         if e.respond.is_some() {
-            answering::give(c, pim, &mut out, e);
+            answering::give(c, pim, &calendars, &mut out, e);
             continue;
         }
         // One occurrence of a series: changed on its own there, not made a new event.
@@ -463,8 +463,10 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
         }
         // The mark that makes it a Teams meeting, and the zone, are its organizer's: they go with
         // an appointment made here (the user's) and with a change to one the user organizes, never
-        // with a change to their copy of someone else's meeting (it keeps its times in UTC).
-        let guests_copy = !e.href.is_empty() && organized_elsewhere(&e.event, me.as_deref());
+        // with a change to their copy of someone else's meeting (it keeps its times in UTC), nor to
+        // a colleague's copy of theirs.
+        let guests_copy =
+            !e.href.is_empty() && (organized_elsewhere(&e.event, me.as_deref()) || !quatrelle_model::pim::owned(&calendars, &e.calendar));
         let mut body = if guests_copy { event_json(&without_zone(&e.event)) } else { event_json(&e.event) };
         // A Talk meeting taken out of the user's appointment (and only then: any other change
         // says nothing of it): Graph can't take a property off, so it is written empty (read

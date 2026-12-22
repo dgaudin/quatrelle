@@ -545,6 +545,7 @@ fn header(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, people: &mut 
     let (required, optional, rooms) = (id(super::Line::Required), id(super::Line::Optional), id(super::Line::Resources));
     // Its guests by their answers, above the fields and the notes (issue #384).
     super::guests::answers(ui, s, t, f);
+    super::event::own_copy::line(ui, t, f, s, acts);
     ui.add_enabled_ui(!f.read_only, |ui| {
         form_row(ui, t, false, None, "Title", |ui| {
             field(ui, &mut f.summary, tl!("Add a title"), f32::INFINITY);

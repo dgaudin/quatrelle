@@ -453,7 +453,7 @@ fn refile_unsent(p: &mut Pim, list: &[quatrelle_model::pim::CalendarInfo]) -> us
     let gone: HashSet<String> = p
         .calendars
         .iter()
-        .filter(|c| c.id != LOCAL && own_calendar(&c.id) && !c.not_own && c.group.is_empty())
+        .filter(|c| c.id != LOCAL && c.is_own() && c.group.is_empty())
         .filter(|c| !list.iter().any(|x| x.id == c.id))
         .map(|c| c.id.clone())
         .collect();

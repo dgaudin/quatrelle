@@ -100,7 +100,7 @@ impl Session {
             }
         }
         let lo = self.on_the_half_hour(from.max(self.clock.now));
-        let mine = |a: &str, c: &str| a == account && crate::session::pim::own_calendar(c);
+        let mine = |a: &str, c: &str| a == account && self.calendar_is_mine(a, c);
         let skipped = |it: &AgendaItem| match except {
             Some((uid, occurrence)) => it.uid == uid && occurrence.is_none_or(|o| it.occurrence == o),
             None => false,

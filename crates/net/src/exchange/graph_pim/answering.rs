@@ -10,16 +10,20 @@
 //! answer goes with it there too (`proposedNewTime`), and so do the user's words (`comment`); an
 //! answer the organizer isn't to be told of is kept there unsent (`sendResponse` false).
 
-use quatrelle_model::pim::{AnswerReply, Proposed, same_meeting};
+use quatrelle_model::pim::{AnswerReply, Proposed, owned, same_meeting};
 
 use super::*;
 
 /// Give the answer waiting in `e` ([`StoredEvent::respond`]): on the meeting's copy, or on the
 /// occurrence's instance (the series' instance that the series started at the day meant). One
 /// not in the calendar here yet, or whose series isn't stored there yet, waits for the next sync
-/// ([`pending`]). What came of it is noted in `out`.
-pub(super) fn give(c: &Client, pim: &Pim, out: &mut DavSync, e: &StoredEvent) {
+/// ([`pending`]). `calendars`: those just listed. What came of it is noted in `out`.
+pub(super) fn give(c: &Client, pim: &Pim, calendars: &[CalendarInfo], out: &mut DavSync, e: &StoredEvent) {
     let Some(answer) = e.respond.as_deref() else { return };
+    // Someone else's, listed among the account's own: their copy, theirs to answer.
+    if !e.href.is_empty() && !owned(calendars, &e.calendar) {
+        return note(out, e, answer, Err(NetError::No("that calendar isn't yours: an answer is given in its own".into())));
+    }
     let r = match e.event.recurrence_id {
         None if e.href.is_empty() => return,
         None => answer_with(c, out, e, &e.calendar, &e.href, answer),
@@ -53,7 +57,7 @@ pub(super) fn pending(c: &Client, pim: &Pim, out: &mut DavSync) {
             .iter()
             .find(|x| {
                 x.event.recurrence_id.is_none()
-                    && quatrelle_model::pim::shared_calendar_owner(&x.calendar).is_none()
+                    && owned(out.calendars.as_deref().unwrap_or_default(), &x.calendar)
                     && same_meeting(&x.event.uid, &e.event.uid)
             })
             .map(|x| (x.calendar.clone(), x.href.clone()));

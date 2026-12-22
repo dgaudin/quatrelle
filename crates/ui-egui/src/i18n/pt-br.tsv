@@ -1886,6 +1886,8 @@ month	May	maio
 	bad parameters: {error}	parâmetros inválidos: {error}
 	calendar and contacts could not be saved: {error}	Não foi possível salvar o calendário e os contatos: {error}
 	calendars, contacts and tasks: {error}	calendários, contatos e tarefas: {error}
+	Open in my calendar	Abrir no meu calendário
+	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	Esta é a cópia da sua reunião no calendário "{name}": os convidados não são avisados de uma alteração feita aqui.
 	export: {error}	exportação: {error}
 	import: {error}	importação: {error}
 	network: {error}	rede: {error}

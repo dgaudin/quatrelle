@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The menu a right click on an appointment opens, anywhere in the grid: open it, join its
-//! meeting; in a calendar the user can write, answer it, how it shows, its categories, private,
-//! delete it; a meeting its organizer called off, remove it from the calendar. How it shows,
+//! meeting; from a guest's copy of the user's own meeting, open the user's; in a calendar the
+//! user can write, answer it, how it shows, its categories, private, delete it; a meeting its organizer called off, remove it from the calendar. How it shows,
 //! its categories and private tell no one (`"send": false`); on a series they change the series,
 //! as its window does.
 
@@ -13,7 +13,7 @@ use serde_json::json;
 
 use super::pick;
 use super::{Pick, open};
-use crate::dialogs::pim_dialogs::{AnswerForm, EventCopy, ForwardForm, ProposeForm, all_categories, answer_choices, show_as_label};
+use crate::dialogs::pim_dialogs::{AnswerForm, EventCopy, ForwardForm, ProposeForm, all_categories, answer_choices, open_own, show_as_label};
 use crate::icons::Icon;
 use crate::{Action, Dialog, theme, widgets};
 
@@ -73,6 +73,14 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
         && ui.button((widgets::menu_icon(Some(Icon::Video)), tl!("Join meeting"))).clicked()
     {
         acts.push(Action::OpenMeeting(url));
+        ui.close();
+    }
+    // A guest's copy of the user's own meeting: it's changed, and its guests told, on theirs.
+    if found.is_some_and(|(account, e)| s.guests_copy(account, e))
+        && let Some(own) = open_own(s, &copy, &item.uid, item.occurrence)
+        && ui.button((widgets::menu_icon(Some(Icon::Calendar)), tl!("Open in my calendar"))).clicked()
+    {
+        acts.push(own);
         ui.close();
     }
     if !changeable(s, item) {

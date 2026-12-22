@@ -24,7 +24,6 @@ use std::collections::HashSet;
 
 use super::finding::made_occurrence;
 use super::*;
-use crate::session::pim::own_calendar;
 
 /// The most people a meeting is forwarded to at once.
 pub const MAX_FORWARD: usize = quatrelle_model::job::MAX_FORWARD;
@@ -167,7 +166,7 @@ impl Session {
         let parts: Vec<&StoredEvent> = self
             .pim
             .get(&account)
-            .map(|p| p.events.iter().filter(|e| e.event.uid == master.uid && own_calendar(&e.calendar)).collect())
+            .map(|p| p.events.iter().filter(|e| e.event.uid == master.uid && owned(&p.calendars, &e.calendar)).collect())
             .unwrap_or_default();
         // One occurrence (issue #234: the whole series went for one day): its own part as the
         // calendar has it, else made from the series, as Outlook forwards it. All of it: the

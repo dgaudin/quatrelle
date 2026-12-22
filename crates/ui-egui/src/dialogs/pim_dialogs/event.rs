@@ -12,10 +12,12 @@ use super::*;
 
 mod copy;
 mod opening;
+pub(crate) mod own_copy;
 mod stamp;
 pub(crate) mod talk;
 
 pub use copy::EventCopy;
+pub use own_copy::OwnCopy;
 
 /// An event being added or edited.
 #[derive(Clone, Debug, Default)]
@@ -70,8 +72,10 @@ pub struct EventForm {
     /// meeting moves).
     pub next_free: Option<i64>,
     pub next_free_none: Option<i64>,
-    /// The user can change the guests (a new event, or one they organize).
+    /// The user can change the guests (a new event, or one they organize, on their own copy).
     pub can_invite: bool,
+    /// A guest's copy of the user's own meeting: whose, and where the user's is.
+    pub guests_copy: Option<OwnCopy>,
     /// The user's answer to someone else's meeting, theirs to give here (`NEEDS-ACTION`: not
     /// given yet): given or not, all three stay offered, as Outlook has them.
     pub answer: Option<String>,
@@ -529,6 +533,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     // Its guests by their answers, above the notes (issue #384): read, so not dimmed with the
     // fields of a calendar that can't be changed.
     super::guests::answers(ui, s, t, f);
+    own_copy::line(ui, t, f, s, acts);
     ui.add_enabled_ui(!f.read_only, |ui| {
         let w = ui.available_width();
         ui.add(

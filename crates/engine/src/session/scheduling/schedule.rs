@@ -213,7 +213,7 @@ impl Session {
     fn schedule_row(&self, a: &AccountState, c: &CalendarInfo) -> ScheduleRow {
         let account = a.config.id.as_str();
         // Microsoft 365 lists some colleagues' calendars among the account's own (`not_own`).
-        let own = crate::session::pim::own_calendar(&c.id) && !c.not_own;
+        let own = c.is_own();
         let email = match shared_calendar_owner(&c.id) {
             Some(owner) => owner.to_string(),
             None if own => a.config.email.trim().to_ascii_lowercase(),

@@ -7,7 +7,6 @@
 //! both gestures.
 
 use super::*;
-use crate::session::pim::own_calendar;
 
 impl Session {
     /// The addresses of the account `account` (lower case): its own and its user name when that
@@ -29,7 +28,8 @@ impl Session {
     pub(crate) fn event_account(&self, uid: &str) -> Option<String> {
         let reading = self.reading.as_ref().map(|r| r.key.account.clone());
         self.pim_in_order(reading.as_deref()).into_iter().find_map(|(a, p)| {
-            let held = p.events.iter().any(|e| e.event.recurrence_id.is_none() && same_meeting(&e.event.uid, uid) && own_calendar(&e.calendar));
+            let held =
+                p.events.iter().any(|e| e.event.recurrence_id.is_none() && same_meeting(&e.event.uid, uid) && owned(&p.calendars, &e.calendar));
             held.then(|| a.to_string())
         })
     }
@@ -38,7 +38,7 @@ impl Session {
     /// copy is its own: the organizer's, a guest's).
     pub(crate) fn newest_meeting_in(&self, account: &str, uid: &str) -> Option<CalEvent> {
         let p = self.pim.get(account)?;
-        let masters = || p.events.iter().filter(|e| e.event.recurrence_id.is_none() && own_calendar(&e.calendar));
+        let masters = || p.events.iter().filter(|e| e.event.recurrence_id.is_none() && owned(&p.calendars, &e.calendar));
         masters().find(|e| e.event.uid == uid).or_else(|| masters().find(|e| same_meeting(&e.event.uid, uid))).map(|e| e.event.clone())
     }
 
@@ -48,7 +48,7 @@ impl Session {
     /// or no such meeting.
     pub(crate) fn occurrence_event_in(&self, account: &str, uid: &str, at: i64) -> Option<CalEvent> {
         let p = self.pim.get(account)?;
-        let own = p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id == Some(at) && own_calendar(&e.calendar));
+        let own = p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id == Some(at) && owned(&p.calendars, &e.calendar));
         if let Some(e) = own {
             return Some(e.event.clone());
         }

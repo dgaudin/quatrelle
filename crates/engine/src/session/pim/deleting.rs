@@ -14,7 +14,10 @@ impl Session {
     /// those under its UID went, and were deleted from the server where the user may change
     /// them). An occurrence changed on its own whose series is gone goes alone. `notify`: a
     /// meeting the user organizes is cancelled with its guests, by its server where it does
-    /// that (Exchange), else not at all here (the caller mails the cancellation).
+    /// that (Exchange), else not at all here (the caller mails the cancellation); someone else's
+    /// is declined to its organizer by a calendar server that schedules. In a colleague's calendar
+    /// the copy alone goes, nobody told: a meeting of the user's stays on ([`Session::guests_copy`]),
+    /// and an answer there isn't theirs to give.
     pub fn delete_event(&mut self, uid: &str, occurrence: Option<i64>, notify: bool) -> CmdResult {
         let found = self.find_event(uid).map(|(a, e)| (a.to_string(), e.calendar.clone(), e.event.uid.clone()));
         let (account, calendar, real) = match (found, occurrence) {
@@ -25,11 +28,12 @@ impl Session {
         if let Some(refused) = self.read_only_refusal(&account, &calendar) {
             return Err(refused);
         }
-        let others = self.find_event(&real).is_some_and(|(_, e)| self.organized_by_other(&e.event));
+        let guests = self.find_event(&real).is_some_and(|(a, e)| self.guests_copy(a, e));
+        let others = guests || self.find_event(&real).is_some_and(|(_, e)| self.organized_by_other(&e.event));
         // A meeting the user organizes, on Exchange: the server tells its guests it's off as it
         // deletes it, under the meeting's own UID (`event.delete` mails nothing then); asked to
         // tell no one, it doesn't.
-        let tell = notify && self.server_tells_guests(&account) && self.find_event(&real).is_some_and(|(_, e)| self.organizes(&e.event));
+        let tell = notify && !guests && self.server_tells_guests(&account) && self.find_event(&real).is_some_and(|(_, e)| self.organizes(&e.event));
         let synced = self.account(&account).is_some_and(|a| !a.is_local());
         let p = self.pim_mut(&account);
         let here = |e: &StoredEvent| e.calendar == calendar && e.event.uid == real;
@@ -135,7 +139,7 @@ impl Session {
     /// sent, nor the occurrence deleted.
     pub(super) fn lone_occurrence(&self, uid: &str, at: i64) -> Option<(String, String, String)> {
         self.pim.iter().find_map(|(account, p)| {
-            let e = p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id == Some(at) && own_calendar(&e.calendar))?;
+            let e = p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id == Some(at) && p.owns(&e.calendar))?;
             let series = p.events.iter().any(|m| m.calendar == e.calendar && m.event.uid == e.event.uid && m.event.recurrence_id.is_none());
             (!series).then(|| (account.clone(), e.calendar.clone(), e.event.uid.clone()))
         })

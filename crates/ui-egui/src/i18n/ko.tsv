@@ -1886,6 +1886,8 @@ month	May	5월
 	bad parameters: {error}	잘못된 매개변수: {error}
 	calendar and contacts could not be saved: {error}	일정과 연락처를 저장하지 못했습니다: {error}
 	calendars, contacts and tasks: {error}	일정과 연락처, 작업: {error}
+	Open in my calendar	내 일정에서 열기
+	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	'{name}' 일정에 있는 내 모임의 사본입니다. 여기서 변경해도 참석자에게 알리지 않습니다.
 	export: {error}	내보내기: {error}
 	import: {error}	가져오기: {error}
 	network: {error}	네트워크: {error}

@@ -8,14 +8,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use quatrelle_model::pim::{LOCAL, Pim, StoredEvent, Tombstone};
+use quatrelle_model::pim::{CalendarInfo, LOCAL, Pim, StoredEvent, Tombstone, owned};
 
 use super::MAX_EXDATES;
-use crate::session::pim::{self, own_calendar};
+use crate::session::pim;
 
-/// Whether `e` is a part of the meeting `uid` in one of the user's own calendars.
-fn own_part(e: &StoredEvent, uid: &str) -> bool {
-    e.event.uid == uid && own_calendar(&e.calendar)
+/// Whether `e` is a part of the meeting `uid` in one of the user's own calendars, of `calendars`.
+fn own_part(calendars: &[CalendarInfo], e: &StoredEvent, uid: &str) -> bool {
+    e.event.uid == uid && owned(calendars, &e.calendar)
 }
 
 /// Delete these parts of an event on the server: each item once. True when the server has
@@ -50,12 +50,13 @@ pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>) -> b
     if ats.is_empty() {
         return false;
     }
-    let (gone, kept): (Vec<StoredEvent>, Vec<StoredEvent>) =
-        std::mem::take(&mut p.events).into_iter().partition(|e| own_part(e, uid) && e.event.recurrence_id.is_some_and(|at| ats.contains(&at)));
+    let (gone, kept): (Vec<StoredEvent>, Vec<StoredEvent>) = std::mem::take(&mut p.events)
+        .into_iter()
+        .partition(|e| own_part(&p.calendars, e, uid) && e.event.recurrence_id.is_some_and(|at| ats.contains(&at)));
     p.events = kept;
     // Where the rest of the meeting is kept on the server: an item it shares is written again.
     let rest: BTreeMap<String, usize> =
-        p.events.iter().enumerate().filter(|(_, e)| own_part(e, uid) && !e.href.is_empty()).map(|(i, e)| (e.href.clone(), i)).collect();
+        p.events.iter().enumerate().filter(|(_, e)| own_part(&p.calendars, e, uid) && !e.href.is_empty()).map(|(i, e)| (e.href.clone(), i)).collect();
     let mut remote = false;
     for g in &gone {
         if g.href.is_empty() {
@@ -73,7 +74,7 @@ pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>) -> b
         }
         remote = true;
     }
-    if let Some(m) = p.events.iter_mut().find(|e| own_part(e, uid) && e.event.recurrence_id.is_none()) {
+    if let Some(m) = p.events.iter_mut().find(|e| own_part(&p.calendars, e, uid) && e.event.recurrence_id.is_none()) {
         m.changing();
         for at in ats {
             if !m.event.exdates.contains(at) && m.event.exdates.len() < MAX_EXDATES {
@@ -107,7 +108,7 @@ pub(super) fn put_parts(p: &mut Pim, calendar: &str, uid: &str, parts: Vec<quatr
     let mut old: BTreeMap<Option<i64>, StoredEvent> = BTreeMap::new();
     let mut kept = Vec::with_capacity(p.events.len());
     for e in std::mem::take(&mut p.events) {
-        if own_part(&e, uid) && parts.contains_key(&e.event.recurrence_id) {
+        if own_part(&p.calendars, &e, uid) && parts.contains_key(&e.event.recurrence_id) {
             old.entry(e.event.recurrence_id).or_insert(e);
         } else {
             kept.push(e);
@@ -127,7 +128,7 @@ pub(super) fn put_parts(p: &mut Pim, calendar: &str, uid: &str, parts: Vec<quatr
         p.events.push(StoredEvent { href: o.href, etag: o.etag, was: o.was.filter(|_| r), calendar, event: e, dirty: r, ..Default::default() });
     }
     if !back.is_empty()
-        && let Some(m) = p.events.iter_mut().find(|x| own_part(x, uid) && x.event.recurrence_id.is_none())
+        && let Some(m) = p.events.iter_mut().find(|x| own_part(&p.calendars, x, uid) && x.event.recurrence_id.is_none())
         && m.event.exdates.iter().any(|x| back.contains(x))
     {
         m.changing();

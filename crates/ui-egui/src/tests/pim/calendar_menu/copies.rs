@@ -89,3 +89,64 @@ fn a_colleagues_copy_dragged_moves_hers_alone() {
     assert_eq!(copy_in(&a, LOCAL, &hers.uid).map(|e| e.event.start), Some(hers.start), "the user's own where it was");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Ana's calendar as Microsoft 365 lists it among the user's own (an ordinary id, `not_own`), one
+/// the user may change, with her copy of a meeting the user organizes; both copies in the grid.
+fn with_my_meeting(name: &str) -> (MailApp, std::path::PathBuf, egui::Context, AgendaItem, AgendaItem) {
+    use quatrelle_engine::model::ical::Attendee;
+    let (mut a, dir, ctx) = day_view(name, 0);
+    let lunch = shown(&a, "Lunch with Jun");
+    let who = |email: &str| Attendee { email: email.into(), partstat: "NEEDS-ACTION".into(), ..Default::default() };
+    let p = a.session.pim_mut("sample");
+    p.calendars.push(CalendarInfo { id: ANAS.into(), name: "Ana".into(), not_own: true, ..Default::default() });
+    let mine = p.events.iter_mut().find(|e| e.event.uid == lunch.uid).expect("the user's lunch");
+    mine.event.organizer = Some(who("riley@studio.example"));
+    mine.event.attendees = vec![who("ana@example.com"), who("jun@studio.example")];
+    let hers = StoredEvent { calendar: ANAS.into(), href: "AAMkItem".into(), ..mine.clone() };
+    p.events.push(hers);
+    a.session.pim_revision += 1;
+    for _ in 0..5 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    let (d0, d1) = a.session.cal_days();
+    let items = a.session.agenda(a.session.local_midnight(d0), a.session.local_midnight(d1));
+    let of = |calendar: &str| items.iter().find(|i| i.uid == lunch.uid && i.calendar == calendar).cloned().expect("shown");
+    let (mine, hers) = (of(LOCAL), of(ANAS));
+    (a, dir, ctx, mine, hers)
+}
+
+const ANAS: &str = "AAMkAna=";
+
+/// Ana's copy of the user's own meeting opens as a guest's: no guests to change, no update to
+/// send, and nothing asked of how the guests are told; the user's own copy is offered, from the
+/// window and from the menu, and opens as the organizer's.
+#[test]
+fn ones_own_meeting_opened_from_a_guests_calendar_offers_ones_own_copy() {
+    let (mut a, dir, ctx, mine, hers) = with_my_meeting("copies-organized");
+    let menu = right_click(&ctx, &mut a, &hers);
+    assert!(menu.iter().any(|t| t == "Open in my calendar"), "{menu:?}");
+    assert!(!menu.iter().any(|t| t == "Accept" || t == "Forward meeting…"), "{menu:?}");
+    choose(&ctx, &mut a, &["Open"]);
+    let f = super::super::calendar_clicks::form(&a).expect("its window");
+    assert!(!f.can_invite && !f.asks_cancel && f.answer.is_none(), "a guest's copy");
+    let p = f.params();
+    assert!(p.get("attendees").is_none() && p["calendar"] == ANAS, "{p}");
+    for _ in 0..5 {
+        frame_sized(&ctx, &mut a, vec![], SIZE);
+    }
+    let drawn = texts(&frame_shapes(&ctx, &mut a, vec![], SIZE));
+    assert!(!drawn.iter().any(|t| t == "Send update" || t == "Send Update" || t == "Send"), "{drawn:?}");
+    assert!(drawn.iter().any(|t| t.contains("Ana") && t.contains("guests")), "whose copy it is: {drawn:?}");
+    choose(&ctx, &mut a, &["Open in my calendar"]);
+    let f = super::super::calendar_clicks::form(&a).expect("the user's own window");
+    assert!(f.can_invite && f.params()["calendar"] == LOCAL, "{}", f.params());
+    let _ = std::fs::remove_dir_all(dir);
+    // From the menu; the user's own copy offers no such thing.
+    let (mut a, dir, ctx, mine2, hers) = with_my_meeting("copies-organized-menu");
+    assert_eq!(mine2.uid, mine.uid);
+    right_click(&ctx, &mut a, &hers);
+    choose(&ctx, &mut a, &["Open in my calendar"]);
+    let f = super::super::calendar_clicks::form(&a).expect("the user's own window");
+    assert!(f.can_invite && f.params()["calendar"] == LOCAL, "{}", f.params());
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -97,8 +97,8 @@ fn on_server(s: &Session, id: &str, link: &str) -> bool {
 }
 
 /// The Talk meeting of event `e`, of `account`'s, as its window opens.
-pub(crate) fn opened(s: &Session, account: &str, e: &CalEvent) -> TalkForm {
-    let allowed = s.talk_can_hold(e);
+pub(crate) fn opened(s: &Session, account: &str, e: &CalEvent, theirs: bool) -> TalkForm {
+    let allowed = theirs && s.talk_can_hold(e);
     let link = e.talk_link.clone().filter(|l| talk_link_parts(l).is_some());
     let mine = link.as_deref().and_then(|l| owner(s, &[Some(account)], l));
     let saved = link.clone().filter(|_| allowed && mine.is_some());

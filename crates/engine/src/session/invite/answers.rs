@@ -68,7 +68,7 @@ impl Session {
         let stat = who.partstat.trim().to_ascii_uppercase();
         let Some(p) = self.pim.get(account) else { return Recorded::Gone };
         // Only the user's own copy: a calendar they subscribe to keeps what its owner published.
-        let own_part = p.events.iter().any(|e| e.event.uid == uid && e.event.recurrence_id == at && own_calendar(&e.calendar));
+        let own_part = p.events.iter().any(|e| e.event.uid == uid && e.event.recurrence_id == at && owned(&p.calendars, &e.calendar));
         if let (Some(t), false) = (at, own_part) {
             let Some(mut e) = self.occurrence_event_in(account, uid, t) else { return Recorded::Gone };
             if says(&e, &who.email, &stat) {
@@ -78,7 +78,7 @@ impl Session {
             let calendar = p
                 .events
                 .iter()
-                .find(|s| s.event.uid == e.uid && s.event.recurrence_id.is_none() && own_calendar(&s.calendar))
+                .find(|s| s.event.uid == e.uid && s.event.recurrence_id.is_none() && owned(&p.calendars, &s.calendar))
                 .map_or_else(|| LOCAL.to_string(), |s| s.calendar.clone());
             put_answer(&mut e, who, &stat);
             let remote = put_occurrence(self.pim_mut(account), &calendar, e);
@@ -88,7 +88,8 @@ impl Session {
             return Recorded::Gone;
         }
         let (mut changed, mut remote) = (false, false);
-        for e in self.pim_mut(account).events.iter_mut().filter(|e| e.event.uid == uid && e.event.recurrence_id == at && own_calendar(&e.calendar)) {
+        let p = self.pim_mut(account);
+        for e in p.events.iter_mut().filter(|e| e.event.uid == uid && e.event.recurrence_id == at && owned(&p.calendars, &e.calendar)) {
             if says(&e.event, &who.email, &stat) {
                 continue;
             }
@@ -125,7 +126,7 @@ impl Session {
         let master = self
             .pim
             .get(account)
-            .and_then(|p| p.events.iter().find(|e| e.event.uid == answer.uid && e.event.recurrence_id.is_none() && own_calendar(&e.calendar)));
+            .and_then(|p| p.events.iter().find(|e| e.event.uid == answer.uid && e.event.recurrence_id.is_none() && owned(&p.calendars, &e.calendar)));
         let Some(meeting) = master.map(|e| e.event.clone()) else { return Ok(None) };
         if !meeting.organizer.as_ref().is_some_and(|o| mine.contains(&without_mailto(&o.email).to_ascii_lowercase())) {
             return Ok(None);

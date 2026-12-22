@@ -318,7 +318,7 @@ impl Session {
         let parts: Vec<StoredEvent> = self
             .pim
             .get(&account)
-            .map(|p| p.events.iter().filter(|e| e.event.uid == uid && own_calendar(&e.calendar)).cloned().collect())
+            .map(|p| p.events.iter().filter(|e| e.event.uid == uid && owned(&p.calendars, &e.calendar)).cloned().collect())
             .unwrap_or_default();
         // An update or a cancellation whose sender is in doubt (what the reading pane warns of,
         // or a domain that doesn't vouch for it) changes nothing: its card stays, to be taken by
@@ -418,7 +418,7 @@ impl Session {
         let p = self.pim_mut(account);
         let mut remote = false;
         if series_moved {
-            p.events.retain(|e| !(e.event.uid == uid && own_calendar(&e.calendar) && !named.contains(&e.event.recurrence_id)));
+            p.events.retain(|e| !(e.event.uid == uid && owned(&p.calendars, &e.calendar) && !named.contains(&e.event.recurrence_id)));
             remote |= delete_items(p, &gone);
         }
         remote |= put_parts(p, &calendar, uid, events);
@@ -456,12 +456,12 @@ impl Session {
         let mut remote = false;
         if unanswered && whole {
             remote |= delete_items(p, parts);
-            p.events.retain(|e| !(e.event.uid == uid && own_calendar(&e.calendar)));
+            p.events.retain(|e| !(e.event.uid == uid && owned(&p.calendars, &e.calendar)));
         } else if unanswered {
             remote |= drop_occurrences(p, uid, &named);
         } else {
             let off = |e: &StoredEvent| {
-                e.event.uid == uid && own_calendar(&e.calendar) && (whole || e.event.recurrence_id.is_some_and(|at| named.contains(&at)))
+                e.event.uid == uid && owned(&p.calendars, &e.calendar) && (whole || e.event.recurrence_id.is_some_and(|at| named.contains(&at)))
             };
             for e in p.events.iter_mut().filter(|e| off(e)) {
                 e.changing();

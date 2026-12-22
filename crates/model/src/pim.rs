@@ -33,8 +33,8 @@ pub use groups::FoundGroup;
 pub use notes::{NOTE_COLORS, NOTE_MAX_SIDE, NOTE_MIN_HEIGHT, NOTE_MIN_WIDTH, NOTE_YELLOW, Note, StoredNote, note_side};
 pub use notices::{AnswerStamp, EarlyCancel, MAX_ANSWER_STAMPS, MAX_EARLY_CANCELS, MAX_NOTICES, Notice};
 pub use others::{
-    MAX_OTHERS_TASKS, MAX_SHARED_FOLDERS, RefusedChange, own_calendar, shared_book_id, shared_book_owner, shared_calendar_id, shared_calendar_owner,
-    shared_tasks_id, shared_tasks_owner,
+    MAX_OTHERS_TASKS, MAX_SHARED_FOLDERS, RefusedChange, kept_with_own, owned, shared_book_id, shared_book_owner, shared_calendar_id,
+    shared_calendar_owner, shared_tasks_id, shared_tasks_owner,
 };
 pub use reply::{AnswerGiven, AnswerReply, MAX_ANSWER_NOTE, plain_note};
 pub use task_lists::{

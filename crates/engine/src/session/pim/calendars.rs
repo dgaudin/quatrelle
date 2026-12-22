@@ -335,7 +335,7 @@ impl Session {
         if c.main {
             return Err(CalendarRefusal::Main);
         }
-        if c.read_only || c.not_own || !c.group.is_empty() || c.id == LOCAL || !own_calendar(&c.id) {
+        if c.read_only || !c.group.is_empty() || c.id == LOCAL || !c.is_own() {
             return Err(CalendarRefusal::NotOwn);
         }
         // Which is the main one isn't known yet: none is touched.
@@ -353,7 +353,7 @@ impl Session {
         }
         self.calendar_change(account, None).map_err(|r| CmdError::Disabled(r.reason().into()))?;
         let name = typed_name(name)?;
-        if self.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| own_calendar(&c.id) && c.name.eq_ignore_ascii_case(&name))) {
+        if self.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.is_own() && c.name.eq_ignore_ascii_case(&name))) {
             return Err(CmdError::Params(format!("there's a calendar called {name} already")));
         }
         self.jobs.push(Job::Apply { account: account.to_string(), op: Op::CreateCalendar { name: name.clone() } });

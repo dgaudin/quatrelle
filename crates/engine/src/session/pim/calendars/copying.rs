@@ -72,7 +72,7 @@ impl Session {
     /// Whether a calendar can take copies: one of the account's own, listed, not read-only (the
     /// calendar kept on this computer is one).
     pub fn calendar_takes_copies(&self, account: &str, calendar: &str) -> bool {
-        self.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == calendar && !c.read_only && !c.not_own && own_calendar(&c.id)))
+        self.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == calendar && !c.read_only && c.is_own()))
             && !self.calendar_removed(account, calendar)
     }
 

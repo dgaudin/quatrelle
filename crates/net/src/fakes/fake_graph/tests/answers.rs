@@ -382,3 +382,29 @@ fn on_graph_an_answer_goes_with_a_note_or_isnt_sent() {
     assert!(said.len() == 1 && said[0].contains("the server didn't say whether it took your answer"), "{said:?}");
     assert_eq!(server.data.lock().unwrap().answered.len(), 1, "sent once");
 }
+
+/// Ana's calendar, listed among the account's own under an ordinary id: her copy of a meeting is
+/// never answered from here, whether an answer waits on it or waits for the user's own copy to
+/// come. It's refused, and the server is asked nothing.
+#[test]
+fn nothing_is_answered_in_a_calendar_someone_else_owns() {
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    d.calendars.push(("CAL3".into(), "Ana Exemple".into()));
+    d.calendar_owners.push(("CAL3".into(), "ana@contoso.example".into()));
+    d.events.push(meeting("EV-hers", "Board", FIRST, json!({"calendar": "CAL3"})));
+    d.events.push(meeting("EV-both", "Budget", FIRST + 3600, json!({"calendar": "CAL3"})));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let hers = answered(&read.events, "EV-hers", "ACCEPTED");
+    assert_eq!(hers.calendar, "CAL3");
+    let waiting = StoredEvent { calendar: "CAL1".into(), href: String::new(), etag: String::new(), ..answered(&read.events, "EV-both", "DECLINED") };
+    let refused = hers.event.uid.clone();
+    let pim = Pim { events: vec![hers, waiting], calendars: read.calendars.clone().unwrap(), ..Default::default() };
+    let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
+    assert!(server.data.lock().unwrap().answered.is_empty(), "nothing answered in Ana's place: {:?}", server.data.lock().unwrap().answered);
+    assert!(sync.responded.is_empty(), "{:?}", sync.responded);
+    assert_eq!(sync.refused_answers.iter().map(|(u, _)| u.clone()).collect::<Vec<_>>(), [refused]);
+}

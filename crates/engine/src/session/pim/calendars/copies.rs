@@ -27,9 +27,7 @@ pub(in crate::session) enum Rank {
 
 /// How `calendar` ranks in `p` ([`Rank`]): one not listed goes by its id alone.
 fn rank_of(p: &Pim, calendar: &str) -> Rank {
-    let info = p.calendars.iter().find(|c| c.id == calendar);
-    let own = own_calendar(calendar) && !info.is_some_and(|c| c.not_own);
-    match (own, info.is_some_and(|c| c.read_only)) {
+    match (p.owns(calendar), p.calendars.iter().any(|c| c.id == calendar && c.read_only)) {
         (_, true) => Rank::ReadOnly,
         (true, false) => Rank::Own,
         (false, false) => Rank::Writable,
@@ -228,26 +226,85 @@ impl Session {
     }
 
     /// The calendars of `account` whose copies of a meeting (those `of` takes) an answer goes on:
-    /// the one the command names, else those of the user's own that have one, else those of
-    /// calendars the user may change; never one the user may only read (the server refused the
-    /// answer there at every sync).
+    /// the one the command names, else those of the user's own that have one. Never one the user
+    /// may only read (the server refused the answer there at every sync), nor a colleague's the
+    /// user may change: the meeting is that colleague's to answer
+    /// ([`Session::not_ones_own_refusal`]).
     pub(crate) fn calendars_answered(&self, account: &str, of: impl Fn(&StoredEvent) -> bool) -> Vec<String> {
         let Some(p) = self.pim.get(account) else { return Vec::new() };
         let named = self.event_calendar.as_deref();
-        for rank in [Rank::Own, Rank::Writable] {
-            let mut ids: Vec<String> = p
-                .events
-                .iter()
-                .filter(|e| of(e) && named_is(p, &e.calendar, named) && rank_of(p, &e.calendar) == rank)
-                .map(|e| e.calendar.clone())
-                .collect();
-            ids.sort_unstable();
-            ids.dedup();
-            if !ids.is_empty() {
-                return ids;
-            }
+        let mut ids: Vec<String> = p
+            .events
+            .iter()
+            .filter(|e| of(e) && named_is(p, &e.calendar, named) && rank_of(p, &e.calendar) == Rank::Own)
+            .map(|e| e.calendar.clone())
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    /// Whether `calendar` of `account` is the user's own ([`Pim::owns`]).
+    pub fn calendar_is_mine(&self, account: &str, calendar: &str) -> bool {
+        self.pim.get(account).map_or_else(|| quatrelle_model::pim::kept_with_own(calendar), |p| p.owns(calendar))
+    }
+
+    /// Whether `e`, in one of `account`'s calendars, is a guest's copy of a meeting the user
+    /// organizes: the one a colleague's calendar opened here has. Acted on, it's that copy alone
+    /// that changes or goes, as Outlook acts on the item clicked: never the meeting, nor are its
+    /// guests told. (A meeting made here in that calendar and not on its server yet isn't one: its
+    /// guests are still to invite.)
+    pub fn guests_copy(&self, account: &str, e: &StoredEvent) -> bool {
+        e.event.organizer.as_ref().is_some_and(|o| self.is_my_address(super::super::invite::without_mailto(&o.email)))
+            && self.pim.get(account).is_some_and(|p| p.guests_copy(e))
+    }
+
+    /// A guest's copy ([`Session::guests_copy`]) changed from `was` to `e`: its guests stay those
+    /// the user's own copy has. Refused with others, rather than kept where nobody is told.
+    pub(crate) fn same_guests(&self, was: &CalEvent, e: &mut CalEvent) -> Result<(), CmdError> {
+        let named = |e: &CalEvent| -> std::collections::BTreeSet<String> {
+            let emails = e.attendees.iter().map(|a| super::super::invite::without_mailto(&a.email).to_ascii_lowercase());
+            emails.filter(|a| !self.is_my_address(a)).collect()
+        };
+        if named(was) != named(e) {
+            return Err(CmdError::Params("this is a guest's copy of your meeting: change its guests in your own calendar".into()));
         }
-        Vec::new()
+        e.attendees = was.attendees.clone();
+        Ok(())
+    }
+
+    /// The user's own copy of the meeting `uid` they organize, when `calendar` of `account` has a
+    /// guest's ([`Session::guests_copy`]): its account and it, in any of their accounts, by its
+    /// name, else (an Exchange appointment's name carries its start) the only one of the meeting.
+    pub fn ones_own_copy(&self, account: &str, calendar: &str, uid: &str) -> Option<(&str, &StoredEvent)> {
+        let (_, theirs) = self.find_event_copy(account, calendar, uid).filter(|(a, e)| self.guests_copy(a, e))?;
+        let uid = theirs.event.uid.as_str();
+        let own = |exact: bool| {
+            let mut found = self.pim_in_order(Some(account)).into_iter().flat_map(|(a, p)| {
+                p.events
+                    .iter()
+                    .filter(move |e| {
+                        e.event.recurrence_id.is_none()
+                            && if exact { e.event.uid == uid } else { quatrelle_model::pim::same_meeting(&e.event.uid, uid) }
+                            && p.owns(&e.calendar)
+                    })
+                    .map(move |e| (a, e))
+            });
+            let first = found.next();
+            if exact || found.next().is_none() { first } else { None }
+        };
+        own(true).or_else(|| own(false)).filter(|(_, e)| self.organizes(&e.event))
+    }
+
+    /// The refusal of an answer to a meeting in `calendar` of `account`, a colleague's the user may
+    /// change: it's that colleague's to give. `None` in the user's own.
+    pub(crate) fn not_ones_own_refusal(&self, account: &str, calendar: &str) -> Option<CmdError> {
+        if self.calendar_is_mine(account, calendar) {
+            return None;
+        }
+        let named = self.pim.get(account).and_then(|p| p.calendars.iter().find(|c| c.id == calendar)).map(|c| c.name.trim());
+        let name = named.filter(|n| !n.is_empty()).unwrap_or(calendar);
+        Some(CmdError::Params(format!("{name} isn't your calendar: a meeting there isn't yours to answer")))
     }
 
     /// The refusal of a change to an appointment in `calendar` of `account`, one the user may

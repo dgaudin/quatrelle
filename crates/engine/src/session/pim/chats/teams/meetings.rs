@@ -160,7 +160,7 @@ impl Session {
     /// (all but the one on this computer); otherwise by Quatrelle.
     pub fn teams_meeting_path(&self, account: &str, calendar: &str) -> TeamsMeetingPath {
         let found = self.pim.get(account).and_then(|p| p.calendars.iter().find(|c| c.id == calendar || c.name.eq_ignore_ascii_case(calendar)));
-        let Some(c) = found.filter(|c| !c.not_own && own_calendar(&c.id)) else { return TeamsMeetingPath::Unavailable };
+        let Some(c) = found.filter(|c| c.is_own()) else { return TeamsMeetingPath::Unavailable };
         if c.id != LOCAL && self.account(account).is_some_and(|a| a.config.graph.is_some()) {
             TeamsMeetingPath::Mailbox
         } else {

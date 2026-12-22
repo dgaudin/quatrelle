@@ -11,10 +11,9 @@
 //! names occurrences (`RECURRENCE-ID`) without the series changes those occurrences only.
 
 use quatrelle_model::ical::{self, Attendee, CalEvent, ICalendar};
-use quatrelle_model::pim::{LOCAL, Pim, Proposed, StoredEvent, same_meeting};
+use quatrelle_model::pim::{LOCAL, Pim, Proposed, StoredEvent, owned, same_meeting};
 
 use super::*;
-use crate::session::pim::own_calendar;
 use placing::{delete_items, drop_occurrence, drop_occurrences, put_occurrence, put_parts};
 
 mod answers;
@@ -208,10 +207,12 @@ impl Session {
     /// One of the appointments of their own `account` keeps of meeting `uid` (`UID#start`), in the
     /// user's own calendars, if there is any.
     fn any_single(&self, account: &str, uid: &str) -> Option<String> {
+        let p = self.pim.get(account)?;
         let single = |e: &&StoredEvent| {
-            own_calendar(&e.calendar) && e.event.uid.strip_prefix(uid).and_then(|r| r.strip_prefix('#')).is_some_and(|r| r.parse::<i64>().is_ok())
+            owned(&p.calendars, &e.calendar)
+                && e.event.uid.strip_prefix(uid).and_then(|r| r.strip_prefix('#')).is_some_and(|r| r.parse::<i64>().is_ok())
         };
-        self.pim.get(account)?.events.iter().find(single).map(|e| e.event.uid.clone())
+        p.events.iter().find(single).map(|e| e.event.uid.clone())
     }
 
     /// Why the calendar in a message (from `sender`) can't be taken in, if it can't.
@@ -228,14 +229,15 @@ impl Session {
                 // of them, and is checked against any, whose organizer is the same.
                 let at = msg.iter().find(|e| e.recurrence_id.is_none()).or_else(|| msg.first()).map(|e| named_start(e))?;
                 let request = cal.method.as_deref() == Some("REQUEST");
-                let in_own = |k: &String| self.stored_parts_in(Some(account), k).is_some_and(|(_, p)| p.iter().any(|e| own_calendar(&e.calendar)));
+                let in_own =
+                    |k: &String| self.stored_parts_in(Some(account), k).is_some_and(|(a, p)| p.iter().any(|e| self.calendar_is_mine(a, &e.calendar)));
                 let named = self.kept_uid(Some(account), uid, at).filter(in_own);
                 let which = named.is_some();
                 let kept = named.or_else(|| if request { self.any_single(account, uid) } else { None })?;
                 // Only what's in the user's own calendars: a calendar they subscribe to keeps
                 // what its owner published.
                 let (_, parts) = self.stored_parts_in(Some(account), &kept)?;
-                let parts: Vec<&StoredEvent> = parts.into_iter().filter(|e| own_calendar(&e.calendar)).collect();
+                let parts: Vec<&StoredEvent> = parts.into_iter().filter(|e| self.calendar_is_mine(account, &e.calendar)).collect();
                 let master = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first())?;
                 let organizer = master.event.organizer.as_ref().map(|o| without_mailto(&o.email).to_ascii_lowercase()).unwrap_or_default();
                 // The user's own meeting changes only from here: a message about it saying it
@@ -280,6 +282,8 @@ impl Session {
         let kept = if method == "REQUEST" { Some(event.uid.clone()) } else { self.kept_uid(Some(&r.key.account), &event.uid, named_start(&event)) };
         // The copy in the account the invitation came to: another of the user's may have its own (the organizer's, #469).
         let parts = kept.and_then(|k| self.stored_parts_in(Some(&r.key.account), &k).map(|(_, p)| p)).unwrap_or_default();
+        // In the user's own calendars: a colleague's copy has their answer, not the user's.
+        let parts: Vec<&StoredEvent> = parts.into_iter().filter(|e| self.calendar_is_mine(&r.key.account, &e.calendar)).collect();
         let kept =
             parts.iter().find(|e| e.event.recurrence_id == event.recurrence_id).or_else(|| parts.iter().find(|e| e.event.recurrence_id.is_none()));
         let stored = kept.map(|e| e.event.clone());
@@ -372,14 +376,14 @@ impl Session {
         let whole = events.iter().any(|e| e.recurrence_id.is_none());
         let p = self.pim_mut(&account);
         // The user's own copy: a calendar they subscribe to keeps what its owner published.
-        let existing: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && own_calendar(&e.calendar)).cloned().collect();
+        let existing: Vec<StoredEvent> = p.events.iter().filter(|e| e.event.uid == uid && owned(&p.calendars, &e.calendar)).cloned().collect();
         let calendar =
             existing.first().map(|e| e.calendar.clone()).or_else(|| p.default_calendar().map(|c| c.id.clone())).unwrap_or_else(|| LOCAL.into());
         let mut remote = false;
         if whole {
             // The series: into the calendar, replacing an earlier copy (an updated
             // invitation); out if declined.
-            p.events.retain(|e| !(e.event.uid == uid && own_calendar(&e.calendar)));
+            p.events.retain(|e| !(e.event.uid == uid && owned(&p.calendars, &e.calendar)));
             if stat == "DECLINED" {
                 remote |= delete_items(p, &existing);
             } else {
@@ -489,6 +493,10 @@ impl Session {
         let uid = real.as_str();
         // Only in a calendar the user may only read: nothing to answer there, nothing changed.
         if let Some(refused) = self.read_only_refusal(&account, &calendar) {
+            return Err(refused);
+        }
+        // Nor in a colleague's the user may change: it would be the colleague's answer.
+        if let Some(refused) = self.not_ones_own_refusal(&account, &calendar) {
             return Err(refused);
         }
         let mut out = if self.server_answers(&account) {
@@ -643,7 +651,7 @@ impl Session {
             let changed = self.pim.get(account).into_iter().flat_map(|p| p.events.iter()).filter(|x| {
                 x.event.uid == event.uid
                     && x.event.recurrence_id.is_some()
-                    && own_calendar(&x.calendar)
+                    && self.calendar_is_mine(account, &x.calendar)
                     && !x.event.status.eq_ignore_ascii_case("CANCELLED")
             });
             parts.extend(changed.take(MAX_EXDATES).map(|x| x.event.clone()));

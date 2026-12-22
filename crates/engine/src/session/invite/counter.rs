@@ -34,7 +34,7 @@ use quatrelle_model::pim::Proposed;
 
 use super::forward::invitation_uid;
 use super::*;
-use crate::session::pim::{MAX_SECONDS, own_calendar};
+use crate::session::pim::MAX_SECONDS;
 
 /// The longest UID looked for.
 const MAX_UID: usize = 1000;
@@ -150,11 +150,17 @@ impl Session {
             .or_else(|| open.as_ref().and(reading.as_ref()).map(|k| k.account.clone()))
             .or_else(|| self.occurrence_account(&uid, reading.as_ref().map(|k| k.account.as_str())))
             .ok_or_else(|| CmdError::Params(format!("no meeting `{}`", short(&uid))))?;
+        // Named in a colleague's calendar: theirs to answer.
+        if let Some(refused) =
+            self.event_calendar.as_ref().and_then(|_| self.find_event(&uid)).and_then(|(a, e)| self.not_ones_own_refusal(a, &e.calendar))
+        {
+            return Err(refused);
+        }
         // The copy in that account's calendar: its series, else the one occurrence it holds.
         let parts: Vec<&StoredEvent> = self
             .pim
             .get(&account)
-            .map(|p| p.events.iter().filter(|e| same_meeting(&e.event.uid, &uid) && own_calendar(&e.calendar)).collect())
+            .map(|p| p.events.iter().filter(|e| same_meeting(&e.event.uid, &uid) && owned(&p.calendars, &e.calendar)).collect())
             .unwrap_or_default();
         let lone = match parts.iter().filter(|e| e.event.recurrence_id.is_some()).collect::<Vec<_>>().as_slice() {
             [one] if !parts.iter().any(|e| e.event.recurrence_id.is_none()) => Some(one.event.clone()),
@@ -203,7 +209,7 @@ impl Session {
         let occurrence = meeting.recurrence_id.or_else(|| {
             let start = kept.rsplit_once('#').and_then(|(_, t)| t.parse::<i64>().ok()).filter(|_| kept != base)?;
             let siblings = self.pim.get(&account).is_some_and(|p| {
-                p.events.iter().any(|e| e.event.uid != kept && invitation_uid(&e.event.uid, true) == base && own_calendar(&e.calendar))
+                p.events.iter().any(|e| e.event.uid != kept && invitation_uid(&e.event.uid, true) == base && owned(&p.calendars, &e.calendar))
             });
             open.as_ref().and_then(|i| i.event.recurrence_id).or(siblings.then_some(start))
         });
@@ -242,7 +248,8 @@ impl Session {
     /// (invited to it alone), `first` looked at first.
     fn occurrence_account(&self, uid: &str, first: Option<&str>) -> Option<String> {
         self.pim_in_order(first).into_iter().find_map(|(a, p)| {
-            let held = p.events.iter().any(|e| e.event.recurrence_id.is_some() && same_meeting(&e.event.uid, uid) && own_calendar(&e.calendar));
+            let held =
+                p.events.iter().any(|e| e.event.recurrence_id.is_some() && same_meeting(&e.event.uid, uid) && owned(&p.calendars, &e.calendar));
             held.then(|| a.to_string())
         })
     }
