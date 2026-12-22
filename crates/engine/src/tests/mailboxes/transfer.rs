@@ -416,17 +416,22 @@ fn fifty_thousand_make_a_hundred_lots_and_one_deposit_at_a_time() {
     assert_eq!(steps(&jobs).len(), 100);
     assert!(lot(&s, 100).is_some() && lot(&s, 101).is_none());
     let mut filing = 0;
-    for _ in 0..400 {
+    // The hundred reads, then deposits as soon as there is one.
+    let mut deposits = 0;
+    for round in 0..140 {
         if jobs.is_empty() {
             break;
         }
-        let job = jobs.remove(0);
-        filing -= usize::from(steps(std::slice::from_ref(&job)).iter().any(|j| j.starts_with("file")));
+        let file = jobs.iter().position(|j| matches!(j, Job::Transfer { job: transfer::Job::File { .. } }));
+        let job = jobs.remove(file.filter(|_| round >= 100).unwrap_or(0));
+        let deposit = usize::from(steps(std::slice::from_ref(&job)).iter().any(|j| j.starts_with("file")));
+        (filing, deposits) = (filing - deposit, deposits + deposit);
         net(&mut s, &job, 20, None, None);
         let more = s.take_jobs();
         filing += steps(&more).iter().filter(|j| j.starts_with("file")).count();
         assert!(filing <= 1, "one at a time");
         jobs.extend(more);
     }
+    assert!(deposits > 5, "{deposits}");
     done(s);
 }
