@@ -181,6 +181,73 @@ fn a_server_that_still_gives_what_expired_here_is_not_asked_for_ever() {
     assert_eq!(kept(&h), Vec::<i64>::new());
 }
 
+/// `opened`, the server's clock `ahead` of this computer's.
+fn opened_with_clocks(messages: Vec<Message>, ahead: i64) -> Harness {
+    let mut h = harness(vec![ChatRoom { messages, ..ChatRoom::new("abc123", "Budget", 2) }]);
+    h.server().data.lock().unwrap().date = Some(NOW + ahead);
+    h.open("abc123", true);
+    h.settle();
+    h
+}
+
+fn said_ahead(events: &[Event]) -> Vec<i64> {
+    events.iter().filter_map(|e| if let Event::ServerTime { ahead, .. } = e { Some(*ahead) } else { None }).collect()
+}
+
+/// This computer is an hour ahead: a message the server keeps for a minute more, over by the clock
+/// here, is kept and told, and goes a minute later. The engine hears of the clock first.
+#[test]
+fn an_end_is_by_the_servers_clock_when_this_one_is_ahead() {
+    let mut h = opened_with_clocks(vec![lasting(1, 0), lasting(2, 60 - 3_600)], -3_600);
+    assert_eq!(kept(&h), [1, 2]);
+    let events = h.take();
+    assert_eq!((said_ahead(&events), told(&events)), (vec![-3_600], vec![vec![1, 2]]), "{events:?}");
+    let at = |f: fn(&Event) -> bool| events.iter().position(f);
+    assert!(at(|e| matches!(e, Event::ServerTime { .. })) < at(|e| matches!(e, Event::Rooms { .. })));
+    h.w.set_offline(true);
+    h.advance(59);
+    h.w.work();
+    assert_eq!(kept(&h), [1, 2]);
+    h.advance(1);
+    h.w.work();
+    assert_eq!(kept(&h), [1]);
+}
+
+#[test]
+fn an_end_is_by_the_servers_clock_when_this_one_is_behind() {
+    let h = opened_with_clocks(vec![lasting(1, 0), lasting(2, 60)], 3_600);
+    assert_eq!(kept(&h), [1]);
+}
+
+/// The next start, without the server, goes by what was known: a clock ahead loses nothing early.
+#[test]
+fn how_far_the_clocks_are_is_known_at_the_next_start() {
+    let h = opened_with_clocks(vec![lasting(1, 0), lasting(2, 60 - 3_600)], -3_600);
+    let base = h.server().base.clone();
+    let h = harness_with(h.store.clone(), h.server.clone(), Arc::new(|| None), h.clock.clone(), &base, "ana");
+    let events = h.take();
+    assert_eq!((said_ahead(&events), told(&events)), (vec![-3_600], vec![vec![1, 2]]), "{events:?}");
+    // A damaged record, or one that says more than is believed, says nothing.
+    for bytes in ["\"soon\"", "9223372036854775807", "-86401", "{"] {
+        h.w.copy.write(&[("clock.json".into(), bytes.as_bytes().to_vec())]).unwrap();
+        let h = harness_with(h.store.clone(), h.server.clone(), Arc::new(|| None), h.clock.clone(), &base, "ana");
+        assert_eq!(said_ahead(&h.take()), Vec::<i64>::new(), "{bytes}");
+    }
+}
+
+/// A date a day and more away is a server's or a proxy's mistake, or a way to have every message
+/// lost: not believed.
+#[test]
+fn an_absurd_date_ends_nothing() {
+    for ahead in [86_401, -86_401, 1_000_000_000, -NOW] {
+        let mut h = opened_with_clocks(vec![lasting(1, 0), lasting(2, 60)], ahead);
+        assert_eq!((kept(&h), said_ahead(&h.take())), (vec![1, 2], vec![]), "{ahead}");
+        h.advance(60);
+        h.w.work();
+        assert_eq!(kept(&h), [1], "{ahead}");
+    }
+}
+
 /// Messages that last among others that don't leave pages of one message: they stay few enough
 /// for the record to be read back whole, the newest last.
 #[test]

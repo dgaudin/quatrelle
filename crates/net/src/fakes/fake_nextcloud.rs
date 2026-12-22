@@ -117,6 +117,9 @@ pub struct Data {
     pub calls: Vec<Call>,
     /// The JSON bodies of the requests.
     pub bodies: Vec<Value>,
+    /// What time it is on the server (the `Date` of its answers), in seconds since 1970; none: no
+    /// answer is dated.
+    pub date: Option<i64>,
     /// The next answers, (status, raw body), in place of what any request would get.
     pub next: VecDeque<(u16, String)>,
     /// The conversations.
@@ -261,6 +264,9 @@ impl Data {
             },
         });
         self.headers_out.clear();
+        if let Some(date) = self.date {
+            self.headers_out.push(("Date".into(), crate::fake_graph::http_date(date)));
+        }
         self.raw_out = None;
         let path = target.split('?').next().unwrap_or_default();
         let path = if self.under.is_empty() { path } else { path.strip_prefix(self.under.as_str()).unwrap_or(path) };

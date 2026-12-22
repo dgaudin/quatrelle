@@ -404,6 +404,7 @@ fn polls_and_sounds_go_through_the_common_enums() {
         Event::PollDone { account: account.clone(), ask: 1, error: Some(POLL_MAYBE.into()) },
         Event::PollGone { account: account.clone(), room, poll: 7 },
         Event::VoiceSent { account: account.clone(), ask: 4, error: None },
+        Event::ServerTime { account: account.clone(), ahead: -60 },
         Event::Heard { account, ask: 5, result: Ok(vec![0, 255]) },
     ] {
         let event = AnyEvent::Talk { event };

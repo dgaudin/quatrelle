@@ -83,6 +83,46 @@ fn what_repeats_an_expired_message_goes_too() {
     done(s);
 }
 
+fn server_time(s: &mut Session, ahead: i64) {
+    s.apply(event(talk::Event::ServerTime { account: "sample".into(), ahead }));
+}
+
+/// The server dated the end: an hour ahead, the clock here takes nothing away an hour early, in the
+/// window, the list, the pinned nor what comes; and the window looks again at the right time.
+#[test]
+fn an_end_is_by_the_servers_clock() {
+    let mut s = started("talk-expire-clock");
+    server_time(&mut s, -3_600);
+    let end = 60 - 3_600;
+    let preview = Preview { sender: user("bob", "Bob"), text: "a secret".into(), at: NOW * 1000, expires: Some((NOW + end) * 1000) };
+    rooms(&mut s, "sample", vec![TalkRoom { preview: Some(preview), ..room("r1", "Agenda", 100) }]);
+    open(&mut s, "r1");
+    let messages = vec![message("r1", 1, user("bob", "Bob")), lasting(2, end)];
+    s.apply(event(talk::Event::Messages { account: "sample".into(), room: "r1".into(), messages, older: false, more_before: false }));
+    news(&mut s, "r1", lasting(3, end));
+    let pin = PinnedMessage { id: "2".into(), author: "Bob".into(), excerpt: "a secret".into(), at: 0, expires: Some((NOW + end) * 1000) };
+    s.apply(event(talk::Event::Pinned { account: "sample".into(), room: "r1".into(), messages: vec![pin] }));
+    let shown = |s: &Session| (window_ids(s), s.talk_chats.rows[0].last_line.clone(), s.talk_chats.pinned.as_ref().map_or(0, |(_, l)| l.len()));
+    let all = (vec!["1".to_string(), "2".into(), "3".into()], "a secret".to_string(), 1);
+    assert_eq!((shown(&s), s.talk_next_expiry()), (all.clone(), Some(NOW + 60)));
+    wake(&mut s, 59);
+    assert_eq!(shown(&s), all);
+    wake(&mut s, 60);
+    assert_eq!((shown(&s), s.talk_next_expiry()), ((vec!["1".to_string()], String::new(), 0), None));
+    done(s);
+}
+
+/// A worker's word is bounded here too.
+#[test]
+fn a_servers_clock_is_never_taken_more_than_a_day_away() {
+    let mut s = showing("talk-expire-far", vec![lasting(1, 86_401), lasting(2, 86_399)]);
+    server_time(&mut s, i64::MAX);
+    assert_eq!(window_ids(&s), ["1"]);
+    server_time(&mut s, i64::MIN);
+    assert_eq!(s.talk_next_expiry(), Some(NOW + 86_401 + 86_400));
+    done(s);
+}
+
 #[test]
 fn a_message_that_comes_after_its_time_is_neither_announced_nor_shown() {
     let mut s = started("talk-expire-news");

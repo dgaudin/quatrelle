@@ -170,6 +170,12 @@ pub enum Event {
         account: String,
         id: String,
     },
+    /// The server's clock is `ahead` seconds ahead of this computer's (behind: negative), at most a
+    /// day: what the server dates ends by it. 0 until it is said.
+    ServerTime {
+        account: String,
+        ahead: i64,
+    },
     /// The account's rooms and invitations; `full`: the whole list (a room not in it is gone).
     Rooms {
         account: String,

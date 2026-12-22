@@ -47,7 +47,7 @@ use super::noticing::Noting;
 use super::outbox::OutRecord;
 use super::rooms::{Joining, Pending, Reminders, Watch};
 use super::store::{Copy, Identity, Opened, RoomRecord};
-use super::{Nextcloud, Page};
+use super::{Nextcloud, Page, ServerClock};
 use crate::nextcloud::PushNews;
 use crate::worker::connect::fenced;
 use push::Pushing;
@@ -280,6 +280,9 @@ pub(crate) struct Worker {
     pub(super) unsettled: Vec<super::reading::Unsettled>,
     /// The soonest what has expired is looked for again, after the copy couldn't be written.
     pub(super) expire_after: Duration,
+    /// What time it is on the server, which dates the ends, and how far it was last said to be.
+    pub(super) server_clock: Arc<ServerClock>,
+    pub(super) ahead_told: i64,
     /// Client Push's channel.
     pub(super) push: Pushing,
     /// The last value wanted of each room's settings, until the server has it (`rooms/pending.rs`).
@@ -315,6 +318,8 @@ impl Worker {
         let notes = Noting::new(user, copy.announced());
         let pending = Pending::load(&copy);
         let reminders = Reminders::load(&copy, d.clock.unix());
+        let local = d.clock.clone();
+        let server_clock = Arc::new(ServerClock::new(move || local.unix(), copy.ahead()));
         let w = Worker {
             d,
             account: account.to_string(),
@@ -351,6 +356,8 @@ impl Worker {
             watch: Watch::default(),
             unsettled: Vec::new(),
             expire_after: Duration::ZERO,
+            server_clock,
+            ahead_told: 0,
             push: Pushing::default(),
             pending,
             pins_asked: BTreeSet::new(),
@@ -374,6 +381,7 @@ impl Worker {
     pub(crate) fn begin(&mut self) {
         self.fresh = !self.copy.listed();
         self.rooms = self.copy.rooms().into_iter().map(|r| (r.room.token.clone(), r)).collect();
+        self.tell_ahead();
         self.expiring();
         let mut records: Vec<&RoomRecord> = self.rooms.values().collect();
         records.sort_by(|a, b| b.room.last_activity.cmp(&a.room.last_activity).then_with(|| a.room.token.cmp(&b.room.token)));
@@ -564,6 +572,8 @@ impl Worker {
     /// the first listing has been made: the status says nothing before it).
     pub(super) fn succeeded(&mut self) {
         self.delay = Duration::ZERO;
+        // Before what came is told: it ends by the server's time.
+        self.tell_ahead();
         if self.since.is_some() && self.status.as_ref().is_some_and(|s| *s != Status::UpToDate) {
             self.set_status(Status::UpToDate);
         }
@@ -597,10 +607,13 @@ impl Worker {
     /// The client, or why there is none (no sign-in: told, and waited on).
     pub(super) fn client(&mut self) -> Option<Nextcloud> {
         match (self.d.connect)() {
-            Some(n) => Some(match &self.user_id {
-                Some(id) => n.with_user_id(id),
-                None => n,
-            }),
+            Some(n) => {
+                let n = n.with_clock(self.server_clock.clone());
+                Some(match &self.user_id {
+                    Some(id) => n.with_user_id(id),
+                    None => n,
+                })
+            }
             None => {
                 self.set_status(Status::SignInAgain);
                 self.push_lost_for_now();

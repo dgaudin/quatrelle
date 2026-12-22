@@ -26,10 +26,13 @@ use crate::NetError;
 use crate::http::{self, Request, Response, Url, form, pct};
 
 mod chat;
+mod clock;
 mod cloud;
 mod push;
 mod talk;
 mod webdav;
+
+use clock::ServerClock;
 
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{
@@ -74,6 +77,8 @@ pub struct Nextcloud {
     /// and of the author of their messages. Behind a sign-in through an identity provider it is not
     /// the login. Until it is known the login stands in for it.
     user_id: Option<String>,
+    /// What the date of each answer is told to, when someone keeps the server's time.
+    clock: Option<Arc<ServerClock>>,
 }
 
 /// How a client signs in.
@@ -124,13 +129,13 @@ impl Nextcloud {
     /// A client of the server at `base`; `None` unless it is a usable `https` address
     /// ([`valid_nextcloud_base`]).
     pub fn new(base: &str) -> Option<Nextcloud> {
-        valid_nextcloud_base(base).map(|base| Nextcloud { base, auth: None, user_id: None })
+        valid_nextcloud_base(base).map(|base| Nextcloud { base, auth: None, user_id: None, clock: None })
     }
 
     /// A client of the server at `base` as it is, `http` taken: the tests' fake.
     #[cfg(test)]
     pub(crate) fn on(base: &str) -> Nextcloud {
-        Nextcloud { base: base.trim_end_matches('/').into(), auth: None, user_id: None }
+        Nextcloud { base: base.trim_end_matches('/').into(), auth: None, user_id: None, clock: None }
     }
 
     /// This client, signed in with `login` and an app password.
@@ -163,6 +168,11 @@ impl Nextcloud {
     /// This client, with the user's own id on the server (as [`Nextcloud::user_id`] read it).
     pub fn with_user_id(self, id: &str) -> Nextcloud {
         Nextcloud { user_id: Some(id.into()), ..self }
+    }
+
+    /// This client, telling `clock` what time the server's answers say it is.
+    pub(crate) fn with_clock(self, clock: Arc<ServerClock>) -> Nextcloud {
+        Nextcloud { clock: Some(clock), ..self }
     }
 
     /// Whether this client knows the user's id (a token's always does).
@@ -505,7 +515,11 @@ impl Nextcloud {
     /// unsigned one, the login flow's, follows as any request does).
     fn send_in(&self, req: &Request, what: &str, within: Duration) -> Result<Response, NextcloudError> {
         let signed = req.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("Authorization"));
+        let asked = self.clock.as_ref().map(|c| (c, c.local()));
         let sent = if signed { http::send_within_unfollowed(req, within) } else { http::send_within(req, within) };
+        if let (Some((clock, at)), Some(date)) = (asked, sent.as_ref().ok().and_then(Response::date)) {
+            clock.heard(at, date);
+        }
         self.answered(req, what, sent)
     }
 

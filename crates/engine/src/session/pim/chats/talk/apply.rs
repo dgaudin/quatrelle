@@ -27,6 +27,7 @@ impl Session {
         let account = match &e {
             E::Status { account, .. }
             | E::UserId { account, .. }
+            | E::ServerTime { account, .. }
             | E::Rooms { account, .. }
             | E::Messages { account, .. }
             | E::Around { account, .. }
@@ -88,6 +89,7 @@ impl Session {
                     self.talk_chats.user_ids.insert(account, id);
                 }
             }
+            E::ServerTime { ahead, .. } => self.talk_server_time(account, ahead),
             E::Rooms { rooms, invitations, full, .. } => self.talk_rooms(&account, rooms, invitations, full),
             E::Messages { room, messages, older, more_before, .. } => self.talk_messages(&account, &room, messages, older, more_before),
             E::Around { room, messages, at, found, .. } => self.talk_around(&account, &room, messages, &at, found),
@@ -220,6 +222,7 @@ impl Session {
     fn talk_news(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>) {
         let row = talk::row_id(account, token);
         let now = self.clock.now;
+        let server_now = self.talk_chats.server_now(account, now);
         let t = &self.prefs.teams;
         let (notify, only_direct) = (t.notify, t.notify_only_direct);
         let user = self.talk_user(account).map(str::to_string).unwrap_or_default();
@@ -227,7 +230,7 @@ impl Session {
             Some(a) => (a.ready, a.rooms.get(token).cloned()),
             None => return,
         };
-        let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| !m.expired(now)).take(EVENT_ITEMS).collect();
+        let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| !m.expired(server_now)).take(EVENT_ITEMS).collect();
         let was_open = self.talk_chats.open.as_deref() == Some(row.as_str());
         let announcable: Vec<ChatMessage> = if notify && ready { messages.clone() } else { Vec::new() };
         if was_open {

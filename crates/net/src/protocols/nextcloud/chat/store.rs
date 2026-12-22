@@ -16,6 +16,7 @@
 //! * `outbox/<seq>.json`: a message going out, by its number in 20 digits (`outbox.rs`).
 //! * `pending-settings.json`: the last value wanted of each room's settings, until the server has
 //!   it (`rooms/pending.rs`).
+//! * `clock.json`: how far ahead the server's clock is, in seconds (`reading/expiring.rs`).
 //! * `reminders.json`: the reminders set from here, at most 500 (`rooms/pins.rs`).
 //!
 //! The file is as hostile as a server: every record carries what it is for (one under another's
@@ -42,6 +43,8 @@ const MAX_WHO: usize = 2_048;
 const MAX_PAGES: usize = MAX_KEPT / PAGE + 2;
 /// The record that says the first listing is over.
 const LISTED: &str = "listed.json";
+/// How far ahead the server's clock is, in seconds.
+const CLOCK: &str = "clock.json";
 /// The notifications announced, kept to not announce one twice.
 const NOTIFIED: &str = "notified.json";
 const NOTIFIED_DAMAGED: &str = "notified.damaged.json";
@@ -293,6 +296,15 @@ impl Copy {
 
     pub(crate) fn set_listed(&self) -> Result<()> {
         self.write(&[(LISTED.to_string(), b"true".to_vec())])
+    }
+
+    /// How far ahead the server's clock was last known to be, in seconds; 0 when nothing says.
+    pub(crate) fn ahead(&self) -> i64 {
+        self.read(CLOCK).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(0)
+    }
+
+    pub(crate) fn set_ahead(&self, ahead: i64) -> Result<()> {
+        self.write(&[(CLOCK.to_string(), json(CLOCK, &ahead)?)])
     }
 
     /// The ids of the notifications announced, oldest first, at most [`MAX_ANNOUNCED`]; a record

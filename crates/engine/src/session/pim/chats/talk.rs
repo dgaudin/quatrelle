@@ -80,6 +80,8 @@ struct AccountTalk {
     own: Option<TalkOwn>,
     /// Where Client Push stands, as the worker last said.
     push: Option<talk::PushState>,
+    /// How far ahead its server's clock is, in seconds, as the worker last said (`apply/expiring.rs`).
+    ahead: i64,
 }
 
 /// Talk's conversations in the engine: bounded windows over the worker's copy.
