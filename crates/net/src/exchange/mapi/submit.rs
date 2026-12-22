@@ -46,6 +46,10 @@ pub(crate) struct Known {
     endpoint: Option<Endpoint>,
     /// It was refused: not asked again.
     refused: bool,
+    /// This client, as `X-ClientInfo` names it (a GUID, drawn at the first session), and the
+    /// sessions it opened.
+    client: Option<String>,
+    sessions: u64,
     /// The times in a row it didn't answer.
     stalls: u8,
     /// The message being handed over: the item made on the server, and whether its submission
@@ -61,6 +65,17 @@ impl Known {
     /// Whether the server's MAPI was refused, and isn't asked again.
     pub(super) fn is_off(&self) -> bool {
         self.refused
+    }
+
+    /// `X-ClientInfo` of a new session ([MS-OXCMAPIHTTP] 2.2.3.3.4): the same GUID for all this
+    /// client asks, and a number no other session of it had.
+    fn client_info(&mut self) -> std::result::Result<String, Fail> {
+        let client = match &self.client {
+            Some(client) => client.clone(),
+            None => self.client.insert(guid()?).clone(),
+        };
+        self.sessions = self.sessions.saturating_add(1);
+        Ok(format!("{client}:{}", self.sessions))
     }
 
     /// Where the account's mailbox is reached, asked once.
@@ -267,15 +282,17 @@ enum Sent {
 pub(super) struct Session {
     client: Client,
     jar: wire::Jar,
-    /// A GUID, `{…}`.
+    /// `X-ClientInfo`, the same for the whole session.
+    info: String,
+    /// `X-RequestId`'s GUID, `{…}`, and the number of the last request.
     id: String,
     count: u64,
 }
 
 impl Session {
-    pub(super) fn connect(c: &Client, end: &Endpoint, _known: &mut Known) -> std::result::Result<Session, Fail> {
+    pub(super) fn connect(c: &Client, end: &Endpoint, known: &mut Known) -> std::result::Result<Session, Fail> {
         let client = c.beside(&end.url).map_err(Fail::Net)?.lasting(LASTS);
-        let mut s = Session { client, jar: wire::Jar::default(), id: guid()?, count: 0 };
+        let mut s = Session { client, jar: wire::Jar::default(), info: known.client_info()?, id: guid()?, count: 0 };
         let answer = s.ask("Connect", bodies::connect(&end.dn))?;
         bodies::connected(&answer)?;
         Ok(s)
@@ -288,7 +305,7 @@ impl Session {
         let req = Request::post(self.client.url(), wire::CONTENT_TYPE, body, wire::MAX_BODY)
             .header("X-RequestType", kind)
             .header("X-RequestId", &named)
-            .header("X-ClientInfo", &named)
+            .header("X-ClientInfo", &self.info)
             .header("X-ClientApplication", concat!("Quatrelle/", env!("CARGO_PKG_VERSION")));
         match self.jar.header() {
             Some(cookies) => req.header("Cookie", &cookies),

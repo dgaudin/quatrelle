@@ -505,3 +505,17 @@ fn a_server_going_by_the_delivery_time_holds_it() {
     assert_eq!(s.data().deferred.delivery.len(), 1, "not given");
     s.held_and_goes_once("by its delivery time");
 }
+
+/// `X-ClientInfo` names the client and its session: the same in all a session asks (the fake
+/// server refuses another), another number in the next one, under the same GUID.
+#[test]
+fn the_client_and_its_session_are_named_the_same_throughout() {
+    let mut s = scene(rig("Exchange", MapiScript::default()));
+    s.w.flush_outbox();
+    queue(&s.store, &s.rig.acc, 8, s.at);
+    s.w.flush_outbox();
+    let d = s.data();
+    assert_eq!((d.mapi.submitted.len(), d.mapi.wrongs.clone()), (2, Vec::new()));
+    let named: Vec<(&str, &str)> = d.mapi.clients.iter().filter_map(|c| c.split_once(':')).collect();
+    assert!(named.len() == 2 && named[0].0 == named[1].0 && named[0].1 != named[1].1, "{named:?}");
+}

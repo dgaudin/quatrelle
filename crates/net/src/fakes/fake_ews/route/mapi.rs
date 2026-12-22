@@ -82,6 +82,8 @@ pub struct Mapi {
     pub wrongs: Vec<String>,
     /// Every cookie's value and MailboxId given out, for the test to look for in the log.
     pub given_out: Vec<String>,
+    /// The `X-ClientInfo` of each session opened, in order.
+    pub clients: Vec<String>,
     sessions: Vec<Session>,
     /// Messages submitted, and whether they said where their copy goes once sent.
     pub submitted: Vec<(String, bool)>,
@@ -102,6 +104,8 @@ struct Session {
     /// The GUID naming the session, and its last request's number.
     guid: String,
     last: u64,
+    /// `X-ClientInfo`, which is to stay the same until `Disconnect`.
+    info: String,
     objects: rops::Objects,
 }
 
@@ -234,7 +238,12 @@ impl Data {
         // What every request says of itself.
         let named = header("X-RequestId");
         let (guid, number) = named.split_once(':').map(|(g, n)| (g.to_string(), n.parse::<u64>().unwrap_or(0))).unwrap_or_default();
-        let whole = guid.len() == 38 && guid.starts_with('{') && guid.ends_with('}') && number > 0 && header("X-ClientInfo") == named;
+        let whole = guid.len() == 38 && guid.starts_with('{') && guid.ends_with('}') && number > 0;
+        // A GUID and a number, which no other session had.
+        let info = header("X-ClientInfo");
+        let client = info.split_once(':').filter(|(g, n)| g.len() == 38 && g.starts_with('{') && n.parse::<u64>().is_ok()).map(|(g, _)| g);
+        let whole =
+            whole && client.is_some() && if kind == "Connect" { !self.mapi.clients.contains(&info) } else { self.mapi.clients.contains(&info) };
         if !whole || header("Content-Type") != "application/mapi-http" || !header("X-ClientApplication").starts_with("Quatrelle/") {
             return self.wrong("a header field", 7);
         }
@@ -259,12 +268,14 @@ impl Data {
                 connect_answer(if self.grommunio.mapi_cookies { 0x8007_0005 } else { 0x3EB })
             } else {
                 self.mapi.count += 1;
+                self.mapi.clients.push(info.clone());
                 let id = format!("ctx-{:08x}", self.mapi.count * 7919);
                 self.mapi.sessions.push(Session {
                     id: id.clone(),
                     sequence: String::new(),
                     guid: guid.clone(),
                     last: 0,
+                    info: info.clone(),
                     objects: Default::default(),
                 });
                 set.push((sid.into(), id));
@@ -281,6 +292,9 @@ impl Data {
             let session = &self.mapi.sessions[at];
             if session.guid != guid || number <= session.last {
                 return self.wrong("X-RequestId", 4);
+            }
+            if session.info != info {
+                return self.wrong("X-ClientInfo", 4);
             }
             if cookie(sequence).unwrap_or_default() != session.sequence {
                 return self.wrong("a stale sequence", 15);
