@@ -11,7 +11,7 @@ use std::sync::Arc;
 use quatrelle_engine::store::location;
 use quatrelle_ui_egui::{BrowserProfile, FileAsk, ReminderAction, Services, VideoFrame};
 
-use crate::media::video;
+use crate::media::{sound::Sound, video};
 #[cfg(all(unix, not(target_os = "macos")))]
 use crate::xdnd;
 use crate::{display, self_update};
@@ -82,6 +82,9 @@ pub(crate) struct Desktop {
     pub(crate) last_dir: Option<PathBuf>,
     /// The file dialog open, if one is, and the window they belong to.
     pub(crate) files: file_dialogs::FileDialogs,
+    /// The computer's microphone and speakers (`media/sound.rs`), where there is a way to them;
+    /// closed with the window.
+    pub(crate) sound: Option<Sound>,
     /// Quatrelle's icon in the notification area, the envelope on it while new mail is unread.
     pub(crate) tray: tray::Tray,
     /// The threads slow work runs on (decoding pictures).
@@ -450,6 +453,9 @@ impl Services for Desktop {
             return VideoFrame::Unavailable;
         }
         VideoFrame::Pending
+    }
+    fn audio(&mut self) -> Option<&mut dyn quatrelle_ui_egui::Audio> {
+        self.sound.as_mut().map(|s| s as &mut dyn quatrelle_ui_egui::Audio)
     }
     fn background(&mut self, lane: quatrelle_ui_egui::Lane, work: quatrelle_ui_egui::Work) -> Result<(), quatrelle_ui_egui::Work> {
         self.lanes.submit(lane, work)

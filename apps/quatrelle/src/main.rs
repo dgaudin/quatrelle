@@ -404,10 +404,11 @@ fn main() -> eframe::Result {
     // close) goes once it's a day old (issue #336), on a thread of its own; this one's lock is
     // taken there. Not by a launch that handed over to the running window (it left above).
     let data_folders: Vec<PathBuf> = [root.clone(), files.clone()].into_iter().flatten().collect();
-    if let Err(e) = std::thread::Builder::new()
-        .name("left-over".into())
-        .spawn(move || quatrelle_engine::store::clear_scratch(quatrelle_engine::store::LEFT_OVER, &data_folders))
-    {
+    if let Err(e) = std::thread::Builder::new().name("left-over".into()).spawn(move || {
+        // Voice messages recorded more than a week ago and never sent.
+        media::sound::clear_old_recordings();
+        quatrelle_engine::store::clear_scratch(quatrelle_engine::store::LEFT_OVER, &data_folders)
+    }) {
         log::warn!("what other apps were handed before stays: {e}");
     }
     desktop::memory::give_back_freed_memory();
@@ -645,6 +646,8 @@ fn run(
                         }),
                         !native_wayland,
                     ),
+                    // The microphone and speakers wake the window as they open, or fail.
+                    sound: media::sound::Sound::of_this_computer(&cc.egui_ctx),
                     own_title_bar,
                     // Read off the window's thread, for the first PDF not to wait on CUPS.
                     paper: desktop::PaperAsked::start(),

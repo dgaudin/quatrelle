@@ -19,6 +19,8 @@ quatrelle-shield = { workspace = true }
 quatrelle-engine = { workspace = true }
 quatrelle-net = { workspace = true }
 quatrelle-ui-egui = { workspace = true }
+# Voice messages played and recorded (`media/sound.rs`): no device in it.
+quatrelle-sound = { workspace = true }
 # Without default features, so each is named: "clipboard" is copy and paste (eframe 0.37 made it
 # a feature of its own; leaving it out leaves the app without a clipboard).
 eframe = { workspace = true, features = ["clipboard", "default_fonts", "system_fonts", "wgpu", "accesskit", "wayland", "x11"] }
@@ -66,6 +68,11 @@ winresource = "0.1"
 # reads its fragment alone. The version arboard uses, so it's built once.
 clipboard-win = "5.4"
 keyring = { version = "3.6", default-features = false, features = ["windows-native"] }
+# The microphone and speakers (`media/sound/cpal.rs`), by WASAPI. The `=` pin is deliberate: it
+# holds `unsafe`, so read what changed upstream before moving it. Not for macOS: since 0.17 it
+# links two functions macOS has only had since 14.2, and an app that links them doesn't start on
+# the older ones Quatrelle runs on (cpal pull request 1481).
+cpal = { version = "=0.17.3", default-features = false }
 # Notifications under Quatrelle's name: its app id's name and icon, per user (`toast.rs`).
 # The version ipconfig (the network crate's DNS settings) uses, so it's built once.
 windows-registry = "0.6"
@@ -127,6 +134,10 @@ futures-lite = "2.6"
 # StatusNotifierItem, on zbus 5 with async-io as AccessKit's is (ksni 0.3 and the keyring's
 # Secret Service store are still on zbus 5).
 ksni = { version = "0.3.7", default-features = false, features = ["async-io", "blocking"] }
+
+# The microphone and speakers (`media/sound/pulse.rs`): PulseAudio's protocol, which PipeWire
+# speaks too, in Rust alone, so no library of the system is linked. Only its messages are used.
+pulseaudio = { version = "0.3.2", default-features = false }
 
 # Whether the compositor scales its screens (`display/probe.rs`). The versions winit already
 # brings, so nothing new is built.
