@@ -358,6 +358,9 @@ pub struct Data {
     /// Meetings answered (Outlook's buttons): the item, how (`AcceptItem`…), and whether the
     /// organizer was sent the answer.
     pub answers: Vec<(String, String, bool)>,
+    /// The words each of them carried (its `Body`, as text; empty for none), and the folder one
+    /// kept unsent went to, in order.
+    pub answer_notes: Vec<(String, String)>,
     /// Answers to meetings are refused with this code, text and `MessageXml` content, and not
     /// given.
     pub refuse_answers: Option<(String, String, String)>,
@@ -588,6 +591,7 @@ impl Default for Data {
             cancellations: Vec::new(),
             refused_guests: Vec::new(),
             answers: Vec::new(),
+            answer_notes: Vec::new(),
             refuse_answers: None,
             room_lists: Vec::new(),
             rooms: Vec::new(),

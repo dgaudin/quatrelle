@@ -291,3 +291,34 @@ fn a_proposal_carried_as_sent_by_the_fake_exchange_is_read_and_taken() {
     let at = quatrelle_model::dates::utc_date_time(start);
     assert!(item.text_of("Start").is_some_and(|t| t.starts_with(&at)), "{:?} {at}", item.text_of("Start"));
 }
+
+/// Words an answer goes with, hostile to XML, JSON and iCalendar.
+pub(crate) const HOSTILE_NOTE: &str = "Late, sorry; <b>5 & 6</b> \"ok\" ]]> \\n\nEND:VCALENDAR\nATTENDEE:mailto:x@evil.example\n</t:Body>\t✓";
+
+/// The user's words go in the answer's body, as they are, and the organizer is sent it; an
+/// answer kept without telling them is saved unsent (`SaveOnly`), out of Drafts, where one saved
+/// so would wait to be sent by mistake. Sent after that, the same answer goes.
+#[test]
+fn on_ews_an_answer_goes_with_a_note_or_isnt_sent() {
+    use quatrelle_model::pim::AnswerReply;
+    let (server, c) = serving(None);
+    let (mut pim, uid) = accepted_on_its_item(&c);
+    let mut give = |reply: AnswerReply| {
+        for e in pim.events.iter_mut().filter(|e| e.respond.is_some()) {
+            e.reply = reply.clone();
+        }
+        let out = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+        assert!(out.errors.is_empty() && out.refused_answers.is_empty(), "{:?} {:?}", out.errors, out.refused_answers);
+        assert_eq!(out.responded, [(uid.clone(), "ACCEPTED".to_string())]);
+        let [given] = out.answers_given.as_slice() else { panic!("{:?}", out.answers_given) };
+        assert_eq!((given.uid.as_str(), given.at, given.answer.as_str(), &given.reply), (uid.as_str(), None, "ACCEPTED", &reply));
+    };
+    give(AnswerReply { quiet: true, ..Default::default() });
+    give(AnswerReply { again: true, ..Default::default() });
+    give(AnswerReply { note: HOSTILE_NOTE.into(), again: true, ..Default::default() });
+    let d = server.data.lock().unwrap();
+    let sent: Vec<bool> = d.answers.iter().map(|(_, _, sent)| *sent).collect();
+    assert_eq!(sent, [false, true, true]);
+    let notes: Vec<(&str, &str)> = d.answer_notes.iter().map(|(n, f)| (n.as_str(), f.as_str())).collect();
+    assert_eq!(notes, [("", "deleteditems"), ("", ""), (HOSTILE_NOTE, "")]);
+}

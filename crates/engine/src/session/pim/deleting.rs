@@ -48,7 +48,13 @@ impl Session {
                     .collect();
                 for g in &own {
                     if !p.deleted.iter().any(|t| t.href == g.href) {
-                        p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: tell });
+                        p.deleted.push(Tombstone {
+                            href: g.href.clone(),
+                            etag: g.etag.clone(),
+                            calendar: g.calendar.clone(),
+                            notify: tell,
+                            quiet: false,
+                        });
                     }
                     remote = true;
                 }
@@ -80,7 +86,13 @@ impl Session {
                         remote = true;
                         // An item the series and a moved occurrence share goes once.
                         if !p.deleted.iter().any(|t| t.href == g.href) {
-                            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: tell });
+                            p.deleted.push(Tombstone {
+                                href: g.href.clone(),
+                                etag: g.etag.clone(),
+                                calendar: g.calendar.clone(),
+                                notify: tell,
+                                quiet: false,
+                            });
                         }
                     } else if synced {
                         // Not on the server as far as this computer knows, but a sync may be
@@ -203,7 +215,7 @@ pub(super) fn settle_held(p: &mut Pim, made: &[StoredEvent]) -> Vec<usize> {
             continue;
         }
         if !p.deleted.iter().any(|t| t.href == x.href) {
-            p.deleted.push(Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone(), notify });
+            p.deleted.push(Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone(), notify, quiet: false });
         }
         deleted.push(at);
     }

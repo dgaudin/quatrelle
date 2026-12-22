@@ -30,7 +30,7 @@ pub(super) fn delete_items(p: &mut Pim, gone: &[StoredEvent]) -> bool {
             continue;
         }
         if !p.deleted.iter().any(|t| t.href == g.href) {
-            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: false });
+            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: false, quiet: false });
         }
         remote = true;
     }

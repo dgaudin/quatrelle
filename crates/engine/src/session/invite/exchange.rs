@@ -47,14 +47,14 @@ impl Session {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let Some(p) = self.pim.get_mut(account) else { return false };
         let main: Vec<String> = p.calendars.iter().filter(|c| c.main).map(|c| c.id.clone()).collect();
-        let waiting: Vec<(String, i64, String, Option<Proposed>)> = p
+        let waiting: Vec<(String, i64, String, Option<Proposed>, quatrelle_model::pim::AnswerReply)> = p
             .events
             .iter()
             .filter(|e| e.href.is_empty() && e.event.recurrence_id.is_none())
-            .filter_map(|e| e.respond.clone().map(|stat| (e.event.uid.clone(), e.event.start, stat, e.proposed)))
+            .filter_map(|e| e.respond.clone().map(|stat| (e.event.uid.clone(), e.event.start, stat, e.proposed, e.reply.clone())))
             .collect();
         let mut moved: Vec<(String, String)> = Vec::new();
-        for (uid, start, stat, proposed) in waiting {
+        for (uid, start, stat, proposed, reply) in waiting {
             let servers = |x: &StoredEvent| {
                 !x.href.is_empty() && x.event.recurrence_id.is_none() && main.contains(&x.calendar) && same_meeting(&x.event.uid, &uid)
             };
@@ -77,6 +77,7 @@ impl Session {
                 x.event.my_answer.clone_from(&stat);
                 x.respond = Some(stat);
                 x.proposed = proposed;
+                x.reply = reply;
                 x.dirty = true;
                 moved.push((uid.clone(), x.event.uid.clone()));
             }
@@ -106,6 +107,7 @@ impl Session {
         for e in p.events.iter_mut().filter(|e| answer_for(&e.event.uid, uid) && e.respond.is_some()) {
             e.respond = None;
             e.proposed = None;
+            e.reply = Default::default();
             e.dirty = e.changed_too;
             e.changed_too = false;
         }
@@ -118,7 +120,8 @@ impl Session {
     /// given meanwhile elsewhere (Outlook on the web, a phone). Then it's given: not sent again,
     /// not said refused. A copy read without it, or not read, leaves the refusal as it was. The
     /// answer is the server's word for the user's (`my_answer`), else the user's own line among
-    /// the guests; copies in a colleague's calendar or a public folder don't count.
+    /// the guests; copies in a colleague's calendar or a public folder don't count. An answer the
+    /// server had before, to be sent all the same, isn't told apart by that: refused, it wasn't.
     pub(super) fn answer_read_back(&self, account: &str, uid: &str, sync: &DavSync) -> bool {
         let Some(p) = self.pim.get(account) else { return false };
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
@@ -128,6 +131,9 @@ impl Session {
             }
             e.attendees.iter().find(|a| mine.contains(&a.email.to_ascii_lowercase()) || same_address(&a.email, &me)).map(|a| a.partstat.clone())
         };
+        if p.events.iter().any(|e| answer_for(&e.event.uid, uid) && e.respond.is_some() && e.reply.again) {
+            return false;
+        }
         let waiting: Vec<(Option<i64>, &str)> = p
             .events
             .iter()

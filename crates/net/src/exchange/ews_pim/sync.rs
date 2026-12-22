@@ -370,7 +370,7 @@ fn changes_refused(pim: &Pim, out: &DavSync) -> Vec<Tombstone> {
     pim.events
         .iter()
         .filter(|e| e.dirty && !e.href.is_empty() && refused(e))
-        .map(|e| Tombstone { href: e.href.clone(), etag: String::new(), calendar: e.calendar.clone(), notify: false })
+        .map(|e| Tombstone { href: e.href.clone(), etag: String::new(), calendar: e.calendar.clone(), notify: false, quiet: false })
         .collect()
 }
 
@@ -542,6 +542,7 @@ fn read_appointments(
         teams_meeting_taken_off: false,
         talk_link_taken_off: false,
         proposed: None,
+        reply: Default::default(),
     };
     let mut changed: Vec<String> = Vec::new();
     // Each of those as its series says of it, for one the server doesn't give.

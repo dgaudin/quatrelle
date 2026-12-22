@@ -342,3 +342,43 @@ fn a_proposal_carried_as_sent_by_the_fake_graph_is_read_and_taken() {
     assert!(patch["start"]["dateTime"].as_str().is_some_and(|t| t.starts_with(&at)), "{patch}");
     assert!(d.sent.is_empty(), "nothing mailed from here");
 }
+
+/// The user's words go as Graph's `comment`, sent even where the organizer asked for no answers;
+/// an answer kept without telling them goes with `sendResponse` false. The same answer sent after
+/// it goes, though Graph's copy has it already; one merely sent again after a lost answer
+/// doesn't. Cut before Graph answers, a note is never sent twice.
+#[test]
+fn on_graph_an_answer_goes_with_a_note_or_isnt_sent() {
+    use quatrelle_model::pim::AnswerReply;
+    let hostile = "Late, sorry; <b>5 & 6</b> \"ok\" ]]> \\n\nEND:VCALENDAR\nATTENDEE:mailto:x@evil.example\n</t:Body>\t✓";
+    let mut d = Data::default();
+    d.folder("Inbox", None, Some("inbox"));
+    d.calendars.push(("CAL1".into(), "Calendar".into()));
+    d.events.push(meeting("EV-1", "Grade review", FIRST, json!({"responseRequested": false})));
+    d.events.push(meeting("EV-2", "Offsite", FIRST + 7200, json!({})));
+    let server = serve(d);
+    let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
+    let read = crate::graph_pim::sync(&c, &Pim::default(), FIRST - 86_400).unwrap();
+    let give = |href: &str, reply: AnswerReply| {
+        let e = StoredEvent { reply: reply.clone(), ..answered(&read.events, href, "ACCEPTED") };
+        let sync = crate::graph_pim::sync(&c, &Pim { events: vec![e], ..Default::default() }, FIRST - 86_000).unwrap();
+        assert!(sync.refused_answers.is_empty() && sync.responded.len() == 1, "{:?}", sync.refused_answers);
+        assert_eq!(sync.answers_given.iter().map(|g| g.reply.clone()).collect::<Vec<_>>(), [reply]);
+        sync.errors
+    };
+    assert!(give("EV-1", AnswerReply { note: hostile.into(), ..Default::default() }).is_empty());
+    assert!(give("EV-2", AnswerReply { quiet: true, ..Default::default() }).is_empty());
+    assert!(give("EV-2", AnswerReply::default()).is_empty());
+    assert!(give("EV-2", AnswerReply { again: true, ..Default::default() }).is_empty());
+    {
+        let mut d = server.data.lock().unwrap();
+        let given: Vec<(&str, &Value)> = d.answered.iter().map(|(_, id, b)| (id.as_str(), b)).collect();
+        let (note, quiet, sent) = (json!({"sendResponse": true, "comment": hostile}), json!({"sendResponse": false}), json!({"sendResponse": true}));
+        assert_eq!(given, [("EV-1", &note), ("EV-2", &quiet), ("EV-2", &sent)]);
+        d.answered.clear();
+        d.answers_cut = 1;
+    }
+    let said = give("EV-2", AnswerReply { note: "Late".into(), again: true, ..Default::default() });
+    assert!(said.len() == 1 && said[0].contains("the server didn't say whether it took your answer"), "{said:?}");
+    assert_eq!(server.data.lock().unwrap().answered.len(), 1, "sent once");
+}

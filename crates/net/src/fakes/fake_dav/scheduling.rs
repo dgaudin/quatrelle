@@ -55,8 +55,8 @@ fn raw(data: &str) -> Raw {
 /// cancellation to each guest it mailed before that it no longer does (gone, or now left to
 /// Quatrelle: SabreDAV calls the meeting off for them); the user's answer changed in a guest's
 /// copy it had, unless the organizer is left to Quatrelle. For a guest's copy stored new it
-/// answers nothing.
-pub(super) fn would_mail(before: Option<&str>, after: &str) -> Vec<String> {
+/// answers nothing, nor when asked to tell nothing (`quiet`: `Schedule-Reply: F`).
+pub(super) fn would_mail(before: Option<&str>, after: &str, quiet: bool) -> Vec<String> {
     let now = raw(after);
     let Some(uid) = now.uid.clone() else { return Vec::new() };
     match (now.organizer.as_deref(), before) {
@@ -71,17 +71,19 @@ pub(super) fn would_mail(before: Option<&str>, after: &str) -> Vec<String> {
             }
             mail
         }
-        (Some(_), Some(before)) if !now.organizer_client && now.my_answer != raw(before).my_answer => vec![format!("REPLY {uid}")],
+        (Some(_), Some(before)) if !quiet && !now.organizer_client && now.my_answer != raw(before).my_answer => vec![format!("REPLY {uid}")],
         _ => Vec::new(),
     }
 }
 
 /// What a server that schedules would mail itself as an item is deleted: the user's meeting
-/// called off, to each guest not left to Quatrelle.
-pub(super) fn would_cancel(old: &str) -> Vec<String> {
+/// called off, to each guest not left to Quatrelle; a guest's copy it answers for, declined,
+/// unless asked to tell nothing (`quiet`: `Schedule-Reply: F`).
+pub(super) fn would_cancel(old: &str, quiet: bool) -> Vec<String> {
     let was = raw(old);
     match (was.uid, was.organizer.as_deref()) {
         (Some(uid), Some(USER)) if !was.guests_to_server.is_empty() => vec![format!("CANCEL {uid}")],
+        (Some(uid), Some(o)) if o != USER && !quiet && !was.organizer_client && was.my_answer.is_some() => vec![format!("REPLY {uid}")],
         _ => Vec::new(),
     }
 }

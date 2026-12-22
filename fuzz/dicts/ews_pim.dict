@@ -37,3 +37,4 @@
 "studio.example"
 "&amp;"
 "&lt;"
+"<t:Body BodyType=\"Text\">5 &amp; 6 &lt;/t:Body&gt; ]]&gt;</t:Body>"

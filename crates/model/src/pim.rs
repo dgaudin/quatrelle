@@ -19,6 +19,7 @@ mod notes;
 pub mod notices;
 pub mod others;
 mod refused;
+mod reply;
 pub mod scheduling;
 mod server;
 pub mod talk;
@@ -37,6 +38,7 @@ pub use others::{
     shared_tasks_id, shared_tasks_owner,
 };
 pub use refused::RefusedChange;
+pub use reply::{AnswerGiven, AnswerReply, MAX_ANSWER_NOTE, plain_note};
 pub use task_lists::{
     LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, TaskListChange, TaskListInfo,
     is_local_task_list, is_todo_task, todo_task_list,
@@ -159,6 +161,10 @@ pub struct StoredEvent {
     /// Cleared with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proposed: Option<Proposed>,
+    /// How that answer is told to the organizer: with the user's words, or not at all. On a
+    /// calendar server (CalDAV), an answer kept without telling them. Cleared once it's there.
+    #[serde(default, skip_serializing_if = "AnswerReply::is_plain")]
+    pub reply: AnswerReply,
     /// Changed here besides the answer waiting in [`StoredEvent::respond`] (its Show As, Private,
     /// a category, its reminder…): the server gives the answer alone, so the change goes after
     /// it, as any change does. Cleared once the answer is given.
@@ -247,6 +253,10 @@ pub struct Tombstone {
     /// (Exchange's cancellation, under the meeting's own UID): nothing is mailed from here.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub notify: bool,
+    /// Declined without telling the organizer: a calendar server that schedules is asked to tell
+    /// them nothing as it deletes the user's copy (RFC 6638 §8.1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quiet: bool,
 }
 
 /// What a deletion held ([`Pim::held`]) was: an appointment (the one the field's name says), a
@@ -611,6 +621,10 @@ pub struct DavSync {
     /// the answer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub responded_at: Vec<(String, i64, String)>,
+    /// How each of them was told as it was sent: one the user has answered otherwise meanwhile
+    /// still waits.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers_given: Vec<AnswerGiven>,
     /// Invitations whose answer the server refused (not a failure to reach it): their UID and
     /// why, in the server's words. The engine sends the answer again at the next sync, and lets
     /// it go when it's refused again.

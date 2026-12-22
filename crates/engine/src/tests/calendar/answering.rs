@@ -126,7 +126,7 @@ fn occurrence_answered(graph: bool) {
     let series = StoredEvent { event: CalEvent { rrule: Some("FREQ=WEEKLY;COUNT=4".into()), ..server.event.clone() }, ..server.clone() };
     s.pim_mut(&id).events = vec![series];
     let occurrence = CalEvent { recurrence_id: Some(at), start: at, end: at + 3600, ..server.event.clone() };
-    let out = s.answer_occurrences_by_server(&id, "mtg-1", std::slice::from_ref(&occurrence), "DECLINED", None).unwrap();
+    let out = s.answer_occurrences_by_server(&id, "mtg-1", std::slice::from_ref(&occurrence), "DECLINED", &Default::default()).unwrap();
     assert_eq!(out["byServer"], true);
     let events = &s.pim[&id].events;
     let series = events.iter().find(|e| e.event.recurrence_id.is_none()).unwrap();
@@ -158,7 +158,7 @@ fn an_occurrence_kept_alone_takes_its_answer() {
     let later = at + 7 * 86_400;
     s.pim_mut(&id).events = vec![alone(at, "E1"), alone(later, "E2")];
     let occurrence = CalEvent { recurrence_id: Some(at), start: at, end: at + 3600, ..server.event.clone() };
-    s.answer_occurrences_by_server(&id, "mtg-1", std::slice::from_ref(&occurrence), "DECLINED", None).unwrap();
+    s.answer_occurrences_by_server(&id, "mtg-1", std::slice::from_ref(&occurrence), "DECLINED", &Default::default()).unwrap();
     let events = &s.pim[&id].events;
     assert!(events.iter().all(|e| !e.href.is_empty()), "no copy waiting for a series: {events:?}");
     let e1 = events.iter().find(|e| e.href == "E1").unwrap();

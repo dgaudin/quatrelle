@@ -32,8 +32,8 @@ fn a_meeting_deleted_here_is_cancelled_by_the_server() {
     let calendar = crate::ews_pim::CALENDAR.to_string();
     let pim = Pim {
         deleted: vec![
-            Tombstone { href: "E1".into(), etag: String::new(), calendar: calendar.clone(), notify: true },
-            Tombstone { href: "E2".into(), etag: String::new(), calendar, notify: false },
+            Tombstone { href: "E1".into(), etag: String::new(), calendar: calendar.clone(), notify: true, quiet: false },
+            Tombstone { href: "E2".into(), etag: String::new(), calendar, notify: false, quiet: false },
         ],
         ..Default::default()
     };

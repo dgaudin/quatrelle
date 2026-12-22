@@ -22,7 +22,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
         // second copy of the meeting, with the user as its organizer.
         if let Some(answer) = &e.respond {
             match e.event.recurrence_id {
-                None if !e.href.is_empty() => note_answer(out, e, answer, respond_item(c, &e.href, answer, e.proposed.is_some())),
+                None if !e.href.is_empty() => note_answer(out, e, answer, respond_item(c, &e.href, answer, e)),
                 None => {}
                 Some(at) => answer_occurrence(c, pim, out, e, at, answer),
             }
@@ -94,6 +94,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     teams_meeting_taken_off: false,
                     talk_link_taken_off: false,
                     proposed: None,
+                    reply: Default::default(),
                 });
             }
             // A field the server won't let be set on this item: sent again, it's refused again,
@@ -127,7 +128,7 @@ pub(super) fn answer_pending(c: &Client, pim: &Pim, out: &mut DavSync) {
             .find(|x| x.calendar == CALENDAR && x.event.recurrence_id.is_none() && quatrelle_model::pim::same_meeting(&x.event.uid, &e.event.uid))
             .map(|x| x.href.clone());
         if let Some(href) = found {
-            note_answer(out, e, answer, respond_item(c, &href, answer, e.proposed.is_some()));
+            note_answer(out, e, answer, respond_item(c, &href, answer, e));
         }
     }
     // An occurrence answered with no series here: the user invited to that occurrence alone, it
@@ -151,7 +152,7 @@ pub(super) fn answer_pending(c: &Client, pim: &Pim, out: &mut DavSync) {
             })
             .map(|x| x.href.clone());
         if let Some(href) = found {
-            note_answer(out, e, answer, respond_item(c, &href, answer, e.proposed.is_some()));
+            note_answer(out, e, answer, respond_item(c, &href, answer, e));
         }
     }
 }
@@ -168,7 +169,7 @@ fn answer_occurrence(c: &Client, pim: &Pim, out: &mut DavSync, e: &StoredEvent, 
     } else {
         return;
     };
-    note_answer(out, e, answer, item.and_then(|id| respond_item(c, &id, answer, e.proposed.is_some())));
+    note_answer(out, e, answer, item.and_then(|id| respond_item(c, &id, answer, e)));
 }
 
 /// What came of answering an invitation, in `out`: given; refused (the engine sends it again at
@@ -176,10 +177,19 @@ fn answer_occurrence(c: &Client, pim: &Pim, out: &mut DavSync, e: &StoredEvent, 
 /// sync); or not now, tried again at the next sync.
 fn note_answer(out: &mut DavSync, e: &StoredEvent, answer: &str, r: Result<()>) {
     match r {
-        Ok(()) => match e.event.recurrence_id {
-            Some(at) => out.responded_at.push((e.event.uid.clone(), at, answer.to_string())),
-            None => out.responded.push((e.event.uid.clone(), answer.to_string())),
-        },
+        Ok(()) => {
+            out.answers_given.push(quatrelle_model::pim::AnswerGiven {
+                uid: e.event.uid.clone(),
+                at: e.event.recurrence_id,
+                answer: answer.to_string(),
+                reply: e.reply.clone(),
+                proposed: e.proposed,
+            });
+            match e.event.recurrence_id {
+                Some(at) => out.responded_at.push((e.event.uid.clone(), at, answer.to_string())),
+                None => out.responded.push((e.event.uid.clone(), answer.to_string())),
+            }
+        }
         Err(NetError::No(why)) => {
             log::warn!("{}: the server refused the answer: {why}", e.event.summary);
             out.refused_answers.push((e.event.uid.clone(), why));
@@ -190,18 +200,28 @@ fn note_answer(out: &mut DavSync, e: &StoredEvent, answer: &str, r: Result<()>) 
 
 /// Answer an invitation (`ACCEPTED`, `TENTATIVE`, `DECLINED`) on the meeting's item: the server
 /// updates the meeting in the calendar (a declined one leaves it) and sends the organizer the
-/// answer, as Outlook's buttons do. `quiet`, with a new time proposed: the server keeps the
-/// answer without sending it (`SaveOnly`), the proposal being mailed to the organizer instead.
-fn respond_item(c: &Client, id: &str, answer: &str, quiet: bool) -> Result<()> {
+/// answer, as Outlook's buttons do, with the user's words when `e` has some
+/// ([`StoredEvent::reply`]). One the organizer isn't to be told of, or with a new time proposed
+/// (mailed to them instead), the server keeps without sending it (`SaveOnly`): what it would have
+/// sent is filed in Deleted Items rather than Drafts, where Exchange leaves it otherwise, to be
+/// sent by mistake.
+fn respond_item(c: &Client, id: &str, answer: &str, e: &StoredEvent) -> Result<()> {
     let kind = match answer {
         "ACCEPTED" => "AcceptItem",
         "TENTATIVE" => "TentativelyAcceptItem",
         "DECLINED" => "DeclineItem",
         other => return Err(NetError::No(format!("no answer `{other}`"))),
     };
-    let disposition = if quiet { "SaveOnly" } else { "SendAndSaveCopy" };
+    let quiet = e.proposed.is_some() || e.reply.quiet;
+    let (disposition, filed) = if quiet {
+        ("SaveOnly", "<m:SavedItemFolderId><t:DistinguishedFolderId Id=\"deleteditems\"/></m:SavedItemFolderId>")
+    } else {
+        ("SendAndSaveCopy", "")
+    };
+    // The schema's order: the words, then what they answer.
+    let note = if quiet || e.reply.note.is_empty() { String::new() } else { format!("<t:Body BodyType=\"Text\">{}</t:Body>", esc(&e.reply.note)) };
     c.call_one(&format!(
-        "<m:CreateItem MessageDisposition=\"{disposition}\"><m:Items><t:{kind}><t:ReferenceItemId Id=\"{}\"/></t:{kind}></m:Items></m:CreateItem>",
+        "<m:CreateItem MessageDisposition=\"{disposition}\">{filed}<m:Items><t:{kind}>{note}<t:ReferenceItemId Id=\"{}\"/></t:{kind}></m:Items></m:CreateItem>",
         esc(id)
     ))
     .map(drop)

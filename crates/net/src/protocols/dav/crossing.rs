@@ -17,7 +17,7 @@ use quatrelle_model::ical::{self, CalEvent, ShowAs};
 use quatrelle_model::pim::{Pim, StoredEvent};
 use quatrelle_model::zone::Zone;
 
-use super::scheduling::{Me, Role, unanswered};
+use super::scheduling::{Me, Role, kept_quiet, unanswered};
 use super::{Dav, Kind, Stored};
 use crate::{NetError, Result};
 
@@ -67,7 +67,7 @@ pub(super) fn store_again(dav: &Dav, me: Me<'_>, pim: &Pim, parts: &[&StoredEven
     let Some(merged) = merged(me, pim, parts, &theirs) else { return Ok(Again::ServerWins) };
     let merged: Vec<CalEvent> = merged.iter().map(|e| role.prepare(e)).collect();
     // Once: refused again (changed again meanwhile), the server's copy wins.
-    match dav.store(&master.href, "text/calendar; charset=utf-8", &ical::write_for_server(&merged, now), Some(tag.as_str()))? {
+    match dav.store_as(&master.href, "text/calendar; charset=utf-8", &ical::write_for_server(&merged, now), Some(tag.as_str()), kept_quiet(parts))? {
         Stored::Yes(_) => Ok(Again::Merged),
         Stored::Changed | Stored::Refused(_) => Ok(Again::ServerWins),
     }
@@ -100,7 +100,7 @@ fn found_there(dav: &Dav, parts: &[&StoredEvent], calendar: &str, url: &str, rol
         return Ok(Again::There(tag));
     }
     let mine: Vec<CalEvent> = mine.iter().map(|e| role.prepare(e)).collect();
-    match dav.store(url, "text/calendar; charset=utf-8", &ical::write_for_server(&mine, now), Some(tag.as_str()))? {
+    match dav.store_as(url, "text/calendar; charset=utf-8", &ical::write_for_server(&mine, now), Some(tag.as_str()), kept_quiet(parts))? {
         Stored::Yes(new) => Ok(Again::There(new)),
         Stored::Changed | Stored::Refused(_) => Ok(Again::ServerWins),
     }
@@ -118,8 +118,9 @@ fn server_item(dav: &Dav, calendar: &str, href: &str, local: Zone) -> Result<Opt
 ///   server's has none (one it has is as new as the user's copy's, or newer: a guest who changed
 ///   it there since it was read isn't put back);
 /// - someone else's: the server's, with the user's answer given here (its message waiting,
-///   [`Pim::notices`]) and the time shown as the user's copy shows it. One only kept from before
-///   (the server asking again after a move) leaves the server's copy alone.
+///   [`Pim::notices`], or none when the organizer isn't told) and the time shown as the user's
+///   copy shows it. One only kept from before (the server asking again after a move) leaves the
+///   server's copy alone.
 ///
 /// None when that would lose something changed here (a title, a time…), or for another version.
 pub(super) fn merged(me: Me<'_>, pim: &Pim, parts: &[&StoredEvent], theirs: &[CalEvent]) -> Option<Vec<CalEvent>> {
@@ -143,8 +144,10 @@ pub(super) fn merged(me: Me<'_>, pim: &Pim, parts: &[&StoredEvent], theirs: &[Ca
     let given = if organizer {
         None
     } else {
-        let given =
-            pim.notices.iter().rev().find(|n| n.uid == master.event.uid && n.method.eq_ignore_ascii_case("REPLY")).map(|n| n.answer.trim())?;
+        let waiting = pim.notices.iter().rev().find(|n| n.uid == master.event.uid && n.method.eq_ignore_ascii_case("REPLY")).map(|n| n.answer.trim());
+        // Or kept from the organizer, with no message waiting.
+        let quiet = || parts.iter().map(|p| p.reply.answer.trim()).find(|a| !a.is_empty());
+        let given = waiting.or_else(quiet)?;
         let asked = theirs.iter().any(|t| t.attendees.iter().any(|a| me.is(&a.email) && !a.partstat.trim().eq_ignore_ascii_case(given)));
         if unanswered(given) || !asked {
             return None;

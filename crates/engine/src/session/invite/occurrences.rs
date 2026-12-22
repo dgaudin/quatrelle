@@ -12,15 +12,8 @@ impl Session {
     /// Answer an invitation that names occurrences only (no series), through the server: each
     /// occurrence waits, shown with the answer, to be answered on its item (asked for by its place
     /// in the series) at the next sync, the series' answer left as it is. Nothing is mailed from
-    /// here: the server tells the organizer, of the new time `proposed` too.
-    pub(crate) fn answer_occurrences_by_server(
-        &mut self,
-        account: &str,
-        uid: &str,
-        events: &[CalEvent],
-        stat: &str,
-        proposed: Option<Proposed>,
-    ) -> CmdResult {
+    /// here: the server tells the organizer as `how` says, of a new time proposed too.
+    pub(crate) fn answer_occurrences_by_server(&mut self, account: &str, uid: &str, events: &[CalEvent], stat: &str, how: &Telling) -> CmdResult {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         // The user's own copies: a colleague's calendar opened here has its own, theirs to answer.
         let calendars = self.calendars_answered(account, |e| same_meeting(&e.event.uid, uid));
@@ -54,10 +47,11 @@ impl Session {
             if let Some(e) = found.and_then(|i| p.events.get_mut(i)) {
                 // A change made here before, not sent yet: it goes once the answer is given.
                 e.changed_too |= e.dirty && e.respond.is_none();
+                e.reply = how.reply(Some(e), &mine, stat);
                 set_answer(&mut e.event, &mine, &me, stat);
                 e.event.my_answer = stat.to_string();
                 e.respond = Some(stat.to_string());
-                e.proposed = proposed;
+                e.proposed = how.proposed;
                 e.dirty = true;
             } else {
                 let mut shown = event.clone();
@@ -68,14 +62,15 @@ impl Session {
                     event: shown,
                     dirty: true,
                     respond: Some(stat.to_string()),
-                    proposed,
+                    proposed: how.proposed,
+                    reply: how.reply(None, &mine, stat),
                     ..Default::default()
                 });
             }
             answered += 1;
         }
         self.after_pim_change(account, true);
-        Ok(serde_json::json!({"answer": stat, "uid": uid, "byServer": true, "occurrences": answered}))
+        Ok(serde_json::json!({"answer": stat, "uid": uid, "byServer": true, "sent": !how.quiet, "occurrences": answered}))
     }
 
     /// After a sync: the occurrences the server took the answer to. One kept here for the answer
@@ -87,13 +82,14 @@ impl Session {
         let p = self.pim_mut(account);
         let mut changed_too = false;
         for (uid, at, stat) in &sync.responded_at {
-            let this = |e: &StoredEvent| e.event.uid == *uid && e.event.recurrence_id == Some(*at);
+            let this = |e: &StoredEvent| e.event.uid == *uid && e.event.recurrence_id == Some(*at) && !telling::answered_since(e, sync);
             p.events.retain(|e| !(this(e) && (e.href.is_empty() || stat == "DECLINED")));
             for e in p.events.iter_mut().filter(|e| this(e)) {
                 set_answer(&mut e.event, &mine, &me, stat);
                 e.event.my_answer = stat.clone();
                 e.respond = None;
                 e.proposed = None;
+                e.reply = Default::default();
                 e.dirty = e.changed_too;
                 changed_too |= e.changed_too;
                 e.changed_too = false;

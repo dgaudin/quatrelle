@@ -321,6 +321,15 @@ impl Data {
                             self.delete_occurrence(&reference);
                             self.pim.retain(|(id, _, _)| *id != reference);
                         }
+                        // As the schema orders them: the words before what they answer.
+                        let place = |n: &str| m.kids.iter().position(|k| k.name == n);
+                        if place("Body") > place("ReferenceItemId") {
+                            out.push(err("ErrorSchemaValidation"));
+                            continue;
+                        }
+                        let note = m.child("Body").filter(|b| b.attr("BodyType") == Some("Text")).map(|b| b.text.clone()).unwrap_or_default();
+                        let filed = op.child("SavedItemFolderId").and_then(|f| f.child("DistinguishedFolderId")).and_then(|f| f.attr("Id"));
+                        self.answer_notes.push((note, filed.unwrap_or_default().to_string()));
                         self.answers.push((reference, m.name.clone(), send));
                         out.push(ok(String::new()));
                         continue;

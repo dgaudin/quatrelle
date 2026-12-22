@@ -4,6 +4,7 @@
 //! Commands: calendar, people and notes.
 
 use super::*;
+use crate::session::invite::Telling;
 use crate::session::pim::MAX_SECONDS;
 use quatrelle_model::addr::Accepts;
 
@@ -333,17 +334,19 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"removed": r["deleted"], "occurrence": part}))
         })
         .params(r#"{"uid": string, "occurrence"?: unix seconds (the occurrence you are on, as calendar.events names it: removed alone when only it was cancelled), "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy: a calendar's id or name, as calendar.events gives it)}"#).asks(),
-        CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| s.respond_to_invite(p::req_str(v, "answer")?))
-            .params(r#"{"answer": "accepted"|"tentative"|"declined"}"#)
+        CommandSpec::new("invite.respond", "Answer the invitation", "Reading pane › Invitation", |s, v| {
+            s.respond_to_invite(p::req_str(v, "answer")?, &Telling::from_params(v)?)
+        })
+            .params(r#"{"answer": "accepted"|"tentative"|"declined", "send"?: bool (the organizer is sent the answer; default true, false keeps it in the calendar), "note"?: string (a few words to the organizer, sent with the answer: 8000 characters at most)}"#)
             .when(has_reading).asks(),
         CommandSpec::new("invite.apply", "Update the calendar", "Reading pane › Invitation", |s, _| s.apply_invite())
             .params("(an answer from a guest, or a cancellation)")
             .when(has_reading).asks(),
         CommandSpec::new("event.respond", "Answer an invitation", "Calendar › Event", |s, v| {
             let uid = p::req_str(v, "uid")?.to_string();
-            s.respond_to_event(&uid, p::req_str(v, "answer")?)
+            s.respond_to_event(&uid, p::req_str(v, "answer")?, &Telling::from_params(v)?)
         })
-        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy, when a colleague's calendar opened here has one too: a calendar's id or name, as calendar.events gives it; default the account's own, then one you may change), "answer": "accepted"|"tentative"|"declined"}"#).asks(),
+        .params(r#"{"uid": string, "account"?: string (whose copy, when two of the user's accounts have one), "calendar"?: string (whose copy, when a colleague's calendar opened here has one too: a calendar's id or name, as calendar.events gives it; default the account's own, then one you may change), "answer": "accepted"|"tentative"|"declined", "send"?: bool (the organizer is sent the answer; default true, false keeps it in the calendar), "note"?: string (a few words to the organizer, sent with the answer: 8000 characters at most)}"#).asks(),
         // A meeting the user is invited to, forwarded to someone else (issue #234), by the account
         // whose calendar or open invitation holds it (issue #469). Every refusal comes before
         // anything is sent; one's own meeting takes more guests in its form.

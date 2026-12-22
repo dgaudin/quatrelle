@@ -81,12 +81,13 @@ impl Session {
     pub fn propose_time(&mut self, start: i64, end: Option<i64>, uid: Option<&str>, answer: Option<&str>) -> CmdResult {
         let plan = self.counter_plan(start, end, uid, answer)?;
         let (account, stat, proposed) = (plan.account.clone(), plan.stat, plan.proposed);
+        let how = Telling::proposing(proposed);
         // The answer first, kept here or on the server, without the organizer told of it.
         match (&plan.message, &plan.lone) {
             (Some(key), _) => {
                 let cal = self.message_calendar(key);
                 let answered: Vec<CalEvent> = cal.map(|c| c.events.into_iter().filter(|e| e.uid == plan.uid).collect()).unwrap_or_default();
-                self.answer_invite(key, stat, Some(proposed))?;
+                self.answer_invite(key, stat, &how)?;
                 // Answered: as after any answer, its window closes and the invitation goes to
                 // Deleted Items.
                 self.close_window(key);
@@ -95,11 +96,9 @@ impl Session {
             }
             (None, lone) => {
                 match lone {
-                    Some(one) if plan.by_server => {
-                        self.answer_occurrences_by_server(&account, &plan.kept, std::slice::from_ref(one), stat, Some(proposed))?
-                    }
-                    _ if plan.by_server => self.answer_by_server(&account, &plan.kept, None, stat, Some(proposed))?,
-                    _ => self.answer_event(&account, &plan.kept, stat, Some(proposed))?,
+                    Some(one) if plan.by_server => self.answer_occurrences_by_server(&account, &plan.kept, std::slice::from_ref(one), stat, &how)?,
+                    _ if plan.by_server => self.answer_by_server(&account, &plan.kept, None, stat, &how)?,
+                    _ => self.answer_event(&account, &plan.kept, stat, &how)?,
                 };
                 // Its invitations in the Inbox go to Deleted Items, as after any answer.
                 let only: Option<Vec<i64>> = lone.as_ref().and_then(|e| e.recurrence_id).map(|at| vec![at]);

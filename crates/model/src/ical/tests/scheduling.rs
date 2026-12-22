@@ -127,3 +127,24 @@ fn the_guest_copy_mark_never_leaves_in_an_invitation() {
     let came = parse(&format!("BEGIN:VCALENDAR\r\n{invitation}"), 0).events.remove(0);
     assert!(!is_guest_copy(&came), "{:?}", came.extra);
 }
+
+/// An answer's words go in its `COMMENT`, whatever they hold: separators, line breaks, text
+/// looking like more iCalendar, a line past 75 octets. They read back as typed, add no property
+/// and no component, and take the place of the organizer's own comment; an alarm's stays.
+#[test]
+fn an_answers_words_go_in_its_comment_alone() {
+    let mut e = CalEvent { uid: "mtg-1".into(), summary: "Mix".into(), start: 0, end: 3600, ..Default::default() };
+    e.extra = ["COMMENT;LANGUAGE=en:Theirs", "BEGIN:X-PART", "comment:Kept", "END:X-PART", "Comment:Theirs too"].map(String::from).to_vec();
+    let words = format!("a,b;c\\n\nEND:VEVENT\r\nATTENDEE:mailto:eve@example.org\n{}", "é🎧".repeat(60));
+    set_comment(&mut e, &words);
+    assert_eq!(e.extra.len(), 4, "{:?}", e.extra);
+    let ics = write(std::slice::from_ref(&e), Some("REPLY"), 0);
+    assert!(ics.lines().all(|l| l.len() <= 75), "{ics}");
+    assert_eq!(ics.lines().filter(|l| l.starts_with("END:VEVENT") || l.starts_with("ATTENDEE")).count(), 1, "{ics}");
+    let unfolded = ics.replace("\r\n ", "");
+    let mine: Vec<&str> = unfolded.lines().filter(|l| l.starts_with("COMMENT")).collect();
+    let [mine] = mine[..] else { panic!("{ics}") };
+    assert_eq!(unescape(mine.strip_prefix("COMMENT:").unwrap()), words.replace("\r\n", "\n"));
+    set_comment(&mut e, "");
+    assert_eq!(e.extra, ["BEGIN:X-PART", "comment:Kept", "END:X-PART"]);
+}

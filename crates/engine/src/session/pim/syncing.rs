@@ -86,7 +86,8 @@ impl Session {
         if !sync.servers_copies.is_empty() {
             p.guest_copies.retain(|u| !sync.servers_copies.contains(u));
             for n in p.notices.iter_mut().filter(|n| n.method == "REPLY" && sync.servers_copies.contains(&n.uid)) {
-                n.by_mail = false;
+                // But for the user's own words, which no server carries.
+                n.by_mail = !n.note.is_empty();
             }
         }
         // A change the server refused for good (a field it won't let be set, issue #312): not sent
@@ -140,6 +141,10 @@ impl Session {
                 // server now has it.
                 e.event.client_scheduled = x.event.client_scheduled;
                 e.dirty &= e.event != x.event;
+                // An answer kept quiet: the server has it.
+                if !e.dirty {
+                    e.reply = Default::default();
+                }
                 // The server told the guests with that change; a later change asks again.
                 e.notify &= e.dirty;
                 // A copy sent without the Teams meeting's id took its property off (or the server
@@ -449,7 +454,7 @@ fn events_digest(events: &[StoredEvent]) -> u64 {
     for e in events {
         let mut h = std::hash::DefaultHasher::new();
         (&e.calendar, &e.href, &e.etag, &e.event.uid, e.event.recurrence_id, e.event.sequence).hash(&mut h);
-        (e.dirty, e.notify, &e.respond, e.proposed, e.changed_too, e.teams_meeting_taken_off, e.talk_link_taken_off).hash(&mut h);
+        (e.dirty, e.notify, &e.respond, e.proposed, &e.reply, e.changed_too, e.teams_meeting_taken_off, e.talk_link_taken_off).hash(&mut h);
         sum = sum.wrapping_add(h.finish());
     }
     sum

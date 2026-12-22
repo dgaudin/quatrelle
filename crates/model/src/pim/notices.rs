@@ -36,6 +36,10 @@ pub struct Notice {
     /// guest's copy Quatrelle put there).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_mail: bool,
+    /// The user's own words in a guest's answer: only a message from here carries them, so it
+    /// goes by mail.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub note: String,
 }
 
 /// The most guests' answers whose version is kept ([`AnswerStamp`]); past it, the oldest goes.

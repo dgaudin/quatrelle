@@ -15,7 +15,7 @@ use quatrelle_model::pim::{DavSync, LOCAL, Pim, RefusedChange, StoredEvent};
 use quatrelle_model::zone::Zone;
 
 use super::crossing::{self, Again, MOST_EVENTS};
-use super::scheduling::{Me, Role, given_answer, unanswered};
+use super::scheduling::{Me, Role, given_answer, kept_quiet, unanswered};
 use super::syncing::{in_home, resource_name};
 use super::{CALDAV, DAV, Dav, Stored, multistatus, xml_escape};
 use crate::{NetError, Result};
@@ -76,6 +76,8 @@ pub(super) fn store_events(dav: &Dav, me: Me<'_>, pim: &Pim, schedules: bool, no
         // here for the answer: a server that schedules may answer the organizer itself for any
         // answer changed in a copy it has, whatever `SCHEDULE-AGENT` says, though for none stored
         // new with it. Stored new with the answer, the copy needs no change for it.
+        // One answered without telling its organizer stays the guest's own, the server's copy too.
+        let quiet = kept_quiet(&parts);
         let mut role = Role::of(me, pim, &parts, schedules);
         let mut events: Vec<CalEvent> = parts.iter().map(|e| role.prepare(&e.event)).collect();
         if role == Role::GuestCopy && master.href.is_empty() {
@@ -86,11 +88,15 @@ pub(super) fn store_events(dav: &Dav, me: Me<'_>, pim: &Pim, schedules: bool, no
             // (Nextcloud), or kept beside it.
             match dav.find_uid(&master.calendar, uid, local) {
                 Ok(Some((href, tag, theirs))) => {
-                    out.servers_copies.push(uid.to_string());
                     url = href;
                     etag = Some(tag);
-                    role = Role::AsItIs;
                     events = answered_over(me, &parts, &theirs, &given);
+                    if quiet {
+                        events = events.iter().map(|e| role.prepare(e)).collect();
+                    } else {
+                        out.servers_copies.push(uid.to_string());
+                        role = Role::AsItIs;
+                    }
                 }
                 Ok(None) => {}
                 Err(e @ (NetError::Auth(_) | NetError::Untrusted { .. })) => return Err(e),
@@ -117,7 +123,7 @@ pub(super) fn store_events(dav: &Dav, me: Me<'_>, pim: &Pim, schedules: bool, no
                 out.pushed_events.push(StoredEvent { href: at.to_string(), etag: tag.to_string(), dirty: false, event, ..(*p).clone() });
             }
         };
-        match dav.store(&url, "text/calendar; charset=utf-8", &data, etag.as_deref()) {
+        match dav.store_as(&url, "text/calendar; charset=utf-8", &data, etag.as_deref(), quiet) {
             Ok(Stored::Yes(new)) => stored(out, &url, &new),
             // Changed on the server since it was read (see `crossing`).
             Ok(Stored::Changed) => match crossing::store_again(dav, me, pim, &parts, &url, role, now, local) {

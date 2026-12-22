@@ -73,7 +73,7 @@ fn meeting(uid: &str, sequence: u32, summary: &str) -> CalEvent {
 }
 
 /// A message from `from` carrying a calendar (`method`), as it comes from the server.
-fn message(n: u32, from: &str, method: &str, events: &[CalEvent]) -> Vec<u8> {
+pub(super) fn message(n: u32, from: &str, method: &str, events: &[CalEvent]) -> Vec<u8> {
     let ics = ical::write(events, Some(method), NOW);
     let d = quatrelle_mime::Draft {
         to: vec![EmailAddress::new("Riley", RILEY)],

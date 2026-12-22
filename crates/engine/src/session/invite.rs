@@ -30,6 +30,7 @@ mod occurrences;
 mod placing;
 mod proposals;
 mod settling;
+mod telling;
 mod tidy;
 mod words;
 
@@ -39,6 +40,7 @@ pub use counter::proposals_allowed;
 pub use forward::MAX_FORWARD;
 pub(crate) use forward::forward_list;
 pub use forward::forwarding_allowed;
+pub(crate) use telling::Telling;
 
 pub use words::{MONTH_NAMES, MailWords, PRINT_WORDS, PrintWords};
 
@@ -288,14 +290,15 @@ impl Session {
 
     /// Answer the invitation in the open message: the event goes into the calendar (or out of
     /// it, when declined) and the organizer gets the answer. An invitation to some occurrences
-    /// of a series changes those occurrences only.
-    pub fn respond_to_invite(&mut self, answer: &str) -> CmdResult {
+    /// of a series changes those occurrences only. `how` the organizer is told: with the user's
+    /// words, or not at all.
+    pub(crate) fn respond_to_invite(&mut self, answer: &str, how: &Telling) -> CmdResult {
         let key = self.reading.as_ref().map(|r| r.key.clone()).ok_or_else(|| CmdError::Disabled("open the invitation first".into()))?;
         // The version answered: the meeting's parts in the message.
         let cal = self.message_calendar(&key);
         let uid = cal.as_ref().and_then(|c| c.events.first()).map(|e| e.uid.clone()).unwrap_or_default();
         let answered: Vec<CalEvent> = cal.map(|c| c.events.into_iter().filter(|e| e.uid == uid).collect()).unwrap_or_default();
-        let mut out = self.answer_invite(&key, answer, None)?;
+        let mut out = self.answer_invite(&key, answer, how)?;
         // Answered: its window closes (it stayed open, and nothing said the answer had gone),
         // and, as Outlook does by default, the invitation and the meeting's earlier ones in the
         // Inbox go to Deleted Items. One answered again from Deleted Items stays there. Some
@@ -310,8 +313,8 @@ impl Session {
     }
 
     /// [`Session::respond_to_invite`]'s answer, to the invitation in message `key`; with a new time
-    /// `proposed`, the organizer is sent that instead of the answer ([`Session::propose_time`]).
-    fn answer_invite(&mut self, key: &MessageKey, answer: &str, proposed: Option<Proposed>) -> CmdResult {
+    /// proposed, the organizer is sent that instead of the answer ([`Session::propose_time`]).
+    fn answer_invite(&mut self, key: &MessageKey, answer: &str, how: &Telling) -> CmdResult {
         let stat = partstat(answer).ok_or_else(|| CmdError::Params(format!("`{answer}`: answer accepted, tentative or declined")))?;
         let (cal, sender) = self.message_invitation(key).ok_or_else(|| CmdError::Disabled("this message has no invitation".into()))?;
         if cal.method.as_deref() != Some("REQUEST") {
@@ -344,10 +347,11 @@ impl Session {
         if self.server_answers(&account) {
             // Some occurrences only: answered on their own items, not the whole series.
             if events.iter().all(|e| e.recurrence_id.is_some()) && !events.is_empty() {
-                return self.answer_occurrences_by_server(&account, &uid, &events, stat, proposed);
+                return self.answer_occurrences_by_server(&account, &uid, &events, stat, how);
             }
-            return self.answer_by_server(&account, &uid, events.into_iter().find(|e| e.recurrence_id.is_none()), stat, proposed);
+            return self.answer_by_server(&account, &uid, events.into_iter().find(|e| e.recurrence_id.is_none()), stat, how);
         }
+        let sent = self.answer_goes(&account, events.first(), how)?;
         let whole = events.iter().any(|e| e.recurrence_id.is_none());
         let p = self.pim_mut(&account);
         // The user's own copy: a calendar they subscribe to keeps what its owner published.
@@ -386,10 +390,10 @@ impl Session {
             }
         }
         self.after_pim_change(&account, remote);
-        if let Some(first) = events.first().cloned().filter(|_| proposed.is_none()) {
-            self.answer_organizer(&account, &existing, &first, stat)?;
+        if let Some(first) = events.first().cloned().filter(|_| how.proposed.is_none()) {
+            self.answer_organizer(&account, &existing, &first, stat, how)?;
         }
-        Ok(serde_json::json!({"answer": stat, "uid": uid}))
+        Ok(serde_json::json!({"answer": stat, "uid": uid, "sent": sent}))
     }
 
     /// Whether the account's server answers invitations itself (Exchange, on premises or
@@ -410,8 +414,9 @@ impl Session {
     /// answered there (it waits on the server's copy once a sync brings it:
     /// [`Session::wait_on_servers_copy`]). Never a second copy of the meeting: answering one
     /// from the invitation made one, with the user as its organizer, beside the server's.
-    /// Nothing is mailed from here: the server tells the organizer, of the new time `proposed` too.
-    fn answer_by_server(&mut self, account: &str, uid: &str, invitation: Option<CalEvent>, stat: &str, proposed: Option<Proposed>) -> CmdResult {
+    /// Nothing is mailed from here: the server tells the organizer as `how` says, of a new time
+    /// proposed too.
+    fn answer_by_server(&mut self, account: &str, uid: &str, invitation: Option<CalEvent>, stat: &str, how: &Telling) -> CmdResult {
         let (mine, me) = (self.my_addresses(), self.account(account).map(|a| a.config.email.clone()).unwrap_or_default());
         let server_copy = |e: &StoredEvent| same_meeting(&e.event.uid, uid) && !e.href.is_empty() && e.event.recurrence_id.is_none();
         // The user's own copy: a colleague's calendar opened here has its own, theirs to answer.
@@ -421,27 +426,39 @@ impl Session {
         for e in p.events.iter_mut().filter(|e| server_copy(e) && calendars.contains(&e.calendar)) {
             // A change made here before, not sent yet: it goes once the answer is given.
             e.changed_too |= e.dirty && e.respond.is_none();
+            e.reply = how.reply(Some(e), &mine, stat);
             set_answer(&mut e.event, &mine, &me, stat);
             e.event.my_answer = stat.to_string();
             e.respond = Some(stat.to_string());
-            e.proposed = proposed;
+            e.proposed = how.proposed;
             e.dirty = true;
             found = true;
         }
+        let waiting = p.events.iter().find(|e| e.href.is_empty() && e.respond.is_some() && same_meeting(&e.event.uid, uid));
+        let reply = how.reply(waiting, &mine, stat);
         // An earlier answer still waiting, and copies of the invitation made before (never sent).
         p.events.retain(|e| !(e.href.is_empty() && same_meeting(&e.event.uid, uid)));
         if !found && let Some(event) = invitation {
             let calendar = p.default_calendar().map(|c| c.id.clone()).unwrap_or_else(|| LOCAL.into());
-            p.events.push(StoredEvent { calendar, event, dirty: true, respond: Some(stat.to_string()), proposed, ..Default::default() });
+            p.events.push(StoredEvent {
+                calendar,
+                event,
+                dirty: true,
+                respond: Some(stat.to_string()),
+                proposed: how.proposed,
+                reply,
+                ..Default::default()
+            });
         }
         self.after_pim_change(account, true);
-        Ok(serde_json::json!({"answer": stat, "uid": uid, "byServer": true}))
+        Ok(serde_json::json!({"answer": stat, "uid": uid, "byServer": true, "sent": !how.quiet}))
     }
 
     /// Answer an invitation already in the calendar (from the event form). Someone else's meeting
     /// answered, its invitations in the Inbox go to Deleted Items, as when answered in the
-    /// message; the user's own meetings are left alone.
-    pub fn respond_to_event(&mut self, uid: &str, answer: &str) -> CmdResult {
+    /// message; the user's own meetings are left alone. `how` the organizer is told, as
+    /// [`Session::respond_to_invite`]'s.
+    pub(crate) fn respond_to_event(&mut self, uid: &str, answer: &str, how: &Telling) -> CmdResult {
         let stat = partstat(answer).ok_or_else(|| CmdError::Params(format!("`{answer}`: answer accepted, tentative or declined")))?;
         let (account, calendar, organizer, real) = self
             .find_event(uid)
@@ -458,9 +475,9 @@ impl Session {
             return Err(refused);
         }
         let mut out = if self.server_answers(&account) {
-            self.answer_by_server(&account, uid, None, stat, None)?
+            self.answer_by_server(&account, uid, None, stat, how)?
         } else {
-            self.answer_event(&account, uid, stat, None)?
+            self.answer_event(&account, uid, stat, how)?
         };
         // No organizer known (an Exchange colleague's meeting names them by an internal
         // address) counts as someone else's.
@@ -478,8 +495,10 @@ impl Session {
     }
 
     /// [`Session::respond_to_event`]'s answer, by mail: in the calendar, and to the organizer
-    /// unless a new time is `proposed` instead ([`Session::propose_time`]).
-    fn answer_event(&mut self, account: &str, uid: &str, stat: &str, proposed: Option<Proposed>) -> CmdResult {
+    /// unless a new time is proposed instead ([`Session::propose_time`]).
+    fn answer_event(&mut self, account: &str, uid: &str, stat: &str, how: &Telling) -> CmdResult {
+        let organized = self.pim.get(account).and_then(|p| p.events.iter().find(|e| e.event.uid == uid && e.event.recurrence_id.is_none()));
+        let sent = self.answer_goes(account, organized.map(|e| &e.event), how)?;
         let me = self.account(account).map(|a| a.config.email.clone()).unwrap_or_default();
         let mine = self.my_addresses();
         let mut master = None;
@@ -491,19 +510,21 @@ impl Session {
             set_answer(&mut e.event, &mine, &me, stat);
             remote |= e.calendar != LOCAL;
             e.dirty |= e.calendar != LOCAL;
+            e.reply = Default::default();
             if e.event.recurrence_id.is_none() {
                 master = Some(e.event.clone());
             }
         }
         self.after_pim_change(account, remote);
-        if let Some(m) = master.filter(|_| proposed.is_none()) {
-            self.answer_organizer(account, &[], &m, stat)?;
+        if let Some(m) = master.filter(|_| how.proposed.is_none()) {
+            self.answer_organizer(account, &[], &m, stat, how)?;
         }
-        Ok(serde_json::json!({"answer": stat, "uid": uid}))
+        Ok(serde_json::json!({"answer": stat, "uid": uid, "sent": sent}))
     }
 
-    /// Send the organizer the user's answer.
-    fn send_reply(&mut self, account: &str, event: &CalEvent, stat: &str) -> Result<(), CmdError> {
+    /// Send the organizer the user's answer, with their words (`note`, or empty) in its text and
+    /// its calendar.
+    fn send_reply(&mut self, account: &str, event: &CalEvent, stat: &str, note: &str) -> Result<(), CmdError> {
         let Some(organizer) = event.organizer.clone().filter(|o| addr::is_valid_email(&o.email)) else { return Ok(()) };
         let me = self.account(account).map(|a| (a.config.name.clone(), a.config.email.clone())).unwrap_or_default();
         if organizer.email.eq_ignore_ascii_case(&me.1) {
@@ -526,6 +547,8 @@ impl Session {
         // No alarm in a REPLY (RFC 5546). Cutting an alarm at its first line left an
         // `END:VALARM` never begun; this takes it whole.
         ical::set_reminder(&mut reply, None);
+        // The user's comment, never the organizer's own sent back as theirs.
+        ical::set_comment(&mut reply, note);
         // In the window's language (issue #235).
         let w = &self.mail_words;
         let (head, said) = match stat {
@@ -535,7 +558,11 @@ impl Session {
         };
         let who = if me.0.is_empty() { me.1.clone() } else { me.0.clone() };
         let summary = event.summary.as_str();
-        let body = MailWords::fill(said, &[("who", &who), ("summary", summary)]);
+        let mut body = MailWords::fill(said, &[("who", &who), ("summary", summary)]);
+        if !note.is_empty() {
+            body.push_str("\n\n");
+            body.push_str(note);
+        }
         let to = vec![EmailAddress::new(organizer.name.clone(), organizer.email.clone())];
         let subject = MailWords::fill(head, &[("summary", summary)]);
         self.send_itip(account, to, "REPLY", &[reply], &subject, &body)

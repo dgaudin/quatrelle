@@ -381,7 +381,7 @@ pub(super) fn sync_from(
             out.deleted.push(t.href.clone());
             continue;
         }
-        match dav.delete(&t.href, &t.etag) {
+        match dav.delete_as(&t.href, &t.etag, t.quiet) {
             Ok(()) => out.deleted.push(t.href.clone()),
             // On a neighbour of the account's servers (an earlier version took a calendar a
             // server named there): it can never be sent either.
@@ -470,6 +470,7 @@ pub(super) fn sync_from(
                             teams_meeting_taken_off: false,
                             talk_link_taken_off: false,
                             proposed: None,
+                            reply: Default::default(),
                         });
                     }
                 }

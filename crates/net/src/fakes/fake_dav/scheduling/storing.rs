@@ -3,6 +3,8 @@
 //! Storing a meeting a scheduling server already holds: who goes on sending its messages, and
 //! what a refusal, a lost answer or a copy the server has already leaves.
 
+use quatrelle_model::pim::{AnswerReply, Tombstone};
+
 use super::*;
 
 /// The user's meeting stored by another program (or by Quatrelle before it said who sends): the
@@ -192,4 +194,84 @@ fn a_guests_copy_answered_on_another_address_is_stored() {
     let (_, data) = stored(&d, "forwarded");
     assert!(data.contains(ical::GUEST_COPY) && data.contains("PARTSTAT=ACCEPTED;SCHEDULE-AGENT=CLIENT:mailto:me@other.example"), "{data}");
     assert!(out.pushed_events.iter().any(|e| e.event.uid == "forwarded"));
+}
+
+/// A meeting the server put in the calendar, answered without telling its organizer: the copy
+/// becomes the guest's own (`SCHEDULE-AGENT=CLIENT` on the organizer, and its mark), the server
+/// has the answer and tells nobody, changed there meanwhile or not. Declined, its copy deleted,
+/// the server is asked to tell nobody either; declined as ever, it tells the organizer.
+#[test]
+fn an_answer_kept_quiet_is_stored_and_the_server_tells_nobody() {
+    for crossed in [false, true] {
+        let server = serve();
+        server.data.lock().unwrap().schedules = true;
+        let href = format!("{CAL}theirs.ics");
+        let base = meeting("theirs", "ann@studio.example", "NEEDS-ACTION");
+        let mut etag = server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&base), None, 0));
+        if crossed {
+            etag = "\"old\"".into();
+        }
+        let (mut pim, cal) = pim_at(&server);
+        pim.auto_schedule = true;
+        pim.guest_copies.push("theirs".into());
+        pim.events.push(StoredEvent {
+            calendar: cal,
+            href: format!("{}{href}", server.base),
+            etag,
+            event: meeting("theirs", "ann@studio.example", "ACCEPTED"),
+            dirty: true,
+            reply: AnswerReply { quiet: true, answer: "ACCEPTED".into(), ..Default::default() },
+            ..Default::default()
+        });
+        let out = sync_at(&server, &pim);
+        assert!(out.errors.is_empty() && out.set_aside.is_empty(), "{crossed}: {:?} {:?}", out.errors, out.set_aside);
+        let d = server.data.lock().unwrap();
+        let (_, data) = stored(&d, "theirs");
+        assert!(data.contains("PARTSTAT=ACCEPTED;SCHEDULE-AGENT=CLIENT:mailto:me@studio.example") && data.contains(ical::GUEST_COPY), "{data}");
+        assert!(d.would_mail.is_empty(), "{crossed}: {:?}", d.would_mail);
+    }
+    for quiet in [true, false] {
+        let server = serve();
+        server.data.lock().unwrap().schedules = true;
+        let href = format!("{CAL}theirs.ics");
+        let base = meeting("theirs", "ann@studio.example", "NEEDS-ACTION");
+        let etag = server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&base), None, 0));
+        let (mut pim, _) = pim_at(&server);
+        pim.deleted.push(Tombstone { href: format!("{}{href}", server.base), etag, quiet, ..Default::default() });
+        let out = sync_at(&server, &pim);
+        assert!(out.errors.is_empty(), "{:?}", out.errors);
+        let d = server.data.lock().unwrap();
+        assert!(d.items.is_empty());
+        assert_eq!(d.would_mail.len(), usize::from(!quiet), "{quiet}: {:?}", d.would_mail);
+    }
+}
+
+/// An invitation the server put in the calendar meanwhile, answered here from its mail without
+/// telling the organizer, before the sync that brings that copy: answered over it, quietly.
+#[test]
+fn a_quiet_answer_over_the_servers_own_copy_tells_nobody() {
+    let server = serve();
+    let href = format!("{CAL}colleagues-name.ics");
+    {
+        let mut d = server.data.lock().unwrap();
+        d.schedules = true;
+        d.put(&href, &ical::write(&[meeting("theirs", "ann@studio.example", "NEEDS-ACTION")], None, 0));
+    }
+    let (mut pim, cal) = pim_at(&server);
+    pim.auto_schedule = true;
+    pim.guest_copies.push("theirs".into());
+    pim.events.push(StoredEvent {
+        calendar: cal,
+        event: meeting("theirs", "ann@studio.example", "TENTATIVE"),
+        dirty: true,
+        reply: AnswerReply { quiet: true, answer: "TENTATIVE".into(), ..Default::default() },
+        ..Default::default()
+    });
+    let out = sync_at(&server, &pim);
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    let d = server.data.lock().unwrap();
+    let (at, data) = stored(&d, "theirs");
+    assert_eq!((at, d.items.len()), (href, 1));
+    assert!(data.contains("PARTSTAT=TENTATIVE;SCHEDULE-AGENT=CLIENT:mailto:me@studio.example") && data.contains(ical::GUEST_COPY), "{data}");
+    assert!(d.would_mail.is_empty() && out.servers_copies.is_empty(), "{:?} {:?}", d.would_mail, out.servers_copies);
 }

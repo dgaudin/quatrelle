@@ -183,6 +183,8 @@ pub fn serve() -> Server {
             }
             let (mut len, mut authorized, mut if_match, mut if_none) = (0usize, false, None::<String>, false);
             let mut host = String::new();
+            // Asked to tell the organizer nothing (`Schedule-Reply: F`, RFC 6638 §8.1).
+            let mut quiet = false;
             loop {
                 let mut line = String::new();
                 if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
@@ -197,6 +199,9 @@ pub fn serve() -> Server {
                 }
                 if let Some(v) = line.strip_prefix("If-Match:") {
                     if_match = Some(v.trim().to_string());
+                }
+                if let Some(v) = lower.strip_prefix("schedule-reply:") {
+                    quiet = v.trim() == "f";
                 }
                 if lower.starts_with("if-none-match:") {
                     if_none = true;
@@ -400,7 +405,7 @@ pub fn serve() -> Server {
                     } else if ok {
                         let etag = d.put(p, &body);
                         if d.schedules {
-                            let mail = scheduling::would_mail(before.as_deref(), &body);
+                            let mail = scheduling::would_mail(before.as_deref(), &body, quiet);
                             d.would_mail.extend(mail);
                         }
                         if d.cut_after_put {
@@ -417,7 +422,7 @@ pub fn serve() -> Server {
                 ("DELETE", p) => {
                     if let Some((_, old)) = d.items.remove(p) {
                         if d.schedules {
-                            let mail = scheduling::would_cancel(&old);
+                            let mail = scheduling::would_cancel(&old, quiet);
                             d.would_mail.extend(mail);
                         }
                         d.ctag += 1;

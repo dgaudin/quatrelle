@@ -90,10 +90,15 @@ pub(super) fn unanswered(partstat: &str) -> bool {
     partstat.trim().is_empty() || partstat.trim().eq_ignore_ascii_case("NEEDS-ACTION")
 }
 
+/// Whether an answer here isn't to be told to the organizer ([`StoredEvent::reply`]).
+pub(super) fn kept_quiet(parts: &[&StoredEvent]) -> bool {
+    parts.iter().any(|p| p.reply.quiet)
+}
+
 /// The user's answer to a meeting (any part of it), upper case: the one whose message waits to
-/// go ([`Pim::notices`]), else the one the engine noted, else the one on their own address. An
-/// invitation sent to another of their addresses (another account's) is answered there, which
-/// only the first two say.
+/// go ([`Pim::notices`]), else the one kept from the organizer, else the one the engine noted,
+/// else the one on their own address. An invitation sent to another of their addresses (another
+/// account's) is answered there, which only the first three say.
 pub(super) fn given_answer(me: Me<'_>, pim: &Pim, parts: &[&StoredEvent]) -> Option<String> {
     let uid = parts.first()?.event.uid.as_str();
     let waiting = pim
@@ -105,7 +110,9 @@ pub(super) fn given_answer(me: Me<'_>, pim: &Pim, parts: &[&StoredEvent]) -> Opt
     let noted = || parts.iter().map(|p| p.event.my_answer.as_str()).find(|a| !unanswered(a));
     let own =
         || parts.iter().flat_map(|p| p.event.attendees.iter()).find(|a| me.is(&a.email) && !unanswered(&a.partstat)).map(|a| a.partstat.as_str());
-    waiting.or_else(noted).or_else(own).map(|a| a.trim().to_ascii_uppercase())
+    // One kept from the organizer: nothing waits to say it.
+    let quiet = || parts.iter().map(|p| p.reply.answer.as_str()).find(|a| !unanswered(a));
+    waiting.or_else(quiet).or_else(noted).or_else(own).map(|a| a.trim().to_ascii_uppercase())
 }
 
 #[cfg(test)]

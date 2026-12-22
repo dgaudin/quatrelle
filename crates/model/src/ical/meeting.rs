@@ -306,3 +306,22 @@ pub fn ask_guests_again(e: &mut CalEvent, own: &[String]) {
         a.rsvp = true;
     }
 }
+
+/// The comment an answer goes with (`COMMENT`, RFC 5546 §3.2.3), in place of any the meeting came
+/// with; empty: none. It goes first among the lines kept, so it's never inside one of the
+/// components they hold (one cut short), whose own comments stay.
+pub fn set_comment(e: &mut CalEvent, text: &str) {
+    let mut depth = 0usize;
+    e.extra.retain(|raw| {
+        let name = raw.split([':', ';']).next().unwrap_or_default().trim().to_ascii_uppercase();
+        match name.as_str() {
+            "BEGIN" => depth = depth.saturating_add(1),
+            "END" => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth > 0 || name != "COMMENT"
+    });
+    if !text.is_empty() {
+        e.extra.insert(0, format!("COMMENT:{}", escape(text)));
+    }
+}

@@ -278,6 +278,13 @@ impl Dav {
     /// [`Dav::put_unless_changed`], an item refused for itself alone (403) told apart: the
     /// account's password and the rest of the sync have nothing to do with it.
     pub fn store(&self, url: &str, content_type: &str, data: &str, etag: Option<&str>) -> Result<Stored> {
+        self.store_as(url, content_type, data, etag, false)
+    }
+
+    /// [`Dav::store`]; `quiet`: a server that schedules is asked to tell the meeting's organizer
+    /// nothing (`Schedule-Reply: F`, which RFC 6638 §8.1 has for a deletion, and SabreDAV reads
+    /// here as well). The others leave it aside, and go by what the copy says (`SCHEDULE-AGENT`).
+    pub(super) fn store_as(&self, url: &str, content_type: &str, data: &str, etag: Option<&str>, quiet: bool) -> Result<Stored> {
         let here = Url::parse(url)?;
         self.sendable(&here)?;
         let cond = match etag {
@@ -293,6 +300,9 @@ impl Dav {
             ..Default::default()
         };
         req = req.header(cond.0, &cond.1);
+        if quiet {
+            req = req.header("Schedule-Reply", "F");
+        }
         let resp = self.send(req, &here)?;
         match resp.status {
             200..=299 => Ok(Stored::Yes(resp.header("ETag").unwrap_or_default().to_string())),
@@ -329,11 +339,20 @@ impl Dav {
     }
 
     pub fn delete(&self, url: &str, etag: &str) -> Result<()> {
+        self.delete_as(url, etag, false)
+    }
+
+    /// [`Dav::delete`]; `quiet`: a server that schedules tells the meeting's organizer nothing of
+    /// it (`Schedule-Reply: F`, RFC 6638 §8.1).
+    pub(super) fn delete_as(&self, url: &str, etag: &str, quiet: bool) -> Result<()> {
         let here = Url::parse(url)?;
         self.sendable(&here)?;
         let mut req = Request { method: "DELETE".into(), url: url.into(), max: 1 << 20, ..Default::default() };
         if !etag.is_empty() {
             req = req.header("If-Match", etag);
+        }
+        if quiet {
+            req = req.header("Schedule-Reply", "F");
         }
         let resp = self.send(req, &here)?;
         match resp.status {

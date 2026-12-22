@@ -25,6 +25,7 @@ mod recorded;
 mod scheduling;
 mod sequence;
 mod showing;
+mod telling;
 
 const WEEK: i64 = 7 * 86_400;
 const ANA: (&str, &str) = ("Ana Exemple", "ana@soundlab.example");
@@ -126,6 +127,7 @@ fn weekly_series(s: &mut Session) -> CalEvent {
         teams_meeting_taken_off: false,
         talk_link_taken_off: false,
         proposed: None,
+        reply: Default::default(),
     };
     let sync = DavSync {
         caldav_home: Some("https://dav.example.org/cal/".into()),

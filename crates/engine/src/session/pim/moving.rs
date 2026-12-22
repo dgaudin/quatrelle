@@ -232,6 +232,7 @@ impl Session {
                 teams_meeting_taken_off: false,
                 talk_link_taken_off: false,
                 proposed: None,
+                reply: Default::default(),
             }),
         }
         self.after_pim_change(&account, remote);

@@ -142,25 +142,45 @@ impl Session {
     /// calendar server has the user's copy, when it schedules. `before`: the copy as it was
     /// before the answer, when that changed more than the answer (a declined one leaves the
     /// calendar, its item deleted on the server). A meeting the server put in the calendar
-    /// itself is the server's to answer for; the user's own copy ([`ical::GUEST_COPY`]), and one
-    /// never stored there, are answered by mail.
-    pub(super) fn answer_organizer(&mut self, account: &str, before: &[StoredEvent], event: &CalEvent, stat: &str) -> Result<(), CmdError> {
+    /// itself is the server's to answer for, but for the user's words, mailed besides (`how`);
+    /// the user's own copy ([`ical::GUEST_COPY`]), and one never stored there, are answered by
+    /// mail. Kept quiet, nothing is sent.
+    pub(super) fn answer_organizer(
+        &mut self,
+        account: &str,
+        before: &[StoredEvent],
+        event: &CalEvent,
+        stat: &str,
+        how: &Telling,
+    ) -> Result<(), CmdError> {
+        if how.quiet {
+            self.keep_answer_quiet(account, before, event, stat);
+            return Ok(());
+        }
         // Nobody to tell (the user's own meeting, or no organizer to write to): as always.
         let tells = event.organizer.as_ref().is_some_and(|o| addr::is_valid_email(&o.email) && !self.is_my_address(&o.email));
-        let Some(p) = self.pim.get(account).filter(|_| tells) else { return self.send_reply(account, event, stat) };
+        let Some(p) = self.pim.get(account).filter(|_| tells) else { return self.send_reply(account, event, stat, &how.note) };
         let now = own_parts(p, &event.uid);
         let all = || now.iter().copied().chain(before.iter());
         let calendar = all().find(|e| e.event.recurrence_id.is_none()).or_else(|| all().next()).map(|e| e.calendar.clone()).unwrap_or_default();
         let gone = stat == "DECLINED" && event.recurrence_id.is_none() && now.is_empty();
         let href = if gone { before.iter().find(|e| !e.href.is_empty()).map(|e| e.href.clone()).unwrap_or_default() } else { String::new() };
-        let by_mail = all().any(|e| ical::is_guest_copy(&e.event)) || p.guest_copies.contains(&event.uid);
+        let by_mail = all().any(|e| ical::is_guest_copy(&e.event)) || p.guest_copies.contains(&event.uid) || !how.note.is_empty();
         let first = if gone { !href.is_empty() } else { unsent(&now) };
         let stored = series(&now);
         let guest_copies: HashSet<String> = p.guest_copies.iter().cloned().collect();
-        let n = Notice { uid: event.uid.clone(), method: "REPLY".into(), answer: stat.into(), event: event.clone(), href, by_mail };
+        let n = Notice {
+            uid: event.uid.clone(),
+            method: "REPLY".into(),
+            answer: stat.into(),
+            event: event.clone(),
+            href,
+            by_mail,
+            note: how.note.clone(),
+        };
         if !self.waits_for_server(account, &calendar) || (gone && !first) {
             // Not on such a server, or never stored there: nobody but Quatrelle tells the organizer.
-            return self.send_reply(account, event, stat);
+            return self.send_reply(account, event, stat, &how.note);
         }
         if first {
             self.add_meeting_message(account, n);
@@ -272,7 +292,7 @@ impl Session {
                 Ok(())
             }
             "REPLY" if n.by_mail || guest_copies.contains(&n.uid) || stored.as_ref().is_some_and(ical::is_guest_copy) => {
-                self.send_reply(account, &n.event, &n.answer)
+                self.send_reply(account, &n.event, &n.answer, &n.note)
             }
             _ => Ok(()),
         }

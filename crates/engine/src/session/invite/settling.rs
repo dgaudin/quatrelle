@@ -26,12 +26,15 @@ impl Session {
         // alone, so the change goes now, as any change does.
         let mut changed_too = false;
         for (uid, stat) in &sync.responded {
-            p.events.retain(|e| !(answer_for(&e.event.uid, uid) && (e.href.is_empty() || stat == "DECLINED")));
-            for e in p.events.iter_mut().filter(|e| answer_for(&e.event.uid, uid)) {
+            // One answered again here since that sync left still waits.
+            let this = |e: &StoredEvent| answer_for(&e.event.uid, uid) && !telling::answered_since(e, sync);
+            p.events.retain(|e| !(this(e) && (e.href.is_empty() || stat == "DECLINED")));
+            for e in p.events.iter_mut().filter(|e| this(e)) {
                 set_answer(&mut e.event, &mine, &me, stat);
                 e.event.my_answer = stat.clone();
                 e.respond = None;
                 e.proposed = None;
+                e.reply = Default::default();
                 e.dirty = e.changed_too;
                 changed_too |= e.changed_too;
                 e.changed_too = false;
@@ -104,6 +107,7 @@ impl Session {
             for e in p.events.iter_mut().filter(|e| same_meeting(&e.event.uid, uid)) {
                 e.respond = None;
                 e.proposed = None;
+                e.reply = Default::default();
                 e.dirty = e.changed_too;
                 e.changed_too = false;
             }
