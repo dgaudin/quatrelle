@@ -243,6 +243,25 @@ fn a_conversation_of_two_listed_is_opened_without_a_call() {
     done(s);
 }
 
+/// "Add people…" in a conversation of two: the other person is known by it, though the directory
+/// never gave them; of another server, or as a group of the same id, they aren't.
+#[test]
+fn a_group_is_begun_from_a_conversation_of_two() {
+    let mut s = searched("talk-start-from-two");
+    rooms(&mut s, ACCOUNT, vec![two("p1", "dora"), TalkRoom { federated: true, ..two("p2", "farid") }]);
+    s.take_jobs();
+    let (_, room, _) = asked(&mut s, &[("user", "dora"), ("user", "carl")], "Hello both");
+    let ids: Vec<_> = room.people.iter().map(|p| (p.source, p.id.as_str())).collect();
+    assert_eq!(ids, [(TalkSource::User, "dora"), (TalkSource::User, "carl")]);
+    s.talk_chats.groups.starting = None;
+    for stranger in [("user", "farid"), ("group", "dora"), ("user", "nobody")] {
+        let said = why(&mut s, &with(&[stranger, ("user", "carl")], "Hello"));
+        assert_eq!(said, "a person the directory didn't give", "{stranger:?}");
+    }
+    assert!(talk_jobs(&mut s).is_empty());
+    done(s);
+}
+
 #[test]
 fn a_conversation_of_two_is_made_then_opens() {
     let mut s = searched("talk-start-two");

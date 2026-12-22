@@ -232,6 +232,12 @@ where
         true
     }
 
+    /// What's typed is looked up again at the next frame, if its answer isn't there: the directory is
+    /// another, or was asked something else by another window.
+    pub(crate) fn look_again(&mut self) {
+        (self.chosen, self.search_due) = (0, Some(0.0));
+    }
+
     /// What the directory gave for what's typed, those picked left out.
     fn listed<'a>(&self, answer: Option<&Answer<'a, P>>) -> Listed<'a, P> {
         let query = self.to.trim();

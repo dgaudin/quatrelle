@@ -623,3 +623,66 @@ fn a_refused_conversation_is_said_in_talks_own_box() {
     assert_eq!(a.ui.conversations.new_talk.as_ref().map(|n| n.name.as_str()), Some("Roof quote"), "what was typed stays");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The whole way through the engine: "To:" asks the directory, its answer is picked from, Enter asks
+/// the worker once; made, the conversation takes the pane's place, else everything stays.
+#[test]
+fn a_group_is_begun_through_the_engine() {
+    use quatrelle_engine::model::pim::talk::StartedRoom;
+    for fail in [false, true] {
+        let (mut a, dir, jobs, ctx) = new_app(if fail { "talk-e2e-f" } else { "talk-e2e" });
+        for p in [bruno(), carl()] {
+            pane_mut(&mut a).focus = true;
+            frame(&ctx, &mut a, vec![]);
+            frame(&ctx, &mut a, vec![Event::Text("exe".into())]);
+            let mut tries = 0;
+            let ask = loop {
+                frame(&ctx, &mut a, vec![]);
+                if let Some(f) = a.session.talk_chats.groups.found.as_ref().filter(|f| f.query == "exe" && f.waiting) {
+                    break f.ask;
+                }
+                tries += 1;
+                assert!(tries < 600, "never asked");
+            };
+            a.session.apply(talk_event(talk::Event::FoundPeople { account: "sample".into(), ask, people: vec![bruno(), carl()], failed: false }));
+            frame(&ctx, &mut a, vec![]);
+            frame(&ctx, &mut a, vec![enter()]);
+            assert_eq!(pane_of(&a).picked.last(), Some(&p));
+        }
+        let at = rect_of(&texts(&ctx, &mut a), "Write a message").expect("the box").center();
+        click_at(&ctx, &mut a, at, 1, size());
+        frame(&ctx, &mut a, vec![Event::Text("Hello both".into())]);
+        jobs.borrow_mut().clear();
+        frame(&ctx, &mut a, vec![enter()]);
+        for _ in 0..3 {
+            frame(&ctx, &mut a, vec![]);
+        }
+        let started: Vec<_> = jobs
+            .borrow()
+            .iter()
+            .filter_map(|j| match j {
+                Job::Talk { job: talk::Job::StartRoom { ask, room, text, .. } } => Some((*ask, room.clone(), text.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(started.len(), 1, "{:?}", jobs.borrow());
+        assert_eq!((started[0].1.people.len(), started[0].2.as_str()), (2, "Hello both"));
+        assert!(rect_of(&texts(&ctx, &mut a), "Creating the conversation…").is_some());
+        let result = if fail {
+            Err(NotStarted::Offline)
+        } else {
+            Ok(StartedRoom { room: room("r9", "Bruno Exemple, Carl Exemple", 400), left: vec![(carl(), Left::Banned)], sent: true })
+        };
+        a.session.apply(talk_event(talk::Event::RoomStarted { account: "sample".into(), ask: started[0].0, result }));
+        let shown = texts(&ctx, &mut a);
+        if fail {
+            assert!(rect_of(&shown, "Talk didn't create the conversation").is_some());
+            assert_eq!((pane_of(&a).picked.len(), in_box(&a).as_str()), (2, "Hello both"));
+        } else {
+            assert!(a.ui.conversations.new_talk.is_none() && in_box(&a).is_empty());
+            assert_eq!(a.session.talk_chats.open.as_deref(), Some(row_id("sample", "r9").as_str()));
+            assert_eq!(a.session.notices.last().unwrap().text, "Not added: Carl Exemple (banned from this conversation)");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

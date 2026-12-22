@@ -184,8 +184,16 @@ impl Session {
         if self.talk_chats.runs_for(account) { Ok(()) } else { Err(CmdError::Params(format!("`{account}` has no Nextcloud server that chats"))) }
     }
 
-    /// `people` as `account`'s directory gave them: 1 to [`MAX_PICKS`], each once, none the user,
-    /// none it didn't give.
+    /// The other person of a conversation of two listed on `account`'s server: known without its
+    /// directory, for a group begun from there.
+    fn talk_peer(&self, account: &str, source: TalkSource, id: &str) -> Option<TalkPick> {
+        let two = |r: &&ChatRow| r.kind == ChatKind::OneOnOne && !r.federated && r.source.as_deref() == Some(account);
+        let row = self.talk_chats.rows.iter().filter(two).find(|r| r.person.as_deref() == Some(id))?;
+        pick_of(source, id, &row.name, "").filter(|_| source == TalkSource::User)
+    }
+
+    /// `people` as `account`'s directory gave them, or as [`Session::talk_peer`] knows them: 1 to
+    /// [`MAX_PICKS`], each once, none the user, none neither gave.
     pub(in super::super) fn talk_picked(&self, account: &str, people: &[(TalkSource, String)]) -> Result<Vec<TalkPick>, CmdError> {
         if !(1..=MAX_PICKS).contains(&people.len()) {
             return Err(CmdError::Params(format!("1 to {MAX_PICKS} people at once")));
@@ -198,8 +206,12 @@ impl Session {
             if user || picked.iter().any(|p| p.is(*source, id)) {
                 return Err(CmdError::Params("each person once, and not yourself".into()));
             }
-            let found = known.and_then(|k| k.iter().find(|p| p.is(*source, id)));
-            picked.push(found.cloned().ok_or_else(|| CmdError::Params("a person the directory didn't give".into()))?);
+            let found = known.and_then(|k| k.iter().find(|p| p.is(*source, id))).cloned();
+            picked.push(
+                found
+                    .or_else(|| self.talk_peer(account, *source, id))
+                    .ok_or_else(|| CmdError::Params("a person the directory didn't give".into()))?,
+            );
         }
         Ok(picked)
     }

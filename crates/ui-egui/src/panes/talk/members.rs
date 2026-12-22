@@ -33,10 +33,6 @@ mod rows;
 /// The window is written: "Manage people…" is offered where the engine says the conversation has
 /// people to manage. Until then no menu, ribbon or bar shows it.
 const WRITTEN: bool = true;
-/// Talk's new conversation opens (`new_chat.rs`, its own `TALK_WRITTEN`) and says "A new group is
-/// made; this conversation stays as it is" with it: "Add people…" is offered in a conversation of
-/// two. Until then its menu doesn't have it.
-const NEW_GROUP_WRITTEN: bool = false;
 
 /// How wide the window is, inside: as wide as a dialog gets by itself, or what the app's window
 /// has room for.
@@ -95,7 +91,7 @@ pub(super) fn foot(s: &Session, row: &ChatRow) -> Option<Foot> {
     if WRITTEN && s.talk_has_people(&row.id) {
         return Some(Foot::Manage);
     }
-    (NEW_GROUP_WRITTEN && grows(s, row)).then_some(Foot::NewGroup)
+    grows(s, row).then_some(Foot::NewGroup)
 }
 
 /// Whether a group can be begun from conversation `row`: one of two, with an account of this
