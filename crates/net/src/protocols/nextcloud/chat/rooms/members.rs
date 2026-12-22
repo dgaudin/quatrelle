@@ -8,7 +8,10 @@
 //!   work, for a conversation being made or one there is ([`Worker::adding`]). At most one of each
 //!   waits. Nobody is asked for twice when the answer was lost: they may be there. A server that
 //!   asks to wait (429, 503) added nobody, so the same one is asked again after it, a few times.
-//!   When nothing goes through for five minutes, those left are given up.
+//!   When nothing goes through for five minutes, those left are given up: refused when the server
+//!   asked to wait longer than that, else said never to have been asked for.
+//! * Who is in a conversation of another server isn't changed from here: Talk's calls for it can't
+//!   say whose it is.
 //! * After any change the list is read again and told: what is shown is the server's, never a guess.
 //!
 //! Hostile: the list (read for [`MEMBERS_BODY`] bytes and [`MEMBERS_MAX`] people, the first of them
@@ -91,10 +94,15 @@ impl Batch {
         Batch { token, waiting: people.into(), left: Vec::new(), someone: false, opened: false, busy: 0, since: Duration::ZERO, then }
     }
 
-    /// `who` and all those left to try aren't added, for `why`.
-    fn give_up(&mut self, who: Option<TalkPick>, why: Left) {
-        self.left.extend(who.map(|p| (p, why)));
+    /// All those left to try aren't added, for `why`.
+    fn give_up(&mut self, why: Left) {
         self.left.extend(self.waiting.drain(..).map(|p| (p, why)));
+    }
+
+    /// `who` isn't added for `why`, nor those left to try for `others`.
+    fn give_up_at(&mut self, who: TalkPick, why: Left, others: Left) {
+        self.left.push((who, why));
+        self.give_up(others);
     }
 }
 
@@ -280,17 +288,24 @@ impl Worker {
     }
 
     /// `people` to be added to `room`, one at each turn ([`Worker::adding`]). Refused here when
-    /// they can't be asked for (each once, at most 20, not the user) or others are being added.
+    /// they can't be asked for (each once, at most 20, not the user, nor in a conversation of
+    /// another server) or others are being added.
     pub(in super::super) fn add_people_job(&mut self, room: &str, ask: u64, people: Vec<TalkPick>) {
         let me = self.me();
         let busy = self.joining.waiting.iter().any(|b| matches!(b.then, Then::Tell { .. }));
         let sound = !busy && picks_ok(&people) && !people.iter().any(|p| p.source == TalkSource::User && same_id(&p.id, &me));
-        let token = token_of(room).filter(|_| sound);
-        let why = if token.is_none() { Left::Refused { status: 0 } } else { Left::NoAnswer };
+        let token = token_of(room).filter(|t| sound && !self.elsewhere(t));
+        // Nothing is asked: they aren't there, whatever the list would say.
+        let why = if token.is_none() { Left::Refused { status: 0 } } else { Left::Offline };
         match token.filter(|_| !self.offline && !self.blocked()) {
             Some(token) => self.join(Batch::new(token, people, Then::Tell { ask, room: room.to_string() })),
             None => self.people_added(room, ask, people.into_iter().map(|p| (p, why)).collect(), false),
         }
+    }
+
+    /// Whether room `token` is another server's.
+    fn elsewhere(&self, token: &str) -> bool {
+        self.rooms.get(token).is_some_and(|r| r.room.federated)
     }
 
     fn people_added(&mut self, room: &str, ask: u64, left: Vec<(TalkPick, Left)>, opened: bool) {
@@ -326,12 +341,14 @@ impl Worker {
         let Some(at) = self.joining.waiting.iter().position(|b| now.saturating_sub(b.since) > STALLED) else { return };
         let Some(mut batch) = self.joining.waiting.remove(at) else { return };
         log::info!("{}: talk: people waiting to be added are given up", self.account);
-        batch.give_up(None, Left::NoAnswer);
+        // The first of them got the server's word, to wait, or none of them was asked for.
+        batch.give_up(if batch.busy > 0 { Left::Refused { status: 429 } } else { Left::Offline });
         self.joined(batch);
     }
 
     fn add_one(&mut self, batch: &mut Batch, who: TalkPick) {
-        let Some(n) = self.client() else { return batch.give_up(Some(who), Left::Refused { status: 401 }) };
+        let refused = |status: u16| Left::Refused { status };
+        let Some(n) = self.client() else { return batch.give_up_at(who, refused(401), refused(401)) };
         match n.talk_add(&batch.token, &who) {
             Ok(said) => {
                 self.succeeded();
@@ -347,19 +364,19 @@ impl Worker {
             Err(e @ NextcloudError::Busy { .. }) => {
                 self.trouble(&e);
                 if batch.busy >= BUSY_TRIES {
-                    return batch.give_up(Some(who), Left::Refused { status: 429 });
+                    return batch.give_up_at(who, refused(429), refused(429));
                 }
                 batch.busy += 1;
                 batch.waiting.push_front(who);
             }
             Err(e @ NextcloudError::SignIn) => {
                 self.trouble(&e);
-                batch.give_up(Some(who), Left::Refused { status: 401 });
+                batch.give_up_at(who, refused(401), refused(401));
             }
             // The window waits for its answer: the others aren't tried once the network is back.
             Err(e @ NextcloudError::Network(_)) => {
                 self.trouble(&e);
-                batch.give_up(Some(who), Left::NoAnswer);
+                batch.give_up_at(who, Left::NoAnswer, Left::Offline);
             }
             // An answer that can't be read.
             Err(_) => batch.left.push((who, Left::NoAnswer)),
@@ -401,6 +418,7 @@ impl Worker {
         let mut error = match token_of(room) {
             None => Some(MemberError::Gone),
             Some(_) if attendee < 1 => Some(MemberError::NotHere),
+            Some(token) if self.elsewhere(&token) => Some(MemberError::Refused { status: 0 }),
             Some(_) if self.offline || self.blocked() => Some(MemberError::Offline),
             Some(token) => match self.client() {
                 None => Some(MemberError::Refused { status: 401 }),

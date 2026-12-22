@@ -207,6 +207,7 @@ fn why_left(why: Left) -> String {
         Left::OtherServers => tl!("people of other servers aren't allowed here").to_string(),
         Left::Guests => tl!("guests aren't allowed here").to_string(),
         Left::NoAnswer => tl!("no answer").to_string(),
+        Left::Offline => tl!("Offline: nothing was done").to_string(),
         Left::NotModerator => tf!("refused ({status})", status = 403),
         Left::Refused { status } => tf!("refused ({status})", status = status),
     }

@@ -306,6 +306,19 @@ fn a_group_is_made_with_everyone_in_one_call() {
     assert_eq!((mail.room.kind, mail.room.name.as_str(), mail.sent), (ChatKind::Public, "bruno, guest@example.org", true));
 }
 
+/// A conversation is made with `teams`, someone is added with `circles`: the fake takes neither for
+/// the other, and makes nothing.
+#[test]
+fn the_fake_makes_no_group_with_a_kind_the_making_doesnt_know() {
+    let h = ready(vec![room("abc123", 1..=1)]);
+    let n = connecting(h.server.as_ref().unwrap())().unwrap();
+    for (key, status) in [("circles", 400), ("remotes", 400), ("teams", 201)] {
+        let body = json!({"roomType": 2, "roomName": "Roof", "participants": {key: ["crew"]}});
+        assert_eq!(n.talk_people_write("POST", "apps/spreed/api/v4/room", None, Some(body)).unwrap().status, status, "{key}");
+    }
+    assert_eq!(made(&h).len(), 1);
+}
+
 /// Someone couldn't be added: the message goes to the others, and who is missing is said.
 #[test]
 fn those_the_server_leaves_out_are_told() {

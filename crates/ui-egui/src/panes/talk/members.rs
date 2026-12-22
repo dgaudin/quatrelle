@@ -362,6 +362,7 @@ fn left_text(why: Left) -> Option<String> {
         Left::NotModerator => return None,
         Left::Refused { status } => tf!("refused ({status})", status = status),
         Left::NoAnswer => tl!("no answer").to_string(),
+        Left::Offline => tl!("Offline: nothing was done").to_string(),
     })
 }
 

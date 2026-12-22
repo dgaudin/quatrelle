@@ -201,7 +201,7 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
             Some(talk::Event::MembersRead { account: account.clone(), room: room.clone(), ask: *ask, result: Err(why()) })
         }
         talk::Job::AddPeople { account, room, ask, people } => {
-            let left = people.iter().map(|p| (p.clone(), talk::Left::NoAnswer)).collect();
+            let left = people.iter().map(|p| (p.clone(), talk::Left::Offline)).collect();
             Some(talk::Event::PeopleAdded { account: account.clone(), room: room.clone(), ask: *ask, left, opened: false })
         }
         talk::Job::RemoveMember { account, room, ask, .. } | talk::Job::SetModerator { account, room, ask, .. } => {

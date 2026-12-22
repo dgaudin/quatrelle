@@ -23,6 +23,11 @@ pub struct Membership {
     pub lose_next_make: bool,
     /// The next addition, removal or change of role is made but its answer is lost.
     pub lose_next_change: bool,
+    /// What a 429 of [`refused`](Self::refused) asks to wait (`Retry-After`), in seconds; 0: it doesn't say.
+    pub retry_after: u64,
+    /// Adding someone who is there already is answered with this status; 0: 200, nothing changed.
+    /// Which of them a real server does isn't written down.
+    pub already_there: u16,
     /// How many groups' conversations were made.
     pub made: u32,
 }
@@ -94,6 +99,11 @@ impl Data {
         let Some(name) = self.directory.entries.iter().find(|e| e.source == kind && e.id == id).map(|e| e.label.clone()) else {
             return Err((404, "new-participant"));
         };
+        let already = self.chat.membership.already_there;
+        let there = self.chat.rooms.get(at).is_some_and(|r| r.members.iter().any(|m| in_directory(&m.0) == kind && m.1 == id));
+        if there && already != 0 {
+            return Err((already, "participant"));
+        }
         let brought = self.chat.membership.groups.iter().find(|g| matches!(kind, "groups" | "circles") && g.0 == id).map(|g| g.1.clone());
         let Some(room) = self.chat.rooms.get_mut(at) else { return Err((404, "room")) };
         // A participant's kind is written otherwise than the directory's for other servers.
@@ -118,6 +128,11 @@ impl Data {
         let name = asked["roomName"].as_str().unwrap_or_default().trim();
         if name.is_empty() || name.chars().count() > 255 {
             return error(400, "name");
+        }
+        // The kinds a making knows: a team is `teams` here, and `circles` when it is added.
+        let known = |k: &String| ["users", "federated_users", "groups", "emails", "phones", "teams"].contains(&k.as_str());
+        if !asked["participants"].as_object().into_iter().flatten().all(|(k, _)| known(k)) {
+            return error(400, "participants");
         }
         self.chat.membership.made += 1;
         self.chat.next_message += 1;
@@ -158,7 +173,8 @@ impl Data {
             return ocs(403, json!({}));
         }
         let asked: Value = serde_json::from_slice(body).unwrap_or_default();
-        if self.chat.rooms[at].kind == 1 {
+        // A conversation of two; one of another server, which these calls have no way to name.
+        if self.chat.rooms[at].kind == 1 || !self.chat.rooms[at].remote.is_empty() {
             return error(400, "room-type");
         }
         let done = if what == "participants" {
@@ -174,6 +190,10 @@ impl Data {
         };
         match done {
             Err((404, _)) => ocs(404, json!({})),
+            Err((429, _)) if self.chat.membership.retry_after > 0 => {
+                self.headers_out.push(("Retry-After".into(), self.chat.membership.retry_after.to_string()));
+                ocs(429, json!({}))
+            }
             Err((status, why)) => error(status, why),
             Ok(_) if std::mem::take(&mut self.chat.membership.lose_next_change) => (0, Value::Null),
             Ok(data) => ocs(200, data),

@@ -107,7 +107,7 @@ fn what_is_asked_of_the_people_of_a_room_is_always_answered() {
     h.w.set_offline(true);
     assert_eq!(members(&mut h), Err("Nextcloud can't be reached right now".into()));
     add(&mut h, 5, vec![pick(TalkSource::User, "dora")]);
-    assert_eq!(added(&mut h, 5).0, [("dora".to_string(), Left::NoAnswer)]);
+    assert_eq!(added(&mut h, 5).0, [("dora".to_string(), Left::Offline)], "nothing went");
     assert_eq!(change(&mut h, "remove", 3).0, Some(MemberError::Offline));
     assert_eq!(h.calls(), before);
 }
@@ -287,7 +287,7 @@ fn someone_whose_addition_was_lost_is_not_added_twice() {
     h.server().data.lock().unwrap().chat.membership.lose_next_change = true;
     add(&mut h, 1, vec![pick(TalkSource::User, "dora"), pick(TalkSource::Group, "studio")]);
     let (left, _, read) = added(&mut h, 1);
-    assert_eq!(left, [("dora".to_string(), Left::NoAnswer), ("studio".to_string(), Left::NoAnswer)]);
+    assert_eq!(left, [("dora".to_string(), Left::NoAnswer), ("studio".to_string(), Left::Offline)], "the second was never asked for");
     assert!(read.is_err(), "the server is waited on");
     h.pass_time(301);
     h.settle();
@@ -343,13 +343,40 @@ fn nobody_is_added_long_after_it_was_asked() {
         } else {
             h.server().data.lock().unwrap().chat.busy = usize::MAX;
         }
-        assert_eq!(waited(&mut h, 1), [Left::NoAnswer; 2]);
+        let why = if offline { Left::Offline } else { Left::Refused { status: 429 } };
+        assert_eq!(waited(&mut h, 1), [why; 2], "nobody was asked for, or the server said to wait");
         h.server().data.lock().unwrap().chat.busy = 0;
         h.w.set_offline(false);
         h.pass_time(600);
         h.settle();
         assert!(!ids(&members(&mut h)).contains(&"dora"), "offline: {offline}");
     }
+}
+
+/// A server that asks to wait longer than people wait here said no: it is told as a refusal, not as
+/// an answer that never came, and nobody is asked for again.
+#[test]
+fn a_wait_longer_than_ours_is_a_refusal() {
+    let mut h = ready(vec![staffed(2)]);
+    {
+        let m = &mut h.server().data.lock().unwrap().chat.membership;
+        (m.refused, m.retry_after) = (vec![("x".into(), 429, "")], 600);
+    }
+    add(&mut h, 1, vec![pick(TalkSource::User, "x"), pick(TalkSource::User, "dora")]);
+    assert_eq!(waited(&mut h, 1), [Left::Refused { status: 429 }; 2]);
+    h.pass_time(900);
+    h.settle();
+    assert_eq!(posts(&h, "v4/room/abc123/participants"), 1);
+}
+
+/// While the server is left alone (it asked to wait), nothing goes and it is said so.
+#[test]
+fn nothing_goes_while_the_server_is_waited_on() {
+    let mut h = ready(vec![staffed(2)]);
+    h.w.back_off(None);
+    let before = h.calls();
+    add(&mut h, 1, vec![pick(TalkSource::User, "dora")]);
+    assert_eq!((added(&mut h, 1).0, h.calls()), (vec![("dora".to_string(), Left::Offline)], before));
 }
 
 /// A conversation of thousands: the first of them come, and it is said that there are more.
@@ -369,6 +396,49 @@ fn a_list_longer_than_what_is_read_gives_the_first() {
         let mut numbers: Vec<i64> = read.iter().map(|m| m.attendee).collect();
         numbers.sort();
         assert_eq!(numbers, (1..=i64::try_from(read.len()).unwrap()).collect::<Vec<_>>());
+    }
+}
+
+/// Who is in another server's conversation isn't changed from here: Talk has no call for it.
+#[test]
+fn the_people_of_another_servers_room_are_never_changed() {
+    let mut h = ready(vec![ChatRoom { remote: "https://cloud.example.org".into(), ..staffed(2) }]);
+    add(&mut h, 1, vec![pick(TalkSource::User, "dora")]);
+    assert_eq!(added(&mut h, 1).0, [("dora".to_string(), Left::Refused { status: 0 })]);
+    for what in ["remove", "on", "off"] {
+        let (error, read) = change(&mut h, what, 3);
+        assert_eq!((error, ids(&read).len()), (Some(MemberError::Refused { status: 0 }), 4), "{what}");
+    }
+    assert_eq!(h.server().data.lock().unwrap().chat.writes(), [], "nothing was asked");
+}
+
+/// The fake refuses it, as the API has no way to say whose conversation it is.
+#[test]
+fn the_fake_changes_nobody_in_another_servers_room() {
+    let h = ready(vec![ChatRoom { remote: "https://cloud.example.org".into(), ..staffed(2) }]);
+    let n = connecting(h.server.as_ref().unwrap())().unwrap();
+    let room = "apps/spreed/api/v4/room/abc123";
+    let dora = json!({"newParticipant": "dora", "source": "users"});
+    for (method, what, attendee, body) in [
+        ("POST", "participants", None, Some(dora)),
+        ("DELETE", "attendees", Some(3), None),
+        ("POST", "moderators", None, Some(json!({"attendeeId": 3}))),
+    ] {
+        assert_eq!(n.talk_people_write(method, &format!("{room}/{what}"), attendee, body).unwrap().status, 400, "{what}");
+    }
+    assert_eq!(h.server().data.lock().unwrap().chat.rooms[0].members.len(), 4);
+}
+
+/// Someone who is there already: whichever way a real server answers, they are there once, and a
+/// refusal is told as one.
+#[test]
+fn someone_already_there_is_there_once() {
+    for (status, left) in [(0, vec![]), (400, vec![("carl".to_string(), Left::Refused { status: 400 })])] {
+        let mut h = ready(vec![staffed(2)]);
+        h.server().data.lock().unwrap().chat.membership.already_there = status;
+        add(&mut h, 1, vec![pick(TalkSource::User, "carl"), pick(TalkSource::User, "dora")]);
+        let (said, _, read) = added(&mut h, 1);
+        assert_eq!((said, ids(&read)), (left, vec!["bruno", "ana", "g1", "carl", "dora"]));
     }
 }
 

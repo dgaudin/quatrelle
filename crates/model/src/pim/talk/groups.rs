@@ -338,6 +338,8 @@ pub enum Left {
     },
     /// The answer was lost: they may be there.
     NoAnswer,
+    /// The server can't be reached: nothing was asked.
+    Offline,
 }
 
 /// A conversation made, or found.
