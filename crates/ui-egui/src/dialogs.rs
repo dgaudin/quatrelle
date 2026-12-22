@@ -402,6 +402,8 @@ pub enum Dialog {
     Snooze(Box<crate::pim_dialogs::SnoozeForm>),
     /// Delete a meeting the user organizes (issue #235): the guests told, with a message, or not.
     CancelMeeting(Box<crate::pim_dialogs::CancelForm>),
+    /// Answer an invitation with a few words to its organizer, written before the answer goes.
+    AnswerNote(Box<crate::pim_dialogs::AnswerForm>),
     /// Forward a meeting the user is invited to (issue #234): to whom.
     ForwardMeeting(Box<crate::pim_dialogs::ForwardForm>),
     /// Propose a new time for a meeting the user is invited to (issue #238).
@@ -704,6 +706,7 @@ fn body(
         Dialog::PgpKey { .. } | Dialog::PgpBackup { .. } | Dialog::PgpForget { .. } => pgp::draw(ui, d, t, acts),
         Dialog::OpenSharedCalendar(f) => calendars::draw(ui, f, s, people, t, acts),
         Dialog::ForwardMeeting(f) => pim_dialogs::forward(ui, f, s, people, t, acts),
+        Dialog::AnswerNote(f) => pim_dialogs::answer_note(ui, f, s, t, acts),
         Dialog::ProposeTime(f) => pim_dialogs::propose(ui, f, s, t, acts),
         Dialog::AcceptProposal(f) => pim_dialogs::accept_proposal(ui, f, s, t, acts),
         Dialog::Permissions(f) => folders::draw_permissions(ui, f, s, t, acts),

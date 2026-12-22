@@ -4036,6 +4036,14 @@ tick	Read	既読
 	the list of people is longer than a recipient box holds	人の一覧が長すぎて宛先欄に収まりません
 	a meeting is forwarded to 100 people at most	会議を転送できるのは 100 人までです
 	this message proposes no new time	このメッセージは新しい時間を提案していません
+	Add a message…	メッセージを追加…
+	Send the answer now	今すぐ回答を送信
+	Don't tell the organizer	開催者に知らせない
+	Answer with a message	メッセージを付けて回答
+	Message to the organizer	開催者へのメッセージ
+	Send the answer	回答を送信
+	the invitation isn't open any more	招待はもう開かれていません
+	the meeting's organizer has no address to send an answer to	会議の開催者に回答を送るためのアドレスがありません
 	the proposal isn't for a meeting you organize from this account	この提案は、このアカウントで開催している会議に対するものではありません
 	the proposal doesn't say which occurrence of the series it's for	この提案は、シリーズのどの回に対するものかを示していません
 	the occurrence the proposal is for was cancelled	提案の対象の回は取り消されました

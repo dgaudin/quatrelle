@@ -4044,6 +4044,14 @@ tick	Read	تمت القراءة
 	the list of people is longer than a recipient box holds	قائمة الأشخاص أطول مما يتسع له مربع المستلمين
 	a meeting is forwarded to 100 people at most	يُعاد توجيه الاجتماع إلى 100 شخص على الأكثر
 	this message proposes no new time	لا تقترح هذه الرسالة وقتاً جديداً
+	Add a message…	إضافة رسالة…
+	Send the answer now	إرسال الرد الآن
+	Don't tell the organizer	عدم إبلاغ المنظّم
+	Answer with a message	الرد مع رسالة
+	Message to the organizer	رسالة إلى المنظّم
+	Send the answer	إرسال الرد
+	the invitation isn't open any more	لم تعد الدعوة مفتوحة
+	the meeting's organizer has no address to send an answer to	ليس لمنظّم الاجتماع عنوان يمكن إرسال رد إليه
 	the proposal isn't for a meeting you organize from this account	الاقتراح ليس لاجتماع تنظّمه من هذا الحساب
 	the proposal doesn't say which occurrence of the series it's for	لا يذكر الاقتراح أي تكرار من السلسلة يخصّ
 	the occurrence the proposal is for was cancelled	أُلغي التكرار الذي يخصّه الاقتراح

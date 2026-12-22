@@ -204,7 +204,7 @@ fn an_invitation_is_answered_from_the_menu() {
     for entry in ["Accept", "Tentative", "Decline"] {
         assert!(menu.iter().any(|t| t == entry), "no {entry} in {menu:?}");
     }
-    choose(&ctx, &mut a, &["Accept"]);
+    choose(&ctx, &mut a, &["Accept", "Send the answer now"]);
     assert_eq!(shown(&a, "Sound mix playback").answer.as_deref(), Some("ACCEPTED"));
     assert_eq!(sent(&a), before + 1, "the reply is in Sent");
     let _ = std::fs::remove_dir_all(dir);
@@ -286,7 +286,7 @@ fn an_appointment_over_two_days_answers_once() {
     let at = ctx.read_response(chip_id(&mix)).map(|r| r.rect.center()).expect("the chip is drawn");
     let menu = right_click_at(&ctx, &mut a, at, tall);
     assert_eq!(menu.iter().filter(|t| *t == "Accept").count(), 1, "one menu: {menu:?}");
-    choose_in(&ctx, &mut a, &["Accept"], tall);
+    choose_in(&ctx, &mut a, &["Accept", "Send the answer now"], tall);
     assert_eq!(shown(&a, "Sound mix playback").answer.as_deref(), Some("ACCEPTED"));
     assert_eq!(sent(&a), before + 1, "one reply");
     let _ = std::fs::remove_dir_all(dir);

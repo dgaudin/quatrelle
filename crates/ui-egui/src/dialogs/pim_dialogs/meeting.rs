@@ -9,9 +9,11 @@
 
 use quatrelle_engine::model::ical::ShowAs;
 
+mod answering;
 mod cancelling;
 mod forward;
 mod propose;
+pub use answering::{ANSWERS, AnswerForm, answer_choices, answer_note};
 pub use cancelling::{CancelForm, cancel};
 pub(crate) use forward::FORWARD_FIELD;
 pub use forward::{ForwardForm, forward};
@@ -399,11 +401,9 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
     if f.needs_reply
         && let Some(uid) = f.uid.clone()
     {
-        for (icon, label, code) in [(Icon::Read, "Accept", "accepted"), (Icon::Clock, "Tentative", "tentative"), (Icon::Close, "Decline", "declined")]
-        {
-            if widgets::big_button(ui, icon, label, &t, true).clicked() {
-                acts.push(Action::Submit("event.respond", f.copy.named(json!({"uid": uid, "answer": code}))));
-            }
+        for (label, code, icon) in ANSWERS {
+            let r = widgets::big_button(ui, icon, label, &t, true);
+            egui::Popup::menu(&r).show(|ui| answer_choices(ui, &AnswerForm::meeting(&uid, &f.summary, code, &f.copy), true, acts));
         }
         groups.end(ui, &t, "Respond");
     }

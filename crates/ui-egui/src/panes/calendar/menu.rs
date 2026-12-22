@@ -13,7 +13,7 @@ use serde_json::json;
 
 use super::pick;
 use super::{Pick, open};
-use crate::dialogs::pim_dialogs::{EventCopy, ForwardForm, ProposeForm, all_categories, show_as_label};
+use crate::dialogs::pim_dialogs::{AnswerForm, EventCopy, ForwardForm, ProposeForm, all_categories, answer_choices, show_as_label};
 use crate::icons::Icon;
 use crate::{Action, Dialog, theme, widgets};
 
@@ -88,7 +88,8 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
         }
         return;
     }
-    // Someone else's meeting: the user's answer, ticked; another one changes it.
+    // Someone else's meeting: the user's answer, ticked. Another one changes it; the
+    // same one goes again (it may have been kept from the organizer).
     if let Some(answer) = &item.answer {
         ui.separator();
         for (label, code, partstat, icon) in [
@@ -97,12 +98,9 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
             ("Decline", "declined", "DECLINED", Icon::Close),
         ] {
             let current = answer.eq_ignore_ascii_case(partstat);
-            if ui.add(Button::new((widgets::menu_icon(Some(icon)), tl!(label))).selected(current)).clicked() {
-                if !current {
-                    acts.push(Action::Run("event.respond", copy.named(json!({"uid": uid, "answer": code}))));
-                }
-                ui.close();
-            }
+            let button = Button::new((widgets::menu_icon(Some(icon)), tl!(label))).selected(current);
+            egui::containers::menu::SubMenuButton::from_button(button)
+                .ui(ui, |ui| answer_choices(ui, &AnswerForm::meeting(uid, &item.summary, code, &copy), false, acts));
         }
     }
     // Forward and Propose new time, under a line of their own when either is offered.

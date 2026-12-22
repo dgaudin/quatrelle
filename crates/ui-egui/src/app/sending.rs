@@ -90,6 +90,9 @@ impl MailApp {
     /// on its way: it would go without it. It waits for the Teams meeting of File › Options › Calendar's
     /// option, on its way or asked for as it goes.
     pub(crate) fn for_event(&mut self, w: u64, id: &'static str, p: Value) {
+        if id == "event.respond" && matches!(&self.ui.dialog, Some(Dialog::AnswerNote(f)) if f.window == w) {
+            return self.noted_answer(w, p);
+        }
         // Changed or deleted since the window opened: said there, before its names are asked about.
         if self.event_window_held(w, id) {
             return;
@@ -111,6 +114,22 @@ impl MailApp {
             return;
         }
         self.event_going(w, id, now);
+    }
+
+    /// The answer of the meeting's window `w` with the words written in the main window's dialog:
+    /// refused, the dialog stays with them and says why (the window closed meanwhile or not).
+    fn noted_answer(&mut self, w: u64, p: Value) {
+        if !self.ui.event_windows.iter().any(|(x, _)| *x == w) {
+            return self.act(Action::Submit("event.respond", p));
+        }
+        self.event_command(w, "event.respond", p);
+        let left = self.ui.event_windows.iter().find(|(x, _)| *x == w).map(|(_, f)| f.error.clone().unwrap_or_default());
+        match (left, self.ui.dialog.as_mut()) {
+            (Some(why), Some(d)) => {
+                d.set_error(crate::i18n::error(&why));
+            }
+            _ => self.ui.dialog = None,
+        }
     }
 
     /// Window `w`'s save or send, `id`, its names settled (at once, or once they were:

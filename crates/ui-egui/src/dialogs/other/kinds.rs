@@ -75,6 +75,7 @@ impl Dialog {
                 | Dialog::QuickStep(_)
                 | Dialog::Preview { .. }
                 | Dialog::RiskyAttachment { .. }
+                | Dialog::AnswerNote(_)
                 | Dialog::ProposeTime(_)
                 | Dialog::ForwardMeeting(_)
                 | Dialog::AcceptProposal(_)
@@ -131,6 +132,7 @@ impl Dialog {
             Dialog::Vacation(f) => f.error = Some(e),
             Dialog::OpenSharedCalendar(f) => f.error = Some(e),
             Dialog::ForwardMeeting(f) => f.error = Some(e),
+            Dialog::AnswerNote(f) => f.error = Some(e),
             Dialog::ProposeTime(f) => f.error = Some(e),
             Dialog::AcceptProposal(f) => f.error = Some(e),
             Dialog::Permissions(f) => f.error = Some(e),

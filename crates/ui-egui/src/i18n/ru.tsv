@@ -4040,6 +4040,14 @@ tick	Read	Прочитано
 	the list of people is longer than a recipient box holds	список людей длиннее, чем вмещает поле получателей
 	a meeting is forwarded to 100 people at most	встречу можно переслать не более чем 100 людям
 	this message proposes no new time	в этом сообщении не предлагается другое время
+	Add a message…	Добавить сообщение…
+	Send the answer now	Отправить ответ сейчас
+	Don't tell the organizer	Не сообщать организатору
+	Answer with a message	Ответить с сообщением
+	Message to the organizer	Сообщение организатору
+	Send the answer	Отправить ответ
+	the invitation isn't open any more	приглашение больше не открыто
+	the meeting's organizer has no address to send an answer to	у организатора встречи нет адреса, на который можно отправить ответ
 	the proposal isn't for a meeting you organize from this account	предложение относится не к встрече, которую вы организуете из этой учётной записи
 	the proposal doesn't say which occurrence of the series it's for	в предложении не сказано, к какому повторению серии оно относится
 	the occurrence the proposal is for was cancelled	повторение, к которому относится предложение, отменено

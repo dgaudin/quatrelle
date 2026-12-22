@@ -4047,6 +4047,14 @@ tick	Read	已读
 	the list of people is longer than a recipient box holds	人员列表超出了收件人框能容纳的长度
 	a meeting is forwarded to 100 people at most	会议最多转发给 100 人
 	this message proposes no new time	此邮件未建议新时间
+	Add a message…	添加留言…
+	Send the answer now	立即发送答复
+	Don't tell the organizer	不通知组织者
+	Answer with a message	附留言答复
+	Message to the organizer	给组织者的留言
+	Send the answer	发送答复
+	the invitation isn't open any more	该邀请已不再打开
+	the meeting's organizer has no address to send an answer to	会议组织者没有可用于发送答复的地址
 	the proposal isn't for a meeting you organize from this account	此建议针对的不是你从此帐户组织的会议
 	the proposal doesn't say which occurrence of the series it's for	此建议没有说明针对系列中的哪一次
 	the occurrence the proposal is for was cancelled	此建议针对的那一次已取消

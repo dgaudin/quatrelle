@@ -4039,6 +4039,14 @@ tick	Read	Lu
 	the list of people is longer than a recipient box holds	la liste des personnes dépasse ce qu’une zone de destinataires peut contenir
 	a meeting is forwarded to 100 people at most	une réunion se transfère à 100 personnes au plus
 	this message proposes no new time	ce message ne propose pas de nouvel horaire
+	Add a message…	Ajouter un message…
+	Send the answer now	Envoyer la réponse tout de suite
+	Don't tell the organizer	Ne pas prévenir l’organisateur
+	Answer with a message	Répondre avec un message
+	Message to the organizer	Message à l’organisateur
+	Send the answer	Envoyer la réponse
+	the invitation isn't open any more	l’invitation n’est plus ouverte
+	the meeting's organizer has no address to send an answer to	l’organisateur de la réunion n’a pas d’adresse où envoyer une réponse
 	the proposal isn't for a meeting you organize from this account	la proposition ne concerne pas une réunion que vous organisez depuis ce compte
 	the proposal doesn't say which occurrence of the series it's for	la proposition ne dit pas pour quelle occurrence de la série elle est faite
 	the occurrence the proposal is for was cancelled	l’occurrence visée par la proposition a été annulée

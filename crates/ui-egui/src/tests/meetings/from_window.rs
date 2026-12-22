@@ -20,7 +20,7 @@ type Drawn = Vec<(egui::ViewportId, Vec<(String, egui::Pos2)>)>;
 
 /// The lowest control named `label` among those told (a menu's entry or a form's button is
 /// under the card's own of that name).
-fn lowest(told: &[(String, egui::Pos2)], label: &str) -> Option<egui::Pos2> {
+pub(super) fn lowest(told: &[(String, egui::Pos2)], label: &str) -> Option<egui::Pos2> {
     told.iter().filter(|(n, _)| n == label).map(|(_, p)| *p).max_by(|a, b| a.y.total_cmp(&b.y))
 }
 
@@ -42,7 +42,7 @@ fn click_main(ctx: &egui::Context, a: &mut MailApp, pos: egui::Pos2) {
 
 /// The open form's button `label` pressed where the form is shown: in the message's window, or
 /// in the main window.
-fn press_form_button(ctx: &egui::Context, a: &mut MailApp, d: &Rc<RefCell<Desktop>>, window: egui::ViewportId, label: &str) {
+pub(super) fn press_form_button(ctx: &egui::Context, a: &mut MailApp, d: &Rc<RefCell<Desktop>>, window: egui::ViewportId, label: &str) {
     let drawn = settle(ctx, a, d);
     if a.ui.window_dialog.is_some() {
         let at = lowest(&told_in(&drawn, window), label).unwrap_or_else(|| panic!("no {label} in the window: {drawn:?}"));
@@ -57,7 +57,7 @@ fn press_form_button(ctx: &egui::Context, a: &mut MailApp, d: &Rc<RefCell<Deskto
 
 /// Bo's invitation to "Lighting check" in its own window, not taken into the calendar yet; the
 /// sample's "Sound mix, version 3" (Ana's) in the reading pane.
-fn two_invitations(name: &str) -> (MailApp, std::path::PathBuf, egui::Context, Rc<RefCell<Desktop>>, MessageKey, egui::ViewportId) {
+pub(super) fn two_invitations(name: &str) -> (MailApp, std::path::PathBuf, egui::Context, Rc<RefCell<Desktop>>, MessageKey, egui::ViewportId) {
     let (mut a, dir) = app(name);
     let (ctx, d) = desktop();
     pass(&ctx, &mut a, vec![]);

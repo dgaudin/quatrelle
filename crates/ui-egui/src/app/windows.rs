@@ -307,6 +307,11 @@ impl MailApp {
                         c.window = wid;
                         Action::Dialog(Dialog::CancelMeeting(c))
                     }
+                    // So is its answer, its words written there.
+                    Action::Dialog(Dialog::AnswerNote(mut f)) => {
+                        f.window = wid;
+                        Action::Dialog(Dialog::AnswerNote(f))
+                    }
                     other => other,
                 });
             }

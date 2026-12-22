@@ -82,12 +82,12 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                         if let Some(c) = current {
                             ui.label(RichText::new(tl!(c)).color(t.text));
                         }
-                        for (label, code, icon) in
-                            [("Accept", "accepted", Icon::Read), ("Tentative", "tentative", Icon::Clock), ("Decline", "declined", Icon::Close)]
-                        {
-                            if widgets::pill_button(ui, icon, label, &t).clicked() {
-                                acts.push(Action::Run("invite.respond", json!({"answer": code})));
-                            }
+                        for (label, code, icon) in crate::pim_dialogs::ANSWERS {
+                            let r = widgets::pill_button(ui, icon, label, &t);
+                            egui::Popup::menu(&r).show(|ui| {
+                                let form = crate::pim_dialogs::AnswerForm::invitation(key, &e.summary, code);
+                                crate::pim_dialogs::answer_choices(ui, &form, false, acts);
+                            });
                         }
                         // Passed on to someone else, where the organizer allows it (issue #234).
                         if quatrelle_engine::forwarding_allowed(e) && widgets::pill_button(ui, Icon::Forward, "Forward", &t).clicked() {

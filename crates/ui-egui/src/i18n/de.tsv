@@ -4035,6 +4035,14 @@ tick	Read	Gelesen
 	the list of people is longer than a recipient box holds	die Liste der Personen ist länger, als ein Empfängerfeld fasst
 	a meeting is forwarded to 100 people at most	eine Besprechung wird an höchstens 100 Personen weitergeleitet
 	this message proposes no new time	diese Nachricht schlägt keine neue Zeit vor
+	Add a message…	Nachricht hinzufügen…
+	Send the answer now	Antwort jetzt senden
+	Don't tell the organizer	Organisator nicht informieren
+	Answer with a message	Mit einer Nachricht antworten
+	Message to the organizer	Nachricht an den Organisator
+	Send the answer	Antwort senden
+	the invitation isn't open any more	die Einladung ist nicht mehr geöffnet
+	the meeting's organizer has no address to send an answer to	der Organisator der Besprechung hat keine Adresse, an die eine Antwort gesendet werden kann
 	the proposal isn't for a meeting you organize from this account	der Vorschlag betrifft keine Besprechung, die Sie von diesem Konto aus organisieren
 	the proposal doesn't say which occurrence of the series it's for	der Vorschlag sagt nicht, für welchen Termin der Serie er gilt
 	the occurrence the proposal is for was cancelled	der Termin, für den der Vorschlag gilt, wurde abgesagt

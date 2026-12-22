@@ -684,10 +684,8 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.label(RichText::new(tl!("Your answer:")).color(t.text));
-            for (label, code) in [("Accept", "accepted"), ("Tentative", "tentative"), ("Decline", "declined")] {
-                if ui.button(tl!(label)).clicked() {
-                    acts.push(Action::Submit("event.respond", f.copy.named(json!({"uid": uid, "answer": code}))));
-                }
+            for (label, code, _) in super::meeting::ANSWERS {
+                ui.menu_button(tl!(label), |ui| answer_choices(ui, &AnswerForm::meeting(uid, &f.summary, code, &f.copy), true, acts));
             }
         });
     }
