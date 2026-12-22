@@ -55,6 +55,39 @@ fn month_view_shows_week_numbers_when_asked() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// In a language read from the right, a week starts at the right: its number is there, before its
+/// first day, and its days go on to the left, in the Month view and in the small month alike.
+#[test]
+fn right_to_left_the_weeks_numbers_are_at_the_right() {
+    for code in ["he", "ar"] {
+        let (mut a, dir, ctx) = month_view(&format!("week-numbers-{code}"));
+        a.run("calendar.firstDay", json!({"day": 0}));
+        a.run("calendar.weekNumbers", json!({"on": true}));
+        a.ui.language = code.into();
+        assert_eq!(drawn_weeks(&ctx, &mut a), [2; 4], "{code}");
+        let texts = clipped_texts(&ctx, &mut a, SIZE);
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+        let mut weeks: Vec<&Clipped> = texts.iter().filter(|t| t.text == "41").collect();
+        weeks.sort_by(|x, y| x.rect.left().total_cmp(&y.rect.left()));
+        // The Month view at the left, the folder pane's small month at the right.
+        for (what, week) in ["the Month view", "the small month"].into_iter().zip(weeks) {
+            // The days of the week on its line, the nearest one first (5 to 11 October 2026).
+            let mut days: Vec<&Clipped> = texts
+                .iter()
+                .filter(|t| (t.rect.center().y - week.rect.center().y).abs() < 1.0 && t.clip == week.clip)
+                .filter(|t| t.text.parse::<u32>().is_ok_and(|n| (5..=11).contains(&n)))
+                .collect();
+            days.sort_by(|x, y| y.rect.center().x.total_cmp(&x.rect.center().x));
+            let order: Vec<&str> = days.iter().map(|t| t.text.as_str()).collect();
+            assert_eq!(order, ["5", "6", "7", "8", "9", "10", "11"], "{code}, {what}: Monday first, from the right");
+            let monday = days.first().map(|t| t.rect).unwrap_or(egui::Rect::NOTHING);
+            assert!(week.rect.left() > monday.right(), "{code}, {what}: the number {:?} before Monday {monday:?}", week.rect);
+            assert!(week.rect.left() < monday.right() + 40.0, "{code}, {what}: the number {:?} beside Monday {monday:?}", week.rect);
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 /// The small months at the side carry them too, the same ones.
 #[test]
 fn mini_month_shows_week_numbers() {

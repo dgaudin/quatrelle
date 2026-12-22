@@ -83,6 +83,7 @@ impl Area<'_> {
             Area::Strip { x0, cw, days, .. } => day_in(days, col(*x0, *cw, count(days))?),
             Area::Month { area, head, cw, rh, day0 } => {
                 let i = col(area.min.x, *cw, 7)?;
+                let i = if crate::i18n::current().rtl() { 6 - i } else { i };
                 let w = ((p.y - area.min.y - head) / rh).floor();
                 (0.0..6.0).contains(&w).then(|| day0 + (w as i64) * 7 + i)
             }
@@ -179,7 +180,7 @@ impl Area<'_> {
                     return;
                 }
                 let (w, i) = ((day - day0).div_euclid(7), (day - day0).rem_euclid(7));
-                let cell = Rect::from_min_size(pos2(area.min.x + cw * i as f32, area.min.y + head + rh * w as f32), vec2(*cw, *rh));
+                let cell = Rect::from_min_size(pos2(super::day_x(*area, *cw, i), area.min.y + head + rh * w as f32), vec2(*cw, *rh));
                 painter.rect_stroke(cell.shrink(1.0), 0.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
                 // As tall as the month's boxes, its line in the middle.
                 let r = Rect::from_min_size(cell.min + vec2(3.0, 24.0), vec2(cw - 6.0, super::month_chip(painter.ctx()).0));

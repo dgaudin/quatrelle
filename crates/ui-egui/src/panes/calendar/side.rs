@@ -543,6 +543,20 @@ pub(super) fn months(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<
     });
 }
 
+/// A row of a small month, from the side lines start at: the right in a language read from there.
+fn month_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let add = |ui: &mut Ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        add(ui);
+    };
+    if crate::i18n::current().rtl() {
+        let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
+        ui.allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), add);
+    } else {
+        ui.horizontal(add);
+    }
+}
+
 /// A small month (`month`: months since year 0): click a day to show it. The first of them has
 /// the arrows that move them all (`shown` is the first one's month).
 pub(super) fn mini_month(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>, shown: i64, month: i64, arrows: bool) {
@@ -574,8 +588,7 @@ pub(super) fn mini_month_to(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &m
     });
     let gutter = if s.prefs.calendar_look.week_numbers { WEEK_NUMBER_W } else { 0.0 };
     let w = ((ui.available_width() - gutter - 4.0) / 7.0).clamp(20.0, 34.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
+    month_row(ui, |ui| {
         if gutter > 0.0 {
             ui.allocate_exact_size(vec2(gutter, 18.0), Sense::hover());
         }
@@ -589,8 +602,7 @@ pub(super) fn mini_month_to(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &m
     let (sel0, sel1) = s.cal_days();
     let now = today(s);
     for week in 0..6 {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
+        month_row(ui, |ui| {
             if gutter > 0.0 {
                 let (r, _) = ui.allocate_exact_size(vec2(gutter, 22.0), Sense::hover());
                 let number = dates::row_week(start + week * 7).to_string();

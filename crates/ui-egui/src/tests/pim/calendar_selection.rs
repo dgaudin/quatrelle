@@ -361,6 +361,30 @@ fn an_appointment_dragged_in_the_month_still_moves_and_selects_no_days() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// In Hebrew the month's days go from the right: a drag to the left moves the appointment on, and
+/// the days dragged over are those under the pointer.
+#[test]
+fn a_month_drag_in_hebrew_follows_the_days_from_the_right() {
+    let (mut a, dir, ctx) = month_view("selection-month-hebrew");
+    a.ui.language = "he".into();
+    for _ in 0..3 {
+        frame_sized(&ctx, &mut a, vec![], MONTH);
+    }
+    let d0 = a.session.cal_days().0;
+    assert!(month_cell(&ctx, d0).left() > month_cell(&ctx, d0 + 1).left(), "the first day at the right");
+    drag_days(&ctx, &mut a, d0 + 3, d0 + 8);
+    let picked = a.ui.cal_pick.clone();
+    let lunch = shown(&a, "Lunch with Jun");
+    let at = chip_rect(&ctx, &lunch).center();
+    let cw = month_cell(&ctx, d0).width();
+    drag(&ctx, &mut a, at, at - egui::vec2(cw, 0.0), MONTH);
+    let moved = shown(&a, "Lunch with Jun");
+    crate::i18n::set_current(crate::i18n::Lang::EN);
+    assert_eq!(picked, Some(Pick::Days { first: d0 + 3, last: d0 + 8 }));
+    assert_eq!((moved.start, moved.end), (lunch.start + 86_400, lunch.end + 86_400), "moved a day on");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The days selected go when another month or another view is shown.
 #[test]
 fn the_days_selected_go_when_another_month_or_view_is_shown() {
