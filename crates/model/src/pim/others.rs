@@ -4,6 +4,10 @@
 //! Other people's folders opened here by their address (Outlook's Open Calendar, Open Shared
 //! Contacts, Open Shared Tasks): the ids they're kept under, read-only.
 
+mod refused;
+
+pub use refused::RefusedChange;
+
 /// The id of someone else's calendar opened by their address.
 pub fn shared_calendar_id(email: &str) -> String {
     format!("shared:{}", email.trim().to_ascii_lowercase())

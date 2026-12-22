@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! An appointment's change the server refused for good, or whose server's copy won
-//! ([`super::DavSync::refused_changes`], [`super::DavSync::set_aside`]), and the copy it was made
+//! ([`crate::pim::DavSync::refused_changes`], [`crate::pim::DavSync::set_aside`]), and the copy it was made
 //! to: its UID, its occurrence and its calendar. A meeting is under one UID in the user's own
 //! calendar and in each colleague's calendar opened here, and a series shares its UID with its
 //! changed occurrences: the refusal named the UID and the occurrence only, so a change refused on
@@ -16,7 +16,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{StoredEvent, own_calendar};
+use super::own_calendar;
+use crate::pim::StoredEvent;
 
 /// The copy of an appointment whose change the server refused or set aside.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
