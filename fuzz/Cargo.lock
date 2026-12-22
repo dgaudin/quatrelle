@@ -1893,6 +1893,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
+name = "nanomp3"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "acd9a8d0592a17ee5211aae2f976e6dc2f6846135d1f49665b3f19a7afd23435"
+dependencies = [
+ "nanomp3-core",
+]
+
+[[package]]
+name = "nanomp3-core"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "63fa2238e662d3d3c1a71168b3278f23422cf9bf76f6943ee6b1c2581d74eb5c"
+
+[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2579,6 +2594,7 @@ dependencies = [
  "quatrelle-net",
  "quatrelle-pgp",
  "quatrelle-smime",
+ "quatrelle-sound",
  "quatrelle-store",
  "rand_core",
  "serde_json",
@@ -2739,6 +2755,14 @@ dependencies = [
  "thiserror",
  "x509-cert",
  "x509-ocsp",
+]
+
+[[package]]
+name = "quatrelle-sound"
+version = "1.13.0"
+dependencies = [
+ "nanomp3",
+ "thiserror",
 ]
 
 [[package]]

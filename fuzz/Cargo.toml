@@ -57,6 +57,7 @@ bin = [
     { name = "search", bench = false, test = false, doc = false, path = "fuzz_targets/search.rs" }, # the search box and its filters
     { name = "signature", bench = false, test = false, doc = false, path = "fuzz_targets/signature.rs" }, # the signature read against the sender
     { name = "scam_answer", bench = false, test = false, doc = false, path = "fuzz_targets/scam_answer.rs" }, # the scam check: a model's answer read as hostile text, the request built from the same bytes, the local signs
+    { name = "sound", bench = false, test = false, doc = false, path = "fuzz_targets/teams/sound.rs" }, # a sound received (WAV, MP3, AAC in MP4), decoded to its end, sought, fitted to a device
     { name = "sieve", bench = false, test = false, doc = false, path = "fuzz_targets/net/sieve.rs" }, # ManageSieve's answers and the script read back
     { name = "sieve_foreign", bench = false, test = false, doc = false, path = "fuzz_targets/net/sieve_foreign.rs" }, # another program's Sieve script, read for its reply
     { name = "templates", bench = false, test = false, doc = false, path = "fuzz_targets/writing/templates.rs" }, # My templates' file, read back within its caps, each one as it goes into a message
@@ -96,6 +97,7 @@ quatrelle-model.path = "../crates/model" # iCalendar, vCard, search
 quatrelle-net.path = "../crates/net" # IMAP, WebDAV, .pst
 quatrelle-pgp.path = "../crates/pgp" # OpenPGP
 quatrelle-smime.path = "../crates/smime" # S/MIME
+quatrelle-sound.path = "../crates/sound" # sounds received
 rand_core = "0.10" # the numbers a key's new signatures take
 picky-krb = "0.13" # the KDC's answers and the server's Negotiate tokens, read whole
 picky-asn1-der = "0.5"
