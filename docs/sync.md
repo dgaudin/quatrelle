@@ -289,13 +289,30 @@ and only then sent (`/send`), once; the draft is taken out on any failure before
 server answers busy (HTTP 429, 503). A server that doesn't keep the time leaves the message to
 wait for it in Quatrelle's Outbox (`kept here:`), as on any other account. The server keeps it in
 the account's Outbox (listed with `FolderRole::Outbox`, own mailbox only) until then; deleting it
-there cancels it. Taken, it leaves Quatrelle's Outbox (`Event::ServerHolds`: the original's
+there cancels it (on Exchange it's called off first, below). Taken, it leaves Quatrelle's Outbox (`Event::ServerHolds`: the original's
 Replied mark set, the server's Outbox read). Offline or busy it stays in Quatrelle's Outbox; at
 the next connection it's handed over, or sent then if its time has passed. Refused, it's marked
 `refused:` and never goes by itself. Before each hand-over, before one whose time passed is sent
 from here, and after an answer lost or unreadable (`unconfirmed:`, never handed again), the
 message is looked for by its Message-ID in the server's Outbox and Sent Items, and taken out of
 Quatrelle's only when found there.
+
+*The user's last word wins* (`net/src/worker/send/held.rs`, `store/src/bodies/handing.rs`). A
+message may be deleted, opened to be changed, or sent now while it's being handed over. The window
+and the worker look at it and write it one at a time (a lock on the account's Outbox). The worker
+reads it again before the message is made on the server and just before it's submitted: another
+word since, nothing is. Just after, it reads it once more as it takes it out: deleted or taken
+back, it's taken back from the server; asked for now, it's taken back from there, then sent from
+here, once. A word said after that, before the window knows the server has it, is heard too: the
+message's files stay (`.handed`) until it does, and a deletion leaves a mark (`.recall`) the worker
+goes by. What the server was given is written down before the submission (`held-there.json`: the
+number, the Message-ID, the time), so a stop at any moment forgets neither. The server not
+answering, it's asked again every minute and at the next connection. What it won't give back, or
+sent already, is said; a message it may still have is never sent from here.
+
+*Not sent at its time.* A message of `held-there.json` is looked for in the server's Outbox 90
+seconds after its time, or at the next start when Quatrelle was closed then: still there, the
+user is told, once.
 
 **Delay Delivery on Exchange (EWS)** goes the same way, but EWS alone isn't enough: a server may
 keep the time it's given and still send the message at once when EWS asks (`SendItem`), waiting
@@ -306,7 +323,8 @@ name):
    `MailboxId` is kept: the requests, which carry the account's sign-in, go to `/mapi/emsmdb/` on
    the very host EWS is on, and a redirection isn't followed.
 2. `Connect` as the user's X.500 name, then `RopLogon`, on a connection of its own.
-3. EWS makes the message in the server's Outbox, unsent (`CreateItem`, `SaveOnly`), with its time;
+3. EWS makes the message in the server's Outbox, unsent (`CreateItem`, `SaveOnly`), with its time
+   (`PidTagDeferredSendTime`, and `PidTagDeferredDeliveryTime`, which a server may go by instead);
    it's read back (the very time, still a draft) with its EntryID.
 4. `RopIdFromLongTermId`, `RopOpenMessage`; the message must be of that mailbox, in its Outbox.
 5. In one request: `PidTagSentMailSvrEID` (its copy goes to Sent Items), saved,
@@ -325,9 +343,15 @@ its Outbox counts as held only when it's marked submitted (`PidTagMessageFlags`,
 since it's there before that already. One that isn't was never submitted (Quatrelle stopped in
 between): it's deleted there, and goes from here. The same is looked at before any message whose
 time passed is sent from here. A server that hides the mark loses only the copy it holds, which
-then goes from here: one goes either way. Still in the server's Outbox 90 seconds after its time,
-the user is told. `RopAbortSubmit` isn't used: cancelling is deleting the message from the
-server's Outbox, and changing its time is deleting it and sending it again.
+then goes from here: one goes either way.
+
+*Cancelling* (`net/src/exchange/mapi/abort.rs`). Nothing says what Exchange does of a message
+submitted then only deleted: it may send it. So whatever takes one out of the server's Outbox (a
+message taken back, sent now; one deleted, moved, or the folder emptied from Quatrelle's copy of
+it, `worker/changes/calling_off.rs`) first asks the server not to send it, `RopAbortSubmit`, then
+deletes it by EWS, then looks for it there again. Refused or not asked (`ecNotInQueue` aside: it
+wasn't waiting), it's taken out all the same, and the user is told it may still be sent; asked for
+now, it isn't sent from here, or it would go twice.
 
 What the server answers is hostile: 256 KB at most, 600 `PENDING` lines, 16 cookies in 8 KB, one
 uncompressed block, every length checked; the whole is behind `catch_unwind`, a connection lasts
