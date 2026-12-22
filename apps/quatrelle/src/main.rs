@@ -661,6 +661,8 @@ fn run(
                 app.session.print_fonts = Some((r.clone(), bold.clone()));
             }
             app.install_fonts(&cc.egui_ctx, regular, bold);
+            // White letters on the title bar as full as dark ones (upstream issue #512).
+            quatrelle_ui_egui::theme::draw_light_text_fuller(&cc.egui_ctx);
             if let Some(v) = &saved_ui {
                 app.restore_state(v);
             }

@@ -7,6 +7,10 @@ use std::sync::Arc;
 
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Visuals};
 
+mod ink;
+
+pub use ink::draw_light_text_fuller;
+
 /// Quatrelle's app colour: a deep teal, distinct from the other Craft apps.
 pub const APP_COLOR: Color32 = Color32::from_rgb(0x0E, 0x7C, 0x86);
 
