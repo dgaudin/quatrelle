@@ -237,6 +237,17 @@ fn organized_elsewhere(e: &CalEvent, me: Option<&str>) -> bool {
     e.organizer.as_ref().map(|o| o.email.trim()).filter(|o| !o.is_empty()).is_some_and(|o| me.is_none_or(|me| !o.eq_ignore_ascii_case(me)))
 }
 
+/// How a guest is invited, as Graph says it.
+fn guest_type(a: &Attendee) -> &'static str {
+    if a.is_resource() {
+        "resource"
+    } else if a.is_optional() {
+        "optional"
+    } else {
+        "required"
+    }
+}
+
 /// An event as Graph's JSON (for creating or changing it).
 pub fn event_json(e: &CalEvent) -> Value {
     let mut v = json!({
@@ -246,7 +257,7 @@ pub fn event_json(e: &CalEvent) -> Value {
         "isAllDay": e.all_day,
         "start": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.start)), "timeZone": "UTC"}) } else { event_time(e, e.start) },
         "end": if e.all_day { json!({"dateTime": format!("{}T00:00:00", ymd(e.end.max(e.start + 86_400))), "timeZone": "UTC"}) } else { event_time(e, e.end) },
-        "attendees": e.attendees.iter().map(|a| json!({"type": if a.is_resource() { "resource" } else { "required" }, "emailAddress": {"address": a.email, "name": a.name}})).collect::<Vec<_>>(),
+        "attendees": e.attendees.iter().map(|a| json!({"type": guest_type(a), "emailAddress": {"address": a.email, "name": a.name}})).collect::<Vec<_>>(),
         "categories": e.categories,
         "isReminderOn": e.reminder.is_some(),
         "reminderMinutesBeforeStart": e.reminder.unwrap_or(0),

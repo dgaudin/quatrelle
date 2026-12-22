@@ -108,7 +108,8 @@ impl Change<'_> {
             }
             out.set(uri, &listed.with_kept(uri, x.clone()));
         }
-        // Taken off: the Teams meeting's id, from an appointment whose meeting was taken out; the
+        // Taken off: the last of its categories; the Teams meeting's id, from an appointment
+        // whose meeting was taken out; the
         // Talk meeting's link, from one that no longer has it where the server's copy does (left
         // there, it would come back with the next sync and be followed again); the pattern of an
         // appointment that no longer repeats (an occurrence never had one), where the server's
@@ -120,6 +121,10 @@ impl Change<'_> {
             (
                 "calendar:Recurrence",
                 e.rrule.is_none() && e.recurrence_id.is_none() && had(|w| w.rrule.is_some()) && theirs.is_none_or(|t| t.rrule.is_some()),
+            ),
+            (
+                "item:Categories",
+                e.categories.is_empty() && had(|w| !w.categories.is_empty()) && theirs.or(self.was).is_some_and(|t| !t.categories.is_empty()),
             ),
         ];
         for (uri, _) in off.into_iter().filter(|(uri, off)| *off && !self.kept(uri)) {

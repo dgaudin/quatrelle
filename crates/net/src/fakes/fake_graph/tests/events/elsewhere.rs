@@ -64,3 +64,24 @@ fn only_what_was_changed_here_is_sent() {
     old.events[0].was = None;
     assert!(sent(&old).is_some_and(|k| k.contains(&"subject".to_string()) && k.contains(&"body".to_string())));
 }
+
+/// A guest who needn't come goes as optional, a room as a resource, the others as required; one
+/// made optional here is written.
+#[test]
+fn an_optional_guest_goes_as_optional() {
+    let (server, c, e) = read();
+    let optional = quatrelle_model::ical::OPTIONAL;
+    let pim = changed(&e, |e| {
+        e.attendees.push(Attendee { email: "carl@example.com".into(), role: optional.into(), ..Default::default() });
+        e.attendees.push(Attendee { email: "room@example.com".into(), cutype: "ROOM".into(), ..Default::default() });
+    });
+    crate::graph_pim::sync(&c, &pim, 1_792_000_100).unwrap();
+    let types = || -> Vec<String> {
+        let d = server.data.lock().unwrap();
+        d.events[0]["attendees"].as_array().unwrap().iter().map(|a| a["type"].as_str().unwrap_or_default().to_string()).collect()
+    };
+    assert_eq!(types(), ["required", "optional", "resource"]);
+    let sync = crate::graph_pim::sync(&c, &changed(&e, |e| e.attendees[0].role = optional.into()), 1_792_000_200).unwrap();
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(types(), ["optional"]);
+}

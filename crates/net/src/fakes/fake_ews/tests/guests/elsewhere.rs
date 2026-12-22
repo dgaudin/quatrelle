@@ -230,3 +230,28 @@ fn guests_dont_wait_for_a_meeting_deleted_there() {
     let sync = sync_of(&c, e);
     assert_eq!((sync.gone_events, sync.guests_waiting.len()), (vec!["E1".to_string()], 0), "{:?}", sync.errors);
 }
+
+/// Every category taken off here: taken off there too, and only then (an appointment without one
+/// whose title changed says nothing of them).
+#[test]
+fn the_last_category_taken_off_goes_there_too() {
+    let (server, c, _) = calendar();
+    set_there(&server, "<t:Categories><t:String>Work</t:String></t:Categories>");
+    let e = changed_here(&c, false, |e| {
+        assert_eq!(e.categories, ["Work"]);
+        e.categories.clear();
+    });
+    let sync = sync_of(&c, e);
+    assert!(sync.errors.is_empty(), "{:?}", sync.errors);
+    assert_eq!(server.data.lock().unwrap().appointment_changes, [["item:Categories"]]);
+    assert_eq!(there(&server, "Categories"), "", "none left there");
+    // Kept by a version that didn't keep how the server had it: as the server's copy says.
+    set_there(&server, "<t:Categories><t:String>Work</t:String></t:Categories>");
+    let mut e = changed_here(&c, false, |e| e.categories.clear());
+    e.was = None;
+    sync_of(&c, e);
+    assert!(server.data.lock().unwrap().appointment_changes.last().is_some_and(|f| f.iter().any(|n| n == "item:Categories")));
+    let e = changed_here(&c, false, |e| e.summary = "Named here".into());
+    sync_of(&c, e);
+    assert_eq!(server.data.lock().unwrap().appointment_changes.last().map(Vec::as_slice), Some(&["item:Subject".to_string()][..]));
+}
