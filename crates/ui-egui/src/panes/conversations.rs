@@ -11,8 +11,9 @@
 //! writes when the box asks: [`TeamsAct`]); a message the pointer is on offers
 //! its bar (reactions, Copy, Edit, Delete and ⋯, which opens the menu of its right-click), a
 //! deletion is asked first. A new conversation is
-//! written in the open chat's place (`new_chat.rs`: people from the directory, its first message
-//! in the same box). Pictures are decoded on a thread of their own (`pictures.rs`).
+//! written in the open chat's place (`new_chat.rs`: people from the directory, picked in
+//! `people_row.rs`, its first message in the same box). Pictures are decoded on a thread of their
+//! own (`pictures.rs`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -30,6 +31,7 @@ mod events;
 mod list;
 pub(crate) mod menus;
 mod new_chat;
+pub(crate) mod people_row;
 mod pictures;
 mod view;
 mod writing;

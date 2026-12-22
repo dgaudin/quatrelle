@@ -13,6 +13,7 @@ use super::*;
 use crate::Action;
 
 mod menus;
+mod people_row;
 mod smooth;
 mod talk;
 
