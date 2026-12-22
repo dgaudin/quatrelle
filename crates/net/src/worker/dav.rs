@@ -434,7 +434,7 @@ mod tests {
         assert!(!String::from_utf8_lossy(&block).contains(&MARKER[16..48]), "the password is still in clear after the session was made");
         drop(dav);
         // One that can't be read makes no session.
-        let damaged = Arc::new(Mutex::new(Auth { secret: Sealed::damaged(12), access: None, discovery: None, without_tasks: false }));
+        let damaged = Arc::new(Mutex::new(Auth { secret: Sealed::damaged(12), access: None, discovery: None, without_tasks: false, account: None }));
         assert!(matches!(dav_session(&damaged, "me", &acc, &Pim::default()), Err(NetError::No(_))));
     }
 

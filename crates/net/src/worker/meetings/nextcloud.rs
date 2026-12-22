@@ -17,6 +17,8 @@ use crate::nextcloud::{Nextcloud, usable_login};
 use crate::worker::*;
 
 pub(in crate::worker) use token::OrgTokens;
+#[cfg(test)]
+pub(in crate::worker) use token::token_for;
 
 /// What a call to Nextcloud came to.
 type Answer<T> = std::result::Result<T, NextcloudError>;

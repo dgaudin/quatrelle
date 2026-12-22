@@ -5,4 +5,6 @@
 mod nextcloud;
 mod webex;
 
+#[cfg(test)]
+pub(super) use nextcloud::token_for;
 pub(super) use nextcloud::{NextcloudJobs, OrgTokens};

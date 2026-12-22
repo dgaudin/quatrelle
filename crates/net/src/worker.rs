@@ -143,6 +143,8 @@ pub struct Pool {
     sign_ins: SignIns,
     /// The browser sign-ins of each account (`pool/attempts.rs`).
     attempts: pool::AllAsked,
+    /// Removed accounts' sign-ins still going back to their issuers (`pool/signing_out.rs`).
+    giving_back: Vec<JoinHandle<()>>,
     sink: Sink,
     rx: Receiver<Event>,
     workers: HashMap<String, Handle>,

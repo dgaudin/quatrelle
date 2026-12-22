@@ -6,7 +6,8 @@
 use super::*;
 
 mod attempts;
-pub(super) use attempts::AllAsked;
+pub(super) use attempts::{AllAsked, Asked};
+pub(super) use signing_out::give_back;
 mod checking;
 pub(super) mod credentials;
 mod data_file;
@@ -154,6 +155,7 @@ impl Pool {
             creds,
             sign_ins,
             attempts: AllAsked::default(),
+            giving_back: Vec::new(),
             sink,
             rx,
             workers: HashMap::new(),
@@ -294,6 +296,8 @@ impl Pool {
             // The organisation sign-in page or client id changed: the kept sign-in (the refresh
             // token in the keychain) is no good for the new one — forgotten, not asked again.
             Job::ForgetSignIn { account } => {
+                // Nor is one being refreshed at the old page kept, to be sent to the new one.
+                self.attempts_over(&account.id);
                 self.creds.delete(&account);
             }
             Job::RevokeSignIn { account } => self.revoke_sign_in(account),
@@ -751,7 +755,7 @@ impl Pool {
         // channels.
         let (tx, rx) = mpsc::channel();
         let (qtx, qrx) = mpsc::channel();
-        self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(account.id.clone(), Arc::clone(&auth));
+        self.hold_sign_in(&account.id, Arc::clone(&auth));
         let (creds, store, sink, opts, sieve_port, search) =
             (self.creds.clone(), self.store.clone(), self.sink.clone(), self.opts, self.sieve_port, self.search.clone());
         let (acc, main_tx, stop) = (account.clone(), tx.clone(), Arc::<AtomicBool>::default());
@@ -838,6 +842,7 @@ impl Pool {
         }
         let ids: Vec<String> = self.workers.keys().cloned().collect();
         let threads: Vec<JoinHandle<()>> = ids.iter().flat_map(|id| self.stopping(id)).collect();
+        self.wait_given_back();
         // No service ticket stays in memory past the clean stop: now, and again once the threads
         // that were signing in are over (one that deposits later is refused anyway).
         crate::exchange::kerberos::clear_tickets();

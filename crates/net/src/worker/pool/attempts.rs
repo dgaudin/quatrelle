@@ -3,7 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! An account's browser sign-ins, several at once when one is begun again while the page of the
 //! one before is still open: whichever is finished signs the account in, and what became of the
-//! others isn't said.
+//! others isn't said. And whether the account is no more, which a page left open and a token
+//! being refreshed ([`Auth::access_within`]) both look at before they keep what they were given.
 
 use super::*;
 
@@ -14,6 +15,13 @@ pub(in crate::worker) struct Asked {
     begun: u64,
     through: u64,
     over: bool,
+}
+
+impl Asked {
+    /// Whether the account is no more. Never waits on a sign-in: this lock is held for an instant.
+    pub(in crate::worker) fn is_over(all: &Mutex<Asked>) -> bool {
+        locked(all).over
+    }
 }
 
 /// Those of every account, by its id.
@@ -91,8 +99,18 @@ impl Pool {
         Attempt::begin(self.attempts.entry(account.to_string()).or_default())
     }
 
-    /// The account is no more (removed, or moved to Microsoft Graph, which signs in anew): a page
-    /// of its still open signs nothing in. Before its secrets are forgotten.
+    /// `auth` is what `account` signs in with from now on: shared by its connections and by what
+    /// the pool does for it (Nextcloud), and told when the account is no more. (Not one being
+    /// refreshed: just made, or an access token alone, which has nothing to refresh with.)
+    pub(in crate::worker) fn hold_sign_in(&mut self, account: &str, auth: Arc<Mutex<Auth>>) {
+        let asked = self.attempts.entry(account.to_string()).or_default().clone();
+        auth.lock().unwrap_or_else(std::sync::PoisonError::into_inner).account = Some(asked);
+        self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(account.to_string(), auth);
+    }
+
+    /// The account is no more (removed, or moved to Microsoft Graph, which signs in anew), or
+    /// signs in elsewhere from now on: a page of its still open signs nothing in, and a token
+    /// being refreshed isn't kept. Before its secrets are forgotten.
     pub(super) fn attempts_over(&mut self, account: &str) {
         if let Some(all) = self.attempts.remove(account) {
             locked(&all).over = true;

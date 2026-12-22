@@ -57,6 +57,11 @@ pub(crate) struct Knobs {
     /// What the revocation endpoint answers (0: 200, empty). Any other status comes with a body
     /// that says the token back, as a careless server might.
     pub revoke_status: u16,
+    /// How long the revocation endpoint takes to answer.
+    pub revoke_after: std::time::Duration,
+    /// A refresh grant waits for this lock before it is answered (a token server that is slow):
+    /// held by the test, which lets it go when it wants ([`FakeOidc::refreshes`] says it came).
+    pub refresh_held: Option<Arc<Mutex<()>>>,
 }
 
 impl Default for Knobs {
@@ -78,6 +83,8 @@ impl Default for Knobs {
             revocation: false,
             revocation_host: None,
             revoke_status: 0,
+            revoke_after: std::time::Duration::ZERO,
+            refresh_held: None,
         }
     }
 }
@@ -102,6 +109,8 @@ struct State {
     count: usize,
     /// The forms the revocation endpoint received, whole (test memory only).
     revoked: Vec<String>,
+    /// The refresh grants that came, answered yet or not.
+    refreshes: usize,
 }
 
 impl State {
@@ -293,6 +302,16 @@ impl FakeOidc {
         self.state.lock().unwrap().refresh.clone()
     }
 
+    /// The refresh token the next refresh grant must give: one a sign-in gave before the test.
+    pub(crate) fn takes_refresh(&self, token: &str) {
+        self.state.lock().unwrap().refresh = token.to_string();
+    }
+
+    /// How many refresh grants came, those waiting for their answer included.
+    pub(crate) fn refreshes(&self) -> usize {
+        self.state.lock().unwrap().refreshes
+    }
+
     /// The request lines received, `METHOD path` (never a query: it carries secrets).
     pub(crate) fn seen(&self) -> Vec<String> {
         self.state.lock().unwrap().seen.clone()
@@ -324,47 +343,68 @@ pub(crate) fn start(knobs: Knobs) -> FakeOidc {
         id_token_issued: String::new(),
         count: 0,
         revoked: Vec::new(),
+        refreshes: 0,
     }));
     let shared = state.clone();
     let base2 = base.clone();
     std::thread::spawn(move || {
         for conn in l.incoming() {
-            let Ok(mut s) = conn else { continue };
-            let mut reader = BufReader::new(s.try_clone().unwrap());
-            let mut first = String::new();
-            if reader.read_line(&mut first).unwrap_or(0) == 0 {
-                continue;
-            }
-            let mut len = 0usize;
-            loop {
-                let mut line = String::new();
-                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
-                    break;
-                }
-                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    len = v.trim().parse().unwrap_or(0);
-                }
-            }
-            let mut body = vec![0u8; len];
-            let _ = reader.read_exact(&mut body);
-            let mut words = first.split(' ');
-            let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
-            let (status, out, location) = shared.lock().unwrap().answer(method, target, &body, &base2);
-            let out = match out {
-                Value::Null => Vec::new(),
-                Value::String(raw) => raw.into_bytes(),
-                json => json.to_string().into_bytes(),
-            };
-            let mut head = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n", out.len());
-            if let Some(loc) = location {
-                head.push_str(&format!("Location: {loc}\r\n"));
-            }
-            head.push_str("\r\n");
-            let _ = s.write_all(head.as_bytes());
-            let _ = s.write_all(&out);
+            let Ok(s) = conn else { continue };
+            let (shared, base) = (shared.clone(), base2.clone());
+            std::thread::spawn(move || serve_one(s, &shared, &base));
         }
     });
     FakeOidc { base, state }
+}
+
+/// One connection: a request, and its answer.
+fn serve_one(mut s: std::net::TcpStream, shared: &Mutex<State>, base: &str) {
+    let mut reader = BufReader::new(s.try_clone().unwrap());
+    let mut first = String::new();
+    if reader.read_line(&mut first).unwrap_or(0) == 0 {
+        return;
+    }
+    let mut len = 0usize;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+            break;
+        }
+        if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+            len = v.trim().parse().unwrap_or(0);
+        }
+    }
+    let mut body = vec![0u8; len];
+    let _ = reader.read_exact(&mut body);
+    let mut words = first.split(' ');
+    let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
+    if target.ends_with("/token") && String::from_utf8_lossy(&body).contains("grant_type=refresh_token") {
+        let held = {
+            let mut st = shared.lock().unwrap();
+            st.refreshes += 1;
+            st.knobs.refresh_held.clone()
+        };
+        if let Some(held) = held {
+            drop(held.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+        }
+    }
+    if target.ends_with("/revoke") {
+        let wait = shared.lock().unwrap().knobs.revoke_after;
+        std::thread::sleep(wait);
+    }
+    let (status, out, location) = shared.lock().unwrap().answer(method, target, &body, base);
+    let out = match out {
+        Value::Null => Vec::new(),
+        Value::String(raw) => raw.into_bytes(),
+        json => json.to_string().into_bytes(),
+    };
+    let mut head = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n", out.len());
+    if let Some(loc) = location {
+        head.push_str(&format!("Location: {loc}\r\n"));
+    }
+    head.push_str("\r\n");
+    let _ = s.write_all(head.as_bytes());
+    let _ = s.write_all(&out);
 }
 
 #[cfg(test)]

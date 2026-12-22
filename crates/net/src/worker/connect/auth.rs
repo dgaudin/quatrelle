@@ -10,6 +10,8 @@ use quatrelle_model::{AccountConfig, Event};
 use quatrelle_shield::{Sealed, Zeroizing};
 
 use crate::oauth::Tokens;
+use crate::oauth::oidc::revoke::TokenKind;
+use crate::worker::pool::{Asked, give_back};
 use crate::worker::{Credentials, Sink};
 use crate::{NetError, Result};
 
@@ -25,18 +27,24 @@ pub(crate) struct Auth {
     /// The last refresh had to go without Microsoft To Do's permission (its organisation won't
     /// give it): keep asking without it until the next sign-in, so the account's mail goes on.
     pub(in crate::worker) without_tasks: bool,
+    /// Whether the account is no more ([`Asked::is_over`]), once the pool holds this sign-in.
+    /// Read without this sign-in's own lock, which a refresh keeps while the provider answers.
+    pub(in crate::worker) account: Option<Arc<Mutex<Asked>>>,
 }
+
+/// Why a refresh gives nothing: said to a connection that is ending.
+const ACCOUNT_GONE: &str = "the account is no longer here";
 
 impl Auth {
     pub(crate) fn shared(secret: Zeroizing<String>) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: Sealed::new(secret.as_bytes()), access: None, discovery: None, without_tasks: false }))
+        Arc::new(Mutex::new(Auth { secret: Sealed::new(secret.as_bytes()), access: None, discovery: None, without_tasks: false, account: None }))
     }
 
     /// A sign-in by the browser that gave an access token and no refresh token (a provider that
     /// won't give a lasting one): it serves until the token runs out, then the sign-in is asked
     /// again.
     pub(crate) fn access_only(tokens: Tokens) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: Sealed::default(), access: Some(tokens), discovery: None, without_tasks: false }))
+        Arc::new(Mutex::new(Auth { secret: Sealed::default(), access: Some(tokens), discovery: None, without_tasks: false, account: None }))
     }
 
     /// Whether this is an [`access_only`](Self::access_only) sign-in whose token still runs.
@@ -48,7 +56,7 @@ impl Auth {
     /// overnight), for tests.
     #[cfg(test)]
     pub(crate) fn held(secret: &str, access: Option<Tokens>) -> Arc<Mutex<Auth>> {
-        Arc::new(Mutex::new(Auth { secret: Sealed::new(secret.as_bytes()), access, discovery: None, without_tasks: false }))
+        Arc::new(Mutex::new(Auth { secret: Sealed::new(secret.as_bytes()), access, discovery: None, without_tasks: false, account: None }))
     }
 
     /// The password or refresh token in clear, in a copy wiped when dropped. An error if it can't
@@ -62,7 +70,9 @@ impl Auth {
     /// What to sign in with for `acc`: its password, or for an OAuth account the held access
     /// token while it runs out later than `margin` from now, otherwise one refreshed from the
     /// stored refresh token (the newest refresh token goes to `creds`). The account's
-    /// connections and the pool read the token through here.
+    /// connections and the pool read the token through here. An account removed while the
+    /// provider was answering gets nothing: the new refresh token stays nowhere, and goes back to
+    /// an OpenID Connect issuer.
     pub(crate) fn access_within(
         &mut self,
         acc: &AccountConfig,
@@ -76,6 +86,38 @@ impl Auth {
         {
             return crate::oauth::unsealed(&t.access);
         }
+        // Nothing new is asked for an account that is gone.
+        if self.over() {
+            return Err(NetError::Closed(ACCOUNT_GONE.into()));
+        }
+        let given = self.refreshed(acc, &id, creds, sink);
+        if !self.over() {
+            return given;
+        }
+        // Gone while the provider was answering: the removal read the token from before, or waited
+        // for nothing. The newest is taken back out of the keychain, unless what's there is
+        // another's by now (an account added since under the same id), and given back.
+        if !self.secret.is_empty()
+            && let Ok(token) = self.secret_copy()
+        {
+            if let Some(c) = creds
+                && c.get(acc).is_some_and(|kept| *kept == *token)
+            {
+                c.delete(acc);
+            }
+            give_back(acc, vec![(token, TokenKind::Refresh)]);
+        }
+        (self.secret, self.access) = (Sealed::default(), None);
+        Err(NetError::Closed(ACCOUNT_GONE.into()))
+    }
+
+    /// Whether the account this signs in is no more.
+    fn over(&self) -> bool {
+        self.account.as_ref().is_some_and(|a| Asked::is_over(a))
+    }
+
+    /// An access token refreshed from the refresh token held, the newest kept.
+    fn refreshed(&mut self, acc: &AccountConfig, id: &str, creds: Option<&Arc<dyn Credentials>>, sink: &Sink) -> Result<Zeroizing<String>> {
         // Nothing to refresh with (a sign-in that gave no refresh token, run out): the provider
         // isn't asked with an empty one.
         if self.secret.is_empty() {
@@ -122,7 +164,9 @@ impl Auth {
         let newest = t.refresh.as_ref().map(crate::oauth::unsealed).transpose()?;
         if let Some(r) = newest.filter(|r| !self.secret.open_str(|s| s == r.as_str()).unwrap_or(false)) {
             self.secret = Sealed::new(r.as_bytes());
-            if let Some(c) = creds
+            // (Not for an account that is gone; one that goes as it's kept has it taken out after.)
+            if !self.over()
+                && let Some(c) = creds
                 && let Err(e) = c.set(acc, &r)
             {
                 log::warn!("{}: the new sign-in couldn't be saved in the keychain: {e}", acc.id);
@@ -190,7 +234,7 @@ mod tests {
         let creds = Arc::new(Counting::default());
         let kept: Arc<dyn Credentials> = creds.clone();
         // A password account.
-        let auth = Arc::new(Mutex::new(Auth { secret: Sealed::damaged(12), access: None, discovery: None, without_tasks: false }));
+        let auth = Arc::new(Mutex::new(Auth { secret: Sealed::damaged(12), access: None, discovery: None, without_tasks: false, account: None }));
         assert!(unreadable(&auth));
         let acc = AccountConfig { id: "z22".into(), email: "me@studio.example".into(), ..Default::default() };
         let r = auth.lock().unwrap().access_within(&acc, Some(&kept), &sink(), Duration::ZERO);
