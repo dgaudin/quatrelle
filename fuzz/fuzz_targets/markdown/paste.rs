@@ -16,8 +16,11 @@ fuzz_target!(|input: &[u8]| {
     assert!(html.len() <= mime::MARKDOWN_HTML_MAX, "{} bytes of HTML", html.len());
     let lower = html.to_ascii_lowercase();
     assert!(!lower.contains("<script") && !lower.contains("<img") && !lower.contains("<iframe"), "{html}");
-    for (i, _) in lower.match_indices("href=\"") {
-        let to = lower.get(i + 6..).unwrap_or("");
+    // By its tag (what is typed has its `<` escaped): an address may itself end in `href=`.
+    let link = "<a href=\"";
+    assert_eq!(lower.matches("<a ").count(), lower.matches(link).count(), "a link starts with its address: {html}");
+    for (i, _) in lower.match_indices(link) {
+        let to = lower.get(i + link.len()..).unwrap_or("");
         assert!(to.starts_with("http://") || to.starts_with("https://") || to.starts_with("mailto:"), "{html}");
     }
     // The same bytes as the clipboard's HTML: a code block of Markdown, with its text or without.
