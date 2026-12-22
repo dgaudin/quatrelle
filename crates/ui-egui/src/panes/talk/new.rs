@@ -19,6 +19,14 @@ pub(crate) fn open() -> Action {
     Action::Dialog(Dialog::TalkNew { name: String::new(), error: None })
 }
 
+/// The menu beside "New conversation" (the list's, the ribbon's): the one with a customer.
+pub(crate) fn items(ui: &mut Ui, acts: &mut Vec<Action>) {
+    if ui.button(tl!("New conversation with a customer")).clicked() {
+        acts.push(open());
+        ui.close();
+    }
+}
+
 /// The window; whether it stays open.
 pub(crate) fn draw(ui: &mut Ui, name: &mut String, error: &mut Option<String>, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(360.0);

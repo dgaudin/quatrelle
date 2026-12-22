@@ -8,7 +8,9 @@
 //! on, public, from another server, the account when there are several); the open room is drawn
 //! by the screen Teams' chats use (`conversations/chat.rs`, through [`ChatView::of_talk`]), under
 //! its own bar (`bar.rs`: its name and marks, Copy the link, Join the call, the participants'
-//! menu, and a line when the room is read-only or in a waiting room). The presence of the people
+//! menu, and a line when the room is read-only or in a waiting room). A new conversation is written
+//! in its place (`conversations/new_chat/talk.rs`), one with a customer named in a small window
+//! ([`new`]). The presence of the people
 //! ([`presence`]) is a dot on the row of a conversation of two, a status line under its name in
 //! the bar, and the participants' menu; one's own ([`status`]) is a button at the top of the list
 //! with a menu and a window for a message; the search of the messages ([`search`]) is a box under it.
@@ -44,6 +46,11 @@ pub(crate) use saved::file_why_text;
 /// asking to open a room when none is.
 pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     conversations::draw_asks(ui, &mut ui_state.conversations, s, &ui_state.tokens, acts);
+    // A new conversation is written in the open one's place.
+    if ui_state.conversations.new_talk.is_some() {
+        conversations::new_chat::talk_pane(s, &mut ui_state.conversations, ui, &ui_state.tokens, acts);
+        return;
+    }
     let view = ChatView::of_talk(s);
     let Some(open) = view.open else {
         ui.add_space(48.0);

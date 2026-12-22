@@ -253,18 +253,24 @@ fn a_message_in_a_talk_room_goes_out_as_talk_send() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The list offers a new conversation with a customer only while Talk chats; the small window
-/// names it, and Create asks `talk.newWithMail`, whose room is then made by the worker.
+/// The menu beside the list's "New conversation" offers one with a customer; the small window names
+/// it, and Create asks `talk.newWithMail`, whose room is then made by the worker.
 #[test]
 fn a_new_conversation_with_a_customer_is_asked_from_a_small_window() {
     let (mut a, dir, jobs) = talk_app("talk-new");
     rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
     let ctx = egui::Context::default();
+    // The list's, under the ribbon's.
     let shown = texts(&ctx, &mut a);
-    assert!(rect_of(&shown, "New conversation with a customer").is_some(), "{shown:?}");
+    let buttons = shown.iter().filter(|(t, _)| t == "New conversation").map(|(_, r)| *r);
+    let head = buttons.max_by(|x, y| x.top().total_cmp(&y.top())).expect("the list's button");
+    let more = egui::pos2(head.right() + 24.0, head.center().y);
+    click_at(&ctx, &mut a, more, 1, egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
+    click_text(&ctx, &mut a, "New conversation with a customer");
+    assert!(matches!(a.ui.dialog, Some(crate::dialogs::Dialog::TalkNew { .. })), "the small window");
     a.ui.dialog = Some(crate::dialogs::Dialog::TalkNew { name: "Roof quote".into(), error: None });
     let shown = texts(&ctx, &mut a);
-    assert!(shown.iter().filter(|(t, _)| t == "New conversation with a customer").count() >= 2, "the window's title: {shown:?}");
+    assert!(rect_of(&shown, "New conversation with a customer").is_some(), "the window's title: {shown:?}");
     jobs.borrow_mut().clear();
     let shapes = frame_shapes(&ctx, &mut a, vec![], egui::vec2(SIZE.0 as f32, SIZE.1 as f32));
     let at = text_at(&shapes, "Create").expect("Create");
@@ -282,7 +288,8 @@ fn no_new_conversation_button_without_chat() {
     a.session.module = quatrelle_engine::Module::Talk;
     let ctx = egui::Context::default();
     let shown = texts(&ctx, &mut a);
-    assert!(rect_of(&shown, "New conversation with a customer").is_none(), "{shown:?}");
+    // The ribbon's stands in its place, greyed; the list has none under it.
+    assert_eq!(shown.iter().filter(|(t, _)| t == "New conversation").count(), 1, "{shown:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

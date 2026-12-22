@@ -15,17 +15,15 @@
 //! still there to try again; the chat made, or the one-to-one chat already there, takes the pane's
 //! place ([`each_frame`]).
 //!
-//! Talk has a pane of its own, its people from the account's Nextcloud server ([`NewTalk`], its
-//! draft under [`NEW_TALK`], `talk.people` and `talk.startWith`), and its own place aside: going from
-//! one module to the other mixes neither the people nor the texts. The box is one for both
-//! ([`Who`]).
+//! Talk has a pane of its own (`new_chat/talk.rs`: [`NewTalk`]), its people from the account's
+//! Nextcloud server, its draft under [`NEW_TALK`], and its own place aside: going from one module to
+//! the other mixes neither the people nor the texts. The box is one for both ([`Who`]).
 //!
 //! What is hostile here: the directory's names and addresses (Graph's), drawn and bounded by
 //! `people_row.rs`; Teams' code for a refusal, on one line. The engine takes only the people the
 //! directory gave (H13).
 
 use egui::{Align, Color32, Layout, RichText, Ui};
-use quatrelle_engine::model::pim::talk::TalkPick;
 use quatrelle_engine::model::pim::teams::{NAME_CHARS, NotCreated, Person, one_line};
 use quatrelle_engine::{Session, TeamsCreating};
 use serde_json::{Map, Value, json};
@@ -35,12 +33,16 @@ use super::people_row::{Answer, Found, PeopleRow};
 use crate::Action;
 use crate::theme::{self, Tokens};
 
+mod talk;
+
+pub(crate) use talk::{NewTalk, escape as escape_talk, leave as leave_talk, open as open_talk, pane as talk_pane};
+#[cfg(test)]
+pub(crate) use talk::{ended as talk_ended, left_out};
+
 /// The new conversation's draft's key: no chat has an empty id.
 pub(crate) const NEW: &str = "";
 /// The new Talk conversation's: no row's id begins so.
 pub(crate) const NEW_TALK: &str = "\u{1}new";
-/// Talk's pane is written: Ctrl+N in Talk opens it. Until then nothing does.
-const TALK_WRITTEN: bool = false;
 /// The widest the group name's field is.
 const TOPIC_W: f32 = 360.0;
 
@@ -67,32 +69,6 @@ impl std::ops::Deref for NewChat {
 
 impl std::ops::DerefMut for NewChat {
     fn deref_mut(&mut self) -> &mut PeopleRow<Person> {
-        &mut self.people
-    }
-}
-
-/// What Talk's new conversation holds between frames: its "To:" (its own, as [`NewChat`]'s), and
-/// what is asked beside it.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct NewTalk {
-    people: PeopleRow<TalkPick>,
-    /// The account whose server makes it: changed, the people picked go.
-    pub(crate) account: String,
-    /// A group's name (sent as typed; empty, its people's names are it).
-    pub(crate) name: String,
-    /// As [`NewChat`]'s.
-    pub(super) asked: bool,
-}
-
-impl std::ops::Deref for NewTalk {
-    type Target = PeopleRow<TalkPick>;
-    fn deref(&self) -> &PeopleRow<TalkPick> {
-        &self.people
-    }
-}
-
-impl std::ops::DerefMut for NewTalk {
-    fn deref_mut(&mut self) -> &mut PeopleRow<TalkPick> {
         &mut self.people
     }
 }
@@ -133,33 +109,8 @@ impl Who {
     pub(super) fn send(&mut self, message: Map<String, Value>, acts: &mut Vec<Action>) {
         match self {
             Who::Teams(n) => send(n, message, acts),
-            Who::Talk(n) => send_talk(n, &message, acts),
+            Who::Talk(n) => n.send(&message, acts),
         }
-    }
-}
-
-/// Talk's: the conversation asked for with the people picked, the name typed from two on (or for a
-/// group), and that first message, its words alone.
-fn send_talk(n: &mut NewTalk, message: &Map<String, Value>, acts: &mut Vec<Action>) {
-    let people: Vec<Value> = n.picked.iter().map(|p| json!({"source": p.source.code(), "id": p.id})).collect();
-    let mut params = json!({"account": n.account, "people": people, "text": message.get("text")});
-    let name = n.name.trim();
-    if !name.is_empty()
-        && let Some(o) = params.as_object_mut()
-    {
-        o.insert("name".into(), json!(name));
-    }
-    n.asked = true;
-    acts.push(Action::Run("talk.startWith", params));
-}
-
-/// Talk's pane opened, or its "To:" given the keyboard again: the one set aside comes back as it
-/// was. Nothing while no account's server chats.
-pub(crate) fn open_talk(s: &Session, c: &mut ConversationsUi) {
-    if TALK_WRITTEN && s.talk_can_chat() {
-        (c.deleting, c.viewing) = (None, None);
-        let n = c.new_talk.get_or_insert_with(|| c.new_talk_aside.take().unwrap_or_default());
-        n.focus = true;
     }
 }
 
@@ -235,6 +186,22 @@ pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
     if c.new_chat.as_ref().is_some_and(|n| n.leaving) {
         c.new_chat_aside = c.new_chat.take().map(|n| NewChat { leaving: false, ..n });
     }
+    talk::each_frame(s, c);
+}
+
+/// The pane's heading, and Cancel at its end (not while the conversation is created: the request is
+/// out). Whether Cancel was clicked.
+fn heading(ui: &mut Ui, t: &Tokens, waiting: bool) -> bool {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(tl!("New conversation")).font(theme::bold(17.0)).color(t.text));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add_enabled(!waiting, egui::Link::new(tl!("Cancel"))).clicked()).inner
+    })
+    .inner
+}
+
+/// A sentence of the pane's, on as many lines as it takes.
+fn line(ui: &mut Ui, text: &str, color: Color32) {
+    ui.add(egui::Label::new(RichText::new(text).size(12.5).color(color)).wrap());
 }
 
 /// Enter in the box with someone picked and something to send (`message`, the box's params):
@@ -275,10 +242,7 @@ pub(crate) fn pane(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens
     let waiting = matches!(s.teams.creating, Some(TeamsCreating::Waiting { .. }));
     let mut cancel = false;
     egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(tl!("New conversation")).font(theme::bold(17.0)).color(t.text));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| cancel = ui.add_enabled(!waiting, egui::Link::new(tl!("Cancel"))).clicked());
-        });
+        cancel = heading(ui, t, waiting);
         // Cancel first: nothing typed or pressed in the same frame goes out.
         if cancel {
             return;
@@ -318,9 +282,6 @@ pub(crate) fn pane(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens
 /// Where the creation stands, under the heading: "Creating the conversation…" while it's waited
 /// for; a failure the pane asked for, in the danger colour, and why.
 fn state(s: &Session, n: &NewChat, ui: &mut Ui, t: &Tokens) {
-    let line = |ui: &mut Ui, text: &str, color: Color32| {
-        ui.add(egui::Label::new(RichText::new(text).size(12.5).color(color)).wrap());
-    };
     match &s.teams.creating {
         Some(TeamsCreating::Waiting { .. }) => line(ui, tl!("Creating the conversation…"), t.dim),
         Some(TeamsCreating::Failed { why, code }) if n.asked => {

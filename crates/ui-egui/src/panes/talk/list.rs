@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Talk's list (the module's left pane): where the copy stands, the invitations from other
+//! Talk's list (the module's left pane): "New conversation" at its head, and beside it the one with a
+//! customer; where the copy stands, the invitations from other
 //! servers ("<who> invites you to <room> (<server>)", Accept and Decline), then one row per room,
 //! newest activity first, drawn only for the rows on screen. A row: the picture, the name, the
 //! time, and under them the marks (a call going on, public, from another server, a guest's last
@@ -34,8 +35,15 @@ const ROW_H: f32 = 60.0;
 pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = ui_state.tokens;
     let menu_now = std::mem::take(&mut ui_state.conversations.menu_on_open);
-    if s.talk_can_chat() && widgets::accent_button(ui, Icon::NewMail, "New conversation with a customer", &t, true).clicked() {
-        acts.push(super::new::open());
+    if s.talk_can_chat() {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            if widgets::accent_button(ui, Icon::NewMail, "New conversation", &t, true).clicked() {
+                conversations::open_new_talk(s, &mut ui_state.conversations);
+            }
+            let more = widgets::bar_icon_button(ui, Icon::ChevronDown, "New items", &t);
+            egui::Popup::menu(&more).show(|ui| super::new::items(ui, acts));
+        });
     }
     super::status::button(s, ui_state, ui, acts);
     super::search::bar(s, ui_state, ui, acts);

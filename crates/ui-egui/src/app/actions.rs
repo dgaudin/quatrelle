@@ -84,7 +84,7 @@ impl MailApp {
         conversations::prepared_each_frame(&mut self.session, &mut self.ui.conversations);
         let away = self.ui.put_away || self.ui.backstage.is_some() || ctx.input(|i| i.viewport().minimized == Some(true));
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
-        crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away);
+        crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_talk.is_some());
         crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
         self.teams_pages();
         self.teams_files();
@@ -331,6 +331,11 @@ impl MailApp {
                     self.ui.cal_pick = None;
                 }
                 self.run(id, p);
+                // Opened from behind a new conversation (the list, a search, a reminder, a
+                // notification): it takes the pane's place.
+                if matches!(id, "talk.open" | "talk.openAt" | "talk.openHit") {
+                    conversations::new_chat::leave_talk(&mut self.ui.conversations);
+                }
                 if super::keys::moves_focus(id) {
                     self.ui.scroll_to_focus = true;
                 }

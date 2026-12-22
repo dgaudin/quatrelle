@@ -98,7 +98,7 @@ fn the_button_is_hidden_without_the_app() {
     let ctx = egui::Context::default();
     let shown = texts(&ctx, &mut a);
     assert!(rect_of(&shown, "Set your status").is_none(), "no app: {shown:?}");
-    assert!(rect_of(&shown, "New conversation with a customer").is_some());
+    assert!(rect_of(&shown, "New conversation").is_some() && rect_of(&shown, "Filter").is_some());
     status_app(&mut a, true);
     let shown = texts(&ctx, &mut a);
     assert!(rect_of(&shown, "Set your status").is_some(), "{shown:?}");

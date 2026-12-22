@@ -117,7 +117,7 @@ impl MailApp {
     fn show_talk_chat(&mut self, ctx: &egui::Context, chat: &str) {
         self.bring_forward(ctx);
         if self.session.talk_chats.row(chat).is_some() {
-            self.run("talk.open", json!({"chat": chat}));
+            self.act(crate::Action::Run("talk.open", json!({"chat": chat})));
         }
     }
 }

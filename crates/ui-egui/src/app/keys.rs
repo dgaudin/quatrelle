@@ -243,6 +243,10 @@ impl MailApp {
                 {
                     continue;
                 }
+                // In Talk, a new conversation's, the same way.
+                if self.session.module == Module::Talk && conversations::new_chat::escape_talk(ctx, &self.session, &mut self.ui.conversations) {
+                    continue;
+                }
                 // In Conversations, it empties its search: the list comes back.
                 if self.session.module == Module::Conversations && !self.ui.conversations.query.is_empty() {
                     self.ui.conversations.query.clear();

@@ -123,8 +123,8 @@ impl Chats {
     }
 }
 
-/// Home: New (a conversation; Teams signed out: the way in), Conversation (read, favourite,
-/// notifications, archive), Manage, Share, Call and Filter.
+/// Home: New (a conversation; Talk's ▾, one with a customer; Teams signed out: the way in),
+/// Conversation (read, favourite, notifications, archive), Manage, Share, Call and Filter.
 pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widgets::Groups, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let service = if s.module == Module::Talk { ChatService::Talk } else { ChatService::Teams };
@@ -141,10 +141,11 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.fold(ui, &t, "New", Icon::NewMail, |ui| {
         let can = chats.entry(&[A::NewChat]).is_some_and(|a| a.possible) && (service != ChatService::Talk || s.talk_can_chat());
         if widgets::big_accent(ui, conversations::icon_of(A::NewChat), A::NewChat.label(), &t, can).clicked() {
-            match service {
-                ChatService::Talk => acts.push(crate::panes::talk::new::open()),
-                ChatService::Teams => new_chat = true,
-            }
+            new_chat = true;
+        }
+        if service == ChatService::Talk && can {
+            let more = widgets::big_more(ui, "New items", &t);
+            egui::Popup::menu(&more).show(|ui| crate::panes::talk::new::items(ui, acts));
         }
         if service == ChatService::Teams && !s.prefs.teams.signed_in {
             let can = can_run(s, "teams.signIn");
@@ -184,6 +185,9 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.fold(ui, &t, "Current View", Icon::Funnel, |ui| chats.filter(ui, &t, acts));
     groups.last(ui, &t, "Current View");
     if new_chat {
-        conversations::open_new_chat(s, &mut st.conversations);
+        match service {
+            ChatService::Talk => conversations::open_new_talk(s, &mut st.conversations),
+            ChatService::Teams => conversations::open_new_chat(s, &mut st.conversations),
+        }
     }
 }
