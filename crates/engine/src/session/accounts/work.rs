@@ -3,9 +3,9 @@
 //! The session: the work going on in each account, as Send / Receive › Show progress lists it,
 //! from what the engine knows of it (the connection's state, the Outbox, the changes waiting
 //! for the server, Download all, a search of the servers, a data file's import or compaction,
-//! a folder copy); and Cancel all, which stops only what stops with nothing lost: Download all,
-//! the servers' search, an import (gone on with later from where it stopped) and a folder copy
-//! (what was copied stays). The changes waiting for a server, the Outbox and the drafts are
+//! a folder copy, mail going from one account to another); and Cancel all, which stops only what stops with nothing lost: Download all,
+//! the servers' search, an import (gone on with later from where it stopped) a folder copy
+//! (what was copied stays) and mail going to another account (what isn't handed over yet stays). The changes waiting for a server, the Outbox and the drafts are
 //! never stopped; a sync and a compaction aren't, the engine having no way to stop them: the
 //! window says so for each.
 
@@ -16,6 +16,8 @@ use super::*;
 pub(crate) struct Work {
     /// Folder copies on their way, one per account at most.
     pub(crate) copies: Vec<mailboxes::FolderCopy>,
+    /// Mail on its way from one account to another.
+    pub(crate) transfers: mailboxes::Transfers,
     /// The number of the last step asked for (each step has its own).
     pub(crate) asks: u64,
 }
@@ -41,6 +43,9 @@ pub enum WorkKind {
     Compact,
     /// A folder copied (`what`: its path; `done` of `total` messages).
     CopyFolder,
+    /// Mail moved or copied from other accounts (`what`: the folder it goes to; `done` of `total`
+    /// messages; `copy`: the originals stay).
+    Transfer { copy: bool },
 }
 
 /// Whether Cancel all stops a kind of work.
@@ -67,6 +72,7 @@ impl WorkKind {
             WorkKind::Import => "import",
             WorkKind::Compact => "compact",
             WorkKind::CopyFolder => "copyFolder",
+            WorkKind::Transfer { .. } => "transfer",
         }
     }
 
@@ -74,7 +80,7 @@ impl WorkKind {
     /// it in its own words).
     pub fn cancel(self) -> (Cancel, &'static str) {
         match self {
-            WorkKind::Download | WorkKind::ServerSearch | WorkKind::Import | WorkKind::CopyFolder => (Cancel::Yes, ""),
+            WorkKind::Download | WorkKind::ServerSearch | WorkKind::Import | WorkKind::CopyFolder | WorkKind::Transfer { .. } => (Cancel::Yes, ""),
             WorkKind::Outbox => (Cancel::Never, "mail waiting to be sent is never dropped"),
             WorkKind::Changes => (Cancel::Never, "changes waiting for the server are never dropped"),
             WorkKind::Connecting | WorkKind::Sync => (Cancel::Cannot, "a sync can't be stopped midway; Work offline closes the connections"),
@@ -149,6 +155,9 @@ impl Session {
             for c in self.work.copies.iter().filter(|c| c.account == id) {
                 out.push(WorkLine::new(Some(id), WorkKind::CopyFolder, &c.from, Some(c.copied), Some(c.total.max(c.copied))));
             }
+            for (copy, folder, done, total) in self.work.transfers.lines(id) {
+                out.push(WorkLine::new(Some(id), WorkKind::Transfer { copy }, folder, count(done), count(total)));
+            }
         }
         if let Some(d) = &self.download_all {
             let (done, total, _) = self.download_progress().unwrap_or_default();
@@ -166,6 +175,7 @@ impl Session {
             || self.server_search.as_ref().is_some_and(|ss| ss.pending > 0)
             || self.importing.values().any(|i| !i.stopping)
             || self.work.copies.iter().any(|c| self.account(&c.account).is_some())
+            || self.work.transfers.going()
     }
 
     /// Cancel all: stop what stops with nothing lost, each saying so; what can't or mustn't be
@@ -195,6 +205,7 @@ impl Session {
         for account in copying {
             self.stop_copy(&account);
         }
+        self.stop_transfers();
         Ok(serde_json::json!({
             "cancelled": stopped.iter().map(|l| l.to_json()).collect::<Vec<_>>(),
             "kept": kept.iter().map(|l| l.to_json()).collect::<Vec<_>>(),

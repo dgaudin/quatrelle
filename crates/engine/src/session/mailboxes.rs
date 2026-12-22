@@ -12,7 +12,7 @@ pub(crate) use contacts::Contacts;
 mod archive;
 pub use archive::ARCHIVE_READ_ONLY;
 pub use archive::MessagePolicy;
-pub(crate) use archive::{AgeState, Leaving, NOT_YET, PolicyState, none_offered};
+pub(crate) use archive::{AgeState, Leaving, NOT_YET, PolicyState, Transfers, none_offered};
 mod echo;
 pub(crate) use echo::{Echo, Echoes, change_message};
 mod directory;

@@ -337,6 +337,7 @@ impl Session {
         self.pim_unread.remove(id);
         self.forget_rooms(id);
         self.forget_work(id);
+        self.forget_transfers(id);
         self.clear_directory_index();
         self.forget_expansions(id);
         self.forget_name_checks(id);
@@ -632,6 +633,7 @@ impl Session {
             }
             self.jobs.push(Job::SyncAll { account: id.clone() });
         }
+        self.resume_transfers(None);
         ids.len()
     }
 }

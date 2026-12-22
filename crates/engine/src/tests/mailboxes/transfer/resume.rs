@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Engine tests: transfers taken up again from their carnets, one test for each state a stop can
+//! leave them in.
+
+use quatrelle_model::job::transfer::{TRANSFER_MAYBE_TWICE, TransferEntry, target_server};
+
+use super::*;
+
+/// A carnet of `a1`'s whole Inbox to Work of `a2`, each message in the state given, and the app
+/// opened on it.
+fn left(name: &str, copy: bool, states: &[TransferState]) -> Session {
+    left_with(name, copy, states, |_, _| {})
+}
+
+fn left_with(name: &str, copy: bool, states: &[TransferState], meanwhile: impl FnOnce(&Store, &mut TransferLot)) -> Session {
+    let subjects: Vec<String> = (0..states.len()).map(|i| format!("m{i}")).collect();
+    let s = three_accounts(name, &subjects.iter().map(String::as_str).collect::<Vec<_>>());
+    let store = s.store.clone().unwrap();
+    let list = store.load_folder("a1", "INBOX").unwrap().messages;
+    let entries = list.iter().zip(states).map(|(m, state)| TransferEntry {
+        sha256: Some("a".repeat(64)),
+        size: Some(100),
+        state: state.clone(),
+        ..TransferEntry::waiting(m)
+    });
+    let mut lot = TransferLot {
+        lot: 4,
+        source: "a1".into(),
+        to_account: "a2".into(),
+        to_folder: "Work".into(),
+        target_server: target_server(&s.account("a2").unwrap().config),
+        copy,
+        by_rule: false,
+        entries: entries.collect(),
+    };
+    meanwhile(&store, &mut lot);
+    if !lot.entries.is_empty() {
+        store.add_transfer_lot(&lot).unwrap();
+    }
+    drop(s);
+    let mut s = open(store);
+    assert!(steps(&s.take_jobs()).is_empty(), "a session that only opens does nothing of it (the CLI's)");
+    s.follow_transfers();
+    s
+}
+
+fn sending() -> TransferState {
+    TransferState::Sending { before: Vec::new(), uid_next: Some(3), tries: 1 }
+}
+
+fn filed() -> TransferState {
+    TransferState::Filed { id: "7".into() }
+}
+
+#[test]
+fn a_waiting_lot_is_read_again_at_start() {
+    let mut s = left("resume-waiting", false, &[TransferState::Waiting, TransferState::Waiting]);
+    let jobs = s.take_jobs();
+    assert_eq!(steps(&jobs), ["read 4"]);
+    play(&mut s, jobs);
+    assert_eq!(said(&s), ["2 messages moved to Home › Work"]);
+    // The next gesture's carnet takes a number of its own.
+    keep(s.store.as_ref().unwrap(), "a1", "Later", &["Notes"]);
+    let folders = s.store.as_ref().unwrap().load_folders("a1").unwrap();
+    s.apply(Event::Folders { account: "a1".into(), folders });
+    s.run("folder.open", &json!({"account": "a1", "folder": "Later"})).unwrap();
+    s.take_jobs();
+    assert_eq!(steps(&send_all(&mut s, "mail.copy")), ["read 5"]);
+    done(s);
+}
+
+#[test]
+fn a_staged_lot_is_filed_at_start_without_reading() {
+    let mut s = left("resume-staged", false, &[TransferState::Staged, TransferState::Staged]);
+    assert_eq!(steps(&s.take_jobs()), ["file 4"]);
+    done(s);
+}
+
+/// What was set aside is gone or damaged: the network layer finds it so as it files, and the
+/// message is read again.
+#[test]
+fn a_staged_entry_without_its_source_is_read_again() {
+    let mut s = left("resume-unread", false, &[TransferState::Staged]);
+    assert_eq!(steps(&s.take_jobs()), ["file 4"]);
+    s.store.as_ref().unwrap().update_transfer_lot("a1", 4, |l| l.entries[0].state = TransferState::Waiting).unwrap();
+    let nothing =
+        transfer::Event::Filed { account: "a2".into(), from: "a1".into(), lot: 4, filed: Vec::new(), kept: Vec::new(), more: false, halt: None };
+    s.apply(Event::Transfer { event: nothing });
+    assert_eq!(steps(&s.take_jobs()), ["read 4"]);
+    done(s);
+}
+
+/// One on its way: the target is asked before anything else is read or filed (the step that files
+/// starts with it).
+#[test]
+fn a_sending_lot_is_checked_before_anything_else() {
+    let mut s = left("resume-sending", false, &[sending()]);
+    assert_eq!(steps(&s.take_jobs()), ["file 4"]);
+    assert!(s.list.is_empty(), "not back while nobody knows");
+    done(s);
+}
+
+#[test]
+fn a_kept_entry_comes_back_once_with_its_reason() {
+    let kept = TransferState::Kept { why: TRANSFER_TOO_BIG.into() };
+    let mut s = left("resume-kept", false, &[kept.clone(), kept]);
+    let jobs = s.take_jobs();
+    assert_eq!(steps(&jobs), ["settle 4 2"]);
+    assert_eq!(s.list.len(), 2);
+    assert_eq!(said(&s), ["2 messages stay where they were: it is larger than 64 MB"]);
+    play(&mut s, jobs);
+    let store = s.store.clone().unwrap();
+    drop(s);
+    let mut again = open(store);
+    again.follow_transfers();
+    assert!(said(&again).is_empty(), "said once");
+    done(again);
+}
+
+#[test]
+fn an_offline_target_waits_then_resumes_when_it_connects() {
+    let mut s = left("resume-offline", false, &[TransferState::Staged]);
+    let jobs = s.take_jobs();
+    net(&mut s, &jobs[0], 0, None, Some(Halt::Wait { why: "offline".into() }));
+    assert!(steps(&s.take_jobs()).is_empty());
+    s.apply(Event::Status { account: "a2".into(), status: SyncStatus::Online { at: 0 } });
+    let jobs = s.take_jobs();
+    assert_eq!(steps(&jobs), ["file 4"]);
+    // Send / Receive asks for them too.
+    net(&mut s, &jobs[0], 0, None, Some(Halt::Wait { why: "offline".into() }));
+    s.run("mail.sync", &json!({})).unwrap();
+    assert_eq!(steps(&s.take_jobs()), ["file 4"]);
+    done(s);
+}
+
+/// The target account has another server now: nothing goes there, and what may have gone is said.
+#[test]
+fn a_changed_target_server_keeps_everything() {
+    let states = [TransferState::Waiting, TransferState::Staged, sending()];
+    let mut s = left_with("resume-changed", false, &states, |_, l| l.target_server = "imap old.example.org:993 me".into());
+    assert_eq!(steps(&s.take_jobs()), ["settle 4 3"]);
+    assert_eq!(s.list.len(), 3);
+    let expected = [TRANSFER_MAYBE_TWICE, TRANSFER_TARGET_CHANGED].map(|w| s.notices.iter().any(|n| n.text.ends_with(w)));
+    assert_eq!(expected, [true, true], "{:?}", s.notices);
+    done(s);
+}
+
+#[test]
+fn originals_of_a_move_stay_hidden_across_a_restart() {
+    let s = left("resume-hidden", false, &[TransferState::Waiting, TransferState::Staged, sending()]);
+    assert!(s.list.is_empty());
+    done(s);
+    let s = left("resume-shown", true, &[TransferState::Waiting, TransferState::Staged, sending()]);
+    assert_eq!(s.list.len(), 3, "a copy hides nothing");
+    done(s);
+}
+
+/// Stopped between a message filed and its original deleted: that one alone is deleted, then
+/// leaves the carnet; it isn't filed again.
+#[test]
+fn filed_but_not_expunged_is_expunged_at_start() {
+    let mut s = left("resume-filed", false, &[filed(), filed(), TransferState::Kept { why: "no".into() }]);
+    let jobs = s.take_jobs();
+    let gone: Vec<u32> = jobs
+        .iter()
+        .find_map(|j| if let Job::Apply { op: Op::Expunge { keys, .. }, .. } = j { Some(keys.iter().map(|k| k.uid).collect()) } else { None })
+        .unwrap();
+    assert_eq!((gone, steps(&jobs)), (vec![1, 2], vec!["expunge 2".to_string(), "settle 4 3".to_string()]));
+    done(s);
+    let mut s = left("resume-copied", true, &[filed()]);
+    assert_eq!(steps(&s.take_jobs()), ["settle 4 1"]);
+    done(s);
+}
+
+/// A carnet that can't be read says nothing certain: no message is deleted, all are in the list.
+#[test]
+fn a_damaged_carnet_leaves_the_originals_in_place() {
+    let mut s = left_with("resume-damaged", false, &[filed(), TransferState::Waiting], |store, l| {
+        let dir = store.root().join("a1").join("transfers");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("4.json"), br#"{"lot":4,"source":"a1","entries":[{"key"#).unwrap();
+        l.entries.clear();
+    });
+    assert!(steps(&s.take_jobs()).is_empty());
+    assert_eq!(s.list.len(), 2);
+    assert!(s.notices.iter().any(|n| n.error && n.text.starts_with("A damaged transfer file")), "{:?}", s.notices);
+    done(s);
+}

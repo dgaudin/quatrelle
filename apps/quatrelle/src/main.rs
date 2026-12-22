@@ -431,6 +431,8 @@ fn main() -> eframe::Result {
         say(&format!("the sample mailbox couldn't be created: {e}"));
     }
     let mut session = Session::open(store.clone(), Clock::new(now, offset));
+    // Mail that was on its way from one account to another goes on: here, never in the CLI.
+    session.follow_transfers();
     if sample {
         quatrelle_engine::sample::give_photos(&mut session);
     }

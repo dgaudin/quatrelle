@@ -8,18 +8,18 @@ use super::*;
 
 mod rules;
 
-fn imap(id: &str, name: &str, email: &str) -> AccountConfig {
+pub(super) fn imap(id: &str, name: &str, email: &str) -> AccountConfig {
     let server = ServerConfig { host: "imap.studio.example".into(), port: 993, security: Security::Tls };
     AccountConfig { id: id.into(), name: name.into(), email: email.into(), imap: server.clone(), smtp: server, ..Default::default() }
 }
 
-fn message(account: &str, folder: &str, uid: u32, subject: &str) -> Summary {
+pub(super) fn message(account: &str, folder: &str, uid: u32, subject: &str) -> Summary {
     let key = MessageKey { account: account.into(), folder: folder.into(), validity: 1, uid };
     Summary { key, subject: subject.into(), message_id: format!("{subject}-{uid}@studio.example").replace(' ', "-"), ..Default::default() }
 }
 
 /// Folders and messages kept for an account, as a sync would leave them.
-fn keep(store: &Store, account: &str, folder: &str, subjects: &[&str]) {
+pub(super) fn keep(store: &Store, account: &str, folder: &str, subjects: &[&str]) {
     let mut list = store.load_folders(account).unwrap();
     list.push(Folder { account: account.into(), path: folder.into(), delimiter: Some('/'), selectable: true, ..Default::default() });
     store.save_folders(account, &list).unwrap();
@@ -32,7 +32,7 @@ fn keep(store: &Store, account: &str, folder: &str, subjects: &[&str]) {
 }
 
 /// Two IMAP accounts, each with an Inbox of three messages; `a1`'s Inbox on view.
-fn two_accounts(name: &str) -> Session {
+pub(super) fn two_accounts(name: &str) -> Session {
     let store = temp(name);
     store.save_accounts(&[imap("a1", "Studio", "me@studio.example"), imap("a2", "Home", "me@home.example")]).unwrap();
     keep(&store, "a1", "INBOX", &["Plans", "Budget", "Rushes"]);
@@ -121,18 +121,19 @@ fn kept_messages_come_back_to_the_list() {
     done(s);
 }
 
+/// Any other pair of accounts: a transfer, of this message.
 #[test]
-fn other_pairs_of_accounts_are_refused() {
-    let mut s = two_accounts("archive-refused");
+fn pairs_of_accounts_now_transfer() {
+    let mut s = two_accounts("archive-transfers");
     s.run("list.select", &key_of(&s, "Plans")).unwrap();
-    let r = s.run("mail.move", &json!({"account": "a2", "folder": "INBOX"}));
-    assert!(matches!(&r, Err(CmdError::Disabled(m)) if m.contains("not between these accounts yet")), "{r:?}");
+    // An account that isn't there, a folder it doesn't have: nothing starts.
+    assert!(s.run("mail.move", &json!({"account": "a9", "folder": "INBOX"})).is_err());
+    assert!(s.run("mail.move", &json!({"account": "a2", "folder": "Nowhere"})).is_err());
     assert!(s.take_jobs().is_empty());
     assert!(s.list.iter().any(|m| m.subject == "Plans"), "it stays");
-    // An account that isn't there.
-    assert!(s.run("mail.move", &json!({"account": "a9", "folder": "INBOX"})).is_err());
-    // Mail of the sample mailbox (no server) isn't archived either.
-    assert!(archives_of(&s).is_none(), "nothing made for a refusal");
+    s.run("mail.move", &json!({"account": "a2", "folder": "INBOX"})).unwrap();
+    assert_eq!(s.take_jobs().iter().filter(|j| matches!(j, Job::Transfer { .. })).count(), 1);
+    assert!(archives_of(&s).is_none(), "Archives has no part in it");
     done(s);
 }
 

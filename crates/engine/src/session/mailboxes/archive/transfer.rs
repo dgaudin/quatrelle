@@ -1,0 +1,535 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The session: mail moved or copied to a folder of another account, step by step. What is asked
+//! is written in carnets (500 messages each) before anything is done; the network layer reads and
+//! files, a step at a time, and writes each message's state before it acts on it. The session
+//! asks for the next step, deletes the originals of a move once their copies are checked, and
+//! says how it went. The carnets are what is true: the counts here are read back from them.
+
+use std::collections::BTreeSet;
+
+use quatrelle_model::job::COPY_MAX_MESSAGES;
+use quatrelle_model::job::transfer::{
+    self, BROWSER_TRANSFER, Halt, TRANSFER_ARCHIVE_TARGET, TRANSFER_CANCELLED, TRANSFER_LOST, TRANSFER_MAX_BYTES, TRANSFER_NOT_MAIL, TRANSFER_OUTBOX,
+    TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_TOO_BIG, TRANSFER_TOO_MANY, TransferEntry, TransferLot, TransferState, target_server,
+};
+use quatrelle_model::{archive_folder, google_mailbox, utf7};
+
+use super::*;
+
+mod resume;
+
+/// How many messages set aside a lot may have waiting to be filed before no more are read: two
+/// steps' worth.
+const AHEAD: usize = 2 * TRANSFER_STEP_MESSAGES;
+
+/// A carnet: its number and the account it is kept with. Those asked first go first.
+type LotId = (u64, String);
+
+/// What the user asked for, however many carnets it takes: said once, at its end.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Gesture {
+    to: String,
+    folder: String,
+    copy: bool,
+}
+
+/// How a gesture is going.
+#[derive(Debug, Default)]
+struct Tally {
+    total: usize,
+    filed: usize,
+    /// Filed, and their originals left: a Gmail account without a Trash folder.
+    both: usize,
+    /// Those that stay, by reason.
+    kept: BTreeMap<String, usize>,
+}
+
+/// A lot on its way.
+#[derive(Debug, Default)]
+struct Moving {
+    gesture: Gesture,
+    /// Its messages not settled yet.
+    keys: HashSet<MessageKey>,
+    /// Those still to be read, and those set aside or on their way.
+    waiting: usize,
+    open: usize,
+    reading: bool,
+    /// Nothing more until the account is connected again.
+    read_waits: bool,
+    file_waits: bool,
+}
+
+/// The transfers going on ([`crate::session::accounts::Work`]).
+#[derive(Debug, Default)]
+pub(crate) struct Transfers {
+    lots: BTreeMap<LotId, Moving>,
+    /// The last lot's number: from a counter, never the clock.
+    last: u64,
+    /// The lot whose step each target account is filing: one at a time.
+    filing: BTreeMap<String, LotId>,
+    tallies: BTreeMap<Gesture, Tally>,
+}
+
+impl Transfers {
+    /// Whether some mail can still be kept from going.
+    pub(crate) fn going(&self) -> bool {
+        self.lots.values().any(|m| m.waiting > 0 || m.open > 0)
+    }
+
+    /// What the progress window shows for each gesture into `account`: whether it's a copy, the
+    /// folder, how many are done, of how many.
+    pub(crate) fn lines(&self, account: &str) -> Vec<(bool, &str, usize, usize)> {
+        let done = |t: &Tally| t.kept.values().fold(t.filed, |n, k| n.saturating_add(*k));
+        self.tallies.iter().filter(|(g, _)| g.to == account).map(|(g, t)| (g.copy, g.folder.as_str(), done(t), t.total)).collect()
+    }
+}
+
+impl Session {
+    /// How mail of account `from` goes into a folder of another account `to`.
+    pub(crate) fn route(&self, from: &str, to: &str, copy: bool) -> Across {
+        // The Archives account may not be made yet.
+        if !copy && self.is_archives(to) && self.is_imap(from) {
+            return Across::Archive;
+        }
+        self.across(from, to).filter(|_| !copy).unwrap_or(Across::Transfer)
+    }
+
+    /// Copy the selection to `folder` of `account` (`mail.copy`), its own account or another.
+    pub fn copy_across(&mut self, account: &str, folder: &str) -> CmdResult {
+        let sel = self.selected();
+        if sel.is_empty() {
+            return Err(CmdError::Disabled("no message selected".into()));
+        }
+        let account = self.named_account(account);
+        let (here, elsewhere): (Vec<Arc<Summary>>, Vec<Arc<Summary>>) = sel.into_iter().partition(|m| m.key.account == account);
+        self.send_across(here, elsewhere, &account, folder, true)
+    }
+
+    /// Copy the selection to the folder `folder` of its own account.
+    pub fn copy_selection(&mut self, folder: &str) -> CmdResult {
+        let sel = self.selected();
+        let account = sel.first().ok_or_else(|| CmdError::Disabled("no message selected".into()))?.key.account.clone();
+        self.copy_across(&account, folder)
+    }
+
+    /// Whether `account` is the Archives account (made on first use).
+    fn is_archives(&self, account: &str) -> bool {
+        account.eq_ignore_ascii_case("archives") || self.archives_id().as_deref() == Some(account)
+    }
+
+    /// Whether mail can go into `folder` of `account`. Any folder will do in the Archives account:
+    /// one it doesn't have is its own naming.
+    fn refuse_target(&self, account: &str, folder: &str, from_elsewhere: bool) -> Result<(), CmdError> {
+        let archives = self.is_archives(account);
+        if !archives && self.account(account).is_none() {
+            return Err(CmdError::Params(format!("no account `{account}`")));
+        }
+        if from_elsewhere && self.read_only_folder(account, folder) {
+            return Err(CmdError::Disabled(TRANSFER_ARCHIVE_TARGET.into()));
+        }
+        self.refuse_archive_folder(account, folder)?;
+        let there = self.folder(account, folder);
+        if there.is_none() && archives && from_elsewhere {
+            return Ok(());
+        }
+        if there.is_none_or(|f| !f.selectable) || folder == OUTBOX {
+            return Err(CmdError::Params(format!("no folder `{folder}`")));
+        }
+        Ok(())
+    }
+
+    /// Why a message doesn't leave its account, if it doesn't.
+    fn stays_put(&self, m: &Summary) -> Option<&'static str> {
+        if m.key.folder == OUTBOX {
+            Some(TRANSFER_OUTBOX)
+        } else if self.folder(&m.key.account, &m.key.folder).is_some_and(|f| !f.selectable) {
+            Some(TRANSFER_NOT_MAIL)
+        } else if u64::from(m.size) > TRANSFER_MAX_BYTES {
+            Some(TRANSFER_TOO_BIG)
+        } else {
+            None
+        }
+    }
+
+    /// Send mail to a folder of `account`: `here`, already in it, by its own server; `elsewhere`,
+    /// of other accounts, archived, put back or transferred. Refused as a whole before anything
+    /// is done; past that, what can't go stays and is said.
+    pub(super) fn send_across(
+        &mut self,
+        here: Vec<Arc<Summary>>,
+        elsewhere: Vec<Arc<Summary>>,
+        account: &str,
+        folder: &str,
+        copy: bool,
+    ) -> CmdResult {
+        self.refuse_target(account, folder, !elsewhere.is_empty())?;
+        self.refuse_graph_crossing(here.iter().map(|m| &m.key), folder)?;
+        let (mut archive, mut back, mut going, mut stay) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for m in elsewhere {
+            match (self.stays_put(&m), self.route(&m.key.account, account, copy)) {
+                (Some(why), _) => stay.push((m.key.clone(), why)),
+                (None, Across::Archive) => archive.push(m),
+                (None, Across::PutBack) => back.push(m),
+                (None, Across::Transfer) => going.push(m),
+            }
+        }
+        if u64::try_from(going.len()).unwrap_or(u64::MAX) > COPY_MAX_MESSAGES {
+            return Err(CmdError::Disabled(TRANSFER_TOO_MANY.into()));
+        }
+        if let (Some((_, why)), true) = (stay.first(), here.is_empty() && archive.is_empty() && back.is_empty() && going.is_empty()) {
+            return Err(CmdError::Disabled((*why).into()));
+        }
+        if !going.is_empty() && self.store.is_none() {
+            return Err(CmdError::Failed(BROWSER_TRANSFER.into()));
+        }
+        let account =
+            if account.eq_ignore_ascii_case("archives") && self.account(account).is_none() { self.archives_account()? } else { account.to_string() };
+        let folder = if self.is_archives(&account) && self.folder(&account, folder).is_none() { "-" } else { folder };
+        let next = self.successor(&self.selection.clone());
+        let moved = here.len();
+        if !here.is_empty() {
+            if copy {
+                let keys = here.iter().map(|m| m.key.clone()).collect();
+                self.apply_op_checked(&account, Op::Copy { keys, to: folder.to_string(), ahead: None })
+                    .map_err(|e| CmdError::Failed(format!("Your mail couldn't be copied: {e}")))?;
+                let gesture = Gesture { to: account.clone(), folder: folder.to_string(), copy };
+                self.say_transferred(&gesture, &Tally { filed: moved, ..Default::default() });
+            } else {
+                self.move_messages(&here, &MoveTarget::Folder(folder.to_string()))?;
+            }
+        }
+        if !archive.is_empty() {
+            self.queue_archive(&archive)?;
+        }
+        if !back.is_empty() {
+            self.queue_put_back(&back, &account, folder, false);
+        }
+        if !going.is_empty() || copy {
+            // Neither leaves anything to undo: Ctrl+Z must not take back what was done before it.
+            self.undo.retain(|u| matches!(u, Undo::EventMove { .. }));
+        }
+        let sent = going.len();
+        self.queue_transfer(&going, &account, folder, copy);
+        self.say_stayed(stay.iter().map(|(_, why)| *why));
+        if !copy {
+            self.refresh_list();
+            self.after_removal(next);
+        }
+        let word = if copy { "copied" } else { "moved" };
+        Ok(serde_json::json!({ word: moved, "archiving": archive.len(), "puttingBack": back.len(), "transferring": sent, "stayed": stay.len() }))
+    }
+
+    /// Say how many of a gesture's messages stay where they are, once for each reason.
+    fn say_stayed<'a>(&mut self, whys: impl Iterator<Item = &'a str>) {
+        let mut kept: BTreeMap<&str, usize> = BTreeMap::new();
+        for why in whys {
+            let n = kept.entry(why).or_default();
+            *n = n.saturating_add(1);
+        }
+        for (why, n) in kept {
+            self.notice_with("{count} messages stay where they were: {error}", &[("count", &n.to_string()), ("error", why)], true);
+        }
+    }
+
+    /// Write the carnets of these messages, take those that move out of the list, and ask for
+    /// each lot's first messages.
+    fn queue_transfer(&mut self, sel: &[Arc<Summary>], to: &str, folder: &str, copy: bool) {
+        let Some(server) = self.account(to).map(|a| target_server(&a.config)) else { return };
+        let mut groups: BTreeMap<(String, String), Vec<&Arc<Summary>>> = BTreeMap::new();
+        for m in sel {
+            let folder = if folder == "-" { self.folder_in_archives(&m.key) } else { folder.to_string() };
+            groups.entry((m.key.account.clone(), folder)).or_default().push(m);
+        }
+        let names: HashMap<String, String> = self.prefs.categories.iter().map(|c| (c.keyword.to_lowercase(), c.name.clone())).collect();
+        let Some(store) = self.store.clone() else { return };
+        let mut refused = None;
+        for ((source, folder), mail) in groups {
+            let gesture = Gesture { to: to.to_string(), folder, copy };
+            for batch in mail.chunks(MAX_ARCHIVE_BATCH) {
+                self.work.transfers.last = self.work.transfers.last.saturating_add(1);
+                let mut entries: Vec<TransferEntry> = batch.iter().map(|m| TransferEntry::waiting(m)).collect();
+                for (keyword, name) in entries.iter_mut().flat_map(|e| e.marks.categories.iter_mut()) {
+                    *name = names.get(&keyword.to_lowercase()).cloned().unwrap_or_default();
+                }
+                let lot = TransferLot {
+                    lot: self.work.transfers.last,
+                    source: source.clone(),
+                    to_account: gesture.to.clone(),
+                    to_folder: gesture.folder.clone(),
+                    target_server: server.clone(),
+                    copy,
+                    by_rule: false,
+                    entries,
+                };
+                // Written whole before anything is done; one that can't be leaves its mail alone.
+                match store.add_transfer_lot(&lot) {
+                    Ok(()) => self.follow_lot(&lot),
+                    Err(e) => refused = Some((refused.map_or(0, |(n, _)| n) + batch.len(), e.to_string())),
+                }
+            }
+        }
+        if let Some((n, why)) = refused {
+            self.notice_with("{count} messages stay where they were: {error}", &[("count", &n.to_string()), ("error", &why)], true);
+        }
+        self.transfers_on();
+    }
+
+    /// Where a message goes in the Archives account when no folder is named: the folder named
+    /// after its account and its folder, as archiving names it.
+    fn folder_in_archives(&self, key: &MessageKey) -> String {
+        let account = self.account(&key.account);
+        let name = account.map_or("", |a| if a.config.email.trim().is_empty() { a.config.name.as_str() } else { a.config.email.as_str() });
+        let delimiter = self.folder(&key.account, &key.folder).and_then(|f| f.delimiter);
+        archive_folder(name, &utf7::decode(&key.folder), delimiter, '/')
+    }
+
+    /// Take a lot in: its messages counted, those of a move out of the list.
+    fn follow_lot(&mut self, lot: &TransferLot) {
+        let gesture = Gesture { to: lot.to_account.clone(), folder: lot.to_folder.clone(), copy: lot.copy };
+        let tally = self.work.transfers.tallies.entry(gesture.clone()).or_default();
+        tally.total = tally.total.saturating_add(lot.entries.len());
+        if !lot.copy {
+            for e in &lot.entries {
+                self.leaving.insert(e.key.clone(), Leaving { id: e.message_id.clone().unwrap_or_default(), to: None, by_rule: lot.by_rule });
+            }
+        }
+        let (waiting, open) = counts(lot);
+        let keys = lot.entries.iter().map(|e| e.key.clone()).collect();
+        let id = (lot.lot, lot.source.clone());
+        self.work.transfers.lots.insert(id, Moving { gesture, keys, waiting, open, ..Default::default() });
+    }
+
+    /// What a step came to ([`Event::Transfer`]).
+    pub(crate) fn transfer_event(&mut self, e: transfer::Event) {
+        match e {
+            transfer::Event::Staged { account, lot, kept, halt, .. } => {
+                let id = (lot, account);
+                let Some(m) = self.work.transfers.lots.get_mut(&id) else { return };
+                m.reading = false;
+                m.read_waits = matches!(halt, Some(Halt::Wait { .. }));
+                self.settle_lot(&id, Vec::new(), kept);
+                if let Some(Halt::Refuse { why }) = halt {
+                    let source = id.1.clone();
+                    self.refuse_lots(&id, &why, |i, _| i.1 == source);
+                }
+                self.recount_lot(&id);
+            }
+            transfer::Event::Filed { account, from, lot, filed, kept, halt, .. } => {
+                let id = (lot, from);
+                if self.work.transfers.filing.get(&account) == Some(&id) {
+                    self.work.transfers.filing.remove(&account);
+                }
+                let Some(m) = self.work.transfers.lots.get_mut(&id) else { return };
+                m.file_waits = matches!(halt, Some(Halt::Wait { .. }));
+                self.settle_lot(&id, filed.into_iter().map(|(k, _)| k).collect(), kept);
+                if let Some(Halt::Refuse { why }) = halt {
+                    self.refuse_lots(&id, &why, |_, m| m.gesture.to == account);
+                }
+                self.recount_lot(&id);
+            }
+            transfer::Event::Settled { .. } => return,
+        }
+        self.transfers_on();
+    }
+
+    /// Messages of a lot whose fate is known: the originals of those filed deleted if they move,
+    /// those kept back in the list, and all of them out of the carnet, after the deletion.
+    fn settle_lot(&mut self, id: &LotId, filed: Vec<MessageKey>, kept: Vec<(MessageKey, String)>) {
+        let Some(m) = self.work.transfers.lots.get_mut(id) else { return };
+        let filed: Vec<MessageKey> = filed.into_iter().filter(|k| m.keys.remove(k)).collect();
+        let kept: Vec<(MessageKey, String)> = kept.into_iter().filter(|(k, _)| m.keys.remove(k)).collect();
+        if filed.is_empty() && kept.is_empty() {
+            return;
+        }
+        let gesture = m.gesture.clone();
+        let both = !gesture.copy && !filed.is_empty() && self.keeps_all_mail(&id.1);
+        let tally = self.work.transfers.tallies.entry(gesture.clone()).or_default();
+        tally.filed = tally.filed.saturating_add(filed.len());
+        if both {
+            tally.both = tally.both.saturating_add(filed.len());
+        }
+        for (_, why) in &kept {
+            let n = tally.kept.entry(why.clone()).or_default();
+            *n = n.saturating_add(1);
+        }
+        if !gesture.copy && !both && !filed.is_empty() {
+            self.apply_op(&id.1, Op::Expunge { keys: filed.clone(), tidy: false });
+        }
+        let keys: Vec<MessageKey> = filed.into_iter().chain(kept.into_iter().map(|(k, _)| k)).collect();
+        for k in &keys {
+            self.leaving.remove(k);
+        }
+        self.jobs.push(Job::Transfer { job: transfer::Job::Settle { account: id.1.clone(), lot: id.0, keys } });
+        if !gesture.copy {
+            self.refresh_list();
+        }
+    }
+
+    /// Whether a message deleted from a folder of this account stays in it all the same: a Gmail
+    /// account without a Trash folder here, as for archiving.
+    fn keeps_all_mail(&self, account: &str) -> bool {
+        self.is_imap(account)
+            && self
+                .account(account)
+                .is_some_and(|a| google_mailbox(&a.config.imap.host, &a.config.smtp.host) && a.folder(FolderRole::Trash).is_none())
+    }
+
+    /// What is left of the lots `of` picks stays where it is (`first` among them, whatever it
+    /// says): a full mailbox, a server that changed. A lot that is lost is only its own.
+    fn refuse_lots(&mut self, first: &LotId, why: &str, of: impl Fn(&LotId, &Moving) -> bool) {
+        let ids: Vec<LotId> =
+            self.work.transfers.lots.iter().filter(|(i, m)| *i == first || (why != TRANSFER_LOST && of(i, m))).map(|(i, _)| i.clone()).collect();
+        for id in ids {
+            self.keep_rest(&id, why);
+        }
+    }
+
+    /// The messages of a lot not handed over yet stay, and say why. One on its way is seen to its
+    /// end: it may be in the target already.
+    fn keep_rest(&mut self, id: &LotId, why: &str) {
+        let Some(store) = self.store.clone() else { return };
+        let rest = store.update_transfer_lot(&id.1, id.0, |l| {
+            let rest = l.entries.iter_mut().filter(|e| matches!(e.state, TransferState::Waiting | TransferState::Staged));
+            rest.map(|e| {
+                e.keep(why);
+                (e.key.clone(), why.to_string())
+            })
+            .collect::<Vec<_>>()
+        });
+        match rest {
+            Ok(rest) => self.settle_lot(id, Vec::new(), rest.unwrap_or_default()),
+            Err(e) => log::warn!("{}: transfer {} couldn't be stopped: {e}", id.1, id.0),
+        }
+        self.recount_lot(id);
+    }
+
+    /// Read back what is left to do of a lot. One that is no longer there leaves its messages
+    /// where they are.
+    fn recount_lot(&mut self, id: &LotId) {
+        let Some(store) = self.store.clone() else { return };
+        let Some(m) = self.work.transfers.lots.get_mut(id) else { return };
+        match store.transfer_lot(&id.1, id.0) {
+            Ok(Some(l)) => (m.waiting, m.open) = counts(&l),
+            Ok(None) => {
+                (m.waiting, m.open) = (0, 0);
+                let lost = m.keys.iter().map(|k| (k.clone(), TRANSFER_LOST.to_string())).collect();
+                self.settle_lot(id, Vec::new(), lost);
+            }
+            Err(e) => {
+                log::warn!("{}: transfer {} wasn't read back: {e}", id.1, id.0);
+                (m.read_waits, m.file_waits) = (true, true);
+            }
+        }
+    }
+
+    /// Ask for every step that can be done now, and end what is done: each lot reads until two
+    /// steps wait to be filed, and each target files one step at a time.
+    fn transfers_on(&mut self) {
+        let mut ended = BTreeSet::new();
+        let ids: Vec<LotId> = self.work.transfers.lots.keys().cloned().collect();
+        for id in ids {
+            let to = self.work.transfers.lots.get(&id).map(|m| m.gesture.to.clone()).unwrap_or_default();
+            let local = self.account(&to).is_none_or(AccountState::is_local);
+            let t = &mut self.work.transfers;
+            let Some(m) = t.lots.get_mut(&id) else { continue };
+            let filing = t.filing.get(&to) == Some(&id);
+            if m.waiting == 0 && m.open == 0 && !m.reading && !filing {
+                ended.insert(m.gesture.clone());
+                t.lots.remove(&id);
+                continue;
+            }
+            if m.waiting > 0 && m.open < AHEAD && !m.reading && !m.read_waits {
+                m.reading = true;
+                self.jobs.push(Job::Transfer { job: transfer::Job::Read { account: id.1.clone(), lot: id.0 } });
+            }
+            if m.open > 0 && !m.file_waits && !t.filing.contains_key(&to) {
+                self.jobs.push(Job::Transfer { job: transfer::Job::File { account: to.clone(), from: id.1.clone(), lot: id.0, local } });
+                t.filing.insert(to, id);
+            }
+        }
+        for g in ended {
+            if !self.work.transfers.lots.values().any(|m| m.gesture == g)
+                && let Some(t) = self.work.transfers.tallies.remove(&g)
+            {
+                self.say_transferred(&g, &t);
+            }
+        }
+    }
+
+    /// How a gesture ended: how many went, and for each reason how many stayed.
+    fn say_transferred(&mut self, g: &Gesture, t: &Tally) {
+        let account =
+            self.account(&g.to).map(|a| if a.config.name.is_empty() { a.config.email.clone() } else { a.config.name.clone() }).unwrap_or_default();
+        let folder = utf7::decode(&g.folder);
+        if t.filed > 0 {
+            let count = t.filed.to_string();
+            let values = [("count", count.as_str()), ("account", account.as_str()), ("folder", folder.as_str())];
+            if g.copy {
+                self.notice_with("{count} messages copied to {account} › {folder}", &values, false);
+            } else {
+                self.notice_with("{count} messages moved to {account} › {folder}", &values, false);
+            }
+        }
+        if t.both > 0 {
+            self.notice_with(
+                "{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good",
+                &[("count", &t.both.to_string())],
+                false,
+            );
+        }
+        for (why, n) in &t.kept {
+            let error = why != TRANSFER_CANCELLED;
+            self.notice_with("{count} messages stay where they were: {error}", &[("count", &n.to_string()), ("error", why)], error);
+        }
+    }
+
+    /// Cancel all: what isn't handed over yet stays where it is, the originals back in the list;
+    /// a message on its way goes to its end.
+    pub(crate) fn stop_transfers(&mut self) {
+        let ids: Vec<LotId> = self.work.transfers.lots.keys().cloned().collect();
+        for id in ids {
+            self.keep_rest(&id, TRANSFER_CANCELLED);
+        }
+        self.transfers_on();
+    }
+
+    /// A connection stopped: the step it was on may never be answered, so it's asked again once
+    /// the account is back.
+    pub(crate) fn transfers_stopped(&mut self, account: &str) {
+        let t = &mut self.work.transfers;
+        if let Some(m) = t.filing.remove(account).and_then(|id| t.lots.get_mut(&id)) {
+            m.file_waits = true;
+        }
+        for (_, m) in t.lots.iter_mut().filter(|((_, source), m)| source == account && m.reading) {
+            m.reading = false;
+            m.read_waits = true;
+        }
+    }
+
+    /// An account removed: its own carnets went with it, and nothing more goes to it.
+    pub(crate) fn forget_transfers(&mut self, account: &str) {
+        let gone: Vec<LotId> = self.work.transfers.lots.keys().filter(|(_, source)| source == account).cloned().collect();
+        for id in gone {
+            if let Some(m) = self.work.transfers.lots.remove(&id) {
+                m.keys.iter().for_each(|k| drop(self.leaving.remove(k)));
+                self.work.transfers.filing.retain(|_, i| *i != id);
+                if !self.work.transfers.lots.values().any(|x| x.gesture == m.gesture) {
+                    self.work.transfers.tallies.remove(&m.gesture);
+                }
+            }
+        }
+        self.work.transfers.filing.remove(account);
+        let to: Vec<LotId> = self.work.transfers.lots.iter().filter(|(_, m)| m.gesture.to == account).map(|(i, _)| i.clone()).collect();
+        for id in to {
+            self.lose_target(&id);
+        }
+        self.transfers_on();
+    }
+}
+
+/// How many messages of a lot are to be read, and how many are set aside or on their way.
+fn counts(lot: &TransferLot) -> (usize, usize) {
+    let waiting = lot.entries.iter().filter(|e| e.state == TransferState::Waiting).count();
+    (waiting, lot.entries.iter().filter(|e| e.needs_source()).count())
+}

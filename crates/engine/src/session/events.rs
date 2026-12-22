@@ -23,6 +23,7 @@ impl Session {
                 | Event::MessageFileRead { .. }
                 | Event::DavSynced { .. }
                 | Event::Categories { .. }
+                | Event::Transfer { .. }
         ) {
             self.mail_stamp = self.mail_stamp.wrapping_add(1);
         }
@@ -127,12 +128,14 @@ impl Session {
                 // A folder copy's step went with a connection stopped; one waiting goes on.
                 if stopped {
                     self.copies_stopped(&account);
+                    self.transfers_stopped(&account);
                     self.rules_out_lost(&account);
                 }
                 // Once a day, mail older than the account's age is looked for (archiving by age).
                 if connected {
                     self.consider_age(&account);
                     self.step_copies();
+                    self.resume_transfers(Some(&account));
                 }
                 // Rules made while the account was offline reach its server now it's connected,
                 // and the ones it keeps that Quatrelle didn't make are listed.
@@ -303,7 +306,7 @@ impl Session {
             Event::Teams { event } => self.teams_apply(event),
             Event::Talk { event } => self.talk_apply(event),
             Event::Cloud { event } => self.cloud_apply(event),
-            Event::Transfer { .. } => {}
+            Event::Transfer { event } => self.transfer_event(event),
             Event::Exported { account, messages, skipped, already, occurrences, replaced, done, error } => {
                 self.exported(&account, messages, (skipped, already), (occurrences, replaced), done, error)
             }

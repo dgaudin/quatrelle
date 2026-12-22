@@ -131,8 +131,11 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"subject": string, "key"?: string (a message; else the one open)}"#),
         // Home › Move
         CommandSpec::new("mail.move", "Move to", "Home › Move", move_to).key("Mod+Shift+V").params(
-            r#"{"folder": string, "account"?: string (another account's folder: from an IMAP account into the Archives account ("archives" makes it on first use) it archives the mail on this computer, checked before it is deleted on the server; from the Archives account to a folder of an IMAP account it puts the mail back; other pairs are refused)}"#,
+            r#"{"folder": string, "account"?: string (another account's folder, whatever the two accounts are: each message is set aside on this computer, filed and checked there, and only then deleted where it was; "archives" is the Archives account, made on first use)}"#,
         ).on_selection(can_change_mail).asks(),
+        CommandSpec::new("mail.copy", "Copy to folder", "Home › Move", copy_to).key("Mod+Shift+Y").params(
+            r#"{"folder": string, "account"?: string (another account's folder; else the messages' own account)}"#,
+        ).on_selection(can_copy_mail).asks(),
         // Home › Tags
         CommandSpec::new("mail.markRead", "Mark as read", "Home › Tags", |s, _| s.flag_selection(Flag::Seen, Some(true))).key("Mod+Q").on_selection(has_selection),
         CommandSpec::new("mail.markUnread", "Mark as unread", "Home › Tags", |s, _| s.flag_selection(Flag::Seen, Some(false))).key("Mod+U").on_selection(has_selection),
@@ -400,6 +403,14 @@ pub(super) fn move_to(s: &mut Session, v: &Value) -> CmdResult {
         return s.move_selection(MoveTarget::Role(role));
     }
     s.move_selection(MoveTarget::Folder(folder.to_string()))
+}
+
+pub(super) fn copy_to(s: &mut Session, v: &Value) -> CmdResult {
+    let folder = p::req_str(v, "folder")?;
+    match p::str(v, "account") {
+        Some(account) => s.copy_across(account, folder),
+        None => s.copy_selection(folder),
+    }
 }
 
 pub(super) fn snooze(s: &mut Session, v: &Value) -> CmdResult {

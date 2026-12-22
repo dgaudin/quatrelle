@@ -252,6 +252,12 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         }
         // Nextcloud's files need the desktop app, as Talk does: an answer keeps nothing waiting.
         Job::Cloud { job } => emit(sh, Event::Cloud { event: job.refused(NextcloudError::Failed(BROWSER_FOLDERS.into())) }),
+        // Mail between accounts needs the desktop app: refused, it goes back where it was.
+        Job::Transfer { job } => {
+            if let Some(event) = job.refused(quatrelle_engine::model::job::transfer::BROWSER_TRANSFER) {
+                emit(sh, Event::Transfer { event });
+            }
+        }
         Job::UseHeldKey { .. } => emit(
             sh,
             Event::Identity { account: id.to_string(), chain: Vec::new(), older: Vec::new(), for_reading: false, error: Some(BROWSER_SMIME.into()) },
@@ -275,7 +281,6 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::FileMessages { .. }
         | Job::Archive { .. }
         | Job::PutBack { .. }
-        | Job::Transfer { .. }
         | Job::ReadMessageFile { .. }
         | Job::CompactDataFile { .. }
         | Job::LocalFolderSizes { .. }

@@ -24,6 +24,13 @@ fn can_change_mail(s: &Session) -> Option<&'static str> {
     has_selection(s).or_else(|| s.selection_read_only().then_some(crate::ARCHIVE_READ_ONLY))
 }
 
+/// Mail selected that may be copied to a folder: the online archive's too, not what waits in the
+/// Outbox.
+fn can_copy_mail(s: &Session) -> Option<&'static str> {
+    has_selection(s)
+        .or_else(|| s.selection.iter().any(|k| k.folder == crate::session::OUTBOX).then_some(quatrelle_model::job::transfer::TRANSFER_OUTBOX))
+}
+
 /// A Quick Step run from its place in the ribbon: off when it moves mail the archive holds.
 fn step_enabled<const I: usize>(s: &Session) -> Option<&'static str> {
     has_selection(s).or_else(|| s.prefs.quick_steps.get(I).is_some_and(|q| s.quick_step_refused(&q.actions)).then_some(crate::ARCHIVE_READ_ONLY))

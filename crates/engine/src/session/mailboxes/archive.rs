@@ -12,10 +12,12 @@ use super::*;
 mod age;
 mod policy;
 mod read_only;
+mod transfer;
 pub(crate) use age::AgeState;
 pub use policy::MessagePolicy;
 pub(crate) use policy::{PolicyState, none_offered};
 pub use read_only::ARCHIVE_READ_ONLY;
+pub(crate) use transfer::Transfers;
 
 /// *Archive* on an IMAP account not set to archive here, whose server has no Archive folder.
 const NO_ARCHIVE_FOLDER: &str =
@@ -45,6 +47,9 @@ pub(crate) enum Across {
     Archive,
     /// Archived mail onto an IMAP account's server: it leaves Archives once the server has it.
     PutBack,
+    /// Any other pair: set aside on this computer, filed and checked in the target, and only then
+    /// deleted where it was (`transfer.rs`).
+    Transfer,
 }
 
 impl Session {
@@ -159,30 +164,26 @@ impl Session {
 
     /// Move the selection to `folder` of another account (`mail.move` with an `account`): from an
     /// IMAP account into the Archives account is archiving, from the Archives account to a folder
-    /// of an IMAP account is putting back, within one account is a move; the rest is refused.
+    /// of an IMAP account is putting back, within one account is a move, and between any others a
+    /// transfer. A selection may hold mail of several accounts.
     pub fn move_across(&mut self, account: &str, folder: &str) -> CmdResult {
         let sel = self.selected();
         if sel.is_empty() {
             return Err(CmdError::Disabled("no message selected".into()));
         }
         self.refuse_archive_selection()?;
-        self.refuse_archive_folder(account, folder)?;
-        let wants_archives = account.eq_ignore_ascii_case("archives");
-        if !wants_archives && self.account(account).is_none() {
-            return Err(CmdError::Params(format!("no account `{account}`")));
-        }
-        if !wants_archives && sel.iter().all(|m| m.key.account == account) {
+        let account = self.named_account(account);
+        let (here, elsewhere): (Vec<Arc<Summary>>, Vec<Arc<Summary>>) = sel.into_iter().partition(|m| m.key.account == account);
+        if elsewhere.is_empty() {
             return self.move_selection(MoveTarget::Folder(folder.to_string()));
         }
-        let archives = self.archives_id();
-        let into_archives = wants_archives || archives.as_deref() == Some(account);
-        if into_archives && sel.iter().all(|m| self.is_imap(&m.key.account)) {
-            return self.archive_messages(&sel);
-        }
-        if self.is_imap(account) && archives.is_some() && sel.iter().all(|m| Some(&m.key.account) == archives.as_ref()) {
-            return self.put_back_messages(&sel, account, folder);
-        }
-        Err(CmdError::Disabled(NOT_YET.into()))
+        self.send_across(here, elsewhere, &account, folder, false)
+    }
+
+    /// The account a command names: `archives` is the Archives account, whatever its id is.
+    fn named_account(&self, account: &str) -> String {
+        let archives = if account.eq_ignore_ascii_case("archives") && self.account(account).is_none() { self.archives_id() } else { None };
+        archives.unwrap_or_else(|| account.to_string())
     }
 
     /// Ask the network layer to archive these messages (all IMAP mail), batch by batch, and take
@@ -223,18 +224,6 @@ impl Session {
         Ok(())
     }
 
-    /// Ask the network layer to put archived messages on the server, into `folder` of `account`.
-    fn put_back_messages(&mut self, sel: &[Arc<Summary>], account: &str, folder: &str) -> CmdResult {
-        if self.folder(account, folder).is_none_or(|f| !f.selectable) {
-            return Err(CmdError::Params(format!("no folder `{folder}`")));
-        }
-        let next = self.successor(&self.selection.clone());
-        self.queue_put_back(sel, account, folder, false);
-        self.refresh_list();
-        self.after_removal(next);
-        Ok(serde_json::json!({ "puttingBack": sel.len() }))
-    }
-
     /// The jobs that put these archived messages back into `folder` of `account`, and the
     /// messages marked as on their way (`by_rule` when a rule sends them).
     fn queue_put_back(&mut self, sel: &[Arc<Summary>], account: &str, folder: &str, by_rule: bool) {
@@ -272,7 +261,7 @@ impl Session {
             match self.across(&m.key.account, account) {
                 Some(Across::Archive) => archive.push(m.clone()),
                 Some(Across::PutBack) => back.push(m.clone()),
-                None => stays.push(m.clone()),
+                Some(Across::Transfer) | None => stays.push(m.clone()),
             }
         }
         if !archive.is_empty() && self.queue_archive_into(&archive, Some(folder), by_rule).is_err() {
