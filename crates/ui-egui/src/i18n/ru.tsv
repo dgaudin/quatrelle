@@ -4091,6 +4091,7 @@ tick	Read	Прочитано
 	Account name	Имя учётной записи
 	The folder pane shows its address.	Область папок показывает её адрес.
 	The folder pane shows it as {name}.	Область папок показывает её как {name}.
+	Copy to	Копировать в
 	Copy to folder…	Копировать в папку…
 	Copy to folder	Копировать в папку
 	Copy to a folder (Ctrl+Shift+Y)	Копировать в папку (Ctrl+Shift+Y)

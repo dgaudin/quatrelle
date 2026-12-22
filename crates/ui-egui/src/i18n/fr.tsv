@@ -4090,6 +4090,7 @@ tick	Read	Lu
 	Account name	Nom du compte
 	The folder pane shows its address.	Le volet Dossiers affiche son adresse.
 	The folder pane shows it as {name}.	Le volet Dossiers l'affiche sous le nom {name}.
+	Copy to	Copier vers
 	Copy to folder…	Copier dans un dossier…
 	Copy to folder	Copier dans un dossier
 	Copy to a folder (Ctrl+Shift+Y)	Copier dans un dossier (Ctrl+Maj+Y)

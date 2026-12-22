@@ -4087,6 +4087,7 @@ tick	Read	既読
 	Account name	アカウント名
 	The folder pane shows its address.	フォルダー ウィンドウにはアドレスが表示されます。
 	The folder pane shows it as {name}.	フォルダー ウィンドウでは {name} と表示されます。
+	Copy to	コピー先
 	Copy to folder…	フォルダーへコピー…
 	Copy to folder	フォルダーへコピー
 	Copy to a folder (Ctrl+Shift+Y)	フォルダーへコピー (Ctrl+Shift+Y)

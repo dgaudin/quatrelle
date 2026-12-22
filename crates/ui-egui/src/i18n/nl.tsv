@@ -4088,6 +4088,7 @@ tick	Read	Gelezen
 	Account name	Accountnaam
 	The folder pane shows its address.	Het mappenvenster toont het adres.
 	The folder pane shows it as {name}.	Het mappenvenster toont het als {name}.
+	Copy to	Kopiëren naar
 	Copy to folder…	Naar map kopiëren…
 	Copy to folder	Naar map kopiëren
 	Copy to a folder (Ctrl+Shift+Y)	Naar een map kopiëren (Ctrl+Shift+Y)

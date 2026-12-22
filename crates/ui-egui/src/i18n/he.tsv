@@ -4087,6 +4087,7 @@ tick	Read	נקרא
 	Account name	שם החשבון
 	The folder pane shows its address.	חלונית התיקיות מציגה את הכתובת שלו.
 	The folder pane shows it as {name}.	חלונית התיקיות מציגה אותו בשם {name}.
+	Copy to	העתק אל
 	Copy to folder…	העתק לתיקייה…
 	Copy to folder	העתק לתיקייה
 	Copy to a folder (Ctrl+Shift+Y)	העתק לתיקייה (Ctrl+Shift+Y)

@@ -4086,6 +4086,7 @@ tick	Read	Gelesen
 	Account name	Kontoname
 	The folder pane shows its address.	Der Ordnerbereich zeigt seine Adresse.
 	The folder pane shows it as {name}.	Der Ordnerbereich zeigt es als {name}.
+	Copy to	Kopieren nach
 	Copy to folder…	In Ordner kopieren…
 	Copy to folder	In Ordner kopieren
 	Copy to a folder (Ctrl+Shift+Y)	In einen Ordner kopieren (Strg+Umschalt+Y)

@@ -4089,6 +4089,7 @@ tick	Read	읽음
 	Account name	계정 이름
 	The folder pane shows its address.	폴더 창에 주소가 표시됩니다.
 	The folder pane shows it as {name}.	폴더 창에 {name}(으)로 표시됩니다.
+	Copy to	복사할 위치
 	Copy to folder…	폴더로 복사…
 	Copy to folder	폴더로 복사
 	Copy to a folder (Ctrl+Shift+Y)	폴더로 복사 (Ctrl+Shift+Y)

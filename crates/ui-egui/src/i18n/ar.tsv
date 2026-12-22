@@ -4095,6 +4095,7 @@ tick	Read	تمت القراءة
 	Account name	اسم الحساب
 	The folder pane shows its address.	يعرض جزء المجلدات عنوانه.
 	The folder pane shows it as {name}.	يعرضه جزء المجلدات باسم {name}.
+	Copy to	نسخ إلى
 	Copy to folder…	نسخ إلى مجلد…
 	Copy to folder	نسخ إلى مجلد
 	Copy to a folder (Ctrl+Shift+Y)	نسخ إلى مجلد (Ctrl+Shift+Y)

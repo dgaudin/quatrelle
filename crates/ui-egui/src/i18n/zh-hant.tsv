@@ -4101,6 +4101,7 @@ tick	Read	已讀
 	Account name	帳戶名稱
 	The folder pane shows its address.	資料夾窗格顯示其地址。
 	The folder pane shows it as {name}.	資料夾窗格將其顯示為 {name}。
+	Copy to	複製到
 	Copy to folder…	複製到資料夾…
 	Copy to folder	複製到資料夾
 	Copy to a folder (Ctrl+Shift+Y)	複製到資料夾 (Ctrl+Shift+Y)

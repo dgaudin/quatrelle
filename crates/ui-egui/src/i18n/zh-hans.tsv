@@ -4098,6 +4098,7 @@ tick	Read	已读
 	Account name	帐户名称
 	The folder pane shows its address.	文件夹窗格显示其地址。
 	The folder pane shows it as {name}.	文件夹窗格将其显示为 {name}。
+	Copy to	复制到
 	Copy to folder…	复制到文件夹…
 	Copy to folder	复制到文件夹
 	Copy to a folder (Ctrl+Shift+Y)	复制到文件夹 (Ctrl+Shift+Y)

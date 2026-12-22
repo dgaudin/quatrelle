@@ -4089,6 +4089,7 @@ tick	Read	Lida
 	Account name	Nome da conta
 	The folder pane shows its address.	O painel de pastas mostra o endereço.
 	The folder pane shows it as {name}.	O painel de pastas a mostra como {name}.
+	Copy to	Copiar para
 	Copy to folder…	Copiar para a pasta…
 	Copy to folder	Copiar para a pasta
 	Copy to a folder (Ctrl+Shift+Y)	Copiar para uma pasta (Ctrl+Shift+Y)

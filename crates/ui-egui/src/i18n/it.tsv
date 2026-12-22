@@ -4089,6 +4089,7 @@ tick	Read	Letto
 	Account name	Nome dell'account
 	The folder pane shows its address.	Il riquadro delle cartelle mostra il suo indirizzo.
 	The folder pane shows it as {name}.	Il riquadro delle cartelle lo mostra come {name}.
+	Copy to	Copia in
 	Copy to folder…	Copia nella cartella…
 	Copy to folder	Copia nella cartella
 	Copy to a folder (Ctrl+Shift+Y)	Copia in una cartella (Ctrl+Maiusc+Y)

@@ -4090,6 +4090,7 @@ tick	Read	Leído
 	Account name	Nombre de la cuenta
 	The folder pane shows its address.	El panel de carpetas muestra su dirección.
 	The folder pane shows it as {name}.	El panel de carpetas la muestra como {name}.
+	Copy to	Copiar a
 	Copy to folder…	Copiar a la carpeta…
 	Copy to folder	Copiar a la carpeta
 	Copy to a folder (Ctrl+Shift+Y)	Copiar a una carpeta (Ctrl+Mayús+Y)

@@ -146,11 +146,9 @@ fn groups(ui: &mut Ui, s: &Session, tokens: &Tokens, w: &quatrelle_engine::Readi
     if widgets::big_button(ui, Icon::Move, "Move to", &t, on("mail.move")).clicked() {
         acts.push(Action::Dialog(Dialog::move_to()));
     }
-    widgets::small_stack(ui, |ui| {
-        if widgets::small_button(ui, Icon::Copy, "Copy to folder…", &t, on("mail.copy")).clicked() {
-            acts.push(Action::Dialog(Dialog::copy_to()));
-        }
-    });
+    if widgets::big_button(ui, Icon::Copy, "Copy to", &t, on("mail.copy")).clicked() {
+        acts.push(Action::Dialog(Dialog::copy_to()));
+    }
     // Rules: one made from this message's sender, or all of them.
     let r = widgets::big_button(ui, Icon::MailRules, "Rules", &t, true);
     egui::Popup::menu(&r).show(|ui| {
