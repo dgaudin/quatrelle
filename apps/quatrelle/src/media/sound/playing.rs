@@ -14,9 +14,9 @@ use quatrelle_ui_egui::{Playing, Trouble};
 use super::{Bench, Next, Voice, contained, lock};
 
 /// The sound played last.
-pub(super) struct Play(Arc<Mutex<State>>);
+pub(super) struct Play(pub(super) Arc<Mutex<State>>);
 
-struct State {
+pub(super) struct State {
     /// What the window calls it.
     id: String,
     sound: Arc<[u8]>,
@@ -30,7 +30,7 @@ struct State {
     /// Where it is to go on from, asked while it plays.
     go: Option<u64>,
     /// The number of the thread that plays it.
-    run: u64,
+    pub(super) run: u64,
     /// Since when the speakers are being opened; `None` once they are.
     opening: Option<Instant>,
 }
@@ -135,14 +135,24 @@ impl Play {
     }
 }
 
+/// The sound opened for its thread number `mine`: it has nothing more to give as soon as that
+/// thread is to stop, in the middle of a piece too, so a file made to cost holds no thread that
+/// nobody listens to. It looks at `state`: not to be read with that locked.
+pub(super) fn opened(state: &Arc<Mutex<State>>, mine: u64) -> Result<Reader, Trouble> {
+    let sound = lock(state).sound.clone();
+    let mut reader = open(sound).map_err(|why| {
+        log::info!("a sound isn't played: {why}");
+        Trouble::Unreadable
+    })?;
+    let theirs = state.clone();
+    reader.stop_when(move || lock(&theirs).run != mine);
+    Ok(reader)
+}
+
 /// The thread number `mine` of a sound.
-fn play(state: &Mutex<State>, bench: &Bench, mine: u64) {
+fn play(state: &Arc<Mutex<State>>, bench: &Bench, mine: u64) {
     let ended = contained(|| {
-        let sound = lock(state).sound.clone();
-        let mut reader = open(sound).map_err(|why| {
-            log::info!("a sound isn't played: {why}");
-            Trouble::Unreadable
-        })?;
+        let mut reader = opened(state, mine)?;
         let speed = {
             let mut s = lock(state);
             if s.run != mine {

@@ -236,6 +236,27 @@ fn a_table_past_its_cap_is_refused() {
     assert_eq!(frames(&made).unwrap().len(), MAX_ENTRIES);
 }
 
+/// Tables as many as are read, every frame the same bytes: the file would cost hours of decoding
+/// for a few kilobytes sent. Frames follow one another, so together they are no longer than it.
+#[test]
+fn frames_that_share_their_bytes_are_refused() {
+    let shared = |count: u32| {
+        let mut stco = vec![count];
+        stco.resize(1 + count as usize, 16);
+        let edit = vec![0, 1, 0, (count - 1) * 1_024, 1 << 16];
+        Made { stts: vec![1, count, 1_024], stsc: vec![1, 1, 1, 1], stsz: vec![60, count], stco, edit, ..Made::default() }
+    };
+    assert_eq!(frames(&shared(2)).unwrap(), [(16, 60), (16, 60)], "too few to weigh anything");
+    for count in [1_000, MAX_ENTRIES as u32] {
+        assert_eq!(refused(shared(count).file()), Some(Unreadable::OutOfBounds), "{count}");
+    }
+    // As long as the file, no more: what a file full of sound comes close to.
+    let made = Made { stts: vec![1, 2, 1_024], stsc: vec![1, 1, 1, 1], stco: vec![2, 0, 0], ..Made::default() };
+    let len = Made { stsz: vec![1, 2], ..made }.file().len() as u32;
+    let of = |one: u32| Made { stts: vec![1, 2, 1_024], stsc: vec![1, 1, 1, 1], stco: vec![2, 0, 0], stsz: vec![one, 2], ..Made::default() };
+    assert_eq!((frames(&of(len / 2)).is_ok(), frames(&of(len / 2 + 1))), (true, Err(Unreadable::OutOfBounds)));
+}
+
 #[test]
 fn a_frame_outside_the_file_ends_the_list_and_one_too_long_is_empty() {
     let end = Made::default().file().len() as u32;

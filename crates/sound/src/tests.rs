@@ -139,7 +139,7 @@ fn a_seek_goes_to_its_place_and_no_further_than_the_end() {
 struct Panics(bool);
 
 impl Source for Panics {
-    fn read(&mut self, want: usize, out: &mut Vec<f32>) -> usize {
+    fn read(&mut self, want: usize, out: &mut Vec<f32>, _: &dyn Fn() -> bool) -> usize {
         assert!(std::mem::replace(&mut self.0, true), "a decoder's own mistake");
         out.resize(want, 0.5);
         want
@@ -159,7 +159,7 @@ fn a_decoder_that_panics_ends_the_sound_and_nothing_else() {
 struct Lies(Vec<f32>);
 
 impl Source for Lies {
-    fn read(&mut self, want: usize, out: &mut Vec<f32>) -> usize {
+    fn read(&mut self, want: usize, out: &mut Vec<f32>, _: &dyn Fn() -> bool) -> usize {
         out.extend(&self.0);
         want
     }

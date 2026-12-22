@@ -196,7 +196,8 @@ impl<'a> Boxes<'a> {
     }
 
     /// Where the frames are: they follow one another in chunks, whose places are given. The list
-    /// stops at the first frame that isn't in the file.
+    /// stops at the first frame that isn't in the file. Frames that together are longer than it
+    /// share their bytes: a few kilobytes that would take hours to decode, refused.
     fn frames(&mut self, stbl: Range<usize>) -> Result<Vec<Frame>, Unreadable> {
         let end = self.bytes.len();
         // One length for all, or each its own.
@@ -215,6 +216,7 @@ impl<'a> Boxes<'a> {
         };
         let mut frames = Vec::new();
         let mut run = 0;
+        let mut all = 0_usize;
         for (chunk, mut at) in (1..).zip(places) {
             while runs.get(run + 1).is_some_and(|&(first, _)| first <= chunk) {
                 run += 1;
@@ -225,6 +227,10 @@ impl<'a> Boxes<'a> {
                 let next = at.saturating_add(len as usize);
                 if next > end {
                     return Ok(frames);
+                }
+                all = all.saturating_add(len as usize);
+                if all > end {
+                    return Err(Unreadable::OutOfBounds);
                 }
                 frames.push(Frame { at: at as u32, len: if len > MAX_FRAME { 0 } else { len } });
                 at = next;

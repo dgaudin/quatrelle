@@ -14,8 +14,9 @@
 //!
 //! **A sound received is hostile.** Its size, length, channels, rate and tables are capped
 //! ([`MAX_BYTES`], [`MAX_MS`], [`MAX_CHANNELS`], [`RATES`]), its samples are always finite and
-//! within ±1, a run of frames that say nothing ends it, and a decoder that panics is contained:
-//! the sound ends there. Native only: the browser has no Talk.
+//! within ±1, a run of frames that say nothing ends it, frames that share their bytes are refused,
+//! a start late in the file is gone to rather than decoded to, and a decoder that
+//! panics is contained: the sound ends there. Native only: the browser has no Talk.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 use std::ops::RangeInclusive;
@@ -103,8 +104,9 @@ pub struct Block {
 
 /// What gives a kind of sound's samples. Lengths and places count samples for each channel.
 trait Source {
-    /// Adds up to `want` samples to `out`, and says how many; fewer than asked is the end.
-    fn read(&mut self, want: usize, out: &mut Vec<f32>) -> usize;
+    /// Adds up to `want` samples to `out`, and says how many; fewer than asked is the end. A source
+    /// that decodes looks at `stop` as it goes, and gives what it has once that says so.
+    fn read(&mut self, want: usize, out: &mut Vec<f32>, stop: &dyn Fn() -> bool) -> usize;
     /// Goes to a place, at most the sound's length.
     fn seek(&mut self, to: u64);
 }
@@ -118,6 +120,8 @@ pub struct Reader {
     over: bool,
     /// The decoder panicked: it isn't called again.
     broken: bool,
+    /// Whether nobody wants the sound any more ([`Reader::stop_when`]).
+    stop: Box<dyn Fn() -> bool + Send>,
 }
 
 /// Opens a sound, whatever its name says it is: the kind is told by its first bytes.
@@ -146,7 +150,13 @@ impl Reader {
         if format.ms(total) > MAX_MS {
             return Err(Unreadable::OutOfBounds);
         }
-        Ok(Self { source, format, total, at: 0, over: false, broken: false })
+        Ok(Self { source, format, total, at: 0, over: false, broken: false, stop: Box::new(|| false) })
+    }
+
+    /// Looks at `stop` before each frame it decodes: once that says so the sound is over there,
+    /// whatever its file would still have decoded before the next piece.
+    pub fn stop_when(&mut self, stop: impl Fn() -> bool + Send + 'static) {
+        self.stop = Box::new(stop);
     }
 
     pub fn format(&self) -> Format {
@@ -179,14 +189,14 @@ impl Iterator for Reader {
     type Item = Block;
 
     fn next(&mut self) -> Option<Block> {
-        if self.over || self.broken {
+        if self.over || self.broken || (self.stop)() {
             return None;
         }
         let want = self.format.samples(BLOCK_MS).min(self.total.saturating_sub(self.at));
         let channels = usize::from(self.format.channels);
         let want = usize::try_from(want).unwrap_or(0);
         let mut samples = Vec::with_capacity(want.saturating_mul(channels));
-        let Some(got) = contained(|| self.source.read(want, &mut samples)) else {
+        let Some(got) = contained(|| self.source.read(want, &mut samples, &*self.stop)) else {
             self.broken = true;
             return None;
         };

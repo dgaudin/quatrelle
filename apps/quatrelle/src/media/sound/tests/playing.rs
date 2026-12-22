@@ -3,6 +3,10 @@
 //! A sound played, held, sought and lost.
 
 use super::*;
+use crate::media::sound::playing::{Play, opened};
+
+/// A second of an A, in frames each decoded on its own.
+const TONE: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/sound/tests/data/tone.mp3"));
 
 fn now(s: &Sound) -> Playing {
     s.playing().unwrap()
@@ -179,4 +183,19 @@ fn the_speakers_are_closed_with_the_window() {
     until("it plays", || fake.is_open());
     drop(s);
     until("the speakers are closed", || !fake.is_open());
+}
+
+/// What a sound's thread decodes stops with it, in the middle of a piece: held, or given to
+/// another thread, it has nothing more to give.
+#[test]
+fn a_sound_held_is_no_longer_decoded() {
+    let play = Play::new("a", TONE.into(), 0, 100);
+    let mine = lock(&play.0).run;
+    let mut reader = opened(&play.0, mine).unwrap();
+    assert!(reader.next().is_some() && reader.next().is_some());
+    lock(&play.0).run += 1;
+    assert_eq!(reader.next(), None);
+    reader.seek(0);
+    assert_eq!(reader.next(), None, "nor from its start");
+    assert!(opened(&play.0, mine + 1).unwrap().next().is_some(), "the next thread has it");
 }

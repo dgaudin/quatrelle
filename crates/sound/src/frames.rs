@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! A sound made of frames, each decoded on its own: what MP3 and AAC share. The frames are given in
-//! order; a seek starts a little before its place, for what a frame takes from those before it.
+//! order; a seek starts a little before its place, for what a frame takes from those before it. So
+//! does the sound itself, whose file says where it starts, anywhere in it: at most
+//! [`LEAD_FRAMES`] frames (a few seconds of sound) are ever decoded to be thrown away.
 
 use std::sync::Arc;
 
@@ -54,14 +56,29 @@ impl<C: Codec> Framed<C> {
     pub fn new(bytes: Arc<[u8]>, frames: Vec<Frame>, codec: C, format: Format, per_frame: usize, delay: u64) -> Self {
         let channels = usize::from(format.channels).max(1);
         let per_frame = per_frame.max(1);
-        Self { bytes, frames, codec, channels, per_frame, delay, next: 0, discard: delay, ready: Vec::new(), given: 0, bad: 0 }
+        let mut made = Self { bytes, frames, codec, channels, per_frame, delay, next: 0, discard: 0, ready: Vec::new(), given: 0, bad: 0 };
+        made.go(0);
+        made
     }
 
-    /// Decodes up to the next frame that has something to give; `false` at the end. A frame that
-    /// holds no sound counts as silence, so the time stays right.
-    fn refill(&mut self) -> bool {
+    /// The next frame to decode, and what to throw away, for the sound to be read from `to`.
+    fn go(&mut self, to: u64) {
+        let per_frame = self.per_frame as u64;
+        let raw = to.saturating_add(self.delay);
+        let target = usize::try_from(raw / per_frame).unwrap_or(usize::MAX).min(self.frames.len());
+        self.next = self.lead(target);
+        self.discard = raw - (self.next as u64).saturating_mul(per_frame).min(raw);
+    }
+
+    /// Decodes up to the next frame that has something to give; `false` at the end, or once `stop`
+    /// says so, asked before each frame. A frame that holds no sound counts as silence, so the time
+    /// stays right.
+    fn refill(&mut self, stop: &dyn Fn() -> bool) -> bool {
         self.given = 0;
         while let Some(frame) = self.frames.get(self.next) {
+            if stop() {
+                break;
+            }
             self.next += 1;
             self.ready.clear();
             let (at, len) = (frame.at as usize, frame.len as usize);
@@ -102,12 +119,12 @@ impl<C: Codec> Framed<C> {
 }
 
 impl<C: Codec> Source for Framed<C> {
-    fn read(&mut self, want: usize, out: &mut Vec<f32>) -> usize {
+    fn read(&mut self, want: usize, out: &mut Vec<f32>, stop: &dyn Fn() -> bool) -> usize {
         let mut got = 0;
         while got < want {
             let left = self.ready.get(self.given..).unwrap_or_default();
             if left.is_empty() {
-                if !self.refill() {
+                if !self.refill(stop) {
                     break;
                 }
                 continue;
@@ -121,11 +138,7 @@ impl<C: Codec> Source for Framed<C> {
     }
 
     fn seek(&mut self, to: u64) {
-        let per_frame = self.per_frame as u64;
-        let raw = to.saturating_add(self.delay);
-        let target = usize::try_from(raw / per_frame).unwrap_or(usize::MAX).min(self.frames.len());
-        self.next = self.lead(target);
-        self.discard = raw - (self.next as u64).saturating_mul(per_frame).min(raw);
+        self.go(to);
         self.ready.clear();
         self.given = 0;
         self.bad = 0;

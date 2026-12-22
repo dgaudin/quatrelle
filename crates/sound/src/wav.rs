@@ -126,7 +126,7 @@ struct Wav {
 }
 
 impl Source for Wav {
-    fn read(&mut self, want: usize, out: &mut Vec<f32>) -> usize {
+    fn read(&mut self, want: usize, out: &mut Vec<f32>, _stop: &dyn Fn() -> bool) -> usize {
         let data = self.bytes.get(self.data.clone()).unwrap_or_default();
         let rest = data.get(self.at.saturating_mul(self.step)..).unwrap_or_default();
         let got = want.min(rest.len() / self.step);
