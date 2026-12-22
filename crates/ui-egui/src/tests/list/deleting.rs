@@ -316,11 +316,13 @@ fn the_question_says_an_exchange_server_keeps_the_mail_a_while() {
 }
 
 /// Shift held, a Delete button deletes for good, as Shift+Delete does and asked first like it
-/// (upstream #495): the button a row shows, its menu's, the ribbon's. The row's is for its own
-/// message: Shift+click there doesn't take the rows between into the selection.
+/// (upstream #495): a row's menu's, the ribbon's. Not the button a row shows under the pointer,
+/// where Shift is held to select up to there: it moves its message, selected or not, to Deleted
+/// Items, and takes no other row into the selection.
 #[test]
 fn shift_click_on_a_delete_button_deletes_for_good() {
     const UNSELECTED: &str = "Your proof for the festival poster is ready";
+    const SELECTED: &str = "Character turnarounds";
     let (mut a, dir, ctx) = opened("shift-click-delete");
     ctx.enable_accesskit();
     frame(&ctx, &mut a, vec![]);
@@ -328,16 +330,21 @@ fn shift_click_on_a_delete_button_deletes_for_good() {
         super::selecting::click(&ctx, a, at, egui::PointerButton::Primary, Modifiers::SHIFT);
         frame(&ctx, a, vec![]);
     };
-    // The row's button, on a row not selected.
-    let r = row(&ctx, &mut a, UNSELECTED);
-    frame(&ctx, &mut a, vec![Event::PointerMoved(r.center())]);
-    let at = buttons(&ctx, &mut a, "Delete").into_iter().find(|b| r.contains(b.center())).expect("the row hovered shows Delete");
-    click(&mut a, at.center());
-    assert!(asking(&a, 1), "asked first, for that message alone: {:?}", a.ui.dialog);
-    assert!(kept_as(&a, "INBOX", UNSELECTED), "nothing deleted before the answer");
-    press(&ctx, &mut a, Key::Enter, Modifiers::NONE);
-    assert!(!kept_as(&a, "INBOX", UNSELECTED) && !kept_as(&a, "Trash", UNSELECTED), "deleted for good");
-    assert!(kept(&a, "INBOX"), "only that one");
+    // The row's button, the question turned off: on a row not selected, then on the one selected.
+    a.run("view.confirmDelete", json!({"on": false}));
+    for subject in [UNSELECTED, SELECTED] {
+        if subject == SELECTED {
+            let k = key_of(&a, subject);
+            a.run("list.open", json!({"key": k.to_id()}));
+        }
+        let r = row(&ctx, &mut a, subject);
+        frame(&ctx, &mut a, vec![Event::PointerMoved(r.center())]);
+        let at = buttons(&ctx, &mut a, "Delete").into_iter().find(|b| r.contains(b.center())).expect("the row hovered shows Delete");
+        click(&mut a, at.center());
+        assert!(!kept_as(&a, "INBOX", subject) && kept_as(&a, "Trash", subject), "{subject}: into Deleted Items");
+        assert!(kept(&a, "INBOX"), "only that one");
+    }
+    a.run("view.confirmDelete", json!({"on": true}));
 
     // The row's menu.
     let r = row(&ctx, &mut a, SUBJECT);

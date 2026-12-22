@@ -221,15 +221,10 @@ pub(super) fn message_row(
             if bresp.clicked() {
                 clicked_action = true;
                 if cmd == "mail.delete" {
-                    // Delete asks first where it's for good (Deleted Items), as the key does.
-                    if selected {
-                        acts.push(Action::delete_mail(ui));
-                    } else if crate::action::for_good(ui) {
-                        acts.push(Action::Run("list.select", json!({"key": m.key.to_id()})));
-                        acts.push(Action::delete_mail(ui));
-                    } else {
-                        acts.push(Action::DeleteRow(m.key.clone()));
-                    }
+                    // Delete asks first where it's for good (Deleted Items), as the key does. Shift
+                    // doesn't make it so here: it's held to select up to a row, and this button is
+                    // under the pointer of any row.
+                    acts.push(if selected { Action::DeleteMail { for_good: false } } else { Action::DeleteRow(m.key.clone()) });
                 } else if selected {
                     // As the ribbon's: what's selected.
                     acts.push(Action::Run(cmd, params));

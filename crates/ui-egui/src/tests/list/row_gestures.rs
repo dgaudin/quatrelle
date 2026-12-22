@@ -151,18 +151,22 @@ fn a_cards_buttons_act_on_its_own_message() {
     }
 }
 
-/// Shift held on a card's Delete, and in Deleted Items: the question is for the row's message.
+/// Shift held on a card's Delete: its message goes to Deleted Items as without it, unasked and
+/// not for good, whatever the option about the question says.
 #[test]
 fn a_cards_delete_with_shift_is_for_its_own_message() {
+    use quatrelle_engine::model::FolderRole;
     for read in [Read::Elsewhere, Read::Older] {
-        let mut c = reading("shift", read, "cards");
-        let (row, other) = (c.row.clone(), c.read.clone());
-        c.press_button(&row, "Delete", Modifiers::SHIFT);
-        assert!(matches!(c.a.ui.dialog, Some(Dialog::ConfirmDelete { count: 1, .. })), "{read:?}: asked first");
-        assert!(c.kept(&row).is_some() && c.kept(&other).is_some(), "{read:?}: nothing deleted before the answer");
-        frame(&c.ctx, &mut c.a, vec![key(Key::Enter, Modifiers::NONE)]);
-        assert!(c.kept(&row).is_none() && c.kept(&other).is_some(), "{read:?}: the row's message, not the one read");
-        c.done();
+        for asks in [true, false] {
+            let mut c = reading("shift", read, "cards");
+            c.a.run("view.confirmDelete", json!({"on": asks}));
+            let (row, other, trash) = (c.row.clone(), c.read.clone(), c.count(FolderRole::Trash));
+            c.press_button(&row, "Delete", Modifiers::SHIFT);
+            assert!(c.a.ui.dialog.is_none(), "{read:?}: nothing to ask");
+            assert!(c.kept(&row).is_none() && c.kept(&other).is_some(), "{read:?}: the row's message, not the one read");
+            assert_eq!(c.count(FolderRole::Trash), trash + 1, "{read:?}, asks {asks}: into Deleted Items");
+            c.done();
+        }
     }
 }
 

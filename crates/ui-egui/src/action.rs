@@ -300,6 +300,7 @@ pub(crate) fn for_good(ui: &egui::Ui) -> bool {
 
 impl Action {
     /// What a Delete button pressed now does: [`Action::DeleteMail`], for good with Shift held.
+    /// Not the one a row shows under the pointer, where Shift selects.
     pub(crate) fn delete_mail(ui: &egui::Ui) -> Action {
         Action::DeleteMail { for_good: for_good(ui) }
     }
