@@ -244,6 +244,9 @@ impl Session {
         if USERS_ONLY.contains(&id) {
             return Err("which keys and certificates are trusted is the user's own: they compare a key's fingerprint with its owner, and import keys and certificates themselves, in File › Info › Security".into());
         }
+        if id == "talk.listen" {
+            return Err("a shared sound is played for the user, who asks for it in the conversation".into());
+        }
         if id == "nextcloud.signInPassword" {
             return Err("a Nextcloud password is the user's to type, in File › Info; an agent may ask for nextcloud.signIn, where the user signs in in the browser".into());
         }
@@ -283,6 +286,15 @@ impl Session {
             return Err(format!("`{id}` doesn't take `{k}`: {takes}; ask again without what it would leave aside"));
         }
         Ok(label)
+    }
+
+    /// [`Session::run`], for an agent: what Talk's window waits for (the people "To:" looks for, those
+    /// of a conversation) stays the user's.
+    pub fn run_for_agent(&mut self, id: &str, params: &Value) -> crate::CmdResult {
+        self.talk_chats.groups.by_agent = true;
+        let ran = self.run(id, params);
+        self.talk_chats.groups.by_agent = false;
+        ran
     }
 
     /// Whether agents read the account `id`: not one kept from them.

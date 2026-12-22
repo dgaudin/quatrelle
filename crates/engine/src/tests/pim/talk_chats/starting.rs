@@ -172,21 +172,54 @@ fn the_directory_is_checked_again() {
     done(s);
 }
 
-/// Two with the same name, of one answer or of two, say their ids; so does a group named as a
-/// colleague, which is never them.
+/// A group is never someone of its id or of its name: what is of one kind isn't of the other.
 #[test]
-fn the_same_name_shows_the_id() {
+fn a_group_is_never_the_colleague_it_is_named_as() {
     let mut s = started("talk-people-same");
-    let bruno = TalkPick { detail: "Roofing".into(), ..pick(TalkSource::User, "bruno", "Bruno Modèle") };
-    let details = |s: &Session| shown(s).into_iter().map(|p| p.detail).collect::<Vec<_>>();
-    found(&mut s, "b", vec![bruno.clone(), pick(TalkSource::User, "carl", "Carl")]);
-    assert_eq!(details(&s), ["Roofing", ""]);
-    found(&mut s, "br", vec![bruno, pick(TalkSource::User, "brun0", "bruno modèle"), pick(TalkSource::User, "carl", "Carl")]);
-    assert_eq!(details(&s), ["bruno · Roofing", "brun0", ""]);
-    found(&mut s, "c", vec![pick(TalkSource::Group, "gr-7", "Carl")]);
-    assert_eq!(details(&s), ["gr-7"], "the name of someone found before");
-    // Of one kind only is not of the other.
+    found(&mut s, "c", vec![pick(TalkSource::User, "carl", "Carl"), pick(TalkSource::Group, "gr-7", "Carl")]);
+    assert_eq!(shown(&s).iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["carl", "gr-7"]);
     assert!(s.run("talk.startWith", &with(&[("user", "gr-7")], "Hello")).is_err());
+    done(s);
+}
+
+/// An agent's search never takes the place of the user's: theirs is still waited for, answered and
+/// shown. What the agent's finds is remembered, for it to name; one at a time.
+#[test]
+fn an_agents_search_leaves_the_users_as_it_is() {
+    let mut s = started("talk-people-agent");
+    s.take_jobs();
+    s.run("talk.people", &json!({"account": ACCOUNT, "query": "bru"})).unwrap();
+    let users = s.talk_chats.groups.found.clone().unwrap();
+    assert_eq!(s.run_for_agent("talk.people", &json!({"account": ACCOUNT, "query": "ca"})).unwrap(), json!({"asked": true}));
+    assert_eq!(s.run_for_agent("talk.people", &json!({"account": ACCOUNT, "query": ""})).unwrap(), json!({"asked": false}));
+    assert!(s.run_for_agent("talk.people", &json!({"account": ACCOUNT, "query": "da"})).is_err(), "one at a time");
+    assert_eq!(s.talk_chats.groups.found.as_ref(), Some(&users));
+    let asked: Vec<u64> = talk_jobs(&mut s).iter().filter_map(|j| if let talk::Job::Find { ask, .. } = j { Some(*ask) } else { None }).collect();
+    let [_, agents] = asked[..] else { panic!("{asked:?}") };
+    answer(&mut s, ACCOUNT, agents, vec![pick(TalkSource::User, "carl", "Carl")]);
+    assert_eq!(s.talk_chats.groups.found.as_ref(), Some(&users), "the window still waits for its own");
+    answer(&mut s, ACCOUNT, users.ask, vec![pick(TalkSource::User, "bruno", "Bruno")]);
+    assert_eq!(shown(&s), [pick(TalkSource::User, "bruno", "Bruno")]);
+    let (_, room, _) = asked_with(&mut s, &[("user", "carl"), ("user", "bruno")]);
+    assert_eq!(room.people.len(), 2, "whom each found can be named");
+    done(s);
+}
+
+fn asked_with(s: &mut Session, people: &[(&str, &str)]) -> (u64, NewRoom, String) {
+    asked(s, people, "Hello")
+}
+
+/// The connection of an account lost and found again, on the same server as the same user: those
+/// picked before are still known, and the conversation can be begun.
+#[test]
+fn those_picked_stay_known_when_the_account_comes_back() {
+    let mut s = searched("talk-start-back");
+    s.apply(Event::NextcloudChecked { account: ACCOUNT.into(), caps: Some(caps(false)), error: None, token_user: None });
+    assert!(!s.talk_chats.runs_for(ACCOUNT), "stopped");
+    s.apply(Event::NextcloudChecked { account: ACCOUNT.into(), caps: Some(caps(true)), error: None, token_user: None });
+    s.take_jobs();
+    let (_, room, _) = asked(&mut s, &[("user", "carl")], "Hello again");
+    assert_eq!(room.people, [pick(TalkSource::User, "carl", "Carl Exemple")]);
     done(s);
 }
 

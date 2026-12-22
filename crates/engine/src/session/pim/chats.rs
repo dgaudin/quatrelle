@@ -15,8 +15,8 @@ pub use actions::*;
 pub use announce::{Announced, TeamsAnnouncement};
 pub use talk::{
     Groups, IDLE_AWAY_SECS, PollMaking, Polls, PrivateReply, RingChange, Settling, TALK_INVITATIONS_MAX, TALK_KNOWN_MAX, TALK_NEEDS_NETWORK,
-    TALK_NO_CHAT, TALK_ONLY_ONE, TalkBegun, TalkChats, TalkFoundPeople, TalkHeard, TalkMembers, TalkRing, TalkSaved, TalkSavedHow, TalkSearch,
-    TalkSearchGroup, TalkStarted, TalkStarting, TalkVoiceSent, bounded_status,
+    TALK_NO_CHAT, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TalkBegun, TalkChats, TalkFoundPeople, TalkHeard, TalkMembers, TalkRing,
+    TalkSaved, TalkSavedHow, TalkSearch, TalkSearchGroup, TalkStarted, TalkStarting, TalkVoiceSent, bounded_status,
 };
 pub(crate) use teams::Created;
 pub(crate) use teams::TeamsPrivately;

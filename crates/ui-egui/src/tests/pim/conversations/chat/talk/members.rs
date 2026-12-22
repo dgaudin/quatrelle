@@ -354,6 +354,53 @@ fn those_not_added_stay_picked_with_why() {
     assert_eq!(w.form().people.picked, [ida]);
 }
 
+/// The window closed, or minimized: what a change comes to is a notification, not lost in a window
+/// nobody sees. Open on the conversation, it is said there, whoever asked for the change.
+#[test]
+fn what_a_change_came_to_is_said_wherever_the_user_is() {
+    let refused = |a: &mut MailApp, person: i64| {
+        let params = json!({"chat": row_id("sample", "r1"), "person": person, "on": true});
+        let ask = a.session.run("talk.setModerator", &params).unwrap()["ask"].as_u64().unwrap();
+        let error = Some(MemberError::NotModerator);
+        a.session.apply(talk_event(talk::Event::MemberChanged { account: "sample".into(), room: "r1".into(), ask, error }));
+        a.session.notices.iter().filter(|n| n.text == "This change was refused by the server: Roof quote").count()
+    };
+    let mut w = Win::of("talk-members-told", MODERATOR, roof());
+    let ctx = egui::Context::default();
+    w.a.logic(&ctx);
+    assert_eq!(refused(&mut w.a, 3), 0, "the window says it");
+    assert!(w.sees("Carl Exemple: Only moderators add or remove people"));
+    let minimized = |a: &mut MailApp, yes: bool| {
+        let mut input = RawInput::default();
+        input.viewports.entry(egui::ViewportId::ROOT).or_default().minimized = Some(yes);
+        ctx.run_ui(input, |ui| a.logic(ui.ctx())).textures_delta.clear();
+    };
+    minimized(&mut w.a, true);
+    assert_eq!(refused(&mut w.a, 3), 1, "minimized");
+    minimized(&mut w.a, false);
+    assert_eq!(refused(&mut w.a, 4), 1, "back on the screen");
+    w.a.ui.dialog = None;
+    w.a.logic(&ctx);
+    assert_eq!(refused(&mut w.a, 3), 2, "closed");
+}
+
+/// A name that only looks like a colleague's is told by the id, in the question about taking them
+/// out and in the row's tip.
+#[test]
+fn the_question_and_the_tip_have_the_id() {
+    let twins = vec![
+        person(3, TalkSource::User, "Carl Exemple", Some(TalkRole::User)),
+        person(4, TalkSource::User, "\u{421}arl Exemple", Some(TalkRole::User)),
+    ];
+    let mut w = Win::of("talk-members-twins", MODERATOR, twins);
+    let at = w.at("\u{421}arl Exemple");
+    w.frame(vec![Event::PointerMoved(at)]);
+    assert!((0..60).any(|_| texts_of(&w.frame_after(0.1, vec![])).iter().any(|(t, _)| t == "\u{421}arl Exemple, id-4")), "the tip");
+    w.menu("\u{421}arl Exemple");
+    w.click_on("Remove…");
+    assert!(w.sees("id-4"));
+}
+
 /// "To:" looks people up in the account's directory, those in the conversation left out by the
 /// server; what it finds is listed in the place of the people; Esc empties it, then closes.
 #[test]

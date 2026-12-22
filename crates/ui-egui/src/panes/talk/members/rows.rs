@@ -8,7 +8,8 @@
 //!
 //! What is hostile here: the names. The kind and the role are laid out first and the name takes
 //! the room left, so no name, however long, pushes them off the row; two people of the same name
-//! show their ids. A row is known by who it is, not by where it stands: the list read again under
+//! show their ids, and a name that only looks like another's is told by the row's tip and by the
+//! question about them, which always have it. A row is known by who it is, not by where it stands: the list read again under
 //! an open menu never makes it another's.
 
 use egui::{Button, Color32, Id, PointerButton, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
@@ -84,6 +85,8 @@ struct Shown {
     name: String,
     /// Their id, where the name isn't enough to tell them.
     detail: String,
+    /// Their id; empty for a guest's, which says nothing, and when it is the name.
+    id: String,
     role: Option<&'static str>,
 }
 
@@ -100,12 +103,28 @@ impl Shown {
             _ => String::new(),
         };
         let detail = if detail == name { String::new() } else { detail };
-        Shown { kind: kind_of(p.source), name, detail, role: role_of(p.role) }
+        let id = if p.source == TalkSource::Guest { String::new() } else { one_line(&p.id) };
+        let id = if id == name { String::new() } else { id };
+        Shown { kind: kind_of(p.source), name, detail, id, role: role_of(p.role) }
     }
 
-    /// All of it, for a tip and for a screen reader.
+    /// The same with their id beside the name, whatever the others are called.
+    fn told(self) -> Shown {
+        Shown { detail: self.id.clone(), ..self }
+    }
+
+    /// As it is drawn, for a screen reader.
     fn whole(&self) -> String {
-        let parts = [self.kind.unwrap_or_default(), &self.name, &self.detail, self.role.unwrap_or_default()];
+        self.with(&self.detail)
+    }
+
+    /// All of it, for a tip.
+    fn tip(&self) -> String {
+        self.with(&self.id)
+    }
+
+    fn with(&self, id: &str) -> String {
+        let parts = [self.kind.unwrap_or_default(), &self.name, id, self.role.unwrap_or_default()];
         parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ")
     }
 
@@ -157,10 +176,10 @@ pub(super) fn list(ui: &mut Ui, m: &TalkMembers, manages: bool, tall: f32, t: &T
 /// Someone's row by itself, with nothing to do about them (the question about them).
 pub(super) fn alone(ui: &mut Ui, m: &TalkMembers, p: &TalkMember, t: &Tokens) {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::hover());
-    let shown = Shown::of(p, &m.people);
+    let shown = Shown::of(p, &m.people).told();
     ui.painter().rect_filled(rect, 4.0, t.hover_row);
     if shown.paint(ui, rect.with_max_x(rect.right() - 8.0), t, t.text) {
-        resp.on_hover_text(shown.whole());
+        resp.on_hover_text(shown.tip());
     }
 }
 
@@ -190,8 +209,8 @@ fn row(ui: &mut Ui, m: &TalkMembers, p: &TalkMember, manages: bool, t: &Tokens) 
         egui::Spinner::new().size(14.0).paint_at(ui, Rect::from_center_size(place.center(), vec2(14.0, 14.0)));
     }
     let did = if menu { more(ui, &resp, place, p, &shown, t) } else { None };
-    if cut {
-        resp.on_hover_text(shown.whole());
+    if cut || shown.id != shown.detail {
+        resp.on_hover_text(shown.tip());
     }
     did
 }

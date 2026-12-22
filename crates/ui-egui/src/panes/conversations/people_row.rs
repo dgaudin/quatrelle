@@ -13,7 +13,9 @@
 //! ([`Answer`]). The people are kept as the service knows them (`P`), each drawn as a [`Found`].
 //!
 //! What is hostile here: the directory's names and details, drawn on one line through [`one_line`]
-//! (no control or bidi character) and as text, never as markup. Only the people the directory gave
+//! (no control or bidi character) and as text, never as markup. A name may be, or look like,
+//! someone else's: an entry of Talk's always has its id beside it, which no name pushes out, and a
+//! chip has it in its tip. Only the people the directory gave
 //! are listed. What the row asks is bounded: [`PEOPLE_QUERY_CHARS`] characters, a look-up once for
 //! each text and only after the pause; what it draws by [`PEOPLE_FOUND`] and [`NEW_CHAT_PEOPLE`].
 
@@ -50,7 +52,8 @@ pub(crate) struct Found {
 }
 
 /// An entry of a Nextcloud server's directory: its kind before the name unless it is a person of
-/// the server, so that a group named as a colleague isn't taken for them.
+/// the server, so that a group named as a colleague isn't taken for them; its id first in what is
+/// said after it.
 impl From<&TalkPick> for Found {
     fn from(p: &TalkPick) -> Found {
         let tag = match p.source {
@@ -60,7 +63,11 @@ impl From<&TalkPick> for Found {
             TalkSource::Federated => Some(tl!("Other server")),
             TalkSource::User | TalkSource::Guest | TalkSource::Other => None,
         };
-        Found { key: format!("{}:{}", p.source.code(), p.id), name: p.name.clone(), detail: p.detail.clone(), tag }
+        let (id, said) = (one_line(&p.id), one_line(&p.detail));
+        let parts = [id.as_str(), said.as_str()].into_iter().filter(|x| !x.is_empty() && *x != p.name);
+        let mut parts: Vec<&str> = parts.collect();
+        parts.dedup();
+        Found { key: format!("{}:{}", p.source.code(), p.id), name: p.name.clone(), detail: parts.join(" · "), tag }
     }
 }
 
@@ -89,11 +96,13 @@ pub(crate) struct PeopleRow<P> {
     search_due: Option<f64>,
     /// ↑ or ↓ chose another person: the list, where it scrolls, goes to them.
     moved: bool,
+    /// The answer to what's typed was there, or on its way, at the last frame.
+    seen: bool,
 }
 
 impl<P> Default for PeopleRow<P> {
     fn default() -> Self {
-        PeopleRow { to: String::new(), picked: Vec::new(), chosen: 0, focus: false, search_due: None, moved: false }
+        PeopleRow { to: String::new(), picked: Vec::new(), chosen: 0, focus: false, search_due: None, moved: false, seen: false }
     }
 }
 
@@ -177,6 +186,12 @@ where
                 }
             });
         });
+        // Forgotten since (its account's server was left and found again), or taken by another
+        // window's: looked up again where one types, once for each time it went.
+        let there = !self.to.trim().is_empty() && answer.is_some_and(|a| a.query == self.to.trim());
+        if std::mem::replace(&mut self.seen, there) && !there && self.search_due.is_none() && !self.to.trim().is_empty() && focused {
+            self.look_again();
+        }
         self.due(answer, ui).or(forget)
     }
 
@@ -324,8 +339,8 @@ where
     }
 }
 
-/// A person picked, as a chip: their tag first, the name on one line, and a cross that takes them
-/// away (whether it was clicked).
+/// A person picked, as a chip: their tag first, the name on one line, all that is known of them in
+/// its tip, and a cross that takes them away (whether it was clicked).
 fn chip(ui: &mut Ui, t: &Tokens, f: &Found) -> bool {
     let name = one_line(&f.name);
     let frame = egui::Frame::new().fill(t.accent_soft).corner_radius(11).inner_margin(egui::Margin { left: 8, right: 3, top: 2, bottom: 2 });
@@ -337,7 +352,7 @@ fn chip(ui: &mut Ui, t: &Tokens, f: &Found) -> bool {
                     super::chat::tag(ui, t, tag);
                 }
                 let g = widgets::one_line(ui, &name, theme::regular(13.0), t.text, CHIP_NAME);
-                ui.label(g);
+                ui.label(g).on_hover_text(whole(f));
                 let (r, x) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
                 widgets::named(ui, &x, &format!("{}: {name}", tl!("Remove")), true, None);
                 if x.hovered() {
@@ -351,8 +366,15 @@ fn chip(ui: &mut Ui, t: &Tokens, f: &Found) -> bool {
         .inner
 }
 
-/// A person found's row: their tag first, the name, the detail dim after it; on the accent's soft
-/// tint when `chosen`.
+/// All that is said of someone: their tag, their name, their detail.
+fn whole(f: &Found) -> String {
+    let (name, detail) = (one_line(&f.name), one_line(&f.detail));
+    [f.tag.unwrap_or_default(), &name, &detail].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ")
+}
+
+/// A person found's row: their tag first, the name, the detail dim after it, which has up to half
+/// of the row whatever the name; on the accent's soft tint when `chosen`, all of it in a tip when
+/// something is cut.
 fn found_row(ui: &mut Ui, t: &Tokens, f: &Found, chosen: bool) -> egui::Response {
     let w = ui.available_width().min(ROW_W);
     let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
@@ -371,14 +393,18 @@ fn found_row(ui: &mut Ui, t: &Tokens, f: &Found, chosen: bool) -> egui::Response
         painter.galley(tag.min + vec2(5.0, 1.0), g, t.dim);
         x = tag.right() + 6.0;
     }
-    let g = widgets::one_line(ui, &name, theme::regular(13.5), t.text, (rect.right() - 8.0 - x).max(40.0));
-    let after = x + g.size().x + 10.0;
-    painter.galley(pos2(x, mid - g.size().y / 2.0), g, t.text);
     let detail = one_line(&f.detail);
-    let room = rect.right() - 8.0 - after;
-    if !detail.is_empty() && room > 24.0 {
-        let g = widgets::one_line(ui, &detail, theme::regular(12.0), t.dim, room);
+    let room = (rect.right() - 8.0 - x).max(40.0);
+    // The detail takes what the name leaves it, and never less than half of the row.
+    let wide = |text: &str, font: egui::FontId| painter.layout_no_wrap(text.to_string(), font, t.text).size().x;
+    let kept = if detail.is_empty() { 0.0 } else { (wide(&detail, theme::regular(12.0)) + 10.0).min(room / 2.0) };
+    let g = widgets::one_line(ui, &name, theme::regular(13.5), t.text, room - kept);
+    let (after, mut cut) = (x + g.size().x + 10.0, g.elided);
+    painter.galley(pos2(x, mid - g.size().y / 2.0), g, t.text);
+    if !detail.is_empty() {
+        let g = widgets::one_line(ui, &detail, theme::regular(12.0), t.dim, (rect.right() - 8.0 - after).max(24.0));
+        cut |= g.elided;
         painter.galley(pos2(after, mid - g.size().y / 2.0), g, t.dim);
     }
-    resp
+    if cut { resp.on_hover_text(whole(f)) } else { resp }
 }

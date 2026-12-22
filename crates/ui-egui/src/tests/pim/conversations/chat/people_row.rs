@@ -126,6 +126,33 @@ fn a_tagged_chip_is_picked_and_taken_away_from_the_keyboard() {
     assert!(w.row.picked.is_empty() && !has_text(&texts, "Group"), "then the chip: {texts:?}");
 }
 
+/// An answer that was there and is no more (forgotten with the account's server, another window's in
+/// its place) is looked up again, once; not at each frame, nor when none ever came.
+#[test]
+fn an_answer_that_went_is_looked_up_again_once() {
+    let mut row = PeopleRow::default();
+    row.focus = true;
+    let mut w = Row { ctx: egui::Context::default(), time: 100.0, row, looked: None };
+    w.frame(0.02, vec![]);
+    w.frame(0.02, vec![Event::Text("stu".into())]);
+    assert_eq!(w.frame(0.5, vec![]).0, ["stu"]);
+    w.looked = None;
+    for _ in 0..5 {
+        assert!(w.frame(0.5, vec![]).0.is_empty(), "it never came");
+    }
+    w.looked = Some(("stu".into(), Some(vec![PERSON])));
+    w.frame(0.02, vec![]);
+    w.looked = Some(("another".into(), Some(vec![GROUP])));
+    assert_eq!(w.frame(0.02, vec![]).0, ["stu"]);
+    assert_eq!(w.looked, Some(("stu".into(), None)));
+    w.looked = None;
+    w.frame(0.02, vec![]);
+    w.looked = None;
+    for _ in 0..5 {
+        assert!(w.frame(0.5, vec![]).0.is_empty(), "once");
+    }
+}
+
 /// The field is beside the chips while the line has room for it, in line with their names, and
 /// starts a line of its own once it hasn't.
 #[test]

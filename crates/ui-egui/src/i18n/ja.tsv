@@ -4265,3 +4265,6 @@ tick	Read	既読
 	People in a conversation	会話の参加者
 	Remove someone	参加者を外す
 	Make or unmake a moderator	モデレーターにする、または取り消す
+	Search for these people again	これらのユーザーをもう一度検索してください
+	Guests can now join “{name}” with its link	ゲストがリンクから「{name}」に参加できるようになりました
+	Not added to “{name}”: {names}	「{name}」に追加されなかった人: {names}

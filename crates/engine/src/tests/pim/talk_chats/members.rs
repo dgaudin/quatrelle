@@ -47,8 +47,14 @@ fn managed(name: &str) -> Session {
     found(&mut s, "d", vec![pick(TalkSource::User, "dora", "Dora"), pick(TalkSource::User, "eve", "Eve")]);
     let ask = ask(&mut s, "talk.members", json!({"chat": r("r1")}));
     read(&mut s, "r1", ask, Ok((people(), false)));
+    s.talk_people_window(Some(&r("r1")));
     s.take_jobs();
     s
+}
+
+/// What the notices since the first `n` say.
+fn noted(s: &Session, n: usize) -> Vec<&str> {
+    s.notices[n..].iter().map(|n| n.text.as_str()).collect()
 }
 
 fn ask(s: &mut Session, id: &str, params: serde_json::Value) -> u64 {
@@ -210,11 +216,77 @@ fn people_are_added_and_those_refused_are_said() {
     // The window open on another conversation: who wasn't added is said all the same.
     let n = ask(&mut s, "talk.addPeople", dora("r1"));
     ask(&mut s, "talk.members", json!({"chat": r("pub")}));
+    s.talk_people_window(Some(&r("pub")));
     assert!(!list(&s).adding);
     let one = s.notices.len();
     added(&mut s, "r1", n, vec![(pick(TalkSource::User, "dora", "x"), Left::NotFound)]);
-    assert_eq!(s.notices[one..].iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["Not added: Dora"]);
+    assert_eq!(noted(&s, one), ["Guests can now join “Agenda” with its link", "Not added to “Agenda”: Dora"]);
     assert!(list(&s).not_added.is_empty());
+    done(s);
+}
+
+/// The window closed while people are being added, or someone's place changed: what came of it is a
+/// notice, the conversation named, and isn't there when the window opens again.
+#[test]
+fn what_a_change_came_to_is_said_once_its_window_is_closed() {
+    let mut s = managed("talk-members-closed");
+    let n = ask(&mut s, "talk.addPeople", dora("r1"));
+    let out = ask(&mut s, "talk.removePerson", json!({"chat": r("r1"), "person": 3}));
+    let down = ask(&mut s, "talk.setModerator", json!({"chat": r("r1"), "person": 4, "on": false}));
+    s.talk_people_window(None);
+    let one = s.notices.len();
+    let left = vec![(pick(TalkSource::User, "dora", "Dora"), Left::Banned)];
+    s.apply(event(talk::Event::PeopleAdded { account: ACCOUNT.into(), room: "r1".into(), ask: n, left, opened: true }));
+    changed(&mut s, "r1", down, Some(MemberError::LastModerator));
+    changed(&mut s, "r1", out, Some(MemberError::Offline));
+    assert_eq!(
+        noted(&s, one),
+        [
+            "Guests can now join “Agenda” with its link",
+            "Not added to “Agenda”: Dora",
+            "This change was refused by the server: Agenda",
+            "Offline: nothing was done",
+        ]
+    );
+    s.talk_people_window(Some(&r("r1")));
+    ask(&mut s, "talk.members", json!({"chat": r("r1")}));
+    assert_eq!((list(&s).not_added.len(), list(&s).opened, list(&s).refused), (0, false, None));
+    // With the window there, it says it itself.
+    let up = ask(&mut s, "talk.setModerator", json!({"chat": r("r1"), "person": 3, "on": true}));
+    let one = s.notices.len();
+    changed(&mut s, "r1", up, Some(MemberError::NotModerator));
+    assert_eq!((noted(&s, one).len(), list(&s).refused), (0, Some((3, MemberError::NotModerator))));
+    // Closed after that: what it said goes with it.
+    s.talk_people_window(None);
+    assert_eq!(list(&s).refused, None);
+    done(s);
+}
+
+/// What an agent asks of the people of a conversation leaves the window's list and what it says as
+/// they are; the people it reads are its own to act on, by the server's numbers.
+#[test]
+fn an_agent_reading_who_is_there_leaves_the_window_as_it_is() {
+    let mut s = managed("talk-members-agent");
+    let n = ask(&mut s, "talk.addPeople", dora("r1"));
+    let left = vec![(pick(TalkSource::User, "dora", "Dora"), Left::Banned)];
+    s.apply(event(talk::Event::PeopleAdded { account: ACCOUNT.into(), room: "r1".into(), ask: n, left, opened: true }));
+    read(&mut s, "r1", n, Ok((people(), false)));
+    s.take_jobs();
+    let before = list(&s).clone();
+    let other = s.run_for_agent("talk.members", &json!({"chat": r("pub")})).unwrap()["ask"].as_u64().unwrap();
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Members { account: ACCOUNT.into(), room: "pub".into(), ask: other }]);
+    assert_eq!(*list(&s), before);
+    read(&mut s, "pub", other, Ok((vec![member(77, "zoe", TalkRole::User)], false)));
+    assert_eq!(*list(&s), before);
+    let same = s.run_for_agent("talk.members", &json!({"chat": r("r1")})).unwrap()["ask"].as_u64().unwrap();
+    assert_eq!(*list(&s), before, "its own conversation's too");
+    read(&mut s, "r1", same, Ok((vec![member(3, "carl", TalkRole::User)], false)));
+    assert_eq!((numbers(&s), list(&s).not_added.len()), (vec![3], 1), "the server's list is the window's too");
+    let other = s.run_for_agent("talk.members", &json!({"chat": r("pub")})).unwrap()["ask"].as_u64().unwrap();
+    read(&mut s, "pub", other, Ok((vec![member(77, "zoe", TalkRole::User)], false)));
+    s.take_jobs();
+    s.run_for_agent("talk.removePerson", &json!({"chat": r("pub"), "person": 77})).unwrap();
+    assert!(matches!(&talk_jobs(&mut s)[..], [talk::Job::RemoveMember { attendee: 77, .. }]));
     done(s);
 }
 
@@ -280,7 +352,10 @@ fn others_there_read_the_list_again() {
     s.tick();
     s.tick();
     assert_eq!(lists(&mut s), 1, "later, once");
+    s.talk_people_window(None);
+    assert_eq!(there(&mut s, 210, &["ana"]), 0, "the window is closed");
+    s.talk_people_window(Some(&r("r1")));
     ask(&mut s, "talk.members", json!({"chat": r("pub")}));
-    assert_eq!(there(&mut s, 240, &["ana"]), 0, "another conversation's list is shown");
+    assert_eq!(there(&mut s, 240, &["ana", "carl"]), 0, "another conversation's list is shown");
     done(s);
 }

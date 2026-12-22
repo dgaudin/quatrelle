@@ -58,8 +58,6 @@ pub struct MembersForm {
     /// and that guests can now join, are said only then).
     adding: bool,
     added: bool,
-    /// Someone's place was changed from here (why the last wasn't is said only then).
-    changed: bool,
 }
 
 /// What the participants' menu of the bar ends with.
@@ -69,6 +67,17 @@ pub(crate) enum Foot {
     Manage,
     /// "Add people…", in a conversation of two: a new group.
     NewGroup,
+}
+
+/// The engine told whose people the window shows, at every wake: closed, or not on the screen
+/// (minimized, no frame is drawn), what a change came to is said by a notification.
+pub(crate) fn each_wake(s: &mut Session, ui: &crate::UiState, ctx: &egui::Context) {
+    let seen = ctx.input(|i| i.viewport().visible() != Some(false));
+    let shown = match &ui.dialog {
+        Some(Dialog::TalkMembers(f)) if seen => Some(f.chat.as_str()),
+        _ => None,
+    };
+    s.talk_people_window(shown);
 }
 
 /// What opens the window for conversation `chat`; nothing for one not listed.
@@ -320,7 +329,7 @@ fn notes(ui: &mut Ui, f: &MembersForm, s: &Session, list: Option<&TalkMembers>, 
             note(ui, tl!("Guests can now join this conversation with its link"), t.warn);
         }
     }
-    if let Some((who, why)) = m.refused.filter(|_| f.changed) {
+    if let Some((who, why)) = m.refused {
         let why = why_refused(why);
         match m.people.iter().find(|p| p.attendee == who) {
             Some(p) => note(ui, &format!("{}: {why}", said_name(p)), t.danger),
@@ -376,7 +385,6 @@ fn act(f: &mut MembersForm, did: rows::Did, acts: &mut Vec<Action>) {
     match did {
         rows::Did::Remove(person) => (f.confirming, f.confirming_since) = (Some(person), None),
         rows::Did::Moderator(person, on) => {
-            f.changed = true;
             acts.push(Action::Run("talk.setModerator", json!({"chat": f.chat, "person": person, "on": on})));
         }
     }
@@ -396,7 +404,7 @@ fn question(ui: &mut Ui, f: &mut MembersForm, who: &TalkMember, m: &TalkMembers,
     note(ui, after, t.text);
     let (yes, no) = danger_buttons(ui, t, "Remove", true);
     if yes && now - since >= TOO_SOON {
-        (f.confirming, f.changed) = (None, true);
+        f.confirming = None;
         acts.push(Action::Run("talk.removePerson", json!({"chat": f.chat, "person": who.attendee})));
     } else if no {
         f.confirming = None;

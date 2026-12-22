@@ -4,9 +4,13 @@
 //! added (`talk.addPeople`), someone taken out (`talk.removePerson`), a moderator made or unmade
 //! (`talk.setModerator`). The list shown is always the server's: read again after each change.
 //!
-//! The list is read when it is asked for, after a change, and when the presence of the open
-//! conversation says others are there, at most every [`AGAIN_SECS`]: nothing here asks the server on
-//! its own. What a change of a conversation the window no longer shows came to is said as a notice.
+//! The list is read when it is asked for, after a change, and, while the window shows it, when the
+//! presence of the open conversation says others are there, at most every [`AGAIN_SECS`]: nothing
+//! here asks the server on its own. The window says whose people it shows
+//! ([`Session::talk_people_window`]): what a change of another conversation, or one made with no
+//! window, came to is said as a notice, a conversation guests can now join too.
+//!
+//! An agent's list has a place of its own (`Groups::agents`), and takes nothing from the window's.
 //!
 //! What is hostile here: the list (bounded by the worker, checked again), a right the server
 //! announces (a hint for showing an entry, never a permission: its refusal decides), and the
@@ -14,7 +18,7 @@
 //! gave is added.
 
 use quatrelle_model::pim::talk::{Left, MEMBERS_HIDDEN, MEMBERS_MAX, MemberError, TalkMember, TalkPerson, TalkPick, TalkSource, sort_members};
-use quatrelle_model::pim::teams::short_line;
+use quatrelle_model::pim::teams::{NAME_SHOWN, short_line};
 
 use super::super::suggest::left_of;
 use super::super::*;
@@ -146,11 +150,42 @@ impl Session {
         }
     }
 
+    /// The conversation whose people the window shows now, on the screen; none when it shows none
+    /// (closed, or minimized). Called at each wake. What was said there of the last changes goes with
+    /// it: from then on it is said as a notice.
+    pub fn talk_people_window(&mut self, chat: Option<&str>) {
+        let g = &mut self.talk_chats.groups;
+        if g.window.as_deref() == chat {
+            return;
+        }
+        g.window = chat.map(str::to_string);
+        if chat.is_none()
+            && let Some(m) = g.members.as_mut()
+        {
+            m.not_added.clear();
+            (m.opened, m.refused) = (false, None);
+        }
+    }
+
+    /// Whether the window shows the people of `chat`, their list there.
+    fn talk_people_shown(&self, chat: &str) -> bool {
+        let g = &self.talk_chats.groups;
+        g.window.as_deref() == Some(chat) && g.members.as_ref().is_some_and(|m| m.chat == chat)
+    }
+
     /// The people of `chat` asked for; the ask. What was said of the last changes goes; those
     /// under way are still waited for.
     pub(crate) fn talk_ask_members(&mut self, chat: &str) -> Result<u64, CmdError> {
         let (account, token, _) = self.talk_aimed(chat)?;
         let g = &mut self.talk_chats.groups;
+        if g.by_agent {
+            let list = g.agents.members.take().filter(|m| m.chat == chat);
+            g.agents.members = Some(list.unwrap_or_else(|| TalkMembers { chat: chat.to_string(), ..TalkMembers::default() }));
+            let ask = self.fresh_id();
+            self.talk_chats.groups.changing.expect(ask);
+            self.push_job(Job::Talk { job: talk::Job::Members { account, room: token, ask } });
+            return Ok(ask);
+        }
         let before = g.members.take().filter(|m| m.chat == chat).map(|m| (m.people, m.cut)).unwrap_or_default();
         g.members = Some(TalkMembers {
             chat: chat.to_string(),
@@ -177,12 +212,11 @@ impl Session {
         ask
     }
 
-    /// The presence says others are in the open conversation `chat`: its list, if it was asked
-    /// for, is to be read again.
+    /// The presence says others are in the open conversation `chat`: its list, if the window shows
+    /// it, is to be read again.
     pub(in super::super) fn talk_people_moved(&mut self, chat: &str) {
-        let g = &mut self.talk_chats.groups;
-        if g.members.as_ref().is_some_and(|m| m.chat == chat) {
-            g.changing.again = true;
+        if self.talk_people_shown(chat) {
+            self.talk_chats.groups.changing.again = true;
             self.talk_members_due();
         }
     }
@@ -197,7 +231,8 @@ impl Session {
             return;
         }
         g.changing.again = false;
-        let Some(chat) = g.members.as_ref().map(|m| m.chat.clone()).filter(|c| self.talk_chats.open.as_ref() == Some(c)) else { return };
+        let chat = g.members.as_ref().map(|m| m.chat.clone());
+        let Some(chat) = chat.filter(|c| self.talk_chats.open.as_ref() == Some(c) && self.talk_people_shown(c)) else { return };
         if let Ok((account, token, _)) = self.talk_aimed(&chat) {
             self.talk_read_members(account, token);
         }
@@ -221,9 +256,7 @@ impl Session {
         let g = &mut self.talk_chats.groups;
         g.changing.expect(ask);
         g.changing.adding.insert(account.clone(), (ask, chat.to_string(), people.clone()));
-        // Asked without the list: what comes back has its place.
-        let m = g.members.get_or_insert_with(|| TalkMembers { chat: chat.to_string(), ..TalkMembers::default() });
-        if m.chat == chat {
+        if let Some(m) = g.members.as_mut().filter(|m| m.chat == chat) {
             (m.adding, m.opened) = (true, false);
             m.not_added.clear();
         }
@@ -231,15 +264,26 @@ impl Session {
         Ok(ask)
     }
 
-    /// Participant `person` of `chat`, as the list last read says them, with nothing under way for
-    /// them.
+    /// The lists of the people of `chat` read last: the window's, then an agent's.
+    fn talk_lists<'a>(&'a self, chat: &str) -> impl Iterator<Item = &'a TalkMembers> {
+        let g = &self.talk_chats.groups;
+        [&g.members, &g.agents.members].into_iter().flatten().filter(move |m| m.chat == chat)
+    }
+
+    /// Participant `person` (their number) of `chat`, as a list last read says them.
+    pub(in super::super) fn talk_someone(&self, chat: &str, person: i64) -> Option<&TalkMember> {
+        self.talk_lists(chat).find_map(|l| l.people.iter().find(|m| m.attendee == person))
+    }
+
+    /// Participant `person` of `chat`, with nothing under way for them.
     fn talk_member(&self, chat: &str, person: i64) -> Result<&TalkMember, CmdError> {
-        let list = self.talk_chats.groups.members.as_ref().filter(|m| m.chat == chat);
-        let list = list.ok_or_else(|| CmdError::Params("read who is in this conversation first (talk.members)".into()))?;
-        if list.changing.contains(&person) {
+        if self.talk_lists(chat).next().is_none() {
+            return Err(CmdError::Params("read who is in this conversation first (talk.members)".into()));
+        }
+        if self.talk_chats.groups.changing.ones.values().any(|(c, n)| c == chat && *n == person) {
             return Err(CmdError::Disabled("a change is already under way for them".into()));
         }
-        list.people.iter().find(|m| m.attendee == person).ok_or_else(|| CmdError::Params("no such person in this conversation".into()))
+        self.talk_someone(chat, person).ok_or_else(|| CmdError::Params("no such person in this conversation".into()))
     }
 
     /// Participant `person` (their number) taken out of `chat`; the ask.
@@ -285,31 +329,43 @@ impl Session {
         ask
     }
 
-    /// [`talk::Event::MembersRead`]: of the conversation shown only, as an answer to what was asked.
+    /// [`talk::Event::MembersRead`]: of a conversation whose list is kept, as an answer to what was
+    /// asked.
     pub(in super::super) fn talk_members_read(&mut self, account: &str, room: &str, ask: u64, result: Result<(Vec<TalkMember>, bool), String>) {
         let me = self.talk_user(account).unwrap_or_default().to_string();
         let chat = talk::row_id(account, room);
         let g = &mut self.talk_chats.groups;
         let Some(i) = g.changing.lists.iter().position(|a| *a == ask) else { return };
-        let Some(m) = g.members.as_mut().filter(|m| m.chat == chat) else { return };
+        // Of a conversation no list is kept of, or not the one it was asked for.
+        if ![&g.members, &g.agents.members].into_iter().flatten().any(|m| m.chat == chat) {
+            return;
+        }
         g.changing.lists.remove(i);
-        if g.changing.shown == ask {
+        let result = result.map(|(people, more)| {
+            let (people, cut) = bounded_members(people, &me);
+            (people, cut || more)
+        });
+        if let Some(m) = g.members.as_mut().filter(|m| m.chat == chat && g.changing.shown == ask) {
             m.waiting = false;
         }
-        match result {
-            Ok((people, more)) => {
-                let (people, cut) = bounded_members(people, &me);
-                (m.people, m.cut, m.error) = (people, cut || more, None);
-            }
-            Err(why) => {
-                // No longer theirs to see.
-                if why == MEMBERS_HIDDEN {
-                    m.people.clear();
-                    m.cut = false;
+        for m in [&mut g.members, &mut g.agents.members].into_iter().flatten().filter(|m| m.chat == chat) {
+            match &result {
+                Ok((people, cut)) => (m.people, m.cut, m.error) = (people.clone(), *cut, None),
+                Err(why) => {
+                    // No longer theirs to see.
+                    if why == MEMBERS_HIDDEN {
+                        m.people.clear();
+                        m.cut = false;
+                    }
+                    m.error = Some(bounded_name(why));
                 }
-                m.error = Some(bounded_name(&why));
             }
         }
+    }
+
+    /// The name of the conversation `chat`, for a notice.
+    fn talk_said(&self, chat: &str) -> String {
+        self.talk_chats.room(chat).map(|r| short_line(&r.name, NAME_SHOWN)).unwrap_or_default()
     }
 
     /// [`talk::Event::PeopleAdded`]: of the addition under way only.
@@ -322,11 +378,19 @@ impl Session {
         let Some((_, _, asked)) = g.changing.adding.remove(account) else { return };
         let left = left_of(&asked, left);
         if let Some(m) = g.members.as_mut().filter(|m| m.chat == chat) {
-            (m.adding, m.not_added, m.opened) = (false, left, opened);
-        } else if !left.is_empty() {
+            (m.adding, m.not_added, m.opened) = (false, left.clone(), opened);
+        }
+        if self.talk_people_shown(&chat) {
+            return;
+        }
+        let name = self.talk_said(&chat);
+        if opened {
+            self.notice_with("Guests can now join “{name}” with its link", &[("name", &name)], false);
+        }
+        if !left.is_empty() {
             let names: Vec<&str> = left.iter().map(|(p, _)| p.name.as_str()).collect();
             let names = short_line(&names.join(", "), NAMES_SAID);
-            self.notice_with("Not added: {names}", &[("names", &names)], true);
+            self.notice_with("Not added to “{name}”: {names}", &[("name", &name), ("names", &names)], true);
         }
     }
 
@@ -339,14 +403,13 @@ impl Session {
             return;
         }
         let Some((_, person)) = g.changing.ones.remove(&ask) else { return };
-        let shown = g.members.as_mut().filter(|m| m.chat == chat);
-        let seen = shown.is_some();
-        if let Some(m) = shown {
+        if let Some(m) = g.members.as_mut().filter(|m| m.chat == chat) {
             m.changing.remove(&person);
             if let Some(why) = error {
                 m.refused = Some((person, why));
             }
         }
+        let seen = self.talk_people_shown(&chat);
         match error {
             Some(MemberError::Gone) if self.talk_chats.room(&chat).is_some() => self.talk_gone_said(account, room),
             Some(MemberError::Offline) if !seen => self.notice(OFFLINE, true),

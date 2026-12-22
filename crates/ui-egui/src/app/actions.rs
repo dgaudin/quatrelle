@@ -86,6 +86,7 @@ impl MailApp {
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
         crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_talk.is_some());
         crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
+        crate::panes::talk::members::each_wake(&mut self.session, &self.ui, ctx);
         self.teams_pages();
         self.teams_files();
         self.sound_each_frame(ctx);
@@ -292,8 +293,12 @@ impl MailApp {
             Action::Run(id @ ("talk.people" | "talk.members" | "talk.addPeople" | "talk.removePerson" | "talk.setModerator"), p)
                 if matches!(self.ui.dialog, Some(Dialog::TalkMembers(_))) =>
             {
-                if let Err(e) = self.session.run(id, &p) {
-                    self.refused(&e.to_string());
+                match self.session.run(id, &p) {
+                    Err(quatrelle_engine::CmdError::Params(why)) if why == quatrelle_engine::TALK_SEARCH_AGAIN => {
+                        self.refused(tl!("Search for these people again"));
+                    }
+                    Err(e) => self.refused(&e.to_string()),
+                    Ok(_) => {}
                 }
             }
             // A poll made, voted in or ended, and refused: said in its window, else as a notice (also

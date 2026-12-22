@@ -606,6 +606,31 @@ fn a_group_is_never_taken_for_a_person_of_its_name() {
     assert_eq!(tags, ["Team", "E-mail", "Other server"]);
 }
 
+/// Two whose names read the same, one with a letter of another alphabet, or one of a name too long
+/// for the row: each has its id beside it, and the one picked in its chip's tip.
+#[test]
+fn an_id_is_always_beside_a_name() {
+    let (mut a, dir, _, ctx) = new_app("talk-new-ids");
+    let twin = pick(TalkSource::User, "br-mallory", "Brun\u{43E} Exemple", "");
+    let long = pick(TalkSource::User, "wide", &"Bruno Exemple ".repeat(18), "");
+    pane(&ctx, &mut a, vec![Event::Text("bru".into())]);
+    looked_up(&ctx, &mut a);
+    answered(&mut a, "sample", "bru", vec![bruno(), twin.clone(), long, pick(TalkSource::Email, "gus@example.org", "gus@example.org", "")]);
+    let seen = drawn(&ctx, &mut a);
+    for id in ["bruno · bruno@studio.example", "br-mallory", "wide"] {
+        assert!(rect_of(&seen, id).is_some_and(|r| r.right() < 620.0), "{id:?} in {seen:?}");
+    }
+    assert_eq!(seen.iter().filter(|(t, _)| t == "gus@example.org").count(), 1, "an address once: {seen:?}");
+    a.session.talk_chats.groups.found = None;
+    pane_mut(&mut a).to.clear();
+    pane_mut(&mut a).picked = vec![twin];
+    let at = rect_of(&drawn(&ctx, &mut a), "Brun\u{43E} Exemple").expect("the chip").center();
+    pane(&ctx, &mut a, vec![Event::PointerMoved(at)]);
+    let tip = (0..600).any(|_| rect_of(&pane(&ctx, &mut a, vec![]).1, "Brun\u{43E} Exemple, br-mallory").is_some());
+    assert!(tip, "its tip");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A conversation the engine refused is said in the box of Talk's pane, in the window's words; the
 /// box of Teams' is left as it was.
 #[test]
@@ -618,7 +643,7 @@ fn a_refused_conversation_is_said_in_talks_own_box() {
     let people = json!([{"source": "user", "id": "nobody-gave-them"}]);
     a.act(Action::Run("talk.startWith", json!({"account": "sample", "people": people, "text": "Hello"})));
     let said = |key: &str| a.ui.conversations.drafts.get(key).and_then(|d| d.said());
-    assert_eq!((said(NEW_TALK), said(NEW)), (Some("Talk didn't create the conversation"), None));
+    assert_eq!((said(NEW_TALK), said(NEW)), (Some("Search for these people again"), None));
     assert!(!jobs.borrow().iter().any(|j| matches!(j, Job::Talk { job: talk::Job::StartRoom { .. } })), "nothing asked");
     assert_eq!(a.ui.conversations.new_talk.as_ref().map(|n| n.name.as_str()), Some("Roof quote"), "what was typed stays");
     let _ = std::fs::remove_dir_all(dir);

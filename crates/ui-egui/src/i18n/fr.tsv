@@ -4268,3 +4268,6 @@ tick	Read	Lu
 	People in a conversation	Personnes d’une conversation
 	Remove someone	Retirer quelqu’un
 	Make or unmake a moderator	Nommer ou retirer un modérateur
+	Search for these people again	Recherchez de nouveau ces personnes
+	Guests can now join “{name}” with its link	Des invités peuvent maintenant rejoindre « {name} » par son lien
+	Not added to “{name}”: {names}	Ajout impossible dans « {name} » : {names}

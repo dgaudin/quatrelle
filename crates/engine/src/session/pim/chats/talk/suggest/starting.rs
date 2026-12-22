@@ -18,6 +18,9 @@ pub const TALK_NEEDS_NETWORK: &str = "Talk can't be reached: a conversation is c
 /// Its refusal of more than one person where the server makes no groups.
 pub const TALK_ONLY_ONE: &str = "This server only lets you write to one person at a time";
 
+/// How its refusal of a first message past the server's limit begins.
+pub const TALK_TOO_LONG: &str = "a message is at most";
+
 /// The refusal of a second conversation while one is being made.
 const BEING_CREATED: &str = "a conversation is already being created";
 
@@ -77,7 +80,7 @@ impl Session {
         }
         let longest = self.talk_longest(account);
         if text.chars().count() > longest {
-            return Err(CmdError::Params(format!("a message is at most {longest} characters")));
+            return Err(CmdError::Params(format!("{TALK_TOO_LONG} {longest} characters")));
         }
         if matches!(self.talk_chats.groups.starting, Some(TalkStarting::Waiting { .. })) {
             return Err(CmdError::Disabled(BEING_CREATED.into()));

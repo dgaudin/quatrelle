@@ -4269,3 +4269,6 @@ tick	Read	Прочитано
 	People in a conversation	Участники беседы
 	Remove someone	Удалить участника
 	Make or unmake a moderator	Назначить модератора или отозвать его права
+	Search for these people again	Найдите этих людей ещё раз
+	Guests can now join “{name}” with its link	Теперь гости могут войти в «{name}» по ссылке
+	Not added to “{name}”: {names}	Не добавлены в «{name}»: {names}

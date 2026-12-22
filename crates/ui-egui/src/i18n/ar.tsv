@@ -4273,3 +4273,6 @@ tick	Read	تمت القراءة
 	People in a conversation	الأشخاص في محادثة
 	Remove someone	إزالة شخص
 	Make or unmake a moderator	تعيين مشرف أو سحب صلاحياته
+	Search for these people again	ابحث عن هؤلاء الأشخاص مجددًا
+	Guests can now join “{name}” with its link	يمكن للضيوف الآن الانضمام إلى «{name}» برابطها
+	Not added to “{name}”: {names}	لم تتم إضافتهم إلى «{name}»: {names}

@@ -4276,3 +4276,6 @@ tick	Read	已读
 	People in a conversation	会话中的人员
 	Remove someone	移除某人
 	Make or unmake a moderator	设为或取消主持人
+	Search for these people again	请重新搜索这些人
+	Guests can now join “{name}” with its link	现在访客可以通过链接加入“{name}”
+	Not added to “{name}”: {names}	未添加到“{name}”：{names}

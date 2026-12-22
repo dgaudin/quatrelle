@@ -55,7 +55,10 @@ pub use presence::bounded_status;
 pub use ringing::{RingChange, TalkRing};
 pub use settings::{Settling, TalkMembers};
 pub use sharing::PrivateReply;
-pub use suggest::{Groups, TALK_KNOWN_MAX, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TalkBegun, TalkFoundPeople, TalkStarted, TalkStarting};
+pub use suggest::{
+    Groups, TALK_KNOWN_MAX, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TalkBegun, TalkFoundPeople, TalkStarted,
+    TalkStarting,
+};
 
 /// What the module says when no account's Nextcloud server can chat.
 pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk";
@@ -556,7 +559,11 @@ impl Session {
             self.talk_search_forget(&account);
             self.talk_chats.forget_shared(&account);
             self.talk_chats.sounds.forget(&account);
-            self.talk_chats.groups.forget(&account);
+            if forget {
+                self.talk_chats.groups.left(&account);
+            } else {
+                self.talk_chats.groups.forget(&account);
+            }
             if self.talk_chats.predefined.as_ref().is_some_and(|(_, a, _)| *a == account) {
                 self.talk_chats.predefined = None;
                 self.talk_chats.predefined_ask = None;
@@ -573,8 +580,7 @@ impl Session {
             self.talk_chats.signed_out.remove(&account);
             self.talk_chats.running.insert(account.clone(), (base.clone(), user.clone()));
             self.talk_chats.user_ids.remove(&account);
-            // Another server or user: who the one before gave isn't who it gives.
-            self.talk_chats.groups.forget(&account);
+            self.talk_chats.groups.begins(&account, &base, &user);
             // A worker starts knowing nothing of its push: it says when it does.
             self.talk_chats.accounts.entry(account.clone()).or_default().push = None;
             self.push_job(Job::Talk { job: talk::Job::Start { account: account.clone(), base, user } });

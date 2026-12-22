@@ -20,9 +20,9 @@ use super::*;
 mod directory;
 mod starting;
 
-pub use directory::{Groups, TALK_KNOWN_MAX, TalkFoundPeople};
+pub use directory::{Groups, TALK_KNOWN_MAX, TALK_SEARCH_AGAIN, TalkFoundPeople};
 pub(super) use starting::left_of;
-pub use starting::{TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TalkBegun, TalkStarted, TalkStarting};
+pub use starting::{TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_TOO_LONG, TalkBegun, TalkStarted, TalkStarting};
 
 /// The longest name kept of a suggestion, in characters.
 const NAME_CHARS: usize = 100;
