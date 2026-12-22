@@ -8,7 +8,7 @@
 use quatrelle_model::search::Query as Search;
 
 use super::*;
-use crate::exchange::file_names::{NameCheck, lines, message_name};
+use crate::exchange::file_names::{Checked, NameCheck, lines, message_name};
 use crate::exchange::graph::text_first::FILE_FIELDS;
 
 /// Finds in a page, each with the list of its files.
@@ -27,7 +27,7 @@ pub(super) fn find(
     query: &WordQuery,
     asked: &Search,
     cap: usize,
-) -> Result<(Vec<Value>, FileNames)> {
+) -> Result<(Vec<Value>, Checked)> {
     let mut check = NameCheck::new(asked);
     let mut out: Vec<Value> = Vec::new();
     let mut seen: HashSet<u32> = HashSet::new();
@@ -46,6 +46,7 @@ pub(super) fn find(
             // What the pages before gave stays.
             Err(e) if !first && !e.is_fatal() && !e.is_refused_sign_in() => {
                 log::info!("graph: a further page of a search was refused");
+                check.page_refused();
                 break;
             }
             Err(e) => return Err(e),
@@ -79,9 +80,8 @@ pub(super) fn find(
             }
         }
     }
-    check.log(account);
     out.truncate(cap);
-    Ok((out, check.names))
+    Ok((out, check.done(account)))
 }
 
 /// The names of the files of each of these finds: in what came with it, else asked (`None`: the

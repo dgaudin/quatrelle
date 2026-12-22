@@ -1100,6 +1100,7 @@ month	May	Май
 	Search the server	Искать на сервере
 	Searching the server…	Поиск на сервере…
 	The server found {n}	Найдено на сервере: {n}
+	The server found more than could be checked: older messages may be missing.	Сервер нашёл больше, чем удалось проверить: более старых писем может не хватать.
 	{day} {month}	{day} {month}
 	Restart to update	Перезапустить для обновления
 	Quatrelle {version} is downloaded. It installs when you close Quatrelle.	Quatrelle {version} загружен. Он установится при закрытии Quatrelle.

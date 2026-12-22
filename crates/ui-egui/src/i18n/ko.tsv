@@ -1100,6 +1100,7 @@ month	May	5월
 	Search the server	서버 검색
 	Searching the server…	서버를 검색하는 중…
 	The server found {n}	서버에서 {n}개를 찾았습니다
+	The server found more than could be checked: older messages may be missing.	서버에서 찾은 메일이 많아 모두 확인하지 못했습니다. 오래된 메일이 빠졌을 수 있습니다.
 	{day} {month}	{month} {day}일
 	Restart to update	다시 시작하여 업데이트
 	Quatrelle {version} is downloaded. It installs when you close Quatrelle.	Quatrelle {version}이(가) 다운로드되었습니다. Quatrelle를 닫으면 설치됩니다.

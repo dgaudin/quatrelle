@@ -63,13 +63,24 @@ pub(crate) fn message_name(subject: &str) -> String {
     if subject.is_empty() || subject.to_ascii_lowercase().ends_with(".eml") { subject.to_string() } else { format!("{subject}.eml") }
 }
 
+/// What a search by files' names gives beside the finds that stay.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Checked {
+    /// The names told, for the finds that go too.
+    pub names: FileNames,
+    /// The server found more than was checked: an older message may answer and isn't given.
+    pub cut: bool,
+}
+
 /// One search's check of what a server found: what's left to ask, what was told, and the counts
 /// for the log.
 pub(crate) struct NameCheck<'a> {
     query: &'a Query,
     /// The files' names of the messages asked about, those that go too: one listed by what's here
     /// may have to go by them (`-attachment:`).
-    pub names: FileNames,
+    names: FileNames,
+    /// It ended with finds not checked.
+    cut: bool,
     began: Instant,
     pages: usize,
     given: usize,
@@ -87,6 +98,7 @@ impl<'a> NameCheck<'a> {
         NameCheck {
             query,
             names: Vec::new(),
+            cut: false,
             began: Instant::now(),
             pages: 0,
             given: 0,
@@ -99,16 +111,36 @@ impl<'a> NameCheck<'a> {
         }
     }
 
-    /// Whether another page of finds may be read (counted).
+    /// Whether another page of finds may be read (counted). Asked when there's one: without it,
+    /// the search is cut short.
     pub fn next_page(&mut self) -> bool {
-        let more = self.pages < MOST_PAGES && !self.spent();
+        let more = self.pages < MOST_PAGES && !self.is_spent();
         self.pages += usize::from(more);
+        self.cut |= !more;
         more
     }
 
-    /// Whether this search has asked about as many messages, or for as long, as one does.
-    pub fn spent(&self) -> bool {
+    /// Whether this search has asked about as many messages, or for as long, as one does: asked
+    /// with finds left to check, it's cut short then.
+    pub fn spent(&mut self) -> bool {
+        let spent = self.is_spent();
+        self.cut |= spent;
+        spent
+    }
+
+    fn is_spent(&self) -> bool {
         self.asked >= MOST_ASKED || self.began.elapsed() >= LONGEST
+    }
+
+    /// A further page was refused: what's in it isn't checked.
+    pub fn page_refused(&mut self) {
+        self.cut = true;
+    }
+
+    /// The search's end, said in the log ([`NameCheck::log`]).
+    pub fn done(self, account: &str) -> Checked {
+        self.log(account);
+        Checked { names: self.names, cut: self.cut }
     }
 
     /// A page gave this many messages not seen before.
@@ -158,12 +190,13 @@ impl<'a> NameCheck<'a> {
 
     /// One line in the log: how many the server gave, how many stayed. Never what was searched,
     /// nor a name.
-    pub fn log(&self, account: &str) {
+    fn log(&self, account: &str) {
         let NameCheck { given, kept, here, read, asked, untold, pages, .. } = self;
         let checked = asked + read;
         log::info!(
             "{account}: search by files' names: the server found {given} in {pages} page(s); {kept} kept of {checked} checked \
-             ({untold} not told), {here} here already"
+             ({untold} not told), {here} here already{}",
+            if self.cut { "; cut short" } else { "" }
         );
     }
 }
@@ -193,10 +226,13 @@ mod tests {
         let key = MessageKey::default();
         assert!(c.admits(&key, Some("report.pdf".into())) && !c.admits(&key, Some("annex.pdf".into())) && !c.admits(&key, None));
         assert_eq!((c.kept, c.untold, c.names.len()), (1, 1, 2));
+        assert!(c.done("a1").cut, "a page more was there");
+        let mut c = NameCheck::new(&q);
         while !c.spent() {
+            assert!(!c.cut);
             c.admits(&key, None);
         }
-        assert_eq!(c.asked, MOST_ASKED);
+        assert_eq!((c.asked, c.cut), (MOST_ASKED, true));
         let q = Query::parse("-attachment:report");
         assert!(NameCheck::new(&q).admits(&key, None), "as the index: a message whose files aren't known isn't left out");
     }

@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 
 use super::*;
-use crate::exchange::file_names::lines;
+use crate::exchange::file_names::{Checked, lines};
 
 /// The most finds a page asks of a folder.
 const PAGE: usize = 200;
@@ -25,14 +25,17 @@ pub(super) fn search(
     asked: &Search,
     limit: usize,
     page: &mut dyn FnMut(&mut State, &[(String, String)], usize) -> Result<Answer<Summary>>,
-) -> Result<(Vec<Summary>, FileNames)> {
+) -> Result<(Vec<Summary>, Checked)> {
     let mut check = NameCheck::new(asked);
     let mut out: Vec<Summary> = Vec::new();
     let mut seen: HashSet<u32> = HashSet::new();
     let mut left = known.to_vec();
     let mut offset = 0;
     while out.len() < limit && !left.is_empty() && check.next_page() {
-        let Some((mut finds, full)) = given(page(st, &left, offset), offset)? else { break };
+        let Some((mut finds, full)) = given(page(st, &left, offset), offset)? else {
+            check.page_refused();
+            break;
+        };
         offset = offset.saturating_add(limit);
         left = full.iter().filter_map(|n| left.get(*n).cloned()).collect();
         // A server that gives the same page again has no more.
@@ -44,10 +47,9 @@ pub(super) fn search(
         let stay = checked(c, st, store, &mut check, &keys, limit - out.len())?;
         out.extend(finds.into_iter().filter(|m| stay.contains(&m.key.uid)));
     }
-    check.log(account);
     out.sort_by_key(|m| std::cmp::Reverse(m.received));
     out.truncate(limit);
-    Ok((out, check.names))
+    Ok((out, check.done(account)))
 }
 
 /// One folder's finds for a query that asks about files' names ([`super::find_on_server`]): the
@@ -62,13 +64,16 @@ pub(super) fn find(
     query: &WordQuery,
     asked: &Search,
     cap: usize,
-) -> Result<(Vec<String>, FileNames)> {
+) -> Result<(Vec<String>, Checked)> {
     let mut check = NameCheck::new(asked);
     let mut out: Vec<String> = Vec::new();
     let mut seen: HashSet<u32> = HashSet::new();
     let mut offset = 0;
     while out.len() < cap && check.next_page() {
-        let Some((ids, full)) = given(c.find(folder, query, Page { offset, size: PAGE }), offset)? else { break };
+        let Some((ids, full)) = given(c.find(folder, query, Page { offset, size: PAGE }), offset)? else {
+            check.page_refused();
+            break;
+        };
         offset = offset.saturating_add(PAGE);
         let mut finds: Vec<(String, MessageKey)> = Vec::new();
         for id in ids {
@@ -85,8 +90,7 @@ pub(super) fn find(
             break;
         }
     }
-    check.log(account);
-    Ok((out, check.names))
+    Ok((out, check.done(account)))
 }
 
 /// What a page gave, and the folders with more; `None` for a further one that's refused: what the

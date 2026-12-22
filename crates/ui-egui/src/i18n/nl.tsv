@@ -1098,6 +1098,7 @@ month	May	mei
 	Search the server	Zoeken op de server
 	Searching the server…	Zoeken op de server…
 	The server found {n}	De server vond er {n}
+	The server found more than could be checked: older messages may be missing.	De server vond meer dan er gecontroleerd kon worden: oudere berichten kunnen ontbreken.
 	{day} {month}	{day} {month}
 	Restart to update	Opnieuw starten om bij te werken
 	Quatrelle {version} is downloaded. It installs when you close Quatrelle.	Quatrelle {version} is gedownload. Het wordt geïnstalleerd wanneer u Quatrelle sluit.

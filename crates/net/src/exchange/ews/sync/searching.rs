@@ -4,11 +4,10 @@
 //! EWS: the server searched — the words of a query as Exchange's own (`QueryString`), the folders
 //! of a search box asked at once, and one folder's messages found to come into its list.
 
-use quatrelle_model::job::FileNames;
 use quatrelle_model::search::Query as Search;
 
 use super::*;
-use crate::exchange::file_names::NameCheck;
+use crate::exchange::file_names::{Checked, NameCheck};
 
 mod named;
 mod words;
@@ -69,7 +68,7 @@ pub fn search(
     folders: &[String],
     query: &str,
     limit: usize,
-) -> Result<(Vec<Summary>, FileNames)> {
+) -> Result<(Vec<Summary>, Checked)> {
     let words = aqs_of(query);
     if words.is_empty() {
         return Ok(Default::default());
@@ -113,7 +112,7 @@ pub fn search(
     }
     let mut found = page(st, &known, 0)?.into_result()?;
     found.truncate(limit);
-    Ok((found, Vec::new()))
+    Ok((found, Checked::default()))
 }
 
 /// What of a folder's finds one request reads: from which one on, and how many.
@@ -256,7 +255,7 @@ pub fn find_on_server(
     folder: &str,
     query: &WordQuery,
     cap: usize,
-) -> Result<(Vec<MessageKey>, usize, FileNames)> {
+) -> Result<(Vec<MessageKey>, usize, Checked)> {
     let id = st.mailbox(folder)?.to_string();
     let mut fs = store.load_folder(account, folder)?;
     if fs.validity != VALIDITY {
@@ -265,7 +264,7 @@ pub fn find_on_server(
     let cap = cap.min(jmap::FOUND_MAX);
     let (ids, names) = match &query.names {
         Some(asked) => named::find(c, st, store, (account, folder), &id, query, asked, cap)?,
-        None => (c.find(&id, query, Page { offset: 0, size: cap })?.into_result()?, Vec::new()),
+        None => (c.find(&id, query, Page { offset: 0, size: cap })?.into_result()?, Checked::default()),
     };
     let numbers: Vec<u32> = ids.iter().map(|i| Ok(st.number(i)?)).collect::<Result<_>>()?;
     let missing: Vec<String> = ids.iter().zip(&numbers).filter(|(_, n)| fs.find(**n).is_none()).map(|(i, _)| i.clone()).collect();

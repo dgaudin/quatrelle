@@ -1098,6 +1098,7 @@ month	May	מאי
 	Search the server	חיפוש בשרת
 	Searching the server…	מחפש בשרת…
 	The server found {n}	השרת מצא {n}
+	The server found more than could be checked: older messages may be missing.	השרת מצא יותר ממה שניתן היה לבדוק: ייתכן שחסרות הודעות ישנות יותר.
 	{day} {month}	{day} ב{month}
 	Restart to update	הפעל מחדש לעדכון
 	Quatrelle {version} is downloaded. It installs when you close Quatrelle.	Quatrelle {version} הורד. הוא יותקן כשתסגור את Quatrelle.

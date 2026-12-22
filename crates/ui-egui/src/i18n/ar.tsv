@@ -1098,6 +1098,7 @@ month	May	مايو
 	Search the server	البحث في الخادم
 	Searching the server…	جارٍ البحث في الخادم…
 	The server found {n}	عثر الخادم على {n}
+	The server found more than could be checked: older messages may be missing.	عثر الخادم على أكثر مما أمكن التحقق منه: قد تكون رسائل أقدم مفقودة.
 	{day} {month}	{day} {month}
 	Restart to update	أعد التشغيل للتحديث
 	Quatrelle {version} is downloaded. It installs when you close Quatrelle.	تم تنزيل Quatrelle {version}. سيُثبَّت عند إغلاق Quatrelle.

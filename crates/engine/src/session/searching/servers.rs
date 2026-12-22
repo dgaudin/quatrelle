@@ -128,6 +128,17 @@ impl Session {
         self.store.as_ref().is_some_and(|s| s.has_body(key))
     }
 
+    /// A server found more for this search than was checked ([`Event::SearchCut`]).
+    pub(crate) fn search_cut_short(&mut self, query: &str) {
+        self.search_cut |= self.search.as_ref().is_some_and(|(q, _)| q == query);
+    }
+
+    /// Whether the search on screen may miss older messages: the servers found more than was
+    /// checked by their files' names. Said under the list.
+    pub fn search_is_cut(&self) -> bool {
+        self.search.is_some() && self.search_cut
+    }
+
     /// The names of files a server told for a search's finds, for the answer that follows.
     pub(crate) fn file_names_told(&mut self, names: FileNames) {
         if self.server_names.len().saturating_add(names.len()) > MOST_NAMED {

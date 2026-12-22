@@ -5,6 +5,17 @@
 //! (Exchange's).
 
 use super::*;
+use crate::exchange::file_names::Checked;
+
+/// What a search by files' names told, before what it found: the names, and that it was cut short.
+fn tell(sink: &Sink, account: &str, query: &str, checked: Checked) {
+    if !checked.names.is_empty() {
+        sink.emit(Event::FileNames { names: checked.names });
+    }
+    if checked.cut {
+        sink.emit(Event::SearchCut { account: account.to_string(), query: query.to_string() });
+    }
+}
 
 impl Worker {
     /// Search folders on the server (issue #4): IMAP's `SEARCH`, JMAP's `Email/query`, Graph's
@@ -49,11 +60,7 @@ impl Worker {
                 break;
             }
             // The names of the files told go before what they were asked for.
-            let named = |names: quatrelle_model::job::FileNames| {
-                if !names.is_empty() {
-                    sink.emit(Event::FileNames { names });
-                }
-            };
+            let named = |checked: Checked| tell(&sink, &id, &query, checked);
             // What a folder finds goes out as it's found.
             let mut sent = |keys: Vec<MessageKey>, new: usize| {
                 if new > 0 {
@@ -142,7 +149,7 @@ impl Worker {
                 std::time::Duration::from_secs(crate::sync::SEARCH_SECONDS),
                 crate::sync::SEARCH_FOLDERS,
             )
-            .map(|items| (items, Vec::new())),
+            .map(|items| (items, Checked::default())),
             // The other transports answer from this computer alone.
             _ => Ok(Default::default()),
         };
@@ -167,10 +174,8 @@ impl Worker {
             }
         }
         match r {
-            Ok((items, names)) => {
-                if !names.is_empty() {
-                    self.sink.emit(Event::FileNames { names });
-                }
+            Ok((items, checked)) => {
+                tell(&self.sink, &account, &query, checked);
                 self.sink.emit(Event::Found { account, query, items, error: None });
             }
             Err(e) => {

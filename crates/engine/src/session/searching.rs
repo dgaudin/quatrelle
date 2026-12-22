@@ -290,6 +290,7 @@ impl Session {
             self.found = None;
             self.server_asked = None;
             self.server_names.clear();
+            self.search_cut = false;
         }
         // A slice more of the index; carrying the same search on, the list shows the answer
         // again only when the slice says so (a big mailbox's list sorted at every frame made

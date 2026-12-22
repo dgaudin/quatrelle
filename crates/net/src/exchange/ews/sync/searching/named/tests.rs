@@ -83,12 +83,13 @@ fn what_a_file_holds_is_not_its_name() {
         ("budget (attachment:nothing OR attachment:plan)", vec!["Budget, another file"]),
         ("attachment:figures", vec![]),
     ] {
-        let (found, names) = super::super::search(&c, &mut st, &store, account, &folders, q, 50).unwrap();
+        let (found, checked) = super::super::search(&c, &mut st, &store, account, &folders, q, 50).unwrap();
         assert_eq!(subjects(&found), want, "{q}");
-        assert!(found.iter().all(|m| names.iter().any(|(k, _)| *k == m.key)), "{q}: the names are told with them");
+        assert!(found.iter().all(|m| checked.names.iter().any(|(k, _)| *k == m.key)), "{q}: the names are told with them");
+        assert!(!checked.cut, "{q}: all of it checked");
     }
-    let (_, names) = super::super::search(&c, &mut st, &store, account, &folders, "attachment:report", 50).unwrap();
-    let mut told: Vec<&str> = names.iter().map(|(_, n)| n.as_str()).collect();
+    let (_, checked) = super::super::search(&c, &mut st, &store, account, &folders, "attachment:report", 50).unwrap();
+    let mut told: Vec<&str> = checked.names.iter().map(|(_, n)| n.as_str()).collect();
     told.sort_unstable();
     assert_eq!(told, ["Report.docx", "annex.pdf", "report-2026.pdf"], "those that go too");
     // One line a search, how many and nothing else.
@@ -110,7 +111,7 @@ fn a_folder_is_not_filled_with_what_files_hold() {
     let listed = |store: &Store| -> Vec<String> { store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.subject.clone()).collect() };
     let before = listed(&store);
     let q = word_query("attachment:report").unwrap();
-    let (keys, _, names) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 50).unwrap();
+    let (keys, _, Checked { names, .. }) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 50).unwrap();
     assert_eq!((keys.len(), names.len()), (1, 2));
     let mut want = before.clone();
     want.push("By its name".into());
@@ -127,7 +128,7 @@ fn a_folder_is_not_filled_with_what_files_hold() {
     let (keys, ..) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 50).unwrap();
     fetch_body(&c, &mut st, &store, &keys[0]).unwrap();
     server.data.lock().unwrap().files_listed.clear();
-    let (keys, _, names) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 50).unwrap();
+    let (keys, _, Checked { names, .. }) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 50).unwrap();
     assert_eq!((keys.len(), names.len()), (0, 1));
     assert_eq!(server.data.lock().unwrap().files_listed.len(), 1, "only the other one was asked about");
     let _ = std::fs::remove_dir_all(store.root());
@@ -191,12 +192,12 @@ fn a_page_of_false_finds_is_not_the_end() {
     let server = serve(d);
     let (c, mut st, folders) = signed_in(&server);
     let store = crate::fake::tests_store("ews-names-pages");
-    let (found, _) = super::super::search(&c, &mut st, &store, "a1", &folders, "attachment:report", 200).unwrap();
-    assert_eq!(subjects(&found), ["The one"], "on the third page");
+    let (found, checked) = super::super::search(&c, &mut st, &store, "a1", &folders, "attachment:report", 200).unwrap();
+    assert_eq!((subjects(&found), checked.cut), (vec!["The one"], false), "on the third page, the last");
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &SyncOptions { window: 1, prefetch: 0, ..Default::default() }).unwrap();
     let q = word_query("attachment:report").unwrap();
-    let (keys, ..) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 500).unwrap();
-    assert_eq!(keys.len(), 1, "in one folder too");
+    let (keys, _, checked) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 500).unwrap();
+    assert_eq!((keys.len(), checked.cut), (1, false), "in one folder too");
     // Many more, and none to find: it ends.
     {
         let mut d = server.data.lock().unwrap();
@@ -208,10 +209,13 @@ fn a_page_of_false_finds_is_not_the_end() {
         d.calls.clear();
         d.files_listed.clear();
     }
-    let (found, _) = super::super::search(&c, &mut st, &store, "a1", &folders, "attachment:report", 200).unwrap();
-    assert!(found.is_empty());
-    let d = server.data.lock().unwrap();
-    assert!(d.files_listed.len() <= 1_000 && d.calls.len() <= 26, "{} asked about in {} requests", d.files_listed.len(), d.calls.len());
+    let (found, checked) = super::super::search(&c, &mut st, &store, "a1", &folders, "attachment:report", 200).unwrap();
+    assert!(found.is_empty() && checked.cut, "and says it stopped before the end");
+    {
+        let d = server.data.lock().unwrap();
+        assert!(d.files_listed.len() <= 1_000 && d.calls.len() <= 26, "{} asked about in {} requests", d.files_listed.len(), d.calls.len());
+    }
+    assert!(find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 500).unwrap().2.cut, "in one folder too");
     let _ = std::fs::remove_dir_all(store.root());
 }
 

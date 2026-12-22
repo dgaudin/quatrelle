@@ -202,6 +202,30 @@ fn a_servers_find_stays_listed_once_it_is_opened() {
     }
 }
 
+/// A server that found more than was checked is said for the search on screen, until another one
+/// or each folder's own search on the server; never for a search before.
+#[test]
+fn a_search_cut_short_is_said_for_it_alone() {
+    let mut s = sample_session("attachment-names-cut");
+    s.accounts[0].config.ews = Some("https://mail.example.org/EWS/Exchange.asmx".into());
+    let cut = |s: &mut Session, q: &str| {
+        s.apply(Event::SearchCut { account: "sample".into(), query: q.into() });
+        s.search_is_cut()
+    };
+    assert!(!cut(&mut s, "attachment:report"), "no search on screen");
+    found(&mut s, "attachment:report");
+    assert!(!cut(&mut s, "attachment:plan"), "another search's");
+    assert!(cut(&mut s, "attachment:report"));
+    s.run("search.more", &json!({"index": 10})).unwrap();
+    assert!(s.search_is_cut(), "carried on");
+    s.run("search.server", &json!({})).unwrap();
+    assert!(!s.search_is_cut(), "each folder searched on its own");
+    assert!(cut(&mut s, "attachment:report"));
+    found(&mut s, "attachment:plan");
+    assert!(!s.search_is_cut(), "another search");
+    done(s);
+}
+
 /// An IMAP server has no word for a file's name: what it found for the rest of the search isn't
 /// listed for one, its files' names not being known.
 #[test]

@@ -1100,6 +1100,7 @@ month	May	Mai
 	Search the server	Auf dem Server suchen
 	Searching the server…	Server wird durchsucht…
 	The server found {n}	Der Server hat {n} gefunden
+	The server found more than could be checked: older messages may be missing.	Der Server hat mehr gefunden, als geprüft werden konnte: Ältere Nachrichten können fehlen.
 	{day} {month}	{day}. {month}
 	Restart to update	Zum Aktualisieren neu starten
 	Quatrelle {version} is downloaded. It installs when you close Quatrelle.	Quatrelle {version} ist heruntergeladen. Es wird installiert, wenn Sie Quatrelle schließen.

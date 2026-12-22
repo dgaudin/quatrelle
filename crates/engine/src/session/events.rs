@@ -447,6 +447,7 @@ impl Session {
             }
             Event::EventFile { ask, data, error } => self.event_file_came(ask, data, error),
             Event::FileNames { names } => self.file_names_told(names),
+            Event::SearchCut { query, .. } => self.search_cut_short(&query),
             Event::Found { account, query, items, error } => self.found_by_server(&account, &query, items, error),
             Event::Older { account, folder, items, more, error } => self.older_from_server(&account, &folder, items, more, error),
             Event::Voted { key, choice, error } => self.voted(&key, &choice, error),

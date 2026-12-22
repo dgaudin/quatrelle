@@ -1100,6 +1100,7 @@ month	May	5月
 	Search the server	搜尋伺服器
 	Searching the server…	正在搜尋伺服器…
 	The server found {n}	伺服器找到 {n} 封
+	The server found more than could be checked: older messages may be missing.	伺服器找到的郵件太多，未能全部檢查：較舊的郵件可能缺漏。
 	{day} {month}	{month}{day}日
 	Restart to update	重新啟動以更新
 	Quatrelle {version} is downloaded. It installs when you close Quatrelle.	已下載 Quatrelle {version}。關閉 Quatrelle 時將安裝。

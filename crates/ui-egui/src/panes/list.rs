@@ -264,7 +264,8 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
     st.list_page = ((ui.available_height() / mh.max(1.0)).floor() as u64).saturating_sub(1).max(1);
     crate::widgets::solid_scroll_bars(ui);
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("list").show_viewport(ui, |ui, viewport| {
-        ui.set_height(total + if has_footer { FOOTER_H } else { 0.0 });
+        let footer_h = FOOTER_H + if s.search_is_cut() { CUT_H } else { 0.0 };
+        ui.set_height(total + if has_footer { footer_h } else { 0.0 });
         let origin = ui.min_rect().min;
         let width = ui.available_width();
         if let Some(ri) = scroll_to
@@ -308,7 +309,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
             }
         }
         if has_footer && total < viewport.max.y {
-            let r = Rect::from_min_size(origin + vec2(0.0, total), vec2(width, FOOTER_H));
+            let r = Rect::from_min_size(origin + vec2(0.0, total), vec2(width, footer_h));
             ui.scope_builder(egui::UiBuilder::new().max_rect(r.shrink2(vec2(14.0, 8.0))), |ui| {
                 ui.vertical_centered(|ui| footer(s, &t, ui, acts));
             });
@@ -319,6 +320,8 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
 
 /// The list's footer's height.
 const FOOTER_H: f32 = 76.0;
+/// What a search cut short says takes more of it, on three lines in a narrow list.
+const CUT_H: f32 = 52.0;
 
 /// What's past the list (issue #4): a folder's older mail on its server, to show more of; a
 /// search's, to ask the servers for.
@@ -355,6 +358,12 @@ fn footer(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     }
     if s.search.is_none() || s.accounts.iter().all(|a| a.is_local() || a.config.pop.is_some()) {
         return;
+    }
+    // A search by files' names checks what a server finds up to so many: said, as why a server
+    // couldn't search is.
+    if s.search_is_cut() {
+        let said = tl!("The server found more than could be checked: older messages may be missing.");
+        ui.add(egui::Label::new(RichText::new(said).color(t.warn).small()).wrap());
     }
     match &s.server_search {
         Some(ss) if Some(&ss.query) == s.search.as_ref().map(|(q, _)| q) => {

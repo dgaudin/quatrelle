@@ -86,3 +86,46 @@ fn a_search_folder_searches_a_slice_a_frame_and_stays_itself() {
     assert_eq!(a.session.list.len(), 12);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A search by files' names whose servers found more than was checked says so under its results,
+/// whole in a narrow list, and with none; another search doesn't.
+#[test]
+fn a_search_cut_short_says_it_under_the_list() {
+    const SAID: &str = "The server found more than could be checked: older messages may be missing.";
+    let (mut a, dir) = heavy_app("search-cut", 40);
+    a.session.accounts[0].config.imap.host = "imap.studio.example".into();
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let where_it_is = |a: &mut MailApp| {
+        let shapes = frame_shapes(&ctx, a, vec![], size);
+        shapes.iter().find_map(|s| match s {
+            egui::Shape::Text(t) if t.galley.text() == SAID => Some(t.galley.rect.translate(t.pos.to_vec2())),
+            _ => None,
+        })
+    };
+    for q in ["attachment:report", "report"] {
+        a.act(Action::Run("search.run", json!({"query": q, "scope": "mailbox"})));
+        settle(&ctx, &mut a);
+        a.session.apply(MailEvent::SearchCut { account: "a1".into(), query: q.into() });
+        frame(&ctx, &mut a, vec![Event::PointerMoved(egui::pos2(420.0, 500.0))]);
+        // To the end of the results.
+        for _ in 0..60 {
+            let wheel = Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: egui::vec2(0.0, -20.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+                modifiers: Modifiers::NONE,
+            };
+            frame(&ctx, &mut a, vec![wheel]);
+        }
+        let said = where_it_is(&mut a).unwrap_or_else(|| panic!("{q}: said"));
+        assert!(said.width() < 460.0 && said.bottom() < size.y, "{q}: inside the list: {said:?}");
+        let button = text_at(&frame_shapes(&ctx, &mut a, vec![], size), "Search the server").expect("offered under it");
+        assert!(button.y > said.bottom() && button.y < size.y - 10.0, "{q}: {button:?} under {said:?}");
+    }
+    a.act(Action::Run("search.run", json!({"query": "needle", "scope": "mailbox"})));
+    settle(&ctx, &mut a);
+    assert!(where_it_is(&mut a).is_none(), "not said of another search");
+    let _ = std::fs::remove_dir_all(dir);
+}

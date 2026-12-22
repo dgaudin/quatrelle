@@ -5,10 +5,11 @@
 
 use std::collections::HashSet;
 
+use quatrelle_model::job::SharedRefusal;
 use quatrelle_model::job::transfer::TransferMarks;
-use quatrelle_model::job::{FileNames, SharedRefusal};
 
 use super::*;
+use crate::exchange::file_names::Checked;
 
 mod ahead;
 mod delta;
@@ -266,7 +267,7 @@ pub fn find_on_server(
     folder: &str,
     query: &WordQuery,
     cap: usize,
-) -> Result<(Vec<MessageKey>, usize, FileNames)> {
+) -> Result<(Vec<MessageKey>, usize, Checked)> {
     let id = st.mailbox(folder)?.to_string();
     let mut fs = store.load_folder(account, folder)?;
     if fs.validity != VALIDITY {
@@ -294,7 +295,7 @@ pub fn find_on_server(
         None => {
             let mut found = c.all(&format!("{list}&$top={}", cap.clamp(1, 1000)), cap)?;
             found.retain(|m| query.admits(&flags(m), m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false)));
-            (found, Vec::new())
+            (found, Checked::default())
         }
     };
     let mut numbers = Vec::new();

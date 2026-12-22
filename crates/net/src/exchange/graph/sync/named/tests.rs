@@ -32,7 +32,7 @@ fn connected(d: Data, name: &str) -> (Server, Client, State, Store) {
 
 /// What a search of the Inbox finds, by subject, and how many files' names were told.
 fn find(c: &Client, st: &mut State, store: &Store, q: &str) -> (Vec<String>, usize) {
-    let (keys, _, names) = super::super::find_on_server(c, st, store, "a1", "INBOX", &word_query(q).unwrap(), 500).unwrap();
+    let (keys, _, Checked { names, .. }) = super::super::find_on_server(c, st, store, "a1", "INBOX", &word_query(q).unwrap(), 500).unwrap();
     let list = store.load_folder("a1", "INBOX").unwrap();
     let mut found: Vec<String> = keys.iter().filter_map(|k| list.find(k.uid)).map(|m| m.subject.clone()).collect();
     found.sort();
@@ -114,7 +114,10 @@ fn a_page_of_false_finds_is_not_the_end() {
         }
         d.calls.clear();
     }
-    assert_eq!(find(&c, &mut st, &store, "attachment:nothing-report").0, [""; 0]);
+    // (The one is older than all of them now.)
+    let q = word_query("attachment:report").unwrap();
+    let (keys, _, checked) = super::super::find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 500).unwrap();
+    assert!(keys.is_empty() && checked.cut, "and says it stopped before the end");
     assert!(server.data.lock().unwrap().calls.len() <= 5);
     let _ = std::fs::remove_dir_all(store.root());
 }

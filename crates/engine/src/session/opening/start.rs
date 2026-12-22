@@ -50,6 +50,7 @@ impl Session {
             older: None,
             server_asked: None,
             server_names: HashMap::new(),
+            search_cut: false,
             search_folder: None,
             server_search: None,
             searches: 0,

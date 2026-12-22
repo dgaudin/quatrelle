@@ -480,6 +480,8 @@ impl Session {
         }
         self.searches = self.searches.wrapping_add(1).max(1);
         let id = self.searches;
+        // Each folder is searched on its own, further than all of them together were.
+        self.search_cut = false;
         self.server_search = Some(ServerSearch { id, query: q.clone(), pending: by_account.len(), ..Default::default() });
         for (account, folders) in by_account {
             self.jobs.push(Job::SearchServer { account, folders, query: q.clone(), search: id });

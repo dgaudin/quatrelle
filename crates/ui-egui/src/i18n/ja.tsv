@@ -1098,6 +1098,7 @@ month	May	5月
 	Search the server	サーバーを検索
 	Searching the server…	サーバーを検索しています…
 	The server found {n}	サーバーで {n} 件見つかりました
+	The server found more than could be checked: older messages may be missing.	サーバーで見つかったメールが多く、すべては確認できませんでした。古いメールが抜けている可能性があります。
 	{day} {month}	{month}{day}日
 	Restart to update	再起動して更新
 	Quatrelle {version} is downloaded. It installs when you close Quatrelle.	Quatrelle {version} をダウンロードしました。Quatrelle を閉じるとインストールされます。

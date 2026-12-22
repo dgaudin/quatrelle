@@ -73,6 +73,13 @@ pub enum Event {
     FileNames {
         names: FileNames,
     },
+    /// The servers found more for a search by files' names than was checked, so an older message
+    /// that answers may be missing: told before what was found ([`Event::Found`],
+    /// [`Event::ServerSearched`]).
+    SearchCut {
+        account: String,
+        query: String,
+    },
     /// A message's source arrived (it is cached on disk too).
     Body {
         key: MessageKey,
