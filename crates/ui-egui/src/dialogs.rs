@@ -179,16 +179,6 @@ pub enum Dialog {
     },
     /// Talk: a status message set, its time to clear and the ready-made ones to pick from.
     TalkStatus(crate::panes::talk::status::StatusBox),
-    /// Talk: a poll written for a conversation, then made there.
-    TalkPoll(Box<crate::panes::talk::poll::PollForm>),
-    /// Talk: the people of a conversation, added to and taken out of it.
-    TalkMembers(Box<crate::panes::talk::members::MembersForm>),
-    /// Confirmation before `talk.closePoll`, for everyone and for good: the conversation (a row
-    /// id) and the poll's number.
-    TalkEndPoll {
-        chat: String,
-        poll: String,
-    },
     /// Ctrl+Enter pressed in a message: send it? `remember`: "Don't ask again".
     CtrlEnter {
         remember: bool,
@@ -442,6 +432,16 @@ pub enum Dialog {
     BigFile(BigFileForm),
     /// Accept proposal for one occurrence of a series: asked first, as its form can't show it.
     AcceptProposal(Box<crate::pim_dialogs::AcceptProposalAsk>),
+    /// Talk: a poll written for a conversation, then made there.
+    TalkPoll(Box<crate::panes::talk::poll::PollForm>),
+    /// Talk: the people of a conversation, added to and taken out of it.
+    TalkMembers(Box<crate::panes::talk::members::MembersForm>),
+    /// Confirmation before `talk.closePoll`, for everyone and for good: the conversation (a row
+    /// id) and the poll's number.
+    TalkEndPoll {
+        chat: String,
+        poll: String,
+    },
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {

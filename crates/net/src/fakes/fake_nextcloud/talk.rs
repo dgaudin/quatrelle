@@ -45,6 +45,8 @@ pub struct Message {
     pub edited: i64,
     /// When it expires, seconds since 1970 (`expirationTimestamp`); 0: never.
     pub expires: i64,
+    /// It was sent as a voice message (`messageType` is `voice-message`).
+    pub voice: bool,
 }
 
 impl Message {
@@ -66,6 +68,7 @@ impl Message {
             deleted: false,
             edited: 0,
             expires: 0,
+            voice: false,
         }
     }
 
@@ -85,6 +88,9 @@ impl Message {
         if !self.mine.is_empty() {
             v["reactionsSelf"] = json!(self.mine);
         }
+        if self.voice {
+            v["messageType"] = json!("voice-message");
+        }
         if self.edited > 0 {
             v["lastEditTimestamp"] = json!(self.edited);
         }
@@ -103,6 +109,8 @@ pub struct ChatRoom {
     pub token: String,
     pub name: String,
     pub kind: i64,
+    /// Nothing can be written in it (`readOnly`).
+    pub read_only: bool,
     /// The server a federated room is on, empty for a room of this one.
     pub remote: String,
     pub lobby: bool,
@@ -152,6 +160,7 @@ impl Default for ChatRoom {
             token: String::new(),
             name: String::new(),
             kind: 0,
+            read_only: false,
             remote: String::new(),
             lobby: false,
             gone: false,
@@ -195,7 +204,7 @@ impl ChatRoom {
         let last = self.messages.iter().max_by_key(|m| m.id);
         let unread = self.messages.iter().filter(|m| m.id > self.last_read).count();
         let mut room = json!({
-            "token": self.token, "name": self.name, "displayName": self.name, "type": self.kind, "readOnly": 0,
+            "token": self.token, "name": self.name, "displayName": self.name, "type": self.kind, "readOnly": i32::from(self.read_only),
             "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": if self.level == 0 { 1 } else { self.level }, "lastReadMessage": self.last_read, "lastCommonReadMessage": self.common_read,
             "unreadMessages": unread, "unreadMention": false, "lastActivity": self.last_activity(),
             "lastMessage": last.map_or(json!([]), |m| m.json(&self.token)),

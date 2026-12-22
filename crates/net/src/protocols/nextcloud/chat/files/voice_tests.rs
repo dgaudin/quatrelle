@@ -4,7 +4,8 @@
 
 use quatrelle_model::pim::talk::{Event, Job};
 
-use super::super::worker_tests::{harness, room};
+use super::super::worker_tests::{connecting, harness, room, serving};
+use crate::fake_nextcloud::{ChatRoom, Message};
 
 /// A sound sent or asked for gets its answer: the window never waits for nothing.
 #[test]
@@ -18,4 +19,16 @@ fn what_is_asked_of_a_sound_is_always_answered() {
     let events = h.take();
     assert!(events.iter().any(|e| matches!(e, Event::VoiceSent { ask: 1, error: Some(_), .. })), "{events:?}");
     assert!(events.iter().any(|e| matches!(e, Event::Heard { ask: 2, result: Err(_), .. })), "{events:?}");
+}
+
+/// The fake says a voice message and a read-only room as Talk does.
+#[test]
+fn the_fake_says_a_voice_message_and_a_read_only_room() {
+    let spoken = Message { voice: true, ..Message::said(4, "bob", "{file}") };
+    let server = serving(vec![ChatRoom { read_only: true, messages: vec![spoken], ..room("abc123", 1..=1) }]);
+    let n = connecting(&server)().unwrap();
+    assert!(n.talk_rooms(None, false).unwrap().rooms[0].read_only);
+    let fields = [("lookIntoFuture", "0"), ("limit", "10")];
+    let page = n.ocs("GET", "apps/spreed/api/v1/chat/abc123", &fields, std::time::Duration::from_secs(60)).unwrap();
+    assert!(String::from_utf8_lossy(&page.body).contains(r#""messageType":"voice-message""#));
 }
