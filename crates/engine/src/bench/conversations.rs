@@ -26,9 +26,9 @@ use crate::store::FolderState;
 
 use super::*;
 
-const NOW: i64 = 1_800_000_000;
-const ACCOUNT: &str = "big";
-const TOTAL: u32 = 550_000;
+pub(super) const NOW: i64 = 1_800_000_000;
+pub(super) const ACCOUNT: &str = "big";
+pub(super) const TOTAL: u32 = 550_000;
 const FOLDERS: u32 = 110;
 /// Messages in a conversation.
 const EACH: u32 = 5;
@@ -101,6 +101,12 @@ fn message(n: u32, folder: &str, uid: u32, count: u32) -> Summary {
 
 /// The mailbox in `cache`, made when it isn't there.
 fn mailbox(cache: &std::path::Path) -> Store {
+    numbered(cache, false)
+}
+
+/// [`mailbox`], each folder's messages numbered from 1 (IMAP's way), or the account's all from one
+/// numbering (`across`: Exchange's, Microsoft 365's and JMAP's).
+pub(super) fn numbered(cache: &std::path::Path, across: bool) -> Store {
     let store = Store::open_packed(cache.join("root"), cache.join("files")).unwrap();
     if store.load_folders(ACCOUNT).unwrap().len() == FOLDERS as usize {
         return store;
@@ -113,9 +119,11 @@ fn mailbox(cache: &std::path::Path) -> Store {
     let mut list = Vec::new();
     for (path, role, count) in folders() {
         let mut messages: Vec<Summary> = (1..=count).map(|uid| message(n + uid - 1, &path, uid, count)).collect();
+        let first = if across { n } else { 0 };
+        messages.iter_mut().for_each(|m| m.key.uid += first);
         n += count;
         messages.reverse();
-        store.save_folder(ACCOUNT, &path, &FolderState { validity: 1, uid_next: count + 1, messages, ..Default::default() }).unwrap();
+        store.save_folder(ACCOUNT, &path, &FolderState { validity: 1, uid_next: first + count + 1, messages, ..Default::default() }).unwrap();
         list.push(Folder { account: ACCOUNT.into(), path, delimiter: Some('/'), role, selectable: true, total: count, ..Default::default() });
     }
     store.save_folders(ACCOUNT, &list).unwrap();
@@ -124,7 +132,7 @@ fn mailbox(cache: &std::path::Path) -> Store {
 }
 
 /// The data file put out of the system's cache.
-fn chill(cache: &std::path::Path) {
+pub(super) fn chill(cache: &std::path::Path) {
     for f in std::fs::read_dir(cache.join("files")).unwrap().flatten() {
         std::fs::File::open(f.path()).unwrap().sync_all().unwrap();
         let of = format!("of={}", f.path().display());

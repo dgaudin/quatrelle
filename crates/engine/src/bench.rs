@@ -22,6 +22,7 @@ use crate::model::dates::Clock;
 use crate::store::Store;
 
 mod conversations;
+mod numbers;
 mod search;
 mod sync;
 
