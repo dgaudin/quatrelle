@@ -48,8 +48,8 @@ pub(super) fn onto_message(ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
         note_over(ui.ctx());
         ui.painter().rect_stroke(rect.shrink(2.0), 6.0, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Inside);
     }
-    if resp.dnd_release_payload::<DragKeys>().is_some() {
-        acts.push(Action::Run("compose.attachMessages", json!({})));
+    if let Some(p) = resp.dnd_release_payload::<DragKeys>() {
+        acts.push(Action::Run("compose.attachMessages", p.onto(json!({}))));
     }
 }
 

@@ -245,6 +245,48 @@ fn choosing_several_leaves_out_what_no_row_shows() {
     assert_eq!(s.selection, [at(&id, "INBOX", 3)]);
 }
 
+/// What was sent to the servers, as (folder, number) of the messages.
+fn changed(s: &mut Session) -> Vec<(String, u32)> {
+    let ops = s.take_jobs().into_iter().filter_map(|j| if let Job::Apply { op, .. } = j { Some(op.keys().to_vec()) } else { None });
+    ops.flatten().map(|k| (k.folder, k.uid)).collect()
+}
+
+/// A row's own button (`list.rowAction`) while a message of another folder is read from its
+/// conversation: done to the row's message, and the one read stays open, its conversation less
+/// what went; with none of it left in the list, the next message is shown.
+#[test]
+fn a_rows_button_acts_on_its_message_while_another_folders_is_read() {
+    let (mut s, id, _) = session(mail());
+    let (row, read) = (at(&id, "INBOX", 2), at(&id, "Sent", 1));
+    let act = |s: &mut Session, key: &MessageKey, action: &str| s.run("list.rowAction", &json!({"key": key.to_id(), "action": action})).unwrap();
+    open(&mut s, &row);
+    open(&mut s, &read);
+    s.take_jobs();
+    assert!(s.chosen_off_rows());
+    for action in ["flag", "read", "pin", "delete"] {
+        act(&mut s, &row, action);
+        assert_eq!(changed(&mut s), [("INBOX".to_string(), 2)], "{action}");
+        assert_eq!((&s.selection, s.reading.as_ref().map(|r| &r.key)), (&vec![read.clone()], Some(&read)), "{action}: read on");
+    }
+    s.finish_elsewhere();
+    assert_eq!(shown(&s), ["INBOX:1", "Sent:1", "Projects:1"], "less the one deleted");
+    // The last of it in the list: nothing says what the answer belongs to any more.
+    act(&mut s, &at(&id, "INBOX", 1), "delete");
+    assert_eq!(changed(&mut s), [("INBOX".to_string(), 1)]);
+    let next = at(&id, "INBOX", 3);
+    assert_eq!((&s.selection, s.reading.as_ref().map(|r| &r.key)), (&vec![next.clone()], Some(&next)));
+}
+
+/// A command on messages it names, not done: they aren't left selected in place of the one read.
+#[test]
+fn a_command_refused_leaves_the_selection() {
+    let (mut s, id, _) = session(mail());
+    let read = at(&id, "INBOX", 3);
+    open(&mut s, &read);
+    assert!(s.run("mail.move", &json!({"keys": [at(&id, "INBOX", 2).to_id()], "folder": "Not there"})).is_err());
+    assert_eq!(s.selection, [read]);
+}
+
 /// A message answered, its copy come into Sent Items: the conversation open shows it; moved from
 /// there elsewhere, it goes.
 #[test]

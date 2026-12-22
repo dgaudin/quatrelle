@@ -45,6 +45,56 @@ fn a_row_archives_and_pins_its_message_alone() {
     done(s);
 }
 
+/// A row's button acts with nothing selected; on a message a search found in a folder whose list
+/// isn't in memory; and leaves a reply being written in the reading pane where it is.
+#[test]
+fn a_rows_button_needs_nothing_but_its_row() {
+    let mut s = sample_session("row-alone");
+    s.run("list.selectNone", &json!({})).unwrap();
+    let target = key_of(&s, "Open call: winter group show");
+    s.run("list.rowAction", &json!({"key": target["key"], "action": "flag"})).unwrap();
+    let flagged = |s: &Session| s.list.iter().any(|m| m.subject == "Open call: winter group show" && m.flags.flagged);
+    assert!(flagged(&s) && s.selection.is_empty(), "with nothing selected");
+
+    s.run("list.open", &key_of(&s, "Character turnarounds")).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    let writing = s.compose.as_ref().map(|c| c.id).expect("a reply in the reading pane");
+    s.run("list.rowAction", &json!({"key": target["key"], "action": "archive"})).unwrap();
+    assert_eq!(s.compose.as_ref().map(|c| c.id), Some(writing), "the reply is still being written");
+    s.run("compose.discard", &json!({})).unwrap();
+
+    s.run_search("subject:turnarounds", SearchScope::All);
+    let found = key_of(&s, "Character turnarounds");
+    s.cache.clear();
+    s.run("list.rowAction", &json!({"key": found["key"], "action": "pin"})).unwrap();
+    done(s);
+}
+
+/// Delete on another row of the Outbox, whose rows are numbered again once one goes: the message
+/// open and selected stays the same message, and Delete then takes that one, no other.
+#[test]
+fn a_row_deleted_from_the_outbox_leaves_the_message_open() {
+    let mut s = sample_session("row-outbox");
+    let store = s.store.clone().unwrap();
+    for (id, name) in [(41u64, "One"), (42, "Two"), (43, "Three"), (44, "Four")] {
+        let raw = format!("From: riley@studio.example\r\nTo: ann@example.org\r\nSubject: {name}\r\n\r\nSee you\r\n").into_bytes();
+        let item = quatrelle_store::OutboxItem { id, from: "riley@studio.example".into(), queued: NOW + id as i64, ..Default::default() };
+        store.outbox_add("sample", &item, &raw).unwrap();
+        s.apply(Event::Queued { account: "sample".into(), id, error: "offline".into() });
+    }
+    s.run("folder.outbox", &json!({})).unwrap();
+    let left = |s: &Session| s.outbox.iter().map(|(_, i)| i.id).collect::<Vec<_>>();
+    s.run("list.open", &key_of(&s, "Three")).unwrap();
+    s.run("list.rowAction", &json!({"key": key_of(&s, "One")["key"], "action": "delete"})).unwrap();
+    assert_eq!(left(&s), [42, 43, 44]);
+    assert_eq!(s.selected().iter().map(|m| m.subject.clone()).collect::<Vec<_>>(), ["Three"], "still the one selected");
+    let open = s.reading.as_ref().map(|r| r.key.clone()).expect("still open");
+    assert_eq!(s.summary(&open).map(|m| m.subject.as_str()), Some("Three"));
+    s.run("mail.delete", &json!({})).unwrap();
+    assert_eq!(left(&s), [42, 44], "Delete takes that one");
+    done(s);
+}
+
 /// Issue #274: Snooze to a time of the user's own, as typed (local), a day alone at eight in its
 /// morning as the presets; one past, or not a time, isn't taken.
 #[test]

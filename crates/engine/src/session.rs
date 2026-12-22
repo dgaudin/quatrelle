@@ -278,6 +278,10 @@ pub struct Session {
     pub windows: Vec<Reading>,
     /// What's kept of the windows: the one acting, each one's message and zoom ([`Session::enter_window`]).
     pub(crate) own_windows: opening::OwnWindows,
+    /// A row's own button is acting on its message (`list.rowAction`): the message open and the
+    /// selection are put aside and come back, so what's taken off the list shows no other
+    /// ([`Session::after_removal`]).
+    pub(crate) row_acts: bool,
     /// Messages' sources, each shown in a window of its own (issue #27), oldest first.
     pub sources: Vec<SourceView>,
     /// Messages read apart from the folders (an email attached, a message file), each in a window
@@ -696,8 +700,19 @@ impl Session {
             if keys.is_empty() || keys.iter().any(|k| self.list.iter().all(|m| &m.key != k)) {
                 return Err(CmdError::Params("`keys`: messages in the list shown (its folder opened first: folder.open)".into()));
             }
-            self.selection = keys;
+            let was = std::mem::replace(&mut self.selection, keys);
+            let done = self.run_on_selection(id, params);
+            // Not done: the messages it named aren't left selected in place of the one read.
+            if done.is_err() {
+                self.selection = was.into_iter().filter(|k| self.summary(k).is_some()).collect();
+            }
+            return done;
         }
+        self.run_on_selection(id, params)
+    }
+
+    /// [`Session::run`], the messages it acts on selected.
+    fn run_on_selection(&mut self, id: &str, params: &Value) -> CmdResult {
         // Only a command that can change the mail or the tasks moves the stamp the To-Do List
         // and the reminders are memoized on: selecting, looking and searching leave it alone.
         if crate::cmd::changes_mail(id) {
@@ -751,6 +766,7 @@ impl Session {
                 r
             }
             Err(_) => {
+                self.row_acts = false;
                 log::error!("command {id} panicked");
                 PANICS_CAUGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 self.refresh_list();

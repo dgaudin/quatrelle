@@ -81,7 +81,8 @@ impl Session {
     }
 
     /// Whether the list's row of `m` (a conversation of `count`) is the one the message read is
-    /// in: an older one of it, or one of another folder.
+    /// in: an older one of it, or one of another folder. The row is lit then, and that's all: what's
+    /// done on it is done to `m`, its own message, which isn't the one selected.
     pub fn row_of_reading(&self, m: &MessageKey, count: usize) -> bool {
         self.selection.len() == 1
             && self.reading.as_ref().is_some_and(|r| {
@@ -92,6 +93,13 @@ impl Session {
                         count > 1 && r.thread.contains(m)
                     }
             })
+    }
+
+    /// Whether the one message selected is on no row of its own: picked in the reading pane's
+    /// conversation, an older one of it or one of another folder. Rows chosen after it are chosen
+    /// without it: what's done next would be done to mail not seen as chosen.
+    pub fn chosen_off_rows(&self) -> bool {
+        matches!(self.selection.as_slice(), [k] if self.msg_row_of(k).and_then(|p| self.row_key(p)) != Some(k))
     }
 
     /// A message acted on that the list doesn't hold: a window's, or the open conversation's in

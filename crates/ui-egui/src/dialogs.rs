@@ -82,10 +82,13 @@ pub enum Dialog {
         /// All of them on Exchange (EWS or Microsoft 365), whose server keeps them a while among
         /// its recoverable items: the question says so, not "this can't be undone".
         exchange: bool,
-        /// These messages (their keys), not the selection: those another mailbox's server
-        /// wouldn't put in that mailbox's Deleted Items, asked about once they were back
-        /// ([`Session::take_refused_delete`], `mail.deleteRefused`); the question says why.
+        /// These messages (their keys), not the selection: a row's, by its own button, or those
+        /// `refused`.
         keys: Vec<String>,
+        /// Another mailbox's server wouldn't put them in that mailbox's Deleted Items: asked about
+        /// once they were back ([`Session::take_refused_delete`], `mail.deleteRefused`); the
+        /// question says why.
+        refused: bool,
     },
     /// Closing Quatrelle with messages being written (how many): save them as drafts?
     SaveOnClose(usize),

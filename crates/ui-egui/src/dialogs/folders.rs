@@ -14,11 +14,11 @@ pub(crate) use permissions::{draw_permissions, draw_share, open_permissions};
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
-        Dialog::ConfirmDelete { count, exchange, keys } => {
+        Dialog::ConfirmDelete { count, exchange, keys, refused } => {
             ui.set_width(360.0);
             title(ui, t, "Delete permanently?");
             // Refused by another mailbox's server: why it's asked now.
-            if !keys.is_empty() {
+            if *refused {
                 let why = if *count == 1 {
                     tl!("The server wouldn't put this message in its mailbox's Deleted Items, so it's still there.").to_string()
                 } else {
@@ -45,10 +45,10 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             // the other questions that can't be taken back answer no to Enter (`danger_buttons`).
             let (ok, cancel) = buttons(ui, t, "Delete", true);
             if ok {
-                acts.push(if keys.is_empty() {
-                    Action::Run("mail.delete", json!({"permanent": true}))
-                } else {
-                    Action::Run("mail.deleteRefused", json!({"keys": keys}))
+                acts.push(match keys.as_slice() {
+                    [] => Action::Run("mail.delete", json!({"permanent": true})),
+                    [key] if !*refused => Action::Run("list.rowAction", json!({"key": key, "action": "delete"})),
+                    keys => Action::Run("mail.deleteRefused", json!({"keys": keys})),
                 });
                 return false;
             }

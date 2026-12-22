@@ -24,7 +24,7 @@ impl Session {
     /// Re-read the Outbox from disk.
     pub fn refresh_outbox(&mut self) {
         let Some(store) = self.store.clone() else { return };
-        let before: Vec<(String, u64)> = self.outbox.iter().map(|(a, i)| (a.clone(), i.id)).collect();
+        let before = self.outbox_rows();
         self.outbox = self.accounts.iter().flat_map(|a| store.outbox(&a.config.id).into_iter().map(|i| (a.config.id.clone(), i))).collect();
         // A row's key is another message's now: what was decrypted under it isn't that one's
         // (it was shown as it, and opened to be changed as it). Wherever the Outbox is read.
@@ -33,23 +33,32 @@ impl Session {
         }
     }
 
+    /// The Outbox's messages in the order of their rows: their account and number.
+    pub(crate) fn outbox_rows(&self) -> Vec<(String, u64)> {
+        self.outbox.iter().map(|(a, i)| (a.clone(), i.id)).collect()
+    }
+
     pub(super) fn after_outbox_change(&mut self) {
-        let before: Vec<(String, u64)> = self.outbox.iter().map(|(a, i)| (a.clone(), i.id)).collect();
+        let before = self.outbox_rows();
         self.refresh_outbox();
         if self.view == View::Outbox {
             self.follow_outbox_rows(&before);
             self.refresh_list();
-            // The one being read is asked for again under the row it has now.
-            if let Some(key) = self.reading.as_ref().map(|r| r.key.clone()).filter(|k| k.folder == OUTBOX) {
-                self.show_again(&key);
-            }
+            self.show_outbox_again();
+        }
+    }
+
+    /// The Outbox message being read is asked for again under the row it has now.
+    pub(crate) fn show_outbox_again(&mut self) {
+        if let Some(key) = self.reading.as_ref().map(|r| r.key.clone()).filter(|k| k.folder == OUTBOX) {
+            self.show_again(&key);
         }
     }
 
     /// An Outbox key counts rows, so a message's changes when one above it is sent or deleted.
     /// What's selected and what's open follow their messages to their new rows: left on the row
     /// number, they were another message, and Delete then took that one, never sent.
-    fn follow_outbox_rows(&mut self, before: &[(String, u64)]) {
+    pub(crate) fn follow_outbox_rows(&mut self, before: &[(String, u64)]) {
         let now = &self.outbox;
         let moved = |k: &MessageKey| -> Option<MessageKey> {
             if k.folder != OUTBOX {

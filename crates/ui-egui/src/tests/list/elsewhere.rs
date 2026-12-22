@@ -10,7 +10,7 @@ use crate::tests::windows::main_ribbon::{click, texts};
 
 /// The app on a conversation of the Inbox with the user's answer in Sent Items, its list
 /// unfolded: the answer's key too.
-fn answered(name: &str) -> (MailApp, std::path::PathBuf, quatrelle_engine::model::MessageKey) {
+pub(super) fn answered(name: &str) -> (MailApp, std::path::PathBuf, quatrelle_engine::model::MessageKey) {
     let (mut a, dir) = app(name);
     a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
     a.run("view.conversations", json!({"on": true}));
@@ -35,7 +35,7 @@ fn answered(name: &str) -> (MailApp, std::path::PathBuf, quatrelle_engine::model
 
 /// Frames until the conversation was looked for in every folder (a page of a list a frame,
 /// where there's no lane).
-fn settle(ctx: &egui::Context, a: &mut MailApp) {
+pub(super) fn settle(ctx: &egui::Context, a: &mut MailApp) {
     for _ in 0..200 {
         frame(ctx, a, vec![]);
         if !a.session.looking_elsewhere() {

@@ -76,6 +76,7 @@ impl Session {
             reading_scroll: None,
             windows: Vec::new(),
             own_windows: Default::default(),
+            row_acts: false,
             sources: Vec::new(),
             loose: Vec::new(),
             loose_files: 0,

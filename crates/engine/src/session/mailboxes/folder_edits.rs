@@ -475,8 +475,9 @@ impl Session {
         self.reading = None;
         self.selection.clear();
         self.focus = None;
-        // From a window's message standing in: the main window goes back to its own.
-        if let Some(k) = next.filter(|_| !self.window_stands_in())
+        // From a window's message standing in, or a row's button: the main window goes back to its
+        // own.
+        if let Some(k) = next.filter(|_| !self.window_stands_in() && !self.row_acts)
             && self.index_of(&k).is_some()
         {
             // Show the next message, but don't mark it read just because something was deleted.

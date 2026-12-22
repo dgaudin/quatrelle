@@ -439,6 +439,17 @@ impl MailApp {
             None => self.run(if for_good { "mail.deleteForGood" } else { "mail.delete" }, json!({})),
         }
     }
+
+    /// Delete one message of the list, whatever is selected ([`Action::DeleteRow`]): the question
+    /// first as for the selection.
+    pub(crate) fn delete_row(&mut self, key: &MessageKey) {
+        match question(&self.session, std::iter::once(key), 1, false) {
+            Some(Dialog::ConfirmDelete { count, exchange, .. }) => {
+                self.ui.dialog = Some(Dialog::ConfirmDelete { count, exchange, keys: vec![key.to_id()], refused: false });
+            }
+            _ => self.run("list.rowAction", json!({"key": key.to_id(), "action": "delete"})),
+        }
+    }
 }
 
 /// What deleting these `count` messages asks first, as the option says (on unless turned off):
@@ -466,7 +477,7 @@ fn question<'a>(s: &Session, keys: impl Iterator<Item = &'a MessageKey>, count: 
         all_exchange &= !outbox && exchange(k);
     }
     let asks = s.prefs.confirm_permanent_delete && any && if for_good { !all_outbox } else { all_in_trash };
-    asks.then_some(Dialog::ConfirmDelete { count, exchange: all_exchange, keys: Vec::new() })
+    asks.then_some(Dialog::ConfirmDelete { count, exchange: all_exchange, keys: Vec::new(), refused: false })
 }
 
 /// Delete (or, `for_good`, Shift+Delete) on the message of a window of its own, or of the

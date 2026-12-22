@@ -66,6 +66,18 @@ fn under_pointer(t: &theme::Tokens, ground: Color32, hover: f32) -> Color32 {
 /// What a dragged row carries.
 pub struct DragKeys(pub Vec<MessageKey>);
 
+impl DragKeys {
+    /// The params of a command on the messages let go: one is named, as a row not selected is
+    /// dragged without a change to the selection (let go nowhere, the message read stays the one
+    /// the keys act on); several are the selection.
+    pub(crate) fn onto(&self, mut params: serde_json::Value) -> serde_json::Value {
+        if let [one] = self.0.as_slice() {
+            params["keys"] = json!([one.to_id()]);
+        }
+        params
+    }
+}
+
 mod age_bar;
 mod arranging;
 mod cards;
@@ -470,6 +482,12 @@ fn sender_with_address(
     p.galley(egui::pos2(left + nw + 6.0, top + lift.max(0.0)), ag, t.dim);
 }
 
+/// A row's message in or out of the selection: Ctrl+click, or its checkbox. In place of a message
+/// on no row of its own, read from the reading pane's conversation.
+fn tick(s: &Session, m: &Summary) -> Action {
+    if s.chosen_off_rows() { Action::Open(m.key.clone()) } else { Action::Run("list.select", json!({"key": m.key.to_id(), "add": true})) }
+}
+
 /// What a row does with the pointer, in cards and in the table alike: a click opens it (Ctrl
 /// adds it to the selection, Shift selects up to it), a double-click opens it in a window (a
 /// draft carries on being written), a drag takes it to a folder, a right-click gives its menu.
@@ -490,9 +508,9 @@ fn row_input(
         // Shift: from the anchor to here (with Ctrl, added to what's selected); Ctrl: this one in
         // or out (issue #26).
         if mods.shift {
-            acts.push(Action::Run("list.selectRange", json!({"key": m.key.to_id(), "add": mods.command || mods.ctrl})));
+            acts.push(Action::Run("list.selectRange", json!({"key": m.key.to_id(), "add": (mods.command || mods.ctrl) && !s.chosen_off_rows()})));
         } else if mods.command || mods.ctrl {
-            acts.push(Action::Run("list.select", json!({"key": m.key.to_id(), "add": true})));
+            acts.push(tick(s, m));
         } else {
             acts.push(Action::Open(m.key.clone()));
         }
@@ -506,9 +524,6 @@ fn row_input(
         }
     }
     if resp.drag_started() {
-        if !selected {
-            acts.push(Action::Run("list.select", json!({"key": m.key.to_id()})));
-        }
         let keys = if selected { s.selection.clone() } else { vec![m.key.clone()] };
         resp.dnd_set_drag_payload(DragKeys(keys));
     }

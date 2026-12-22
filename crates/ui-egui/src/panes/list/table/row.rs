@@ -22,16 +22,16 @@ pub(crate) fn table_row(
     let id = ui.make_persistent_id(("row", &m.key));
     let resp = ui.interact(r, id, Sense::click_and_drag());
     let hovered = ui.rect_contains_pointer(r) && !ui.ctx().is_being_dragged(id) || resp.hovered();
-    // A conversation's row stands for all of it: selected while the one message selected is
-    // any of its own, as the list's rows say it.
-    let selected = s.selection.contains(&m.key) || s.row_of_reading(&m.key, count);
+    // Selected, its own message is; lit, any of its conversation: as the cards tell them apart.
+    let selected = s.selection.contains(&m.key);
+    let lit = selected || resp.dragged() || s.row_of_reading(&m.key, count);
     let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
     // What the sender check says about the sender, as the list's rows say it.
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, selected, row_spoken(s, m, &marks, unread, sent_view)));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, sent_view)));
     let p = ui.painter_at(r);
     // At rest, its ground (every other message's shade, when asked).
-    let fill = if selected {
+    let fill = if lit {
         t.accent_soft
     } else if hovered {
         t.hover_row
@@ -68,7 +68,7 @@ pub(crate) fn table_row(
                 cresp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, selected, name));
                 if cresp.clicked() {
                     clicked_action = true;
-                    acts.push(Action::Run("list.select", json!({"key": m.key.to_id(), "add": true})));
+                    acts.push(tick(s, m));
                 }
             }
             Col::Importance if m.importance != 0 => {
@@ -181,10 +181,13 @@ pub(crate) fn table_row(
                 }
                 if fresp.clicked() {
                     clicked_action = true;
-                    if !selected {
-                        acts.push(Action::Run("list.select", json!({"key": m.key.to_id()})));
-                    }
-                    acts.push(Action::Run("mail.flag", json!({})));
+                    // As a card's button: with the others selected, or that message alone, what's
+                    // selected and open kept.
+                    acts.push(if selected {
+                        Action::Run("mail.flag", json!({}))
+                    } else {
+                        Action::Run("list.rowAction", json!({"key": m.key.to_id(), "action": "flag"}))
+                    });
                 }
             }
             _ => {}

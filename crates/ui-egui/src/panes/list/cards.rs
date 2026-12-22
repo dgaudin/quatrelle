@@ -23,17 +23,20 @@ pub(super) fn message_row(
     // The pointer anywhere on the row, its own buttons included (egui hovers only the button
     // under the pointer, and the buttons must stay while they're pointed at).
     let hovered = ui.rect_contains_pointer(r) && !ui.ctx().is_being_dragged(id) || resp.hovered();
-    // A conversation's row stands for all of it: selected while the one message selected is
-    // any of its own (an older one, picked in the reading pane's conversation, or opened from
-    // elsewhere; no row was selected).
-    let selected = s.selection.contains(&m.key) || s.row_of_reading(&m.key, count);
+    // Selected, its own message is: what's done on the row is done to it (with the others
+    // selected), never to another of its conversation.
+    let selected = s.selection.contains(&m.key);
+    // A conversation's row stands for all of it: lit while the one message selected is any of
+    // its own (an older one, picked in the reading pane's conversation, or opened from
+    // elsewhere; no row was lit), and while it's dragged.
+    let lit = selected || resp.dragged() || s.row_of_reading(&m.key, count);
     let unread = if count > 1 { unread_in_thread > 0 } else { !m.flags.seen };
     // What the sender check says about the sender: a warning, their address, External (never
     // for the user's own mail, nor in Sent, which lists whom it went to).
     let marks = if sent_view { quatrelle_engine::SenderMarks::default() } else { s.sender_marks(m) };
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, selected, row_spoken(s, m, &marks, unread, sent_view)));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListItem, true, lit, row_spoken(s, m, &marks, unread, sent_view)));
     let p = ui.painter_at(r);
-    let sel = crate::motion::toward(ui.ctx(), id.with("selected"), selected, crate::motion::NORMAL);
+    let sel = crate::motion::toward(ui.ctx(), id.with("selected"), lit, crate::motion::NORMAL);
     let hover = crate::motion::toward(ui.ctx(), id.with("hover"), hovered, crate::motion::FAST);
     let fill = crate::motion::mix(under_pointer(t, ground, hover), t.accent_soft, sel);
     p.rect_filled(r.shrink2(vec2(4.0, 1.0)), 6.0, fill);
@@ -218,13 +221,15 @@ pub(super) fn message_row(
             if bresp.clicked() {
                 clicked_action = true;
                 if cmd == "mail.delete" {
-                    // Delete asks first where it's for good (Deleted Items), as the key does; on
-                    // a row not selected, it's selected first, as the question is for the
-                    // selection.
-                    if !selected {
+                    // Delete asks first where it's for good (Deleted Items), as the key does.
+                    if selected {
+                        acts.push(Action::delete_mail(ui));
+                    } else if crate::action::for_good(ui) {
                         acts.push(Action::Run("list.select", json!({"key": m.key.to_id()})));
+                        acts.push(Action::delete_mail(ui));
+                    } else {
+                        acts.push(Action::DeleteRow(m.key.clone()));
                     }
-                    acts.push(Action::delete_mail(ui));
                 } else if selected {
                     // As the ribbon's: what's selected.
                     acts.push(Action::Run(cmd, params));

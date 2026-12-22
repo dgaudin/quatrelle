@@ -36,8 +36,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .on_selection(can_change_mail)
             .asks(),
         CommandSpec::new("list.rowAction", "A message's own button in the list", "Message list › row", row_action)
-            .params(r#"{"key": string, "action": "delete"|"archive"|"flag"|"read"|"pin"} (that message alone, what's selected and open kept)"#)
-            .on_selection(can_change_mail).asks_when(row_asks),
+            .params(r#"{"key": string, "action": "delete"|"archive"|"flag"|"read"|"pin"} (that message alone, whatever is selected; what's selected and open kept)"#)
+            .asks_when(row_asks),
         CommandSpec::new("mail.archive", "Archive", "Home › Delete", |s, _| s.archive_selection())
             .key("Backspace")
             .on_selection(can_change_mail)
@@ -347,11 +347,19 @@ pub(super) fn delete(s: &mut Session, v: &Value) -> CmdResult {
 /// selection the user had was lost).
 fn row_action(s: &mut Session, v: &Value) -> CmdResult {
     let id = p::req_str(v, "key")?;
-    let key = s.message_by_id(id).ok_or_else(|| CmdError::Params(format!("no message kept as `{id}`")))?.key.clone();
+    // In the list, a search's too, whose folder's own list isn't in memory.
+    let key = quatrelle_model::MessageKey::from_id(id)
+        .filter(|k| s.summary(k).is_some() || s.message_by_id(id).is_some())
+        .ok_or_else(|| CmdError::Params(format!("no message kept as `{id}`")))?;
     let code = p::req_str(v, "action")?;
     let action = crate::RowAction::from_code(code).ok_or_else(|| CmdError::Params(format!("`{code}` isn't delete, archive, flag, read or pin")))?;
+    let next = s.successor(std::slice::from_ref(&key));
+    let elsewhere = s.reading.as_ref().is_some_and(|r| r.key != key && s.is_elsewhere(&r.key));
     let selection = std::mem::replace(&mut s.selection, vec![key.clone()]);
     let (focus, anchor, reading) = (s.focus.take(), s.anchor.take(), s.reading.take());
+    // (An Outbox key counts rows: another message's once one above it goes.)
+    let outbox: Option<Vec<(String, u64)>> = (key.folder == crate::session::OUTBOX).then(|| s.outbox_rows());
+    s.row_acts = true;
     let done = match action {
         crate::RowAction::Delete => delete(s, &json!({})),
         crate::RowAction::Archive => s.archive_selection(),
@@ -359,14 +367,27 @@ fn row_action(s: &mut Session, v: &Value) -> CmdResult {
         crate::RowAction::Read => s.flag_selection(Flag::Seen, None),
         crate::RowAction::Pin => s.pin_selection(None),
     };
-    // Put back as it was, but the message deleted or archived (the one it went to stays shown
-    // when that was the one open).
+    s.row_acts = false;
     let gone = matches!(action, crate::RowAction::Delete | crate::RowAction::Archive) && done.is_ok();
+    // The one open was read from the row's conversation, in another folder: with none of it left
+    // in the list, it's no longer shown there, and the next message is.
+    if gone && elsewhere && reading.as_ref().is_some_and(|r| !s.is_elsewhere(&r.key)) {
+        s.after_removal(next);
+        return done;
+    }
+    // Put back as it was, but the message deleted or archived.
     let kept = |k: &Option<quatrelle_model::MessageKey>| if gone && k.as_ref() == Some(&key) { None } else { k.clone() };
     s.selection = selection.into_iter().filter(|k| !gone || *k != key).collect();
     s.focus = kept(&focus);
     s.anchor = kept(&anchor);
     s.reading = if gone && reading.as_ref().is_some_and(|r| r.key == key) { None } else { reading };
+    if gone && s.reading.as_ref().is_some_and(|r| r.thread.contains(&key)) {
+        s.rethread(true);
+    }
+    if let Some(rows) = outbox.filter(|_| gone) {
+        s.follow_outbox_rows(&rows);
+        s.show_outbox_again();
+    }
     done
 }
 

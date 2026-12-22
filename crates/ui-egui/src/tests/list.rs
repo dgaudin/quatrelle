@@ -14,6 +14,7 @@ mod look;
 mod mentions;
 mod own_keys;
 mod replied;
+mod row_gestures;
 mod search_big;
 mod searching;
 mod selecting;

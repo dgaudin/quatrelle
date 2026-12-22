@@ -257,7 +257,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 if let Some(p) = dropped::<DragKeys>(&resp)
                     && p.0.iter().all(|k| k.account != a.config.id)
                 {
-                    acts.push(Action::Run("mail.move", json!({"account": a.config.id, "folder": "-"})));
+                    acts.push(Action::Run("mail.move", p.onto(json!({"account": a.config.id, "folder": "-"}))));
                 }
             }
             section_drag(ui, t, &resp, rect, &sections, at, acts);
@@ -580,7 +580,7 @@ fn shared_header(
     if let Some(p) = dropped::<DragKeys>(&resp)
         && p.0.iter().all(|k| k.account == top.account)
     {
-        acts.push(Action::Run("mail.move", json!({"folder": top.path})));
+        acts.push(Action::Run("mail.move", p.onto(json!({"folder": top.path}))));
     }
     if let Some(p) = dropped::<DragFolder>(&resp)
         && p.account == top.account
@@ -664,9 +664,9 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
         // Into a folder of the account, or of another one: onto the Archives account's folder it
         // archives, onto an IMAP account's folder archived mail is put back there.
         if p.0.iter().all(|k| k.account == f.account) {
-            acts.push(Action::Run("mail.move", json!({"folder": f.path})));
+            acts.push(Action::Run("mail.move", p.onto(json!({"folder": f.path}))));
         } else if p.0.iter().all(|k| k.account != f.account) {
-            acts.push(Action::Run("mail.move", json!({"account": f.account, "folder": f.path})));
+            acts.push(Action::Run("mail.move", p.onto(json!({"account": f.account, "folder": f.path}))));
         }
     }
     if let Some(p) = dropped::<DragFolder>(&resp)

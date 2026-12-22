@@ -53,8 +53,8 @@ impl MailApp {
         let Some((id, viewport)) = at.and_then(|at| reading::dragged::window_under(ctx, &windows, at)) else { return };
         reading::dragged::note_over(ctx);
         if ctx.input(|i| i.pointer.any_released()) {
-            egui::DragAndDrop::clear_payload(ctx);
-            acts.push(Action::ForCompose(id, Box::new(Action::Run("compose.attachMessages", json!({})))));
+            let carried = egui::DragAndDrop::take_payload::<crate::panes::list::DragKeys>(ctx).map_or_else(|| json!({}), |p| p.onto(json!({})));
+            acts.push(Action::ForCompose(id, Box::new(Action::Run("compose.attachMessages", carried))));
             ctx.send_viewport_cmd_to(viewport, egui::ViewportCommand::Focus);
         }
     }

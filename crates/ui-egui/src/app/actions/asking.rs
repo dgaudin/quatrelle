@@ -54,7 +54,7 @@ impl MailApp {
         {
             let ids: Vec<String> = keys.iter().map(quatrelle_engine::model::MessageKey::to_id).collect();
             if self.session.prefs.confirm_permanent_delete {
-                self.ui.dialog = Some(Dialog::ConfirmDelete { count: ids.len(), exchange: true, keys: ids });
+                self.ui.dialog = Some(Dialog::ConfirmDelete { count: ids.len(), exchange: true, keys: ids, refused: true });
             } else {
                 self.run("mail.deleteRefused", serde_json::json!({"keys": ids}));
             }

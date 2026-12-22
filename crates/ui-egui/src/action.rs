@@ -32,6 +32,9 @@ pub enum Action {
     DeleteMail {
         for_good: bool,
     },
+    /// The Delete button of a row not selected: its message alone, asked first as Delete is; what's
+    /// selected and read stays.
+    DeleteRow(MessageKey),
     Dialog(Dialog),
     /// An action from one message's window: done to that message (several can be written at
     /// once, each in a window of its own).
