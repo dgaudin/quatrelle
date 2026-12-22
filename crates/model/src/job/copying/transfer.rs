@@ -33,6 +33,10 @@ const KEYWORDS_MAX: usize = 64;
 const KEYWORD_BYTES: usize = 255;
 /// The longest reason kept, in bytes: a server's words may be any length.
 const WHY_BYTES: usize = 500;
+/// The most times a message handed over is looked for without an answer before its original comes
+/// back, and the longest it waits for one, in seconds (its account may never be connected again).
+pub const TRANSFER_LOOKS_MAX: u8 = 5;
+pub const TRANSFER_UNANSWERED_MAX: i64 = 86_400;
 /// The longest id a server's copy, a folder or an account has in a carnet, in bytes.
 const ID_BYTES: usize = 4096;
 
@@ -100,6 +104,9 @@ pub struct TransferLot {
     /// Sent by a rule, not by the user.
     #[serde(default)]
     pub by_rule: bool,
+    /// Since when one of its messages is handed over with no answer (Unix seconds).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unanswered_since: Option<i64>,
     pub entries: Vec<TransferEntry>,
 }
 
@@ -119,6 +126,9 @@ pub struct TransferEntry {
     pub size: Option<u64>,
     #[serde(default)]
     pub sha256: Option<String>,
+    /// How many times it was looked for in the target, once handed over.
+    #[serde(default)]
+    pub looks: u8,
     pub state: TransferState,
 }
 
@@ -193,6 +203,7 @@ impl TransferEntry {
             message_id: None,
             size: (m.size > 0).then_some(u64::from(m.size)),
             sha256: None,
+            looks: 0,
             state: TransferState::Waiting,
         }
     }

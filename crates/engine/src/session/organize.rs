@@ -271,6 +271,8 @@ impl Session {
         self.watch_tick();
         // A Nextcloud check that failed for want of the server, asked again when due.
         self.nextcloud_checks_due();
+        // Mail on its way to another account that nobody answers for.
+        self.transfers_due();
         // A task's message the lane found opens.
         self.task_message_found();
         // The open conversation's messages in other folders show once the lane has them.

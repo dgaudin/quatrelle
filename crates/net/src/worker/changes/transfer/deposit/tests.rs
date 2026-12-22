@@ -10,6 +10,10 @@ struct Fake<'a> {
     next_id: u32,
     /// Its list is behind: it says nothing of what it had before a message.
     behind: bool,
+    /// Its list can't be read: every look at it fails so.
+    blind: bool,
+    /// It asks to come back later, at every look.
+    busy: bool,
     /// What each message handed over gets.
     does: Box<dyn FnMut(&mut Vec<(String, u64)>, &str) -> Result<Handed> + 'a>,
 }
@@ -30,6 +34,12 @@ impl Target for Fake<'_> {
     }
 
     fn copies(&mut self, _: &str, _: &TransferEntry, _: Option<u32>, _: Option<&[u8]>) -> Result<Option<Vec<String>>> {
+        if self.busy {
+            return Err(NetError::Later("busy".into()));
+        }
+        if self.blind {
+            return Err(NetError::Protocol("not an answer".into()));
+        }
         Ok(Some(self.holds.iter().map(|(id, _)| id.clone()).collect()))
     }
 }
@@ -81,6 +91,8 @@ fn sending_is_written_before_the_deposit() {
         holds: vec![("old".into(), size())],
         next_id: 0,
         behind: false,
+        blind: false,
+        busy: false,
         does: Box::new(|held, id| {
             seen.push(state(&store, 0));
             held.push((id.into(), size()));
@@ -106,6 +118,8 @@ fn a_lost_answer_waits_and_its_copy_is_found() {
         holds: Vec::new(),
         next_id: 0,
         behind: false,
+        blind: false,
+        busy: false,
         does: Box::new(|held, id| {
             held.push((id.into(), size()));
             Err(NetError::Closed("cut".into()))
@@ -139,6 +153,8 @@ fn what_cannot_be_told_stays() {
         holds: Vec::new(),
         next_id: 0,
         behind: false,
+        blind: false,
+        busy: false,
         does: Box::new(|held, id| {
             n += 1;
             if n > 3 {
@@ -159,7 +175,8 @@ fn what_cannot_be_told_stays() {
 #[test]
 fn a_busy_server_leaves_it_as_it_was() {
     let store = staged(2);
-    let mut t = Fake { holds: Vec::new(), next_id: 0, behind: false, does: Box::new(|_, _| Err(NetError::Later("busy".into()))) };
+    let mut t =
+        Fake { holds: Vec::new(), next_id: 0, behind: false, blind: false, busy: false, does: Box::new(|_, _| Err(NetError::Later("busy".into()))) };
     let (event, _) = file_step(&store, &target(), "a1", 1, &mut t);
     assert!(matches!(&event, Event::Filed { more: true, halt: Some(Halt::Wait { .. }), .. }), "{event:?}");
     assert_eq!((state(&store, 0), state(&store, 1), t.next_id), (TransferState::Staged, TransferState::Staged, 1));
@@ -172,7 +189,7 @@ fn a_source_no_longer_whole_is_read_again() {
     let sha = store.transfer_lot("a1", 1).unwrap().unwrap().entries[0].sha256.clone().unwrap();
     store.update_transfer_lot("a1", 1, |l| l.entries[0].sha256 = Some("0".repeat(64))).unwrap();
     assert_ne!(sha, "0".repeat(64));
-    let mut t = Fake { holds: Vec::new(), next_id: 0, behind: false, does: Box::new(|_, _| panic!("nothing to file")) };
+    let mut t = Fake { holds: Vec::new(), next_id: 0, behind: false, blind: false, busy: false, does: Box::new(|_, _| panic!("nothing to file")) };
     let (event, _) = file_step(&store, &target(), "a1", 1, &mut t);
     assert!(matches!(&event, Event::Filed { filed, kept, more: false, halt: None, .. } if filed.is_empty() && kept.is_empty()), "{event:?}");
     assert_eq!(state(&store, 0), TransferState::Waiting);
@@ -188,6 +205,8 @@ fn a_copy_is_one_messages_only() {
         holds: Vec::new(),
         next_id: 0,
         behind: true,
+        blind: false,
+        busy: false,
         does: Box::new(|held, id| {
             n += 1;
             if n == 2 {
@@ -212,6 +231,8 @@ fn a_copy_found_again_is_checked_too() {
         holds: Vec::new(),
         next_id: 0,
         behind: false,
+        blind: false,
+        busy: false,
         does: Box::new(|held, _| {
             held.push(("wrong".into(), size()));
             Err(NetError::Unconfirmed("lost".into()))
@@ -229,6 +250,8 @@ fn one_kept_for_two_leaves_the_second_original() {
         holds: Vec::new(),
         next_id: 0,
         behind: true,
+        blind: false,
+        busy: false,
         does: Box::new(|held, _| {
             if held.is_empty() {
                 held.push(("only".into(), size()));
@@ -241,4 +264,39 @@ fn one_kept_for_two_leaves_the_second_original() {
     let Event::Filed { filed, kept, .. } = event else { panic!("{event:?}") };
     assert_eq!(filed, [(key(1), "only".to_string())]);
     assert_eq!(kept, [(key(2), JMAP_ONE_PER_MESSAGE_ID.to_string())]);
+}
+
+/// Found in review: a server that never says what its folder holds had a message looked for, the
+/// connection made again, and so on without end, its original out of the list. After five looks,
+/// it stays where it was.
+#[test]
+fn a_message_looked_for_in_vain_stays_after_a_while() {
+    let store = staged(2);
+    store.update_transfer_lot("a1", 1, |l| l.entries[0].state = TransferState::Sending { before: Vec::new(), uid_next: None, tries: 1 }).unwrap();
+    let mut t =
+        Fake { holds: Vec::new(), next_id: 0, behind: false, blind: true, busy: false, does: Box::new(|_, _| Err(NetError::Later("busy".into()))) };
+    for look in 0..5 {
+        let (event, stopped) = file_step(&store, &target(), "a1", 1, &mut t);
+        assert!(matches!(&event, Event::Filed { kept, halt: Some(Halt::Wait { .. }), .. } if kept.is_empty()), "{look}: {event:?}");
+        assert!(matches!(stopped, Some(NetError::Protocol(_))));
+    }
+    let (event, _) = file_step(&store, &target(), "a1", 1, &mut t);
+    assert!(matches!(&event, Event::Filed { kept, .. } if *kept == [(key(1), TRANSFER_MAYBE_TWICE.to_string())]), "{event:?}");
+    assert_eq!(state(&store, 1), TransferState::Staged, "the next one's turn");
+}
+
+/// A server too busy to answer isn't one that never does: those looks aren't counted.
+#[test]
+fn a_busy_server_doesnt_use_up_the_looks() {
+    let store = staged(1);
+    store.update_transfer_lot("a1", 1, |l| l.entries[0].state = TransferState::Sending { before: Vec::new(), uid_next: None, tries: 1 }).unwrap();
+    let mut t =
+        Fake { holds: vec![("c1".into(), size())], next_id: 0, behind: false, blind: false, busy: true, does: Box::new(|_, _| panic!("it's there")) };
+    for _ in 0..8 {
+        let (event, _) = file_step(&store, &target(), "a1", 1, &mut t);
+        assert!(matches!(&event, Event::Filed { kept, halt: Some(Halt::Wait { .. }), .. } if kept.is_empty()), "{event:?}");
+    }
+    t.busy = false;
+    file_step(&store, &target(), "a1", 1, &mut t);
+    assert_eq!(state(&store, 0), TransferState::Filed { id: "c1".into() });
 }

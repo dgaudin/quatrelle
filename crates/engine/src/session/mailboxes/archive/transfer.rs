@@ -18,6 +18,7 @@ use quatrelle_model::{archive_folder, google_mailbox, utf7};
 use super::*;
 
 mod resume;
+mod unanswered;
 
 /// How many messages set aside a lot may have waiting to be filed before no more are read: two
 /// steps' worth.
@@ -56,6 +57,8 @@ struct Moving {
     open: usize,
     /// One was handed over and nobody knows whether it got there ([`TransferState::Sending`]).
     unanswered: bool,
+    /// Since when, as its carnet says.
+    since: Option<i64>,
     reading: bool,
     /// Nothing more until the account is connected again.
     read_waits: bool,
@@ -71,6 +74,8 @@ pub(crate) struct Transfers {
     /// The lot whose step each target account is filing: one at a time.
     filing: BTreeMap<String, LotId>,
     tallies: BTreeMap<Gesture, Tally>,
+    /// When a step on this computer that couldn't be done is asked for again (0: none waits).
+    again_at: i64,
 }
 
 impl Transfers {
@@ -269,6 +274,7 @@ impl Session {
                     source_server: self.account(&source).map(|a| target_server(&a.config)).unwrap_or_default(),
                     copy,
                     by_rule: false,
+                    unanswered_since: None,
                     entries,
                 };
                 // Written whole before anything is done; one that can't be leaves its mail alone.
@@ -306,7 +312,8 @@ impl Session {
         let (waiting, open, unanswered) = counts(lot);
         let keys = lot.entries.iter().map(|e| e.key.clone()).collect();
         let id = (lot.lot, lot.source.clone());
-        self.work.transfers.lots.insert(id, Moving { gesture, keys, waiting, open, unanswered, ..Default::default() });
+        self.work.transfers.lots.insert(id.clone(), Moving { gesture, keys, waiting, open, unanswered, ..Default::default() });
+        self.note_unanswered(&id, lot.unanswered_since);
     }
 
     /// What a step came to ([`Event::Transfer`]).
@@ -317,6 +324,9 @@ impl Session {
                 let Some(m) = self.work.transfers.lots.get_mut(&id) else { return };
                 m.reading = false;
                 m.read_waits = matches!(halt, Some(Halt::Wait { .. }));
+                if m.read_waits {
+                    self.again_if_local(&id.1);
+                }
                 self.settle_lot(&id, Vec::new(), kept);
                 if let Some(Halt::Refuse { why }) = halt {
                     let source = id.1.clone();
@@ -331,6 +341,9 @@ impl Session {
                 }
                 let Some(m) = self.work.transfers.lots.get_mut(&id) else { return };
                 m.file_waits = matches!(halt, Some(Halt::Wait { .. }));
+                if m.file_waits {
+                    self.again_if_local(&account);
+                }
                 self.settle_lot(&id, filed.into_iter().map(|(k, _)| k).collect(), kept);
                 if let Some(Halt::Refuse { why }) = halt {
                     self.refuse_lots(&id, &why, |_, m| m.gesture.to == account);
@@ -419,7 +432,10 @@ impl Session {
         let Some(store) = self.store.clone() else { return };
         let Some(m) = self.work.transfers.lots.get_mut(id) else { return };
         match store.transfer_lot(&id.1, id.0) {
-            Ok(Some(l)) => (m.waiting, m.open, m.unanswered) = counts(&l),
+            Ok(Some(l)) => {
+                (m.waiting, m.open, m.unanswered) = counts(&l);
+                self.note_unanswered(id, l.unanswered_since);
+            }
             Ok(None) => {
                 (m.waiting, m.open, m.unanswered) = (0, 0, false);
                 let lost = m.keys.iter().map(|k| (k.clone(), TRANSFER_LOST.to_string())).collect();
@@ -501,11 +517,15 @@ impl Session {
     }
 
     /// Cancel all: what isn't handed over yet stays where it is, the originals back in the list;
-    /// a message on its way goes to its end.
+    /// a message on its way goes to its end, or is given back too if nobody answers for it.
     pub(crate) fn stop_transfers(&mut self) {
         let ids: Vec<LotId> = self.work.transfers.lots.keys().cloned().collect();
         for id in ids {
-            self.keep_rest(&id, TRANSFER_CANCELLED);
+            if self.is_filing(&id) {
+                self.keep_rest(&id, TRANSFER_CANCELLED);
+            } else {
+                self.give_back(&id, TRANSFER_CANCELLED, |s| !matches!(s, TransferState::Filed { .. } | TransferState::Kept { .. }));
+            }
         }
         self.transfers_on();
     }

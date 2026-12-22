@@ -14,6 +14,7 @@ use crate::WorkKind;
 use crate::session::OUTBOX;
 
 mod resume;
+mod unanswered;
 
 /// On this computer (a local account), a copy is made at once: the messages stay, and are in the
 /// other folder too under new numbers with their sources and marks; into their own folder, they

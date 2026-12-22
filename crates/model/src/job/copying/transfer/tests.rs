@@ -17,6 +17,7 @@ fn entry(uid: u32) -> TransferEntry {
         message_id: None,
         size: None,
         sha256: None,
+        looks: 0,
         state: TransferState::Waiting,
     }
 }
@@ -58,6 +59,7 @@ proptest! {
         let entries = states.into_iter().enumerate().map(|(i, (state, b, received, message_id, size))| TransferEntry {
             key: key(i as u32),
             listed_id: None,
+            looks: 2,
             marks: TransferMarks { seen: b[0], flagged: b[1], answered: b[2], forwarded: b[3], draft: b[4], received, categories: vec![("work".into(), "Travail é".into())] },
             message_id,
             size: Some(size),

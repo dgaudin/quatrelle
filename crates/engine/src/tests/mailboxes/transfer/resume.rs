@@ -9,7 +9,7 @@ use super::*;
 
 /// A carnet of `a1`'s whole Inbox to Work of `a2`, each message in the state given, and the app
 /// opened on it.
-fn left(name: &str, copy: bool, states: &[TransferState]) -> Session {
+pub(super) fn left(name: &str, copy: bool, states: &[TransferState]) -> Session {
     left_with(name, copy, states, |_, _| {})
 }
 
@@ -33,6 +33,7 @@ fn left_with(name: &str, copy: bool, states: &[TransferState], meanwhile: impl F
         source_server: target_server(&s.account("a1").unwrap().config),
         copy,
         by_rule: false,
+        unanswered_since: None,
         entries: entries.collect(),
     };
     meanwhile(&store, &mut lot);
@@ -46,7 +47,7 @@ fn left_with(name: &str, copy: bool, states: &[TransferState], meanwhile: impl F
     s
 }
 
-fn sending() -> TransferState {
+pub(super) fn sending() -> TransferState {
     TransferState::Sending { before: Vec::new(), uid_next: Some(3), tries: 1 }
 }
 

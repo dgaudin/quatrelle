@@ -251,7 +251,10 @@ what it announces is done:
 - **The session drives** (`crates/engine/src/session/mailboxes/archive/transfer.rs`): each lot reads
   two steps ahead at most (20 messages or 16 MB each), each target account files one step at a time,
   and a step that can't be done waits for its account to be online again. Cancel all keeps what isn't
-  handed over; a message on its way goes to its end. The app takes the carnets up again when it
+  handed over; a message on its way goes to its end.
+- **No answer at all.** A message handed over is looked for five times at most, and for a day at most
+  (its account may never be connected again; the day is counted across restarts): its original is
+  then back in the list, said to be perhaps in the target too. Cancel all gives it back at once. The app takes the carnets up again when it
   opens; the CLI leaves them to it.
 - **Limits.** 50,000 messages at once, 64 MB each. Nothing is filed once the target account's server
   is another than the one asked for, and nothing is read nor deleted once the source's is (the carnet

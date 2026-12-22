@@ -12,8 +12,9 @@
 use std::collections::VecDeque;
 
 use quatrelle_model::job::transfer::{
-    Event, Halt, JMAP_ONE_PER_MESSAGE_ID, StepOf, TRANSFER_BEFORE_MAX, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_MAYBE_TWICE, TRANSFER_QUOTA,
-    TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, Verdict, sending_verdict, target_server,
+    Event, Halt, JMAP_ONE_PER_MESSAGE_ID, StepOf, TRANSFER_BEFORE_MAX, TRANSFER_DISK_FULL, TRANSFER_LOOKS_MAX, TRANSFER_LOST, TRANSFER_MAYBE_TWICE,
+    TRANSFER_QUOTA, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, Verdict, sending_verdict,
+    target_server,
 };
 
 use super::*;
@@ -123,6 +124,30 @@ impl Deposit<'_> {
         let written =
             self.store.update_transfer_lot(self.from, self.lot, |l| l.entry_mut(key).filter(|e| is(&e.state)).map(|e| e.state = state).is_some())?;
         Ok(written == Some(true))
+    }
+
+    /// Count one more look for a message handed over with no answer, before it's done (whatever
+    /// becomes of it is counted); whether there were enough of them.
+    fn looked(&self, e: &TransferEntry) -> Result<bool> {
+        if !matches!(e.state, TransferState::Sending { .. }) {
+            return Ok(false);
+        }
+        let looks = self.store.update_transfer_lot(self.from, self.lot, |l| {
+            l.entry_mut(&e.key).map(|e| {
+                e.looks = e.looks.saturating_add(1);
+                e.looks
+            })
+        })?;
+        Ok(looks.flatten().is_some_and(|n| n > TRANSFER_LOOKS_MAX))
+    }
+
+    /// The server asked to come back later: that look doesn't count. One that isn't taken back only
+    /// makes the wait shorter.
+    fn not_looked(&self, key: &MessageKey) {
+        let back = self.store.update_transfer_lot(self.from, self.lot, |l| l.entry_mut(key).map(|e| e.looks = e.looks.saturating_sub(1)));
+        if let Err(e) = back {
+            log::warn!("{}: transfer {}: a look is counted all the same: {e}", self.from, self.lot);
+        }
     }
 
     /// Whether the folder had the message `id` before this one was handed over.
@@ -256,11 +281,13 @@ pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64,
         }
     }
     let (mut halt, mut stopped) = (None, None);
-    for e in work.iter().filter_map(|i| l.entries.get(*i)) {
+    for this in work.iter().filter_map(|i| l.entries.get(*i)) {
+        let e = this;
         let open = |s: &TransferState| matches!(s, TransferState::Staged | TransferState::Sending { .. });
         let mut taken = target.given(step.folder, e);
         taken.extend(ours.iter().filter(|(mid, _)| *mid == e.message_id).map(|(_, id)| id.clone()));
-        let r = step.one(target, e, &taken).and_then(|done| {
+        let r = step.looked(e).and_then(|enough| if enough { Ok(Done::Kept(TRANSFER_MAYBE_TWICE.into())) } else { step.one(target, e, &taken) });
+        let r = r.and_then(|done| {
             match &done {
                 Done::Filed(id) => {
                     target.give(step.folder, e, id);
@@ -299,7 +326,9 @@ pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64,
             Ok(Done::Full(why)) => halt = refuse(why),
             Ok(Done::Wait(e)) | Err(e) => {
                 halt = wait(e.to_string());
-                stopped = Some(e);
+                if matches!(stopped.insert(e), NetError::Later(_)) {
+                    step.not_looked(&this.key);
+                }
             }
             Ok(_) => continue,
         }

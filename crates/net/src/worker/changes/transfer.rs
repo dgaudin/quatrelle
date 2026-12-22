@@ -112,7 +112,9 @@ impl Worker {
     fn stopped_by(&mut self, e: NetError) {
         if e.is_fatal() || e.is_refused_sign_in() {
             self.failed(e);
-        } else if matches!(e, NetError::Later(_)) {
+        } else {
+            // Too many requests, or an error of another kind (the carnet not written): never left
+            // at that, or nothing would ask for the rest again.
             log::info!("{}: a transfer waits: {e}", self.acc.id);
             self.conn = None;
             self.next_attempt = Instant::now() + LATER_EVERY;
