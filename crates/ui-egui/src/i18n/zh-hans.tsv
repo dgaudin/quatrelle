@@ -4162,7 +4162,6 @@ tick	Read	已读
 	cancelled	已取消
 	the server didn't say whether it kept it	服务器没有说明是否已保留它
 	the online archive can only be read here	在线存档在此处只能读取
-	the online archive can only be read here	联机存档在此处只能读取
 	the message read isn't the one in the list	读取的邮件不是列表中的那一封
 	its transfer is no longer on this computer	它的传输已不在此计算机上
 	more than 50,000 messages at once	一次超过 50,000 封邮件
