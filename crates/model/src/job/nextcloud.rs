@@ -157,7 +157,9 @@ pub struct NextcloudCaps {
     pub federated_files: bool,
     /// A notification isn't deleted when its message is read (`chat-keep-notifications`).
     pub keep_notifications: bool,
-    /// Rooms can be put in sub-folders (`conversation-subfolders`).
+    /// The files shared in each room go in a folder of its own (`conversation-subfolders`, among
+    /// the attachments' settings). Read only: files are shared from the attachments folder there
+    /// too.
     pub subfolders: bool,
     /// Messages can be reacted to (`reactions`).
     pub reactions: bool,

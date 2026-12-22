@@ -379,7 +379,6 @@ impl Data {
                     "federation-v1",
                     "federated-shared-items",
                     "chat-keep-notifications",
-                    "conversation-subfolders",
                     "reactions",
                     "edit-messages",
                     "delete-messages",
@@ -395,7 +394,7 @@ impl Data {
                     features.push("delete-messages-unlimited");
                 }
                 config["chat"] = json!({"max-length": self.chat.max_length});
-                config["attachments"] = json!({"folder": "/Talk"});
+                config["attachments"] = json!({"folder": "/Talk", "conversation-subfolders": !self.chat.no_subfolders});
             }
             caps["spreed"] = json!({"features": features, "config": config, "version": "21.0.0"});
         }

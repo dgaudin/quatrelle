@@ -30,11 +30,6 @@ fn caps(server: &Server) -> quatrelle_model::NextcloudCaps {
     caps
 }
 
-/// [`caps`] without separate folders for the conversations: files go in the attachments folder.
-fn flat(server: &Server) -> quatrelle_model::NextcloudCaps {
-    quatrelle_model::NextcloudCaps { subfolders: false, ..caps(server) }
-}
-
 /// A folder of this test's own in the temporary folder, empty.
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("quatrelle-dav-{name}-{}", std::process::id()));
@@ -238,8 +233,8 @@ fn attach_puts_then_shares_in_the_room() {
     let server = serving();
     let dir = scratch("attach");
     let file = written(&dir, "budget.txt", "the numbers");
-    let caps = flat(&server);
-    signed_in(&server.base).talk_attach(&caps, TOKEN, "Budget", false, &file).unwrap();
+    let caps = caps(&server);
+    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file).unwrap();
     let routes = server.routes();
     let put = routes.iter().position(|r| r == "PUT /remote.php/dav/files/ana/Talk/budget.txt").expect("a PUT");
     let share = routes.iter().position(|r| r == "POST /ocs/v2.php/apps/files_sharing/api/v1/shares").expect("a share");
@@ -267,7 +262,7 @@ fn attach_uses_a_free_name() {
     }
     let dir = scratch("free-name");
     let file = written(&dir, "budget.txt", "new");
-    signed_in(&server.base).talk_attach(&flat(&server), TOKEN, "Budget", false, &file).unwrap();
+    signed_in(&server.base).talk_attach(&caps(&server), TOKEN, false, &file).unwrap();
     let data = server.data.lock().unwrap();
     assert_eq!(data.dav.files.get("/Talk/budget (3).txt").map(String::as_str), Some("new"));
     assert_eq!(data.dav.files.get("/Talk/budget.txt").map(String::as_str), Some("old"), "nothing was written over");
@@ -282,35 +277,26 @@ fn attach_uses_a_free_name() {
             data.dav.files.insert(format!("/Talk/budget ({n}).txt"), "old".into());
         }
     }
-    let e = signed_in(&server.base).talk_attach(&flat(&server), TOKEN, "Budget", false, &file).unwrap_err();
+    let e = signed_in(&server.base).talk_attach(&caps(&server), TOKEN, false, &file).unwrap_err();
     assert!(matches!(e, NextcloudError::Failed(_)), "{e:?}");
     assert!(!server.routes().iter().any(|r| r.starts_with("PUT ")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A server that keeps the conversations' files apart: the file still goes straight into the
+/// attachments folder and is shared from there. Theirs isn't a folder made from here.
 #[test]
-fn a_subfolder_is_made_when_asked() {
+fn a_file_goes_in_the_attachments_folder_even_where_talk_keeps_the_conversations_apart() {
     let server = serving();
     let dir = scratch("subfolder");
     let file = written(&dir, "a.txt", "a");
-    let n = signed_in(&server.base);
-    let mut caps = caps(&server);
+    let caps = caps(&server);
     assert!(caps.subfolders, "the fake says Talk keeps conversations apart");
-    // The room's name is the server's words: a slash in it can't make a path.
-    n.talk_attach(&caps, TOKEN, "Client/../Acme", false, &file).unwrap();
-    let folder = format!("/Talk/Client_.._Acme-{TOKEN}");
-    let routes = server.routes();
-    assert!(routes.iter().any(|r| *r == format!("MKCOL /remote.php/dav/files/ana{folder}")), "{routes:?}");
+    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file).unwrap();
+    assert!(!server.routes().iter().any(|r| r.starts_with("MKCOL")), "no folder made: {:?}", server.routes());
     let data = server.data.lock().unwrap();
-    assert!(data.dav.folders.contains(&folder), "{:?}", data.dav.folders);
-    assert!(data.dav.files.contains_key(&format!("{folder}/a.txt")), "{:?}", data.dav.files.keys());
+    assert_eq!(data.dav.files.keys().collect::<Vec<_>>(), ["/Talk/a.txt"]);
     drop(data);
-    // Not asked: straight into the attachments folder, no folder made.
-    caps.subfolders = false;
-    let before = server.routes().iter().filter(|r| r.starts_with("MKCOL")).count();
-    n.talk_attach(&caps, TOKEN, "Budget", false, &file).unwrap();
-    assert_eq!(server.routes().iter().filter(|r| r.starts_with("MKCOL")).count(), before);
-    assert!(server.data.lock().unwrap().dav.files.contains_key("/Talk/a.txt"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -321,12 +307,12 @@ fn no_file_in_a_federated_room_without_the_capability() {
     let file = written(&dir, "a.txt", "a");
     let mut caps = caps(&server);
     caps.federated_files = false;
-    let e = signed_in(&server.base).talk_attach(&caps, TOKEN, "Budget", true, &file).unwrap_err();
+    let e = signed_in(&server.base).talk_attach(&caps, TOKEN, true, &file).unwrap_err();
     assert!(matches!(&e, NextcloudError::Failed(m) if m == FEDERATED_FILES), "{e:?}");
     assert!(server.calls().is_empty(), "nothing was asked of the server: {:?}", server.routes());
     // With it, it goes through.
     caps.federated_files = true;
-    signed_in(&server.base).talk_attach(&caps, TOKEN, "Budget", true, &file).unwrap();
+    signed_in(&server.base).talk_attach(&caps, TOKEN, true, &file).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
 

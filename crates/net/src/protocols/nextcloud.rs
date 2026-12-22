@@ -39,7 +39,7 @@ pub use chat::{
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub(crate) use push::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
 pub use push::{PushEndpoints, PushOffer, PushRefused, PushSignal, push_endpoints_of, push_frames_of, push_signal_of};
-pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX, attachment_folder};
+pub use webdav::{FEDERATED_FILES, MAX_DOWNLOAD, MAX_UPLOAD, NUMBERED_MAX};
 
 /// The longest status (`status.php`) read.
 const MAX_STATUS: usize = 16 << 10;
@@ -219,7 +219,8 @@ impl Nextcloud {
             federation: talk && has("federation-v1"),
             federated_files: talk && has("federated-shared-items"),
             keep_notifications: talk && has("chat-keep-notifications"),
-            subfolders: talk && has("conversation-subfolders"),
+            // Among the attachments' settings, not the features.
+            subfolders: talk && config.and_then(|c| c.pointer("/attachments/conversation-subfolders")).and_then(Value::as_bool) == Some(true),
             reactions: talk && has("reactions"),
             edit_messages: talk && has("edit-messages"),
             delete_messages: talk && has("delete-messages"),

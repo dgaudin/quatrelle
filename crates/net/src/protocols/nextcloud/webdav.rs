@@ -32,7 +32,7 @@ use crate::stream::{self, Stream};
 
 mod folders;
 
-pub use folders::{FEDERATED_FILES, attachment_folder};
+pub use folders::FEDERATED_FILES;
 
 /// The most a download takes: 512 MiB.
 pub const MAX_DOWNLOAD: u64 = quatrelle_model::pim::talk::FILE_MAX_DOWNLOAD;

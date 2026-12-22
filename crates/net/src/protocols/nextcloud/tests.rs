@@ -619,6 +619,18 @@ fn a_server_that_deletes_at_any_time_says_so_by_a_feature_of_its_own() {
     assert!(unlimited(Chat { caps: true, delete_unlimited: true, ..Chat::default() }));
 }
 
+/// `conversation-subfolders` is a setting of the attachments (`config => attachments`), true or
+/// false, not one of the features.
+#[test]
+fn a_folder_for_each_conversation_is_read_among_the_attachments_settings() {
+    let subfolders = |no_subfolders: bool| {
+        let server = fake_nextcloud::serve(Data { chat: Chat { caps: true, no_subfolders, ..Chat::default() }, ..Data::default() });
+        signed_in(&server).capabilities().unwrap().subfolders
+    };
+    assert!(subfolders(false));
+    assert!(!subfolders(true), "a server that says false");
+}
+
 #[test]
 fn nextcloud_sign_is_sealed() {
     let app = Nextcloud::on("http://cloud.example.org").with_app_password("me", Secret::from("pw"));

@@ -105,7 +105,7 @@ impl Worker {
         let account = self.account.clone();
         let said = |error: Option<String>| Event::Attached { account: account.clone(), ask, error };
         let Some(token) = token_of(room) else { return self.emit(said(Some("That conversation can't be used".into()))) };
-        let Some((name, federated)) = self.rooms.get(&token).map(|r| (r.room.name.clone(), r.room.federated)) else {
+        let Some(federated) = self.rooms.get(&token).map(|r| r.room.federated) else {
             return self.emit(said(Some(NextcloudError::Gone.to_string())));
         };
         let n = match self.asking() {
@@ -114,7 +114,7 @@ impl Worker {
         };
         let account = self.account.clone();
         let work = move || {
-            let sent = attach(&n, &token, &name, federated, Path::new(&file));
+            let sent = attach(&n, &token, federated, Path::new(&file));
             if let Err(e) = &sent {
                 log::info!("{account}: talk: a file wasn't shared: {e}");
             }
@@ -150,7 +150,7 @@ fn save(n: &Nextcloud, federated: bool, path: &str, name: &str, to: Option<&str>
 }
 
 /// A file put on the server and shared in a room.
-fn attach(n: &Nextcloud, token: &str, name: &str, federated: bool, file: &Path) -> Result<(), NextcloudError> {
+fn attach(n: &Nextcloud, token: &str, federated: bool, file: &Path) -> Result<(), NextcloudError> {
     let caps = n.capabilities()?;
-    n.talk_attach(&caps, token, name, federated, file)
+    n.talk_attach(&caps, token, federated, file)
 }
