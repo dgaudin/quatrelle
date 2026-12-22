@@ -10,10 +10,11 @@ use super::*;
 pub(crate) mod counter;
 mod ids;
 mod old;
+mod right;
 mod ticks;
 use counter::Counter;
 pub(crate) use ids::Ids;
-pub use old::mark_of;
+pub use old::{Checked, Said, mark_of};
 pub use ticks::{TICKS_TRIES, Ticks};
 
 /// What an account keeps between syncs: the numbers given to message ids, and the mailbox id
@@ -26,10 +27,11 @@ pub struct State {
     /// Gives each number once, for every connection of the account.
     #[serde(skip)]
     counter: Arc<Counter>,
-    /// The numbers from before `counter` the server said are the messages listed
-    /// ([`State::checked`]).
-    #[serde(skip)]
-    right: std::collections::HashSet<u32>,
+    /// Written by a version that sets its numbers aside. One from before leaves it out as it
+    /// writes the numbering again: run in between, it's known by that, and the numbers it gave
+    /// are taken for old ones ([`old`]).
+    #[serde(default)]
+    counted: bool,
     /// What the messages shown from no list on this run were shown as ([`State::shown`]).
     #[serde(skip)]
     shown: HashMap<u32, u64>,
@@ -172,6 +174,10 @@ pub(super) const STATE_DOC: &str = "jmap.json";
 /// Translated whole by `i18n::error`, which cuts at the first `: `: keep it free of one.
 pub const NUMBERING_UNREAD: &str = "this account's message numbering couldn't be read, so its mail isn't synchronized for now";
 
+/// Said of a message the server didn't say the nature of, asked before it's changed or downloaded:
+/// nothing was done with it.
+pub const UNSAID: &str = "it didn't say which message this is, so nothing was done with it";
+
 /// How [`State::mailbox`] says a folder isn't in the listing it holds: not the server's word, and
 /// the listing may only be behind (a folder renamed or made since it was read).
 pub const NO_FOLDER: &str = "there is no folder ";
@@ -189,9 +195,18 @@ impl State {
     pub fn load(store: &Store, account: &str) -> Result<State> {
         let mut s: State = store.load_account_doc_strict(account, STATE_DOC)?;
         s.next = s.next.max(s.ids.numbers().max().unwrap_or(0));
-        s.saved.set(s.fingerprint());
-        s.count_from(store, account)?;
+        let as_read = s.fingerprint();
+        s.saved.set(as_read);
+        s.count_from(store, account, as_read)?;
+        s.counted = true;
         Ok(s)
+    }
+
+    /// A numbering of its own, read from no store: numbers from 1, noted nowhere (tests).
+    /// ([`State::default`] stands for one not read: it gives none, and is never kept.)
+    #[doc(hidden)]
+    pub fn on_its_own() -> State {
+        State { counter: Counter::on_its_own(), ..State::default() }
     }
 
     /// A digest of what's kept: what was written is written again only once it has changed.
@@ -200,7 +215,7 @@ impl State {
     fn fingerprint(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (self.next, self.ids.len()).hash(&mut h);
+        (self.next, self.ids.len(), self.counted).hash(&mut h);
         self.ids.numbers().fold(0u64, |a, n| a.wrapping_add(u64::from(n).wrapping_mul(0x9e37_79b9_7f4a_7c15))).hash(&mut h);
         self.mailboxes.hash(&mut h);
         self.owners.hash(&mut h);
@@ -224,8 +239,13 @@ impl State {
     /// Keep the numbering on disk — never an empty one over the one there: a state that lost
     /// its ids (a mistake, a connection refused mid-way) would take every cached message's key
     /// with it, and the next sync would wipe the folder states and download everything again.
+    /// Nor one that was never read, whatever came into it since.
     pub fn save(&self, store: &Store, account: &str) -> Result<()> {
         if self.ids.is_empty() {
+            return Ok(());
+        }
+        if self.counter.is_unread() {
+            log::error!("{account}: a numbering that was never read isn't kept over the one there");
             return Ok(());
         }
         let now = self.fingerprint();
@@ -273,6 +293,13 @@ impl State {
         self.ids.id(n).or_else(|| self.base.as_ref().and_then(|b| b.ids.id(n)))
     }
 
+    /// The message id a number stands for, when it's surely the message listed: not one given
+    /// before numbers were set aside that the server hasn't confirmed ([`State::to_check`]).
+    /// What's done unasked (a source downloaded ahead) goes by it.
+    pub fn sure_id(&self, n: u32) -> Option<String> {
+        if self.counter.unsure(n) { None } else { self.id(n) }
+    }
+
     /// The number a message id has, if it has one (none is given).
     pub fn known(&self, id: &str) -> Option<u32> {
         self.ids.get(id).or_else(|| self.base.as_ref().and_then(|b| b.ids.get(id)))
@@ -296,7 +323,7 @@ impl State {
         State {
             next: self.next,
             counter: self.counter.clone(),
-            right: self.right.clone(),
+            counted: self.counted,
             shown: HashMap::new(),
             ids: Ids::default(),
             mailboxes: self.mailboxes.clone(),

@@ -419,7 +419,7 @@ fn graph_batched_details_keep_stable_ids_and_retry_when_busy() {
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { window: 1000, prefetch: 0, ..Default::default() };
     let first = crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -794,7 +794,7 @@ fn one_unreadable_message_holds_up_nothing() {
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
     let store = crate::fake::tests_store("graph-unreadable");
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions::default()).unwrap();
     let fs = store.load_folder("a1", "INBOX").unwrap();

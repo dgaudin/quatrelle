@@ -3287,6 +3287,7 @@ kind	Home	Casa
 	this server keeps one copy of a message, so its subject can't change	questo server conserva una sola copia di un messaggio, quindi il suo oggetto non può cambiare
 	this folder can only be read	questa cartella è di sola lettura
 	the message is no longer on the server	il messaggio non è più sul server
+	it didn't say which message this is, so nothing was done with it	non ha indicato di quale messaggio si tratta, quindi non è stato fatto nulla
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	non è stato possibile togliere di nuovo la copia con il nuovo oggetto, quindi potrebbe essere ancora accanto al messaggio, che è rimasto com'era
 	the server didn't show whether it was deleted	il server non ha mostrato se l'ha eliminato
 	the server didn't delete it	il server non l'ha eliminato

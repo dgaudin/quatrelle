@@ -8,6 +8,8 @@ use super::*;
 use crate::fakes::{fake_ews, fake_graph, fake_jmap};
 use crate::worker::{Auth, MemoryCredentials, Pool};
 
+mod earlier;
+
 /// The folders beside the Inbox.
 const OTHERS: [&str; 4] = ["Plans", "Budget", "Travel", "Notes"];
 
@@ -131,6 +133,11 @@ impl Rig {
             w.sync_one(&path);
         }
         w.prune_jmap_numbers();
+    }
+
+    /// Each message listed whose source here is another one's.
+    fn wrong_sources(&self, w: &Worker) -> Vec<String> {
+        self.wrong(w).0.into_iter().filter(|e| e.contains(", opens ")).collect()
     }
 
     /// Each message listed that stands for another one on the server, or whose number another

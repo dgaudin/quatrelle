@@ -326,6 +326,7 @@ impl Worker {
                 self.ahead_left = None;
                 // Worked out again: what the server wouldn't give gets another try.
                 self.ahead_todo = crate::ews::AheadTodo::default();
+                self.old.ahead_again();
             }
             log::info!("{}: synced {} folders in {:.1} s", self.acc.id, self.folders.len(), began.elapsed().as_secs_f32());
             self.status(SyncStatus::Online { at: now() });

@@ -128,7 +128,7 @@ fn the_text_and_the_source_fail_apart() {
 
 /// A store and a numbering that know the Inbox, and the key of its newest message.
 fn synced(c: &Client, name: &str) -> (Store, State, MessageKey) {
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     crate::ews::list_folders(c, &mut st, "a1").unwrap();
     let store = crate::fake::tests_store(name);
     sync_folder(c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions { prefetch: 0, full: true, ..Default::default() }).unwrap();
@@ -156,7 +156,7 @@ fn the_text_of_a_message_the_numbering_lost() {
     let server = serve(d);
     let c = connect(&server);
     let (store, st, key) = synced(&c, "ews-text-first-lost");
-    let mut lost = State::default();
+    let mut lost = State::on_its_own();
     lost.mailboxes = st.mailboxes.clone();
     let (_, found) = fetch_text(&c, &mut lost, &store, &key).unwrap().unwrap();
     assert_eq!(found, id);
@@ -178,7 +178,7 @@ fn no_text_for_what_is_here_or_out_of_reach() {
     assert_eq!(whole, before + 1);
     assert!(fetch_text(&c, &mut st, &store, &key).unwrap().is_none(), "it's here");
     assert_eq!(asked(), whole, "nothing asked of the server");
-    let mut gone = State::default();
+    let mut gone = State::on_its_own();
     gone.mailboxes = st.mailboxes.clone();
     let unknown = MessageKey { uid: 999, ..key.clone() };
     assert!(fetch_text(&c, &mut gone, &store, &unknown).unwrap().is_none(), "not found: left to the whole path to say so");

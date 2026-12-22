@@ -44,7 +44,7 @@ fn a_number_is_given_once_whatever_happens() {
 fn the_first_number_set_aside_is_past_those_listed() {
     let store = Store::failing();
     let key = |uid| MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: VALIDITY, uid };
-    let mut old = State::default();
+    let mut old = State::on_its_own();
     old.number("a").unwrap();
     old.save(&store, "a1").unwrap();
     let folder = quatrelle_model::Folder { account: "a1".into(), path: "INBOX".into(), selectable: true, ..Default::default() };
@@ -64,7 +64,7 @@ fn the_first_number_set_aside_is_past_those_listed() {
 #[test]
 fn a_number_listed_for_two_messages_stands_for_neither() {
     let store = Store::failing();
-    let mut old = State::default();
+    let mut old = State::on_its_own();
     let (both, one) = (old.number("a").unwrap(), old.number("b").unwrap());
     old.save(&store, "a1").unwrap();
     let folder = |path: &str| quatrelle_model::Folder { account: "a1".into(), path: path.into(), selectable: true, ..Default::default() };
@@ -107,10 +107,68 @@ fn numbers_set_aside_cost_little_on_a_big_mailbox() {
     assert_eq!(written["jmap.json"].0, 1);
 }
 
+/// A numbering that was never read (an account's own lost to a mistake) gives no number, and is
+/// never written over the one there, whatever came into it.
+#[test]
+fn a_numbering_never_read_gives_nothing_and_is_not_kept() {
+    let store = Store::failing();
+    let mut kept = State::load(&store, "a1").unwrap();
+    kept.number("a").unwrap();
+    kept.save(&store, "a1").unwrap();
+    let before = store.account_file("a1", "jmap.json").unwrap();
+    let mut lost = State::default();
+    assert!(matches!(lost.number("b"), Err(Error::Refused(_))));
+    lost.set_number("c", 7);
+    assert!(matches!(lost.number("b"), Err(Error::Refused(_))), "after one taken");
+    lost.learn(vec![("d".into(), 8)]);
+    let numbering = lost.numbering();
+    assert!(lost.reserve(&numbering).number("e").is_err(), "a reader of it neither");
+    lost.save(&store, "a1").unwrap();
+    assert_eq!(store.account_file("a1", "jmap.json").unwrap(), before, "written over");
+}
+
+/// Each message the server confirms writes a kilobyte and no more, whatever the mailbox's size,
+/// and is confirmed at the next start; an earlier version run in between, none is.
+#[test]
+fn a_message_confirmed_costs_a_kilobyte() {
+    let store = Store::failing();
+    let mut old = State::on_its_own();
+    old.set_number("last", 550_000);
+    let ids: Vec<(u32, String)> = (0..100).map(|i| (i * 5_501 + 1, format!("id{i}"))).collect();
+    ids.iter().for_each(|(n, id)| old.set_number(id, *n));
+    old.save(&store, "a1").unwrap();
+    let folder = quatrelle_model::Folder { account: "a1".into(), path: "INBOX".into(), selectable: true, ..Default::default() };
+    store.save_folders("a1", &[folder]).unwrap();
+    let key = |uid| MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: VALIDITY, uid };
+    let messages: Vec<Summary> = ids.iter().map(|(n, id)| Summary { key: key(*n), message_id: id.clone(), ..Default::default() }).collect();
+    let marks: Vec<(String, u64)> = messages.iter().map(|m| (m.message_id.clone(), mark_of(m))).collect();
+    store.save_folder("a1", "INBOX", &FolderState { validity: VALIDITY, uid_next: 549_600, messages, ..Default::default() }).unwrap();
+    let mut st = State::load(&store, "a1").unwrap();
+    let before: u64 = store.written().values().map(|(_, bytes)| bytes).sum();
+    for ((n, _), (id, mark)) in ids.iter().zip(&marks) {
+        let asked = st.to_check(&[key(*n)]);
+        assert_eq!(asked.len(), 1);
+        let found = st.checked(&store, "a1", &asked, &vec![(id.clone(), Some(*mark))]).unwrap();
+        assert!(found.wrong.is_empty() && !found.unsaid);
+        assert_eq!(st.sure_id(*n).as_ref(), Some(id));
+    }
+    let after: u64 = store.written().values().map(|(_, bytes)| bytes).sum();
+    assert_eq!(after - before, 100 * 1024);
+    st.save(&store, "a1").unwrap();
+    let keys: Vec<MessageKey> = ids.iter().map(|(n, _)| key(*n)).collect();
+    assert!(State::load(&store, "a1").unwrap().to_check(&keys).is_empty(), "asked again");
+    let mut raw: Value = serde_json::from_slice(&store.account_file("a1", "jmap.json").unwrap().unwrap()).unwrap();
+    raw.as_object_mut().unwrap().remove("counted").unwrap();
+    raw["ids"]["another"] = 550_001.into();
+    store.save_account_doc("a1", "jmap.json", &raw).unwrap();
+    let again = State::load(&store, "a1").unwrap();
+    assert_eq!(again.to_check(&keys).len(), 100, "what an earlier version wrote since is trusted");
+}
+
 /// The numbers run out: refused, never one twice.
 #[test]
 fn numbers_that_run_out_are_refused() {
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     st.set_number("last", u32::MAX);
     assert!(matches!(st.number("more"), Err(Error::Refused(_))));
 }
@@ -123,7 +181,7 @@ fn a_damaged_list_or_change_doesnt_hold_the_numbers_back() {
     let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: VALIDITY, uid: 7 };
     for damaged in ["folders.json", "ops/1.json"] {
         let store = Store::failing();
-        let mut old = State::default();
+        let mut old = State::on_its_own();
         old.number("a").unwrap();
         old.mailboxes.insert("INBOX".into(), "mb1".into());
         old.save(&store, "a1").unwrap();
@@ -138,4 +196,24 @@ fn a_damaged_list_or_change_doesnt_hold_the_numbers_back() {
         assert!(st.lost_any(&store.load_folder("a1", "INBOX").unwrap().messages), "{damaged}");
         assert_eq!(store.account_file("a1", damaged).unwrap().as_deref(), Some(&b"[{\"pa"[..]), "{damaged}: left where it is");
     }
+}
+
+/// The version before numbers were set aside, run since and cut before it wrote its numbering:
+/// only the folders' lists say how far it went. None of those numbers is given again.
+#[test]
+fn numbers_an_earlier_version_only_listed_are_not_given_again() {
+    let store = Store::failing();
+    let mut st = State::load(&store, "a1").unwrap();
+    st.number("a").unwrap();
+    st.save(&store, "a1").unwrap();
+    drop(st);
+    let folder = quatrelle_model::Folder { account: "a1".into(), path: "INBOX".into(), selectable: true, ..Default::default() };
+    store.save_folders("a1", &[folder]).unwrap();
+    let last = counter::BLOCK + 500;
+    let key = |uid| MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: VALIDITY, uid };
+    let messages: Vec<Summary> =
+        (2..=last).rev().map(|n| Summary { key: key(n), message_id: format!("{n}@example.org"), ..Default::default() }).collect();
+    store.save_folder("a1", "INBOX", &FolderState { validity: VALIDITY, uid_next: last + 1, messages, ..Default::default() }).unwrap();
+    let mut st = State::load(&store, "a1").unwrap();
+    assert!(st.number("b").unwrap() > last);
 }

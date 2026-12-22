@@ -119,6 +119,12 @@ impl Error {
     pub fn is_retried(&self) -> bool {
         matches!(self, Error::Io(_) | Error::Closed(_) | Error::Tls(_) | Error::Auth(_) | Error::Untrusted { .. })
     }
+
+    /// Whether it's the server's own trouble, that passes (RFC 8620 §3.6.2: `serverUnavailable`,
+    /// `serverFail`, `serverPartialFail`), not its word on what was asked.
+    pub fn is_passing(&self) -> bool {
+        matches!(self, Error::No(m) if ["serverUnavailable", "serverFail", "serverPartialFail"].iter().any(|k| m.starts_with(k)))
+    }
 }
 
 impl<H: Http> Client<H> {

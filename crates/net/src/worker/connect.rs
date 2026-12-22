@@ -224,17 +224,21 @@ impl Worker {
             self.sync_all(rx);
             return true;
         }
-        // Nothing asked: a few more messages downloaded whole, with a look at the Inbox every
-        // half minute meanwhile.
-        if !self.ahead.is_empty() && self.room_to_download() {
+        // Nothing asked: the sources kept under numbers an earlier version gave are looked at,
+        // once, then a few more messages downloaded whole, with a look at the Inbox every half
+        // minute meanwhile.
+        let recheck = !self.old_seen_to();
+        if recheck || (!self.ahead.is_empty() && self.room_to_download()) {
             // Told of changes, what changed is read between two steps.
             if self.listening() {
                 self.hear(Duration::ZERO);
             }
-            if Instant::now() < self.ahead_poll {
-                self.ahead_step();
-            } else {
+            if Instant::now() >= self.ahead_poll {
                 self.look_between_downloads();
+            } else if recheck {
+                self.recheck_step();
+            } else {
+                self.ahead_step();
             }
             return true;
         }

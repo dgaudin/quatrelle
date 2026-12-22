@@ -48,7 +48,7 @@ fn mailbox(grommunio: bool) -> Server {
 
 fn signed_in(server: &Server) -> (Client, State, Vec<String>) {
     let c = Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let folders: Vec<String> = list_folders(&c, &mut st, "a1").unwrap().folders.into_iter().map(|f| f.path).collect();
     (c, st, folders)
 }

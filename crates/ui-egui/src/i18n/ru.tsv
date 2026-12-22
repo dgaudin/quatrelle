@@ -3289,6 +3289,7 @@ kind	Home	Домашний
 	this server keeps one copy of a message, so its subject can't change	этот сервер хранит один экземпляр сообщения, поэтому его тему нельзя изменить
 	this folder can only be read	эта папка доступна только для чтения
 	the message is no longer on the server	сообщения больше нет на сервере
+	it didn't say which message this is, so nothing was done with it	он не сообщил, что это за сообщение, поэтому с ним ничего не сделано
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	копию с новой темой не удалось убрать, поэтому она может остаться рядом с сообщением, которое оставлено как было
 	the server didn't show whether it was deleted	сервер не показал, удалил ли он его
 	the server didn't delete it	сервер его не удалил

@@ -95,7 +95,9 @@ impl Data {
                     let (status, rb, _) = self.route(r["method"].as_str().unwrap_or("GET"), r["url"].as_str().unwrap_or("/"), &b, base);
                     self.asked_immutable = true;
                     let rbody: Value = serde_json::from_slice(&rb).unwrap_or(Value::Null);
-                    out.push(json!({"id": r["id"], "status": status, "body": rbody}));
+                    if status != 0 {
+                        out.push(json!({"id": r["id"], "status": status, "body": rbody}));
+                    }
                 }
                 ok(json!({ "responses": out }))
             }
@@ -301,6 +303,10 @@ impl Data {
             // text first); another mailbox's message comes the same way, through `/users/…`.
             ("GET", ["me", "messages", _]) if query.contains("$expand=attachments") && self.text_status.is_some() => {
                 (self.text_status.unwrap_or(500), json!({"error": {"code": "ErrorServerBusy"}}).to_string().into_bytes(), "application/json")
+            }
+            ("GET", ["me", "messages", id]) if self.unsaid.iter().any(|(i, _)| i == plain_id(id)) => {
+                let status = self.unsaid.iter().find(|(i, _)| i == plain_id(id)).map_or(0, |(_, s)| *s);
+                (status, br#"{"error": {"code": "Unsaid", "message": "Not now."}}"#.to_vec(), "application/json")
             }
             ("GET", ["me", "messages", id]) if query.contains("$expand=attachments") => self.message(id).map_or_else(not_found, |m| {
                 let mut v = self.message_json(m);

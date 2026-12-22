@@ -61,7 +61,7 @@ fn synced(name: &str, script: impl FnOnce(&mut Data)) -> (Server, Store, Client,
     let store = crate::fake::tests_store(name);
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts()).unwrap();
     (server, store, c, st)

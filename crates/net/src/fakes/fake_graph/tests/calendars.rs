@@ -214,7 +214,7 @@ fn calendar_groups_are_made_renamed_and_deleted_on_microsoft_365() {
     d.groups.push(("G2".into(), "Team".into(), Vec::new()));
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let st = crate::jmap::State::default();
+    let st = crate::jmap::State::on_its_own();
     let names = || server.data.lock().unwrap().groups.iter().map(|(_, n, _)| n.clone()).collect::<Vec<_>>();
     crate::graph::apply_remote(&c, &st, &Op::CreateCalendarGroup { name: "Rooms".into() }).unwrap();
     assert!(names().iter().any(|n| n == "Rooms"), "{:?}", names());
@@ -239,7 +239,7 @@ fn a_group_that_still_holds_calendars_is_not_deleted() {
     d.groups.push(("G2".into(), "Team".into(), vec!["CAL2".into()]));
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let st = crate::jmap::State::default();
+    let st = crate::jmap::State::on_its_own();
     let e = crate::graph::apply_remote(&c, &st, &Op::DeleteCalendarGroup { group: "Team".into() }).unwrap_err();
     assert!(e.to_string().contains("still holds calendars"), "{e}");
     assert!(server.data.lock().unwrap().groups.iter().any(|(_, n, _)| n == "Team"), "the group stays");

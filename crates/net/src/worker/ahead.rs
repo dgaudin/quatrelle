@@ -4,6 +4,7 @@
 //! a few at a time while nothing else is asked, the Inbox looked at meanwhile, and never so
 //! much that the disk fills.
 
+use super::sync::numbers::Confirmed;
 use super::*;
 
 /// What's left free on the disk the mail is kept on: downloading ahead pauses below the larger
@@ -20,6 +21,16 @@ impl Worker {
     pub(super) fn ahead_step(&mut self) {
         let Some(path) = self.ahead.front().cloned() else { return };
         let opts = self.options_for(&path);
+        match self.confirm_ahead(&path, &opts, AHEAD_STEP) {
+            Confirmed::Ready => {}
+            Confirmed::Asked => return,
+            Confirmed::Not => {
+                self.old.ahead_again();
+                self.ahead.pop_front();
+                self.ahead_left = None;
+                return;
+            }
+        }
         let (store, id) = (self.store.clone(), self.id());
         let left = match self.conn.as_mut() {
             Some(Conn::Ews(c)) => crate::ews::download_ahead(c, &self.jstate, &store, &id, &path, &opts, AHEAD_STEP, &mut self.ahead_todo),
@@ -50,6 +61,7 @@ impl Worker {
         // sources came): the search reads what came then, not only at its next reading of the
         // folder. Not at each step: the window reads the folder's list again when told.
         if done {
+            self.old.ahead_again();
             self.ahead.pop_front();
             self.ahead_left = None;
             self.sink.emit(Event::FolderChanged { account: id, folder: path });

@@ -183,7 +183,7 @@ fn listed(name: &str, n: u32, source: impl Fn(u32) -> Answer + Send + Sync + 'st
         Answer::Kept(200, if is_check(r) { inbox_id() } else { json!({ "value": messages }).to_string().into_bytes() })
     });
     let c = Client::connect(&base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     st.mailboxes.insert("INBOX".into(), "F1".into());
     st.delta_refused = true; // (listed whole: no delta queries here)
     // More than are asked one by one: listed from the listing alone.

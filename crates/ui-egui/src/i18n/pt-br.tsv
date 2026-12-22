@@ -3287,6 +3287,7 @@ kind	Home	Residencial
 	this server keeps one copy of a message, so its subject can't change	este servidor guarda um só exemplar de cada mensagem, então o assunto não pode mudar
 	this folder can only be read	esta pasta é somente leitura
 	the message is no longer on the server	a mensagem não está mais no servidor
+	it didn't say which message this is, so nothing was done with it	ele não informou qual é esta mensagem, então nada foi feito com ela
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	não foi possível remover de novo a cópia com o novo assunto, então ela pode continuar ao lado da mensagem, que foi mantida como estava
 	the server didn't show whether it was deleted	o servidor não mostrou se a excluiu
 	the server didn't delete it	o servidor não a excluiu

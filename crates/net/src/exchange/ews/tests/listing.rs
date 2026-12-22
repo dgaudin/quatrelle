@@ -45,7 +45,7 @@ fn a_shared_mailbox_answered_with_no_message_lists_what_came() {
     d.zones.shared_page = Some(2);
     d.zones.unanswered_pages.push(SALES.into());
     let server = fake_ews::serve(d);
-    let listed = list_folders(&connect(&server), &mut State::default(), "a1").unwrap();
+    let listed = list_folders(&connect(&server), &mut State::on_its_own(), "a1").unwrap();
     let paths = paths(&listed);
     assert!(paths.contains(&"Sales/Inbox"), "{paths:?}");
     assert!(!paths.iter().any(|p| p.ends_with("Quotes")), "past the page not answered: {paths:?}");
@@ -62,7 +62,7 @@ fn a_listing_says_which_zones_it_missed() {
         let mut d = zones();
         script(&mut d);
         let server = fake_ews::serve(d);
-        list_folders(&connect(&server), &mut State::default(), "a1").unwrap().missed
+        list_folders(&connect(&server), &mut State::on_its_own(), "a1").unwrap().missed
     };
     assert_eq!(missed(&|_| {}), Missed::default(), "everything listed");
     let sales = Missed { shared: vec![SALES.into()], ..Default::default() };
@@ -87,7 +87,7 @@ fn a_discovery_that_failed_is_asked_again_at_the_next_listing() {
     d.zones.discoveries_failing = 1;
     let server = fake_ews::serve(d);
     let c = connect(&server);
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let first = list_folders(&c, &mut st, "a1").unwrap();
     let again = list_folders(&c, &mut st, "a1").unwrap();
     let paths = paths(&again);
@@ -111,7 +111,7 @@ fn a_mailbox_added_by_hand_keeps_its_name_when_the_directory_is_silent() {
     let server = fake_ews::serve(d);
     let c = connect(&server);
     c.set_shared(&[TEAM.to_string()]);
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let first = list_folders(&c, &mut st, "a1").unwrap();
     assert!(paths(&first).contains(&"Team/Inbox"), "{:?}", paths(&first));
     // As the worker tells it before a listing: each mailbox's top folder, by its address.
@@ -123,6 +123,6 @@ fn a_mailbox_added_by_hand_keeps_its_name_when_the_directory_is_silent() {
     // Nothing known of it: its address, as before.
     let fresh = connect(&server);
     fresh.set_shared(&[TEAM.to_string()]);
-    let unnamed = list_folders(&fresh, &mut State::default(), "a1").unwrap();
+    let unnamed = list_folders(&fresh, &mut State::on_its_own(), "a1").unwrap();
     assert!(paths(&unnamed).contains(&"team@contoso.example/Inbox"), "{:?}", paths(&unnamed));
 }

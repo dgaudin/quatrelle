@@ -40,7 +40,7 @@ fn a_reply_or_a_forward_goes_both_ways_with_its_time() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let msg = |subject: &str| store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == subject).cloned().unwrap();
@@ -105,7 +105,7 @@ fn a_reply_to_all_is_written_as_one_and_what_outlook_does_next_replaces_it() {
     let store = crate::fake::tests_store("ews-replied-all");
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let flags = || store.load_folder("a1", "INBOX").unwrap().messages[0].flags.clone();
@@ -157,7 +157,7 @@ fn an_arrow_kept_here_survives_the_syncs_that_say_nothing_of_it() {
     let store = crate::fake::tests_store("ews-replied-kept");
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -242,7 +242,7 @@ fn replies_made_before_this_version_get_their_arrow_once() {
     let store = crate::fake::tests_store("ews-replies-before");
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let folders = ["INBOX", "Projects"];
@@ -266,7 +266,8 @@ fn replies_made_before_this_version_get_their_arrow_once() {
     }
     let mut v = serde_json::to_value(&st).unwrap();
     v.as_object_mut().unwrap().remove("replies");
-    let mut st: State = serde_json::from_value(v).unwrap();
+    store.write_account_files("a1", &[("jmap.json".into(), serde_json::to_vec(&v).unwrap())]).unwrap();
+    let mut st = State::load(&store, "a1").unwrap();
     assert_eq!((arrows("INBOX"), arrows("Projects")), ((0, 0), (0, 0)));
 
     // Cut short: the Inbox had it, then the app closed.
@@ -309,7 +310,7 @@ fn what_a_message_answers_comes_with_it() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &SyncOptions { prefetch: 0, ..Default::default() }).unwrap();
     let msgs = store.load_folder("a1", "INBOX").unwrap().messages;

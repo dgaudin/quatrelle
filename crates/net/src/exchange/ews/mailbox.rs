@@ -466,12 +466,7 @@ impl Client {
     pub(super) fn headers(&self, ids: &[String]) -> Result<Vec<El>> {
         let mut out = Vec::new();
         for chunk in ids.chunks(BATCH) {
-            let list: String = chunk.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect();
-            let doc = self.call(&format!(
-                "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>{HEADER_FIELDS}{FLAG_FIELDS}</t:AdditionalProperties></m:ItemShape>\
-                 <m:ItemIds>{list}</m:ItemIds></m:GetItem>"
-            ))?;
-            for m in messages(&doc) {
+            for m in messages(&self.ask_headers(chunk)?) {
                 if m.attr("ResponseClass") == Some("Error") {
                     continue;
                 }
@@ -479,6 +474,44 @@ impl Client {
                     out.extend(items.kids.iter().cloned());
                 }
             }
+        }
+        Ok(out)
+    }
+
+    /// One `GetItem` of messages' details.
+    fn ask_headers(&self, ids: &[String]) -> Result<El> {
+        let list: String = ids.iter().map(|id| format!("<t:ItemId Id=\"{}\"/>", esc(id))).collect();
+        self.call(&format!(
+            "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>{HEADER_FIELDS}{FLAG_FIELDS}</t:AdditionalProperties></m:ItemShape>\
+             <m:ItemIds>{list}</m:ItemIds></m:GetItem>"
+        ))
+    }
+
+    /// [`Client::headers`], each message with its own answer: its details, none for one the server
+    /// says it no longer has (`ErrorItemNotFound`), or why it didn't say. An answer that isn't one
+    /// for each asked says nothing of those it doesn't name.
+    pub(super) fn headers_each(&self, ids: &[String]) -> Result<Vec<Result<Option<El>>>> {
+        let unsaid = || NetError::Later(crate::jmap::UNSAID.into());
+        let mut out = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(BATCH) {
+            let doc = self.ask_headers(chunk)?;
+            let answers = messages(&doc);
+            let item = |m: &El| m.child("Items").and_then(|i| i.kids.first()).cloned();
+            if answers.len() != chunk.len() {
+                let items: Vec<El> = answers.iter().filter_map(|m| item(m)).collect();
+                let named = |it: &&El, id: &String| it.child("ItemId").and_then(|i| i.attr("Id")) == Some(id.as_str());
+                out.extend(chunk.iter().map(|id| items.iter().find(|it| named(it, id)).cloned().map(Some).ok_or_else(unsaid)));
+                continue;
+            }
+            out.extend(answers.iter().map(|m| {
+                let failed = m.attr("ResponseClass") == Some("Error");
+                match m.text_of("ResponseCode").map(str::trim) {
+                    Some("ErrorItemNotFound") if failed => Ok(None),
+                    // Its own trouble, that passes.
+                    Some("ErrorInternalServerError") if failed => Err(unsaid()),
+                    _ => check_message(m).and_then(|()| item(m).map(Some).ok_or_else(unsaid)),
+                }
+            }));
         }
         Ok(out)
     }

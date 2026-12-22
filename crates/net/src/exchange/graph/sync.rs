@@ -326,7 +326,7 @@ fn prefetch(c: &Client, st: &State, store: &Store, account: &str, folder: &str, 
         .iter()
         .take(opts.prefetch)
         .filter(|m| worth_ahead(m, opts, cap) && !store.has_body(&m.key))
-        .filter_map(|m| Some((m.key.clone(), st.id(m.key.uid)?)))
+        .filter_map(|m| Some((m.key.clone(), st.sure_id(m.key.uid)?)))
         .collect();
     if wanted.is_empty() {
         return Ok(0);
@@ -360,9 +360,9 @@ pub(crate) fn download_ahead(c: &Client, st: &State, store: &Store, account: &st
     let cap = ahead_cap(opts);
     // One look at the folder's sources, not one per message (a folder may keep 100,000).
     let mut have: HashSet<u32> = store.cached_bodies(account, folder, VALIDITY).into_iter().collect();
-    let to_get = |m: &Summary, have: &HashSet<u32>| !have.contains(&m.key.uid) && worth_ahead(m, opts, cap) && st.id(m.key.uid).is_some();
+    let to_get = |m: &Summary, have: &HashSet<u32>| !have.contains(&m.key.uid) && worth_ahead(m, opts, cap) && st.sure_id(m.key.uid).is_some();
     let wanted: Vec<(MessageKey, String)> =
-        fs.messages.iter().filter(|m| to_get(m, &have)).take(budget).filter_map(|m| Some((m.key.clone(), st.id(m.key.uid)?))).collect();
+        fs.messages.iter().filter(|m| to_get(m, &have)).take(budget).filter_map(|m| Some((m.key.clone(), st.sure_id(m.key.uid)?))).collect();
     if !wanted.is_empty() {
         ahead::download_into(c, st, store, (account, folder), &mut fs, &wanted, (cap, ahead::LANES))?;
         have.extend(wanted.iter().filter(|(k, _)| store.has_body(k)).map(|(k, _)| k.uid));
@@ -382,12 +382,31 @@ pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey) -> Re
     Ok((raw, filled))
 }
 
-/// What the server says these messages of one mailbox are ([`State::checked`]); one it no longer
-/// has isn't said.
-pub fn marks(c: &Client, ids: &[String], owner: Option<&str>) -> Result<Vec<(String, u64)>> {
+/// What the server says these messages of one mailbox are ([`State::checked`]), and why it didn't
+/// say of the first it said nothing sure of.
+pub fn marks(c: &Client, ids: &[String], owner: Option<&str>) -> Result<(quatrelle_jmap::Said, Option<NetError>)> {
     let key = MessageKey { account: String::new(), folder: String::new(), validity: VALIDITY, uid: 0 };
-    let said = c.headers(ids, owner)?;
-    Ok(said.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), jmap::mark_of(&message_summary(m, key.clone()))))).collect())
+    let (mut said, mut unsaid) = (quatrelle_jmap::Said::new(), None);
+    for (id, (status, body)) in ids.iter().zip(c.headers_each(ids, owner)?) {
+        let code = body.pointer("/error/code").and_then(Value::as_str).unwrap_or_default();
+        let e = match status {
+            200 if body.get("id").is_some_and(Value::is_string) => {
+                said.push((id.clone(), Some(jmap::mark_of(&message_summary(&body, key.clone())))));
+                continue;
+            }
+            // The message, not its mailbox or its folder.
+            404 | 410 if code.eq_ignore_ascii_case("ErrorItemNotFound") || code.eq_ignore_ascii_case("itemNotFound") => {
+                said.push((id.clone(), None));
+                continue;
+            }
+            // Busy, or its own trouble: this message's alone, the connection has nothing to do
+            // with it.
+            429 | 500..=599 => NetError::Later(format!("HTTP {status}")),
+            _ => status_error_of(status, Some(&body)).err().unwrap_or_else(|| NetError::Later(jmap::UNSAID.into())),
+        };
+        unsaid.get_or_insert(e);
+    }
+    Ok((said, unsaid))
 }
 
 /// The voting buttons on a message (its `PidLidVerbStream`, when asked for).

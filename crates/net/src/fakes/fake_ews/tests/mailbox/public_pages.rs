@@ -38,7 +38,7 @@ fn projects(n: usize) -> (Data, String, String) {
 /// The folders listed by a client of the fake server, and what it missed.
 fn list(server: &Server) -> Listed {
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
-    crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap()
+    crate::ews::list_folders(&c, &mut crate::jmap::State::on_its_own(), "a1").unwrap()
 }
 
 /// The names of the folders listed under this path.

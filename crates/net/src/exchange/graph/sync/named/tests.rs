@@ -24,7 +24,7 @@ fn connected(d: Data, name: &str) -> (Server, Client, State, Store) {
     let server = serve(d);
     let store = crate::fake::tests_store(name);
     let c = Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1", &[]).unwrap();
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &SyncOptions { window: 1, prefetch: 0, ..Default::default() }).unwrap();
     (server, c, st, store)

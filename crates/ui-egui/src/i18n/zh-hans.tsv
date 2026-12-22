@@ -3296,6 +3296,7 @@ kind	Home	住宅
 	this server keeps one copy of a message, so its subject can't change	此服务器每封邮件只保留一份，因此无法更改其主题
 	this folder can only be read	此文件夹为只读
 	the message is no longer on the server	邮件已不在服务器上
+	it didn't say which message this is, so nothing was done with it	服务器未说明这是哪封邮件，因此未对其执行任何操作
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	无法再次移除带新主题的副本，因此它可能仍在邮件旁边，邮件保持原样
 	the server didn't show whether it was deleted	服务器未显示是否已删除它
 	the server didn't delete it	服务器未删除它

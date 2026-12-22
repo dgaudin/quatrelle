@@ -3286,6 +3286,7 @@ kind	Home	Privé
 	this server keeps one copy of a message, so its subject can't change	deze server bewaart één exemplaar van een bericht, dus het onderwerp kan niet veranderen
 	this folder can only be read	deze map kan alleen worden gelezen
 	the message is no longer on the server	het bericht staat niet meer op de server
+	it didn't say which message this is, so nothing was done with it	hij gaf niet aan welk bericht dit is, dus er is niets mee gedaan
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	de kopie met het nieuwe onderwerp kon niet weer worden weggehaald, dus staat die misschien nog naast het bericht, dat is gebleven zoals het was
 	the server didn't show whether it was deleted	de server liet niet zien of het is verwijderd
 	the server didn't delete it	de server heeft het niet verwijderd

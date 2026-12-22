@@ -42,7 +42,7 @@ fn a_shared_mailboxs_calendar_is_read_with_it() {
     d.pim.push(("M1".into(), agenda, teams.kids[0].clone()));
     let server = serve(d);
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
-    crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap();
+    crate::ews::list_folders(&c, &mut crate::jmap::State::on_its_own(), "a1").unwrap();
     // A second sync: the first one only lists the others' calendars (see above).
     let pim = quatrelle_model::pim::Pim {
         calendars: vec![quatrelle_model::pim::CalendarInfo { id: "shared:sales@contoso.example".into(), ..Default::default() }],
@@ -87,7 +87,7 @@ fn shared_mailboxes_open_by_themselves_or_by_hand() {
     let server = serve(d);
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
     c.set_shared(&["team@contoso.example".to_string(), "riley@contoso.example".to_string()]);
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     let folders = crate::ews::list_folders(&c, &mut st, "a1").unwrap().folders;
     let paths: Vec<&str> = folders.iter().map(|f| f.path.as_str()).collect();
     // Sales collides with the account's own folder: named with its address.
@@ -207,7 +207,7 @@ fn a_shared_mailbox_that_cant_be_opened_says_why() {
         let server = serve(d);
         let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
         c.set_shared(&[sales.clone(), boss.clone(), team.clone(), nobody.clone(), busy.clone()]);
-        let listed = crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap();
+        let listed = crate::ews::list_folders(&c, &mut crate::jmap::State::on_its_own(), "a1").unwrap();
         assert_eq!(
             listed.refused,
             [(boss.clone(), NoAccess), (team.clone(), NoAccess), (nobody.clone(), NotFound), (busy.clone(), Unknown)],
@@ -272,7 +272,7 @@ fn another_mailboxs_folders_it_may_not_read_are_left_out() {
         d.no_read = vec![root, deleted, team, private, old];
         let server = serve(d);
         let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
-        let mut st = crate::jmap::State::default();
+        let mut st = crate::jmap::State::on_its_own();
         let folders = crate::ews::list_folders(&c, &mut st, "a1").unwrap().folders;
         let theirs: Vec<(&str, bool)> =
             folders.iter().filter(|f| f.mailbox.as_deref() == Some(SUPPORT)).map(|f| (f.path.as_str(), f.selectable)).collect();
@@ -291,7 +291,7 @@ fn another_mailboxs_folders_it_may_not_read_are_left_out() {
 
         // Without the rights said, all the server lists is kept, as before.
         server.data.lock().unwrap().rights_unsaid = true;
-        let folders = crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap().folders;
+        let folders = crate::ews::list_folders(&c, &mut crate::jmap::State::on_its_own(), "a1").unwrap().folders;
         let theirs: Vec<&quatrelle_model::Folder> = folders.iter().filter(|f| f.mailbox.as_deref() == Some(SUPPORT)).collect();
         assert!(theirs.iter().all(|f| f.selectable), "{grommunio:?}");
         let listed = theirs.iter().any(|f| f.path == "Support/Private/Old");
@@ -411,7 +411,7 @@ fn a_mailbox_whose_inbox_alone_is_shared_opens_its_inbox() {
         let server = serve(d);
         let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
         c.set_shared(&[SUPPORT.to_string()]);
-        let mut st = crate::jmap::State::default();
+        let mut st = crate::jmap::State::on_its_own();
         let listed = crate::ews::list_folders(&c, &mut st, "a1").unwrap();
         let mut theirs: Vec<(&str, bool, quatrelle_model::FolderRole)> = listed
             .folders
@@ -434,7 +434,7 @@ fn a_mailbox_whose_inbox_alone_is_shared_opens_its_inbox() {
         // Its Inbox no longer shared either: refused, and said so.
         server.data.lock().unwrap().no_read.push(inbox.clone());
         server.data.lock().unwrap().no_read.push(tickets.clone());
-        let listed = crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap();
+        let listed = crate::ews::list_folders(&c, &mut crate::jmap::State::on_its_own(), "a1").unwrap();
         assert!(!listed.folders.iter().any(|f| f.mailbox.as_deref() == Some(SUPPORT)), "{grommunio:?}");
         assert_eq!(listed.refused, [(SUPPORT.to_string(), quatrelle_model::job::SharedRefusal::NoAccess)], "{grommunio:?}");
     }

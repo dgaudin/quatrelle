@@ -135,7 +135,7 @@ fn a_folder_that_hasnt_changed_isnt_listed_again() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     // Anything that reads the folder's messages: a listing, or its changes.
@@ -189,7 +189,7 @@ fn a_folder_read_once_asks_only_what_changed() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let count = |op: &str| server.data.lock().unwrap().calls.iter().filter(|c| c.as_str() == op).count();
@@ -256,7 +256,7 @@ fn messages_are_downloaded_ahead_a_few_at_a_time() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let gets = || server.data.lock().unwrap().calls.iter().filter(|c| c.as_str() == "GetItem").count();
     let before = gets();
@@ -288,7 +288,7 @@ fn a_message_the_numbering_lost_is_found_again_by_its_message_id() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -296,7 +296,7 @@ fn a_message_the_numbering_lost_is_found_again_by_its_message_id() {
     assert!(store.read_body(&key).is_none(), "nothing kept yet: the click asks the server");
     // A state that lost the numbering but still knows the folders: what an old state file
     // (or one written by another connection) leaves behind. The old message must still open.
-    let mut lost = State::default();
+    let mut lost = State::on_its_own();
     lost.mailboxes = st.mailboxes.clone();
     let (raw, _) = fetch_body(&c, &mut lost, &store, &key).unwrap();
     assert!(String::from_utf8_lossy(&raw).contains("deepseek"));
@@ -315,7 +315,7 @@ fn a_connection_whose_sign_in_was_forgotten_signs_in_again() {
     // The server forgot the session (a connection it recycled): the next request is refused
     // once, and the account must sign in again rather than hear its password was refused.
     server.data.lock().unwrap().forget_sign_in = true;
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let folders = list_folders(&c, &mut st, "a1").unwrap().folders;
     assert!(!folders.is_empty());
     assert!(server.data.lock().unwrap().handshakes > before, "signed in again");
@@ -332,7 +332,7 @@ fn a_connection_the_server_closed_signs_in_again_on_a_new_one() {
     let server = crate::fakes::fake_ews::serve(d);
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     // Closed by the server between two requests: sent again, unnoticed.
     server.data.lock().unwrap().drop_kept = 1;
     assert!(!list_folders(&c, &mut st, "a1").unwrap().folders.is_empty(), "a closed kept connection is no failure");
@@ -356,7 +356,7 @@ fn a_busy_server_is_asked_again_after_its_back_off() {
     let server = crate::fakes::fake_ews::serve(d);
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     server.data.lock().unwrap().busy = 1;
     assert!(!list_folders(&c, &mut st, "a1").unwrap().folders.is_empty(), "asked again once the back-off passed");
     server.data.lock().unwrap().busy = 5;

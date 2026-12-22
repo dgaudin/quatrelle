@@ -406,6 +406,12 @@ impl Client {
 
     /// Messages' details, for the list.
     fn headers(&self, ids: &[String], owner: Option<&str>) -> Result<Vec<Value>> {
+        Ok(self.headers_each(ids, owner)?.into_iter().filter(|(s, _)| *s == 200).map(|(_, b)| b).collect())
+    }
+
+    /// [`Client::headers`], each message with its own answer (a status and what came with it), in
+    /// the order asked.
+    fn headers_each(&self, ids: &[String], owner: Option<&str>) -> Result<Vec<(u16, Value)>> {
         let me = who(owner);
         let ask = |expand: &str| {
             let reqs: Vec<(&str, String, Option<Value>)> =
@@ -418,7 +424,7 @@ impl Client {
             answers = ask(VOTING_EXPAND)?;
             self.plain_expand.store(true, Ordering::Relaxed);
         }
-        Ok(answers.into_iter().filter(|(s, _)| *s == 200).map(|(_, b)| b).collect())
+        Ok(answers)
     }
 
     /// A message's MIME source.

@@ -10,7 +10,8 @@ use quatrelle_store::Store;
 use zeroize::Zeroizing;
 
 pub use quatrelle_jmap::{
-    FOUND_MAX, FolderMark, Imported, Mailbox, NUMBERING_UNREAD, State, VALIDITY, block_on, folders, mark_of, name_special, session_url, utc_date,
+    FOUND_MAX, FolderMark, Imported, Mailbox, NUMBERING_UNREAD, Said, State, UNSAID, VALIDITY, block_on, folders, mark_of, name_special, session_url,
+    utc_date,
 };
 
 use crate::sync::{SyncOptions, SyncReport};
@@ -165,8 +166,8 @@ pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey) -> Re
 }
 
 /// What the server says these messages are ([`State::checked`]).
-pub fn marks(c: &Client, ids: &[String]) -> Result<Vec<(String, u64)>> {
-    Ok(block_on(quatrelle_jmap::marks(&c.0, ids))?)
+pub fn marks(c: &Client, ids: &[String]) -> Result<Said> {
+    block_on(quatrelle_jmap::marks(&c.0, ids)).map_err(|e| if e.is_passing() { NetError::Later(e.to_string()) } else { e.into() })
 }
 
 /// Of `ids`, those still in `folder`, with their flags.

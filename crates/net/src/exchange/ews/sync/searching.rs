@@ -88,6 +88,8 @@ pub fn search(
     if known.is_empty() {
         return Ok(Default::default());
     }
+    #[cfg(test)]
+    assert!(query != crate::fakes::fake_ews::PANICS, "a panic on purpose");
     let limit = limit.clamp(1, 500);
     let ids: Vec<&str> = known.iter().map(|(_, id)| id.as_str()).collect();
     let heeded = c.words_heeded(&ids)?;

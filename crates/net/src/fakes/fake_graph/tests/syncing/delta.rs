@@ -24,7 +24,7 @@ pub(super) fn inbox_of(n: u32) -> (Server, String, String, Vec<String>) {
 /// Signed in, the folders listed: the client, its state and a store.
 pub(super) fn signed_in(server: &Server, name: &str) -> (crate::graph::Client, crate::jmap::State, Store) {
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     (c, st, crate::fake::store(name))
 }
@@ -268,7 +268,7 @@ fn a_shared_mailbox_folder_is_never_asked_its_delta() {
     d.deliver(&theirs, &mail("Ticket", "t1"), false, "2024-05-06T10:00:00Z");
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[support.to_string()]).unwrap();
     let store = crate::fake::store("graph-delta-shared");
     let path = format!("{support}/Inbox");
@@ -439,7 +439,7 @@ fn a_round_past_its_bytes_is_given_up() {
     }
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap().with_round_bytes(40_000);
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let mut s = (c, st, crate::fake::store("graph-delta-bytes"));
     let (first, calls) = sync(&server, &mut s, 1000);

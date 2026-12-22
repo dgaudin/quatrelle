@@ -195,6 +195,10 @@ impl Data {
                         out.push(err("ErrorItemNotFound"));
                         continue;
                     }
+                    if let Some((_, code)) = self.unsaid.iter().find(|(i, _)| *i == id) {
+                        out.extend((!code.is_empty()).then(|| err(code)));
+                        continue;
+                    }
                     if self.refused.contains(&id) {
                         out.push(err("ErrorAccessDenied"));
                         continue;

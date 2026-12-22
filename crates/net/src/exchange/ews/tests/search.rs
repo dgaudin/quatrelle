@@ -46,7 +46,7 @@ fn a_search_finds_a_message_whose_text_is_only_on_the_server() {
     let server = crate::fakes::fake_ews::serve(d);
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let folders: Vec<String> = list_folders(&c, &mut st, "a1").unwrap().folders.into_iter().map(|f| f.path).collect();
     assert!(folders.len() >= 2, "{folders:?}");
     // The word is in a body that was never downloaded: the server answers anyway, with the
@@ -91,7 +91,7 @@ fn a_message_the_search_found_can_be_read() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { window: 3, prefetch: 0, ..Default::default() };
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -128,7 +128,7 @@ fn two_folders(grommunio: bool) -> crate::fakes::fake_ews::Server {
 fn signed_in(server: &crate::fakes::fake_ews::Server) -> (Client, State, Vec<String>) {
     let user = format!("{}\\{}", crate::fakes::fake_ews::DOMAIN, crate::fakes::fake_ews::USER);
     let c = Client::connect(&server.url, &user, crate::fakes::fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let folders: Vec<String> = list_folders(&c, &mut st, "a1").unwrap().folders.into_iter().map(|f| f.path).collect();
     (c, st, folders)
 }

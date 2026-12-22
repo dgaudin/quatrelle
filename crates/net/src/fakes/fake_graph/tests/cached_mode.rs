@@ -26,7 +26,7 @@ fn ago(days: i64) -> String {
 /// A Graph account on the fake server, its folders listed: the client, its state, a store.
 fn connect(server: &Server, name: &str) -> (crate::graph::Client, crate::jmap::State, Store) {
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     (c, st, crate::fake::tests_store(name))
 }

@@ -316,9 +316,24 @@ method calls, signed in with Basic authentication or an OAuth bearer token.
   list with a number the numbering doesn't know (`State::lost_any`) is listed whole, not by its
   changes. The numbers from before that file (`before` in it) may stand for another message: what
   each was listed as is noted once in `numbers-old.bin`, and the server is asked what a message is
-  before the first change to it, or download of it, in a run (`Worker::check_old_numbers`); another
-  one is never touched, the change is refused, the messages with the nearest numbers are checked
-  too, and the folder is listed again.
+  before the first change to it, or download of it (`Worker::check_old_numbers`); another one is
+  never touched, the change is refused, the messages with the nearest numbers are checked too, and
+  the folder is listed again. A server that doesn't say (busy, an error of its own, an answer that
+  leaves the message out) has nothing done: the change waits and is tried again. Only its clear
+  word that the message no longer exists lets a change to it through.
+- **A number confirmed is confirmed for good** (`state/right.rs`): a bit each in
+  `numbers-right/<page>.bin`, a kilobyte for 8,192 numbers, so a confirmation costs one small write
+  whatever the mailbox's size.
+- **An earlier version run again** keeps no `counted` in `jmap.json`, or left lists with numbers
+  past those set aside: every number up to then is from before again, and nothing confirmed stands.
+- **Sources kept under old numbers** (`worker/sync/numbers.rs`). A folder isn't downloaded ahead
+  before its old numbers are confirmed. The sources already here are read once in the background,
+  50 ms at a time: one whose Message-ID isn't the listed message's is removed, and comes again. How
+  far that got is in the folder's `sources-looked-at.json`.
+- **The cost**, for 550,000 messages in 110 folders (`engine/src/bench/numbers.rs`, a busy machine):
+  the first start takes 6 s on the account's thread (9 to 12 s from a cold disk) and writes 5.7 MB;
+  the next ones 1.7 to 2.6 s, 0.3 to 0.5 s of it to look for lists past the numbers set aside. The
+  window is held by none of it.
 - **A numbering unread.** One that can't be read (the disk failing) or is damaged is never taken for
   an empty one, which would number every message again and download the account again: the file
   stays where it is, as it is, and the account is set aside for its mail (its cache shows, nothing

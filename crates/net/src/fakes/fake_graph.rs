@@ -158,6 +158,9 @@ pub struct Data {
     pub at_once: Option<usize>,
     /// Number of upcoming top-level requests to refuse with 429.
     pub throttle: u32,
+    /// What asking for these messages answers: this status, or nothing at all when it's 0 (a
+    /// `$batch` answer that leaves one out).
+    pub unsaid: Vec<(String, u16)>,
     /// Room lists (name, address) and rooms (name, address, the list's address), as the
     /// directory has them; `places_refused`: the Places API is refused (no `Place.Read.All`),
     /// so only the older `findRoomLists`/`findRooms` answer.

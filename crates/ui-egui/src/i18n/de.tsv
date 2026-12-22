@@ -3288,6 +3288,7 @@ kind	Home	Privat
 	this server keeps one copy of a message, so its subject can't change	dieser Server behält nur ein Exemplar einer Nachricht, daher kann ihr Betreff nicht geändert werden
 	this folder can only be read	dieser Ordner kann nur gelesen werden
 	the message is no longer on the server	die Nachricht ist nicht mehr auf dem Server
+	it didn't say which message this is, so nothing was done with it	er hat nicht angegeben, welche Nachricht das ist, daher wurde nichts damit gemacht
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	die Kopie mit dem neuen Betreff konnte nicht wieder entfernt werden, daher liegt sie vielleicht noch neben der Nachricht, die unverändert blieb
 	the server didn't show whether it was deleted	der Server hat nicht gezeigt, ob er sie gelöscht hat
 	the server didn't delete it	der Server hat sie nicht gelöscht

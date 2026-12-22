@@ -57,7 +57,7 @@ fn a_delete_of_what_is_not_there_is_done() {
 fn a_calendar_already_deleted_on_the_server_is_done() {
     let server = serve(account());
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let st = crate::jmap::State::default();
+    let st = crate::jmap::State::on_its_own();
     let gone = Op::DeleteCalendar { calendar: "NOPE".into() };
     assert!(crate::graph::apply_remote(&c, &st, &gone).is_ok(), "deleted already: done");
     server.data.lock().unwrap().forbid.push("DELETE /me/calendars".into());

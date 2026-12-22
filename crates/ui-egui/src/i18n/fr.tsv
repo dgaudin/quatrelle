@@ -3288,6 +3288,7 @@ kind	Home	Domicile
 	this server keeps one copy of a message, so its subject can't change	ce serveur ne garde qu'un exemplaire d'un message, son objet ne peut donc pas changer
 	this folder can only be read	ce dossier est en lecture seule
 	the message is no longer on the server	le message n'est plus sur le serveur
+	it didn't say which message this is, so nothing was done with it	il n'a pas dit de quel message il s'agit, donc rien n'a été fait
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	la copie avec le nouvel objet n'a pas pu être retirée, elle est donc peut-être encore à côté du message, qui a été gardé tel quel
 	the server didn't show whether it was deleted	le serveur n'a pas montré s'il l'avait supprimé
 	the server didn't delete it	le serveur ne l'a pas supprimé

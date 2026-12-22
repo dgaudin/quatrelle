@@ -179,7 +179,7 @@ fn public_folders_list_under_their_own_folder_and_sync() {
     assert_eq!(boxes.iter().find(|m| m.name == "Announcements").unwrap().parent.as_deref(), Some(team_box.id.as_str()));
     // Their mail syncs as any folder's.
     let store = crate::fake::tests_store("public-folders");
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     let folders = crate::ews::list_folders(&c, &mut st, "a1").unwrap().folders;
     let news_path = folders.iter().find(|f| f.path.ends_with("Announcements")).map(|f| f.path.clone()).unwrap();
     crate::ews::sync_folder(&c, &mut st, &store, "a1", &news_path, &crate::sync::SyncOptions::default()).unwrap();
@@ -298,7 +298,7 @@ fn one_unreadable_message_holds_up_nothing() {
     let server = serve(d);
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
     let store = crate::fake::tests_store("ews-unreadable");
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::ews::list_folders(&c, &mut st, "a1").unwrap();
     crate::ews::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions::default()).unwrap();
     let fs = store.load_folder("a1", "INBOX").unwrap();
@@ -320,7 +320,7 @@ fn special_folders_keep_the_names_exchange_gives_them() {
     d.folder("Afgehandeld", None, None, "IPF.Note");
     let server = serve(d);
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
-    let folders = crate::ews::list_folders(&c, &mut crate::jmap::State::default(), "a1").unwrap().folders;
+    let folders = crate::ews::list_folders(&c, &mut crate::jmap::State::on_its_own(), "a1").unwrap().folders;
     let named = |role: quatrelle_model::FolderRole| folders.iter().find(|f| f.role == role).map(|f| (f.path.clone(), f.display_name())).unwrap();
     assert_eq!(named(quatrelle_model::FolderRole::Inbox), ("INBOX".to_string(), "Postvak IN".to_string()));
     assert_eq!(named(quatrelle_model::FolderRole::Sent).1, "Verzonden items");
@@ -481,7 +481,7 @@ fn downloading_ahead_follows_the_list() {
     }
     let server = serve(d);
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::ews::list_folders(&c, &mut st, "a1").unwrap();
     let store = crate::fake::tests_store("ews-ahead-todo");
     let opts = crate::sync::SyncOptions { prefetch: 0, full: true, ..Default::default() };
@@ -553,7 +553,7 @@ fn categories_go_both_ways_as_outlook_keeps_them() {
     let server = serve(d);
     let c = crate::ews::Client::connect(&server.url, &format!("{DOMAIN}\\{USER}"), PASSWORD, "riley@contoso.example").unwrap();
     let store = crate::fake::tests_store("ews-categories");
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::ews::list_folders(&c, &mut st, "a1").unwrap();
     // As each full pass does: the folders listed (when each last changed), then read.
     let sync = |st: &mut crate::jmap::State| {

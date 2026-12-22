@@ -16,6 +16,8 @@ use crate::ews::{El, esc, parse, unb64};
 pub const USER: &str = "riley";
 pub const DOMAIN: &str = "CONTOSO";
 pub const PASSWORD: &str = "pw";
+/// A search for this meets a bug (it panics), once the server is being asked.
+pub const PANICS: &str = "stumble";
 
 #[derive(Clone, Debug)]
 pub struct Fo {
@@ -175,6 +177,9 @@ pub struct Data {
     pub hidden_wlinks: Vec<String>,
     /// The next requests are answered "busy" (`ErrorServerBusy`, back off 10 ms), this many times.
     pub busy: usize,
+    /// What `GetItem` answers for these items: this error, or nothing at all when it's empty (an
+    /// answer that leaves one out).
+    pub unsaid: Vec<(String, &'static str)>,
     /// The next `FindFolder` requests are refused (`ErrorAccessDenied`), this many times.
     pub find_folder_fails: usize,
     /// The search for what messages are (`FindItem` on `item:ItemClass`): refused
@@ -506,6 +511,7 @@ impl Default for Data {
             outlook_rules: false,
             sync_page: None,
             busy: 0,
+            unsaid: Vec::new(),
             find_folder_fails: 0,
             kinds_refused: false,
             kinds_cut: false,

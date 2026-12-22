@@ -36,7 +36,7 @@ fn mail_kept_takes_its_kind_at_the_next_sync_without_its_source() {
     let server = serve(d);
     let store = crate::fake::tests_store("graph-kinds-kept");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -68,7 +68,7 @@ fn a_new_message_takes_its_kind() {
     let server = serve(d);
     let store = crate::fake::tests_store("graph-kinds-new");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -97,7 +97,7 @@ fn a_server_that_refuses_the_longer_expand_still_lists_mail() {
     let server = serve(d);
     let store = crate::fake::tests_store("graph-kinds-refused");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     for folder in ["INBOX", "Projects"] {

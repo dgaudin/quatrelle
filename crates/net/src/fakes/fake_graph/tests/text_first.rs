@@ -154,7 +154,7 @@ fn a_shared_mailbox_message_comes_text_first_under_its_owner() {
 
 /// A numbering and a store that know the Inbox, and its message's key.
 fn synced(c: &Client, name: &str) -> (Store, State, MessageKey) {
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(c, &mut st, "a1", &[]).unwrap();
     let store = crate::fake::tests_store(name);
     sync_folder(c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions { prefetch: 0, full: true, ..Default::default() }).unwrap();
@@ -192,7 +192,7 @@ fn no_text_for_what_is_here_or_out_of_reach() {
     assert!(fetch_text(&c, &st, &store, &other).unwrap().is_none(), "another numbering");
     let unknown = MessageKey { uid: 999, ..key.clone() };
     assert!(fetch_text(&c, &st, &store, &unknown).unwrap().is_none(), "not numbered: left to the whole path to say so");
-    assert!(fetch_text(&c, &State::default(), &store, &key).unwrap().is_none(), "no numbering at all");
+    assert!(fetch_text(&c, &State::on_its_own(), &store, &key).unwrap().is_none(), "no numbering at all");
     store.write_body(&key, b"Subject: x\r\n\r\nhere\r\n").unwrap();
     assert!(fetch_text(&c, &st, &store, &key).unwrap().is_none(), "it's here");
     assert_eq!(asked(), 0, "nothing asked of the server");

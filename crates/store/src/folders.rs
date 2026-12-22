@@ -69,6 +69,19 @@ impl Store {
         self.files.read(&self.folder_dir(account, folder).join("state.json")).map(|b| page_hash(&b)).unwrap_or(0)
     }
 
+    /// How a folder's list is numbered: its validity, and the number after its last message's as
+    /// it was last saved (0: not known), read from its head alone.
+    pub fn folder_next(&self, account: &str, folder: &str) -> Result<(u32, u32)> {
+        #[derive(Default, serde::Deserialize)]
+        #[serde(default)]
+        struct Head {
+            validity: u32,
+            uid_next: u32,
+        }
+        let head: Head = self.read_json(&self.folder_dir(account, folder).join("state.json"))?;
+        Ok((head.validity, head.uid_next))
+    }
+
     /// The messages of a folder's list kept in the same page as message `uid` (marked as the
     /// list is, keys rebuilt as [`Store::load_folder`] makes them): a search that finds a few
     /// messages in a big folder looks at them there, not in a list of tens of thousands read

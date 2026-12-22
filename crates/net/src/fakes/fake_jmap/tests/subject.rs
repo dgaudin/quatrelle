@@ -39,7 +39,7 @@ fn invoice(name: &str, change: impl FnOnce(&mut Data)) -> (Server, crate::jmap::
     let server = serve(d);
     let store = Store::open(scratch(name)).unwrap();
     let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions { window: 100, ..Default::default() }).unwrap();
     let key = store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == "Invoice").unwrap().key.clone();
@@ -247,7 +247,7 @@ fn a_message_without_a_message_id_is_left_as_it_is() {
     let server = serve(d);
     let store = Store::open(scratch("jmap-subject-no-id")).unwrap();
     let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &crate::sync::SyncOptions { window: 100, ..Default::default() }).unwrap();
     let key = store.load_folder("a1", "INBOX").unwrap().messages[0].key.clone();

@@ -412,6 +412,8 @@ pub(crate) struct Worker {
     ahead_left: Option<(String, usize)>,
     /// What of the first one is still to download (an Exchange account's).
     ahead_todo: crate::ews::AheadTodo,
+    /// The numbers an earlier version gave, seen to while nothing is asked.
+    old: sync::numbers::Old,
     /// Downloading ahead paused for room on the disk: when it's looked at again.
     room_again: Option<Instant>,
     /// When the Inbox is next looked at while downloading ahead.
@@ -550,6 +552,7 @@ impl Worker {
             ahead: VecDeque::new(),
             ahead_left: None,
             ahead_todo: crate::ews::AheadTodo::default(),
+            old: Default::default(),
             room_again: None,
             ahead_poll: Instant::now(),
             queue: VecDeque::new(),

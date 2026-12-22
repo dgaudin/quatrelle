@@ -424,7 +424,7 @@ fn prefetch(
         .iter()
         .take(opts.prefetch)
         .filter(|m| u64::from(m.size) <= u64::from(opts.prefetch_max_bytes) && !store.has_body(&m.key))
-        .filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?, u64::from(m.size))))
+        .filter_map(|m| Some((m.key.uid, st.sure_id(m.key.uid)?, u64::from(m.size))))
         .collect();
     if wanted.is_empty() {
         return Ok(0);
@@ -475,10 +475,10 @@ pub fn download_ahead(
     while now.len() < budget
         && let Some((n, size)) = todo.left.pop()
     {
-        // Opened meanwhile, or no longer numbered: nothing to do.
+        // Opened meanwhile, no longer numbered, or numbered before and not confirmed: nothing to do.
         let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: n };
-        if let Some(id) = st.id(n).filter(|_| !store.has_body(&key)) {
-            now.push((n, id.to_string(), size));
+        if let Some(id) = st.sure_id(n).filter(|_| !store.has_body(&key)) {
+            now.push((n, id, size));
         }
     }
     download(c, store, account, folder, None, now, false)?;
@@ -631,11 +631,20 @@ pub fn server_id(c: &Client, st: &mut State, store: &Store, key: &MessageKey) ->
     Ok(again)
 }
 
-/// What the server says these messages are ([`State::checked`]); one it no longer has isn't said.
-pub fn marks(c: &Client, ids: &[String]) -> Result<Vec<(String, u64)>> {
+/// What the server says these messages are ([`State::checked`]), and why it didn't say of the
+/// first it said nothing sure of.
+pub fn marks(c: &Client, ids: &[String]) -> Result<(quatrelle_jmap::Said, Option<NetError>)> {
     let key = MessageKey { account: String::new(), folder: String::new(), validity: VALIDITY, uid: 0 };
-    let said = c.headers(ids)?;
-    Ok(said.iter().filter_map(|it| Some((it.child("ItemId")?.attr("Id")?.to_string(), jmap::mark_of(&item_summary(it, key.clone()))))).collect())
+    let (mut said, mut unsaid) = (quatrelle_jmap::Said::new(), None);
+    for (id, answer) in ids.iter().zip(c.headers_each(ids)?) {
+        match answer {
+            Ok(it) => said.push((id.clone(), it.map(|it| jmap::mark_of(&item_summary(&it, key.clone()))))),
+            Err(e) => {
+                unsaid.get_or_insert(e);
+            }
+        }
+    }
+    Ok((said, unsaid))
 }
 
 /// Messages a change names that the numbering lost, looked for again ([`server_id`]) before the

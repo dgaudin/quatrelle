@@ -30,7 +30,7 @@ fn a_follow_up_marked_complete_goes_both_ways_with_its_day() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let msg = |subject: &str| store.load_folder("a1", "INBOX").unwrap().messages.iter().find(|m| m.subject == subject).cloned().unwrap();
@@ -120,7 +120,7 @@ fn follow_up_dates_and_its_reminder_go_both_ways() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let at = |text: &str| jmap::utc_date(text).unwrap();
@@ -295,7 +295,7 @@ fn follow_ups_completed_before_this_version_are_ticked_once() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let folders = ["INBOX", "Projects"];
@@ -349,7 +349,13 @@ fn as_before(store: &Store, st: &State, folders: &[&str]) -> State {
     // (Neither pass: the one for replies and forwards came after, R18.)
     v.as_object_mut().unwrap().remove("ticks");
     v.as_object_mut().unwrap().remove("replies");
-    serde_json::from_value::<State>(v).unwrap()
+    read_back(store, &v)
+}
+
+/// A numbering written like this, as a start reads it.
+fn read_back(store: &Store, v: &serde_json::Value) -> State {
+    store.write_account_files("a1", &[("jmap.json".into(), serde_json::to_vec(v).unwrap())]).unwrap();
+    State::load(store, "a1").unwrap()
 }
 
 /// A shared mailbox's folder and a public folder followed have the pass too, each asked where
@@ -378,7 +384,7 @@ fn shared_and_public_folders_have_their_ticks_read_where_they_live() {
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
     c.set_shared(&["team@contoso.example".to_string()]);
     let store = crate::fake::tests_store("ews-ticks-shared-public");
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let listed = list_folders(&c, &mut st, "a1").unwrap().folders;
     let news_path = listed.iter().find(|f| f.path.ends_with("Announcements")).map(|f| f.path.clone()).unwrap();
     let folders = [news_path.as_str(), "Team/Inbox"];
@@ -430,7 +436,7 @@ fn marking_complete_keeps_the_follow_up_dates_on_exchange() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -507,7 +513,7 @@ fn flagged_follow_ups_before_this_version_are_read_once() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let at = |text: &str| jmap::utc_date(text).unwrap();
@@ -531,7 +537,7 @@ fn flagged_follow_ups_before_this_version_are_read_once() {
         store.save_folder("a1", "INBOX", &fs).unwrap();
         let mut v = serde_json::to_value(&st).unwrap();
         v.as_object_mut().unwrap().remove("follow_ups");
-        st = serde_json::from_value::<State>(v).unwrap();
+        st = read_back(&store, &v);
     }
     // The first sync set the folder's sync state: only what changed is asked now.
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -587,7 +593,7 @@ fn the_follow_up_s_title_is_the_task_s_todo_title() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
 
@@ -630,7 +636,7 @@ fn a_start_date_alone_is_written_alone_and_clear_flag_takes_the_title_off() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     let at = |text: &str| jmap::utc_date(text).unwrap();
@@ -683,7 +689,7 @@ fn common_dates_are_written_under_their_own_property_ids() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -729,7 +735,7 @@ fn a_flag_request_alone_is_not_the_task_s_title() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -765,7 +771,7 @@ fn mark_complete_keeps_the_flags_text_and_the_title_goes_with_set_follow_up() {
     let store = Store::open(&dir).unwrap();
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     let opts = SyncOptions { prefetch: 0, ..Default::default() };
     sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();

@@ -3285,6 +3285,7 @@ kind	Home	בית
 	this server keeps one copy of a message, so its subject can't change	שרת זה שומר עותק אחד של הודעה, ולכן לא ניתן לשנות את הנושא שלה
 	this folder can only be read	תיקייה זו לקריאה בלבד
 	the message is no longer on the server	ההודעה כבר לא בשרת
+	it didn't say which message this is, so nothing was done with it	השרת לא ציין איזו הודעה זו, ולכן לא נעשה בה דבר
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	לא ניתן היה להסיר את העותק עם הנושא החדש, ולכן ייתכן שהוא עדיין נמצא לצד ההודעה, שנשארה כפי שהייתה
 	the server didn't show whether it was deleted	השרת לא הראה אם מחק אותה
 	the server didn't delete it	השרת לא מחק אותה

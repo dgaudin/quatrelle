@@ -35,7 +35,7 @@ fn a_session_within_the_site_connects() {
     d.redirect_session = Some("127.0.0.1".into());
     let server = serve(d);
     let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     assert_eq!(crate::jmap::list_folders(&c, &mut st, "a1").unwrap().len(), 1);
     let seen = seen_on(&server, "127.0.0.1");
     assert!(seen.iter().any(|r| r.ends_with(" /session")), "{seen:?}");
@@ -92,7 +92,7 @@ fn a_download_url_on_another_site_is_untrusted_then_works_once_trusted() {
     let dir = std::env::temp_dir().join(format!("quatrelle-jmap-trust-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     let opts = crate::sync::SyncOptions { window: 100, prefetch: 0, ..Default::default() };
     crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();

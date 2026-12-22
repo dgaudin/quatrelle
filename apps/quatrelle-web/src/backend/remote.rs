@@ -62,7 +62,9 @@ pub(super) async fn search_server(sh: &Rcs, id: &str, folders: &[String], query:
 
 /// Before a change to these messages, or a download: those numbered by a version that could give a
 /// number again are checked with the server ([`State::to_check`]), and refused when one isn't the
-/// message listed (its folder's next sync lists it under a number of its own).
+/// message listed (its folder's next sync lists it under a number of its own). When the server
+/// doesn't say what one is, nothing is done with it either: an error to try again on
+/// ([`Error::is_retried`]).
 pub(super) async fn check_old_numbers(sh: &Rcs, id: &str, c: &Client<Fetch>, keys: &[MessageKey]) -> Result<(), Error> {
     let mut st = state(sh, id);
     let asked = st.to_check(keys);
@@ -70,10 +72,13 @@ pub(super) async fn check_old_numbers(sh: &Rcs, id: &str, c: &Client<Fetch>, key
         return Ok(());
     }
     let ids: Vec<String> = asked.iter().map(|(_, id)| id.clone()).collect();
-    let said = quatrelle_jmap::marks(c, &ids).await?;
-    let wrong = st.checked(&store(sh), id, &asked, &said)?;
+    let said = quatrelle_jmap::marks(c, &ids).await.map_err(|e| if e.is_passing() { Error::Io(e.to_string()) } else { e })?;
+    let found = st.checked(&store(sh), id, &asked, &said)?;
     put_state(sh, id, st);
-    if wrong.is_empty() { Ok(()) } else { Err(Error::No("the message is no longer on the server".into())) }
+    if !found.wrong.is_empty() {
+        return Err(Error::No("the message is no longer on the server".into()));
+    }
+    if found.unsaid { Err(Error::Io(quatrelle_jmap::UNSAID.into())) } else { Ok(()) }
 }
 
 /// A change on the server (after the cache has it); then what it touched is shown afresh.
@@ -85,6 +90,16 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
         return;
     };
     if let Err(e) = check_old_numbers(sh, id, &c, op.keys()).await {
+        // Not said, or not answered: the change is first in line again once connected again.
+        if e.is_retried() {
+            if let Some(a) = sh.borrow_mut().accounts.get_mut(id) {
+                a.ops.insert(0, op);
+            }
+            if let Some(e) = account_failed(sh, id, e) {
+                log::warn!("{id}: {e}");
+            }
+            return;
+        }
         let folders: std::collections::BTreeSet<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
         emit(sh, Event::OpFailed { account: id.to_string(), op, error: e.to_string() });
         for f in folders {

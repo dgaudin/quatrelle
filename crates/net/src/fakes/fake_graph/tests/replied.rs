@@ -21,7 +21,7 @@ fn a_reply_or_a_forward_goes_both_ways_over_graph() {
     let server = serve(d);
     let store = crate::fake::tests_store("graph-replied");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     let sync = |st: &mut crate::jmap::State| crate::graph::sync_folder(&c, st, &store, "a1", "INBOX", &opts).unwrap();

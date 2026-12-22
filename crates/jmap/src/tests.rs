@@ -18,12 +18,12 @@ fn an_empty_numbering_never_overwrites_the_one_on_disk() {
     let dir = std::env::temp_dir().join(format!("quatrelle-jmap-state-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     assert_eq!(st.number("A").unwrap(), 1);
     st.save(&store, "a1").unwrap();
     // A state that numbered nothing (a connection refused halfway, a mistake) must not take
     // the numbering with it: the next sync would renumber every folder and delete the cache.
-    State::default().save(&store, "a1").unwrap();
+    State::on_its_own().save(&store, "a1").unwrap();
     let mut back = State::load(&store, "a1").unwrap();
     assert_eq!(back.id(1).as_deref(), Some("A"));
     assert_eq!(back.number("A").unwrap(), 1, "and the same number");
@@ -38,11 +38,11 @@ fn the_numbering_is_written_only_when_it_changed() {
     let dir = std::env::temp_dir().join(format!("quatrelle-jmap-saved-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     st.number("m1").unwrap();
     st.save(&store, "a1").unwrap();
     // Something else on disk: an unchanged state doesn't write over it...
-    let mut other = State::default();
+    let mut other = State::on_its_own();
     other.number("x").unwrap();
     other.number("y").unwrap();
     store.save_account_doc("a1", "jmap.json", &other).unwrap();
@@ -120,7 +120,7 @@ fn session_urls_must_be_on_a_trusted_site() {
 /// take them where the main one does.
 #[test]
 fn numbers_reserved_for_connections_of_their_own() {
-    let mut main = State::default();
+    let mut main = State::on_its_own();
     main.mailboxes.insert("INBOX".into(), "mb1".into());
     let numbering = main.numbering();
     let mut a = main.reserve(&numbering);
@@ -182,7 +182,7 @@ fn mailbox_paths() {
     assert!(paths[5].ends_with("Loop") && paths[6].ends_with("Back"), "a parent loop ends: {paths:?}");
     assert_eq!(paths[7], "Projects~8", "duplicate names stay apart");
     assert_eq!(f[2].0.display_name(), "Café");
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let (a, b) = (st.number("M1").unwrap(), st.number("M2").unwrap());
     assert_eq!((a, b, st.number("M1").unwrap(), st.id(b).as_deref()), (1, 2, 1, Some("M2")));
     st.prune(&[b].into_iter().collect());
@@ -302,7 +302,7 @@ fn the_session_is_fetched_within_the_accounts_hosts() {
 /// written before it (or a damaged one) starts it rather than failing.
 #[test]
 fn the_completed_follow_ups_pass_is_kept_per_account() {
-    let mut main = State::default();
+    let mut main = State::on_its_own();
     assert!(main.ticks_wanted("INBOX"));
     main.ticks_read("INBOX");
     let mut reader = main.reserve(&main.numbering());
@@ -321,7 +321,7 @@ fn the_completed_follow_ups_pass_is_kept_per_account() {
     // is a state to start again, not a failure.
     let v = serde_json::to_value(&main).unwrap();
     assert_eq!(v["ticks"]["done"], true);
-    let fresh = serde_json::to_value(State::default()).unwrap();
+    let fresh = serde_json::to_value(State::on_its_own()).unwrap();
     assert!(fresh.get("ticks").is_none(), "nothing written before it's begun");
     let old: State = serde_json::from_value(json!({ "next": 3, "mailboxes": {} })).unwrap();
     assert!(old.ticks_wanted("INBOX"));
@@ -329,7 +329,7 @@ fn the_completed_follow_ups_pass_is_kept_per_account() {
     assert!(!odd.ticks_wanted("INBOX") && odd.ticks_wanted("Projects"));
     let damaged: State = serde_json::from_value(json!({ "next": 7, "ticks": { "done": "yes" }, "mailboxes": { "INBOX": "mb1" } })).unwrap();
     assert!(damaged.ticks_wanted("INBOX") && damaged.mailbox("INBOX").is_ok(), "the pass done again, the rest kept");
-    let mut many = State::default();
+    let mut many = State::on_its_own();
     for n in 0..10_001 {
         many.ticks_read(&format!("F{n}"));
     }
@@ -337,7 +337,7 @@ fn the_completed_follow_ups_pass_is_kept_per_account() {
 
     // The pass for replies and forwards is kept alike, on its own: a reader's folders come back,
     // a damaged one is done again, and the other pass's state stays.
-    let mut main = State::default();
+    let mut main = State::on_its_own();
     main.ticks_read("INBOX");
     let mut reader = main.reserve(&main.numbering());
     reader.replies_read("Projects");
@@ -355,7 +355,7 @@ fn the_completed_follow_ups_pass_is_kept_per_account() {
 /// (readers know it, and give theirs back), which isn't written.
 #[test]
 fn the_kinds_pass_is_kept_per_account_and_a_failure_waits_for_the_next_start() {
-    let mut main = State::default();
+    let mut main = State::on_its_own();
     assert!(main.kinds_wanted("INBOX") && main.kinds_due("INBOX"));
     main.kinds_read("INBOX");
     main.kinds_failed("Archive");
@@ -381,7 +381,7 @@ fn the_kinds_pass_is_kept_per_account_and_a_failure_waits_for_the_next_start() {
     let dir = std::env::temp_dir().join(format!("quatrelle-jmap-kinds-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     st.number("m1").unwrap();
     st.save(&store, "a1").unwrap();
     st.kinds_read("INBOX");
@@ -390,7 +390,7 @@ fn the_kinds_pass_is_kept_per_account_and_a_failure_waits_for_the_next_start() {
     let _ = std::fs::remove_dir_all(&dir);
 
     // A state from before has none; one it can't read starts it, the other passes kept.
-    assert!(serde_json::to_value(State::default()).unwrap().get("kinds").is_none(), "nothing written before it's begun");
+    assert!(serde_json::to_value(State::on_its_own()).unwrap().get("kinds").is_none(), "nothing written before it's begun");
     let old: State = serde_json::from_value(json!({ "next": 3, "mailboxes": {} })).unwrap();
     assert!(old.kinds_wanted("INBOX"));
     let damaged: State = serde_json::from_value(json!({ "ticks": { "done": true }, "kinds": 3, "mailboxes": { "INBOX": "mb1" } })).unwrap();
@@ -403,7 +403,7 @@ fn the_kinds_pass_is_kept_per_account_and_a_failure_waits_for_the_next_start() {
 fn load_says_when_it_cant_read() {
     let store = Store::failing();
     assert!(State::load(&store, "a1").unwrap().is_empty(), "none there: nothing numbered yet");
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     st.number("m1").unwrap();
     st.save(&store, "a1").unwrap();
     store.fail(Some("jmap.json"), None);
@@ -480,7 +480,7 @@ fn a_huge_source_is_not_read_for_its_kind() {
 fn a_kinds_pass_failed_at_three_starts_is_given_up() {
     // Quatrelle started again: the state written and read back.
     let start = |st: &State| -> State { serde_json::from_value(serde_json::to_value(st).unwrap()).unwrap() };
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     let mut reader = st.reserve(&st.numbering());
     assert!(!reader.kinds_failed("Public"), "a first start it failed at");
     st.absorb(reader);
@@ -536,7 +536,7 @@ fn the_kinds_count_reads_before_and_is_read_before() {
     let damaged: State = serde_json::from_value(json!({ "kinds": { "folders": ["INBOX"], "failed": [1, 2] } })).unwrap();
     assert!(!damaged.kinds_wanted("INBOX") && damaged.kinds.failed.is_empty());
 
-    let mut now = State::default();
+    let mut now = State::on_its_own();
     now.number("m1").unwrap();
     now.mailboxes.insert("INBOX".into(), "mb1".into());
     now.ticks_read("INBOX");
@@ -593,7 +593,7 @@ fn a_try_noted_by_tries_near_the_cap_is_found_after() {
 /// for a folder the reader didn't read stays; a refusal stands for the whole account.
 #[test]
 fn a_reader_takes_the_delta_links_and_gives_back_those_it_changed() {
-    let mut main = State::default();
+    let mut main = State::on_its_own();
     main.keep_delta("inbox", "L-inbox".into(), 0, None);
     main.keep_delta("old", "L-old".into(), 0, None);
     main.keep_delta("other", "L-other".into(), 0, None);
@@ -622,7 +622,7 @@ fn a_reader_takes_the_delta_links_and_gives_back_those_it_changed() {
 #[test]
 fn a_reader_gives_back_the_rounds_it_stopped_on() {
     let round = |next: &str| Round { next: next.into(), ..Default::default() };
-    let mut main = State::default();
+    let mut main = State::on_its_own();
     main.keep_round("inbox", round("page 2"));
     main.keep_round("sent", round("page 5"));
     let mut reader = main.reserve(&main.numbering());

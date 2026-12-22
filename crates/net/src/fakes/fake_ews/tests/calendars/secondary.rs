@@ -151,7 +151,7 @@ fn a_calendar_is_made_renamed_and_deleted_on_exchange() {
     let (d, cal, trips, _) = mailbox();
     let server = serve(d);
     let c = client(&server);
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::ews::list_folders(&c, &mut st, "a1").unwrap();
     crate::ews::apply_remote(&c, &st, &Op::CreateCalendar { name: "Garden club".into() }).unwrap();
     {

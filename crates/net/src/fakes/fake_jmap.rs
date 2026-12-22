@@ -94,6 +94,8 @@ pub struct Data {
     /// One message for each Message-ID: an import of one already there is `alreadyExists`,
     /// naming it (RFC 8621 §4.8).
     pub one_per_message_id: bool,
+    /// Emails `Email/get` leaves out of its answer, neither given nor said not found.
+    pub unsaid: Vec<String>,
     /// The size every email is said to be (`size`), whatever its source's.
     pub size_said: Option<usize>,
     next: u32,
@@ -297,8 +299,10 @@ impl Data {
                 if want.len() > MAX_GET {
                     return ("error".into(), json!({"type": "requestTooLarge"}));
                 }
+                let want: Vec<String> = want.into_iter().filter(|id| !self.unsaid.contains(id)).collect();
                 let list: Vec<Value> = want.iter().filter_map(|id| self.email(id)).map(|e| self.email_json(e)).collect();
-                (name.into(), json!({"accountId": ACCOUNT, "state": "s", "list": list}))
+                let gone: Vec<&String> = want.iter().filter(|id| self.email(id).is_none()).collect();
+                (name.into(), json!({"accountId": ACCOUNT, "state": "s", "list": list, "notFound": gone}))
             }
             "Email/set" => {
                 let mut not_updated = Map::new();

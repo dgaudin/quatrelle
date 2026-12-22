@@ -39,7 +39,7 @@ fn an_opaque_signed_message_stays_signed_when_the_server_drops_its_type() {
             d.deliver(&inbox, raw.as_bytes(), false, "2026-11-29T21:00:00Z");
         });
         let c = signed_in(&server);
-        let mut st = State::default();
+        let mut st = State::on_its_own();
         list_folders(&c, &mut st, "a1").unwrap();
         let store = crate::fake::tests_store(&format!("ews-opaque-{grommunio}"));
         sync_folder(&c, &mut st, &store, "a1", "INBOX", &SyncOptions { prefetch: 0, ..Default::default() }).unwrap();

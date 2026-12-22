@@ -58,7 +58,7 @@ fn a_jmap_folder_keeps_more_than_one_get() {
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
     let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     let opts = |window| crate::sync::SyncOptions { window, prefetch: 0, ..Default::default() };
     let r = crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts(1000)).unwrap();
@@ -82,7 +82,7 @@ fn a_reply_to_all_sets_both_keywords() {
     let server = serve(d);
     let store = crate::fake::tests_store("jmap-replied-all");
     let c = crate::jmap::Client::connect(&server.base, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::default()).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::jmap::list_folders(&c, &mut st, "a1").unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     crate::jmap::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();

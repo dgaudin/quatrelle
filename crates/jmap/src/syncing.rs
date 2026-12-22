@@ -64,7 +64,12 @@ impl<H: Http> Client<H> {
 
     /// Headers and details of messages, for the list.
     async fn headers(&self, ids: &[String]) -> Result<Vec<Value>> {
-        let mut out = Vec::new();
+        self.headers_or_gone(ids).await.map(|(said, _)| said)
+    }
+
+    /// [`Client::headers`], and the ids of those the server says it no longer has.
+    async fn headers_or_gone(&self, ids: &[String]) -> Result<(Vec<Value>, Vec<String>)> {
+        let (mut out, mut gone) = (Vec::new(), Vec::new());
         for chunk in ids.chunks(self.max_get.min(200)) {
             let r = self
                 .mail(vec![(
@@ -73,8 +78,9 @@ impl<H: Http> Client<H> {
                 )])
                 .await?;
             out.extend(list(r.first(), "list").iter().cloned());
+            gone.extend(list(r.first(), "notFound").iter().filter_map(|id| id.as_str().map(str::to_string)));
         }
-        Ok(out)
+        Ok((out, gone))
     }
 
     /// The blob ids of messages' sources.
@@ -185,12 +191,12 @@ impl<H: Http> Client<H> {
     }
 }
 
-/// What the server says these messages are, by id ([`State::checked`]); one it no longer has isn't
-/// said.
-pub async fn marks<H: Http>(c: &Client<H>, ids: &[String]) -> Result<Vec<(String, u64)>> {
+/// What the server says these messages are, by id ([`State::checked`]).
+pub async fn marks<H: Http>(c: &Client<H>, ids: &[String]) -> Result<Said> {
     let key = MessageKey { account: String::new(), folder: String::new(), validity: VALIDITY, uid: 0 };
-    let said = c.headers(ids).await?;
-    Ok(said.iter().filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), mark_of(&email_summary(e, key.clone()))))).collect())
+    let (said, gone) = c.headers_or_gone(ids).await?;
+    let is = said.iter().filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), Some(mark_of(&email_summary(e, key.clone()))))));
+    Ok(is.chain(gone.into_iter().map(|id| (id, None))).collect())
 }
 
 /// Of `ids`, those still in the mailbox `mailbox` (its id), with their flags.
@@ -237,7 +243,8 @@ pub async fn find_on_server<H: Http>(
     Ok((numbers.iter().filter_map(|n| fs.find(*n).map(|m| m.key.clone())).collect(), new))
 }
 
-/// The newest [`SyncOptions::prefetch`] sources, with the folder's list; how many came.
+/// The newest [`SyncOptions::prefetch`] sources, with the folder's list; how many came. Never by a
+/// number the server is still to confirm ([`State::sure_id`]).
 async fn prefetch<H: Http>(
     c: &Client<H>,
     st: &State,
@@ -252,7 +259,7 @@ async fn prefetch<H: Http>(
         .iter()
         .take(opts.prefetch)
         .filter(|m| m.size <= opts.prefetch_max_bytes && !store.has_body(&m.key))
-        .filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?)))
+        .filter_map(|m| Some((m.key.uid, st.sure_id(m.key.uid)?)))
         .collect();
     download_sources(c, store, account, folder, fs, &wanted, wanted.len()).await.map(|a| a.got.len())
 }
@@ -281,11 +288,11 @@ pub async fn download_ahead<H: Http>(
     let mut todo: Vec<&Summary> = fs
         .messages
         .iter()
-        .filter(|m| (opts.full || m.size <= opts.prefetch_max_bytes) && st.id(m.key.uid).is_some() && !store.has_body(&m.key))
+        .filter(|m| (opts.full || m.size <= opts.prefetch_max_bytes) && st.sure_id(m.key.uid).is_some() && !store.has_body(&m.key))
         .collect();
     // As the list shows them: the newest at the top come down first.
     todo.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.key.cmp(&a.key)));
-    let todo: Vec<(u32, String)> = todo.iter().filter_map(|m| Some((m.key.uid, st.id(m.key.uid)?))).collect();
+    let todo: Vec<(u32, String)> = todo.iter().filter_map(|m| Some((m.key.uid, st.sure_id(m.key.uid)?))).collect();
     let ahead = download_sources(c, store, account, folder, &mut fs, &todo, budget).await?;
     Ok(todo.len().saturating_sub(ahead.got.len().saturating_add(ahead.skipped)))
 }

@@ -17,7 +17,7 @@ fn a_graph_listing_says_which_mailbox_it_couldnt_open() {
     d.shared_folder(support, "Inbox", None, Some("inbox"));
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let listed = crate::graph::list_folders(&c, &mut crate::jmap::State::default(), "a1", &[support.into(), boss.into()]).unwrap();
+    let listed = crate::graph::list_folders(&c, &mut crate::jmap::State::on_its_own(), "a1", &[support.into(), boss.into()]).unwrap();
     assert_eq!(listed.missed, crate::graph::Missed { shared: vec![boss.into()], ..Default::default() });
     assert!(listed.folders.iter().any(|f| f.path == "support@contoso.example/Inbox"), "the others still list");
 }
@@ -37,7 +37,7 @@ fn a_graph_listing_says_why_a_mailbox_couldnt_be_opened() {
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
     let asked = [support.clone(), boss.clone(), empty.clone(), nobody.clone(), odd.clone()];
-    let listed = crate::graph::list_folders(&c, &mut crate::jmap::State::default(), "a1", &asked).unwrap();
+    let listed = crate::graph::list_folders(&c, &mut crate::jmap::State::on_its_own(), "a1", &asked).unwrap();
     assert_eq!(listed.refused, [(boss, NoAccess), (empty, NoAccess), (nobody, NotFound), (odd, Unknown)]);
     assert!(listed.folders.iter().any(|f| f.path == format!("{support}/Inbox")), "the others still open");
     let granted = |scopes: &str| crate::graph::shared_refusal_granted(NoAccess, scopes);

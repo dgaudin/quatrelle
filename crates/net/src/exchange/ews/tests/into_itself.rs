@@ -36,7 +36,7 @@ fn a_folder_never_goes_into_itself_even_from_an_old_list() {
             d.folder("Lune", None, None, "IPF.Note");
         });
         let c = signed_in(&server);
-        let mut st = State::default();
+        let mut st = State::on_its_own();
         list_folders(&c, &mut st, "a1").unwrap();
         // Another client moves Lune into Projets; this computer still has both at the top.
         {

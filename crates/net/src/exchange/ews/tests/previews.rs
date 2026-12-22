@@ -18,7 +18,7 @@ fn served(mail: &[French]) -> (fake_ews::Server, Client, State) {
     let server = fake_ews::serve(d);
     let user = format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER);
     let c = Client::connect(&server.url, &user, fake_ews::PASSWORD, "riley@contoso.example").unwrap();
-    let mut st = State::default();
+    let mut st = State::on_its_own();
     list_folders(&c, &mut st, "a1").unwrap();
     (server, c, st)
 }

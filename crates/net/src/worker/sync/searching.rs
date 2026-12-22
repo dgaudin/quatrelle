@@ -130,13 +130,11 @@ impl Worker {
             }
         };
         // The numbering an id gets is kept, so a message found by a search can be read afterwards
-        // (and after a restart). The state is taken out of `self` — it can't be borrowed twice for
-        // the call — and goes back whatever the call answered: one left empty would key every
-        // cached message to nothing.
-        let mut state = std::mem::take(&mut self.jstate);
+        // (and after a restart). It's lent where it is, never taken out: a bug met in the search
+        // left the account with an empty one, that gave 1, 2, 3 again to other messages.
         let store = self.store.clone();
         let r = match self.conn.as_mut() {
-            Some(Conn::Ews(c)) => crate::ews::search(c, &mut state, &store, &account, &paths, &query, SEARCH_LIMIT),
+            Some(Conn::Ews(c)) => crate::ews::search(c, &mut self.jstate, &store, &account, &paths, &query, SEARCH_LIMIT),
             // IMAP's own SEARCH: the words may be in a message older than the window kept here,
             // or in a body never downloaded.
             Some(Conn::Imap(c)) => crate::sync::search_folders(
@@ -154,8 +152,7 @@ impl Worker {
             _ => Ok(Default::default()),
         };
         let numbers: Vec<u32> = r.as_ref().map(|(items, _)| items.iter().map(|m| m.key.uid).collect()).unwrap_or_default();
-        let _ = state.save(&self.store, &account);
-        self.jstate = state;
+        self.save_jstate();
         if let Ok((items, _)) = &r {
             self.jstate.shown(items);
         }

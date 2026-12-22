@@ -27,7 +27,7 @@ fn a_follow_up_marked_complete_goes_both_ways() {
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     let sync = |st: &mut crate::jmap::State| crate::graph::sync_folder(&c, st, &store, "a1", "INBOX", &opts).unwrap();
@@ -84,7 +84,7 @@ fn follow_up_dates_go_both_ways_and_no_reminder_is_sent() {
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     let at = |text: &str| crate::jmap::utc_date(text).unwrap();
@@ -156,7 +156,7 @@ fn a_follow_up_completed_before_this_version_is_ticked_at_the_next_sync() {
     let server = serve(d);
     let store = crate::fake::tests_store("graph-ticks-before");
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -189,7 +189,7 @@ fn a_due_date_alone_is_refused_without_a_start_and_kept_with_one() {
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
@@ -259,7 +259,7 @@ fn synced(
     let server = serve(d);
     let store = crate::fake::store(name);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };
     crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();

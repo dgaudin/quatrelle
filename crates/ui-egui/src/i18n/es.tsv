@@ -3288,6 +3288,7 @@ kind	Home	Particular
 	this server keeps one copy of a message, so its subject can't change	este servidor guarda un solo ejemplar de cada mensaje, así que su asunto no puede cambiar
 	this folder can only be read	esta carpeta es de solo lectura
 	the message is no longer on the server	el mensaje ya no está en el servidor
+	it didn't say which message this is, so nothing was done with it	no indicó qué mensaje es, así que no se hizo nada con él
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	no se pudo quitar de nuevo la copia con el nuevo asunto, así que puede que siga junto al mensaje, que se conservó tal cual
 	the server didn't show whether it was deleted	el servidor no mostró si lo eliminó
 	the server didn't delete it	el servidor no lo eliminó

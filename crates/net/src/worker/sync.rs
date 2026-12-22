@@ -10,7 +10,7 @@ use super::*;
 mod listing;
 #[cfg(test)]
 pub(super) use listing::BEFORE_FOLDERS_SAVED;
-mod numbers;
+pub(super) mod numbers;
 mod searching;
 pub(super) mod zones;
 

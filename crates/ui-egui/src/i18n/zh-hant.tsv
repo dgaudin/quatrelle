@@ -3299,6 +3299,7 @@ kind	Home	住家
 	this server keeps one copy of a message, so its subject can't change	此伺服器每封郵件只保留一份，因此無法變更其主旨
 	this folder can only be read	此資料夾為唯讀
 	the message is no longer on the server	郵件已不在伺服器上
+	it didn't say which message this is, so nothing was done with it	伺服器未說明這是哪封郵件，因此未對其執行任何動作
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	無法再次移除帶新主旨的副本，因此它可能仍在郵件旁邊，郵件保持原樣
 	the server didn't show whether it was deleted	伺服器未顯示是否已刪除它
 	the server didn't delete it	伺服器未刪除它

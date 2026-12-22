@@ -13,7 +13,7 @@ fn a_filed_message_is_received_and_read_not_a_draft() {
     d.folder("Drafts", None, Some("drafts"));
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let raw = b"From: Zoe <zoe@x.example>\r\nTo: me@x.example\r\nSubject: Filed\r\nDate: Wed, 17 Jul 1996 02:44:25 -0700\r\nMessage-ID: <f@x>\r\n\r\nHello.\r\n";
     let id = crate::graph::append_received(&c, &st, "INBOX", raw).unwrap();
@@ -35,7 +35,7 @@ fn a_filed_message_whose_answer_is_lost_is_filed_once() {
     d.files_cut = 1;
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[]).unwrap();
     let raw = b"From: Zoe <zoe@x.example>\r\nTo: me@x.example\r\nSubject: Filed once\r\nDate: Wed, 17 Jul 1996 02:44:25 -0700\r\nMessage-ID: <once@x>\r\n\r\nHello.\r\n";
     let id = crate::graph::append_received(&c, &st, "INBOX", raw).expect("found where it was filed");
@@ -70,7 +70,7 @@ fn two_mailboxes_with(name: &str, mine: &[u8]) -> (Server, crate::graph::Client,
     d.deliver(&theirs, &mail("Ticket", "s1"), true, "2024-05-06T10:00:00Z");
     let server = serve(d);
     let c = crate::graph::Client::connect(&server.base, TOKEN).unwrap();
-    let mut st = crate::jmap::State::default();
+    let mut st = crate::jmap::State::on_its_own();
     crate::graph::list_folders(&c, &mut st, "a1", &[SUPPORT.to_string()]).unwrap();
     let store = crate::fake::tests_store(name);
     let opts = crate::sync::SyncOptions { prefetch: 0, ..Default::default() };

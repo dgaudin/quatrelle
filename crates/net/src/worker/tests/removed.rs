@@ -163,7 +163,7 @@ fn a_reader_started_then_its_account_removed_writes_nothing_at_connect() {
         acc,
         store.clone(),
         quatrelle_shield::Sealed::new(PASSWORD.as_bytes()),
-        jmap::State::default(),
+        jmap::State::on_its_own(),
         queue,
         tx,
         seen,

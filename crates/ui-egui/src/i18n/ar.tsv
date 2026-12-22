@@ -3293,6 +3293,7 @@ kind	Home	المنزل
 	this server keeps one copy of a message, so its subject can't change	يحتفظ هذا الخادم بنسخة واحدة من الرسالة، لذا لا يمكن تغيير موضوعها
 	this folder can only be read	هذا المجلد للقراءة فقط
 	the message is no longer on the server	لم تعد الرسالة على الخادم
+	it didn't say which message this is, so nothing was done with it	لم يوضّح الخادم أي رسالة هذه، لذلك لم يُتخذ أي إجراء بشأنها
 	the copy with the new subject couldn't be taken away again, so it may still be beside the message, which was kept as it was	تعذّرت إزالة النسخة ذات الموضوع الجديد، لذا قد تبقى بجانب الرسالة التي بقيت كما كانت
 	the server didn't show whether it was deleted	لم يُظهر الخادم إن كان قد حذفها
 	the server didn't delete it	لم يحذفها الخادم
