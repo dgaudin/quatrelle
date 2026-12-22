@@ -29,9 +29,11 @@ use crate::widgets;
 const SEARCH_WAIT: f64 = 0.3;
 /// A person found's row, and the widest the rows are.
 const ROW_H: f32 = 30.0;
-const ROW_W: f32 = 520.0;
+const ROW_W: f32 = 560.0;
 /// The narrowest "To:"'s field is beside the chips (else it starts a line of its own).
 const FIELD_MIN: f32 = 180.0;
+/// How tall a chip is.
+const CHIP_H: f32 = 30.0;
 /// The widest a chip's name is drawn.
 const CHIP_NAME: f32 = 220.0;
 
@@ -85,11 +87,13 @@ pub(crate) struct PeopleRow<P> {
     pub(crate) focus: bool,
     /// When what's typed is to be looked up (the window's clock, in seconds).
     search_due: Option<f64>,
+    /// ↑ or ↓ chose another person: the list, where it scrolls, goes to them.
+    moved: bool,
 }
 
 impl<P> Default for PeopleRow<P> {
     fn default() -> Self {
-        PeopleRow { to: String::new(), picked: Vec::new(), chosen: 0, focus: false, search_due: None }
+        PeopleRow { to: String::new(), picked: Vec::new(), chosen: 0, focus: false, search_due: None, moved: false }
     }
 }
 
@@ -124,6 +128,10 @@ where
         frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
+                if !self.picked.is_empty() {
+                    // "To:" and the field in line with the chips' names.
+                    ui.set_row_height(CHIP_H);
+                }
                 ui.label(RichText::new(tl!("To:")).size(13.5).color(t.dim));
                 // Each drawn, the one whose cross was clicked taken away after.
                 let mut gone = None;
@@ -140,7 +148,8 @@ where
                     ui.label(RichText::new(tl!("At most 20 people")).size(13.0).color(t.dim));
                     return;
                 }
-                if ui.available_width() < FIELD_MIN {
+                // (What the line has left: a wrapping layout's available width is a whole line's.)
+                if ui.available_size_before_wrap().x < FIELD_MIN {
                     ui.end_row();
                 }
                 let listing = !matches!(self.listed(answer), Listed::Nothing);
@@ -150,7 +159,8 @@ where
                     .hint_text(tl!("A name or an address"))
                     .char_limit(PEOPLE_QUERY_CHARS)
                     .return_key(None::<egui::KeyboardShortcut>)
-                    .desired_width(ui.available_width());
+                    .align(egui::Align2::LEFT_CENTER)
+                    .desired_width((ui.available_size_before_wrap().x - 1.0).max(1.0));
                 let resp = ui.add(field);
                 if std::mem::take(&mut self.focus) {
                     resp.request_focus();
@@ -197,8 +207,13 @@ where
         let chosen = self.chosen.min(people.len().saturating_sub(1));
         let mut clicked = None;
         ui.spacing_mut().item_spacing.y = 0.0;
+        let moved = std::mem::take(&mut self.moved);
         for (k, (p, f)) in people.iter().enumerate() {
-            if found_row(ui, t, f, k == chosen) {
+            let resp = found_row(ui, t, f, k == chosen);
+            if moved && k == chosen {
+                ui.scroll_to_rect_animation(resp.rect, None, egui::style::ScrollAnimation::none());
+            }
+            if resp.clicked() {
                 clicked = Some(*p);
             }
         }
@@ -268,6 +283,7 @@ where
             if down {
                 self.chosen = self.chosen.saturating_add(1).min(last);
             }
+            self.moved |= up || down;
         }
         let mut forget = None;
         if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter))
@@ -330,8 +346,8 @@ fn chip(ui: &mut Ui, t: &Tokens, f: &Found) -> bool {
 }
 
 /// A person found's row: their tag first, the name, the detail dim after it; on the accent's soft
-/// tint when `chosen`. Whether it was clicked.
-fn found_row(ui: &mut Ui, t: &Tokens, f: &Found, chosen: bool) -> bool {
+/// tint when `chosen`.
+fn found_row(ui: &mut Ui, t: &Tokens, f: &Found, chosen: bool) -> egui::Response {
     let w = ui.available_width().min(ROW_W);
     let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
     let name = one_line(&f.name);
@@ -358,5 +374,5 @@ fn found_row(ui: &mut Ui, t: &Tokens, f: &Found, chosen: bool) -> bool {
         let g = widgets::one_line(ui, &detail, theme::regular(12.0), t.dim, room);
         painter.galley(pos2(after, mid - g.size().y / 2.0), g, t.dim);
     }
-    resp.clicked()
+    resp
 }

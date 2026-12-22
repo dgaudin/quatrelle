@@ -125,3 +125,24 @@ fn a_tagged_chip_is_picked_and_taken_away_from_the_keyboard() {
     let texts = w.press(Key::Backspace).1;
     assert!(w.row.picked.is_empty() && !has_text(&texts, "Group"), "then the chip: {texts:?}");
 }
+
+/// The field is beside the chips while the line has room for it, in line with their names, and
+/// starts a line of its own once it hasn't.
+#[test]
+fn the_field_stays_beside_the_chips() {
+    let mut w = Row { ctx: egui::Context::default(), time: 100.0, row: PeopleRow::default(), looked: None };
+    let drawn = |w: &mut Row| {
+        w.frame(0.02, vec![]);
+        let texts = w.frame(0.02, vec![]).1;
+        let of = |what: &str| rect_of(&texts, |t| t == what).unwrap_or_else(|| panic!("{what:?} in {texts:?}"));
+        (of("Studio Exemple"), of("A name or an address"), of("To:"))
+    };
+    w.row.picked = vec![PERSON];
+    let (chip, field, to) = drawn(&mut w);
+    assert!(field.left() > chip.right() && (field.center().y - chip.center().y).abs() < 3.0, "{chip:?} {field:?}");
+    assert!((to.center().y - chip.center().y).abs() < 3.0, "{chip:?} {to:?}");
+    let names = ["Ana Exemple", "Bruno Modèle", "Carl Exemple", "Dora Modèle"];
+    w.row.picked.extend(names.into_iter().map(|name| Entry { kind: "user", id: name, name, detail: "" }));
+    let (chip, field, _) = drawn(&mut w);
+    assert!(field.top() > chip.bottom() && field.left() < chip.right(), "{chip:?} {field:?}");
+}
