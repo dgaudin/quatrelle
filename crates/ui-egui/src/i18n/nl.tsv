@@ -4213,6 +4213,8 @@ tick	Read	Gelezen
 	The recording stopped: Quatrelle wasn't used for a minute	De opname is gestopt: Quatrelle werd een minuut niet gebruikt
 	The recording stopped: the computer was asleep	De opname is gestopt: de computer was in de slaapstand
 	The voice message wasn't sent; it is kept here	Het spraakbericht is niet verzonden; het blijft hier bewaard
+	Voice messages still being sent: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Spraakberichten die nog worden verzonden: {n}. Ze gaan misschien niet weg als Quatrelle nu sluit: wacht even, of sluit toch.
+	Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.	Niet-verzonden spraakberichten: {n} ({where}). Quatrelle sluiten verwijdert ze: annuleer en verzend ze vanuit hun gesprek, of sluit toch.
 	Discard this recording?	Deze opname verwerpen?
 	Play	Afspelen
 	Pause	Pauzeren

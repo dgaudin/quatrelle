@@ -4214,6 +4214,8 @@ tick	Read	Letto
 	The recording stopped: Quatrelle wasn't used for a minute	La registrazione si è interrotta: Quatrelle non è stato usato per un minuto
 	The recording stopped: the computer was asleep	La registrazione si è interrotta: il computer era in sospensione
 	The voice message wasn't sent; it is kept here	Il messaggio vocale non è stato inviato; è conservato qui
+	Voice messages still being sent: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Messaggi vocali ancora in invio: {n}. Potrebbero non partire se Quatrelle si chiude ora: attendi un momento o chiudi comunque.
+	Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.	Messaggi vocali non inviati: {n} ({where}). Chiudendo Quatrelle vengono eliminati: annulla e inviali dalla loro conversazione, o chiudi comunque.
 	Discard this recording?	Scartare questa registrazione?
 	Play	Riproduci
 	Pause	Pausa

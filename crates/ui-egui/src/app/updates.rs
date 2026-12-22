@@ -77,6 +77,7 @@ impl MailApp {
             self.ui.update_answered = false;
             self.ui.quitting = false;
             self.ui.returned_at_close = None;
+            self.ui.voices_told = false;
         }
     }
 

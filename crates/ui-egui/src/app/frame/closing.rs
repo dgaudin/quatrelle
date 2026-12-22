@@ -4,7 +4,15 @@
 //! The window, frame by frame: closing it, asked about first when something would be lost, and
 //! held when a draft kept as it closes comes back unsaved.
 
+use quatrelle_engine::model::pim::teams::one_line;
+
+use crate::conversations::writing::voice::{Stage, engine};
+use crate::dialogs::VoicesLost;
 use crate::*;
+
+/// How many conversations are named in the question, and the longest a name is there.
+const ROOMS_NAMED: usize = 3;
+const ROOM_NAME: usize = 40;
 
 impl MailApp {
     /// Closing with messages being written, online-only accounts' unsent mail or changes held in
@@ -43,17 +51,13 @@ impl MailApp {
         } else if ctx.input(|i| i.viewport().close_requested()) {
             // Messages being written: kept as drafts if wanted, as Outlook asks; never lost.
             let written = self.session.all_composes().filter(|c| self.session.written(c) && !c.sending).count();
-            let (unsent, changes) = self.session.lost_on_close();
-            // Messages still on their way: not in the Outbox yet, so closing now would lose them.
-            let sending = self.session.still_sending();
             let asked = if self.ui.closing_anyway {
                 false
             } else if written > 0 {
                 self.ui.dialog = Some(Dialog::SaveOnClose(written));
                 self.ui.dialog_for = None;
                 true
-            } else if unsent + changes + sending > 0 {
-                self.ui.dialog = Some(Dialog::LostOnClose { unsent, changes, sending });
+            } else if self.ask_about_lost(false) {
                 true
             } else if self.ask_about_update() {
                 // An update about to be installed, or still downloading: said first.
@@ -75,6 +79,46 @@ impl MailApp {
                 self.services.restart_to_update();
             }
         }
+    }
+
+    /// Asks about what closing would lose, if it would lose anything (of the voice messages, if only
+    /// they matter: `voices_only`); whether it asked.
+    pub(crate) fn ask_about_lost(&mut self, voices_only: bool) -> bool {
+        let (unsent, changes) = self.session.lost_on_close();
+        // Messages still on their way: not in the Outbox yet, so closing now would lose them.
+        let sending = self.session.still_sending();
+        let voices = self.voices_lost();
+        if !voices.any() && (voices_only || unsent + changes + sending == 0) {
+            return false;
+        }
+        self.ui.voices_told = voices.any();
+        self.ui.dialog = Some(Dialog::LostOnClose { unsent, changes, sending, voices });
+        self.ui.dialog_for = None;
+        self.ui.close_asked = true;
+        true
+    }
+
+    /// The voice messages closing would lose: those on their way, and those recorded and not sent,
+    /// the one under way too (the microphone closes with the window). They are deleted as Quatrelle
+    /// closes: nothing would show them any more.
+    fn voices_lost(&self) -> VoicesLost {
+        let now = &self.ui.conversations.sound;
+        let taking = now.taking.iter().filter(|t| t.ms > 0).map(|t| t.chat.as_str());
+        let kept: Vec<&str> = now.kept.iter().filter(|k| k.stage != Stage::Sending).map(|k| k.chat.as_str()).chain(taking).collect();
+        let chats = &self.session.talk_chats;
+        let mut names: Vec<String> = Vec::new();
+        for chat in &kept {
+            let name = chats.row(chat).map(|r| one_line(&r.name)).filter(|n| !n.is_empty());
+            let name = name.map_or_else(|| tl!("Conversation").to_string(), |n| widgets::shorten(&n, ROOM_NAME));
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        if names.len() > ROOMS_NAMED {
+            names.truncate(ROOMS_NAMED);
+            names.push("…".into());
+        }
+        VoicesLost { sending: engine::voices_sending(&self.session), kept: kept.len(), rooms: names.join(", ") }
     }
 
     /// A close confirmed (Save, Don't save, Close anyway) after which a draft came back unsaved

@@ -42,10 +42,19 @@ pub(crate) fn heard(s: &mut Session) -> Option<TalkHeard> {
     s.take_talk_heard()
 }
 
+/// How many voice messages are on their way.
+pub(crate) fn voices_sending(s: &Session) -> usize {
+    #[cfg(test)]
+    if let Some(going) = pretend::with(|p| p.going.len()) {
+        return going;
+    }
+    s.talk_voices_sending()
+}
+
 /// How the next voice message went, once each.
 pub(crate) fn voice_sent(s: &mut Session) -> Option<TalkVoiceSent> {
     #[cfg(test)]
-    if let Some(next) = pretend::with(|p| p.sent.pop_front()) {
+    if let Some(next) = pretend::with(|p| p.next_sent()) {
         return next;
     }
     s.take_talk_voice_sent()
@@ -77,6 +86,8 @@ pub(crate) mod pretend {
         pub(crate) fetching: HashSet<(String, String)>,
         pub(crate) heard: VecDeque<TalkHeard>,
         pub(crate) sent: VecDeque<TalkVoiceSent>,
+        /// The voice messages on their way, by their asks.
+        pub(super) going: HashSet<u64>,
         /// The next command is refused.
         pub(crate) refuses: bool,
         /// The commands run since they were last looked at.
@@ -119,6 +130,12 @@ pub(crate) mod pretend {
             Some(next)
         }
 
+        pub(super) fn next_sent(&mut self) -> Option<TalkVoiceSent> {
+            let next = self.sent.pop_front()?;
+            self.going.remove(&next.ask);
+            Some(next)
+        }
+
         pub(super) fn run(&mut self, command: &str, params: &Value) -> Result<Value, CmdError> {
             self.ran.push((command.to_string(), params.clone()));
             if std::mem::take(&mut self.refuses) {
@@ -129,6 +146,7 @@ pub(crate) mod pretend {
                 return Ok(json!({"asked": self.fetching.insert((of("message"), of("attachment")))}));
             }
             self.asks += 1;
+            self.going.insert(self.asks);
             Ok(json!({"ask": self.asks}))
         }
     }

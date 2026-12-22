@@ -19,6 +19,7 @@ use crate::conversations::writing::voice::{Stage, Voice};
 use crate::services::audio::fake::Sound;
 use crate::{Action, Audio, Trouble};
 
+mod closing;
 mod listening;
 mod looks;
 mod microphone;

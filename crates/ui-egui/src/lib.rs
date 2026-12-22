@@ -200,6 +200,7 @@ impl MailApp {
             ui: UiState {
                 tokens: Tokens::light(),
                 closing_anyway: false,
+                voices_told: false,
                 returned_at_close: None,
                 graphics_lost: false,
                 caught: Default::default(),

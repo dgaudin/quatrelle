@@ -217,9 +217,13 @@ impl MailApp {
             Action::CloseAnyway => {
                 // A draft kept now that comes back unsaved stops the close (`frame/closing.rs`).
                 self.ui.returned_at_close.get_or_insert(self.session.drafts_returned);
-                // What becomes of an update is still said before Quatrelle goes; its answer closes
-                // (and Cancel there leaves the next close asking everything again).
-                if self.ask_about_update() {
+                // The question answered was of the messages being written: no draft keeps a voice
+                // message, so what closing would lose of them is still said.
+                if !self.ui.voices_told && self.ask_about_lost(true) {
+                    // Its answer comes back here.
+                } else if self.ask_about_update() {
+                    // What becomes of an update is still said before Quatrelle goes; its answer closes
+                    // (and Cancel there leaves the next close asking everything again).
                     self.ask_update_on_close();
                 } else {
                     self.ui.closing_anyway = true;

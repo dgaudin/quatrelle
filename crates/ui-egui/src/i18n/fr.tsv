@@ -4215,6 +4215,8 @@ tick	Read	Lu
 	The recording stopped: Quatrelle wasn't used for a minute	L’enregistrement s’est arrêté : Quatrelle n’a pas été utilisé pendant une minute
 	The recording stopped: the computer was asleep	L’enregistrement s’est arrêté : l’ordinateur s’était mis en veille
 	The voice message wasn't sent; it is kept here	Le message vocal n’est pas parti ; il est gardé ici
+	Voice messages still being sent: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Messages vocaux encore en cours d’envoi : {n}. Ils risquent de ne pas partir si Quatrelle se ferme maintenant : patientez un instant, ou fermez quand même.
+	Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.	Messages vocaux non envoyés : {n} ({where}). Fermer Quatrelle les efface : annulez et envoyez-les depuis leur conversation, ou fermez quand même.
 	Discard this recording?	Abandonner cet enregistrement ?
 	Play	Lire
 	Pause	Pause

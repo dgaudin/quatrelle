@@ -74,7 +74,12 @@ pub(crate) fn tour() {
             Dialog::ConfirmDelete { count: 2, exchange: true, keys: Vec::new(), refused: false },
             Dialog::ConfirmDelete { count: 1, exchange: true, keys: vec!["sample:1:1:INBOX".into()], refused: true },
             Dialog::ConfirmDelete { count: 2, exchange: true, keys: vec!["sample:1:1:INBOX".into(), "sample:1:2:INBOX".into()], refused: true },
-            Dialog::LostOnClose { unsent: 2, changes: 1, sending: 1 },
+            Dialog::LostOnClose {
+                unsent: 2,
+                changes: 1,
+                sending: 1,
+                voices: crate::dialogs::VoicesLost { sending: 1, kept: 2, rooms: "Budget".into() },
+            },
             Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() },
             Dialog::DeleteOccurrence { uid: "standup".into(), occurrence: 0, name: "Team stand-up".into(), copy: Default::default() },
             Dialog::RiskyAttachment { key: k.clone(), index: 0, name: "page.html".into(), risk: quatrelle_engine::mime::OpenRisk::WebPage },

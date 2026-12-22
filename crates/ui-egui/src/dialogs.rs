@@ -48,6 +48,23 @@ pub use organize::*;
 pub use other::{FileHolds, PrintForm};
 pub use writing::*;
 
+/// What closing Quatrelle would lose of the user's voice messages.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct VoicesLost {
+    /// On their way: they may not arrive.
+    pub sending: usize,
+    /// Recorded and not sent: deleted as Quatrelle closes.
+    pub kept: usize,
+    /// The conversations those are in, by name, for the user to find them.
+    pub rooms: String,
+}
+
+impl VoicesLost {
+    pub(crate) fn any(&self) -> bool {
+        self.sending + self.kept > 0
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum Dialog {
     AddAccount(Box<AccountForm>),
@@ -92,12 +109,13 @@ pub enum Dialog {
     },
     /// Closing Quatrelle with messages being written (how many): save them as drafts?
     SaveOnClose(usize),
-    /// Closing would lose what online-only accounts hold in memory only (issue #4), or messages
-    /// still on their way to the server (`sending`).
+    /// Closing would lose what online-only accounts hold in memory only (issue #4), messages
+    /// still on their way to the server (`sending`), or the user's voice (`voices`).
     LostOnClose {
         unsent: usize,
         changes: usize,
         sending: usize,
+        voices: VoicesLost,
     },
     /// Closing with an update about to be installed, or still downloading: what becomes of it.
     UpdateOnClose(crate::UpdateState),

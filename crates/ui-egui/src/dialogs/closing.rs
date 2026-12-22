@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 //! Dialogs: what closing Quatrelle would leave behind (messages being written, what online-only
-//! accounts hold in memory, an update about to be installed or still downloading).
+//! accounts hold in memory, voice messages, an update about to be installed or still downloading).
 
 use super::*;
 use crate::UpdateState;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
-        Dialog::LostOnClose { unsent, changes, sending } => {
+        Dialog::LostOnClose { unsent, changes, sending, voices } => {
             ui.set_width(420.0);
             title(ui, t, "Close Quatrelle?");
             if *sending > 0 {
@@ -22,6 +22,23 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     )
                     .wrap(),
                 );
+            }
+            let mut said = Vec::new();
+            if voices.sending > 0 {
+                said.push(tf!(
+                    "Voice messages still being sent: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.",
+                    n = voices.sending
+                ));
+            }
+            if voices.kept > 0 {
+                said.push(tf!(
+                    "Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.",
+                    n = voices.kept,
+                    where = voices.rooms
+                ));
+            }
+            for said in said {
+                ui.add(egui::Label::new(RichText::new(said).color(t.dim)).wrap());
             }
             let mut lost = Vec::new();
             if *unsent > 0 {

@@ -411,7 +411,7 @@ fn closing_while_a_message_is_sent_asks() {
     };
     let mut out = ctx.run_ui(close, |ui| a.ui(ui));
     out.textures_delta.clear();
-    assert!(matches!(a.ui.dialog, Some(Dialog::LostOnClose { sending: 1, unsent: 0, changes: 0 })), "{:?}", a.ui.dialog);
+    assert!(matches!(a.ui.dialog, Some(Dialog::LostOnClose { sending: 1, unsent: 0, changes: 0, .. })), "{:?}", a.ui.dialog);
     for _ in 0..2 {
         frame(&ctx, &mut a, vec![]);
     }

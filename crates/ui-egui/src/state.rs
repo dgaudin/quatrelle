@@ -15,6 +15,9 @@ pub struct UiState {
     /// Closing was confirmed though it loses online-only accounts' unsent mail (issue #4); and
     /// the window is to close on the next frame.
     pub closing_anyway: bool,
+    /// The question about closing named the voice messages that would be lost: confirmed, they
+    /// aren't asked about again.
+    pub(crate) voices_told: bool,
     /// How many drafts had come back unsaved when the close was confirmed: one more since stops
     /// it ([`quatrelle_engine::Session::drafts_returned`]).
     pub(crate) returned_at_close: Option<u64>,

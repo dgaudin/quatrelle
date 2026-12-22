@@ -4220,6 +4220,8 @@ tick	Read	تمت القراءة
 	The recording stopped: Quatrelle wasn't used for a minute	توقف التسجيل: لم يُستخدم Quatrelle لمدة دقيقة
 	The recording stopped: the computer was asleep	توقف التسجيل: كان الكمبيوتر في وضع السكون
 	The voice message wasn't sent; it is kept here	لم تُرسل الرسالة الصوتية؛ وهي محفوظة هنا
+	Voice messages still being sent: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	رسائل صوتية لا تزال قيد الإرسال: {n}. قد لا تُرسل إذا أُغلق Quatrelle الآن: انتظر قليلًا، أو أغلق على أي حال.
+	Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.	رسائل صوتية لم تُرسل: {n} ({where}). إغلاق Quatrelle يحذفها: ألغِ وأرسلها من محادثتها، أو أغلق على أي حال.
 	Discard this recording?	هل تريد تجاهل هذا التسجيل؟
 	Play	تشغيل
 	Pause	إيقاف مؤقت

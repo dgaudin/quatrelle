@@ -4212,6 +4212,8 @@ tick	Read	נקרא
 	The recording stopped: Quatrelle wasn't used for a minute	ההקלטה נעצרה: Quatrelle לא היה בשימוש במשך דקה
 	The recording stopped: the computer was asleep	ההקלטה נעצרה: המחשב היה במצב שינה
 	The voice message wasn't sent; it is kept here	ההודעה הקולית לא נשלחה; היא נשמרת כאן
+	Voice messages still being sent: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	הודעות קוליות שעדיין נשלחות: {n}. ייתכן שלא יישלחו אם Quatrelle ייסגר עכשיו: המתן רגע, או סגור בכל זאת.
+	Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.	הודעות קוליות שלא נשלחו: {n} ({where}). סגירת Quatrelle מוחקת אותן: בטל ושלח אותן מהשיחה שלהן, או סגור בכל זאת.
 	Discard this recording?	לבטל את ההקלטה הזו?
 	Play	ניגון
 	Pause	השהיה

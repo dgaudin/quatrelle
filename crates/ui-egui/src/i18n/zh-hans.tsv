@@ -4223,6 +4223,8 @@ tick	Read	已读
 	The recording stopped: Quatrelle wasn't used for a minute	录音已停止：Quatrelle 有一分钟未使用
 	The recording stopped: the computer was asleep	录音已停止：电脑曾进入睡眠状态
 	The voice message wasn't sent; it is kept here	语音消息未发送；已保留在此处
+	Voice messages still being sent: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	仍在发送的语音消息：{n}。如果现在关闭 Quatrelle，它们可能无法发出：请稍候，或仍然关闭。
+	Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.	未发送的语音消息：{n}（{where}）。关闭 Quatrelle 会将其删除：请取消并在其会话中发送，或仍然关闭。
 	Discard this recording?	放弃此录音？
 	Play	播放
 	Pause	暂停

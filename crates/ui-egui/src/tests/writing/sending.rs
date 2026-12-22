@@ -159,7 +159,7 @@ fn closing_quatrelle_counts_a_message_closed_as_it_goes() {
     };
     let mut out = ctx.run_ui(close, |ui| a.ui(ui));
     out.textures_delta.clear();
-    assert!(matches!(a.ui.dialog, Some(Dialog::LostOnClose { sending: 1, unsent: 0, changes: 0 })), "{:?}", a.ui.dialog);
+    assert!(matches!(a.ui.dialog, Some(Dialog::LostOnClose { sending: 1, unsent: 0, changes: 0, .. })), "{:?}", a.ui.dialog);
     let _ = std::fs::remove_dir_all(dir);
 }
 

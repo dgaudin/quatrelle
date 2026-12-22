@@ -4212,6 +4212,8 @@ tick	Read	既読
 	The recording stopped: Quatrelle wasn't used for a minute	録音が止まりました。Quatrelle が 1 分間使われませんでした
 	The recording stopped: the computer was asleep	録音が止まりました。コンピューターがスリープしていました
 	The voice message wasn't sent; it is kept here	ボイスメッセージは送信されませんでした。ここに保存されています
+	Voice messages still being sent: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	送信中のボイスメッセージ: {n}。今 Quatrelle を閉じると送信されない場合があります。少し待つか、そのまま閉じてください。
+	Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.	未送信のボイスメッセージ: {n} ({where})。Quatrelle を閉じると削除されます。キャンセルして会話から送信するか、そのまま閉じてください。
 	Discard this recording?	この録音を破棄しますか？
 	Play	再生
 	Pause	一時停止

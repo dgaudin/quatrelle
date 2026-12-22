@@ -19,7 +19,8 @@
 //!   ([`Taking::left`]), and the computer's sound closes it when the computer slept
 //!   ([`crate::Trouble::Slept`]).
 //! * What was recorded is lost by the user's word only: closed by anything else, it waits in its
-//!   conversation; not sent, it stays there too, with why.
+//!   conversation; not sent, it stays there too, with why. No window shows it once Quatrelle has
+//!   closed, so it is deleted then, which closing asks about first (`app/frame/closing.rs`).
 //! * Nothing is played while the microphone is open.
 
 use std::collections::{HashMap, VecDeque};

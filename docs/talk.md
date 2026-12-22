@@ -324,7 +324,8 @@ What was recorded until then is kept in its conversation, with why it stopped.
 **Listening back, then sending.** Stopping sends nothing: the recording can be listened to, then
 sent with **Send**, or discarded. It doesn't wait in the outbox: one that couldn't be sent stays
 over the box, with why and **Send again**. If the answer was lost, Quatrelle looks for the message
-in the conversation before sending it again.
+in the conversation before sending it again. Closing Quatrelle while one is on its way, or while one
+recorded wasn't sent, asks first, and says in which conversation it is: **Close anyway** deletes it.
 
 **Where the recording goes.** It is a WAV file (16 kHz, mono; about 2 MB a minute), one of the kinds
 Talk takes as a voice message.

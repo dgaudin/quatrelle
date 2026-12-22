@@ -263,6 +263,12 @@ impl Session {
         (self.talk_chats.open.as_deref() == Some(chat.as_str())).then_some(heard)
     }
 
+    /// How many voice messages are on their way: lost, or not known to have gone, if Quatrelle
+    /// closes now.
+    pub fn talk_voices_sending(&self) -> usize {
+        self.talk_chats.sounds.sending.len()
+    }
+
     /// How the next voice message sent went, once each.
     pub fn take_talk_voice_sent(&mut self) -> Option<TalkVoiceSent> {
         self.talk_chats.sounds.sent.pop_front()
