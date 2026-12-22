@@ -327,3 +327,83 @@ fn one_opened_from_the_conversation_leaves_the_folder_open() {
     s.open_any(&at(&id, "Sent", 2));
     assert_eq!(s.view, View::Folder { account: id.clone(), folder: "Sent".into() });
 }
+
+/// Many folders, as (path, its messages) after the Inbox and Sent Items.
+fn many_folders(n: u32) -> Mail {
+    let names: Vec<&'static str> = (0..n).map(|i| &*Box::leak(format!("Folder {i}").into_boxed_str())).collect();
+    let mut all = vec![
+        ("INBOX", FolderRole::Inbox, vec![msg(1, "a", &[], "Plan", 1), msg(2, "z", &[], "Other", 5)]),
+        ("Sent", FolderRole::Sent, vec![msg(1, "b", &["a"], "Re: Plan", 2), msg(2, "y", &["z"], "Re: Other", 6)]),
+    ];
+    let filed = |i: u32| msg(1, &format!("f{i}"), if i + 1 == n { &["a", "b"] } else { &[] }, if i + 1 == n { "Re: Plan" } else { "Note" }, 3);
+    all.extend(names.into_iter().zip(0..n).map(|(name, i)| (name, FolderRole::Other, vec![filed(i)])));
+    Mail(all)
+}
+
+/// One go of the window's lane, and its answer taken.
+fn one_go(s: &mut Session) {
+    s.take_elsewhere_work().expect("a go for the lane").run();
+    s.elsewhere_found();
+}
+
+/// The work before the user's answers show, counted in pages: Sent Items' alone, however many
+/// folders wait (110 of them, 550,000 messages, took two seconds). See `bench/conversations.rs`.
+#[test]
+fn sent_items_show_before_any_other_folder_is_read() {
+    let (mut s, id, _) = session(many_folders(110));
+    s.defer_index_reading(true);
+    s.run("list.open", &json!({"key": at(&id, "INBOX", 1).to_id()})).unwrap();
+    one_go(&mut s);
+    assert_eq!((s.elsewhere.pages_read().0, shown(&s)), (1, vec!["INBOX:1".into(), "Sent:1".into()]));
+    // The rest in short goes: another conversation opened meanwhile never waits long.
+    let (mut goes, mut before) = (0, 1);
+    while s.looking_elsewhere() {
+        one_go(&mut s);
+        let now = s.elsewhere.pages_read().0;
+        assert!(now - before <= 16, "{} pages in a go", now - before);
+        (goes, before) = (goes + 1, now);
+    }
+    assert!(goes < 12, "{goes}");
+    assert_eq!((before, shown(&s)), (111, vec!["INBOX:1".into(), "Sent:1".into(), "Folder 109:1".into()]));
+}
+
+/// Conversations opened one after the other while the folders are read: each shows its answer at
+/// its first go, and no page is read twice.
+#[test]
+fn conversations_opened_in_a_row_share_the_reading() {
+    let (mut s, id, _) = session(many_folders(110));
+    s.defer_index_reading(true);
+    for n in 0..10u32 {
+        let uid = n % 2 + 1;
+        s.run("list.open", &json!({"key": at(&id, "INBOX", uid).to_id()})).unwrap();
+        // The one before's go was out: let go of, or its own.
+        one_go(&mut s);
+        // (And what of it the folders read so far hold.)
+        assert!(shown(&s).starts_with(&[format!("INBOX:{uid}"), format!("Sent:{uid}")]), "conversation {n}: {:?}", shown(&s));
+        // A go out when the next one is opened.
+        if let Some(work) = s.take_elsewhere_work() {
+            work.run();
+            let next = (n + 1) % 2 + 1;
+            s.run("list.open", &json!({"key": at(&id, "INBOX", next).to_id()})).unwrap();
+            s.elsewhere_found();
+        }
+    }
+    s.run("list.open", &json!({"key": at(&id, "INBOX", 1).to_id()})).unwrap();
+    s.finish_elsewhere();
+    assert_eq!((s.elsewhere.pages_read().0, shown(&s).len()), (111, 3));
+}
+
+/// A big Sent Items: its newest messages show once their page is read, before the rest of it.
+#[test]
+fn the_newest_of_a_big_sent_items_show_first() {
+    let n = 2 * quatrelle_store::PAGE_MESSAGES as u32 + 1;
+    let sent = (1..=n).map(|uid| if uid == n { msg(uid, "b", &["a"], "Re: Plan", 2) } else { msg(uid, &format!("s{uid}"), &[], "Note", 3) });
+    let (mut s, id, _) =
+        session(Mail(vec![("INBOX", FolderRole::Inbox, vec![msg(1, "a", &[], "Plan", 1)]), ("Sent", FolderRole::Sent, sent.collect())]));
+    // No lane: a page a frame.
+    s.run("list.open", &json!({"key": at(&id, "INBOX", 1).to_id()})).unwrap();
+    one_go(&mut s);
+    assert_eq!((s.elsewhere.pages_read().0, shown(&s)), (1, vec!["INBOX:1".into(), format!("Sent:{n}")]));
+    s.finish_elsewhere();
+    assert_eq!((s.elsewhere.pages_read().0, shown(&s).len()), (3, 2));
+}

@@ -102,3 +102,15 @@ fn a_big_list_is_read_a_few_pages_a_call() {
     }
     assert_eq!((find(&ids, "m1@x"), find(&ids, "m12000@x")), (vec![1], vec![12_000]));
 }
+
+/// 550,000 messages, each answering a chain of a hundred, stay under 50 MB: at most 88 bytes each.
+#[test]
+fn what_a_message_takes_is_bounded() {
+    let s = Store::memory();
+    let long =
+        |uid: u32| Summary { in_reply_to: format!("<p{uid}@x>"), references: (0..100).map(|i| format!("<r{uid}.{i}@x>")).collect(), ..named(uid) };
+    s.save_folder("a", "Sent", &state((1..=1_000).map(long).collect())).unwrap();
+    let (ids, _) = read(&s, ThreadIds::default());
+    assert!(ids.bytes() <= 88 * 1_000, "{} bytes", ids.bytes());
+    assert_eq!((find(&ids, "r7.0@x"), find(&ids, "r7.99@x"), find(&ids, "p7@x"), find(&ids, "m7@x")), (vec![7], vec![7], vec![7], vec![7]));
+}

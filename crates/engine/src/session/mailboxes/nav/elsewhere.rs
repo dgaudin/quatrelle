@@ -13,15 +13,16 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use super::looking::{Answer, Ask, ElsewhereWork, Ids};
+use super::looking::{Answer, Ask, ElsewhereWork, Ids, Told};
 use super::*;
 
 /// The most of a conversation's messages in the list others are looked for by (the newest).
 const SEEDS_MAX: usize = 500;
 
-/// How many pages of lists are indexed in one go: on the window's lane, which then lets other
-/// work by; and where there's no lane (the browser), between two frames.
-const PAGES_ON_LANE: usize = 64;
+/// How many pages of lists are indexed in one go: on the window's lane, a third of a second's
+/// (another conversation opened meanwhile waits no longer, and other work goes by); and where
+/// there's no lane (the browser), between two frames.
+const PAGES_ON_LANE: usize = 16;
 const PAGES_A_FRAME: usize = 1;
 
 /// The open message's conversation in other folders.
@@ -59,6 +60,12 @@ impl Elsewhere {
     pub(crate) fn pages_read(&self) -> (u64, u64) {
         let ids = self.ids.lock().unwrap_or_else(PoisonError::into_inner);
         (ids.indexed, ids.opened)
+    }
+
+    /// What the index takes in memory.
+    #[cfg(test)]
+    pub(crate) fn index_bytes(&self) -> usize {
+        self.ids.lock().unwrap_or_else(PoisonError::into_inner).bytes()
     }
 }
 
@@ -199,7 +206,7 @@ impl Session {
         }
         e.members = members;
         let id = e.latest.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
-        e.asked = Some(Ask { id, account: key.account.clone(), folders, seeds, accounts, told: false });
+        e.asked = Some(Ask { id, account: key.account.clone(), folders, seeds, accounts, told: Told::Nothing });
     }
 
     /// The conversation of the message read, and its messages in other folders looked for again

@@ -12,9 +12,11 @@ use quatrelle_model::thread::{base_subject, norm_id};
 
 use super::*;
 
-/// The most ids of a message's `References` kept: the first (the conversation's own) and the
-/// last ones (what it answers). A stranger's message can name thousands.
-const REFERENCES_MAX: usize = 32;
+/// The most ids of a message's `References` kept: the first (the conversation's own, which all
+/// of it names) and the last ones (what it answers). A stranger's message can name thousands,
+/// and a long chain's messages dozens each: so a message takes 80 bytes at most, and 550,000 of
+/// them less than 50 MB whatever they name.
+const REFERENCES_MAX: usize = 8;
 
 /// A folder's list by the Message-IDs its messages name ([`Store::thread_ids`]).
 #[derive(Clone, Debug, Default)]
@@ -28,13 +30,13 @@ pub struct ThreadIds {
 #[derive(Clone, Debug, Default)]
 struct Part {
     hash: u64,
-    ids: Box<[u64]>,
+    ids: Box<[u32]>,
     uids: Box<[u32]>,
 }
 
 impl Part {
     fn of(hash: u64, rows: &[IdRow]) -> Part {
-        let mut all: Vec<(u64, u32)> = Vec::with_capacity(rows.len().saturating_mul(2));
+        let mut all: Vec<(u32, u32)> = Vec::with_capacity(rows.len().saturating_mul(2));
         for r in rows {
             let ids = message_ids(&r.message_id, &r.in_reply_to, &r.references);
             // One that names nothing but reads as a reply (Microsoft 365 lists mail without its
@@ -54,8 +56,13 @@ impl Part {
 }
 
 impl ThreadIds {
+    /// What it takes in memory, about.
+    pub fn bytes(&self) -> usize {
+        self.parts.iter().map(|p| size_of::<Part>() + size_of_val(&*p.ids) + size_of_val(&*p.uids)).sum()
+    }
+
     /// Add to `out` the messages (by number) naming `id`.
-    pub fn find(&self, id: u64, out: &mut Vec<u32>) {
+    pub fn find(&self, id: u32, out: &mut Vec<u32>) {
         for p in &self.parts {
             let from = p.ids.partition_point(|x| *x < id);
             let named = p.ids.iter().zip(p.uids.iter()).skip(from).take_while(|(x, _)| **x == id);
@@ -64,17 +71,19 @@ impl ThreadIds {
     }
 }
 
-/// The number a bare Message-ID is found by.
-fn id_number(id: &str) -> u64 {
-    page_hash(id.as_bytes())
+/// The number a bare Message-ID is found by: 32 bits, half the memory of 64. Two ids of a big
+/// mailbox may share one: that costs a look at a page, whoever looks comparing the ids.
+fn id_number(id: &str) -> u32 {
+    let h = page_hash(id.as_bytes());
+    ((h >> 32) ^ (h & 0xffff_ffff)) as u32
 }
 
 /// The numbers of the Message-IDs a message names: its own, the one it answers, and its
 /// references (of a long chain, the first and the last ones).
-pub fn message_ids(message_id: &str, in_reply_to: &str, references: &[String]) -> Vec<u64> {
+pub fn message_ids(message_id: &str, in_reply_to: &str, references: &[String]) -> Vec<u32> {
     let last = references.len().saturating_sub(REFERENCES_MAX - 1).max(1);
     let references = references.first().into_iter().chain(references.iter().skip(last)).map(String::as_str);
-    let mut out: Vec<u64> =
+    let mut out: Vec<u32> =
         [message_id, in_reply_to].into_iter().chain(references).map(norm_id).filter(|id| !id.is_empty()).map(|id| id_number(&id)).collect();
     out.sort_unstable();
     out.dedup();
@@ -83,7 +92,7 @@ pub fn message_ids(message_id: &str, in_reply_to: &str, references: &[String]) -
 
 /// The number the replies that lost their references are found by, from their subject without
 /// its prefixes; `None` for none. (A space is in no bare id: never an id's number by design.)
-pub fn subject_id(base: &str) -> Option<u64> {
+pub fn subject_id(base: &str) -> Option<u32> {
     let base = base.trim();
     (!base.is_empty()).then(|| id_number(&format!("subject {}", base.to_lowercase())))
 }

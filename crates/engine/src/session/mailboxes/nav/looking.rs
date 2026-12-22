@@ -36,8 +36,19 @@ pub(super) struct Ask {
     pub(super) seeds: Vec<Arc<Summary>>,
     /// The accounts there are: what's kept of others goes.
     pub(super) accounts: Vec<String>,
-    /// The first folder's messages were told already, ahead of the rest.
-    pub(super) told: bool,
+    /// What was told of it already.
+    pub(super) told: Told,
+}
+
+/// How much of a conversation was told ahead of the rest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Told {
+    #[default]
+    Nothing,
+    /// What the first go found: the first folder is a big one, its newest mail read.
+    Begun,
+    /// The first folder's messages (Sent Items': the user's answers).
+    First,
 }
 
 /// What a look found so far.
@@ -58,6 +69,13 @@ pub(crate) struct Ids {
     pub(crate) indexed: u64,
     /// Pages read for the messages found.
     pub(crate) opened: u64,
+}
+
+impl Ids {
+    #[cfg(test)]
+    pub(crate) fn bytes(&self) -> usize {
+        self.folders.values().map(ThreadIds::bytes).sum()
+    }
 }
 
 /// Work for the window's lane: the messages of a conversation in the other folders
@@ -85,37 +103,43 @@ impl ElsewhereWork {
         let ask = &self.ask;
         ids.folders.retain(|(a, f), _| if *a == ask.account { ask.folders.contains(f) || !self.is_gone(f) } else { ask.accounts.contains(a) });
         let mut left = self.pages;
-        let mut whole = 0usize;
+        let (mut whole, mut first) = (0usize, false);
         for f in &ask.folders {
             // Another message was opened since, or nobody waits any more: what's indexed is kept.
             if self.latest.load(Ordering::Relaxed) != ask.id || Arc::strong_count(&self.answer) == 1 {
                 return Answer { id: ask.id, found: None, more: None };
             }
             let k = (ask.account.clone(), f.clone());
+            // Sent Items first: the user's answers are told before another folder is read (those
+            // read already are looked in too).
+            if first && ask.told != Told::First {
+                left = 0;
+            }
             let before = left;
+            let mut read = true;
             match self.store.thread_ids(&ask.account, f, ids.folders.remove(&k).unwrap_or_default(), &mut left) {
                 Ok((now, done)) => {
                     ids.folders.insert(k, now);
-                    whole = whole.saturating_add(usize::from(done));
+                    read = done;
                 }
                 // Passed over: its messages aren't shown, the others' are.
                 Err(e) => {
                     log::warn!("a folder's list couldn't be read for a conversation: {e}");
-                    whole = whole.saturating_add(1);
                 }
             }
             ids.indexed = ids.indexed.saturating_add(u64::try_from(before.saturating_sub(left)).unwrap_or(0));
-            if left == 0 {
+            if !read {
                 break;
             }
+            whole = whole.saturating_add(1);
+            first = true;
         }
         if whole >= ask.folders.len() {
             return Answer { id: ask.id, found: Some(gather(&self.store, ids, ask)), more: None };
         }
-        // Sent Items first: the user's answers are told without waiting for a big mailbox's rest.
-        let tell = !ask.told && whole > 0;
-        let found = tell.then(|| gather(&self.store, ids, ask));
-        Answer { id: ask.id, found, more: Some(Ask { told: ask.told || tell, ..ask.clone() }) }
+        let told = if first { Told::First } else { Told::Begun };
+        let found = (told != ask.told && ask.told != Told::First).then(|| gather(&self.store, ids, ask));
+        Answer { id: ask.id, found, more: Some(Ask { told, ..ask.clone() }) }
     }
 
     /// Whether a folder isn't the account's any more (the one open isn't looked in, and is).
@@ -125,16 +149,16 @@ impl ElsewhereWork {
 }
 
 /// The numbers a message is found by, and finds others by.
-fn numbers(m: &Summary) -> Vec<u64> {
+fn numbers(m: &Summary) -> Vec<u32> {
     message_ids(&m.message_id, &m.in_reply_to, &m.references)
 }
 
 /// The messages of the folders asked that are in the conversation of the list's.
 fn gather(store: &Store, ids: &mut Ids, ask: &Ask) -> Vec<Summary> {
-    let mut asked: HashSet<u64> = HashSet::new();
-    let mut next: Vec<u64> = ask.seeds.iter().flat_map(|m| numbers(m)).filter(|id| asked.insert(*id)).collect();
+    let mut asked: HashSet<u32> = HashSet::new();
+    let mut next: Vec<u32> = ask.seeds.iter().flat_map(|m| numbers(m)).filter(|id| asked.insert(*id)).collect();
     // Replies that lost their references, by the subject: none from before the conversation.
-    let subjects: Vec<u64> = ask.seeds.iter().filter_map(|m| subject_id(&base_subject(&m.subject))).filter(|id| asked.insert(*id)).collect();
+    let subjects: Vec<u32> = ask.seeds.iter().filter_map(|m| subject_id(&base_subject(&m.subject))).filter(|id| asked.insert(*id)).collect();
     let begun = ask.seeds.iter().map(|m| m.received_at()).min().unwrap_or(0);
     next.extend(&subjects);
     let mut seen: HashSet<(usize, u32)> = HashSet::new();

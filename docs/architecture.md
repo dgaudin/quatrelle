@@ -453,6 +453,14 @@ that changed (`Store::list_stamp`). A conversation then costs a lookup per folde
 pages holding its messages, both capped. The window does it on its `Finding` lane; without lanes
 (the browser) a page is read per frame; the command line doesn't look.
 
+The index is made again at each start, at the first conversation opened, and nothing of it is
+kept on the disk: Sent Items is read first and its messages shown before another folder is, then
+the rest goes in runs of 16 pages, between which another conversation opened is answered from
+what's read already. A message takes 80 bytes at most, whatever it names. Measured on 550,000
+messages in 110 folders (`engine/src/bench/conversations.rs`, with the command to run it again):
+Sent Items after 0.3 s (0.5 s from a cold disk), every folder after about 4 s, 13.5 MB, the
+window's thread never held for more than 0.2 ms.
+
 ## HTML mail (`crates/mime`, `ui-egui/src/reading/body.rs`)
 
 There is no browser engine: an HTML body is read into Quatrelle's own model and drawn with
