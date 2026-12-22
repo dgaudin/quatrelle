@@ -779,6 +779,29 @@ source is here. The sync reads new mail's headers first, and a header settles on
 asked for at once; one with parts stays `Unknown` and waits, in a bounded queue in memory, for the
 source the sync downloads ahead or the user's opening it.
 
+**Whose calendar.** A meeting in the user's calendar is also in its guests', and any of those may be
+open here. A calendar is the user's own by one rule for the engine, the sync and the interface
+(`CalendarInfo::is_own`, `Pim::owns`): kept with the account's own by its id, and not marked
+`not_own`, as Microsoft 365 lists a colleague's shared one among the account's under an ordinary
+id. Elsewhere, even where the user may write, a meeting awaits no answer of theirs and none is
+given in the colleague's place; and a meeting they organize is a guest's copy
+(`Session::guests_copy`): changed or deleted, it's that copy alone, no guest told, no new version
+of the meeting, its guests not to change there, as Outlook acts on the item clicked. Its window
+and its menu offer the user's own copy, where the meeting changes. (Only made here and not sent
+yet, a meeting in a colleague's calendar still invites its guests.) What came of an answer settles
+on the copy answered, never on a colleague's.
+
+**Taken out without a word.** On a calendar server that schedules (RFC 6638), deleting someone
+else's meeting has the server decline it to its organizer. A meeting called off that is removed, one
+deleted without telling anyone, and any copy deleted from a colleague's calendar go with
+`Schedule-Reply: F` (`Tombstone::quiet`, `HeldDeletion::quiet`); one occurrence taken out so has the
+series written again with it, the user's own copy from then on (`Pim::guest_copies`).
+
+**What a sync couldn't store** of an appointment comes back as `DavSync::warnings`: the wording
+(`model`'s `pim/notices/warnings.rs`), the title, the guests and the server's words apart, so that
+the interface says it in its language. `DavSync::errors` has the same in English, for the logs and
+the command line.
+
 ## Talk conversations (`crates/net/src/protocols/nextcloud/chat/`)
 
 One worker thread for each account signed in to a Nextcloud server whose Talk chats. It keeps a
