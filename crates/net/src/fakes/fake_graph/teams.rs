@@ -407,7 +407,7 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
         ("GET", ["shares", _, "driveItem", "content"]) => "shares",
         ("GET", ["download", _]) => "download",
         ("GET", ["chats", _, "messages", _, "hostedContents", _, "$value"]) => "hosted",
-        ("GET", ["users", _, "photos", "48x48", "$value"]) => "photo",
+        ("GET", ["users", _, "photo", "$value"]) => "photo",
         ("POST", ["communications", "getPresencesByUserId"]) => "presence",
         ("GET", ["me", "drive"]) => "drive",
         ("POST", ["me", "drive", "root:", .., "createUploadSession"]) => "uploadSession",
@@ -429,7 +429,7 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
             | ["me", "drive", ..]
             | ["me", "onlineMeetings", ..]
             | ["communications", ..]
-            | ["users", _, "photos", ..]
+            | ["users", _, "photo", ..]
             | ["me", "joinedTeams", ..]
             | ["teams", ..],
         ) => "unknown",

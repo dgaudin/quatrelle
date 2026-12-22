@@ -314,12 +314,13 @@ impl TeamsClient {
         Ok(resp.body)
     }
 
-    /// Someone's photo (48 by 48), at most `max` bytes; `None` when they have none (404).
+    /// Someone's photo, as big as Graph keeps it (no size is asked: one it doesn't have for them
+    /// would be a 404, and another request), at most `max` bytes; `None` when they have none (404).
     pub fn photo(&self, user: &str, max: usize) -> Result<Option<Vec<u8>>> {
         if !own_segment(user) {
             return Err(NetError::Refused("not a user's id".into()));
         }
-        let url = self.at(&format!("/users/{}/photos/48x48/$value", seg(user)));
+        let url = self.at(&format!("/users/{}/photo/$value", seg(user)));
         let resp = self.send(&Request::get(&url, max).header("Authorization", &self.bearer()?), true)?;
         if resp.status == 404 {
             return Ok(None);
