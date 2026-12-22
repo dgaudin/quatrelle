@@ -75,6 +75,8 @@ pub struct Data {
     /// The next messages made in a folder from their fields are lost on the way, this many: none
     /// is made, the connection closes, and the server is [`Data::down`] from there on.
     pub files_lost: usize,
+    /// A message made in a folder from its fields is kept without its last file, and said made.
+    pub files_dropped: bool,
     /// Every request is closed on, unanswered and not done (the network gone), until put back.
     pub down: bool,
     /// That many of them are answered before those that are cut.
@@ -755,6 +757,7 @@ impl Data {
 
 mod deferred;
 mod delta;
+mod filing;
 mod route;
 mod rules;
 mod series;

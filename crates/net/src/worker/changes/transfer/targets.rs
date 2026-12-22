@@ -23,6 +23,22 @@ fn sha256(raw: &[u8]) -> String {
     ring::digest::digest(&ring::digest::SHA256, raw).as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Whether the copy a server made again of the source `raw` has all its files, as big: read back
+/// (`copy`) when the message has any.
+fn files_kept(raw: &[u8], copy: impl FnOnce() -> Result<Vec<u8>>) -> Result<bool> {
+    // The source is a stranger's: one that breaks its reading leaves the original alone.
+    let Some(ours) = connect::fenced(|| quatrelle_mime::file_sizes(raw)) else { return Ok(false) };
+    if ours.is_empty() {
+        return Ok(true);
+    }
+    match copy() {
+        Ok(theirs) => Ok(connect::fenced(|| ours.all_in(&quatrelle_mime::file_sizes(&theirs))) == Some(true)),
+        // An answer without a source: nothing says the files are there.
+        Err(NetError::Protocol(_)) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 /// A message's marks as the cache keeps them, and IMAP writes them.
 fn flags_of(m: &TransferMarks) -> Flags {
     Flags {
@@ -69,7 +85,7 @@ impl Target for Here<'_> {
         Ok(Handed::Made(key.uid.to_string()))
     }
 
-    fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry) -> Result<bool> {
+    fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry, _: &[u8]) -> Result<bool> {
         let list = self.store.load_folder(self.account, folder)?;
         let Some(uid) = id.parse().ok().filter(|u| list.find(*u).is_some()) else { return Ok(false) };
         self.same(folder, uid, list.validity, e)
@@ -134,7 +150,7 @@ impl Target for Worker {
         }
     }
 
-    fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry) -> Result<bool> {
+    fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry, raw: &[u8]) -> Result<bool> {
         match self.conn.as_mut() {
             Some(Conn::Imap(c)) => {
                 let Ok(uid) = id.parse::<u32>() else { return Ok(false) };
@@ -145,8 +161,10 @@ impl Target for Worker {
                 Ok(Some(u64::from(m.size)) == e.size && e.message_id.as_deref().is_none_or(|mid| mid == id))
             }
             Some(Conn::Jmap(c)) => Ok(jmap::filed_there(c, &self.jstate, folder, id)? == e.size),
-            Some(Conn::Ews(c)) => crate::ews::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.seen),
-            Some(Conn::Graph(c)) => crate::graph::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.draft),
+            Some(Conn::Ews(c)) => Ok(crate::ews::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.seen)?
+                && files_kept(raw, || crate::ews::source_there(c, &self.jstate, folder, id))?),
+            Some(Conn::Graph(c)) => Ok(crate::graph::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.draft)?
+                && files_kept(raw, || crate::graph::source_there(c, &self.jstate, folder, id))?),
             Some(Conn::Pop) | None => Err(NetError::Closed("not connected".into())),
         }
     }

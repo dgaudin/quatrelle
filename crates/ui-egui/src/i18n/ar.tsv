@@ -1690,6 +1690,7 @@ month	May	مايو
 	Where it goes	أين توضع
 	The language model found none of your folders or categories for it.	لم يجد النموذج اللغوي أيًا من مجلداتك أو فئاتك لها.
 	Move to {folder}	نقل إلى {folder}
+	In Microsoft 365, messages from another account lose their conversation and most of their headers.	في Microsoft 365، تفقد الرسائل القادمة من حساب آخر محادثتها ومعظم رؤوسها.
 	Categorize as {category}	تصنيف كـ {category}
 	Close without updating	إغلاق دون تحديث
 	Downloading Quatrelle {version}…	جارٍ تنزيل Quatrelle {version}…

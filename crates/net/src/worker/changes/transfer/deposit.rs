@@ -47,8 +47,9 @@ pub(super) trait Target {
     fn stands(&mut self, folder: &str, e: &TransferEntry) -> Result<Stands>;
     /// The message filed, once.
     fn file(&mut self, folder: &str, e: &TransferEntry, raw: &[u8]) -> Result<Handed>;
-    /// Whether the message `id` is there, in `folder`, and is this one.
-    fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry) -> Result<bool>;
+    /// Whether the message `id` is there, in `folder`, and is this one, whose source is `raw`:
+    /// all of it that such a server keeps.
+    fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry, raw: &[u8]) -> Result<bool>;
     /// The copies of the message `folder` has now (from `uid_next` on), each its id and its size
     /// (0: not kept byte for byte); `None` when nothing tells this message from others.
     fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>) -> Result<Option<Vec<(String, u64)>>>;
@@ -139,6 +140,7 @@ impl Deposit<'_> {
     /// `taken` are other messages' (of this lot, or given before): never this one's.
     fn one(&self, target: &mut dyn Target, e: &TransferEntry, taken: &[String]) -> Result<Done> {
         let mut state = e.state.clone();
+        let raw = e.sha256.as_deref().map(|sha| self.store.staged_source(self.from, self.lot, sha)).transpose()?.flatten();
         // Those first: they are few, and a folder may have as many copies as an entry can name.
         let but_taken = |before: &[String]| -> Vec<String> {
             taken.iter().chain(before.iter().filter(|b| !taken.contains(b))).take(TRANSFER_BEFORE_MAX).cloned().collect()
@@ -156,9 +158,10 @@ impl Deposit<'_> {
                     let before = but_taken(before);
                     match sending_verdict(&before, &now, if target.exact() { e.size.unwrap_or(0) } else { 0 }, *tries) {
                         // The only new one, and looked at as one the server names is.
-                        Verdict::Filed(id) => match target.holds(self.folder, &id, e) {
-                            Ok(true) => return Ok(Done::Filed(id)),
-                            Err(e) if !is_refusal(&e) => return Err(e),
+                        Verdict::Filed(id) => match raw.as_deref().map(|raw| target.holds(self.folder, &id, e, raw)) {
+                            Some(Ok(true)) => return Ok(Done::Filed(id)),
+                            Some(Err(e)) if !is_refusal(&e) => return Err(e),
+                            // Not this one, or its source is gone from here and nothing tells.
                             _ => return Ok(Done::Kept(TRANSFER_MAYBE_TWICE.into())),
                         },
                         Verdict::Kept(why) => return Ok(Done::Kept(why.into())),
@@ -172,16 +175,14 @@ impl Deposit<'_> {
                     Err(e) => return Err(e),
                 },
             };
-            let Some(raw) = e.sha256.as_deref().map(|sha| self.store.staged_source(self.from, self.lot, sha)).transpose()?.flatten() else {
-                return Ok(Done::Unread);
-            };
+            let Some(raw) = &raw else { return Ok(Done::Unread) };
             let before = but_taken(&stands.before);
             let sending = TransferState::Sending { before, uid_next: stands.uid_next, tries: tries.saturating_add(1) };
             if !self.write(&e.key, |s| *s == state, sending.clone())? {
                 return Ok(Done::Passed);
             }
             let was = std::mem::replace(&mut state, sending);
-            let handed = target.file(self.folder, e, &raw);
+            let handed = target.file(self.folder, e, raw);
             let named = match &handed {
                 // The id of a copy that was there before isn't this one's, whatever the server says.
                 Ok(Handed::Made(id)) if !self.had(&state, id) => Some(id),
@@ -191,7 +192,7 @@ impl Deposit<'_> {
                 _ => None,
             };
             if let Some(id) = named {
-                match target.holds(self.folder, id, e) {
+                match target.holds(self.folder, id, e, raw) {
                     Ok(true) => return Ok(Done::Filed(id.clone())),
                     Err(e) if !is_refusal(&e) => return Err(e),
                     _ => {}

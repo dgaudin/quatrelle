@@ -11,15 +11,15 @@ use quatrelle_model::job::transfer::{
 };
 
 /// Mail of the local account "a1", set aside for the folder Work of `to`, online.
-struct Rig {
-    store: Store,
-    pool: crate::worker::Pool,
-    to: Peer,
+pub(super) struct Rig {
+    pub(super) store: Store,
+    pub(super) pool: crate::worker::Pool,
+    pub(super) to: Peer,
     keys: Vec<MessageKey>,
 }
 
 impl Rig {
-    fn new(name: &str, to: Peer, raws: &[Vec<u8>]) -> Rig {
+    pub(super) fn new(name: &str, to: Peer, raws: &[Vec<u8>]) -> Rig {
         Rig::marked(name, to, raws, &Flags::default())
     }
 
@@ -45,13 +45,13 @@ impl Rig {
         Rig { store, pool, to, keys }
     }
 
-    fn file(&mut self) -> transfer::Event {
+    pub(super) fn file(&mut self) -> transfer::Event {
         let local = self.to.kind == Kind::Local;
         step(&mut self.pool, transfer::Job::File { account: "a2".into(), from: "a1".into(), lot: 1, local })
     }
 
     /// Steps until none is left to file, the account online again after each that waits.
-    fn file_all(&mut self) {
+    pub(super) fn file_all(&mut self) {
         for _ in 0..10 {
             let transfer::Event::Filed { more, halt, .. } = self.file() else { panic!("filed") };
             match halt {
@@ -70,26 +70,26 @@ impl Rig {
         panic!("never done");
     }
 
-    fn states(&self) -> Vec<TransferState> {
+    pub(super) fn states(&self) -> Vec<TransferState> {
         self.store.transfer_lot("a1", 1).unwrap().unwrap().entries.into_iter().map(|e| e.state).collect()
     }
 
-    fn all_filed(&self) -> bool {
+    pub(super) fn all_filed(&self) -> bool {
         self.states().iter().all(|s| matches!(s, TransferState::Filed { .. }))
     }
 
-    fn there(&self) -> Vec<Held> {
+    pub(super) fn there(&self) -> Vec<Held> {
         self.to.held(&self.store, "Work")
     }
 
-    fn end(self) {
+    pub(super) fn end(self) {
         assert_eq!(keys(&self.store, "a1", "INBOX").len(), self.keys.len(), "the source is never touched here");
         drop(self.pool);
         let _ = std::fs::remove_dir_all(self.store.root());
     }
 }
 
-fn kept(why: &str) -> TransferState {
+pub(super) fn kept(why: &str) -> TransferState {
     TransferState::Kept { why: why.into() }
 }
 

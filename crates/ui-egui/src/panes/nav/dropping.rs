@@ -36,11 +36,12 @@ pub(super) fn drop_action(dragged: &DragKeys, account: &str, folder: &str, copy:
 /// Mail over the row `resp`, which takes it into `folder` of `account`: the drag says so while
 /// it's there, and once dropped it goes.
 pub(super) fn mail_on(ui: &Ui, resp: &egui::Response, s: &Session, account: &str, folder: &str, acts: &mut Vec<Action>) {
-    if resp.dnd_hover_payload::<DragKeys>().is_some() {
+    if let Some(keys) = resp.dnd_hover_payload::<DragKeys>() {
         let name = s.account(account).map(|a| a.shown_name().to_string()).unwrap_or_default();
         let into = s.folder(account, folder).map(crate::i18n::folder);
         let pass = ui.ctx().cumulative_pass_nr();
-        ui.data_mut(|d| d.insert_temp(over_id(), (pass, into.map_or(name.clone(), |f| format!("{name} › {f}")))));
+        let again = s.made_again(keys.0.iter().map(|k| k.account.as_str()), account);
+        ui.data_mut(|d| d.insert_temp(over_id(), (pass, into.map_or(name.clone(), |f| format!("{name} › {f}")), again)));
     }
     if let Some(p) = dropped::<DragKeys>(resp) {
         let copy = ui.input(|i| copy_held(&i.modifiers));
@@ -53,13 +54,20 @@ fn over_id() -> egui::Id {
 }
 
 /// What dragged mail would do if it were dropped now, naming the account and the folder it's
-/// over; `None` away from the folder pane.
+/// over, and what it loses there ([`made_again`]); `None` away from the folder pane.
 pub(crate) fn drop_label(ctx: &egui::Context) -> Option<String> {
     let pass = ctx.cumulative_pass_nr();
     // The pane may be drawn before the list or after it: said in this pass or the one before.
-    let (_, target) = ctx.data(|d| d.get_temp::<(u64, String)>(over_id())).filter(|(at, _)| pass.saturating_sub(*at) <= 1)?;
+    let (_, target, again) = ctx.data(|d| d.get_temp::<(u64, String, bool)>(over_id())).filter(|(at, ..)| pass.saturating_sub(*at) <= 1)?;
     let copy = ctx.input(|i| copy_held(&i.modifiers));
-    Some(if copy { tf!("Copy to {folder}", folder = target) } else { tf!("Move to {folder}", folder = target) })
+    let does = if copy { tf!("Copy to {folder}", folder = target) } else { tf!("Move to {folder}", folder = target) };
+    Some(if again { format!("{does}\n{}", made_again()) } else { does })
+}
+
+/// What mail of another account loses in Microsoft 365, said before it goes
+/// ([`Session::made_again`]).
+pub(crate) fn made_again() -> &'static str {
+    tl!("In Microsoft 365, messages from another account lose their conversation and most of their headers.")
 }
 
 #[cfg(test)]

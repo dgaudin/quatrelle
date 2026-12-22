@@ -266,14 +266,7 @@ impl Data {
             ("POST", ["me", "mailFolders", id, "messages"]) => {
                 let Some(folder) = self.resolve(id) else { return not_found() };
                 self.quota_after = self.quota_after.map(|n| n - 1);
-                let who = |a: &Value| a["emailAddress"]["address"].as_str().unwrap_or_default().to_string();
-                let to: Vec<String> = input["toRecipients"].as_array().map(|a| a.iter().map(who).collect()).unwrap_or_default();
-                let mut raw =
-                    format!("From: {}\r\nTo: {}\r\nSubject: {}\r\n", who(&input["from"]), to.join(", "), input["subject"].as_str().unwrap_or(""));
-                if let Some(m) = input["internetMessageId"].as_str() {
-                    raw.push_str(&format!("Message-ID: {m}\r\n"));
-                }
-                raw.push_str(&format!("\r\n{}\r\n", input["body"]["content"].as_str().unwrap_or("")));
+                let raw = filing::source_of(&input, self.files_dropped);
                 let prop = |name: &str| {
                     input["singleValueExtendedProperties"]
                         .as_array()

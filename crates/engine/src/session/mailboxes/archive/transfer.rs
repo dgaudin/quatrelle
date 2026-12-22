@@ -97,6 +97,12 @@ impl Session {
         self.across(from, to).filter(|_| !copy).unwrap_or(Across::Transfer)
     }
 
+    /// Whether mail of the accounts `from` going to `to` is made again there from its fields, and
+    /// loses what they don't hold: its conversation, its other header lines (Microsoft 365).
+    pub fn made_again<'a>(&self, mut from: impl Iterator<Item = &'a str>, to: &str) -> bool {
+        self.account(to).is_some_and(|a| a.config.graph.is_some()) && from.any(|a| a != to)
+    }
+
     /// Copy the selection to `folder` of `account` (`mail.copy`), its own account or another.
     pub fn copy_across(&mut self, account: &str, folder: &str) -> CmdResult {
         let sel = self.selected();

@@ -206,6 +206,12 @@ pub(super) fn is_there(c: &Client, dest: &str, id: &str, mid: Option<&str>, read
     })
 }
 
+/// The source of the message `id`, in the folder `dest`.
+pub(super) fn source_there(c: &Client, dest: &str, id: &str) -> Result<Vec<u8>> {
+    let there = mailbox_of(c, dest);
+    at(c, there.as_deref(), || c.download(id))
+}
+
 /// An error's words alone (its kind aside).
 fn plain(e: &NetError) -> String {
     match e {

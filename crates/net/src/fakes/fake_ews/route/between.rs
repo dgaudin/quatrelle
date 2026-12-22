@@ -17,6 +17,8 @@ pub struct Between {
     pub create_refused: Vec<String>,
     /// `CreateItem` says a message is filed, and keeps nothing.
     pub creates_dropped: bool,
+    /// A message filed is kept without the last part of its `multipart/mixed`, and said filed.
+    pub files_dropped: bool,
     /// A message filed is kept read when asked unread and unread when asked read, and the
     /// `UpdateItem`s of its read state are let go.
     pub creates_wrong_read: bool,
@@ -56,6 +58,14 @@ impl Data {
         let Some(from) = self.items.iter().find(|i| i.id == id).map(|i| i.folder.as_str()) else { return false };
         !self.mailbox_of(from).eq_ignore_ascii_case(self.mailbox_of(to))
     }
+}
+
+/// A source without the last part of its outer multipart.
+pub(super) fn short_of_a_file(raw: &[u8]) -> Vec<u8> {
+    let s = String::from_utf8_lossy(raw).into_owned();
+    let boundary = s.split("boundary=\"").nth(1).and_then(|b| b.split('"').next()).unwrap_or_default();
+    let last = s.rfind(&format!("\r\n--{boundary}\r\n")).filter(|_| !boundary.is_empty());
+    last.map_or_else(|| raw.to_vec(), |at| format!("{}\r\n--{boundary}--\r\n", &s[..at]).into_bytes())
 }
 
 /// A message's state as `CreateItem` files it: read unless its flags (`PidTagMessageFlags`,

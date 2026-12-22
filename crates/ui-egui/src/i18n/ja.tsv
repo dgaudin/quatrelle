@@ -1690,6 +1690,7 @@ month	May	5月
 	Where it goes	整理先
 	The language model found none of your folders or categories for it.	言語モデルは、このメッセージに合うフォルダーも分類も見つけられませんでした。
 	Move to {folder}	{folder} へ移動
+	In Microsoft 365, messages from another account lose their conversation and most of their headers.	Microsoft 365 では、別のアカウントから来たメッセージはスレッドとほとんどのヘッダーを失います。
 	Categorize as {category}	{category} に分類
 	Close without updating	更新せずに閉じる
 	Downloading Quatrelle {version}…	Quatrelle {version} をダウンロードしています…

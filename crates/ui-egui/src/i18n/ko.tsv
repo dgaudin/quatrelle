@@ -1692,6 +1692,7 @@ month	May	5월
 	Where it goes	정리할 위치
 	The language model found none of your folders or categories for it.	언어 모델이 이 메시지에 맞는 폴더나 범주를 찾지 못했습니다.
 	Move to {folder}	{folder}(으)로 이동
+	In Microsoft 365, messages from another account lose their conversation and most of their headers.	Microsoft 365에서는 다른 계정에서 온 메시지가 대화와 대부분의 헤더를 잃습니다.
 	Categorize as {category}	{category}(으)로 분류
 	Close without updating	업데이트하지 않고 닫기
 	Downloading Quatrelle {version}…	Quatrelle {version} 다운로드 중…

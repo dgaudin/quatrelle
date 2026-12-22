@@ -9,7 +9,7 @@ use crate::dialogs::{QuickStepForm, RuleAct, RuleDo, RuleForm};
 use super::*;
 
 /// The sample mailbox and a second account, `b2` (me@home.example), with an Inbox and Projects.
-fn with_second_account(name: &str) -> (MailApp, std::path::PathBuf) {
+pub(super) fn with_second_account(name: &str) -> (MailApp, std::path::PathBuf) {
     let (mut a, dir) = app(name);
     let mut b = a.session.accounts[0].clone();
     b.config.id = "b2".into();

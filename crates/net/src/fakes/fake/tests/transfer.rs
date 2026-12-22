@@ -13,6 +13,7 @@ mod copy_op;
 mod cuts;
 mod deposit;
 mod hostile;
+mod kept;
 mod pairs;
 mod read;
 mod session;

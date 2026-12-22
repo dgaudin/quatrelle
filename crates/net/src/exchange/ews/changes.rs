@@ -273,6 +273,11 @@ pub(crate) fn filed_there(c: &Client, st: &State, path: &str, id: &str, mid: Opt
     between::is_there(c, st.mailbox(path)?, id, mid.map(|m| format!("<{m}>")).as_deref(), read)
 }
 
+/// The source of the message `id` of the folder `path`, as the server writes it.
+pub(crate) fn source_there(c: &Client, st: &State, path: &str, id: &str) -> Result<Vec<u8>> {
+    between::source_there(c, st.mailbox(path)?, id)
+}
+
 /// Apply one change on the server.
 pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     let ids = |keys: &[MessageKey]| -> Vec<(String, String)> {

@@ -464,6 +464,7 @@ impl Data {
                         out.push(ok(format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>")));
                         continue;
                     }
+                    let raw = if !send && self.between.files_dropped { between::short_of_a_file(&raw) } else { raw };
                     if !send && self.between.creates_wrong_read {
                         read = !read;
                         self.between.stuck_read.push(id.clone());

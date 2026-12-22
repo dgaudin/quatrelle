@@ -633,6 +633,11 @@ pub(crate) fn filed_there(c: &Client, st: &State, folder: &str, id: &str, mid: O
     c.is_there(st.mailbox(folder)?, st.owner(folder), id, mid, draft)
 }
 
+/// The source of the message `id` of `folder`, as the server writes it.
+pub(crate) fn source_there(c: &Client, st: &State, folder: &str, id: &str) -> Result<Vec<u8>> {
+    c.download(id, st.owner(folder))
+}
+
 /// Send a message. The MIME source names the recipients for Exchange, so anyone only on the
 /// envelope (Bcc) goes into a `Bcc:` header, which Exchange removes before delivery.
 pub fn send(c: &Client, raw: &[u8], recipients: &[String]) -> Result<()> {

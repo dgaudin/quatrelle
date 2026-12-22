@@ -12,6 +12,7 @@ use crate::dialogs::{RuleCond, RuleTest, rule_field};
 use crate::look::people_field::{Piece, input_id};
 
 mod account_names;
+mod across;
 mod all_inboxes;
 mod folder_pane;
 mod lists_back;

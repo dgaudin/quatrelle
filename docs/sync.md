@@ -237,7 +237,11 @@ what it announces is done:
   SHA-256 on an IMAP server when it has none. One that was there before isn't ours, whatever id the
   server gives; a lost answer is settled by what the folder gained since. Nothing gained: filed
   again, three times at most. Several new ones, or one of another size: the original stays, and the
-  copies are left alone. Exchange and Microsoft 365 convert messages, so sizes aren't compared there.
+  copies are left alone. Exchange and Microsoft 365 convert messages, so sizes aren't compared there:
+  a message with files has its copy read back, and every file must be in it, as big (a text file's
+  line ends aside, a message attached only counted). Microsoft 365 makes a message from its fields:
+  Bcc and Reply-To are among them, its conversation and its other header lines aren't, which the
+  *Move to folder* window and the drag say before anything goes.
 - **A copy is one message's.** While a message handed over is unanswered, no other lot files anything
   into its folder, after a restart too (two messages may share a Message-ID, and the other's copy
   would be taken for it). A copy given to a message is never given to another one, and a server that

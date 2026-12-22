@@ -71,6 +71,9 @@ pub(super) fn draw(
     if chosen.as_ref().is_some_and(|c| !shown.contains(c)) {
         *chosen = None;
     }
+    if chosen.as_ref().is_some_and(|(to, _)| s.made_again(accounts.iter().copied(), to)) {
+        ui.label(RichText::new(crate::nav::dropping::made_again()).color(t.dim));
+    }
     let (ok, cancel) = buttons(ui, t, if copy { tl!("Copy") } else { tl!("Move") }, chosen.is_some());
     // Enter: the folder picked, or the one row the search left.
     let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));

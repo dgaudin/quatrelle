@@ -25,7 +25,7 @@ impl Target for Fake<'_> {
         (self.does)(&mut self.holds, &format!("c{}", self.next_id))
     }
 
-    fn holds(&mut self, _: &str, id: &str, _: &TransferEntry) -> Result<bool> {
+    fn holds(&mut self, _: &str, id: &str, _: &TransferEntry, _: &[u8]) -> Result<bool> {
         Ok(self.holds.iter().any(|(i, _)| i == id && i != "wrong"))
     }
 

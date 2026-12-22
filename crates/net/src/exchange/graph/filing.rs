@@ -26,6 +26,8 @@ pub(super) fn received_json(raw: &[u8]) -> Option<Value> {
         "body": {"contentType": kind, "content": content},
         "toRecipients": p.to.iter().map(addr).collect::<Vec<_>>(),
         "ccRecipients": p.cc.iter().map(addr).collect::<Vec<_>>(),
+        "bccRecipients": p.bcc.iter().map(addr).collect::<Vec<_>>(),
+        "replyTo": p.reply_to.iter().map(addr).collect::<Vec<_>>(),
     });
     if !p.from.email.is_empty() {
         v["from"] = addr(&p.from);
