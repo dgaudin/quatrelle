@@ -127,9 +127,27 @@ pub(crate) fn is_report(m: &Message<'_>) -> bool {
 }
 
 /// What the header alone establishes: an automatic reply, unless the message is a report (which
-/// the source settles), else [`MessageKind::Unknown`].
+/// the source settles); a message that is a calendar and nothing else, the meeting's request or
+/// cancellation its type's `method` says (an answer waits for its source, which says whose it is);
+/// one of words alone, as its `Content-Type` says, ordinary mail. Else, any with parts among them,
+/// [`MessageKind::Unknown`].
 pub(crate) fn from_header(m: &Message<'_>) -> MessageKind {
-    if report_type(m).is_none() && auto_replied(m) { MessageKind::AutoReply } else { MessageKind::Unknown }
+    if report_type(m).is_some() {
+        return MessageKind::Unknown;
+    }
+    let mime = part_mime(m.root_part());
+    if mime == "text/calendar" {
+        let method = m.root_part().content_type().and_then(|c| c.attribute("method")).unwrap_or_default();
+        match meeting_mail(method, "") {
+            Some(MeetingMail::Request) => return MessageKind::MeetingRequest,
+            Some(MeetingMail::Cancel) => return MessageKind::MeetingCanceled,
+            _ => {}
+        }
+    }
+    if auto_replied(m) {
+        return MessageKind::AutoReply;
+    }
+    if matches!(mime.as_str(), "text/plain" | "text/html") { MessageKind::Plain } else { MessageKind::Unknown }
 }
 
 /// The text of the first part of the message itself of type `mime` and at most [`MAX_KIND_PART`].
@@ -376,6 +394,25 @@ mod tests {
             K::Unknown
         );
         assert_eq!(head(b"From: a@x.example\r\nSubject: s\r\n\r\n"), K::Unknown);
+        // What its own type settles: words alone are ordinary mail, a calendar alone the meeting's
+        // message its method makes; an answer waits for its source, which says whose it is and
+        // what; anything with parts waits too.
+        let typed = |t: &str| head(format!("From: a@x.example\r\nContent-Type: {t}\r\n\r\n").as_bytes());
+        for (t, want) in [
+            ("text/plain; charset=utf-8", K::Plain),
+            ("TEXT/HTML", K::Plain),
+            ("text/calendar; charset=utf-8; method=REQUEST", K::MeetingRequest),
+            ("text/calendar; method=\"cancel\"", K::MeetingCanceled),
+            ("text/calendar; method=REPLY", K::Unknown),
+            ("text/calendar; method=PUBLISH", K::Unknown),
+            ("text/calendar", K::Unknown),
+            ("multipart/alternative; boundary=b", K::Unknown),
+            ("multipart/mixed; boundary=b", K::Unknown),
+            ("application/ms-tnef", K::Unknown),
+        ] {
+            assert_eq!(typed(t), want, "{t}");
+        }
+        assert_eq!(head(b"From: a@x.example\r\nAuto-Submitted: auto-replied\r\nContent-Type: text/plain\r\n\r\n"), K::AutoReply);
         // Hostile: a status of 300 KiB, a huge header, any bytes: no icon, no panic.
         assert_eq!(message_kind(&dsn_padded(300 * 1024)), K::Plain);
         let _ = message_kind(&[0xFF; 4096]);

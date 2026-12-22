@@ -12,6 +12,15 @@
 //! the user's meetings arriving the same way are recorded (`answers`, upstream #236). File ›
 //! Options › Calendar turns both off.
 //!
+//! What waits: an account whose sync brings messages' headers first (IMAP, JMAP) says little of a
+//! message before its source is here. Words alone are ordinary mail and never wait; a calendar
+//! alone is a meeting's by its header, and its source is downloaded at once; one with parts, as
+//! most invitations and much other mail come, waits for its source, which isn't asked for here:
+//! it comes with the sync (the newest are downloaded ahead, up to a size), with "Download all", or
+//! when the message is opened. So where nothing is downloaded ahead, an invitation with parts
+//! goes into the calendar once its message is opened. The queue is in memory: what still waits
+//! when Quatrelle closes is taken from its card.
+//!
 //! What's hostile: mail comes from anyone. A copy is only ever made unanswered; what's in the
 //! calendar changes only from its organizer, and only for something newer (`invite_problem`),
 //! never the user's own meeting; an update or a cancellation whose sender is in doubt (the sender
@@ -33,7 +42,8 @@ mod early;
 
 /// Most arrived messages looked at for an invitation in one pass.
 pub(crate) const MAX_ARRIVED_INVITES: usize = 200;
-/// Most arrived messages waiting to be looked at: past it, the oldest are let go.
+/// Most arrived messages waiting to be looked at: past it, those at the head of the queue are let
+/// go (the longest not looked at: one looked at whose source isn't here goes back to its end).
 pub(crate) const MAX_ARRIVALS_KEPT: usize = 1000;
 /// Most invitations waiting for their account's calendars to be found.
 pub(crate) const MAX_WAITING_CALENDARS: usize = 200;
@@ -124,9 +134,10 @@ impl Session {
     }
 
     /// New mail in an Inbox (not from blocked senders): what may be a meeting's message waits to
-    /// be looked at (a meeting's whose source isn't here is downloaded; one whose kind isn't known
-    /// yet, its header only read, is looked at once its source comes), then a pass. Called on
-    /// every look at the Inbox, so what waited for its source is taken once it's here.
+    /// be looked at (one its header says is a meeting's, its source not here, is downloaded; one
+    /// whose kind isn't known yet is looked at once its source comes), then a pass. One bigger than
+    /// a meeting's message is taken at never waits. Called on every look at the Inbox, so what
+    /// waited for its source is taken once it's here.
     pub(crate) fn invitations_arrived(&mut self, account: &str, arrived: &[Summary]) {
         if !self.takes_invitations(account) {
             return;
@@ -141,7 +152,8 @@ impl Session {
                     | MessageKind::MeetingTentative
                     | MessageKind::MeetingDeclined
             );
-            if !(meeting || m.kind.is_unknown()) || self.sender_blocked(&m.from.email) || self.arrived_invites.contains(&m.key) {
+            let too_big = usize::try_from(m.size).unwrap_or(usize::MAX) > tidy::MAX_MESSAGE;
+            if !(meeting || m.kind.is_unknown()) || too_big || self.sender_blocked(&m.from.email) || self.arrived_invites.contains(&m.key) {
                 continue;
             }
             if meeting && asked < self.arrival_bounds.pass && !self.source_here(&m.key) {

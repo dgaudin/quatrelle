@@ -52,3 +52,22 @@ fn a_cache_without_arrival_times_gets_them_at_the_next_sync() {
     sync_folder(&mut c, &store, "a1", "INBOX", &opts).unwrap();
     assert!(!st.lock().unwrap().log.iter().any(|l| l.contains("(UID INTERNALDATE)")));
 }
+
+/// What the list says of a message before its source comes, as the sync reads it from the header:
+/// a calendar alone is the meeting's message its method makes, words alone are ordinary mail, and
+/// one with parts isn't known (the calendar's queue of arrivals goes by it).
+#[test]
+fn a_header_says_what_it_can_of_an_arrival() {
+    use quatrelle_model::MessageKind as K;
+    let st = State::new();
+    for (subject, kind) in [("alone", "text/calendar; method=REQUEST"), ("words", "text/plain"), ("parts", "multipart/mixed; boundary=b")] {
+        let raw = format!("From: ana@example.org\r\nSubject: {subject}\r\nContent-Type: {kind}\r\n\r\nx\r\n");
+        st.lock().unwrap().add_raw("INBOX", raw.into_bytes());
+    }
+    let store = store("arrival-kinds");
+    let mut c = login(&st);
+    sync_folder(&mut c, &store, "a1", "INBOX", &SyncOptions { prefetch: 0, ..Default::default() }).unwrap();
+    let mut kinds: Vec<_> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| (m.subject.clone(), m.kind)).collect();
+    kinds.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(kinds, [("alone".to_string(), K::MeetingRequest), ("parts".to_string(), K::Unknown), ("words".to_string(), K::Plain)]);
+}

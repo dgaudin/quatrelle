@@ -359,7 +359,7 @@ fn its_text_coming_later_is_still_taken() {
     body_comes(&mut s, &key, &raw);
     assert_eq!(copies(&s, &id, "late@soundlab.example").len(), 1);
     assert!(s.arrived_invites.is_empty());
-    // Known as a meeting's message by its server: its source asked for.
+    // Known as a meeting's message by its header (a calendar alone): its source asked for.
     let raw = message(2, ANA.1, "REQUEST", &[meeting("asked@soundlab.example", 0, "Asked")]);
     let key = arrive_all(&mut s, &id, &[(1002, raw.clone())], false, MessageKind::MeetingRequest).remove(0);
     assert!(s.take_jobs().iter().any(|j| matches!(j, Job::FetchBody { key: k } if *k == key)));
@@ -367,6 +367,58 @@ fn its_text_coming_later_is_still_taken() {
     body_comes(&mut s, &key, &raw);
     assert_eq!(copies(&s, &id, "asked@soundlab.example").len(), 1);
     assert_eq!(sent(&mut s), 0);
+    done(s);
+}
+
+/// What an IMAP account's queue holds, its list read as its sync reads it (the headers alone, and
+/// no source downloaded ahead): a message of words alone never waits; one with parts, which may
+/// hold an invitation, waits for its source and isn't asked for; one that is a calendar and
+/// nothing else says so in its header, and its source is asked for, unless it's too big to be
+/// taken.
+#[test]
+fn an_imap_accounts_queue_holds_what_its_headers_leave_open() {
+    let (mut s, id) = imap_session("arrival-headers", true);
+    let read = |raw: &[u8]| quatrelle_mime::summary_from_header(raw, MessageKey::default(), Flags::default(), 0, NOW).kind;
+    let ordinary: &[u8] = b"From: a@b.example\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nhi";
+    let many: Vec<(u32, Vec<u8>)> = (1001..=1150).map(|n| (n, ordinary.to_vec())).collect();
+    arrive_all(&mut s, &id, &many, false, read(ordinary));
+    assert_eq!(s.arrived_invites.len(), 0, "words alone aren't kept waiting");
+    // With parts (as most invitations and much other mail come): it waits, nothing asked.
+    let parts = message(1, ANA.1, "REQUEST", &[meeting("parts@soundlab.example", 0, "Parts")]);
+    assert_eq!(read(&parts), MessageKind::Unknown);
+    let waiting = arrive_all(&mut s, &id, &[(1201, parts.clone())], false, read(&parts)).remove(0);
+    assert_eq!(s.arrived_invites.iter().collect::<Vec<_>>(), [&waiting]);
+    let asked = |s: &mut Session| -> Vec<MessageKey> {
+        s.take_jobs().into_iter().filter_map(|j| if let Job::FetchBody { key } = j { Some(key) } else { None }).collect()
+    };
+    assert_eq!(asked(&mut s), [], "a message with parts isn't downloaded to be looked at");
+    // A calendar and nothing else: known by its header, downloaded, then in the calendar.
+    let alone = |uid: &str| {
+        let ics = ical::write(&[meeting(uid, 0, "Alone")], Some("REQUEST"), NOW);
+        format!("From: {}\r\nTo: {RILEY}\r\nMessage-ID: <{uid}>\r\nContent-Type: text/calendar; charset=utf-8; method=REQUEST\r\n\r\n{ics}", ANA.1)
+            .into_bytes()
+    };
+    let raw = alone("alone@soundlab.example");
+    let key = arrive_all(&mut s, &id, &[(1202, raw.clone())], false, read(&raw)).remove(0);
+    assert_eq!(asked(&mut s), std::slice::from_ref(&key));
+    look_again(&mut s, &id);
+    assert_eq!(asked(&mut s), [], "asked for once");
+    body_comes(&mut s, &key, &raw);
+    assert_eq!(copies(&s, &id, "alone@soundlab.example").len(), 1);
+    // Past the size a meeting's message is taken at: neither downloaded nor kept waiting.
+    let mut inbox = s.store.as_ref().unwrap().load_folder(&id, "INBOX").unwrap();
+    let mut big = quatrelle_mime::summary_from_header(&raw, MessageKey { uid: 1203, ..key }, Flags::default(), u32::MAX, NOW);
+    big.message_id = "big@x".into();
+    inbox.messages.push(big);
+    s.store.as_ref().unwrap().save_folder(&id, "INBOX", &inbox).unwrap();
+    s.forget_echoes(&id);
+    look_again(&mut s, &id);
+    assert_eq!(asked(&mut s), []);
+    // The one with parts still waits, and is taken once its source comes.
+    assert_eq!(s.arrived_invites.iter().collect::<Vec<_>>(), [&waiting]);
+    body_comes(&mut s, &waiting, &parts);
+    assert_eq!(copies(&s, &id, "parts@soundlab.example").len(), 1);
+    assert!(s.arrived_invites.is_empty());
     done(s);
 }
 

@@ -709,6 +709,13 @@ in, under the trust it started with, but begins no other (`pim_pass`).
 calendar and mails a `REPLY` to the organizer; replies and `CANCEL`s update the event; events with
 guests send them requests when saved and cancellations when deleted.
 
+They go into the calendar as they arrive (`engine/src/session/invite/arrival.rs`) once the message's
+source is here. The sync reads new mail's headers first, and a header settles only a part of it
+(`mime`'s `kind::from_header`): words alone are ordinary mail and don't wait; a calendar alone
+(`Content-Type: text/calendar; method=REQUEST` or `CANCEL`) is a meeting's message, whose source is
+asked for at once; one with parts stays `Unknown` and waits, in a bounded queue in memory, for the
+source the sync downloads ahead or the user's opening it.
+
 ## Talk conversations (`crates/net/src/protocols/nextcloud/chat/`)
 
 One worker thread for each account signed in to a Nextcloud server whose Talk chats. It keeps a

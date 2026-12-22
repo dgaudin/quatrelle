@@ -573,8 +573,8 @@ pub struct Session {
     /// The calendar the command running names (its `calendar`, an id or a name): whose copy of an
     /// event it acts on, when the user's and a colleague's both have one ([`Session::find_event`]).
     pub(crate) event_calendar: Option<String>,
-    /// Meeting mail come into an Inbox, to look at for its invitation, oldest first (bounded:
-    /// `invite/arrival.rs`).
+    /// Mail come into an Inbox that may be a meeting's (its header says so, or leaves it open), to
+    /// look at for its invitation once its source is here (bounded: `invite/arrival.rs`).
     pub(crate) arrived_invites: std::collections::VecDeque<MessageKey>,
     /// How many of them are looked at in a pass, and how many wait at most (the tests make them
     /// smaller).

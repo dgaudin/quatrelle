@@ -76,6 +76,7 @@ _Status: version 1.12.0, in development._
 | 61 | **Exchange: assigned tasks** | A task request (`IPM.TaskRequest`) is left aside: a task someone assigns can't be accepted or declined, and no task can be assigned to someone. |
 | 62 | **Junk mail: protection levels and safe recipients** | Blocked and safe senders are kept; the levels of protection (from no automatic filtering to safe lists only) and a list of safe recipients aren't there. |
 | 63 | **RSS feeds** | Feeds aren't read. |
+| 64 | **Invitations into the calendar as they arrive: only once the message is downloaded** | On an account whose server doesn't put invitations in the calendar itself (IMAP, POP, JMAP), a meeting's request, update or cancellation goes into the calendar, and a guest's answer is recorded, once the message's source is on this computer. The sync downloads the newest mail ahead (up to 2 MB a message), so most are taken as they arrive. A message that is a calendar and nothing else says so in its header and is downloaded for it; one with parts, as most invitations come, can't be told from other mail by its header, so where it isn't downloaded ahead (an account that keeps its mail on the server, a bigger message) it is taken when it's opened. At most 1000 such messages wait, those looked at longest ago let go first, in memory: one still waiting when Quatrelle closes is answered from its card. Asking an IMAP server for each new message's parts (`BODYSTRUCTURE`) would tell the invitations apart; it isn't done. |
 
 ## Done
 
