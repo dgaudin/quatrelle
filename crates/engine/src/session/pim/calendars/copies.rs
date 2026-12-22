@@ -14,9 +14,9 @@ use quatrelle_model::pim::Pim;
 
 use super::*;
 
-/// How a calendar ranks as the place of the copy a command means.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Rank {
+/// How a calendar ranks as the place of the copy a command means (the first the one meant).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::session) enum Rank {
     /// The account's own, which it may change.
     Own,
     /// Someone else's that the account may change.
@@ -206,6 +206,12 @@ impl Session {
             }
         }
         Answering::Nobody
+    }
+
+    /// How `calendar` of `account` ranks as the place of a meeting's copy ([`Rank`]): the
+    /// calendar's search lists a meeting once, its best-ranked copy.
+    pub(in crate::session) fn copy_rank(&self, account: &str, calendar: &str) -> Rank {
+        self.pim.get(account).map_or(Rank::ReadOnly, |p| rank_of(p, calendar))
     }
 
     /// The refusal of a command naming an event by `uid` that finds none: several different

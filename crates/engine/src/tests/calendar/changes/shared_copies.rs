@@ -358,3 +358,26 @@ fn a_change_refused_in_a_colleagues_calendar_leaves_ones_own_copy_waiting() {
         done(s);
     }
 }
+
+/// The calendar's search over the user's calendar and Ana's, both ticked, each with the board
+/// meeting: listed once, the user's own copy; Ana's own appointments are found in hers. Ana's
+/// copy alone (the user's deleted) is found in hers.
+#[test]
+fn a_search_lists_a_meeting_once_the_users_own_copy() {
+    for read_only in [false, true] {
+        let mut lone = board(THEIRS, "ana-lone");
+        lone.event.uid = "ana-only-1".into();
+        lone.event.summary = "Board prep".into();
+        let (mut s, id) =
+            exchange(&format!("search-copies-{read_only}"), read_only, vec![board(THEIRS, "ana-series"), board("ews:calendar", "my-series"), lone]);
+        let found = s.run("calendar.search", &json!({"query": "board"})).unwrap();
+        let hits: Vec<(&str, &str)> =
+            found.as_array().unwrap().iter().map(|h| (h["uid"].as_str().unwrap(), h["calendar"].as_str().unwrap())).collect();
+        assert_eq!(hits.iter().filter(|(uid, _)| *uid == UID).collect::<Vec<_>>(), [&(UID, "ews:calendar")], "once, the user's own: {hits:?}");
+        assert!(hits.contains(&("ana-only-1", THEIRS)), "Ana's own appointment: {hits:?}");
+        s.pim_mut(&id).events.retain(|e| e.calendar != "ews:calendar");
+        let found = s.run("calendar.search", &json!({"query": "board"})).unwrap();
+        assert!(found.as_array().unwrap().iter().any(|h| h["uid"] == UID && h["calendar"] == THEIRS), "{found}");
+        done(s);
+    }
+}

@@ -105,6 +105,10 @@ fn load_from(path: PathBuf, max: u64, s: &mut Session) -> Settings {
             },
         },
     };
+    // The calendars kept on this computer were seen before the settings came, as the app has them
+    // once it has read its own: those that come with calendar groups, unticked. With no settings
+    // kept yet (the sample mailbox's first runs) they were all ticked, rooms and colleagues alike.
+    s.note_new_calendars();
     let start = writable.then(|| saved(&s.prefs));
     Settings { path, max, start }
 }
@@ -116,7 +120,6 @@ fn restore(s: &mut Session, mut p: Prefs) {
     s.prefs = p;
     s.cal_mode = s.prefs.calendar_look.mode();
     s.prefs.carry_over_webex_rooms();
-    s.note_new_calendars();
     s.refresh_list();
 }
 

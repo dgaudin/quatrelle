@@ -3,9 +3,12 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Finding events: the calendar's search, over what's kept here (offline, as mail search is), in
 //! every calendar shown or the one asked for. A recurring series is found once, at its next
-//! occurrence (or, when it's over, its last).
+//! occurrence (or, when it's over, its last). A meeting in the user's calendar and in colleagues'
+//! calendars shown (one UID in an account) is found once, as Outlook lists it: the user's own
+//! copy, else one the user may change, else the first.
 
 use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 
 use quatrelle_model::ical::{EventQuery, ShowAs};
 
@@ -73,6 +76,28 @@ struct Shown {
     end: i64,
 }
 
+/// An event found, with how its calendar ranks as the place of a meeting's copy, and the
+/// occurrence it stands for alone (a changed one found without its series).
+struct Found {
+    hit: EventHit,
+    rank: super::calendars::Rank,
+    lone: Option<i64>,
+}
+
+/// What's found, each meeting once in an account (its UID, or one changed occurrence of it): the
+/// copy of the best-ranked calendar, the first found of those.
+fn one_copy_each(found: Vec<Found>) -> Vec<EventHit> {
+    let mut best: HashMap<(&str, &str, Option<i64>), (super::calendars::Rank, usize)> = HashMap::new();
+    for (at, f) in found.iter().enumerate() {
+        let b = best.entry((f.hit.account.as_str(), f.hit.uid.as_str(), f.lone)).or_insert((f.rank, at));
+        if f.rank < b.0 {
+            *b = (f.rank, at);
+        }
+    }
+    let kept: HashSet<usize> = best.into_values().map(|(_, at)| at).collect();
+    found.into_iter().enumerate().filter(|(at, _)| kept.contains(at)).map(|(_, f)| f.hit).collect()
+}
+
 /// The most events a search lists.
 pub const EVENT_HITS_MAX: usize = 1000;
 /// How far ahead and back a series' occurrences are looked for: a year first, then twenty.
@@ -89,7 +114,7 @@ impl Session {
         // The dates are the user's days.
         let lo = q.after.map(|d| self.local_midnight(d));
         let hi = q.before.map(|d| self.local_midnight(d));
-        let mut hits = Vec::new();
+        let mut hits: Vec<Found> = Vec::new();
         for a in &self.accounts {
             let id = &a.config.id;
             if account.is_some_and(|x| x != id) {
@@ -106,6 +131,7 @@ impl Session {
                 if !wanted {
                     continue;
                 }
+                let rank = self.copy_rank(id, &cal.id);
                 // Each series with its changed occurrences, in the order they're kept.
                 let mut series: Vec<Vec<&CalEvent>> = Vec::new();
                 let mut at: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
@@ -135,7 +161,10 @@ impl Session {
                     for events in groups {
                         let Some(Shown { event: o, named, start, end }) = self.shown_occurrence(&events, when, now, lo, hi) else { continue };
                         let Some(e) = events.get(o) else { continue };
-                        hits.push(EventHit {
+                        // A changed occurrence found without its series is that occurrence's
+                        // copy alone.
+                        let lone = if master { None } else { e.recurrence_id };
+                        let hit = EventHit {
                             account: id.clone(),
                             calendar: cal.id.clone(),
                             uid: e.uid.clone(),
@@ -152,11 +181,13 @@ impl Session {
                             category: e.categories.first().map(|c| self.category_color_of(c)),
                             private: e.private,
                             show_as: e.show_as,
-                        });
+                        };
+                        hits.push(Found { hit, rank, lone });
                     }
                 }
             }
         }
+        let mut hits = one_copy_each(hits);
         hits.sort_by(|a, b| match (a.upcoming, b.upcoming) {
             (true, true) => (a.start, &a.summary).cmp(&(b.start, &b.summary)),
             (false, false) => (b.start, &a.summary).cmp(&(a.start, &b.summary)),

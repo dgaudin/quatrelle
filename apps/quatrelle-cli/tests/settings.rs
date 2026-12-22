@@ -4,7 +4,8 @@
 //! so a command sees the preferences the app has; written back as it ends when a command, or
 //! what a server said, changed them, the preferences alone, every other setting as it was. A
 //! file that can't be read is never written over. And `run --online` waits for an Exchange
-//! mailbox's work time, which is then kept.
+//! mailbox's work time, which is then kept. With no settings kept yet, the calendars that come
+//! with calendar groups start unticked, as in the app, and aren't searched.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -143,5 +144,40 @@ fn run_online_waits_for_the_mailboxs_work_time_and_keeps_it() {
     assert_eq!(minutes(&hours["end"]) - minutes(&hours["start"]), 120, "{} / {}", r.stdout, r.stderr);
     let kept = settings(&data);
     assert!(kept["prefs"]["calendarLook"]["mailboxWork"].get("a1").is_some(), "{kept}");
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+/// What the last command of a run printed (each prints its answer in turn).
+fn last_answer(out: &str) -> Value {
+    serde_json::Deserializer::from_str(out).into_iter::<Value>().filter_map(Result::ok).last().unwrap_or(Value::Null)
+}
+
+/// The summaries and calendars of a calendar search's answer.
+fn hits(answer: &Value) -> Vec<(String, String)> {
+    let field = |h: &Value, k: &str| h[k].as_str().unwrap_or_default().to_string();
+    answer.as_array().map(|a| a.iter().map(|h| (field(h, "summary"), field(h, "calendar"))).collect()).unwrap_or_default()
+}
+
+/// The sample mailbox, no settings kept yet: the rooms' and a colleague's calendars come with
+/// calendar groups, unticked, as the app has them once it has read its settings. A calendar
+/// search lists the user's Storyboard review once, never the room's booking beside it, even
+/// after the calendar was read (what was set aside away from it brought back); and a
+/// colleague's calendar ticked is searched, what was set aside of it too.
+#[test]
+fn a_calendar_search_covers_the_calendars_ticked_and_lists_a_meeting_once() {
+    let data = folder("sample-search");
+    let r = cli(&data, &["sample"], None, SHORT);
+    assert!(r.ok, "{}", r.stderr);
+    let r = cli(&data, &["run", "calendar.events", "{}", "calendar.search", r#"{"query":"Storyboard"}"#], None, SHORT);
+    assert!(r.ok, "{}", r.stderr);
+    assert_eq!(hits(&last_answer(&r.stdout)), [("Storyboard review".to_string(), "local".to_string())], "{}", r.stdout);
+    let zoe = "shared:zoe@studio.example";
+    let r = cli(&data, &["run", "calendar.search", r#"{"query":"Producers"}"#], None, SHORT);
+    assert_eq!(hits(&last_answer(&r.stdout)), Vec::<(String, String)>::new(), "Zoe's calendar unticked: {}", r.stdout);
+    let show = json!({"account": "sample", "calendar": zoe, "shown": true}).to_string();
+    let r = cli(&data, &["run", "calendar.show", &show], None, SHORT);
+    assert!(r.ok, "{}", r.stderr);
+    let r = cli(&data, &["run", "calendar.search", r#"{"query":"Producers"}"#], None, SHORT);
+    assert_eq!(hits(&last_answer(&r.stdout)), [("Producers' call".to_string(), zoe.to_string())], "{}", r.stdout);
     let _ = std::fs::remove_dir_all(&data);
 }

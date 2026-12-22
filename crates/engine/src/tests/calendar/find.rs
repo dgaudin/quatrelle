@@ -24,6 +24,10 @@ fn zoned_session(name: &str, offset: i32) -> Session {
 #[test]
 fn the_calendar_search_finds_events_in_every_calendar() {
     let mut s = sample_session("calendar-search");
+    // The rooms' calendars and Zoe's unticked, as the app has them once it has read its settings
+    // (searched once ticked, what was set aside of them too); the studio's ticked.
+    s.note_new_calendars();
+    s.run("calendar.show", &json!({"account": "sample", "calendar": crate::sample::STUDIO_CALENDAR, "shown": true})).unwrap();
     // Words from a subject, a place, a person; in both calendars (the personal and the studio's).
     assert_eq!(titles(&search(&mut s, json!({"query": "storyboard"}))), ["Storyboard review"]);
     assert_eq!(titles(&search(&mut s, json!({"query": "location:suite"}))), ["Edit session: act two"], "the studio calendar too");

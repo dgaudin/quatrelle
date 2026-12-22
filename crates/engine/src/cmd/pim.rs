@@ -115,6 +115,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"from"?: date or date-time, "to"?: …} (default: what the calendar shows)"#),
         CommandSpec::new("calendar.search", "Search the calendar", "Calendar › Search", |s, v| {
+            // Other people's calendars shown are searched, what's set aside of them too (as
+            // `calendar.events` reads them); those not ticked aren't.
+            s.bring_back_aside();
             let when = match p::str(v, "when") {
                 Some(w) => crate::EventWhen::from_code(w).ok_or_else(|| CmdError::Params(format!("`{w}` is not all, upcoming or past")))?,
                 None => crate::EventWhen::All,

@@ -92,9 +92,9 @@ impl Session {
         self.pim_revision = self.pim_revision.wrapping_add(1);
     }
 
-    /// Other people's appointments brought back for `calendar.events`, as showing the calendar
-    /// does: with no calendar on screen (the CLI's, an assistant's), every colleague's calendar
-    /// opened read as empty. Not set aside again until the calendar has been left
+    /// Other people's appointments brought back for `calendar.events` and `calendar.search`, as
+    /// showing the calendar does: with no calendar on screen (the CLI's, an assistant's), every
+    /// colleague's calendar opened read as empty. Not set aside again until the calendar has been left
     /// [`PARK_AFTER`] more.
     pub(crate) fn bring_back_aside(&mut self) {
         let Some(store) = self.store.clone() else { return };

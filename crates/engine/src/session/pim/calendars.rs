@@ -22,6 +22,7 @@ mod shown_days;
 mod talk;
 mod way;
 mod work_time;
+pub(in crate::session) use copies::Rank;
 pub use copying::{CALENDAR_COPY_MAX, CopyRefusal};
 pub use sharing::{CALENDAR_MAIL_DAYS, CALENDAR_MAIL_EVENTS, MailedDays};
 pub use talk::{NextcloudAccount, NextcloudState, TALK_ASKS_MAX, TalkAsk, TalkState};
