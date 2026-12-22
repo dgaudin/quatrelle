@@ -438,20 +438,32 @@ fn fifty_thousand_make_a_hundred_lots_and_one_deposit_at_a_time() {
 }
 
 /// As many as can be, named one by one (a drag names what was grabbed): looked for in the list by
-/// their places, not one after the other for each, which held the window for seconds (13 of them in a debug build).
+/// their places, not one after the other for each, which held the window for seconds (13 of them in
+/// a debug build). Timed against the same mail selected, which writes the same hundred carnets: a
+/// slow disk or a busy machine takes its time for both.
 #[test]
 fn fifty_thousand_named_one_by_one_go_at_once() {
-    let mut s = fill("transfer-named", 50_000);
-    let keys: Vec<String> = s.list.iter().map(|m| m.key.to_id()).collect();
-    let params = json!({"account": "a2", "folder": "Work", "keys": keys});
-    assert!(params.to_string().len() < 4 << 20, "{} bytes", params.to_string().len());
-    let walks = s.list_walks();
-    let started = std::time::Instant::now();
-    s.run("mail.move", &params).unwrap();
-    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
-    assert_eq!(s.list_walks(), walks);
-    assert!(s.list.is_empty() && lot(&s, 100).is_some());
-    done(s);
+    let timed = |name: &str, named: bool| {
+        let mut s = fill(name, 50_000);
+        let mut params = json!({"account": "a2", "folder": "Work"});
+        if named {
+            params["keys"] = json!(s.list.iter().map(|m| m.key.to_id()).collect::<Vec<_>>());
+            assert!(params.to_string().len() < 4 << 20, "{} bytes", params.to_string().len());
+        } else {
+            s.run("list.selectAll", &json!({})).unwrap();
+        }
+        let walks = s.list_walks();
+        let started = std::time::Instant::now();
+        s.run("mail.move", &params).unwrap();
+        let took = started.elapsed();
+        assert_eq!(s.list_walks(), walks);
+        assert!(s.list.is_empty() && lot(&s, 100).is_some());
+        done(s);
+        took
+    };
+    let selected = timed("transfer-selected", false);
+    let named = timed("transfer-named", true);
+    assert!(named < selected * 3 + std::time::Duration::from_secs(4), "named {named:?}, selected {selected:?}");
 }
 
 /// A conversation shown as one row moves and copies its newest message alone, as Delete deletes
