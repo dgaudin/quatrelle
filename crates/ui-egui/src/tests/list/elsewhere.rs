@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::RibbonTab;
+use crate::tests::pictures::{WINDOW, raster::Screen};
 use crate::tests::windows::main_ribbon::{click, texts};
 
 /// The app on a conversation of the Inbox with the user's answer in Sent Items, its list
@@ -77,4 +78,60 @@ fn an_answer_in_sent_items_is_listed_with_its_folder_and_opens() {
     let drawn = texts(&ctx, &mut a);
     assert!(!drawn.iter().any(|t| t == "Quill Answers") && named(&drawn) < with, "{drawn:?}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Nothing in the conversation's rows is drawn over something else: a long preview ran under the
+/// message's time, neither readable.
+#[test]
+fn a_rows_preview_ends_before_its_time() {
+    let (mut a, dir, _) = answered("elsewhere-overlap");
+    let ctx = egui::Context::default();
+    settle(&ctx, &mut a);
+    texts(&ctx, &mut a);
+    let drawn: Vec<(String, egui::Rect)> = frame_shapes(&ctx, &mut a, vec![], WINDOW)
+        .into_iter()
+        .filter_map(
+            |s| if let egui::Shape::Text(t) = s { Some((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()))) } else { None },
+        )
+        .collect();
+    let row = drawn.iter().find(|(t, _)| t == "Quill Answers").expect("the answer's row").1;
+    let line: Vec<&(String, egui::Rect)> =
+        drawn.iter().filter(|(_, r)| r.left() >= row.left() && (r.center().y - row.center().y).abs() < 6.0).collect();
+    assert!(line.len() >= 4, "its sender, folder, preview and time: {line:?}");
+    for (i, (what, r)) in line.iter().enumerate() {
+        for (other, o) in line.iter().skip(i + 1) {
+            assert!(r.right() <= o.left() || o.right() <= r.left(), "{what:?} over {other:?}: {r:?} {o:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The conversation as the screen shows it, in both themes: written to `MC_PICTURES` as PNGs
+/// (`conversation-light.png`, `conversation-dark.png`), to be looked at. `MC_FONT`: the font
+/// file drawn with (without one, bold text shows as boxes).
+///
+/// ```text
+/// MC_PICTURES=/var/tmp MC_FONT=/usr/share/fonts/…/NotoSans.ttf cargo test -p quatrelle-ui-egui --lib the_conversation_in_pixels -- --ignored
+/// ```
+#[test]
+#[ignore]
+fn the_conversation_in_pixels() {
+    let to = std::path::PathBuf::from(std::env::var("MC_PICTURES").expect("MC_PICTURES: a folder"));
+    for (dark, name) in [(false, "conversation-light.png"), (true, "conversation-dark.png")] {
+        let (mut a, dir, _) = answered(if dark { "elsewhere-dark" } else { "elsewhere-light" });
+        a.ui.dark = Some(dark);
+        let ctx = egui::Context::default();
+        settle(&ctx, &mut a);
+        let ctx = egui::Context::default();
+        if let Some(font) = std::env::var("MC_FONT").ok().and_then(|f| std::fs::read(f).ok()) {
+            crate::theme::install_fonts(&ctx, Some(font.clone()), Some(font));
+        }
+        let mut screen = Screen::new(WINDOW, 2.0);
+        for _ in 0..12 {
+            screen.frame(&ctx, |ui| a.ui(ui));
+        }
+        let out = screen.frame(&ctx, |ui| a.ui(ui));
+        screen.pixels(&ctx, out, egui::Rect::from_min_size(egui::Pos2::ZERO, WINDOW)).save(to.join(name)).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

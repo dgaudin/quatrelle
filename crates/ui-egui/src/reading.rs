@@ -521,9 +521,15 @@ fn thread_list(s: &Session, t: &Tokens, ui: &mut Ui, thread: &[MessageKey], open
                     Some(i) => tf!("Message {i} of {n} in this conversation", i = i + 1, n = thread.len()),
                     None => tf!("{n} messages in this conversation", n = thread.len()),
                 };
-                let r = ui
-                    .add(egui::Button::new(RichText::new(format!("{} {label}", if unfolded { "▾" } else { "▸" })).color(t.dim).small()).frame(false))
-                    .on_hover_text(tl!(if unfolded { "Hide the conversation's messages" } else { "Show the conversation's messages" }));
+                // Its arrow drawn, as the folder pane's are: many fonts have no triangle.
+                let arrow = egui::IdSalt::new("arrow");
+                let text = RichText::new(label).color(t.dim).small();
+                let drawn = egui::Button::new((egui::Atom::custom(arrow, Vec2::splat(12.0)), text)).frame(false).atom_ui(ui);
+                if let Some(at) = drawn.rect(arrow) {
+                    icons::paint(ui.painter(), at, if unfolded { Icon::ChevronDown } else { Icon::ChevronRight }, t.dim);
+                }
+                let r =
+                    drawn.response.on_hover_text(tl!(if unfolded { "Hide the conversation's messages" } else { "Show the conversation's messages" }));
                 if r.clicked() {
                     unfolded = !unfolded;
                     ui.ctx().data_mut(|d| d.insert_temp(id, unfolded));
@@ -558,13 +564,19 @@ fn thread_list(s: &Session, t: &Tokens, ui: &mut Ui, thread: &[MessageKey], open
                 // In another folder than the list's: set in and greyed, its folder's name first.
                 let place = s.elsewhere_folder(k).map(|f| crate::panes::list::short_place(crate::i18n::folder(f)));
                 let (inset, ink) = if place.is_some() { (22.0, t.dim) } else { (8.0, t.text) };
-                let names = p.with_clip_rect(egui::Rect::from_min_max(rect.min, egui::pos2(rect.min.x + 164.0, rect.max.y)));
-                names.text(rect.left_center() + vec2(inset, 0.0), egui::Align2::LEFT_CENTER, m.from.display(), font, ink);
+                // Each cut where the next begins, the preview at the message's time.
+                let at = |x: f32, g: &egui::Galley| rect.left_center() + vec2(x, -g.size().y / 2.0);
+                let name = widgets::one_line(ui, m.from.display(), font, ink, 164.0 - inset);
+                p.galley(at(inset, &name), name, ink);
+                let time = crate::i18n::date(&dates::list_time(m.received_at(), &s.clock));
+                let time = p.layout_no_wrap(time, theme::regular(12.0), t.dim);
+                let end = rect.width() - 8.0 - time.size().x;
+                p.galley(at(end, &time), time, t.dim);
                 let mut x = 170.0;
                 if let Some(place) = &place {
-                    let g = p.layout_no_wrap(place.clone(), theme::regular(12.0), t.faint);
-                    let (w, h) = (g.size().x, g.size().y);
-                    p.galley(rect.left_center() + vec2(x, -h / 2.0), g, t.faint);
+                    let g = widgets::one_line(ui, place, theme::regular(12.0), t.quiet_text(), end - 10.0 - x);
+                    let w = g.size().x;
+                    p.galley(at(x, &g), g, t.quiet_text());
                     x += w + 10.0;
                 }
                 resp.widget_info(|| {
@@ -572,20 +584,12 @@ fn thread_list(s: &Session, t: &Tokens, ui: &mut Ui, thread: &[MessageKey], open
                     let said = place.as_ref().map_or_else(|| from.to_string(), |place| format!("{from}, {place}"));
                     egui::WidgetInfo::selected(egui::Role::ListItem, true, current, said)
                 });
-                p.text(
-                    rect.left_center() + vec2(x, 0.0),
-                    egui::Align2::LEFT_CENTER,
-                    widgets::shorten(s.preview_of(m), 70),
-                    theme::regular(12.5),
-                    t.dim,
-                );
-                p.text(
-                    rect.right_center() - vec2(8.0, 0.0),
-                    egui::Align2::RIGHT_CENTER,
-                    crate::i18n::date(&dates::list_time(m.received_at(), &s.clock)),
-                    theme::regular(12.0),
-                    t.dim,
-                );
+                // (In a pane too narrow for a few letters of it, none.)
+                let room = end - 10.0 - x;
+                if room > 24.0 {
+                    let preview = widgets::one_line(ui, &widgets::shorten(s.preview_of(m), 200), theme::regular(12.5), t.dim, room);
+                    p.galley(at(x, &preview), preview, t.dim);
+                }
                 if resp.clicked() && !current {
                     acts.push(Action::Open(k.clone()));
                 }

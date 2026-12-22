@@ -449,10 +449,13 @@ fn a_conversations_list_starts_unfolded_when_set_to() {
         .map(|m| m.key.clone())
         .expect("a conversation in the sample");
     a.run("list.open", json!({"key": k.to_id()}));
-    let heading = |drawn: &[String], arrow: &str| drawn.iter().any(|t| t.starts_with(arrow) && t.ends_with("in this conversation"));
-    assert!(heading(&texts(&ctx, &mut a), "▸"), "folded");
+    let heading = |drawn: &[String]| drawn.iter().any(|t| t.ends_with("in this conversation"));
+    let folded = texts(&ctx, &mut a);
+    assert!(heading(&folded), "{folded:?}");
     a.run("view.expandConversation", json!({"on": true}));
-    assert!(heading(&texts(&ctx, &mut a), "▾"), "unfolded");
+    let unfolded = texts(&ctx, &mut a);
+    // A sender, a preview and a time for each message.
+    assert!(heading(&unfolded) && unfolded.len() >= folded.len() + 6, "{folded:?} then {unfolded:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

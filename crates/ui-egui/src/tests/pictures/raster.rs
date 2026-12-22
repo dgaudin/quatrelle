@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use super::*;
 
 /// The textures a context made, kept from frame to frame, and the window they're drawn in.
-pub(super) struct Screen {
+pub(in crate::tests) struct Screen {
     textures: HashMap<egui::TextureId, (egui::ColorImage, egui::TextureOptions)>,
     size: egui::Vec2,
     scale: f32,
@@ -17,12 +17,12 @@ pub(super) struct Screen {
 
 impl Screen {
     /// A window of `size` points on a screen at `scale` pixels a point.
-    pub(super) fn new(size: egui::Vec2, scale: f32) -> Screen {
+    pub(in crate::tests) fn new(size: egui::Vec2, scale: f32) -> Screen {
         Screen { textures: HashMap::new(), size, scale }
     }
 
     /// One frame of `draw`, and its triangles, their textures kept.
-    pub(super) fn frame(&mut self, ctx: &egui::Context, draw: impl FnMut(&mut egui::Ui)) -> egui::FullOutput {
+    pub(in crate::tests) fn frame(&mut self, ctx: &egui::Context, draw: impl FnMut(&mut egui::Ui)) -> egui::FullOutput {
         let mut input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)), ..Default::default() };
         input.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(self.scale);
         let mut out = ctx.run_ui(input, draw);
@@ -48,7 +48,7 @@ impl Screen {
     }
 
     /// The part `of` (points) of what a frame drew, over white.
-    pub(super) fn pixels(&self, ctx: &egui::Context, out: egui::FullOutput, of: Rect) -> image::RgbaImage {
+    pub(in crate::tests) fn pixels(&self, ctx: &egui::Context, out: egui::FullOutput, of: Rect) -> image::RgbaImage {
         let k = self.scale;
         let (x0, y0) = ((of.min.x * k).round() as i32, (of.min.y * k).round() as i32);
         let (w, h) = ((of.width() * k).round() as u32, (of.height() * k).round() as u32);

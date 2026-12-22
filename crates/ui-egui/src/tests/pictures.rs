@@ -12,7 +12,7 @@ mod bodies;
 mod contact;
 mod inline;
 mod portraits;
-mod raster;
+pub(in crate::tests) mod raster;
 mod reading;
 mod threads;
 mod videos;
@@ -104,7 +104,7 @@ fn with_raw(a: &mut MailApp, uid: u32, raw: &[u8]) -> MessageKey {
     key
 }
 
-const WINDOW: egui::Vec2 = egui::vec2(1280.0, 800.0);
+pub(in crate::tests) const WINDOW: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 /// The sample account made a server one (Exchange): a mark as read goes to the
 /// writer (a thread of its own in the app) as a job, where a local account's is written by the
