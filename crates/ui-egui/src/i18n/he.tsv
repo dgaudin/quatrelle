@@ -4166,6 +4166,7 @@ tick	Read	נקרא
 	Nobody sees who voted for what	איש לא רואה מי הצביע למה
 	Several answers allowed	אפשר לבחור כמה תשובות
 	One answer	תשובה אחת
+	At most {n} answers	לכל היותר {n} תשובות
 	Your vote	ההצבעה שלך
 	Change my vote	שינוי ההצבעה שלי
 	Take my vote back	ביטול ההצבעה שלי

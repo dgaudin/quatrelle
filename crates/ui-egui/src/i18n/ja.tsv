@@ -4166,6 +4166,7 @@ tick	Read	既読
 	Nobody sees who voted for what	誰がどれに投票したかは誰にも見えません
 	Several answers allowed	複数回答可
 	One answer	回答は 1 つ
+	At most {n} answers	回答は {n} 個まで
 	Your vote	自分の投票
 	Change my vote	投票を変更
 	Take my vote back	投票を取り消す

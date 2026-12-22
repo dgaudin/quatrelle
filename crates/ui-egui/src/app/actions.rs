@@ -292,6 +292,17 @@ impl MailApp {
                     self.refused(&e.to_string());
                 }
             }
+            // A poll made, voted in or ended, and refused: said in its window, else as a notice (also
+            // when it isn't possible now, which other buttons only log).
+            Action::Run(id @ ("talk.createPoll" | "talk.vote" | "talk.closePoll"), p) => match self.session.run(id, &p) {
+                Err(
+                    quatrelle_engine::CmdError::Disabled(why) | quatrelle_engine::CmdError::Params(why) | quatrelle_engine::CmdError::Failed(why),
+                ) => {
+                    self.refused(&why);
+                }
+                Err(e) => self.refused(&e.to_string()),
+                Ok(_) => {}
+            },
             // A Teams page asked for opens at once (no frame may follow before the next input).
             Action::Run(id @ ("teams.openInTeams" | "teams.reopenSignIn" | "teams.call"), p) => {
                 self.run(id, p);

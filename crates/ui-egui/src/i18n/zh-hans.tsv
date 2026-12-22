@@ -4177,6 +4177,7 @@ tick	Read	已读
 	Nobody sees who voted for what	没有人能看到谁投了什么
 	Several answers allowed	可多选
 	One answer	单选
+	At most {n} answers	最多 {n} 个答案
 	Your vote	你的选择
 	Change my vote	更改我的投票
 	Take my vote back	撤回我的投票

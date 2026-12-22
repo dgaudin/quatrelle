@@ -668,7 +668,7 @@ fn body(
         Dialog::TalkStatus(b) => crate::panes::talk::status::draw_box(ui, b, s, t, acts),
         Dialog::TalkPoll(f) => crate::panes::talk::poll::draw(ui, f, s, t, acts),
         Dialog::TalkMembers(f) => crate::panes::talk::members::draw(ui, f, s, t, acts),
-        Dialog::TalkEndPoll { chat, poll } => crate::panes::talk::poll::draw_end(ui, chat, poll, t, acts),
+        Dialog::TalkEndPoll { chat, poll } => crate::panes::talk::poll::draw_end(ui, chat, poll, s, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::FolderSize { .. } => folder_sizes::draw(ui, d, s, t, acts),
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),

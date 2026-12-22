@@ -4168,6 +4168,7 @@ tick	Read	읽음
 	Nobody sees who voted for what	누가 무엇에 투표했는지 아무도 볼 수 없습니다
 	Several answers allowed	여러 답변 선택 가능
 	One answer	답변 하나
+	At most {n} answers	답변은 최대 {n}개
 	Your vote	내 투표
 	Change my vote	내 투표 바꾸기
 	Take my vote back	내 투표 취소

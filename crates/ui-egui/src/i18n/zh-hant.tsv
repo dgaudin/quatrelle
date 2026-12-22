@@ -4180,6 +4180,7 @@ tick	Read	已讀
 	Nobody sees who voted for what	沒有人能看到誰投了什麼
 	Several answers allowed	可複選
 	One answer	單選
+	At most {n} answers	最多 {n} 個答案
 	Your vote	你的選擇
 	Change my vote	變更我的投票
 	Take my vote back	撤回我的投票

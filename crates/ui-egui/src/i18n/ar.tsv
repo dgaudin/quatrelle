@@ -4174,6 +4174,7 @@ tick	Read	تمت القراءة
 	Nobody sees who voted for what	لا يرى أحد من صوّت لماذا
 	Several answers allowed	يُسمح بعدة إجابات
 	One answer	إجابة واحدة
+	At most {n} answers	{n} إجابات على الأكثر
 	Your vote	صوتك
 	Change my vote	تغيير صوتي
 	Take my vote back	سحب صوتي

@@ -4170,6 +4170,7 @@ tick	Read	Прочитано
 	Nobody sees who voted for what	Никто не видит, кто за что голосовал
 	Several answers allowed	Можно выбрать несколько ответов
 	One answer	Один ответ
+	At most {n} answers	Не более {n} ответов
 	Your vote	Ваш голос
 	Change my vote	Изменить мой голос
 	Take my vote back	Отозвать мой голос
