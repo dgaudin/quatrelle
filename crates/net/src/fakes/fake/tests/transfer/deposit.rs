@@ -89,8 +89,6 @@ impl Rig {
     }
 }
 
-const ALL: [Kind; 5] = [Kind::Imap, Kind::Jmap, Kind::Ews, Kind::Graph, Kind::Local];
-
 fn kept(why: &str) -> TransferState {
     TransferState::Kept { why: why.into() }
 }

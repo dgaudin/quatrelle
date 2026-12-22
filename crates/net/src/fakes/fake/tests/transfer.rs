@@ -10,7 +10,9 @@ use quatrelle_model::Summary;
 use quatrelle_model::job::transfer;
 
 mod copy_op;
+mod cuts;
 mod deposit;
+mod pairs;
 mod read;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +24,7 @@ pub(super) enum Kind {
     Local,
 }
 
+const ALL: [Kind; 5] = [Kind::Imap, Kind::Jmap, Kind::Ews, Kind::Graph, Kind::Local];
 const SERVERS: [Kind; 4] = [Kind::Imap, Kind::Jmap, Kind::Ews, Kind::Graph];
 
 enum Server {
@@ -218,6 +221,18 @@ impl Peer {
         }
     }
 
+    /// The same, once `n` more have been filed and answered.
+    fn cut_after_skipping(&self, n: usize) {
+        match &self.server {
+            Server::Imap(st, _) => st.lock().unwrap().cut_skips = n,
+            Server::Jmap(s) => s.data.lock().unwrap().cut_skips = n,
+            Server::Ews(s) => s.data.lock().unwrap().between.cut_skips = n,
+            Server::Graph(s) => s.data.lock().unwrap().cut_skips = n,
+            Server::Local => {}
+        }
+        self.cut_after_deposit();
+    }
+
     /// Once `n` more messages are filed, its mailbox is full.
     fn full_after(&self, n: usize) {
         match &self.server {
@@ -303,6 +318,74 @@ fn step(pool: &mut crate::worker::Pool, job: transfer::Job) -> transfer::Event {
     };
     assert_eq!(*from, account, "the step asked for");
     event
+}
+
+/// The step that files the next messages of the lot in the account `to`.
+fn file(to: &Peer) -> transfer::Job {
+    transfer::Job::File { account: to.id.clone(), from: "a1".into(), lot: 1, local: to.kind == Kind::Local }
+}
+
+/// What a whole transfer came to.
+#[derive(Debug, Default)]
+struct Outcome {
+    filed: usize,
+    kept: Vec<(MessageKey, String)>,
+}
+
+/// The transfer of `a1` to `to` played as the session does: read to the end, filed a step at a
+/// time, the originals of what is filed deleted if it's moved, then the carnet settled.
+fn drive(pool: &mut crate::worker::Pool, store: &Store, to: &Peer, copy: bool) -> Outcome {
+    let mut done = Outcome::default();
+    let here = store.load_accounts().unwrap().iter().any(|a| a.id == "a1" && a.is_local());
+    // What an earlier run filed and didn't settle.
+    let mut left: Vec<MessageKey> = Vec::new();
+    for e in store.transfer_lot("a1", 1).unwrap().unwrap().entries {
+        if matches!(e.state, transfer::TransferState::Filed { .. }) {
+            left.push(e.key);
+        }
+    }
+    loop {
+        let transfer::Event::Staged { kept, more, halt, .. } = step(pool, transfer::Job::Read { account: "a1".into(), lot: 1 }) else {
+            panic!("read")
+        };
+        assert_eq!(halt, None);
+        settle(pool, store, here, copy, Vec::new(), &kept);
+        done.kept.extend(kept);
+        if !more {
+            break;
+        }
+    }
+    done.filed += left.len();
+    settle(pool, store, here, copy, left, &[]);
+    for _ in 0..20 {
+        if store.transfer_lot("a1", 1).unwrap().is_none() {
+            return done;
+        }
+        let transfer::Event::Filed { filed, kept, halt, .. } = step(pool, file(to)) else { panic!("filed") };
+        done.filed += filed.len();
+        settle(pool, store, here, copy, filed.into_iter().map(|(k, _)| k).collect(), &kept);
+        done.kept.extend(kept);
+        if let Some(transfer::Halt::Wait { .. }) = halt {
+            until(pool, "online again", |e| matches!(e, Event::Status { account, status: SyncStatus::Online { .. } } if *account == to.id));
+        }
+    }
+    panic!("the transfer never ended: {done:?}");
+}
+
+/// Messages filed or kept taken out of the carnet, the originals of those moved deleted first.
+fn settle(pool: &mut crate::worker::Pool, store: &Store, here: bool, copy: bool, filed: Vec<MessageKey>, kept: &[(MessageKey, String)]) {
+    if !copy && !filed.is_empty() {
+        let op = Op::Expunge { keys: filed.clone(), tidy: false };
+        if here {
+            store.apply_op("a1", &op).unwrap();
+        } else {
+            pool.submit(Job::Apply { account: "a1".into(), op });
+        }
+    }
+    let keys: Vec<MessageKey> = filed.into_iter().chain(kept.iter().map(|(k, _)| k.clone())).collect();
+    if !keys.is_empty() {
+        step(pool, transfer::Job::Settle { account: "a1".into(), lot: 1, keys });
+    }
 }
 
 /// The sources set aside with an account.

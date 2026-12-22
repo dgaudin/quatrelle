@@ -96,6 +96,8 @@ pub struct State {
     /// The next command starting with this text (case ignored) is done, and the connection cut
     /// before its answer: the client can't tell whether it was.
     pub cut_after: Option<String>,
+    /// That many of them are answered before the one that is cut.
+    pub cut_skips: usize,
     /// How many times in a row [`State::hang_up_on`] cuts (0 is once): a network that keeps
     /// dropping as the same command is sent.
     pub hang_ups: usize,
@@ -170,6 +172,7 @@ impl State {
             hang_up_idle: None,
             hang_up_on: None,
             cut_after: None,
+            cut_skips: 0,
             hang_ups: 0,
             stall_on: None,
             huge_on: None,
@@ -381,8 +384,13 @@ impl Fake {
         self.command(line, literal);
         let said = line.split_once(' ').map_or("", |(_, r)| r).to_ascii_uppercase();
         if let Ok(mut st) = self.st.lock()
-            && st.cut_after.take_if(|c| said.starts_with(&c.to_ascii_uppercase())).is_some()
+            && st.cut_after.as_ref().is_some_and(|c| said.starts_with(&c.to_ascii_uppercase()))
         {
+            if st.cut_skips > 0 {
+                st.cut_skips -= 1;
+                return;
+            }
+            st.cut_after = None;
             self.out.clear();
             self.cut = true;
         }

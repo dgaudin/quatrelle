@@ -72,6 +72,8 @@ pub struct Data {
     /// or copied into one (`POST …/messages/{id}/copy`)
     /// are made, then the connection closed before the answer, this many times.
     pub files_cut: usize,
+    /// That many of them are answered before those that are cut.
+    pub cut_skips: usize,
     /// Once this many more messages are made in a folder from their fields, the others are
     /// refused (HTTP 507).
     pub quota_after: Option<usize>,
@@ -685,6 +687,11 @@ pub fn serve(data: Data) -> Server {
                         && ((target.contains("/mailFolders/") && target.ends_with("/messages") && status == 200)
                             || (target.contains("/messages/") && target.ends_with("/copy") && status == 201))
                         && d.files_cut > 0;
+                    let skipped = filed && d.cut_skips > 0;
+                    if skipped {
+                        d.cut_skips -= 1;
+                    }
+                    let filed = filed && !skipped;
                     let task_made =
                         method == "POST" && target.contains("/todo/lists/") && target.ends_with("/tasks") && status == 201 && d.tasks_post_cut > 0;
                     if sent {

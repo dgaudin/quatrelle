@@ -80,6 +80,8 @@ pub struct Data {
     /// The next so many `Email/import` calls are done, then the connection closed before the
     /// answer.
     pub imports_cut: usize,
+    /// That many of them are answered before those that are cut.
+    pub cut_skips: usize,
     /// Once this many more emails are imported, the others are refused (`overQuota`).
     pub quota_after: Option<usize>,
     /// Emails imported go in [`Data::keep`]: `Email/set` won't destroy them.
@@ -585,8 +587,11 @@ fn handle(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>, auth: &str) {
                     out.push(json!([rname, result, id]));
                 }
                 if imported && d.imports_cut > 0 {
-                    d.imports_cut -= 1;
-                    return;
+                    if d.cut_skips == 0 {
+                        d.imports_cut -= 1;
+                        return;
+                    }
+                    d.cut_skips -= 1;
                 }
                 // Submitted, and the connection closed before the answer.
                 if submitted && d.sends_cut > 0 {

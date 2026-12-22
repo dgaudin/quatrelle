@@ -25,6 +25,8 @@ pub struct Between {
     /// The next messages filed (`CreateItem` `SaveOnly`) or copied (`CopyItem`) are filed, then the connection closed
     /// before the answer (a laptop asleep, a VPN gone), this many times.
     pub creates_cut: usize,
+    /// That many of them are answered before those that are cut.
+    pub cut_skips: usize,
     /// The next message filed is, and the answer names this item instead.
     pub create_lies: Option<String>,
     /// Once this many more messages are filed, the others are refused (`ErrorQuotaExceeded`).
