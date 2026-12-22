@@ -58,3 +58,40 @@ fn the_archive_moved_to_is_the_folder_not_the_command() {
     assert_eq!(after(&drawn, "Dann verschieben nach").first().map(String::as_str), Some("Archiv"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// **Then move to** names the user's own folders as people read them, as the rule dialog and the
+/// folder pane do, in the order of those names: it listed them by their paths on the server, as
+/// IMAP spells them (`&AMk-tudes`, `INBOX`, `Projects/Short film`).
+#[test]
+fn a_quick_steps_folders_are_named_as_people_read_them() {
+    use crate::dialogs::StepMove;
+    let (mut a, dir) = app("step-folders");
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let own = a.session.accounts[0].folders.iter().find(|f| f.path == "Projects").cloned().expect("the sample's");
+    for path in ["&AMk-tudes", "Zone/R&AOk-union", "archives 2025"] {
+        a.session.accounts[0].folders.push(quatrelle_engine::model::Folder { path: path.into(), ..own.clone() });
+    }
+    speak(&mut a, "fr");
+    let mut form = QuickStepForm::new(&a.session);
+    form.move_to = StepMove::Folder("&AMk-tudes".into());
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(form)));
+    let chosen = texts(&ctx, &mut a);
+    assert_eq!(after(&chosen, "Puis déplacer vers").first().map(String::as_str), Some("Études"), "the one it moves to, by its name");
+    // The list, dropped down.
+    let shapes = frame_shapes(&ctx, &mut a, vec![], egui::vec2(1280.0, 800.0));
+    let at = text_at(&shapes, "Études").expect("the list's box");
+    click_at(&ctx, &mut a, at, 1, egui::vec2(1280.0, 800.0));
+    let list = texts(&ctx, &mut a);
+    let stay = crate::i18n::t("Don't move").to_string();
+    crate::i18n::set_current(Lang::EN);
+    // In the order of the names, accents and capitals set aside.
+    let own = ["archives 2025", "Boîte de réception", "Études", "Projects", "Projects › Short film"];
+    let offered: Vec<&str> = after(&list, &stay).iter().map(String::as_str).skip(3).take(own.len()).collect();
+    assert!(!offered.is_empty() && own.starts_with(&offered), "{offered:?}");
+    let Some(Dialog::QuickStep(f)) = &a.ui.dialog else { panic!("the dialog") };
+    assert_eq!(f.folders, ["archives 2025", "INBOX", "&AMk-tudes", "Projects", "Projects/Short film", "Zone/R&AOk-union"], "kept by their paths");
+    // What it does is as it was: the folder by its path.
+    assert_eq!(f.actions().last(), Some(&json!({"do": "moveTo", "value": "&AMk-tudes"})));
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -118,7 +118,7 @@ pub enum StepMove {
     Role(FolderRole),
     Folder(String),
     /// A folder (its path) of that account, whichever account the mail is in: kept as it is
-    /// (made by a command; the form offers folders by their paths).
+    /// (made by a command; the form offers folders whichever account the mail is in).
     Account {
         account: String,
         folder: String,
@@ -136,7 +136,7 @@ pub struct QuickStepForm {
     /// A category to add (empty: none).
     pub category: String,
     pub move_to: StepMove,
-    /// The folders to offer: each account's own, by path, once.
+    /// The folders to offer: each account's own, once: their paths, in the order of their names.
     pub folders: Vec<String>,
     pub error: Option<String>,
     /// Follow-up done.
@@ -159,7 +159,8 @@ impl QuickStepForm {
             .filter(|f| matches!(f.role, FolderRole::Other | FolderRole::Inbox) && f.mailbox.is_none())
             .map(|f| f.path.clone())
             .collect();
-        v.sort();
+        // In the order of the names shown, accents and capitals set aside.
+        v.sort_by_cached_key(|p| (quatrelle_engine::model::search::fold_word(&folder_path_label(s, p)).into_owned(), p.clone()));
         v.dedup();
         v.truncate(500);
         v
@@ -278,11 +279,11 @@ impl QuickStepForm {
             StepMove::Stay => tl!("Don't move").to_string(),
             // As the folder pane names it ("Archive" is a command too, a verb in most languages).
             StepMove::Role(r) => crate::i18n::tc("folder", r.label().unwrap_or("")).to_string(),
-            StepMove::Folder(p) => p.clone(),
-            // By its path and its account, cut to a line's length (as a damaged file may have it).
+            StepMove::Folder(p) => folder_path_label(s, p),
+            // By its name and its account, cut to a line's length (as a damaged file may have it).
             StepMove::Account { account, folder } => {
                 let email = s.account(account).map_or(account.as_str(), |a| a.config.email.as_str());
-                format!("{} ({email})", quatrelle_engine::model::utf7::decode(folder)).chars().take(200).collect()
+                format!("{} ({email})", folder_path_label(s, folder)).chars().take(200).collect()
             }
         }
     }
