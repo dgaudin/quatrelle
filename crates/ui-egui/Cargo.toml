@@ -44,7 +44,7 @@ web-time = "1.1"
 # The interface icons (Fluent UI System Icons, SVG): drawn with a pure-Rust SVG renderer.
 resvg = { version = "0.45", default-features = false }
 # PDF attachment thumbnails: a pure-Rust rasterizer (no unsafe code).
-hayro = { version = "0.8", default-features = false }
+hayro = { version = "0.10", default-features = false }
 
 [dev-dependencies]
 # OpenPGP's tests make a key as the network layer does (tests/accounts/pgp.rs).

@@ -114,12 +114,18 @@ mod tests {
 
     /// A one-page PDF (100 x 50 points) drawn by `content`, with `resources`.
     fn one_page(content: &str, resources: &str) -> Vec<u8> {
-        let objects = [
+        one_page_with(content, resources, &[])
+    }
+
+    /// [`one_page`], with the objects `more` after its own (numbered from 5).
+    fn one_page_with(content: &str, resources: &str, more: &[String]) -> Vec<u8> {
+        let mut objects = vec![
             "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
             format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 50] /Resources {resources} /Contents 4 0 R >>"),
             format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
         ];
+        objects.extend_from_slice(more);
         let mut out = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
         for (i, o) in objects.iter().enumerate() {
@@ -176,6 +182,62 @@ mod tests {
             let (same, apart) = (draw(base, &regular), draw(base, &other));
             assert!(same.iter().any(|p| p.r() < 128), "{base}: the text is drawn");
             assert_eq!(same != apart, bold_faces.contains(&base), "{base}");
+        }
+    }
+
+    /// A PDF whose parts are made of themselves (a pattern painted with itself, a letter drawn
+    /// with its own font, a function or a colour space of itself) or nested by the thousand is
+    /// drawn as far as it goes. hayro 0.8 followed some to the end of the stack, which no
+    /// `catch_unwind` stops: the app closed as the message was read.
+    #[test]
+    fn a_pdf_made_of_itself_doesnt_overflow_the_stack() {
+        let stream = |dict: &str, content: &str| format!("<< {dict} /Length {} >>\nstream\n{content}\nendstream", content.len());
+        let tiling = "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 50 50] /XStep 50 /YStep 50";
+        let paint = "/Pattern cs /P scn 0 0 100 50 re f";
+        let shade = "/S sh";
+        let shading =
+            |function: &str| format!("<< /Shading << /S << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Function {function} >> >> >>");
+        let stitch = |inner: &str| format!("<< /FunctionType 3 /Domain [0 1] /Bounds [] /Encode [0 1] /Functions [{inner}] >>");
+        let type3 = "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 97 /LastChar 97 \
+                     /Widths [1000] /Encoding << /Type /Encoding /Differences [97 /a] >> /CharProcs << /a 6 0 R >> /Resources << /Font << /F 5 0 R >> >> >>";
+        let deep: Vec<String> = (0..20_000).map(|i| stitch(&format!("{} 0 R", i + 6))).collect();
+        let spaces: Vec<String> = (0..20_000).map(|i| format!("[/Indexed {} 0 R 0 <00>]", i + 6)).collect();
+        let cases: [(&str, Vec<u8>); 7] = [
+            (
+                "a pattern in itself",
+                one_page_with(
+                    paint,
+                    "<< /Pattern << /P 5 0 R >> >>",
+                    &[stream(&format!("{tiling} /Resources << /Pattern << /P 5 0 R >> >>"), paint)],
+                ),
+            ),
+            (
+                "a letter in itself",
+                one_page_with(
+                    "BT /F 20 Tf 5 5 Td (a) Tj ET",
+                    "<< /Font << /F 5 0 R >> >>",
+                    &[type3.to_string(), stream("", "1000 0 d0 BT /F 900 Tf (a) Tj ET")],
+                ),
+            ),
+            (
+                "a form in itself",
+                one_page_with(
+                    "/X Do",
+                    "<< /XObject << /X 5 0 R >> >>",
+                    &[stream("/Type /XObject /Subtype /Form /BBox [0 0 100 50] /Resources << /XObject << /X 5 0 R >> >>", "/X Do")],
+                ),
+            ),
+            ("a function of itself", one_page_with(shade, &shading("5 0 R"), &[stitch("5 0 R")])),
+            ("functions nested", one_page_with(shade, &shading("5 0 R"), &deep)),
+            (
+                "a colour space of itself",
+                one_page_with("/C cs 0 sc 0 0 100 50 re f", "<< /ColorSpace << /C 5 0 R >> >>", &["[/Indexed 5 0 R 0 <00>]".into()]),
+            ),
+            ("colour spaces nested", one_page_with("/C cs 0 sc 0 0 100 50 re f", "<< /ColorSpace << /C 5 0 R >> >>", &spaces)),
+        ];
+        for (what, pdf) in cases {
+            eprintln!("{what}");
+            let _ = pdf_first_page(&pdf, 200, (None, None));
         }
     }
 }
