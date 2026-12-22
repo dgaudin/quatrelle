@@ -19,22 +19,40 @@ use quatrelle_engine::{TeamsOpen, teams_open};
 use serde_json::json;
 
 use super::parts::{openable, shown};
-use super::previews;
-use super::{ConversationsUi, Pane};
+use super::{ConversationsUi, Pane, audio, previews};
 use crate::conversations::TeamsAct;
 use crate::icons::{self, Icon};
-use crate::theme;
+use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
 /// The most files of a message drawn.
 const MOST: usize = 20;
 
-/// The message's shared files, each a card.
+/// A file's name as it is drawn: on one line, without bidi characters.
+pub(super) fn plain_name(name: &str) -> String {
+    one_line(name).chars().filter(|&c| !is_bidi(c)).collect()
+}
+
+/// What Open does with a file of that name when it isn't handed to another app; nothing when it is.
+pub(super) fn opening_note(ui: &mut Ui, t: &Tokens, name: &str) {
+    let note = match teams_open(name) {
+        TeamsOpen::CouldRun => tl!("This file could run a program: it is shown in its folder, not opened."),
+        TeamsOpen::Unknown => tl!("Quatrelle doesn't know this kind of file: it is shown in its folder, not opened."),
+        TeamsOpen::Opened => return,
+    };
+    ui.label(RichText::new(note).size(11.5).color(t.dim));
+}
+
+/// The message's shared files, each a card, or a player for a sound that can be listened to here
+/// (`audio.rs`).
 pub(super) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
     let t = &p.t;
     for a in m.attachments.iter().filter(|a| matches!(a, Attachment::Shared { .. })).take(MOST) {
         let Attachment::Shared { id, name, path, link, size, preview, .. } = a else { continue };
-        let line: String = one_line(name).chars().filter(|&c| !is_bidi(c)).collect();
+        if audio::player(p, c, ui, m, a, width, acts) {
+            continue;
+        }
+        let line = plain_name(name);
         let on_server = path.as_deref().is_some_and(|p| !p.is_empty());
         let busy = p.s.talk_downloading(&m.id, id);
         // An image of the user's own server: its preview above the card, and a click on it is
@@ -63,21 +81,7 @@ pub(super) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage,
                     if let Some(size) = size {
                         ui.label(RichText::new(widgets::size_text(*size)).size(11.5).color(t.dim));
                     }
-                    match teams_open(name) {
-                        TeamsOpen::CouldRun => {
-                            ui.label(
-                                RichText::new(tl!("This file could run a program: it is shown in its folder, not opened.")).size(11.5).color(t.dim),
-                            );
-                        }
-                        TeamsOpen::Unknown => {
-                            ui.label(
-                                RichText::new(tl!("Quatrelle doesn't know this kind of file: it is shown in its folder, not opened."))
-                                    .size(11.5)
-                                    .color(t.dim),
-                            );
-                        }
-                        TeamsOpen::Opened => {}
-                    }
+                    opening_note(ui, t, name);
                     if busy {
                         ui.label(RichText::new(tl!("Downloading…")).size(11.5).color(t.dim));
                     }
