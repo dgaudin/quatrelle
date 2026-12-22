@@ -4100,7 +4100,7 @@ tick	Read	Lida
 	Cc: {who}	Cc: {who}
 	Bcc: {who}	Cco: {who}
 	Replies go to: {who}	As respostas vão para: {who}
-	Sent at {when}	Enviado em {when}
+	Will be sent on {when}	Envio previsto para {when}
 	Attachments ({n}): {names}	Anexos ({n}): {names}
 	Pictures in the text: {n}	Imagens no texto: {n}
 	Signed and encrypted	Assinado e criptografado

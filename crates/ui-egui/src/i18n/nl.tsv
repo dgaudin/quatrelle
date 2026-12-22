@@ -4099,7 +4099,7 @@ tick	Read	Gelezen
 	Cc: {who}	CC: {who}
 	Bcc: {who}	BCC: {who}
 	Replies go to: {who}	Antwoorden gaan naar: {who}
-	Sent at {when}	Verzonden op {when}
+	Will be sent on {when}	Wordt verzonden op {when}
 	Attachments ({n}): {names}	Bijlagen ({n}): {names}
 	Pictures in the text: {n}	Afbeeldingen in de tekst: {n}
 	Signed and encrypted	Ondertekend en versleuteld

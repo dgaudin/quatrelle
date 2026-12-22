@@ -4098,7 +4098,7 @@ tick	Read	נקרא
 	Cc: {who}	עותק: {who}
 	Bcc: {who}	עותק מוסתר: {who}
 	Replies go to: {who}	התשובות נשלחות אל: {who}
-	Sent at {when}	יישלח ב־{when}
+	Will be sent on {when}	תישלח ב-{when}
 	Attachments ({n}): {names}	קבצים מצורפים ({n}): {names}
 	Pictures in the text: {n}	תמונות בטקסט: {n}
 	Signed and encrypted	חתום ומוצפן

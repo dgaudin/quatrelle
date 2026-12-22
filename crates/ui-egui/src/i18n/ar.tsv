@@ -4106,7 +4106,7 @@ tick	Read	تمت القراءة
 	Cc: {who}	نسخة: {who}
 	Bcc: {who}	نسخة مخفية: {who}
 	Replies go to: {who}	تذهب الردود إلى: {who}
-	Sent at {when}	يُرسَل في {when}
+	Will be sent on {when}	ستُرسل في {when}
 	Attachments ({n}): {names}	المرفقات ({n}): {names}
 	Pictures in the text: {n}	الصور في النص: {n}
 	Signed and encrypted	موقَّعة ومشفَّرة

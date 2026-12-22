@@ -4100,7 +4100,7 @@ tick	Read	Letto
 	Cc: {who}	Cc: {who}
 	Bcc: {who}	Ccn: {who}
 	Replies go to: {who}	Le risposte vanno a: {who}
-	Sent at {when}	Inviato il {when}
+	Will be sent on {when}	Invio previsto il {when}
 	Attachments ({n}): {names}	Allegati ({n}): {names}
 	Pictures in the text: {n}	Immagini nel testo: {n}
 	Signed and encrypted	Firmato e crittografato

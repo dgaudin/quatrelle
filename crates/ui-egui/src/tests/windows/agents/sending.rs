@@ -62,7 +62,8 @@ fn the_send_question_says_everything_that_goes() {
     assert!(about.iter().any(|l| l.contains("Bcc") && l.contains("eve@")), "bcc said apart: {about:?}");
     assert!(has("ncrypted") && has("igned"), "encrypted and signed: {about:?}");
     let when = crate::i18n::date(&quatrelle_engine::model::dates::full_time(NOW + 3600, &a.session.clock));
-    assert!(has(&when), "when, {when}: {about:?}");
+    // Said as still to come: "Sent at…" read, in most languages, as a message already gone.
+    assert!(about.contains(&format!("Will be sent on {when}")), "when, {when}: {about:?}");
 }
 
 /// Allow sends the message asked about only: a file changed in its bytes (same name, same

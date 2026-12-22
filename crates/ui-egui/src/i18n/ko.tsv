@@ -4100,7 +4100,7 @@ tick	Read	읽음
 	Cc: {who}	참조: {who}
 	Bcc: {who}	숨은 참조: {who}
 	Replies go to: {who}	회신 받을 주소: {who}
-	Sent at {when}	보내는 시각: {when}
+	Will be sent on {when}	{when}에 보낼 예정
 	Attachments ({n}): {names}	첨부 파일({n}): {names}
 	Pictures in the text: {n}	본문의 그림: {n}
 	Signed and encrypted	서명 및 암호화됨

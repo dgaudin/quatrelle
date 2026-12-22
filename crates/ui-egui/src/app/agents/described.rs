@@ -317,7 +317,7 @@ fn sending(s: &quatrelle_engine::Session, c: &quatrelle_engine::Compose) -> Vec<
         out.push(tf!("From: {who}", who = from));
     }
     if let Some(t) = c.send_after {
-        out.push(tf!("Sent at {when}", when = crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &s.clock))));
+        out.push(tf!("Will be sent on {when}", when = crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &s.clock))));
     }
     if !c.subject.trim().is_empty() {
         out.push(tf!("Subject: {subject}", subject = c.subject.trim()));

@@ -4098,7 +4098,7 @@ tick	Read	既読
 	Cc: {who}	CC: {who}
 	Bcc: {who}	BCC: {who}
 	Replies go to: {who}	返信先: {who}
-	Sent at {when}	送信日時: {when}
+	Will be sent on {when}	{when} に送信予定
 	Attachments ({n}): {names}	添付ファイル ({n}): {names}
 	Pictures in the text: {n}	本文中の画像: {n}
 	Signed and encrypted	署名済み・暗号化済み

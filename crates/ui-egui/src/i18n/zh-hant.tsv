@@ -4112,7 +4112,7 @@ tick	Read	已讀
 	Cc: {who}	副本：{who}
 	Bcc: {who}	密件副本：{who}
 	Replies go to: {who}	回覆寄往：{who}
-	Sent at {when}	傳送時間：{when}
+	Will be sent on {when}	將於 {when} 傳送
 	Attachments ({n}): {names}	附件（{n}）：{names}
 	Pictures in the text: {n}	內文中的圖片：{n}
 	Signed and encrypted	已簽章並加密

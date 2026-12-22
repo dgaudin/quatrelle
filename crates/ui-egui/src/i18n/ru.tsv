@@ -4102,7 +4102,7 @@ tick	Read	Прочитано
 	Cc: {who}	Копия: {who}
 	Bcc: {who}	Скрытая копия: {who}
 	Replies go to: {who}	Ответы идут на: {who}
-	Sent at {when}	Отправка: {when}
+	Will be sent on {when}	Будет отправлено {when}
 	Attachments ({n}): {names}	Вложения ({n}): {names}
 	Pictures in the text: {n}	Изображений в тексте: {n}
 	Signed and encrypted	Подписано и зашифровано

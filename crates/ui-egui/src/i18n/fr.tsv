@@ -4101,7 +4101,7 @@ tick	Read	Lu
 	Cc: {who}	Cc : {who}
 	Bcc: {who}	Cci : {who}
 	Replies go to: {who}	Les réponses vont à : {who}
-	Sent at {when}	Envoyé le {when}
+	Will be sent on {when}	Envoi prévu le {when}
 	Attachments ({n}): {names}	Pièces jointes ({n}) : {names}
 	Pictures in the text: {n}	Images dans le texte : {n}
 	Signed and encrypted	Signé et chiffré

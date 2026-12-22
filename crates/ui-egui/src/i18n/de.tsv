@@ -4097,7 +4097,7 @@ tick	Read	Gelesen
 	Cc: {who}	Cc: {who}
 	Bcc: {who}	Bcc: {who}
 	Replies go to: {who}	Antworten gehen an: {who}
-	Sent at {when}	Gesendet am {when}
+	Will be sent on {when}	Wird am {when} gesendet
 	Attachments ({n}): {names}	Anlagen ({n}): {names}
 	Pictures in the text: {n}	Bilder im Text: {n}
 	Signed and encrypted	Signiert und verschlüsselt
