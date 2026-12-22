@@ -76,6 +76,9 @@ pub(super) enum Kind {
     /// A line of boxes laid out with CSS, however many: a box that sets its width is as wide,
     /// whatever it holds, and one of a picture of a known width as wide as that.
     Boxes,
+    /// A few columns of values, text in every cell: a share of the table a cell sets is left out,
+    /// there being too little to share.
+    Values,
 }
 
 /// The columns of a table of this `kind`, measured as a browser measures them ([`Column`]);
@@ -83,8 +86,12 @@ pub(super) enum Kind {
 pub(super) fn measured_columns(ui: &Ui, table: &mime::layout::Table, zoom: f32, kind: Kind) -> Option<Vec<Column>> {
     use mime::layout::Width;
     let columns = table.rows.iter().map(|r| r.iter().map(|c| usize::from(c.span.max(1))).sum::<usize>()).max()?;
-    let fewest = if kind == Kind::Figures { 4 } else { 1 };
-    if !(fewest..=MAX_COLUMNS).contains(&columns) {
+    let counts = match kind {
+        Kind::Figures => 4..=MAX_COLUMNS,
+        Kind::Boxes => 1..=MAX_COLUMNS,
+        Kind::Values => 2..=3,
+    };
+    if !counts.contains(&columns) {
         return None;
     }
     // Per column: the least, the widest line, the widest width set.
@@ -103,8 +110,8 @@ pub(super) fn measured_columns(ui: &Ui, table: &mime::layout::Table, zoom: f32, 
             // The width it sets is its content's, as CSS's `width` is: its padding is added.
             let set = match c.width {
                 Some(Width::Px(px)) => Some(px as f32 * zoom + pad),
-                Some(Width::Percent(_)) => return None,
-                None => None,
+                Some(Width::Percent(_)) if kind != Kind::Values => return None,
+                Some(Width::Percent(_)) | None => None,
             };
             // Its text's least and widest (a cell not to wrap can't be narrower than its line).
             let text = if c.blocks.is_empty() {
@@ -172,6 +179,25 @@ fn spread(cols: &mut [Column], want: f32, part: impl Fn(&mut Column) -> &mut f32
         let share = if asked > 0.0 { c.most / asked } else { 1.0 / n };
         *part(c) += (want - have) * share;
     }
+}
+
+/// The columns of a table of values whose two or three would go one under the other in `width`,
+/// as a page's columns do: rows of two cells or more, one under another, with words alone in
+/// them. Side by side they mean something, one under the other nothing. `None` for any other
+/// table, and when there's room for them.
+pub(super) fn squeezed_values(ui: &Ui, table: &mime::layout::Table, zoom: f32, width: f32) -> Option<Vec<Column>> {
+    use mime::layout::Width;
+    if table.rows.len() < 2 || table.rows.iter().any(|r| r.len() < 2) {
+        return None;
+    }
+    let tight = |row: &Vec<mime::layout::Cell>| {
+        let set: f32 = row.iter().filter_map(|c| if let Some(Width::Px(px)) = c.width { Some(px as f32 * zoom) } else { None }).sum();
+        row.len() as f32 * MIN_COLUMN > width || set > width
+    };
+    if !table.rows.iter().any(tight) {
+        return None;
+    }
+    measured_columns(ui, table, zoom, Kind::Values)
 }
 
 /// The most a table of `cols` asks.

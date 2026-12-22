@@ -50,7 +50,11 @@ impl Body<'_> {
         // share the room, or go on to more lines, as any others.
         let boxes = table.fit.then(|| measured_columns(ui, table, self.zoom, Kind::Boxes)).flatten().filter(|c| most(c) <= width);
         let wrap = table.wrap && boxes.is_none();
-        let figures = boxes.or_else(|| measured_columns(ui, table, self.zoom, Kind::Figures));
+        let figures = boxes
+            .or_else(|| measured_columns(ui, table, self.zoom, Kind::Figures))
+            // A few columns of values in a pane too narrow for a layout's: their words wrap, side
+            // by side, rather than going one cell under another (upstream #389).
+            .or_else(|| squeezed_values(ui, table, self.zoom, asked(table.width).unwrap_or(width).min(width)));
         let tw = match &figures {
             Some(f) => {
                 let widths = share(f, table_width(f, asked(table.width), width).max(1.0));

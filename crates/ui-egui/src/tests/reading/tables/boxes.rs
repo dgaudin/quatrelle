@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: a message's boxes as the reading pane draws them. The room a box keeps beside it
-//! stays outside its line (upstream #445), and boxes side by side are as wide as what they hold.
+//! stays outside its line (upstream #445), boxes side by side are as wide as what they hold, and a
+//! table of values wraps its words rather than going one cell under another (upstream #389).
 
 use super::*;
 use egui::{Color32, Rect, Shape};
@@ -202,4 +203,34 @@ fn a_flex_rows_boxes_are_as_wide_as_their_words() {
     for words in ["Ordered", "Packed", "Posted"] {
         at(&narrow, words);
     }
+}
+
+/// Upstream #389: a table of values of three columns, as wide as the page with no width on any
+/// cell, or a share on each: in a narrow pane its words wrap and a row stays a row, as in a
+/// browser. It went one cell to a line. A page's columns of paragraphs still go one under the
+/// other.
+#[test]
+fn a_table_of_values_wraps_its_words_rather_than_stacking() {
+    let narrow = egui::vec2(900.0, 900.0);
+    for (name, share) in [("values", ""), ("values-shares", " width=\"33%\"")] {
+        let row = |cells: [&str; 3]| {
+            let cells: String = cells.iter().map(|c| format!("<td{share}><p align=center style='text-align:center'>{c}</p></td>")).collect();
+            format!("<tr>{cells}</tr>")
+        };
+        let html = format!(
+            "<table border=1 cellspacing=0 cellpadding=4 width=\"100%\" style='border-collapse:collapse'>{}{}</table>",
+            row(["Number", "Date and time created", "Status"]),
+            row(["4815", "17.12.2026 10:15", "Open"])
+        );
+        let shown = drawn(name, &html, narrow);
+        let top = |t: &str| at(&shown, t);
+        assert!((top("Number").center().y - top("Status").center().y).abs() < 30.0, "{name}: the headings on one row");
+        assert!((top("4815").center().y - top("Open").center().y).abs() < 2.0, "{name}: the values on one row");
+        assert!(top("Status").left() > top("Number").right(), "{name}: side by side");
+    }
+    let words = "A paragraph of the letter that goes on for a good while about one thing and then another, as they do.";
+    let row = format!("<tr><td>First. {words}</td><td>Second. {words}</td><td>Third. {words}</td></tr>");
+    let shown = drawn("page-columns", &format!("<table width=\"100%\">{row}</table>"), narrow);
+    let (one, two) = (at(&shown, &format!("First. {words}")), at(&shown, &format!("Second. {words}")));
+    assert!(two.top() >= one.bottom() - 1.0, "a page's columns one under the other: {one:?} {two:?}");
 }
