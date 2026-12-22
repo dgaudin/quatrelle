@@ -12,6 +12,7 @@ use quatrelle_model::job::transfer;
 mod copy_op;
 mod cuts;
 mod deposit;
+mod hostile;
 mod pairs;
 mod read;
 
