@@ -104,6 +104,7 @@ impl Worker {
         }
         match r {
             Ok((items, more)) => {
+                self.jstate.shown(&items);
                 for n in items.iter().map(|m| m.key.uid) {
                     if !self.search_numbers.contains(&n) {
                         self.search_numbers.push(n);

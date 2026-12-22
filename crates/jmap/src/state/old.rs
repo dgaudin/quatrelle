@@ -20,6 +20,10 @@ use crate::{Result, VALIDITY};
 const OLD_FILE: &str = "numbers-old.bin";
 /// An entry of it: the number, its folder (a hash's low half), what it was listed as ([`mark_of`]).
 const ENTRY: usize = 16;
+/// What a message no list had is noted as: no message is ([`mark_of`]'s are hashes of words).
+const UNKNOWN: u64 = 0;
+/// The most messages shown from no list kept in mind on one run.
+const SHOWN_MOST: usize = 20_000;
 /// Numbers passed over when a damaged list or change hides which were given: further than any
 /// connection of an earlier version went ahead of the others.
 const HIDDEN: u32 = 10_000_000;
@@ -71,8 +75,14 @@ fn numbers_kept(store: &Store, account: &str, numbered: u32, mailboxes: &[String
         }
         r => r?,
     };
-    for op in waiting {
-        last = op.keys().iter().filter(|k| k.validity == VALIDITY).map(|k| k.uid).fold(last, u32::max);
+    // What a change waiting names and no list has any more (the change took it off): what it was
+    // listed as can't be told, whatever is shown under that number later.
+    let mut unlisted: BTreeSet<(u32, u32)> = BTreeSet::new();
+    for op in &waiting {
+        for k in op.keys().iter().filter(|k| k.validity == VALIDITY) {
+            last = last.max(k.uid);
+            unlisted.insert((k.uid, folder_mark(&k.folder)));
+        }
     }
     last = listed.iter().map(|(n, ..)| *n).fold(last, u32::max);
     if hidden {
@@ -84,6 +94,9 @@ fn numbers_kept(store: &Store, account: &str, numbered: u32, mailboxes: &[String
     listed.sort_unstable();
     let pairs = listed.iter().zip(listed.iter().skip(1));
     let twice = pairs.filter(|((a, _, one), (b, _, other))| a == b && one != other).map(|((n, ..), _)| *n).collect();
+    unlisted.retain(|(n, _)| listed.binary_search_by_key(n, |(m, ..)| *m).is_err());
+    listed.extend(unlisted.into_iter().map(|(n, folder)| (n, folder, UNKNOWN)));
+    listed.sort_unstable();
     let mut bytes = Vec::with_capacity(listed.len().saturating_mul(ENTRY));
     for (n, folder, mark) in listed {
         bytes.extend_from_slice(&n.to_le_bytes());
@@ -114,6 +127,17 @@ fn listed_as(bytes: &[u8], n: u32) -> Vec<(u32, u64)> {
 }
 
 impl State {
+    /// Messages the server just told of and that are shown without being listed here: what a
+    /// search found, a page of older mail. One numbered before numbers were set aside is then
+    /// known by what it was shown as, no list saying it ([`State::checked`]).
+    pub fn shown(&mut self, items: &[Summary]) {
+        if self.shown.len().saturating_add(items.len()) > SHOWN_MOST {
+            self.shown.clear();
+        }
+        let old = items.iter().filter(|m| m.key.validity == VALIDITY && m.key.uid <= self.counter.before);
+        self.shown.extend(old.map(|m| (m.key.uid, mark_of(m))));
+    }
+
     /// Of `keys`, the messages numbered before numbers were set aside, not asked about yet on
     /// this run, each with the id its number stands for: the server is to say what they are
     /// ([`State::checked`]) before anything is done with them.
@@ -151,6 +175,8 @@ impl State {
                 let there = was.iter().find(|(f, _)| *f == folder).or_else(|| was.first().filter(|(_, m)| was.iter().all(|(_, o)| o == m)));
                 there.map(|(_, mark)| *mark)
             });
+            // Listed nowhere, now or then: as it was shown.
+            let listed = listed.or_else(|| self.shown.get(&key.uid).copied());
             if listed.as_ref() == Some(is) {
                 self.right.insert(key.uid);
                 continue;

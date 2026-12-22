@@ -327,6 +327,80 @@ fn a_number_given_again_by_an_earlier_version_never_acts_on_the_other_message() 
     }
 }
 
+/// The message of that subject a search of the server finds.
+fn searched(rig: &Rig, w: &mut Worker, subject: &str) -> Option<quatrelle_model::Summary> {
+    rig.pool.poll();
+    w.search(format!("\"{subject}\""), None);
+    let found = rig.pool.poll().into_iter().find_map(|e| if let Event::Found { items, .. } = e { Some(items) } else { None });
+    found?.into_iter().find(|m| m.subject == subject)
+}
+
+/// A message a search found under an earlier version was numbered, in no folder's list here. The
+/// update made, the same search shows it again under that number: opened, moved or deleted, it's
+/// the message shown, and nothing is refused. One a change waiting from before names, in no list
+/// either, isn't known by it: what it was shown as then can't be told.
+#[test]
+fn a_message_found_before_the_update_is_opened_and_changed_after_it() {
+    for (what, older) in [("open", false), ("move", false), ("delete", false), ("open", true), ("waiting", false)] {
+        let mut rig = Rig::new("ews");
+        rig.deliver(4);
+        let started = |rig: &Rig| {
+            let mut w = rig.start(0);
+            w.opts = SyncOptions { window: 1, prefetch: 0, ..Default::default() };
+            w.relist();
+            w.sync_one("INBOX");
+            w
+        };
+        let mut w = started(&rig);
+        let found = searched(&rig, &mut w, "Note 1").expect("on the server");
+        assert!(rig.store.load_folder("a1", "INBOX").unwrap().find(found.key.uid).is_none(), "in no list");
+        drop(w);
+        // As an earlier version left it: nothing says how far numbers were given.
+        rig.store.remove_account_doc("a1", "numbers.json").unwrap();
+        let delete = Op::Expunge { keys: vec![found.key.clone()], tidy: false };
+        if what == "waiting" {
+            rig.store.add_op("a1", delete.clone()).unwrap();
+        }
+        let mut w = started(&rig);
+        let shown = if older {
+            rig.pool.poll();
+            w.older("INBOX", 0);
+            let page = rig.pool.poll().into_iter().find_map(|e| if let Event::Older { items, .. } = e { Some(items) } else { None });
+            page.unwrap_or_default().into_iter().find(|m| m.subject == "Note 1").expect("a page of older mail")
+        } else {
+            searched(&rig, &mut w, "Note 1").expect("found again")
+        };
+        assert_eq!(shown.key, found.key, "under the number it had");
+        rig.pool.poll();
+        match what {
+            "open" if older => w.read_online_body(shown.key.clone()),
+            "open" => w.fetch(shown.key.clone()),
+            "move" => {
+                rig.store.add_op("a1", Op::Move { keys: vec![shown.key.clone()], to: "Plans".into() }).unwrap();
+                w.replay();
+            }
+            "delete" => {
+                rig.store.add_op("a1", delete).unwrap();
+                w.replay();
+            }
+            _ => w.replay(),
+        }
+        let said = rig.pool.poll();
+        let refused = said.iter().any(|e| matches!(e, Event::OpFailed { .. } | Event::BodyFailed { .. }));
+        assert_eq!(refused, what == "waiting", "{what}, older {older}: {said:?}");
+        let place = rig.places().get("Note 1").cloned();
+        match what {
+            "open" => {
+                let body = said.iter().find_map(|e| if let Event::Body { raw, .. } = e { Some(subject_of(raw)) } else { None });
+                assert_eq!(body.as_deref(), Some("Note 1"), "older {older}");
+            }
+            "move" => assert_eq!(place.as_deref(), Some("Plans")),
+            "delete" => assert_ne!(place.as_deref(), Some("Inbox")),
+            _ => assert_eq!(place.as_deref(), Some("Inbox"), "left alone"),
+        }
+    }
+}
+
 /// What it costs, on a mailbox of 120 folders: the numbers set aside are a few small writes, and
 /// the numbering itself isn't written more than it was.
 #[test]

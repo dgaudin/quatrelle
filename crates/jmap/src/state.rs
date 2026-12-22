@@ -30,6 +30,9 @@ pub struct State {
     /// ([`State::checked`]).
     #[serde(skip)]
     right: std::collections::HashSet<u32>,
+    /// What the messages shown from no list on this run were shown as ([`State::shown`]).
+    #[serde(skip)]
+    shown: HashMap<u32, u64>,
     /// Both ways, each id kept small ([`Ids`]): an Exchange id is some 150 characters, and a
     /// 530,000-message mailbox's ids were in memory twice, three times during a full sync —
     /// some 500 MB.
@@ -294,6 +297,7 @@ impl State {
             next: self.next,
             counter: self.counter.clone(),
             right: self.right.clone(),
+            shown: HashMap::new(),
             ids: Ids::default(),
             mailboxes: self.mailboxes.clone(),
             owners: self.owners.clone(),

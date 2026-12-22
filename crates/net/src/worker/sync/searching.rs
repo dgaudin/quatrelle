@@ -149,6 +149,9 @@ impl Worker {
         let numbers: Vec<u32> = r.as_ref().map(|(items, _)| items.iter().map(|m| m.key.uid).collect()).unwrap_or_default();
         let _ = state.save(&self.store, &account);
         self.jstate = state;
+        if let Ok((items, _)) = &r {
+            self.jstate.shown(items);
+        }
         // What only a search found isn't in any folder's cache, so the numbers it may not be
         // kept by must survive the next cleanup: the message is still one to open.
         // Only the API transports number a message themselves; an IMAP key is the server's UID,
