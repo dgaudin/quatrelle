@@ -13,9 +13,13 @@
 //! answer lost on the way marks it `unconfirmed:`, and it's only looked for on the server
 //! after, never handed again by itself), never lost (it leaves here only for the server's
 //! Outbox or Sent Items).
+//!
+//! The user's last word goes before all of it: a message deleted, taken back to be changed or
+//! asked for now while it's being handed over isn't the server's to send ([`super::held`]).
 
+use super::held::{Handing, HeldThere};
 use super::*;
-use crate::exchange::delayed::{Found, TIME_NOT_KEPT};
+use crate::exchange::delayed::{Found, TIME_NOT_KEPT, not_any_more};
 
 /// The most folders asked to be read again at a held message's time (`Worker::soon`).
 const SOON_MAX: usize = 64;
@@ -31,14 +35,6 @@ pub(crate) const STILL_THERE: &str = "a message the server was to send is still 
 /// Said (in the log, and kept with the message) when a copy that wasn't submitted couldn't be
 /// taken out of the server's Outbox, or had left it.
 const COPY_THERE: &str = "a copy of it in the server's Outbox couldn't be taken back";
-
-/// A message an Exchange server was given to send at its time.
-pub(in crate::worker) struct DueThere {
-    /// When it should have gone, and the copy in the server's Outbox with it.
-    pub(in crate::worker) by: Instant,
-    /// Its Message-ID, without its angle brackets.
-    message_id: String,
-}
 
 /// What the server has of a message, once its copies that were never submitted are taken back.
 enum OnServer {
@@ -73,7 +69,7 @@ impl Worker {
         }
         let at = item.not_before;
         let dated = quatrelle_mime::with_date(raw, at);
-        let r = match self.send_at(&dated, &item.recipients, at) {
+        let r = match self.send_at(item, &dated) {
             // Exchange answers as it takes it: there, it's the server's.
             Err(NetError::Unconfirmed(why)) => match self.on_server(item.id, &dated) {
                 Ok(OnServer::Taken(found)) => {
@@ -87,10 +83,19 @@ impl Worker {
             },
             r => r,
         };
+        // Unclear, what may be there stays written down; anything else, nothing is.
+        if r.as_ref().is_err_and(|e| !matches!(e, NetError::Unconfirmed(_))) {
+            self.not_there(item.id);
+        }
         match r {
             Ok(()) => {
                 log::info!("{}: message {} handed to the server, to be sent at {at}", self.acc.id, item.id);
-                self.held_by_server(item, &dated, at);
+                self.held_by_server(item, &dated);
+                true
+            }
+            // Deleted, taken back to be changed, or asked for now (which has a round of its own).
+            Err(e) if not_any_more(&e) => {
+                log::info!("{}: message {} not handed to the server: deleted or changed here meanwhile", self.acc.id, item.id);
                 true
             }
             // The server wouldn't keep its time (and wasn't asked to send it): it waits for its
@@ -112,9 +117,14 @@ impl Worker {
     /// kept with it says only that the server didn't keep the time.
     fn kept_here(&mut self, item: &mut OutboxItem) {
         item.error = Some(format!("{}{TIME_NOT_KEPT}", super::outbox::KEPT_HERE));
-        if self.store.outbox_update(&self.acc.id, item).is_err() {
-            log::warn!("{}: message {}: that it waits here couldn't be kept in the Outbox", self.acc.id, item.id);
-            self.outbox_done.insert(item.id, Untold::Marked(Box::new(item.clone())));
+        match self.mark(item) {
+            Ok(true) => {}
+            // The user had another word on it meanwhile.
+            Ok(false) => return,
+            Err(_) => {
+                log::warn!("{}: message {}: that it waits here couldn't be kept in the Outbox", self.acc.id, item.id);
+                self.outbox_done.insert(item.id, Untold::Marked(Box::new(item.clone())));
+            }
         }
         self.sink.emit(Event::Queued { account: self.id(), id: item.id, error: TIME_NOT_KEPT.into() });
     }
@@ -183,7 +193,10 @@ impl Worker {
             _ => Err(NetError::Closed("not connected".into())),
         };
         match taken {
-            Ok(true) => Ok(OnServer::TakenBack),
+            Ok(true) => {
+                self.not_there(id);
+                Ok(OnServer::TakenBack)
+            }
             Ok(false) => match self.found_on_server(raw)? {
                 Some(found @ (Found::Waiting | Found::Sent)) => Ok(OnServer::Taken(found)),
                 Some(Found::Unsent(_)) | None => Err(NetError::Unconfirmed(COPY_THERE.into())),
@@ -198,17 +211,18 @@ impl Worker {
 
     /// A message of the Outbox found on the server: waiting in its Outbox, it's held there; in
     /// Sent Items, it went. Either way it leaves Quatrelle's Outbox.
-    fn taken_by_server(&mut self, item: &OutboxItem, raw: &[u8], found: Found) {
+    pub(super) fn taken_by_server(&mut self, item: &OutboxItem, raw: &[u8], found: Found) {
         match found {
             Found::Waiting => {
                 log::info!("{}: message {} found waiting in the server's Outbox", self.acc.id, item.id);
-                self.held_by_server(item, raw, item.not_before);
+                self.held_by_server(item, raw);
             }
             Found::Sent => {
                 log::info!("{}: message {} found in Sent Items: the server sent it", self.acc.id, item.id);
                 if self.store.outbox_remove(&self.acc.id, item.id).is_err() {
                     self.outbox_done.insert(item.id, Untold::Sent);
                 }
+                self.not_there(item.id);
                 self.after_sent(item.id, raw, item.sent_folder.clone());
             }
             // Never the server's ([`Worker::on_server`] took it back): it stays here.
@@ -216,13 +230,14 @@ impl Worker {
         }
     }
 
-    /// The server holds `item` until `at`: out of the Outbox (told again if it can't be now: it
-    /// mustn't go from here too), the engine told, the server's Outbox read now and it and Sent
-    /// Items again a moment after its time.
-    fn held_by_server(&mut self, item: &OutboxItem, raw: &[u8], at: i64) {
-        if let Err(e) = self.store.outbox_remove(&self.acc.id, item.id) {
-            log::error!("{}: message {} is the server's to send, but the Outbox couldn't be told: {e}", self.acc.id, item.id);
-            self.outbox_done.insert(item.id, Untold::Sent);
+    /// The server holds `item` until its time: out of the Outbox (told again if it can't be now:
+    /// it mustn't go from here too), the engine told, the server's Outbox read now and it and Sent
+    /// Items again a moment after its time. Another word of the user's on it meanwhile, it's
+    /// taken back from there instead ([`Worker::left_to_server`]).
+    fn held_by_server(&mut self, item: &OutboxItem, raw: &[u8]) {
+        let at = item.not_before;
+        if !self.left_to_server(item, raw) {
+            return;
         }
         self.sink.emit(Event::ServerHolds { account: self.id(), id: item.id, at });
         let role = |r: FolderRole| self.folders.iter().find(|f| f.role == r && f.mailbox.is_none()).map(|f| f.path.clone());
@@ -241,53 +256,53 @@ impl Worker {
                 self.soon.push((then, f));
             }
         }
-        if self.acc.ews.is_some()
-            && let (Some(by), Some(message_id)) = (then, crate::exchange::delayed::message_id(raw))
-            && self.due_there.len() < SOON_MAX
-        {
-            self.due_there.push(DueThere { by, message_id });
-        }
     }
 
     /// The messages an Exchange server was given whose time is past, its Outbox just read again:
     /// one still there wasn't sent, and the user is told, once.
     pub(in crate::worker) fn late_on_server(&mut self) {
-        let now = Instant::now();
-        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.due_there).into_iter().partition(|d| d.by <= now);
-        self.due_there = later;
+        let after = i64::try_from(AFTER_ITS_TIME.as_secs()).unwrap_or(i64::MAX);
+        let past = now();
+        let is_due = |h: &HeldThere| h.taken && !h.recall && h.at.saturating_add(after) <= past;
+        let due: Vec<HeldThere> = self.held_there.iter().filter(|h| is_due(h)).cloned().collect();
         if due.is_empty() {
             return;
         }
+        self.held_there.retain(|h| !is_due(h));
+        self.save_held();
         let outbox = self.folders.iter().find(|f| f.role == FolderRole::Outbox && f.mailbox.is_none()).map(|f| f.path.clone());
         let Some(listed) = outbox.and_then(|f| self.store.load_folder(&self.acc.id, &f).ok()) else { return };
-        let late = |d: &DueThere| listed.messages.iter().any(|m| crate::exchange::delayed::same_id(&m.message_id, &d.message_id));
-        if due.iter().any(late) {
+        let late = |d: &HeldThere| listed.messages.iter().any(|m| crate::exchange::delayed::same_id(&m.message_id, &d.message_id));
+        if self.acc.ews.is_some() && due.iter().any(late) {
             self.notice(STILL_THERE);
         }
     }
 
     /// Hand a message to the server with the time it's to go at; an OAuth token the server
     /// refuses is renewed and the message tried once more ([`Worker::deliver`]).
-    fn send_at(&mut self, raw: &[u8], recipients: &[String], at: i64) -> Result<()> {
-        match self.send_at_once(raw, recipients, at, false) {
+    fn send_at(&mut self, item: &OutboxItem, raw: &[u8]) -> Result<()> {
+        match self.send_at_once(item, raw, false) {
             Err(NetError::Auth(m)) if self.acc.oauth.is_some() => {
                 log::info!("{}: handing a message to the server: token refused ({m}); refreshing it", self.acc.id);
                 self.renew_token()?;
-                self.send_at_once(raw, recipients, at, true)
+                self.send_at_once(item, raw, true)
             }
             r => r,
         }
     }
 
     /// `renewed`: the token was just renewed for this.
-    fn send_at_once(&mut self, raw: &[u8], recipients: &[String], at: i64, renewed: bool) -> Result<()> {
+    fn send_at_once(&mut self, item: &OutboxItem, raw: &[u8], renewed: bool) -> Result<()> {
         if self.conn.is_none() {
             self.connect()?;
         }
+        let message_id = crate::exchange::delayed::message_id(raw).unwrap_or_default();
+        let (to, at) = (&item.recipients, item.not_before);
+        let mut word = Handing { store: &self.store, account: &self.acc.id, item, message_id: &message_id, held: &mut self.held_there };
         match &self.conn {
-            Some(Conn::Graph(c)) => crate::graph::send_at(c, raw, recipients, at),
+            Some(Conn::Graph(c)) => crate::graph::send_at(c, raw, to, at, &mut word),
             // Made there by EWS, submitted through MAPI over HTTP; refused, it waits here.
-            Some(Conn::Ews(c)) => crate::exchange::mapi::submit::send_at(c, &mut self.mapi, raw, recipients, at, renewed),
+            Some(Conn::Ews(c)) => crate::exchange::mapi::submit::send_at(c, &mut self.mapi, raw, to, at, renewed, &mut word),
             _ => Err(NetError::Closed("not connected".into())),
         }
     }

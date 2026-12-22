@@ -154,3 +154,47 @@ fn a_body_past_its_read_cap_is_taken_as_absent() {
     assert_eq!(s.read_body_within(&missing, 64), None, "not kept: absent");
     assert_eq!(s.read_body(&key), Some(b"small".to_vec()), "the uncapped read still reads");
 }
+
+/// A message its server took leaves the Outbox at once, its files staying for the user's last
+/// word until the window knows; the word that came first wins, whichever it is.
+#[test]
+fn a_message_handed_to_its_server_hears_the_last_word() {
+    let s = Store::failing();
+    let item = OutboxItem { not_before: 900, ..waiting(7) };
+    let now = |i: &mut OutboxItem| i.not_before = 0;
+    // Taken: out, its files kept through a sweep, then let go of.
+    s.outbox_add("a1", &item, b"x").unwrap();
+    assert_eq!(s.outbox_hand("a1", &item).unwrap(), Handed::Taken);
+    s.outbox_sweep("a1");
+    assert!(s.outbox("a1").is_empty() && s.outbox_item("a1", 7).is_none());
+    assert_eq!(s.outbox_raw("a1", 7).as_deref(), Some(&b"x"[..]));
+    // Nothing written for it brings it back.
+    assert_eq!(s.outbox_change("a1", 7, |_| true).unwrap(), None);
+    // Asked for now just then: it comes back.
+    let back = s.outbox_ask_again("a1", 7, now).unwrap().unwrap();
+    assert!(back.not_before == 0 && s.outbox("a1") == [back]);
+    // Asked for now first: it isn't taken.
+    assert_eq!(s.outbox_hand("a1", &item).unwrap(), Handed::Changed);
+    // Deleted first: gone, to be taken back from there, and never back here.
+    s.outbox_recall("a1", 7).unwrap();
+    assert_eq!(s.outbox_hand("a1", &item).unwrap(), Handed::Gone);
+    assert_eq!(s.outbox_recalls("a1"), [7]);
+    assert_eq!(s.outbox_ask_again("a1", 7, now).unwrap(), None);
+    s.outbox_recalled("a1", 7);
+    assert!(files(&s).is_empty(), "{:?}", files(&s));
+    // Sent, it doesn't come back either.
+    s.outbox_add("a1", &item, b"x").unwrap();
+    s.outbox_remove("a1", 7).unwrap();
+    assert_eq!(s.outbox_ask_again("a1", 7, now).unwrap(), None);
+    // The window never knew (Quatrelle stopped): cleared at the next start.
+    s.outbox_add("a1", &item, b"x").unwrap();
+    s.outbox_hand("a1", &item).unwrap();
+    s.outbox_forget_handed("a1");
+    assert!(files(&s).is_empty(), "{:?}", files(&s));
+    // No mark can be written: it still leaves, and a deletion that can't be marked isn't made.
+    s.outbox_add("a1", &item, b"x").unwrap();
+    s.fail(None, Some("7.handed|7.recall"));
+    assert!(s.outbox_recall("a1", 7).is_err() && s.outbox("a1") == [item.clone()]);
+    assert_eq!(s.outbox_hand("a1", &item).unwrap(), Handed::Taken);
+    assert!(s.outbox("a1").is_empty());
+}

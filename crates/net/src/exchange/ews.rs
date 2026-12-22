@@ -797,7 +797,9 @@ pub use changes::{
     COPIES_LOOKED_AT, CopySource, HELD_LOOKED_AT, Held, append, apply_remote, copies_listed, copy_folder, copy_source_read, found_on_server,
     held_listed, send, time_kept, vote,
 };
-pub(crate) use changes::{copy_messages, exchange_subject, file_transfer, filed_there, forget, like, make_in_outbox, source_there, take_back};
+pub(crate) use changes::{
+    copy_messages, exchange_subject, file_transfer, filed_there, forget, like, make_in_outbox, recall, source_there, take_back,
+};
 pub use listening::{Heard, LATE_AFTER_SECS, Listener};
 pub use marks::marks_listed;
 use marks::{Found, flags, kind_of, take_marks};

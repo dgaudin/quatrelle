@@ -2603,6 +2603,11 @@ presence	Offline	オフライン
 	the message couldn't be taken out of the Outbox to be changed: {error}	変更するために送信トレイからメッセージを取り出せませんでした: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	メッセージは送信されましたが、送信トレイから取り出せませんでした。Quatrelle を開いている間は再送されず、できしだい取り出されます: {error}
 	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	サーバーが送信するはずのメッセージが、予定の時刻を過ぎてもサーバーの送信トレイに残っています。送信トレイを開いて確認してください
+	the server took it to send at its time, and it's neither in its Outbox nor in Sent Items any more	サーバーが予定の時刻に送信するために受け取りましたが、サーバーの送信トレイにも送信済みアイテムにも見つかりません
+	the server has it to send at its time and wouldn't give it back, so it wasn't sent now; delete it from the account's Outbox on the server, then send it again	サーバーが予定の時刻に送信するために保持していて返さなかったため、今は送信しませんでした。サーバー上のアカウントの送信トレイから削除してから、もう一度送信してください
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	送信トレイから削除した、または変更のために取り戻したメッセージをまだサーバーから取り戻せていません。送信される可能性があります。サーバーが応答しだい再試行します
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	送信トレイから削除した、または変更のために取り戻したメッセージをサーバーから取り戻せませんでした。まだ送信される可能性があります。アカウントの送信トレイと送信済みアイテムを確認してください
+	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	送信トレイから削除した、または変更のために取り戻したメッセージは、すでにサーバーから送信されていました
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	メッセージがもうありません
 	the message can't be read	メッセージを読み取れません

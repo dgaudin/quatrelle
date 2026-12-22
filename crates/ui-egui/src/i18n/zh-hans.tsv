@@ -2606,6 +2606,11 @@ presence	Offline	离线
 	the message couldn't be taken out of the Outbox to be changed: {error}	无法将这封邮件移出发件箱以进行修改: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	一封邮件已发出，但无法移出发件箱；Quatrelle 打开期间不会再次发送，并会尽快将其移出: {error}
 	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	一封本应由服务器发送的邮件在预定时间后仍留在服务器的发件箱中；请打开发件箱查看
+	the server took it to send at its time, and it's neither in its Outbox nor in Sent Items any more	服务器已接收它以便按时发送，但它已不在服务器的发件箱中，也不在已发送邮件中
+	the server has it to send at its time and wouldn't give it back, so it wasn't sent now; delete it from the account's Outbox on the server, then send it again	服务器保留它以便按时发送，且未能退回，因此现在没有发送；请先从服务器上该帐户的发件箱中删除它，然后重新发送
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	一封已从发件箱删除或取回修改的邮件尚未能从服务器撤回，仍可能被发送；服务器响应后会立即重试
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	一封已从发件箱删除或取回修改的邮件无法从服务器撤回，仍可能被发送；请查看该帐户的发件箱和已发送邮件
+	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	一封已从发件箱删除或取回修改的邮件此前已由服务器发送
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	这封邮件已不在
 	the message can't be read	无法读取这封邮件

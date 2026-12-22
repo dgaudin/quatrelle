@@ -28,6 +28,8 @@ pub struct Deferred {
     /// A message asked to go is answered with this status instead of 202, this many times: a
     /// server error after it took it, or, 429 and 503, busy with nothing done.
     pub send_status: Option<(u16, usize)>,
+    /// Run once, as a message is asked to go: what the user does at that moment.
+    pub on_send: Option<Box<dyn FnOnce() + Send>>,
     /// Set per request: its `$expand` names the time (`0x3FEF`).
     pub(super) asked: bool,
 }
@@ -84,6 +86,9 @@ impl Data {
             m.folder = outbox;
             m.draft = false;
             self.deferred.held.push((m.id.clone(), at));
+        }
+        if let Some(act) = self.deferred.on_send.take() {
+            act();
         }
         Some((status, body, "application/json"))
     }

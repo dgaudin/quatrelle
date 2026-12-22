@@ -6,11 +6,14 @@
 use crate::*;
 
 mod arrivals;
+mod handing;
 #[cfg(test)]
 mod tests;
 
 pub use arrivals::ARRIVALS_MAX;
 pub(crate) use arrivals::Arrivals;
+use handing::HANDED;
+pub use handing::Handed;
 
 /// The end of the mark a message taken out of the Outbox has beside its files while any of them
 /// is left ([`Store::outbox_remove`]).
@@ -151,17 +154,21 @@ impl Store {
     /// id left ([`Store::outbox_remove`]) goes first: left, it would hide this one, which would
     /// then never go and never be seen; one that can't go is an error, and nothing is queued.
     pub fn outbox_add(&self, account: &str, item: &OutboxItem, raw: &[u8]) -> Result<()> {
+        let _turn = self.outbox_turn();
         let dir = self.outbox_dir(account);
         let mark = dir.join(format!("{}{GONE}", item.id));
         if let Some(e) = self.left_after_removal(&mark) {
             return Err(io_err(&mark)(e));
         }
+        let _ = self.files.remove_file(&dir.join(format!("{}{HANDED}", item.id)));
         self.files.write(&dir.join(format!("{}.eml", item.id)), raw)?;
         self.write_json(&dir.join(format!("{}.json", item.id)), item)
     }
 
-    /// Update a queued message's bookkeeping (attempts, last error).
+    /// Update a queued message's bookkeeping (attempts, last error), whatever it is now: where the
+    /// window and the worker may both write it, [`Store::outbox_change`].
     pub fn outbox_update(&self, account: &str, item: &OutboxItem) -> Result<()> {
+        let _turn = self.outbox_turn();
         self.write_json(&self.outbox_dir(account).join(format!("{}.json", item.id)), item)
     }
 
@@ -193,6 +200,12 @@ impl Store {
     /// is left later. Only [`Store::outbox_add`] of the same id lists one again. An error only when
     /// the message may still be listed: the mark couldn't be written, and neither file went.
     pub fn outbox_remove(&self, account: &str, id: u64) -> Result<()> {
+        let _turn = self.outbox_turn();
+        self.take_out(account, id)
+    }
+
+    /// [`Store::outbox_remove`], the Outbox held already.
+    fn take_out(&self, account: &str, id: u64) -> Result<()> {
         let dir = self.outbox_dir(account);
         let mark = dir.join(format!("{id}{GONE}"));
         let marked = self.files.write(&mark, b"");
@@ -206,6 +219,7 @@ impl Store {
         match (marked, left.len()) {
             // Nothing left to hide: the mark goes too (left, the sweep takes it).
             (Ok(()), 0) => {
+                let _ = self.files.remove_file(&dir.join(format!("{id}{HANDED}")));
                 let _ = self.files.remove_file(&mark);
                 Ok(())
             }
@@ -228,12 +242,17 @@ impl Store {
 
     /// What [`Store::outbox_remove`] left of the messages taken out, removed now where it can be:
     /// a marked message's files, then its mark once neither of them is left. One pass over the
-    /// Outbox's files, each mark tried once.
+    /// Outbox's files, each mark tried once. One its server took stays until the window knows
+    /// ([`Store::outbox_hand`]).
     pub fn outbox_sweep(&self, account: &str) {
+        let _turn = self.outbox_turn();
         let dir = self.outbox_dir(account);
         let (mut swept, mut held) = (0usize, 0usize);
         for (name, mark) in self.files.list(&dir) {
             let Some(id) = name.strip_suffix(GONE).filter(|id| id.parse::<u64>().is_ok()) else { continue };
+            if self.files.is_file(&dir.join(format!("{id}{HANDED}"))) {
+                continue;
+            }
             // Both tried, each time.
             let left = [".json", ".eml"].iter().filter(|ext| self.left_after_removal(&dir.join(format!("{id}{ext}"))).is_some()).count();
             if left > 0 {

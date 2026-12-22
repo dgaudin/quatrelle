@@ -2609,6 +2609,11 @@ presence	Offline	離線
 	the message couldn't be taken out of the Outbox to be changed: {error}	無法將這封郵件移出寄件匣以進行修改: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	一封郵件已寄出，但無法移出寄件匣；Quatrelle 開啟期間不會再次寄出，並會盡快將其移出: {error}
 	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	一封應由伺服器寄出的郵件在預定時間後仍留在伺服器的寄件匣中；請開啟寄件匣查看
+	the server took it to send at its time, and it's neither in its Outbox nor in Sent Items any more	伺服器已接收它以便按時寄出，但它已不在伺服器的寄件匣中，也不在寄件備份中
+	the server has it to send at its time and wouldn't give it back, so it wasn't sent now; delete it from the account's Outbox on the server, then send it again	伺服器保留它以便按時寄出，且未能退回，因此現在沒有寄出；請先從伺服器上該帳戶的寄件匣中刪除它，然後重新傳送
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	一封已從寄件匣刪除或取回修改的郵件尚未能從伺服器撤回，仍可能寄出；伺服器回應後會立即重試
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	一封已從寄件匣刪除或取回修改的郵件無法從伺服器撤回，仍可能寄出；請查看該帳戶的寄件匣和寄件備份
+	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	一封已從寄件匣刪除或取回修改的郵件先前已由伺服器寄出
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	這封郵件已不在
 	the message can't be read	無法讀取這封郵件

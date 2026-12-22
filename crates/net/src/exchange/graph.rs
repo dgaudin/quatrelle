@@ -635,7 +635,8 @@ mod sync;
 mod text_first;
 
 pub use super::missed::{Listed, Missed, PublicMissed};
-pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, send_at, time_kept};
+pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, time_kept};
+pub(crate) use delayed::{recall, send_at};
 pub(crate) use requests::backoff_secs;
 use requests::bearer_of;
 pub use sync::{

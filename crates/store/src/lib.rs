@@ -301,6 +301,8 @@ pub struct Store {
     changes: Arc<Mutex<()>>,
     /// Serializes changes to the transfers' files ([`Store::update_transfer_lot`]).
     transfers: Arc<Mutex<()>>,
+    /// Serializes changes to the Outboxes' files between the window and the account threads.
+    outboxes: Arc<Mutex<()>>,
     /// How many times each account was removed ([`Store::while_kept`]).
     removals: Arc<RwLock<HashMap<String, u64>>>,
     /// How many message sources were read ([`Store::reads`]).
@@ -323,6 +325,7 @@ impl Store {
             root,
             changes: Arc::default(),
             transfers: Arc::default(),
+            outboxes: Arc::default(),
             removals: Arc::default(),
             reads: Arc::default(),
             noting: Arc::default(),
@@ -345,6 +348,7 @@ impl Store {
             root,
             changes: Arc::default(),
             transfers: Arc::default(),
+            outboxes: Arc::default(),
             removals: Arc::default(),
             reads: Arc::default(),
             noting: Arc::default(),
@@ -361,6 +365,7 @@ impl Store {
             root,
             changes: Arc::default(),
             transfers: Arc::default(),
+            outboxes: Arc::default(),
             removals: Arc::default(),
             reads: Arc::default(),
             noting: Arc::default(),
@@ -387,6 +392,7 @@ impl Store {
             root,
             changes: Arc::default(),
             transfers: Arc::default(),
+            outboxes: Arc::default(),
             removals: Arc::default(),
             reads: Arc::default(),
             noting: Arc::default(),
@@ -759,7 +765,7 @@ pub fn no_waiting() {
 pub use accounts::{CompactStep, Compacted, Recompressed, Recompressing};
 use atomic::private_dir;
 pub use atomic::{check_writable, patient, write_atomic};
-pub use bodies::ARRIVALS_MAX;
+pub use bodies::{ARRIVALS_MAX, Handed};
 use files::{Files, Routed};
 pub use folders::{NOTED_MAX, NoteGuard, Noted, ThreadIds, message_ids, subject_id};
 #[cfg(not(target_arch = "wasm32"))]

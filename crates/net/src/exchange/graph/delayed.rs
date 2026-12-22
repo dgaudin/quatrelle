@@ -11,7 +11,9 @@
 //! before takes the draft back out (deleted), and the message is only in Quatrelle's Outbox.
 
 use super::*;
-use crate::exchange::delayed::{DEFERRED_SEND_TIME, Found, TIME_NOT_KEPT, maybe_taken, message_id, same_id, utc, with_bcc};
+use crate::exchange::delayed::{
+    self, DEFERRED_SEND_TIME, Found, NOT_ANY_MORE, Recalled, TIME_NOT_KEPT, Word, maybe_taken, message_id, same_id, utc, with_bcc,
+};
 
 /// The most messages of one listing looked at for the Message-ID asked.
 pub const HELD_LOOKED_AT: usize = 5;
@@ -29,7 +31,14 @@ fn property() -> String {
 /// "unavailable"), it may be held already: [`NetError::Unconfirmed`], and its draft is left as it
 /// is (taken out, it could take a held message with it). Refused, busy, or never asked, the draft
 /// is taken back out.
-pub fn send_at(c: &Client, raw: &[u8], recipients: &[String], at: i64) -> Result<()> {
+///
+/// `word`: the user's, asked before the draft is made and before it's asked to go
+/// ([`NOT_ANY_MORE`]: another since, and nothing went).
+pub(crate) fn send_at(c: &Client, raw: &[u8], recipients: &[String], at: i64, word: &mut dyn Word) -> Result<()> {
+    let not_any_more = || Err(NetError::No(NOT_ANY_MORE.into()));
+    if !word.still() {
+        return not_any_more();
+    }
     let draft = c.import(&with_bcc(raw, recipients)?, None, None)?;
     if draft.is_empty() {
         return Err(NetError::Protocol("Graph: the message wasn't made".into()));
@@ -37,6 +46,10 @@ pub fn send_at(c: &Client, raw: &[u8], recipients: &[String], at: i64) -> Result
     if let Err(e) = timed(c, &draft, at) {
         forget(c, &draft);
         return Err(e);
+    }
+    if !word.going() {
+        forget(c, &draft);
+        return not_any_more();
     }
     match c.post_once(&format!("/me/messages/{}/send", seg(&draft)), "application/json", Vec::new()) {
         Ok(_) => Ok(()),
@@ -84,11 +97,18 @@ pub fn time_kept(v: &Value, at: i64) -> bool {
 /// Whether a folder's listing (`v`, hostile) has a message, with an id, whose Message-ID is
 /// `mid`: the first [`HELD_LOOKED_AT`] only.
 pub fn held_listed(v: &Value, mid: &str) -> bool {
+    !ids_listed(v, mid).is_empty()
+}
+
+/// The ids of those.
+fn ids_listed(v: &Value, mid: &str) -> Vec<String> {
     let listed = v.get("value").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
-    listed.iter().take(HELD_LOOKED_AT).any(|m| {
-        let id = m.get("id").and_then(Value::as_str).is_some_and(|i| !i.trim().is_empty());
-        id && m.get("internetMessageId").and_then(Value::as_str).is_some_and(|given| same_id(given, mid))
-    })
+    let ids = listed.iter().take(HELD_LOOKED_AT).filter_map(|m| {
+        let id = m.get("id").and_then(Value::as_str).map(str::trim).filter(|i| !i.is_empty())?;
+        m.get("internetMessageId").and_then(Value::as_str).filter(|given| same_id(given, mid))?;
+        Some(id.to_string())
+    });
+    ids.collect()
 }
 
 /// The draft made for a message that isn't to go now, taken back out. Left (the server refused
@@ -107,12 +127,28 @@ fn forget(c: &Client, id: &str) {
 /// Message-ID asked for.
 pub fn found_on_server(c: &Client, raw: &[u8]) -> Result<Option<Found>> {
     let Some(mid) = message_id(raw) else { return Ok(None) };
-    let filter = http::pct(&format!("internetMessageId eq '<{}>'", mid.replace('\'', "''")));
     for (folder, found) in [("outbox", Found::Waiting), ("sentitems", Found::Sent)] {
-        let v = c.get(&format!("/me/mailFolders/{folder}/messages?$filter={filter}&$select=id,internetMessageId&$top={HELD_LOOKED_AT}"))?;
-        if held_listed(&v, &mid) {
+        if !in_folder(c, folder, &mid)?.is_empty() {
             return Ok(Some(found));
         }
     }
     Ok(None)
+}
+
+/// The messages of the folder Graph names `folder` whose Message-ID is `mid`, by their ids.
+fn in_folder(c: &Client, folder: &str, mid: &str) -> Result<Vec<String>> {
+    let filter = http::pct(&format!("internetMessageId eq '<{}>'", mid.replace('\'', "''")));
+    let v = c.get(&format!("/me/mailFolders/{folder}/messages?$filter={filter}&$select=id,internetMessageId&$top={HELD_LOOKED_AT}"))?;
+    Ok(ids_listed(&v, mid))
+}
+
+/// The message `mid` (its Message-ID, without brackets), handed to the server to be sent at its
+/// time, taken back from its Outbox.
+pub(crate) fn recall(c: &Client, mid: &str) -> Result<Recalled> {
+    let take_out = |id: &str| match c.delete_item(&format!("/me/messages/{}", seg(id))) {
+        Ok(_) => Ok(true),
+        Err(e) if crate::gone(&e) => Ok(false),
+        Err(e) => Err(e),
+    };
+    delayed::recall(|| in_folder(c, "outbox", mid), || Ok(!in_folder(c, "sentitems", mid)?.is_empty()), take_out)
 }

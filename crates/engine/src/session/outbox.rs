@@ -137,12 +137,25 @@ impl Session {
         self.can_send(&account)?;
         let again = Self::outbox_trouble(&item).is_some_and(|(maybe_gone, _)| maybe_gone);
         if item.not_before != 0 || again {
-            item.not_before = 0;
-            if again {
-                item.error = None;
-            }
+            let now = |i: &mut OutboxItem| {
+                i.not_before = 0;
+                if again {
+                    i.error = None;
+                }
+            };
+            now(&mut item);
             if let Some(store) = &self.store {
-                store.outbox_update(&account, &item).map_err(|e| CmdError::Failed(e.to_string()))?;
+                let failed = |e: quatrelle_store::StoreError| CmdError::Failed(e.to_string());
+                let changed = store.outbox_change(&account, item.id, |i| {
+                    now(i);
+                    true
+                });
+                // Its server took it with its time, and this window doesn't know yet: it comes
+                // back, to be taken from there and sent. Sent already, it doesn't.
+                if changed.map_err(failed)?.is_none() && store.outbox_ask_again(&account, item.id, now).map_err(failed)?.is_none() {
+                    self.after_outbox_change();
+                    return Err(CmdError::Failed("the message is gone".into()));
+                }
             }
             self.after_outbox_change();
         }
@@ -156,12 +169,37 @@ impl Session {
     /// owed its original is set now.
     pub(crate) fn server_holds(&mut self, account: &str, id: u64, at: i64) {
         log::info!("{account}: message {id} waits on the server until {at}");
+        // Another word of the user's crossed this one (Send now): it's in the Outbox still.
+        if let Some(store) = &self.store {
+            if store.outbox_item(account, id).is_some() {
+                return self.after_outbox_change();
+            }
+            if let Err(e) = store.outbox_remove(account, id) {
+                log::warn!("{account}: message {id}, its server's now, left files here: {e}");
+            }
+        }
         self.key_attached_sent(id);
         if let Some((key, flag, all)) = self.pending_marks.remove(&id) {
             self.save_pending_marks();
             self.mark_original(key, flag, all);
         }
         self.after_outbox_change();
+    }
+
+    /// Whether `account`'s server keeps what's sent for later: a message here may be there too.
+    fn server_may_have(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| a.config.server_holds_delayed())
+    }
+
+    /// `id` taken out of `account`'s Outbox at the user's word, and to be taken back from its
+    /// server, which may have it by now (handed over with its time as the user spoke).
+    fn take_out_of_outbox(&mut self, store: &Store, account: &str, id: u64) -> quatrelle_store::Result<()> {
+        if !self.server_may_have(account) {
+            return store.outbox_remove(account, id);
+        }
+        store.outbox_recall(account, id)?;
+        self.jobs.push(Job::FlushOutbox { account: account.to_string() });
+        Ok(())
     }
 
     /// Ask the accounts holding Outbox mail whose time has come to send it. Called with
@@ -207,8 +245,8 @@ impl Session {
     pub fn delete_outbox_selection(&mut self) -> CmdResult {
         let mut gone: Vec<(String, OutboxItem)> = self.selection.iter().filter_map(|k| self.outbox_entry(k)).collect();
         let mut kept = None;
-        if let Some(store) = &self.store {
-            gone.retain(|(a, i)| match store.outbox_remove(a, i.id) {
+        if let Some(store) = self.store.clone() {
+            gone.retain(|(a, i)| match self.take_out_of_outbox(&store, a, i.id) {
                 Ok(()) => true,
                 Err(e) => {
                     kept = Some(e);
@@ -263,7 +301,7 @@ impl Session {
         c.sign = signed;
         c.encrypt = encrypted;
         // Out of the Outbox before it opens: left there, it would go as well as the changed one.
-        store.outbox_remove(&account, item.id).map_err(|e| CmdError::Failed(format!("{NOT_TAKEN_BACK}: {e}")))?;
+        self.take_out_of_outbox(&store, &account, item.id).map_err(|e| CmdError::Failed(format!("{NOT_TAKEN_BACK}: {e}")))?;
         // Its follow-up comes with it; it's watched again under the Message-ID it goes with.
         c.follow_up = self.take_watch(&waits_as);
         let id = c.id;

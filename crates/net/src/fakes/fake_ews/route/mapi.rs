@@ -85,6 +85,10 @@ pub struct Mapi {
     sessions: Vec<Session>,
     /// Messages submitted, and whether they said where their copy goes once sent.
     pub submitted: Vec<(String, bool)>,
+    /// Run once, as the request `asked` says so is answered (carried out, its answer not gone
+    /// yet): what the user does at that moment.
+    #[allow(clippy::type_complexity)]
+    pub on: Option<(&'static str, Box<dyn FnOnce() + Send>)>,
     count: u64,
 }
 
@@ -201,8 +205,19 @@ impl Data {
         (outbox && !self.mapi.script.hides_submitted).then_some(if held { SUBMITTED } else { 8 })
     }
 
-    /// One request to `/mapi/emsmdb/`, signed in already.
+    /// One request to `/mapi/emsmdb/`, signed in already; then what a test does as it's answered.
     pub(crate) fn mapi_answer(&mut self, headers: &[(String, String)], body: &[u8]) -> Answer {
+        let before = self.mapi.asked.len();
+        let answer = self.mapi_carried_out(headers, body);
+        if self.mapi.asked.len() > before
+            && let Some((_, act)) = self.mapi.on.take_if(|(at, _)| self.mapi.asked.last().is_some_and(|a| a == at))
+        {
+            act();
+        }
+        answer
+    }
+
+    fn mapi_carried_out(&mut self, headers: &[(String, String)], body: &[u8]) -> Answer {
         let header = |name: &str| headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone()).unwrap_or_default();
         let kind = header("X-RequestType");
         if let Some((status, left)) = self.mapi.script.status.as_mut()

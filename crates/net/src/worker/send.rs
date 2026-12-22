@@ -7,8 +7,8 @@
 use super::*;
 
 pub(super) mod delayed;
+pub(super) mod held;
 mod outbox;
-pub(super) use delayed::DueThere;
 
 /// Calendars just ticked read at the same time, at most (each over `ews_pim`'s four
 /// connections): the next waits for the first of them.

@@ -23,7 +23,7 @@ use super::ids::EntryId;
 use super::rops::{self, Mailbox, Submitted};
 use super::{Fail, bodies, wire};
 use crate::ews::{self, Client, EWS_NO_BEARER};
-use crate::exchange::delayed::{TIME_NOT_KEPT, time_not_kept};
+use crate::exchange::delayed::{NOT_ANY_MORE, TIME_NOT_KEPT, Word, time_not_kept};
 use crate::http::Request;
 use crate::{NetError, Result};
 
@@ -77,6 +77,8 @@ enum Stop {
     Ews(NetError),
     /// The submission went out, and nothing says what became of it.
     Unclear(Fail),
+    /// The user had another word before that: nothing was submitted.
+    NotAnyMore,
 }
 
 /// Hand the message whose source is `raw` to the server, to be sent to `recipients` at `at` (Unix
@@ -84,8 +86,9 @@ enum Stop {
 ///
 /// `Ok`: the server said it has it. [`TIME_NOT_KEPT`]: it waits here for its time, nothing of it
 /// left there. [`NetError::Unconfirmed`]: it may have it. An error to try again after
-/// ([`NetError::is_retryable`]): nothing was submitted.
-pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at: i64, renewed: bool) -> Result<()> {
+/// ([`NetError::is_retryable`]): nothing was submitted. `word`: the user's, asked before the
+/// message is made there and before it's submitted; another since, nothing is ([`NOT_ANY_MORE`]).
+pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at: i64, renewed: bool, word: &mut dyn Word) -> Result<()> {
     let kept_here = || Err(NetError::No(TIME_NOT_KEPT.into()));
     if known.refused {
         log::info!("mapi: {}: refused before: the message waits here for its time", c.host());
@@ -93,7 +96,7 @@ pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[S
     }
     known.made = None;
     known.going = false;
-    let stop = match catch_unwind(AssertUnwindSafe(|| attempt(c, known, raw, recipients, at))) {
+    let stop = match catch_unwind(AssertUnwindSafe(|| attempt(c, known, raw, recipients, at, word))) {
         Ok(Ok(())) => {
             known.stalls = 0;
             return Ok(());
@@ -112,6 +115,7 @@ pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[S
     }
     let (step, why) = match stop {
         Stop::Unclear(why) => (Step::Submit, why),
+        Stop::NotAnyMore => return Err(NetError::No(NOT_ANY_MORE.into())),
         // The account's own sign-in, seen to as for any other request.
         Stop::Ews(e) if e.is_refused_sign_in() => return Err(e),
         Stop::Ews(e) if e.is_retryable() => (Step::Make, Fail::Net(e)),
@@ -161,7 +165,7 @@ pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[S
 }
 
 /// The whole way, from Autodiscover to the server's word on the submission.
-fn attempt(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at: i64) -> std::result::Result<(), Stop> {
+fn attempt(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at: i64, word: &mut dyn Word) -> std::result::Result<(), Stop> {
     let at_step = |step: Step| move |why: Fail| Stop::Mapi(step, why);
     let end = match &known.endpoint {
         Some(end) => end.clone(),
@@ -172,7 +176,7 @@ fn attempt(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at:
         }
     };
     let mut s = Session::connect(c, &end).map_err(at_step(Step::Connect))?;
-    let done = hand_over(c, &mut s, &end, known, raw, recipients, at);
+    let done = hand_over(c, &mut s, &end, known, raw, recipients, at, word);
     // Its connection lost, there's nothing to say goodbye on.
     if !matches!(&done, Err(Stop::Mapi(_, Fail::Net(_)) | Stop::Unclear(Fail::Net(_)))) {
         s.disconnect();
@@ -181,6 +185,7 @@ fn attempt(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at:
 }
 
 /// The session open: the mailbox opened, the message made in its Outbox and submitted.
+#[allow(clippy::too_many_arguments)]
 fn hand_over(
     c: &Client,
     s: &mut Session,
@@ -189,11 +194,15 @@ fn hand_over(
     raw: &[u8],
     recipients: &[String],
     at: i64,
+    word: &mut dyn Word,
 ) -> std::result::Result<(), Stop> {
     let at_step = |step: Step| move |why: Fail| Stop::Mapi(step, why);
     let too_long = || Fail::Unreadable("ids too long to ask with");
     let mailbox: Mailbox =
         s.execute(rops::logon(&end.dn).ok_or_else(too_long)).and_then(|held| rops::logged_on(&held)).map_err(at_step(Step::Logon))?;
+    if !word.still() {
+        return Err(Stop::NotAnyMore);
+    }
     let entry = ews::make_in_outbox(c, raw, recipients, at, &mut known.made).map_err(Stop::Ews)?;
     #[cfg(test)]
     known.panic_at(Step::Make);
@@ -212,6 +221,9 @@ fn hand_over(
     let opened =
         s.execute(rops::open(&mailbox, folder, message).ok_or_else(too_long)).and_then(|held| rops::opened(&held)).map_err(at_step(Step::Open))?;
     let ops = rops::submit(&mailbox, opened).ok_or_else(too_long).map_err(at_step(Step::Submit))?;
+    if !word.going() {
+        return Err(Stop::NotAnyMore);
+    }
     known.going = true;
     let answer = s.execute_once(ops);
     #[cfg(test)]

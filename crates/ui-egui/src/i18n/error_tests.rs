@@ -208,6 +208,22 @@ fn a_message_the_server_did_not_send_is_told_in_every_language() {
     assert!(said.contains("boîte d’envoi"), "{said}");
 }
 
+/// What's said when the user's last word on a message handed to its server can't be done there
+/// (`net/src/worker/send/held.rs`), said whole: each wording is the worker's, with a line in every
+/// catalog.
+#[test]
+fn a_last_word_the_server_did_not_hear_is_told_in_every_language() {
+    let worker = include_str!("../../../net/src/worker/send/held.rs");
+    let said: Vec<&str> =
+        worker.lines().filter_map(|l| l.strip_prefix("pub(crate) const ")?.split_once(": &str = \"")?.1.strip_suffix("\";")).collect();
+    assert!(said.len() >= 5, "{said:?}");
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        for key in &said {
+            assert!(lang.catalog().get(*key).is_some(), "{}: no line for {key}", lang.code);
+        }
+    }
+}
+
 /// What a folder copy refuses, or stops on, said whole (`engine/src/session/mailboxes/folder_edits/copy.rs`,
 /// `net/src/worker/changes/copy_folder.rs`): its wording is the code's, and every catalog has a
 /// line for it. They were said in English in the Copy dialog and in the notice of a copy stopped.

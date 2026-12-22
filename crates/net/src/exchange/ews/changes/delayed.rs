@@ -5,7 +5,7 @@
 //! ([`crate::exchange::delayed`]).
 
 use super::*;
-use crate::exchange::delayed::{DEFERRED_SEND_TIME, Found, TIME_NOT_KEPT, message_id, same_id, utc, with_bcc};
+use crate::exchange::delayed::{self, DEFERRED_SEND_TIME, Found, Recalled, TIME_NOT_KEPT, message_id, same_id, utc, with_bcc};
 
 /// Make a message that the server is to send at `at` (Unix seconds), as Outlook leaves it to
 /// Exchange: in the account's Outbox there, unsent, carrying `PidTagDeferredSendTime`
@@ -107,6 +107,13 @@ pub(crate) fn take_back(c: &Client, ids: &[String]) -> Result<bool> {
         all &= delete(c, id)?;
     }
     Ok(all)
+}
+
+/// The message `mid` (its Message-ID, without brackets), handed to the server to be sent at its
+/// time, taken back from its Outbox.
+pub(crate) fn recall(c: &Client, mid: &str) -> Result<Recalled> {
+    let waiting = || Ok(in_folder(c, "outbox", mid)?.into_iter().map(|h| h.id).collect());
+    delayed::recall(waiting, || Ok(!in_folder(c, "sentitems", mid)?.is_empty()), |id| delete(c, id))
 }
 
 /// Where the message whose source is `raw` is on the server, by its Message-ID: submitted and

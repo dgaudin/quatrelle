@@ -137,3 +137,46 @@ fn held_here_it_shows_its_time_until_refused() {
     assert!(s.list[0].preview.starts_with("Not sent yet"), "{}", s.list[0].preview);
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// The user's word on a message being handed to the server, before this window knows the server
+/// has it, and after the worker took it: deleted or opened to be changed, it's to be taken back
+/// from there; Send now puts it back in the Outbox. Each asks for a round.
+#[test]
+fn a_word_said_as_the_server_takes_it_is_heard() {
+    let asks = |jobs: &[Job]| jobs.iter().any(|j| matches!(j, Job::FlushOutbox { .. }));
+    for taken in [false, true] {
+        for does in ["delete", "change", "now"] {
+            let what = format!("{does}, taken {taken}");
+            let (mut s, id, key) = account(&format!("delayed-word-{does}-{taken}"), "ews");
+            let sent = reply_later(&mut s, &key);
+            s.take_jobs();
+            s.run("folder.outbox", &json!({})).unwrap();
+            let row = s.list[0].key.clone();
+            s.run("list.open", &json!({"key": row.to_id()})).unwrap();
+            let store = s.store.clone().unwrap();
+            let item = store.outbox_item(&id, sent).unwrap();
+            if taken {
+                assert_eq!(store.outbox_hand(&id, &item).unwrap(), quatrelle_store::Handed::Taken);
+            }
+            match does {
+                "delete" => drop(s.delete_outbox_selection().unwrap()),
+                "change" => drop(s.edit_outbox(&row).unwrap()),
+                _ => drop(s.send_outbox_now(&row).unwrap()),
+            }
+            assert!(asks(&s.take_jobs()), "{what}: no round asked for");
+            let now = store.outbox_item(&id, sent);
+            if does == "now" {
+                assert!(now.is_some_and(|i| i.not_before == 0) && store.outbox_recalls(&id).is_empty(), "{what}");
+                // The worker's word on it, late: it's in the Outbox still.
+                s.apply(Event::ServerHolds { account: id.clone(), id: sent, at: NOW + 3600 });
+                assert!(store.outbox_item(&id, sent).is_some() && s.outbox.len() == 1, "{what}");
+                assert!(!marks_replied(&s.take_jobs(), &key), "{what}");
+            } else {
+                assert!(now.is_none() && s.outbox.is_empty(), "{what}");
+                assert_eq!(store.outbox_recalls(&id), [sent], "{what}");
+                assert_eq!(s.compose.as_ref().is_some_and(|c| c.body.contains("Later")), does == "change", "{what}");
+            }
+            let _ = std::fs::remove_dir_all(store.root());
+        }
+    }
+}

@@ -478,9 +478,10 @@ pub(crate) struct Worker {
     /// What this account's Exchange server made of MAPI over HTTP (Delay Delivery): where it is,
     /// and whether it was refused, as long as this worker runs (a setting changed starts another).
     mapi: crate::exchange::mapi::submit::Known,
-    /// Messages an Exchange server was given to send at their time, and when each should have
-    /// left its Outbox: still there then, the user is told ([`Worker::late_on_server`]).
-    due_there: Vec<send::DueThere>,
+    /// Messages the account's server was given to send at their time, as they're written down on
+    /// disk: taken back from there at the user's word ([`Worker::withdraw_all`]), and the user
+    /// told of one an Exchange server still has after its time ([`Worker::late_on_server`]).
+    held_there: Vec<send::held::HeldThere>,
 }
 
 /// Where an account keeps its folders' own windows.
@@ -541,6 +542,8 @@ impl Worker {
         let opts = if acc.keeps_online() { SyncOptions { prefetch: 0, full: false, ..opts } } else { opts };
         let windows = store.load_account_doc(&acc.id, WINDOWS).unwrap_or_default();
         let followed = Worker::followed_doc(&store, &acc.id);
+        // The main connection's alone.
+        let held_there = if numbering { send::held::load(&store, &acc) } else { Vec::new() };
         let rest = Arc::new(rest::Rest::new(store.clone(), sink.clone()));
         Worker {
             acc,
@@ -601,7 +604,7 @@ impl Worker {
             alive: Arc::default(),
             outbox_done: HashMap::new(),
             mapi: Default::default(),
-            due_there: Vec::new(),
+            held_there,
         }
     }
 

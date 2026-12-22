@@ -2603,6 +2603,11 @@ presence	Offline	לא מחובר
 	the message couldn't be taken out of the Outbox to be changed: {error}	לא ניתן היה להוציא את ההודעה מהדואר היוצא כדי לשנות אותה: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	הודעה נשלחה אך לא ניתן היה להוציא אותה מהדואר היוצא; כל עוד Quatrelle פתוח היא לא תישלח שוב, והיא תוצא ברגע שאפשר: {error}
 	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	הודעה שהשרת היה אמור לשלוח עדיין נמצאת בדואר היוצא שלו אחרי המועד שנקבע; פתח את הדואר היוצא כדי לבדוק אותה
+	the server took it to send at its time, and it's neither in its Outbox nor in Sent Items any more	השרת קיבל אותה כדי לשלוח אותה במועדה, והיא כבר לא בדואר היוצא שלו ולא בפריטים שנשלחו
+	the server has it to send at its time and wouldn't give it back, so it wasn't sent now; delete it from the account's Outbox on the server, then send it again	השרת מחזיק אותה כדי לשלוח אותה במועדה ולא החזיר אותה, ולכן היא לא נשלחה עכשיו; מחק אותה מהדואר היוצא של החשבון בשרת ושלח אותה שוב
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	הודעה שנמחקה מהדואר היוצא, או הוחזרה לשינוי, עדיין לא הוחזרה מהשרת והיא עשויה להישלח; ייעשה ניסיון נוסף ברגע שהשרת יענה
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	הודעה שנמחקה מהדואר היוצא, או הוחזרה לשינוי, לא ניתן היה להחזיר מהשרת והיא עדיין עשויה להישלח; בדוק את הדואר היוצא ואת הפריטים שנשלחו של החשבון
+	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	הודעה שנמחקה מהדואר היוצא, או הוחזרה לשינוי, כבר נשלחה על ידי השרת
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	ההודעה כבר לא קיימת
 	the message can't be read	לא ניתן לקרוא את ההודעה

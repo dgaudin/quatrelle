@@ -20,6 +20,17 @@ fn marked(item: &OutboxItem) -> (bool, bool) {
     (e.starts_with("refused:"), e.starts_with("unconfirmed:"))
 }
 
+/// `now`, an Outbox message as it's kept, given what became of it as it was tried (`item`);
+/// `false`: it was asked for at another time since.
+fn marked_as(now: &mut OutboxItem, item: &OutboxItem) -> bool {
+    if now.not_before != item.not_before {
+        return false;
+    }
+    now.attempts = item.attempts;
+    now.error.clone_from(&item.error);
+    true
+}
+
 impl Worker {
     /// Send what waits in the Outbox, oldest first. Stops at the first failure that may clear
     /// up later (still offline); a message refused for good stays, marked `refused:` with the
@@ -40,6 +51,9 @@ impl Worker {
         let untold: HashSet<u64> = self.outbox_done.keys().copied().collect();
         self.tell_outbox_again();
         let server_holds = self.acc.server_holds_delayed();
+        if server_holds {
+            self.withdraw_all();
+        }
         for mut item in self.store.outbox(&self.acc.id) {
             // Sent, refused or maybe gone already: the Outbox couldn't be told.
             if untold.contains(&item.id) {
@@ -67,6 +81,10 @@ impl Worker {
                 // Refused for good, or maybe sent already: waits for the user's word.
                 continue;
             }
+            // Another with its Message-ID is still to be taken back from the server.
+            if server_holds && self.behind_another(item.id, &raw) {
+                continue;
+            }
             if held {
                 if !self.hand_over(&mut item, &raw) {
                     return;
@@ -78,6 +96,14 @@ impl Worker {
             // Exchange (EWS) one kept here too: what was made of it there may be there still.
             if server_holds && item.not_before != 0 && !settled && (!kept_here || self.acc.ews.is_some()) {
                 match self.may_send_here(&mut item, &raw) {
+                    Some(true) => {}
+                    Some(false) => continue,
+                    None => return,
+                }
+            }
+            // Asked for now: the server may have been handed it meanwhile, or before.
+            if server_holds && item.not_before == 0 {
+                match self.may_send_now(&mut item, &raw) {
                     Some(true) => {}
                     Some(false) => continue,
                     None => return,
@@ -120,12 +146,21 @@ impl Worker {
             NetError::Unconfirmed(_) => format!("unconfirmed: {e}"),
             _ => format!("refused: {e}"),
         });
-        if self.store.outbox_update(&self.acc.id, item).is_err() {
-            log::warn!("{}: message {}: why it wasn't sent couldn't be kept in the Outbox", self.acc.id, item.id);
-            // Refused for good or maybe gone: never tried again for want of a mark.
-            if !retry {
-                self.outbox_done.insert(item.id, Untold::Marked(Box::new(item.clone())));
+        match self.mark(item) {
+            Ok(true) => {}
+            // Deleted, taken back to be changed or asked for now meanwhile: the user's word goes.
+            Ok(false) => return !retry,
+            Err(_) => {
+                log::warn!("{}: message {}: why it wasn't sent couldn't be kept in the Outbox", self.acc.id, item.id);
+                // Refused for good or maybe gone: never tried again for want of a mark.
+                if !retry {
+                    self.outbox_done.insert(item.id, Untold::Marked(Box::new(item.clone())));
+                }
             }
+        }
+        // Told it may have gone: what's written down of it says so.
+        if matches!(e, NetError::Unconfirmed(_)) {
+            self.told_maybe_gone(item.id);
         }
         if retry {
             self.sink.emit(Event::Queued { account: self.id(), id: item.id, error: e.to_string() });
@@ -134,6 +169,13 @@ impl Worker {
         let unconfirmed = matches!(e, NetError::Unconfirmed(_));
         self.sink.emit(Event::SendFailed { account: self.id(), id: item.id, error: e.to_string(), unconfirmed });
         true
+    }
+
+    /// What became of `item` (its attempts, its error) kept with it in the Outbox, as it is there
+    /// now. `false`: it isn't there any more, or was asked for at another time since: nothing is
+    /// written over the user's word.
+    pub(super) fn mark(&self, item: &OutboxItem) -> quatrelle_store::Result<bool> {
+        self.store.outbox_change(&self.acc.id, item.id, |now| marked_as(now, item)).map(|m| m.is_some())
     }
 
     /// Tells the Outbox again what it couldn't be told ([`Worker::outbox_done`]): a message that
@@ -148,7 +190,7 @@ impl Worker {
         self.outbox_done.retain(|id, untold| {
             let told = match untold {
                 Untold::Sent => store.outbox_remove(account, *id).is_ok(),
-                Untold::Marked(item) => !there.contains(id) || store.outbox_update(account, item).is_ok(),
+                Untold::Marked(item) => !there.contains(id) || store.outbox_change(account, *id, |now| marked_as(now, item)).is_ok(),
             };
             if told {
                 log::info!("{account}: message {id}: the Outbox is told of it now");

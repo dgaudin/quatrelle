@@ -49,6 +49,65 @@ pub enum Found {
     Unsent(Vec<String>),
 }
 
+/// The user's word on a message while it's being handed over, which may change until the server
+/// has it (deleted, taken back to be changed, asked for now).
+pub(crate) trait Word {
+    /// Whether it's still to be handed over, as it was.
+    fn still(&self) -> bool;
+    /// It's about to be the server's: whether it's still to be, written down first when it is.
+    fn going(&mut self) -> bool;
+}
+
+/// Said when the user had another word on a message being handed over: it wasn't submitted.
+pub(crate) const NOT_ANY_MORE: &str = "the message isn't to be handed over any more";
+
+/// Whether `e` says the message wasn't to be handed over any more ([`NOT_ANY_MORE`]).
+pub(crate) fn not_any_more(e: &NetError) -> bool {
+    matches!(e, NetError::No(m) if m == NOT_ANY_MORE)
+}
+
+/// What came of a message handed to the server, asked back from it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Recalled {
+    /// It was in the server's Outbox, and isn't any more: it never goes.
+    Back,
+    /// The server sent it already.
+    Sent,
+    /// It's in neither its Outbox nor Sent Items.
+    Nowhere,
+    /// It's in its Outbox still, taking it out refused: why.
+    Still(String),
+}
+
+/// Take a message back from the server's Outbox. `waiting`: its copies there, by their ids;
+/// `sent`: whether it's in Sent Items; `take_out`: take one out, whether it was there. The server
+/// is asked again once they're out: only what it says then tells.
+pub(crate) fn recall(
+    waiting: impl Fn() -> Result<Vec<String>, NetError>,
+    sent: impl Fn() -> Result<bool, NetError>,
+    take_out: impl Fn(&str) -> Result<bool, NetError>,
+) -> Result<Recalled, NetError> {
+    let copies = waiting()?;
+    let mut all = !copies.is_empty();
+    let mut refused = None;
+    for id in &copies {
+        match take_out(id) {
+            Ok(there) => all &= there,
+            // The server can't be asked now, or the sign-in: nothing more is.
+            Err(e) if e.is_retryable() => return Err(e),
+            Err(e) => refused = Some(e.to_string()),
+        }
+    }
+    if !copies.is_empty() && !waiting()?.is_empty() {
+        return Ok(Recalled::Still(refused.unwrap_or_else(|| "it's still in the server's Outbox".into())));
+    }
+    // One that left as it was taken out went.
+    if sent()? {
+        return Ok(Recalled::Sent);
+    }
+    Ok(if all { Recalled::Back } else { Recalled::Nowhere })
+}
+
 /// The time as the servers take a `SystemTime` property: `2026-12-18T09:00:00Z`.
 pub(crate) fn utc(at: i64) -> String {
     quatrelle_jmap::utc_date_string(at)

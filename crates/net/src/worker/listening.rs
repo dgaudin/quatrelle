@@ -214,6 +214,7 @@ impl Worker {
         for f in folders {
             self.sync_one(&f);
         }
+        self.withdraw_all();
         self.late_on_server();
     }
 

@@ -1,0 +1,318 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! An account's worker: the messages its server was given to send at their time (Delay
+//! Delivery), as written down on this computer ([`HeldThere`]), and the user's last word on
+//! them. A message deleted, taken back to be changed or asked for now while it's being handed
+//! over isn't handed; the server having it already, it's taken back from there. What couldn't be
+//! is said, never passed over.
+//!
+//! Each is written down before it's submitted, so a stop at any moment forgets neither what the
+//! server may have nor what the user said of it.
+
+use super::*;
+use crate::exchange::delayed::{Recalled, Word};
+use quatrelle_store::Handed;
+use serde::{Deserialize, Serialize};
+
+/// Where an account keeps them.
+const HELD: &str = "held-there.json";
+/// The most kept, the oldest let go of first, and the longest file read.
+const HELD_MAX: usize = 256;
+const HELD_BYTES: u64 = 1 << 20;
+/// How long before a message the server couldn't be asked back for is asked for again.
+const ASKED_BACK_AGAIN: Duration = Duration::from_secs(60);
+
+/// Said when a message deleted from the Outbox, or taken back to be changed, was sent already.
+pub(crate) const WENT_ALREADY: &str = "a message deleted from the Outbox, or taken back to be changed, had already been sent by the server";
+/// Said when such a message is the server's and it won't give it back, or nothing tells where it is.
+pub(crate) const MAY_STILL_GO: &str = "a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items";
+/// Said when the server couldn't be asked for it back for now.
+pub(crate) const NOT_BACK_YET: &str = "a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers";
+/// Kept with a message asked for now that the server won't give back: sent from here, it would go twice.
+pub(crate) const HELD_THERE: &str = "the server has it to send at its time and wouldn't give it back, so it wasn't sent now; delete it from the account's Outbox on the server, then send it again";
+/// Kept with a message asked for now that the server took, and has nowhere any more.
+pub(crate) const NOWHERE_THERE: &str = "the server took it to send at its time, and it's neither in its Outbox nor in Sent Items any more";
+
+/// A message this account's server was given to send at its time, or may have been.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(in crate::worker) struct HeldThere {
+    /// Its number in Quatrelle's Outbox.
+    pub(in crate::worker) id: u64,
+    /// Its Message-ID, without its angle brackets; empty when it has none.
+    pub(in crate::worker) message_id: String,
+    /// When it's to go.
+    pub(in crate::worker) at: i64,
+    /// The server said it has it (else its submission began, and nothing says how it ended).
+    pub(in crate::worker) taken: bool,
+    /// The user has another word since: it's to be taken back from there.
+    pub(in crate::worker) recall: bool,
+    /// The user was told it may have gone, or that it couldn't be taken back yet.
+    pub(in crate::worker) told: bool,
+}
+
+/// The messages written down for `account`, none on an account whose server keeps none.
+pub(in crate::worker) fn load(store: &Store, acc: &AccountConfig) -> Vec<HeldThere> {
+    if !acc.server_holds_delayed() {
+        return Vec::new();
+    }
+    store.outbox_forget_handed(&acc.id);
+    let mut held: Vec<HeldThere> = store.load_account_doc_within(&acc.id, HELD, HELD_BYTES).unwrap_or_else(|e| {
+        log::warn!("{}: what the server was given to send later couldn't be read: {e}", acc.id);
+        Vec::new()
+    });
+    held.truncate(HELD_MAX);
+    held
+}
+
+/// A message being handed over, and where what becomes of it is written down.
+pub(super) struct Handing<'a> {
+    pub(super) store: &'a Store,
+    pub(super) account: &'a str,
+    pub(super) item: &'a OutboxItem,
+    pub(super) message_id: &'a str,
+    pub(super) held: &'a mut Vec<HeldThere>,
+}
+
+impl Word for Handing<'_> {
+    fn still(&self) -> bool {
+        self.store.outbox_item(self.account, self.item.id).is_some_and(|i| i.not_before == self.item.not_before)
+    }
+
+    fn going(&mut self) -> bool {
+        if !self.still() {
+            return false;
+        }
+        let (id, at) = (self.item.id, self.item.not_before);
+        self.held.retain(|h| h.id != id);
+        self.held.push(HeldThere { id, message_id: self.message_id.to_string(), at, ..Default::default() });
+        save(self.store, self.account, self.held);
+        // The user's word while it was written down.
+        if self.still() {
+            return true;
+        }
+        self.held.retain(|h| h.id != id);
+        save(self.store, self.account, self.held);
+        false
+    }
+}
+
+fn save(store: &Store, account: &str, held: &mut Vec<HeldThere>) {
+    if held.len() > HELD_MAX {
+        held.drain(..held.len() - HELD_MAX);
+    }
+    let saved = if held.is_empty() { store.remove_account_doc(account, HELD) } else { store.save_account_doc(account, HELD, held) };
+    if let Err(e) = saved {
+        log::warn!("{account}: what the server was given to send later couldn't be written down: {e}");
+    }
+}
+
+/// What came of a message asked back from the server.
+enum Back {
+    /// It has it no more, and won't send it.
+    Here,
+    /// It sent it.
+    Went,
+    /// It isn't there, neither waiting nor sent.
+    Nowhere,
+    /// It keeps it, or won't be asked.
+    Refused(String),
+    /// It couldn't be asked for now.
+    Later(NetError),
+}
+
+impl Worker {
+    pub(in crate::worker) fn save_held(&mut self) {
+        // Not once the account was removed: its files would come back.
+        let (store, account, held) = (&self.store, &self.acc.id, &mut self.held_there);
+        store.while_kept(account, self.removals, || save(store, account, held));
+    }
+
+    /// The server has nothing (more) of the message `id`.
+    pub(super) fn not_there(&mut self, id: u64) {
+        if self.held_there.iter().any(|h| h.id == id) {
+            self.held_there.retain(|h| h.id != id);
+            self.save_held();
+        }
+    }
+
+    /// `id` as it's written down, changed.
+    fn write_down(&mut self, id: u64, change: impl FnOnce(&mut HeldThere)) {
+        if let Some(h) = self.held_there.iter_mut().find(|h| h.id == id) {
+            change(h);
+            self.save_held();
+        }
+    }
+
+    /// The user was told the message `id` may have gone.
+    pub(super) fn told_maybe_gone(&mut self, id: u64) {
+        self.write_down(id, |h| h.told = true);
+    }
+
+    /// The server has `item` (source `raw`), to send at its time: out of the Outbox, unless the
+    /// user had another word meanwhile, which is then done. Whether it's the server's.
+    pub(super) fn left_to_server(&mut self, item: &OutboxItem, raw: &[u8]) -> bool {
+        let message_id = crate::exchange::delayed::message_id(raw).unwrap_or_default();
+        let id = item.id;
+        self.held_there.retain(|h| h.id != id);
+        self.held_there.push(HeldThere { id, message_id, at: item.not_before, taken: true, ..Default::default() });
+        self.save_held();
+        match self.store.outbox_hand(&self.acc.id, item) {
+            Ok(Handed::Taken) => true,
+            Ok(Handed::Gone) => {
+                self.withdraw(id);
+                false
+            }
+            // Asked for now: the round that word asked for takes it back and sends it.
+            Ok(Handed::Changed) => {
+                log::info!("{}: message {id} was asked for now as the server took it", self.acc.id);
+                false
+            }
+            Err(e) => {
+                log::error!("{}: message {id} is the server's to send, but the Outbox couldn't be told: {e}", self.acc.id);
+                self.outbox_done.insert(id, Untold::Sent);
+                true
+            }
+        }
+    }
+
+    /// The messages the user deleted or took back to change that the server may have, taken back
+    /// from there.
+    pub(in crate::worker) fn withdraw_all(&mut self) {
+        let asked = self.store.outbox_recalls(&self.acc.id);
+        let mut ids: Vec<u64> = Vec::new();
+        for h in &mut self.held_there {
+            // One whose submission began and that's no longer here was taken out by the user:
+            // the server's word on it is written down before it leaves.
+            if h.recall || asked.contains(&h.id) || (!h.taken && self.store.outbox_item(&self.acc.id, h.id).is_none()) {
+                h.recall = true;
+                ids.push(h.id);
+            }
+        }
+        if !ids.is_empty() {
+            self.save_held();
+        }
+        // Written down with the others: the marks have said what they had to.
+        for id in asked {
+            self.store.outbox_recalled(&self.acc.id, id);
+        }
+        for id in ids {
+            self.withdraw(id);
+        }
+    }
+
+    /// The message `id`, which the user deleted or took back to change, taken back from the
+    /// server; said when it can't be, or not yet.
+    fn withdraw(&mut self, id: u64) {
+        self.write_down(id, |h| h.recall = true);
+        let Some(h) = self.held_there.iter().find(|h| h.id == id).cloned() else { return };
+        match self.ask_back(&h.message_id) {
+            Back::Here => log::info!("{}: message {id}, deleted or taken back here, was taken back from the server", self.acc.id),
+            Back::Went => self.notice(WENT_ALREADY),
+            // Its submission had no answer, which the user knew.
+            Back::Nowhere if !h.taken && h.told => {}
+            Back::Nowhere => self.notice(MAY_STILL_GO),
+            Back::Refused(why) => {
+                log::warn!("{}: message {id} couldn't be taken back from the server: {why}", self.acc.id);
+                self.notice(MAY_STILL_GO);
+            }
+            Back::Later(e) => {
+                log::warn!("{}: message {id} couldn't be taken back from the server for now: {e}", self.acc.id);
+                if !h.told {
+                    self.notice(NOT_BACK_YET);
+                }
+                self.write_down(id, |h| h.told = true);
+                self.ask_back_soon();
+                return;
+            }
+        }
+        self.not_there(id);
+    }
+
+    /// The server's Outbox looked at again in a while, and what's to be taken back with it.
+    fn ask_back_soon(&mut self) {
+        let outbox = self.folders.iter().find(|f| f.role == FolderRole::Outbox && f.mailbox.is_none()).map(|f| f.path.clone());
+        if let (Some(f), Some(at)) = (outbox, Instant::now().checked_add(ASKED_BACK_AGAIN))
+            && !self.soon.iter().any(|(t, g)| *g == f && *t <= at)
+        {
+            self.soon.push((at, f));
+        }
+    }
+
+    /// An Outbox message asked for now that the server may have to send at its time: taken back
+    /// from there first. `Some(true)`: send it; `Some(false)`: it went, or it may go yet (kept,
+    /// and said); `None`: the server couldn't be asked, which ends the round.
+    pub(super) fn may_send_now(&mut self, item: &mut OutboxItem, raw: &[u8]) -> Option<bool> {
+        let Some(h) = self.held_there.iter().find(|h| h.id == item.id).cloned() else { return Some(true) };
+        let why = match self.ask_back(&h.message_id) {
+            Back::Here => {
+                log::info!("{}: message {} was taken back from the server, to go now", self.acc.id, item.id);
+                self.not_there(item.id);
+                return Some(true);
+            }
+            Back::Went => {
+                self.taken_by_server(item, raw, crate::exchange::delayed::Found::Sent);
+                return Some(false);
+            }
+            Back::Later(e) => {
+                self.not_sent(item, e);
+                return None;
+            }
+            // Told already that it may have gone, the user asked for it again: their word.
+            Back::Nowhere if h.told => {
+                self.not_there(item.id);
+                return Some(true);
+            }
+            Back::Nowhere => NOWHERE_THERE.to_string(),
+            Back::Refused(why) => {
+                log::warn!("{}: message {} couldn't be taken back from the server to go now: {why}", self.acc.id, item.id);
+                HELD_THERE.to_string()
+            }
+        };
+        self.not_sent(item, NetError::Unconfirmed(why));
+        Some(false)
+    }
+
+    /// Whether the message `raw` waits for another with its Message-ID to be taken back from the
+    /// server: there, the one would be taken for the other.
+    pub(super) fn behind_another(&self, id: u64, raw: &[u8]) -> bool {
+        if !self.held_there.iter().any(|h| h.recall && h.id != id) {
+            return false;
+        }
+        let mid = crate::exchange::delayed::message_id(raw).unwrap_or_default();
+        self.held_there.iter().any(|h| h.recall && h.id != id && h.message_id == mid)
+    }
+
+    /// The message `message_id` asked back from the server.
+    fn ask_back(&mut self, message_id: &str) -> Back {
+        if message_id.is_empty() {
+            return Back::Refused("it has no Message-ID to find it by".into());
+        }
+        let asked = match self.ask_back_once(message_id) {
+            Err(NetError::Auth(m)) if self.acc.oauth.is_some() => {
+                log::info!("{}: taking a message back from the server: token refused ({m}); refreshing it", self.acc.id);
+                self.renew_token().and_then(|_| self.ask_back_once(message_id))
+            }
+            r => r,
+        };
+        match asked {
+            Ok(Recalled::Back) => Back::Here,
+            Ok(Recalled::Sent) => Back::Went,
+            Ok(Recalled::Nowhere) => Back::Nowhere,
+            Ok(Recalled::Still(why)) => Back::Refused(why),
+            Err(e) if e.is_retryable() => Back::Later(e),
+            Err(e) => Back::Refused(e.to_string()),
+        }
+    }
+
+    fn ask_back_once(&mut self, message_id: &str) -> Result<Recalled> {
+        if self.conn.is_none() {
+            self.connect()?;
+        }
+        match &self.conn {
+            Some(Conn::Graph(c)) => crate::graph::recall(c, message_id),
+            Some(Conn::Ews(c)) => crate::ews::recall(c, message_id),
+            _ => Err(NetError::Closed("not connected".into())),
+        }
+    }
+}

@@ -442,7 +442,7 @@ fn one_the_server_did_not_send_is_told() {
     let told = |s: &Scene| said(&s.pool).iter().filter(|e| matches!(e, Event::Notice { message, .. } if message == STILL_THERE)).count();
     s.w.late_on_server();
     assert_eq!(told(&s), 0, "before its time");
-    s.w.due_there[0].by = std::time::Instant::now();
+    s.w.held_there[0].at = now() - 200;
     s.w.sync_one(&outbox);
     s.w.late_on_server();
     s.w.late_on_server();
@@ -450,7 +450,7 @@ fn one_the_server_did_not_send_is_told() {
     // Sent meanwhile.
     let mut s = scene(rig("Exchange", MapiScript::default()));
     s.w.flush_outbox();
-    s.w.due_there[0].by = std::time::Instant::now();
+    s.w.held_there[0].at = now() - 200;
     s.rig.clock(s.at + 1);
     s.w.sync_one(&outbox);
     s.w.late_on_server();

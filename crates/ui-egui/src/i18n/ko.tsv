@@ -2605,6 +2605,11 @@ presence	Offline	오프라인
 	the message couldn't be taken out of the Outbox to be changed: {error}	변경하려고 보낼 편지함에서 메시지를 빼낼 수 없습니다: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	메시지를 보냈지만 보낼 편지함에서 빼낼 수 없습니다. Quatrelle가 열려 있는 동안에는 다시 보내지 않으며, 가능해지는 대로 빼냅니다: {error}
 	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	서버가 보내야 할 메시지가 예정된 시간이 지났는데도 서버의 보낼 편지함에 남아 있습니다. 보낼 편지함을 열어 확인하세요
+	the server took it to send at its time, and it's neither in its Outbox nor in Sent Items any more	서버가 예정된 시간에 보내려고 받았지만, 이제 서버의 보낼 편지함에도 보낸 편지함에도 없습니다
+	the server has it to send at its time and wouldn't give it back, so it wasn't sent now; delete it from the account's Outbox on the server, then send it again	서버가 예정된 시간에 보내려고 보관하고 있으며 돌려주지 않아 지금 보내지 않았습니다. 서버에 있는 계정의 보낼 편지함에서 삭제한 다음 다시 보내세요
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server yet and may still be sent; it's tried again as soon as the server answers	보낼 편지함에서 삭제했거나 수정하려고 되돌린 메시지를 아직 서버에서 회수하지 못해 보내질 수 있습니다. 서버가 응답하면 다시 시도합니다
+	a message deleted from the Outbox, or taken back to be changed, couldn't be taken back from the server and may still be sent; check the account's Outbox and Sent Items	보낼 편지함에서 삭제했거나 수정하려고 되돌린 메시지를 서버에서 회수하지 못해 아직 보내질 수 있습니다. 계정의 보낼 편지함과 보낸 편지함을 확인하세요
+	a message deleted from the Outbox, or taken back to be changed, had already been sent by the server	보낼 편지함에서 삭제했거나 수정하려고 되돌린 메시지를 서버가 이미 보냈습니다
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	메시지가 더 이상 없습니다
 	the message can't be read	메시지를 읽을 수 없습니다
