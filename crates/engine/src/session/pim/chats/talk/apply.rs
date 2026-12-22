@@ -58,7 +58,12 @@ impl Session {
             | E::PollDone { account, .. }
             | E::PollGone { account, .. }
             | E::VoiceSent { account, .. }
-            | E::Heard { account, .. } => account.clone(),
+            | E::Heard { account, .. }
+            | E::FoundPeople { account, .. }
+            | E::RoomStarted { account, .. }
+            | E::MembersRead { account, .. }
+            | E::PeopleAdded { account, .. }
+            | E::MemberChanged { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             return;
@@ -121,6 +126,11 @@ impl Session {
             E::PollGone { room, poll, .. } => self.talk_poll_gone(&account, &room, poll),
             E::VoiceSent { ask, error, .. } => self.talk_voice_sent(&account, ask, error),
             E::Heard { ask, result, .. } => self.talk_sound_came(&account, ask, result),
+            E::FoundPeople { ask, people, failed, .. } => self.talk_directory_said(&account, ask, people, failed),
+            E::RoomStarted { ask, result, .. } => self.talk_room_started(&account, ask, result),
+            E::MembersRead { room, ask, result, .. } => self.talk_members_read(&account, &room, ask, result),
+            E::PeopleAdded { room, ask, left, opened, .. } => self.talk_people_added(&account, &room, ask, left, opened),
+            E::MemberChanged { room, ask, error, .. } => self.talk_member_changed(&account, &room, ask, error),
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);

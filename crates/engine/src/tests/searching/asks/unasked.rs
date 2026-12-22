@@ -417,6 +417,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         &["talk.poll", "talk.listen"],
     ),
     (
+        "asks the user's own Nextcloud server to search its directory (the name typed is sent), or who is in one of the user's conversations (nothing is changed or said to anyone)",
+        &["talk.people", "talk.members"],
+    ),
+    (
         "asks the user's own Nextcloud server for its ready-made status messages (the request is sent, nothing is changed or said to anyone)",
         &["talk.predefinedStatuses"],
     ),

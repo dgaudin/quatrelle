@@ -86,7 +86,10 @@ fn status_and_capabilities_turn_talk_on() {
     let server = fake_nextcloud::serve(Data::default());
     let n = signed_in(&server);
     n.status().unwrap();
-    assert_eq!(n.capabilities().unwrap(), NextcloudCaps { talk: true, event_rooms: true, user_status: true, ..Default::default() });
+    assert_eq!(
+        n.capabilities().unwrap(),
+        NextcloudCaps { talk: true, event_rooms: true, user_status: true, invite_groups: true, ..Default::default() }
+    );
     let calls = server.calls();
     assert_eq!(server.routes(), ["GET /status.php", "GET /ocs/v2.php/cloud/capabilities"]);
     // The status is public: no credential goes with it.
@@ -98,7 +101,10 @@ fn status_and_capabilities_turn_talk_on() {
 
     // A Talk that can't unbind a conversation from its event makes ordinary ones only.
     let server = fake_nextcloud::serve(Data { no_unbind: true, ..Default::default() });
-    assert_eq!(signed_in(&server).capabilities().unwrap(), NextcloudCaps { talk: true, event_rooms: false, user_status: true, ..Default::default() });
+    assert_eq!(
+        signed_in(&server).capabilities().unwrap(),
+        NextcloudCaps { talk: true, event_rooms: false, user_status: true, invite_groups: true, ..Default::default() }
+    );
 
     // A server in maintenance says so.
     let server = fake_nextcloud::serve(Data { maintenance: true, ..Default::default() });

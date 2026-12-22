@@ -10,8 +10,8 @@
 //! mentions checked against the text's characters, at the command's caps.
 
 use quatrelle_engine::{
-    CmdError, TEAMS_ATTACH_AGAIN, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS, TEAMS_NEEDS_NETWORK, TEAMS_NOTHING_LEFT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG,
-    TEAMS_TOO_MANY, TEAMS_TOO_MANY_FILES,
+    CmdError, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TEAMS_ATTACH_AGAIN, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS, TEAMS_NEEDS_NETWORK, TEAMS_NOTHING_LEFT,
+    TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_FILES,
 };
 
 use super::*;
@@ -41,6 +41,10 @@ pub(super) enum Refusal {
     Offline,
     /// Anything else of a new conversation (a person the directory didn't give, one being created).
     NotCreated,
+    /// The same of Talk's: its server can't be reached, makes no group, or anything else.
+    TalkOffline,
+    OnlyOne,
+    TalkNotCreated,
 }
 
 impl Refusal {
@@ -60,6 +64,9 @@ impl Refusal {
             TEAMS_TOO_MANY_FILES => Some(Refusal::TooManyFiles),
             TEAMS_ATTACH_AGAIN => Some(Refusal::AttachAgain),
             TEAMS_NEEDS_NETWORK => Some(Refusal::Offline),
+            TALK_NEEDS_NETWORK => Some(Refusal::TalkOffline),
+            TALK_ONLY_ONE => Some(Refusal::OnlyOne),
+            _ if verb_of(id) == "startWith" => Some(Refusal::TalkNotCreated),
             _ if verb_of(id) == "send" => Some(Refusal::NotSent),
             _ if verb_of(id) == "create" => Some(Refusal::NotCreated),
             _ if verb_of(id) == "edit" => Some(Refusal::NotEdited),
@@ -82,6 +89,9 @@ impl Refusal {
             Refusal::NoOne => tl!("Choose who to write to first"),
             Refusal::Offline => tl!("Teams can't be reached: try again"),
             Refusal::NotCreated => tl!("Teams didn't create the conversation"),
+            Refusal::TalkOffline => tl!("Talk can't be reached: a conversation is created online"),
+            Refusal::OnlyOne => tl!("This server only lets you write to one person at a time"),
+            Refusal::TalkNotCreated => tl!("Talk didn't create the conversation"),
         }
     }
 }
@@ -166,10 +176,18 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
             }
             Some(NEW)
         }
+        _ if verb_of(id) == "startWith" => {
+            if let Some(n) = c.new_talk.as_mut() {
+                n.asked = false;
+            }
+            Some(NEW_TALK)
+        }
         _ if matches!(verb_of(id), "send" | "edit") => params.get("chat").and_then(Value::as_str),
         _ => open,
     };
-    let Some(chat) = chat.filter(|c| (verb_of(id) == "create" && *c == NEW) || (!c.is_empty() && c.len() <= MAX_ID)) else { return };
+    let Some(chat) = chat.filter(|c| (matches!(verb_of(id), "create" | "startWith") && is_new(c)) || (!c.is_empty() && c.len() <= MAX_ID)) else {
+        return;
+    };
     let said = Refusal::of(id, e);
     let d = draft(c, chat);
     if verb_of(id) == "edit" {

@@ -33,8 +33,8 @@ mod webdav;
 
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{
-    Ask, NoteMessage, NotesAnswer, Page, Rooms, changes_of, hits_of, invitations_of, messages_of, note_message_of, notes_of, own_of, people_of,
-    pinned_of, poll_of, predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
+    Ask, NoteMessage, NotesAnswer, Page, Rooms, changes_of, found_of, hits_of, invitations_of, members_of, messages_of, note_message_of, notes_of,
+    own_of, people_of, pinned_of, poll_of, predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub(crate) use push::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
@@ -206,6 +206,7 @@ impl Nextcloud {
         let has = |feature: &str| features.contains(&feature);
         let talk = has("conversation-v4");
         let config = data.pointer("/capabilities/spreed/config");
+        let setting = |path: &str| config.and_then(|c| c.pointer(path)).and_then(Value::as_bool);
         let max_length = config
             .and_then(|c| c.pointer("/chat/max-length"))
             .and_then(Value::as_u64)
@@ -220,7 +221,7 @@ impl Nextcloud {
             federated_files: talk && has("federated-shared-items"),
             keep_notifications: talk && has("chat-keep-notifications"),
             // Among the attachments' settings, not the features.
-            subfolders: talk && config.and_then(|c| c.pointer("/attachments/conversation-subfolders")).and_then(Value::as_bool) == Some(true),
+            subfolders: talk && setting("/attachments/conversation-subfolders") == Some(true),
             reactions: talk && has("reactions"),
             edit_messages: talk && has("edit-messages"),
             delete_messages: talk && has("delete-messages"),
@@ -242,6 +243,11 @@ impl Nextcloud {
             private_reply: talk && has("private-reply"),
             polls: talk && has("talk-polls"),
             voice: talk && has("voice-message-sharing"),
+            create_all: talk && has("conversation-creation-all"),
+            create_groups: setting("/conversations/can-create") != Some(false),
+            invite_groups: talk && has("invite-groups-and-mails"),
+            teams: talk && has("circles-support"),
+            invite_servers: talk && setting("/federation/enabled") == Some(true) && setting("/federation/outgoing-enabled") == Some(true),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),

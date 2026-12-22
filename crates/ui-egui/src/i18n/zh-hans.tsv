@@ -4225,3 +4225,46 @@ tick	Read	已读
 	Read a poll	读取投票
 	End the poll	结束投票
 	Listen	收听
+	With the account	使用账户
+	Group	群组
+	Team	团队
+	E-mail	电子邮件
+	Other server	其他服务器
+	Everyone in the group or team joins; people added to it later may join too	群组或团队的所有成员都会加入；之后加入其中的人也可以加入
+	The server sends them an invitation; guests may then join with the link	服务器会向他们发送邀请；之后访客可通过链接加入
+	This server only lets you write to one person at a time	此服务器一次只能给一个人写消息
+	Talk didn't create the conversation	Talk 未创建会话
+	The conversation may have been created: look at the list before trying again	会话可能已创建：重试前请先查看列表
+	Talk can't be reached: a conversation is created online	无法连接到 Talk：需联网才能创建会话
+	No one could be added: your message wasn't sent	无法添加任何人：你的消息未发送
+	Not added: {names}	未添加：{names}
+	not found	未找到
+	banned from this conversation	已被禁止进入此会话
+	people of other servers aren't allowed here	此处不允许其他服务器的人
+	guests aren't allowed here	此处不允许访客
+	no answer	无响应
+	refused ({status})	被拒绝 ({status})
+	Manage people…	管理人员…
+	People in “{name}”	“{name}”中的人员
+	Add people…	添加人员…
+	Add people	添加人员
+	Adding…	正在添加…
+	Moderator	主持人
+	You	你
+	Make a moderator	设为主持人
+	Take back moderator rights	撤销主持人权限
+	Remove {name} from “{chat}”?	将 {name} 移出“{chat}”？
+	They will no longer see its messages.	此人将无法再看到其中的消息。
+	The people who are here only through this group leave with it.	仅通过此群组加入的人会随之离开。
+	Only moderators add or remove people	只有主持人可以添加或移除人员
+	Only moderators see who is here	只有主持人可以看到此处有谁
+	The last moderator can't be removed	无法移除最后一位主持人
+	An owner can't be removed	无法移除所有者
+	This person is no longer in the conversation	此人已不在会话中
+	The first {n} people	前 {n} 人
+	A new group is made; this conversation stays as it is	将创建新群组；此会话保持不变
+	Guests can now join this conversation with its link	现在访客可以通过链接加入此会话
+	Start a conversation with people	与他人开始会话
+	People in a conversation	会话中的人员
+	Remove someone	移除某人
+	Make or unmake a moderator	设为或取消主持人

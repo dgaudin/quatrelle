@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::teams::{ChatKind, ChatSetting, NotifyLevel, Preview, Sender, clean_description};
 
 mod expiry;
+mod groups;
 mod job;
 mod notes;
 mod polls;
@@ -17,6 +18,10 @@ mod search;
 mod status;
 
 pub use expiry::is_over;
+pub use groups::{
+    FOUND_BODY, FOUND_MAX, Left, MAX_PICKS, MEMBERS_BODY, MEMBERS_HIDDEN, MEMBERS_MAX, MemberError, NewRoom, NotStarted, StartedRoom, TalkMember,
+    TalkPick, TalkRole, TalkSource, pick_of, pick_ok, picks_ok, sort_members,
+};
 pub use job::{Event, Job, PreviewAnswer, PushState};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
 pub use polls::{

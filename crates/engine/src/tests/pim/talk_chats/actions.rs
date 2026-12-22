@@ -72,7 +72,7 @@ fn every_entry_has_its_code_and_a_label() {
         assert_eq!(serde_json::to_value(a).unwrap(), json!(a.code()), "the code is the name it's written by");
         assert!(!a.label().is_empty());
     }
-    assert_eq!(seen.len(), 39);
+    assert_eq!(seen.len(), 40);
 }
 
 #[test]
@@ -135,6 +135,7 @@ fn talk_actions_by_kind_and_role() {
             A::Archive,
             A::Rename,
             A::Describe,
+            A::People,
             A::CopyLink,
             A::MailLink,
             A::JoinCall,
@@ -242,7 +243,7 @@ fn no_open_chat_still_lists_the_service_entries() {
     let mut s = started("talk-actions-none");
     let none = s.chat_actions(ChatService::Talk, None);
     assert_eq!(offered(&s, ChatService::Talk, None), [A::NewChat, A::Filter]);
-    assert_eq!(listed(&none).len(), 15, "every place of the ribbon: {none:?}");
+    assert_eq!(listed(&none).len(), 16, "every place of the ribbon: {none:?}");
     assert_eq!(s.run("talk.actions", &json!({})).unwrap(), serde_json::to_value(&none).unwrap());
     // Without `chat`, the open conversation.
     open(&mut s, "r2");

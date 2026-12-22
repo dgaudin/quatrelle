@@ -4216,3 +4216,46 @@ tick	Read	읽음
 	Read a poll	설문 읽기
 	End the poll	설문 종료하기
 	Listen	듣기
+	With the account	사용할 계정
+	Group	그룹
+	Team	팀
+	E-mail	이메일
+	Other server	다른 서버
+	Everyone in the group or team joins; people added to it later may join too	그룹이나 팀의 모든 사람이 참여합니다. 나중에 추가되는 사람도 참여할 수 있습니다
+	The server sends them an invitation; guests may then join with the link	서버가 초대장을 보냅니다. 그러면 게스트가 링크로 참여할 수 있습니다
+	This server only lets you write to one person at a time	이 서버에서는 한 번에 한 사람에게만 쓸 수 있습니다
+	Talk didn't create the conversation	Talk에서 대화를 만들지 않았습니다
+	The conversation may have been created: look at the list before trying again	대화가 이미 만들어졌을 수 있습니다. 다시 시도하기 전에 목록을 확인하세요
+	Talk can't be reached: a conversation is created online	Talk에 연결할 수 없습니다. 대화는 온라인에서 만들어집니다
+	No one could be added: your message wasn't sent	아무도 추가할 수 없어 메시지를 보내지 않았습니다
+	Not added: {names}	추가되지 않음: {names}
+	not found	찾을 수 없음
+	banned from this conversation	이 대화에서 차단됨
+	people of other servers aren't allowed here	다른 서버의 사람은 여기에 허용되지 않습니다
+	guests aren't allowed here	게스트는 여기에 허용되지 않습니다
+	no answer	응답 없음
+	refused ({status})	거부됨 ({status})
+	Manage people…	사람 관리…
+	People in “{name}”	“{name}”의 사람
+	Add people…	사람 추가…
+	Add people	사람 추가
+	Adding…	추가하는 중…
+	Moderator	진행자
+	You	나
+	Make a moderator	진행자로 지정
+	Take back moderator rights	진행자 권한 회수
+	Remove {name} from “{chat}”?	“{chat}”에서 {name}을(를) 내보낼까요?
+	They will no longer see its messages.	이 사람은 더 이상 메시지를 볼 수 없습니다.
+	The people who are here only through this group leave with it.	이 그룹을 통해서만 참여한 사람도 함께 나갑니다.
+	Only moderators add or remove people	진행자만 사람을 추가하거나 내보낼 수 있습니다
+	Only moderators see who is here	진행자만 누가 있는지 볼 수 있습니다
+	The last moderator can't be removed	마지막 진행자는 내보낼 수 없습니다
+	An owner can't be removed	소유자는 내보낼 수 없습니다
+	This person is no longer in the conversation	이 사람은 더 이상 대화에 없습니다
+	The first {n} people	처음 {n}명
+	A new group is made; this conversation stays as it is	새 그룹이 만들어지며 이 대화는 그대로 유지됩니다
+	Guests can now join this conversation with its link	이제 게스트가 링크로 이 대화에 참여할 수 있습니다
+	Start a conversation with people	사람들과 대화 시작
+	People in a conversation	대화의 사람
+	Remove someone	사람 내보내기
+	Make or unmake a moderator	진행자 지정 또는 해제

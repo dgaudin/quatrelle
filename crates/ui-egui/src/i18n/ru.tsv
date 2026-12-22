@@ -4218,3 +4218,46 @@ tick	Read	Прочитано
 	Read a poll	Прочитать опрос
 	End the poll	Завершить опрос
 	Listen	Слушать
+	With the account	С учётной записью
+	Group	Группа
+	Team	Команда
+	E-mail	Эл. почта
+	Other server	Другой сервер
+	Everyone in the group or team joins; people added to it later may join too	Присоединятся все участники группы или команды; добавленные в неё позже тоже смогут присоединиться
+	The server sends them an invitation; guests may then join with the link	Сервер отправит им приглашение; после этого гости смогут войти по ссылке
+	This server only lets you write to one person at a time	Этот сервер разрешает писать только одному человеку за раз
+	Talk didn't create the conversation	Talk не создал беседу
+	The conversation may have been created: look at the list before trying again	Беседа, возможно, уже создана: загляните в список, прежде чем пробовать снова
+	Talk can't be reached: a conversation is created online	Talk недоступен: беседа создаётся в сети
+	No one could be added: your message wasn't sent	Никого не удалось добавить: ваше сообщение не отправлено
+	Not added: {names}	Не добавлены: {names}
+	not found	не найден
+	banned from this conversation	заблокирован в этой беседе
+	people of other servers aren't allowed here	люди с других серверов сюда не допускаются
+	guests aren't allowed here	гости сюда не допускаются
+	no answer	нет ответа
+	refused ({status})	отклонено ({status})
+	Manage people…	Управление участниками…
+	People in “{name}”	Участники «{name}»
+	Add people…	Добавить людей…
+	Add people	Добавить людей
+	Adding…	Добавление…
+	Moderator	Модератор
+	You	Вы
+	Make a moderator	Сделать модератором
+	Take back moderator rights	Отозвать права модератора
+	Remove {name} from “{chat}”?	Удалить {name} из «{chat}»?
+	They will no longer see its messages.	Этот человек больше не увидит её сообщений.
+	The people who are here only through this group leave with it.	Те, кто здесь только через эту группу, уйдут вместе с ней.
+	Only moderators add or remove people	Добавлять и удалять людей могут только модераторы
+	Only moderators see who is here	Кто здесь, видят только модераторы
+	The last moderator can't be removed	Последнего модератора нельзя удалить
+	An owner can't be removed	Владельца нельзя удалить
+	This person is no longer in the conversation	Этого человека больше нет в беседе
+	The first {n} people	Первые участники: {n}
+	A new group is made; this conversation stays as it is	Будет создана новая группа; эта беседа останется как есть
+	Guests can now join this conversation with its link	Теперь гости могут войти в эту беседу по ссылке
+	Start a conversation with people	Начать беседу с людьми
+	People in a conversation	Участники беседы
+	Remove someone	Удалить участника
+	Make or unmake a moderator	Назначить модератора или отозвать его права

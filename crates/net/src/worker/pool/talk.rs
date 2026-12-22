@@ -141,7 +141,13 @@ fn account_of(job: &talk::Job) -> &str {
         | Vote { account, .. }
         | ClosePoll { account, .. }
         | Voice { account, .. }
-        | Listen { account, .. } => account,
+        | Listen { account, .. }
+        | Find { account, .. }
+        | StartRoom { account, .. }
+        | Members { account, .. }
+        | AddPeople { account, .. }
+        | RemoveMember { account, .. }
+        | SetModerator { account, .. } => account,
     }
 }
 
@@ -184,6 +190,23 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
         }
         talk::Job::Voice { account, ask, .. } => Some(talk::Event::VoiceSent { account: account.clone(), ask: *ask, error: Some(why()) }),
         talk::Job::Listen { account, ask, .. } => Some(talk::Event::Heard { account: account.clone(), ask: *ask, result: Err(why()) }),
+        talk::Job::Find { account, ask, .. } => {
+            Some(talk::Event::FoundPeople { account: account.clone(), ask: *ask, people: Vec::new(), failed: true })
+        }
+        // Nothing was made: what was typed stays to be asked again.
+        talk::Job::StartRoom { account, ask, .. } => {
+            Some(talk::Event::RoomStarted { account: account.clone(), ask: *ask, result: Err(talk::NotStarted::Offline) })
+        }
+        talk::Job::Members { account, room, ask } => {
+            Some(talk::Event::MembersRead { account: account.clone(), room: room.clone(), ask: *ask, result: Err(why()) })
+        }
+        talk::Job::AddPeople { account, room, ask, people } => {
+            let left = people.iter().map(|p| (p.clone(), talk::Left::NoAnswer)).collect();
+            Some(talk::Event::PeopleAdded { account: account.clone(), room: room.clone(), ask: *ask, left, opened: false })
+        }
+        talk::Job::RemoveMember { account, room, ask, .. } | talk::Job::SetModerator { account, room, ask, .. } => {
+            Some(talk::Event::MemberChanged { account: account.clone(), room: room.clone(), ask: *ask, error: Some(talk::MemberError::Offline) })
+        }
         _ => None,
     }
 }

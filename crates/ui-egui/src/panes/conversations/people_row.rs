@@ -18,6 +18,7 @@
 //! each text and only after the pause; what it draws by [`PEOPLE_FOUND`] and [`NEW_CHAT_PEOPLE`].
 
 use egui::{Color32, Id, Key, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use quatrelle_engine::model::pim::talk::{TalkPick, TalkSource};
 use quatrelle_engine::model::pim::teams::{NEW_CHAT_PEOPLE, PEOPLE_FOUND, PEOPLE_QUERY_CHARS, one_line};
 
 use crate::icons::{self, Icon};
@@ -44,6 +45,21 @@ pub(crate) struct Found {
     pub(crate) detail: String,
     /// Framed before the name, in the interface's language ("External").
     pub(crate) tag: Option<&'static str>,
+}
+
+/// An entry of a Nextcloud server's directory: its kind before the name unless it is a person of
+/// the server, so that a group named as a colleague isn't taken for them.
+impl From<&TalkPick> for Found {
+    fn from(p: &TalkPick) -> Found {
+        let tag = match p.source {
+            TalkSource::Group => Some(tl!("Group")),
+            TalkSource::Team => Some(tl!("Team")),
+            TalkSource::Email => Some(tl!("E-mail")),
+            TalkSource::Federated => Some(tl!("Other server")),
+            TalkSource::User | TalkSource::Guest | TalkSource::Other => None,
+        };
+        Found { key: format!("{}:{}", p.source.code(), p.id), name: p.name.clone(), detail: p.detail.clone(), tag }
+    }
 }
 
 /// What the directory last answered, or is asked: `query` is the text it's for.

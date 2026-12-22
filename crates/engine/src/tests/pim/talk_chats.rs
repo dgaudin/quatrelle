@@ -16,6 +16,8 @@ use crate::{Module, TeamsAnnouncement};
 mod actions;
 /// A message whose time is past goes from the window, the list, the pinned, the quotes and the results.
 mod expiring;
+/// The people of a conversation: read, added, taken out, a moderator made or unmade.
+mod members;
 /// What a message offers: forwarding and private replies that send nothing, pins, reminders.
 mod messages;
 mod own;
@@ -27,6 +29,8 @@ mod reminders;
 mod search;
 /// A room's settings and removals, put back on a refusal; the rule of an announcement.
 mod settings;
+/// A conversation begun with people the directory gave.
+mod starting;
 
 const SERVER: &str = "https://cloud.example.org";
 const NOW: i64 = 1_763_200_000;

@@ -16,7 +16,9 @@ use super::{para, said, words};
 
 mod audio;
 mod gestures;
+mod members;
 mod mentions;
+mod new_chat;
 mod own;
 mod polls;
 mod presence;

@@ -205,6 +205,19 @@ pub struct NextcloudCaps {
     pub polls: bool,
     /// A sound can be shared as a voice message (`voice-message-sharing`).
     pub voice: bool,
+    /// A group's conversation can be made with its people in one call
+    /// (`conversation-creation-all`); else they are added one by one.
+    pub create_all: bool,
+    /// The user may make groups' conversations (`config.conversations.can-create`; true when the
+    /// server doesn't say); else only conversations of two.
+    pub create_groups: bool,
+    /// Groups and e-mail addresses can be added to a conversation (`invite-groups-and-mails`).
+    pub invite_groups: bool,
+    /// Teams can be added to a conversation (`circles-support`).
+    pub teams: bool,
+    /// People of other servers can be added to a conversation (`config.federation`: `enabled`
+    /// and `outgoing-enabled`).
+    pub invite_servers: bool,
     /// The longest message, in characters (the server's `chat.max-length`, never above
     /// [`TALK_MAX_LENGTH`]).
     pub max_length: u32,
@@ -252,6 +265,11 @@ impl Default for NextcloudCaps {
             private_reply: false,
             polls: false,
             voice: false,
+            create_all: false,
+            create_groups: true,
+            invite_groups: false,
+            teams: false,
+            invite_servers: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),
             links: LinkPolicy::default(),

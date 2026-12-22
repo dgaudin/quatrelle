@@ -45,7 +45,7 @@ use quatrelle_store::Store;
 
 use super::noticing::Noting;
 use super::outbox::OutRecord;
-use super::rooms::{Pending, Reminders, Watch};
+use super::rooms::{Joining, Pending, Reminders, Watch};
 use super::store::{Copy, Identity, Opened, RoomRecord};
 use super::{Nextcloud, Page};
 use crate::nextcloud::PushNews;
@@ -288,6 +288,8 @@ pub(crate) struct Worker {
     /// (`rooms/pins.rs`).
     pub(super) pins_asked: BTreeSet<String>,
     pub(super) reminders: Reminders,
+    /// The people waiting to be added to a room (`rooms/members.rs`).
+    pub(super) joining: Joining,
     /// The polls the window shows (`gestures/polls.rs`).
     pub(super) ballots: super::gestures::Ballots,
     /// The sounds being fetched (`files/voice.rs`).
@@ -353,6 +355,7 @@ impl Worker {
             pending,
             pins_asked: BTreeSet::new(),
             reminders,
+            joining: Default::default(),
             ballots: Default::default(),
             listening: Default::default(),
         };
@@ -453,6 +456,9 @@ impl Worker {
         }
         if !self.blocked() {
             self.pins();
+        }
+        if !self.blocked() {
+            self.adding();
         }
         if !self.blocked() {
             self.ballots();

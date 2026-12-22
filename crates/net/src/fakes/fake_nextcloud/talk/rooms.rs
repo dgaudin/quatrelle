@@ -142,10 +142,10 @@ impl Data {
         ocs(200, room.json(None, &off))
     }
 
-    /// Whether this is `POST …/room` for a conversation of two, which is Talk's chat (the other
-    /// conversations of that route belong to the appointments).
-    pub(in super::super) fn is_one_to_one(method: &str, path: &str, body: &[u8]) -> bool {
-        method == "POST" && path == format!("{SPREED}v4/room") && field(&params("", body), "roomType") == Some("1")
+    /// Whether this is `POST …/room` for a conversation of two or a group's, which are Talk's chat
+    /// (the public conversations of that route belong to the appointments).
+    pub(in super::super) fn is_chat_room_made(method: &str, path: &str, body: &[u8]) -> bool {
+        method == "POST" && path == format!("{SPREED}v4/room") && (members::is_group(body) || field(&params("", body), "roomType") == Some("1"))
     }
 
     /// `POST …/room` with `roomType=1` and `invite`: the conversation of two with that user, 201

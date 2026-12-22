@@ -53,8 +53,9 @@ use open_at::message_number;
 pub use own::IDLE_AWAY_SECS;
 pub use presence::bounded_status;
 pub use ringing::{RingChange, TalkRing};
-pub use settings::Settling;
+pub use settings::{Settling, TalkMembers};
 pub use sharing::PrivateReply;
+pub use suggest::{Groups, TALK_KNOWN_MAX, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TalkBegun, TalkFoundPeople, TalkStarted, TalkStarting};
 
 /// What the module says when no account's Nextcloud server can chat.
 pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk";
@@ -168,6 +169,8 @@ pub struct TalkChats {
     pub polls: Polls,
     /// The voice messages sent and the sounds fetched.
     sounds: Sounds,
+    /// Who is looked for, written to, and in the conversations.
+    pub groups: Groups,
     /// The last search for people to @mention.
     suggested: suggest::Suggested,
     /// What each running account's server lets be done to a message.
@@ -551,6 +554,7 @@ impl Session {
             self.talk_search_forget(&account);
             self.talk_chats.forget_shared(&account);
             self.talk_chats.sounds.forget(&account);
+            self.talk_chats.groups.forget(&account);
             if self.talk_chats.predefined.as_ref().is_some_and(|(_, a, _)| *a == account) {
                 self.talk_chats.predefined = None;
                 self.talk_chats.predefined_ask = None;

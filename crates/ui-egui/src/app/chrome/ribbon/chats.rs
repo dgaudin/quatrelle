@@ -31,7 +31,8 @@ const READ: Slot = &[A::MarkRead, A::MarkUnread];
 const FAVORITE: Slot = &[A::Favorite, A::Unfavorite];
 const NOTIFICATIONS: Slot = &[A::Notifications];
 const ARCHIVE: Slot = &[A::Archive, A::Unarchive];
-const MANAGE: [Slot; 6] = [&[A::Rename], &[A::Describe], &[A::Hide, A::Unhide], &[A::ClearHistory], &[A::Leave], &[A::DeleteConversation]];
+const MANAGE: [Slot; 7] =
+    [&[A::Rename], &[A::Describe], &[A::People], &[A::Hide, A::Unhide], &[A::ClearHistory], &[A::Leave], &[A::DeleteConversation]];
 const SHARE: [Slot; 3] = [&[A::CopyLink], &[A::MailLink], &[A::OpenInTeams]];
 const CALL: Slot = &[A::JoinCall, A::Call];
 
@@ -131,7 +132,11 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         ChatService::Talk => s.talk_chats.open.clone(),
         ChatService::Teams => s.teams.open.clone(),
     };
-    let chats = Chats { service, open: open.clone(), list: s.chat_actions(service, open.as_deref()) };
+    let chats = Chats {
+        service,
+        open: open.clone(),
+        list: s.chat_actions(service, open.as_deref()).into_iter().filter(|a| conversations::shown(a.id)).collect(),
+    };
     let mut new_chat = false;
     groups.fold(ui, &t, "New", Icon::NewMail, |ui| {
         let can = chats.entry(&[A::NewChat]).is_some_and(|a| a.possible) && (service != ChatService::Talk || s.talk_can_chat());
@@ -157,7 +162,9 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     });
     groups.end(ui, &t, "Conversation");
     groups.fold(ui, &t, "Manage", Icon::Rename, |ui| {
-        for column in MANAGE.chunks(3) {
+        // The people's only where the service and the window have it: the others keep their places.
+        let slots: Vec<Slot> = MANAGE.into_iter().filter(|s| s.first() != Some(&A::People) || chats.entry(s).is_some()).collect();
+        for column in slots.chunks(3) {
             widgets::small_stack(ui, |ui| {
                 for slot in column {
                     chats.small(ui, &t, slot, acts);

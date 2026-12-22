@@ -4213,3 +4213,46 @@ tick	Read	Gelesen
 	Read a poll	Umfrage lesen
 	End the poll	Die Umfrage beenden
 	Listen	Anhören
+	With the account	Mit dem Konto
+	Group	Gruppe
+	Team	Team
+	E-mail	E-Mail
+	Other server	Anderer Server
+	Everyone in the group or team joins; people added to it later may join too	Alle in der Gruppe oder im Team treten bei; später hinzugefügte Personen können ebenfalls beitreten
+	The server sends them an invitation; guests may then join with the link	Der Server sendet ihnen eine Einladung; danach können Gäste über den Link beitreten
+	This server only lets you write to one person at a time	Auf diesem Server können Sie immer nur einer Person schreiben
+	Talk didn't create the conversation	Talk hat die Unterhaltung nicht erstellt
+	The conversation may have been created: look at the list before trying again	Die Unterhaltung wurde möglicherweise erstellt: Sehen Sie in der Liste nach, bevor Sie es erneut versuchen
+	Talk can't be reached: a conversation is created online	Talk ist nicht erreichbar: Eine Unterhaltung wird online erstellt
+	No one could be added: your message wasn't sent	Niemand konnte hinzugefügt werden: Ihre Nachricht wurde nicht gesendet
+	Not added: {names}	Nicht hinzugefügt: {names}
+	not found	nicht gefunden
+	banned from this conversation	aus dieser Unterhaltung ausgeschlossen
+	people of other servers aren't allowed here	Personen von anderen Servern sind hier nicht erlaubt
+	guests aren't allowed here	Gäste sind hier nicht erlaubt
+	no answer	keine Antwort
+	refused ({status})	abgelehnt ({status})
+	Manage people…	Personen verwalten…
+	People in “{name}”	Personen in „{name}“
+	Add people…	Personen hinzufügen…
+	Add people	Personen hinzufügen
+	Adding…	Wird hinzugefügt…
+	Moderator	Moderator
+	You	Sie
+	Make a moderator	Zum Moderator machen
+	Take back moderator rights	Moderatorrechte entziehen
+	Remove {name} from “{chat}”?	{name} aus „{chat}“ entfernen?
+	They will no longer see its messages.	Diese Person sieht die Nachrichten dann nicht mehr.
+	The people who are here only through this group leave with it.	Wer nur über diese Gruppe hier ist, geht mit ihr.
+	Only moderators add or remove people	Nur Moderatoren fügen Personen hinzu oder entfernen sie
+	Only moderators see who is here	Nur Moderatoren sehen, wer hier ist
+	The last moderator can't be removed	Der letzte Moderator kann nicht entfernt werden
+	An owner can't be removed	Ein Besitzer kann nicht entfernt werden
+	This person is no longer in the conversation	Diese Person ist nicht mehr in der Unterhaltung
+	The first {n} people	Die ersten {n} Personen
+	A new group is made; this conversation stays as it is	Eine neue Gruppe wird erstellt; diese Unterhaltung bleibt, wie sie ist
+	Guests can now join this conversation with its link	Gäste können dieser Unterhaltung jetzt über ihren Link beitreten
+	Start a conversation with people	Unterhaltung mit Personen beginnen
+	People in a conversation	Personen in einer Unterhaltung
+	Remove someone	Jemanden entfernen
+	Make or unmake a moderator	Moderator ernennen oder absetzen

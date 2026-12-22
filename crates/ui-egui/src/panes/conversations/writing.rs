@@ -10,7 +10,7 @@
 //! with the message as chips over the box, sent with the text or alone (`attach.rs`).
 //! The new conversation's box is one too (`new_chat.rs`, its draft under [`NEW`]): there's no chat
 //! yet, so no "@" offer nor ↑, and Enter hands what's written to the pane, which asks for the
-//! conversation with it and keeps it until the chat is made ([`new_chat::send`]); while one is
+//! conversation with it and keeps it until the chat is made ([`Who::send`]); while one is
 //! made, the box waits (its `Ui` disabled) and takes no key.
 //! The params sent, and read back from a refusal, are `params.rs`'. These keys act where they
 //! come among the frame's events, on the text as it stood when they were pressed (what's typed
@@ -45,7 +45,7 @@ use quatrelle_engine::mime::{Typed, teams_compose_typed, teams_typed, teams_writ
 use quatrelle_engine::model::pim::teams::{MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX, OUTBOX_MAX, OutKind};
 use serde_json::{Map, Value, json};
 
-use super::new_chat::{self, NEW, NewChat};
+use super::new_chat::{NEW, NEW_TALK, Who, is_new};
 use super::view::{ChatView, LOCAL, Service};
 use super::{ConversationsUi, TeamsAct};
 use crate::icons::Icon;
@@ -58,7 +58,7 @@ mod editing;
 mod mentions;
 mod params;
 mod reply;
-mod voice;
+pub(crate) mod voice;
 
 pub(crate) use attach::{add_files, add_picture};
 #[cfg(test)]
@@ -299,12 +299,8 @@ pub(crate) fn draft<'a>(c: &'a mut ConversationsUi, chat: &str) -> &'a mut ChatD
     c.drafted = c.drafted.saturating_add(1);
     if !c.drafts.contains_key(chat) && c.drafts.len() >= DRAFTS_MAX {
         let written = |d: &ChatDraft| !d.text.is_empty() || d.editing.is_some() || !d.parts.is_empty();
-        let oldest = c
-            .drafts
-            .iter()
-            .filter(|(k, _)| k.as_str() != NEW && k.as_str() != PRIVATE)
-            .min_by_key(|(_, d)| (written(d), d.used))
-            .map(|(k, _)| k.clone());
+        let oldest =
+            c.drafts.iter().filter(|(k, _)| !is_new(k) && k.as_str() != PRIVATE).min_by_key(|(_, d)| (written(d), d.used)).map(|(k, _)| k.clone());
         // Its pasted pictures' files go with it.
         if let Some(gone) = oldest.and_then(|k| c.drafts.remove(&k)) {
             gone.parts.iter().for_each(|p| attach::let_go(&p.path));
@@ -352,14 +348,14 @@ fn span(out: &mut Vec<Range<usize>>, open: &mut Option<usize>, on: bool, at: usi
 /// The box of `chat` (the open one), at the foot of the pane: none for a chat the user left or
 /// one Teams won't let be read. The new conversation's ([`NEW`]) while its pane is open.
 pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
-    let new = chat == NEW;
+    let new = is_new(chat);
     // A private reply being written is what the open room's box holds, under its own key.
     let private = c.private_draft.as_ref().filter(|p| p.origin.0 == chat && !new).map(|p| (p.origin.clone(), p.name.clone()));
     let (key_of, mut dropped) = (if private.is_some() { PRIVATE } else { chat }, false);
     let edit_asked = if new || private.is_some() { None } else { c.edit_asked.take() };
     // The pane's people and name, for Enter: put back once the box is drawn.
-    let mut who = if new { c.new_chat.take() } else { None };
-    if view.read_only || (new && who.is_none()) || (!new && view.row_of(s, chat).is_none_or(|r| r.left || r.unreadable)) {
+    let mut who = if new { Who::take(c, chat) } else { None };
+    if (view.read_only && !new) || (new && who.is_none()) || (!new && view.row_of(s, chat).is_none_or(|r| r.left || r.unreadable)) {
         return;
     }
     // The command's caps, the open chat's share then all of it: past them nothing is taken.
@@ -418,8 +414,9 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             .inner_margin(egui::Margin::symmetric(10, 6));
         border.show(ui, |ui| {
             ui.horizontal_top(|ui| {
-                // Files go with a message, not with an edit; the browser has none.
-                let clip = d.editing.is_none() && private.is_none() && view.can.attach && !cfg!(target_arch = "wasm32");
+                // Files go with a message, not with an edit nor Talk's first (its files are shared in a
+                // conversation there is); the browser has none.
+                let clip = d.editing.is_none() && private.is_none() && chat != NEW_TALK && view.can.attach && !cfg!(target_arch = "wasm32");
                 let room = (ui.available_width() - if clip { 66.0 } else { 36.0 }).max(80.0);
                 egui::ScrollArea::vertical()
                     .id_salt(("teams-box-scroll", key_of))
@@ -475,7 +472,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             ui.ctx().request_repaint();
         }
         // Someone picked since: who to write to is no longer asked for.
-        if d.said == Some(Refusal::NoOne) && who.as_ref().is_some_and(|n| !n.picked.is_empty()) {
+        if d.said == Some(Refusal::NoOne) && who.as_ref().is_some_and(|n| !n.no_one()) {
             d.said = None;
         }
         let said = if d.too_long && view.service == Service::Talk {
@@ -501,8 +498,8 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     if let (Some(p), Some(d)) = (c.private_draft.as_mut().filter(|_| private.is_some()), c.drafts.get(PRIVATE)) {
         p.text.clone_from(&d.text);
     }
-    if new {
-        c.new_chat = who;
+    if let Some(who) = who {
+        who.put_back(c);
     }
 }
 
@@ -587,13 +584,13 @@ fn message(d: &ChatDraft, full: bool) -> Option<Map<String, Value>> {
 
 /// Enter in the new conversation's box: with no one picked, the box says so; else what's written,
 /// when it can go ([`message`]), asked for as the conversation's first message, and kept.
-fn create(d: &mut ChatDraft, who: Option<&mut NewChat>, full: bool, acts: &mut Vec<Action>) {
+fn create(d: &mut ChatDraft, who: Option<&mut Who>, full: bool, acts: &mut Vec<Action>) {
     let Some(n) = who else { return };
-    if n.picked.is_empty() {
+    if n.no_one() {
         d.said = Some(Refusal::NoOne);
     } else if let Some(message) = message(d, full) {
         d.said = None;
-        new_chat::send(n, message, acts);
+        n.send(message, acts);
     }
 }
 

@@ -24,6 +24,7 @@ use crate::oauth::unpct;
 
 mod cloud;
 mod notes;
+mod people;
 mod push;
 mod search;
 mod status;
@@ -32,10 +33,11 @@ mod webdav;
 
 pub use cloud::{LinkRules, Share};
 pub use notes::FakeNote;
+pub use people::{Directory, FakeEntry};
 pub use push::{FakePush, Said};
 pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
-pub use talk::{Chat, ChatRoom, FakePoll, Invitation, Message, Polls};
+pub use talk::{Chat, ChatRoom, FakePoll, Invitation, Membership, Message, Polls};
 pub use webdav::{FakePreview, Files};
 
 /// The login the server knows the user by.
@@ -148,6 +150,8 @@ pub struct Data {
     pub statuses: Statuses,
     /// The unified search.
     pub search: Search,
+    /// The directory of people, groups and teams.
+    pub directory: Directory,
     /// The user's files.
     pub dav: Files,
     /// The user's own id on the server when it isn't the login (`cloud/user` says it, and the
@@ -249,7 +253,7 @@ impl Data {
             authorization: get("authorization").map(digest),
             form: if target.contains("/apps/spreed/") || target.contains("/apps/user_status/") || target.contains("/files_sharing/") {
                 noted_form(body)
-            } else if Data::is_search(target.split('?').next().unwrap_or_default()) {
+            } else if Data::is_search(target.split('?').next().unwrap_or_default()) || target.contains(people::AUTOCOMPLETE) {
                 // What was searched for, decoded, to compare with.
                 talk::params(target, b"")
             } else {
@@ -305,13 +309,19 @@ impl Data {
             }
             return self.search_call(method, path, target);
         }
+        if path == people::AUTOCOMPLETE {
+            if !who.signed() {
+                return ocs(401, json!({}));
+            }
+            return self.directory_call(method, target);
+        }
         if Data::is_status(path) {
             if !who.signed() {
                 return ocs(401, json!({}));
             }
             return self.status_call(method, path, body);
         }
-        if Data::is_chat(method, path) || self.is_chat_room_write(method, path) || Data::is_one_to_one(method, path, body) {
+        if Data::is_chat(method, path) || self.is_chat_room_write(method, path) || Data::is_chat_room_made(method, path, body) {
             if !who.signed() {
                 return ocs(401, json!({}));
             }
@@ -368,7 +378,10 @@ impl Data {
     fn capabilities(&self) -> (u16, Value) {
         let mut caps = json!({"core": {"pollinterval": 60, "webdav-root": "remote.php/webdav"}, "files_sharing": self.sharing_caps()});
         if !self.no_talk {
-            let mut features = vec!["audio", "video", "chat-v2", "conversation-v4", "guest-signaling", "invite-groups-and-mails"];
+            let mut features = vec!["audio", "video", "chat-v2", "conversation-v4", "guest-signaling"];
+            if !self.chat.features_off.contains(&"invite-groups-and-mails") {
+                features.push("invite-groups-and-mails");
+            }
             if !self.no_unbind {
                 features.push("unbind-conversation");
             }
@@ -395,6 +408,9 @@ impl Data {
                     features.push("delete-messages-unlimited");
                 }
                 config["chat"] = json!({"max-length": self.chat.max_length});
+                let m = &self.chat.membership;
+                config["conversations"] = json!({"can-create": !m.no_groups});
+                config["federation"] = json!({"enabled": !m.no_federation, "outgoing-enabled": !m.no_federation, "incoming-enabled": true});
                 config["attachments"] = json!({"folder": "/Talk", "conversation-subfolders": !self.chat.no_subfolders});
             }
             caps["spreed"] = json!({"features": features, "config": config, "version": "21.0.0"});

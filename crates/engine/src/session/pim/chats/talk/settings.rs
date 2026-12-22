@@ -23,6 +23,10 @@ use quatrelle_model::pim::teams::{
 
 use super::*;
 
+mod members;
+
+pub use members::TalkMembers;
+
 /// The longest message id a setting names (Talk's ids are numbers).
 const MAX_MESSAGE_ID: usize = 20;
 

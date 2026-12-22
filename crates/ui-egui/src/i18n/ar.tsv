@@ -4222,3 +4222,46 @@ tick	Read	تمت القراءة
 	Read a poll	قراءة استطلاع
 	End the poll	إنهاء الاستطلاع
 	Listen	استماع
+	With the account	بالحساب
+	Group	مجموعة
+	Team	فريق
+	E-mail	بريد إلكتروني
+	Other server	خادم آخر
+	Everyone in the group or team joins; people added to it later may join too	ينضم كل من في المجموعة أو الفريق؛ وقد ينضم أيضًا من يُضاف إليها لاحقًا
+	The server sends them an invitation; guests may then join with the link	يرسل الخادم إليهم دعوة؛ ويمكن للضيوف بعدها الانضمام بالرابط
+	This server only lets you write to one person at a time	لا يسمح هذا الخادم بالكتابة إلا لشخص واحد في كل مرة
+	Talk didn't create the conversation	لم يُنشئ Talk المحادثة
+	The conversation may have been created: look at the list before trying again	ربما أُنشئت المحادثة: انظر في القائمة قبل المحاولة مجددًا
+	Talk can't be reached: a conversation is created online	تعذّر الوصول إلى Talk: تُنشأ المحادثة عبر الإنترنت
+	No one could be added: your message wasn't sent	تعذّرت إضافة أي شخص: لم تُرسل رسالتك
+	Not added: {names}	لم تتم إضافتهم: {names}
+	not found	غير موجود
+	banned from this conversation	محظور من هذه المحادثة
+	people of other servers aren't allowed here	لا يُسمح هنا بأشخاص من خوادم أخرى
+	guests aren't allowed here	لا يُسمح بالضيوف هنا
+	no answer	لا رد
+	refused ({status})	مرفوض ({status})
+	Manage people…	إدارة الأشخاص…
+	People in “{name}”	الأشخاص في «{name}»
+	Add people…	إضافة أشخاص…
+	Add people	إضافة أشخاص
+	Adding…	جارٍ الإضافة…
+	Moderator	مشرف
+	You	أنت
+	Make a moderator	تعيين مشرفًا
+	Take back moderator rights	سحب صلاحيات المشرف
+	Remove {name} from “{chat}”?	هل تريد إزالة {name} من «{chat}»؟
+	They will no longer see its messages.	لن يرى هذا الشخص رسائلها بعد الآن.
+	The people who are here only through this group leave with it.	يغادر معها من هم هنا عبر هذه المجموعة فقط.
+	Only moderators add or remove people	المشرفون وحدهم يضيفون الأشخاص أو يزيلونهم
+	Only moderators see who is here	المشرفون وحدهم يرون من هنا
+	The last moderator can't be removed	لا يمكن إزالة آخر مشرف
+	An owner can't be removed	لا يمكن إزالة مالك
+	This person is no longer in the conversation	لم يعد هذا الشخص في المحادثة
+	The first {n} people	أول {n} من الأشخاص
+	A new group is made; this conversation stays as it is	تُنشأ مجموعة جديدة؛ وتبقى هذه المحادثة كما هي
+	Guests can now join this conversation with its link	يمكن للضيوف الآن الانضمام إلى هذه المحادثة برابطها
+	Start a conversation with people	بدء محادثة مع أشخاص
+	People in a conversation	الأشخاص في محادثة
+	Remove someone	إزالة شخص
+	Make or unmake a moderator	تعيين مشرف أو سحب صلاحياته

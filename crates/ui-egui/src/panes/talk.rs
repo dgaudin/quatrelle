@@ -20,6 +20,7 @@
 //! error are never drawn except the few [`why_text`] knows, and the status code.
 
 use egui::Ui;
+use quatrelle_engine::model::pim::talk::{MEMBERS_HIDDEN, POLL_SAID, VOICE_KEPT};
 use quatrelle_engine::{Announced, ChatMembers, Session, TeamsAnnouncement};
 
 use super::conversations::{self, ChatView, Reader};
@@ -27,6 +28,7 @@ use crate::{Action, Services, UiState, widgets};
 
 mod bar;
 mod list;
+pub(crate) mod members;
 pub(crate) mod new;
 pub(crate) mod poll;
 pub(crate) mod presence;
@@ -129,7 +131,7 @@ pub(crate) fn why_text(why: &str) -> String {
         "This message is longer than the server takes" => tl!("This message is longer than the server takes"),
         "The Nextcloud server is busy; try again in a moment" => tl!("The Nextcloud server is busy; try again in a moment"),
         "Talk answered with a conversation that can't be used" => tl!("Talk answered with a conversation that can't be used"),
-        w if quatrelle_engine::model::pim::talk::POLL_SAID.contains(&w) || w == quatrelle_engine::model::pim::talk::VOICE_KEPT => tl!(w),
+        w if POLL_SAID.contains(&w) || matches!(w, VOICE_KEPT | MEMBERS_HIDDEN) => tl!(w),
         w if w.starts_with("Nextcloud refused this user name or password") => tl!(
             "Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings"
         ),

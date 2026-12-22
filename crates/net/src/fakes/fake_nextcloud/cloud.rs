@@ -317,6 +317,8 @@ impl Data {
             "private-reply",
             "talk-polls",
             "voice-message-sharing",
+            "conversation-creation-all",
+            "circles-support",
         ];
         let mut features: Vec<&'static str> = all.into_iter().filter(|f| !self.chat.features_off.contains(f)).collect();
         if self.chat.mute && !self.chat.features_off.contains(&"mute-conversations") {

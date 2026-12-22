@@ -8,10 +8,12 @@
 use super::*;
 
 mod gestures;
+mod members;
 mod pins;
 mod polls;
 mod rooms;
 
+pub use members::Membership;
 pub use polls::{FakePoll, Polls};
 
 /// The path every chat call starts with.
@@ -117,6 +119,9 @@ pub struct ChatRoom {
     /// The participants, as (actor type, actor id, name): what the participants list says (a room
     /// listed doesn't say how many there are).
     pub members: Vec<(String, String, String)>,
+    /// The number (`attendeeId`) and the role (`participantType`) of each of `members`, in their
+    /// order; one without is numbered by its place and has role 3.
+    pub attendees: Vec<(i64, u8)>,
     /// The participants list is answered with this status (403…) instead; 0: as usual.
     pub people_refused: u16,
     /// The user's settings of the room, as Talk keeps them for a participant.
@@ -156,6 +161,7 @@ impl Default for ChatRoom {
             messages: Vec::new(),
             peer: String::new(),
             members: Vec::new(),
+            attendees: Vec::new(),
             people_refused: 0,
             favorite: false,
             archived: false,
@@ -232,8 +238,10 @@ impl ChatRoom {
         let people: Vec<Value> = self
             .members
             .iter()
-            .map(|(kind, id, name)| {
-                let mut p = json!({"actorType": kind, "actorId": id, "displayName": name});
+            .enumerate()
+            .map(|(i, (kind, id, name))| {
+                let (attendee, role) = self.attendee(i);
+                let mut p = json!({"actorType": kind, "actorId": id, "displayName": name, "attendeeId": attendee, "participantType": role});
                 if let (Some(statuses), "users") = (statuses, kind.as_str()) {
                     for (k, v) in statuses.fields(id) {
                         p[k] = v;
@@ -307,6 +315,8 @@ pub struct Chat {
     pub rooms_made: u32,
     /// The polls.
     pub polls: Polls,
+    /// How groups are made and people taken in.
+    pub membership: Membership,
 }
 
 impl Chat {
@@ -351,6 +361,7 @@ impl Default for Chat {
             written: Vec::new(),
             rooms_made: 0,
             polls: Polls::default(),
+            membership: Membership::default(),
         }
     }
 }
@@ -385,6 +396,7 @@ impl Data {
                     !t.is_empty() && !t.contains('/')
                 }))
             || (method != "GET" && Data::is_room_write(method, path))
+            || path.strip_prefix(&format!("{SPREED}v4/room/")).is_some_and(|rest| Data::is_member_write(method, rest))
     }
 
     /// A call to Talk's chat.
@@ -412,7 +424,9 @@ impl Data {
                 Some(room) => ocs(200, room.participants_json((get("includeStatus") == Some("1")).then_some(&self.statuses))),
                 None => ocs(404, json!({})),
             },
+            ("POST", ["v4", "room"]) if members::is_group(body) => self.make_group(body),
             ("POST", ["v4", "room"]) => self.one_to_one(&sent),
+            (_, ["v4", "room", token, what @ ("participants" | "attendees" | "moderators")]) => self.member_call(method, token, what, &sent, body),
             ("GET", ["v1", "federation", "invitation"]) => {
                 let all: Vec<Value> = self.chat.invitations.iter().map(invitation_json).collect();
                 ocs(200, json!(all))

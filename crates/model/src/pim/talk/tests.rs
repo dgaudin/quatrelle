@@ -434,3 +434,40 @@ fn a_shared_sound_and_a_poll_are_kept_and_an_old_copy_reads_back_without_them() 
     let m = ChatMessage { attachments: vec![poll], ..ChatMessage::default() };
     assert_eq!(m.plain_or_files(), "Which day?", "the list and a quote say its question");
 }
+
+/// What is asked and answered of the people of a conversation goes through the common enums.
+#[test]
+fn the_people_of_a_conversation_go_through_the_common_enums() {
+    let (account, room) = ("a".to_string(), "k9z".to_string());
+    let ana = pick_of(TalkSource::User, "ana", "Ana Exemple", "studio").unwrap();
+    let new = NewRoom { people: vec![ana.clone()], name: "Roof quote".into() };
+    for job in [
+        Job::Find { account: account.clone(), ask: 1, query: "an".into(), room: None },
+        Job::StartRoom { account: account.clone(), ask: 2, room: new, local: "l".into(), text: "Hello".into() },
+        Job::Members { account: account.clone(), room: room.clone(), ask: 3 },
+        Job::AddPeople { account: account.clone(), room: room.clone(), ask: 4, people: vec![ana.clone()] },
+        Job::RemoveMember { account: account.clone(), room: room.clone(), ask: 5, attendee: 9 },
+        Job::SetModerator { account: account.clone(), room: room.clone(), ask: 6, attendee: 9, on: true },
+    ] {
+        let job = AnyJob::Talk { job };
+        assert_eq!(serde_json::from_str::<AnyJob>(&serde_json::to_string(&job).unwrap()).unwrap(), job);
+    }
+    let member = TalkMember { attendee: 9, source: TalkSource::User, id: "ana".into(), name: "Ana Exemple".into(), role: TalkRole::of(2), me: true };
+    let started = StartedRoom { room: TalkRoom { token: room.clone(), ..TalkRoom::default() }, left: vec![(ana.clone(), Left::Banned)], sent: true };
+    let refused = Left::Refused { status: 403 };
+    for event in [
+        Event::FoundPeople { account: account.clone(), ask: 1, people: vec![ana.clone()], failed: false },
+        Event::RoomStarted { account: account.clone(), ask: 2, result: Ok(started) },
+        Event::RoomStarted { account: account.clone(), ask: 2, result: Err(NotStarted::Refused { status: 403 }) },
+        Event::MembersRead { account: account.clone(), room: room.clone(), ask: 3, result: Ok((vec![member], true)) },
+        Event::MembersRead { account: account.clone(), room: room.clone(), ask: 3, result: Err(MEMBERS_HIDDEN.into()) },
+        Event::PeopleAdded { account: account.clone(), room: room.clone(), ask: 4, left: vec![(ana, refused)], opened: true },
+        Event::MemberChanged { account, room, ask: 5, error: Some(MemberError::LastModerator) },
+    ] {
+        let event = AnyEvent::Talk { event };
+        assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&event).unwrap()).unwrap(), event);
+    }
+    // A server's capabilities kept before these existed: groups can be made until it says not.
+    let old: NextcloudCaps = serde_json::from_str(r#"{"talk":true}"#).unwrap();
+    assert!(old.create_groups && !old.create_all && !old.invite_groups && !old.teams && !old.invite_servers);
+}

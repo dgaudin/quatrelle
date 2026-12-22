@@ -66,6 +66,12 @@ impl Worker {
             Job::ClosePoll { room, ask, poll, .. } => self.close_poll_job(&room, ask, poll),
             Job::Voice { room, ask, file, reply_to, .. } => self.voice_job(&room, ask, file, reply_to),
             Job::Listen { room, ask, path, size, .. } => self.listen_job(&room, ask, path, size),
+            Job::Find { ask, query, room, .. } => self.find_job(ask, &query, room.as_deref()),
+            Job::StartRoom { ask, room, local, text, .. } => self.start_room_job(ask, room, local, text),
+            Job::Members { room, ask, .. } => self.members_job(&room, ask),
+            Job::AddPeople { room, ask, people, .. } => self.add_people_job(&room, ask, people),
+            Job::RemoveMember { room, ask, attendee, .. } => self.remove_member_job(&room, ask, attendee),
+            Job::SetModerator { room, ask, attendee, on, .. } => self.set_moderator_job(&room, ask, attendee, on),
         }
         true
     }

@@ -67,6 +67,12 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.closePoll",
     "talk.sendVoice",
     "talk.listen",
+    "talk.people",
+    "talk.startWith",
+    "talk.members",
+    "talk.addPeople",
+    "talk.removePerson",
+    "talk.setModerator",
 ];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the

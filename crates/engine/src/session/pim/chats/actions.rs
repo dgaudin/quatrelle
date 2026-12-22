@@ -56,6 +56,7 @@ pub enum ChatActionId {
     Unarchive,
     Rename,
     Describe,
+    People,
     CopyLink,
     MailLink,
     JoinCall,
@@ -86,7 +87,7 @@ pub enum ChatActionId {
 }
 
 impl ChatActionId {
-    pub const ALL: [ChatActionId; 39] = [
+    pub const ALL: [ChatActionId; 40] = [
         ChatActionId::MarkRead,
         ChatActionId::MarkUnread,
         ChatActionId::Favorite,
@@ -99,6 +100,7 @@ impl ChatActionId {
         ChatActionId::Unarchive,
         ChatActionId::Rename,
         ChatActionId::Describe,
+        ChatActionId::People,
         ChatActionId::CopyLink,
         ChatActionId::MailLink,
         ChatActionId::JoinCall,
@@ -143,6 +145,7 @@ impl ChatActionId {
             ChatActionId::Unarchive => "unarchive",
             ChatActionId::Rename => "rename",
             ChatActionId::Describe => "describe",
+            ChatActionId::People => "people",
             ChatActionId::CopyLink => "copyLink",
             ChatActionId::MailLink => "mailLink",
             ChatActionId::JoinCall => "joinCall",
@@ -189,6 +192,7 @@ impl ChatActionId {
             ChatActionId::Unarchive => "Unarchive",
             ChatActionId::Rename => "Rename…",
             ChatActionId::Describe => "Edit the description…",
+            ChatActionId::People => "Manage people…",
             ChatActionId::CopyLink => "Copy the link",
             ChatActionId::MailLink => "Send the link by mail",
             ChatActionId::JoinCall => "Join the call",

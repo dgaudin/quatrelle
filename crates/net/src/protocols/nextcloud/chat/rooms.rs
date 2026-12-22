@@ -8,6 +8,12 @@ use quatrelle_model::pim::teams::{ChatKind, Preview, clean_description};
 use super::messages::message_of;
 use super::*;
 
+mod making;
+#[cfg(test)]
+mod making_tests;
+mod members;
+#[cfg(test)]
+mod members_tests;
 mod own;
 #[cfg(test)]
 mod own_tests;
@@ -24,6 +30,9 @@ mod settings_tests;
 #[cfg(test)]
 mod tests;
 
+pub use making::found_of;
+pub(super) use members::Joining;
+pub use members::members_of;
 pub use own::{own_of, predefined_of};
 pub(super) use pending::Pending;
 pub(super) use pins::Reminders;

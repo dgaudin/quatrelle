@@ -36,7 +36,8 @@ pub struct Polls {
     pub changing: HashMap<i64, u64>,
     /// Why the last vote in a poll, or its end, wasn't taken, by poll; until it is asked again.
     pub refused: HashMap<i64, String>,
-    /// The making last asked for, until the window takes note of it ([`Session::talk_poll_noted`]).
+    /// How the making last asked for went; none again as soon as another is asked, and when that
+    /// one is refused before it goes.
     pub making: Option<PollMaking>,
 }
 
@@ -77,11 +78,6 @@ impl Session {
     /// `poll` of the open room `chat` ended; its ask.
     pub(crate) fn talk_end_poll(&mut self, _chat: &str, _poll: &str) -> Result<u64, CmdError> {
         Err(CmdError::Disabled(NOT_YET.into()))
-    }
-
-    /// The window has taken note of how the making went: said once.
-    pub fn talk_poll_noted(&mut self) {
-        self.talk_chats.polls.making = None;
     }
 
     /// [`talk::Event::Poll`].

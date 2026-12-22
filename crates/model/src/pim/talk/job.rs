@@ -6,8 +6,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    NewPoll, Predefined, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkNotice, TalkOwn, TalkPerson, TalkPoll, TalkReactors, TalkRoom,
-    TalkSuggestion,
+    Left, MemberError, NewPoll, NewRoom, NotStarted, Predefined, StartedRoom, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkMember,
+    TalkNotice, TalkOwn, TalkPerson, TalkPick, TalkPoll, TalkReactors, TalkRoom, TalkSuggestion,
 };
 use crate::pim::teams::{ChatMessage, ChatSetting, OutKind, Outcome, Outgoing, PinnedMessage, Removal, SetReminder, Status};
 
@@ -120,6 +120,25 @@ pub enum Job {
     /// what its message says: at most [`super::LISTEN_MAX`], nothing written to the disk. Answered
     /// by [`Event::Heard`].
     Listen { account: String, room: String, ask: u64, path: String, size: Option<u64> },
+    /// Look for `query` in the server's directory: who a conversation can be made with, or, with
+    /// `room`, who can be added to it (those in it already left out). Answered by
+    /// [`Event::FoundPeople`] with the same `ask`.
+    Find { account: String, ask: u64, query: String, room: Option<String> },
+    /// Make the conversation `room` (or find the one of two there is), then send it `text` as
+    /// `local`. Online only, asked once: a lost answer is never asked again. The text goes only
+    /// when someone is there to read it. Answered by [`Event::RoomStarted`].
+    StartRoom { account: String, ask: u64, room: NewRoom, local: String, text: String },
+    /// Read who is in `room`, all of them; answered by [`Event::MembersRead`].
+    Members { account: String, room: String, ask: u64 },
+    /// Add `people` to `room`, one at a time between the worker's other work; answered by
+    /// [`Event::PeopleAdded`] once each was tried, then by [`Event::MembersRead`].
+    AddPeople { account: String, room: String, ask: u64, people: Vec<TalkPick> },
+    /// Take the participant `attendee` (their number, as [`TalkMember`] says it) out of `room`;
+    /// answered by [`Event::MemberChanged`], then by [`Event::MembersRead`].
+    RemoveMember { account: String, room: String, ask: u64, attendee: i64 },
+    /// Make the participant `attendee` of `room` a moderator (`on`), or no longer one. Answered as
+    /// [`Job::RemoveMember`] is.
+    SetModerator { account: String, room: String, ask: u64, attendee: i64, on: bool },
 }
 
 /// Where an account's Client Push (the server's instant notifications) stands.
@@ -366,6 +385,45 @@ pub enum Event {
         account: String,
         ask: u64,
         result: Result<Vec<u8>, String>,
+    },
+    /// What the search of [`Job::Find`] `ask` found, at most [`super::FOUND_MAX`]; `failed`: the
+    /// directory couldn't be asked.
+    FoundPeople {
+        account: String,
+        ask: u64,
+        people: Vec<TalkPick>,
+        failed: bool,
+    },
+    /// How [`Job::StartRoom`] `ask` went.
+    RoomStarted {
+        account: String,
+        ask: u64,
+        result: Result<StartedRoom, NotStarted>,
+    },
+    /// Who is in `room`, at most [`super::MEMBERS_MAX`], and whether there are more; or why it
+    /// can't be read ([`super::MEMBERS_HIDDEN`], or what the server's refusal reads as). `ask`: that
+    /// of the job it answers or follows.
+    MembersRead {
+        account: String,
+        room: String,
+        ask: u64,
+        result: Result<(Vec<TalkMember>, bool), String>,
+    },
+    /// How [`Job::AddPeople`] `ask` went: those not added, and why. `opened`: the server made the
+    /// conversation one that guests can join by its link.
+    PeopleAdded {
+        account: String,
+        room: String,
+        ask: u64,
+        left: Vec<(TalkPick, Left)>,
+        opened: bool,
+    },
+    /// How [`Job::RemoveMember`] or [`Job::SetModerator`] `ask` went.
+    MemberChanged {
+        account: String,
+        room: String,
+        ask: u64,
+        error: Option<MemberError>,
     },
 }
 

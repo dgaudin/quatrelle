@@ -17,6 +17,12 @@ use quatrelle_model::pim::teams::{MAX_MENTIONS, one_line};
 
 use super::*;
 
+mod directory;
+mod starting;
+
+pub use directory::{Groups, TALK_KNOWN_MAX, TalkFoundPeople};
+pub use starting::{TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TalkBegun, TalkStarted, TalkStarting};
+
 /// The longest name kept of a suggestion, in characters.
 const NAME_CHARS: usize = 100;
 /// The longest search asked for, in characters.

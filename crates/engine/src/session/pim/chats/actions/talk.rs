@@ -65,6 +65,9 @@ impl Session {
         let description = room.map_or("", |r| r.description.as_str());
         let describes = manages && has(|c| c.room_description);
         out.push(ChatAction::new(A::Describe, Some("talk.describe"), p(json!({"text": description})), G::Manage, describes));
+        // Its people: the window's own (it opens the list, `talk.members`).
+        let people = id.is_some_and(|c| self.talk_has_people(c));
+        out.push(ChatAction::new(A::People, None, p(json!({})), G::Manage, people));
         out.push(ChatAction::new(A::CopyLink, Some("talk.link"), p(json!({})), G::Share, link.is_some()));
         let public = on(&|r, _| r.kind == ChatKind::Public && !r.federated);
         out.push(ChatAction::new(A::MailLink, Some("talk.mailLink"), p(json!({})), G::Share, public && link.is_some()));

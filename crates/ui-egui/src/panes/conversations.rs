@@ -30,11 +30,11 @@ mod chat;
 mod events;
 mod list;
 pub(crate) mod menus;
-mod new_chat;
+pub(crate) mod new_chat;
 pub(crate) mod people_row;
 mod pictures;
 mod view;
-mod writing;
+pub(crate) mod writing;
 
 pub use menus::Pick;
 #[cfg(test)]
@@ -43,7 +43,7 @@ pub(crate) use menus::entries as menu_entries;
 pub(crate) use menus::local_texts;
 pub(crate) use menus::{
     PrivateDraft, begin_private_chat, chat_menu, draw_asks, each_frame as prepared_each_frame, icon_of, notifications_items, pick_of, picked,
-    row_menu,
+    row_menu, shown,
 };
 pub(crate) use menus::{STAR, filter_label, first_local_note, label_of, local_notifications_items, mark};
 pub(crate) use view::ChatView;
@@ -55,8 +55,8 @@ pub(crate) use events::{TEAMS_EVENTS_A_FRAME, TeamsQueue, announce};
 pub(crate) use events::{body_of, looked_at, repaint_in};
 pub(crate) use list::{list, list_not_drawn, picture_of, presence_color, tag};
 #[cfg(test)]
-pub(crate) use new_chat::NEW;
-pub(crate) use new_chat::NewChat;
+pub(crate) use new_chat::{NEW, NEW_TALK};
+pub(crate) use new_chat::{NewChat, NewTalk, open_talk as open_new_talk};
 pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_new_chat, leave as leave_new_chat, open as open_new_chat};
 #[cfg(test)]
 pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, TeamsPictures, pixels};
@@ -153,6 +153,9 @@ pub struct ConversationsUi {
     /// and the one set aside for a chat opened meanwhile, which New conversation brings back.
     pub(crate) new_chat: Option<NewChat>,
     pub(crate) new_chat_aside: Option<NewChat>,
+    /// The same for Talk, apart: neither the people nor the texts of the two mix.
+    pub(crate) new_talk: Option<NewTalk>,
+    pub(crate) new_talk_aside: Option<NewTalk>,
     /// The question a conversation's menu asks before it acts (`menus/asks.rs`), and the text
     /// that menu copied, put on the clipboard at the next frame.
     pub(crate) asking: Option<menus::Ask>,

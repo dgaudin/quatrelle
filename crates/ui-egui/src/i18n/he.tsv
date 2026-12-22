@@ -4214,3 +4214,46 @@ tick	Read	נקרא
 	Read a poll	קריאת סקר
 	End the poll	לסיים את הסקר
 	Listen	האזנה
+	With the account	עם החשבון
+	Group	קבוצה
+	Team	צוות
+	E-mail	דוא״ל
+	Other server	שרת אחר
+	Everyone in the group or team joins; people added to it later may join too	כל חברי הקבוצה או הצוות מצטרפים; גם מי שיתווסף אליהם מאוחר יותר יוכל להצטרף
+	The server sends them an invitation; guests may then join with the link	השרת שולח להם הזמנה; לאחר מכן אורחים יוכלו להצטרף בקישור
+	This server only lets you write to one person at a time	השרת הזה מאפשר לכתוב רק לאדם אחד בכל פעם
+	Talk didn't create the conversation	Talk לא יצר את השיחה
+	The conversation may have been created: look at the list before trying again	ייתכן שהשיחה נוצרה: כדאי להסתכל ברשימה לפני שמנסים שוב
+	Talk can't be reached: a conversation is created online	אין גישה ל-Talk: שיחה נוצרת במצב מקוון
+	No one could be added: your message wasn't sent	לא ניתן היה להוסיף איש: ההודעה שלך לא נשלחה
+	Not added: {names}	לא נוספו: {names}
+	not found	לא נמצא
+	banned from this conversation	חסום בשיחה הזו
+	people of other servers aren't allowed here	אנשים משרתים אחרים אינם מורשים כאן
+	guests aren't allowed here	אורחים אינם מורשים כאן
+	no answer	אין תשובה
+	refused ({status})	נדחה ({status})
+	Manage people…	ניהול אנשים…
+	People in “{name}”	אנשים בשיחה “{name}”
+	Add people…	הוספת אנשים…
+	Add people	הוספת אנשים
+	Adding…	מוסיף…
+	Moderator	מנחה
+	You	את/ה
+	Make a moderator	מינוי למנחה
+	Take back moderator rights	ביטול הרשאות המנחה
+	Remove {name} from “{chat}”?	להסיר את {name} מהשיחה “{chat}”?
+	They will no longer see its messages.	ההודעות בה כבר לא יוצגו לאדם הזה.
+	The people who are here only through this group leave with it.	מי שנמצא כאן רק דרך הקבוצה הזו עוזב איתה.
+	Only moderators add or remove people	רק מנחים מוסיפים או מסירים אנשים
+	Only moderators see who is here	רק מנחים רואים מי נמצא כאן
+	The last moderator can't be removed	אי אפשר להסיר את המנחה האחרון
+	An owner can't be removed	אי אפשר להסיר בעלים
+	This person is no longer in the conversation	האדם הזה כבר לא בשיחה
+	The first {n} people	{n} האנשים הראשונים
+	A new group is made; this conversation stays as it is	נוצרת קבוצה חדשה; השיחה הזו נשארת כפי שהיא
+	Guests can now join this conversation with its link	אורחים יכולים כעת להצטרף לשיחה הזו בקישור שלה
+	Start a conversation with people	התחלת שיחה עם אנשים
+	People in a conversation	אנשים בשיחה
+	Remove someone	הסרת אדם
+	Make or unmake a moderator	מינוי מנחה או ביטול המינוי

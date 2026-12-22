@@ -4214,3 +4214,46 @@ tick	Read	既読
 	Read a poll	アンケートを読む
 	End the poll	アンケートを終了する
 	Listen	聴く
+	With the account	使用するアカウント
+	Group	グループ
+	Team	チーム
+	E-mail	メール
+	Other server	他のサーバー
+	Everyone in the group or team joins; people added to it later may join too	グループまたはチームの全員が参加します。後から追加された人も参加できます
+	The server sends them an invitation; guests may then join with the link	サーバーが招待状を送ります。その後、ゲストはリンクから参加できるようになります
+	This server only lets you write to one person at a time	このサーバーでは一度に 1 人にしか書き込めません
+	Talk didn't create the conversation	Talk は会話を作成しませんでした
+	The conversation may have been created: look at the list before trying again	会話は作成された可能性があります。もう一度試す前に一覧を確認してください
+	Talk can't be reached: a conversation is created online	Talk に接続できません。会話の作成にはオンライン接続が必要です
+	No one could be added: your message wasn't sent	誰も追加できなかったため、メッセージは送信されませんでした
+	Not added: {names}	追加されなかった人: {names}
+	not found	見つかりません
+	banned from this conversation	この会話から締め出されています
+	people of other servers aren't allowed here	他のサーバーの人はここに参加できません
+	guests aren't allowed here	ゲストはここに参加できません
+	no answer	応答なし
+	refused ({status})	拒否されました ({status})
+	Manage people…	参加者を管理…
+	People in “{name}”	「{name}」の参加者
+	Add people…	人を追加…
+	Add people	人を追加
+	Adding…	追加中…
+	Moderator	モデレーター
+	You	自分
+	Make a moderator	モデレーターにする
+	Take back moderator rights	モデレーター権限を取り消す
+	Remove {name} from “{chat}”?	{name}を「{chat}」から外しますか？
+	They will no longer see its messages.	この人は会話のメッセージを見られなくなります。
+	The people who are here only through this group leave with it.	このグループを通じてのみ参加している人も一緒に外れます。
+	Only moderators add or remove people	人を追加または削除できるのはモデレーターだけです
+	Only moderators see who is here	参加者を見られるのはモデレーターだけです
+	The last moderator can't be removed	最後のモデレーターは外せません
+	An owner can't be removed	所有者は外せません
+	This person is no longer in the conversation	この人はもう会話にいません
+	The first {n} people	最初の {n} 人
+	A new group is made; this conversation stays as it is	新しいグループが作成されます。この会話はそのまま残ります
+	Guests can now join this conversation with its link	ゲストがリンクからこの会話に参加できるようになりました
+	Start a conversation with people	人を選んで会話を始める
+	People in a conversation	会話の参加者
+	Remove someone	参加者を外す
+	Make or unmake a moderator	モデレーターにする、または取り消す

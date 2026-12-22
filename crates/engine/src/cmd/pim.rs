@@ -15,6 +15,7 @@ mod sharing;
 mod talk;
 mod talk_chat;
 mod talk_messages;
+mod talk_people;
 mod talk_polls;
 mod talk_presence;
 mod talk_rooms;
@@ -34,6 +35,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(talk_rooms::commands());
     all.extend(talk_messages::commands());
     all.extend(talk_polls::commands());
+    all.extend(talk_people::commands());
     all.extend(vec![
         // Accounts
         // Calendar and People
