@@ -260,14 +260,28 @@ fn asked(p: &Peer) -> usize {
     }
 }
 
+/// [`asked`], once the first sync has asked all it had to: the same for a second (at most a
+/// minute; a busy machine's last requests came after a set wait).
+fn settled(p: &Peer) -> usize {
+    let started = std::time::Instant::now();
+    let (mut n, mut since) = (asked(p), std::time::Instant::now());
+    while since.elapsed() < Duration::from_secs(1) && started.elapsed() < Duration::from_secs(60) {
+        std::thread::sleep(Duration::from_millis(50));
+        let now = asked(p);
+        if now != n {
+            (n, since) = (now, std::time::Instant::now());
+        }
+    }
+    n
+}
+
 /// Numbered by this version, or checked already: what is kept here is used, and nothing is asked.
 #[test]
 fn a_source_kept_by_this_version_asks_the_server_nothing() {
     for kind in NUMBERED {
         let (store, p, mut pool, all) = cached("right", kind, false, |_, _| {});
-        std::thread::sleep(Duration::from_millis(300));
+        let before = settled(&p);
         lot_of(&store, "a1", &all, &local(), "Work", false);
-        let before = asked(&p);
         let said = step(&mut pool, read());
         assert!(matches!(&said, transfer::Event::Staged { staged, .. } if staged.len() == 2), "{kind:?}: {said:?}");
         assert_eq!(asked(&p), before, "{kind:?}");
