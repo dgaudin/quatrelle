@@ -474,6 +474,12 @@ impl Routed {
         }
     }
 
+    /// The folder `dir` made when its files are a disk's, and open to its owner only.
+    pub(super) fn private_dir(&self, dir: &Path) -> Result<()> {
+        self.may_change().map_err(io_err(dir))?;
+        if matches!(self.at(dir), Files::Disk) { atomic::private_dir(dir) } else { Ok(()) }
+    }
+
     pub(super) fn read(&self, p: &Path) -> io::Result<Vec<u8>> {
         self.at(p).read(p)
     }

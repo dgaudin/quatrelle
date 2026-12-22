@@ -282,10 +282,11 @@ impl Store {
         let tmp = self.root.join(format!(".import-{}.tmp", safe_segment(account)));
         packed::read_data_file(path, &tmp, &mut |batch| {
             // Paths come from a file: kept only when they stay inside the account. The old
-            // account's changes still to make on its server, and its unsent mail, stay behind.
+            // account's changes still to make on its server, its unsent mail and its mail on the way
+            // to another account stay behind.
             let items: Vec<(PathBuf, Vec<u8>)> = batch
                 .into_iter()
-                .filter(|(k, _)| k != "ops.json" && !k.starts_with("ops/") && !k.starts_with("outbox/"))
+                .filter(|(k, _)| k != "ops.json" && !k.starts_with("ops/") && !k.starts_with("outbox/") && !k.starts_with("transfers"))
                 .filter_map(|(k, v)| inner_path(&k).map(|rel| (dir.join(rel), v)))
                 .collect();
             self.files.write_many(&items)

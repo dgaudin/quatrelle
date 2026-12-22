@@ -157,6 +157,24 @@ impl Store {
         }
     }
 
+    /// `now` written in the place of the first change equal to `was`: what a change waiting needs
+    /// to know before it goes out ([`quatrelle_model::CopyAhead`]). `false` when there is none.
+    pub fn replace_op(&self, account: &str, was: &Op, now: &Op) -> Result<bool> {
+        let _held = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let old_path = self.account_dir(account).join(OLD);
+        let mut old: Vec<Op> = self.read_json_strict(&old_path)?;
+        if let Some(o) = old.iter_mut().find(|o| *o == was) {
+            *o = now.clone();
+            return self.save_old_ops(&old_path, &old).map(|()| true);
+        }
+        for (_, path) in self.op_files(account) {
+            if self.read_op(&path)?.as_ref() == Some(was) {
+                return self.write_json(&path, now).map(|()| true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Replace the whole queue with `ops` (in order).
     pub fn save_ops(&self, account: &str, ops: &[Op]) -> Result<()> {
         let _held = self.changes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

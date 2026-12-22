@@ -16,6 +16,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 log = { workspace = true }
 thiserror = { workspace = true }
+# A message set aside on its way to another account is kept, and checked, by its SHA-256.
+sha2 = { version = "0.10", default-features = false }
 
 # Native only (the browser keeps its cache in memory).
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

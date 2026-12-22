@@ -299,6 +299,8 @@ pub struct Store {
     /// Serializes changes to the journal of changes waiting (`ops/`, and an `ops.json` from
     /// before) between the pool (the window's thread) and the account threads.
     changes: Arc<Mutex<()>>,
+    /// Serializes changes to the transfers' files ([`Store::update_transfer_lot`]).
+    transfers: Arc<Mutex<()>>,
     /// How many times each account was removed ([`Store::while_kept`]).
     removals: Arc<RwLock<HashMap<String, u64>>>,
     /// How many message sources were read ([`Store::reads`]).
@@ -320,6 +322,7 @@ impl Store {
             files: Routed::new(&root, Files::Disk),
             root,
             changes: Arc::default(),
+            transfers: Arc::default(),
             removals: Arc::default(),
             reads: Arc::default(),
             noting: Arc::default(),
@@ -341,6 +344,7 @@ impl Store {
             files: Routed::new(&root, Files::Packed(Arc::new(packs))),
             root,
             changes: Arc::default(),
+            transfers: Arc::default(),
             removals: Arc::default(),
             reads: Arc::default(),
             noting: Arc::default(),
@@ -356,6 +360,7 @@ impl Store {
             files: Routed::new(&root, Files::Memory(Arc::default(), Arc::default())),
             root,
             changes: Arc::default(),
+            transfers: Arc::default(),
             removals: Arc::default(),
             reads: Arc::default(),
             noting: Arc::default(),
@@ -381,6 +386,7 @@ impl Store {
             files: Routed::new(&root, Files::Failing(Arc::new(faults))),
             root,
             changes: Arc::default(),
+            transfers: Arc::default(),
             removals: Arc::default(),
             reads: Arc::default(),
             noting: Arc::default(),
@@ -769,6 +775,7 @@ mod files;
 mod folders;
 mod journal;
 mod scratch;
+mod transfers;
 
 pub mod legacy;
 
