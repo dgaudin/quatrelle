@@ -52,6 +52,7 @@ fn a_calendar_services_invitation_is_answered_on_exchange() {
             let copy = put_there(&event, graph);
             let mut s = invited(&format!("service-{series}-{graph}"), graph, &event, &copy);
             assert_eq!(s.invite().and_then(|i| i.problem), None, "{what}");
+            assert_eq!(s.invite().and_then(|i| i.sent_by).as_deref(), Some(SERVICE.1), "{what}: who sent it, said");
             s.run("invite.respond", &json!({"answer": "accepted"})).unwrap_or_else(|e| panic!("{what}: {e}"));
             let shown = copies(&s, &event.uid);
             let [one] = &shown[..] else { panic!("{what}: {shown:?}") };

@@ -1886,6 +1886,7 @@ month	May	5月
 	calendars, contacts and tasks: {error}	予定表と連絡先とタスク: {error}
 	Open in my calendar	自分の予定表で開く
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	これは予定表「{name}」にある自分の会議のコピーです。ここで行った変更は出席者に通知されません。
+	Sent by {sender}, not by the organizer, {organizer}.	開催者 {organizer} ではなく、{sender} から送信されました。
 	export: {error}	エクスポート: {error}
 	import: {error}	インポート: {error}
 	network: {error}	ネットワーク: {error}

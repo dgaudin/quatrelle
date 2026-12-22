@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: a guest's answer to the user's meeting, on its card.
+//! UI tests: a guest's answer to the user's meeting, on its card; an invitation someone other than
+//! its organizer sent, said so there.
 
 use super::*;
 
 use quatrelle_engine::mime::{Draft, OutAttachment};
 use quatrelle_engine::model::EmailAddress;
-use quatrelle_engine::model::ical::{self, Attendee};
+use quatrelle_engine::model::ical::{self, Attendee, CalEvent};
 
 /// The texts a frame drew.
 fn drawn(ctx: &egui::Context, a: &mut MailApp) -> Vec<String> {
@@ -78,4 +79,39 @@ fn a_guests_answer_says_it_was_recorded() {
     assert!(texts.iter().any(|t| t == "Recorded in your calendar."), "{texts:?}");
     assert!(!texts.iter().any(|t| t == "Record the answer"), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// An invitation its organizer didn't send (a colleague passed it on, a calendar service sent it,
+/// or someone wrote it in their name) says who did, by their address, and is answered all the
+/// same, on every kind of account. The organizer's own says nothing.
+#[test]
+fn an_invitation_sent_by_someone_else_says_so() {
+    let ctx = egui::Context::default();
+    let ana = ("Ana Exemple", "ana@soundlab.example");
+    let event = CalEvent {
+        uid: "listening@soundlab.example".into(),
+        summary: "Listening session".into(),
+        start: NOW + 2 * 86_400,
+        end: NOW + 2 * 86_400 + 3600,
+        organizer: Some(Attendee { email: ana.1.into(), name: ana.0.into(), partstat: "ACCEPTED".into(), ..Default::default() }),
+        attendees: vec![Attendee { email: "riley@studio.example".into(), partstat: "NEEDS-ACTION".into(), rsvp: true, ..Default::default() }],
+        ..Default::default()
+    };
+    for kind in ["imap", "ews", "graph"] {
+        for (from, said) in [(ana, false), (("Ana Exemple", "mallory@example.org"), true)] {
+            let (mut a, dir) = app(&format!("invite-sender-{kind}-{said}"));
+            let config = &mut a.session.accounts.iter_mut().find(|x| x.config.id == "sample").unwrap().config;
+            match kind {
+                "ews" => config.ews = Some("https://ews.contoso.example/EWS/Exchange.asmx".into()),
+                "graph" => config.graph = Some(quatrelle_engine::model::GRAPH_URL.into()),
+                _ => {}
+            }
+            super::proposing::deliver(&mut a, from, "REQUEST", &event, 1);
+            let texts = drawn(&ctx, &mut a);
+            let line = "Sent by mallory@example.org, not by the organizer, ana@soundlab.example.";
+            assert_eq!(texts.iter().any(|t| t == line), said, "{kind}: {texts:?}");
+            assert!(texts.iter().any(|t| t == "Accept"), "{kind}: answered all the same: {texts:?}");
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
 }

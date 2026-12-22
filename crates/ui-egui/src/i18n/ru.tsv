@@ -1888,6 +1888,7 @@ month	May	Май
 	calendars, contacts and tasks: {error}	календари, контакты и задачи: {error}
 	Open in my calendar	Открыть в моём календаре
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	Это копия вашей встречи в календаре «{name}»: её гости не узнают об изменении, сделанном здесь.
+	Sent by {sender}, not by the organizer, {organizer}.	Отправил {sender}, а не организатор, {organizer}.
 	export: {error}	экспорт: {error}
 	import: {error}	импорт: {error}
 	network: {error}	сеть: {error}

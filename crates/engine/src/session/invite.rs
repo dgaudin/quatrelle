@@ -305,7 +305,10 @@ impl Session {
         // The user's own meeting, from the account's addresses (as forwarding and proposing tell).
         let own = self.addresses_in(&r.key.account);
         let organized = stored.as_ref().unwrap_or(&event).organizer.as_ref().is_some_and(|o| own.iter().any(|m| same_address(m, &o.email)));
-        let card = Invite { method, event, answer, in_calendar, replier, recorded, problem, proposal: None, organized };
+        let organizer = event.organizer.as_ref().map(|o| without_mailto(&o.email)).filter(|o| addr::is_valid_email(o));
+        let passed_on = method == "REQUEST" && problem.is_none() && !organized && organizer.is_some_and(|o| !same_address(o, &sender));
+        let sent_by = Some(sender.trim().to_string()).filter(|x| passed_on && !x.is_empty());
+        let card = Invite { method, event, answer, in_calendar, replier, recorded, problem, sent_by, proposal: None, organized };
         Some(self.with_proposal(card, &r.key.account, &sender))
     }
 

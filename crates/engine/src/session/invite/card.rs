@@ -27,6 +27,11 @@ pub struct Invite {
     pub recorded: bool,
     /// Why it can't be taken into the calendar, when it can't.
     pub problem: Option<InviteProblem>,
+    /// For an invitation (`REQUEST`) that can be answered: the address it came from, when it isn't
+    /// its organizer's (one passed on, or sent by a calendar service: Exchange's or Microsoft 365's
+    /// copy of the meeting is answered all the same, but the user is told who wrote). `None`
+    /// when the organizer sent it, has no address to compare, or is the user.
+    pub sent_by: Option<String>,
     /// For a guest's proposal (`COUNTER`): who proposes what. Accept proposal takes it when
     /// `in_calendar` holds (the user's own meeting), `problem` is `None` and it isn't `recorded`.
     pub proposal: Option<Proposal>,

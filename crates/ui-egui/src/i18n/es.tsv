@@ -1888,6 +1888,7 @@ month	May	mayo
 	calendars, contacts and tasks: {error}	calendarios, contactos y tareas: {error}
 	Open in my calendar	Abrir en mi calendario
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	Esta es la copia de tu reunión en el calendario «{name}»: a sus invitados no se les avisa de un cambio hecho aquí.
+	Sent by {sender}, not by the organizer, {organizer}.	Enviado por {sender}, no por el organizador, {organizer}.
 	export: {error}	exportación: {error}
 	import: {error}	importación: {error}
 	network: {error}	red: {error}

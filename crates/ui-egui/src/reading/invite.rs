@@ -69,6 +69,13 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
         }
         match inv.method.as_str() {
             "REQUEST" => {
+                // Who wrote it, by their addresses (a name is anyone's to choose).
+                if let (Some(from), Some(o)) = (&inv.sent_by, &e.organizer) {
+                    let (sender, organizer) = (widgets::shorten(from, 80), widgets::shorten(o.email.trim(), 80));
+                    let line = tf!("Sent by {sender}, not by the organizer, {organizer}.", sender = sender, organizer = organizer);
+                    ui.label(RichText::new(line).color(t.text));
+                    ui.add_space(4.0);
+                }
                 ui.horizontal_wrapped(|ui| {
                     // The user's own meeting (an invitation they sent): nothing to answer,
                     // forward or propose; it changes in its form.

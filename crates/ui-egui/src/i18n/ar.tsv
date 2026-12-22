@@ -1886,6 +1886,7 @@ month	May	مايو
 	calendars, contacts and tasks: {error}	التقويمات وجهات الاتصال والمهام: {error}
 	Open in my calendar	فتح في تقويمي
 	This is {name}'s copy of your meeting: its guests aren't told of a change made here.	هذه نسخة اجتماعك في التقويم «{name}»: لا يُبلَّغ ضيوفه بتغيير يُجرى هنا.
+	Sent by {sender}, not by the organizer, {organizer}.	أرسله {sender}، وليس المنظّم {organizer}.
 	export: {error}	التصدير: {error}
 	import: {error}	الاستيراد: {error}
 	network: {error}	الشبكة: {error}
