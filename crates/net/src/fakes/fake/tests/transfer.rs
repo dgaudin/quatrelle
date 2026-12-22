@@ -7,8 +7,10 @@
 use super::*;
 use crate::fakes::{fake_ews, fake_graph, fake_jmap};
 use quatrelle_model::Summary;
+use quatrelle_model::job::transfer;
 
 mod copy_op;
+mod read;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
@@ -236,6 +238,45 @@ fn keys(store: &Store, account: &str, folder: &str) -> Vec<MessageKey> {
     let mut v: Vec<MessageKey> = store.load_folder(account, folder).unwrap().messages.into_iter().map(|m| m.key).collect();
     v.sort_by_key(|k| k.uid);
     v
+}
+
+/// A transfer of these messages of `from`, written as the session does.
+fn lot_of(store: &Store, from: &str, keys: &[MessageKey], to: &AccountConfig, folder: &str, copy: bool) -> transfer::TransferLot {
+    let mut entries = Vec::new();
+    for k in keys {
+        let list = store.load_folder(from, &k.folder).unwrap();
+        entries.push(transfer::TransferEntry::waiting(list.messages.iter().find(|m| m.key == *k).unwrap()));
+    }
+    let lot = transfer::TransferLot {
+        lot: 1,
+        source: from.into(),
+        to_account: to.id.clone(),
+        to_folder: folder.into(),
+        target_server: transfer::target_server(to),
+        copy,
+        by_rule: false,
+        entries,
+    };
+    store.add_transfer_lot(&lot).unwrap();
+    lot
+}
+
+/// One step, and what it came to.
+fn step(pool: &mut crate::worker::Pool, job: transfer::Job) -> transfer::Event {
+    let account = job.account().to_string();
+    pool.submit(Job::Transfer { job });
+    let said = until(pool, "a transfer's step", |e| matches!(e, Event::Transfer { .. }));
+    let event = said.into_iter().find_map(|e| if let Event::Transfer { event } = e { Some(event) } else { None }).unwrap();
+    let from = match &event {
+        transfer::Event::Staged { account, .. } | transfer::Event::Filed { account, .. } | transfer::Event::Settled { account, .. } => account,
+    };
+    assert_eq!(*from, account, "the step asked for");
+    event
+}
+
+/// The sources set aside with an account.
+fn set_aside(store: &Store, account: &str) -> usize {
+    std::fs::read_dir(store.root().join(account).join("transfers").join("src")).map_or(0, |d| d.count())
 }
 
 /// The subjects of what a folder holds.

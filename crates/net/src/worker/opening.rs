@@ -28,29 +28,7 @@ impl Worker {
             }
             return;
         }
-        let store = self.store.clone();
-        let numbered = self.jstate.len();
-        let r = (|| -> Result<(Vec<u8>, Option<quatrelle_model::Summary>)> {
-            if self.conn.is_none() {
-                self.connect()?;
-            }
-            self.check_old_numbers(std::slice::from_ref(&key))?;
-            match self.conn.as_mut() {
-                Some(Conn::Jmap(c)) => jmap::fetch_body(c, &self.jstate, &store, &key),
-                Some(Conn::Graph(c)) => crate::graph::fetch_body(c, &self.jstate, &store, &key),
-                Some(Conn::Ews(c)) => crate::ews::fetch_body(c, &mut self.jstate, &store, &key),
-                // POP mail is downloaded whole: what isn't here isn't anywhere.
-                Some(Conn::Pop) => {
-                    store.read_body(&key).map(|raw| (raw, None)).ok_or_else(|| NetError::No("this message isn't on this computer".into()))
-                }
-                _ => fetch_body(self.client()?, &store, &key),
-            }
-        })();
-        if self.jstate.len() != numbered {
-            // A message found again by its Message-ID: the numbering is worth keeping.
-            self.save_jstate();
-        }
-        match r {
+        match self.source(&key) {
             // Its summary filled from it, said as it is now: the window takes it into the folder
             // it holds (it read all of the folder again for it, 196 ms on 50,000 messages).
             Ok((raw, filled)) => {
@@ -66,6 +44,35 @@ impl Worker {
                 }
             }
         }
+    }
+
+    /// A message's source brought from its server and kept here, with its summary when this
+    /// filled it. The caller says when the connection is lost ([`Worker::failed`]).
+    pub(super) fn source(&mut self, key: &MessageKey) -> Result<(Vec<u8>, Option<quatrelle_model::Summary>)> {
+        let store = self.store.clone();
+        let numbered = self.jstate.len();
+        let r = (|| {
+            if self.conn.is_none() {
+                self.connect()?;
+            }
+            // Never another message's, under a number given again before ([`Worker::check_old_numbers`]).
+            self.check_old_numbers(std::slice::from_ref(key))?;
+            match self.conn.as_mut() {
+                Some(Conn::Jmap(c)) => jmap::fetch_body(c, &self.jstate, &store, key),
+                Some(Conn::Graph(c)) => crate::graph::fetch_body(c, &self.jstate, &store, key),
+                Some(Conn::Ews(c)) => crate::ews::fetch_body(c, &mut self.jstate, &store, key),
+                // POP mail is downloaded whole: what isn't here isn't anywhere.
+                Some(Conn::Pop) => {
+                    store.read_body(key).map(|raw| (raw, None)).ok_or_else(|| NetError::No("this message isn't on this computer".into()))
+                }
+                _ => fetch_body(self.client()?, &store, key),
+            }
+        })();
+        if self.jstate.len() != numbered {
+            // A message found again by its Message-ID: the numbering is worth keeping.
+            self.save_jstate();
+        }
+        r
     }
 
     /// A page of a folder's mail older than what's kept, read on the server and held in memory

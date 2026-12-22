@@ -47,6 +47,7 @@ use remote::expunge_keys;
 pub use remote::{apply_remote, apply_remote_with};
 #[cfg(test)]
 pub(crate) use subject::imap_set_subject;
+pub(super) use transfer::{OFFLINE, transfer_here};
 
 impl Worker {
     pub(super) fn handle(&mut self, job: Job) {
@@ -284,6 +285,7 @@ impl Worker {
                 }
             }
             Job::FileMessages { folder, paths, .. } => self.file_messages(folder, paths),
+            Job::Transfer { job } => self.transfer(job),
             Job::FlushOutbox { .. } => self.flush_outbox(),
             Job::SyncDav { .. } => self.sync_dav(),
             Job::SyncCalendars { calendars, .. } => self.sync_calendars(&calendars),
@@ -454,7 +456,6 @@ impl Worker {
             | Job::Teams { .. }
             | Job::Talk { .. }
             | Job::Cloud { .. }
-            | Job::Transfer { .. }
             | Job::LocalFolderSizes { .. }
             | Job::ExportPst { .. }
             | Job::ImportIdentity { .. }

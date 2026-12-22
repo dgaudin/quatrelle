@@ -51,6 +51,7 @@ pub const TRANSFER_MAYBE_TWICE: &str = "a copy may also be in the target folder"
 pub const TRANSFER_CANCELLED: &str = "cancelled";
 pub const TRANSFER_UNCONFIRMED: &str = "the server didn't say whether it kept it";
 pub const TRANSFER_ARCHIVE_TARGET: &str = "the online archive can only be read here";
+pub const TRANSFER_LOST: &str = "its transfer is no longer on this computer";
 pub const TRANSFER_TOO_MANY: &str = "more than 50,000 messages at once";
 pub const JMAP_ONE_PER_MESSAGE_ID: &str = "this server keeps one message for each Message-ID";
 
@@ -70,6 +71,7 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_CANCELLED,
     TRANSFER_UNCONFIRMED,
     TRANSFER_ARCHIVE_TARGET,
+    TRANSFER_LOST,
     TRANSFER_TOO_MANY,
     JMAP_ONE_PER_MESSAGE_ID,
 ];
@@ -395,7 +397,16 @@ impl Job {
     /// The answer of a place that transfers nothing (the browser), `why` in its words: the rest
     /// of the lot stays where it is. None for a step that only follows another.
     pub fn refused(self, why: &str) -> Option<Event> {
-        let halt = Some(Halt::Refuse { why: why.to_string() });
+        self.halted(Halt::Refuse { why: why.to_string() })
+    }
+
+    /// The answer when the account can't do its step now: nothing changed, it goes again later.
+    pub fn waits(self, why: &str) -> Option<Event> {
+        self.halted(Halt::Wait { why: why.to_string() })
+    }
+
+    fn halted(self, halt: Halt) -> Option<Event> {
+        let halt = Some(halt);
         match self {
             Job::Read { account, lot } => Some(Event::Staged { account, lot, staged: Vec::new(), kept: Vec::new(), more: false, halt }),
             Job::File { account, from, lot, .. } => Some(Event::Filed { account, from, lot, filed: Vec::new(), kept: Vec::new(), more: false, halt }),

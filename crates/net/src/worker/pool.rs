@@ -19,6 +19,7 @@ mod signing_in;
 mod signing_out;
 pub(super) mod talk;
 pub(super) mod teams;
+mod transferring;
 
 /// What the edit writer's thread is handed, in order.
 pub(super) enum Edit {
@@ -30,6 +31,8 @@ pub(super) enum Edit {
     /// IMAP mail to archive for an account whose worker isn't running: into the Archives
     /// account, and the folder of it given, if any.
     Archive(Box<AccountConfig>, Vec<MessageKey>, String, Option<String>),
+    /// A step of a transfer between accounts done on this computer alone.
+    Transfer(quatrelle_model::job::transfer::Job),
     /// Answered once every change handed over before it is in the cache ([`edits_written`]).
     Flush(Sender<()>),
 }
@@ -105,6 +108,7 @@ fn edit_writer(store: Store, sink: Sink, rx: Receiver<Edit>) {
                     log::error!("{}: archiving failed unexpectedly", account.id);
                 }
             }
+            Edit::Transfer(job) => changes::transfer_here(&store, &sink, job),
             Edit::Flush(done) => {
                 let _ = done.send(());
             }
@@ -364,6 +368,7 @@ impl Pool {
             | Job::TalkUpdate { .. }
             | Job::TalkDelete { .. }
             | Job::Cloud { .. }) => self.nextcloud(j),
+            Job::Transfer { job } => self.transfer(job),
             Job::Teams { job } => self.teams_job(job),
             Job::Talk { job } => self.talk_job(job),
             Job::SealDraft { account, raw, folder, replaces, keep } => {
