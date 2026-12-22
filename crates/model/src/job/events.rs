@@ -317,9 +317,12 @@ pub enum Event {
         account: String,
         signals: crate::organize::rulewatch::signals::Signals,
     },
-    /// A directory photo: its bytes and type (`image/jpeg`), or why there is none.
+    /// A person's photo: its bytes and type (`image/jpeg`), or why there is none. The one of a
+    /// contact's own item (its id in `contact`, as it was asked for), or else the one the
+    /// directory keeps for the address.
     Photo {
         email: String,
+        contact: Option<String>,
         media: String,
         data: Vec<u8>,
         error: Option<String>,

@@ -24,7 +24,7 @@ mod moving;
 mod notes;
 mod opened;
 mod parking;
-mod people;
+pub(crate) mod people;
 mod reminders;
 mod syncing;
 mod tasks;

@@ -435,15 +435,11 @@ impl Session {
                     }
                 }
             }
-            Event::Photo { email, media, data, error } => {
-                // A picture (or the answer that there is none): kept by address, so the People
-                // card shows it without asking again.
-                let photo = if error.is_none() && !data.is_empty() {
-                    Some(Photo { media, base64: quatrelle_model::vcard::base64_encode(&data) })
-                } else {
-                    None
-                };
-                self.person_photos.insert(email.to_ascii_lowercase(), photo);
+            Event::Photo { email, contact, media, data, error } => {
+                // A picture (or the answer that there is none), kept so that whatever shows the
+                // person doesn't ask again.
+                let photo = (error.is_none() && !data.is_empty()).then(|| Photo { media, base64: quatrelle_model::vcard::base64_encode(&data) });
+                self.photo_came(&email, contact.as_deref(), photo);
             }
             Event::EventFile { ask, data, error } => self.event_file_came(ask, data, error),
             Event::FileNames { names } => self.file_names_told(names),

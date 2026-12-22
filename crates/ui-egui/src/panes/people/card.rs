@@ -41,11 +41,7 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
                 let (r, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
                 // Outlook shows the picture an address book carries; without one, and for a
                 // colleague, the one the directory keeps (asked for once).
-                let email = c.emails.first().map(|e| e.value.trim()).unwrap_or_default();
-                if c.photo.is_none() && !s.person_photo_known(email) && s.photo_possible_for(email) {
-                    acts.push(Action::Run("contact.photo", json!({ "email": email })));
-                }
-                let photo = picture(s, c);
+                let photo = picture(s, c, true, acts);
                 match photo.and_then(|p| portraits::person(ui, p, Cut::Whole, 72.0)) {
                     Some(photo) => photo.whole(ui, r),
                     None => {

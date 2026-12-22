@@ -353,7 +353,7 @@ fn answer(j: &Job, e: &Event) -> Option<Result<(), String>> {
             Some(if failed.is_empty() { Ok(()) } else { Err(format!("{} file(s) weren't filed", failed.len())) })
         }
         (Job::Vote { key, .. }, Event::Voted { key: k, error, .. }) if k == key => Some(said(error)),
-        (Job::FetchPhoto { email, .. }, Event::Photo { email: m, error, .. }) if m == email => Some(said(error)),
+        (Job::FetchPhoto { email, contact, .. }, Event::Photo { email: m, contact: c, error, .. }) if m == email && c == contact => Some(said(error)),
         (Job::FetchEventFile { ask, .. }, Event::EventFile { ask: k, error, .. }) if k == ask => Some(said(error)),
         (Job::FetchUrl { url }, Event::Fetched { url: u, error, .. }) if u == url => Some(said(error)),
         (Job::Discover { email }, Event::Discovered { email: m, .. }) if m == email => Some(Ok(())),

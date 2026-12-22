@@ -18,7 +18,7 @@ fn png_from(w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 3]) -> Vec<u8> {
 /// The app with Zoe's message open and `photo` as the picture her directory keeps.
 fn reading_zoe(name: &str, photo: Vec<u8>) -> (MailApp, std::path::PathBuf) {
     let (mut a, dir) = app(name);
-    a.session.apply(MailEvent::Photo { email: "zoe@studio.example".into(), media: "image/png".into(), data: photo, error: None });
+    a.session.apply(MailEvent::Photo { email: "zoe@studio.example".into(), contact: None, media: "image/png".into(), data: photo, error: None });
     let from_zoe = a.session.list.iter().find(|m| m.from.email == "zoe@studio.example").map(|m| m.key.to_id()).expect("one from Zoe");
     a.run("list.open", json!({ "key": from_zoe }));
     (a, dir)

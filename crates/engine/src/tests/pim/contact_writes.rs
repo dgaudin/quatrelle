@@ -11,6 +11,8 @@ use quatrelle_model::vcard::Card;
 
 use super::*;
 
+mod photos;
+
 /// An on-premises Exchange account with its Contacts and another book, each holding a contact
 /// kept on the server, and a contact group.
 fn exchange(name: &str) -> (Session, String) {

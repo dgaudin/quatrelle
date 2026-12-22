@@ -154,7 +154,7 @@ pub(super) fn contact_card(
     ui.set_max_width(360.0);
     ui.horizontal(|ui| {
         let (ar, _) = ui.allocate_exact_size(vec2(40.0, 40.0), Sense::hover());
-        let photo = known.and_then(|c| c.photo.as_ref()).or_else(|| s.person_photo(a.email.trim()));
+        let photo = known.and_then(|c| s.card_photo(c)).or_else(|| s.person_photo(a.email.trim()));
         match photo.and_then(|p| portraits::person(ui, p, portraits::Cut::Round, 40.0)) {
             Some(photo) => photo.round(ui, ar.center(), 20.0),
             None => widgets::avatar(ui, ar.center(), 19.0, &a.initials(), theme::avatar_color(&a.email, t.dark)),

@@ -426,9 +426,12 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"email": string, "on"?: bool (else the opposite of how they stand)}"#),
         CommandSpec::new("contact.photo", "Contact picture", "People › Contact", |s, v| {
-            s.fetch_person_photo(p::str(v, "account"), p::str(v, "email").unwrap_or_default())
+            match p::str(v, "uid") {
+                Some(uid) => s.fetch_card_photo(uid),
+                None => s.fetch_person_photo(p::str(v, "account"), p::str(v, "email").unwrap_or_default()),
+            }
         })
-        .params(r#"{"email": string, "account"?: string} (the picture Exchange's directory keeps for that address)"#),
+        .params(r#"{"uid": string (a contact's own picture, else the directory's)} or {"email": string, "account"?: string} (that of the contact at that address, else the one Exchange's directory keeps for it)"#),
         CommandSpec::new("contact.fromMessage", "Add sender to contacts", "Reading pane", |s, _| {
             let from = s.reading.as_ref().and_then(|r| r.parsed.as_ref()).map(|p| p.from.clone()).ok_or_else(|| CmdError::Disabled("open a message first".into()))?;
             if from.email.trim().is_empty() {

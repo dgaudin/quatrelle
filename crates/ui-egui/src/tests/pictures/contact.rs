@@ -133,8 +133,17 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     }
     a.session.apply(quatrelle_engine::model::Event::Photo {
         email: "mira@colour.example".into(),
+        contact: Some("C1".into()),
         media: "image/png".into(),
         data: png_big(40, 40, false),
+        error: None,
+    });
+    let directorys = png_big(30, 30, false);
+    a.session.apply(quatrelle_engine::model::Event::Photo {
+        email: "mira@colour.example".into(),
+        contact: None,
+        media: "image/png".into(),
+        data: directorys.clone(),
         error: None,
     });
     let card = a.session.find_person(&uid).unwrap().card;
@@ -146,10 +155,17 @@ fn a_contacts_picture_is_chosen_shrunk_and_taken_away() {
     assert!(f.params().get("photo").is_none(), "not sent as it stands");
     f.photo = None;
     f.photo_changed = true;
+    assert_eq!(f.shown_photo().map(|p| p.to_vec()), Some(directorys.clone()), "the directory's in its place, in the form");
     let params = f.params();
     a.act(Action::Submit("contact.update", params));
     assert!(a.ui.dialog.is_none(), "saved: {:?}", a.session.notices);
-    assert!(a.session.person_photo("mira@colour.example").is_none(), "gone from the window at once");
+    let shown = |a: &MailApp| a.session.card_photo(&card).and_then(|p| p.bytes(1 << 20));
+    assert_eq!(shown(&a), Some(directorys), "gone from the window at once: the directory's shows");
+    // The directory's isn't the contact's to take away.
+    a.act(Action::Dialog(Dialog::edit_contact(&card)));
+    let texts = drawn(&ctx, &mut a);
+    assert!(has(&texts, "Add picture…") && !has(&texts, "Remove picture"), "{texts:?}");
+    a.ui.dialog = None;
 
     // See-through parts: kept as a PNG.
     picked.borrow_mut().push(("contact-picture".into(), "alpha.png".into(), png_big(40, 40, true)));

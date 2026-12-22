@@ -255,11 +255,8 @@ pub struct Session {
     pub(crate) asked_trust: HashSet<(String, String)>,
     /// The pairs the user refused while this runs: not asked again until Quatrelle starts again.
     pub(crate) refused_trust: HashSet<(String, String)>,
-    /// Pictures the directory keeps for addresses, by lowercased address (`None`: there is
-    /// none, or the server keeps none).
-    person_photos: BTreeMap<String, Option<Photo>>,
-    /// Addresses a picture was asked for (even when the answer was "none").
-    photo_asked: HashSet<String>,
+    /// People's pictures read from their server: contacts' own, and the directory's.
+    pub(crate) photos: pim::people::photos::Photos,
     /// The messages on screen, newest first: shared with the folders' cached lists (a message
     /// changed there is copied, this one staying as it was until the list is made again).
     pub list: Vec<Arc<Summary>>,

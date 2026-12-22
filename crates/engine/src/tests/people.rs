@@ -93,6 +93,7 @@ fn a_directory_picture_is_asked_for_once_and_kept() {
     // The answer is kept by address, without case; a "none" is kept too.
     s.apply(quatrelle_model::Event::Photo {
         email: "Zoe@Studio.Example".into(),
+        contact: None,
         media: "image/jpeg".into(),
         data: vec![0xFF, 0xD8, 0xFF],
         error: None,
@@ -103,6 +104,7 @@ fn a_directory_picture_is_asked_for_once_and_kept() {
     assert_eq!(p.bytes(1024).unwrap(), vec![0xFF, 0xD8, 0xFF]);
     s.apply(quatrelle_model::Event::Photo {
         email: "ghost@studio.example".into(),
+        contact: None,
         media: String::new(),
         data: Vec::new(),
         error: Some("no picture for this person".into()),

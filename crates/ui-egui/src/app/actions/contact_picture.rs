@@ -144,11 +144,11 @@ impl MailApp {
     /// frame.
     pub(crate) fn contact_header_photo(&mut self, ctx: &egui::Context) {
         let main = match self.ui.dialog.as_ref() {
-            Some(Dialog::Contact(f)) => f.photo.clone(),
+            Some(Dialog::Contact(f)) => f.shown_photo().cloned(),
             _ => None,
         };
         let mut wanted: Vec<Arc<[u8]>> = Vec::new();
-        for photo in main.into_iter().chain(self.ui.item_windows.iter().filter_map(|w| w.contact().and_then(|f| f.photo.clone()))) {
+        for photo in main.into_iter().chain(self.ui.item_windows.iter().filter_map(|w| w.contact().and_then(|f| f.shown_photo().cloned()))) {
             if !wanted.contains(&photo) {
                 wanted.push(photo);
             }

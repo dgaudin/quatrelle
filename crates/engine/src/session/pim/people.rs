@@ -11,6 +11,7 @@ mod books;
 mod groups;
 mod marks;
 mod moving;
+pub(crate) mod photos;
 
 pub use books::{BookRefusal, BookServer};
 pub use groups::KeptGroup;
@@ -175,11 +176,7 @@ impl Session {
         let uid = card.uid.clone();
         p.cards.retain(|c| c.card.uid != uid);
         let remote = !quatrelle_model::pim::is_local_book(&book);
-        let pictured = (remote && on_exchange(p) && card.photo.is_some()).then(|| card.clone());
         p.cards.push(StoredCard { book: book.clone(), href: String::new(), etag: String::new(), card, dirty: remote });
-        if let Some(c) = pictured {
-            self.picture_set(&[&c], c.photo.clone());
-        }
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"uid": uid, "account": account}))
     }
@@ -188,85 +185,6 @@ impl Session {
     /// shared contacts).
     pub fn person_read_only(&self, uid: &str) -> bool {
         self.pim.values().any(|p| p.cards.iter().any(|c| c.card.uid == uid && p.books.iter().any(|b| b.id == c.book && b.read_only)))
-    }
-
-    /// The picture the directory keeps for an address, once it has been fetched.
-    pub fn person_photo(&self, email: &str) -> Option<&quatrelle_model::vcard::Photo> {
-        self.person_photos.get(&email.trim().to_ascii_lowercase()).and_then(Option::as_ref)
-    }
-
-    /// Whether a picture was asked for (and answered, or none to have): the window stops asking
-    /// once it has.
-    pub fn person_photo_known(&self, email: &str) -> bool {
-        let email = email.trim().to_ascii_lowercase();
-        self.person_photos.contains_key(&email) || self.photo_asked.contains(&email)
-    }
-
-    /// Whether some account is one that keeps pictures of people (Exchange, Microsoft 365).
-    pub fn pictures_possible(&self) -> bool {
-        self.accounts.iter().any(|a| a.config.ews.is_some() || a.config.graph.is_some())
-    }
-
-    /// Whether a picture of that address can be had: one their contact item carries (an Exchange
-    /// address book's), or one the directory keeps for a colleague's address. A directory only
-    /// knows its own people, so an outsider's address is not asked for.
-    pub fn photo_possible_for(&self, email: &str) -> bool {
-        let email = email.trim();
-        if email.is_empty() || !self.pictures_possible() {
-            return false;
-        }
-        let own = self
-            .pim
-            .values()
-            .flat_map(|p| p.cards.iter())
-            .any(|c| c.href.starts_with("contact:") && c.card.emails.iter().any(|e| e.value.trim().eq_ignore_ascii_case(email)));
-        if own {
-            return true;
-        }
-        let domain = email.rsplit_once('@').map(|(_, d)| d.to_ascii_lowercase()).unwrap_or_default();
-        !domain.is_empty()
-            && self.accounts.iter().any(|a| {
-                (a.config.ews.is_some() || a.config.graph.is_some())
-                    && a.config.email.rsplit_once('@').is_some_and(|(_, d)| d.eq_ignore_ascii_case(&domain))
-            })
-    }
-
-    /// Ask the directory (Exchange, Microsoft 365) for a person's picture, once: an address it
-    /// doesn't know, or a server that keeps no pictures, is remembered as having none.
-    pub fn fetch_person_photo(&mut self, account: Option<&str>, email: &str) -> CmdResult {
-        let email = email.trim().to_ascii_lowercase();
-        if email.is_empty() || !email.contains('@') {
-            return Err(CmdError::Params("an email address is needed".into()));
-        }
-        if self.person_photo_known(&email) {
-            return Ok(serde_json::json!({"known": true, "picture": self.person_photo(&email).is_some()}));
-        }
-        let can = |a: &AccountState| a.config.ews.is_some() || a.config.graph.is_some();
-        let domain = email.rsplit_once('@').map(|(_, d)| d.to_ascii_lowercase()).unwrap_or_default();
-        let chosen = match account {
-            Some(id) => self.account(id).filter(|a| can(a)).map(|a| a.config.id.clone()),
-            None => self
-                .accounts
-                .iter()
-                .find(|a| can(a) && a.config.email.rsplit_once('@').is_some_and(|(_, d)| d.eq_ignore_ascii_case(&domain)))
-                .or_else(|| self.accounts.iter().find(|a| can(a)))
-                .map(|a| a.config.id.clone()),
-        };
-        let Some(account) = chosen else {
-            return Err(CmdError::Disabled("no Exchange account to ask for pictures".into()));
-        };
-        // The contact item's own picture first (Outlook's contacts keep one), then the
-        // directory's: the address book's id is what the server knows the item by.
-        let contact = self
-            .pim
-            .values()
-            .flat_map(|p| p.cards.iter())
-            .find(|c| c.card.emails.iter().any(|e| e.value.trim().eq_ignore_ascii_case(&email)))
-            .and_then(|c| c.href.strip_prefix("contact:").map(str::to_string))
-            .filter(|id| !id.is_empty());
-        self.photo_asked.insert(email.clone());
-        self.jobs.push(Job::FetchPhoto { account, email, contact });
-        Ok(serde_json::json!({"asked": true}))
     }
 
     /// Why a contact can't be changed here (`None`: it can): one in an address book shared with
@@ -287,7 +205,7 @@ impl Session {
     }
 
     /// [`Session::update_card`], `picture` when its picture is set or taken away. An Exchange
-    /// contact's picture isn't in its card (it comes by its address, [`Session::person_photo`]):
+    /// contact's picture isn't in its card (it comes by its item's id, [`Session::card_photo`]):
     /// how the server had it then says there may be one, so taking it away is a change to send.
     pub(crate) fn update_card_picture(&mut self, uid: &str, picture: bool, change: impl FnOnce(&mut Card)) -> CmdResult {
         let account = self.find_person(uid).map(|p| p.account).ok_or_else(|| CmdError::Params(format!("no contact `{uid}`")))?;
@@ -313,33 +231,18 @@ impl Session {
         {
             base.card.photo = Some(quatrelle_model::vcard::Photo::default());
         }
-        let was = std::mem::replace(&mut c.card, card);
-        let now = c.card.clone();
+        c.card = card;
         c.dirty |= remote;
         if pictured {
-            self.picture_set(&[&was, &now], now.photo.clone());
+            let (etag, photo) = (c.etag.clone(), c.card.photo.clone());
+            self.photos.set_here(uid, etag, photo);
         }
         self.after_pim_change(&account, remote);
+        if pictured && !self.card_photo_known(uid) {
+            // Taken away: the directory's shows instead, once it's here.
+            let _ = self.fetch_card_photo(uid);
+        }
         Ok(serde_json::json!({"uid": uid}))
-    }
-
-    /// The picture of an Exchange contact's addresses is the one just set (or none), rather than
-    /// the one read from the server before.
-    fn picture_set(&mut self, cards: &[&Card], photo: Option<quatrelle_model::vcard::Photo>) {
-        for e in cards.iter().flat_map(|c| &c.emails) {
-            self.person_photos.insert(e.value.trim().to_ascii_lowercase(), photo.clone());
-        }
-    }
-
-    /// The picture an Exchange contact has on its server, when it isn't in the card and has been
-    /// read: what the contact's form shows, to change or take away.
-    pub fn contact_server_photo(&self, uid: &str) -> Option<&quatrelle_model::vcard::Photo> {
-        let p = self.pim.values().find(|p| p.cards.iter().any(|c| c.card.uid == uid)).filter(|p| on_exchange(p))?;
-        let c = p.cards.iter().find(|c| c.card.uid == uid)?;
-        if c.card.photo.is_some() || !c.href.starts_with("contact:") {
-            return None;
-        }
-        self.person_photo(&c.card.emails.first()?.value)
     }
 
     pub fn delete_card(&mut self, uid: &str) -> CmdResult {
@@ -362,6 +265,7 @@ impl Session {
         p.cards.retain(|c| c.card.uid != uid);
         // Its flag kept here goes with it.
         self.prefs.contact_flags.remove(&marks::flag_key(&account, uid));
+        self.forget_gone_photos();
         self.after_pim_change(&account, remote);
         Ok(serde_json::json!({"deleted": uid}))
     }

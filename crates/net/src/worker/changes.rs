@@ -482,30 +482,19 @@ impl Worker {
         }
     }
 
-    /// The picture kept for a person: the one their contact item carries (`contact`), or else
-    /// the one the directory keeps for their address. None is an answer too (the person simply
-    /// has no picture, or the server doesn't keep them).
+    /// A picture kept for a person: the one their contact item carries (`contact`, its id), or the
+    /// one the directory keeps for their address. None is an answer too (the person simply has no
+    /// picture, or the server doesn't keep them).
     pub(super) fn fetch_photo(&mut self, email: &str, contact: Option<&str>) {
         let r = (|| -> Result<(String, Vec<u8>)> {
             if self.conn.is_none() {
                 self.connect()?;
             }
-            if let Some(id) = contact {
-                let own = match self.conn.as_mut() {
-                    Some(Conn::Ews(c)) => c.contact_photo(id),
-                    Some(Conn::Graph(c)) => c.contact_photo(id),
-                    _ => Err(NetError::No("this server keeps no contact pictures".into())),
-                };
-                // A contact without a picture of its own may still have one in the directory.
-                match own {
-                    Ok(p) => return Ok(p),
-                    Err(NetError::No(_)) => {}
-                    Err(e) => return Err(e),
-                }
-            }
-            match self.conn.as_mut() {
-                Some(Conn::Ews(c)) => c.user_photo(email),
-                Some(Conn::Graph(c)) => c.user_photo(email),
+            match (self.conn.as_mut(), contact) {
+                (Some(Conn::Ews(c)), Some(id)) => c.contact_photo(id),
+                (Some(Conn::Graph(c)), Some(id)) => c.contact_photo(id),
+                (Some(Conn::Ews(c)), None) => c.user_photo(email),
+                (Some(Conn::Graph(c)), None) => c.user_photo(email),
                 _ => Err(NetError::No("this server keeps no pictures".into())),
             }
         })();
@@ -521,12 +510,13 @@ impl Worker {
                 (String::new(), Vec::new(), Some(said))
             }
         };
+        let whose = if email.is_empty() { "a contact" } else { email };
         // Said in the log either way: "why is there no picture?" is answered without a debugger.
         match &error {
-            Some(e) => log::info!("picture of {email}: none ({e})"),
-            None => log::info!("picture of {email}: {} bytes, {media}", data.len()),
+            Some(e) => log::info!("picture of {whose}: none ({e})"),
+            None => log::info!("picture of {whose}: {} bytes, {media}", data.len()),
         }
-        self.sink.emit(Event::Photo { email: email.to_string(), media, data, error });
+        self.sink.emit(Event::Photo { email: email.to_string(), contact: contact.map(str::to_string), media, data, error });
     }
 
     /// Read (and first change, when `set`) the automatic replies: JMAP's own, or a Sieve script

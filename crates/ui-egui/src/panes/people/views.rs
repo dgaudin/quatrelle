@@ -52,13 +52,10 @@ pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                         let band = egui::Rect::from_min_size(r.min, vec2(74.0, card_h));
                         let color = theme::avatar_color(&name, t.dark);
                         ui.painter().rect_filled(band.shrink(1.0), egui::CornerRadius { nw: 7, sw: 7, ne: 0, se: 0 }, color.gamma_multiply(0.18));
-                        let email = c.emails.first().map(|e| e.value.trim()).unwrap_or_default();
-                        if c.photo.is_none() && !s.person_photo_known(email) && s.photo_possible_for(email) && ui.clip_rect().intersects(r) {
-                            acts.push(Action::Run("contact.photo", json!({ "email": email })));
-                        }
+                        let photo = picture(s, c, ui.clip_rect().intersects(r), acts);
                         // At the top of the band, its shape kept.
                         let side = band.width() - 8.0;
-                        match picture(s, c).and_then(|p| portraits::person(ui, p, Cut::Whole, side)) {
+                        match photo.and_then(|p| portraits::person(ui, p, Cut::Whole, side)) {
                             Some(photo) => photo.whole(ui, egui::Rect::from_min_size(band.min + vec2(4.0, 4.0), vec2(side, side))),
                             None => {
                                 widgets::avatar(ui, band.center(), 24.0, &initials(&name), color);

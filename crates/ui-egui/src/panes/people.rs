@@ -248,13 +248,22 @@ pub(crate) fn favorite_menu(ui: &mut Ui, s: &Session, email: &str, acts: &mut Ve
     }
 }
 
-/// The picture to draw for a person: the one their card carries, else the one the directory
-/// keeps for their address (once it has arrived).
-fn picture<'a>(s: &'a Session, card: &'a quatrelle_engine::model::vcard::Card) -> Option<&'a quatrelle_engine::model::vcard::Photo> {
-    card.photo.as_ref().or_else(|| card.emails.first().and_then(|e| s.person_photo(e.value.trim())))
+/// The picture to draw for a person: their own (in their card, or read from its server), else the
+/// one the directory keeps for their address. Asked for when it isn't here yet, for those `on
+/// screen` only: a long list asks as it is scrolled, not all at once.
+fn picture<'a>(
+    s: &'a Session,
+    card: &'a quatrelle_engine::model::vcard::Card,
+    on_screen: bool,
+    acts: &mut Vec<Action>,
+) -> Option<&'a quatrelle_engine::model::vcard::Photo> {
+    if on_screen && card.photo.is_none() && !s.card_photo_known(&card.uid) {
+        acts.push(Action::Run("contact.photo", json!({ "uid": card.uid })));
+    }
+    s.card_photo(card)
 }
 
-/// The picture the directory keeps for an address, to draw round and `side` points across: where a
+/// The picture kept for an address (a contact's, or the directory's), to draw round and `side` points across: where a
 /// person is shown by address (a message's sender, a card).
 pub(crate) fn address_picture(ui: &Ui, s: &Session, email: &str, side: f32) -> Option<Portrait> {
     portraits::person(ui, s.person_photo(email.trim())?, Cut::Round, side)
@@ -312,15 +321,8 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                         ui.painter().rect_filled(r, 6.0, if selected { t.accent_soft } else { t.hover_row });
                     }
                     let initials: String = name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
-                    // The list shows the picture as Outlook's does: the card's, or the one the
-                    // directory keeps for the person's address (asked for once).
-                    let email = p.card.emails.first().map(|e| e.value.trim()).unwrap_or_default();
-                    // Only for the rows on screen: a long list asks as it is scrolled, not all at
-                    // once.
-                    if p.card.photo.is_none() && !s.person_photo_known(email) && s.photo_possible_for(email) && ui.clip_rect().intersects(r) {
-                        acts.push(Action::Run("contact.photo", json!({ "email": email })));
-                    }
-                    match picture(s, &p.card).and_then(|ph| portraits::person(ui, ph, Cut::Whole, 28.0)) {
+                    // The list shows the picture as Outlook's does.
+                    match picture(s, &p.card, ui.clip_rect().intersects(r), acts).and_then(|ph| portraits::person(ui, ph, Cut::Whole, 28.0)) {
                         Some(photo) => photo.whole(ui, egui::Rect::from_center_size(r.left_center() + vec2(20.0, 0.0), vec2(28.0, 28.0))),
                         None => {
                             widgets::avatar(ui, r.left_center() + vec2(20.0, 0.0), 14.0, &initials, theme::avatar_color(&name, t.dark));

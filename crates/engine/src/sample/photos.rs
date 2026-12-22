@@ -20,7 +20,13 @@ const PEOPLE: [(&str, [[f32; 3]; 4]); 3] = [
 /// the message list, a message's header and People show them.
 pub fn give_photos(s: &mut Session) {
     for (email, colours) in PEOPLE {
-        s.apply(quatrelle_model::Event::Photo { email: email.into(), media: "image/png".into(), data: portrait(&colours), error: None });
+        s.apply(quatrelle_model::Event::Photo {
+            email: email.into(),
+            contact: None,
+            media: "image/png".into(),
+            data: portrait(&colours),
+            error: None,
+        });
     }
 }
 

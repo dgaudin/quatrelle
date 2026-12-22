@@ -80,6 +80,9 @@ pub struct ContactForm {
     /// whether it was changed here: sent only then, so a card's own stays as it was written.
     pub photo: Option<std::sync::Arc<[u8]>>,
     pub photo_changed: bool,
+    /// The one the directory keeps for their address, shown while they have none of their own
+    /// ([`ContactForm::with_server_photo`]).
+    pub(crate) directory: Option<std::sync::Arc<[u8]>>,
     pub error: Option<String>,
     /// What the card said as the form opened ([`ContactForm::stamp`]): Save compares it with what
     /// the card says then, so a card changed or deleted meanwhile (by a sync, in another window)
@@ -174,13 +177,21 @@ impl ContactForm {
     }
 
     /// The form of an Exchange contact with the picture its server has, which isn't in the card:
-    /// shown, to change or take away (sent only then).
+    /// shown, to change or take away (sent only then); and with the one the directory keeps for
+    /// the address, shown while the contact has none.
     pub(crate) fn with_server_photo(mut self: Box<Self>, s: &Session) -> Box<Self> {
         if self.photo.is_none() && !self.photo_changed {
             let theirs = self.uid.as_deref().and_then(|uid| s.contact_server_photo(uid));
             self.photo = theirs.and_then(|p| p.bytes(quatrelle_engine::model::vcard::MAX_PHOTO)).map(std::sync::Arc::from);
         }
+        let directorys = self.uid.as_deref().and_then(|uid| s.person_ref(uid)).and_then(|p| s.card_directory_photo(p.card));
+        self.directory = directorys.and_then(|p| p.bytes(quatrelle_engine::model::vcard::MAX_PHOTO)).map(std::sync::Arc::from);
         self
+    }
+
+    /// The picture in the form's header: the contact's, else the directory's.
+    pub(crate) fn shown_photo(&self) -> Option<&std::sync::Arc<[u8]>> {
+        self.photo.as_ref().or(self.directory.as_ref())
     }
 
     /// What the form says, as a number: a card opened twice as it stands gives the same one, a
@@ -385,7 +396,7 @@ pub fn contact(ui: &mut Ui, f: &mut ContactForm, pictures: bool, own_window: boo
     let initials: String = f.name.split_whitespace().filter_map(|w| w.chars().next()).take(2).collect::<String>().to_uppercase();
     let badge = if initials.is_empty() { Ok(Icon::Person) } else { Err(initials) };
     let title = if f.uid.is_some() { "Edit contact" } else { "New contact" };
-    match picture::portrait(ui, f.photo.as_ref()) {
+    match picture::portrait(ui, f.shown_photo()) {
         Some(photo) => form_header_photo(ui, t, &photo, title),
         None => form_header(ui, t, badge, title),
     }

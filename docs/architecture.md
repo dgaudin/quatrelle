@@ -362,6 +362,10 @@ screen (`egui-wgpu` keeps no mipmaps, so a texture shrunk by the graphics card s
 content within a budget, their round edge drawn by egui. A message's picture shown much smaller than
 it is gets a smaller copy the same way (`portraits::reduced`).
 
+A contact's own picture and the one the directory keeps for their address are kept apart
+(`engine/src/session/pim/people/photos.rs`): the first is read by the contact item's id, again once
+the item changed, and the second shows when there is none.
+
 Emoji are pictures, not line drawings: egui draws text from outlines in the text's colour, so
 its own emoji fonts give black outlines. `ui-egui/src/look/emoji.rs` reads the system's colour
 emoji font once through `Services::emoji_font` (Noto Color Emoji on Linux, found by fontconfig's

@@ -161,10 +161,11 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         | Job::SetServerRuleEnabled { account, change, .. }
         | Job::DeleteServerRule { account, change, .. } => emit(sh, desktop_only_rules(account, Some(change))),
         // A directory picture comes from Exchange, which the browser doesn't reach.
-        Job::FetchPhoto { email, .. } => emit(
+        Job::FetchPhoto { email, contact, .. } => emit(
             sh,
             Event::Photo {
                 email: email.clone(),
+                contact: contact.clone(),
                 media: String::new(),
                 data: Vec::new(),
                 error: Some("pictures come from Exchange, which the browser doesn't reach".into()),

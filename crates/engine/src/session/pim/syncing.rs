@@ -397,6 +397,9 @@ impl Session {
         } else if events_changed || rest_changed {
             self.write_pim(account);
         }
+        if contacts_changed {
+            self.forget_gone_photos();
+        }
         let buried_all = buried.len() + buried_notes.len() + buried_tasks + buried_cards.len();
         if buried_all > 0 {
             log::info!("{account}: {buried_all} items made on the server as they were deleted here, to delete there");
