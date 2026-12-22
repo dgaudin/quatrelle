@@ -10,7 +10,7 @@ use rand_chacha::rand_core::SeedableRng as _;
 use super::*;
 
 /// Sam's key: an RSA primary key of `bits` that signs, and an RSA subkey of `bits` that encrypts.
-fn sam(bits: u32) -> Unlocked {
+pub(super) fn sam(bits: u32) -> Unlocked {
     put_together(bits, true, &[(KeyType::Rsa(bits), false)])
 }
 
@@ -20,11 +20,17 @@ fn sam(bits: u32) -> Unlocked {
 fn put_together(bits: u32, signs: bool, subs: &[(KeyType, bool)]) -> Unlocked {
     use pgp::composed::{KeyDetails as Details, SignedSecretKey, SignedSecretSubKey};
     use pgp::packet::{Features, KeyFlags, PubKeyInner, PublicKey, PublicSubkey, SecretKey, SecretSubkey, UserId};
-    use pgp::types::{KeyVersion, Password, Timestamp};
+    use pgp::types::{KeyVersion, Password, PlainSecretParams, PublicParams, SecretParams, Timestamp};
     let mut rng = rand_chacha::ChaCha20Rng::seed_from_u64(u64::from(bits));
     let made = Timestamp::now();
     let part = |kind: &KeyType, rng: &mut rand_chacha::ChaCha20Rng| {
-        let (public, secret) = kind.generate(rng).unwrap();
+        let (public, secret) = match kind {
+            KeyType::Rsa(bits) => {
+                let secret = pgp::crypto::rsa::SecretKey::from(rsa::PrivateKey::new_unchecked(rng, *bits as usize).unwrap());
+                (PublicParams::RSA((&secret).into()), SecretParams::Plain(PlainSecretParams::RSA(secret)))
+            }
+            other => other.generate(rng).unwrap(),
+        };
         (PubKeyInner::new(KeyVersion::V4, kind.to_alg(), made, None, public).unwrap(), secret)
     };
     let (inner, secret) = part(&KeyType::Rsa(bits), &mut rng);

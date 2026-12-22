@@ -5,7 +5,7 @@
 //! someone else certified, a key's own certification passed off as a signature on mail, and keys
 //! by the hundred.
 
-use pgp::types::CompressionAlgorithm;
+use pgp::types::{CompressionAlgorithm, KeyDetails as _};
 
 use super::*;
 
@@ -28,11 +28,11 @@ fn literal(data: &[u8]) -> Vec<u8> {
 fn what_decompresses_to_too_much_is_refused() {
     let ana = unlocked("Ana <ana@posteo.example>");
     let big = vec![0u8; MAX + 1024];
-    let mut b = pgp::composed::MessageBuilder::from_bytes("", big).seipd_v1(rng06(), pgp::crypto::sym::SymmetricKeyAlgorithm::AES256);
+    let mut b = pgp::composed::MessageBuilder::from_bytes("", big).seipd_v1(&mut rng(), pgp::crypto::sym::SymmetricKeyAlgorithm::AES256);
     let key: pgp::composed::SignedPublicKey = pgp::composed::Deserializable::from_bytes(&ana.public[..]).unwrap();
-    b.encrypt_to_key(rng06(), &key.public_subkeys[0]).unwrap();
+    b.encrypt_to_key(&mut rng(), &key.public_subkeys[0]).unwrap();
     b.compression(CompressionAlgorithm::ZLIB);
-    let sealed = b.to_vec(rng06()).unwrap();
+    let sealed = b.to_vec(&mut rng()).unwrap();
     assert!(sealed.len() < 1 << 20, "a small message: {}", sealed.len());
     assert_eq!(decrypt(&sealed, &[&ana.secret], &[]).unwrap_err(), Error::TooBig);
 }
@@ -46,10 +46,11 @@ fn a_message_that_decompresses_past_max_is_refused() {
     let public = public_keys(&gnupg::testdata("riley.asc")).unwrap().remove(0);
     assert!(same_key(&riley.public, &public));
     let key: pgp::composed::SignedPublicKey = pgp::composed::Deserializable::from_bytes(&public[..]).unwrap();
-    let mut b = pgp::composed::MessageBuilder::from_bytes("", vec![0u8; 70 << 20]).seipd_v1(rng06(), pgp::crypto::sym::SymmetricKeyAlgorithm::AES256);
-    b.encrypt_to_key(rng06(), &key.public_subkeys[0]).unwrap();
+    let mut b =
+        pgp::composed::MessageBuilder::from_bytes("", vec![0u8; 70 << 20]).seipd_v1(&mut rng(), pgp::crypto::sym::SymmetricKeyAlgorithm::AES256);
+    b.encrypt_to_key(&mut rng(), &key.public_subkeys[0]).unwrap();
     b.compression(CompressionAlgorithm::ZLIB);
-    let sealed = b.to_vec(rng06()).unwrap();
+    let sealed = b.to_vec(&mut rng()).unwrap();
     assert!(sealed.len() < 1 << 20, "a small message: {}", sealed.len());
     assert_eq!(decrypt(&sealed, &[&riley.secret], &[&public]).unwrap_err(), Error::TooBig);
     // Seventy mebibytes said to be an encrypted message: refused before rPGP sees it.
@@ -166,11 +167,11 @@ fn a_file_of_many_keys_is_read_so_far() {
 #[test]
 fn only_signatures_over_a_message_count() {
     use pgp::packet::{SignatureConfig, SignatureType, Subpacket, SubpacketData};
-    use pgp::types::{KeyDetails as _, SigningKey as _};
+    use pgp::types::SigningKey as _;
     let ana = unlocked("Ana <ana@posteo.example>");
     let key = crate::message::secret(&ana.secret).unwrap();
     for typ in [SignatureType::Standalone, SignatureType::Timestamp] {
-        let mut config = SignatureConfig::from_key(rng06(), &key.primary_key, typ).unwrap();
+        let mut config = SignatureConfig::from_key(&mut rng(), &key.primary_key, typ).unwrap();
         config.hashed_subpackets = vec![
             Subpacket::regular(SubpacketData::IssuerFingerprint(key.primary_key.fingerprint())).unwrap(),
             Subpacket::regular(SubpacketData::SignatureCreationTime(crate::stamp(NOW))).unwrap(),
@@ -209,9 +210,9 @@ fn mpi(n: u128) -> Vec<u8> {
 }
 
 /// An RSA secret key (version 4, not locked) whose two primes are the same one: the rsa crate
-/// takes it (p·q is n, d·e is 1 modulo p − 1), and rPGP panics reading it, as it works out the
-/// key's checksum (p has no inverse modulo itself: `mod_inverse(…).expect(…)`). What a keychain's
-/// entry could hold, or a key file someone imports.
+/// takes it (p·q is n, d·e is 1 modulo p − 1), and p has no inverse modulo itself, which rPGP
+/// before 0.22 panicked on as it read the key. What a keychain's entry could hold, or a key file
+/// someone imports.
 fn one_prime_twice() -> Vec<u8> {
     // The largest prime under 2³², and the usual exponent (not a factor of p − 1).
     let (p, e) = (4_294_967_291_i128, 65_537_i128);
@@ -239,13 +240,12 @@ fn one_prime_twice() -> Vec<u8> {
     packet(5, &body)
 }
 
-/// A secret key that makes rPGP panic as it's read ([`one_prime_twice`]): signing, encrypting,
-/// extending or backing up with it is an error, never a panic.
+/// A secret key that made rPGP panic as it was read ([`one_prime_twice`]): signing, encrypting,
+/// extending or backing up with it is an error, never a panic. A panic inside rPGP is
+/// [`a_panic_inside_rpgp_is_an_error`]'s.
 #[test]
-fn a_secret_key_rpgp_panics_on_is_an_error() {
+fn a_secret_key_whose_primes_are_the_same_is_an_error() {
     let hostile = one_prime_twice();
-    let read = std::panic::catch_unwind(|| <pgp::composed::SignedSecretKey as pgp::composed::Deserializable>::from_bytes(&hostile[..]));
-    assert!(read.is_err(), "rPGP no longer panics on it: the probe needs another input");
     let kept = Unlocked { secret: hostile.clone(), public: Vec::new(), info: KeyInfo::default() };
     let bo = unlocked("Bo <bo@example.org>");
     assert!(sign(b"text", &hostile, NOW, &mut rng()).is_err());
@@ -281,4 +281,59 @@ fn a_panic_inside_rpgp_is_an_error() {
     assert!(encrypt(b"text", &[&bo.public], None, NOW, &mut NoNumbers).is_err());
     assert!(generate("Bo", "bo@example.org", NOW, &mut NoNumbers).is_err());
     assert!(backup(&bo, "pass phrase", &mut NoNumbers).is_err());
+}
+
+/// How long `f` takes, looked at from another thread: more than `secs` fails at once, so a read
+/// that would take minutes doesn't hold the tests.
+fn within(secs: u64, what: &str, f: impl FnOnce() + Send + 'static) {
+    let (done, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        f();
+        let _ = done.send(());
+    });
+    assert!(wait.recv_timeout(std::time::Duration::from_secs(secs)).is_ok(), "{what}: more than {secs} s");
+}
+
+/// A signed text of many short lines is read in a time that grows with its size, not with its
+/// square: rPGP before 0.22 went back over all the text before each line to find its signature.
+#[test]
+fn a_signed_text_of_many_lines_is_read_in_no_time() {
+    let text = format!(
+        "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\n{}-----BEGIN PGP SIGNATURE-----\n\niQ==\n-----END PGP SIGNATURE-----\n",
+        "a\n".repeat(1 << 20)
+    );
+    within(20, "a signed text of 2 MiB", move || assert!(verify_cleartext(text.as_bytes(), &[]).is_err()));
+}
+
+/// The same for the lines at the head of an armored block, and for what's after its end.
+#[test]
+fn an_armored_block_of_many_header_lines_is_read_in_no_time() {
+    let head = format!("-----BEGIN PGP MESSAGE-----\n{}\niQ==\n-----END PGP MESSAGE-----\n", "Comment: x\n".repeat(400_000));
+    let foot = format!("-----BEGIN PGP MESSAGE-----\n\niQ==\n{}-----END PGP MESSAGE-----\n", "=".repeat(4 << 20));
+    within(20, "4 MiB of armor", move || {
+        for block in [head, foot] {
+            assert!(!is_encrypted(block.as_bytes()));
+            assert!(open(block.as_bytes(), &[]).is_err());
+            assert!(verify(b"text", block.as_bytes(), &[]).is_err());
+        }
+    });
+}
+
+/// An RSA message whose session key happens to start with a zero byte is written shorter than the
+/// key (an OpenPGP number carries no leading zeros): one in 256, and it opens as the others.
+#[test]
+fn an_rsa_session_key_shorter_than_the_key_opens() {
+    let sam = short_rsa::sam(2048);
+    let short = (0..8192).find_map(|_| {
+        let armored = encrypt(b"hello", &[&sam.public], None, NOW, &mut rng()).unwrap();
+        let short = {
+            let (message, _) = pgp::composed::Message::from_reader(armored.as_bytes()).unwrap();
+            let pgp::composed::Message::Encrypted { esk, .. } = message else { return None };
+            let pgp::composed::Esk::PublicKeyEncryptedSessionKey(p) = esk.first()? else { return None };
+            let pgp::types::PkeskBytes::Rsa { mpi } = p.values().ok()? else { return None };
+            mpi.len() < 256
+        };
+        short.then_some(armored)
+    });
+    assert_eq!(decrypt(short.expect("one in 256").as_bytes(), &[&sam.secret], &[]).unwrap().data, b"hello");
 }

@@ -9,7 +9,7 @@ use super::*;
 use crate::cert::Hash;
 use der::{Decode as _, Encode as _};
 use rand_chacha::rand_core::SeedableRng as _;
-use rsa09::traits::PublicKeyParts as _;
+use rsa::traits::PublicKeyParts as _;
 
 /// A SHA-256 DigestInfo, before the digest (RFC 8017 §9.2).
 const SHA256_INFO: [u8; 19] = [0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20];
@@ -18,19 +18,19 @@ const SHA256_INFO: [u8; 19] = [0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0
 const SHA1_INFO: [u8; 15] = [0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14];
 
 /// An RSA key of `bits`, the same every run.
-fn rsa_key(bits: usize) -> rsa09::RsaPrivateKey {
+fn rsa_key(bits: usize) -> rsa::PrivateKey {
     let mut rng = rand_chacha::ChaCha20Rng::seed_from_u64(bits as u64);
-    let key = rsa09::RsaPrivateKey::new(&mut rng, bits).unwrap();
+    let key = rsa::PrivateKey::new_unchecked(&mut rng, bits).unwrap();
     assert_eq!(key.size() * 8, bits);
     key
 }
 
-fn rsa_sign(key: &rsa09::RsaPrivateKey, digest: &[u8]) -> Vec<u8> {
-    key.sign(rsa09::Pkcs1v15Sign::new_unprefixed(), &[SHA256_INFO.as_slice(), digest].concat()).unwrap()
+fn rsa_sign(key: &rsa::PrivateKey, digest: &[u8]) -> Vec<u8> {
+    key.sign(rsa::Pkcs1v15Sign::new_unprefixed(), &[SHA256_INFO.as_slice(), digest].concat()).unwrap()
 }
 
-fn rsa_spki(key: &rsa09::RsaPrivateKey) -> spki::SubjectPublicKeyInfoOwned {
-    use rsa09::pkcs1::EncodeRsaPublicKey as _;
+fn rsa_spki(key: &rsa::PrivateKey) -> spki::SubjectPublicKeyInfoOwned {
+    use rsa::pkcs1::EncodeRsaPublicKey as _;
     let public = key.to_public_key().to_pkcs1_der().unwrap();
     spki::SubjectPublicKeyInfoOwned {
         algorithm: spki::AlgorithmIdentifierOwned { oid: oids::RSA_ENCRYPTION, parameters: Some(der::Any::null()) },
@@ -39,7 +39,7 @@ fn rsa_spki(key: &rsa09::RsaPrivateKey) -> spki::SubjectPublicKeyInfoOwned {
 }
 
 /// A key held in memory, of any length (the crate's own reads none under 1024 bits).
-struct Short(rsa09::RsaPrivateKey);
+struct Short(rsa::PrivateKey);
 
 impl crate::PrivateKey for Short {
     fn sign_sha256(&mut self, digest: &[u8]) -> Result<Vec<u8>, Error> {
@@ -57,7 +57,7 @@ impl crate::PrivateKey for Short {
 
 /// Who signs: an authority's key, RSA (of any length) or P-256.
 enum Signer<'a> {
-    Rsa(&'a rsa09::RsaPrivateKey),
+    Rsa(&'a rsa::PrivateKey),
     Ec(&'a p256::ecdsa::SigningKey),
 }
 
@@ -112,7 +112,7 @@ fn certificate(subject: &str, email: Option<&str>, spki: spki::SubjectPublicKeyI
 }
 
 /// Sam's certificate, with an RSA key of `bits`, issued by itself.
-fn sam(key: &rsa09::RsaPrivateKey) -> Vec<u8> {
+fn sam(key: &rsa::PrivateKey) -> Vec<u8> {
     certificate("CN=Sam Short", Some("sam@short.example"), rsa_spki(key), "CN=Sam Short", Signer::Rsa(key), false)
 }
 
@@ -202,7 +202,7 @@ fn a_signature_made_over_sha1_is_weak_whatever_the_contents_digest() {
     si.signature_algorithm = spki::AlgorithmIdentifierOwned { oid: oids::SHA1_WITH_RSA, parameters: Some(der::Any::null()) };
     let attrs = si.signed_attrs.as_ref().unwrap().to_der().unwrap();
     let signed_over = [SHA1_INFO.as_slice(), &Hash::Sha1.digest(&attrs)].concat();
-    si.signature = der::asn1::OctetString::new(key.sign(rsa09::Pkcs1v15Sign::new_unprefixed(), &signed_over).unwrap()).unwrap();
+    si.signature = der::asn1::OctetString::new(key.sign(rsa::Pkcs1v15Sign::new_unprefixed(), &signed_over).unwrap()).unwrap();
     sd.signer_infos = SignerInfos(der::asn1::SetOfVec::try_from(sis).unwrap());
     info.content = der::Any::encode_from(&sd).unwrap();
     let (signed, content) = verify(&info.to_der().unwrap(), Some(BODY)).unwrap();

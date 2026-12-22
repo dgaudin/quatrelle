@@ -24,7 +24,7 @@ fn v6(uid: &str, primary: KeyType, sub: KeyType) -> Unlocked {
         .subkeys(vec![sub])
         .build()
         .unwrap();
-    read_secret_key(&params.generate(rng06()).unwrap().to_bytes().unwrap(), "").unwrap()
+    read_secret_key(&params.generate(&mut rng()).unwrap().to_bytes().unwrap(), "").unwrap()
 }
 
 /// Vera's key (a made-up person): Ed25519 signs, X25519 encrypts.
@@ -127,7 +127,7 @@ fn each_key_signs_with_the_digest_it_needs() {
             .primary_user_id("Nia Est <nia@example.org>".into())
             .build()
             .unwrap();
-        read_secret_key(&params.generate(rng06()).unwrap().to_bytes().unwrap(), "").unwrap()
+        read_secret_key(&params.generate(&mut rng()).unwrap().to_bytes().unwrap(), "").unwrap()
     };
     let keys = [
         (ecdsa(ECCCurve::P384), HashAlgorithm::Sha384),

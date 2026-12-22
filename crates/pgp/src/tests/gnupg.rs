@@ -184,11 +184,12 @@ fn a_signature_says_when_its_key_part_runs_out() {
     // A signature that runs out an hour after it was made.
     let ana = super::unlocked("Ana <ana@posteo.example>");
     let key = crate::message::secret(&ana.secret).unwrap();
-    let mut config = SignatureConfig::from_key(rng06(), &key.primary_key, SignatureType::Binary).unwrap();
+    let mut config = SignatureConfig::from_key(&mut rng(), &key.primary_key, SignatureType::Binary).unwrap();
     config.hashed_subpackets = vec![
         Subpacket::regular(SubpacketData::IssuerFingerprint(key.primary_key.fingerprint())).unwrap(),
         Subpacket::regular(SubpacketData::SignatureCreationTime(crate::stamp(NOW))).unwrap(),
-        Subpacket::regular(SubpacketData::SignatureExpirationTime(pgp::types::Duration::from_secs(3600))).unwrap(),
+        Subpacket::regular(SubpacketData::SignatureExpirationTime(pgp::types::ExpirationDuration::from_secs(std::num::NonZero::new(3600).unwrap())))
+            .unwrap(),
     ];
     let made = config.sign(&key.primary_key, &pgp::types::Password::empty(), &b"part"[..]).unwrap();
     let signature = pgp::composed::DetachedSignature::new(made).to_armored_bytes(Default::default()).unwrap();

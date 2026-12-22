@@ -12,7 +12,6 @@ use pgp::packet::{Signature, SignatureType, Subpacket, SubpacketData};
 use pgp::types::{EcdsaPublicParams, KeyDetails, KeyVersion, Password, PublicParams, SigningKey, VerifyingKey};
 
 use crate::keys::{Part, Problem, analyse, hex, id_of, key_id, parse_public, rsa_bits};
-use crate::rng::Compat;
 use crate::{Error, MAX, RSA_BROKEN_BELOW_BITS, RSA_MIN_BITS, guard, stamp};
 
 /// What a signature says.
@@ -76,8 +75,8 @@ fn over_a_message(s: &Signature) -> bool {
 
 /// When a signature says it runs out itself (few do).
 fn runs_out(s: &Signature) -> Option<i64> {
-    let secs = s.signature_expiration_time().map(|d| std::time::Duration::from(d).as_secs()).unwrap_or(0);
-    (secs > 0).then(|| when(s).unwrap_or(0).saturating_add(i64::try_from(secs).unwrap_or(i64::MAX)))
+    let secs = s.signature_expiration_time().and_then(|d| d.as_secs())?;
+    Some(when(s).unwrap_or(0).saturating_add(i64::from(secs)))
 }
 
 /// The sooner of two ends (`None`: no end).
@@ -270,8 +269,8 @@ fn unpack(msg: Message<'_>, keys: &[&[u8]], fail: Error, max: usize) -> Result<D
         Message::Signed { reader, .. } => {
             // The first signature that holds, else what the first says.
             let mut first = None;
-            for i in 0..reader.num_signatures().min(16) {
-                let Some(sig) = reader.signature(i) else { continue };
+            for i in 0..reader.num_signatures().map_err(|_| fail.clone())?.min(16) {
+                let Some(sig) = reader.signature(i).map_err(|_| fail.clone())? else { continue };
                 let c = self::check(sig, keys, &|c| msg.verify_nested_explicit(i, c.as_dyn()).is_ok());
                 if matches!(c, Check::Good { .. }) {
                     first = Some(c);
@@ -307,8 +306,8 @@ pub fn open_within(data: &[u8], keys: &[&[u8]], max: usize) -> Result<Decrypted,
     })
 }
 
-/// A secret key (binary), read. rPGP can panic reading a hostile one (an RSA key whose two primes
-/// are the same): only ever called behind [`guard`].
+/// A secret key (binary), read. rPGP has panicked reading a hostile one (an RSA key whose two
+/// primes are the same, before 0.22): only ever called behind [`guard`].
 pub(crate) fn secret(data: &[u8]) -> Result<SignedSecretKey, Error> {
     if data.len() > MAX {
         return Err(Error::TooBig);
@@ -391,15 +390,14 @@ fn signer(key: &SignedSecretKey, now: i64) -> Result<Signer<'_>, Error> {
 /// (SHA-256 for most).
 pub fn sign(data: &[u8], key: &[u8], now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<String, Error> {
     guard(Error::Failed("the signature can't be made".into()), || {
-        let mut rng = Compat(rng);
         let key = secret(key)?;
         let fail = |_| Error::Failed("the signature can't be made".into());
         let sig = match signer(&key, now)? {
             Signer::Primary(k) => {
-                DetachedSignature::sign_binary_data_with_subpackets(&mut rng, k, &Password::empty(), digest_for(k), data, subpackets(k, now)?)
+                DetachedSignature::sign_binary_data_with_subpackets(rng, k, &Password::empty(), digest_for(k), data, subpackets(k, now)?)
             }
             Signer::Sub(k) => {
-                DetachedSignature::sign_binary_data_with_subpackets(&mut rng, k, &Password::empty(), digest_for(k), data, subpackets(k, now)?)
+                DetachedSignature::sign_binary_data_with_subpackets(rng, k, &Password::empty(), digest_for(k), data, subpackets(k, now)?)
             }
         }
         .map_err(fail)?;
@@ -413,14 +411,13 @@ pub fn sign(data: &[u8], key: &[u8], now: i64, rng: &mut impl rand_core::CryptoR
 /// error that names them (and says how long their key is, when it's RSA too short).
 pub fn encrypt(data: &[u8], recipients: &[&[u8]], signer_key: Option<&[u8]>, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<String, Error> {
     guard(Error::Failed("it can't be encrypted".into()), || {
-        let mut rng = Compat(rng);
         let fail = |_| Error::Failed("it can't be encrypted".into());
         let keys = recipients.iter().map(|r| parse_public(r)).collect::<Result<Vec<_>, _>>()?;
         if keys.is_empty() {
             return Err(Error::Failed("there's no one to encrypt it to".into()));
         }
         let signing = signer_key.map(secret).transpose()?;
-        let mut builder = MessageBuilder::from_bytes("", data.to_vec()).seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
+        let mut builder = MessageBuilder::from_bytes("", data.to_vec()).seipd_v1(rng, SymmetricKeyAlgorithm::AES256);
         for key in &keys {
             let a = analyse(key);
             let who = || a.info.emails.first().cloned().unwrap_or_else(|| a.info.key_id.clone());
@@ -432,8 +429,8 @@ pub fn encrypt(data: &[u8], recipients: &[&[u8]], signer_key: Option<&[u8]>, now
             let usable = a.encrypt.iter().filter(|(_, made, until)| *made <= now.saturating_add(86_400) && until.is_none_or(|u| u > now));
             let Some((part, _, _)) = usable.max_by_key(|(_, made, _)| *made) else { return Err(Error::CantEncrypt(who())) };
             match part {
-                Part::Primary => builder.encrypt_to_key(&mut rng, &key.primary_key).map_err(fail)?,
-                Part::Sub(n) => builder.encrypt_to_key(&mut rng, &key.public_subkeys.get(*n).ok_or(Error::CantEncrypt(who()))?.key).map_err(fail)?,
+                Part::Primary => builder.encrypt_to_key(rng, &key.primary_key).map_err(fail)?,
+                Part::Sub(n) => builder.encrypt_to_key(rng, &key.public_subkeys.get(*n).ok_or(Error::CantEncrypt(who()))?.key).map_err(fail)?,
             };
         }
         if let Some(key) = &signing {
@@ -442,6 +439,6 @@ pub fn encrypt(data: &[u8], recipients: &[&[u8]], signer_key: Option<&[u8]>, now
                 Signer::Sub(k) => builder.sign_with_subpackets(k, Password::empty(), digest_for(k), subpackets(k, now)?),
             };
         }
-        builder.to_armored_string(&mut rng, ArmorOptions::default()).map_err(fail)
+        builder.to_armored_string(rng, ArmorOptions::default()).map_err(fail)
     })
 }

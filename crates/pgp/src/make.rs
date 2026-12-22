@@ -7,18 +7,19 @@
 //! and signs, and an ECDH Curve25519-legacy subkey (algorithm 18) that encrypts. Never version 6
 //! nor RFC 9580's new algorithms (25, 27): GnuPG 2.4 can't read them.
 
+use std::num::NonZero;
+
 use pgp::composed::{EncryptionCaps, KeyType, SecretKeyParamsBuilder, SignedSecretKey, SubkeyParamsBuilder};
 use pgp::crypto::ecc_curve::ECCCurve;
 use pgp::crypto::hash::HashAlgorithm;
 use pgp::crypto::sym::SymmetricKeyAlgorithm;
 use pgp::packet::{PublicKey, PublicSubkey, SecretKey, Signature, SignatureConfig, SignatureType, Subpacket, SubpacketData};
 use pgp::ser::Serialize as _;
-use pgp::types::{CompressionAlgorithm, Duration, KeyDetails as _, KeyVersion, Password, S2kParams, StringToKey, Tag};
-use rand_core06::{CryptoRng, RngCore};
+use pgp::types::{CompressionAlgorithm, ExpirationDuration, KeyDetails as _, KeyVersion, Password, S2kParams, StringToKey, Tag};
+use rand_core::CryptoRng;
 
 use crate::keys::{Unlocked, analyse, email_of};
 use crate::message::secret;
-use crate::rng::Compat;
 use crate::{Error, guard, stamp};
 
 /// How long a key made or extended here is valid: three years (1,095 days), on the primary key
@@ -52,8 +53,7 @@ fn unlocked(key: &SignedSecretKey) -> Result<Unlocked, Error> {
 
 /// A new key pair for `name` and `email`, made at `now` and valid for [`VALID_FOR_SECS`], its
 /// secret part unprotected (for the system keychain).
-pub fn generate(name: &str, email: &str, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<Unlocked, Error> {
-    let rng = &mut Compat(rng);
+pub fn generate(name: &str, email: &str, now: i64, rng: &mut impl CryptoRng) -> Result<Unlocked, Error> {
     let email = email.trim();
     if email_of(email).is_none_or(|e| !e.eq_ignore_ascii_case(email)) || email.contains(['<', '>', '"']) {
         return Err(Error::Failed("the address isn't one a key can be made for".into()));
@@ -91,8 +91,7 @@ pub fn generate(name: &str, email: &str, now: i64, rng: &mut impl rand_core::Cry
 
 /// `key` (unlocked) with new self-signatures, made at `now` and valid for [`VALID_FOR_SECS`]
 /// from then: the same key (fingerprint and key material), its end moved.
-pub fn extend(key: &Unlocked, now: i64, rng: &mut impl rand_core::CryptoRng) -> Result<Unlocked, Error> {
-    let rng = &mut Compat(rng);
+pub fn extend(key: &Unlocked, now: i64, rng: &mut impl CryptoRng) -> Result<Unlocked, Error> {
     guard(Error::Failed("the key can't be extended".into()), || unlocked(&resign(secret(&key.secret)?, now, rng)?))
 }
 
@@ -103,14 +102,7 @@ fn made_at(s: &Signature) -> i64 {
 
 /// What a new self-signature made at `now` says: its time, maker and the key's end (`end`,
 /// counted from `made`, when the key or subkey was made), then what `old` said besides.
-fn config(
-    old: &Signature,
-    primary: &SecretKey,
-    now: i64,
-    made: i64,
-    end: i64,
-    rng: &mut (impl RngCore + CryptoRng),
-) -> Result<SignatureConfig, Error> {
+fn config(old: &Signature, primary: &SecretKey, now: i64, made: i64, end: i64, rng: &mut impl CryptoRng) -> Result<SignatureConfig, Error> {
     let fail = |_| Error::Failed("the key can't be signed".into());
     let typ = old.typ().ok_or(Error::Failed("the key can't be signed".into()))?;
     let mut c = SignatureConfig::from_key(&mut *rng, primary, typ).map_err(fail)?;
@@ -118,7 +110,8 @@ fn config(
     c.hashed_subpackets = vec![
         Subpacket::regular(SubpacketData::SignatureCreationTime(stamp(now))).map_err(fail)?,
         Subpacket::regular(SubpacketData::IssuerFingerprint(primary.fingerprint())).map_err(fail)?,
-        Subpacket::regular(SubpacketData::KeyExpirationTime(Duration::from_secs(lasts))).map_err(fail)?,
+        Subpacket::regular(SubpacketData::KeyExpirationTime(ExpirationDuration::from_secs(NonZero::new(lasts).unwrap_or(NonZero::<u32>::MIN))))
+            .map_err(fail)?,
     ];
     let renewed = |d: &SubpacketData| {
         matches!(
@@ -143,7 +136,7 @@ fn config(
 /// `key`'s self-signatures (each user ID's, each subkey's binding) made again at `now`, ending
 /// [`VALID_FOR_SECS`] later. A user ID or subkey its owner withdrew stays as it is; signatures by
 /// other keys stay beside the new ones.
-fn resign(mut key: SignedSecretKey, now: i64, rng: &mut (impl RngCore + CryptoRng)) -> Result<SignedSecretKey, Error> {
+fn resign(mut key: SignedSecretKey, now: i64, rng: &mut impl CryptoRng) -> Result<SignedSecretKey, Error> {
     let fail = |_| Error::Failed("the key can't be signed".into());
     let end = now.saturating_add(i64::try_from(VALID_FOR_SECS).unwrap_or(i64::MAX));
     let primary = key.primary_key.clone();
@@ -194,7 +187,7 @@ fn resign(mut key: SignedSecretKey, now: i64, rng: &mut (impl RngCore + CryptoRn
 
 /// How a backup locks each secret part: S2K usage 254, AES-256, iterated and salted SHA-256
 /// (not Argon2, which GnuPG before 2.4 can't read), a salt and IV of its own.
-fn s2k(rng: &mut (impl RngCore + CryptoRng)) -> S2kParams {
+fn s2k(rng: &mut impl CryptoRng) -> S2kParams {
     let mut iv = vec![0u8; SymmetricKeyAlgorithm::AES256.block_size()];
     rng.fill_bytes(&mut iv);
     S2kParams::Cfb {
@@ -206,8 +199,7 @@ fn s2k(rng: &mut (impl RngCore + CryptoRng)) -> S2kParams {
 
 /// `key` (unlocked) as a backup file: the armored transferable secret key, every secret part
 /// locked with `passphrase` as GnuPG 2.2 reads it. An empty passphrase is refused.
-pub fn backup(key: &Unlocked, passphrase: &str, rng: &mut impl rand_core::CryptoRng) -> Result<String, Error> {
-    let rng = &mut Compat(rng);
+pub fn backup(key: &Unlocked, passphrase: &str, rng: &mut impl CryptoRng) -> Result<String, Error> {
     if passphrase.is_empty() {
         return Err(Error::Failed("a backup needs a passphrase".into()));
     }
