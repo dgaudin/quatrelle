@@ -203,3 +203,6 @@ unchanged into `vendor/outlook-pst-rw/` (`vendor/README.md` says from which comm
 | `assets/icons/fluent/subtract_20_regular.svg` | Microsoft Corporation | Fluent UI System Icons, `@fluentui/svg-icons` 1.1.292, unchanged | MIT |
 | `assets/icons/fluent/maximize_20_regular.svg` | Microsoft Corporation | Fluent UI System Icons, `@fluentui/svg-icons` 1.1.292, unchanged | MIT |
 | `assets/icons/fluent/square_multiple_20_regular.svg` | Microsoft Corporation | Fluent UI System Icons, `@fluentui/svg-icons` 1.1.292, unchanged | MIT |
+| `crates/sound/tests/data/tone.mp3` | Didier Gaudin | Made for Quatrelle's tests: one second of a computed A (440 Hz), MP3, mono, 22,050 Hz, encoded with ffmpeg; nobody's voice or music | MIT OR Apache-2.0 |
+| `crates/sound/tests/data/tone-stereo.mp3` | Didier Gaudin | Made for Quatrelle's tests: one second of a computed A (440 Hz), MP3, stereo, 44,100 Hz, encoded with ffmpeg; nobody's voice or music | MIT OR Apache-2.0 |
+| `crates/sound/tests/data/tone.m4a` | Didier Gaudin | Made for Quatrelle's tests: one second of a computed A (440 Hz), AAC-LC in MP4, mono, 22,050 Hz, encoded with ffmpeg; nobody's voice or music | MIT OR Apache-2.0 |

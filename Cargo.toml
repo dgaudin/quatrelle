@@ -28,6 +28,7 @@ quatrelle-keys = { path = "crates/keys" }
 quatrelle-spell = { path = "crates/spell" }
 quatrelle-net = { path = "crates/net" }
 quatrelle-shield = { path = "crates/shield" }
+quatrelle-sound = { path = "crates/sound" }
 quatrelle-engine = { path = "crates/engine" }
 quatrelle-ui-egui = { path = "crates/ui-egui" }
 # The Craft apps' shared crates (storytold/craft-libs) at one pinned revision, as the shared

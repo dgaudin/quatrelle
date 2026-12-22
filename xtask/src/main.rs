@@ -62,6 +62,7 @@ const LAYERS: &[(&str, u8)] = &[
     ("quatrelle-jmap", 2),
     ("quatrelle-keys", 2),
     ("quatrelle-shield", 1),
+    ("quatrelle-sound", 1),
     ("quatrelle-net", 3),
     ("quatrelle-engine", 4),
     ("quatrelle-ui-egui", 6),
@@ -102,7 +103,7 @@ fn nul_separated(stdout: &[u8]) -> Vec<String> {
 }
 
 /// Crates that never build for the web (sockets, threads, TLS).
-const NATIVE_ONLY: &[&str] = &["quatrelle-keys", "quatrelle-net", "quatrelle-shield"];
+const NATIVE_ONLY: &[&str] = &["quatrelle-keys", "quatrelle-net", "quatrelle-shield", "quatrelle-sound"];
 
 /// External crates that belong to one layer only.
 const RESTRICTED: &[(&str, &[&str])] = &[

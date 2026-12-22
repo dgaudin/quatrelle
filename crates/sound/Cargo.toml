@@ -1,0 +1,21 @@
+[package]
+name = "quatrelle-sound"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Quatrelle's sounds, read and written: WAV and MP3 decoded a piece at a time within strict caps, voice recordings written as WAV, resampling and levels. No device (native only)"
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+# MP3 (MIT OR Apache-2.0): a port of minimp3 under `forbid(unsafe_code)`. Without its default
+# features it has no dependency but its own core: `wide` would bring SIMD crates written with
+# `unsafe`, `layer12` the MP1 and MP2 decoders no voice message needs.
+nanomp3 = { version = "0.2", default-features = false }
+
+[dev-dependencies]
+proptest = "1"
