@@ -158,9 +158,10 @@ fn a_thumbnail_opens_the_picture_big() {
     let picture = Picture::Hosted { chat: CHAT.into(), message: "m1".into(), hosted: "h1".into() };
     a.session.teams_apply(teams::Event::Picture { picture: picture.clone(), bytes: png(120, 80) });
     decoded(&ctx, &mut a);
-    let Some(Shown::Ready(tex)) = a.ui.teams_queue.pictures.image(&picture) else { panic!("decoded") };
-    let id = tex.id();
+    assert!(matches!(a.ui.teams_queue.pictures.image(&picture), Some(Shown::Ready(_))), "decoded");
     let size = egui::vec2(1280.0, 800.0);
+    frame_shapes(&ctx, &mut a, vec![], size);
+    let id = ctx.tex_manager().read().allocated().find(|(_, m)| m.name == "teams-picture").map(|(id, _)| *id).expect("made to be drawn");
     let at = frame_shapes(&ctx, &mut a, vec![], size).iter().find_map(|s| match s {
         egui::Shape::Mesh(m) if m.texture_id == id => Some(m.calc_bounds()),
         egui::Shape::Rect(r) if r.fill_texture_id() == id => Some(r.rect),
@@ -304,7 +305,7 @@ fn a_picture_is_decoded_whole_only_in_the_viewer() {
     decoded(&ctx, &mut a);
     let Some(Shown::Ready(tex)) = a.ui.teams_queue.pictures.image(&picture) else { panic!("decoded") };
     let thumb = tex.size();
-    assert!(thumb[0] <= 480 && thumb[1] <= 480, "a thumbnail's size: {thumb:?}");
+    assert!(thumb.x <= 480.0 && thumb.y <= 480.0, "a thumbnail's size: {thumb:?}");
     a.ui.conversations.viewing = Some(picture.clone());
     // The viewer says what it shows, then the next frame asks for it whole.
     frame(&ctx, &mut a, vec![]);

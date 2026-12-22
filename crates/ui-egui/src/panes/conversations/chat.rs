@@ -35,10 +35,12 @@ use super::pictures::{Shown, TeamsPictures};
 use super::view::ChatView;
 pub(super) use super::view::Service;
 use crate::icons::{self, Icon};
+use crate::look::portraits;
 use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
 pub(crate) use heights::Heights;
 use heights::Plan;
+pub(super) use parts::THUMB;
 pub(super) use quote::name_of;
 
 mod files;
@@ -725,14 +727,22 @@ fn viewer(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context) {
         return;
     };
     // Whole once decoded; until then the thumbnail.
-    let tex = p.pics.whole(&picture).unwrap_or(thumb);
+    let whole = p.pics.whole(&picture);
     let t = &p.t;
     let modal = egui::Modal::new(egui::Id::unique("teams-picture")).frame(crate::dialogs::dialog_frame(t)).show(ctx, |ui| {
         let w = (ctx.content_rect().width() * 0.75).clamp(320.0, 1200.0);
         let h = (ctx.content_rect().height() * 0.7).max(240.0);
-        let size = tex.size_vec2();
-        let scale = (w / size.x.max(1.0)).min(h / size.y.max(1.0)).min(1.0);
-        ui.vertical_centered(|ui| ui.add(egui::Image::new(tex).fit_to_exact_size(size * scale)));
+        let size = whole.map_or_else(|| thumb.size(), |tex| tex.size_vec2());
+        let at = size * (w / size.x.max(1.0)).min(h / size.y.max(1.0)).min(1.0);
+        ui.vertical_centered(|ui| {
+            let Some(tex) = whole else {
+                let (rect, _) = ui.allocate_exact_size(at, Sense::hover());
+                return thumb.framed(ui, rect, 0.0);
+            };
+            // Shrunk to about the pixels it covers, off the window's thread, from its file.
+            let small = portraits::reduced(ctx, tex.size(), at).and_then(|px| portraits::file_fit(ctx, p.pics.source(&picture)?, px));
+            ui.add(egui::Image::new(small.as_ref().unwrap_or(tex)).maintain_aspect_ratio(false).fit_to_exact_size(at));
+        });
         ui.add_space(8.0);
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| ui.button(tl!("Close")).clicked()).inner
     });

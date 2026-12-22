@@ -15,10 +15,11 @@ use serde_json::json;
 use super::{ConversationsUi, Pane, Shown};
 use crate::Action;
 use crate::icons::{self, Icon};
+use crate::look::portraits::Portrait;
 use crate::theme;
 
 /// The largest a thumbnail is drawn.
-pub(super) const THUMB: Vec2 = vec2(240.0, 180.0);
+pub(in crate::panes::conversations) const THUMB: Vec2 = vec2(240.0, 180.0);
 /// A placeholder's size.
 pub(super) const HELD: Vec2 = vec2(160.0, 100.0);
 /// The narrowest a picture or its place is drawn, however narrow the bubble.
@@ -136,11 +137,15 @@ pub(super) fn pictures(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatM
 
 /// A picture drawn at most [`THUMB`] and no wider than the bubble's text (the time beside the
 /// bubble stays in the pane), its shape kept.
-fn thumbnail(ui: &mut Ui, tex: &egui::TextureHandle) -> egui::Response {
-    let size = tex.size_vec2();
+fn thumbnail(ui: &mut Ui, picture: &Portrait) -> egui::Response {
+    let size = picture.size();
     let most = vec2(THUMB.x.min(ui.max_rect().width()).max(PICTURE_MIN), THUMB.y);
     let scale = (most.x / size.x.max(1.0)).min(most.y / size.y.max(1.0)).min(1.0);
-    let r = ui.add(egui::Image::new(tex).fit_to_exact_size(size * scale).corner_radius(4.0).sense(Sense::click()));
+    let (rect, r) = ui.allocate_exact_size(size * scale, Sense::click());
+    r.widget_info(|| egui::WidgetInfo::new(egui::Role::Image));
+    if ui.is_rect_visible(rect) {
+        picture.framed(ui, rect, 4.0);
+    }
     if r.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }

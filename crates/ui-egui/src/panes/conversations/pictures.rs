@@ -2,30 +2,31 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The pictures the Teams worker sends (images kept with a message, people's photos, images from
 //! elsewhere the user clicked), decoded on a thread of their own ([`Decoder`]) and kept as
-//! textures: photos by user for the session, images by picture at a thumbnail's size within a
-//! budget of bytes (the least recently shown let go, asked for again once back on screen), and
-//! the one opened big decoded whole only then. The engine's
-//! queue of them is emptied every frame, whatever the module (`TeamsQueue::apply`), and what's
+//! [`Portrait`]s, shrunk smoothly to the pixels they cover: photos by user for the session, images
+//! by picture at a thumbnail's size within a budget of bytes (the least recently shown let go,
+//! asked for again once back on screen), and the one opened big decoded whole only then. The
+//! engine's queue of them is emptied every frame, whatever the module (`TeamsQueue::apply`), and what's
 //! decoded becomes textures every frame (`MailApp::logic`).
 //!
 //! What is hostile here: the bytes (a sender chose them, or their server did). They're decoded
 //! off the window's thread, behind `catch_unwind`, within [`MAX_PIXELS`] pixels and
 //! [`MAX_ALLOC`] bytes ([`decode_bounded`]); one past those, or one that panics the decoder, is a
 //! placeholder ([`Shown::Failed`]) and the thread goes on. How much: at most [`WAITING_MAX`]
-//! wait, [`CHANNEL`] are with the thread, [`IMAGES_BYTES`] of images' textures (each at most
+//! wait, [`CHANNEL`] are with the thread, [`IMAGES_BYTES`] of images (each at most
 //! [`THUMB_SIDE`] on a side) and [`SOURCES_BYTES`] of their files are kept, [`PHOTOS_MAX`]
-//! photos, and one picture whole ([`WHOLE_SIDE`]) while the viewer shows it.
+//! photos and [`PHOTOS_BYTES`] of them, and one picture whole ([`WHOLE_SIDE`]) while the viewer shows it.
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, TrySendError, sync_channel};
 
-use egui::{ColorImage, TextureHandle, TextureOptions};
+use egui::{ColorImage, TextureHandle, TextureOptions, vec2};
 use quatrelle_engine::Session;
 use quatrelle_engine::model::pim::teams::Picture;
 
-use crate::look::portraits::Portrait;
+use super::chat::THUMB;
+use crate::look::portraits::{self, Portrait};
 use crate::reading::pictures::{SMALL_DRAWING, decode_bounded};
 
 /// The most pixels a picture may have, and the most bytes its decoding may take.
@@ -34,17 +35,18 @@ pub(crate) const MAX_ALLOC: u64 = 64 << 20;
 /// The pictures handed to the thread at once, and its answers waiting.
 pub(crate) const CHANNEL: usize = 32;
 /// The longest side an image is kept at (its thumbnail, sharp at twice its size), one opened in
-/// the viewer, and a photo.
+/// the viewer, and a photo (the largest round one is 36 points: sharp at three times).
 pub(crate) const THUMB_SIDE: u32 = 480;
 const WHOLE_SIDE: u32 = 1600;
-const PHOTO_SIDE: u32 = 96;
+const PHOTO_SIDE: u32 = 128;
 /// The most pictures waiting for the thread: past it the oldest is given up (a placeholder).
 const WAITING_MAX: usize = 64;
-/// The most bytes of images' textures kept, and of their files (to open them big): past it the
-/// least recently shown go (never one shown in the last two frames). The most photos.
+/// The most bytes of images kept, and of their files (to open them big): past it the least
+/// recently shown go (never one shown in the last two frames). The most photos, and their bytes.
 pub(crate) const IMAGES_BYTES: usize = 48 << 20;
 const SOURCES_BYTES: usize = 32 << 20;
 const PHOTOS_MAX: usize = 2_000;
+const PHOTOS_BYTES: usize = 64 << 20;
 /// The most pictures remembered as let go, until the pane asks for them again.
 const LET_GO_MAX: usize = 1_000;
 /// The most textures made in a frame.
@@ -60,10 +62,10 @@ pub(crate) fn pixels(data: &[u8], side: u32) -> Option<ColorImage> {
     Some(ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw()))
 }
 
-/// What became of an image: its texture, or a placeholder (it couldn't be shown).
+/// What became of an image: its pixels to draw, or a placeholder (it couldn't be shown).
 #[derive(Clone)]
 pub(crate) enum Shown {
-    Ready(TextureHandle),
+    Ready(Portrait),
     Failed,
     /// The worker said it can't be had: drawn still, never asked again.
     Unavailable,
@@ -77,7 +79,36 @@ struct Work {
     whole: bool,
 }
 
-type Done = (Picture, bool, Option<ColorImage>);
+/// A picture's pixels, and a thumbnail's already at the size it's first drawn at.
+type Pixels = (ColorImage, Option<([u32; 2], ColorImage)>);
+type Done = (Picture, bool, Option<Pixels>);
+
+/// How an image is drawn: a small drawing crisply when it's enlarged.
+fn options(image: &ColorImage) -> TextureOptions {
+    if image.size[0].max(image.size[1]) < 96 { SMALL_DRAWING } else { TextureOptions::LINEAR }
+}
+
+/// The pixels of an image of `size` as a thumbnail on a screen of `scale`: a pixel a point, at
+/// most [`THUMB`] big.
+fn thumb_pixels(size: [usize; 2], scale: f32) -> [u32; 2] {
+    let size = vec2(size[0].max(1) as f32, size[1].max(1) as f32);
+    let at = size * (THUMB.x / size.x).min(THUMB.y / size.y).min(1.0);
+    [at.x, at.y].map(|v| (v * scale).round().clamp(1.0, 4096.0) as u32)
+}
+
+/// A picture made on the thread: its pixels, and a thumbnail's shrunk to the size it's drawn at
+/// first, so that the window doesn't have to.
+fn made(decode: Decode, w: &Work, scale: f32) -> Option<Pixels> {
+    std::panic::catch_unwind(|| {
+        let image = decode(&w.bytes, w.side)?;
+        let to = thumb_pixels(image.size, scale);
+        let thumb = !w.whole && !matches!(w.picture, Picture::Photo { .. });
+        let first = (thumb && image.size.iter().zip(to).any(|(own, to)| *own > to as usize)).then(|| (to, portraits::shrunk_to(&image, to)));
+        Some((image, first))
+    })
+    .ok()
+    .flatten()
+}
 
 /// One thread that decodes pictures, started on the first, fed through a channel of
 /// [`CHANNEL`]. A decoding that panics answers `None`; the thread goes on.
@@ -115,7 +146,7 @@ impl Decoder {
         let (decode, ctx) = (self.decode, ctx.clone());
         let started = std::thread::Builder::new().name("teams-pictures".into()).spawn(move || {
             for w in work {
-                let pixels = std::panic::catch_unwind(|| decode(&w.bytes, w.side)).ok().flatten();
+                let pixels = made(decode, &w, ctx.pixels_per_point());
                 if done.send((w.picture, w.whole, pixels)).is_err() {
                     break;
                 }
@@ -186,7 +217,7 @@ impl Decoder {
     }
 }
 
-/// An image kept: what became of it, its texture's bytes, and the frame it was last shown in.
+/// An image kept: what became of it, its bytes, and the frame it was last shown in.
 struct Image {
     shown: Shown,
     bytes: usize,
@@ -198,7 +229,7 @@ struct Image {
 pub(crate) struct TeamsPictures {
     pub(crate) decoder: Decoder,
     waiting: VecDeque<Work>,
-    /// Images (kept with a message, or from elsewhere), and their textures' bytes together.
+    /// Images (kept with a message, or from elsewhere), and their bytes together.
     images: HashMap<Picture, Image>,
     held: usize,
     /// Their files, to open them big, oldest first, and their bytes together.
@@ -218,6 +249,7 @@ pub(crate) struct TeamsPictures {
     /// Photos by user, for the session; a photo that couldn't be shown isn't kept (the initials
     /// stay).
     photos: HashMap<String, Portrait>,
+    photos_held: usize,
     /// The frames made so far.
     frame: u64,
     /// The account and the chat they were for.
@@ -239,6 +271,7 @@ impl TeamsPictures {
             self.waiting.clear();
             self.forget(|_| true);
             self.photos.clear();
+            self.photos_held = 0;
         }
         if self.open != s.teams.open {
             self.open.clone_from(&s.teams.open);
@@ -357,24 +390,33 @@ impl TeamsPictures {
                 continue;
             }
             if let Picture::Photo { user } = picture {
-                self.keep_photo(user, pixels);
+                self.keep_photo(user, pixels.map(|(image, _)| image));
                 continue;
             }
-            let texture = pixels.map(|ci| {
-                let bytes = ci.size[0].saturating_mul(ci.size[1]).saturating_mul(4);
-                let filter = if ci.size[0].max(ci.size[1]) < 96 { SMALL_DRAWING } else { TextureOptions::LINEAR };
-                (ctx.load_texture("teams-picture", ci, filter), bytes)
-            });
             if whole {
                 if let Some((p, tex)) = &mut self.whole
                     && *p == picture
                 {
-                    *tex = texture.map(|(t, _)| t);
+                    *tex = pixels.map(|(image, _)| {
+                        let options = options(&image);
+                        ctx.load_texture("teams-picture", image, options)
+                    });
                 }
                 continue;
             }
-            match texture {
-                Some((tex, bytes)) => self.keep(picture, Shown::Ready(tex), bytes),
+            let bytes = |i: &ColorImage| i.size[0].saturating_mul(i.size[1]).saturating_mul(4);
+            let image = pixels.and_then(|(image, first)| {
+                // Its pixels, and a texture of them as it's drawn.
+                let held = bytes(&image).saturating_add(first.as_ref().map_or_else(|| bytes(&image), |(_, small)| bytes(small)));
+                let options = options(&image);
+                let portrait = Portrait::drawing("teams-picture", image, options)?;
+                if let Some((to, small)) = first {
+                    portrait.ready_at(ctx, to, small);
+                }
+                Some((portrait, held))
+            });
+            match image {
+                Some((portrait, bytes)) => self.keep(picture, Shown::Ready(portrait), bytes),
                 None => self.keep(picture, Shown::Failed, 0),
             }
         }
@@ -412,10 +454,14 @@ impl TeamsPictures {
     /// A person's photo decoded (or not one: the initials stay). It's shrunk smoothly to each
     /// size it's drawn at ([`Portrait`]).
     fn keep_photo(&mut self, user: String, pixels: Option<ColorImage>) {
+        let Some(photo) = pixels.and_then(|image| Portrait::new("teams-photo", image)) else { return };
+        // Its pixels and as much of textures.
+        let bytes = |p: &Portrait| (p.size().x * p.size().y) as usize * 8;
+        let old = self.photos.get(&user).map(bytes);
+        let held = self.photos_held.saturating_sub(old.unwrap_or(0)).saturating_add(bytes(&photo));
         // Past the most kept, a new one's person keeps their initials.
-        if (self.photos.len() < PHOTOS_MAX || self.photos.contains_key(&user))
-            && let Some(photo) = pixels.and_then(|image| Portrait::new("teams-photo", image))
-        {
+        if held <= PHOTOS_BYTES && (self.photos.len() < PHOTOS_MAX || old.is_some()) {
+            self.photos_held = held;
             self.photos.insert(user, photo);
         }
     }
@@ -493,6 +539,11 @@ impl TeamsPictures {
         self.whole.as_ref().filter(|(p, _)| p == picture).and_then(|(_, t)| t.as_ref())
     }
 
+    /// An image's file, while it's kept.
+    pub(crate) fn source(&self, picture: &Picture) -> Option<&Arc<[u8]>> {
+        self.sources.get(picture)
+    }
+
     /// An image as it stands (none while it's waited for, or once let go); it counts as shown in
     /// this frame.
     pub(crate) fn image(&self, p: &Picture) -> Option<&Shown> {
@@ -517,6 +568,11 @@ impl TeamsPictures {
 mod tests {
     use super::*;
 
+    /// An image of a few pixels.
+    fn small() -> Portrait {
+        Portrait::new("t", ColorImage::from_rgba_unmultiplied([2, 2], &[255; 16])).unwrap()
+    }
+
     fn hosted(i: usize) -> Picture {
         Picture::Hosted { chat: "19:pane@thread.v2".into(), message: format!("m{i}"), hosted: "h1".into() }
     }
@@ -525,11 +581,9 @@ mod tests {
     /// its thumbnail stays shown and it's still decoded whole.
     #[test]
     fn the_picture_opened_big_is_never_given_up_for_room() {
-        let ctx = egui::Context::default();
         let mut pics = TeamsPictures::default();
         let big = hosted(0);
-        let tex = ctx.load_texture("t", ColorImage::from_rgba_unmultiplied([2, 2], &[255; 16]), TextureOptions::NEAREST);
-        pics.keep(big.clone(), Shown::Ready(tex), 16);
+        pics.keep(big.clone(), Shown::Ready(small()), 16);
         pics.keep_source(&big, Arc::from(vec![1u8, 2, 3]));
         assert!(!pics.view(Some(&big)));
         pics.ask_whole();
@@ -546,13 +600,11 @@ mod tests {
 
     /// Fills the images' budget at frame 20 with `entry` kept since frame 0: the entry's fate.
     fn fill_the_budget(pics: &mut TeamsPictures, entry: Shown) {
-        let ctx = egui::Context::default();
-        let tex = ctx.load_texture("t", ColorImage::from_rgba_unmultiplied([2, 2], &[255; 16]), TextureOptions::NEAREST);
         pics.keep(hosted(0), entry, 0);
         pics.frame = 10;
-        pics.keep(hosted(1), Shown::Ready(tex.clone()), IMAGES_BYTES / 2 + 1);
+        pics.keep(hosted(1), Shown::Ready(small()), IMAGES_BYTES / 2 + 1);
         pics.frame = 20;
-        pics.keep(hosted(2), Shown::Ready(tex), IMAGES_BYTES / 2 + 1);
+        pics.keep(hosted(2), Shown::Ready(small()), IMAGES_BYTES / 2 + 1);
     }
 
     /// A picture said not available keeps its entry when the budget fills (the pane would ask for

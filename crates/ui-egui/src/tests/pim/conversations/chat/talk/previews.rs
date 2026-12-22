@@ -227,3 +227,27 @@ fn the_pictures_circuit_is_the_one_of_teams() {
     let p = Picture::Shared { room: "r1@sample".into(), file: "42".into() };
     assert_eq!(p, p.clone());
 }
+
+/// The thumbnail and the small one in a quote are shrunk without grain (a preview comes with 480
+/// pixels on a side).
+#[test]
+fn previews_are_shrunk_without_grain() {
+    use super::super::smooth::{drawn_at, settle};
+    use crate::tests::pictures::raster::{assert_smooth, fine};
+    for scale in [1.0, 1.25, 1.5] {
+        let (mut a, dir, _, _) = files_app("talk-preview-smooth", vec![]);
+        let bob = Sender::User { id: "bob".into(), name: "Bob".into(), identity_type: None, tenant_id: None };
+        let image_of = QuotedImage { file: "55".into(), preview: SharedPreview { width: 480, height: 360 } };
+        let quote = Quote { id: "5".into(), sender: bob.clone(), line: "cat.png".into(), deleted: false, image: Some(image_of) };
+        let reply = ChatMessage { quoted: Some(quote), ..from("r1", 6, bob.clone(), "So cute") };
+        let shared = ChatMessage { attachments: vec![image("55", "cat.png", Some((480, 360)))], ..from("r1", 5, bob, "") };
+        messages(&mut a, "r1", vec![shared, reply]);
+        let ctx = egui::Context::default();
+        let mut screen = settle(&ctx, &mut a, scale);
+        let answer = PreviewAnswer::Bytes { bytes: fine(480, 360, 1) };
+        a.session.apply(talk_event(talk::Event::Preview { account: "sample".into(), room: "r1".into(), file: "55".into(), answer }));
+        assert_smooth(&format!("a preview at {scale}"), &drawn_at(&ctx, &mut a, &mut screen, (240.0, 180.0), 3.0));
+        assert_smooth(&format!("a quote's preview at {scale}"), &drawn_at(&ctx, &mut a, &mut screen, (38.0, 28.5), 3.0));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

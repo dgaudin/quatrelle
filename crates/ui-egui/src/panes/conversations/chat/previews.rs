@@ -5,7 +5,7 @@
 //! (the owner's decision: only for files of the user's own server, which Quatrelle already talks
 //! to for the conversation), through the same circuit as Teams' pictures: asked of the engine
 //! (`talk.preview`) for what is on screen, decoded off the window's thread within its limits,
-//! kept as textures in the same budget.
+//! kept in the same budget.
 //!
 //! What is hostile here: the image (the other person chose it), its shape and its number (a
 //! message's). A preview is asked for only when its message is on screen and the chat is settled,
@@ -23,6 +23,7 @@ use super::parts::{HELD, PICTURE_MIN, THUMB};
 use super::{ConversationsUi, Pane, Service, Shown};
 use crate::Action;
 use crate::icons::{self, Icon};
+use crate::look::portraits::Portrait;
 
 /// The side of the small thumbnail in a quote.
 pub(super) const SMALL: f32 = 38.0;
@@ -37,7 +38,7 @@ fn picture(p: &Pane, file: &str) -> Option<Picture> {
 
 /// What a preview is, as the screen has it.
 enum State<'a> {
-    Ready(&'a egui::TextureHandle),
+    Ready(&'a Portrait),
     /// Asked, or to be: its place is held.
     Waiting,
     /// It can't be had or shown: nothing is drawn.
@@ -46,7 +47,7 @@ enum State<'a> {
 
 fn state<'a>(p: &'a Pane, picture: &Picture) -> State<'a> {
     match p.pics.image(picture) {
-        Some(Shown::Ready(tex)) => State::Ready(tex),
+        Some(Shown::Ready(image)) => State::Ready(image),
         Some(Shown::Failed | Shown::Unavailable) => State::Nothing,
         None => State::Waiting,
     }
@@ -73,20 +74,21 @@ fn held(shape: SharedPreview, room: f32) -> Vec2 {
 pub(super) fn above(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, shape: SharedPreview, acts: &mut Vec<Action>) -> bool {
     let Some(picture) = picture(p, file) else { return false };
     let room = ui.max_rect().width();
-    let (tex, size) = match state(p, &picture) {
+    let (image, size) = match state(p, &picture) {
         State::Nothing => return false,
-        State::Ready(tex) => {
-            let own = fitted(tex.size_vec2(), room);
+        State::Ready(image) => {
+            let own = fitted(image.size(), room);
             // The place held is kept when the message said its shape: the list doesn't move.
             let size = if shape.width == 0 || shape.height == 0 { own } else { held(shape, room).max(own) };
-            (Some((tex, own)), size)
+            (Some((image, own)), size)
         }
         State::Waiting => (None, held(shape, room)),
     };
     ui.add_space(4.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    match tex {
-        Some((tex, own)) => egui::Image::new(tex).corner_radius(4.0).paint_at(ui, Rect::from_min_size(rect.min, own)),
+    match image {
+        Some((image, own)) if ui.is_rect_visible(rect) => image.framed(ui, Rect::from_min_size(rect.min, own), 4.0),
+        Some(_) => {}
         None => {
             ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(1.0, p.t.border), egui::StrokeKind::Inside);
             icons::paint(ui.painter(), Rect::from_center_size(rect.center(), vec2(22.0, 22.0)), Icon::Image, p.t.faint);
@@ -110,10 +112,12 @@ pub(super) fn small(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, slot
     let Some(picture) = picture(p, file) else { return };
     match state(p, &picture) {
         State::Nothing => {}
-        State::Ready(tex) => {
-            let shape = tex.size_vec2();
+        State::Ready(image) => {
+            let shape = image.size();
             let scale = (SMALL / shape.x.max(1.0)).min(SMALL / shape.y.max(1.0)).min(1.0);
-            egui::Image::new(tex).corner_radius(3.0).paint_at(ui, Rect::from_min_size(slot.min, shape * scale));
+            if ui.is_rect_visible(slot) {
+                image.framed(ui, Rect::from_min_size(slot.min, shape * scale), 3.0);
+            }
         }
         State::Waiting => {
             ui.painter().rect_stroke(slot, 3.0, egui::Stroke::new(1.0, p.t.border), egui::StrokeKind::Inside);

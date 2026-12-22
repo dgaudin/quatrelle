@@ -13,6 +13,7 @@ use super::*;
 use crate::Action;
 
 mod menus;
+mod smooth;
 mod talk;
 
 pub(super) const ME: &str = "00000000-0000-0000-0000-00000000000a";
