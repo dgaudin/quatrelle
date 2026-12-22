@@ -506,6 +506,11 @@ fn organizer_of(s: &Session, account: &str) -> quatrelle_model::ical::Attendee {
 /// Why an appointment Exchange Online made a Teams meeting can't be made a plain one again.
 const TEAMS_ONLINE_KEPT: &str = "Microsoft 365 keeps an online meeting once it is made";
 
+/// The most guests in one of a meeting's lists (its guests, those who needn't come, its rooms): as
+/// many as a server's lists are read with. Cut to fewer (200), those past the cut were taken off the
+/// meeting on the server too as it was saved (adapted from upstream 9243904a).
+const GUESTS_MAX: usize = 500;
+
 /// Whether a conference's link is a Webex room's or a scheduled Webex meeting's.
 fn webex_link(url: &str) -> bool {
     quatrelle_model::ical::is_webex_link(url) || quatrelle_model::ical::webex_join_host(url).is_some()
@@ -570,6 +575,16 @@ pub(super) fn event_from(s: &Session, v: &Value, mut e: quatrelle_model::ical::C
     for (key, resource, optional) in [("attendees", false, false), ("optional", false, true), ("rooms", true, false)] {
         let Some(list) = p::str(v, key) else { continue };
         let people = quatrelle_model::addr::parse_list(list).map_err(|bad| CmdError::Params(format!("not an email address: {bad}")))?;
+        // The list the meeting has goes through whole, as the form sends it at each save: it came
+        // with more (a calendar server's, a file's).
+        let kind = |a: &quatrelle_model::ical::Attendee| a.is_resource() == resource && (resource || a.is_optional() == optional);
+        let as_it_is = || {
+            let now: Vec<&str> = e.attendees.iter().filter(|a| kind(a)).map(|a| a.email.as_str()).collect();
+            now.len() == people.len() && now.iter().zip(&people).all(|(a, b)| a.eq_ignore_ascii_case(&b.email))
+        };
+        if people.len() > GUESTS_MAX && !as_it_is() {
+            return Err(CmdError::Params(format!("`{key}`: at most {GUESTS_MAX} people")));
+        }
         // Best effort, by the rooms field's own rule: a kind the session knows that Rooms doesn't
         // take, even typed in full (a list, a group, a folder), is no room. An address it doesn't
         // know goes through (the server has the last word).
@@ -577,11 +592,9 @@ pub(super) fn event_from(s: &Session, v: &Value, mut e: quatrelle_model::ical::C
             return Err(CmdError::Params(format!("not a room: {}", a.email)));
         }
         let before = std::mem::take(&mut e.attendees);
-        let kind = |a: &quatrelle_model::ical::Attendee| a.is_resource() == resource && (resource || a.is_optional() == optional);
         let (mine, others): (Vec<_>, Vec<_>) = before.into_iter().partition(kind);
         let mut kept: Vec<quatrelle_model::ical::Attendee> = people
             .into_iter()
-            .take(200)
             .map(|a| {
                 let known = mine.iter().find(|b| b.email.eq_ignore_ascii_case(&a.email));
                 quatrelle_model::ical::Attendee {

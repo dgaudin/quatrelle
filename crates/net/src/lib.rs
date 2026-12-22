@@ -75,7 +75,7 @@ use exchange::ews_pim;
 pub use exchange::ews_pim::scheduling::{room_lists_read, rooms_read, work_in as ews_work_in};
 #[doc(hidden)]
 pub use exchange::ews_pim::{
-    card_of, contact_folders_listed, event_of, exception_of, note_of, own_organizer, shortcuts_checked, task_folders_listed, task_of,
+    card_of, contact_folders_listed, event_of, exception_of, guests_kept, note_of, own_organizer, shortcuts_checked, task_folders_listed, task_of,
 };
 pub use exchange::kerberos::{
     KdcClient, KdcSeen, KerberosContext, KerberosFailure, KrbErrorSeen, channel_bindings_bytes, krb_error_code, server_answer_is_accepted,

@@ -7,7 +7,8 @@
 //! groups of its Calendar pane ([MS-OXOCFG] 2.2.9; their binary address book entry ids are
 //! length-checked before they are read), and the room lists and rooms Exchange or grommunio
 //! names (`GetRoomLists`, `GetRooms`), and a colleague's working hours in their free/busy
-//! (`WorkingHours`: its periods and its zone's changes of clocks). Guests, categories, deleted
+//! (`WorkingHours`: its periods and its zone's changes of clocks), and the guests of a meeting
+//! that a list of them written from here keeps. Guests, categories, deleted
 //! occurrences, folders, shortcuts, room lists, rooms and working periods stay within their caps;
 //! nothing is read outside the bytes it says it has.
 #![no_main]
@@ -15,8 +16,8 @@
 use libfuzzer_sys::fuzz_target;
 use quatrelle_net::ews;
 use quatrelle_net::{
-    card_of, contact_folders_listed, event_of, ews_work_in, exception_of, note_of, own_organizer, room_lists_read, rooms_read, shortcuts_checked,
-    task_folders_listed, task_of,
+    card_of, contact_folders_listed, event_of, ews_work_in, exception_of, guests_kept, note_of, own_organizer, room_lists_read, rooms_read,
+    shortcuts_checked, task_folders_listed, task_of,
 };
 
 fuzz_target!(|data: &[u8]| {
@@ -48,6 +49,17 @@ fuzz_target!(|data: &[u8]| {
         if let Some(t) = task_of(it) {
             assert!(t.href.starts_with("task:"));
             assert!(t.task.categories.len() <= 64 * 1024);
+        }
+        // The server's guests a list written from here keeps: within their cap, each written back
+        // whole (a name or an address can't close the guest it's in).
+        if let Some(e) = event_of(it) {
+            for as_read in [true, false] {
+                let kept = guests_kept(it, &e, "zoe@studio.example", as_read);
+                let guests = kept.matches("<t:Attendee>").count();
+                assert!(guests <= 3 * 5000, "{guests} guests kept");
+                assert_eq!(guests, kept.matches("</t:Attendee>").count());
+                assert_eq!(guests, kept.matches("<t:Mailbox>").count());
+            }
         }
         // The account's own response as the organizer of its meetings.
         if let Some(mut e) = event_of(it) {

@@ -9,6 +9,14 @@
 use super::events::{appointment, guests_written};
 use super::*;
 
+mod guests;
+
+/// The guests of the server's copy of a meeting (`theirs`) a list written from `e` keeps, as
+/// written back, every list together ([`guests`]).
+pub(super) fn guests_kept(theirs: &El, e: &CalEvent, me: &str, as_read: bool) -> String {
+    guests::Kept::of(theirs, e, me, as_read).written()
+}
+
 /// Send every appointment changed here, noting each one's item on the server in `out`.
 pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
     for e in pim.events.iter().filter(|e| e.dirty) {
@@ -61,10 +69,13 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                 }
             }
             // Someone else's event stays in their calendar.
-            Ok(Saved { href, etag, untold }) => {
+            Ok(Saved { href, etag, untold, guests_kept }) => {
                 // Saved, but the server wouldn't send to its guests: said once, not tried again.
                 if let Some(why) = untold {
                     out.errors.push(format!("{}: saved, but the server wouldn't tell the guests ({}): {why}", e.event.summary, some_names(&guests)));
+                }
+                if guests_kept {
+                    out.errors.push(format!("{}: its guests were changed on the server meanwhile; those taken off here stay there", e.event.summary));
                 }
                 // The days taken out of a series: its fields say nothing of them, each occurrence
                 // is deleted, those the user cancelled with their guests told by the server. One
@@ -361,6 +372,8 @@ struct Saved {
     href: String,
     etag: String,
     untold: Option<String>,
+    /// Guests missing here kept on the server, its copy changed since it was read ([`guests`]).
+    guests_kept: bool,
 }
 
 /// What Exchange answers a meeting it won't send for its recipients: none left, or one it won't
@@ -441,7 +454,7 @@ fn create_item(c: &Client, owner: Option<&str>, own: Option<&str>, e: &CalEvent,
     let first = call(if notify { "SendToAllAndSaveCopy" } else { "SendToNone" });
     let (m, untold) = or_untold(&e.summary, first, || call("SendToNone"))?;
     let (href, etag) = new_id(&m);
-    Ok(Saved { href, etag, untold })
+    Ok(Saved { href, etag, untold, guests_kept: false })
 }
 
 /// An appointment changed, field by field. Asked to tell the guests (`notify`), the server
@@ -458,7 +471,11 @@ fn update_item(c: &Client, id: &str, change_key: &str, e: &CalEvent, notify: boo
     // be read gets every field, as before.
     let theirs = server_copy(c, id);
     let there = theirs.as_ref().and_then(appointment);
-    let (mut updates, mut names) = changes(e, c.email(), teams_meeting_taken_off, there.as_ref());
+    // The guests it lists that a list written from here keeps ([`guests`]): its copy is the one
+    // read while its change key is the one kept here.
+    let as_read = change_key.is_empty() || theirs.as_ref().is_some_and(|t| new_id(t).1 == change_key);
+    let listed = theirs.as_ref().map(|t| guests::Kept::of(t, e, c.email(), as_read)).unwrap_or_default();
+    let (mut updates, mut names) = changes_keeping(e, c.email(), teams_meeting_taken_off, there.as_ref(), &listed);
     if names.is_empty() {
         // Nothing differs: nothing to send, unless the guests are to be told of it all the same.
         if !notify {
@@ -467,9 +484,10 @@ fn update_item(c: &Client, id: &str, change_key: &str, e: &CalEvent, notify: boo
                 href: if new.is_empty() { id.to_string() } else { new },
                 etag: if key.is_empty() { change_key.to_string() } else { key },
                 untold: None,
+                guests_kept: false,
             });
         }
-        (updates, names) = changes(e, c.email(), teams_meeting_taken_off, None);
+        (updates, names) = changes_keeping(e, c.email(), teams_meeting_taken_off, None, &listed);
     }
     let call = |resolution: &str, key: &str, send: &str| {
         call_sending(
@@ -503,7 +521,10 @@ fn update_item(c: &Client, id: &str, change_key: &str, e: &CalEvent, notify: boo
         log::warn!("an appointment's change not sent (a {kind} item; sent {}): {x}", names.join(", "));
     })?;
     let (new, key) = new_id(&m);
-    Ok(Saved { href: if new.is_empty() { id.to_string() } else { new }, etag: key, untold })
+    // Said only when a list of guests was written.
+    let guests_kept =
+        listed.stayed && names.iter().any(|n| matches!(*n, "calendar:RequiredAttendees" | "calendar:OptionalAttendees" | "calendar:Resources"));
+    Ok(Saved { href: if new.is_empty() { id.to_string() } else { new }, etag: key, untold, guests_kept })
 }
 
 /// The appointment `id` as the server has it now (its fields as a sync reads them); `None` when
@@ -539,7 +560,21 @@ pub(super) fn updates(e: &CalEvent, me: &str, teams_meeting_taken_off: bool) -> 
 /// [`updates`] with the fields' names, and only those that differ from `theirs`, the server's
 /// copy when it was read (issue #312): a field it has as it is here isn't set, the rule is taken
 /// off only a copy that has one, as the rooms and optional guests are. `None`: all of them.
+#[cfg(test)]
 pub(super) fn changes(e: &CalEvent, me: &str, teams_meeting_taken_off: bool, theirs: Option<&CalEvent>) -> (String, Vec<&'static str>) {
+    changes_keeping(e, me, teams_meeting_taken_off, theirs, &guests::Kept::default())
+}
+
+/// The changes [`update_item`] makes, field by field, and their names: only those that differ
+/// from `theirs`, the server's copy when it was read (`None`: all of them), as [`changes`] says. A
+/// list of guests written keeps those of the server's that `listed` keeps ([`guests`]).
+fn changes_keeping(
+    e: &CalEvent,
+    me: &str,
+    teams_meeting_taken_off: bool,
+    theirs: Option<&CalEvent>,
+    listed: &guests::Kept,
+) -> (String, Vec<&'static str>) {
     let guests_copy = !e.my_answer.is_empty();
     let kept = |uri: &str| guests_copy && KEPT_ON_A_GUESTS_COPY.contains(&uri);
     let now = theirs.map(|t| event_fields(t, me));
@@ -549,6 +584,7 @@ pub(super) fn changes(e: &CalEvent, me: &str, teams_meeting_taken_off: bool, the
         if kept(uri) || now.as_ref().is_some_and(|now| now.iter().any(|(n, y)| *n == uri && *y == x)) {
             continue;
         }
+        let x = listed.with_kept(uri, x);
         updates.push_str(&format!("<t:SetItemField>{}<t:CalendarItem>{x}</t:CalendarItem></t:SetItemField>", tasks::path(uri)));
         names.push(uri);
     }
@@ -574,7 +610,10 @@ pub(super) fn changes(e: &CalEvent, me: &str, teams_meeting_taken_off: bool, the
         && !e.attendees.iter().any(|a| a.is_resource())
         && theirs.is_none_or(|t| t.attendees.iter().any(|a| a.is_resource()))
     {
-        updates.push_str("<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:Resources\"/></t:DeleteItemField>");
+        updates.push_str(&match listed.of_field("calendar:Resources") {
+            "" => "<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:Resources\"/></t:DeleteItemField>".to_string(),
+            more => format!("<t:SetItemField><t:FieldURI FieldURI=\"calendar:Resources\"/><t:CalendarItem><t:Resources>{more}</t:Resources></t:CalendarItem></t:SetItemField>"),
+        });
         names.push("calendar:Resources");
     }
     // So with its optional guests, all taken off (or all made required).
@@ -583,7 +622,10 @@ pub(super) fn changes(e: &CalEvent, me: &str, teams_meeting_taken_off: bool, the
         && !e.attendees.iter().any(|a| a.is_optional())
         && theirs.is_none_or(|t| t.attendees.iter().any(|a| a.is_optional()))
     {
-        updates.push_str("<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:OptionalAttendees\"/></t:DeleteItemField>");
+        updates.push_str(&match listed.of_field("calendar:OptionalAttendees") {
+            "" => "<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:OptionalAttendees\"/></t:DeleteItemField>".to_string(),
+            more => format!("<t:SetItemField><t:FieldURI FieldURI=\"calendar:OptionalAttendees\"/><t:CalendarItem><t:OptionalAttendees>{more}</t:OptionalAttendees></t:CalendarItem></t:SetItemField>"),
+        });
         names.push("calendar:OptionalAttendees");
     }
     (updates, names)

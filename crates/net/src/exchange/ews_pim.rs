@@ -526,6 +526,12 @@ use contacts::{CONTACT_FIELDS, NOTE_FIELDS, note_xml, push_cards};
 pub use contacts::{card_of, note_of};
 use events::{awaited_if_moved, event_fields, listed_exception, modified_occurrences, occurrence_item_id};
 pub use events::{event_of, exception_of, own_organizer};
+
+/// The guests of the server's copy of a meeting (`theirs`) a list of them written from `e` keeps,
+/// as written back, every list together: read as hostile XML by the fuzz target `ews_pim`.
+pub fn guests_kept(theirs: &El, e: &CalEvent, me: &str, as_read: bool) -> String {
+    push::guests_kept(theirs, e, me, as_read)
+}
 pub use files::attachment;
 pub(crate) use files::{MAX_EVENT_FILES, MAX_FILE};
 #[cfg(test)]

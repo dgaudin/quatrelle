@@ -11,6 +11,7 @@ use quatrelle_model::pim::{CalendarInfo, StoredEvent};
 use super::*;
 
 mod mail_words;
+mod many;
 
 const ME: &str = "zoe@contoso.example";
 
