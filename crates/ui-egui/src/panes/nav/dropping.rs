@@ -23,8 +23,8 @@ pub(crate) fn copy_held(m: &egui::Modifiers) -> bool {
     if cfg!(target_os = "macos") { m.alt } else { m.ctrl }
 }
 
-/// Mail dropped on a folder: moved there or copied, whatever accounts it comes from; the message
-/// of the row dragged, never the one read ([`DragKeys::onto`]). Nothing when all of it is in that
+/// Mail dropped on a folder: moved there or copied, whatever accounts it comes from; the messages
+/// grabbed, never the one read nor those selected since ([`DragKeys::onto`]). Nothing when all of it is in that
 /// folder already.
 pub(super) fn drop_action(dragged: &DragKeys, account: &str, folder: &str, copy: bool) -> Option<Action> {
     if dragged.0.iter().all(|k| k.account == account && k.folder == folder) {
@@ -45,7 +45,7 @@ pub(super) fn mail_on(ui: &Ui, resp: &egui::Response, s: &Session, account: &str
     }
     if let Some(p) = dropped::<DragKeys>(resp) {
         let copy = ui.input(|i| copy_held(&i.modifiers));
-        acts.extend(drop_action(&p, account, folder, copy));
+        acts.extend(drop_action(&p.still_in(s), account, folder, copy));
     }
 }
 
@@ -111,6 +111,8 @@ mod tests {
     #[test]
     fn a_mixed_selection_drops() {
         let mixed = DragKeys(vec![key("a1", "INBOX", 1), key("a2", "Work", 1), key("a3", "INBOX", 7)]);
-        assert_eq!(run(drop_action(&mixed, "a2", "Work", false)), Some(("mail.move", json!({"account": "a2", "folder": "Work"}))));
+        let keys: Vec<String> = mixed.0.iter().map(MessageKey::to_id).collect();
+        assert_eq!(run(drop_action(&mixed, "a2", "Work", false)), Some(("mail.move", json!({"account": "a2", "folder": "Work", "keys": keys}))));
+        assert!(run(drop_action(&DragKeys(Vec::new()), "a2", "Work", false)).is_none(), "all gone meanwhile");
     }
 }

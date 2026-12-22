@@ -435,3 +435,20 @@ fn fifty_thousand_make_a_hundred_lots_and_one_deposit_at_a_time() {
     assert!(deposits > 5, "{deposits}");
     done(s);
 }
+
+/// As many as can be, named one by one (a drag names what was grabbed): looked for in the list by
+/// their places, not one after the other for each, which held the window for seconds (13 of them in a debug build).
+#[test]
+fn fifty_thousand_named_one_by_one_go_at_once() {
+    let mut s = fill("transfer-named", 50_000);
+    let keys: Vec<String> = s.list.iter().map(|m| m.key.to_id()).collect();
+    let params = json!({"account": "a2", "folder": "Work", "keys": keys});
+    assert!(params.to_string().len() < 4 << 20, "{} bytes", params.to_string().len());
+    let walks = s.list_walks();
+    let started = std::time::Instant::now();
+    s.run("mail.move", &params).unwrap();
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+    assert_eq!(s.list_walks(), walks);
+    assert!(s.list.is_empty() && lot(&s, 100).is_some());
+    done(s);
+}

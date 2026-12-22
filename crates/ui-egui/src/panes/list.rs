@@ -67,13 +67,17 @@ fn under_pointer(t: &theme::Tokens, ground: Color32, hover: f32) -> Color32 {
 pub struct DragKeys(pub Vec<MessageKey>);
 
 impl DragKeys {
-    /// The params of a command on the messages let go: one is named, as a row not selected is
-    /// dragged without a change to the selection (let go nowhere, the message read stays the one
-    /// the keys act on); several are the selection.
+    /// Those still in the list: one may go while it's dragged (deleted from another device), and
+    /// doesn't hold back the others.
+    pub(crate) fn still_in(&self, s: &Session) -> DragKeys {
+        DragKeys(self.0.iter().filter(|k| s.index_of(k).is_some()).cloned().collect())
+    }
+
+    /// The params of a command on the messages let go: each is named, those grabbed. A row not
+    /// selected is dragged without a change to the selection (let go nowhere, the message read
+    /// stays the one the keys act on), and the selection may change during the drag.
     pub(crate) fn onto(&self, mut params: serde_json::Value) -> serde_json::Value {
-        if let [one] = self.0.as_slice() {
-            params["keys"] = json!([one.to_id()]);
-        }
+        params["keys"] = json!(self.0.iter().map(MessageKey::to_id).collect::<Vec<_>>());
         params
     }
 }

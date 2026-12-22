@@ -80,3 +80,48 @@ fn a_drag_says_what_microsoft_365_doesnt_keep() {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// Two messages grabbed and carried onto the folder Archive; `meanwhile` is what happens before
+/// they are let go.
+fn carried(name: &str, meanwhile: impl FnOnce(&mut MailApp, &[MessageKey])) -> (MailApp, std::path::PathBuf, Vec<MessageKey>) {
+    let (mut a, dir) = app(name);
+    let ctx = egui::Context::default();
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let keys: Vec<MessageKey> = a.session.list.iter().take(3).map(|m| m.key.clone()).collect();
+    a.run("list.select", json!({"key": keys[0].to_id()}));
+    a.run("list.select", json!({"key": keys[1].to_id(), "add": true}));
+    let from = row_at(&ctx, &mut a, &keys[1]);
+    let onto = settled_text_at(&ctx, &mut a, "Archive", SIZE).expect("the Archive folder");
+    let press = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(from)], SIZE);
+    frame_sized(&ctx, &mut a, vec![press(from, true)], SIZE);
+    for step in 1..=8 {
+        frame_sized(&ctx, &mut a, vec![Event::PointerMoved(from + (onto - from) * (step as f32 / 8.0))], SIZE);
+    }
+    assert_eq!(egui::DragAndDrop::payload::<crate::list::DragKeys>(&ctx).map(|p| p.0.len()), Some(2), "both are carried");
+    meanwhile(&mut a, &keys);
+    frame_sized(&ctx, &mut a, vec![press(onto, false)], SIZE);
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    (a, dir, keys)
+}
+
+fn listed(a: &MailApp, keys: &[MessageKey]) -> Vec<bool> {
+    keys.iter().map(|k| a.session.list.iter().any(|m| m.key == *k)).collect()
+}
+
+/// Found in review: several messages dragged were the selection when let go, not those grabbed.
+#[test]
+fn the_messages_grabbed_go_whatever_is_selected_when_they_are_let_go() {
+    let (a, dir, keys) = carried("across-grabbed", |a, keys| a.run("list.select", json!({"key": keys[2].to_id()})));
+    assert_eq!(listed(&a, &keys), [false, false, true]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One of those grabbed is gone by then (deleted from another device): the others go.
+#[test]
+fn a_message_gone_during_the_drag_doesnt_hold_back_the_others() {
+    let (a, dir, keys) = carried("across-gone", |a, keys| a.run("mail.delete", json!({"keys": [keys[0].to_id()]})));
+    assert_eq!(listed(&a, &keys), [false, false, true]);
+    assert!(a.session.notices.iter().all(|n| !n.error), "{:?}", a.session.notices);
+    let _ = std::fs::remove_dir_all(dir);
+}

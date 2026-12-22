@@ -695,7 +695,7 @@ impl Session {
             && let Some(keys) = params.get("keys").and_then(Value::as_array)
         {
             let keys: Vec<MessageKey> = keys.iter().filter_map(Value::as_str).filter_map(MessageKey::from_id).collect();
-            if keys.is_empty() || keys.iter().any(|k| self.list.iter().all(|m| &m.key != k)) {
+            if keys.is_empty() || keys.iter().any(|k| self.index_of(k).is_none()) {
                 return Err(CmdError::Params("`keys`: messages in the list shown (its folder opened first: folder.open)".into()));
             }
             return self.on_named(keys, |s| s.run_on_selection(id, params));
