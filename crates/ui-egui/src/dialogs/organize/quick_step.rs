@@ -4,9 +4,15 @@
 //! The Quick Step dialog: its marks, the follow-up it completes, the message it writes, where
 //! it moves mail; and the setting of a ready-made step.
 
-use quatrelle_engine::StepWrite;
+use std::collections::BTreeMap;
+
+use quatrelle_engine::model::Folder;
+use quatrelle_engine::{AccountState, StepWrite};
 
 use super::*;
+
+/// The most of a folder's name and its account drawn on a line.
+const LABEL_MOST: usize = 200;
 
 pub(super) fn draw(ui: &mut Ui, f: &mut QuickStepForm, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(440.0);
@@ -49,7 +55,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut QuickStepForm, s: &Session, t: &Tokens, 
     });
     ui.horizontal(|ui| {
         ui.label(tl!("Then move to"));
-        egui::ComboBox::from_id_salt("quick-step-move").width(220.0).selected_text(QuickStepForm::move_label(&f.move_to, s)).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("quick-step-move").width(220.0).selected_text(f.move_label(&f.move_to, s)).show_ui(ui, |ui| {
             let mut choices =
                 vec![StepMove::Stay, StepMove::Role(FolderRole::Archive), StepMove::Role(FolderRole::Trash), StepMove::Role(FolderRole::Junk)];
             if matches!(f.move_to, StepMove::Account { .. }) {
@@ -57,7 +63,7 @@ pub(super) fn draw(ui: &mut Ui, f: &mut QuickStepForm, s: &Session, t: &Tokens, 
             }
             choices.extend(f.folders.iter().map(|p| StepMove::Folder(p.clone())));
             for c in choices {
-                let label = QuickStepForm::move_label(&c, s);
+                let label = f.move_label(&c, s);
                 ui.selectable_value(&mut f.move_to, c, label);
             }
         });
@@ -138,6 +144,8 @@ pub struct QuickStepForm {
     pub move_to: StepMove,
     /// The folders to offer: each account's own, once: their paths, in the order of their names.
     pub folders: Vec<String>,
+    /// Of those, the ones named as another is, by path: the name with whose they are.
+    pub named_apart: BTreeMap<String, String>,
     pub error: Option<String>,
     /// Follow-up done.
     pub complete: bool,
@@ -151,14 +159,13 @@ pub struct QuickStepForm {
 }
 
 impl QuickStepForm {
+    /// Whether a step may move mail there by its path.
+    fn is_offered(f: &Folder) -> bool {
+        matches!(f.role, FolderRole::Other | FolderRole::Inbox) && f.mailbox.is_none()
+    }
+
     pub(super) fn folders(s: &Session) -> Vec<String> {
-        let mut v: Vec<String> = s
-            .accounts
-            .iter()
-            .flat_map(|a| a.folders.iter())
-            .filter(|f| matches!(f.role, FolderRole::Other | FolderRole::Inbox) && f.mailbox.is_none())
-            .map(|f| f.path.clone())
-            .collect();
+        let mut v: Vec<String> = s.accounts.iter().flat_map(|a| a.folders.iter()).filter(|f| Self::is_offered(f)).map(|f| f.path.clone()).collect();
         // In the order of the names shown, accents and capitals set aside.
         v.sort_by_cached_key(|p| (quatrelle_engine::model::search::fold_word(&folder_path_label(s, p)).into_owned(), p.clone()));
         v.dedup();
@@ -166,14 +173,45 @@ impl QuickStepForm {
         v
     }
 
+    /// The form with the folders of `s` to offer.
+    fn offering(s: &Session) -> QuickStepForm {
+        let folders = Self::folders(s);
+        QuickStepForm { named_apart: Self::named_apart(s, &folders), folders, ..Default::default() }
+    }
+
+    /// The names of the folders that would read as another does, by path. Two accounts don't write
+    /// theirs alike (`Clients/Dupont` and `Clients.Dupont`), and a step moves mail only where its
+    /// own path is: each says the accounts that have it. Two of one account that read the same all
+    /// the same (a folder named as another's name is translated) say their path too.
+    fn named_apart(s: &Session, folders: &[String]) -> BTreeMap<String, String> {
+        let mut alike: BTreeMap<String, Vec<&String>> = BTreeMap::new();
+        for p in folders {
+            alike.entry(folder_path_label(s, p)).or_default().push(p);
+        }
+        let mut out = BTreeMap::new();
+        for (name, paths) in alike.into_iter().filter(|(_, paths)| paths.len() > 1) {
+            let whose = |p: &String| {
+                let has = |a: &&AccountState| a.folders.iter().any(|f| f.path == *p && Self::is_offered(f));
+                s.accounts.iter().filter(has).map(AccountState::shown_name).collect::<Vec<_>>().join(", ")
+            };
+            let owners: Vec<String> = paths.iter().map(|p| whose(p)).collect();
+            for (p, whose) in paths.into_iter().zip(&owners) {
+                let alone = owners.iter().filter(|o| *o == whose).count() == 1;
+                let more = if alone { whose.clone() } else { format!("{whose} · {p}") };
+                out.insert(p.clone(), format!("{name} ({more})").chars().take(LABEL_MOST).collect());
+            }
+        }
+        out
+    }
+
     /// A new one: marked read and moved to Archive, as Outlook's "Done".
     pub fn new(s: &Session) -> QuickStepForm {
-        QuickStepForm { read: true, move_to: StepMove::Role(FolderRole::Archive), folders: Self::folders(s), ..Default::default() }
+        QuickStepForm { read: true, move_to: StepMove::Role(FolderRole::Archive), ..Self::offering(s) }
     }
 
     pub fn edit(s: &Session, q: &quatrelle_engine::QuickStep) -> QuickStepForm {
         use quatrelle_engine::model::organize::RuleAction;
-        let mut f = QuickStepForm { original: Some(q.name.clone()), name: q.name.clone(), folders: Self::folders(s), ..Default::default() };
+        let mut f = QuickStepForm { original: Some(q.name.clone()), name: q.name.clone(), ..Self::offering(s) };
         for a in &q.actions {
             match a {
                 RuleAction::MarkRead => f.read = true,
@@ -274,16 +312,16 @@ impl QuickStepForm {
         v
     }
 
-    pub(super) fn move_label(m: &StepMove, s: &Session) -> String {
+    pub(crate) fn move_label(&self, m: &StepMove, s: &Session) -> String {
         match m {
             StepMove::Stay => tl!("Don't move").to_string(),
             // As the folder pane names it ("Archive" is a command too, a verb in most languages).
             StepMove::Role(r) => crate::i18n::tc("folder", r.label().unwrap_or("")).to_string(),
-            StepMove::Folder(p) => folder_path_label(s, p),
+            StepMove::Folder(p) => self.named_apart.get(p).cloned().unwrap_or_else(|| folder_path_label(s, p)),
             // By its name and its account, cut to a line's length (as a damaged file may have it).
             StepMove::Account { account, folder } => {
-                let email = s.account(account).map_or(account.as_str(), |a| a.config.email.as_str());
-                format!("{} ({email})", folder_path_label(s, folder)).chars().take(200).collect()
+                let whose = s.account(account).map_or(account.as_str(), AccountState::shown_name);
+                format!("{} ({whose})", folder_path_label(s, folder)).chars().take(LABEL_MOST).collect()
             }
         }
     }

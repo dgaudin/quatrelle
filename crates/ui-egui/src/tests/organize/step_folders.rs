@@ -95,3 +95,68 @@ fn a_quick_steps_folders_are_named_as_people_read_them() {
     assert_eq!(f.actions().last(), Some(&json!({"do": "moveTo", "value": "&AMk-tudes"})));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Two accounts that write their folders differently (`Clients/Dupont` and `Clients.Dupont`,
+/// `Études` as IMAP spells it and as Exchange does) offered two lines that read the same, and the
+/// step only moves mail where its own path is. Folders that read the same say whose they are;
+/// the others, and one that both accounts have, are named as they were.
+#[test]
+fn folders_that_read_the_same_say_whose_they_are() {
+    use crate::dialogs::StepMove;
+    use quatrelle_engine::model::{AccountConfig, Folder};
+    let (mut a, dir) = app("step-folders-same");
+    let ctx = egui::Context::default();
+    let add = |a: &mut MailApp, email: &str| {
+        let id = a.session.add_account(AccountConfig { email: email.into(), username: "r".into(), ..Default::default() }, Some("pw".into())).unwrap();
+        a.session.accounts.iter().position(|x| x.config.id == id).unwrap()
+    };
+    let (work, home) = (add(&mut a, "riley@work.example"), add(&mut a, "riley@home.example"));
+    a.session.accounts[home].config.account_name = "Home".into();
+    let put = |a: &mut MailApp, at: usize, delimiter: char, paths: &[&str]| {
+        let account = a.session.accounts[at].config.id.clone();
+        a.session.accounts[at].folders = paths
+            .iter()
+            .map(|p| Folder { account: account.clone(), path: (*p).into(), delimiter: Some(delimiter), selectable: true, ..Default::default() })
+            .collect();
+    };
+    put(&mut a, work, '/', &["Clients/Dupont", "&AMk-tudes", "Plans", "Archives", "Shared/One"]);
+    put(&mut a, home, '.', &["Clients.Dupont", "Études", "Plans", "Archive", "Archives", "Shared/One"]);
+    speak(&mut a, "fr");
+    let mut form = QuickStepForm::new(&a.session);
+    form.move_to = StepMove::Folder("Clients.Dupont".into());
+    let name = |form: &QuickStepForm, p: &str| form.move_label(&StepMove::Folder(p.into()), &a.session);
+    let got: Vec<String> =
+        ["Clients/Dupont", "Clients.Dupont", "&AMk-tudes", "Études", "Plans", "Archives", "Archive"].iter().map(|p| name(&form, p)).collect();
+    let mut all: Vec<String> = form.folders.iter().map(|p| name(&form, p)).collect();
+    a.ui.dialog = Some(Dialog::QuickStep(Box::new(form)));
+    let chosen = texts(&ctx, &mut a);
+    crate::i18n::set_current(Lang::EN);
+    assert_eq!(
+        got,
+        [
+            "Clients › Dupont (riley@work.example)",
+            "Clients › Dupont (Home)",
+            "Études (riley@work.example)",
+            "Études (Home)",
+            "Plans",
+            "Archives (riley@work.example, Home)",
+            "Archives (Home)",
+        ]
+    );
+    // One account's own two (its Archive is « Archives » in French, and it has an "Archives").
+    put(&mut a, work, '/', &["Plans"]);
+    put(&mut a, home, '.', &["Archive", "Archives"]);
+    crate::i18n::set_current(Lang::all().find(|l| l.code() == "fr").unwrap());
+    let one = QuickStepForm::new(&a.session);
+    let same: Vec<String> = ["Archive", "Archives"].iter().map(|p| one.move_label(&StepMove::Folder((*p).into()), &a.session)).collect();
+    crate::i18n::set_current(Lang::EN);
+    assert_eq!(same, ["Archives (Home · Archive)", "Archives (Home · Archives)"]);
+    let n = all.len();
+    all.sort();
+    all.dedup();
+    assert_eq!(all.len(), n, "no two read the same: {all:?}");
+    assert_eq!(after(&chosen, "Puis déplacer vers").first().map(String::as_str), Some("Clients › Dupont (Home)"), "the one it moves to");
+    let Some(Dialog::QuickStep(f)) = &a.ui.dialog else { panic!("the dialog") };
+    assert_eq!(f.actions().last(), Some(&json!({"do": "moveTo", "value": "Clients.Dupont"})), "by its path, as ever");
+    let _ = std::fs::remove_dir_all(dir);
+}
