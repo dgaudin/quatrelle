@@ -89,6 +89,10 @@ pub fn hold_sound(path: &str) -> Result<HeldSound, NotHeld> {
     }
     // Looked at before it is opened: opening a pipe waits for whoever writes to it.
     let (size, _) = as_it_is(path).ok_or(NotHeld::Unreadable)?;
+    // What the user recorded is theirs alone to send: a copy of it would no longer be told as theirs.
+    if crate::store::is_recorded_voice(given) {
+        return Err(NotHeld::NotAVoice);
+    }
     if size > VOICE_MAX {
         return Err(NotHeld::NotAVoice);
     }

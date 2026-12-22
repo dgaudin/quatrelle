@@ -142,7 +142,7 @@ fn the_params_promise_nothing_that_cant_be_read() {
 }
 
 /// Only a WAV of at most 25 MB is copied, for the user alone; a folder, a pipe, a path that isn't
-/// whole or a file that is something else is refused, and leaves nothing.
+/// whole, a file that is something else or a recording of the user's is refused, and leaves nothing.
 #[test]
 fn an_agents_sound_is_copied_or_refused() {
     let dir = std::env::temp_dir().join(format!("quatrelle-agent-sound-{}", std::process::id()));
@@ -178,5 +178,10 @@ fn an_agents_sound_is_copied_or_refused() {
     }
     #[cfg(target_os = "linux")]
     assert_eq!(refused("/dev/zero"), NotHeld::Unreadable, "a device never ends");
+    // What the user recorded isn't an agent's to send, nor to have copied out of its folder.
+    let theirs = crate::store::scratch_dir(crate::store::VOICE).unwrap().join(format!("agent-sound-{}.wav", std::process::id()));
+    std::fs::copy(&wav, &theirs).unwrap();
+    assert_eq!(refused(theirs.to_str().unwrap()), NotHeld::NotAVoice);
+    let _ = std::fs::remove_file(theirs);
     let _ = std::fs::remove_dir_all(dir);
 }
