@@ -18,6 +18,7 @@ mod replaying;
 pub(super) mod rules;
 mod subject;
 mod transfer;
+pub(super) use transfer::Given;
 
 /// How many times in all an IMAP change is tried when the server keeps refusing it for now
 /// (Gmail's "System Error", RFC 5530's `UNAVAILABLE`): the third refusal drops it, as a final one.

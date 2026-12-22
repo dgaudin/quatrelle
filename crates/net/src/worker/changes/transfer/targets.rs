@@ -90,6 +90,14 @@ impl Target for Here<'_> {
 
 /// An account with a server, connected.
 impl Target for Worker {
+    fn give(&mut self, folder: &str, e: &TransferEntry, id: &str) {
+        self.given.add(folder, e, id);
+    }
+
+    fn given(&self, folder: &str, e: &TransferEntry) -> Vec<String> {
+        self.given.to(folder, e)
+    }
+
     fn exact(&self) -> bool {
         !matches!(self.conn, Some(Conn::Ews(_) | Conn::Graph(_)))
     }
@@ -116,7 +124,8 @@ impl Target for Worker {
             }
             Some(Conn::Jmap(c)) => match jmap::import_dated(c, &self.jstate, folder, raw, &keywords_of(&e.marks), e.marks.received)? {
                 Imported::Made { id } => Ok(Handed::Made(id)),
-                Imported::Exists { id } if jmap::filed_there(c, &self.jstate, folder, &id)?.is_some() => Ok(Handed::There(id)),
+                // One without a Message-ID can't be told from what was there before.
+                Imported::Exists { id } if asked(e).is_some() && jmap::filed_there(c, &self.jstate, folder, &id)?.is_some() => Ok(Handed::There(id)),
                 Imported::Exists { .. } => Err(NetError::Refused(JMAP_ONE_PER_MESSAGE_ID.into())),
             },
             Some(Conn::Ews(c)) => crate::ews::file_transfer(c, &self.jstate, folder, raw, &e.marks).map(made),

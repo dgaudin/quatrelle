@@ -100,6 +100,8 @@ schannel = "0.1"
 fakes = ["dep:time"]
 
 [dev-dependencies]
+# Transfers played with the session that drives them (fakes/fake/tests/transfer/session.rs).
+quatrelle-engine = { workspace = true }
 # A seal that can't be opened, for the tests of what is done with one.
 quatrelle-shield = { workspace = true, features = ["test-support"] }
 # The S/MIME round trip reads the test certificates (PEM).

@@ -363,6 +363,8 @@ pub(crate) struct Worker {
     folders: Vec<Folder>,
     queue: VecDeque<Job>,
     backoff: Duration,
+    /// The copies given to the last messages brought from other accounts ([`changes::Given`]).
+    given: changes::Given,
     next_attempt: Instant,
     last_full: Option<Instant>,
     /// Not connecting again until asked (Send / Receive, a new start): the sign-in was refused,
@@ -557,6 +559,7 @@ impl Worker {
             ahead_poll: Instant::now(),
             queue: VecDeque::new(),
             backoff: Duration::from_secs(5),
+            given: changes::Given::default(),
             next_attempt: Instant::now(),
             last_full: None,
             auth_failed: false,

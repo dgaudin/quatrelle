@@ -72,6 +72,11 @@ pub struct Data {
     /// or copied into one (`POST …/messages/{id}/copy`)
     /// are made, then the connection closed before the answer, this many times.
     pub files_cut: usize,
+    /// The next messages made in a folder from their fields are lost on the way, this many: none
+    /// is made, the connection closes, and the server is [`Data::down`] from there on.
+    pub files_lost: usize,
+    /// Every request is closed on, unanswered and not done (the network gone), until put back.
+    pub down: bool,
     /// That many of them are answered before those that are cut.
     pub cut_skips: usize,
     /// Once this many more messages are made in a folder from their fields, the others are
@@ -664,7 +669,13 @@ pub fn serve(data: Data) -> Server {
             assert!(immutable || target.contains("/todo/"), "ids are asked for in their immutable form");
             let (status, out, kind, cut, slow) = {
                 let mut d = shared.lock().unwrap();
-                if d.throttle > 0 {
+                if d.files_lost > 0 && method == "POST" && target.contains("/mailFolders/") && target.ends_with("/messages") {
+                    d.files_lost -= 1;
+                    d.down = true;
+                }
+                if d.down {
+                    (0, Vec::new(), "application/json", true, None)
+                } else if d.throttle > 0 {
                     d.throttle -= 1;
                     (429, br#"{"error": {"code": "TooManyRequests"}}"#.to_vec(), "application/json", false, None)
                 } else {

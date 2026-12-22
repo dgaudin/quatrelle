@@ -233,6 +233,10 @@ what it announces is done:
   server gives; a lost answer is settled by what the folder gained since. Nothing gained: filed
   again, three times at most. Several new ones, or one of another size: the original stays, and the
   copies are left alone. Exchange and Microsoft 365 convert messages, so sizes aren't compared there.
+- **A copy is one message's.** While a message handed over is unanswered, no other lot files anything
+  into its folder, after a restart too (two messages may share a Message-ID, and the other's copy
+  would be taken for it). A copy given to a message is never given to another one, and a server that
+  keeps one message of each Message-ID leaves the second original where it was.
 - **The session drives** (`crates/engine/src/session/mailboxes/archive/transfer.rs`): each lot reads
   two steps ahead at most (20 messages or 16 MB each), each target account files one step at a time,
   and a step that can't be done waits for its account to be online again. Cancel all keeps what isn't

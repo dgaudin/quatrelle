@@ -187,3 +187,65 @@ fn a_damaged_carnet_leaves_the_originals_in_place() {
     assert!(s.notices.iter().any(|n| n.error && n.text.starts_with("A damaged transfer file")), "{:?}", s.notices);
     done(s);
 }
+
+/// Two carnets to one folder, `a1`'s 4 and `a3`'s 5, each with one message in the state given.
+fn two_left(name: &str, first: TransferState, second: TransferState) -> Session {
+    left_with(name, false, &[first], |store, l| {
+        let theirs = store.load_folder("a3", "INBOX").unwrap().messages.remove(0);
+        let entry = TransferEntry { sha256: Some("b".repeat(64)), size: Some(100), state: second, ..TransferEntry::waiting(&theirs) };
+        let other = TransferLot { lot: 5, source: "a3".into(), entries: vec![entry], ..l.clone() };
+        store.add_transfer_lot(&other).unwrap();
+    })
+}
+
+/// While nobody knows whether a message got to a folder, no other lot files anything there: its
+/// copy could be taken for the one looked for.
+#[test]
+fn an_unanswered_deposit_holds_back_the_other_lots() {
+    // Whichever of the two it is.
+    for (first, second, theirs, other) in [(sending(), TransferState::Staged, 4, 5), (TransferState::Staged, sending(), 5, 4)] {
+        let mut s = two_left(&format!("resume-held-{theirs}"), first, second);
+        let jobs = s.take_jobs();
+        assert_eq!(steps(&jobs), [format!("file {theirs}")]);
+        net(&mut s, &jobs[0], 0, None, Some(Halt::Wait { why: "cut".into() }));
+        assert!(steps(&s.take_jobs()).is_empty(), "{other} waits with it");
+        s.apply(Event::Status { account: "a2".into(), status: SyncStatus::Online { at: 0 } });
+        let jobs = s.take_jobs();
+        assert_eq!(steps(&jobs), [format!("file {theirs}")]);
+        // Found: the other's turn.
+        let from = if theirs == 4 { "a1" } else { "a3" };
+        let store = s.store.clone().unwrap();
+        let key = store.update_transfer_lot(from, theirs, |l| {
+            l.entries[0].state = filed();
+            l.entries[0].key.clone()
+        });
+        let filed = vec![(key.unwrap().unwrap(), "7".to_string())];
+        let event = transfer::Event::Filed { account: "a2".into(), from: from.into(), lot: theirs, filed, kept: Vec::new(), more: false, halt: None };
+        s.apply(Event::Transfer { event });
+        assert!(steps(&s.take_jobs()).contains(&format!("file {other}")));
+        done(s);
+    }
+}
+
+/// The connection stopped under a deposit, its answer not here yet: the others wait all the same.
+#[test]
+fn a_deposit_cut_by_the_connection_holds_back_the_other_lots() {
+    let mut s = two_left("resume-stopped", TransferState::Staged, TransferState::Staged);
+    assert_eq!(steps(&s.take_jobs()), ["file 4"]);
+    let store = s.store.clone().unwrap();
+    store.update_transfer_lot("a1", 4, |l| l.entries[0].state = sending()).unwrap();
+    s.apply(Event::Status { account: "a2".into(), status: SyncStatus::Offline });
+    s.apply(Event::Transfer { event: transfer::Job::Read { account: "a3".into(), lot: 5 }.waits("offline").unwrap() });
+    assert!(steps(&s.take_jobs()).is_empty());
+    s.apply(Event::Status { account: "a2".into(), status: SyncStatus::Online { at: 0 } });
+    assert_eq!(steps(&s.take_jobs()), ["file 4"]);
+    done(s);
+}
+
+/// Two unanswered at once (a carnet of another making): one, then the other, never neither.
+#[test]
+fn two_unanswered_deposits_are_seen_to_one_by_one() {
+    let mut s = two_left("resume-both", sending(), sending());
+    assert_eq!(steps(&s.take_jobs()), ["file 4"]);
+    done(s);
+}

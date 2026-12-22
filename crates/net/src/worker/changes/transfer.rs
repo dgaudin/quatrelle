@@ -14,6 +14,7 @@ mod read;
 mod targets;
 mod verify;
 
+pub(in crate::worker) use deposit::Given;
 pub(super) use verify::searched;
 
 /// Why a step waits when its account has no connection.

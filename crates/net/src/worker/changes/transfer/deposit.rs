@@ -5,11 +5,15 @@
 //! stands ([`TransferState::Sending`]); so an answer that never comes, or that says anything but
 //! the truth, is settled by what the folder has gained since ([`sending_verdict`]): the one new
 //! copy is ours, none means filing it again, and what can't be told leaves the original alone.
-//! A server's « done » is never enough: the copy is looked at where it says it is.
+//! A server's « done » is never enough: the copy is looked at where it says it is. A copy is one
+//! message's only: one given to a message is never another's, and the session lets no other lot
+//! into a folder while a message on its way there is unanswered.
+
+use std::collections::VecDeque;
 
 use quatrelle_model::job::transfer::{
-    Event, Halt, StepOf, TRANSFER_BEFORE_MAX, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_QUOTA, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED,
-    TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, Verdict, sending_verdict, target_server,
+    Event, Halt, JMAP_ONE_PER_MESSAGE_ID, StepOf, TRANSFER_BEFORE_MAX, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_MAYBE_TWICE, TRANSFER_QUOTA,
+    TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, Verdict, sending_verdict, target_server,
 };
 
 use super::*;
@@ -48,6 +52,34 @@ pub(super) trait Target {
     /// The copies of the message `folder` has now (from `uid_next` on), each its id and its size
     /// (0: not kept byte for byte); `None` when nothing tells this message from others.
     fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>) -> Result<Option<Vec<(String, u64)>>>;
+    /// The message `id` of `folder` is this one's copy, and no other's from now on.
+    fn give(&mut self, _folder: &str, _e: &TransferEntry, _id: &str) {}
+    /// The copies in `folder` given so to messages with this one's Message-ID ([`Target::give`]):
+    /// a server's list may be a moment behind what it was just handed.
+    fn given(&self, _folder: &str, _e: &TransferEntry) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// The copies last given to a message ([`Target::give`]): each its folder, the message's
+/// Message-ID, and its id.
+#[derive(Default)]
+pub(in crate::worker) struct Given(VecDeque<(String, Option<String>, String)>);
+
+impl Given {
+    /// Enough for what a server's list may be behind by.
+    const MAX: usize = 1_000;
+
+    pub(super) fn add(&mut self, folder: &str, e: &TransferEntry, id: &str) {
+        if self.0.len() >= Self::MAX {
+            self.0.pop_front();
+        }
+        self.0.push_back((folder.to_string(), e.message_id.clone(), id.to_string()));
+    }
+
+    pub(super) fn to(&self, folder: &str, e: &TransferEntry) -> Vec<String> {
+        self.0.iter().filter(|(f, mid, _)| f == folder && *mid == e.message_id).map(|(_, _, id)| id.clone()).collect()
+    }
 }
 
 /// What became of one message.
@@ -103,9 +135,14 @@ impl Deposit<'_> {
         before.iter().any(|b| b == id) || uid_next.is_some_and(|next| id.parse::<u32>().is_ok_and(|u| u < next))
     }
 
-    /// See one message in: written, handed over, checked; again while nothing arrives.
-    fn one(&self, target: &mut dyn Target, e: &TransferEntry) -> Result<Done> {
+    /// See one message in: written, handed over, checked; again while nothing arrives. The copies
+    /// `taken` are other messages' (of this lot, or given before): never this one's.
+    fn one(&self, target: &mut dyn Target, e: &TransferEntry, taken: &[String]) -> Result<Done> {
         let mut state = e.state.clone();
+        // Those first: they are few, and a folder may have as many copies as an entry can name.
+        let but_taken = |before: &[String]| -> Vec<String> {
+            taken.iter().chain(before.iter().filter(|b| !taken.contains(b))).take(TRANSFER_BEFORE_MAX).cloned().collect()
+        };
         loop {
             // Handed over before, how it went unknown: what the folder has gained says it.
             let (stands, tries) = match &state {
@@ -116,11 +153,17 @@ impl Deposit<'_> {
                         // Nothing to look by, or the folder can't be looked in.
                         _ => return Ok(Done::Kept(TRANSFER_UNCONFIRMED.into())),
                     };
-                    match sending_verdict(before, &now, if target.exact() { e.size.unwrap_or(0) } else { 0 }, *tries) {
-                        Verdict::Filed(id) => return Ok(Done::Filed(id)),
+                    let before = but_taken(before);
+                    match sending_verdict(&before, &now, if target.exact() { e.size.unwrap_or(0) } else { 0 }, *tries) {
+                        // The only new one, and looked at as one the server names is.
+                        Verdict::Filed(id) => match target.holds(self.folder, &id, e) {
+                            Ok(true) => return Ok(Done::Filed(id)),
+                            Err(e) if !is_refusal(&e) => return Err(e),
+                            _ => return Ok(Done::Kept(TRANSFER_MAYBE_TWICE.into())),
+                        },
                         Verdict::Kept(why) => return Ok(Done::Kept(why.into())),
                         // As it stood the first time: a copy that comes late is still a new one.
-                        Verdict::Again => (Stands { uid_next: *uid_next, before: before.clone() }, *tries),
+                        Verdict::Again => (Stands { uid_next: *uid_next, before }, *tries),
                     }
                 }
                 _ => match target.stands(self.folder, e) {
@@ -132,7 +175,7 @@ impl Deposit<'_> {
             let Some(raw) = e.sha256.as_deref().map(|sha| self.store.staged_source(self.from, self.lot, sha)).transpose()?.flatten() else {
                 return Ok(Done::Unread);
             };
-            let before = stands.before.into_iter().take(TRANSFER_BEFORE_MAX).collect();
+            let before = but_taken(&stands.before);
             let sending = TransferState::Sending { before, uid_next: stands.uid_next, tries: tries.saturating_add(1) };
             if !self.write(&e.key, |s| *s == state, sending.clone())? {
                 return Ok(Done::Passed);
@@ -142,6 +185,8 @@ impl Deposit<'_> {
             let named = match &handed {
                 // The id of a copy that was there before isn't this one's, whatever the server says.
                 Ok(Handed::Made(id)) if !self.had(&state, id) => Some(id),
+                // Nor the one copy a server keeps for two messages: the other's original may be gone.
+                Ok(Handed::There(id)) if self.had(&state, id) => return Ok(Done::Kept(JMAP_ONE_PER_MESSAGE_ID.into())),
                 Ok(Handed::There(id)) => Some(id),
                 _ => None,
             };
@@ -207,12 +252,23 @@ pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64,
     let sending = l.entries.iter().enumerate().filter(|(_, e)| matches!(e.state, TransferState::Sending { .. })).map(|(i, _)| i);
     let work: Vec<usize> = sending.chain(l.step(StepOf::Staged)).take(TRANSFER_STEP_MESSAGES).collect();
     let step = Deposit { store, from, lot, folder: &l.to_folder };
+    // Whose copy is whose, those of this lot not put in order yet first (read back after a stop).
+    let mut ours: Vec<(Option<String>, String)> = Vec::new();
+    for e in &l.entries {
+        if let TransferState::Filed { id } = &e.state {
+            ours.push((e.message_id.clone(), id.clone()));
+        }
+    }
     let (mut halt, mut stopped) = (None, None);
     for e in work.iter().filter_map(|i| l.entries.get(*i)) {
         let open = |s: &TransferState| matches!(s, TransferState::Staged | TransferState::Sending { .. });
-        let r = step.one(target, e).and_then(|done| {
+        let mut taken = target.given(step.folder, e);
+        taken.extend(ours.iter().filter(|(mid, _)| *mid == e.message_id).map(|(_, id)| id.clone()));
+        let r = step.one(target, e, &taken).and_then(|done| {
             match &done {
                 Done::Filed(id) => {
+                    target.give(step.folder, e, id);
+                    ours.push((e.message_id.clone(), id.clone()));
                     if step.write(&e.key, open, TransferState::Filed { id: id.clone() })? {
                         filed.push((e.key.clone(), id.clone()));
                     }

@@ -622,10 +622,16 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         if !anchor.is_empty() && d.anchors.len() < 1000 {
             d.anchors.push(anchor);
         }
+        let filing = op.name == "CopyItem" || (op.name == "CreateItem" && op.attr("MessageDisposition") == Some("SaveOnly"));
+        d.between.down |= filing && take_one(&mut d.between.creates_lost);
+        if d.between.down {
+            drop(d);
+            let _ = s.shutdown(std::net::Shutdown::Both);
+            return;
+        }
         let (name, parts) = d.route(&op);
         // Sent (or filed), and the connection closed before the answer.
         let sending = op.name == "SendItem" || (op.name == "CreateItem" && op.attr("MessageDisposition").is_some_and(|m| m.starts_with("Send")));
-        let filing = op.name == "CopyItem" || (op.name == "CreateItem" && op.attr("MessageDisposition") == Some("SaveOnly"));
         let filing = filing && d.between.creates_cut > 0 && !take_one(&mut d.between.cut_skips);
         if (sending && take_one(&mut d.sends_cut)) || (filing && take_one(&mut d.between.creates_cut)) {
             drop(d);

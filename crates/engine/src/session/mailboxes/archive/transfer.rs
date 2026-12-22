@@ -54,6 +54,8 @@ struct Moving {
     /// Those still to be read, and those set aside or on their way.
     waiting: usize,
     open: usize,
+    /// One was handed over and nobody knows whether it got there ([`TransferState::Sending`]).
+    unanswered: bool,
     reading: bool,
     /// Nothing more until the account is connected again.
     read_waits: bool,
@@ -294,10 +296,10 @@ impl Session {
                 self.leaving.insert(e.key.clone(), Leaving { id: e.message_id.clone().unwrap_or_default(), to: None, by_rule: lot.by_rule });
             }
         }
-        let (waiting, open) = counts(lot);
+        let (waiting, open, unanswered) = counts(lot);
         let keys = lot.entries.iter().map(|e| e.key.clone()).collect();
         let id = (lot.lot, lot.source.clone());
-        self.work.transfers.lots.insert(id, Moving { gesture, keys, waiting, open, ..Default::default() });
+        self.work.transfers.lots.insert(id, Moving { gesture, keys, waiting, open, unanswered, ..Default::default() });
     }
 
     /// What a step came to ([`Event::Transfer`]).
@@ -410,9 +412,9 @@ impl Session {
         let Some(store) = self.store.clone() else { return };
         let Some(m) = self.work.transfers.lots.get_mut(id) else { return };
         match store.transfer_lot(&id.1, id.0) {
-            Ok(Some(l)) => (m.waiting, m.open) = counts(&l),
+            Ok(Some(l)) => (m.waiting, m.open, m.unanswered) = counts(&l),
             Ok(None) => {
-                (m.waiting, m.open) = (0, 0);
+                (m.waiting, m.open, m.unanswered) = (0, 0, false);
                 let lost = m.keys.iter().map(|k| (k.clone(), TRANSFER_LOST.to_string())).collect();
                 self.settle_lot(id, Vec::new(), lost);
             }
@@ -424,7 +426,9 @@ impl Session {
     }
 
     /// Ask for every step that can be done now, and end what is done: each lot reads until two
-    /// steps wait to be filed, and each target files one step at a time.
+    /// steps wait to be filed, and each target files one step at a time. While a message is
+    /// unanswered, only its lot files into that folder: another's copy of the same Message-ID
+    /// would be taken for its own, and its original deleted without one.
     fn transfers_on(&mut self) {
         let mut ended = BTreeSet::new();
         let ids: Vec<LotId> = self.work.transfers.lots.keys().cloned().collect();
@@ -432,6 +436,11 @@ impl Session {
             let to = self.work.transfers.lots.get(&id).map(|m| m.gesture.to.clone()).unwrap_or_default();
             let local = self.account(&to).is_none_or(AccountState::is_local);
             let t = &mut self.work.transfers;
+            // The first one unanswered goes before every other lot into its folder.
+            let held_back = t.lots.get(&id).is_some_and(|m| {
+                let into = |x: &Moving| (&x.gesture.to, &x.gesture.folder) == (&m.gesture.to, &m.gesture.folder);
+                t.lots.iter().find(|(_, x)| x.unanswered && into(x)).is_some_and(|(first, _)| *first != id)
+            });
             let Some(m) = t.lots.get_mut(&id) else { continue };
             let filing = t.filing.get(&to) == Some(&id);
             if m.waiting == 0 && m.open == 0 && !m.reading && !filing {
@@ -443,7 +452,7 @@ impl Session {
                 m.reading = true;
                 self.jobs.push(Job::Transfer { job: transfer::Job::Read { account: id.1.clone(), lot: id.0 } });
             }
-            if m.open > 0 && !m.file_waits && !t.filing.contains_key(&to) {
+            if m.open > 0 && !m.file_waits && !t.filing.contains_key(&to) && !held_back {
                 self.jobs.push(Job::Transfer { job: transfer::Job::File { account: to.clone(), from: id.1.clone(), lot: id.0, local } });
                 t.filing.insert(to, id);
             }
@@ -500,6 +509,8 @@ impl Session {
         let t = &mut self.work.transfers;
         if let Some(m) = t.filing.remove(account).and_then(|id| t.lots.get_mut(&id)) {
             m.file_waits = true;
+            // As far as anyone knows, until its carnet is read back.
+            m.unanswered = true;
         }
         for (_, m) in t.lots.iter_mut().filter(|((_, source), m)| source == account && m.reading) {
             m.reading = false;
@@ -528,8 +539,10 @@ impl Session {
     }
 }
 
-/// How many messages of a lot are to be read, and how many are set aside or on their way.
-fn counts(lot: &TransferLot) -> (usize, usize) {
+/// How many messages of a lot are to be read, how many are set aside or on their way, and whether
+/// one of these was handed over with no answer yet.
+fn counts(lot: &TransferLot) -> (usize, usize, bool) {
     let waiting = lot.entries.iter().filter(|e| e.state == TransferState::Waiting).count();
-    (waiting, lot.entries.iter().filter(|e| e.needs_source()).count())
+    let unanswered = lot.entries.iter().any(|e| matches!(e.state, TransferState::Sending { .. }));
+    (waiting, lot.entries.iter().filter(|e| e.needs_source()).count(), unanswered)
 }

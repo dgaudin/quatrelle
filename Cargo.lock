@@ -6040,6 +6040,7 @@ dependencies = [
  "picky-asn1-der",
  "picky-krb",
  "proptest",
+ "quatrelle-engine",
  "quatrelle-jmap",
  "quatrelle-keys",
  "quatrelle-mime",

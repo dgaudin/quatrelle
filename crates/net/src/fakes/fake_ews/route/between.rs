@@ -27,6 +27,11 @@ pub struct Between {
     pub creates_cut: usize,
     /// That many of them are answered before those that are cut.
     pub cut_skips: usize,
+    /// The next messages filed are lost on the way, this many: none is made, the connection
+    /// closes, and the server is [`Between::down`] from there on.
+    pub creates_lost: usize,
+    /// Every request is closed on, unanswered and not done (the network gone), until put back.
+    pub down: bool,
     /// The next message filed is, and the answer names this item instead.
     pub create_lies: Option<String>,
     /// Once this many more messages are filed, the others are refused (`ErrorQuotaExceeded`).

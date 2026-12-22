@@ -362,21 +362,18 @@ fn a_changed_target_server_files_nothing() {
     r.end();
 }
 
-/// A server that keeps one message of each Message-ID: the one in the target folder is this one;
-/// the one elsewhere isn't there, and the original stays.
+/// A server that keeps one message of each Message-ID, and has it already, in the target folder
+/// or elsewhere: that one was there before, it isn't this one's copy, and the original stays.
 #[test]
-fn a_jmap_already_exists_in_the_target_folder_is_ours() {
-    for (folder, state) in [("Work", None), ("Inbox", Some(kept(JMAP_ONE_PER_MESSAGE_ID)))] {
+fn a_jmap_already_exists_leaves_the_original() {
+    for folder in ["Work", "Inbox"] {
         let to = Peer::new(Kind::Jmap, "a2");
         to.deliver(&Store::memory(), folder, &mail("one", "one"), false);
         let Server::Jmap(s) = &to.server else { panic!("JMAP") };
         s.data.lock().unwrap().one_per_message_id = true;
         let mut r = Rig::new(folder, to, &[mail("one", "one")]);
         r.file();
-        match state {
-            Some(state) => assert_eq!(r.states(), [state], "{folder}"),
-            None => assert!(r.all_filed(), "{folder}: {:?}", r.states()),
-        }
+        assert_eq!(r.states(), [kept(JMAP_ONE_PER_MESSAGE_ID)], "{folder}");
         assert_eq!(r.there().len(), usize::from(folder == "Work"));
         r.end();
     }

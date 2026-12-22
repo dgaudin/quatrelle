@@ -15,6 +15,7 @@ mod deposit;
 mod hostile;
 mod pairs;
 mod read;
+mod session;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
