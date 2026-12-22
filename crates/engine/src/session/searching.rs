@@ -11,6 +11,7 @@ mod person;
 mod answer;
 mod indexing;
 mod pace;
+mod servers;
 use answer::Answer;
 pub use indexing::IndexWork;
 pub(crate) use indexing::{BodyWords, SearchIndex};
@@ -283,7 +284,11 @@ impl Session {
             self.selection.clear();
             self.focus = None;
             self.reading = None;
+            // What the server found for the search before goes, and it's asked for this one, the
+            // same made again too (its box cleared meanwhile): asked once and its finds let go,
+            // the second time showed less than the first.
             self.found = None;
+            self.server_asked = None;
         }
         // A slice more of the index; carrying the same search on, the list shows the answer
         // again only when the slice says so (a big mailbox's list sorted at every frame made
@@ -339,7 +344,8 @@ impl Session {
     }
 
     /// What the server found for a search: kept for the query on screen, and shown with the
-    /// messages the local index found (they answer at once; the server takes a moment).
+    /// messages the local index found (they answer at once; the server takes a moment). An answer
+    /// to a search before isn't: kept, it took the place of this one's finds.
     pub(super) fn found_by_server(&mut self, account: &str, query: &str, items: Vec<Summary>, error: Option<String>) {
         let on_screen = self.search.as_ref().is_some_and(|(q, _)| q == query);
         if on_screen {
@@ -355,10 +361,6 @@ impl Session {
             }
             self.found = Some((query.to_string(), v));
             self.refresh_list();
-        } else if !items.is_empty() {
-            // The query changed while the server was answering: keep them anyway, so typing the
-            // same search again shows them at once.
-            self.found = Some((query.to_string(), items));
         }
         if let Some(e) = error
             && on_screen
@@ -407,7 +409,7 @@ pub const RECENT_SEARCHES: usize = 10;
 
 /// Whether a search asks for mail waiting for a reply (`Some(true)`), or for mail that isn't
 /// (`Some(false)`, `-is:awaiting`), as one of the terms that must all match.
-pub(super) fn awaiting_wanted(q: &str) -> Option<bool> {
+fn awaiting_wanted(q: &str) -> Option<bool> {
     Query::parse(q).clauses.iter().find(|c| asks_awaiting(&c.term)).map(|c| !c.negated)
 }
 
@@ -419,34 +421,6 @@ fn asks_awaiting(t: &quatrelle_model::search::Term) -> bool {
         Term::Awaiting => true,
         Term::AnyOf(any) => any.iter().any(asks_awaiting),
         Term::All(all) => all.iter().any(|c| asks_awaiting(&c.term)),
-        _ => false,
-    }
-}
-
-/// Whether a search term looks for words a server was surely asked: a file's name (Exchange's
-/// search alone has a word for it), a word or phrase anywhere or
-/// in the senders, recipients or subject, alone or as a list of them (IMAP's OR, JMAP's) when
-/// `lists` says the server is asked a list — not Exchange, which never is; a group is never
-/// asked.
-pub(super) fn asks_field_words(t: &quatrelle_model::search::Term, lists: bool) -> bool {
-    use quatrelle_model::search::{Field, Term};
-    let field = |f: &Field| match f {
-        Field::Any | Field::From | Field::To | Field::Subject | Field::Body => true,
-        Field::Attachment => !lists,
-    };
-    match t {
-        Term::Words(f, _) | Term::Phrase(f, _) => field(f),
-        // As `net::sync::imap_criteria` asks one: each a word or a phrase, sixteen at most.
-        Term::AnyOf(any) => {
-            lists
-                && !any.is_empty()
-                && any.len() <= 16
-                && any.iter().all(|t| match t {
-                    Term::Words(f, w) => w.len() == 1 && field(f),
-                    Term::Phrase(f, p) => !p.is_empty() && field(f),
-                    _ => false,
-                })
-        }
         _ => false,
     }
 }

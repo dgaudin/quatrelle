@@ -403,31 +403,22 @@ impl Session {
 
     /// Rebuild the list from the view, search and filter, keeping the selection where possible.
     pub fn refresh_list(&mut self) {
+        // What a server's finds are checked against, while a search is on.
+        let mut check = None;
         let mut list: Vec<Arc<Summary>> = if let Some((q, scope)) = self.search.clone() {
             let mut found = self.search_results(&q, scope);
             // What the servers found: its words may be in mail not downloaded here.
             let hits: Vec<MessageKey> = self.server_search.iter().filter(|ss| ss.query == q).flat_map(|ss| ss.found.iter().cloned()).collect();
             let have: HashSet<MessageKey> = found.iter().map(|m| m.key.clone()).collect();
-            // The servers can't tell what's waiting for a reply: checked here.
-            let awaiting = super::searching::awaiting_wanted(&q).map(|on| (on, self.awaiting_now()));
-            let hits = hits.into_iter().filter(|k| awaiting.as_ref().is_none_or(|(on, set)| set.contains(k) == *on));
-            // As each kind of server was asked it: an Exchange account's lists and groups are
-            // checked here (its search leaves them out), an IMAP or JMAP server's word lists are
-            // trusted (asked as its OR).
-            let (full, asked_lists, not_asked) = self.server_check(&q);
-            for key in hits.filter(|k| !have.contains(k)) {
-                let exchange = self.account(&key.account).is_some_and(|x| x.config.ews.is_some() || x.config.graph.is_some());
-                let recheck = if exchange { &not_asked } else { &asked_lists };
+            let c = self.server_check(&q, scope);
+            for key in hits.into_iter().filter(|k| !have.contains(k)) {
                 if let Some(m) = self.summary_where(&key)
-                    && Self::server_find_holds(&full, recheck, &m, awaiting.as_ref().is_some_and(|(_, set)| set.contains(&key)))
+                    && self.server_find_holds(&c, &m)
                 {
                     found.push(m);
                 }
             }
-            // A Search Folder leaves out Deleted Items and Junk, as Outlook's.
-            if self.open_search_folder_name().is_some() {
-                found.retain(|m| self.folder(&m.key.account, &m.key.folder).is_none_or(|f| !matches!(f.role, FolderRole::Trash | FolderRole::Junk)));
-            }
+            check = Some(c);
             sort_newest_first(&mut found);
             found
         } else if self.view == View::Outbox {
@@ -448,14 +439,8 @@ impl Session {
         if let (Some((q, _)), Some((found_for, found))) = (self.search.clone(), self.found.clone())
             && found_for == q
         {
-            // The servers aren't asked the dates, and Exchange no list or group either: what
-            // they found outside what they were surely asked isn't listed.
-            let (full, asked_lists, not_asked) = self.server_check(&q);
-            let awaiting = super::searching::awaiting_wanted(&q).map(|on| (on, self.awaiting_now()));
             for m in &found {
-                let exchange = self.account(&m.key.account).is_some_and(|x| x.config.ews.is_some() || x.config.graph.is_some());
-                let recheck = if exchange { &not_asked } else { &asked_lists };
-                if !Self::server_find_holds(&full, recheck, m, awaiting.as_ref().is_some_and(|(_, set)| set.contains(&m.key))) {
+                if !check.as_ref().is_some_and(|c| self.server_find_holds(c, m)) {
                     continue;
                 }
                 let known = list.iter().any(|x| x.key == m.key || (!x.message_id.is_empty() && x.message_id == m.message_id));
@@ -464,16 +449,21 @@ impl Session {
                 }
             }
         }
-        // Older mail read on the server, after the folder's own (Cached Exchange Mode).
+        // Older mail read on the server, after the folder's own (Cached Exchange Mode); while a
+        // search is on, what answers it alone.
         if let (View::Folder { account, folder }, Some((oa, of, older, _))) = (&self.view, &self.older)
             && oa == account
             && of == folder
         {
-            for m in older {
+            for m in older.iter().filter(|m| check.as_ref().is_none_or(|c| self.older_answers(c, m))) {
                 if !list.iter().any(|x| x.key == m.key) {
                     list.push(Arc::new(m.clone()));
                 }
             }
+        }
+        // A Search Folder leaves out Deleted Items and Junk, as Outlook's.
+        if check.is_some() && self.open_search_folder_name().is_some() {
+            list.retain(|m| self.folder(&m.key.account, &m.key.folder).is_none_or(|f| !matches!(f.role, FolderRole::Trash | FolderRole::Junk)));
         }
         let filter = self.filter;
         list.retain(|m| self.filter_keeps(filter, m) || self.filter_keep.as_ref() == Some(&m.key));

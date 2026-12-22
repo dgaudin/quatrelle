@@ -174,28 +174,6 @@ impl Session {
         query
     }
 
-    /// The query as the index reads it, and the parts of it a server's finds are checked against
-    /// here: [`Self::search_query`] whole, what was surely asked of an IMAP or JMAP server (a word
-    /// list as its OR is), and what was asked of an Exchange one (never a list or a group, its
-    /// search leaves them out).
-    pub(crate) fn server_check(&self, q: &str) -> (Query, Query, Query) {
-        let full = self.search_query(q);
-        let trusting = |lists: bool| {
-            let mut query = full.clone();
-            query.clauses.retain(|c| c.negated || !super::asks_field_words(&c.term, lists));
-            query
-        };
-        (full.clone(), trusting(true), trusting(false))
-    }
-
-    /// Whether a server's find for the query holds here: the dates, and the parts the server
-    /// wasn't surely asked, read in what came with the find (its subject, addresses and preview;
-    /// nothing vouches for them, as the index does for what it found). One only its body, not
-    /// here, would answer is left out, rather than every find shown.
-    pub(crate) fn server_find_holds(full: &Query, recheck: &Query, m: &Summary, awaiting: bool) -> bool {
-        full.dates_hold(m) && recheck.matches(&quatrelle_model::search::Doc { summary: m, body: None, names: None, indexed: false, awaiting })
-    }
-
     /// A slice more of the search's index (whatever is left, for a search asked for at once), and
     /// its answer brought up to date. Whether the list should show the answer again now: always
     /// once the index is done; while it's being built, at a pace that keeps a slice's cost flat.

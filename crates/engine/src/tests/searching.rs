@@ -12,6 +12,7 @@ mod busy;
 mod by_change;
 mod dates;
 mod file_names;
+mod first_search;
 mod folding;
 mod paced;
 mod pages;
