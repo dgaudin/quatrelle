@@ -226,6 +226,15 @@ impl Dav {
     /// an address in its answer is, and often the website's of the address's domain, kept by
     /// someone else than the mail.
     fn request(&self, method: &str, url: &str, depth: Option<&str>, body: &str, extra: &[(&str, &str)]) -> Result<(Response, String)> {
+        match self.answered(method, url, depth, body, extra)? {
+            (resp, _) if resp.status == 403 => Err(refused_sign_in()),
+            r => Ok(r),
+        }
+    }
+
+    /// [`Dav::request`], a 403 given back as it came: of one collection among the home's, it's
+    /// that one's refusal (shared before, no longer), not the account's password's.
+    fn answered(&self, method: &str, url: &str, depth: Option<&str>, body: &str, extra: &[(&str, &str)]) -> Result<(Response, String)> {
         let mut url = url.to_string();
         for _ in 0..6 {
             let here = Url::parse(&url)?;
@@ -260,8 +269,8 @@ impl Dav {
                 url = format!("{}{}", next.origin(), next.path);
                 continue;
             }
-            if matches!(resp.status, 401 | 403) {
-                return Err(NetError::Auth("the calendar server refused the user name or password".into()));
+            if resp.status == 401 {
+                return Err(refused_sign_in());
             }
             return Ok((resp, url));
         }
@@ -483,6 +492,10 @@ impl Dav {
         self.sendable(&u)?;
         Ok(format!("{}{}", u.origin(), u.path))
     }
+}
+
+fn refused_sign_in() -> NetError {
+    NetError::Auth("the calendar server refused the user name or password".into())
 }
 
 /// A server's address on a neighbour of the account's servers, refused: said so, with what the

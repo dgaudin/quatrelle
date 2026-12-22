@@ -714,6 +714,9 @@ here (deletions with `If-Match`, edits guarded by the item's etag so a newer cop
 never overwritten, new items with `If-None-Match: *`), then reads each collection whose `getctag`
 moved: the etags by `PROPFIND`, and the new or changed items by `calendar-multiget` /
 `addressbook-multiget`. The engine merges the result: what changed here meanwhile stays to be sent.
+A collection that answers its own listing or reading with an error (gone, broken, no longer the
+account's to read) stops no other: what's kept of it stays, the error is said with its name, and
+it's asked again at the next sync. A refused sign-in or a network failure still ends the sync.
 
 Every calendar sync (CalDAV, Exchange, Graph) starts from the calendars as the window last saved
 them, and the window takes a sync's result in a moment after it's sent: the next sync can start

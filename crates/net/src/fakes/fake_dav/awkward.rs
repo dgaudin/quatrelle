@@ -66,6 +66,59 @@ fn a_calendar_whose_tag_fails_hides_no_other() {
     assert!(e.contains("404"), "{e}");
 }
 
+/// A calendar, or an address book, that answers its own listing or the reading of its items with
+/// an error (one shared and gone, one the account may no longer read) stopped the sync: no other
+/// calendar was read, nor any contact. The others are read, what's kept of that one stays, and
+/// it's said; answering again, it's read, though its tag is the one it had.
+#[test]
+fn a_collection_that_answers_with_errors_stops_no_other() {
+    let second = "/dav/card/old/";
+    for what in [Broken::Listing, Broken::Reading] {
+        for status in ["500 Internal Server Error", "404 Not Found", "403 Forbidden"] {
+            for broken in [HOME, second] {
+                let at = format!("{what:?} {status} {broken}");
+                let server = serve();
+                {
+                    let mut d = server.data.lock().unwrap();
+                    d.home = true;
+                    d.books.insert(second.into(), "Old".into());
+                    d.put(&format!("{CAL}a.ics"), &event("Review"));
+                    d.put(&format!("{HOME}b.ics"), &event("Dentist"));
+                    d.put(&format!("{BOOK}zoe.vcf"), &vcard::write(&card("Zoe", "zoe@studio.example")));
+                    d.put(&format!("{second}max.vcf"), &vcard::write(&Card { uid: "max".into(), ..card("Max", "max@studio.example") }));
+                    d.broken = Some((broken.into(), what, status));
+                }
+                let dav = session(&server, PASSWORD);
+                let mut pim = pim(&server);
+                let out = sync(&dav, USER, "imap.example", &pim, 100, Zone::UTC).unwrap_or_else(|e| panic!("{at}: stopped: {e}"));
+                let calendar = broken == HOME;
+                let read: Vec<&str> = out.events.iter().map(|e| e.event.summary.as_str()).collect();
+                assert_eq!(read, if calendar { vec!["Review"] } else { vec!["Review", "Dentist"] }, "{at}");
+                let cards: Vec<&str> = out.cards.iter().map(|c| c.card.name.as_str()).collect();
+                assert_eq!(cards, if calendar { vec!["Zoe", "Max"] } else { vec!["Zoe"] }, "{at}");
+                let status = &status[..3];
+                assert!(out.errors.len() == 1 && out.errors[0].contains(status), "{at}: {:?}", out.errors);
+                let id = format!("{}{broken}", server.base);
+                assert_eq!(
+                    if calendar { &out.unchanged_calendars } else { &out.unchanged_books },
+                    std::slice::from_ref(&id),
+                    "{at}: what's kept of it stays"
+                );
+                // It answers again, nothing changed there since.
+                server.data.lock().unwrap().broken = None;
+                (pim.calendars, pim.events) = (out.calendars.unwrap(), out.events);
+                (pim.books, pim.cards) = (out.books.unwrap(), out.cards);
+                let out = sync(&dav, USER, "imap.example", &pim, 200, Zone::UTC).unwrap();
+                assert_eq!(
+                    (out.events.len(), out.cards.len(), out.errors.len()),
+                    (usize::from(calendar), usize::from(!calendar), 0),
+                    "{at}: read then"
+                );
+            }
+        }
+    }
+}
+
 fn card(name: &str, email: &str) -> Card {
     Card { uid: "zoe".into(), name: name.into(), emails: vec![Typed { value: email.into(), kind: String::new() }], ..Default::default() }
 }

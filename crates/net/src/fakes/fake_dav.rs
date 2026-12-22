@@ -84,9 +84,19 @@ pub struct Data {
     /// A collection whose tag the server fails to give (500), alone or in its home's listing
     /// (as a server did over a calendar subscribed to that was gone).
     pub broken_tag: Option<String>,
+    /// A collection (by path) that answers this status instead: to the listing of its items, or
+    /// to the reading of them.
+    pub broken: Option<(String, Broken, &'static str)>,
     /// Says who the user is, and where their homes are, whatever the password (a server that
     /// lets anyone look): only the homes ask for the right one.
     pub open_principals: bool,
+}
+
+/// What a broken collection doesn't answer ([`Data::broken`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Broken {
+    Listing,
+    Reading,
 }
 
 /// The principals of the rooms collection: a room, equipment, and a person among them.
@@ -242,6 +252,14 @@ pub fn serve() -> Server {
                 ("PROPFIND", "/.well-known/caldav" | "/.well-known/carddav") => {
                     let to = d.well_known.clone().unwrap_or_else(|| "/dav/".into());
                     respond(&mut s, "301 Moved", &[("Location", to)], "");
+                }
+                (m @ ("PROPFIND" | "REPORT"), p)
+                    if d.broken
+                        .as_ref()
+                        .is_some_and(|(at, what, _)| at == p && *what == if m == "PROPFIND" { Broken::Listing } else { Broken::Reading }) =>
+                {
+                    let status = d.broken.as_ref().map_or("500", |(.., s)| *s);
+                    respond(&mut s, status, &[], "");
                 }
                 // A tag it can't give fails the whole answer, the home's listing too.
                 ("PROPFIND", p)

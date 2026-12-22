@@ -15,7 +15,7 @@ use quatrelle_model::vcard;
 use super::discovery::starts;
 use super::scheduling::Me;
 use super::storing;
-use super::{BATCH, CALDAV, CARDDAV, DAV, Dav, Item, Kind, multistatus, path_of, readable, xml_escape};
+use super::{BATCH, CALDAV, CARDDAV, DAV, Dav, Item, Kind, multistatus, path_of, readable, refused_sign_in, xml_escape};
 use crate::http::{Request, Url};
 use crate::{NetError, Result};
 
@@ -69,6 +69,7 @@ impl Dav {
         };
         let status = match self.propfind_or(home, "1", &props(TAGS))? {
             Ok((items, at)) => return Ok((items, at, true)),
+            Err(403) => return Err(refused_sign_in()),
             Err(status) => status,
         };
         if status >= 500
@@ -96,7 +97,7 @@ impl Dav {
         let body = format!(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"{DAV}\" xmlns:c=\"{CALDAV}\" xmlns:card=\"{CARDDAV}\" xmlns:cs=\"http://calendarserver.org/ns/\" xmlns:a=\"http://apple.com/ns/ical/\"><d:prop>{props}</d:prop></d:propfind>"
         );
-        let (resp, at) = self.request("PROPFIND", url, Some(depth), &body, &[])?;
+        let (resp, at) = self.answered("PROPFIND", url, Some(depth), &body, &[])?;
         if resp.status != 207 {
             log::info!("calendars and contacts: PROPFIND {} (Depth: {depth}) answered HTTP {}", path_of(&at), resp.status);
             return Ok(Err(resp.status));
@@ -106,7 +107,9 @@ impl Dav {
 
     /// The items in a collection and their etags.
     pub fn etags(&self, collection: &str) -> Result<Vec<(String, String)>> {
-        let (items, at) = self.propfind(collection, "1", "<d:getetag/><d:resourcetype/>")?;
+        let (items, at) = self
+            .propfind_or(collection, "1", "<d:getetag/><d:resourcetype/>")?
+            .map_err(|status| NetError::No(format!("PROPFIND answered HTTP {status}")))?;
         let mut out = Vec::new();
         for i in items {
             if i.kinds.iter().any(|k| k == "collection") {
@@ -131,7 +134,7 @@ impl Dav {
                     "<?xml version=\"1.0\" encoding=\"utf-8\"?><card:addressbook-multiget xmlns:d=\"{DAV}\" xmlns:card=\"{CARDDAV}\"><d:prop><d:getetag/><card:address-data/></d:prop>{refs}</card:addressbook-multiget>"
                 ),
             };
-            let (resp, at) = self.request("REPORT", collection, Some("1"), &body, &[])?;
+            let (resp, at) = self.answered("REPORT", collection, Some("1"), &body, &[])?;
             if resp.status != 207 {
                 return Err(NetError::No(format!("REPORT answered HTTP {}", resp.status)));
             }
@@ -143,6 +146,36 @@ impl Dav {
             }
         }
         Ok(out)
+    }
+
+    /// What changed in a collection: its items' addresses that are as they're kept here (`have`,
+    /// their versions by address), and the others read. `None`: the server answers for it with an
+    /// error (gone, broken, no longer the account's to read), said in `errors` by its name; it's
+    /// that collection's alone, and the others are read all the same. A refused sign-in, a site
+    /// not trusted or the network failing is the account's.
+    fn changed(
+        &self,
+        kind: Kind,
+        (collection, name): (&str, &str),
+        have: &HashMap<&str, &str>,
+        errors: &mut Vec<String>,
+    ) -> Result<Option<(Vec<String>, Vec<(String, String, String)>)>> {
+        let read = || {
+            let listed = self.etags(collection)?;
+            let (kept, fetch): (Vec<_>, Vec<_>) = listed.into_iter().partition(|(h, t)| have.get(h.as_str()) == Some(&t.as_str()));
+            let hrefs = |v: Vec<(String, String)>| v.into_iter().map(|(h, _)| h).collect::<Vec<String>>();
+            let read = self.multiget(kind, collection, &hrefs(fetch))?;
+            Ok((hrefs(kept), read))
+        };
+        match read() {
+            Ok(r) => Ok(Some(r)),
+            Err(e @ (NetError::No(_) | NetError::Refused(_) | NetError::Later(_) | NetError::Bad(_) | NetError::Protocol(_))) => {
+                log::warn!("calendars and contacts: {} can't be read, what's kept of it stays: {e}", path_of(collection));
+                errors.push(format!("{name}: {e}"));
+                Ok(None)
+            }
+            Err(e) => Err(e),
+        }
     }
 }
 
@@ -452,11 +485,15 @@ pub(super) fn sync_from(
             } else {
                 let have: HashMap<&str, &str> =
                     pim.events.iter().filter(|e| e.calendar == c.href).map(|e| (e.href.as_str(), e.etag.as_str())).collect();
-                let listed = dav.etags(&c.href)?;
-                let fetch: Vec<String> = listed.iter().filter(|(h, t)| have.get(h.as_str()) != Some(&t.as_str())).map(|(h, _)| h.clone()).collect();
+                let Some((kept, read)) = dav.changed(Kind::Calendars, (&c.href, &info.name), &have, &mut out.errors)? else {
+                    // Its version isn't kept: it's asked again whatever it says next time.
+                    out.unchanged_calendars.push(c.href.clone());
+                    calendars.push(CalendarInfo { ctag: String::new(), ..info });
+                    continue;
+                };
                 // Unchanged: the engine keeps what it has.
-                out.kept.extend(listed.iter().filter(|(h, _)| !fetch.contains(h)).map(|(h, _)| h.clone()));
-                for (href, etag, data) in dav.multiget(Kind::Calendars, &c.href, &fetch)? {
+                out.kept.extend(kept);
+                for (href, etag, data) in read {
                     for event in ical::parse_in(&data, local).events {
                         out.events.push(StoredEvent {
                             calendar: c.href.clone(),
@@ -515,10 +552,13 @@ pub(super) fn sync_from(
                     .filter(|x| x.book == c.href && !reread_cards.iter().any(|(_, at)| *at == x.href))
                     .map(|x| (x.href.as_str(), x.etag.as_str()))
                     .collect();
-                let listed = dav.etags(&c.href)?;
-                let fetch: Vec<String> = listed.iter().filter(|(h, t)| have.get(h.as_str()) != Some(&t.as_str())).map(|(h, _)| h.clone()).collect();
-                out.kept.extend(listed.iter().filter(|(h, _)| !fetch.contains(h)).map(|(h, _)| h.clone()));
-                for (href, etag, data) in dav.multiget(Kind::Contacts, &c.href, &fetch)? {
+                let Some((kept, read)) = dav.changed(Kind::Contacts, (&c.href, &info.name), &have, &mut out.errors)? else {
+                    out.unchanged_books.push(c.href.clone());
+                    books.push(BookInfo { ctag: String::new(), ..info });
+                    continue;
+                };
+                out.kept.extend(kept);
+                for (href, etag, data) in read {
                     for card in vcard::parse(&data) {
                         out.cards.push(StoredCard { book: c.href.clone(), href: href.clone(), etag: etag.clone(), card, dirty: false });
                     }
