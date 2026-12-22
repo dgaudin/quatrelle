@@ -369,7 +369,7 @@ impl Session {
         }
         let p = self.pim_mut(account);
         let mut remote = put_parts(p, &calendar, uid, events);
-        remote |= drop_occurrences(p, uid, &off);
+        remote |= drop_occurrences(p, uid, &off, true);
         // Known as the user's own even once an answer taken from the mail replaces it (on a
         // server's calendar: what's no longer there is forgotten after each sync of them).
         if calendar != LOCAL && !p.guest_copies.iter().any(|u| u == uid) {
@@ -419,7 +419,7 @@ impl Session {
         let mut remote = false;
         if series_moved {
             p.events.retain(|e| !(e.event.uid == uid && owned(&p.calendars, &e.calendar) && !named.contains(&e.event.recurrence_id)));
-            remote |= delete_items(p, &gone);
+            remote |= delete_items(p, &gone, true);
         }
         remote |= put_parts(p, &calendar, uid, events);
         Some(remote)
@@ -455,10 +455,10 @@ impl Session {
         let p = self.pim_mut(account);
         let mut remote = false;
         if unanswered && whole {
-            remote |= delete_items(p, parts);
+            remote |= delete_items(p, parts, true);
             p.events.retain(|e| !(e.event.uid == uid && owned(&p.calendars, &e.calendar)));
         } else if unanswered {
-            remote |= drop_occurrences(p, uid, &named);
+            remote |= drop_occurrences(p, uid, &named, true);
         } else {
             let off = |e: &StoredEvent| {
                 e.event.uid == uid && owned(&p.calendars, &e.calendar) && (whole || e.event.recurrence_id.is_some_and(|at| named.contains(&at)))

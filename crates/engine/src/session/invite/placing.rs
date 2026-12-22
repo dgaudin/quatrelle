@@ -19,18 +19,19 @@ fn own_part(calendars: &[CalendarInfo], e: &StoredEvent, uid: &str) -> bool {
 }
 
 /// Delete these parts of an event on the server: each item once. True when the server has
-/// something to learn.
-pub(super) fn delete_items(p: &mut Pim, gone: &[StoredEvent]) -> bool {
+/// something to learn. `quiet`: a calendar server that schedules is to tell the organizer nothing
+/// of it ([`Tombstone::quiet`]).
+pub(super) fn delete_items(p: &mut Pim, gone: &[StoredEvent], quiet: bool) -> bool {
     let mut remote = false;
     for g in gone {
         if g.href.is_empty() {
             // Not on the server as far as this computer knows, but a sync may be making it
             // there now: held until a result says where (see `Pim::held`).
-            pim::hold_unsent(p, g, false);
+            pim::hold_unsent(p, g, false, quiet);
             continue;
         }
         if !p.deleted.iter().any(|t| t.href == g.href) {
-            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: false, quiet: false });
+            p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: false, quiet });
         }
         remote = true;
     }
@@ -42,11 +43,11 @@ pub(super) fn delete_items(p: &mut Pim, gone: &[StoredEvent]) -> bool {
 /// deleted; one it shares with the rest of the series (CalDAV keeps a series in one item) is
 /// written again without it. True when the server has something to learn.
 pub(super) fn drop_occurrence(p: &mut Pim, uid: &str, at: i64) -> bool {
-    drop_occurrences(p, uid, &BTreeSet::from([at]))
+    drop_occurrences(p, uid, &BTreeSet::from([at]), false)
 }
 
-/// [`drop_occurrence`] for each of `ats`.
-pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>) -> bool {
+/// [`drop_occurrence`] for each of `ats`; `quiet` as for [`delete_items`].
+pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>, quiet: bool) -> bool {
     if ats.is_empty() {
         return false;
     }
@@ -60,7 +61,7 @@ pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>) -> b
     let mut remote = false;
     for g in &gone {
         if g.href.is_empty() {
-            pim::hold_unsent(p, g, false);
+            pim::hold_unsent(p, g, false, quiet);
             continue;
         }
         match rest.get(&g.href).and_then(|i| p.events.get_mut(*i)) {
@@ -69,7 +70,7 @@ pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>) -> b
                 shared.dirty = true;
             }
             None => {
-                delete_items(p, std::slice::from_ref(g));
+                delete_items(p, std::slice::from_ref(g), quiet);
             }
         }
         remote = true;
@@ -84,6 +85,10 @@ pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>) -> b
         let r = m.calendar != LOCAL;
         m.dirty |= r;
         remote |= r;
+        if quiet {
+            let calendar = m.calendar.clone();
+            pim::written_quietly(p, &calendar, uid);
+        }
     }
     remote
 }

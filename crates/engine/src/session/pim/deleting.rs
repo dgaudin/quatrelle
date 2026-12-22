@@ -30,6 +30,7 @@ impl Session {
         }
         let guests = self.find_event(&real).is_some_and(|(a, e)| self.guests_copy(a, e));
         let others = guests || self.find_event(&real).is_some_and(|(_, e)| self.organized_by_other(&e.event));
+        let quiet = !notify || !self.calendar_is_mine(&account, &calendar);
         // A meeting the user organizes, on Exchange: the server tells its guests it's off as it
         // deletes it, under the meeting's own UID (`event.delete` mails nothing then); asked to
         // tell no one, it doesn't.
@@ -52,13 +53,7 @@ impl Session {
                     .collect();
                 for g in &own {
                     if !p.deleted.iter().any(|t| t.href == g.href) {
-                        p.deleted.push(Tombstone {
-                            href: g.href.clone(),
-                            etag: g.etag.clone(),
-                            calendar: g.calendar.clone(),
-                            notify: tell,
-                            quiet: false,
-                        });
+                        p.deleted.push(Tombstone { href: g.href.clone(), etag: g.etag.clone(), calendar: g.calendar.clone(), notify: tell, quiet });
                     }
                     remote = true;
                 }
@@ -73,6 +68,9 @@ impl Session {
                     }
                     remote = m.calendar != LOCAL;
                     m.changed_here(remote);
+                    if quiet && others && remote {
+                        written_quietly(p, &calendar, &real);
+                    }
                     // Its guests told by the server as it deletes the occurrence, once the
                     // series' change goes: a cancellation mailed from here was a message with a
                     // file their calendars didn't take in.
@@ -96,14 +94,14 @@ impl Session {
                                 etag: g.etag.clone(),
                                 calendar: g.calendar.clone(),
                                 notify: tell,
-                                quiet: false,
+                                quiet,
                             });
                         }
                     } else if synced {
                         // Not on the server as far as this computer knows, but a sync may be
                         // making it there now (made, then deleted at once), and its result would
                         // bring it back: held until a result says where it was made.
-                        hold_unsent(p, g, tell);
+                        hold_unsent(p, g, tell, quiet);
                     }
                 }
                 p.events.retain(|e| !here(e));
@@ -175,25 +173,44 @@ impl Session {
     }
 }
 
+/// The series `uid` of `calendar`, someone else's, is to be written again without an occurrence,
+/// its organizer told nothing: a calendar server that schedules is asked so (`Schedule-Reply: F`,
+/// RFC 6638 §8.1) and leaves the user's copy to Quatrelle from then on, as an answer kept quiet
+/// does; another occurrence's answer still to be told goes by mail, as the server won't.
+pub(crate) fn written_quietly(p: &mut Pim, calendar: &str, uid: &str) {
+    if !p.auto_schedule {
+        return;
+    }
+    let Some(m) = p.events.iter_mut().find(|e| e.calendar == calendar && e.event.uid == uid && e.event.recurrence_id.is_none()) else { return };
+    m.reply.quiet = true;
+    if !p.guest_copies.iter().any(|u| u == uid) {
+        p.guest_copies.push(uid.to_string());
+    }
+    for n in p.notices.iter_mut().filter(|n| n.uid == uid && n.method == "REPLY") {
+        n.by_mail = true;
+    }
+}
+
 /// An appointment deleted here with no item on the server, held ([`Pim::held`]): once, at most
 /// [`MAX_HELD`] of them (the oldest go first).
 /// A copy with no item on the server, in a calendar of the server's, held; one on this computer
 /// or in a calendar subscribed to by its link is never sent, and goes without a trace. `notify`:
-/// the server is to tell its guests it's off ([`Tombstone::notify`]).
-pub(crate) fn hold_unsent(p: &mut Pim, e: &StoredEvent, notify: bool) {
+/// the server is to tell its guests it's off ([`Tombstone::notify`]); `quiet`: to tell its
+/// organizer nothing ([`Tombstone::quiet`]).
+pub(crate) fn hold_unsent(p: &mut Pim, e: &StoredEvent, notify: bool, quiet: bool) {
     if e.calendar != LOCAL && !quatrelle_model::pim::is_web_calendar(&e.calendar) {
-        hold(p, e, notify);
+        hold(p, e, notify, quiet);
     }
 }
 
-fn hold(p: &mut Pim, e: &StoredEvent, notify: bool) {
+fn hold(p: &mut Pim, e: &StoredEvent, notify: bool, quiet: bool) {
     let (uid, recurrence_id) = (&e.event.uid, e.event.recurrence_id);
-    hold_item(&mut p.held, HeldDeletion { uid: uid.clone(), recurrence_id, kind: HeldKind::Event, notify });
+    hold_item(&mut p.held, HeldDeletion { uid: uid.clone(), recurrence_id, kind: HeldKind::Event, notify, quiet });
 }
 
 /// A task, note or contact deleted here with no item on the server ([`Pim::held`]).
 pub(super) fn hold_other(held: &mut Vec<HeldDeletion>, kind: HeldKind, uid: &str) {
-    hold_item(held, HeldDeletion { uid: uid.to_string(), recurrence_id: None, kind, notify: false });
+    hold_item(held, HeldDeletion { uid: uid.to_string(), recurrence_id: None, kind, notify: false, quiet: false });
 }
 
 fn hold_item(held: &mut Vec<HeldDeletion>, h: HeldDeletion) {
@@ -215,12 +232,12 @@ pub(super) fn settle_held(p: &mut Pim, made: &[StoredEvent]) -> Vec<usize> {
         let same = |uid: &str, rid: Option<i64>| uid == x.event.uid && rid == x.event.recurrence_id;
         // (Made where the server didn't say: still held.)
         let Some(h) = p.held.iter().position(|h| h.kind.is_event() && same(&h.uid, h.recurrence_id)).filter(|_| !x.href.is_empty()) else { continue };
-        let notify = p.held.remove(h).notify;
+        let HeldDeletion { notify, quiet, .. } = p.held.remove(h);
         if p.events.iter().any(|e| same(&e.event.uid, e.event.recurrence_id) && (e.href.is_empty() || e.href == x.href)) {
             continue;
         }
         if !p.deleted.iter().any(|t| t.href == x.href) {
-            p.deleted.push(Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone(), notify, quiet: false });
+            p.deleted.push(Tombstone { href: x.href.clone(), etag: x.etag.clone(), calendar: x.calendar.clone(), notify, quiet });
         }
         deleted.push(at);
     }

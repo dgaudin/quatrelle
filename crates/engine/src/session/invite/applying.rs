@@ -34,7 +34,8 @@ impl Session {
         let single = kept != uid;
         match inv.method.as_str() {
             "CANCEL" => {
-                // Cancelled by the organizer: no answer is sent. The whole series, or the occurrences it names.
+                // Cancelled by the organizer: no answer is sent, nor one by a server that
+                // schedules. The whole series, or the occurrences it names.
                 let cancelled_parts: Vec<CalEvent> = cal.events.iter().filter(|e| e.uid == uid).cloned().collect();
                 if cancelled_parts.len() > MAX_PARTS {
                     return Err(CmdError::Disabled(format!("this cancellation names more than {MAX_PARTS} parts of the meeting")));
@@ -47,10 +48,10 @@ impl Session {
                 let mine = |e: &StoredEvent| e.event.uid == kept && owned(&calendars, &e.calendar);
                 if single || whole {
                     let gone: Vec<StoredEvent> = p.events.iter().filter(|e| mine(e)).cloned().collect();
-                    remote |= delete_items(p, &gone);
+                    remote |= delete_items(p, &gone, true);
                     p.events.retain(|e| !mine(e));
                 } else {
-                    remote |= drop_occurrences(p, &uid, &cancelled_parts.iter().filter_map(|e| e.recurrence_id).collect());
+                    remote |= drop_occurrences(p, &uid, &cancelled_parts.iter().filter_map(|e| e.recurrence_id).collect(), true);
                 }
                 self.after_pim_change(&account, remote);
                 // Out of the calendar: the cancellation, and the meeting's invitations in the

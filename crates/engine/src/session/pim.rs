@@ -51,7 +51,7 @@ pub use chats::{
     TeamsSettling, TeamsState, bounded_status, teams_could_run, teams_open,
 };
 pub use conflicts::{CONFLICTS, ConflictWords, SYNC_ISSUES};
-pub(crate) use deleting::hold_unsent;
+pub(crate) use deleting::{hold_unsent, written_quietly};
 pub use files::FilesComing;
 pub use find::{EVENT_HITS_MAX, EventHit, EventWhen};
 pub use notes::NoteRef;

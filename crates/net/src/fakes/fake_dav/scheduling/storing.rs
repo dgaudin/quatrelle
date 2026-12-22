@@ -275,3 +275,33 @@ fn a_quiet_answer_over_the_servers_own_copy_tells_nobody() {
     assert!(data.contains("PARTSTAT=TENTATIVE;SCHEDULE-AGENT=CLIENT:mailto:me@studio.example") && data.contains(ical::GUEST_COPY), "{data}");
     assert!(d.would_mail.is_empty() && out.servers_copies.is_empty(), "{:?} {:?}", d.would_mail, out.servers_copies);
 }
+
+/// A series someone else organizes, one of its days taken out here without telling them (called
+/// off alone, removed from the calendar): the series is stored without it as the guest's own copy,
+/// nothing said of an answer, and the server tells nobody.
+#[test]
+fn a_day_removed_quietly_tells_nobody() {
+    let server = serve();
+    server.data.lock().unwrap().schedules = true;
+    let href = format!("{CAL}theirs.ics");
+    let series = CalEvent { rrule: Some("FREQ=DAILY;COUNT=3".into()), ..meeting("theirs", "ann@studio.example", "ACCEPTED") };
+    let etag = server.data.lock().unwrap().put(&href, &ical::write(std::slice::from_ref(&series), None, 0));
+    let (mut pim, cal) = pim_at(&server);
+    pim.auto_schedule = true;
+    pim.guest_copies.push("theirs".into());
+    pim.events.push(StoredEvent {
+        calendar: cal,
+        href: format!("{}{href}", server.base),
+        etag,
+        event: CalEvent { exdates: vec![series.start + 86_400], ..series },
+        dirty: true,
+        reply: AnswerReply { quiet: true, ..Default::default() },
+        ..Default::default()
+    });
+    let out = sync_at(&server, &pim);
+    assert!(out.errors.is_empty() && out.set_aside.is_empty(), "{:?} {:?}", out.errors, out.set_aside);
+    let d = server.data.lock().unwrap();
+    let (_, data) = stored(&d, "theirs");
+    assert!(data.contains("EXDATE") && data.contains("PARTSTAT=ACCEPTED;SCHEDULE-AGENT=CLIENT:mailto:me@studio.example"), "{data}");
+    assert!(d.would_mail.is_empty(), "{:?}", d.would_mail);
+}

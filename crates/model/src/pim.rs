@@ -268,8 +268,9 @@ pub struct Tombstone {
     /// (Exchange's cancellation, under the meeting's own UID): nothing is mailed from here.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub notify: bool,
-    /// Declined without telling the organizer: a calendar server that schedules is asked to tell
-    /// them nothing as it deletes the user's copy (RFC 6638 §8.1).
+    /// Taken out of the calendar without telling the organizer (declined so, called off, or in a
+    /// colleague's calendar): a calendar server that schedules is asked to tell them nothing as it
+    /// deletes the copy (RFC 6638 §8.1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub quiet: bool,
 }
@@ -304,6 +305,9 @@ pub struct HeldDeletion {
     /// Its server is to tell the guests it's off once it deletes it ([`Tombstone::notify`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub notify: bool,
+    /// Its server is to tell the organizer nothing as it deletes it ([`Tombstone::quiet`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quiet: bool,
 }
 
 /// The most deletions [`Pim::held`] keeps (the oldest go first).

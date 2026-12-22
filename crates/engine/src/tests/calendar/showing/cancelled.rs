@@ -159,3 +159,32 @@ fn a_meeting_called_off_leaves_the_users_time_free() {
     assert!(a.slots.iter().any(|b| b.start == at + 2 * HOUR), "the mix takes its time: {:?}", a.slots);
     assert!(!a.slots.iter().any(|b| b.start < at + 45 * 60 && b.end > at), "the review called off doesn't: {:?}", a.slots);
 }
+
+/// On a calendar server that schedules (RFC 6638), taking someone else's meeting out of the
+/// calendar has the server decline it to its organizer, unless it's asked not to
+/// (`Schedule-Reply: F`). A meeting called off, removed; one deleted without telling anyone: asked
+/// not to, for the item and, one occurrence alone removed, for the series written again without
+/// it, which is the user's own to answer for from then on. A meeting deleted as ever is declined.
+#[test]
+fn removing_on_a_calendar_server_that_schedules_tells_the_organizer_nothing() {
+    use super::super::deleting::DAV_CALENDAR;
+    let (mut s, id) = session("cancelled-schedules", Server::CalDav);
+    let at = |uid: &str| format!("{DAV_CALENDAR}{uid}.ics");
+    let on_dav = |uid: &str, event: CalEvent| StoredEvent { calendar: DAV_CALENDAR.into(), ..kept(Server::CalDav, &at(uid), event) };
+    let (events, second) = read(Server::CalDav);
+    let of = |uid: &str| events.iter().filter(|e| e.event.uid == uid).map(|e| on_dav(uid, e.event.clone())).collect::<Vec<_>>();
+    let p = s.pim_mut(&id);
+    p.auto_schedule = true;
+    p.events = [of("off-1"), of("on-1"), of("standup-1"), vec![on_dav("told-1", invited("told-1", "Told", NOW + HOUR, ANA, ""))]].concat();
+    s.run("event.removeCancelled", &json!({"uid": "off-1"})).unwrap();
+    s.run("event.delete", &json!({"uid": "on-1", "notify": false})).unwrap();
+    s.run("event.delete", &json!({"uid": "told-1"})).unwrap();
+    s.run("event.removeCancelled", &json!({"uid": "standup-1", "occurrence": second})).unwrap();
+    let p = &s.pim[&id];
+    let gone: Vec<(String, bool)> = p.deleted.iter().map(|t| (t.href.clone(), t.quiet)).collect();
+    assert_eq!(gone, [(at("off-1"), true), (at("on-1"), true), (at("told-1"), false)]);
+    let series = p.events.iter().find(|e| e.event.uid == "standup-1").expect("the series stays");
+    assert!(series.dirty && series.event.exdates.contains(&second) && series.reply.quiet, "{series:?}");
+    assert!(p.guest_copies.contains(&"standup-1".to_string()), "the user's own copy from then on");
+    done(s);
+}

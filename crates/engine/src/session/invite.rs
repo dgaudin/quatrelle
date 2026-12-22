@@ -385,7 +385,7 @@ impl Session {
             // invitation); out if declined.
             p.events.retain(|e| !(e.event.uid == uid && owned(&p.calendars, &e.calendar)));
             if stat == "DECLINED" {
-                remote |= delete_items(p, &existing);
+                remote |= delete_items(p, &existing, false);
             } else {
                 let old: BTreeMap<Option<i64>, &StoredEvent> = existing.iter().rev().map(|x| (x.event.recurrence_id, x)).collect();
                 for e in &events {
