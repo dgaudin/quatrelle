@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! An account's worker: Delay Delivery on Microsoft 365, as Outlook leaves it to Exchange
-//! ([`crate::exchange::delayed`]). A message held back in Quatrelle's Outbox goes to the server at
-//! once with its time, and the server keeps it in the account's Outbox until then; it leaves
-//! Quatrelle's only once the server said it has it. Offline, it stays here and is handed over at
-//! the next connection, or sent then if its time has passed (`outbox.rs`). An EWS account's
-//! waits here for its time: through EWS, a server may keep the time yet send it at once.
+//! An account's worker: Delay Delivery on Microsoft 365 and Exchange, as Outlook leaves it to
+//! Exchange ([`crate::exchange::delayed`]). A message held back in Quatrelle's Outbox goes to the
+//! server at once with its time, and the server keeps it in the account's Outbox until then; it
+//! leaves Quatrelle's only once the server said it has it. Offline, it stays here and is handed
+//! over at the next connection, or sent then if its time has passed (`outbox.rs`). An Exchange
+//! server takes it through MAPI over HTTP ([`crate::exchange::mapi`]); where that's refused, the
+//! message waits here for its time.
 //!
 //! The rules, first first: never before its time (only the server's taking it with its time
 //! takes it out of here; refused, or anything unclear, it stays here, held), never twice (an
@@ -23,6 +24,31 @@ const SOON_MAX: usize = 64;
 /// server sends it, then files it, a moment after.
 const AFTER_ITS_TIME: Duration = Duration::from_secs(90);
 
+/// Said when a message given to the server to send at its time is still in its Outbox a moment
+/// after it.
+pub(crate) const STILL_THERE: &str = "a message the server was to send is still in its Outbox after its time; open the Outbox to check it";
+
+/// Said (in the log, and kept with the message) when a copy that wasn't submitted couldn't be
+/// taken out of the server's Outbox, or had left it.
+const COPY_THERE: &str = "a copy of it in the server's Outbox couldn't be taken back";
+
+/// A message an Exchange server was given to send at its time.
+pub(in crate::worker) struct DueThere {
+    /// When it should have gone, and the copy in the server's Outbox with it.
+    pub(in crate::worker) by: Instant,
+    /// Its Message-ID, without its angle brackets.
+    message_id: String,
+}
+
+/// What the server has of a message, once its copies that were never submitted are taken back.
+enum OnServer {
+    /// It's the server's: waiting in its Outbox, or sent.
+    Taken(Found),
+    /// Only copies never submitted, taken out: it isn't, and won't be.
+    TakenBack,
+    Nowhere,
+}
+
 impl Worker {
     /// Hand an Outbox message held back until `item.not_before` to the server with that time
     /// (dated then). Taken: out of the Outbox, the engine told ([`Event::ServerHolds`]), and the
@@ -33,14 +59,14 @@ impl Worker {
     /// Looked for on the server first: one handed over before whose leaving the Outbox couldn't
     /// be written (the disk, then Quatrelle stopped) is never handed twice.
     pub(super) fn hand_over(&mut self, item: &mut OutboxItem, raw: &[u8]) -> bool {
-        match self.found_on_server(raw) {
-            Ok(Some(found)) => {
+        match self.on_server(item.id, raw) {
+            Ok(OnServer::Taken(found)) => {
                 log::info!("{}: message {} is on the server already ({found:?}): not handed again", self.acc.id, item.id);
                 self.taken_by_server(item, raw, found);
                 return true;
             }
-            Ok(None) => {}
-            Err(e) if e.is_retryable() => return self.not_sent(item, e),
+            Ok(OnServer::TakenBack | OnServer::Nowhere) => {}
+            Err(e) if e.is_retryable() || matches!(e, NetError::Unconfirmed(_)) => return self.not_sent(item, e),
             // Not to be looked for on this server (a search it refuses): it can't be there twice
             // but for a disk that failed with Quatrelle stopping just then.
             Err(e) => log::warn!("{}: message {} couldn't be looked for on the server before it's handed over: {e}", self.acc.id, item.id),
@@ -49,12 +75,14 @@ impl Worker {
         let dated = quatrelle_mime::with_date(raw, at);
         let r = match self.send_at(&dated, &item.recipients, at) {
             // Exchange answers as it takes it: there, it's the server's.
-            Err(NetError::Unconfirmed(why)) => match self.found_on_server(&dated) {
-                Ok(Some(found)) => {
+            Err(NetError::Unconfirmed(why)) => match self.on_server(item.id, &dated) {
+                Ok(OnServer::Taken(found)) => {
                     log::info!("{}: message {}: its answer was lost, and the server has it", self.acc.id, item.id);
                     self.taken_by_server(item, &dated, found);
                     return true;
                 }
+                // It never was submitted, and nothing of it is left there.
+                Ok(OnServer::TakenBack) => Err(NetError::No(TIME_NOT_KEPT.into())),
                 _ => Err(NetError::Unconfirmed(why)),
             },
             r => r,
@@ -62,7 +90,7 @@ impl Worker {
         match r {
             Ok(()) => {
                 log::info!("{}: message {} handed to the server, to be sent at {at}", self.acc.id, item.id);
-                self.held_by_server(item, at);
+                self.held_by_server(item, &dated, at);
                 true
             }
             // The server wouldn't keep its time (and wasn't asked to send it): it waits for its
@@ -97,16 +125,21 @@ impl Worker {
     /// Quatrelle's Outbox; `None`: it couldn't be looked for now (offline, busy), which ends the
     /// round. A server that won't be asked can't have it twice but for that same failed write.
     pub(super) fn may_send_here(&mut self, item: &mut OutboxItem, raw: &[u8]) -> Option<bool> {
-        match self.found_on_server(raw) {
-            Ok(Some(found)) => {
+        match self.on_server(item.id, raw) {
+            Ok(OnServer::Taken(found)) => {
                 log::info!("{}: message {} is on the server already ({found:?}): not sent from here", self.acc.id, item.id);
                 self.taken_by_server(item, raw, found);
                 Some(false)
             }
-            Ok(None) => Some(true),
+            Ok(OnServer::TakenBack | OnServer::Nowhere) => Some(true),
             Err(e) if e.is_retryable() => {
                 self.not_sent(item, e);
                 None
+            }
+            // A copy there may go yet, or went: the user's word.
+            Err(e @ NetError::Unconfirmed(_)) => {
+                self.not_sent(item, e);
+                Some(false)
             }
             Err(e) => {
                 log::warn!("{}: message {} couldn't be looked for on the server before it's sent: {e}", self.acc.id, item.id);
@@ -116,13 +149,50 @@ impl Worker {
     }
 
     /// An Outbox message that may be the server's already (`unconfirmed:`), looked for there by
-    /// its Message-ID: in its Outbox, it's held there, and in Sent Items it went; either way it
-    /// leaves Quatrelle's Outbox. Not found, or not asked, it stays as it is, for the user's word.
-    pub(super) fn look_for_held(&mut self, item: &OutboxItem, raw: &[u8]) {
-        match self.found_on_server(raw) {
-            Ok(Some(found)) => self.taken_by_server(item, raw, found),
-            Ok(None) => log::info!("{}: message {} may have been handed to the server; not found there", self.acc.id, item.id),
+    /// its Message-ID: submitted in its Outbox, it's held there, and in Sent Items it went; either
+    /// way it leaves Quatrelle's Outbox. Not found, or not asked, it stays as it is, for the
+    /// user's word. Found never submitted, it's taken back from there and marked to go from here:
+    /// `true`.
+    pub(super) fn look_for_held(&mut self, item: &mut OutboxItem, raw: &[u8]) -> bool {
+        match self.on_server(item.id, raw) {
+            Ok(OnServer::Taken(found)) => self.taken_by_server(item, raw, found),
+            Ok(OnServer::TakenBack) => {
+                self.kept_here(item);
+                return true;
+            }
+            Ok(OnServer::Nowhere) => log::info!("{}: message {} may have been handed to the server; not found there", self.acc.id, item.id),
             Err(e) => log::info!("{}: message {} may have been handed to the server; it couldn't be looked for: {e}", self.acc.id, item.id),
+        }
+        false
+    }
+
+    /// What the server has of the message `id`, whose source is `raw`. Copies left in its Outbox
+    /// without having been submitted ([`Found::Unsent`]) are taken back first, so the message can
+    /// go from here or be handed over again without going twice. One that can't be, or that left
+    /// meanwhile without being found in Sent Items, may have gone or may go:
+    /// [`NetError::Unconfirmed`].
+    fn on_server(&mut self, id: u64, raw: &[u8]) -> Result<OnServer> {
+        let copies = match self.found_on_server(raw)? {
+            Some(Found::Unsent(copies)) => copies,
+            Some(found) => return Ok(OnServer::Taken(found)),
+            None => return Ok(OnServer::Nowhere),
+        };
+        log::info!("{}: message {id} is in the server's Outbox but was never submitted: taken back from there", self.acc.id);
+        let taken = match &self.conn {
+            Some(Conn::Ews(c)) => crate::ews::take_back(c, &copies),
+            _ => Err(NetError::Closed("not connected".into())),
+        };
+        match taken {
+            Ok(true) => Ok(OnServer::TakenBack),
+            Ok(false) => match self.found_on_server(raw)? {
+                Some(found @ (Found::Waiting | Found::Sent)) => Ok(OnServer::Taken(found)),
+                Some(Found::Unsent(_)) | None => Err(NetError::Unconfirmed(COPY_THERE.into())),
+            },
+            Err(e) if e.is_retryable() => Err(e),
+            Err(e) => {
+                log::warn!("{}: message {id}: {COPY_THERE}: {e}", self.acc.id);
+                Err(NetError::Unconfirmed(COPY_THERE.into()))
+            }
         }
     }
 
@@ -132,7 +202,7 @@ impl Worker {
         match found {
             Found::Waiting => {
                 log::info!("{}: message {} found waiting in the server's Outbox", self.acc.id, item.id);
-                self.held_by_server(item, item.not_before);
+                self.held_by_server(item, raw, item.not_before);
             }
             Found::Sent => {
                 log::info!("{}: message {} found in Sent Items: the server sent it", self.acc.id, item.id);
@@ -141,13 +211,15 @@ impl Worker {
                 }
                 self.after_sent(item.id, raw, item.sent_folder.clone());
             }
+            // Never the server's ([`Worker::on_server`] took it back): it stays here.
+            Found::Unsent(_) => {}
         }
     }
 
     /// The server holds `item` until `at`: out of the Outbox (told again if it can't be now: it
     /// mustn't go from here too), the engine told, the server's Outbox read now and it and Sent
     /// Items again a moment after its time.
-    fn held_by_server(&mut self, item: &OutboxItem, at: i64) {
+    fn held_by_server(&mut self, item: &OutboxItem, raw: &[u8], at: i64) {
         if let Err(e) = self.store.outbox_remove(&self.acc.id, item.id) {
             log::error!("{}: message {} is the server's to send, but the Outbox couldn't be told: {e}", self.acc.id, item.id);
             self.outbox_done.insert(item.id, Untold::Sent);
@@ -169,31 +241,53 @@ impl Worker {
                 self.soon.push((then, f));
             }
         }
+        if self.acc.ews.is_some()
+            && let (Some(by), Some(message_id)) = (then, crate::exchange::delayed::message_id(raw))
+            && self.due_there.len() < SOON_MAX
+        {
+            self.due_there.push(DueThere { by, message_id });
+        }
+    }
+
+    /// The messages an Exchange server was given whose time is past, its Outbox just read again:
+    /// one still there wasn't sent, and the user is told, once.
+    pub(in crate::worker) fn late_on_server(&mut self) {
+        let now = Instant::now();
+        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.due_there).into_iter().partition(|d| d.by <= now);
+        self.due_there = later;
+        if due.is_empty() {
+            return;
+        }
+        let outbox = self.folders.iter().find(|f| f.role == FolderRole::Outbox && f.mailbox.is_none()).map(|f| f.path.clone());
+        let Some(listed) = outbox.and_then(|f| self.store.load_folder(&self.acc.id, &f).ok()) else { return };
+        let late = |d: &DueThere| listed.messages.iter().any(|m| crate::exchange::delayed::same_id(&m.message_id, &d.message_id));
+        if due.iter().any(late) {
+            self.notice(STILL_THERE);
+        }
     }
 
     /// Hand a message to the server with the time it's to go at; an OAuth token the server
     /// refuses is renewed and the message tried once more ([`Worker::deliver`]).
     fn send_at(&mut self, raw: &[u8], recipients: &[String], at: i64) -> Result<()> {
-        match self.send_at_once(raw, recipients, at) {
+        match self.send_at_once(raw, recipients, at, false) {
             Err(NetError::Auth(m)) if self.acc.oauth.is_some() => {
                 log::info!("{}: handing a message to the server: token refused ({m}); refreshing it", self.acc.id);
                 self.renew_token()?;
-                self.send_at_once(raw, recipients, at)
+                self.send_at_once(raw, recipients, at, true)
             }
             r => r,
         }
     }
 
-    fn send_at_once(&mut self, raw: &[u8], recipients: &[String], at: i64) -> Result<()> {
+    /// `renewed`: the token was just renewed for this.
+    fn send_at_once(&mut self, raw: &[u8], recipients: &[String], at: i64, renewed: bool) -> Result<()> {
         if self.conn.is_none() {
             self.connect()?;
         }
         match &self.conn {
             Some(Conn::Graph(c)) => crate::graph::send_at(c, raw, recipients, at),
-            // An EWS server may keep the time it's given and still send the message at once
-            // when asked to (it waits only for a MAPI submission): an EWS account's message
-            // waits for its time here ([`quatrelle_model::AccountConfig::server_holds_delayed`]).
-            Some(Conn::Ews(_)) => Err(NetError::No(TIME_NOT_KEPT.into())),
+            // Made there by EWS, submitted through MAPI over HTTP; refused, it waits here.
+            Some(Conn::Ews(c)) => crate::exchange::mapi::submit::send_at(c, &mut self.mapi, raw, recipients, at, renewed),
             _ => Err(NetError::Closed("not connected".into())),
         }
     }

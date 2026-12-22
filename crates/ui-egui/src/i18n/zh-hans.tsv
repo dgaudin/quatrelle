@@ -2605,6 +2605,7 @@ presence	Offline	离线
 	a message couldn't be taken out of the Outbox; it's still there, and may still be sent: {error}	无法将一封邮件移出发件箱；它仍在那里，可能仍会被发送: {error}
 	the message couldn't be taken out of the Outbox to be changed: {error}	无法将这封邮件移出发件箱以进行修改: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	一封邮件已发出，但无法移出发件箱；Quatrelle 打开期间不会再次发送，并会尽快将其移出: {error}
+	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	一封本应由服务器发送的邮件在预定时间后仍留在服务器的发件箱中；请打开发件箱查看
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	这封邮件已不在
 	the message can't be read	无法读取这封邮件

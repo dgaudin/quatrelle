@@ -11,6 +11,7 @@ pub(crate) mod file_names;
 pub mod graph;
 pub mod graph_pim;
 pub mod kerberos;
+pub mod mapi;
 pub mod missed;
 pub mod ntlm;
 pub mod work_time;

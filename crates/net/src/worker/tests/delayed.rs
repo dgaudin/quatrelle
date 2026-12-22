@@ -3,9 +3,8 @@
 //! Delay Delivery on Microsoft 365 (Graph): the server keeps the message, with its time, in the
 //! account's Outbox; offline, it waits in Quatrelle's and goes to the server (or out, its time
 //! passed) when the connection is back. Never before its time, never twice, never lost, whatever
-//! the server answers. Exchange through EWS keeps it in Quatrelle's Outbox until its time (a
-//! server may keep the time through EWS and still send it at once); both show the server's
-//! Outbox. The fakes hold a message sent for later as the real servers do
+//! the server answers. Exchange, which takes it through MAPI over HTTP, is in `delayed/mapi.rs`;
+//! both show the server's Outbox. The fakes hold a message sent for later as the real servers do
 //! (`fake_ews/route/deferred.rs`, `fake_graph/deferred.rs`). Time passing is the Outbox item's
 //! time moved back ([`time_passes`]), never a wait on the clock.
 
@@ -13,6 +12,8 @@ use super::read_errors::{imap_account, worker};
 use super::*;
 use crate::exchange::delayed::{TIME_NOT_KEPT, utc};
 use crate::fakes::{fake_ews, fake_graph};
+
+mod mapi;
 
 const HOUR: i64 = 3600;
 
@@ -551,47 +552,31 @@ fn busy_when_asked_it_is_handed_over_later() {
     assert_eq!(rig.sent(), 0, "{status}: sent before its time");
 }
 
-/// Exchange through EWS: kept in Quatrelle's Outbox until its time, never handed to the server
-/// with it (a server may keep the time through EWS and send it at once); sent from here then.
-#[test]
-fn an_exchange_account_through_ews_keeps_it_here() {
-    let rig = Rig::ews(|_| {});
-    assert!(!rig.acc.server_holds_delayed());
-    let store = Store::failing();
-    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    queue(&store, &rig.acc, 7, now() + HOUR);
-    let mut w = connected(&rig, &store, &pool);
-    w.flush_outbox();
-    assert!(rig.times().is_empty() && rig.held().is_empty());
-    assert_eq!(rig.sent(), 0, "sent before its time");
-    let kept = store.outbox("a1");
-    assert!(kept.len() == 1 && kept[0].error.is_none(), "{kept:?}");
-    assert!(!said(&pool).iter().any(|e| matches!(e, Event::ServerHolds { .. } | Event::Sent { .. })));
-    time_passes(&store, 7);
-    w.flush_outbox();
-    assert_eq!(rig.sent(), 1);
-    assert!(store.outbox("a1").is_empty());
-    assert!(said(&pool).iter().any(|e| matches!(e, Event::Sent { id: 7, .. })));
-}
-
-/// The EWS half, kept for a MAPI submission (the worker doesn't ask it): the draft made with its
-/// time and read back, held by the fake until then; one whose time isn't kept is never sent and
-/// leaves no draft; one refused leaves none either.
+/// The EWS half of a message handed to Exchange: made in the server's Outbox with its time and
+/// read back, unsubmitted (nothing sends it, and it's never taken for one the server holds); one
+/// whose time isn't kept, or refused, is told so.
 #[test]
 fn the_ews_half_keeps_its_rules() {
+    use crate::exchange::delayed::Found;
     let c = |rig: &Rig| crate::ews::Client::connect(rig.acc.ews.as_deref().unwrap(), &rig.acc.username, rig.secret, &rig.acc.email).unwrap();
     let to = ["zoe@studio.example".to_string(), "max@studio.example".to_string()];
     let at = now() + HOUR;
     let rig = Rig::ews(|_| {});
     let raw = quatrelle_mime::with_date(&message(&rig.acc, 7), at);
-    crate::ews::send_at(&c(&rig), &raw, &to, at).unwrap();
-    assert_eq!((rig.held(), rig.times(), rig.sent()), (vec![at], vec![utc(at)], 0));
-    assert_eq!(crate::ews::found_on_server(&c(&rig), &raw).unwrap(), Some(crate::exchange::delayed::Found::Waiting));
+    let mut made = None;
+    let entry = crate::ews::make_in_outbox(&c(&rig), &raw, &to, at, &mut made).unwrap();
+    assert!(crate::mapi::ids::EntryId::read(&entry).is_some(), "{entry:?}");
+    assert_eq!((rig.held(), rig.times(), rig.sent()), (vec![], vec![utc(at)], 0));
+    assert_eq!(rig.in_folder("outbox").len(), 1);
+    let id = made.unwrap();
+    assert_eq!(crate::ews::found_on_server(&c(&rig), &raw).unwrap(), Some(Found::Unsent(vec![id.clone()])));
+    assert!(crate::ews::take_back(&c(&rig), std::slice::from_ref(&id)).unwrap() && !crate::ews::take_back(&c(&rig), &[id]).unwrap());
+    assert_eq!(crate::ews::found_on_server(&c(&rig), &raw).unwrap(), None);
     for (rig, what) in [(Rig::ews(|d| d.deferred.ignored = true), "ignored"), (Rig::ews(|d| d.deferred.refused = true), "refused")] {
-        let e = crate::ews::send_at(&c(&rig), &raw, &to, at);
-        assert!(e.is_err(), "{what}");
-        assert_eq!(crate::exchange::delayed::time_not_kept(&e.unwrap_err()), what == "ignored", "{what}");
-        assert!(rig.held().is_empty() && rig.in_folder("outbox").is_empty() && rig.in_folder("drafts").is_empty(), "{what}");
+        let mut made = None;
+        let e = crate::ews::make_in_outbox(&c(&rig), &raw, &to, at, &mut made).unwrap_err();
+        assert_eq!(crate::exchange::delayed::time_not_kept(&e), what == "ignored", "{what}: {e}");
+        assert_eq!(made.is_some(), what == "ignored", "{what}: what was made is told, to be taken back");
         assert_eq!(rig.sent(), 0, "{what}: sent");
     }
 }

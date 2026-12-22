@@ -140,6 +140,9 @@ impl Data {
         op.all("FieldURI", &mut uris);
         let asked = |u: &str| uris.iter().any(|f| f.attr("FieldURI") == Some(u));
         let kind_asked = fields::kind_asked(op);
+        let mut tags = Vec::new();
+        op.all("ExtendedFieldURI", &mut tags);
+        let flags_asked = tags.iter().filter_map(|u| u.attr("PropertyTag")).any(|t| crate::ews::is_tag(t, "0x0E07"));
         let last = offset + max >= list.len();
         let items: String = list
             .iter()
@@ -162,6 +165,13 @@ impl Data {
                     format!("<t:InternetMessageId>&lt;{}&gt;</t:InternetMessageId>", esc(&p.message_id))
                 } else {
                     String::new()
+                };
+                // Whether one in the Outbox was submitted (`PidTagMessageFlags`).
+                let mid = match self.outbox_flags(i).filter(|_| flags_asked) {
+                    Some(f) => format!(
+                        "{mid}<t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0xe07\" PropertyType=\"Integer\"/><t:Value>{f}</t:Value></t:ExtendedProperty>"
+                    ),
+                    None => mid,
                 };
                 format!(
                     "<t:Message><t:ItemId Id=\"{}\" ChangeKey=\"ck\"/>{mid}<t:IsRead>{}</t:IsRead>{}{}{}</t:Message>",

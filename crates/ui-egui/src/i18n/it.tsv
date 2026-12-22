@@ -2604,6 +2604,7 @@ presence	Offline	Offline
 	a message couldn't be taken out of the Outbox; it's still there, and may still be sent: {error}	non è stato possibile togliere un messaggio da Posta in uscita; è ancora lì e potrebbe ancora essere inviato: {error}
 	the message couldn't be taken out of the Outbox to be changed: {error}	non è stato possibile togliere il messaggio da Posta in uscita per modificarlo: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	un messaggio è stato inviato ma non è stato possibile toglierlo da Posta in uscita; finché Quatrelle è aperto non viene inviato di nuovo, e viene tolto appena possibile: {error}
+	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	un messaggio che il server doveva inviare è ancora nella sua Posta in uscita dopo l'ora prevista; apri Posta in uscita per controllarlo
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	il messaggio non c’è più
 	the message can't be read	il messaggio non può essere letto

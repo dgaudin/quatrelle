@@ -112,6 +112,17 @@ pub struct Grommunio {
     /// YH, YL, M and D bytes), not its series' as Exchange gives it. Read in gromox's code (its
     /// `calendar:UID` is `PidLidGlobalObjectId`'s), and its answers match it.
     pub dated_exception_uids: bool,
+    /// MAPI over HTTP's session is in the cookies `sid` and `sequence` (Exchange: `MapiContext`,
+    /// `MapiSequence`), and another's X.500 name is `ecAccessDenied`. This and the three below:
+    /// read in gromox's code (22/12), not seen.
+    pub mapi_cookies: bool,
+    /// Autodiscover names its other protocols too to a client that says it knows MAPI over HTTP
+    /// (Exchange leaves `EXCH` and `EXPR` out then).
+    pub keeps_exch: bool,
+    /// A message sent is always filed in Sent Items (Exchange: when `PidTagSentMailSvrEID` says so).
+    pub always_files_sent: bool,
+    /// `RopSubmitMessage`'s `NeedsSpooler` has the time a message is to go at ignored.
+    pub spooler_ignores_time: bool,
 }
 
 impl Grommunio {
@@ -143,6 +154,10 @@ impl Grommunio {
             trash_move_fails: true,
             refuses_work_time: true,
             dated_exception_uids: true,
+            mapi_cookies: true,
+            keeps_exch: true,
+            always_files_sent: true,
+            spooler_ignores_time: true,
             ..Default::default()
         }
     }

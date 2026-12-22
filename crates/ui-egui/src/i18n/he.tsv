@@ -2602,6 +2602,7 @@ presence	Offline	לא מחובר
 	a message couldn't be taken out of the Outbox; it's still there, and may still be sent: {error}	לא ניתן היה להוציא הודעה מהדואר היוצא; היא עדיין שם ועשויה להישלח: {error}
 	the message couldn't be taken out of the Outbox to be changed: {error}	לא ניתן היה להוציא את ההודעה מהדואר היוצא כדי לשנות אותה: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	הודעה נשלחה אך לא ניתן היה להוציא אותה מהדואר היוצא; כל עוד Quatrelle פתוח היא לא תישלח שוב, והיא תוצא ברגע שאפשר: {error}
+	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	הודעה שהשרת היה אמור לשלוח עדיין נמצאת בדואר היוצא שלו אחרי המועד שנקבע; פתח את הדואר היוצא כדי לבדוק אותה
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	ההודעה כבר לא קיימת
 	the message can't be read	לא ניתן לקרוא את ההודעה

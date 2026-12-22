@@ -456,6 +456,8 @@ pub struct Data {
     /// Messages sent for later (Delay Delivery), held in the Outbox until their time, and what a
     /// test scripts on them (`route/deferred.rs`).
     pub deferred: route::deferred::Deferred,
+    /// Its MAPI over HTTP, which a message sent for later is submitted through (`route/mapi.rs`).
+    pub mapi: route::mapi::Mapi,
     next: u32,
 }
 
@@ -642,6 +644,7 @@ impl Default for Data {
             takes_into_itself: false,
             took_into_itself: false,
             deferred: Default::default(),
+            mapi: Default::default(),
             next: 0,
         };
         d.folders.push(Fo {
@@ -835,7 +838,7 @@ mod occurrences;
 mod policy;
 mod reminders;
 mod route;
-pub(crate) use route::{GromAuth, Grommunio};
+pub(crate) use route::{GromAuth, Grommunio, mapi};
 mod server;
 mod streaming;
 mod syncing;

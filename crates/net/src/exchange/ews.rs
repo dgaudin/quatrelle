@@ -240,6 +240,8 @@ pub struct Client {
     /// How long the server has to answer its first word, when it may not be there
     /// ([`Client::answering`]); `None` once it has, or for a server known.
     first_answer: Cell<Option<std::time::Duration>>,
+    /// How long each of its connections may last, whatever comes on it ([`Client::lasting`]).
+    lasts: Option<std::time::Duration>,
     /// The last request carrying a message went out whole and no answer of Exchange's came (the
     /// connection lost, a gateway's 502 or 504): it may have been sent.
     lost: Cell<bool>,
@@ -365,6 +367,7 @@ impl Client {
             spent: Cell::new(Timing::default()),
             once: Cell::new(false),
             first_answer: Cell::new(None),
+            lasts: None,
             lost: Cell::new(false),
             learnt: Learnt::default(),
         })
@@ -414,6 +417,7 @@ impl Client {
             spent: Cell::new(Timing::default()),
             once: Cell::new(false),
             first_answer: Cell::new(None),
+            lasts: self.lasts,
             lost: Cell::new(false),
             learnt: self.learnt.clone(),
         }
@@ -780,19 +784,20 @@ pub use directory::{certificates_listed, group_listed, members_listed, people_li
 pub use mailbox::{changes_listed, items_listed, mailboxes_listed, summary_listed};
 
 pub use super::ews_pim::mailtips::mail_tips_read;
+pub(crate) use autodiscover::autodiscover_legacy_dn;
 pub(crate) use autodiscover::owned as autodiscover_may_name;
 #[cfg(test)]
 pub(crate) use autodiscover::{FIRST_ANSWER, TEST_BASES};
 use autodiscover::{
-    address_domain, alternative_mailboxes, any_address, archive_mailbox, autodiscover_legacy_dn, autodiscover_public, autodiscover_smtp,
-    autodiscover_urls, clean_name, patience,
+    address_domain, alternative_mailboxes, any_address, archive_mailbox, autodiscover_public, autodiscover_smtp, autodiscover_urls, clean_name,
+    patience,
 };
 pub use autodiscover::{archive_named, autodiscover, autodiscover_as, autodiscover_bearer, autodiscover_kerberos, kerberos_proposal};
 pub use changes::{
-    COPIES_LOOKED_AT, CopySource, HELD_LOOKED_AT, append, apply_remote, copies_listed, copy_folder, copy_source_read, found_on_server, held_listed,
-    send, send_at, time_kept, vote,
+    COPIES_LOOKED_AT, CopySource, HELD_LOOKED_AT, Held, append, apply_remote, copies_listed, copy_folder, copy_source_read, found_on_server,
+    held_listed, send, time_kept, vote,
 };
-pub(crate) use changes::{copy_messages, exchange_subject, file_transfer, filed_there, like, source_there};
+pub(crate) use changes::{copy_messages, exchange_subject, file_transfer, filed_there, forget, like, make_in_outbox, source_there, take_back};
 pub use listening::{Heard, LATE_AFTER_SECS, Listener};
 pub use marks::marks_listed;
 use marks::{Found, flags, kind_of, take_marks};

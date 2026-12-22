@@ -55,11 +55,15 @@ impl Worker {
             let Some(raw) = self.store.outbox_raw(&self.acc.id, item.id) else { continue };
             let (refused, unconfirmed) = marked(&item);
             // Maybe the server's already (its answer lost): looked for there, never handed again.
+            // Known not to be (never submitted, and taken back from there), it goes from here.
+            let mut settled = false;
             if server_holds && unconfirmed && item.not_before != 0 {
-                self.look_for_held(&item, &raw);
-                continue;
+                settled = self.look_for_held(&mut item, &raw);
+                if !settled || held {
+                    continue;
+                }
             }
-            if refused || unconfirmed {
+            if refused || (unconfirmed && !settled) {
                 // Refused for good, or maybe sent already: waits for the user's word.
                 continue;
             }
@@ -70,8 +74,9 @@ impl Worker {
                 continue;
             }
             // Its time passed: one the server may have been handed before (its leaving here not
-            // written, Quatrelle stopped) is looked for there first, never sent twice.
-            if server_holds && item.not_before != 0 && !kept_here {
+            // written, Quatrelle stopped) is looked for there first, never sent twice. On
+            // Exchange (EWS) one kept here too: what was made of it there may be there still.
+            if server_holds && item.not_before != 0 && !settled && (!kept_here || self.acc.ews.is_some()) {
                 match self.may_send_here(&mut item, &raw) {
                     Some(true) => {}
                     Some(false) => continue,

@@ -382,6 +382,8 @@ pub struct Conn {
     unanswered: bool,
     /// The last request went out whole and its answer didn't come in full (`unanswered` or not).
     lost: bool,
+    /// Its deadline holds to its end ([`Conn::open_lasting`]), not to its first answer.
+    lasting: bool,
 }
 
 impl Conn {
@@ -389,7 +391,7 @@ impl Conn {
         let url = Url::parse(url)?;
         let sock = stream::tcp(&url.host, url.port)?;
         let s = if url.https { stream::tls(sock, &url.host)? } else { Stream::Plain(sock) };
-        Ok(Conn { s, url, closing: false, last: Instant::now(), answered: 0, unanswered: false, lost: false })
+        Ok(Conn { s, url, closing: false, last: Instant::now(), answered: 0, unanswered: false, lost: false, lasting: false })
     }
 
     /// Whether this connection reaches `url`'s server.
@@ -470,7 +472,9 @@ impl Conn {
             }
         };
         // One opened to answer soon ([`Conn::open_answering`]) did.
-        self.s.lift_deadline();
+        if !self.lasting {
+            self.s.lift_deadline();
+        }
         self.answered = self.answered.saturating_add(1);
         self.last = Instant::now();
         self.closing = resp.header("Connection").is_some_and(|c| c.eq_ignore_ascii_case("close"))

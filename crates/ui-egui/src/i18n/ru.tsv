@@ -2606,6 +2606,7 @@ presence	Offline	Не в сети
 	a message couldn't be taken out of the Outbox; it's still there, and may still be sent: {error}	не удалось убрать сообщение из «Исходящих»; оно всё ещё там и может быть отправлено: {error}
 	the message couldn't be taken out of the Outbox to be changed: {error}	не удалось убрать сообщение из «Исходящих», чтобы изменить его: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	сообщение отправлено, но его не удалось убрать из «Исходящих»; пока Quatrelle открыт, оно не будет отправлено снова и будет убрано, как только это станет возможно: {error}
+	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	сообщение, которое должен был отправить сервер, осталось в его папке «Исходящие» после назначенного времени; откройте «Исходящие», чтобы проверить его
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	сообщения больше нет
 	the message can't be read	не удаётся прочитать сообщение

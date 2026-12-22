@@ -214,6 +214,7 @@ impl Worker {
         for f in folders {
             self.sync_one(&f);
         }
+        self.late_on_server();
     }
 
     /// Read what the server told of, waiting at most `wait` for it, and the folders that changed

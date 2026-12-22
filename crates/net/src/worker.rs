@@ -475,6 +475,12 @@ pub(crate) struct Worker {
     /// runs, told again at each round and forgotten once told ([`Worker::flush_outbox`]). What
     /// the Outbox keeps on disk is what a worker started again goes by.
     outbox_done: HashMap<u64, send::Untold>,
+    /// What this account's Exchange server made of MAPI over HTTP (Delay Delivery): where it is,
+    /// and whether it was refused, as long as this worker runs (a setting changed starts another).
+    mapi: crate::exchange::mapi::submit::Known,
+    /// Messages an Exchange server was given to send at their time, and when each should have
+    /// left its Outbox: still there then, the user is told ([`Worker::late_on_server`]).
+    due_there: Vec<send::DueThere>,
 }
 
 /// Where an account keeps its folders' own windows.
@@ -594,6 +600,8 @@ impl Worker {
             removals,
             alive: Arc::default(),
             outbox_done: HashMap::new(),
+            mapi: Default::default(),
+            due_there: Vec::new(),
         }
     }
 

@@ -42,7 +42,13 @@ impl Conn {
         let until = Instant::now().checked_add(within).ok_or_else(|| NetError::Protocol("no time for the request".into()))?;
         let sock = stream::tcp_within(&url.host, url.port, until)?;
         let s = if url.https { stream::tls_within(sock, &url.host, until)? } else { Stream::PlainWithin(stream::Timed::new(sock, until)) };
-        Ok(Conn { s, url, closing: false, last: Instant::now(), answered: 0, unanswered: false, lost: false })
+        Ok(Conn { s, url, closing: false, last: Instant::now(), answered: 0, unanswered: false, lost: false, lasting: false })
+    }
+
+    /// [`Conn::open`], every request on it answered whole by `within` from now: however steadily
+    /// the server answers, the connection fails then.
+    pub fn open_lasting(url: &str, within: Duration) -> Result<Conn> {
+        Conn::open_answering(url, within).map(|c| Conn { lasting: true, ..c })
     }
 }
 

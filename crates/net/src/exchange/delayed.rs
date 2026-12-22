@@ -4,9 +4,9 @@
 //! time before which it mustn't go is handed to Exchange (EWS) or Microsoft 365 (Graph) at once,
 //! carrying that time as `PidTagDeferredSendTime` ([MS-OXOMSG], [MS-OXPROPS]: `PtypTime`, tag
 //! `0x3FEF`). The server keeps it in the account's Outbox until then and sends it itself,
-//! Quatrelle open or not; deleted from that Outbox before its time, it never goes. The worker
-//! hands it over on Microsoft 365 only: through EWS, a server may keep the time and still send
-//! it at once ([`ews::send_at`](super::ews::send_at)).
+//! Quatrelle open or not; deleted from that Outbox before its time, it never goes. Through EWS
+//! alone a server may keep the time and still send the message at once: there EWS makes it, and
+//! MAPI over HTTP submits it ([`mapi`](super::mapi)).
 //!
 //! What can go wrong is told apart as the worker needs it to keep the rules: a message never goes
 //! before its time, nor twice, nor is lost. An answer that never came, or one that can't be read,
@@ -37,12 +37,16 @@ pub(crate) fn time_not_kept(e: &NetError) -> bool {
 }
 
 /// Where a message handed to the server was found by its Message-ID.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
-    /// In the account's Outbox: the server holds it until its time.
+    /// In the account's Outbox, submitted: the server holds it until its time.
     Waiting,
     /// In Sent Items: its time came, and the server sent it.
     Sent,
+    /// In the account's Outbox, but never submitted (EWS): these copies, by their ids, which
+    /// nothing sends (Quatrelle stopped before it submitted them, or the answer that says so was
+    /// lost). Not the server's: they're taken back out.
+    Unsent(Vec<String>),
 }
 
 /// The time as the servers take a `SystemTime` property: `2026-12-18T09:00:00Z`.

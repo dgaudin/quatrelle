@@ -135,12 +135,14 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         let chunked = shared.lock().unwrap().chunked;
         let (mut len, mut auth, mut routed, mut anchor, mut cookie) = (0usize, String::new(), String::new(), String::new(), String::new());
         let mut agent = String::new();
+        let mut all: Vec<(String, String)> = Vec::new();
         loop {
             let mut line = String::new();
             if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
                 break;
             }
             if let Some((k, v)) = line.split_once(':') {
+                all.push((k.to_string(), v.trim().to_string()));
                 if k.eq_ignore_ascii_case("content-length") {
                     len = v.trim().parse().unwrap_or(0);
                 }
@@ -185,6 +187,24 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         if let Some(to) = shared.lock().unwrap().redirect_302.clone() {
             respond(&mut s, chunked, 302, &[("Location", to)], b"");
             continue;
+        }
+        // MAPI over HTTP (`route/mapi.rs`): nothing there, or a sign-in refused there alone.
+        let mapi = first.starts_with("POST /mapi/emsmdb/?MailboxId=");
+        if first.contains("/mapi/") {
+            let (missing, refuses) = {
+                let mut d = shared.lock().unwrap();
+                d.mapi.hits += 1;
+                (d.mapi.script.missing || !mapi, d.mapi.script.refuses_sign_in)
+            };
+            if missing {
+                respond(&mut s, chunked, 404, &[], b"");
+                continue;
+            }
+            if refuses {
+                let scheme = if auth.starts_with("Bearer ") { "Bearer realm=\"x\", error=\"invalid_token\"" } else { "NTLM" };
+                respond(&mut s, chunked, 401, &[("WWW-Authenticate", scheme.into())], b"Sign in");
+                continue;
+            }
         }
         let (grom_auth, bearer_expected, any_bearer, basic, ntlm_only) = {
             let d = shared.lock().unwrap();
@@ -346,6 +366,16 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             respond(&mut s, chunked, 500, &[], fault.as_bytes());
             continue;
         }
+        if mapi {
+            let answer = shared.lock().unwrap().mapi_answer(&all, &body);
+            let super::route::mapi::Answer::Sent { status, headers, body } = answer else {
+                let _ = s.shutdown(std::net::Shutdown::Both);
+                return;
+            };
+            let headers: Vec<(&str, String)> = headers.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+            respond(&mut s, chunked, status, &headers, &body);
+            continue;
+        }
         let doc = parse(&String::from_utf8_lossy(&body));
         // Autodiscover: this server's own address.
         if doc.find("Autodiscover").is_some_and(|a| a.find("EMailAddress").is_some()) {
@@ -413,11 +443,18 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                     )
                 })
                 .unwrap_or_default();
-            let public = format!("{public}{mapped}{archive}");
+            // MAPI over HTTP, to a client that says it knows it: Exchange then leaves out the others.
+            let capable = all.iter().any(|(k, v)| k.eq_ignore_ascii_case("X-MapiHttpCapability") && v.parse::<u32>().is_ok_and(|n| n > 0));
+            let (mapi, others) = {
+                let mut d = shared.lock().unwrap();
+                (d.mapi_protocol(capable, legacy_dn(&asked)), !capable || d.grommunio.keeps_exch)
+            };
+            let exch = if others { format!("<Protocol><Type>EXCH</Type><EwsUrl>{url}</EwsUrl></Protocol>") } else { String::new() };
+            let public = format!("{mapi}{public}{mapped}{archive}");
             let answer = format!(
                 "<?xml version=\"1.0\"?><Autodiscover><Response><User><DisplayName>Riley</DisplayName><LegacyDN>{}</LegacyDN>\
                  <AutoDiscoverSMTPAddress>{}</AutoDiscoverSMTPAddress></User><Account><AccountType>email</AccountType><Action>settings</Action>\
-                 <Protocol><Type>EXCH</Type><EwsUrl>{url}</EwsUrl></Protocol>{public}</Account></Response></Autodiscover>",
+                 {exch}{public}</Account></Response></Autodiscover>",
                 esc(&legacy_dn(&asked)),
                 esc(&asked)
             );

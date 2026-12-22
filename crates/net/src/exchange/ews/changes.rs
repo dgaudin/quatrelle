@@ -12,7 +12,8 @@ mod copy;
 mod delayed;
 
 pub use between::{COPIES_LOOKED_AT, CopySource, copies_listed, copy_source_read};
-pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, send_at, time_kept};
+pub use delayed::{HELD_LOOKED_AT, Held, found_on_server, held_listed, time_kept};
+pub(crate) use delayed::{forget, make_in_outbox, take_back};
 
 /// The longest subject Exchange keeps (issue #392).
 const SUBJECT_MAX: usize = 255;

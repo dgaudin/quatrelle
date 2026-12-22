@@ -192,6 +192,22 @@ fn what_the_outbox_couldnt_do_is_translated() {
     }
 }
 
+/// A message an Exchange server was given to send at its time and didn't, said whole
+/// (`net/src/worker/send/delayed.rs`).
+#[test]
+fn a_message_the_server_did_not_send_is_told_in_every_language() {
+    const STILL_THERE: &str = "a message the server was to send is still in its Outbox after its time; open the Outbox to check it";
+    let worker = include_str!("../../../net/src/worker/send/delayed.rs");
+    assert!(worker.contains(&format!("const STILL_THERE: &str = \"{STILL_THERE}\";")), "not in the worker any more");
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        assert!(lang.catalog().get(STILL_THERE).is_some(), "{}: no line for it", lang.code);
+    }
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said = error(STILL_THERE);
+    set_current(Lang::EN);
+    assert!(said.contains("boîte d’envoi"), "{said}");
+}
+
 /// What a folder copy refuses, or stops on, said whole (`engine/src/session/mailboxes/folder_edits/copy.rs`,
 /// `net/src/worker/changes/copy_folder.rs`): its wording is the code's, and every catalog has a
 /// line for it. They were said in English in the Copy dialog and in the notice of a copy stopped.

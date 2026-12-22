@@ -2608,6 +2608,7 @@ presence	Offline	離線
 	a message couldn't be taken out of the Outbox; it's still there, and may still be sent: {error}	無法將一封郵件移出寄件匣；它仍在那裡，可能仍會被寄出: {error}
 	the message couldn't be taken out of the Outbox to be changed: {error}	無法將這封郵件移出寄件匣以進行修改: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	一封郵件已寄出，但無法移出寄件匣；Quatrelle 開啟期間不會再次寄出，並會盡快將其移出: {error}
+	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	一封應由伺服器寄出的郵件在預定時間後仍留在伺服器的寄件匣中；請開啟寄件匣查看
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	這封郵件已不在
 	the message can't be read	無法讀取這封郵件

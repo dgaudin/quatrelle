@@ -58,36 +58,37 @@ fn marks_replied(jobs: &[Job], key: &MessageKey) -> bool {
     jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::SetFlag { keys, flag: Flag::Answered, on: true, .. }, .. } if keys.contains(key)))
 }
 
-/// Microsoft 365: Send asks for it to be handed to the server at once, and says when it goes; once
+/// Exchange and Microsoft 365: Send asks for it to be handed to the server at once, and says when it goes; once
 /// the server has it, it's out of Quatrelle's Outbox and the original is marked.
 #[test]
-fn microsoft_365_hands_it_to_the_server() {
-    let kind = "graph";
-    let (mut s, id, key) = account(&format!("delayed-{kind}"), kind);
-    let sent = reply_later(&mut s, &key);
-    let jobs = s.take_jobs();
-    assert!(jobs.iter().any(|j| matches!(j, Job::FlushOutbox { account } if *account == id)), "{kind}: {jobs:?}");
-    assert!(!jobs.iter().any(|j| matches!(j, Job::Send { .. })), "{kind}: sent at once");
-    assert!(!marks_replied(&jobs, &key), "{kind}: marked before it's anywhere but here");
-    let when = quatrelle_model::dates::full_time(NOW + 3600, &s.clock);
-    assert_eq!(s.notices.last().unwrap().text, format!("It will be sent {when}"), "{kind}");
-    // Kept here until the server has it.
-    assert_eq!(s.outbox.len(), 1, "{kind}");
-    assert_eq!(s.outbox[0].1.not_before, NOW + 3600, "{kind}");
-    // Handed over: the network layer took it out of the Outbox.
-    s.store.as_ref().unwrap().outbox_remove(&id, sent).unwrap();
-    s.apply(Event::ServerHolds { account: id.clone(), id: sent, at: NOW + 3600 });
-    assert!(s.outbox.is_empty(), "{kind}");
-    assert!(marks_replied(&s.take_jobs(), &key), "{kind}: the original not marked");
-    assert!(!s.notices.iter().any(|n| n.text.contains("couldn't")), "{kind}");
-    let _ = std::fs::remove_dir_all(s.store.as_ref().unwrap().root());
+fn exchange_and_microsoft_365_hand_it_to_the_server() {
+    for kind in ["graph", "ews"] {
+        let (mut s, id, key) = account(&format!("delayed-{kind}"), kind);
+        let sent = reply_later(&mut s, &key);
+        let jobs = s.take_jobs();
+        assert!(jobs.iter().any(|j| matches!(j, Job::FlushOutbox { account } if *account == id)), "{kind}: {jobs:?}");
+        assert!(!jobs.iter().any(|j| matches!(j, Job::Send { .. })), "{kind}: sent at once");
+        assert!(!marks_replied(&jobs, &key), "{kind}: marked before it's anywhere but here");
+        let when = quatrelle_model::dates::full_time(NOW + 3600, &s.clock);
+        assert_eq!(s.notices.last().unwrap().text, format!("It will be sent {when}"), "{kind}");
+        // Kept here until the server has it.
+        assert_eq!(s.outbox.len(), 1, "{kind}");
+        assert_eq!(s.outbox[0].1.not_before, NOW + 3600, "{kind}");
+        // Handed over: the network layer took it out of the Outbox.
+        s.store.as_ref().unwrap().outbox_remove(&id, sent).unwrap();
+        s.apply(Event::ServerHolds { account: id.clone(), id: sent, at: NOW + 3600 });
+        assert!(s.outbox.is_empty(), "{kind}");
+        assert!(marks_replied(&s.take_jobs(), &key), "{kind}: the original not marked");
+        assert!(!s.notices.iter().any(|n| n.text.contains("couldn't")), "{kind}");
+        let _ = std::fs::remove_dir_all(s.store.as_ref().unwrap().root());
+    }
 }
 
-/// Every other account (IMAP, JMAP, Exchange through EWS): kept in Quatrelle's Outbox until its
+/// Every other account (IMAP, JMAP): kept in Quatrelle's Outbox until its
 /// time, as before; nothing asked of the network layer until then.
 #[test]
 fn other_accounts_keep_it_in_the_outbox() {
-    for kind in ["imap", "jmap", "ews"] {
+    for kind in ["imap", "jmap"] {
         let (mut s, _, key) = account(&format!("delayed-{kind}"), kind);
         assert!(!s.accounts.iter().any(|a| a.config.server_holds_delayed()), "{kind}");
         reply_later(&mut s, &key);

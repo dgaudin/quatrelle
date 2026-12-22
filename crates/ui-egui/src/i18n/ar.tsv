@@ -2602,6 +2602,7 @@ presence	Offline	غير متصل
 	a message couldn't be taken out of the Outbox; it's still there, and may still be sent: {error}	تعذّر إخراج رسالة من علبة الصادر؛ ما زالت هناك وقد تُرسَل: {error}
 	the message couldn't be taken out of the Outbox to be changed: {error}	تعذّر إخراج الرسالة من علبة الصادر لتعديلها: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	أُرسلت رسالة لكن تعذّر إخراجها من علبة الصادر؛ ما دام Quatrelle مفتوحًا فلن تُرسَل مرة أخرى، وستُخرَج حالما يمكن ذلك: {error}
+	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	رسالة كان على الخادم إرسالها ما زالت في علبة الصادر لديه بعد الوقت المحدد؛ افتح علبة الصادر للتحقق منها
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	لم تعد الرسالة موجودة
 	the message can't be read	تتعذّر قراءة الرسالة

@@ -110,9 +110,21 @@ impl Data {
     pub(super) fn deferred_fields(&self, op: &El, id: &str, x: String) -> String {
         let mut uris = Vec::new();
         op.all("FieldURI", &mut uris);
+        let mut asked = Vec::new();
+        op.all("ExtendedFieldURI", &mut asked);
+        let tags: Vec<&str> = asked.iter().filter_map(|u| u.attr("PropertyTag")).collect();
         let mut extra = String::new();
+        // Its EntryID, which MAPI opens it by.
+        if tags.iter().any(|t| crate::ews::is_tag(t, "0x0FFF"))
+            && let Some(it) = self.items.iter().find(|i| i.id == id)
+        {
+            extra.push_str(&format!(
+                "<t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0xfff\" PropertyType=\"Binary\"/><t:Value>{}</t:Value></t:ExtendedProperty>",
+                crate::imap::base64(&super::mapi::entry_id(&it.folder, &it.id))
+            ));
+        }
         if let Some(at) = self.deferred.given.iter().rev().find(|(i, _)| i == id).map(|(_, at)| at)
-            && op.find("ExtendedFieldURI").and_then(|u| u.attr("PropertyTag")).is_some_and(deferred_tag)
+            && tags.iter().any(|t| deferred_tag(t))
         {
             extra.push_str(&format!(
                 "<t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x3fef\" PropertyType=\"SystemTime\"/><t:Value>{}</t:Value></t:ExtendedProperty>",
@@ -143,6 +155,10 @@ impl Data {
             it.draft = false;
             it.read = true;
             let raw = it.raw.clone();
+            // Submitted through MAPI without saying where its copy goes: Exchange keeps none.
+            if !self.grommunio.always_files_sent && self.mapi.submitted.iter().any(|(i, filed)| *i == id && !filed) {
+                self.items.retain(|i| i.id != id);
+            }
             self.delivered.push(self.grommunio.delivered(&raw));
             self.sent.push(raw);
             self.sent_from.push(String::new());

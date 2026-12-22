@@ -578,40 +578,27 @@ impl Client {
     /// [`Client::ask_autodiscover`], at the Exchange server's own Autodiscover only when `own`.
     /// The account's credentials never go beyond its own domain (see [`autodiscover_targets`]).
     fn ask_autodiscover_at(&self, address: &str, own: bool) -> Result<String> {
+        self.ask_autodiscover_with(address, own, &[])
+    }
+
+    /// [`Client::ask_autodiscover_at`], the question carrying `headers`.
+    pub(super) fn ask_autodiscover_with(&self, address: &str, own: bool, headers: &[(&str, &str)]) -> Result<String> {
         let body = format!(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?><Autodiscover xmlns=\"http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006\">\
              <Request><EMailAddress>{}</EMailAddress><AcceptableResponseSchema>http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a</AcceptableResponseSchema></Request></Autodiscover>",
             esc(address)
         );
-        let urls = autodiscover_targets(&self.url, &self.email, address, own, *self.scheme.borrow() == Scheme::Bearer);
+        let urls = autodiscover_targets(&self.url, &self.email, address, own, self.signs_with_token());
         let mut last = NetError::No("Autodiscover didn't answer".into());
         for (i, url) in urls.iter().enumerate() {
-            let c = match Client::new(url, &self.user, "", &self.email) {
-                Ok(c) => {
-                    // The password goes along sealed, never opened for it.
-                    let mut c = Client { password: self.password.clone(), ..c }.with_agent(self.user_agent.as_deref());
-                    c = c.answering(patience(urls.get(i + 1..).unwrap_or_default(), any_address));
-                    // A bearer session's own Autodiscover carries the same token, sealed too.
-                    if *self.scheme.borrow() == Scheme::Bearer
-                        && let Some(t) = self.bearer.borrow().clone()
-                    {
-                        *c.bearer.borrow_mut() = Some(t);
-                        *c.scheme.borrow_mut() = Scheme::Bearer;
-                    }
-                    // The account's Kerberos settings go along, with the same rules as the
-                    // requests' client (a « Kerberos only » account sends nothing to a server
-                    // that offers no Negotiate).
-                    if let Some(k) = self.kerberos.as_ref() {
-                        c = c.with_kerberos(k);
-                    }
-                    c
-                }
+            let c = match self.beside(url) {
+                Ok(c) => c.answering(patience(urls.get(i + 1..).unwrap_or_default(), any_address)),
                 Err(e) => {
                     last = e;
                     continue;
                 }
             };
-            match c.post_try(&body, i + 1, urls.len()) {
+            match c.post_try(&body, headers, i + 1, urls.len()) {
                 Ok(resp) if resp.ok() => return Ok(String::from_utf8_lossy(&resp.body).into_owned()),
                 Ok(resp) => last = NetError::Protocol(format!("Autodiscover answered HTTP {}", resp.status)),
                 Err(e) => last = e,

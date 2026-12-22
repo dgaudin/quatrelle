@@ -19,7 +19,7 @@ pub(super) fn autodiscover_smtp(xml: &str) -> Option<String> {
 /// The X.500 name in an Autodiscover answer about a mailbox (`User/LegacyDN`, MS-OXDSCLI
 /// 2.2.4.1.1.1.2), with the address the answer says it's about (`AutoDiscoverSMTPAddress`) when
 /// it says one: a name only of what an X.500 name holds (ASCII, starting `/`, bounded).
-pub(super) fn autodiscover_legacy_dn(xml: &str) -> Option<(String, Option<String>)> {
+pub(crate) fn autodiscover_legacy_dn(xml: &str) -> Option<(String, Option<String>)> {
     let doc = parse(xml);
     let user = doc.find("User")?;
     let dn = user.text_of("LegacyDN")?.trim();
@@ -144,10 +144,10 @@ impl Client {
         self
     }
 
-    /// [`Client::post`] of a discovery's question, its time in the log ([`log_try`]).
-    pub(super) fn post_try(&self, body: &str, which: usize, of: usize) -> Result<Response> {
+    /// [`Client::post_with`] of a discovery's question, its time in the log ([`log_try`]).
+    pub(super) fn post_try(&self, body: &str, headers: &[(&str, &str)], which: usize, of: usize) -> Result<Response> {
         let began = Instant::now();
-        let came = self.post(body.as_bytes().to_vec());
+        let came = self.post_with(body.as_bytes().to_vec(), headers);
         log_try(which, of, began, &came);
         came
     }
@@ -310,7 +310,7 @@ fn autodiscover_with(
                     continue;
                 }
             };
-            match c.post_try(&body, i + 1, urls.len()) {
+            match c.post_try(&body, &[], i + 1, urls.len()) {
                 Ok(resp) if resp.ok() => match autodiscover_answer(&String::from_utf8_lossy(&resp.body)) {
                     // The server the mailbox is on: only on a site the account trusts, on a
                     // host of its own.
@@ -388,7 +388,7 @@ pub fn autodiscover_bearer(email: &str, token: &str, base: Option<&str>, agent: 
                 continue;
             }
         };
-        match c.post_try(&body, i + 1, urls.len()) {
+        match c.post_try(&body, &[], i + 1, urls.len()) {
             Ok(resp) if resp.ok() => match autodiscover_answer(&String::from_utf8_lossy(&resp.body)) {
                 // The server the mailbox is on: https, on the account's domain or a subdomain,
                 // or a site the account trusts — before any token goes there, asked if not.

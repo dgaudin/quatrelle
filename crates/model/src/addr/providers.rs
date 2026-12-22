@@ -320,12 +320,13 @@ impl AccountConfig {
     }
 
     /// Whether the account's server keeps a message sent with Delay Delivery until its time, as
-    /// Outlook leaves it to Exchange: Microsoft 365 (Graph) holds it in the account's Outbox on
-    /// the server, so it goes even while Quatrelle is closed. The others keep it in Quatrelle's
-    /// own Outbox, sent from there once its time comes; EWS too, as through it a server may keep
-    /// the time and still send the message at once (it waits only for a MAPI submission).
+    /// Outlook leaves it to Exchange: Microsoft 365 (Graph) and Exchange (EWS, the message
+    /// submitted through MAPI over HTTP) hold it in the account's Outbox on the server, so it
+    /// goes even while Quatrelle is closed. An Exchange account's server may refuse to: the
+    /// message then waits in Quatrelle's own Outbox, as on the other accounts, sent from there
+    /// once its time comes.
     pub fn server_holds_delayed(&self) -> bool {
-        self.graph.is_some()
+        self.graph.is_some() || self.ews.is_some()
     }
 
     /// Whether calendars are made, renamed and deleted on the account's server from here:

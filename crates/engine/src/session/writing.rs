@@ -645,7 +645,7 @@ impl Session {
         let goes = c.send_after.filter(|at| *at > self.clock.now && !local).unwrap_or(self.clock.now);
         self.watch_for_reply(c, &raw, goes);
         // Delay Delivery: into the Outbox, sent once it's time (the app has to be running then).
-        // Microsoft 365 keeps it on the server instead, as Outlook leaves it to Exchange: it's
+        // Microsoft 365 and Exchange keep it on the server instead, as Outlook leaves it: it's
         // handed over with its time at once (and kept here until the server has it, or while the
         // account is offline).
         if let Some(at) = c.send_after.filter(|at| *at > self.clock.now && !local) {

@@ -2602,6 +2602,7 @@ presence	Offline	オフライン
 	a message couldn't be taken out of the Outbox; it's still there, and may still be sent: {error}	送信トレイからメッセージを取り出せませんでした。まだ残っていて、送信されることがあります: {error}
 	the message couldn't be taken out of the Outbox to be changed: {error}	変更するために送信トレイからメッセージを取り出せませんでした: {error}
 	a message was sent but couldn't be taken out of the Outbox; while Quatrelle is open it isn't sent again, and it's taken out as soon as it can be: {error}	メッセージは送信されましたが、送信トレイから取り出せませんでした。Quatrelle を開いている間は再送されず、できしだい取り出されます: {error}
+	a message the server was to send is still in its Outbox after its time; open the Outbox to check it	サーバーが送信するはずのメッセージが、予定の時刻を過ぎてもサーバーの送信トレイに残っています。送信トレイを開いて確認してください
 # What the Outbox's commands say when a message can't be changed or isn't one of the Outbox's.
 	the message is gone	メッセージがもうありません
 	the message can't be read	メッセージを読み取れません

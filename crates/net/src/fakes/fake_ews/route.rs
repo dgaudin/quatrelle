@@ -12,6 +12,7 @@ mod finding;
 pub(super) mod folders;
 mod grommunio;
 mod mailtips;
+pub(crate) mod mapi;
 pub(super) mod permissions;
 mod rules;
 mod schema;
