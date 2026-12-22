@@ -121,7 +121,7 @@ fn is_wav(path: &str) -> bool {
 /// made in, not deeper) and still is what was sent (`was`): any other WAV is its owner's.
 fn recording_done(path: &str, was: (u64, Option<SystemTime>)) {
     let given = Path::new(path);
-    let ours = crate::store::scratch_dir("voice").is_some_and(|dir| given.parent() == Some(dir.as_path()));
+    let ours = crate::store::scratch_dir(crate::store::VOICE).is_some_and(|dir| given.parent() == Some(dir.as_path()));
     let named = given.file_name().and_then(|n| n.to_str()).is_some_and(|n| sanitize_filename(n) == n);
     if ours
         && named

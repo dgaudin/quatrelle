@@ -3,8 +3,11 @@
 //! The microphone recorded to a file of the user's own.
 //!
 //! The file is made before the microphone is opened, by a name nobody has and for the user alone
-//! (0600). It is written as the microphone hears, so what was said before a crash is there and
-//! reads (its header then says its length isn't known).
+//! (0600), in a folder of this Quatrelle's own ([`VOICE`]). It is written as the microphone hears.
+//!
+//! **No voice stays where nobody sees it.** A recording is shown by the window that made it and by no
+//! other: what is left as Quatrelle closes is deleted there, and what one left that was killed at
+//! the next start (`store/scratch/handed.rs`, which knows which Quatrelles run).
 
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -14,14 +17,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use quatrelle_engine::store::{remove_older, scratch_dir};
+use quatrelle_engine::store::{VOICE, scratch_dir};
 use quatrelle_sound::{Format, Resampler, VOICE_RATE, WavWriter, level, remix};
 use quatrelle_ui_egui::{Recording, Trouble};
 
 use super::{Bench, Ear, contained, lock};
 
-/// How long a recording nobody sent is kept.
-const KEPT: Duration = Duration::from_secs(7 * 86_400);
 /// How long a recording is, in milliseconds, before nothing but silence in it means the system
 /// keeps the microphone from Quatrelle: macOS and a muted microphone give perfect silence rather
 /// than an error, which no open one does.
@@ -104,11 +105,6 @@ impl Take {
         if let Some(path) = s.path.take() {
             let _ = std::fs::remove_file(path);
         }
-    }
-
-    /// Stops, and leaves the file where it is.
-    pub(super) fn leave(self) {
-        lock(&self.0).close();
     }
 
     /// A microphone that isn't open yet and should be: its thread may be stuck for ever, and closes
@@ -263,9 +259,10 @@ impl State {
     }
 }
 
-/// The user's folder for recordings, made when missing.
+/// This Quatrelle's own folder for recordings, made when missing; none when the user's, which it is
+/// in, is a link to another.
 fn folder_of_the_user() -> Option<PathBuf> {
-    scratch_dir("voice")
+    scratch_dir(VOICE).filter(|own| own.parent().is_some_and(is_folder))
 }
 
 /// Whether `dir` is a folder, and not a link to one: nothing is written nor deleted elsewhere.
@@ -296,19 +293,4 @@ fn new_file(folder: &Path) -> io::Result<(PathBuf, WavWriter<File>)> {
             Err(e) => return Err(e),
         }
     }
-}
-
-/// Deletes the recordings of more than a week ago: never sent, or left by a Quatrelle that
-/// stopped. Only files of the folder itself: a link isn't followed, a folder in it isn't opened.
-pub(crate) fn clear_old_recordings() {
-    if let Some(folder) = folder_of_the_user() {
-        let gone = clear_old(&folder, SystemTime::now());
-        if gone > 0 {
-            log::info!("recordings of more than a week ago deleted: {gone}");
-        }
-    }
-}
-
-pub(super) fn clear_old(folder: &Path, now: SystemTime) -> usize {
-    if is_folder(folder) { remove_older(folder, KEPT, now) } else { 0 }
 }

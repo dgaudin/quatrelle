@@ -3,7 +3,7 @@
 //! The microphone recorded to a file, and closed whatever happens.
 
 use super::*;
-use crate::media::sound::recording::{Take, clear_old};
+use crate::media::sound::recording::Take;
 
 /// Whether the file reads as a sound, and how long it is, in milliseconds.
 fn length(path: &Path) -> u64 {
@@ -62,17 +62,25 @@ fn a_recording_let_go_leaves_nothing() {
     assert_eq!(s.take_trouble(), None);
 }
 
-/// Dropped with the window, the microphone is closed; what was said is whole.
+/// Dropped with the window, the microphone is closed, and what was said goes with it: no window is
+/// left to show it. So does a recording that stopped by itself and that nobody took.
 #[test]
-fn the_microphone_is_closed_with_the_window() {
-    let folder = Folder::new("dropped");
-    let (fake, mut s) = computer(SLOW, &folder);
-    s.record().unwrap();
-    fake.hear(300);
-    recorded(&s, 250);
-    drop(s);
-    until("the microphone is closed", || !fake.is_open());
-    assert_eq!(length(&folder.files()[0]), 300);
+fn the_microphone_and_its_recording_go_with_the_window() {
+    for alone in [false, true] {
+        let folder = Folder::new("dropped");
+        let (fake, mut s) = computer(SLOW, &folder);
+        s.record().unwrap();
+        fake.hear(300);
+        recorded(&s, 250);
+        if alone {
+            fake.set(|n| n.gone = true);
+            until("the recording is over", || s.recording().is_none());
+            assert_eq!(folder.files().len(), 1);
+        }
+        drop(s);
+        until("the microphone is closed", || !fake.is_open());
+        assert_eq!(folder.files().len(), 0);
+    }
 }
 
 #[test]
@@ -329,25 +337,4 @@ fn a_link_isnt_followed() {
     s.record().unwrap();
     until("it is said", || s.take_trouble() == Some(Trouble::Disk));
     assert_eq!((fake.listened.load(Ordering::SeqCst), files(&elsewhere).len()), (0, 1));
-    let in_a_month = std::time::SystemTime::now() + Duration::from_secs(30 * 86_400);
-    assert_eq!((clear_old(&link, in_a_month), files(&elsewhere).len()), (0, 1));
-}
-
-/// Only the recordings of more than a week ago go: not what a link among them points to, nor what
-/// is in a folder.
-#[test]
-fn old_recordings_go_and_nothing_else() {
-    let folder = Folder::new("old");
-    let (voices, letter) = (folder.0.join("voice"), folder.0.join("letter.txt"));
-    std::fs::create_dir_all(voices.join("kept")).unwrap();
-    for f in [&letter, &voices.join("voice-1.wav"), &voices.join("kept/voice-2.wav")] {
-        std::fs::write(f, "something").unwrap();
-    }
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(&letter, voices.join("voice-3.wav")).unwrap();
-    let after = |days: u64| std::time::SystemTime::now() + Duration::from_secs(days * 86_400);
-    assert_eq!(clear_old(&voices, after(6)), 0, "less than a week");
-    assert_eq!(clear_old(&voices, after(8)), 1);
-    assert!(letter.exists() && voices.join("kept/voice-2.wav").exists() && !voices.join("voice-1.wav").exists());
-    assert_eq!(clear_old(&folder.0.join("missing"), after(8)), 0);
 }

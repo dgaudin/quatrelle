@@ -37,8 +37,6 @@ mod recording;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use recording::clear_old_recordings;
-
 /// How often a device's thread looks at whether it is to go on.
 const TICK: Duration = Duration::from_millis(20);
 /// How much of a sound a device is given ahead of what is heard: enough for a busy computer, short
@@ -288,13 +286,11 @@ impl Audio for Sound {
 }
 
 impl Drop for Sound {
-    /// The microphone and the speakers are closed. What was recorded stays a week, whole
-    /// ([`clear_old_recordings`]).
+    /// The microphone and the speakers are closed, and what was being recorded is deleted: no
+    /// window is there any more to show it.
     fn drop(&mut self) {
         self.pause();
-        if let Some(take) = self.recording.take() {
-            take.leave();
-        }
+        self.discard();
     }
 }
 

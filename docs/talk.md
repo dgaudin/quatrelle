@@ -331,10 +331,11 @@ Talk takes as a voice message.
 
 - *On this computer*, it is readable by the user alone, in `quatrelle/voice` under
   `$XDG_RUNTIME_DIR`, or the cache folder without it (Linux and FreeBSD), or in `quatrelle-voice`
-  in the user's temporary folder (Windows). It is deleted as soon as the server has the message, or
-  when it is discarded. One not sent when Quatrelle closes isn't offered again: it is deleted at the
-  first start more than a week later, or sooner by the system (`$XDG_RUNTIME_DIR` is emptied when
-  the session ends).
+  in the user's temporary folder (Windows), in a folder of the running Quatrelle's own. It stays
+  there only for as long as Quatrelle shows it: it is deleted as soon as the server has the message,
+  when it is discarded, and when Quatrelle closes. One left by a Quatrelle that was stopped without
+  closing (a crash, the power cut) is deleted at the next start; those of another Quatrelle still
+  open are left alone.
 - *On the server*, it is put among the user's own files, in the folder Talk names for attachments,
   as `Voice message <date> <time>.wav`, and shared with the conversation. It stays there, as any
   file shared does.

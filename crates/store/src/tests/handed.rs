@@ -310,3 +310,63 @@ fn a_lock_just_made_is_a_quatrelle_starting() {
     assert!(lock.exists());
     let _ = fs::remove_dir_all(root);
 }
+
+/// The user's recorded voice is no other app's to open: a Quatrelle's own goes as it closes,
+/// however recent, for everyone and not only for a copy leaving nothing behind. While it runs, and
+/// as it starts, it stays: a recording may be under way, or kept to be sent again.
+#[test]
+fn the_voice_recorded_goes_as_quatrelle_closes() {
+    let root = root("voice-closing");
+    let now = SystemTime::now();
+    let own = root.join("voice").join(OWN);
+    let recorded = own.join("voice-1.wav");
+    for (older_than, stays) in [(LEFT_OVER, true), (JUST_HANDED, false), (Duration::ZERO, false)] {
+        written(&recorded, Duration::ZERO, now);
+        clear(&root, OWN, older_than, &[], now);
+        assert_eq!(recorded.exists(), stays, "{older_than:?}");
+    }
+    let _ = fs::remove_dir_all(root);
+}
+
+/// What a Quatrelle that ended without closing (killed, a crash) had recorded goes at the next
+/// start, at once and not a week later: nothing on screen says it is there any more. So it is when
+/// that one had only just started: its folder of recordings is made once its lock is taken, so a
+/// free lock beside one isn't a Quatrelle about to take it. Never another's that runs.
+#[test]
+fn the_voice_an_ended_quatrelle_left_goes_at_the_next_start() {
+    let root = root("voice-ended");
+    let now = SystemTime::now();
+    let left_by = |tag: &str| {
+        let recorded = root.join("voice").join(tag).join("voice-1.wav");
+        written(&recorded, Duration::from_secs(5), now);
+        recorded
+    };
+    let (ended, just_started, running, untold) = (left_by(OTHER), left_by("300-c3"), left_by("400-d4"), left_by("500-e5"));
+    dated(&lock_of(&root, OTHER), now.checked_sub(days(1)).unwrap());
+    lock_of(&root, "300-c3");
+    let held = fs::File::create(root.join("handed").join("400-d4.lock")).unwrap();
+    held.lock().unwrap();
+    clear(&root, OWN, LEFT_OVER, &[], now);
+    assert!(!ended.exists() && !just_started.exists(), "ended: gone");
+    assert!(!root.join("handed").join(format!("{OTHER}.lock")).exists() && !root.join("voice").join(OTHER).exists());
+    assert!(running.exists(), "another that runs keeps its own");
+    assert!(untold.exists(), "without a lock it can't be told: it may run");
+    clear(&root, OWN, LEFT_OVER, &[], now + days(2));
+    assert!(running.exists() && !untold.exists(), "a day old, it goes");
+    drop(held);
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Replaced by a link, the folder of recordings isn't looked in.
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_place_of_the_recordings_isnt_followed() {
+    let root = root("voice-link");
+    let now = SystemTime::now();
+    let outside = root.join("outside").join(OWN).join("letter.txt");
+    written(&outside, days(30), now);
+    std::os::unix::fs::symlink(root.join("outside"), root.join("voice")).unwrap();
+    clear(&root, OWN, Duration::ZERO, &[], now);
+    assert!(outside.exists());
+    let _ = fs::remove_dir_all(root);
+}

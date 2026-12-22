@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The store: where Quatrelle keeps its data, and the folders of its own for the files it hands
 //! to other apps (attachments opened, pictures and video frames made of them, messages printed
-//! at once), cleared as it closes ([`handed`]).
+//! at once) and for the voice it records ([`VOICE`]), cleared as it closes ([`handed`]).
 
 use crate::*;
 
@@ -39,7 +39,7 @@ pub fn env_data_dir() -> Option<PathBuf> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn scratch_dir(name: &str) -> Option<PathBuf> {
     let dir = shared_dir(name)?;
-    if !HANDED.contains(&name) {
+    if !HANDED.contains(&name) && name != VOICE {
         return Some(dir);
     }
     let own = dir.join(&handed::instance().tag);
@@ -104,6 +104,12 @@ pub fn scratch_dir(_name: &str) -> Option<PathBuf> {
 /// attachments opened, the pictures and video frames made of them, and messages printed at once
 /// (the PDF the printing program reads).
 pub const HANDED: [&str; 4] = ["open", "thumbs", "frames", "print"];
+
+/// The user's voice, as the window records it for a voice message: in a [`scratch_dir`] of this
+/// Quatrelle's own, like [`HANDED`], but no other app's to open. A recording is shown for as long as
+/// its Quatrelle runs, and nowhere after: it goes as that closes, however recent, or at the next
+/// start when it ended without closing.
+pub const VOICE: &str = "voice";
 
 /// As Quatrelle closes, a file handed to another app this long ago or less stays: that app may
 /// not have opened it yet. Quatrelle hands a file over and goes on (Windows' shell, `open` on a

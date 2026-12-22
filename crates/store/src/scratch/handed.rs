@@ -19,6 +19,11 @@
 //! - from anything else there (an older Quatrelle's files, a folder whose lock is gone), only
 //!   what's a day old.
 //!
+//! The voice the window records ([`VOICE`]) is kept the same way, and nothing waits for it to age:
+//! this Quatrelle's own goes whole as it closes, an ended one's whole at any clear, the first start
+//! after it included. A Quatrelle makes its folder of recordings once it has its lock, so where
+//! there is one a lock made a moment ago is looked at like any other.
+//!
 //! What is hostile here is what these folders hold: another program could have put anything
 //! there. Nothing is followed through a link or a junction (each entry's own type): a link is
 //! removed as itself, never what it names, and a kind's folder that is one isn't looked in.
@@ -32,7 +37,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{Duration, SystemTime};
 
-use super::{HANDED, JUST_HANDED, LEFT_OVER, scratch_path, shared_dir};
+use super::{HANDED, JUST_HANDED, LEFT_OVER, VOICE, scratch_path, shared_dir};
 
 /// The folder the locks are in, beside the kinds'.
 pub(crate) const LOCKS: &str = "handed";
@@ -116,8 +121,9 @@ pub(crate) fn lock_new(file: fs::File, path: &Path, tries: u32) -> Option<fs::Fi
 /// Quatrelle and those that ended handed `older_than` ago or longer ([`JUST_HANDED`]; with
 /// [`Duration::ZERO`], everything, for a portable copy or one keeping an account online only,
 /// issue #4: then the pictures pasted in a Teams conversation's box too, unless another Quatrelle
-/// runs); as it starts, with [`LEFT_OVER`], what those that ended left. Nothing in `keep` (the
-/// data folders). How many files went.
+/// runs); as it starts, with [`LEFT_OVER`], what those that ended left. The voice recorded goes
+/// whatever its age, but this Quatrelle's own as it starts. Nothing in `keep` (the data folders).
+/// How many files went.
 pub fn clear_scratch(older_than: Duration, keep: &[PathBuf]) -> usize {
     clear_at(&scratch_path, &instance().tag, older_than, keep, SystemTime::now())
 }
@@ -188,10 +194,10 @@ impl Walk {
 
     /// The kinds' folders cleared; whether another Quatrelle runs.
     fn sweep(&mut self, place: &dyn Fn(&str) -> Option<PathBuf>, own: &str, older_than: Duration) -> bool {
-        let others = place(LOCKS).filter(|d| real_dir(d)).map(|d| self.others(&d, own)).unwrap_or_default();
+        let others = place(LOCKS).filter(|d| real_dir(d)).map(|d| self.others(&d, own, place(VOICE).as_deref())).unwrap_or_default();
         let unknown = older_than.max(LEFT_OVER);
         let mut left: HashSet<String> = HashSet::new();
-        for kind in HANDED {
+        for kind in HANDED.into_iter().chain([VOICE]) {
             let Some(dir) = place(kind).filter(|d| real_dir(d) && !self.kept(d)) else { continue };
             let Ok(entries) = fs::read_dir(&dir) else { continue };
             for e in entries.flatten() {
@@ -211,10 +217,12 @@ impl Walk {
                 }
                 // This Quatrelle's own folder stays (it may hand another file yet); another's goes
                 // once empty.
+                let voice = kind == VOICE;
                 let (older, depth) = if name == own {
-                    (older_than, 0)
+                    // As it starts, its own recordings are of now.
+                    (if voice && older_than < LEFT_OVER { Duration::ZERO } else { older_than }, 0)
                 } else if others.ended.contains_key(&name) {
-                    (older_than, 1)
+                    (if voice { Duration::ZERO } else { older_than }, 1)
                 } else {
                     (unknown, 1)
                 };
@@ -234,8 +242,8 @@ impl Walk {
         !others.running.is_empty()
     }
 
-    /// The other Quatrelles with a lock file in `dir`.
-    fn others(&mut self, dir: &Path, own: &str) -> Others {
+    /// The other Quatrelles with a lock file in `dir`; `voices` is where they keep their recordings.
+    fn others(&mut self, dir: &Path, own: &str, voices: Option<&Path>) -> Others {
         let mut others = Others::default();
         let Ok(entries) = fs::read_dir(dir) else { return others };
         for e in entries.flatten() {
@@ -249,9 +257,11 @@ impl Walk {
                 continue;
             }
             // One made a moment ago may be a Quatrelle starting, about to take it: left alone
-            // (held here, it would leave that one without), its folders kept as a running one's.
+            // (held here, it would leave that one without), its folders kept as a running one's. Not
+            // where it has recorded: it had taken it before.
             let made = fs::symlink_metadata(e.path()).and_then(|m| m.modified());
-            if made.map_or(true, |at| !aged(self.now, at, JUST_HANDED)) {
+            let took = voices.is_some_and(|v| real_dir(v) && real_dir(&v.join(tag)));
+            if !took && made.map_or(true, |at| !aged(self.now, at, JUST_HANDED)) {
                 others.running.insert(tag.to_string());
                 continue;
             }

@@ -270,6 +270,11 @@ impl App {
         }
     }
     fn exiting(&mut self) {
+        // The microphone first, were it open still: what it heard goes with the other recordings,
+        // cleared below.
+        if let Some(sound) = self.app.services.audio() {
+            sound.discard();
+        }
         // A Webex, Teams or Talk meeting an open appointment window leaves unsaved goes first; with
         // none, this adds no wait. Past the limit it stays there, as after a crash: harmless. Teams
         // and Talk first, as Webex takes the windows; `|` asks all three each turn.
@@ -298,7 +303,8 @@ impl App {
         }
         // Files this Quatrelle handed to other apps (attachments opened, pictures made of them,
         // messages printed at once) go with it (issue #336); one an app still holds open stays,
-        // for later. Never another Quatrelle's still running, nor anything in the data folders.
+        // for later. So does the voice recorded and not sent, which nothing would show any more: the
+        // user was asked. Never another Quatrelle's still running, nor anything in the data folders.
         let s = &self.app.session;
         let cleared = quatrelle_engine::store::clear_scratch(portable::handed_kept_on_close(s), &portable::data_folders(s.store.as_ref()));
         log::info!("closing: {cleared} files handed to other apps cleared");
@@ -401,14 +407,14 @@ fn main() -> eframe::Result {
     protection.log();
     logfile::log_panics();
     // What Quatrelles that have ended handed to other apps (a crash, a file held at their last
-    // close) goes once it's a day old (issue #336), on a thread of its own; this one's lock is
-    // taken there. Not by a launch that handed over to the running window (it left above).
+    // close) goes once it's a day old (issue #336), and the voice they had recorded at once, on a
+    // thread of its own; this one's lock is taken there. Not by a launch that handed over to the
+    // running window (it left above).
     let data_folders: Vec<PathBuf> = [root.clone(), files.clone()].into_iter().flatten().collect();
-    if let Err(e) = std::thread::Builder::new().name("left-over".into()).spawn(move || {
-        // Voice messages recorded more than a week ago and never sent.
-        media::sound::clear_old_recordings();
-        quatrelle_engine::store::clear_scratch(quatrelle_engine::store::LEFT_OVER, &data_folders)
-    }) {
+    if let Err(e) = std::thread::Builder::new()
+        .name("left-over".into())
+        .spawn(move || quatrelle_engine::store::clear_scratch(quatrelle_engine::store::LEFT_OVER, &data_folders))
+    {
         log::warn!("what other apps were handed before stays: {e}");
     }
     desktop::memory::give_back_freed_memory();
