@@ -8,35 +8,49 @@
 //! a DNS answer chooses (a CalDAV principal or home, an Exchange address Autodiscover names, the
 //! URLs of a JMAP session) gets the credentials only on a host of the account's own: one under the
 //! address's domain, one of its servers, the domain its mail server is under, or a host that domain
-//! names for a mail service (`caldav.hoster.example`), or on a site the user allowed.
+//! names for the service looked for (`caldav.hoster.example`, [`Service`]), or on a site the user
+//! allowed.
 
 use std::collections::BTreeSet;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 use super::{SHARED_SUFFIXES, site, url_host};
 
-/// The first labels a provider gives the servers of a mail service beside its mail server, under
-/// the domain they share (`caldav.hoster.example` beside `ssl0.hoster.example`): the origin's
-/// list, and the names hosted Exchange gives its EWS server (`exchange`, `ews`, `outlook`,
-/// `owa`). A customer's host there is named for the customer (`vps123456`, `customer`), never one
-/// of these.
-const SERVICES: [&str; 15] = [
-    "autodiscover",
-    "caldav",
-    "calendar",
-    "carddav",
-    "contacts",
-    "dav",
-    "ews",
-    "exchange",
-    "imap",
-    "mail",
-    "outlook",
-    "owa",
-    "smtp",
-    "sync",
-    "webdav",
-];
+/// What an address is looked for: each service has its own names among a provider's hosts, so that
+/// a neighbour who could take one (`calendar.hoster.example`) isn't the account's for the others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Service {
+    /// Calendars and address books (CalDAV, CardDAV).
+    Dav,
+    /// Exchange Web Services, and Autodiscover that names them.
+    Exchange,
+    /// JMAP: its session, and the addresses the session names.
+    Jmap,
+}
+
+/// The first labels a provider gives the servers of its mail, beside the one the account has and
+/// under the domain they share: any service may be on them (`mail.hoster.example/SOGo/dav` beside
+/// `imap.hoster.example`). A customer's host there is named for the customer (`vps123456`,
+/// `customer`), never one of these, nor one of [`Service::labels`].
+const MAIL: [&str; 3] = ["imap", "mail", "smtp"];
+
+impl Service {
+    /// The first labels a provider gives this service's servers: the origin's list, sorted by
+    /// service, with the names hosted Exchange gives its own (`exchange`, `ews`, `outlook`,
+    /// `owa`) and those JMAP's have (`api`, `jmap`).
+    fn labels(self) -> &'static [&'static str] {
+        match self {
+            Service::Dav => &["caldav", "calendar", "carddav", "contacts", "dav", "sync", "webdav"],
+            Service::Exchange => &["autodiscover", "ews", "exchange", "outlook", "owa"],
+            Service::Jmap => &["api", "jmap"],
+        }
+    }
+
+    /// Whether a provider's host whose first label is `label` is one of this service's.
+    fn names(self, label: &str) -> bool {
+        MAIL.contains(&label) || self.labels().contains(&label)
+    }
+}
 
 /// The hosts an account's credentials may go to when discovery names them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -90,8 +104,8 @@ impl Own {
         }
     }
 
-    /// Whether this host (or URL's) is the account's own.
-    pub fn allows(&self, host: &str) -> bool {
+    /// Whether this host (or URL's) is the account's own, where `service` was looked for.
+    pub fn allows(&self, host: &str, service: Service) -> bool {
         let Some(h) = host_of(host) else { return false };
         if self.accepted.contains(&site(&h)) || self.servers.contains(&h) {
             return true;
@@ -102,13 +116,16 @@ impl Own {
         self.servers
             .iter()
             .filter_map(|s| provider_domain(s))
-            .any(|p| h == p || h.strip_suffix(p).and_then(|r| r.strip_suffix('.')).is_some_and(|label| SERVICES.contains(&label)))
+            .any(|p| h == p || h.strip_suffix(p).and_then(|r| r.strip_suffix('.')).is_some_and(|label| service.names(label)))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::Service::{Dav, Exchange, Jmap};
     use super::*;
+
+    const EVERY: [Service; 3] = [Dav, Exchange, Jmap];
 
     fn own(domain: &str, servers: &[&str], accepted: &[&str]) -> Own {
         let mut o = Own::default();
@@ -128,52 +145,68 @@ mod tests {
             "evil-hoster.example",
             "hoster.example.evil.example",
         ] {
-            assert!(!o.allows(host), "{host}");
+            assert!(EVERY.iter().all(|s| !o.allows(host, *s)), "{host}");
         }
         for host in [
             "ssl0.hoster.example",
             "SSL0.Hoster.Example.",
             "https://ssl0.hoster.example/dav/",
             "hoster.example",
-            "caldav.hoster.example",
-            "carddav.hoster.example",
-            "dav.hoster.example",
             "mail.hoster.example",
-            "autodiscover.hoster.example",
-            "exchange.hoster.example",
-            "owa.hoster.example",
+            "imap.hoster.example",
             "studio.example",
             "dav.studio.example",
             "a.b.studio.example",
         ] {
-            assert!(o.allows(host), "{host}");
+            assert!(EVERY.iter().all(|s| o.allows(host, *s)), "{host}");
         }
-        assert!(!o.allows("notstudio.example"), "a name that only ends the same");
+        assert!(!o.allows("notstudio.example", Dav), "a name that only ends the same");
+    }
+
+    /// A host named for a service is the account's where that service was looked for, and a
+    /// neighbour's like any other for the rest: who can take `calendar.hoster.example` gets no
+    /// Exchange password with it.
+    #[test]
+    fn a_host_named_for_a_service_is_the_accounts_for_it_alone() {
+        let o = own("studio.example", &["ssl0.hoster.example"], &[]);
+        for (service, labels) in [
+            (Dav, ["caldav", "calendar", "carddav", "contacts", "dav", "sync", "webdav"].as_slice()),
+            (Exchange, &["autodiscover", "ews", "exchange", "outlook", "owa"]),
+            (Jmap, &["api", "jmap"]),
+        ] {
+            for label in labels {
+                let host = format!("{label}.hoster.example");
+                for s in EVERY {
+                    assert_eq!(o.allows(&host, s), s == service, "{host}, looking for {s:?}");
+                }
+            }
+        }
     }
 
     #[test]
     fn a_provider_domain_is_never_a_public_suffix_nor_a_tenants_neighbour() {
         // A server that is itself a registrable domain: its own service hosts.
-        assert!(own("", &["hoster.example"], &[]).allows("caldav.hoster.example"));
+        assert!(own("", &["hoster.example"], &[]).allows("caldav.hoster.example", Dav));
+        assert!(!own("", &["hoster.example"], &[]).allows("vps123456.hoster.example", Dav));
         // Under a public suffix that anyone registers under (the list's private part).
         let pages = own("", &["mail.someone.github.io"], &[]);
-        assert!(pages.allows("someone.github.io") && pages.allows("caldav.someone.github.io"));
-        assert!(!own("", &["someone.github.io"], &[]).allows("caldav.github.io"));
-        assert!(!own("", &["someone.github.io"], &[]).allows("other.github.io"));
+        assert!(pages.allows("someone.github.io", Dav) && pages.allows("caldav.someone.github.io", Dav));
+        assert!(!own("", &["someone.github.io"], &[]).allows("caldav.github.io", Dav));
+        assert!(!own("", &["someone.github.io"], &[]).allows("other.github.io", Dav));
         // Microsoft 365 tenants are each someone else.
         let tenant = own("", &["contoso.onmicrosoft.com"], &[]);
-        assert!(!tenant.allows("mail.onmicrosoft.com") && !tenant.allows("caldav.onmicrosoft.com"));
+        assert!(EVERY.iter().all(|s| !tenant.allows("mail.onmicrosoft.com", *s) && !tenant.allows("autodiscover.onmicrosoft.com", *s)));
         // IP addresses and single labels: only themselves.
         let lan = own("", &["192.0.2.10", "[2001:db8::1]", "exchange01"], &[]);
-        assert!(lan.allows("192.0.2.10") && lan.allows("2001:db8::1") && lan.allows("exchange01"));
-        assert!(!lan.allows("192.0.2.11") && !lan.allows("caldav.0.2.10") && !lan.allows("mail.exchange01"));
+        assert!(lan.allows("192.0.2.10", Dav) && lan.allows("2001:db8::1", Dav) && lan.allows("exchange01", Exchange));
+        assert!(!lan.allows("192.0.2.11", Dav) && !lan.allows("caldav.0.2.10", Dav) && !lan.allows("mail.exchange01", Exchange));
     }
 
     #[test]
     fn a_site_allowed_is_the_accounts_whole() {
         let o = own("studio.example", &["ssl0.hoster.example"], &["hoster.example"]);
-        assert!(o.allows("vps123456.hoster.example"));
-        assert!(!Own::default().allows("vps123456.hoster.example"));
-        assert!(!Own::default().allows(""), "an empty host is nobody's");
+        assert!(o.allows("vps123456.hoster.example", Dav));
+        assert!(!Own::default().allows("vps123456.hoster.example", Dav));
+        assert!(!Own::default().allows("", Dav), "an empty host is nobody's");
     }
 }

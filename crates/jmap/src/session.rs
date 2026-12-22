@@ -4,7 +4,7 @@
 //! The session: the HTTP interface the transport runs over, and signing in (fetching the JMAP
 //! session, RFC 8620 §2, and resolving its URLs).
 
-use quatrelle_model::addr::trust::{Trust, site, url_host};
+use quatrelle_model::addr::trust::{Service, Trust, site, url_host};
 use zeroize::Zeroizing;
 
 use super::*;
@@ -283,7 +283,7 @@ pub(super) fn site_of(u: &Url) -> Result<String> {
 fn on_own_host(url: String, base: &Url, trust: &Trust) -> Result<String> {
     let host = url_host(&url).unwrap_or_default().to_ascii_lowercase();
     let answered = if base.host.contains(':') { format!("[{}]", base.host) } else { base.host.clone() };
-    if (!host.is_empty() && host == answered.to_ascii_lowercase()) || trust.owns(&host) {
+    if (!host.is_empty() && host == answered.to_ascii_lowercase()) || trust.owns(&host, Service::Jmap) {
         Ok(url)
     } else {
         Err(Error::Refused(format!(

@@ -35,7 +35,7 @@ mod syncing;
 mod tests;
 
 use quatrelle_model::AccountConfig;
-use quatrelle_model::addr::trust::{Trust, site, url_host};
+use quatrelle_model::addr::trust::{Service, Trust, site, url_host};
 use quatrelle_model::ical::CalEvent;
 use quatrelle_model::pim::{Pim, StoredEvent};
 use quatrelle_shield::{Sealed, Zeroizing};
@@ -128,7 +128,7 @@ pub fn password_trust_of(acc: &AccountConfig, pim: &Pim) -> Trust {
 /// earlier version took what a server named there, GHSA-fqq8): that one is looked for again.
 fn saved_homes(acc: &AccountConfig, pim: &Pim) -> Vec<String> {
     let base = Trust::of(acc, &[]);
-    let neighbour = |h: &str| url_host(h).is_some_and(|host| base.allows(&host) && !base.owns(&host));
+    let neighbour = |h: &str| url_host(h).is_some_and(|host| base.allows(&host) && !base.owns(&host, Service::Dav));
     [&pim.caldav_home, &pim.carddav_home]
         .into_iter()
         .flatten()
@@ -431,7 +431,7 @@ impl Dav {
         self.reachable(url)?;
         let host = safe_host(url).unwrap_or_default();
         let led = || self.vouched.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&url.origin());
-        if self.trust.owns(&host) || led() { Ok(()) } else { Err(neighbour(&host)) }
+        if self.trust.owns(&host, Service::Dav) || led() { Ok(()) } else { Err(neighbour(&host)) }
     }
 
     /// Whether a saved address is on a neighbour of the account's servers: on a site it trusts,

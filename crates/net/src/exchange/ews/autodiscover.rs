@@ -6,7 +6,7 @@
 use std::time::{Duration, Instant};
 
 use quatrelle_model::addr::kerberos::{KDC_PORT, KerberosConfig, KerberosProposal, proposed_realm};
-use quatrelle_model::addr::trust::{Trust, site, url_host};
+use quatrelle_model::addr::trust::{Service, Trust, site, url_host};
 
 use super::*;
 
@@ -184,7 +184,7 @@ pub(crate) fn owned(host: &str, trust: &Trust) -> Result<()> {
     allowed(host, trust)?;
     let h = host.trim().trim_end_matches('.').to_ascii_lowercase();
     let microsoft = h == "outlook.office365.com" || h.ends_with(".outlook.com");
-    if trust.owns(&h) || microsoft {
+    if trust.owns(&h, Service::Exchange) || microsoft {
         Ok(())
     } else {
         Err(NetError::Refused(format!(

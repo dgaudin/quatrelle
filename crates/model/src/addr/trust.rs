@@ -12,7 +12,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use crate::AccountConfig;
 
 mod own;
-pub use own::Own;
+pub use own::{Own, Service};
 
 /// Longest host name (RFC 1035 §2.3.4).
 const MAX_HOST: usize = 253;
@@ -160,10 +160,10 @@ impl Trust {
     }
 
     /// Whether this host (or URL's) is the account's own ([`Own`]): where an address that
-    /// discovery found may take the credentials. A neighbour on the site of one of its servers
-    /// isn't: at a shared host, anyone may rent one.
-    pub fn owns(&self, host: &str) -> bool {
-        self.own.allows(host)
+    /// discovery found, looking for `service`, may take the credentials. A neighbour on the site
+    /// of one of its servers isn't: at a shared host, anyone may rent one.
+    pub fn owns(&self, host: &str, service: Service) -> bool {
+        self.own.allows(host, service)
     }
 
     /// The trusted sites, in order.
