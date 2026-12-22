@@ -3,10 +3,13 @@
 //! The fake Nextcloud's files: the user's folders and files over WebDAV
 //! (`/remote.php/dav/files/ana/…`: `PROPFIND` of one name, or of a folder's entries with
 //! `Depth: 1` (`cloud.rs`), `MKCOL`, `PUT` that never replaces, `GET`), and the share of a file in
-//! a Talk conversation (`shareType=10`) or a public link (`shareType=3`, `cloud.rs`). Contents are text (the fake answers in strings). Every
-//! request is in the log like any other.
+//! a Talk conversation (`shareType=10`, which makes its message: a voice message when
+//! `talkMetaData` says so and the name ends as one Talk keeps) or a public link (`shareType=3`,
+//! `cloud.rs`). Contents are text, or bytes for those that aren't ([`Files::raw`]). Every request is
+//! in the log like any other.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Condvar;
 
 use super::*;
 
@@ -17,10 +20,19 @@ pub struct Files {
     pub folders: BTreeSet<String>,
     /// The files, by path, with their content.
     pub files: BTreeMap<String, String>,
+    /// The bytes of the files whose content isn't text, by path: what a `GET` answers, in place
+    /// of the text `files` has for them.
+    pub raw: BTreeMap<String, Vec<u8>>,
     /// The shares made, as their form said: (`shareWith`, `path`, `referenceId`).
     pub shares: Vec<(String, String, String)>,
     /// The next `PUT` is answered with this status, nothing kept.
     pub refuse_put: Option<u16>,
+    /// The next share in a conversation is answered with this status, nothing made.
+    pub refuse_share: Option<u16>,
+    /// The next share in a conversation is made but its answer is lost: the connection closes.
+    pub lose_next_share: bool,
+    /// A `GET` of a file waits here once it has come, until the test lets it go.
+    pub hold: Option<Arc<Hold>>,
     /// The permissions of a folder or file (`oc:permissions`), by path; `RGDNVW` when not set.
     pub perms: BTreeMap<String, String>,
     /// The public links made (and other shares a test puts there), taken off ones kept as gone.
@@ -30,6 +42,39 @@ pub struct Files {
     pub wait_ms: u64,
     /// What `/index.php/core/preview` answers, by file number: a file with none is a 404.
     pub previews: BTreeMap<String, FakePreview>,
+}
+
+/// Where a request waits for the test: it says it has come, and goes on once let go. The server
+/// answers nothing else meanwhile, and its data is locked.
+#[derive(Debug, Default)]
+pub struct Hold {
+    /// Whether a request has come, and whether it can go on.
+    at: Mutex<(bool, bool)>,
+    changed: Condvar,
+}
+
+impl Hold {
+    /// The longest anything waits here: a test that went wrong ends.
+    const LONGEST: std::time::Duration = std::time::Duration::from_secs(60);
+
+    fn wait(&self) {
+        let mut at = self.at.lock().unwrap();
+        at.0 = true;
+        self.changed.notify_all();
+        let _at = self.changed.wait_timeout_while(at, Self::LONGEST, |at| !at.1).unwrap();
+    }
+
+    /// Wait for a request to be here.
+    pub fn come(&self) {
+        let (at, _) = self.changed.wait_timeout_while(self.at.lock().unwrap(), Self::LONGEST, |at| !at.0).unwrap();
+        assert!(at.0, "no request came");
+    }
+
+    /// Let it, and those after it, go on.
+    pub fn let_go(&self) {
+        self.at.lock().unwrap().1 = true;
+        self.changed.notify_all();
+    }
 }
 
 /// What the preview of a file is answered with: the status, the content type, the bytes, and
@@ -101,11 +146,21 @@ impl Data {
                 if !parent_there {
                     return (409, Value::Null);
                 }
+                if std::str::from_utf8(body).is_err() {
+                    self.dav.raw.insert(place.clone(), body.to_vec());
+                }
                 self.dav.files.insert(place, String::from_utf8_lossy(body).into_owned());
                 (201, Value::Null)
             }
             "GET" => {
                 std::thread::sleep(std::time::Duration::from_millis(self.dav.wait_ms));
+                if let Some(hold) = self.dav.hold.clone() {
+                    hold.wait();
+                }
+                if let Some(bytes) = self.dav.raw.get(&place) {
+                    self.raw_out = Some(("application/octet-stream".into(), bytes.clone()));
+                    return (200, Value::Null);
+                }
                 match self.dav.files.get(&place) {
                     Some(content) => (200, Value::String(content.clone())),
                     None => (404, Value::Null),
@@ -142,13 +197,39 @@ impl Data {
             return ocs(400, json!({}));
         }
         let (with, path) = (get("shareWith"), get("path"));
-        if !self.chat.rooms.iter().any(|r| r.token == with && !r.gone) {
-            return ocs(404, json!({}));
-        }
+        let Some(room) = self.chat.rooms.iter().position(|r| r.token == with && !r.gone) else { return ocs(404, json!({})) };
         if !self.dav.files.contains_key(&path) {
             return ocs(404, json!({}));
         }
+        if let Some(status) = self.dav.refuse_share.take() {
+            return ocs(status, json!({}));
+        }
+        self.share_said(room, &path, &get("referenceId"), &get("talkMetaData"));
         self.dav.shares.push((with, path, get("referenceId")));
+        if std::mem::take(&mut self.dav.lose_next_share) {
+            return (0, Value::Null);
+        }
         ocs(200, json!({"id": self.dav.shares.len(), "share_type": 10}))
+    }
+
+    /// The message a share makes in the room at `at`, with what its `talkMetaData` says. A voice
+    /// message stays one only for a name that ends in `.mp3` or `.wav`, as Talk has it.
+    fn share_said(&mut self, at: usize, path: &str, reference: &str, meta: &str) {
+        let meta: Value = serde_json::from_str(meta).unwrap_or_default();
+        let name = path.rsplit('/').next().unwrap_or_default();
+        self.chat.next_message += 1;
+        let room = &mut self.chat.rooms[at];
+        let mut message = Message::said(self.chat.next_message, LOGIN, meta["caption"].as_str().unwrap_or("{file}"));
+        message.reference = reference.into();
+        message.parameters = json!({"file": {
+            "type": "file", "id": (9_000 + self.chat.next_message).to_string(), "name": name, "path": path.trim_start_matches('/'),
+            "size": self.dav.raw.get(path).map_or_else(|| self.dav.files[path].len(), Vec::len).to_string(),
+            "mimetype": quatrelle_mime::mime_from_name(name),
+        }});
+        message.voice = meta["messageType"] == "voice-message" && (name.ends_with(".mp3") || name.ends_with(".wav"));
+        if let Some(parent) = meta["replyTo"].as_i64().and_then(|id| room.messages.iter().find(|m| m.id == id)) {
+            message.parent = json!({"id": parent.id});
+        }
+        room.messages.push(message);
     }
 }

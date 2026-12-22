@@ -21,6 +21,7 @@ use std::cell::Cell;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use quatrelle_mime::sanitize_filename;
@@ -40,6 +41,8 @@ pub const MAX_DOWNLOAD: u64 = quatrelle_model::pim::talk::FILE_MAX_DOWNLOAD;
 pub const MAX_UPLOAD: u64 = quatrelle_model::pim::talk::FILE_MAX_UPLOAD;
 /// How long a whole transfer may take.
 const TRANSFER_WITHIN: Duration = Duration::from_secs(30 * 60);
+/// How long a file fetched to be used at once (a sound listened to) may take.
+const FETCH_WITHIN: Duration = Duration::from_secs(10 * 60);
 /// The longest answer read to a request that carries no file (a listing of one name).
 const MAX_DAV_ANSWER: usize = 1 << 20;
 /// The longest path taken, in bytes.
@@ -172,7 +175,7 @@ impl Nextcloud {
         mark_from_internet(&temp);
         let mut partial = Partial(Some(temp.clone()));
         // `file` is closed when the transfer is over, before it is moved.
-        let got = self.stream_to(path, file, max.min(MAX_DOWNLOAD))?;
+        let got = self.stream_to(path, file, max.min(MAX_DOWNLOAD), TRANSFER_WITHIN)?;
         // `rename` replaces the file there (MoveFileExW with MOVEFILE_REPLACE_EXISTING on
         // Windows); when it can't (a file held open), `partial` takes the new one away.
         std::fs::rename(&temp, to).map_err(unwritable)?;
@@ -192,7 +195,7 @@ impl Nextcloud {
     /// The body of the file at `path` into `file` (at `at`, removed if the transfer fails).
     fn fetch(&self, path: &str, file: File, at: &Path, max: u64) -> Result<u64, NextcloudError> {
         let mut partial = Partial(Some(at.to_path_buf()));
-        let got = self.stream_to(path, file, max.min(MAX_DOWNLOAD))?;
+        let got = self.stream_to(path, file, max.min(MAX_DOWNLOAD), TRANSFER_WITHIN)?;
         partial.0 = None;
         Ok(got)
     }
@@ -201,16 +204,25 @@ impl Nextcloud {
     /// they come, else [`NextcloudError::TooBig`]: nothing is written on the disk.
     pub fn dav_get_bytes(&self, path: &str, max: u64) -> Result<Vec<u8>, NextcloudError> {
         let mut bytes = Vec::new();
-        self.stream_to(path, &mut bytes, max.min(MAX_DOWNLOAD))?;
+        self.stream_to(path, &mut bytes, max.min(MAX_DOWNLOAD), TRANSFER_WITHIN)?;
         Ok(bytes)
     }
 
-    /// The body of the file at `path` into `out`, at most `max` bytes: how many were written.
-    fn stream_to(&self, path: &str, out: impl Write, max: u64) -> Result<u64, NextcloudError> {
+    /// [`dav_get_bytes`](Self::dav_get_bytes), given up at the next bytes that come once `stop`
+    /// is set, and after [`FETCH_WITHIN`] whatever comes.
+    pub(crate) fn dav_get_bytes_until(&self, path: &str, max: u64, stop: &AtomicBool) -> Result<Vec<u8>, NextcloudError> {
+        let mut bytes = Vec::new();
+        self.stream_to(path, Stoppable { out: &mut bytes, stop }, max.min(MAX_DOWNLOAD), FETCH_WITHIN)?;
+        Ok(bytes)
+    }
+
+    /// The body of the file at `path` into `out`, at most `max` bytes and for `within` at the
+    /// most: how many were written.
+    fn stream_to(&self, path: &str, out: impl Write, max: u64, within: Duration) -> Result<u64, NextcloudError> {
         let url_text = self.dav_url(path)?;
         let url = Url::parse(&url_text).map_err(failed)?;
         let origin = url.origin();
-        let until = Instant::now().checked_add(TRANSFER_WITHIN).ok_or_else(|| NextcloudError::Failed("No time for a download".into()))?;
+        let until = Instant::now().checked_add(within).ok_or_else(|| NextcloudError::Failed("No time for a download".into()))?;
         let sock = stream::tcp_within(&url.host, url.port, until).map_err(failed)?;
         let mut s = if url.https {
             stream::tls_within(sock, &url.host, until).map_err(failed)?
@@ -255,18 +267,71 @@ impl Nextcloud {
     }
 
     /// The file at `path` shared in the conversation `token` (`shareType=10`), saying
-    /// `reference` so that its message can be found again.
-    pub fn talk_share(&self, token: &str, path: &str, reference: &str) -> Result<(), NextcloudError> {
+    /// `reference` so that its message can be found again, and what `meta` says of it.
+    pub fn talk_share(&self, token: &str, path: &str, reference: &str, meta: &ShareMeta) -> Result<(), NextcloudError> {
         if !valid_token(token) {
             return Err(NextcloudError::Failed("not a Talk conversation".into()));
         }
         let place = format!("/{}", dav_segments(path)?.join("/"));
-        let fields = [("shareType", "10"), ("shareWith", token), ("path", place.as_str()), ("referenceId", reference)];
+        let mut fields = vec![("shareType", "10"), ("shareWith", token), ("path", place.as_str()), ("referenceId", reference)];
+        let meta = meta.written();
+        if let Some(meta) = &meta {
+            fields.push(("talkMetaData", meta));
+        }
         match self.ocs("POST", "apps/files_sharing/api/v1/shares", &fields, WITHIN) {
             Ok(_) => Ok(()),
             Err(NextcloudError::Refused { status: 413, .. }) => Err(NextcloudError::TooBig),
             Err(e) => Err(e),
         }
+    }
+}
+
+/// What a share in a conversation says of the message it makes (Talk's `talkMetaData`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShareMeta {
+    /// A voice message. The server keeps it one only for a file named `.mp3` or `.wav`.
+    pub voice: bool,
+    /// The number of the message it answers.
+    pub reply_to: Option<i64>,
+    /// The words that go with the file.
+    pub caption: Option<String>,
+    /// Nobody is notified.
+    pub silent: bool,
+}
+
+impl ShareMeta {
+    /// As Talk reads it, in JSON; none when there's nothing to say.
+    fn written(&self) -> Option<String> {
+        let mut meta = serde_json::Map::new();
+        if self.voice {
+            meta.insert("messageType".into(), "voice-message".into());
+        }
+        if let Some(id) = self.reply_to.filter(|id| *id > 0) {
+            meta.insert("replyTo".into(), id.into());
+        }
+        if let Some(caption) = self.caption.as_deref().filter(|c| !c.trim().is_empty()) {
+            meta.insert("caption".into(), caption.into());
+        }
+        if self.silent {
+            meta.insert("silent".into(), true.into());
+        }
+        (!meta.is_empty()).then(|| serde_json::Value::Object(meta).to_string())
+    }
+}
+
+/// Where a body goes until `stop` is set: the next bytes are then refused, which ends the transfer.
+struct Stoppable<'a, W: Write> {
+    out: W,
+    stop: &'a AtomicBool,
+}
+
+impl<W: Write> Write for Stoppable<'_, W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.stop.load(Ordering::SeqCst) { Err(io::Error::other("no longer wanted")) } else { self.out.write(buf) }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.out.flush()
     }
 }
 

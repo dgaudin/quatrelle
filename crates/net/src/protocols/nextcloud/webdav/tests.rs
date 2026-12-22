@@ -219,7 +219,7 @@ fn a_path_that_could_leave_the_files_is_refused_before_anything_is_sent() {
         assert!(n.dav_exists(bad).is_err(), "{bad:?}");
         assert!(n.dav_mkcol(bad).is_err(), "{bad:?}");
         assert!(n.dav_get(bad, &dir.join("x"), 10).is_err(), "{bad:?}");
-        assert!(n.talk_share(TOKEN, bad, "r").is_err(), "{bad:?}");
+        assert!(n.talk_share(TOKEN, bad, "r", &ShareMeta::default()).is_err(), "{bad:?}");
     }
     assert!(server.calls().is_empty(), "{:?}", server.routes());
     assert!(!dir.join("x").exists());
@@ -244,12 +244,33 @@ fn attach_puts_then_shares_in_the_room() {
     let call = server.calls().into_iter().find(|c| c.target.contains("/shares")).unwrap();
     let field = |k: &str| call.form.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone()).unwrap_or_default();
     assert_eq!((field("shareType").as_str(), field("shareWith").as_str(), field("path").as_str()), ("10", TOKEN, "/Talk/budget.txt"));
+    assert!(!call.form.iter().any(|(k, _)| k == "talkMetaData"), "nothing to say of a file: {call:?}");
     assert!(field("referenceId").starts_with("quatrelle") || field("referenceId").len() >= 16, "{call:?}");
     let data = server.data.lock().unwrap();
     assert_eq!(data.dav.files.get("/Talk/budget.txt").map(String::as_str), Some("the numbers"));
     assert_eq!(data.dav.shares.len(), 1);
     drop(data);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What a share says of its message, as Talk reads it; and the fake keeps a voice message one only
+/// under a name Talk keeps, as Talk does.
+#[test]
+fn a_share_says_what_its_message_is() {
+    let server = serving();
+    let n = signed_in(&server.base);
+    let all = ShareMeta { voice: true, reply_to: Some(7), caption: Some("the \"plan\"".into()), silent: true };
+    let empty = ShareMeta { reply_to: Some(-1), caption: Some(" ".into()), ..ShareMeta::default() };
+    for (name, meta) in [("a.wav", &all), ("a.m4a", &all), ("b.txt", &empty)] {
+        server.data.lock().unwrap().dav.files.insert(format!("/Talk/{name}"), "x".into());
+        n.talk_share(TOKEN, &format!("/Talk/{name}"), name, meta).unwrap();
+    }
+    let said: Vec<Option<serde_json::Value>> =
+        server.calls().iter().map(|c| c.form.iter().find(|(k, _)| k == "talkMetaData").map(|(_, v)| serde_json::from_str(v).unwrap())).collect();
+    let whole = serde_json::json!({"messageType": "voice-message", "replyTo": 7, "caption": "the \"plan\"", "silent": true});
+    assert_eq!(said, [Some(whole.clone()), Some(whole), None]);
+    let kept: Vec<bool> = server.data.lock().unwrap().chat.rooms[0].messages.iter().map(|m| m.voice).collect();
+    assert_eq!(kept, [true, false, false]);
 }
 
 #[test]

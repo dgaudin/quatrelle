@@ -25,7 +25,7 @@ impl Nextcloud {
             return Err(NextcloudError::Failed("not a Talk conversation".into()));
         }
         let at = self.cloud_upload(from, &caps.attachments_folder)?;
-        self.talk_share(token, &at, &talk_reference())
+        self.talk_share(token, &at, &talk_reference(), &ShareMeta::default())
     }
 
     /// The local file `from` put in the folder `folder` of the user's files (made when missing),
@@ -43,6 +43,13 @@ impl Nextcloud {
         if size > MAX_UPLOAD {
             return Err(NextcloudError::TooBig);
         }
+        self.folder_made(folder)?;
+        self.put_free(folder, from)
+    }
+
+    /// The folder `folder` of the user's files, each part of its path made when missing; as a
+    /// path from the root.
+    pub(in super::super) fn folder_made(&self, folder: &str) -> Result<String, NextcloudError> {
         let mut made = String::new();
         for segment in dav_segments(folder)? {
             made.push('/');
@@ -51,7 +58,7 @@ impl Nextcloud {
                 self.dav_mkcol(&made)?;
             }
         }
-        self.put_free(folder, from)
+        Ok(made)
     }
 
     /// The local file `from` put in the folder `folder` (which is there), under its own name made
@@ -60,17 +67,21 @@ impl Nextcloud {
     pub(crate) fn put_free(&self, folder: &str, from: &Path) -> Result<String, NextcloudError> {
         let folder = format!("/{}", dav_segments(folder)?.join("/"));
         let name = sanitize_filename(&from.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
-        let mut free = None;
-        for n in 1..=NUMBERED_MAX {
-            let at = format!("{folder}/{}", numbered(&name, n));
-            if !self.dav_exists(&at)? {
-                free = Some(at);
-                break;
-            }
-        }
-        let at = free.ok_or_else(|| NextcloudError::Failed("Every numbered name of this file is taken on the server".into()))?;
+        let at = self.free_place(&folder, &name)?;
         self.dav_put(&at, from, MAX_UPLOAD)?;
         Ok(at)
+    }
+
+    /// Where `name` (a safe one) can be put in `folder`, a path from the root: numbered when it is
+    /// taken, up to [`NUMBERED_MAX`].
+    pub(in super::super) fn free_place(&self, folder: &str, name: &str) -> Result<String, NextcloudError> {
+        for n in 1..=NUMBERED_MAX {
+            let at = format!("{folder}/{}", numbered(name, n));
+            if !self.dav_exists(&at)? {
+                return Ok(at);
+            }
+        }
+        Err(NextcloudError::Failed("Every numbered name of this file is taken on the server".into()))
     }
 }
 
