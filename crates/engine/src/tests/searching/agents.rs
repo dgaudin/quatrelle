@@ -156,7 +156,7 @@ fn an_account_kept_from_agents_is_left_out_of_all_they_read() {
         let refused = s.agent_may_run("mail.flag", &params).unwrap_err();
         assert!(refused.contains("kept from AI agents"), "{params}: {refused}");
     }
-    assert!(s.agent_may_run("mail.flag", &json!({"note": "sampled"})).is_ok(), "a word that only starts like it");
+    assert!(s.agent_may_run("mail.new", &json!({"to": "sampled"})).is_ok(), "a word that only starts like it");
     // A reminder's key names its account before a bar.
     assert!(s.agent_may_run("reminders.dismiss", &json!({"key": "sample|standup|1795000000"})).is_err());
 

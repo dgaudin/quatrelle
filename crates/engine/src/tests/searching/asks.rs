@@ -22,7 +22,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("rules.delete", json!({"index": 0})),
         ("rules.add", json!({"rule": {"name": "r", "when": {}, "do": {"forwardTo": ["a@b.c"]}}})),
         ("rules.set", json!({"rules": []})),
-        ("rules.replaceOutlookCopy", json!({"rules": []})),
+        ("rules.replaceOutlookCopy", json!({"account": "sample"})),
         ("rules.server.save", json!({"account": "sample", "id": "r", "rule": {}})),
         ("rules.server.enabled", json!({"account": "sample", "id": "r", "enabled": true})),
         ("rules.server.delete", json!({"account": "sample", "id": "r"})),
@@ -52,7 +52,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("account.remove", json!({"account": "sample"})),
         ("account.setPassword", json!({"account": "sample", "password": "pw"})),
         ("account.setVacation", json!({"account": "sample", "enabled": true, "text": "away"})),
-        ("account.importPst", json!({"account": "sample", "path": "/tmp/x.pst"})),
+        ("account.importPst", json!({"path": "/tmp/x.pst"})),
         ("account.exportPst", json!({"account": "sample", "path": "/tmp/x.pst"})),
         // Folders and their contents.
         ("folder.delete", json!({"folder": "Archive"})),
@@ -67,7 +67,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         // Files: read from disk, written to disk, opened, previewed.
         ("file.open", json!({"path": "/tmp/m.eml"})),
         ("file.add", json!({"path": "/tmp/e.ics"})),
-        ("file.addToFolder", json!({"path": "/tmp/m.eml", "folder": "INBOX"})),
+        ("file.addToFolder", json!({"paths": ["/tmp/m.eml"], "folder": "INBOX"})),
         ("message.openAttached", json!({"index": 0})),
         ("attachment.save", json!({"index": 0, "path": "/tmp/a.bin"})),
         ("attachment.saveAll", json!({"dir": "/tmp"})),
@@ -77,8 +77,8 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("loose.save", json!({"key": "sample:1:1:INBOX", "path": "/tmp/x.eml"})),
         ("loose.saveAttachment", json!({"key": "sample:1:1:INBOX", "index": 0, "path": "/tmp/a.bin"})),
         ("loose.showPictures", json!({"key": "sample:1:1:INBOX"})),
-        ("event.saveFile", json!({"id": "e1", "path": "/tmp/f.bin"})),
-        ("contact.saveFile", json!({"id": "c1", "path": "/tmp/f.vcf"})),
+        ("event.saveFile", json!({"uid": "e1", "index": 0, "path": "/tmp/f.bin"})),
+        ("contact.saveFile", json!({"uid": "c1", "index": 0, "path": "/tmp/f.vcf"})),
         // Keys, certificates, encryption.
         ("pgp.create", json!({})),
         ("pgp.extend", json!({"fingerprint": "AB12"})),
@@ -106,7 +106,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("security.watch.rules", json!({"on": false})),
         ("security.watch.fraud", json!({"on": false})),
         // Remote content and trust.
-        ("message.showPictures", json!({"on": true})),
+        ("message.showPictures", json!({"always": true})),
         ("view.pictures", json!({"value": "always"})),
         ("view.trustSender", json!({"address": "a@b.c"})),
         ("view.checkRevocation", json!({"on": true})),
@@ -123,7 +123,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("teams.openFile", json!({"chat": "c", "message": "m", "attachment": "a"})),
         ("teams.openInTeams", json!({})),
         ("webex.signIn", json!({})),
-        ("webex.createMeeting", json!({"subject": "m"})),
+        ("webex.createMeeting", json!({"summary": "m"})),
         ("webex.updateMeeting", json!({"id": "m"})),
         ("webex.deleteMeeting", json!({"id": "m"})),
         // Nextcloud and Talk: the account's server, its sign-in, and meetings made, changed or

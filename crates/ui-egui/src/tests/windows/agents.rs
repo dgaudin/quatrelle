@@ -205,7 +205,7 @@ fn what_agents_asked_runs_only_as_things_are_now() {
     // Long params are shown whole, up to a point, then said cut.
     let long = "x".repeat(30_000);
     let AgentAnswer::Asking(t) =
-        a.agent_request("engine.execute", &json!({"command": "view.mail", "params": {"body": long, "to": "x@evil.example"}}))
+        a.agent_request("engine.execute", &json!({"command": "compose.update", "params": {"body": long, "to": "x@evil.example"}}))
     else {
         panic!("asked")
     };
@@ -244,7 +244,7 @@ fn an_ask_reads_in_words_is_announced_and_a_servers_answer_is_awaited() {
     let uid = a.session.run("event.create", &p).unwrap()["uid"].as_str().unwrap().to_string();
     let at = a.session.find_event(&uid).unwrap().1.event.start;
     let params = json!({"uid": uid, "occurrence": at, "to": "Jane Doe <jane@studio.example>"});
-    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "event.update", "params": params})) else {
+    let AgentAnswer::Asking(ticket) = a.agent_request("engine.execute", &json!({"command": "invite.forward", "params": params})) else {
         panic!("asked")
     };
     for _ in 0..3 {
@@ -311,9 +311,9 @@ fn every_command_allowed_but_some_still_ask() {
         ("compose.attach", json!({"path": "C:/Users/someone/.ssh/id_ed25519"})),
         ("file.open", json!({"path": "C:/elsewhere/tool.exe"})),
         ("folder.empty", json!({"role": "trash"})),
-        ("folder.setPermissions", json!({"account": "sample", "folder": "INBOX", "user": "anyone", "rights": "read"})),
-        ("rules.add", json!({"name": "Forward all", "account": "sample"})),
-        ("rules.server.save", json!({"account": "sample", "name": "x"})),
+        ("folder.setPermissions", json!({"entries": [{"who": {"kind": "default"}, "level": "reviewer"}]})),
+        ("rules.add", json!({"rule": {"name": "Forward all"}})),
+        ("rules.server.save", json!({"account": "sample", "id": "x"})),
         ("account.importPst", json!({"path": "C:/elsewhere/old.pst"})),
         ("account.exportPst", json!({"account": "sample", "path": "C:/elsewhere/out.pst"})),
         ("mail.delete", json!({"permanent": true})),
@@ -343,13 +343,13 @@ fn every_command_allowed_but_some_still_ask() {
         ("calendar.share", json!({"email": "a@b.c", "level": "editor"})),
         ("contacts.share", json!({"email": "a@b.c", "level": "editor"})),
         ("file.add", json!({"path": "C:/elsewhere/e.ics"})),
-        ("file.addToFolder", json!({"path": "C:/elsewhere/m.eml", "folder": "INBOX"})),
+        ("file.addToFolder", json!({"paths": ["C:/elsewhere/m.eml"], "folder": "INBOX"})),
         ("loose.save", json!({"key": "sample:1:1:INBOX", "path": "C:/elsewhere/x.eml"})),
         ("loose.saveAttachment", json!({"key": "sample:1:1:INBOX", "index": 0, "path": "C:/elsewhere/a.bin"})),
         ("loose.showPictures", json!({"key": "sample:1:1:INBOX"})),
         ("compose.saveAttachment", json!({"index": 0, "path": "C:/elsewhere/a.bin"})),
-        ("event.saveFile", json!({"id": "e1", "path": "C:/elsewhere/f.bin"})),
-        ("contact.saveFile", json!({"id": "c1", "path": "C:/elsewhere/f.vcf"})),
+        ("event.saveFile", json!({"uid": "e1", "index": 0, "path": "C:/elsewhere/f.bin"})),
+        ("contact.saveFile", json!({"uid": "c1", "index": 0, "path": "C:/elsewhere/f.vcf"})),
         // Running rules or quick steps runs their actions (they can forward or delete).
         ("rules.run", json!({})),
         ("rules.server.run", json!({"account": "sample", "id": "r"})),
@@ -373,7 +373,7 @@ fn every_command_allowed_but_some_still_ask() {
         ("teams.openFile", json!({"chat": "c", "message": "m", "attachment": "a"})),
         ("teams.openInTeams", json!({})),
         ("webex.signIn", json!({})),
-        ("webex.createMeeting", json!({"subject": "m"})),
+        ("webex.createMeeting", json!({"summary": "m"})),
         ("webex.updateMeeting", json!({"id": "m"})),
         ("webex.deleteMeeting", json!({"id": "m"})),
     ] {

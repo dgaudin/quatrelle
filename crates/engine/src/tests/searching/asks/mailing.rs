@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: what an agent's command writes to people with no message shown (an invitation,
 //! a meeting moved, an answer, a vote): whom, said to the window, and asked whatever is always
-//! allowed.
+//! allowed; and a param the command doesn't take, refused before anyone is asked about it.
 
 use quatrelle_model::ical::{Attendee, CalEvent};
 
@@ -94,5 +94,52 @@ fn whom_a_command_writes_to_is_known_before_it_runs() {
     s.store.as_ref().unwrap().outbox_add("sample", &item, b"To: ana@example.com\r\n\r\nhi\r\n").unwrap();
     s.run("folder.outbox", &json!({})).unwrap();
     assert_eq!(whom(&s, "outbox.send", json!({})), ["ana@example.com"]);
+    done(s);
+}
+
+/// What an agent's params may name is what the command takes: anything else is refused, said by
+/// its name, and never shown to the user as what the command does.
+#[test]
+fn a_param_the_command_doesnt_take_is_refused() {
+    let mut s = sample_session("agents-params-taken");
+    s.run("options.agents", &json!({"on": true})).unwrap();
+    s.run("options.agentsRun", &json!({"on": true})).unwrap();
+    let uid = meeting(&mut s);
+    for (id, params, not_taken) in [
+        ("compose.send", json!({"to": "ana@corp.example"}), "to"),
+        ("compose.send", json!({"uid": uid}), "uid"),
+        ("compose.send", json!({"key": "sample:1:1:INBOX", "allowEmptySubject": true}), "key"),
+        // The whole series changes, not the occurrence said.
+        ("event.update", json!({"uid": uid, "occurrence": NOW, "summary": "x"}), "occurrence"),
+        ("event.update", json!({"uid": uid, "to": "ana@corp.example"}), "to"),
+        ("mail.deleteForGood", json!({"key": "sample:1:1:INBOX"}), "key"),
+        ("invite.apply", json!({"uid": uid}), "uid"),
+    ] {
+        let refused = s.agent_may_run(id, &params).unwrap_err();
+        assert!(refused.contains(&format!("`{not_taken}`")), "{id} with {params}: {refused}");
+    }
+    for (id, params) in [
+        ("compose.send", json!({"allowEmptySubject": true})),
+        ("event.update", json!({"uid": uid, "account": "sample", "calendar": "Calendar", "optional": "ana@corp.example", "send": false})),
+        ("invite.forward", json!({"uid": uid, "occurrence": NOW, "to": "ana@corp.example"})),
+        ("mail.deleteForGood", json!({"keys": ["sample:1:1:INBOX"]})),
+        ("account.add", json!({"email": "zoe@example.org", "pop": true, "popHost": "pop.example.org", "popPort": 995, "popSecurity": "tls"})),
+        ("account.check", json!({"email": "zoe@example.org", "imapHost": "imap.example.org", "smtpPort": 465, "logonSecurity": "ntlm"})),
+        ("event.nextFree", json!({"attendees": "zoe@studio.example", "start": NOW, "minutes": 30})),
+        ("talk.updateMeeting", json!({"account": "sample", "link": "l", "summary": "m"})),
+    ] {
+        assert!(s.agent_may_run(id, &params).is_ok(), "{id} with {params}: {:?}", s.agent_may_run(id, &params));
+    }
+    // Nothing above the line is refused for want of its name in its command's description.
+    let registry = s.registry();
+    let refused: Vec<String> = must_ask()
+        .iter()
+        .chain(&must_not_ask())
+        .filter_map(|(id, v)| {
+            let taken = registry.params_of(id);
+            v.as_object()?.keys().find(|k| !taken.contains(k.as_str())).map(|k| format!("{id}: {k}"))
+        })
+        .collect();
+    assert!(refused.is_empty(), "{refused:?}");
     done(s);
 }

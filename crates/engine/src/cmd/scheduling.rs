@@ -58,7 +58,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             })
         })
         .params(
-            r#"{"emails" (or "attendees"): [string] | "a@x, Name <b@y>" (guests and rooms), "start": "YYYY-MM-DDTHH:MM" | Unix seconds (from then on, now at the earliest), "minutes": 5 to 1440 (the meeting's length), "account"?: string, "uid"?: string (the meeting being moved: its own time isn't taken), "occurrence"?: Unix seconds (that occurrence of it)} → {"state": "loading"} (their servers asked: call again) | {"state": "ready", "found": true, "start", "end"} | {"state": "ready", "found": false} (none in six weeks); on the half hour, in the working hours of a working day"#,
+            r#"{"emails"?: [string] | "a@x, Name <b@y>" (guests and rooms), "attendees"?: … (the same, by another name), "start": "YYYY-MM-DDTHH:MM" | Unix seconds (from then on, now at the earliest), "minutes": 5 to 1440 (the meeting's length), "account"?: string, "uid"?: string (the meeting being moved: its own time isn't taken), "occurrence"?: Unix seconds (that occurrence of it)} → {"state": "loading"} (their servers asked: call again) | {"state": "ready", "found": true, "start", "end"} | {"state": "ready", "found": false} (none in six weeks); on the half hour, in the working hours of a working day"#,
         ),
         CommandSpec::new("calendar.schedule", "Schedule view", "Calendar › View › Schedule view", |s, v| {
             // Everything checked before anything changes.

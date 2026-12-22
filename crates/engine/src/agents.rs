@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use crate::Session;
 
 mod mailing;
+mod params;
 
 /// The most messages one answer lists.
 pub const MESSAGES_MAX: usize = 200;
@@ -227,8 +228,9 @@ impl Session {
     }
 
     /// Whether an agent may ask to run the command `id` with `params` now: commands let in
-    /// (File › Options › AI agents), [`Session::agent_command`]'s, and nothing of an account kept
-    /// from agents named in its params. Its label, to ask about it by.
+    /// (File › Options › AI agents), [`Session::agent_command`]'s, nothing of an account kept
+    /// from agents named in its params, and no param the command doesn't take
+    /// ([`crate::Registry::params_of`]). Its label, to ask about it by.
     pub fn agent_may_run(&self, id: &str, params: &Value) -> Result<&'static str, String> {
         if !self.prefs.agents_run {
             return Err(
@@ -245,6 +247,13 @@ impl Session {
         }
         if let Some(a) = self.agent_hidden_in(params, 0) {
             return Err(format!("the account `{a}` is kept from AI agents"));
+        }
+        // What the command would leave aside isn't shown to the user as what it does.
+        let taken = self.registry().params_of(id);
+        if let Some(k) = params.as_object().and_then(|o| o.keys().find(|k| !taken.contains(k.as_str()))) {
+            let (k, taken) = (k.chars().take(60).collect::<String>(), taken.into_iter().collect::<Vec<_>>().join("`, `"));
+            let takes = if taken.is_empty() { "it takes none".to_string() } else { format!("it takes `{taken}`") };
+            return Err(format!("`{id}` doesn't take `{k}`: {takes}; ask again without what it would leave aside"));
         }
         Ok(label)
     }
