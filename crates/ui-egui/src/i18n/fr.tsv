@@ -4075,7 +4075,7 @@ tick	Read	Lu
 	Answer with a message	Répondre avec un message
 	Message to the organizer	Message à l’organisateur
 	Send the answer	Envoyer la réponse
-	the invitation isn't open any more	l’invitation n’est plus ouverte
+	the invitation isn't open any more	l’invitation n’est plus affichée
 	the meeting's organizer has no address to send an answer to	l’organisateur de la réunion n’a pas d’adresse où envoyer une réponse
 	the proposal isn't for a meeting you organize from this account	la proposition ne concerne pas une réunion que vous organisez depuis ce compte
 	the proposal doesn't say which occurrence of the series it's for	la proposition ne dit pas pour quelle occurrence de la série elle est faite
@@ -4113,10 +4113,10 @@ tick	Read	Lu
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	cette adresse est sur Internet et commence par http://, donc ce qui lui serait envoyé traverserait Internet sans chiffrement ; rien n’a été envoyé. Utilisez son adresse https://, ou un serveur sur cet ordinateur ou son réseau
 	Rename account…	Renommer le compte…
 	Rename account	Renommer le compte
-	The folder pane shows {email} by this name. Left empty, it shows the address.	Le volet Dossiers affiche {email} sous ce nom. Laissé vide, il affiche l'adresse.
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Le volet Dossiers affiche {email} sous ce nom. Sans nom, il affiche l’adresse.
 	Account name	Nom du compte
 	The folder pane shows its address.	Le volet Dossiers affiche son adresse.
-	The folder pane shows it as {name}.	Le volet Dossiers l'affiche sous le nom {name}.
+	The folder pane shows it as {name}.	Le volet Dossiers l’affiche sous le nom {name}.
 	Copy to	Copier vers
 	Copy to folder…	Copier dans un dossier…
 	Copy to folder	Copier dans un dossier

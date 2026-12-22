@@ -1364,7 +1364,7 @@ month	May	maggio
 	Signed with your certificate: the recipients can tell it's from you and unchanged	Firmato con il tuo certificato: i destinatari sapranno che è tuo e non è stato modificato
 	Only the recipients can read it: each needs to have sent you a signed message	Solo i destinatari possono leggerlo: ognuno deve averti inviato un messaggio firmato
 	the message was changed after it was signed, or the signature isn't the sender's	il messaggio è stato modificato dopo la firma, oppure la firma non è del mittente
-	this account has no certificate to decrypt it with (File › Info › Security)	questo account non ha un certificato per decrittografarlo (File › Informazioni › Sicurezza)
+	this account has no certificate to decrypt it with (File › Info › Security)	questo account non ha un certificato per decrittografarlo (File › Info › Sicurezza)
 	it can't be decrypted with your certificate	non può essere decrittografato con il tuo certificato
 	its account is gone	il suo account non esiste più
 	its attachments are still downloading: a moment	i suoi allegati sono ancora in download: un momento
@@ -1414,12 +1414,12 @@ month	May	maggio
 	Your certificate's password, to use it in this browser until the page is closed:	La password del certificato, per usarlo in questo browser finché la pagina non viene chiusa:
 	The browser keeps the file, locked with its password; the password itself isn't kept.	Il browser conserva il file, bloccato con la sua password; la password non viene conservata.
 	Give its password again to sign and decrypt in this page (it opens every certificate it's the password of)	Inserisci di nuovo la password per firmare e decrittografare in questa pagina (apre ogni certificato di cui è la password)
-	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	il certificato è bloccato in questo browser: sbloccalo con la sua password (File › Informazioni › Sicurezza)
+	your certificate is locked in this browser: unlock it with its password (File › Info › Security)	il certificato è bloccato in questo browser: sbloccalo con la sua password (File › Info › Sicurezza)
 	the sending account is gone	l'account di invio non esiste più
-	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	questo account non ha un certificato per firmare o cifrare: importane uno in File › Informazioni › Sicurezza
-	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	il certificato serve solo a decifrare: importane uno che firma in File › Informazioni › Sicurezza, o invia senza firma
-	your certificate only signs: import the one that decrypts in File › Info › Security	il certificato serve solo a firmare: importa quello che decifra in File › Informazioni › Sicurezza
-	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	il certificato serve solo a firmare: importa quello che decifra in File › Informazioni › Sicurezza, o invia senza crittografia
+	there's no certificate for this account to sign or encrypt with: import one in File › Info › Security	questo account non ha un certificato per firmare o cifrare: importane uno in File › Info › Sicurezza
+	your certificate only decrypts: import one that signs in File › Info › Security, or send without signing	il certificato serve solo a decifrare: importane uno che firma in File › Info › Sicurezza, o invia senza firma
+	your certificate only signs: import the one that decrypts in File › Info › Security	il certificato serve solo a firmare: importa quello che decifra in File › Info › Sicurezza
+	your certificate only signs: import the one that decrypts in File › Info › Security, or send without encryption	il certificato serve solo a firmare: importa quello che decifra in File › Info › Sicurezza, o invia senza crittografia
 	there's no certificate kept in this browser: import its .p12 file	non c'è nessun certificato conservato in questo browser: importa il suo file .p12
 	smart cards and the system's keychain are used by the Quatrelle desktop app, not in the browser	le smart card e il portachiavi del sistema si usano nell'app desktop di Quatrelle, non nel browser
 	the browser can't ask a certificate's authority	il browser non può interrogare l'autorità di un certificato
@@ -1435,15 +1435,15 @@ month	May	maggio
 	Or use one this computer has	Oppure usane uno che ha questo computer
 	On a smart card, or kept by the system: the key stays where it is.	Su una smart card, o conservato dal sistema: la chiave resta dov'è.
 	Windows can't agree a key with this EC key (its provider may keep it for signing only)	Windows non può concordare una chiave con questa chiave EC (il suo provider potrebbe tenerla solo per firmare)
-	the card has few PIN tries left, so Quatrelle won't try it: give its PIN again (File › Info › Security › Use a smart card…)	alla carta restano pochi tentativi di PIN, quindi Quatrelle non lo proverà: inserisci di nuovo il PIN (File › Informazioni › Sicurezza › Usa una smart card…)
+	the card has few PIN tries left, so Quatrelle won't try it: give its PIN again (File › Info › Security › Use a smart card…)	alla carta restano pochi tentativi di PIN, quindi Quatrelle non lo proverà: inserisci di nuovo il PIN (File › Info › Sicurezza › Usa una smart card…)
 	the list holds only what changed since another one	l'elenco contiene solo ciò che è cambiato da un altro
 	the list covers only some certificates or reasons	l'elenco copre solo alcuni certificati o motivi
 	the list is for other certificates	l'elenco riguarda altri certificati
 	the list has a part Quatrelle can't read	l'elenco ha una parte che Quatrelle non sa leggere
 	the list's entry for the certificate can't be read	la voce dell'elenco per il certificato non è leggibile
 	the certificate has no password, so the browser uses it until the page is closed and doesn't keep it	il certificato non ha password, quindi il browser lo usa finché la pagina non viene chiusa e non lo conserva
-	the card needs its PIN (give it in File › Info › Security › Use a smart card…)	la carta ha bisogno del PIN (inseriscilo in File › Informazioni › Sicurezza › Usa una smart card…)
-	the card refused its PIN, so Quatrelle forgot it: the card would lock if it were tried again (give it again in File › Info › Security › Use a smart card…)	la carta ha rifiutato il PIN, quindi Quatrelle l'ha dimenticato: la carta si bloccherebbe se venisse riprovato (inseriscilo di nuovo in File › Informazioni › Sicurezza › Usa una smart card…)
+	the card needs its PIN (give it in File › Info › Security › Use a smart card…)	la carta ha bisogno del PIN (inseriscilo in File › Info › Sicurezza › Usa una smart card…)
+	the card refused its PIN, so Quatrelle forgot it: the card would lock if it were tried again (give it again in File › Info › Security › Use a smart card…)	la carta ha rifiutato il PIN, quindi Quatrelle l'ha dimenticato: la carta si bloccherebbe se venisse riprovato (inseriscilo di nuovo in File › Info › Sicurezza › Usa una smart card…)
 	Appointment	Appuntamento
 	Meeting	Riunione
 	Send Update	Invia aggiornamento
@@ -2133,20 +2133,20 @@ folder	Conflicts	Conflitti
 	Now: {key}	Ora: {key}
 	This person's OpenPGP key changed: this message came with a different key from their earlier mail.	La chiave OpenPGP di questa persona è cambiata: questo messaggio è arrivato con una chiave diversa da quella dei suoi messaggi precedenti.
 	If they didn't tell you they made a new key, check with them some other way: someone may be writing in their name.	Se non ti ha detto di aver creato una nuova chiave, verifica con lei in un altro modo: qualcuno potrebbe scrivere a suo nome.
-	To read mail encrypted to you, make or import your OpenPGP key in File › Info › Security.	Per leggere la posta crittografata per te, crea o importa la tua chiave OpenPGP in File › Informazioni › Sicurezza.
-	It was encrypted to someone else's key, or to one of yours Quatrelle wasn't given: import that one in File › Info › Security.	È stato crittografato per la chiave di qualcun altro, o per una tua chiave che Quatrelle non ha: importala in File › Informazioni › Sicurezza.
+	To read mail encrypted to you, make or import your OpenPGP key in File › Info › Security.	Per leggere la posta crittografata per te, crea o importa la tua chiave OpenPGP in File › Info › Sicurezza.
+	It was encrypted to someone else's key, or to one of yours Quatrelle wasn't given: import that one in File › Info › Security.	È stato crittografato per la chiave di qualcun altro, o per una tua chiave che Quatrelle non ha: importala in File › Info › Sicurezza.
 	Encrypted to the key {keys}	Crittografato per la chiave {keys}
 	This message is encrypted to a key Quatrelle doesn't have.	Questo messaggio è crittografato per una chiave che Quatrelle non ha.
 	OpenPGP key {fingerprint}	Chiave OpenPGP {fingerprint}
 	Their key came with their own mail.	La sua chiave è arrivata con la sua posta.
-	Their key came with their own mail, and anyone can send a key in someone's name. Compare its fingerprint with them some other way, then confirm it in File › Info › Security.	La sua chiave è arrivata con la sua posta, e chiunque può inviare una chiave a nome di qualcun altro. Confronta la sua impronta con questa persona in un altro modo, poi confermala in File › Informazioni › Sicurezza.
+	Their key came with their own mail, and anyone can send a key in someone's name. Compare its fingerprint with them some other way, then confirm it in File › Info › Security.	La sua chiave è arrivata con la sua posta, e chiunque può inviare una chiave a nome di qualcun altro. Confronta la sua impronta con questa persona in un altro modo, poi confermala in File › Info › Sicurezza.
 	You imported their key.	Hai importato la sua chiave.
 	You confirmed their key.	Hai confermato la sua chiave.
 	It's one of your own keys.	È una delle tue chiavi.
 	Signed by {signer}: the signature holds (OpenPGP key {key}).	Firmato da {signer}: la firma è valida (chiave OpenPGP {key}).
 	Signed by {signer}: the signature holds, but its key isn't confirmed (OpenPGP key {key}).	Firmato da {signer}: la firma è valida, ma la sua chiave non è confermata (chiave OpenPGP {key}).
 	Signed with the OpenPGP key {key}, which Quatrelle doesn't have, so the signature can't be checked.	Firmato con la chiave OpenPGP {key}, che Quatrelle non ha, quindi la firma non può essere verificata.
-	Their key comes with their mail, or can be imported from a file in File › Info › Security.	La sua chiave arriva con la sua posta, o si può importare da un file in File › Informazioni › Sicurezza.
+	Their key comes with their mail, or can be imported from a file in File › Info › Security.	La sua chiave arriva con la sua posta, o si può importare da un file in File › Info › Sicurezza.
 	Import OpenPGP key	Importa chiave OpenPGP
 	Keep this key for its owner's address	Conserva questa chiave per l'indirizzo del suo proprietario
 	Sign and encrypt with OpenPGP, as many people and mail programs do: with a key of your own, and the keys of the people you write to.	Firma e crittografa con OpenPGP, come fanno molte persone e programmi di posta: con una chiave tua e le chiavi delle persone a cui scrivi.
@@ -2205,7 +2205,7 @@ folder	Conflicts	Conflitti
 	S/MIME	S/MIME
 	Sign and encrypt with S/MIME or OpenPGP: Automatic takes the one every recipient can receive, or the one of the message answered	Firma e crittografa con S/MIME o OpenPGP: Automatico sceglie quello che tutti i destinatari possono ricevere, o quello del messaggio a cui rispondi
 	Automatic takes {scheme} for this message	Automatico usa {scheme} per questo messaggio
-	It can't be sent encrypted: there's no usable OpenPGP key for {names}. Their key comes with their mail, or can be imported in File › Info › Security; or turn Encrypt off to send it unencrypted.	Non si può inviare crittografato: non c'è una chiave OpenPGP utilizzabile per {names}. La loro chiave arriva con la loro posta, o si può importare in File › Informazioni › Sicurezza; oppure disattiva Crittografa per inviarlo non crittografato.
+	It can't be sent encrypted: there's no usable OpenPGP key for {names}. Their key comes with their mail, or can be imported in File › Info › Security; or turn Encrypt off to send it unencrypted.	Non si può inviare crittografato: non c'è una chiave OpenPGP utilizzabile per {names}. La loro chiave arriva con la loro posta, o si può importare in File › Info › Sicurezza; oppure disattiva Crittografa per inviarlo non crittografato.
 	Encrypt by itself when everyone can receive it	Crittografa da solo quando tutti possono riceverlo
 	A new message is encrypted while every recipient has a certificate or an OpenPGP key Quatrelle can encrypt to, until you choose Encrypt yourself	Un nuovo messaggio viene crittografato finché Quatrelle ha un certificato o una chiave OpenPGP di ogni destinatario, finché non scegli tu Crittografa
 	Attach my public key	Allega la mia chiave pubblica
@@ -2744,7 +2744,7 @@ presence	Offline	Offline
 	Always list a conversation's messages	Elenca sempre i messaggi di una conversazione
 	Above the message read, the list of its conversation's messages stays unfolded	Sopra il messaggio letto, l'elenco dei messaggi della sua conversazione resta aperto
 	Show messages from other folders	Mostra i messaggi di altre cartelle
-	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Le tue risposte in Posta inviata e i messaggi archiviati altrove, ciascuno con il nome della sua cartella
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Le tue risposte in Posta inviata e i messaggi spostati altrove, ciascuno con il nome della sua cartella
 	Add columns	Aggiungi colonne
 	The columns are those of the message list as a table	Queste colonne sono quelle dell'elenco dei messaggi mostrato come tabella
 	Message icon	Icona del messaggio
@@ -3433,7 +3433,7 @@ kind	Home	Casa
 	Join the call	Partecipa alla chiamata
 	Nextcloud answered with an error ({status})	Nextcloud ha risposto con un errore ({status})
 	Public	Pubblica
-	Sign in to a Nextcloud server in File › Info to use Talk	Accedi a un server Nextcloud da File › Informazioni per usare Talk
+	Sign in to a Nextcloud server in File › Info to use Talk	Accedi a un server Nextcloud da File › Info per usare Talk
 	Talk	Talk
 	This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk	Il Talk di questo server Nextcloud non può essere usato qui per le conversazioni: serve una versione più recente di Talk
 	This conversation is in a waiting room: only moderators can write until the meeting starts	Questa conversazione è in una sala d’attesa: solo i moderatori possono scrivere fino all’inizio della riunione
@@ -4089,13 +4089,13 @@ tick	Read	Letto
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	l'account non ha un server in uscita (SMTP): aggiungine uno nelle sue impostazioni per inviare posta
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	l'inizio non è una data (YYYY-MM-DD o YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	la fine non è una data (YYYY-MM-DD o YYYY-MM-DDTHH:MM)
-	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	questo messaggio deve essere cifrato e il suo account non ha un certificato né una chiave OpenPGP con cui cifrare la bozza, quindi la bozza non viene salvata: configurane uno in File › Informazioni › Sicurezza, oppure disattiva la cifratura per questo messaggio. Una copia salvata prima resta com'era
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	questo messaggio deve essere cifrato e il suo account non ha un certificato né una chiave OpenPGP con cui cifrare la bozza, quindi la bozza non viene salvata: configurane uno in File › Info › Sicurezza, oppure disattiva la cifratura per questo messaggio. Una copia salvata prima resta com'era
 	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	questo messaggio deve essere cifrato e il certificato o la chiave OpenPGP del suo account è ancora in configurazione, quindi la bozza non viene ancora salvata: salvala di nuovo tra un momento
-	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Messaggi da cifrare che non si possono salvare: {n}. Il loro account non ha un certificato né una chiave OpenPGP con cui cifrare le bozze. Scegli Annulla, poi disattiva la loro cifratura o configurane uno in File › Informazioni › Sicurezza; con Non salvare vanno persi.
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Messaggi da cifrare che non si possono salvare: {n}. Il loro account non ha un certificato né una chiave OpenPGP con cui cifrare le bozze. Scegli Annulla, poi disattiva la loro cifratura o configurane uno in File › Info › Sicurezza; con Non salvare vanno persi.
 	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	non contiene alcuna chiave per l’indirizzo del mittente: una chiave arrivata con un messaggio è conservata solo per il suo mittente
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	la chiave conservata per il mittente l’hai importata o confermata tu: una arrivata con un messaggio non la sostituisce
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	questa chiave non è conservata: quella del mittente è arrivata con posta più recente, oppure non c’è spazio per un’altra
-	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	non è stato possibile spostare nel portachiavi i certificati e le chiavi OpenPGP all’account su Microsoft Graph: importali di nuovo in File › Informazioni › Sicurezza: {error}
+	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	non è stato possibile spostare nel portachiavi i certificati e le chiavi OpenPGP all’account su Microsoft Graph: importali di nuovo in File › Info › Sicurezza: {error}
 	From: {who}	Da: {who}
 	Cc: {who}	Cc: {who}
 	Bcc: {who}	Ccn: {who}
@@ -4103,13 +4103,13 @@ tick	Read	Letto
 	Will be sent on {when}	Invio previsto il {when}
 	Attachments ({n}): {names}	Allegati ({n}): {names}
 	Pictures in the text: {n}	Immagini nel testo: {n}
-	Signed and encrypted	Firmato e crittografato
-	Signed, not encrypted	Firmato, non crittografato
-	Encrypted, not signed	Crittografato, non firmato
-	Neither signed nor encrypted	Né firmato né crittografato
+	Signed and encrypted	Firmato e cifrato
+	Signed, not encrypted	Firmato, non cifrato
+	Encrypted, not signed	Cifrato, non firmato
+	Neither signed nor encrypted	Né firmato né cifrato
 	the message has no sender to keep a key for	il messaggio non ha un mittente per cui conservare una chiave
-	the message comes from one of your own addresses: your own keys are in File › Info › Security	il messaggio viene da uno dei tuoi indirizzi: le tue chiavi sono in File › Informazioni › Sicurezza
-	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	questo indirizzo è su Internet e inizia con http://, quindi ciò che gli viene inviato attraverserebbe Internet senza crittografia; non è stato inviato nulla. Usa il suo indirizzo https://, oppure un server su questo computer o sulla sua rete
+	the message comes from one of your own addresses: your own keys are in File › Info › Security	il messaggio viene da uno dei tuoi indirizzi: le tue chiavi sono in File › Info › Sicurezza
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	questo indirizzo è su Internet e inizia con http://, quindi ciò che gli viene inviato attraverserebbe Internet senza cifratura; non è stato inviato nulla. Usa il suo indirizzo https://, oppure un server su questo computer o sulla sua rete
 	Rename account…	Rinomina account…
 	Rename account	Rinomina account
 	The folder pane shows {email} by this name. Left empty, it shows the address.	Il riquadro delle cartelle mostra {email} con questo nome. Se lasciato vuoto, mostra l'indirizzo.
