@@ -142,6 +142,14 @@ fn a_boxs_side_margins_stay_outside_its_line() {
     }
 }
 
+/// Its words line up as those around it, as CSS inherits it.
+#[test]
+fn a_lined_boxs_words_line_up_as_the_cells() {
+    let b = html_layout(r#"<table><tr><td align="center"><div style="border-left: 1px solid #444">Note</div></td><td>Side</td></tr></table>"#);
+    let boxed = tables(&b).into_iter().find(|t| !t.rows[0][0].borders.is_none()).unwrap_or_else(|| panic!("{b:?}"));
+    assert_eq!(boxed.rows[0][0].align, Align::Center);
+}
+
 /// Such a box outside a table's cell is a message quoted, as Outlook and Gmail put one: it flows
 /// as text, as before. In a cell, one box in another past the depth a layout keeps is read as
 /// what it holds.

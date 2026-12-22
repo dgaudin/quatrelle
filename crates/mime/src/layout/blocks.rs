@@ -7,7 +7,7 @@ use super::*;
 
 mod buttons;
 mod room;
-use buttons::button_box;
+use buttons::{button_box, button_cell};
 use room::Room;
 
 pub(super) struct Ctx {
@@ -41,6 +41,15 @@ impl Ctx {
 
 /// `f` with the text colour, the font and the place across its line `n` sets, as CSS inherits them.
 pub(super) fn inheriting<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R {
+    let lines_up = n.lines_up(ctx.lines_up);
+    let around = std::mem::replace(&mut ctx.lines_up, lines_up);
+    let r = in_its_font(ctx, n, f);
+    ctx.lines_up = around;
+    r
+}
+
+/// `f` with the text colour and the font `n` sets.
+fn in_its_font<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R {
     // Only what a colour or a font is written with: it goes back into markup.
     let safe = |v: &String, more: &str| v.len() < 80 && v.chars().all(|ch| ch.is_ascii_alphanumeric() || more.contains(ch));
     let own = n
@@ -60,19 +69,20 @@ pub(super) fn inheriting<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) ->
             *slot = v;
         }
     }
-    let lines_up = n.lines_up(ctx.lines_up);
-    let around = std::mem::replace(&mut ctx.lines_up, lines_up);
     let r = f(ctx);
     (ctx.color, ctx.font) = saved;
-    ctx.lines_up = around;
     r
 }
 
 pub(super) fn blocks(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     // Runs of boxes side by side among other content, as boxes of columns (only when there are
-    // others: a parent of nothing but such boxes lays them out itself).
+    // others: a parent of nothing but such boxes lays them out itself), or buttons straight in a
+    // cell, whose words ran together in a line.
+    let buttons = kids.iter().filter(|k| matches!(k, Kid::El(n) if !n.hidden() && n.button())).count();
     let mixed = kids.iter().any(|k| matches!(k, Kid::El(n) if !n.beside() && !n.hidden()) || matches!(k, Kid::Text(t) if !t.trim().is_empty()));
-    if mixed && let Some(grouped) = group_beside(kids) {
+    if (mixed || buttons > 1)
+        && let Some(grouped) = group_beside(kids)
+    {
         return blocks_of(&grouped, ctx, depth);
     }
     blocks_of(kids, ctx, depth)
@@ -246,26 +256,36 @@ fn group_beside(kids: &[Kid]) -> Option<Vec<Kid>> {
         if is_beside(k) {
             // The run: boxes beside each other, with only white space between them.
             let mut run = vec![copy(k)];
+            // A space between two of them, which parts boxes in a line of text.
+            let mut space = false;
+            let mut line = true;
             let mut j = i + 1;
             let mut end = i + 1;
             while let Some(next) = kids.get(j) {
                 if is_beside(next) {
+                    if std::mem::take(&mut space) {
+                        run.push(Kid::Text(" ".into()));
+                    }
                     run.push(copy(next));
                     end = j + 1;
                 } else if matches!(next, Kid::El(n) if n.tag == "table" && !n.hidden()) {
                     // A table beside the floats before it, taking the rest of the width.
                     run.push(copy(next));
                     end = j + 1;
+                    line = false;
                     break;
                 } else if !blank(next) {
                     break;
+                } else {
+                    space |= matches!(next, Kid::Text(_));
                 }
                 j += 1;
             }
-            if run.len() >= 2 {
-                // A row of its own (flexbox): read as columns whatever its boxes are, and never
-                // grouped again (a table in it isn't floated).
-                let row = vec![("style".to_string(), "display:flex".to_string())];
+            if run.iter().filter(|k| matches!(k, Kid::El(_))).count() >= 2 {
+                // A row of its own: boxes in a line, as they are; with a table after them, a
+                // flexbox, read as columns whatever its boxes are. Never grouped again (its
+                // columns are read, not its children).
+                let row = if line { Vec::new() } else { vec![("style".to_string(), "display:flex".to_string())] };
                 out.push(Kid::El(Node { tag: "div".into(), attrs: row, kids: run }));
                 grouped = true;
                 i = end;
@@ -467,6 +487,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     spacing: Some(n.cell_spacing()),
                     wrap: false,
                     beside: [0, 0],
+                    fit: false,
                 }));
             }
             // A box with others placed over it: its content, and theirs on top.
@@ -529,20 +550,33 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
             // Boxes side by side with CSS: a table of one row per line of boxes.
             Kid::El(n) if depth < MAX_DEPTH && n.columns().is_some() => {
                 flush(&mut pending, &mut room, &mut out, ctx, true);
+                // As wide as what it holds, unless its boxes ask for the room there is.
+                let size = ctx.font.first().and_then(|f| f.as_deref()).and_then(font_px).unwrap_or(16.0);
+                let fitted = n.fitted(ctx.lines_up, size);
+                let beside = |i: usize, c: &Node| fitted.as_ref().map_or(c.side_margins(), |f| f.beside(i, c.side_margins()));
                 let rows: Vec<Vec<Cell>> = inheriting(ctx, n, |ctx| {
                     n.columns()
                         .unwrap_or_default()
                         .into_iter()
                         .map(|row| {
                             row.into_iter()
-                                .map(|c| {
+                                .enumerate()
+                                .map(|(i, c)| {
                                     ctx.cells += 1;
+                                    // Buttons side by side: each its box, its words still a link.
+                                    if c.button() && ctx.cells <= MAX_CELLS {
+                                        let (cell, width) = button_cell(c, ctx, depth);
+                                        return Cell { width, beside: beside(i, c), ..cell };
+                                    }
                                     // A box's own content (its children when it has them, else itself; a
                                     // floated table is a table in its column).
                                     let content = if c.tag == "table" {
                                         blocks(&[copy(&Kid::El(c.unfloated()))], ctx, depth + 1)
                                     } else if c.kids.is_empty() {
                                         vec![]
+                                    } else if c.tag == "a" {
+                                        // A link's words stay one.
+                                        blocks(&[Kid::El(c.unboxed())], ctx, depth + 1)
                                     } else {
                                         inheriting(ctx, c, |ctx| blocks(&c.kids, ctx, depth + 1))
                                     };
@@ -564,7 +598,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         padding: if own { c.padding(None) } else { None },
                                         valign: VAlign::Top,
                                         nowrap: false,
-                                        beside: c.side_margins(),
+                                        beside: beside(i, c),
                                     }
                                 })
                                 .filter(|c| !c.blocks.is_empty() || c.background.is_some() || c.background_image.is_some())
@@ -577,7 +611,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     out.push(Block::Table(Table {
                         rows,
                         width: n.width(),
-                        align: n.table_align(),
+                        align: fitted.as_ref().map_or_else(|| n.table_align(), |f| f.align),
                         background: n.background(),
                         background_image: n.background_image(),
                         borders: n.borders(None),
@@ -585,6 +619,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         spacing: None,
                         wrap: n.wraps(),
                         beside: n.side_margins(),
+                        fit: fitted.is_some(),
                     }));
                 }
             }

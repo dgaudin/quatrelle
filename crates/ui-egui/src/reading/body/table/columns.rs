@@ -67,13 +67,24 @@ pub(super) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<Colu
     out
 }
 
-/// A table of figures — four columns or more, text in every cell that holds something (centred or
-/// not), no width set as a share — measured as a browser measures one ([`Column`]); `None` for any
-/// other table (a layout's), whose columns share its width as before.
-pub(super) fn figure_columns(ui: &Ui, table: &mime::layout::Table, zoom: f32) -> Option<Vec<Column>> {
+/// What a table is measured as ([`measured_columns`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kind {
+    /// A table of figures: four columns or more, text in every cell that holds something (centred
+    /// or not), no width set as a share.
+    Figures,
+    /// A line of boxes laid out with CSS, however many: a box that sets its width is as wide,
+    /// whatever it holds, and one of a picture of a known width as wide as that.
+    Boxes,
+}
+
+/// The columns of a table of this `kind`, measured as a browser measures them ([`Column`]);
+/// `None` for any other table (a layout's), whose columns share its width as before.
+pub(super) fn measured_columns(ui: &Ui, table: &mime::layout::Table, zoom: f32, kind: Kind) -> Option<Vec<Column>> {
     use mime::layout::Width;
     let columns = table.rows.iter().map(|r| r.iter().map(|c| usize::from(c.span.max(1))).sum::<usize>()).max()?;
-    if !(4..=MAX_COLUMNS).contains(&columns) {
+    let fewest = if kind == Kind::Figures { 4 } else { 1 };
+    if !(fewest..=MAX_COLUMNS).contains(&columns) {
         return None;
     }
     // Per column: the least, the widest line, the widest width set.
@@ -101,6 +112,10 @@ pub(super) fn figure_columns(ui: &Ui, table: &mime::layout::Table, zoom: f32) ->
             } else {
                 text_widths(ui, &c.blocks, zoom, 0).map(|(word, line)| (if c.nowrap { line } else { word } + pad + SPARE, line + pad + SPARE))
             };
+            let text = text.or_else(|| {
+                let sized = set.or_else(|| c.fit.map(|f| f as f32 * zoom + pad)).filter(|_| kind == Kind::Boxes);
+                sized.map(|w| (w, w))
+            });
             if span == 1 {
                 // A picture or a table of its own in a cell: not a table of figures.
                 let (lo, hi) = text?;
@@ -157,6 +172,11 @@ fn spread(cols: &mut [Column], want: f32, part: impl Fn(&mut Column) -> &mut f32
         let share = if asked > 0.0 { c.most / asked } else { 1.0 / n };
         *part(c) += (want - have) * share;
     }
+}
+
+/// The most a table of `cols` asks.
+pub(super) fn most(cols: &[Column]) -> f32 {
+    cols.iter().map(|c| c.most).sum()
 }
 
 /// The width a table of `cols` is: the width it sets (`room`), else the pane's (`width`) held

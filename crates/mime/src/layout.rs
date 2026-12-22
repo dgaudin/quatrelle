@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::RichText;
 
 mod blocks;
+mod box_row;
 mod clean;
 mod collapse;
 mod edges;
@@ -121,6 +122,10 @@ pub struct Table {
     /// make each box two tables deep.
     #[serde(default, skip_serializing_if = "none_beside")]
     pub beside: [u16; 2],
+    /// A line of boxes as wide as what it holds, as a browser draws boxes that ask for no share of
+    /// their room (two buttons, a flex row's words); else it's as wide as its room.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fit: bool,
 }
 
 fn none_beside(beside: &[u16; 2]) -> bool {

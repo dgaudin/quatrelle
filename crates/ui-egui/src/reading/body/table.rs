@@ -46,7 +46,11 @@ impl Body<'_> {
         // its longest word and the most it asks (its line, or the width its cells set), the
         // table as wide as it sets or as the pane holds; when even its words can't fit, it
         // scrolls sideways.
-        let figures = figure_columns(ui, table, self.zoom);
+        // A line of boxes as wide as what it holds, when it all fits on one line; else its boxes
+        // share the room, or go on to more lines, as any others.
+        let boxes = table.fit.then(|| measured_columns(ui, table, self.zoom, Kind::Boxes)).flatten().filter(|c| most(c) <= width);
+        let wrap = table.wrap && boxes.is_none();
+        let figures = boxes.or_else(|| measured_columns(ui, table, self.zoom, Kind::Figures));
         let tw = match &figures {
             Some(f) => {
                 let widths = share(f, table_width(f, asked(table.width), width).max(1.0));
@@ -66,7 +70,7 @@ impl Body<'_> {
         .max(1.0);
         if tw > width + 0.5 {
             egui::ScrollArea::horizontal().id_salt(("message-table", self.key.to_id(), self.cells)).auto_shrink([false, true]).show(ui, |ui| {
-                self.table_box(st, ui, table, &columns, figures.is_some(), tw, left, page, depth);
+                self.table_box(st, ui, table, &columns, figures.is_some(), wrap, tw, left, page, depth);
             });
             return;
         }
@@ -79,7 +83,7 @@ impl Body<'_> {
                 A::Left => 0.0,
             }
             .max(0.0);
-        self.table_box(st, ui, table, &columns, figures.is_some(), tw, indent, page, depth);
+        self.table_box(st, ui, table, &columns, figures.is_some(), wrap, tw, indent, page, depth);
     }
 
     /// A table `tw` wide, `indent` from the left, in its frame: its rows one under the other.
@@ -91,6 +95,7 @@ impl Body<'_> {
         table: &mime::layout::Table,
         columns: &[Option<ColumnAsks>],
         figures: bool,
+        wrap: bool,
         tw: f32,
         indent: f32,
         page: [u8; 3],
@@ -121,7 +126,7 @@ impl Body<'_> {
                     ui.spacing_mut().item_spacing = vec2(spacing, spacing);
                     let inner = (tw - 2.0 * f32::from(edge)).max(1.0);
                     for row in &table.rows {
-                        if table.wrap {
+                        if wrap {
                             self.wrapped(st, ui, row, inner, page, room, depth);
                         } else {
                             self.row(st, ui, row, columns, figures, inner, page, room, depth);

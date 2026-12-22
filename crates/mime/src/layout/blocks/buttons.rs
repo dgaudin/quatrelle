@@ -5,10 +5,17 @@
 
 use super::*;
 
-/// A button's box ([`Node::button`]): one cell as wide as its words and their room, with its
-/// colour, border and round corners. A box in a box (a link's own in a span's, as templates write
-/// a button) is one, their room added up. Its words keep their link, its box taken off them.
+/// A button's box ([`Node::button`]): one cell as wide as its words and their room.
 pub(super) fn button_box(n: &Node, ctx: &mut Ctx, depth: usize) -> Block {
+    let (cell, width) = button_cell(n, ctx, depth);
+    let beside = cell.beside;
+    Block::Table(Table { rows: vec![vec![Cell { beside: [0, 0], ..cell }]], width, beside, ..Default::default() })
+}
+
+/// A button's cell, with its colour, border and round corners, the room beside it, and the width
+/// it sets. A box in a box (a link's own in a span's, as templates write a button) is one, their
+/// room added up. Its words keep their link, its box taken off them.
+pub(super) fn button_cell(n: &Node, ctx: &mut Ctx, depth: usize) -> (Cell, Option<Width>) {
     let mut boxes = vec![n];
     while boxes.len() < 4
         && let Some(inner) = boxes.last().and_then(|b| b.only_element()).filter(|b| b.button())
@@ -30,11 +37,11 @@ pub(super) fn button_box(n: &Node, ctx: &mut Ctx, depth: usize) -> Block {
         align: Align::Center,
         span: 1,
         blocks: within(ctx, &boxes, depth),
+        // The most any of them keeps.
+        beside: boxes.iter().map(|b| b.side_margins()).fold([0; 2], |[r, l], [right, left]| [r.max(right), l.max(left)]),
         ..Default::default()
     };
-    // The room beside the widest set of them: a box's in a box is inside it, its colour's too.
-    let beside = boxes.iter().map(|b| b.side_margins()).fold([0; 2], |[r, l], [right, left]| [r.max(right), l.max(left)]);
-    Block::Table(Table { rows: vec![vec![cell]], width: boxes.iter().find_map(|b| b.width()), beside, ..Default::default() })
+    (cell, boxes.iter().find_map(|b| b.width()))
 }
 
 /// The words of the innermost of `boxes`, with what each box around them gives its text (its
@@ -71,7 +78,7 @@ impl Node {
 
     /// The element without its box (the colour behind it, its room, border, corners, size and
     /// display): what its words are drawn with in the box it became.
-    fn unboxed(&self) -> Node {
+    pub(super) fn unboxed(&self) -> Node {
         const BOX: [&str; 9] = ["background", "padding", "border", "margin", "display", "width", "height", "min-", "max-"];
         let attrs = self
             .attrs

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: a message's boxes as the reading pane draws them. The room a box keeps beside it
-//! stays outside its line (upstream #445).
+//! stays outside its line (upstream #445), and boxes side by side are as wide as what they hold.
 
 use super::*;
 use egui::{Color32, Rect, Shape};
@@ -136,5 +136,70 @@ fn a_grids_rows_line_up_past_the_room_beside_a_box() {
         let (b, d) = (at(&shown, "Bbb"), at(&shown, "Ddd"));
         assert!((b.left() - d.left()).abs() < 1.0, "{first}: {b:?} {d:?}");
         assert!(d.top() > b.top(), "{first}: two rows");
+    }
+}
+
+fn button(words: &str, more: &str) -> String {
+    format!(
+        r#"<a href="https://shifts.example/{words}" style="display:inline-block;background:#0077cc;color:#fff;padding:8px 16px;{more}">{words}</a>"#
+    )
+}
+
+/// Two buttons 24 apart are as wide as their words, 24 apart: from the left, in the middle when
+/// centred, and straight in a table's cell. The second stood half the message away, each half of
+/// it wide.
+#[test]
+fn two_buttons_side_by_side_are_as_wide_as_their_words() {
+    let pair = format!("{}{}", button("Accept", "margin-right:24px"), button("Decline", ""));
+    for (name, html, centred) in [
+        ("pair-left", format!("<div>{pair}</div>"), false),
+        ("pair-centre", format!(r#"<div style="text-align:center">{pair}</div>"#), true),
+        ("pair-cell", format!(r#"<table width="600" cellpadding="0"><tr><td>{pair}</td></tr></table>"#), false),
+    ] {
+        let shown = drawn(name, &format!("<p>Words before them</p>{html}"), WIDE);
+        let boxes = fills(&shown, [0x00, 0x77, 0xcc]);
+        let [accept, decline] = boxes.as_slice() else { panic!("{name}: two buttons: {boxes:?}") };
+        for (b, words) in [(accept, "Accept"), (decline, "Decline")] {
+            let words = at(&shown, words);
+            assert!((b.width() - words.width() - 32.0).abs() < 8.0, "{name}: as wide as its words and its room: {b:?} {words:?}");
+        }
+        assert!((decline.left() - accept.right() - 24.0).abs() < 1.5, "{name}: 24 apart: {boxes:?}");
+        assert!((accept.top() - decline.top()).abs() < 1.0, "{name}: on one line");
+        let from_left = accept.left() - at(&shown, "Words before them").left();
+        assert!(if centred { from_left > 200.0 } else { from_left.abs() < 6.0 }, "{name}: {from_left} from the left");
+    }
+}
+
+/// Each of two buttons side by side opens its own link.
+#[test]
+fn two_buttons_side_by_side_keep_their_links() {
+    let html = format!("<div>{} {}</div>", button("Accept", ""), button("Decline", ""));
+    let layout = quatrelle_engine::mime::layout::html_layout(&html);
+    let links: Vec<String> =
+        quatrelle_engine::mime::layout::text_blocks(&layout).iter().flat_map(|(l, _)| l.iter().flatten()).filter_map(|s| s.link.clone()).collect();
+    assert_eq!(links, ["https://shifts.example/Accept", "https://shifts.example/Decline"], "{layout:?}");
+}
+
+/// A flex row's boxes are as wide as their words, its `gap` between them; those that share the
+/// row (`flex: 1`) still do. In a pane too narrow for them in a line, they're all still drawn.
+#[test]
+fn a_flex_rows_boxes_are_as_wide_as_their_words() {
+    let row = |each: &str| {
+        let boxed = |words: &str| format!(r#"<div style="background:#dde8ff;{each}">{words}</div>"#);
+        format!(r#"<div style="display:flex;gap:12px">{}{}{}</div>"#, boxed("Ordered"), boxed("Packed"), boxed("Posted"))
+    };
+    let blue = [0xdd, 0xe8, 0xff];
+    let boxes = fills(&drawn("flex-words", &row(""), WIDE), blue);
+    assert_eq!(boxes.len(), 3, "{boxes:?}");
+    for pair in boxes.windows(2) {
+        assert!((pair[1].left() - pair[0].right() - 12.0).abs() < 1.5, "12 apart: {boxes:?}");
+        assert!(pair[0].width() < 100.0, "as wide as its words: {boxes:?}");
+    }
+    let boxes = fills(&drawn("flex-shares", &row("flex:1"), WIDE), blue);
+    assert!(boxes.len() == 3 && boxes.iter().all(|b| b.width() > 150.0), "shares of the row: {boxes:?}");
+    let wide = row("width:260px");
+    let narrow = drawn("flex-narrow", &wide, egui::vec2(900.0, 900.0));
+    for words in ["Ordered", "Packed", "Posted"] {
+        at(&narrow, words);
     }
 }
