@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The jobs of the engine, each handed to what does it ([`Worker::job`]), and the room opened. A
+//! job's `account` is the worker's own (the pool looked it up): it isn't read again here.
+
+use super::super::files::Wanted;
+use super::*;
+
+impl Worker {
+    /// A job of the engine; `false`: the worker is to end.
+    pub(crate) fn job(&mut self, job: Job) -> bool {
+        match job {
+            Job::Start { .. } => {
+                // Gone on with: ask now.
+                let now = self.now();
+                (self.list_due, self.blocked_until, self.delay) = (now, Duration::ZERO, Duration::ZERO);
+                self.push_started(now);
+            }
+            Job::Stop { forget, .. } => {
+                self.push_stop();
+                if forget {
+                    let _ = Copy::delete_in(&self.d.store, self.copy.account());
+                }
+                return false;
+            }
+            // Whether the window has the focus no longer matters to the server: the heartbeat says
+            // the user is there.
+            Job::Open { room, .. } => self.open_job(room.as_deref().and_then(token_of)),
+            Job::Older { room, before, .. } => {
+                if let Some(token) = token_of(&room) {
+                    self.older.retain(|(t, _)| *t != token);
+                    self.older.push((token, before));
+                }
+            }
+            Job::OpenAt { room, message, .. } => self.open_at_job(&room, message),
+            Job::Send { room, local, text, reply_to, .. } => self.send_job(&room, local, text, reply_to),
+            Job::Change { room, local, what, text, .. } => self.change_job(&room, local, what, text),
+            Job::Revise { local, text, .. } => self.revise_job(&local, text),
+            Job::Reactors { room, message, ask, .. } => self.reactors_job(&room, message, ask),
+            Job::Retry { local, .. } => self.retry_job(&local),
+            Job::Discard { local, .. } => self.discard_job(&local),
+            Job::MarkRead { room, last, .. } => {
+                if let Some(token) = token_of(&room) {
+                    let at = self.pending_read.entry(token).or_insert(0);
+                    *at = (*at).max(last);
+                }
+            }
+            Job::Create { ask, name, .. } => self.create_job(ask, &name),
+            Job::Invitation { id, accept, .. } => self.invitation_job(id, accept),
+            Job::Download { ask, room, path, name, to, size, .. } => self.download_job(Wanted { ask, room, path, name, to, size }),
+            Job::Attach { room, ask, file, .. } => self.attach_job(&room, ask, file),
+            Job::Preview { room, file, .. } => self.preview_job(&room, &file),
+            Job::Mentions { room, ask, search, .. } => self.mentions_job(&room, ask, &search),
+            Job::Own { .. } => self.own_job(),
+            Job::SetStatus { ask, change, .. } => self.set_status_job(ask, change),
+            Job::Predefined { ask, .. } => self.predefined_job(ask),
+            Job::Idle { away, .. } => self.idle_job(away),
+            Job::Search { ask, term, here, cursor, .. } => self.search_job(ask, &term, here.as_deref(), cursor.as_deref()),
+            Job::Setting { room, setting, .. } => self.setting_job(&room, setting),
+            Job::Remove { room, what, .. } => self.remove_job(&room, what),
+            Job::Pinned { room, .. } => self.pinned_job(&room),
+            Job::SendPrivately { user, local, text, .. } => self.send_privately_job(&user, local, text),
+        }
+        true
+    }
+
+    /// Room `token` on screen (none: no room): its last page as the copy has it is told at once.
+    pub(in super::super) fn open_job(&mut self, token: Option<String>) {
+        let Some(token) = token else {
+            self.open = None;
+            self.poll = None;
+            return;
+        };
+        if self.open.as_ref().is_some_and(|o| o.token == token) {
+            return;
+        }
+        self.open = Some(OpenRoom { token: token.clone(), loaded: false, lobby: false, repaired: false });
+        self.pinned_job(&token);
+        self.poll = None;
+        self.poll_next = self.now();
+        // Another room's participants are read at once, and told again.
+        (self.watch.people_due, self.watch.last, self.watch.crowd) = (self.now(), None, false);
+        // What the disk has, at once.
+        if let Some(rec) = self.rooms.get(&token) {
+            let messages = self.copy.newest_page(rec);
+            if !messages.is_empty() {
+                self.emit(Event::Messages { account: self.account.clone(), room: token, messages, older: false, more_before: rec.more_before });
+            }
+        }
+    }
+}
