@@ -4136,6 +4136,7 @@ tick	Read	Gelezen
 	a signed or encrypted message can't go through Microsoft Graph	een ondertekend of versleuteld bericht kan niet via Microsoft Graph
 	the target mailbox is full	het doelpostvak is vol
 	this computer's disk is full	de schijf van deze computer is vol
+	their account's server changed in the meantime	de server van hun account is intussen gewijzigd
 	the target account's server changed in the meantime	de server van het doelaccount is intussen veranderd
 	a copy may also be in the target folder	er staat mogelijk ook een kopie in de doelmap
 	cancelled	geannuleerd

@@ -554,6 +554,7 @@ impl Session {
         {
             a.connections.clear();
         }
+        let was = quatrelle_model::job::transfer::target_server(&a.config);
         a.config = config.clone();
         // Its root folder changed (issue #353): its folders where they now go, at once.
         quatrelle_model::arrange_folders(&mut a.folders, a.config.root_folder.as_deref(), a.config.is_imap());
@@ -563,6 +564,8 @@ impl Session {
             self.contacts.changed();
         }
         self.save_accounts()?;
+        // Mail being moved out of it: nothing is read nor deleted on another server than its own.
+        self.source_moved(&id, &was);
         if oidc_changed && !local {
             self.jobs.push(Job::ForgetSignIn { account: config.clone() });
         }

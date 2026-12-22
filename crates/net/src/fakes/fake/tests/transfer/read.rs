@@ -3,7 +3,7 @@
 //! The source's half of a transfer: messages read a step at a time and set aside on this computer.
 
 use super::*;
-use quatrelle_model::job::transfer::{Halt, TRANSFER_MAX_BYTES, TRANSFER_NOT_LISTED, TRANSFER_TOO_BIG, TransferState};
+use quatrelle_model::job::transfer::{Halt, TRANSFER_MAX_BYTES, TRANSFER_NOT_LISTED, TRANSFER_SOURCE_CHANGED, TRANSFER_TOO_BIG, TransferState};
 
 fn local() -> AccountConfig {
     AccountConfig { id: "a9".into(), name: "a9".into(), ..Default::default() }
@@ -299,6 +299,34 @@ fn another_message_read_from_the_server_stays() {
             matches!(&said, transfer::Event::Staged { staged, kept, .. } if staged.is_empty() && kept[0].1 == TRANSFER_NOT_LISTED),
             "{kind:?}: {said:?}"
         );
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
+/// The account is on another server than when its messages were listed: none is read there, nor
+/// from the cache while it's offline.
+#[test]
+fn a_changed_source_server_reads_nothing() {
+    for there in [true, false] {
+        let store = store(&format!("transfer-read-source-{there}"));
+        let p = Peer::new(Kind::Imap, "a1");
+        p.deliver(&store, "INBOX", &mail("Plans", "p1"), false);
+        let mut pool = online(&store, &[&p]);
+        lot_of(&store, "a1", &keys(&store, "a1", "INBOX"), &local(), "Work", false);
+        store.update_transfer_lot("a1", 1, |l| l.source_server = "imap old.example.org:993 me".into()).unwrap();
+        if !there {
+            store.write_body(&keys(&store, "a1", "INBOX")[0], &mail("Plans", "p1")).unwrap();
+            drop(pool);
+            pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+        }
+        let said = step(&mut pool, read());
+        let why = TRANSFER_SOURCE_CHANGED.to_string();
+        assert!(
+            matches!(&said, transfer::Event::Staged { staged, halt: Some(Halt::Refuse { why: w }), .. } if staged.is_empty() && *w == why),
+            "{said:?}"
+        );
+        assert_eq!(count(&store, |s| *s == TransferState::Kept { why: why.clone() }), 1);
         drop(pool);
         let _ = std::fs::remove_dir_all(store.root());
     }

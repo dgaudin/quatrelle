@@ -4143,6 +4143,7 @@ tick	Read	تمت القراءة
 	a signed or encrypted message can't go through Microsoft Graph	لا يمكن أن تمر رسالة موقّعة أو مشفّرة عبر Microsoft Graph
 	the target mailbox is full	علبة البريد الهدف ممتلئة
 	this computer's disk is full	قرص هذا الكمبيوتر ممتلئ
+	their account's server changed in the meantime	تغيّر خادم حسابها في هذه الأثناء
 	the target account's server changed in the meantime	تغيّر خادم الحساب الهدف في هذه الأثناء
 	a copy may also be in the target folder	قد توجد نسخة أيضًا في المجلد الهدف
 	cancelled	أُلغي

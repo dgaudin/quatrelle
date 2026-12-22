@@ -47,6 +47,7 @@ pub const TRANSFER_GRAPH_PROTECTED: &str = "a signed or encrypted message can't 
 pub const TRANSFER_QUOTA: &str = "the target mailbox is full";
 pub const TRANSFER_DISK_FULL: &str = "this computer's disk is full";
 pub const TRANSFER_TARGET_CHANGED: &str = "the target account's server changed in the meantime";
+pub const TRANSFER_SOURCE_CHANGED: &str = "their account's server changed in the meantime";
 pub const TRANSFER_MAYBE_TWICE: &str = "a copy may also be in the target folder";
 pub const TRANSFER_CANCELLED: &str = "cancelled";
 pub const TRANSFER_UNCONFIRMED: &str = "the server didn't say whether it kept it";
@@ -68,6 +69,7 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_QUOTA,
     TRANSFER_DISK_FULL,
     TRANSFER_TARGET_CHANGED,
+    TRANSFER_SOURCE_CHANGED,
     TRANSFER_MAYBE_TWICE,
     TRANSFER_CANCELLED,
     TRANSFER_UNCONFIRMED,
@@ -89,6 +91,10 @@ pub struct TransferLot {
     pub to_folder: String,
     /// The target's server when the user asked ([`target_server`]): nothing is filed on another.
     pub target_server: String,
+    /// The source's server then: a message is read and deleted on that one only. Empty in a carnet
+    /// from before it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source_server: String,
     /// The originals stay.
     pub copy: bool,
     /// Sent by a rule, not by the user.
@@ -265,7 +271,9 @@ impl TransferLot {
         if self.source.is_empty() || self.to_account.is_empty() || self.source == self.to_account {
             return Err("a transfer needs two accounts".into());
         }
-        if self.to_folder.is_empty() || [&self.source, &self.to_account, &self.to_folder, &self.target_server].iter().any(|s| s.len() > ID_BYTES) {
+        if self.to_folder.is_empty()
+            || [&self.source, &self.to_account, &self.to_folder, &self.target_server, &self.source_server].iter().any(|s| s.len() > ID_BYTES)
+        {
             return Err("a transfer has no folder to go to, or a name too long".into());
         }
         let mut seen = BTreeSet::new();
@@ -301,6 +309,11 @@ impl TransferLot {
             }
         }
         taken
+    }
+
+    /// Whether the account the messages are in is still on the server they were listed from.
+    pub fn is_source(&self, account: &AccountConfig) -> bool {
+        self.source_server.is_empty() || self.source_server == target_server(account)
     }
 
     pub fn entry_mut(&mut self, key: &MessageKey) -> Option<&mut TransferEntry> {

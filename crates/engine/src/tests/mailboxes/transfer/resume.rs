@@ -3,7 +3,7 @@
 //! Engine tests: transfers taken up again from their carnets, one test for each state a stop can
 //! leave them in.
 
-use quatrelle_model::job::transfer::{TRANSFER_MAYBE_TWICE, TransferEntry, target_server};
+use quatrelle_model::job::transfer::{TRANSFER_MAYBE_TWICE, TRANSFER_SOURCE_CHANGED, TransferEntry, target_server};
 
 use super::*;
 
@@ -30,6 +30,7 @@ fn left_with(name: &str, copy: bool, states: &[TransferState], meanwhile: impl F
         to_account: "a2".into(),
         to_folder: "Work".into(),
         target_server: target_server(&s.account("a2").unwrap().config),
+        source_server: target_server(&s.account("a1").unwrap().config),
         copy,
         by_rule: false,
         entries: entries.collect(),
@@ -193,7 +194,7 @@ fn two_left(name: &str, first: TransferState, second: TransferState) -> Session 
     left_with(name, false, &[first], |store, l| {
         let theirs = store.load_folder("a3", "INBOX").unwrap().messages.remove(0);
         let entry = TransferEntry { sha256: Some("b".repeat(64)), size: Some(100), state: second, ..TransferEntry::waiting(&theirs) };
-        let other = TransferLot { lot: 5, source: "a3".into(), entries: vec![entry], ..l.clone() };
+        let other = TransferLot { lot: 5, source: "a3".into(), source_server: "local".into(), entries: vec![entry], ..l.clone() };
         store.add_transfer_lot(&other).unwrap();
     })
 }
@@ -247,5 +248,44 @@ fn a_deposit_cut_by_the_connection_holds_back_the_other_lots() {
 fn two_unanswered_deposits_are_seen_to_one_by_one() {
     let mut s = two_left("resume-both", sending(), sending());
     assert_eq!(steps(&s.take_jobs()), ["file 4"]);
+    done(s);
+}
+
+/// Found in review: only the target's server was kept in the carnet. The source on another server
+/// since, its messages' numbers are other messages' there: nothing is read nor deleted.
+#[test]
+fn a_changed_source_server_deletes_nothing() {
+    let states = [TransferState::Waiting, TransferState::Staged, sending(), filed()];
+    let mut s = left_with("resume-source", false, &states, |_, l| l.source_server = "imap old.example.org:993 me".into());
+    assert_eq!(steps(&s.take_jobs()), ["settle 4 4"]);
+    assert_eq!(s.list.len(), 4);
+    let mut said = said(&s);
+    said.sort_unstable();
+    let stay = |why: &str| format!("2 messages stay where they were: {why}");
+    assert_eq!(said, [stay(TRANSFER_MAYBE_TWICE), stay(TRANSFER_SOURCE_CHANGED)]);
+    done(s);
+    // A carnet from before the source's server was kept goes on.
+    let mut s = left_with("resume-source-unsaid", false, &[TransferState::Waiting], |_, l| l.source_server.clear());
+    assert_eq!(steps(&s.take_jobs()), ["read 4"]);
+    done(s);
+}
+
+/// The same while the app runs: the account's settings changed between a deposit and its answer.
+#[test]
+fn a_source_moved_to_another_server_meanwhile_deletes_nothing() {
+    let mut s = left("source-moved", false, &[TransferState::Staged, TransferState::Staged]);
+    let jobs = s.take_jobs();
+    assert_eq!(steps(&jobs), ["file 4"]);
+    let mut config = s.account("a1").unwrap().config.clone();
+    config.name = "Another name".into();
+    s.update_account(config.clone(), None).unwrap();
+    assert!(s.list.is_empty() && steps(&s.take_jobs()).is_empty(), "the same server: it goes on");
+    config.imap.host = "imap.other.example".into();
+    s.update_account(config, None).unwrap();
+    assert_eq!(s.list.len(), 2, "back in the list");
+    net(&mut s, &jobs[0], 1, None, None);
+    let jobs = s.take_jobs();
+    assert!(!steps(&jobs).iter().any(|j| j.starts_with("expunge")), "{jobs:?}");
+    assert!(said(&s).iter().any(|t| t.ends_with(TRANSFER_SOURCE_CHANGED)), "{:?}", s.notices);
     done(s);
 }

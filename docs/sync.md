@@ -254,7 +254,8 @@ what it announces is done:
   handed over; a message on its way goes to its end. The app takes the carnets up again when it
   opens; the CLI leaves them to it.
 - **Limits.** 50,000 messages at once, 64 MB each. Nothing is filed once the target account's server
-  is another than the one asked for. A full mailbox stops everything going to that account, once.
+  is another than the one asked for, and nothing is read nor deleted once the source's is (the carnet
+  has both): the originals stay, those already filed too. A full mailbox stops everything going to that account, once.
 - **What it doesn't keep.** The server's own id, Focused or Other, the retention tag; towards
   Microsoft 365, the message is made again from its fields (3 MB at most, never a signed one).
 - **A Gmail source** without its Trash folder keeps the originals: an expunge there would only take

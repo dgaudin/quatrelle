@@ -6,8 +6,8 @@
 //! message the list showed, by its Message-ID, wherever it comes from.
 
 use quatrelle_model::job::transfer::{
-    Event, Halt, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_MAX_BYTES, TRANSFER_NOT_LISTED, TRANSFER_NOT_MAIL, TRANSFER_STEP_BYTES,
-    TRANSFER_STEP_MESSAGES, TRANSFER_TOO_BIG, TransferEntry, plain_message_id,
+    Event, Halt, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_MAX_BYTES, TRANSFER_NOT_LISTED, TRANSFER_NOT_MAIL, TRANSFER_SOURCE_CHANGED,
+    TRANSFER_STEP_BYTES, TRANSFER_STEP_MESSAGES, TRANSFER_TOO_BIG, TransferEntry, plain_message_id,
 };
 
 use super::archive::room_for;
@@ -174,11 +174,35 @@ pub(super) fn read_step(
     Event::Staged { account: account.into(), lot, staged, kept, more, halt }
 }
 
+/// The answer for a lot whose messages were listed from another server than the one `source` is
+/// on: what isn't read yet stays, and nothing of it is read, from here nor there.
+fn source_changed(store: &Store, source: Option<&AccountConfig>, account: &str, lot: u64) -> Option<Event> {
+    let l = store.transfer_lot(account, lot).ok().flatten()?;
+    if source.is_none_or(|a| l.is_source(a)) {
+        return None;
+    }
+    let kept = store.update_transfer_lot(account, lot, |l| {
+        let waiting = l.entries.iter_mut().filter(|e| e.state == TransferState::Waiting);
+        waiting
+            .map(|e| {
+                e.keep(TRANSFER_SOURCE_CHANGED);
+                (e.key.clone(), TRANSFER_SOURCE_CHANGED.to_string())
+            })
+            .collect::<Vec<_>>()
+    });
+    let kept = kept.ok().flatten().unwrap_or_default();
+    let halt = Some(Halt::Refuse { why: TRANSFER_SOURCE_CHANGED.into() });
+    Some(Event::Staged { account: account.into(), lot, staged: Vec::new(), kept, more: false, halt })
+}
+
 /// A step for an account whose thread isn't running: what the cache keeps whole goes on, the
 /// rest waits for the connection. An account without a server has nowhere else to look.
 pub(super) fn from_the_cache(store: &Store, account: &str, lot: u64) -> Event {
     let known_accounts = store.load_accounts().unwrap_or_default();
     let of = known_accounts.iter().find(|a| a.id == account);
+    if let Some(event) = source_changed(store, of, account, lot) {
+        return event;
+    }
     let (local, numbered) = (of.is_some_and(AccountConfig::is_local), of.is_none_or(numbered));
     // Its numbering, read for a message nothing else vouches for: not at all if it can't be.
     let numbering = std::cell::OnceCell::new();
@@ -197,6 +221,9 @@ pub(super) fn from_the_cache(store: &Store, account: &str, lot: u64) -> Event {
 impl Worker {
     pub(super) fn read_transfer(&mut self, lot: u64) -> Event {
         let (store, account, numbered) = (self.store.clone(), self.id(), numbered(&self.acc));
+        if let Some(event) = source_changed(&store, Some(&self.acc), &account, lot) {
+            return event;
+        }
         // Once the server can't be reached, only the cache is asked: one try a step.
         let mut down: Option<String> = self.auth_failed.then(|| OFFLINE.to_string());
         let around = Around { room: &|n| room_for(&store, n), known: &known };

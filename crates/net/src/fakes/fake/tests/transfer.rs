@@ -303,8 +303,8 @@ fn lot_of(store: &Store, from: &str, keys: &[MessageKey], to: &AccountConfig, fo
         to_folder: folder.into(),
         target_server: transfer::target_server(to),
         copy,
-        by_rule: false,
         entries,
+        ..Default::default()
     };
     store.add_transfer_lot(&lot).unwrap();
     lot

@@ -4137,6 +4137,7 @@ tick	Read	Letto
 	a signed or encrypted message can't go through Microsoft Graph	un messaggio firmato o cifrato non può passare da Microsoft Graph
 	the target mailbox is full	la casella di destinazione è piena
 	this computer's disk is full	il disco di questo computer è pieno
+	their account's server changed in the meantime	il server del loro account è cambiato nel frattempo
 	the target account's server changed in the meantime	nel frattempo il server dell'account di destinazione è cambiato
 	a copy may also be in the target folder	una copia potrebbe essere anche nella cartella di destinazione
 	cancelled	annullato

@@ -4146,6 +4146,7 @@ tick	Read	已读
 	a signed or encrypted message can't go through Microsoft Graph	已签名或加密的邮件无法通过 Microsoft Graph
 	the target mailbox is full	目标邮箱已满
 	this computer's disk is full	此计算机的磁盘已满
+	their account's server changed in the meantime	其所在帐户的服务器在此期间已更改
 	the target account's server changed in the meantime	目标帐户的服务器在此期间已更改
 	a copy may also be in the target folder	目标文件夹中可能也有一份副本
 	cancelled	已取消

@@ -4140,6 +4140,9 @@ tick	Read	Lu
 	this computer's disk is full	le disque de cet ordinateur est plein
 	the target account's server changed in the meantime	le serveur du compte de destination a changé entre-temps
 	a copy may also be in the target folder	une copie est peut-être aussi dans le dossier de destination
+	their account's server changed in the meantime	le serveur de leur compte a changé entre-temps
+	the target account's server changed in the meantime	le serveur du compte cible a changé entre-temps
+	a copy may also be in the target folder	une copie est peut-être aussi dans le dossier cible
 	cancelled	annulé
 	the server didn't say whether it kept it	le serveur n’a pas dit s’il l’a gardé
 	the online archive can only be read here	l’archive en ligne peut seulement être lue ici

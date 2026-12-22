@@ -4135,6 +4135,7 @@ tick	Read	既読
 	a signed or encrypted message can't go through Microsoft Graph	署名または暗号化されたメッセージは Microsoft Graph を通せません
 	the target mailbox is full	対象のメールボックスがいっぱいです
 	this computer's disk is full	このコンピューターのディスクがいっぱいです
+	their account's server changed in the meantime	その間に元のアカウントのサーバーが変わりました
 	the target account's server changed in the meantime	その間に対象アカウントのサーバーが変わりました
 	a copy may also be in the target folder	対象フォルダーにもコピーがあるかもしれません
 	cancelled	キャンセルされました

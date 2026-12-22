@@ -4139,6 +4139,7 @@ tick	Read	Прочитано
 	a signed or encrypted message can't go through Microsoft Graph	подписанное или зашифрованное сообщение не может пройти через Microsoft Graph
 	the target mailbox is full	целевой почтовый ящик переполнен
 	this computer's disk is full	диск этого компьютера заполнен
+	their account's server changed in the meantime	сервер их учётной записи тем временем изменился
 	the target account's server changed in the meantime	сервер целевой учётной записи за это время изменился
 	a copy may also be in the target folder	копия может быть и в целевой папке
 	cancelled	отменено

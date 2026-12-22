@@ -266,6 +266,7 @@ impl Session {
                     to_account: gesture.to.clone(),
                     to_folder: gesture.folder.clone(),
                     target_server: server.clone(),
+                    source_server: self.account(&source).map(|a| target_server(&a.config)).unwrap_or_default(),
                     copy,
                     by_rule: false,
                     entries,

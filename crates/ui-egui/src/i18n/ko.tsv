@@ -4137,6 +4137,7 @@ tick	Read	읽음
 	a signed or encrypted message can't go through Microsoft Graph	서명되거나 암호화된 메시지는 Microsoft Graph를 거칠 수 없습니다
 	the target mailbox is full	대상 사서함이 가득 찼습니다
 	this computer's disk is full	이 컴퓨터의 디스크가 가득 찼습니다
+	their account's server changed in the meantime	그동안 해당 계정의 서버가 바뀌었습니다
 	the target account's server changed in the meantime	그사이 대상 계정의 서버가 바뀌었습니다
 	a copy may also be in the target folder	대상 폴더에도 복사본이 있을 수 있습니다
 	cancelled	취소됨

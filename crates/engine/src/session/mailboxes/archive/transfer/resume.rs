@@ -4,7 +4,7 @@
 //! app once its session is open, never by a session that only looks (the CLI beside the app would
 //! file the same mail a second time).
 
-use quatrelle_model::job::transfer::TRANSFER_MAYBE_TWICE;
+use quatrelle_model::job::transfer::{TRANSFER_MAYBE_TWICE, TRANSFER_SOURCE_CHANGED};
 
 use super::*;
 
@@ -44,6 +44,10 @@ impl Session {
 
     fn resume_lot(&mut self, lot: &TransferLot) {
         let id = (lot.lot, lot.source.clone());
+        // Before anything of it is deleted: its messages' numbers are others' on another server.
+        if !self.account(&lot.source).is_some_and(|a| lot.is_source(&a.config)) {
+            return self.lose_source(&id);
+        }
         let (mut filed, mut kept) = (Vec::new(), Vec::new());
         for e in &lot.entries {
             match &e.state {
@@ -59,16 +63,43 @@ impl Session {
         }
     }
 
-    /// The target account is gone, or on another server: nothing more goes there. A message that
-    /// was on its way may be in it, and nobody can look.
+    /// The target account is gone, or on another server: nothing more goes there.
     pub(super) fn lose_target(&mut self, id: &LotId) {
+        self.give_back(id, TRANSFER_TARGET_CHANGED, |s| !matches!(s, TransferState::Filed { .. } | TransferState::Kept { .. }));
+    }
+
+    /// The account the messages are in is on another server: nothing is read nor deleted there,
+    /// not even the original of one that was filed.
+    fn lose_source(&mut self, id: &LotId) {
+        self.give_back(id, TRANSFER_SOURCE_CHANGED, |_| true);
+    }
+
+    /// The account `account` was on the server `was`: once on another, its transfers stop.
+    pub(crate) fn source_moved(&mut self, account: &str, was: &str) {
+        if self.account(account).is_some_and(|a| target_server(&a.config) == was) {
+            return;
+        }
+        let ids: Vec<LotId> = self.work.transfers.lots.keys().filter(|(_, source)| source == account).cloned().collect();
+        for id in ids {
+            self.lose_source(&id);
+        }
+        self.transfers_on();
+    }
+
+    /// The messages of a lot in a state `which` takes stay where they are, for `why`, and are back
+    /// in the list. One that was on its way, or got there, may be in the target: that is said.
+    pub(super) fn give_back(&mut self, id: &LotId, why: &str, which: impl Fn(&TransferState) -> bool) {
         let Some(store) = self.store.clone() else { return };
         let rest = store.update_transfer_lot(&id.1, id.0, |l| {
             let mut rest = Vec::new();
-            for e in l.entries.iter_mut().filter(|e| !e.settled()) {
-                let why = if matches!(e.state, TransferState::Sending { .. }) { TRANSFER_MAYBE_TWICE } else { TRANSFER_TARGET_CHANGED };
-                e.keep(why);
-                rest.push((e.key.clone(), why.to_string()));
+            for e in l.entries.iter_mut().filter(|e| which(&e.state)) {
+                let why = match &e.state {
+                    TransferState::Sending { .. } | TransferState::Filed { .. } => TRANSFER_MAYBE_TWICE.to_string(),
+                    TransferState::Kept { why } => why.clone(),
+                    TransferState::Waiting | TransferState::Staged => why.to_string(),
+                };
+                e.keep(&why);
+                rest.push((e.key.clone(), why));
             }
             rest
         });
