@@ -106,6 +106,11 @@ impl Own {
 
     /// Whether this host (or URL's) is the account's own, where `service` was looked for.
     pub fn allows(&self, host: &str, service: Service) -> bool {
+        self.takes(host, Some(service))
+    }
+
+    /// [`Own::allows`]; without a service, no host named for one.
+    fn takes(&self, host: &str, service: Option<Service>) -> bool {
         let Some(h) = host_of(host) else { return false };
         if self.accepted.contains(&site(&h)) || self.servers.contains(&h) {
             return true;
@@ -113,10 +118,39 @@ impl Own {
         if self.domain.as_deref().is_some_and(|d| h == d || h.strip_suffix(d).is_some_and(|r| r.ends_with('.'))) {
             return true;
         }
+        let of_service = |label: &str| service.is_some_and(|s| s.names(label));
         self.servers
             .iter()
             .filter_map(|s| provider_domain(s))
-            .any(|p| h == p || h.strip_suffix(p).and_then(|r| r.strip_suffix('.')).is_some_and(|label| service.names(label)))
+            .any(|p| h == p || h.strip_suffix(p).and_then(|r| r.strip_suffix('.')).is_some_and(of_service))
+    }
+}
+
+/// The hosts a redirect may carry a request's credentials to, besides the one the request was
+/// made for: none (the default), the account's own for one service ([`super::Trust::own_hosts`]),
+/// or every host of one site ([`OwnHosts::on_site`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OwnHosts {
+    own: Own,
+    service: Option<Service>,
+}
+
+impl OwnHosts {
+    pub(super) fn new(own: Own, service: Service) -> OwnHosts {
+        OwnHosts { own, service: Some(service) }
+    }
+
+    /// Every host on the site of `host_or_url`: for the API of a company alone on its site, where
+    /// nobody can rent a host (Microsoft Graph's, Webex's). Never for a server of the user's.
+    pub fn on_site(host_or_url: &str) -> OwnHosts {
+        let mut own = Own::default();
+        own.accept(host_or_url);
+        OwnHosts { own, service: None }
+    }
+
+    /// Whether the credentials may go along to this host (or URL's).
+    pub fn allows(&self, host: &str) -> bool {
+        self.own.takes(host, self.service)
     }
 }
 
@@ -208,5 +242,14 @@ mod tests {
         assert!(o.allows("vps123456.hoster.example", Dav));
         assert!(!Own::default().allows("vps123456.hoster.example", Dav));
         assert!(!Own::default().allows("", Dav), "an empty host is nobody's");
+    }
+
+    #[test]
+    fn a_redirect_goes_to_the_accounts_hosts_or_one_site() {
+        assert!(!OwnHosts::default().allows("studio.example") && !OwnHosts::default().allows(""));
+        let own = OwnHosts::new(own("studio.example", &["ssl0.hoster.example"], &[]), Jmap);
+        assert!(own.allows("jmap.hoster.example") && !own.allows("caldav.hoster.example") && !own.allows("vps123456.hoster.example"));
+        let graph = OwnHosts::on_site("https://graph.vendor.example/v1.0");
+        assert!(graph.allows("files.vendor.example") && graph.allows("vendor.example") && !graph.allows("vendor.example.evil.example"));
     }
 }

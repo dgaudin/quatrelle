@@ -16,8 +16,10 @@ pub(super) fn bearer_of(token: &str) -> Sealed {
 
 impl Client {
     /// `r` with this session's `Authorization`, the token open only while it's added. A seal that
-    /// can't be opened fails the request: it never goes out with an empty token.
+    /// can't be opened fails the request: it never goes out with an empty token. A redirect keeps
+    /// it within Graph's site, which has no neighbours.
     pub(super) fn authorized(&self, r: Request) -> Result<Request> {
+        let r = r.trusting(quatrelle_model::addr::trust::OwnHosts::on_site(&self.base));
         self.auth.open_str(|auth| r.header("Authorization", auth)).ok_or_else(|| NetError::No("the saved token couldn't be read".into()))
     }
 

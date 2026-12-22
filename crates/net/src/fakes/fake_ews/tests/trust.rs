@@ -255,6 +255,26 @@ fn a_redirect_addr_to_a_neighbour_is_not_followed() {
     assert_eq!(seen_on(&server.data, "vps123456.hoster.example"), 0);
 }
 
+/// A plain HTTP redirect of the Exchange server, or of Autodiscover, to a neighbour isn't
+/// followed: neither has any of its requests sent on, with the password or without.
+#[test]
+fn an_exchange_servers_http_redirect_to_a_neighbour_is_not_followed() {
+    const SERVER: &str = "ssl0.hoster.example";
+    const NEIGHBOUR: &str = "vps123456.hoster.example";
+    crate::stream::test_loopback(&[SERVER, NEIGHBOUR]);
+    let there = serve(Data::default());
+    let to = there.url.replace("127.0.0.1", NEIGHBOUR);
+    for basic in [true, false] {
+        let server = serve(Data { redirect_302: Some(to.clone()), basic, ..Default::default() });
+        let url = server.url.replace("127.0.0.1", SERVER);
+        let user = format!("{DOMAIN}\\{USER}");
+        assert!(crate::ews::Client::connect_as(&url, &user, PASSWORD, "riley@contoso.example", None).is_err());
+        assert!(crate::ews::autodiscover("riley@contoso.example", &user, PASSWORD, Some(&url), &hosted()).is_err());
+        assert!(seen_on(&server.data, SERVER) >= 2, "both asked");
+    }
+    assert!(there.data.lock().unwrap().hosts.is_empty(), "nothing went to the neighbour");
+}
+
 /// An address of a domain that takes the connection and never answers: its Autodiscover address.
 /// Its connections are held open (closed, they'd be an answer).
 fn mute() -> String {

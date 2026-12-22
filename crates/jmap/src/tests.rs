@@ -268,11 +268,11 @@ impl Http for &Recorded {
     }
 }
 
-/// The session GET goes with the trusted sites, and the session address's own; a 401 from
+/// The session GET goes with the account's own hosts, and the session address's; a 401 from
 /// another site a redirect led to is `Untrusted` (the credentials stayed behind), not a refused
 /// password; the session's relative URLs resolve against where it ended.
 #[test]
-fn the_session_is_fetched_within_the_trusted_sites() {
+fn the_session_is_fetched_within_the_accounts_hosts() {
     let session = json!({
         "capabilities": {"urn:ietf:params:jmap:mail": {}},
         "primaryAccounts": {"urn:ietf:params:jmap:mail": "A1"},
@@ -287,14 +287,14 @@ fn the_session_is_fetched_within_the_trusted_sites() {
     let asked = http.1.borrow();
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].url, "https://example.com/.well-known/jmap");
-    assert!(asked[0].trusted.contains(&"example.com".to_string()));
+    assert!(asked[0].trusted.allows("example.com") && !asked[0].trusted.allows("jmap.provider.test"));
     // Trusted, it ends there signed in, and the session's URLs are on its host.
     let body = session.to_string().into_bytes();
     let http = Recorded(vec![at(200, "https://jmap.provider.test/session", body)].into(), Default::default());
     let c = block_on(Client::connect(&http, "example.com", "me", "pw", false, &allowing(&["provider.test"]))).unwrap();
     assert_eq!(c.api, "https://jmap.provider.test/api/");
-    assert_eq!(c.trusted, vec!["provider.test".to_string(), "example.com".to_string()]);
-    assert!(http.1.borrow()[0].trusted.contains(&"provider.test".to_string()));
+    assert!(c.trusted.allows("jmap.provider.test") && c.trusted.allows("example.com") && !c.trusted.allows("elsewhere.test"));
+    assert!(http.1.borrow()[0].trusted.allows("jmap.provider.test"));
 }
 
 /// The pass reading Exchange's completed follow-ups once: the folders a reader of its own did
@@ -671,6 +671,12 @@ fn a_sessions_addresses_on_a_neighbour_get_no_password() {
     .collect::<Vec<_>>();
     let push_unused = connect(session(api.clone(), download.clone(), upload.clone(), format!("{neighbour}/e/"))).map(|c| c.events_url().is_none());
     assert_eq!((refused, push_unused.ok()), (vec![true, true, true], Some(true)), "API, download, upload refused; push left unused");
+    // A redirect that led to the neighbour: the session it answered there, whatever it says, is
+    // no session of the account's.
+    let there = |v: Value| Response { url: Some(format!("{neighbour}/jmap/session")), ..ok(&v) };
+    let led = session("/api/".into(), "/d/{accountId}/{blobId}".into(), "/u/{accountId}/".into(), "/e/".into());
+    let led = block_on(Client::connect(Canned(vec![there(led)].into()), "https://ssl0.hoster.example/jmap/session", "me", "pw", false, &hosted));
+    assert!(matches!(&led, Err(Error::Refused(m)) if m.contains("vps123456.hoster.example")), "{:?}", led.map(drop));
     // The session's own host keeps all of it.
     let c = connect(session(api, download, upload, events)).unwrap();
     assert_eq!(c.api, "https://ssl0.hoster.example/api/");

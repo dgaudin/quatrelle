@@ -14,6 +14,7 @@
 
 use std::sync::Arc;
 
+use quatrelle_model::addr::trust::OwnHosts;
 use quatrelle_model::ical::valid_webex_id;
 use quatrelle_model::job::Secret;
 use quatrelle_model::{AccountConfig, WebexError, WebexFields, WebexMeeting};
@@ -159,7 +160,9 @@ impl Webex {
     fn call(&mut self, req: &Request) -> Result<Response, WebexError> {
         for _ in 0..2 {
             let bearer = self.bearer()?;
-            let r = http::send(&req.clone().header("Authorization", &bearer)).map_err(failed)?;
+            // Webex is alone on its site: a redirect within it keeps the token.
+            let own = OwnHosts::on_site(&self.api);
+            let r = http::send(&req.clone().header("Authorization", &bearer).trusting(own)).map_err(failed)?;
             if r.status != 401 {
                 return Ok(r);
             }

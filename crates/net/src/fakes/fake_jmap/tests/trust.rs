@@ -115,3 +115,39 @@ fn the_final_url_is_reported_natively() {
     assert_eq!(resp.status, 401);
     assert_eq!(resp.url.as_deref(), Some(format!("{}/session", server.base).as_str()));
 }
+
+/// At a shared host, the account's JMAP server is `ssl0.hoster.example`, and anyone may rent its
+/// neighbour `vps123456.hoster.example`: a well-known address that redirects there leaves the
+/// password behind, and the connection is refused, saying which host it was.
+#[test]
+fn a_session_redirected_to_a_neighbour_leaves_the_password_behind() {
+    const SERVER: &str = "ssl0.hoster.example";
+    const NEIGHBOUR: &str = "vps123456.hoster.example";
+    const SERVICE: &str = "jmap.hoster.example";
+    crate::stream::test_loopback(&[SERVER, NEIGHBOUR, SERVICE]);
+    let mut d = Data::default();
+    d.mailbox("Inbox", None, Some("inbox"));
+    d.redirect_session = Some(NEIGHBOUR.into());
+    let server = serve(d);
+    let url = server.base.replace("127.0.0.1", SERVER);
+    let account = |trusted: &[&str]| quatrelle_model::AccountConfig {
+        email: "me@studio.example".into(),
+        jmap: Some(url.clone()),
+        trusted_domains: trusted.iter().map(|s| s.to_string()).collect(),
+        ..Default::default()
+    };
+    let connect = |acc: &quatrelle_model::AccountConfig| {
+        crate::jmap::Client::connect(&url, USER, PASSWORD, false, &quatrelle_model::addr::trust::Trust::of(acc, &[])).map(drop)
+    };
+    let signed = |host: &str| server.data.lock().unwrap().seen.iter().filter(|(h, signed)| h == host && *signed).count();
+    let refused = connect(&account(&[]));
+    assert_eq!(signed(NEIGHBOUR), 0, "the password went to the neighbour");
+    assert!(matches!(&refused, Err(NetError::No(m) | NetError::Refused(m)) if m.contains(NEIGHBOUR)), "{refused:?}");
+    // To a host of the account's own, or once the user allowed the site, it goes along.
+    server.data.lock().unwrap().redirect_session = Some(SERVICE.into());
+    connect(&account(&[])).unwrap();
+    assert!(signed(SERVICE) > 0);
+    server.data.lock().unwrap().redirect_session = Some(NEIGHBOUR.into());
+    connect(&account(&["hoster.example"])).unwrap();
+    assert!(signed(NEIGHBOUR) > 0);
+}

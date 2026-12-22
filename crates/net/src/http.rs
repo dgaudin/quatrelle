@@ -13,6 +13,7 @@ use std::fmt;
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
 
+use quatrelle_model::addr::trust::OwnHosts;
 use zeroize::Zeroizing;
 
 use crate::stream::{self, Stream};
@@ -194,14 +195,14 @@ pub struct Request {
     pub body: Zeroizing<Vec<u8>>,
     /// Largest body accepted.
     pub max: usize,
-    /// The sites (registrable domains, as `quatrelle_model::addr::trust::site` gives them) a
-    /// redirect may carry this request's credentials to, besides the site of its own URL.
-    pub trusted: Vec<String>,
+    /// The hosts a redirect may carry this request's credentials to, besides its own URL's:
+    /// none, unless [`Request::trusting`] says which are the account's own.
+    pub trusted: OwnHosts,
 }
 
 impl Request {
     pub fn get(url: &str, max: usize) -> Request {
-        Request { method: "GET".into(), url: url.into(), headers: Vec::new(), body: Zeroizing::default(), max, trusted: Vec::new() }
+        Request { method: "GET".into(), url: url.into(), headers: Vec::new(), body: Zeroizing::default(), max, trusted: OwnHosts::default() }
     }
 
     pub fn post(url: &str, content_type: &str, body: impl Into<Zeroizing<Vec<u8>>>, max: usize) -> Request {
@@ -211,14 +212,14 @@ impl Request {
             headers: vec![("Content-Type".into(), Zeroizing::new(content_type.into()))],
             body: body.into(),
             max,
-            trusted: Vec::new(),
+            trusted: OwnHosts::default(),
         }
     }
 
-    /// This request, whose credentials may follow a redirect to these sites as well (see
+    /// This request, whose credentials may follow a redirect to these hosts as well (see
     /// [`Request::trusted`]).
-    pub fn trusting(mut self, sites: Vec<String>) -> Request {
-        self.trusted = sites;
+    pub fn trusting(mut self, hosts: OwnHosts) -> Request {
+        self.trusted = hosts;
         self
     }
 
@@ -260,8 +261,8 @@ fn without_query(url: &str) -> String {
     }
 }
 
-/// Send a request; GET and HEAD follow redirects, and one that leaves the request's site (and the
-/// sites it [trusts](Request::trusting)) takes no `Authorization`, `Proxy-Authorization` or
+/// Send a request; GET and HEAD follow redirects, and one that leaves the request's host (and the
+/// hosts it [trusts](Request::trusting)) takes no `Authorization`, `Proxy-Authorization` or
 /// `Cookie` header along.
 pub fn send(req: &Request) -> Result<Response> {
     send_to(req, Bounds::Anywhere, None)

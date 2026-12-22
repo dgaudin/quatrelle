@@ -1,27 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Redirects and credentials: a redirect is the server's to give, so a request followed to a
-//! site it wasn't meant for leaves its token, password and cookies behind (see [`Chain`]).
-
-use quatrelle_model::addr::trust::site;
+//! server it wasn't meant for leaves its token, password and cookies behind (see [`Chain`]).
 
 use super::{Request, Url};
 
-/// The request along a chain of redirects: as given while the chain stays within the site of
-/// the URL it was given for (its registrable domain, whatever the host, port or scheme) or the
-/// sites the request trusts, and without its credentials from the first hop that leaves them,
+/// The request along a chain of redirects: as given while the chain stays on the host of the URL
+/// it was given for (whatever the port or scheme) or on those the request names as the account's
+/// own ([`Request::trusting`]), and without its credentials from the first hop that leaves them,
 /// for good (a redirect back doesn't bring them back). A server a redirect names is not the one
-/// the token was meant for, and a redirect is the server's to give. What is compared is the host
-/// of the URL the client will connect to, not the text of the `Location` header.
+/// the token was meant for, not even on the same site: at a shared host anyone may rent a
+/// neighbour of it (GHSA-fqq8-f723-24r4). What is compared is the host of the URL the client will
+/// connect to, not the text of the `Location` header.
 pub(super) struct Chain<'a> {
     req: &'a Request,
-    site: String,
+    host: String,
     bare: Option<Request>,
 }
 
 impl<'a> Chain<'a> {
     pub(super) fn new(req: &'a Request, first: &Url) -> Chain<'a> {
-        Chain { req, site: site_of(first), bare: None }
+        Chain { req, host: host_of(first), bare: None }
     }
 
     /// The request to send next.
@@ -36,17 +35,18 @@ impl<'a> Chain<'a> {
         }
     }
 
-    /// Whether the credentials may go to `next`: its site is the first one's or a trusted one.
+    /// Whether the credentials may go to `next`: the first host, or one the request trusts.
     fn keeps(&self, next: &Url) -> bool {
-        let to = site_of(next);
-        to == self.site || self.req.trusted.iter().any(|t| t.eq_ignore_ascii_case(&to))
+        let to = host_of(next);
+        to == self.host || self.req.trusted.allows(&to)
     }
 }
 
-/// A URL's site, an IPv6 address in brackets as the account's trusted sites spell it (`Url`
-/// keeps its host without them): unbracketed, a trusted `[::1]` would never match.
-fn site_of(u: &Url) -> String {
-    if u.host.contains(':') { site(&format!("[{}]", u.host)) } else { site(&u.host) }
+/// A URL's host as two of them are compared: in lower case, without a trailing dot, an IPv6
+/// address in brackets as the account's own hosts are written (`Url` keeps it without them).
+fn host_of(u: &Url) -> String {
+    let host = u.host.trim_end_matches('.').to_ascii_lowercase();
+    if host.contains(':') { format!("[{host}]") } else { host }
 }
 
 /// Headers that carry a credential.
@@ -66,10 +66,18 @@ impl Request {
 mod tests {
     use super::super::tests::{bind, credentials_seen, serve, serve_on};
     use super::super::*;
-    use super::{is_credential, site};
+    use super::is_credential;
+    use quatrelle_model::AccountConfig;
+    use quatrelle_model::addr::trust::{OwnHosts, Service, Trust};
 
     fn with_credentials(url: &str) -> Request {
         Request::get(url, 1000).header("Authorization", "Bearer x").header("cookie", "s=1")
+    }
+
+    /// The hosts of an account whose user allowed these sites.
+    fn allowing(sites: &[&str]) -> OwnHosts {
+        let acc = AccountConfig { trusted_domains: sites.iter().map(|s| s.to_string()).collect(), ..Default::default() };
+        Trust::of(&acc, &[]).own_hosts(Service::Jmap)
     }
 
     /// The same server under its other name: `127.0.0.1` and `localhost` are two sites.
@@ -81,9 +89,9 @@ mod tests {
         b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec()
     }
 
-    /// A redirect within the site keeps the token and the cookie.
+    /// A redirect within the server keeps the token and the cookie.
     #[test]
-    fn a_redirect_within_the_site_carries_the_credentials() {
+    fn a_redirect_within_the_server_carries_the_credentials() {
         let (a, ha) = serve(vec![b"HTTP/1.1 302 Found\r\nLocation: /two\r\n\r\n".to_vec(), ok()]);
         assert_eq!(send(&with_credentials(&format!("{a}/one"))).unwrap().body, b"ok");
         let seen = ha.join().unwrap();
@@ -91,7 +99,28 @@ mod tests {
         assert!(seen.iter().all(|r| credentials_seen(r) == (true, true)), "{seen:?}");
     }
 
-    /// Another port of the same host is the same site: the credentials go along.
+    /// At a shared host anyone may rent a neighbour of the server (`vps123456.hoster.example`
+    /// beside `ssl0.hoster.example`): a redirect there leaves the credentials behind, whatever
+    /// asked, streamed downloads too.
+    #[test]
+    fn a_neighbour_on_the_same_site_gets_nothing() {
+        crate::stream::test_loopback(&["ssl0.hoster.example", "vps123456.hoster.example"]);
+        for streamed in [false, true] {
+            let (b, hb) = serve(vec![ok()]);
+            let b = b.replace("127.0.0.1", "vps123456.hoster.example");
+            let (a, ha) = serve(vec![format!("HTTP/1.1 302 Found\r\nLocation: {b}/file\r\n\r\n").into_bytes()]);
+            let req = with_credentials(&format!("{}/one", a.replace("127.0.0.1", "ssl0.hoster.example")));
+            if streamed {
+                get_into(&req, |_| Ok(Some(Vec::new()))).unwrap();
+            } else {
+                assert_eq!(send(&req).unwrap().body, b"ok");
+            }
+            assert_eq!(credentials_seen(&ha.join().unwrap()[0]), (true, true));
+            assert_eq!(credentials_seen(&hb.join().unwrap()[0]), (false, false), "streamed: {streamed}");
+        }
+    }
+
+    /// Another port of the same host is the same server's: the credentials go along.
     #[test]
     fn another_port_of_the_same_host_keeps_the_credentials() {
         let (b, hb) = serve(vec![ok()]);
@@ -126,7 +155,7 @@ mod tests {
         let (b, hb) = serve(vec![ok()]);
         let b = by_name(&b);
         let (a, ha) = serve(vec![format!("HTTP/1.1 307 Temporary Redirect\r\nLocation: {b}/file\r\n\r\n").into_bytes()]);
-        let req = with_credentials(&format!("{a}/one")).trusting(vec!["localhost".into()]);
+        let req = with_credentials(&format!("{a}/one")).trusting(allowing(&["localhost"]));
         assert_eq!(send(&req).unwrap().body, b"ok");
         assert_eq!(credentials_seen(&ha.join().unwrap()[0]), (true, true));
         let seen = hb.join().unwrap();
@@ -139,7 +168,7 @@ mod tests {
         let (b, hb) = serve(vec![ok()]);
         let b = by_name(&b);
         let (a, ha) = serve(vec![format!("HTTP/1.1 307 Temporary Redirect\r\nLocation: {b}/file\r\n\r\n").into_bytes()]);
-        let req = with_credentials(&format!("{a}/one")).trusting(vec!["example.org".into()]);
+        let req = with_credentials(&format!("{a}/one")).trusting(allowing(&["example.org"]));
         assert_eq!(send(&req).unwrap().body, b"ok");
         ha.join().unwrap();
         assert_eq!(credentials_seen(&hb.join().unwrap()[0]), (false, false));
@@ -165,17 +194,17 @@ mod tests {
         assert_eq!(head.url.as_deref(), Some(format!("{b}/file").as_str()));
     }
 
-    /// The rule on names: the first URL's registrable domain, or a trusted site; trusting one
-    /// site doesn't open a third; and once dropped, dropped.
+    /// The rule on names: the first URL's host, a host of the account's own, or a site allowed;
+    /// allowing one site doesn't open a third; and once dropped, dropped.
     #[test]
-    fn the_chain_keeps_the_credentials_by_site() {
+    fn the_chain_keeps_the_credentials_by_host() {
         let u = |s: &str| Url::parse(s).unwrap();
         let first = u("https://mail.example.com/a");
         let credentials = |c: &Chain| c.current().headers.iter().any(|(k, _)| is_credential(k));
-        let req = with_credentials("https://mail.example.com/a").trusting(vec!["partner.test".into(), "Other.Test".into()]);
-        // Another host of the site, another port, another path.
+        let req = with_credentials("https://mail.example.com/a").trusting(allowing(&["partner.test", "Other.Test"]));
+        // The same host however it's written, another port, another path.
         let mut c = Chain::new(&req, &first);
-        c.follow(&u("https://imap.example.com:8443/b"));
+        c.follow(&u("https://Mail.Example.com.:8443/b"));
         assert!(credentials(&c));
         // A trusted site (however the list spells it, and with any host in it).
         c.follow(&u("https://sso.partner.test/c"));
@@ -189,10 +218,27 @@ mod tests {
         assert!(!credentials(&c));
         c.follow(&u("https://sso.partner.test/f"));
         assert!(!credentials(&c));
-        // Without the list, the trusted site is a third one.
+        // Without the list, the trusted site is a third one, and so is a neighbour on the site.
         let plain = with_credentials("https://mail.example.com/a");
-        let mut c = Chain::new(&plain, &first);
-        c.follow(&u("https://sso.partner.test/c"));
+        for elsewhere in ["https://sso.partner.test/c", "https://imap.example.com/b", "https://example.com/b", "https://a.mail.example.com/b"] {
+            let mut c = Chain::new(&plain, &first);
+            c.follow(&u(elsewhere));
+            assert!(!credentials(&c), "{elsewhere}");
+        }
+        // The account's own hosts for the service asked: its provider's named for it, no other.
+        let acc = AccountConfig { jmap: Some("https://mail.example.com/a".into()), ..Default::default() };
+        let own = with_credentials("https://mail.example.com/a").trusting(Trust::of(&acc, &[]).own_hosts(Service::Jmap));
+        for (host, kept) in [("jmap", true), ("api", true), ("caldav", false), ("vps123456", false)] {
+            let mut c = Chain::new(&own, &first);
+            c.follow(&u(&format!("https://{host}.example.com/b")));
+            assert_eq!(credentials(&c), kept, "{host}");
+        }
+        // One whole site, for a company's own API.
+        let api = with_credentials("https://api.vendor.test/a").trusting(OwnHosts::on_site("https://api.vendor.test/a"));
+        let mut c = Chain::new(&api, &u("https://api.vendor.test/a"));
+        c.follow(&u("https://files.vendor.test/b"));
+        assert!(credentials(&c));
+        c.follow(&u("https://elsewhere.test/b"));
         assert!(!credentials(&c));
         // The headers go whatever their case, and the others stay.
         let r = Request::get("http://h/", 1)
@@ -218,27 +264,16 @@ mod tests {
     fn an_ipv6_site_is_trusted_as_written() {
         let u = |s: &str| Url::parse(s).unwrap();
         let credentials = |c: &Chain| c.current().headers.iter().any(|(k, _)| is_credential(k));
-        let req = with_credentials("https://mail.example.com/a").trusting(vec!["[2001:db8::1]".into()]);
+        let req = with_credentials("https://mail.example.com/a").trusting(allowing(&["[2001:db8::1]"]));
         let mut c = Chain::new(&req, &u("https://mail.example.com/a"));
         c.follow(&u("https://[2001:db8::1]:8443/b"));
         assert!(credentials(&c));
         c.follow(&u("https://[2001:db8::2]/c"));
         assert!(!credentials(&c));
-        // From an IPv6 address to the same one on another port: its own site.
+        // From an IPv6 address to the same one on another port: its own.
         let req = with_credentials("https://[::1]/a");
         let mut c = Chain::new(&req, &u("https://[::1]/a"));
         c.follow(&u("https://[::1]:8443/b"));
         assert!(credentials(&c));
-    }
-
-    /// Two URLs are one site whatever the scheme and port: the registrable domain counts.
-    #[test]
-    fn sites() {
-        let u = |s: &str| Url::parse(s).unwrap();
-        let same_site = |a: &Url, b: &Url| site(&a.host) == site(&b.host);
-        assert!(same_site(&u("https://Mail.example.com/a"), &u("https://imap.example.com:8443/b")));
-        assert!(same_site(&u("http://mail.example.com/"), &u("https://mail.example.com/")));
-        assert!(!same_site(&u("https://mail.example.com/"), &u("https://mail.example.org/")));
-        assert!(!same_site(&u("http://127.0.0.1/"), &u("http://localhost/")));
     }
 }

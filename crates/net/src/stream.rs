@@ -350,9 +350,26 @@ pub(crate) fn no_such_server(host: &str, e: &io::Error) -> NetError {
 #[cfg(test)]
 pub(crate) static TEST_LOOPBACK: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
+/// Tests: these names reached on this computer from now on ([`TEST_LOOPBACK`]).
+#[cfg(test)]
+pub(crate) fn test_loopback(hosts: &[&str]) {
+    let mut names = TEST_LOOPBACK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    for host in hosts {
+        if !names.iter().any(|n| n == host) {
+            names.push((*host).to_string());
+        }
+    }
+}
+
+/// Tests: whether a name is reached on this computer ([`TEST_LOOPBACK`]).
+#[cfg(test)]
+pub(crate) fn in_test_loopback(host: &str) -> bool {
+    TEST_LOOPBACK.lock().is_ok_and(|names| names.iter().any(|n| n.eq_ignore_ascii_case(host)))
+}
+
 fn connect(host: &str, port: u16, reach: Reach, until: Option<Instant>) -> Result<TcpStream> {
     #[cfg(test)]
-    let host = if TEST_LOOPBACK.lock().is_ok_and(|names| names.iter().any(|n| n.eq_ignore_ascii_case(host))) { "127.0.0.1" } else { host };
+    let host = if in_test_loopback(host) { "127.0.0.1" } else { host };
     let found = reach::resolve(host, port)?;
     let mut last = io::Error::new(io::ErrorKind::NotFound, format!("{host}: no address"));
     // Checked here, and connected to as checked: a second answer of the DNS is never asked.

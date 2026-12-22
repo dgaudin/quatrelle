@@ -320,6 +320,9 @@ impl Client {
     pub fn new(url: &str, user: &str, password: &str, email: &str) -> Result<Client> {
         let u = http::Url::parse(url)?;
         let local = matches!(u.host.as_str(), "127.0.0.1" | "localhost" | "::1");
+        // The tests' servers under another name are on this computer too.
+        #[cfg(test)]
+        let local = local || crate::stream::in_test_loopback(&u.host);
         if !u.https && !local {
             return Err(NetError::Protocol("Exchange is reached over https only".into()));
         }

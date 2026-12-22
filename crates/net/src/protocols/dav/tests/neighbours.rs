@@ -17,17 +17,12 @@ use super::*;
 const SERVER: &str = "ssl0.hoster.example";
 const NEIGHBOUR: &str = "vps123456.hoster.example";
 const SERVICE: &str = "caldav.hoster.example";
+/// The website of the address's domain, which someone else than the mail's host may keep.
+const WEBSITE: &str = "studio.example";
 
 /// The fake server, and an account at `domain` whose mail server is [`SERVER`].
 fn hosted(domain: &str) -> (fake_dav::Server, AccountConfig) {
-    {
-        let mut names = crate::stream::TEST_LOOPBACK.lock().unwrap();
-        for host in [SERVER, NEIGHBOUR, SERVICE] {
-            if !names.iter().any(|n| n == host) {
-                names.push(host.into());
-            }
-        }
-    }
+    crate::stream::test_loopback(&[SERVER, NEIGHBOUR, SERVICE, WEBSITE]);
     let mail = ServerConfig { host: SERVER.into(), port: 993, security: Security::Tls };
     let acc = AccountConfig { email: format!("me@{domain}"), imap: mail.clone(), smtp: ServerConfig { port: 465, ..mail }, ..Default::default() };
     (fake_dav::serve(), acc)
@@ -168,6 +163,58 @@ fn a_home_on_the_accounts_own_servers_still_syncs() {
     assert_eq!(out.caldav_home, Some(format!("{}/dav/cal/", on(&s, SERVICE))), "its home on the principal's server");
     assert!(sent_to(&s, SERVICE).1 > 0, "the service's server had the password");
     nothing_to_the_neighbour(&s);
+}
+
+/// A sync whose look for calendars starts at `start`'s well-known address.
+fn sync_starting_at(acc: &AccountConfig, start: &str) -> quatrelle_model::pim::DavSync {
+    let start = format!("{start}/.well-known/caldav");
+    let starts = |kind: Kind| if kind == Kind::Calendars { vec![start.clone()] } else { Vec::new() };
+    syncing::sync_from(&session(acc, &Pim::default()), &starts, Me::default(), &Pim::default(), 100, Zone::UTC).unwrap()
+}
+
+/// Path 6: the website of the address's domain redirects the look for calendars to a neighbour
+/// of the mail server. A redirect is a server's to give, as an address in its answer is: nothing
+/// goes there, no home is found there, and it is said.
+#[test]
+fn a_redirect_of_the_addresss_website_to_a_neighbour_is_not_followed() {
+    let (s, acc) = hosted(WEBSITE);
+    {
+        let mut d = s.data.lock().unwrap();
+        // The website answers anyone; the neighbour asks for the password once it has a home.
+        d.open_principals = true;
+        d.well_known = Some(format!("{}/dav/", on(&s, NEIGHBOUR)));
+    }
+    let out = sync_starting_at(&acc, &on(&s, WEBSITE));
+    nothing_to_the_neighbour(&s);
+    assert_eq!(out.caldav_home, None);
+    assert!(out.errors.iter().any(|e| e.contains(NEIGHBOUR)), "said: {:?}", out.errors);
+}
+
+/// The same from the account's own mail server: it has the password already, but a neighbour it
+/// names, in a redirect as in an answer, isn't the account's.
+#[test]
+fn a_redirect_of_the_mail_server_to_a_neighbour_is_not_followed() {
+    let (s, acc) = hosted("studio.example");
+    s.data.lock().unwrap().well_known = Some(format!("{}/dav/", on(&s, NEIGHBOUR)));
+    let out = sync_starting_at(&acc, &on(&s, SERVER));
+    nothing_to_the_neighbour(&s);
+    assert_eq!(out.caldav_home, None);
+    assert!(out.errors.iter().any(|e| e.contains(NEIGHBOUR)), "said: {:?}", out.errors);
+}
+
+/// What still works: a redirect within the server, to a server of the account's named for its
+/// service, or to a neighbour once the user allowed the site.
+#[test]
+fn a_redirect_to_the_accounts_own_servers_is_followed() {
+    let (s, acc) = hosted("studio.example");
+    assert_eq!(sync_starting_at(&acc, &on(&s, SERVER)).caldav_home, Some(format!("{}/dav/cal/", on(&s, SERVER))), "the same server");
+    s.data.lock().unwrap().well_known = Some(format!("{}/dav/", on(&s, SERVICE)));
+    assert_eq!(sync_starting_at(&acc, &on(&s, SERVER)).caldav_home, Some(format!("{}/dav/cal/", on(&s, SERVICE))), "its service's");
+    nothing_to_the_neighbour(&s);
+    s.data.lock().unwrap().well_known = Some(format!("{}/dav/", on(&s, NEIGHBOUR)));
+    let allowed = AccountConfig { trusted_domains: vec!["hoster.example".into()], ..acc };
+    assert_eq!(sync_starting_at(&allowed, &on(&s, SERVER)).caldav_home, Some(format!("{}/dav/cal/", on(&s, NEIGHBOUR))), "allowed");
+    assert!(sent_to(&s, NEIGHBOUR).1 > 0);
 }
 
 /// Path 3, closed already: a copy found by its uid is taken only in the calendar searched.

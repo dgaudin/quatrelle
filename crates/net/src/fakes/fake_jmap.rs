@@ -63,6 +63,8 @@ pub struct Data {
     /// with `Identity/set` are listed (their addresses).
     pub no_identity: bool,
     pub made_identities: Vec<String>,
+    /// Each request's host, and whether it carried the password or the token.
+    pub seen: Vec<(String, bool)>,
     /// The well-known address redirects to `/session` on this host (`127.0.0.1`, or
     /// `localhost`: the same server on another site), as providers redirect to their own.
     pub redirect_session: Option<String>,
@@ -513,6 +515,7 @@ fn handle(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>, auth: &str) {
             let (redirect, elsewhere) = {
                 let mut d = shared.lock().unwrap();
                 d.requests.push(format!("{host} {path}"));
+                d.seen.push((host.clone(), authorized));
                 (d.redirect_session.clone(), d.elsewhere.clone())
             };
             // Before signing in, as a provider's well-known address answers anyone.

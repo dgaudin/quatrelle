@@ -12,7 +12,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use crate::AccountConfig;
 
 mod own;
-pub use own::{Own, Service};
+pub use own::{Own, OwnHosts, Service};
 
 /// Longest host name (RFC 1035 §2.3.4).
 const MAX_HOST: usize = 253;
@@ -159,11 +159,25 @@ impl Trust {
         !s.is_empty() && self.sites.contains(&s)
     }
 
+    /// The same with one server more: the one a session is asked of.
+    #[must_use]
+    pub fn and_server(mut self, host_or_url: &str) -> Trust {
+        self.add(Some(host_or_url));
+        self.own.server(host_or_url);
+        self
+    }
+
     /// Whether this host (or URL's) is the account's own ([`Own`]): where an address that
-    /// discovery found, looking for `service`, may take the credentials. A neighbour on the site
-    /// of one of its servers isn't: at a shared host, anyone may rent one.
+    /// discovery found, looking for `service`, or that a redirect names, may take the
+    /// credentials. A neighbour on the site of one of its servers isn't: at a shared host, anyone
+    /// may rent one.
     pub fn owns(&self, host: &str, service: Service) -> bool {
         self.own.allows(host, service)
+    }
+
+    /// The hosts a redirect may carry `service`'s credentials to: those [`Trust::owns`] says.
+    pub fn own_hosts(&self, service: Service) -> OwnHosts {
+        OwnHosts::new(self.own.clone(), service)
     }
 
     /// The trusted sites, in order.

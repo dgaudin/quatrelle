@@ -255,8 +255,9 @@ mod tests {
         got
     }
 
-    /// As [`send`]: the token and the cookie go with a redirect within the site, and with none
-    /// that leaves it (here `localhost`, the same server under another site's name), nor with the redirect back to the first site after that.
+    /// As [`send`]: the token and the cookie go with a redirect within the server, and with none
+    /// that leaves it (here `localhost`, the same server under another name), nor with the
+    /// redirect back to the first after that.
     #[test]
     fn a_redirect_to_another_site_carries_no_credentials() {
         let ok = || b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec();

@@ -4,7 +4,7 @@
 //! The session: the HTTP interface the transport runs over, and signing in (fetching the JMAP
 //! session, RFC 8620 §2, and resolving its URLs).
 
-use quatrelle_model::addr::trust::{Service, Trust, site, url_host};
+use quatrelle_model::addr::trust::{OwnHosts, Service, Trust, site, url_host};
 use zeroize::Zeroizing;
 
 use super::*;
@@ -19,9 +19,8 @@ pub struct Request {
     pub body: Vec<u8>,
     /// Largest body accepted.
     pub max: usize,
-    /// The sites (as [`quatrelle_model::addr::trust::site`] gives them) a redirect may carry
-    /// this request's credentials to, besides its own URL's.
-    pub trusted: Vec<String>,
+    /// The hosts a redirect may carry this request's credentials to, besides its own URL's.
+    pub trusted: OwnHosts,
     /// Not to go twice (a message submitted): once it went out whole, an answer that doesn't come
     /// is [`Error::Unconfirmed`](crate::Error::Unconfirmed), where the client can tell.
     pub once: bool,
@@ -29,7 +28,7 @@ pub struct Request {
 
 impl Request {
     pub fn get(url: &str, max: usize) -> Request {
-        Request { method: "GET".into(), url: url.into(), headers: Vec::new(), body: Vec::new(), max, trusted: Vec::new(), once: false }
+        Request { method: "GET".into(), url: url.into(), headers: Vec::new(), body: Vec::new(), max, trusted: OwnHosts::default(), once: false }
     }
 
     pub fn post(url: &str, content_type: &str, body: Vec<u8>, max: usize) -> Request {
@@ -39,14 +38,14 @@ impl Request {
             headers: vec![("Content-Type".into(), Zeroizing::new(content_type.into()))],
             body,
             max,
-            trusted: Vec::new(),
+            trusted: OwnHosts::default(),
             once: false,
         }
     }
 
-    /// This request, whose credentials may follow a redirect to these sites as well.
-    pub fn trusting(mut self, sites: Vec<String>) -> Request {
-        self.trusted = sites;
+    /// This request, whose credentials may follow a redirect to these hosts as well.
+    pub fn trusting(mut self, hosts: OwnHosts) -> Request {
+        self.trusted = hosts;
         self
     }
 
@@ -116,8 +115,8 @@ pub struct Client<H> {
     pub(super) quota: bool,
     pub(super) vacation: bool,
     pub(super) max_get: usize,
-    /// The sites the credentials may go to: each request's redirects stay within them.
-    pub(super) trusted: Vec<String>,
+    /// The hosts the credentials may go to: each request's redirects keep them only there.
+    pub(super) trusted: OwnHosts,
 }
 
 pub(super) fn str_at<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
@@ -159,15 +158,14 @@ impl<H: Http> Client<H> {
     /// Fetch the session and check it offers mail. `bearer` signs in with an OAuth access token.
     ///
     /// `trust` is where the account's credentials may go (its sites, and its own hosts on them),
-    /// besides the session address's site, which the user gave. The session GET follows
-    /// redirects with them (credentials go along only within them), and where it ended must be
-    /// one of them: a redirect elsewhere answers without the credentials, and that is
-    /// `Untrusted`, not a failed sign-in. Every URL the session names (`apiUrl`, `downloadUrl`,
-    /// `uploadUrl`, `eventSourceUrl`) is the server's to give, so each must be on a trusted site
-    /// too, or the connection fails with `Untrusted` before anything is sent there; and on that
-    /// site, on the host that answered for the session or one of the account's own
-    /// ([`Trust::owns`]), or it is `Refused`: at a shared host a neighbour on the same site may
-    /// be anyone's (GHSA-fqq8-f723-24r4). A push address there is left unused.
+    /// besides the session address's own host, which the user gave. The session GET follows
+    /// redirects, the credentials going along only to a host of the account's own
+    /// ([`Trust::owns`]), and where it ended must be one: elsewhere it was answered without the
+    /// credentials, and that is `Untrusted` on another site and `Refused` on the same one (at a
+    /// shared host a neighbour may be anyone's, GHSA-fqq8-f723-24r4), not a failed sign-in. Every
+    /// URL the session names (`apiUrl`, `downloadUrl`, `uploadUrl`, `eventSourceUrl`) is the
+    /// server's to give as a redirect is, and judged the same before anything is sent there. A
+    /// push address on a neighbour is left unused.
     pub async fn connect(http: H, url: &str, user: &str, secret: &str, bearer: bool, trust: &Trust) -> Result<Client<H>> {
         let auth = Zeroizing::new(if bearer {
             format!("Bearer {secret}")
@@ -176,16 +174,19 @@ impl<H: Http> Client<H> {
             format!("Basic {}", Zeroizing::new(base64(pair.as_bytes())).as_str())
         });
         let session = session_url(url);
-        let mut trusted = trust.sites();
-        trusted.push(site_of(&Url::parse(&session)?)?);
+        // (An address that can't be read safely goes nowhere.)
+        site_of(&Url::parse(&session)?)?;
+        let trust = trust.clone().and_server(&session);
+        let (sites, trusted) = (trust.sites(), trust.own_hosts(Service::Jmap));
         let resp = http
             .send(Request::get(&session, 1 << 20).header("Authorization", &auth).header("Accept", "application/json").trusting(trusted.clone()))
             .await?;
         // The session's relative URLs resolve against where it ended (RFC 8620 §2.2's redirect).
         let base = Url::parse(resp.url.as_deref().unwrap_or(&session))?;
-        allowed(&base, &trusted)?;
+        allowed(&base, &sites)?;
+        let own = |u: String| on_own_host(u, &trusted);
+        own(base.full())?;
         check(&resp)?;
-        let own = |u: String| on_own_host(u, &base, trust);
         let v = json_body(&resp)?;
         let caps = v.get("capabilities").cloned().unwrap_or(Value::Null);
         if caps.get(MAIL).is_none() {
@@ -202,12 +203,12 @@ impl<H: Http> Client<H> {
             if base.https && !u.https {
                 return Err(Error::Tls(format!("the JMAP {key} isn't https")));
             }
-            allowed(&u, &trusted)?;
+            allowed(&u, &sites)?;
             own(u.full())
         };
         // Push is optional: a template that doesn't read, or that names a neighbour, leaves it
         // off, but one on a site the account doesn't trust is said, as the others are.
-        let events = match v.get("eventSourceUrl").and_then(Value::as_str).map(|t| template_url(&base, t, &trusted).and_then(own)) {
+        let events = match v.get("eventSourceUrl").and_then(Value::as_str).map(|t| template_url(&base, t, &sites).and_then(own)) {
             Some(Ok(u)) => Some(u),
             Some(Err(e @ Error::Untrusted { .. })) => return Err(e),
             Some(Err(Error::Refused(why))) => {
@@ -220,8 +221,8 @@ impl<H: Http> Client<H> {
         Ok(Client {
             api: resolve("apiUrl")?,
             // Templates keep their braces: resolve only the part before them.
-            download: own(template_url(&base, str_at(&v, "downloadUrl")?, &trusted)?)?,
-            upload: own(template_url(&base, str_at(&v, "uploadUrl")?, &trusted)?)?,
+            download: own(template_url(&base, str_at(&v, "downloadUrl")?, &sites)?)?,
+            upload: own(template_url(&base, str_at(&v, "uploadUrl")?, &sites)?)?,
             events,
             account: account.to_string(),
             submission: caps.get(SUBMISSION).is_some(),
@@ -255,14 +256,14 @@ impl<H: Http> Client<H> {
 
 /// A download or upload template resolved against the session URL, braces intact, on a trusted
 /// site.
-pub(super) fn template_url(base: &Url, t: &str, trusted: &[String]) -> Result<String> {
+pub(super) fn template_url(base: &Url, t: &str, sites: &[String]) -> Result<String> {
     let cut = t.find('{').unwrap_or(t.len());
     let (head, rest) = t.split_at(cut);
     let u = base.join(head)?;
     if base.https && !u.https {
         return Err(Error::Tls("a JMAP address isn't https".into()));
     }
-    allowed(&u, trusted)?;
+    allowed(&u, sites)?;
     Ok(format!("{}{rest}", u.full()))
 }
 
@@ -277,24 +278,22 @@ pub(super) fn site_of(u: &Url) -> Result<String> {
         .ok_or_else(|| Error::Protocol("the JMAP server named an address that can't be read safely".into()))
 }
 
-/// A URL the session names (`url`, on a trusted site), kept if it is on the host that answered
-/// for the session (`base`'s, which had the credentials) or one of the account's own; `Refused`
-/// otherwise.
-fn on_own_host(url: String, base: &Url, trust: &Trust) -> Result<String> {
+/// A URL the server gave (`url`, on a trusted site: where a redirect led, or one the session
+/// names), kept if it is on a host of the account's own; `Refused` otherwise.
+fn on_own_host(url: String, own: &OwnHosts) -> Result<String> {
     let host = url_host(&url).unwrap_or_default().to_ascii_lowercase();
-    let answered = if base.host.contains(':') { format!("[{}]", base.host) } else { base.host.clone() };
-    if (!host.is_empty() && host == answered.to_ascii_lowercase()) || trust.owns(&host, Service::Jmap) {
+    if own.allows(&host) {
         Ok(url)
     } else {
         Err(Error::Refused(format!(
-            "the JMAP session named {host}, which isn't this account's server though on the same site (at a shared host, another customer's may be there): nothing was sent there; if it is your provider's, allow {} in the account's server settings",
+            "the JMAP server named {host}, which isn't this account's server though on the same site (at a shared host, another customer's may be there): nothing was sent there; if it is your provider's, allow {} in the account's server settings",
             site(&host)
         )))
     }
 }
 
 /// `Untrusted` unless the URL is on one of the trusted sites.
-fn allowed(u: &Url, trusted: &[String]) -> Result<()> {
+fn allowed(u: &Url, sites: &[String]) -> Result<()> {
     let s = site_of(u)?;
-    if trusted.iter().any(|t| t.eq_ignore_ascii_case(&s)) { Ok(()) } else { Err(Error::Untrusted { site: s }) }
+    if sites.iter().any(|t| t.eq_ignore_ascii_case(&s)) { Ok(()) } else { Err(Error::Untrusted { site: s }) }
 }
