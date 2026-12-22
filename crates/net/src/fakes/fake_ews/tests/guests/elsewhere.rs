@@ -173,6 +173,60 @@ fn guests_wait_for_the_servers_copy_to_be_read() {
     assert_eq!(server.data.lock().unwrap().meeting_sends, ["SendToNone", "SendToAllAndSaveCopy"]);
 }
 
+/// The engine's keeping of a meeting stored without its guests, until the next sync.
+fn waiting(e: &StoredEvent, sync: &quatrelle_model::pim::DavSync) -> StoredEvent {
+    let [stored] = &sync.pushed_events[..] else { panic!("stored: {:?}", sync.pushed_events) };
+    assert_eq!(sync.guests_waiting, ["E1"]);
+    // The fake's copy always reads under the key it was first given.
+    StoredEvent { etag: "ck".into(), was: stored.was.clone(), guests_wait: stored.guests_wait, ..e.clone() }
+}
+
+/// A copy that's never readable: the time stored at the first sync is announced to the guests the
+/// server has at the third, once; the user is told at the first and at the third, not at each
+/// one. The list goes, its guests told, were it read at last.
+#[test]
+fn a_time_stored_is_announced_though_the_copy_stays_unreadable() {
+    for refused in [false, true] {
+        let (server, c, _) = calendar();
+        with_guests(&server, &[ANA, BOB_THERE]);
+        let mut e = changed_here(&c, true, |e| {
+            e.attendees = guests(&["carl@example.com"]);
+            e.start += 3600;
+            e.end += 3600;
+        });
+        let mut said = Vec::new();
+        for pass in 1..=6 {
+            let mut d = server.data.lock().unwrap();
+            d.unread_copies = vec!["E1".into()];
+            d.refused_guests = refused.then(|| "ana@example.com".to_string()).into_iter().collect();
+            drop(d);
+            let sync = sync_of(&c, e.clone());
+            said.extend(sync.errors.iter().map(|x| (pass, x.split("; ").nth(1).unwrap_or_default().to_string())));
+            e = waiting(&e, &sync);
+            assert_eq!(listed(&server), ["ana@example.com", BOB], "the guests as they were");
+        }
+        let sends = server.data.lock().unwrap().meeting_sends.clone();
+        let third = if refused {
+            "it's changed on the server, and its guests couldn't be told: tell them yourself"
+        } else {
+            assert_eq!(sends, ["SendToNone", "SendToAllAndSaveCopy"]);
+            "its guests were told of the change, but those added or taken off here aren't on the server"
+        };
+        assert_eq!(said, [(1, "tried again at the next sync".to_string()), (3, third.to_string())]);
+        if refused {
+            continue;
+        }
+        // Only its times, which the server has already.
+        let last = server.data.lock().unwrap().appointment_changes.last().cloned().unwrap();
+        assert!(!last.is_empty() && last.iter().all(|f| f.starts_with("calendar:") && !f.contains("Attendees")), "{last:?}");
+        // Read at last.
+        let sync = sync_of(&c, e);
+        assert!(sync.errors.is_empty() && sync.guests_waiting.is_empty(), "{:?}", sync.errors);
+        assert!(listed(&server).contains(&"carl@example.com".to_string()));
+        assert_eq!(server.data.lock().unwrap().meeting_sends.last().map(String::as_str), Some("SendToAllAndSaveCopy"));
+    }
+}
+
 /// Unreadable, but the guests as they were: nothing waits, nothing is said. Of a change kept by a
 /// version that didn't keep the server's copy, the guests may have changed: they wait.
 #[test]

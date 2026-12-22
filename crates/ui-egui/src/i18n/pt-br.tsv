@@ -1890,6 +1890,8 @@ month	May	maio
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: salvo, mas o servidor não quis avisar os convidados ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: os convidados foram alterados no servidor nesse meio-tempo; os removidos aqui continuam lá
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: os convidados não foram alterados: não foi possível ler a cópia do servidor; nova tentativa na próxima sincronização
+	{event}: the server's copy still can't be read; its guests were told of the change, but those added or taken off here aren't on the server	{event}: a cópia do servidor continua ilegível; os convidados foram avisados da alteração, mas os adicionados ou removidos aqui não constam no servidor
+	{event}: the server's copy still can't be read; it's changed on the server, and its guests couldn't be told: tell them yourself	{event}: a cópia do servidor continua ilegível; a alteração está salva no servidor, mas não foi possível avisar os convidados: avise-os você mesmo
 	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: não foi possível cancelar uma ocorrência no servidor; ela permanece, e seus convidados não foram avisados: {error}
 	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: não foi possível excluir no servidor um dia retirado da série: {error}
 	{event}: {error}; the server's copy is kept	{event}: {error}; a cópia do servidor é mantida

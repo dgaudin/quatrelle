@@ -10,6 +10,7 @@ use super::events::{appointment, guests_written, occurrence_of};
 use quatrelle_model::pim::notices::warnings::{self, Said};
 
 use super::*;
+use quatrelle_model::pim::GuestsWait;
 
 mod fields;
 mod guests;
@@ -59,7 +60,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
             guests = was.map(|w| guests_written(w, c.email())).unwrap_or_default();
         }
         let notify = e.notify && !guests.is_empty();
-        let change = Change { e: &e.event, was, me: c.email(), teams_meeting_taken_off: e.teams_meeting_taken_off };
+        let change = Change { e: &e.event, was, me: c.email(), teams_meeting_taken_off: e.teams_meeting_taken_off, wait: e.guests_wait };
         // The item a change goes to, if there's one already: the appointment's, or its series'.
         let mut item = e.href.clone();
         let r = match e.event.recurrence_id.filter(|_| e.href.is_empty()) {
@@ -85,7 +86,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                 }
             }
             // Someone else's event stays in their calendar.
-            Ok(Saved { href, etag, untold, guests_kept, guests_waiting }) => {
+            Ok(Saved { href, etag, untold, guests_kept, guests_waiting, told_late }) => {
                 // Saved, but the server wouldn't send to its guests: said once, not tried again.
                 if let Some(why) = untold {
                     out.warn(Said::GuestsNotTold, &e.event.summary, &some_names(&guests), &why);
@@ -94,10 +95,18 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     out.warn(Said::GuestsChangedThere, &e.event.summary, "", "");
                 }
                 // The server's copy unreadable as the change went: the rest is stored, the guests
-                // still to go, and to be told, at the next sync.
-                if guests_waiting {
-                    out.warn(Said::GuestsWaiting, &e.event.summary, "", "");
+                // still to go, and to be told, at the next sync. Said once, not at each one.
+                if let Some(wait) = guests_waiting {
+                    if wait.passes == 1 {
+                        out.warn(Said::GuestsWaiting, &e.event.summary, "", "");
+                    }
                     out.guests_waiting.push(href.clone());
+                }
+                // Never readable, those the server has are told of what's stored.
+                match told_late {
+                    Some(true) => out.warn(Said::GuestsToldLate, &e.event.summary, "", ""),
+                    Some(false) => out.warn(Said::GuestsNeverTold, &e.event.summary, "", ""),
+                    None => {}
                 }
                 // The days taken out of a series: its fields say nothing of them, each occurrence
                 // is deleted, those the user cancelled with their guests told by the server. One
@@ -123,7 +132,8 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     changed_too: false,
                     teams_meeting_taken_off: false,
                     talk_link_taken_off: false,
-                    was: if guests_waiting { change.without_guests().map(Box::new) } else { None },
+                    was: if guests_waiting.is_some() { change.without_guests().map(Box::new) } else { None },
+                    guests_wait: guests_waiting.unwrap_or_default(),
                     proposed: None,
                     reply: Default::default(),
                 });
@@ -395,7 +405,10 @@ struct Saved {
     /// Guests missing here kept on the server, its copy changed since it was read ([`guests`]).
     guests_kept: bool,
     /// The change to its guests not made, the server's copy unreadable: still to go.
-    guests_waiting: bool,
+    guests_waiting: Option<GuestsWait>,
+    /// The guests the server has told of what was stored before, its copy never readable: whether
+    /// they could be.
+    told_late: Option<bool>,
 }
 
 /// What Exchange answers a meeting it won't send for its recipients: none left, or one it won't
@@ -476,7 +489,7 @@ fn create_item(c: &Client, owner: Option<&str>, own: Option<&str>, e: &CalEvent,
     let first = call(if notify { "SendToAllAndSaveCopy" } else { "SendToNone" });
     let (m, untold) = or_untold(&e.summary, first, || call("SendToNone"))?;
     let (href, etag) = new_id(&m);
-    Ok(Saved { href, etag, untold, guests_kept: false, guests_waiting: false })
+    Ok(Saved { href, etag, untold, guests_kept: false, guests_waiting: None, told_late: None })
 }
 
 /// An appointment changed, field by field. Asked to tell the guests (`notify`), the server
@@ -487,7 +500,8 @@ fn create_item(c: &Client, owner: Option<&str>, own: Option<&str>, e: &CalEvent,
 ///
 /// Its guests are written only with the server's copy in hand: Exchange names some in a way only
 /// that copy has, and a list written without them took them off the meeting. Unreadable, the rest
-/// goes, telling no one yet, and the guests wait ([`Saved::guests_waiting`]).
+/// goes, telling no one yet, and the guests wait ([`Saved::guests_waiting`]); unreadable for
+/// [`GuestsWait::PASSES`] syncs, those it has are told of what's stored ([`tell_late`]), once.
 fn update_item(c: &Client, id: &str, change_key: &str, change: &Change, notify: bool) -> Result<Saved> {
     // As Outlook writes only what was changed ([`fields`]): the item's copy is read, and only the
     // fields changed here that differ from it go (issue #312). Every field went, whatever was
@@ -502,8 +516,11 @@ fn update_item(c: &Client, id: &str, change_key: &str, change: &Change, notify: 
     let as_read = change_key.is_empty() || theirs.as_ref().is_some_and(|t| new_id(t).1 == change_key);
     let listed = theirs.as_ref().map(|t| guests::Kept::of(t, e, change.was, c.email(), as_read)).unwrap_or_default();
     let guests_waiting = there.is_none() && change.guests_changed();
+    let to_tell = notify;
     let notify = notify && !guests_waiting;
     let mut fields = change.fields(there.as_ref(), &listed, there.is_none());
+    let mut wait = guests_waiting
+        .then(|| GuestsWait { passes: change.wait.passes.saturating_add(1), owed: change.wait.owed || (to_tell && !fields.names.is_empty()) });
     if fields.names.is_empty() {
         // Nothing differs: nothing to send, unless the guests are to be told of it all the same.
         match &there {
@@ -514,12 +531,14 @@ fn update_item(c: &Client, id: &str, change_key: &str, change: &Change, notify: 
         }
         if fields.names.is_empty() {
             let (new, key) = theirs.as_ref().map_or_else(Default::default, new_id);
+            let (told_late, key) = tell_late(c, id, change_key, change, wait.as_mut()).map_or((None, key), |(told, key)| (Some(told), key));
             return Ok(Saved {
                 href: if new.is_empty() { id.to_string() } else { new },
                 etag: if key.is_empty() { change_key.to_string() } else { key },
                 untold: None,
                 guests_kept: false,
-                guests_waiting,
+                guests_waiting: wait,
+                told_late,
             });
         }
     }
@@ -558,6 +577,10 @@ fn update_item(c: &Client, id: &str, change_key: &str, change: &Change, notify: 
     let (new, key) = new_id(&m);
     // The copy the guests were read from isn't known to be the one just stored: they're weighed
     // against it next time as one changed since.
+    let (told_late, key) = match tell_late(c, id, &key, change, wait.as_mut()) {
+        Some((told, newer)) => (Some(told), if newer.is_empty() { key } else { newer }),
+        None => (None, key),
+    };
     let etag = if guests_waiting && change.was.is_none() { change_key.to_string() } else { key };
     Ok(Saved {
         href: if new.is_empty() { id.to_string() } else { new },
@@ -565,8 +588,42 @@ fn update_item(c: &Client, id: &str, change_key: &str, change: &Change, notify: 
         untold,
         // Said only when a list of guests was written.
         guests_kept: listed.stayed && fields.guests(),
-        guests_waiting,
+        guests_waiting: wait,
+        told_late,
     })
+}
+
+/// The meeting `id` whose guests waited [`GuestsWait::PASSES`] syncs for the server's copy to be
+/// readable, something stored they weren't told of: those the server has are told, its times
+/// written again as they are there, for want of another way to have it send. Never over a change
+/// made there meanwhile (`change_key`): then no one is told. Whether they were, and the item's new
+/// change key; `None`: not now.
+fn tell_late(c: &Client, id: &str, change_key: &str, change: &Change, wait: Option<&mut GuestsWait>) -> Option<(bool, String)> {
+    let wait = wait.filter(|w| w.owed && w.passes == GuestsWait::PASSES)?;
+    wait.owed = false;
+    let updates = change.times().updates;
+    let answer = if change_key.is_empty() || updates.is_empty() {
+        Err(NetError::No("how the server has it isn't known".into()))
+    } else {
+        call_sending(
+            c,
+            &format!(
+                "<m:UpdateItem ConflictResolution=\"NeverOverwrite\" SendMeetingInvitationsOrCancellations=\"SendToAllAndSaveCopy\"><m:ItemChanges>\
+                 <t:ItemChange><t:ItemId Id=\"{}\" ChangeKey=\"{}\"/><t:Updates>{updates}</t:Updates></t:ItemChange></m:ItemChanges></m:UpdateItem>",
+                esc(id),
+                esc(change_key)
+            ),
+            true,
+        )
+        .and_then(|sent| sent.map_err(NetError::No))
+    };
+    match answer {
+        Ok(m) => Some((true, new_id(&m).1)),
+        Err(x) => {
+            log::warn!("a meeting's guests not told of what's stored, the server's copy unreadable: {x}");
+            Some((false, String::new()))
+        }
+    }
 }
 
 /// Nothing but guests to write, and the item's copy couldn't be read: whether it's there at all (an

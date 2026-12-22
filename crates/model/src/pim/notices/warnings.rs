@@ -19,6 +19,10 @@ pub enum Said {
     GuestsNotTold,
     GuestsChangedThere,
     GuestsWaiting,
+    /// The server's copy still unreadable: its guests told of what's stored all the same…
+    GuestsToldLate,
+    /// …or not.
+    GuestsNeverTold,
     /// An occurrence cancelled with its guests, that the server kept.
     NotCancelled,
     /// A day taken out of a series, that the server kept.
@@ -36,10 +40,12 @@ pub enum Said {
 }
 
 impl Said {
-    pub const ALL: [Said; 11] = [
+    pub const ALL: [Said; 13] = [
         Said::GuestsNotTold,
         Said::GuestsChangedThere,
         Said::GuestsWaiting,
+        Said::GuestsToldLate,
+        Said::GuestsNeverTold,
         Said::NotCancelled,
         Said::DayNotDeleted,
         Said::ServersKept,
@@ -57,6 +63,12 @@ impl Said {
             Said::GuestsNotTold => "{event}: saved, but the server wouldn't tell the guests ({names}): {error}",
             Said::GuestsChangedThere => "{event}: its guests were changed on the server meanwhile; those taken off here stay there",
             Said::GuestsWaiting => "{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync",
+            Said::GuestsToldLate => {
+                "{event}: the server's copy still can't be read; its guests were told of the change, but those added or taken off here aren't on the server"
+            }
+            Said::GuestsNeverTold => {
+                "{event}: the server's copy still can't be read; it's changed on the server, and its guests couldn't be told: tell them yourself"
+            }
             Said::NotCancelled => "{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}",
             Said::DayNotDeleted => "{event}: a day taken out of it couldn't be deleted on the server: {error}",
             Said::ServersKept => "{event}: {error}; the server's copy is kept",

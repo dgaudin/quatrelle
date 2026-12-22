@@ -37,6 +37,7 @@ pub use others::{
     shared_calendar_owner, shared_tasks_id, shared_tasks_owner,
 };
 pub use reply::{AnswerGiven, AnswerReply, MAX_ANSWER_NOTE, plain_note};
+pub use scheduling::GuestsWait;
 pub use task_lists::{
     LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, TaskListChange, TaskListInfo,
     is_local_task_list, is_todo_task, todo_task_list,
@@ -186,6 +187,9 @@ pub struct StoredEvent {
     /// didn't keep it. Goes with the change once it's on the server.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub was: Option<Box<CalEvent>>,
+    /// The change to its guests still to go, the rest stored: how long it's waited.
+    #[serde(default, skip_serializing_if = "GuestsWait::is_none")]
+    pub guests_wait: GuestsWait,
 }
 
 /// A new time proposed for a meeting (iTIP's COUNTER), Unix seconds.
@@ -214,6 +218,8 @@ impl StoredEvent {
     /// unless a change made before still waits to go (an answer to an invitation isn't one: the
     /// server gives it itself).
     pub fn changing(&mut self) {
+        // Another change: said again if its guests must wait.
+        self.guests_wait.passes = 0;
         let waits = self.dirty && (self.respond.is_none() || self.changed_too);
         if !waits {
             self.was = (!self.href.is_empty()).then(|| Box::new(self.event.clone()));

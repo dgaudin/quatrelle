@@ -107,6 +107,8 @@ fn guests_the_server_couldnt_be_given_are_sent_next_time() {
     let mut sync = stored(&sent, "2");
     sync.pushed_events[0].was = Some(Box::new(there.clone()));
     sync.guests_waiting = vec!["M1".into()];
+    let waits = quatrelle_model::pim::GuestsWait { passes: 3, owed: true };
+    sync.pushed_events[0].guests_wait = waits;
     sync.errors = vec!["Final mix: its guests weren't changed".into()];
     s.apply_dav(&id, &sync);
     let e = meeting(&s, &id);
@@ -114,8 +116,13 @@ fn guests_the_server_couldnt_be_given_are_sent_next_time() {
     assert_eq!((e.etag.as_str(), e.was.as_deref()), ("2", Some(&there)));
     assert_eq!(e.event.attendees.len(), 1);
     assert!(s.notices.iter().any(|n| n.text.contains("its guests weren't changed")), "said");
-    let last = e.clone();
+    assert_eq!(e.guests_wait, waits, "how long it's waited");
+    // Changed again: what's stored is still to be told, and a wait is said anew.
+    change(&mut s, json!({"summary": "Last mix"}));
+    let last = meeting(&s, &id).clone();
+    assert_eq!((last.guests_wait.passes, last.guests_wait.owed), (0, true));
     s.apply_dav(&id, &stored(&last, "3"));
+    assert!(meeting(&s, &id).guests_wait.is_none());
     assert!(!meeting(&s, &id).dirty && !meeting(&s, &id).notify);
     done(s);
 }

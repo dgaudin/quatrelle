@@ -1888,6 +1888,8 @@ month	May	mei
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: opgeslagen, maar de server wilde de gasten niet inlichten ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: de gasten zijn intussen op de server gewijzigd; wie hier is verwijderd, blijft daar staan
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: de gasten zijn niet gewijzigd: de kopie van de server kon niet worden gelezen; nieuwe poging bij de volgende synchronisatie
+	{event}: the server's copy still can't be read; its guests were told of the change, but those added or taken off here aren't on the server	{event}: de kopie van de server is nog steeds niet leesbaar; de gasten zijn op de hoogte gebracht van de wijziging, maar hier toegevoegde of verwijderde gasten zijn op de server niet aangepast
+	{event}: the server's copy still can't be read; it's changed on the server, and its guests couldn't be told: tell them yourself	{event}: de kopie van de server is nog steeds niet leesbaar; de wijziging staat op de server, maar de gasten konden niet op de hoogte worden gebracht: laat het hun zelf weten
 	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: een exemplaar kon op de server niet worden geannuleerd; het blijft staan en de gasten zijn niet ingelicht: {error}
 	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: een dag die uit de reeks is gehaald, kon op de server niet worden verwijderd: {error}
 	{event}: {error}; the server's copy is kept	{event}: {error}; de kopie van de server blijft behouden

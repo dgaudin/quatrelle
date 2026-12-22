@@ -144,6 +144,7 @@ impl Session {
                 // then, from what the server has now.
                 let waits = sync.guests_waiting.contains(&x.href);
                 e.dirty &= waits || e.event != x.event;
+                e.guests_wait = if waits { x.guests_wait } else { Default::default() };
                 // Changed again meanwhile: from what was just stored.
                 e.was = if waits { x.was.clone() } else { e.dirty.then(|| Box::new(x.event.clone())) };
                 // An answer kept quiet: the server has it.

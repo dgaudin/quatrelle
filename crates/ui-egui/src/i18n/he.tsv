@@ -1888,6 +1888,8 @@ month	May	מאי
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: נשמר, אבל השרת לא הודיע למוזמנים ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: המוזמנים שונו בשרת בינתיים; מי שהוסר כאן נשאר שם
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: המוזמנים לא שונו: לא ניתן היה לקרוא את העותק שבשרת; ניסיון נוסף בסנכרון הבא
+	{event}: the server's copy still can't be read; its guests were told of the change, but those added or taken off here aren't on the server	{event}: עדיין לא ניתן לקרוא את העותק שבשרת; המוזמנים קיבלו הודעה על השינוי, אך מי שנוסף או הוסר כאן לא עודכן בשרת
+	{event}: the server's copy still can't be read; it's changed on the server, and its guests couldn't be told: tell them yourself	{event}: עדיין לא ניתן לקרוא את העותק שבשרת; השינוי נשמר בשרת, אך לא ניתן היה להודיע למוזמנים: יש להודיע להם בעצמך
 	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: לא ניתן היה לבטל מופע בשרת; הוא נשאר, והמוזמנים שלו לא קיבלו הודעה: {error}
 	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: לא ניתן היה למחוק בשרת יום שהוצא מהסדרה: {error}
 	{event}: {error}; the server's copy is kept	{event}: {error}; העותק שבשרת נשמר

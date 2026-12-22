@@ -543,6 +543,7 @@ fn read_appointments(
         teams_meeting_taken_off: false,
         talk_link_taken_off: false,
         was: None,
+        guests_wait: Default::default(),
         proposed: None,
         reply: Default::default(),
     };

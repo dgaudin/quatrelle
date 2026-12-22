@@ -1890,6 +1890,8 @@ month	May	Май
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: сохранено, но сервер не стал уведомлять гостей ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: тем временем гостей изменили на сервере; убранные здесь остаются там
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: гости не изменены: не удалось прочитать копию на сервере; повтор при следующей синхронизации
+	{event}: the server's copy still can't be read; its guests were told of the change, but those added or taken off here aren't on the server	{event}: копию на сервере по-прежнему не удаётся прочитать; гости оповещены об изменении, но добавленные или удалённые здесь на сервере не изменены
+	{event}: the server's copy still can't be read; it's changed on the server, and its guests couldn't be told: tell them yourself	{event}: копию на сервере по-прежнему не удаётся прочитать; изменение сохранено на сервере, но оповестить гостей не удалось: сообщите им сами
 	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: не удалось отменить повторение на сервере; оно остаётся, и его гости не уведомлены: {error}
 	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: не удалось удалить на сервере день, исключённый из серии: {error}
 	{event}: {error}; the server's copy is kept	{event}: {error}; сохранена копия сервера

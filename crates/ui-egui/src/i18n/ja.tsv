@@ -1888,6 +1888,8 @@ month	May	5月
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 保存しましたが、サーバーが出席者に通知しませんでした ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: その間にサーバーで出席者が変更されました。ここで外した人はサーバーに残ります
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 出席者は変更されませんでした: サーバーのコピーを読み取れませんでした。次の同期でもう一度試します
+	{event}: the server's copy still can't be read; its guests were told of the change, but those added or taken off here aren't on the server	{event}: サーバーのコピーをまだ読み取れません。出席者には変更が通知されましたが、ここで追加または削除した出席者はサーバーに反映されていません
+	{event}: the server's copy still can't be read; it's changed on the server, and its guests couldn't be told: tell them yourself	{event}: サーバーのコピーをまだ読み取れません。変更はサーバーに保存されましたが、出席者に通知できませんでした。ご自分でお知らせください
 	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: サーバーで 1 回分を取り消せませんでした。その回は残り、出席者にも通知されていません: {error}
 	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: 定期的な予定から外した日をサーバーで削除できませんでした: {error}
 	{event}: {error}; the server's copy is kept	{event}: {error}。サーバーのコピーが残ります

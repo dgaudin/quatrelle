@@ -398,3 +398,24 @@ mod tests {
         assert_eq!((merged[2].start, merged[2].end), (25, 30));
     }
 }
+
+/// A change to a meeting's guests waiting for its server's copy to be readable
+/// ([`DavSync::guests_waiting`]), the rest of the change stored meanwhile with no one told.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GuestsWait {
+    /// The syncs in a row that couldn't read it, since the user last changed the meeting.
+    pub passes: u8,
+    /// The guests have something stored to be told of.
+    pub owed: bool,
+}
+
+impl GuestsWait {
+    /// The syncs waited before the guests are told of what's stored all the same.
+    pub const PASSES: u8 = 3;
+
+    /// Nothing waits.
+    pub fn is_none(&self) -> bool {
+        *self == GuestsWait::default()
+    }
+}

@@ -1890,6 +1890,8 @@ month	May	5月
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: 已儲存，但伺服器未通知參與者 ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: 期間參與者已在伺服器上變更；在此移除的參與者仍保留在伺服器上
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: 參與者未變更: 無法讀取伺服器上的副本；下次同步時重試
+	{event}: the server's copy still can't be read; its guests were told of the change, but those added or taken off here aren't on the server	{event}: 仍無法讀取伺服器上的副本；已將變更通知參與者，但在此處新增或移除的參與者未在伺服器上更新
+	{event}: the server's copy still can't be read; it's changed on the server, and its guests couldn't be told: tell them yourself	{event}: 仍無法讀取伺服器上的副本；變更已儲存在伺服器上，但無法通知參與者：請自行通知他們
 	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: 無法在伺服器上取消其中一次；該次仍保留，其參與者未收到通知: {error}
 	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: 無法在伺服器上刪除從系列中移除的一天: {error}
 	{event}: {error}; the server's copy is kept	{event}: {error}；保留伺服器上的副本

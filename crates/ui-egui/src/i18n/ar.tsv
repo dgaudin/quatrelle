@@ -1888,6 +1888,8 @@ month	May	مايو
 	{event}: saved, but the server wouldn't tell the guests ({names}): {error}	{event}: حُفظ، لكن الخادم لم يُبلغ الضيوف ({names}): {error}
 	{event}: its guests were changed on the server meanwhile; those taken off here stay there	{event}: تغيّر ضيوفه على الخادم في هذه الأثناء؛ ومن أُزيلوا هنا يبقون هناك
 	{event}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync	{event}: لم يتغيّر ضيوفه: تعذّرت قراءة نسخة الخادم؛ ستُعاد المحاولة عند المزامنة التالية
+	{event}: the server's copy still can't be read; its guests were told of the change, but those added or taken off here aren't on the server	{event}: ما زالت نسخة الخادم غير قابلة للقراءة؛ أُبلغ ضيوفه بالتغيير، لكن مَن أُضيف أو أُزيل هنا لم يتغيّر على الخادم
+	{event}: the server's copy still can't be read; it's changed on the server, and its guests couldn't be told: tell them yourself	{event}: ما زالت نسخة الخادم غير قابلة للقراءة؛ حُفظ التغيير على الخادم، لكن تعذّر إبلاغ ضيوفه: أبلغهم بنفسك
 	{event}: an occurrence couldn't be cancelled on the server; it stays, and its guests weren't told: {error}	{event}: تعذّر إلغاء تكرار على الخادم؛ فهو باقٍ ولم يُبلَّغ ضيوفه: {error}
 	{event}: a day taken out of it couldn't be deleted on the server: {error}	{event}: تعذّر حذف يوم أُخرج من السلسلة على الخادم: {error}
 	{event}: {error}; the server's copy is kept	{event}: {error}؛ وأُبقي على نسخة الخادم

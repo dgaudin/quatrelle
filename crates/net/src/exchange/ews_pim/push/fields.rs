@@ -30,6 +30,8 @@ pub(super) struct Change<'a> {
     /// The change takes the Teams meeting out of an appointment that had one, the one time its
     /// property is taken off (an appointment that never had it is sent no deletion of it).
     pub(super) teams_meeting_taken_off: bool,
+    /// How long the change to its guests has waited for the server's copy.
+    pub(super) wait: GuestsWait,
 }
 
 /// The fields a change writes, as `UpdateItem` takes them, and their names.
@@ -154,6 +156,17 @@ impl Change<'_> {
         out
     }
 
+    /// Its times, as they were written before.
+    pub(super) fn times(&self) -> Fields {
+        let mut out = Fields::default();
+        for (uri, x) in event_fields(self.e, self.me) {
+            if TIMES.contains(&uri) && !self.kept(uri) {
+                out.set(uri, &x);
+            }
+        }
+        out
+    }
+
     /// With nothing to write and the guests to be told all the same: the fields the server's copy
     /// (`theirs`) has as they are here, so that nothing changed there is written over; not the
     /// pattern, which set again makes a series anew, without its changed occurrences.
@@ -194,6 +207,6 @@ pub(in crate::exchange::ews_pim) fn changes(
     teams_meeting_taken_off: bool,
     theirs: Option<&CalEvent>,
 ) -> (String, Vec<&'static str>) {
-    let f = Change { e, was: None, me, teams_meeting_taken_off }.fields(theirs, &guests::Kept::default(), false);
+    let f = Change { e, was: None, me, teams_meeting_taken_off, wait: GuestsWait::default() }.fields(theirs, &guests::Kept::default(), false);
     (f.updates, f.names)
 }
