@@ -83,7 +83,7 @@ pub(crate) fn tour() {
             Dialog::RiskyComposeAttachment { compose: 1, index: 0, name: "page.html".into(), risk: quatrelle_engine::mime::OpenRisk::WebPage },
             Dialog::RiskyItemFile {
                 item: crate::pim_dialogs::ItemFile {
-                    of: crate::pim_dialogs::FilesOf::Event { uid: "standup".into(), occurrence: None },
+                    of: crate::pim_dialogs::FilesOf::Event { copy: Default::default(), uid: "standup".into(), occurrence: None },
                     index: 0,
                     name: "agenda.html".into(),
                     mime: "text/html".into(),

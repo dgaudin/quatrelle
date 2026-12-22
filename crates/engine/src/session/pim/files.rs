@@ -64,9 +64,10 @@ impl FilesComing {
 impl Session {
     /// The event a window shows at `occurrence`: a series' changed occurrence when it carries
     /// files of its own (Outlook copies them to it, and an import keeps them there), else the
-    /// series or the lone event; with its account.
-    fn stored_with_files(&self, uid: &str, occurrence: Option<i64>) -> Option<(&str, &StoredEvent)> {
-        let (account, stored) = self.find_event(uid)?;
+    /// series or the lone event; with its account. `copy`: the account and the calendar of the one
+    /// meant ([`Session::find_event_copy`]).
+    fn stored_with_files(&self, copy: (&str, &str), uid: &str, occurrence: Option<i64>) -> Option<(&str, &StoredEvent)> {
+        let (account, stored) = self.find_event_copy(copy.0, copy.1, uid)?;
         let own = occurrence.filter(|_| stored.event.rrule.is_some()).and_then(|at| {
             self.pim.get(account)?.events.iter().find(|e| {
                 e.calendar == stored.calendar
@@ -78,18 +79,24 @@ impl Session {
         Some((account, own.unwrap_or(stored)))
     }
 
-    fn event_with_files(&self, uid: &str, occurrence: Option<i64>) -> Option<&CalEvent> {
-        self.stored_with_files(uid, occurrence).map(|(_, e)| &e.event)
-    }
-
     /// The files kept with an event (at `occurrence`, for a series).
     pub fn event_files(&self, uid: &str, occurrence: Option<i64>) -> Vec<KeptFile> {
-        self.event_with_files(uid, occurrence).map(files::event_files).unwrap_or_default()
+        self.event_files_of(("", ""), uid, occurrence)
+    }
+
+    /// [`Session::event_files`] of the event's `copy`: its account and its calendar.
+    pub fn event_files_of(&self, copy: (&str, &str), uid: &str, occurrence: Option<i64>) -> Vec<KeptFile> {
+        self.stored_with_files(copy, uid, occurrence).map(|(_, e)| files::event_files(&e.event)).unwrap_or_default()
     }
 
     /// An event's file `index`: its name and bytes (one on the server, once fetched this run).
     pub fn event_file(&self, uid: &str, occurrence: Option<i64>, index: usize) -> Result<(String, Vec<u8>), CmdError> {
-        let (account, stored) = self.stored_with_files(uid, occurrence).ok_or_else(|| CmdError::Failed(format!("no event `{uid}`")))?;
+        self.event_file_of(("", ""), uid, occurrence, index)
+    }
+
+    /// [`Session::event_file`] of the event's `copy`: its account and its calendar.
+    pub fn event_file_of(&self, copy: (&str, &str), uid: &str, occurrence: Option<i64>, index: usize) -> Result<(String, Vec<u8>), CmdError> {
+        let (account, stored) = self.stored_with_files(copy, uid, occurrence).ok_or_else(|| CmdError::Failed(format!("no event `{uid}`")))?;
         let e = &stored.event;
         let name = files::event_files(e).get(index).map(|f| f.name.clone()).ok_or_else(|| CmdError::Params(format!("no file {index}")))?;
         if let Some(reference) = files::event_file_reference(e, index) {
@@ -114,7 +121,7 @@ impl Session {
         path: &str,
         open: bool,
     ) -> Result<Option<String>, CmdError> {
-        let (account, stored) = self.stored_with_files(uid, occurrence).ok_or_else(|| CmdError::Failed(format!("no event `{uid}`")))?;
+        let (account, stored) = self.stored_with_files(("", ""), uid, occurrence).ok_or_else(|| CmdError::Failed(format!("no event `{uid}`")))?;
         let Some(reference) = files::event_file_reference(&stored.event, index) else { return Ok(None) };
         let name = named(files::event_files(&stored.event).get(index).map(|f| f.name.clone()).unwrap_or_default());
         let key = held(account, stored, &reference);

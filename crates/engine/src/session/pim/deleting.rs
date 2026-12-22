@@ -117,8 +117,13 @@ impl Session {
     /// wasn't called off, or isn't here. As [`Session::find_event`] finds it (the calendar a
     /// command names first).
     pub fn cancelled_part(&self, uid: &str, occurrence: Option<i64>) -> Option<Option<i64>> {
+        self.cancelled_part_of("", "", uid, occurrence)
+    }
+
+    /// [`Session::cancelled_part`] of the copy in `calendar` of `account` ([`Session::find_event_copy`]).
+    pub fn cancelled_part_of(&self, account: &str, calendar: &str, uid: &str, occurrence: Option<i64>) -> Option<Option<i64>> {
         let off = |e: &CalEvent| e.status.eq_ignore_ascii_case("CANCELLED");
-        let (account, calendar, real) = match self.find_event(uid) {
+        let (account, calendar, real) = match self.find_event_copy(account, calendar, uid) {
             Some((a, e)) => (a.to_string(), e.calendar.clone(), e.event.uid.clone()),
             None => self.lone_occurrence(uid, occurrence?)?,
         };

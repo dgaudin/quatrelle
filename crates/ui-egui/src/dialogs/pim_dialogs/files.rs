@@ -20,8 +20,9 @@ const CHIP_H: f32 = 42.0;
 /// What the files are kept with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FilesOf {
-    /// An appointment, at the occurrence shown (a series' changed one may carry its own).
+    /// An appointment's copy, at the occurrence shown (a series' changed one may carry its own).
     Event {
+        copy: EventCopy,
         uid: String,
         occurrence: Option<i64>,
     },
@@ -47,8 +48,8 @@ impl ItemFile {
     fn command(&self, path: &std::path::Path, open: bool) -> (&'static str, Value) {
         let path = path.to_string_lossy();
         match &self.of {
-            FilesOf::Event { uid, occurrence } => {
-                ("event.saveFile", json!({"uid": uid, "occurrence": occurrence, "index": self.index, "path": path, "open": open}))
+            FilesOf::Event { copy, uid, occurrence } => {
+                ("event.saveFile", copy.named(json!({"uid": uid, "occurrence": occurrence, "index": self.index, "path": path, "open": open})))
             }
             FilesOf::Contact { uid } => ("contact.saveFile", json!({"uid": uid, "index": self.index, "path": path, "open": open})),
         }
@@ -86,14 +87,14 @@ pub(crate) fn strip(ui: &mut Ui, t: &Tokens, of: &FilesOf, files: &[KeptFile], a
 pub(crate) fn event_strip(ui: &mut Ui, t: &Tokens, f: &EventForm, acts: &mut Vec<Action>) {
     let Some(uid) = f.uid.as_ref().filter(|_| !f.files.is_empty()) else { return };
     ui.add_space(6.0);
-    strip(ui, t, &FilesOf::Event { uid: uid.clone(), occurrence: f.occurrence }, &f.files, acts);
+    strip(ui, t, &FilesOf::Event { copy: f.copy.clone(), uid: uid.clone(), occurrence: f.occurrence }, &f.files, acts);
     ui.add_space(4.0);
 }
 
 /// What tells the strips apart.
 fn of_id(of: &FilesOf) -> String {
     match of {
-        FilesOf::Event { uid, occurrence } => format!("event-{uid}-{}", occurrence.unwrap_or_default()),
+        FilesOf::Event { copy, uid, occurrence } => format!("event-{uid}-{}-{}", occurrence.unwrap_or_default(), copy.calendar),
         FilesOf::Contact { uid } => format!("contact-{uid}"),
     }
 }
@@ -161,7 +162,7 @@ impl MailApp {
         let name = item.file_name();
         if self.services.downloads() {
             let got = match &item.of {
-                FilesOf::Event { uid, occurrence } => self.session.event_file(uid, *occurrence, item.index),
+                FilesOf::Event { copy, uid, occurrence } => self.session.event_file_of((&copy.account, &copy.calendar), uid, *occurrence, item.index),
                 FilesOf::Contact { uid } => self.session.card_file(uid, item.index),
             };
             match got {

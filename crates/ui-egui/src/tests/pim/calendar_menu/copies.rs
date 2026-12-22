@@ -150,3 +150,28 @@ fn ones_own_meeting_opened_from_a_guests_calendar_offers_ones_own_copy() {
     assert!(f.can_invite && f.params()["calendar"] == LOCAL, "{}", f.params());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The window of Ana's copy reads all of it there: the user's copy called off, with a file of its
+/// own, says nothing of hers.
+#[test]
+fn the_window_of_a_colleagues_copy_reads_it_alone() {
+    use quatrelle_engine::model::vcard::base64_encode;
+    let (mut a, dir, _, mine, hers) = with_my_meeting("copies-reads");
+    let file = |name: &str| vec![format!("ATTACH;ENCODING=BASE64;VALUE=BINARY;X-FILENAME=\"{name}\":{}", base64_encode(b"x"))];
+    for e in a.session.pim_mut("sample").events.iter_mut().filter(|e| e.event.uid == mine.uid) {
+        let own = e.calendar == LOCAL;
+        e.event.organizer = Some(quatrelle_engine::model::ical::Attendee { email: "jun@studio.example".into(), ..Default::default() });
+        e.event.status = if own { "CANCELLED".into() } else { String::new() };
+        e.event.extra = file(if own { "mine.txt" } else { "hers.txt" });
+    }
+    let form = |item: &AgendaItem| {
+        let copy = crate::dialogs::pim_dialogs::EventCopy::of(item);
+        let f = crate::dialogs::pim_dialogs::EventForm::open_in(&a.session, &copy, &item.uid, item.occurrence).expect("opened");
+        (f.cancelled, f.files.iter().map(|f| f.name.clone()).collect::<Vec<_>>())
+    };
+    assert_eq!(form(&hers), (false, vec!["hers.txt".to_string()]), "her copy");
+    assert_eq!(form(&mine), (true, vec!["mine.txt".to_string()]), "the user's own");
+    let card = crate::calendar::card_rows(&a.session, &hers);
+    assert!(card.iter().any(|(_, t)| t == "hers.txt"), "{card:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

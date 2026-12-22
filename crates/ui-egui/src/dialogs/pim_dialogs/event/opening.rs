@@ -31,7 +31,7 @@ impl EventForm {
         let guests_copy = s.guests_copy(account, stored);
         let organized = !guests_copy && e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase()));
         let shown = |a: &quatrelle_engine::model::ical::Attendee| if a.name.is_empty() { a.email.clone() } else { a.name.clone() };
-        let cancelled = s.cancelled_part(uid, Some(occurrence)).is_some();
+        let cancelled = s.cancelled_part_of(&copy.account, &copy.calendar, uid, Some(occurrence)).is_some();
         Some(EventForm {
             uid: Some(uid.to_string()),
             account: account.to_string(),
@@ -99,7 +99,7 @@ impl EventForm {
             conference: e.conference.clone(),
             conference_shown: e.conference.as_ref().is_some_and(|c| link_shown(&c.url, &e.location, &e.description)),
             conference_opened: e.conference.clone(),
-            files: s.event_files(uid, Some(occurrence)),
+            files: s.event_files_of((&copy.account, &copy.calendar), uid, Some(occurrence)),
             was: EventForm::stamp_of(s, &copy, uid, Some(occurrence)),
             copy,
             ..Default::default()

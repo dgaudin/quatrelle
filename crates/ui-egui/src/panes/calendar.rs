@@ -438,7 +438,7 @@ pub(crate) fn card_rows(s: &Session, item: &AgendaItem) -> Vec<(Icon, String)> {
         out.push((Icon::Reminder, reminder_text(m)));
     }
     // The files kept with it, by name (the card can't be clicked: its window opens them).
-    let files = s.event_files(&item.uid, Some(item.occurrence));
+    let files = s.event_files_of((&item.account, &item.calendar), &item.uid, Some(item.occurrence));
     if !files.is_empty() {
         let names: Vec<&str> = files.iter().map(|f| if f.name.trim().is_empty() { "attachment" } else { f.name.as_str() }).collect();
         out.push((Icon::Attach, crate::widgets::shorten(&names.join(", "), 120)));
