@@ -213,7 +213,8 @@ const INDEX_VERSION: u8 = 1;
 const FOLDER_MAGIC: &[u8] = b"MCFI";
 /// Raised whenever what the index holds of a text changes, so a folder kept by an older run is
 /// read again (2: words folded; 3: the parts of joined words), or its format does (4: each
-/// message's [`summary_sum`]).
+/// message's [`summary_sum`]). A text read otherwise from its message isn't one of these: each
+/// says by which rule it was read ([`FolderIndex::read_by`]), and is read again on its own.
 const FOLDER_VERSION: u8 = 4;
 /// The version before, the same words without the sums: still read ([`FolderIndex::from_bytes`]).
 const FOLDER_VERSION_UNSUMMED: u8 = 3;

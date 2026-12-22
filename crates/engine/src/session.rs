@@ -81,7 +81,7 @@ pub use prefs::{
 };
 use searching::SearchIndex;
 pub use searching::{
-    IndexWork, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, SearchClock, SearchScope, ServerSearch,
+    IndexWork, PersonActivity, PersonFile, PersonLink, PersonMeeting, PersonPeer, PersonThread, RereadWork, SearchClock, SearchScope, ServerSearch,
 };
 pub use security::{
     AccountPgp, CardSearch, DEFAULT_CAP, FraudWork, KnownCert, Learn, Learnt, Lock, NO_KEY_TO_ENCRYPT, OwnKey, PEOPLE_DOC, PEOPLE_MAX, PGP_DOC,

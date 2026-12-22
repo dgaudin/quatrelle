@@ -167,7 +167,8 @@ impl Session {
     /// The work for the search lane, when the search asked for folders to be taken back and none
     /// is out: the window sends it to its lane each frame there's one.
     pub fn take_index_work(&mut self) -> Option<IndexWork> {
-        let shared = self.index.as_ref().and_then(|ix| ix.ahead.clone())?;
+        let ix = self.index.as_ref()?;
+        let shared = ix.ahead.clone()?;
         let store = self.store.clone()?;
         {
             let mut a = lock(&shared);
@@ -176,6 +177,7 @@ impl Session {
             }
             a.out = true;
         }
+        ix.reread.give_way();
         Some(IndexWork { store, shared })
     }
 }

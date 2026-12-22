@@ -21,7 +21,7 @@ mod server_html;
 mod text_first;
 mod tnef;
 pub(crate) mod uuencode;
-pub use index_text::{IndexDoc, MAX_INDEX_CHARS, index_doc};
+pub use index_text::{INDEX_RULE, IndexDoc, MAX_INDEX_CHARS, index_doc};
 #[doc(hidden)]
 pub use index_text::{IndexStats, index_doc_stats};
 pub use kind::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};

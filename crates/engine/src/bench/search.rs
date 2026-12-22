@@ -379,3 +379,133 @@ fn a_restart_with_the_index_kept() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Messages as a mailbox has them, for what reading one costs: an HTML letter of some 25 KB with
+/// its text beside it (six in ten of them), the same with a file of 150 KB (two), or a plain
+/// answer (two); 60 to 300 words of 20,000. Made up from a count.
+fn lifelike(n: u32) -> Vec<u8> {
+    let mut seed = u64::from(n).wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+    let mut next = |most: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % most
+    };
+    let count = 60 + next(240);
+    let words: Vec<String> = (0..count).map(|_| format!("mot{}", next(20_000))).collect();
+    let head = format!("From: Ana <ana{}@studio.example>\r\nTo: riley@contoso.example\r\nSubject: Note {n}\r\nMIME-Version: 1.0\r\n", next(500));
+    let text = words.chunks(12).map(|l| l.join(" ")).collect::<Vec<_>>().join("\r\n");
+    let kind = n % 10;
+    if kind >= 8 {
+        return format!("{head}Content-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n").into_bytes();
+    }
+    let style = "font-family:Arial,sans-serif;font-size:14px;line-height:20px;color:#333333;padding:0 12px 8px 12px;border-collapse:collapse";
+    let cells: String = words
+        .chunks(3)
+        .map(|w| {
+            format!(
+                "<tr><td align=\"left\" valign=\"top\" style=\"{style}\"><span class=\"MsoNormal\" style=\"{style}\">{}</span></td></tr>\r\n",
+                w.join(" ")
+            )
+        })
+        .collect();
+    let letter = format!(
+        "--a\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{text}\r\n--a\r\nContent-Type: text/html; charset=utf-8\r\n\r\n\
+         <html><head><style>td {{ {style} }}</style></head><body><table>{cells}</table></body></html>\r\n--a--\r\n"
+    );
+    if kind < 6 {
+        return format!("{head}Content-Type: multipart/alternative; boundary=a\r\n\r\n{letter}").into_bytes();
+    }
+    let line = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ejAx\r\n";
+    format!(
+        "{head}Content-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\nContent-Type: multipart/alternative; boundary=a\r\n\r\n{letter}\r\n--m\r\n\
+         Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"file{n}.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n--m--\r\n",
+        line.repeat(2_000)
+    )
+    .into_bytes()
+}
+
+/// What it costs to have mail indexed by an earlier version read again, in a folder of
+/// `MC_MESSAGES` (20,000 by default) [`lifelike`] messages: all of it before a search answers, as
+/// when the kept index is thrown away; or behind the search, which answers with the index it has
+/// ([`crate::RereadWork`]). To be told by the message, and so for a mailbox of any size.
+///
+/// ```text
+/// cargo test -p quatrelle-engine --release --lib bench::search::reading_again -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore]
+fn reading_again() {
+    use quatrelle_model::search::FolderIndex;
+    let messages = std::env::var("MC_MESSAGES").ok().and_then(|v| v.parse().ok()).unwrap_or(20_000u32);
+    let dir = std::env::temp_dir().join(format!("mc-reread-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open_packed(dir.join("root"), dir.join("files")).unwrap();
+    big::generate(&store, NOW, big::Shape { messages: 50, folders: 1, ..big::Shape::default() }).unwrap();
+    let mut inbox = store.load_folder(big::ACCOUNT, "INBOX").unwrap();
+    let mut size = 0;
+    for from in (0..messages).step_by(500) {
+        let some: Vec<(MessageKey, Vec<u8>)> = (from..messages.min(from + 500))
+            .map(|n| (MessageKey { account: big::ACCOUNT.into(), folder: "INBOX".into(), validity: 1, uid: 1_000 + n }, lifelike(n)))
+            .collect();
+        size += some.iter().map(|(_, raw)| raw.len()).sum::<usize>();
+        store.write_bodies(&some).unwrap();
+        inbox.messages.extend(some.into_iter().map(|(key, _)| Summary {
+            subject: format!("Note {}", key.uid),
+            date: NOW,
+            key,
+            ..Default::default()
+        }));
+    }
+    store.save_folder(big::ACCOUNT, "INBOX", &inbox).unwrap();
+    let n = f64::from(messages);
+    println!("{messages} messages of {:.0} KB", size as f64 / n / 1e3);
+
+    let mut s = window(&store);
+    let first = search(&mut s, "mot1234");
+    report("read before a search answers", first);
+    println!(
+        "  {:.2} ms a message in the window's calls: {:.0} min for 550,000, {:.0} min of frames",
+        first.1.as_secs_f64() * 1e3 / n,
+        first.1.as_secs_f64() / n * 550_000.0 / 60.0,
+        first.0 as f64 * FRAME_MS / 1e3 / n * 550_000.0 / 60.0
+    );
+    drop(s);
+
+    // The same index, said to be an earlier version's.
+    let bytes = store.load_search_index(big::ACCOUNT, "INBOX").unwrap();
+    let mut old = FolderIndex::from_bytes(big::ACCOUNT, "INBOX", &bytes).unwrap();
+    old.read_by.iter_mut().for_each(|by| *by = (*by).min(1));
+    store.save_search_index(big::ACCOUNT, "INBOX", &old.to_bytes()).unwrap();
+    println!("kept index: {:.0} bytes a message", bytes.len() as f64 / n);
+    let mut s = window(&store);
+    s.defer_index_reading(true);
+    let r = search(&mut s, "mot1234");
+    report("behind the search, which answers", r);
+    assert_eq!(r.3, first.3, "all it found");
+    let before = rss_mb();
+    let work = s.take_reread_work().expect("all to read again");
+    let cpu = cpu_seconds();
+    let t = Instant::now();
+    work.run();
+    let (took, cpu) = (t.elapsed().as_secs_f64(), cpu_seconds() - cpu);
+    println!(
+        "  read again in {took:.1} s, {:.2} ms a message, {:.2} of them of a processor's: {:.0} min for 550,000, {:.0} of a processor's; process {:+.0} MB",
+        took * 1e3 / n,
+        cpu * 1e3 / n,
+        took / n * 550_000.0 / 60.0,
+        cpu / n * 550_000.0 / 60.0,
+        rss_mb() - before
+    );
+    assert!(s.take_reread_work().is_none());
+    drop(s);
+    drop(store);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The processor's time the process took so far, in seconds (100 ticks each, as Linux counts).
+fn cpu_seconds() -> f64 {
+    let s = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+    let after = s.rsplit(')').next().unwrap_or_default().to_string();
+    after.split_whitespace().skip(11).take(2).filter_map(|v| v.parse::<f64>().ok()).sum::<f64>() / 100.0
+}

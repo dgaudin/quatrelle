@@ -36,21 +36,42 @@ impl Index {
     /// Add a document's text (call again with more text, e.g. the body once fetched). Its words
     /// are [folded](super::fold_word), with their [parts](super::parts).
     pub fn add(&mut self, doc: u32, text: &str) {
+        self.add_noting(doc, text, &mut |_| {});
+    }
+
+    /// [`Index::add`], and the words of the text the document didn't have, a space between them:
+    /// what another index holding the same documents is to add too.
+    pub fn add_new(&mut self, doc: u32, text: &str) -> String {
+        let mut new = String::new();
+        self.add_noting(doc, text, &mut |w| {
+            if !new.is_empty() {
+                new.push(' ');
+            }
+            new.push_str(w);
+        });
+        new
+    }
+
+    fn add_noting(&mut self, doc: u32, text: &str, new: &mut dyn FnMut(&str)) {
         self.docs.insert(doc);
         // Folded, with their parts ("site.word" is `site` and `word` too), and long "words"
         // (base64 debris) left out: they only bloat it.
         for w in index_tokens(text) {
-            let list = self.postings.entry(w.into_owned()).or_default();
+            let Some(list) = self.postings.get_mut(w.as_ref()) else {
+                new(&w);
+                self.postings.insert(w.into_owned(), vec![doc]);
+                continue;
+            };
             // Documents mostly come in order: appended; one added later goes in its place.
             match list.last() {
-                Some(&last) if last == doc => {}
-                Some(&last) if last > doc => {
-                    if let Err(at) = list.binary_search(&doc) {
-                        list.insert(at, doc);
-                    }
-                }
+                Some(&last) if last == doc => continue,
+                Some(&last) if last > doc => match list.binary_search(&doc) {
+                    Ok(_) => continue,
+                    Err(at) => list.insert(at, doc),
+                },
                 _ => list.push(doc),
             }
+            new(&w);
         }
     }
 
@@ -393,6 +414,12 @@ pub struct FolderIndex {
     pub stamp: u64,
     pub keys: Vec<MessageKey>,
     pub has_body: Vec<bool>,
+    /// By which rule each body's text was read, as the one who read it numbers them (0: no body).
+    /// A rule that changes has the messages read by the one before read again a few at a time
+    /// ([`FolderIndex::read_before`]), the index answering meanwhile with the words it has: a
+    /// version of the format is for what can't be answered with at all. A file from before the
+    /// rules were numbered says 1.
+    pub read_by: Vec<u8>,
     /// Each message's [`summary_sum`]; empty when read from a file of version 3, which had none.
     pub sums: Vec<u64>,
     pub index: Index,
@@ -401,6 +428,28 @@ pub struct FolderIndex {
 impl FolderIndex {
     pub fn new(stamp: u64) -> FolderIndex {
         FolderIndex { stamp, ..Default::default() }
+    }
+
+    /// One more message, after the others: its number. `read_by`: the rule its body's text was read
+    /// by, 0 without its body.
+    pub fn push(&mut self, key: MessageKey, read_by: u8) -> u32 {
+        let doc = u32::try_from(self.keys.len()).unwrap_or(u32::MAX);
+        self.keys.push(key);
+        self.has_body.push(read_by > 0);
+        self.read_by.push(read_by);
+        doc
+    }
+
+    /// The text of message `doc`'s body is in now, read by the rule `read_by`.
+    pub fn has_text(&mut self, doc: usize, read_by: u8) {
+        if let (Some(has), Some(by)) = (self.has_body.get_mut(doc), self.read_by.get_mut(doc)) {
+            (*has, *by) = (true, read_by);
+        }
+    }
+
+    /// The messages whose body's text was read by a rule before `rule`, by number.
+    pub fn read_before(&self, rule: u8) -> impl Iterator<Item = usize> + '_ {
+        self.read_by.iter().enumerate().filter(move |(_, by)| **by > 0 && **by < rule).map(|(i, _)| i)
     }
 
     /// Keep the messages `keep` says (by their number), numbered again from zero in their order:
@@ -424,6 +473,7 @@ impl FolderIndex {
         let kept = |i: usize| map.get(i).is_some_and(Option::is_some);
         keep_at(&mut self.keys, kept);
         keep_at(&mut self.has_body, kept);
+        keep_at(&mut self.read_by, kept);
         keep_at(&mut self.sums, kept);
         gone
     }
@@ -438,7 +488,8 @@ impl FolderIndex {
         for (i, k) in self.keys.iter().take(n).enumerate() {
             out.extend_from_slice(&k.validity.to_le_bytes());
             out.extend_from_slice(&k.uid.to_le_bytes());
-            out.push(u8::from(self.has_body.get(i) == Some(&true)));
+            // Anything but 0 is a body in, for a version from before the rules were numbered.
+            out.push(if self.has_body.get(i) == Some(&true) { self.read_by.get(i).copied().unwrap_or(1).max(1) } else { 0 });
             // A sum not known is one no summary has: the message is read again.
             out.extend_from_slice(&self.sums.get(i).copied().unwrap_or(0).to_le_bytes());
         }
@@ -470,13 +521,13 @@ impl FolderIndex {
         let mut fi = FolderIndex::new(stamp);
         fi.keys.reserve(n.min(1024));
         fi.has_body.reserve(n.min(1024));
+        fi.read_by.reserve(n.min(1024));
         if summed {
             fi.sums.reserve(n.min(1024));
         }
         for _ in 0..n {
-            let (validity, uid, body) = (r.u32()?, r.u32()?, r.u8()? != 0);
-            fi.keys.push(MessageKey { account: account.to_string(), folder: folder.to_string(), validity, uid });
-            fi.has_body.push(body);
+            let (validity, uid, read_by) = (r.u32()?, r.u32()?, r.u8()?);
+            fi.push(MessageKey { account: account.to_string(), folder: folder.to_string(), validity, uid }, read_by);
             if summed {
                 fi.sums.push(r.u64()?);
             }

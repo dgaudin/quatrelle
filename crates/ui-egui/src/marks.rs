@@ -92,8 +92,15 @@ impl MailApp {
     }
 
     /// The search's work waiting goes to the search lane, or is done here when no lane takes it.
+    /// With none, the texts an earlier version indexed otherwise are read again there; never here.
     pub(crate) fn send_index_work(&mut self) {
-        let Some(work) = self.session.take_index_work() else { return };
+        let Some(work) = self.session.take_index_work() else {
+            if let Some(work) = self.session.take_reread_work() {
+                let run = Box::new(move || work.run());
+                let _ = self.services.background(Lane::Searching, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false });
+            }
+            return;
+        };
         let run = Box::new(move || work.run());
         if let Err(work) = self.services.background(Lane::Searching, Work { run, cancelled: Arc::new(AtomicBool::new(false)), first: false }) {
             (work.run)();

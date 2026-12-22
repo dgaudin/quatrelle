@@ -19,6 +19,11 @@ use crate::html_to_text;
 /// ([`IndexDoc::truncated`]).
 pub const MAX_INDEX_CHARS: usize = 1_000_000;
 
+/// The rule [`index_doc`] reads a text by, numbered: raised with any change to what it gives of the
+/// same message, so that what an index kept by an earlier version is read again (1: until 1.11;
+/// 2: softly wrapped lines joined, an empty text part giving way to the HTML).
+pub const INDEX_RULE: u8 = 2;
+
 /// What search keeps of a downloaded message: its text and its files' names, read without
 /// decoding the files themselves.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

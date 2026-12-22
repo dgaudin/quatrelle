@@ -11,6 +11,9 @@ mod ahead;
 pub use ahead::IndexWork;
 mod kept;
 use kept::Kept;
+mod reread;
+use reread::Reread;
+pub use reread::RereadWork;
 mod words;
 pub(crate) use words::BodyWords;
 
@@ -59,6 +62,9 @@ pub(crate) struct SearchIndex {
     pub(super) answer: Option<Answer>,
     /// The folders' kept indexes taken back on the window's search lane (`ahead.rs`).
     pub(super) ahead: Option<Arc<std::sync::Mutex<ahead::Ahead>>>,
+    /// The folders whose kept index has texts read as an earlier version read them, read again
+    /// behind the search (`reread.rs`).
+    pub(super) reread: Reread,
 }
 
 impl SearchIndex {
@@ -78,6 +84,7 @@ impl SearchIndex {
         !self.done
             || !self.stale.is_empty()
             || !self.came.is_empty()
+            || self.reread.has_words()
             || self
                 .answer
                 .as_ref()
@@ -289,6 +296,7 @@ impl Session {
             ranges: HashMap::new(),
             answer: None,
             ahead: None,
+            reread: Reread::default(),
         });
     }
 
@@ -302,6 +310,10 @@ impl Session {
         while self.search_pace.index_more() {
             if let Some(d) = ix.came.pop_first() {
                 self.read_came(&mut ix, d);
+                self.search_pace.spend(1);
+                continue;
+            }
+            if ix.add_reread() {
                 self.search_pace.spend(1);
                 continue;
             }
@@ -334,6 +346,7 @@ impl Session {
                 let Some(kept) = kept else { break };
                 match kept {
                     Kept::Whole(b) => {
+                        ix.reread.note(&b, &a, &f);
                         // A folder kept on disk is read in one go: a big one takes the whole
                         // slice, so a first search after a restart doesn't load them all at once.
                         // Joined at once (read back, it's half the cost of one written).
@@ -343,6 +356,7 @@ impl Session {
                         continue;
                     }
                     Kept::Partly(b, have) => {
+                        ix.reread.note(&b, &a, &f);
                         self.search_pace.spend(b.keys.len().max(1));
                         ix.building = Some(b);
                         ix.have = have;
@@ -399,21 +413,18 @@ impl Session {
     /// One message into a folder's index: its summary's words and its body's, when downloaded
     /// (`words`; without, the message alone).
     fn index_message(&mut self, b: &mut FolderIndex, m: &Summary, words: bool) {
-        let doc = u32::try_from(b.keys.len()).unwrap_or(u32::MAX);
         if !words {
+            let doc = b.push(m.key.clone(), 0);
             b.index.add(doc, "");
-            b.has_body.push(false);
-            b.keys.push(m.key.clone());
             return;
         }
+        let words = self.words_of(&m.key);
+        let doc = b.push(m.key.clone(), if words.is_some() { mime::INDEX_RULE } else { 0 });
         b.sums.push(summary_sum(m));
         b.index.add(doc, &summary_text(m));
-        let words = self.words_of(&m.key);
         if let Some(words) = &words {
             b.index.add(doc, words);
         }
-        b.has_body.push(words.is_some());
-        b.keys.push(m.key.clone());
     }
 
     /// What came into a folder read already: its messages the index hasn't got join the index
@@ -565,9 +576,7 @@ impl Session {
                 return;
             }
             b.index.add(u32::try_from(doc).unwrap_or(u32::MAX), &words);
-            if let Some(seen) = b.has_body.get_mut(doc) {
-                *seen = true;
-            }
+            b.has_text(doc, mime::INDEX_RULE);
             offset.saturating_add(u32::try_from(doc).unwrap_or(u32::MAX))
         } else {
             // Looked for among its folder's messages only.

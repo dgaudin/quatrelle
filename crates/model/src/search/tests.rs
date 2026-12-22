@@ -271,8 +271,7 @@ fn damaged_index_bytes_are_refused() {
 fn a_folder_index_is_kept_and_read_back() {
     let mut fi = FolderIndex::new(42);
     for uid in 1..=3u32 {
-        fi.keys.push(MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 7, uid });
-        fi.has_body.push(uid == 2);
+        fi.push(MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 7, uid }, if uid == 2 { 2 } else { 0 });
     }
     fi.index.add(0, "storyboard");
     fi.index.add(1, "body words, budget");
@@ -281,7 +280,7 @@ fn a_folder_index_is_kept_and_read_back() {
     let back = FolderIndex::from_bytes("a1", "INBOX", &bytes).expect("it reads back");
     assert_eq!(back.stamp, 42);
     assert_eq!(back.keys, fi.keys);
-    assert_eq!(back.has_body, [false, true, false]);
+    assert_eq!((back.has_body.clone(), back.read_by.clone()), (vec![false, true, false], vec![0, 2, 0]));
     assert_eq!(back.index.candidates(&Query::parse("storyboard")).into_iter().collect::<Vec<_>>(), [0, 2]);
     // The folder isn't kept in the file: it's the one it's read for.
     let other = FolderIndex::from_bytes("a1", "Sent", &bytes).expect("it reads back");
@@ -474,8 +473,7 @@ fn a_folder_index_keeps_its_sums_and_reads_the_version_before() {
         };
         fi.index.add(uid - 1, &summary_text(&m));
         fi.sums.push(summary_sum(&m));
-        fi.keys.push(m.key);
-        fi.has_body.push(false);
+        fi.push(m.key, 0);
     }
     assert_ne!(fi.sums[0], fi.sums[1]);
     let bytes = fi.to_bytes();
@@ -514,8 +512,7 @@ fn a_folder_index_lets_messages_go() {
     let mut fi = FolderIndex::new(1);
     for (i, text) in ["alpha one", "bravo two", "alpha three", "bravo four"].iter().enumerate() {
         let i = u32::try_from(i).unwrap();
-        fi.keys.push(MessageKey { uid: i + 1, ..Default::default() });
-        fi.has_body.push(i % 2 == 0);
+        fi.push(MessageKey { uid: i + 1, ..Default::default() }, u8::from(i % 2 == 0));
         fi.sums.push(u64::from(i));
         fi.index.add(i, text);
     }
@@ -671,4 +668,34 @@ fn a_messages_file_names_settle_what_the_query_says_of_files() {
     let asks = |q: &str| Query::parse(q).asks_names();
     assert_eq!((asks("budget"), asks("attachment:a"), asks("b -attachment:a")), ((false, false), (true, false), (true, true)));
     assert_eq!((asks("b (c OR attachment:a)"), asks("-(b attachment:a)")), ((true, false), (true, true)));
+}
+
+/// Each body's text says by which rule it was read, through the file and what's taken out; a file
+/// from before says 1, and one from before reads any rule as a body in. A text read again tells
+/// the words it brings, and those alone.
+#[test]
+fn a_text_read_by_an_earlier_rule_is_known_and_adds_its_words() {
+    let mut fi = FolderIndex::new(3);
+    for (i, by) in [1u8, 2, 0, 1].into_iter().enumerate() {
+        fi.push(MessageKey { uid: i as u32 + 1, ..Default::default() }, by);
+        fi.sums.push(i as u64 + 1);
+        fi.index.add(i as u32, "Offer inter national");
+    }
+    let old = |f: &FolderIndex, rule| f.read_before(rule).collect::<Vec<_>>();
+    let mut back = FolderIndex::from_bytes("", "", &fi.to_bytes()).expect("reads back");
+    assert_eq!((old(&back, 2), old(&back, 1), old(&back, 3)), (vec![0, 3], vec![], vec![0, 1, 3]));
+    assert_eq!(back.has_body, [true, true, false, true]);
+    back.retain(&[false, true, true, true]);
+    assert_eq!((old(&back, 2), back.has_body.clone()), (vec![2], vec![true, false, true]));
+    assert_eq!(back.index.add_new(2, "The offer, international: offer.example"), "the international offer.example example");
+    assert_eq!(back.index.add_new(2, "Offer, international"), "", "nothing new");
+    back.has_text(2, 2);
+    assert_eq!(old(&FolderIndex::from_bytes("", "", &back.to_bytes()).unwrap(), 2), [0usize; 0]);
+    // Words put in the middle of a list, and at its end, are the same ones `add` puts.
+    let (mut one, mut other) = (Index::new(), Index::new());
+    for (doc, text) in [(4, "b c"), (1, "a b"), (2, "b"), (4, "a b")] {
+        one.add(doc, text);
+        other.add_new(doc, text);
+    }
+    assert_eq!(one.to_bytes(), other.to_bytes());
 }

@@ -16,6 +16,7 @@ mod first_search;
 mod folding;
 mod paced;
 mod pages;
+mod reread;
 pub(super) mod summaries;
 
 #[test]

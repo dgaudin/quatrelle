@@ -117,9 +117,7 @@ fn bodies_came(store: &Store, kept: &mut FolderIndex, words: &mut dyn FnMut(&Mes
         let key = key.clone();
         let Some(words) = words(&key) else { continue };
         kept.index.add(u32::try_from(i).unwrap_or(u32::MAX), &words);
-        if let Some(b) = kept.has_body.get_mut(i) {
-            *b = true;
-        }
+        kept.has_text(i, mime::INDEX_RULE);
         changed = true;
     }
     changed
@@ -127,7 +125,7 @@ fn bodies_came(store: &Store, kept: &mut FolderIndex, words: &mut dyn FnMut(&Mes
 
 /// Keep a folder's index for the next run (a cache that can't be written is no reason to fail
 /// a search: the folder is read again next time).
-fn keep_folder(store: &Store, account: &str, folder: &str, b: &FolderIndex) {
+pub(super) fn keep_folder(store: &Store, account: &str, folder: &str, b: &FolderIndex) {
     if b.keys.is_empty() {
         return;
     }
