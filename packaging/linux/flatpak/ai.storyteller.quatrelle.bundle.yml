@@ -34,9 +34,12 @@ finish-args:
   # the OpenURI portal, so picked files work anywhere without broad filesystem access.
   # Downloads is granted so saved attachments land in the usual place.
   - --filesystem=xdg-download
-  # Voice messages in Talk: PulseAudio's socket, which PipeWire answers too. It gives the speakers
-  # and the microphone together (Flatpak has no permission for one alone); Quatrelle opens the
-  # microphone only while the user records.
+  # Voice messages in Talk: PulseAudio's socket, which PipeWire answers too. It gives far more than
+  # they need, as Flatpak has no smaller permission for sound: the speakers and the microphone at any
+  # time and without a question, what the computer plays (another app's call), the other apps'
+  # streams, and the sound devices themselves (/dev/snd). Quatrelle opens the microphone only while
+  # the user records and never records what the speakers play, but that is its own restraint, not the
+  # sandbox's. docs/talk.md says so to the user, and how to take the permission away.
   - --socket=pulseaudio
   # Deliberately not granted: home/host filesystem access. The mail cache lives in the sandbox's own
   # data folder (~/.var/app/ai.storyteller.quatrelle/data/quatrelle).

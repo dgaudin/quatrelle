@@ -360,6 +360,27 @@ that speaks PulseAudio's protocol (PipeWire with `pipewire-pulse`, or PulseAudio
 microphone, or one the system keeps from Quatrelle, the button says why. On macOS there is no sound
 yet: neither the button nor the player is shown, and a sound opens with another app.
 
+**The Flatpak package's access to sound.** Flatpak shuts an app in, and lets it out by permissions.
+Quatrelle's package asks for sound (`--socket=pulseaudio`), and Flatpak has no smaller permission
+for it. What it gives, whether voice messages are used or not:
+
+- the speakers **and the microphone**, at any time, without the system asking the user;
+- what the computer plays, another app's call included, and the other apps' streams;
+- the sound devices themselves (`/dev/snd`).
+
+Quatrelle opens the microphone only as said above, and never records what the speakers play. That is
+how Quatrelle behaves, not a limit the sandbox sets: a flaw in it could be used to listen. Without
+voice messages the permission serves nothing else, and it can be taken away:
+
+```bash
+flatpak override --user --nosocket=pulseaudio ai.storyteller.quatrelle
+```
+
+It counts from the next start: the microphone's button and the player then say that no sound server
+answers, and the rest of Quatrelle is unchanged. `--socket=pulseaudio` in the same command gives it
+back. The other packages (`.deb`, `.rpm`, the archives, Windows) aren't shut in: there Quatrelle has
+the sound of any program the user runs, by the system's own privacy settings.
+
 ### Files, both ways
 
 A file shared in a conversation opens with the system's app or is saved where the user says. It is
