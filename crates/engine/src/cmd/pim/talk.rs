@@ -13,7 +13,7 @@ use crate::TalkAsk;
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("talk.createMeeting", "Talk meeting", "Appointment › Meeting", create)
-            .params(r#"{"account"?: string (whose Nextcloud server makes it; default: the current account's, else the only account with one), "summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE} → {"ask": number}, answered later: see talk_take_answer"#)
+            .params(r#"{"account"?: string (whose Nextcloud server makes it; default: the current account's, else the only account with one), "summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE} → {"ask": number}; the meeting's link goes to the appointment window that asked (no command gives it back)"#)
             .asks(),
         CommandSpec::new("talk.updateMeeting", "Update Talk meeting", "Appointment › Meeting", update)
             .params(r#"{"account": string, "link": string (the meeting's link, on that account's Nextcloud server), … as talk.createMeeting}"#)

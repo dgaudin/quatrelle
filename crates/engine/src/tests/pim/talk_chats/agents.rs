@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: Talk and AI agents: what each command that asks is about ([`Session::agent_talk`]),
-//! an account kept from agents recognized however a command reaches it, and the sound
-//! copied before the user is asked about it.
+//! an account kept from agents recognized however a command reaches it, what the params promise,
+//! and the sound copied before the user is asked about it.
 
 use quatrelle_model::pim::talk::{TalkSource, VOICE_MAX};
 
@@ -126,6 +126,18 @@ fn a_kept_account_is_recognized_however_it_is_reached() {
     // take the user's place.
     let sound = json!({"chat": row_id(&other, "o1"), "message": "7", "attachment": "9"});
     assert!(s.agent_may_run("talk.listen", &sound).unwrap_err().contains("played for the user"));
+    done(s);
+}
+
+/// The params say what a command gives back, and nothing an agent has no way to read.
+#[test]
+fn the_params_promise_nothing_that_cant_be_read() {
+    let s = started("talk-agents-params");
+    for c in s.registry().all().iter().filter(|c| c.id.starts_with("talk.")) {
+        for promise in ["TalkChats", "Session::", "talk_take_answer", "talk_chats", "back later", "answered later"] {
+            assert!(!c.params.contains(promise), "{}: {promise:?} in {}", c.id, c.params);
+        }
+    }
     done(s);
 }
 

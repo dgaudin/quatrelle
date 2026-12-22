@@ -19,10 +19,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params("() (the open conversation's messages before the first shown)")
             .when(ready),
         CommandSpec::new("talk.openAt", "Go to the quoted message", MODULE, open_at)
-            .params(r#"{"chat": string (the open conversation), "message": string (one of its messages, in the window or not: a quote's)} → {"asked": bool}; the window comes back around it (`TalkChats::focus`), or `TalkChats::note` says it is older than what is loaded"#)
+            .params(r#"{"chat": string (the open conversation), "message": string (one of its messages, in the window or not: a quote's)} → {"asked": bool}; the conversation goes to it on the screen, or says there that it is older than what is loaded"#)
             .when(ready),
         CommandSpec::new("talk.search", "Search the conversations", MODULE, search)
-            .params(r#"{"query": string (at least 2 and at most 200 characters, no control character; empty closes the search), "here"?: bool (only the open conversation)} → {"ask": number (0 when closed)}; what each account's server found comes back later (`TalkChats::search`)"#)
+            .params(r#"{"query": string (at least 2 and at most 200 characters, no control character; empty closes the search), "here"?: bool (only the open conversation)} → {"ask": number (0 when closed)}; what each account's server finds is listed in the window (no command gives it back)"#)
             .when(ready),
         CommandSpec::new("talk.searchMore", "More results", MODULE, search_more)
             .params(r#"() → {"asked": bool} (the next page of each account that has one)"#)
@@ -47,10 +47,10 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready)
             .asks(),
         CommandSpec::new("talk.reactors", "Who reacted", MODULE, reactors)
-            .params(r#"{"chat": string (the open conversation), "message": string (one of its messages)} → {"ask": number}; who reacted comes back later (`TalkChats::reactors`)"#)
+            .params(r#"{"chat": string (the open conversation), "message": string (one of its messages)} → {"ask": number}; who reacted is shown over the message (no command gives it back)"#)
             .when(ready),
         CommandSpec::new("talk.mentionsFor", "People to mention", MODULE, mentions_for)
-            .params(r#"{"search": string (what follows an "@" typed, at most 100 characters)} → {"ask": number}; the server's suggestions for the open conversation come back later (`Session::talk_suggestions`)"#)
+            .params(r#"{"search": string (what follows an "@" typed, at most 100 characters)} → {"ask": number}; the server's suggestions for the open conversation are listed over its box (no command gives them back)"#)
             .when(ready),
         CommandSpec::new("talk.retry", "Send again", MODULE, retry)
             .params(r#"{"local": string (a message going out that wasn't sent)}"#)

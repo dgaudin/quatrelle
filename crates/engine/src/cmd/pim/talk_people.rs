@@ -18,21 +18,21 @@ const MODULE: &str = "Talk";
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("talk.people", "Search the directory", MODULE, people)
-            .params(r#"{"account": string (whose Nextcloud server), "query": string (at most 64 characters; empty: what was found is forgotten), "chat"?: string (a listed conversation: those in it are left out)} → {"asked": bool}; whom the directory found comes back later (`TalkChats::groups`)"#)
+            .params(r#"{"account": string (whose Nextcloud server), "query": string (at most 64 characters; empty: what was found is forgotten), "chat"?: string (a listed conversation: those in it are left out)} → {"asked": bool}; those the directory finds are shown under the window's "To:", those an AI agent looks for are not; no command gives them back, and talk.startWith and talk.addPeople then take them by their source and their id"#)
             .when(ready),
         CommandSpec::new("talk.startWith", "Start a conversation with people", MODULE, start_with)
-            .params(r#"{"account": string (whose Nextcloud server), "people": [{"source": "user"|"group"|"team"|"email"|"federated", "id": string}] (1 to 20, as talk.people gave them), "name"?: string (a group's, at most 255 characters; without it, the names of its people), "text": string (the first message, within the server's limit)} → {"ask": number} | {"chat": string, "local": string} (the conversation of two there already, now open, the message sent to it). Online only, asked once; how it went comes back in `TalkChats::groups`"#)
+            .params(r#"{"account": string (whose Nextcloud server), "people": [{"source": "user"|"group"|"team"|"email"|"federated", "id": string}] (1 to 20, as talk.people gave them), "name"?: string (a group's, at most 255 characters; without it, the names of its people), "text": string (the first message, within the server's limit)} → {"ask": number} | {"chat": string, "local": string} (the conversation of two there already, now open, the message sent to it). Online only, asked once; the conversation opens once it is made, and why it wasn't is said in the window alone"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.members", "People in a conversation", MODULE, members)
-            .params(r#"{"chat": string (a listed conversation's id)} → {"ask": number}; its people come back later (`TalkChats::groups`), each with the number the next commands take"#)
+            .params(r#"{"chat": string (a listed conversation's id)} → {"ask": number}; its people are read, for the next commands to take one by their number (no command gives the list back; the window shows the one it asks for)"#)
             .when(ready),
         CommandSpec::new("talk.addPeople", "Add people", MODULE, add)
-            .params(r#"{"chat": string (a listed conversation the user moderates, a group's or a public one of this server), "people": [{"source": …, "id": string}] (as talk.startWith's)} → {"ask": number} (each is added in turn; those the server refuses are named, with why)"#)
+            .params(r#"{"chat": string (a listed conversation the user moderates, a group's or a public one of this server), "people": [{"source": …, "id": string}] (as talk.startWith's)} → {"ask": number} (each is added in turn; those the server refuses are named to the user, in the window or by a notification)"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.removePerson", "Remove someone", MODULE, remove)
-            .params(r#"{"chat": string (a conversation whose people were read), "person": number (one of them, not the user nor an owner)} → {"ask": number} (for a group or a team, those here only through it leave too)"#)
+            .params(r#"{"chat": string (a conversation whose people were read), "person": number (one of them, not the user nor an owner)} → {"ask": number} (for a group or a team, those here only through it leave too; a refusal is said to the user)"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.setModerator", "Make or unmake a moderator", MODULE, set_moderator)

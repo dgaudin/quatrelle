@@ -27,7 +27,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(ready)
             .asks(),
         CommandSpec::new("talk.predefinedStatuses", "Ready-made status messages", MODULE, predefined)
-            .params(r#"{"account"?: string} → {"ask": number}; the server's ready-made messages come back later (`TalkChats::predefined`)"#)
+            .params(r#"{"account"?: string} → {"ask": number}; the server's ready-made messages are listed in the status menu (no command gives them back)"#)
             .when(ready),
     ]
 }

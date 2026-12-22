@@ -17,10 +17,10 @@ const MODULE: &str = "Talk";
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("talk.poll", "Read a poll", MODULE, poll)
-            .params(r#"{"chat": string (the open conversation), "poll": string (a poll's number, as one of its messages says it)} → {"asked": bool}; the poll comes back later (`TalkChats::polls`)"#)
+            .params(r#"{"chat": string (the open conversation), "poll": string (a poll's number, as one of its messages says it)} → {"asked": bool}; once read it is shown in the conversation (no command gives it back)"#)
             .when(polls),
         CommandSpec::new("talk.createPoll", "Create a poll", MODULE, create)
-            .params(r#"{"chat": string (the open conversation, a group's or a public one), "question": string (at most 1,000 characters), "options": [string] (2 to 20 different answers, at most 500 characters each), "anonymous"?: bool (nobody sees who voted for what), "multiple"?: bool (several answers can be chosen)} → {"ask": number} (online only, asked once; how it went comes back in `TalkChats::polls`)"#)
+            .params(r#"{"chat": string (the open conversation, a group's or a public one), "question": string (at most 1,000 characters), "options": [string] (2 to 20 different answers, at most 500 characters each), "anonymous"?: bool (nobody sees who voted for what), "multiple"?: bool (several answers can be chosen)} → {"ask": number} (online only, asked once; how it went is said in the window alone)"#)
             .when(polls)
             .asks(),
         CommandSpec::new("talk.vote", "Vote", MODULE, vote)

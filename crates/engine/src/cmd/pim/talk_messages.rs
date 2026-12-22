@@ -20,7 +20,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"chat": string (the open conversation), "message": string (one of its messages, a text without files), "to": string (a listed conversation of the same account that can be written in)} → {"chat": string (`to`, now open), "text": string (its author, its date and its text quoted, for the box)} (nothing is sent: the user sends it)"#)
             .when(ready),
         CommandSpec::new("talk.replyPrivately", "Reply privately", MODULE, reply_privately)
-            .params(r#"{"chat": string (the open conversation, a group of this server), "message": string (a message of another user of this server in it)} → {"chat"?: string (the conversation of two with them, now open, when it is listed), "user": string, "name": string, "text": string (the quote, for the box)} (nothing is sent; without a listed conversation of two, the reply waits in talk_chats.private_reply for talk.sendPrivately)"#)
+            .params(r#"{"chat": string (the open conversation, a group of this server), "message": string (a message of another user of this server in it)} → {"chat"?: string (the conversation of two with them, now open, when it is listed), "user": string, "name": string, "text": string (the quote, for the box)} (nothing is sent; without a listed conversation of two, the reply waits for talk.sendPrivately)"#)
             .when(ready),
         CommandSpec::new("talk.sendPrivately", "Send the private reply", MODULE, send_privately)
             .params(r#"{"chat": string, "message": string (those of the private reply waiting), "text": string (the reply, within the server's limit)} → {"local": string} (the conversation of two is made on the server with it, online only; it opens once sent)"#)
