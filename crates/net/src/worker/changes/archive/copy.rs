@@ -83,11 +83,28 @@ fn already_there(store: &Store, fs: &FolderState, id: &str, raw: &[u8]) -> Optio
 pub(crate) fn copy_checked(store: &Store, to_account: &str, to_folder: &str, raw: &[u8], flags: Flags, received: i64) -> Result<MessageKey> {
     let _one_at_a_time = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     list_folder(store, to_account, to_folder)?;
-    let mut fs = store.load_folder(to_account, to_folder)?;
+    let fs = store.load_folder(to_account, to_folder)?;
     let id = mime::summary_from_header(raw, MessageKey::default(), Flags::default(), 0, 0).message_id;
     if let Some(key) = already_there(store, &fs, &id, raw) {
         return Ok(key);
     }
+    write_copy(store, fs, (to_account, to_folder), raw, flags, received)
+}
+
+/// [`copy_checked`], one more whatever the folder has already: mail copied by the user from
+/// another account is theirs to have twice.
+pub(crate) fn file_new(store: &Store, to_account: &str, to_folder: &str, raw: &[u8], flags: Flags, received: i64) -> Result<MessageKey> {
+    let _one_at_a_time = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !store.load_folders(to_account)?.iter().any(|f| f.path == to_folder) {
+        list_folder(store, to_account, to_folder)?;
+    }
+    let fs = store.load_folder(to_account, to_folder)?;
+    write_copy(store, fs, (to_account, to_folder), raw, flags, received)
+}
+
+/// The message added to the list `fs` of the folder `to` (account, path), and read back.
+fn write_copy(store: &Store, mut fs: FolderState, to: (&str, &str), raw: &[u8], flags: Flags, received: i64) -> Result<MessageKey> {
+    let (to_account, to_folder) = to;
     if fs.validity == 0 {
         fs.validity = 1;
     }

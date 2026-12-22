@@ -133,6 +133,12 @@ pub struct State {
     /// The next this many `APPEND` are answered `OK` (with an `APPENDUID`, given UIDPLUS) and
     /// nothing kept.
     pub drop_appends: usize,
+    /// The next `APPEND` is done, and its `APPENDUID` names this message instead.
+    pub append_lies: Option<u32>,
+    /// Once this many more `APPEND` are done, the others are answered `NO [OVERQUOTA]`.
+    pub quota_after: Option<usize>,
+    /// How many `APPEND` were sent.
+    pub appends: usize,
     /// What a `STORE` naming a keyword does.
     pub keywords: Keywords,
 }
@@ -177,6 +183,9 @@ impl State {
             one_per_message_id: false,
             stamp_appends: None,
             drop_appends: 0,
+            append_lies: None,
+            quota_after: None,
+            appends: 0,
             keywords: Keywords::Kept,
         }))
     }

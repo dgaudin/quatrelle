@@ -15,7 +15,7 @@ use super::*;
 
 mod copy;
 
-pub(crate) use copy::{DELIMITER, copy_checked};
+pub(crate) use copy::{DELIMITER, copy_checked, file_new};
 
 /// Most messages archived by one job.
 pub(crate) use quatrelle_model::MAX_ARCHIVE_BATCH as MAX_BATCH;
@@ -227,7 +227,7 @@ pub(crate) struct Back {
 
 /// A message's marks as IMAP writes them in `APPEND`: its system flags, `$Forwarded`, and the
 /// keywords that can be sent.
-fn flag_list(flags: &quatrelle_model::Flags) -> String {
+pub(super) fn flag_list(flags: &quatrelle_model::Flags) -> String {
     let mut out: Vec<&str> = Vec::new();
     for (on, name) in [
         (flags.seen, "\\Seen"),

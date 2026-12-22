@@ -15,7 +15,8 @@ impl Pool {
         let running = self.workers.contains_key(&account);
         let here = match &job {
             transfer::Job::Read { .. } => !running,
-            transfer::Job::File { local, .. } => *local,
+            // An account with a server and no thread is answered there that it's offline.
+            transfer::Job::File { local, .. } => *local || !running,
             // Behind the source's deletions, whichever thread makes them.
             transfer::Job::Settle { .. } => self.records_edits(&account),
         };

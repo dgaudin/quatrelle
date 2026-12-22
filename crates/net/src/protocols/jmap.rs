@@ -10,7 +10,7 @@ use quatrelle_store::Store;
 use zeroize::Zeroizing;
 
 pub use quatrelle_jmap::{
-    FOUND_MAX, FolderMark, Mailbox, NUMBERING_UNREAD, State, VALIDITY, block_on, folders, mark_of, name_special, session_url, utc_date,
+    FOUND_MAX, FolderMark, Imported, Mailbox, NUMBERING_UNREAD, State, VALIDITY, block_on, folders, mark_of, name_special, session_url, utc_date,
 };
 
 use crate::sync::{SyncOptions, SyncReport};
@@ -178,6 +178,19 @@ pub fn still_in(c: &Client, st: &State, folder: &str, ids: &[String]) -> Result<
 /// The messages of `folder` with the Message-ID `mid` (no angle brackets): each its id and size.
 pub fn by_message_id(c: &Client, st: &State, folder: &str, mid: &str) -> Result<Vec<(String, u64)>> {
     Ok(block_on(quatrelle_jmap::by_message_id(&c.0, st.mailbox(folder)?, mid))?)
+}
+
+/// A message filed in `folder` from its source, with these keywords, as received then (Unix seconds).
+pub fn import_dated(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[String], received: Option<i64>) -> Result<Imported> {
+    let at = received.filter(|t| *t > 0).map(quatrelle_jmap::utc_date_string);
+    Ok(block_on(quatrelle_jmap::import_dated(&c.0, raw, st.mailbox(folder)?, keywords, at.as_deref()))?)
+}
+
+/// The size of the message `id` when `folder` has it.
+pub fn filed_there(c: &Client, st: &State, folder: &str, id: &str) -> Result<Option<u64>> {
+    let at = st.mailbox(folder)?;
+    let found = block_on(quatrelle_jmap::brief(&c.0, id))?;
+    Ok(found.filter(|m| m.mailboxes.iter().any(|b| b == at)).map(|m| m.size))
 }
 
 /// Copy messages to the folder `to`: which were seen to (copied, or gone from the server), and

@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The accounts mail from another one is filed in ([`Target`]): one with a server (IMAP, JMAP,
+//! Exchange, Microsoft Graph), on its thread; and one whose mail is on this computer only.
+
+use quatrelle_model::Flags;
+use quatrelle_model::job::transfer::{JMAP_ONE_PER_MESSAGE_ID, TransferEntry, TransferMarks};
+
+use super::archive::{file_new, flag_list};
+use super::deposit::{Handed, Stands, Target};
+use super::*;
+use crate::jmap::Imported;
+
+/// The most messages without a Message-ID whose source is read to find ours among them.
+const COMPARED_MAX: usize = 20;
+
+/// The Message-ID a server can be asked for.
+fn asked(e: &TransferEntry) -> Option<&str> {
+    e.message_id.as_deref().and_then(searched)
+}
+
+fn sha256(raw: &[u8]) -> String {
+    ring::digest::digest(&ring::digest::SHA256, raw).as_ref().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// A message's marks as the cache keeps them, and IMAP writes them.
+fn flags_of(m: &TransferMarks) -> Flags {
+    Flags {
+        seen: m.seen,
+        flagged: m.flagged,
+        answered: m.answered,
+        forwarded: m.forwarded,
+        draft: m.draft,
+        keywords: m.categories.iter().map(|(k, _)| k.clone()).collect(),
+        ..Default::default()
+    }
+}
+
+/// The marks as JMAP's keywords (RFC 8621 §4.1.1), in lower case as they are kept there.
+fn keywords_of(m: &TransferMarks) -> Vec<String> {
+    let known = [(m.seen, "$seen"), (m.flagged, "$flagged"), (m.answered, "$answered"), (m.forwarded, "$forwarded"), (m.draft, "$draft")];
+    let mut out: Vec<String> = known.iter().filter(|(on, _)| *on).map(|(_, k)| (*k).to_string()).collect();
+    out.extend(m.categories.iter().map(|(k, _)| k.to_ascii_lowercase()));
+    out
+}
+
+/// An account whose mail is on this computer only: Archives, a data file, a POP account.
+pub(super) struct Here<'a> {
+    pub store: &'a Store,
+    pub account: &'a str,
+}
+
+impl Here<'_> {
+    /// Whether the message numbered `uid` of `folder` is this one, byte for byte.
+    fn same(&self, folder: &str, uid: u32, validity: u32, e: &TransferEntry) -> Result<bool> {
+        let key = MessageKey { account: self.account.to_string(), folder: folder.to_string(), validity, uid };
+        Ok(self.store.load_body(&key)?.is_some_and(|raw| Some(sha256(&raw)) == e.sha256))
+    }
+}
+
+impl Target for Here<'_> {
+    fn stands(&mut self, folder: &str, _: &TransferEntry) -> Result<Stands> {
+        let next = self.store.load_folder(self.account, folder)?.free_uid(self.account, folder)?;
+        Ok(Stands { uid_next: Some(next), before: Vec::new() })
+    }
+
+    fn file(&mut self, folder: &str, e: &TransferEntry, raw: &[u8]) -> Result<Handed> {
+        let key = file_new(self.store, self.account, folder, raw, flags_of(&e.marks), e.marks.received.unwrap_or(0))?;
+        Ok(Handed::Made(key.uid.to_string()))
+    }
+
+    fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry) -> Result<bool> {
+        let list = self.store.load_folder(self.account, folder)?;
+        let Some(uid) = id.parse().ok().filter(|u| list.find(*u).is_some()) else { return Ok(false) };
+        self.same(folder, uid, list.validity, e)
+    }
+
+    fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>) -> Result<Option<Vec<(String, u64)>>> {
+        let list = self.store.load_folder(self.account, folder)?;
+        let new = list.messages.iter().filter(|m| m.key.uid >= uid_next.unwrap_or(0) && Some(u64::from(m.size)) == e.size);
+        let mut found = Vec::new();
+        for m in new {
+            if self.same(folder, m.key.uid, list.validity, e)? {
+                found.push((m.key.uid.to_string(), u64::from(m.size)));
+            }
+        }
+        Ok(Some(found))
+    }
+}
+
+/// An account with a server, connected.
+impl Target for Worker {
+    fn exact(&self) -> bool {
+        !matches!(self.conn, Some(Conn::Ews(_) | Conn::Graph(_)))
+    }
+
+    fn stands(&mut self, folder: &str, e: &TransferEntry) -> Result<Stands> {
+        if let Some(Conn::Imap(c)) = self.conn.as_mut()
+            && let Some((_, next, _)) = c.status_next(folder)?.filter(|(_, next, _)| *next > 0)
+        {
+            return Ok(Stands { uid_next: Some(next), before: Vec::new() });
+        }
+        let before = match asked(e) {
+            Some(mid) => self.copies_now(folder, mid)?.into_iter().map(|(id, _)| id).collect(),
+            None => Vec::new(),
+        };
+        Ok(Stands { uid_next: None, before })
+    }
+
+    fn file(&mut self, folder: &str, e: &TransferEntry, raw: &[u8]) -> Result<Handed> {
+        let made = |id: Option<String>| id.map_or(Handed::Unsaid, Handed::Made);
+        match self.conn.as_mut() {
+            Some(Conn::Imap(c)) => {
+                let uid = c.append_dated(folder, &flag_list(&flags_of(&e.marks)), e.marks.received, raw)?;
+                Ok(made(uid.map(|u| u.to_string())))
+            }
+            Some(Conn::Jmap(c)) => match jmap::import_dated(c, &self.jstate, folder, raw, &keywords_of(&e.marks), e.marks.received)? {
+                Imported::Made { id } => Ok(Handed::Made(id)),
+                Imported::Exists { id } if jmap::filed_there(c, &self.jstate, folder, &id)?.is_some() => Ok(Handed::There(id)),
+                Imported::Exists { .. } => Err(NetError::Refused(JMAP_ONE_PER_MESSAGE_ID.into())),
+            },
+            Some(Conn::Ews(c)) => crate::ews::file_transfer(c, &self.jstate, folder, raw, &e.marks).map(made),
+            Some(Conn::Graph(c)) => crate::graph::file_transfer(c, &self.jstate, folder, raw, &e.marks).map(Handed::Made),
+            Some(Conn::Pop) | None => Err(NetError::Closed("not connected".into())),
+        }
+    }
+
+    fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry) -> Result<bool> {
+        match self.conn.as_mut() {
+            Some(Conn::Imap(c)) => {
+                let Ok(uid) = id.parse::<u32>() else { return Ok(false) };
+                c.select(folder, true)?;
+                let found = c.uid_fetch(&uid.to_string(), "UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)]", "")?;
+                let Some(m) = found.into_iter().find(|f| f.uid == uid) else { return Ok(false) };
+                let id = quatrelle_mime::written_message_id(m.header.as_deref().unwrap_or_default());
+                Ok(Some(u64::from(m.size)) == e.size && e.message_id.as_deref().is_none_or(|mid| mid == id))
+            }
+            Some(Conn::Jmap(c)) => Ok(jmap::filed_there(c, &self.jstate, folder, id)? == e.size),
+            Some(Conn::Ews(c)) => crate::ews::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.seen),
+            Some(Conn::Graph(c)) => crate::graph::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.draft),
+            Some(Conn::Pop) | None => Err(NetError::Closed("not connected".into())),
+        }
+    }
+
+    fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>) -> Result<Option<Vec<(String, u64)>>> {
+        if let Some(mid) = asked(e) {
+            let mut now = self.copies_now(folder, mid)?;
+            now.retain(|(id, _)| uid_next.is_none_or(|next| id.parse::<u32>().is_ok_and(|u| u >= next)));
+            return Ok(Some(now));
+        }
+        // No Message-ID to look by: on IMAP, what came since is told by its size, then its source.
+        let (Some(next), Some(Conn::Imap(c))) = (uid_next, self.conn.as_mut()) else { return Ok(None) };
+        if c.status_next(folder)?.is_some_and(|(_, now, _)| now == next) {
+            return Ok(Some(Vec::new()));
+        }
+        let validity = c.select(folder, true)?.validity;
+        let sizes = c.uid_fetch(&format!("{next}:*"), "UID RFC822.SIZE", "")?;
+        let like: Vec<u32> = sizes.iter().filter(|f| f.uid >= next && Some(u64::from(f.size)) == e.size).map(|f| f.uid).collect();
+        if like.len() > COMPARED_MAX {
+            return Ok(None);
+        }
+        let mut found = Vec::new();
+        for uid in like {
+            let key = MessageKey { account: self.acc.id.clone(), folder: folder.to_string(), validity, uid };
+            if Some(sha256(&crate::sync::fetch_source(c, &key)?)) == e.sha256 {
+                found.push((uid.to_string(), e.size.unwrap_or(0)));
+            }
+        }
+        Ok(Some(found))
+    }
+}

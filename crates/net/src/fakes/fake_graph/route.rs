@@ -257,9 +257,13 @@ impl Data {
                 ok(v)
             }
             // A message made from its fields, in a folder: read and delivered when it carries
-            // `PidTagMessageFlags` 1 (and the delivery time), a draft otherwise.
+            // `PidTagMessageFlags` without `MSGFLAG_UNSENT` (8) (and the delivery time), a draft otherwise.
+            ("POST", ["me", "mailFolders", _, "messages"]) if self.quota_after == Some(0) => {
+                (507, json!({"error": {"code": "ErrorQuotaExceeded"}}).to_string().into_bytes(), "application/json")
+            }
             ("POST", ["me", "mailFolders", id, "messages"]) => {
                 let Some(folder) = self.resolve(id) else { return not_found() };
+                self.quota_after = self.quota_after.map(|n| n - 1);
                 let who = |a: &Value| a["emailAddress"]["address"].as_str().unwrap_or_default().to_string();
                 let to: Vec<String> = input["toRecipients"].as_array().map(|a| a.iter().map(who).collect()).unwrap_or_default();
                 let mut raw =
@@ -274,11 +278,13 @@ impl Data {
                         .and_then(|a| a.iter().find(|p| p["id"].as_str().is_some_and(|i| i.eq_ignore_ascii_case(name))))
                         .and_then(|p| p["value"].as_str().map(str::to_string))
                 };
-                let read = prop("Integer 0x0E07").and_then(|v| v.parse::<u32>().ok()).is_some_and(|f| f & 1 != 0);
+                let flags = prop("Integer 0x0E07").and_then(|v| v.parse::<u32>().ok());
                 let received = prop("SystemTime 0x0E06").unwrap_or_else(|| "2030-01-01T00:00:00Z".into());
-                let new = self.deliver(&folder, raw.as_bytes(), read, &received);
+                let new = self.deliver(&folder, raw.as_bytes(), flags.is_some_and(|f| f & 1 != 0), &received);
                 if let Some(m) = self.messages.iter_mut().find(|m| m.id == new) {
-                    m.draft = !read;
+                    m.draft = flags.is_none_or(|f| f & 8 != 0);
+                    m.flagged = input["flag"]["flagStatus"] == "flagged";
+                    (m.verb, m.icon) = (prop("Integer 0x1081"), prop("Integer 0x1080"));
                 }
                 ok(json!({ "id": new, "parentFolderId": folder }))
             }

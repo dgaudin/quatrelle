@@ -5,6 +5,7 @@
 
 use std::collections::HashSet;
 
+use quatrelle_model::job::transfer::TransferMarks;
 use quatrelle_model::job::{FileNames, SharedRefusal};
 
 use super::*;
@@ -598,6 +599,18 @@ pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8]) -> Result<String
 /// File a message in a folder as mail received and read (not a draft).
 pub fn append_received(c: &Client, st: &State, folder: &str, raw: &[u8]) -> Result<String> {
     c.import_received(raw, st.mailbox(folder)?, st.owner(folder))
+}
+
+/// A message brought from another account filed in `folder` with its marks, as received when it
+/// was; its id.
+pub(crate) fn file_transfer(c: &Client, st: &State, folder: &str, raw: &[u8], marks: &TransferMarks) -> Result<String> {
+    c.import_transfer(raw, st.mailbox(folder)?, st.owner(folder), marks)
+}
+
+/// Whether `folder` has the message `id`, with this Message-ID when it has one, and not as a
+/// draft unless it is one.
+pub(crate) fn filed_there(c: &Client, st: &State, folder: &str, id: &str, mid: Option<&str>, draft: bool) -> Result<bool> {
+    c.is_there(st.mailbox(folder)?, st.owner(folder), id, mid, draft)
 }
 
 /// Send a message. The MIME source names the recipients for Exchange, so anyone only on the

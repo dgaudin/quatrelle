@@ -6,6 +6,8 @@
 //! from its fields instead, with the flags and the delivery and submit times as extended
 //! properties; one too big for that (files over 3 MB together) goes the old way, as a draft.
 
+use quatrelle_model::job::transfer::{TRANSFER_GRAPH_PROTECTED, TRANSFER_GRAPH_TOO_BIG, TRANSFER_NOT_MAIL, TransferMarks};
+
 use super::*;
 
 /// The most attachment bytes sent inline with the message (Graph takes a request up to 4 MB).
@@ -58,7 +60,73 @@ pub(super) fn received_json(raw: &[u8]) -> Option<Value> {
     Some(v)
 }
 
+/// The JSON of a message brought from another account, with the marks it had there; why it can't
+/// be carried by its fields otherwise.
+fn transfer_json(raw: &[u8], marks: &TransferMarks) -> Result<Value> {
+    let refused = |why: &str| NetError::Refused(why.to_string());
+    // Its signature wouldn't hold, nor its encrypted part open, made again from its fields.
+    if mime::smime::is_protected(raw) {
+        return Err(refused(TRANSFER_GRAPH_PROTECTED));
+    }
+    if mime::parse(raw).is_none() {
+        return Err(refused(TRANSFER_NOT_MAIL));
+    }
+    let mut v = received_json(raw).ok_or_else(|| refused(TRANSFER_GRAPH_TOO_BIG))?;
+    // `MSGFLAG_READ`, and `MSGFLAG_UNSENT` for a draft.
+    let state = i32::from(marks.seen) + if marks.draft { 8 } else { 0 };
+    let mut set = vec![("Integer 0x0E07", state.to_string())];
+    if let Some(at) = marks.received.filter(|t| *t > 0) {
+        set.push(("SystemTime 0x0E06", quatrelle_jmap::utc_date_string(at)));
+    }
+    if marks.answered || marks.forwarded {
+        let (verb, icon) = crate::ews::replied_verb(marks.forwarded, false);
+        set.push(("Integer 0x1081", verb.to_string()));
+        set.push(("Integer 0x1080", icon.to_string()));
+    }
+    if let Some(props) = v.get_mut("singleValueExtendedProperties").and_then(Value::as_array_mut) {
+        for (id, value) in set {
+            props.retain(|p| p.get("id").and_then(Value::as_str) != Some(id));
+            props.push(json!({"id": id, "value": value}));
+        }
+    }
+    if marks.flagged {
+        v["flag"] = json!({"flagStatus": "flagged"});
+    }
+    Ok(v)
+}
+
 impl Client {
+    /// A message brought from another account, made in `folder` with its marks and when it came
+    /// in; its id. Made once, from its fields: never as a draft, which is all Graph makes of a
+    /// source; what the fields can't carry is refused.
+    pub(super) fn import_transfer(&self, raw: &[u8], folder: &str, owner: Option<&str>, marks: &TransferMarks) -> Result<String> {
+        // The source is a stranger's: one that breaks its reading is refused alone.
+        let v = crate::worker::fenced(|| transfer_json(raw, marks)).unwrap_or_else(|| Err(NetError::Refused(TRANSFER_NOT_MAIL.into())))?;
+        let body = serde_json::to_vec(&v).map_err(|e| NetError::Protocol(e.to_string()))?;
+        match self.post_once(&format!("{}/mailFolders/{}/messages", who(owner), seg(folder)), "application/json", body) {
+            Ok(made) => made
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| NetError::Unconfirmed("Graph: the message made has no id".into())),
+            // Not taken: too many requests, or none for now.
+            Err(NetError::Closed(why)) if matches!(why.as_str(), "HTTP 429" | "HTTP 503") => Err(NetError::Later(why)),
+            // No room left (RFC 4918).
+            Err(NetError::Closed(why)) if why == "HTTP 507" => Err(NetError::No(format!("{why} (ErrorQuotaExceeded)"))),
+            Err(NetError::No(why)) if why.starts_with("HTTP 413") => Err(NetError::Refused(TRANSFER_GRAPH_TOO_BIG.into())),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Whether the message `id` is in `folder`, with the Message-ID `mid` (no angle brackets)
+    /// when it has one, and not a draft unless `draft`.
+    pub(super) fn is_there(&self, folder: &str, owner: Option<&str>, id: &str, mid: Option<&str>, draft: bool) -> Result<bool> {
+        let m = self.get_item(&format!("{}/messages/{}?$select=id,parentFolderId,internetMessageId,isDraft", who(owner), seg(id)))?;
+        let said = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or_default();
+        let same = mid.is_none_or(|mid| said("internetMessageId").trim_matches(['<', '>']) == mid);
+        Ok(said("parentFolderId") == folder && same && (draft || m.get("isDraft").and_then(Value::as_bool) != Some(true)))
+    }
+
     /// A message from its MIME source, made in `folder` as mail received and read; its id. One
     /// the fields can't carry (or whose fields the server refuses) is made as a draft the old way
     /// and marked read. Sent once: an answer lost once it went out is never asked again (the

@@ -72,6 +72,9 @@ pub struct Data {
     /// or copied into one (`POST …/messages/{id}/copy`)
     /// are made, then the connection closed before the answer, this many times.
     pub files_cut: usize,
+    /// Once this many more messages are made in a folder from their fields, the others are
+    /// refused (HTTP 507).
+    pub quota_after: Option<usize>,
     /// The next To Do tasks made (`POST /me/todo/lists/{id}/tasks`) are made, then the connection
     /// closed before the answer, this many times.
     pub tasks_post_cut: usize,

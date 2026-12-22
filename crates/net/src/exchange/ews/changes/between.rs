@@ -8,7 +8,7 @@
 //! is on the server. A copy that can't be checked is taken away again and the message stays
 //! where it was; an original that can't be removed leaves both (one too many, never none).
 
-use quatrelle_model::job::transfer::plain_message_id;
+use quatrelle_model::job::transfer::{TransferMarks, plain_message_id};
 
 use super::*;
 
@@ -81,6 +81,7 @@ pub(super) fn move_items(c: &Client, moving: &[(String, String)], dest: &str) ->
 pub struct CopySource {
     pub raw: Vec<u8>,
     pub read: bool,
+    pub draft: bool,
     pub received: Option<String>,
     pub message_id: Option<String>,
     pub categories: Vec<String>,
@@ -155,6 +156,54 @@ pub(super) fn copy_across(c: &Client, id: &str, from: &str, dest: &str) -> Resul
 pub(super) fn like(c: &Client, dest: &str, mid: &str) -> Result<Vec<String>> {
     let there = mailbox_of(c, dest);
     Ok(at(c, there.as_deref(), || copies_in(c, dest, mid))?.into_iter().map(|(id, _)| id).collect())
+}
+
+/// A message brought from another account, filed in the folder `dest` (wherever its mailbox) with
+/// its marks: its id, or `None` when the answer was lost.
+pub(super) fn file_brought(c: &Client, dest: &str, raw: &[u8], marks: &TransferMarks) -> Result<Option<String>> {
+    let mut props = Vec::new();
+    if marks.flagged {
+        props.push((FLAG_STATUS.to_string(), "2".to_string()));
+    }
+    // The last thing done with it: one of the two, as Exchange keeps it.
+    if marks.answered || marks.forwarded {
+        let (verb, icon) = crate::ews::replied_verb(marks.forwarded, false);
+        props.push((LAST_VERB.to_string(), verb.to_string()));
+        props.push((ICON_INDEX.to_string(), icon.to_string()));
+    }
+    let named = |n: &&String| !n.trim().is_empty() && n.chars().count() <= MARK_CHARS && !n.chars().any(char::is_control);
+    let source = CopySource {
+        raw: raw.to_vec(),
+        read: marks.seen,
+        draft: marks.draft,
+        received: marks.received.filter(|t| *t > 0).map(quatrelle_jmap::utc_date_string),
+        message_id: None,
+        categories: marks.categories.iter().map(|(_, n)| n).filter(named).take(CATEGORIES_MAX).cloned().collect(),
+        marks: props,
+    };
+    let there = mailbox_of(c, dest);
+    Ok(at(c, there.as_deref(), || file_copy(c, &source, dest))?.filter(|id| !id.is_empty()))
+}
+
+/// Whether the message `id` is in the folder `dest`, found by its Message-ID (as written) when it
+/// has one. One the server didn't keep read, or unread, as asked is marked so again.
+pub(super) fn is_there(c: &Client, dest: &str, id: &str, mid: Option<&str>, read: bool) -> Result<bool> {
+    let there = mailbox_of(c, dest);
+    at(c, there.as_deref(), || {
+        let is = match mid {
+            Some(mid) => copies_in(c, dest, mid)?.into_iter().find(|(i, _)| i == id).map(|(_, read)| read),
+            None => Some(read_state(c, id)?),
+        };
+        let Some(is) = is else { return Ok(false) };
+        match set_read(c, id, is, read) {
+            Err(e) if e.is_fatal() || e.is_refused_sign_in() => Err(e),
+            Err(e) => {
+                log::info!("ews: a message brought from another account isn't marked read or unread as it was: {}", masked(&plain(&e)));
+                Ok(true)
+            }
+            Ok(()) => Ok(true),
+        }
+    })
 }
 
 /// An error's words alone (its kind aside).
@@ -270,7 +319,7 @@ pub fn copy_source_read(m: &El) -> Result<CopySource> {
     let received = it.text_of("DateTimeReceived").map(str::trim).filter(|t| plain_time(t)).map(str::to_string);
     let message_id = it.text_of("InternetMessageId").map(str::trim).filter(|m| plain_message_id(m).is_some()).map(str::to_string);
     let (categories, marks) = kept_marks(it);
-    Ok(CopySource { raw, read, received, message_id, categories, marks })
+    Ok(CopySource { raw, read, draft: false, received, message_id, categories, marks })
 }
 
 /// The messages of the folder `dest` with the Message-ID `mid`: each its id and whether it's read.
@@ -310,7 +359,8 @@ type Made = Option<String>;
 /// with its date of arrival, its categories and marks: on a connection of its own, and never
 /// asked again once it went out whole (with no answer, it may have been filed).
 fn file_copy(c: &Client, original: &CopySource, dest: &str) -> Result<Made> {
-    let flags = if original.read { 1 } else { 0 };
+    // `MSGFLAG_READ`, and `MSGFLAG_UNSENT` for a draft.
+    let flags = i32::from(original.read) + if original.draft { 8 } else { 0 };
     let mut received = original
         .received
         .as_deref()

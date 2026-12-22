@@ -10,6 +10,7 @@ use quatrelle_model::Summary;
 use quatrelle_model::job::transfer;
 
 mod copy_op;
+mod deposit;
 mod read;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,6 +206,36 @@ impl Peer {
                 let raw = |m: &Summary| store.load_body(&m.key).unwrap().unwrap_or_default();
                 list.iter().map(|m| Held { raw: raw(m), seen: m.flags.seen, flagged: m.flags.flagged, received: m.date }).collect()
             }
+        }
+    }
+
+    /// The next message brought from another account is filed on its server, and the connection
+    /// cut before the answer.
+    fn cut_after_deposit(&self) {
+        match &self.server {
+            Server::Imap(st, _) => st.lock().unwrap().cut_after = Some("APPEND".into()),
+            _ => self.cut_after_filing(),
+        }
+    }
+
+    /// Once `n` more messages are filed, its mailbox is full.
+    fn full_after(&self, n: usize) {
+        match &self.server {
+            Server::Imap(st, _) => st.lock().unwrap().quota_after = Some(n),
+            Server::Jmap(s) => s.data.lock().unwrap().quota_after = Some(n),
+            Server::Ews(s) => s.data.lock().unwrap().between.quota_after = Some(n),
+            Server::Graph(s) => s.data.lock().unwrap().quota_after = Some(n),
+            Server::Local => {}
+        }
+    }
+
+    /// It says each message is filed, and keeps none.
+    fn keeps_nothing(&self) {
+        match &self.server {
+            Server::Imap(st, _) => st.lock().unwrap().drop_appends = 100,
+            Server::Jmap(s) => s.data.lock().unwrap().imports_lost = 100,
+            Server::Ews(s) => s.data.lock().unwrap().between.creates_dropped = true,
+            Server::Graph(_) | Server::Local => {}
         }
     }
 

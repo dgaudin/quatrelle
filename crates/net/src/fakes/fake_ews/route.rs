@@ -419,6 +419,13 @@ impl Data {
                         out.push(err("ErrorAccessDenied"));
                         continue;
                     }
+                    if !send && self.between.quota_after == Some(0) {
+                        out.push(err_text("ErrorQuotaExceeded", "The mailbox is full."));
+                        continue;
+                    }
+                    if !send {
+                        self.between.quota_after = self.between.quota_after.map(|n| n - 1);
+                    }
                     // Voting buttons sent with it (the verb stream, PidLidVerbStream).
                     let verbs = m
                         .children("ExtendedProperty")
@@ -487,6 +494,7 @@ impl Data {
                     if let Some(given) = given {
                         self.deferred.given.push((id.clone(), given));
                     }
+                    let id = self.between.create_lies.take_if(|_| !send).unwrap_or(id);
                     out.push(ok(if send { String::new() } else { format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>") }));
                 }
             }

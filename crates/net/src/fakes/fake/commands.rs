@@ -216,6 +216,9 @@ impl Fake {
                 self.selected = None;
             }
             ok(self, "");
+        } else if upper.starts_with("APPEND ") && st.quota_after == Some(0) {
+            st.appends += 1;
+            self.say(&format!("{tag} NO [OVERQUOTA] the mailbox is full"));
         } else if upper.starts_with("APPEND ") && st.refuse_append > 0 {
             st.refuse_append -= 1;
             self.say(&format!("{tag} NO [OVERQUOTA] the mailbox won't take it"));
@@ -225,6 +228,9 @@ impl Fake {
             // The internal date, when given: the quoted text after the flags.
             let received =
                 rest.rsplit_once(')').and_then(|(_, after)| after.split('"').nth(1)).and_then(crate::imap::parse_internal_date).unwrap_or(RECEIVED);
+            st.appends += 1;
+            st.quota_after = st.quota_after.map(|n| n.saturating_sub(1));
+            let lie = st.append_lies.take();
             st.modseq += 1;
             let modseq = st.modseq;
             let raw = match &st.stamp_appends {
@@ -253,6 +259,7 @@ impl Fake {
                     b.uid_next += 1;
                     b.msgs.push(Msg { uid, flags, raw, modseq, received });
                     let v = b.validity;
+                    let uid = lie.unwrap_or(uid);
                     // Without UIDPLUS the server doesn't say where it put the message.
                     ok(self, &if st.caps.contains("UIDPLUS") { format!("[APPENDUID {v} {uid}] ") } else { String::new() });
                 }

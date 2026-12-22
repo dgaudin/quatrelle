@@ -9,7 +9,9 @@ use quatrelle_model::job::transfer::{self, TransferState};
 
 use super::*;
 
+mod deposit;
 mod read;
+mod targets;
 mod verify;
 
 pub(super) use verify::searched;
@@ -49,18 +51,92 @@ fn settle(store: &Store, account: &str, lot: u64, keys: &[MessageKey]) -> transf
 pub(crate) fn transfer_here(store: &Store, sink: &Sink, job: transfer::Job) {
     answered(sink, job, |job| match job {
         transfer::Job::Read { account, lot } => Some(read::from_the_cache(store, account, *lot)),
-        transfer::Job::File { .. } => job.clone().waits(OFFLINE),
+        transfer::Job::File { account, from, lot, .. } => {
+            let known = store.load_accounts().ok().and_then(|all| all.into_iter().find(|a| a.id == *account));
+            match known {
+                Some(to) if to.is_local() || to.pop.is_some() => Some(file_here(store, sink, &to, from, *lot)),
+                // One with a server gets its mail there, by its own thread.
+                Some(_) => job.clone().waits(OFFLINE),
+                // Removed meanwhile: nothing goes anywhere.
+                None => Some(deposit::target_gone(store, account, from, *lot)),
+            }
+        }
         transfer::Job::Settle { account, lot, keys } => Some(settle(store, account, *lot, keys)),
     });
 }
 
+/// The next messages filed in an account whose mail is on this computer, its list told of them.
+fn file_here(store: &Store, sink: &Sink, to: &AccountConfig, from: &str, lot: u64) -> transfer::Event {
+    let folder = store.transfer_lot(from, lot).ok().flatten().map(|l| l.to_folder);
+    let (event, _) = deposit::file_step(store, to, from, lot, &mut targets::Here { store, account: &to.id });
+    if let (Some(folder), true) = (folder, gained(&event)) {
+        sink.emit(Event::FolderChanged { account: to.id.clone(), folder });
+    }
+    event
+}
+
+/// Whether a step filed something.
+fn gained(event: &transfer::Event) -> bool {
+    matches!(event, transfer::Event::Filed { filed, .. } if !filed.is_empty())
+}
+
 impl Worker {
+    /// The next messages filed on the account's server; one that can't be reached is seen to as
+    /// for any job.
+    fn file_transfer(&mut self, from: &str, lot: u64) -> Option<transfer::Event> {
+        let (store, to) = (self.store.clone(), self.acc.clone());
+        if to.pop.is_some() {
+            return Some(file_here(&store, &self.sink, &to, from, lot));
+        }
+        let waits = |why: &str| transfer::Job::File { account: to.id.clone(), from: from.into(), lot, local: false }.waits(why);
+        if self.conn.is_none() {
+            if self.auth_failed {
+                return waits(OFFLINE);
+            }
+            if let Err(e) = self.connect() {
+                let why = e.to_string();
+                self.connect_failed(e);
+                return waits(&why);
+            }
+        }
+        let (event, stopped) = deposit::file_step(&store, &to, from, lot, self);
+        if let Some(e) = stopped {
+            self.stopped_by(e);
+        }
+        Some(event)
+    }
+
+    /// A step stopped by `e`: the connection is made again, at once or after the server's while,
+    /// and the session goes on with its transfers once it is.
+    fn stopped_by(&mut self, e: NetError) {
+        if e.is_fatal() || e.is_refused_sign_in() {
+            self.failed(e);
+        } else if matches!(e, NetError::Later(_)) {
+            log::info!("{}: a transfer waits: {e}", self.acc.id);
+            self.conn = None;
+            self.next_attempt = Instant::now() + LATER_EVERY;
+        }
+    }
+
     pub(super) fn transfer(&mut self, job: transfer::Job) {
+        // The folder is read again once the last of a lot is in it, or as much as could be.
+        let folder = match &job {
+            transfer::Job::File { from, lot, .. } => self.store.transfer_lot(from, *lot).ok().flatten().map(|l| l.to_folder),
+            _ => None,
+        };
+        let mut look = false;
         let sink = self.sink.clone();
         answered(&sink, job, |job| match job {
             transfer::Job::Read { lot, .. } => Some(self.read_transfer(*lot)),
-            transfer::Job::File { .. } => job.clone().waits(OFFLINE),
+            transfer::Job::File { from, lot, .. } => {
+                let event = self.file_transfer(from, *lot);
+                look = event.as_ref().is_some_and(gained);
+                event
+            }
             transfer::Job::Settle { account, lot, keys } => Some(settle(&self.store, account, *lot, keys)),
         });
+        if let Some(folder) = folder.filter(|_| look && self.conn.is_some() && self.acc.pop.is_none()) {
+            self.sync_one(&folder);
+        }
     }
 }

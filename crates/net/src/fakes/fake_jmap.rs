@@ -80,6 +80,8 @@ pub struct Data {
     /// The next so many `Email/import` calls are done, then the connection closed before the
     /// answer.
     pub imports_cut: usize,
+    /// Once this many more emails are imported, the others are refused (`overQuota`).
+    pub quota_after: Option<usize>,
     /// Emails imported go in [`Data::keep`]: `Email/set` won't destroy them.
     pub keep_imported: bool,
     /// A header line the server writes at the top of each message imported (a server that
@@ -333,6 +335,11 @@ impl Data {
                         not_created.insert(k, json!({"type": "alreadyExists", "existingId": e.id}));
                         continue;
                     }
+                    if self.quota_after == Some(0) {
+                        not_created.insert(k, json!({"type": "overQuota"}));
+                        continue;
+                    }
+                    self.quota_after = self.quota_after.map(|n| n - 1);
                     let id = self.id("E");
                     if self.keep_imported {
                         self.keep.push(id.clone());

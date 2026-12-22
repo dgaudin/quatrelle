@@ -189,7 +189,7 @@ impl Worker {
                 && let Err(e) = self.connect()
             {
                 let why = e.to_string();
-                self.failed(e);
+                self.connect_failed(e);
                 down = Some(why.clone());
                 return Err(Unread::Later(why));
             }
@@ -209,9 +209,7 @@ impl Worker {
                 }
                 Err(e) => {
                     let why = e.to_string();
-                    if e.is_fatal() || e.is_refused_sign_in() {
-                        self.failed(e);
-                    }
+                    self.stopped_by(e);
                     down = Some(why.clone());
                     Err(Unread::Later(why))
                 }

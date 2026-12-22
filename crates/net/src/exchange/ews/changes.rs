@@ -3,6 +3,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! EWS: changes made here applied on the server (flags, moves, deletions, folders), drafts stored and mail sent.
 
+use quatrelle_model::job::transfer::TransferMarks;
+
 use super::*;
 
 mod between;
@@ -258,6 +260,17 @@ pub(crate) fn copy_messages(c: &Client, st: &State, keys: &[MessageKey], to: &st
 /// The messages of the folder `path` with the Message-ID `mid` (no angle brackets).
 pub(crate) fn like(c: &Client, st: &State, path: &str, mid: &str) -> Result<Vec<String>> {
     between::like(c, st.mailbox(path)?, &format!("<{mid}>"))
+}
+
+/// A message brought from another account filed in the folder `path` with its marks, as received
+/// when it was: its id, or `None` when the answer was lost.
+pub(crate) fn file_transfer(c: &Client, st: &State, path: &str, raw: &[u8], marks: &TransferMarks) -> Result<Option<String>> {
+    between::file_brought(c, st.mailbox(path)?, raw, marks)
+}
+
+/// Whether the folder `path` has the message `id`, and with this Message-ID when it has one.
+pub(crate) fn filed_there(c: &Client, st: &State, path: &str, id: &str, mid: Option<&str>, read: bool) -> Result<bool> {
+    between::is_there(c, st.mailbox(path)?, id, mid.map(|m| format!("<{m}>")).as_deref(), read)
 }
 
 /// Apply one change on the server.

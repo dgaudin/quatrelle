@@ -305,6 +305,8 @@ pub fn check_message(m: &El) -> Result<()> {
                 "ErrorSendAsDenied" => NetError::No(
                     "this account isn't allowed to send from that address: Exchange's administrator gives Send As or Send on Behalf on it".into(),
                 ),
+                // The code kept: nothing more goes into a full mailbox ([`crate::worker`]'s transfers).
+                c @ "ErrorQuotaExceeded" if !text.contains(c) => NetError::No(format!("{text} ({c})")),
                 _ => NetError::No(text),
             })
         }

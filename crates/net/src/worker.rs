@@ -272,7 +272,8 @@ mod sync;
 pub(crate) use changes::imap_set_subject;
 use changes::{PENDING_DRAFTS, PendingDraft, keep_draft};
 pub use changes::{apply_remote, apply_remote_with};
-use connect::{SyncDone, connect_sealed, fenced, reader_stops, sync_folders};
+pub(crate) use connect::fenced;
+use connect::{SyncDone, connect_sealed, reader_stops, sync_folders};
 use scheduling::quick_job;
 
 /// Largest picture downloaded for a message.
