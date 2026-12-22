@@ -41,6 +41,10 @@ pub struct TalkHit {
     pub actor: Option<Sender>,
     /// When it was written, in seconds since 1970; 0 when the server doesn't say.
     pub at: i64,
+    /// When it expires, as a message's own ([`super::super::teams::ChatMessage::expires`]): the
+    /// server's search doesn't say it, the copy does when it has the message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<i64>,
 }
 
 /// A page of what was found: the hits, and the cursor of the page after, when there is one.

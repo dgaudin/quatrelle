@@ -24,7 +24,7 @@
 
 use std::path::PathBuf;
 
-use quatrelle_model::pim::talk::{MAX_KEPT, MAX_ROOMS, TalkRoom, valid_token};
+use quatrelle_model::pim::talk::{MAX_KEPT, MAX_ROOMS, TalkRoom, is_over, valid_token};
 use quatrelle_model::pim::teams::{ChatMessage, Requote};
 use quatrelle_store::{DATA_FILE_EXTENSION, Result, Store, StoreError};
 use serde::{Deserialize, Serialize};
@@ -96,6 +96,22 @@ pub(crate) struct PageRef {
     /// The id of its first (oldest) message.
     pub(crate) first: i64,
     pub(crate) count: u32,
+    /// When something of it next expires ([`ChatMessage::next_expiry`]); none in a copy written
+    /// before ends were read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) expires: Option<i64>,
+}
+
+impl PageRef {
+    /// The page `key` holding `messages`, oldest first.
+    fn of(key: u32, messages: &[ChatMessage]) -> PageRef {
+        PageRef {
+            key,
+            first: messages.first().map_or(0, id_of),
+            count: u32::try_from(messages.len()).unwrap_or(0),
+            expires: messages.iter().filter_map(ChatMessage::next_expiry).min(),
+        }
+    }
 }
 
 /// A room in the copy, and how far its copy has come.
@@ -131,6 +147,11 @@ impl RoomRecord {
     /// How many messages the copy has.
     pub(crate) fn kept(&self) -> usize {
         self.pages.iter().map(|p| p.count as usize).sum()
+    }
+
+    /// When something of it next expires: of its messages, or the last one the list shows.
+    pub(crate) fn next_expiry(&self) -> Option<i64> {
+        self.pages.iter().filter_map(|p| p.expires).chain(self.room.preview.as_ref().and_then(|p| p.expires)).min()
     }
 
     fn take_key(&mut self) -> u32 {
@@ -423,11 +444,12 @@ impl Copy {
         for chunk in combined.chunks(PAGE) {
             let key = reuse_key.take().unwrap_or_else(|| r.take_key());
             files.push((page_key(&token, key), json("page", chunk)?));
-            r.pages.push(PageRef { key, first: chunk.first().map_or(0, id_of), count: u32::try_from(chunk.len()).unwrap_or(0) });
+            r.pages.push(PageRef::of(key, chunk));
         }
         r.newest = last;
         let mut gone = Vec::new();
-        while r.kept() > MAX_KEPT && r.pages.len() > 1 {
+        // Pages left nearly empty by what expired count too: past MAX_PAGES they aren't read back.
+        while (r.kept() > MAX_KEPT || r.pages.len() > MAX_PAGES) && r.pages.len() > 1 {
             gone.push(r.pages.remove(0).key);
             r.more_before = true;
         }
@@ -445,7 +467,8 @@ impl Copy {
     /// they are, and rendered; with the messages whose quote of a deleted or edited one was brought
     /// up to date (they are told as changed too). Never an addition: one the copy doesn't have is left out, and the
     /// order and the pages stay as they were. The messages replaced, by id.
-    pub(crate) fn replace(&self, rec: &RoomRecord, changed: &[ChatMessage]) -> Result<Vec<ChatMessage>> {
+    pub(crate) fn replace(&self, rec: &mut RoomRecord, changed: &[ChatMessage]) -> Result<Vec<ChatMessage>> {
+        let mut r = rec.clone();
         let token = &rec.room.token;
         let mut wanted: std::collections::BTreeMap<i64, &ChatMessage> = std::collections::BTreeMap::new();
         for m in changed.iter().filter(|m| m.chat == *token && id_of(m) > 0) {
@@ -457,13 +480,14 @@ impl Copy {
         // A deletion or an edit also reaches the quotes of the message in the copy's other messages.
         let requote = Requote::of(changed.iter().filter(|m| m.chat == *token && id_of(m) > 0));
         let (mut files, mut done) = (Vec::new(), Vec::new());
-        for p in rec.pages.iter().filter(|p| !requote.is_empty() || wanted.range(p.first..).next().is_some()) {
+        for p in r.pages.iter_mut().filter(|p| !requote.is_empty() || wanted.range(p.first..).next().is_some()) {
             let mut page = self.page(token, p.key);
             let mut touched = false;
             for kept in page.iter_mut() {
                 let mut now = false;
                 if let Some(new) = wanted.get(&id_of(kept)) {
-                    *kept = (*new).clone();
+                    // An end never changes: a change that doesn't say it leaves the one known.
+                    *kept = ChatMessage { expires: new.expires.or(kept.expires), ..(*new).clone() };
                     now = true;
                 }
                 now |= requote.apply(kept);
@@ -474,27 +498,69 @@ impl Copy {
             }
             if touched {
                 files.push((page_key(token, p.key), json("page", &page)?));
+                *p = PageRef::of(p.key, &page);
             }
+        }
+        if r.pages != rec.pages {
+            files.push((room_key(token), json_room(&r)?));
         }
         if !files.is_empty() {
             self.write(&files)?;
         }
+        *rec = r;
         done.sort_by_key(id_of);
         Ok(done)
     }
 
+    /// What has expired at `now` (seconds) taken out: the messages, what others quote of them, the
+    /// last message the list shows. A room left without any message is as one new to the copy
+    /// (`seen_activity` stays: nothing read is news again). `rec` is changed only when it is all
+    /// written.
+    pub(crate) fn expire(&self, rec: &mut RoomRecord, now: i64) -> Result<()> {
+        let mut r = rec.clone();
+        let token = &rec.room.token;
+        r.room.drop_expired_preview(now);
+        let (mut files, mut pages) = (Vec::new(), Vec::new());
+        for p in &rec.pages {
+            if !is_over(p.expires, now) {
+                pages.push(*p);
+                continue;
+            }
+            let mut page = self.page(token, p.key);
+            page.retain_mut(|m| {
+                m.drop_expired_quote(now);
+                !m.expired(now)
+            });
+            if page.is_empty() {
+                self.remove(&page_key(token, p.key))?;
+            } else {
+                files.push((page_key(token, p.key), json("page", &page)?));
+                pages.push(PageRef::of(p.key, &page));
+            }
+        }
+        if pages.is_empty() && !rec.pages.is_empty() {
+            (r.newest, r.more_before) = (0, false);
+        }
+        r.pages = pages;
+        files.push((room_key(token), json_room(&r)?));
+        self.write(&files)?;
+        *rec = r;
+        Ok(())
+    }
+
     /// `older` put before what the copy has: those numbered below its oldest only. Nothing once the
-    /// copy is at [`MAX_KEPT`]. `rec` is changed only when it is all written. The messages kept.
+    /// copy is at [`MAX_KEPT`] or has all the pages its record can name. `rec` is changed only when
+    /// it is all written. The messages kept.
     pub(crate) fn prepend(&self, rec: &mut RoomRecord, older: Vec<ChatMessage>) -> Result<Vec<ChatMessage>> {
         let mut older = older;
         let oldest = if rec.pages.is_empty() { i64::MAX } else { rec.oldest() };
         older.retain(|m| (1..oldest).contains(&id_of(m)) && m.chat == rec.room.token);
         older.sort_by_key(id_of);
         older.dedup_by_key(|m| id_of(m));
-        if older.is_empty() || rec.kept() >= MAX_KEPT || !valid_token(&rec.room.token) {
+        let room = MAX_KEPT.saturating_sub(rec.kept()).min(MAX_PAGES.saturating_sub(rec.pages.len()) * PAGE);
+        if older.is_empty() || room == 0 || !valid_token(&rec.room.token) {
             return Ok(Vec::new());
         }
-        let room = (MAX_KEPT - rec.kept()).max(1);
         let extra = older.len().saturating_sub(room);
         older.drain(..extra);
         let mut r = rec.clone();
@@ -515,7 +581,7 @@ impl Copy {
         for (i, chunk) in chunks.iter().enumerate() {
             let key = if i == last { reuse_key.take().unwrap_or_else(|| r.take_key()) } else { r.take_key() };
             files.push((page_key(&token, key), json("page", chunk)?));
-            fresh.push(PageRef { key, first: chunk.first().map_or(0, id_of), count: u32::try_from(chunk.len()).unwrap_or(0) });
+            fresh.push(PageRef::of(key, chunk));
         }
         if r.pages.is_empty() {
             r.newest = combined.last().map_or(0, id_of);

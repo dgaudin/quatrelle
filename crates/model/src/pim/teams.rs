@@ -219,6 +219,9 @@ pub struct Preview {
     pub text: String,
     /// Milliseconds since 1970.
     pub at: i64,
+    /// When the message expires, as [`ChatMessage::expires`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<i64>,
 }
 
 /// A chat. Times are milliseconds since 1970.
@@ -294,6 +297,9 @@ pub struct Quote {
     /// and shape, the first such image of the message.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<QuotedImage>,
+    /// When the quoted message expires, as [`ChatMessage::expires`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<i64>,
 }
 
 /// An image a quoted message shares, as a quote shows it small: its file's number on the user's
@@ -386,6 +392,10 @@ pub struct ChatMessage {
     pub modified: i64,
     pub edited: Option<i64>,
     pub deleted: Option<i64>,
+    /// When it expires (Talk's `expirationTimestamp`): past it, the message goes from everywhere
+    /// it is shown or kept, without a word. None: never.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<i64>,
     pub kind: MessageKind,
     pub body: ChatText,
     pub mentions: Vec<Mention>,

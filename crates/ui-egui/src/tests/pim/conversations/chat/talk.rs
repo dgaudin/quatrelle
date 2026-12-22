@@ -110,7 +110,7 @@ fn the_talk_button_shows_only_with_a_nextcloud_account() {
 fn the_talk_module_shows_rooms_with_their_marks() {
     let (mut a, dir, _) = talk_app("talk-rooms");
     let me = a.session.account("sample").unwrap().config.email.clone();
-    let preview = Preview { sender: Sender::Guest { id: "g1".into(), name: "Visitor".into() }, text: "Hello there".into(), at: 0 };
+    let preview = Preview { sender: Sender::Guest { id: "g1".into(), name: "Visitor".into() }, text: "Hello there".into(), at: 0, expires: None };
     rooms(
         &mut a,
         "sample",

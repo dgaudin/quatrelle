@@ -94,6 +94,7 @@ fn hit_of(v: &Value) -> Option<TalkHit> {
         line: short_line(text(v.get("subline")), HIT_TEXT),
         actor,
         at: attribute("timestamp").and_then(whole).unwrap_or(0).clamp(0, MAX_SECS),
+        expires: None,
     })
 }
 
@@ -135,8 +136,11 @@ impl Worker {
         let (found, error) = match self.asking() {
             Err(why) => (TalkFound::default(), Some(why)),
             Ok(n) => match n.talk_search(term, here, cursor) {
-                Ok(Some(found)) => {
+                Ok(Some(mut found)) => {
                     self.succeeded();
+                    for hit in &mut found.hits {
+                        hit.expires = self.expiry_of(hit);
+                    }
                     (found, None)
                 }
                 Ok(None) => {

@@ -262,7 +262,7 @@ fn meeting_jobs_and_events_round_trip_through_json() {
         teams::Event::RemovalDone { chat: "19:a@thread.v2".into(), what: Removal::Leave, outcome: Outcome::Offline },
         teams::Event::Pinned {
             chat: "19:a@thread.v2".into(),
-            messages: vec![PinnedMessage { id: "1".into(), author: "Ana".into(), excerpt: "Hi".into(), at: 1 }],
+            messages: vec![PinnedMessage { id: "1".into(), author: "Ana".into(), excerpt: "Hi".into(), at: 1, expires: None }],
         },
     ] {
         round(event);
@@ -290,6 +290,7 @@ fn every_payload_round_trips_through_json() {
         modified: 2,
         edited: Some(2),
         deleted: None,
+        expires: Some(3),
         kind: MessageKind::Message,
         body: ChatText {
             blocks: vec![Block {
@@ -378,7 +379,7 @@ fn every_payload_round_trips_through_json() {
         let e = Event::Teams { event };
         assert_eq!(serde_json::from_str::<Event>(&serde_json::to_string(&e).unwrap()).unwrap(), e);
     }
-    let preview = Preview { sender: Sender::Nobody, text: "hi".into(), at: 1 };
+    let preview = Preview { sender: Sender::Nobody, text: "hi".into(), at: 1, expires: None };
     let mut c = chat(ChatKind::Meeting, Some("Weekly"), vec![member("u2", "Paul")]);
     c.preview = Some(preview);
     assert_eq!(serde_json::from_str::<Chat>(&serde_json::to_string(&c).unwrap()).unwrap(), c);

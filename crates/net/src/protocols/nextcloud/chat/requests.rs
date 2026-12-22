@@ -189,8 +189,9 @@ impl Worker {
             }
         };
         match result {
-            Ok(page) => {
+            Ok(mut page) => {
                 self.succeeded();
+                page.messages = self.lasting(page.messages);
                 let more_before = page.given >= PAGE;
                 if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.pages.is_empty() || before <= r.oldest()) {
                     let mut r = rec.clone();

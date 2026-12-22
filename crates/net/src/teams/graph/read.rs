@@ -80,7 +80,7 @@ fn preview_of(chat: &str, p: &Value) -> Option<Preview> {
     let deleted = p.get("isDeleted").and_then(Value::as_bool).unwrap_or(false);
     let message = id_at(p, "id").unwrap_or_default();
     let text = if deleted { String::new() } else { one_line(&body_of(chat, &message, p.get("body"), PREVIEW_MAX).plain()) };
-    Some(Preview { sender: sender_of(p.get("from")), text, at })
+    Some(Preview { sender: sender_of(p.get("from")), text, at, expires: None })
 }
 
 /// A member of a chat (`conversationMember`): `None` without a usable id. Its kind is its

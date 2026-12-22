@@ -7,7 +7,7 @@ use quatrelle_mime::rich::talk::talk_text;
 use quatrelle_model::pim::talk::{MAX_TEXT, TalkReactors, valid_token};
 use quatrelle_model::pim::teams::{Attachment, ChatMessage, QUOTE_CHARS, Quote, QuotedImage, Reaction, reactable, short_line};
 
-use super::messages::{Page, markdown_of, message_of, objects_of, read_of};
+use super::messages::{Page, expires_of, markdown_of, message_of, objects_of, read_of};
 use super::*;
 
 /// The most kinds of reaction kept on a message.
@@ -57,7 +57,8 @@ pub(super) fn quote_of(v: &Value) -> Option<Quote> {
     if id <= 0 {
         return None;
     }
-    let deleted = text(parent.get("messageType")) == "comment_deleted";
+    // One no longer there is its id and `deleted` alone.
+    let deleted = text(parent.get("messageType")) == "comment_deleted" || flag(parent.get("deleted"));
     let mut image = None;
     let line = if deleted {
         String::new()
@@ -75,6 +76,7 @@ pub(super) fn quote_of(v: &Value) -> Option<Quote> {
         line,
         deleted,
         image,
+        expires: expires_of(parent),
     })
 }
 

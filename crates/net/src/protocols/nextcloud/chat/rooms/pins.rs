@@ -138,6 +138,7 @@ fn pinned_one(token: &str, v: &Value) -> Option<PinnedMessage> {
         author: author_of(&m.sender),
         excerpt: short_line(&m.plain_or_files(), EXCERPT),
         at: if pinned_at > 0 { pinned_at } else { m.created },
+        expires: m.expires,
         id: m.id,
     })
 }

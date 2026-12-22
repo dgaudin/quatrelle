@@ -13,6 +13,7 @@ use super::worker::{CATCH_UP, MAX_POLLS, Msg, Poll, Worker, short};
 use super::{Ask, Page};
 use crate::worker::connect::fenced;
 
+mod expiring;
 mod settling;
 
 pub(super) use settling::Unsettled;
@@ -48,7 +49,7 @@ impl Worker {
         if let Some(common) = page.common_read {
             self.note_common_read(token, common);
         }
-        let kept = self.keep_shown(token, page.messages, page.given);
+        let kept = self.keep_shown(token, self.lasting(page.messages), page.given);
         self.keep_changes(token, &changed);
         if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.newest < reached) {
             rec.newest = reached;
@@ -76,7 +77,7 @@ impl Worker {
     /// never a line. The copy's messages that quoted a deleted or edited one are told too (their
     /// quote brought up to date).
     pub(super) fn keep_changes(&mut self, token: &str, changed: &[ChatMessage]) {
-        let Some(rec) = self.rooms.get(token).filter(|_| !changed.is_empty()) else { return };
+        let Some(rec) = self.rooms.get_mut(token).filter(|_| !changed.is_empty()) else { return };
         match self.copy.replace(rec, changed) {
             Ok(told) if !told.is_empty() => {
                 self.emit(Event::Changed { account: self.account.clone(), room: token.to_string(), messages: told });
@@ -271,6 +272,8 @@ impl Worker {
     }
 }
 
+#[cfg(test)]
+mod expiring_tests;
 #[cfg(test)]
 mod read_marks_tests;
 #[cfg(test)]

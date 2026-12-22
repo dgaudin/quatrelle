@@ -57,6 +57,7 @@
 "\"statusIcon\""
 "\"statusMessage\""
 "\"statusClearAt\""
+"\"expirationTimestamp\""
 "\"guests\""
 "\"dnd\""
 "\"invisible\""

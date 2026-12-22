@@ -110,6 +110,7 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
     let preview = v.get("lastMessage").and_then(|m| message_of(token, m)).map(|m| Preview {
         text: one_line(&m.plain_or_files()),
         at: m.created,
+        expires: m.expires,
         sender: m.sender,
     });
     Some(TalkRoom {

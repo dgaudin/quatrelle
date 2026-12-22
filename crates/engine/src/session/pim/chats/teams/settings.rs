@@ -265,6 +265,7 @@ impl Session {
             author: sender_shown(&m.sender),
             excerpt: short_line(&m.plain_or_files(), EXCERPT),
             at: self.clock.now.saturating_mul(1000),
+            expires: m.expires,
         });
         if let Some((open, list)) = self.teams.pinned.as_mut()
             && open == chat

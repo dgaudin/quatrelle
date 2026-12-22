@@ -223,7 +223,7 @@ fn a_reply_shows_its_quote_above_the_box_and_sends_reply_to() {
 }
 
 fn quoting(id: &str, line: &str, deleted: bool, who: Sender) -> Quote {
-    Quote { id: id.into(), sender: who, line: line.into(), deleted, image: None }
+    Quote { id: id.into(), sender: who, line: line.into(), deleted, image: None, expires: None }
 }
 
 /// A click on a quote whose message the window doesn't hold asks `talk.openAt`; on one it holds,

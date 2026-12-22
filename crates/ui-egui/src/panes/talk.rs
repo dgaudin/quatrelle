@@ -68,7 +68,7 @@ pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui:
         s.notice(why_text(&why), true);
     }
     saved::handle(s, services);
-    if let Some(due) = s.talk_next_announcement() {
+    for due in s.talk_next_announcement().into_iter().chain(s.talk_next_expiry()) {
         ctx.request_repaint_after(conversations::repaint_in(due, s.clock.now));
     }
 }

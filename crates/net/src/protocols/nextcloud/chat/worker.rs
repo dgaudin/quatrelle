@@ -28,6 +28,7 @@
 //! * Client Push (Nextcloud's notify_push), when the server offers it, says at once that the
 //!   notifications or the files changed (`worker/push.rs`): the notifications and the list are read
 //!   within the second, and only every [`Timing::notes_pushed`] otherwise while it holds.
+//! * A message that has expired goes from the copy when its time comes (`reading/expiring.rs`).
 //! * The log says counts and statuses, never a name, a text or a token.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -276,6 +277,8 @@ pub(crate) struct Worker {
     pub(super) watch: Watch,
     /// Messages the server worded for the reader that may read differently later.
     pub(super) unsettled: Vec<super::reading::Unsettled>,
+    /// The soonest what has expired is looked for again, after the copy couldn't be written.
+    pub(super) expire_after: Duration,
     /// Client Push's channel.
     pub(super) push: Pushing,
     /// The last value wanted of each room's settings, until the server has it (`rooms/pending.rs`).
@@ -340,6 +343,7 @@ impl Worker {
             notes,
             watch: Watch::default(),
             unsettled: Vec::new(),
+            expire_after: Duration::ZERO,
             push: Pushing::default(),
             pending,
             pins_asked: BTreeSet::new(),
@@ -359,7 +363,9 @@ impl Worker {
     /// Start from the copy: what the disk has is told before anything is asked.
     pub(crate) fn begin(&mut self) {
         self.fresh = !self.copy.listed();
-        let mut records = self.copy.rooms();
+        self.rooms = self.copy.rooms().into_iter().map(|r| (r.room.token.clone(), r)).collect();
+        self.expiring();
+        let mut records: Vec<&RoomRecord> = self.rooms.values().collect();
         records.sort_by(|a, b| b.room.last_activity.cmp(&a.room.last_activity).then_with(|| a.room.token.cmp(&b.room.token)));
         if !records.is_empty() {
             let rooms = records.iter().map(|r| r.room.clone()).collect();
@@ -375,7 +381,6 @@ impl Worker {
                 });
             }
         }
-        self.rooms = records.into_iter().map(|r| (r.room.token.clone(), r)).collect();
         self.load_outbox();
         self.tell_reminders();
         let now = self.now();
@@ -389,6 +394,7 @@ impl Worker {
         let now = self.now();
         self.woke(now);
         self.again = false;
+        self.expiring();
         if !self.offline && now >= self.blocked_until {
             self.pass();
         }
@@ -504,6 +510,9 @@ impl Worker {
             due = due.min(push);
         }
         due = due.max(self.blocked_until);
+        if let Some(end) = self.expiry_due() {
+            due = due.min(end);
+        }
         due.saturating_sub(now).clamp(MIN_WAKE, self.d.timing.idle)
     }
 

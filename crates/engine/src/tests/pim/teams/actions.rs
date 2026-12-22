@@ -324,7 +324,7 @@ fn pinned_are_asked_when_a_chat_opens() {
     s.take_jobs();
     // The open chat's alone, bounded: an id that can't be one passed over, names and excerpts on
     // one line and cut.
-    let pin = |id: &str| PinnedMessage { id: id.into(), author: "Bob\nStone".into(), excerpt: "x".repeat(500), at: 5 };
+    let pin = |id: &str| PinnedMessage { id: id.into(), author: "Bob\nStone".into(), excerpt: "x".repeat(500), at: 5, expires: None };
     let mut many: Vec<PinnedMessage> = (0..60).map(|i| pin(&format!("p{i}"))).collect();
     many.insert(0, pin(""));
     many.insert(1, pin(&"x".repeat(600)));

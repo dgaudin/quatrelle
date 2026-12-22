@@ -14,6 +14,8 @@ use crate::{Module, TeamsAnnouncement};
 
 /// What a conversation offers, the filters, favourites first, a link of a room not open.
 mod actions;
+/// A message whose time is past goes from the window, the list, the pinned, the quotes and the results.
+mod expiring;
 /// What a message offers: forwarding and private replies that send nothing, pins, reminders.
 mod messages;
 mod own;
@@ -520,7 +522,7 @@ fn junk_from_the_worker_and_the_params_is_survived() {
     rooms(&mut s, "sample", many);
     assert!(s.talk_chats.rows.len() <= talk::MAX_ROOMS);
     assert!(s.talk_chats.rows.iter().all(|r| r.name.chars().count() <= talk::MAX_NAME));
-    let _ = Preview { sender: Sender::Nobody, text: String::new(), at: 0 };
+    let _ = Preview { sender: Sender::Nobody, text: String::new(), at: 0, expires: None };
     done(s);
 }
 
@@ -597,8 +599,14 @@ fn an_edit_elsewhere_replaces_the_text_in_the_window() {
 
 fn quoting(id: i64, of: i64, line: &str) -> ChatMessage {
     let mut m = message("r2", id, user("bob", "Bob"));
-    m.quoted =
-        Some(quatrelle_model::pim::teams::Quote { id: of.to_string(), sender: user("ana", "Ana"), line: line.into(), deleted: false, image: None });
+    m.quoted = Some(quatrelle_model::pim::teams::Quote {
+        id: of.to_string(),
+        sender: user("ana", "Ana"),
+        line: line.into(),
+        deleted: false,
+        image: None,
+        expires: None,
+    });
     m
 }
 

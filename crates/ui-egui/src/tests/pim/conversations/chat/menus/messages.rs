@@ -176,7 +176,7 @@ fn a_private_draft_sends_only_on_send() {
 #[test]
 fn the_pinned_band_goes_to_the_message() {
     let (mut a, dir, jobs, ctx) = room_app("msg-menu-pinned");
-    let pinned = |id: &str, excerpt: &str| PinnedMessage { id: id.into(), author: "Bob".into(), excerpt: excerpt.into(), at: 1 };
+    let pinned = |id: &str, excerpt: &str| PinnedMessage { id: id.into(), author: "Bob".into(), excerpt: excerpt.into(), at: 1, expires: None };
     a.session.apply(talk_event(talk::Event::Pinned {
         account: "sample".into(),
         room: "r1".into(),
@@ -236,7 +236,7 @@ fn a_reminder_date_past_a_year_is_refused_in_the_box() {
 #[test]
 fn message_menu_and_pinned_band_render() {
     let (mut a, dir, _, ctx) = room_app("msg-menu-render");
-    let pinned = PinnedMessage { id: "2".into(), author: "Bob".into(), excerpt: "Lunch at noon".into(), at: 1 };
+    let pinned = PinnedMessage { id: "2".into(), author: "Bob".into(), excerpt: "Lunch at noon".into(), at: 1, expires: None };
     a.session.apply(talk_event(talk::Event::Pinned { account: "sample".into(), room: "r1".into(), messages: vec![pinned] }));
     let mut tex = Textures::default();
     let pictures = std::env::var_os("QUATRELLE_FRAME_PNG").map(std::path::PathBuf::from);

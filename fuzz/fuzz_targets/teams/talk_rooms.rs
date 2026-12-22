@@ -100,6 +100,8 @@ fuzz_target!(|data: &[u8]| {
                 assert_eq!(m.chat, token);
                 assert!(m.id.parse::<i64>().is_ok_and(|id| id > 0), "{:?}", m.id);
                 assert!((0..=253_402_300_799_000).contains(&m.created), "{}", m.created);
+                // An end is after the message, and a date.
+                assert!(m.expires.is_none_or(|end| end > m.created && end <= 253_402_300_799_000), "{:?}", m.expires);
                 assert!(m.reactions.len() <= 50 && m.quoted.as_ref().is_none_or(|q| q.line.chars().count() <= 200 && !q.line.contains('\n')));
                 for a in &m.attachments {
                     if let Attachment::Shared { id, preview: Some(p), mime, .. } = a {

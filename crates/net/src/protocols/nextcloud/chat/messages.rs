@@ -296,6 +296,7 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
         modified: edited.unwrap_or(created).max(created),
         edited,
         deleted: deleted.then_some(created),
+        expires: expires_of(v),
         kind: if system { MessageKind::System } else { MessageKind::Message },
         body: said.body,
         mentions: said.mentions,
@@ -308,6 +309,14 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
         // Talk's link to a message is built from the room's token, never taken from the server.
         web_url: None,
     })
+}
+
+/// When a message expires (`expirationTimestamp`, in seconds; 0: never), in milliseconds. What
+/// isn't a date after the message's own (a negative number, one past the year 9999, a text) is no
+/// end: the message stays.
+pub(super) fn expires_of(v: &Value) -> Option<i64> {
+    let end = int(v.get("expirationTimestamp"));
+    (end > secs(v.get("timestamp")) && end <= MAX_SECS).then(|| end.saturating_mul(1000))
 }
 
 /// Whether a message's text is Markdown: its `markdown` flag, true when the server doesn't say

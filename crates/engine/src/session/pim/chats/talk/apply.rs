@@ -17,6 +17,8 @@ use quatrelle_model::pim::teams::{Announce, EVENT_ITEMS, MessageKind, NEWS_CHARS
 
 use super::*;
 
+mod expiring;
+
 impl Session {
     /// What the Talk worker reports. An account the worker isn't run for isn't obeyed (what was
     /// on its way when it was stopped).
@@ -59,6 +61,7 @@ impl Session {
         // What shows the server answering: the previews it couldn't be asked for are asked again.
         let alive = matches!(e, E::Status { status: Status::UpToDate, .. } | E::Rooms { .. } | E::Messages { .. } | E::News { .. });
         self.talk_apply_one(&account, e);
+        self.talk_expire();
         if alive {
             self.talk_previews_again(&account);
         }
@@ -204,7 +207,7 @@ impl Session {
             Some(a) => (a.ready, a.rooms.get(token).cloned()),
             None => return,
         };
-        let messages: Vec<ChatMessage> = messages.into_iter().take(EVENT_ITEMS).collect();
+        let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| !m.expired(now)).take(EVENT_ITEMS).collect();
         let was_open = self.talk_chats.open.as_deref() == Some(row.as_str());
         let announcable: Vec<ChatMessage> = if notify && ready { messages.clone() } else { Vec::new() };
         if was_open {

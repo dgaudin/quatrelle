@@ -38,6 +38,8 @@ pub struct Message {
     pub deleted: bool,
     /// When it was edited, seconds since 1970 (`lastEditTimestamp`); 0: never.
     pub edited: i64,
+    /// When it expires, seconds since 1970 (`expirationTimestamp`); 0: never.
+    pub expires: i64,
 }
 
 impl Message {
@@ -58,6 +60,7 @@ impl Message {
             mine: Vec::new(),
             deleted: false,
             edited: 0,
+            expires: 0,
         }
     }
 
@@ -67,6 +70,7 @@ impl Message {
             "actorDisplayName": self.actor_name, "timestamp": self.timestamp, "message": self.text,
             "messageParameters": self.parameters, "systemMessage": self.system,
             "messageType": if self.system.is_empty() { "comment" } else { "system" }, "referenceId": self.reference,
+            "expirationTimestamp": self.expires,
         });
         if !self.parent.is_null() {
             v["parent"] = self.parent.clone();

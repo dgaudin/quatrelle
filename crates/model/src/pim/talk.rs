@@ -9,11 +9,13 @@ use serde::{Deserialize, Serialize};
 
 use super::teams::{ChatKind, ChatSetting, NotifyLevel, Preview, Sender, clean_description};
 
+mod expiry;
 mod job;
 mod notes;
 mod search;
 mod status;
 
+pub use expiry::is_over;
 pub use job::{Event, Job, PreviewAnswer, PushState};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
 pub use search::{

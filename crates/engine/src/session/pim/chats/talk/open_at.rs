@@ -46,13 +46,14 @@ impl Session {
     /// The answer to [`Self::talk_open_at`]: the window is replaced by the messages around the
     /// one asked for, or, when they aren't there, the room says so and stays as it is.
     pub(super) fn talk_around(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>, at: &str, found: bool) {
+        let now = self.clock.now;
         let t = &mut self.talk_chats;
         let asked = t.around_ask.map(|n| n.to_string());
         if t.open.as_deref() != Some(talk::row_id(account, token).as_str()) || asked.as_deref() != Some(at) {
             return;
         }
         t.around_ask = None;
-        let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| m.chat == token).take(AROUND_MAX).collect();
+        let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| m.chat == token && !m.expired(now)).take(AROUND_MAX).collect();
         if !found || !messages.iter().any(|m| m.id == at) {
             t.note = Some(OLDER.into());
             return;

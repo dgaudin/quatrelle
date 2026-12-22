@@ -335,7 +335,15 @@ fn the_worker_answers_with_the_hits_and_the_cursor_of_its_page() {
     assert_eq!((hits.len(), cursor.as_deref()), (20, Some("20")));
     assert_eq!(
         hits[0],
-        TalkHit { token: "abc123".into(), message: 1, title: "Budget".into(), line: "budget".into(), actor: hits[0].actor.clone(), at: AT }
+        TalkHit {
+            token: "abc123".into(),
+            message: 1,
+            title: "Budget".into(),
+            line: "budget".into(),
+            actor: hits[0].actor.clone(),
+            at: AT,
+            expires: None
+        }
     );
     h.job(Job::Search { account: ACCOUNT.into(), ask: 10, term: "budget".into(), here: Some("abc123".into()), cursor: Some("20".into()) });
     let events = h.take();

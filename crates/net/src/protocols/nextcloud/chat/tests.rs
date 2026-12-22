@@ -320,6 +320,47 @@ fn a_message_is_markdown_unless_the_server_says_it_is_not() {
     assert_eq!(plain(r#""markdown":false,"#), "**x**");
 }
 
+/// `expirationTimestamp`: a date after the message is its end, in milliseconds; 0 is never, and
+/// so is what isn't such a date.
+#[test]
+fn the_end_of_a_message_is_read_within_bounds() {
+    let read = |end: &str| {
+        let body = format!(
+            r#"{{"ocs":{{"meta":{{}},"data":[{{"id":5,"timestamp":1793520000,"message":"x","actorType":"users","actorId":"bob",{end}
+            "parent":{{"id":3,"timestamp":1793510000,"message":"y","actorType":"users","actorId":"ana",{end}"systemMessage":""}}}}]}}}}"#
+        );
+        let m = messages_of(body.as_bytes(), "abc123").unwrap().remove(0);
+        (m.expires, m.quoted.unwrap().expires)
+    };
+    let end = |v: &str| read(&format!(r#""expirationTimestamp":{v},"#));
+    assert_eq!(end("1793523600"), (Some(1_793_523_600_000), Some(1_793_523_600_000)));
+    assert_eq!(read(""), (None, None), "a server without the capability");
+    for never in [
+        "0",
+        "-1",
+        "-9223372036854775808",
+        "9223372036854775807",
+        "18446744073709551615",
+        "253402300800",
+        "1e300",
+        "1.5",
+        r#""1793523600""#,
+        "null",
+        "[]",
+        "true",
+    ] {
+        assert_eq!(end(never), (None, None), "{never}");
+    }
+    assert_eq!(end("1793515000"), (None, Some(1_793_515_000_000)), "an end before the message itself is none");
+    // The list's last message carries its own.
+    let list = br#"{"ocs":{"meta":{},"data":[{"token":"abc","type":2,"name":"n","lastMessage":{"id":5,"timestamp":1793520000,"message":"x",
+        "actorType":"users","actorId":"bob","expirationTimestamp":1793523600}}]}}"#;
+    assert_eq!(rooms_of(list).unwrap()[0].preview.clone().unwrap().expires, Some(1_793_523_600_000));
+    // What Talk says of an answer to a message that is no longer there.
+    let gone = br#"{"ocs":{"meta":{},"data":[{"id":5,"timestamp":1793520000,"message":"x","actorType":"users","actorId":"bob","parent":{"id":3,"deleted":true}}]}}"#;
+    assert!(messages_of(gone, "abc123").unwrap()[0].quoted.as_ref().is_some_and(|q| q.deleted && q.line.is_empty()));
+}
+
 #[test]
 fn a_silent_message_is_read_as_silent() {
     let body = r#"{"ocs":{"meta":{},"data":[

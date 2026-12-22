@@ -155,7 +155,8 @@ fn the_ribbon_filter_has_hidden() {
 #[test]
 fn the_teams_pinned_band_renders() {
     let (mut a, dir, jobs, ctx) = teams_room("teams-menu-pinned");
-    let pinned = |id: &str, excerpt: &str| PinnedMessage { id: id.into(), author: "Ana Exemple".into(), excerpt: excerpt.into(), at: 1 };
+    let pinned =
+        |id: &str, excerpt: &str| PinnedMessage { id: id.into(), author: "Ana Exemple".into(), excerpt: excerpt.into(), at: 1, expires: None };
     a.session.teams_apply(teams::Event::Pinned { chat: CHAT.into(), messages: vec![pinned("m9", "Budget is due"), pinned("m1", "Hello there")] });
     assert!(here(&ctx, &mut a, "Ana Exemple: Budget is due"), "the latest pinned message");
     assert!(here(&ctx, &mut a, "Pinned: 2"), "and how many");

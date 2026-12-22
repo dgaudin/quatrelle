@@ -56,7 +56,7 @@ pub fn pinned_of(v: &Value) -> Option<(String, PinnedMessage)> {
     };
     let text = if m.deleted.is_some() || m.unshowable { String::new() } else { one_line(&m.body.plain()) };
     let excerpt: String = text.chars().take(PINNED_EXCERPT).collect();
-    Some((pin, PinnedMessage { id: m.id, author, excerpt, at: m.created }))
+    Some((pin, PinnedMessage { id: m.id, author, excerpt, at: m.created, expires: m.expires }))
 }
 
 impl TeamsClient {

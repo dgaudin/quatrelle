@@ -291,6 +291,9 @@ pub struct PinnedMessage {
     /// When it was pinned (the message's own time when the service doesn't say), in milliseconds
     /// since 1970, as a message's times.
     pub at: i64,
+    /// When the message expires, as [`super::ChatMessage::expires`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires: Option<i64>,
 }
 
 /// The longest name of a conversation, in characters (Talk's own limit).

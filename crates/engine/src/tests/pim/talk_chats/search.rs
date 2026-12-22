@@ -23,7 +23,7 @@ fn searches(jobs: Vec<talk::Job>) -> Vec<Asked> {
 }
 
 fn hit(token: &str, id: i64, title: &str) -> TalkHit {
-    TalkHit { token: token.into(), message: id, title: title.into(), line: "a line".into(), actor: Some(user("bob", "")), at: NOW }
+    TalkHit { token: token.into(), message: id, title: title.into(), line: "a line".into(), actor: Some(user("bob", "")), at: NOW, expires: None }
 }
 
 fn hits(token: &str, from: i64, n: i64) -> Vec<TalkHit> {

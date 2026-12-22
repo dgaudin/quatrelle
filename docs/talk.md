@@ -249,6 +249,13 @@ only while it is open and its window is looked at (the module on screen, the win
 the background nothing is marked, and a conversation left unread keeps its count. A message the
 user sends is theirs, not news.
 
+### Messages that expire
+
+A conversation can be set, in Talk, to let its messages expire. Past its time a message goes from
+the conversation, from the copy kept on this computer, from the list's last line, from the quotes
+of it, the pinned band and the results of a search, without a word: with the server out of reach
+too, and at the start for what expired while Quatrelle was closed.
+
 ### Notifications
 
 A new message in a conversation that isn't on screen is announced as a desktop notification, by

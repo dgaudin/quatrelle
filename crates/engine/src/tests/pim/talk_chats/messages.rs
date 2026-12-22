@@ -455,7 +455,8 @@ fn the_reminders_said_are_named_by_row_and_bounded() {
 #[test]
 fn the_pinned_band_is_the_open_rooms_and_bounded() {
     let mut s = opened("talk-msg-pinned");
-    let pin = |id: i64| PinnedMessage { id: id.to_string(), author: "Bob\u{202E} Stone".into(), excerpt: "x\n".repeat(500), at: NOW * 1000 };
+    let pin =
+        |id: i64| PinnedMessage { id: id.to_string(), author: "Bob\u{202E} Stone".into(), excerpt: "x\n".repeat(500), at: NOW * 1000, expires: None };
     assert_eq!(s.talk_chats.pinned, None, "none until the worker says");
     s.apply(event(talk::Event::Pinned { account: ACCOUNT.into(), room: "r2".into(), messages: vec![pin(1)] }));
     assert_eq!(s.talk_chats.pinned, None, "another room's are not kept");

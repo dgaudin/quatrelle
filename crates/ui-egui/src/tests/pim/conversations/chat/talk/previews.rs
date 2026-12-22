@@ -201,6 +201,7 @@ fn a_reply_to_an_image_shows_it_small_beside_the_quoted_name() {
         line: "cat.png".into(),
         deleted: false,
         image: Some(QuotedImage { file: "55".into(), preview: SharedPreview { width: 640, height: 480 } }),
+        expires: None,
     };
     let reply = ChatMessage { quoted: Some(quote), ..from("r1", 6, ana, "So cute") };
     // The quoted message itself carries the same image, shown big where it is.
@@ -238,7 +239,7 @@ fn previews_are_shrunk_without_grain() {
         let (mut a, dir, _, _) = files_app("talk-preview-smooth", vec![]);
         let bob = Sender::User { id: "bob".into(), name: "Bob".into(), identity_type: None, tenant_id: None };
         let image_of = QuotedImage { file: "55".into(), preview: SharedPreview { width: 480, height: 360 } };
-        let quote = Quote { id: "5".into(), sender: bob.clone(), line: "cat.png".into(), deleted: false, image: Some(image_of) };
+        let quote = Quote { id: "5".into(), sender: bob.clone(), line: "cat.png".into(), deleted: false, image: Some(image_of), expires: None };
         let reply = ChatMessage { quoted: Some(quote), ..from("r1", 6, bob.clone(), "So cute") };
         let shared = ChatMessage { attachments: vec![image("55", "cat.png", Some((480, 360)))], ..from("r1", 5, bob, "") };
         messages(&mut a, "r1", vec![shared, reply]);

@@ -41,7 +41,7 @@ fn wait(ctx: &egui::Context, a: &mut MailApp) {
 }
 
 fn hit(token: &str, id: i64, title: &str, line: &str, actor: Option<Sender>) -> TalkHit {
-    TalkHit { token: token.into(), message: id, title: title.into(), line: line.into(), actor, at: NOW - 3600 }
+    TalkHit { token: token.into(), message: id, title: title.into(), line: line.into(), actor, at: NOW - 3600, expires: None }
 }
 
 fn found(a: &mut MailApp, account: &str, ask: u64, hits: Vec<TalkHit>, cursor: Option<&str>, error: Option<&str>) {

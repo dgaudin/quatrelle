@@ -83,6 +83,7 @@ impl Session {
             author: sender_name(&m.sender),
             excerpt: short_line(&m.plain_or_files(), EXCERPT),
             at: self.clock.now.saturating_mul(1000),
+            expires: m.expires,
         });
         if let Some((row, list)) = self.talk_chats.pinned.as_mut()
             && row == chat
