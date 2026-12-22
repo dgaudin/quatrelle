@@ -98,6 +98,14 @@ pub fn withdrawn(acc: &AccountConfig, url: &str) -> bool {
     })
 }
 
+/// Whether a URL is on the site of the account's address (`exch01.corp.example` for
+/// `ana@eu.corp.example`). Alone it is no reason to send the credentials there: at a host that
+/// gives its customers a subdomain each, it may be a neighbour's ([`Trust::owns`]).
+pub fn on_address_site(acc: &AccountConfig, url: &str) -> bool {
+    let of_address = acc.email.rsplit_once('@').map(|(_, d)| site(d)).filter(|s| !s.is_empty());
+    of_address.is_some() && url_host(url).map(|h| site(&h)) == of_address
+}
+
 /// The sites an account sends its credentials to, and the hosts on them that are its own.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trust {
@@ -339,6 +347,16 @@ mod tests {
         acc.trusted_domains.clear();
         acc.imap.host = "imap.mail.icloud.com".into();
         assert!(!withdrawn(&acc, home));
+    }
+
+    #[test]
+    fn a_url_on_the_site_of_the_address() {
+        let of = |email: &str| AccountConfig { email: email.into(), ..Default::default() };
+        let acc = of("zoe@eu.corp.example");
+        assert!(on_address_site(&acc, "https://exch01.corp.example/EWS/Exchange.asmx") && on_address_site(&acc, "eu.corp.example"));
+        assert!(!on_address_site(&acc, "https://exch01.hoster.example/EWS/Exchange.asmx") && !on_address_site(&acc, "https://bad host/"));
+        assert!(!on_address_site(&of("zoe@contoso.onmicrosoft.com"), "https://fabrikam.onmicrosoft.com/"), "another tenant");
+        assert!(!on_address_site(&of("nonsense"), "https://") && !on_address_site(&of(""), ""), "nothing is on no site");
     }
 
     #[test]

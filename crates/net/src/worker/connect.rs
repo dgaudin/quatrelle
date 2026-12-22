@@ -6,7 +6,7 @@
 
 use super::*;
 use quatrelle_model::EWS_FOUND_DOC;
-use quatrelle_model::addr::trust::{url_host, withdrawn};
+use quatrelle_model::addr::trust::{on_address_site, url_host, withdrawn};
 use quatrelle_model::job::ServerRole;
 use quatrelle_shield::{Sealed, Zeroizing};
 
@@ -58,6 +58,10 @@ thread_local!(pub(super) static AUTODISCOVER_IN_TEST: std::cell::RefCell<Option<
 /// Autodiscover runs again, and it asks before it follows an answer to a site the account doesn't
 /// trust (`Untrusted`). The same for an address on a neighbour of the account's servers, which an
 /// earlier version took from Autodiscover (GHSA-fqq8): Autodiscover runs again, and refuses it.
+/// Not one on the site of the address's own domain, whose mailbox has been read there since: an
+/// organisation's Exchange server beside the subdomain its addresses are on
+/// (`exch01.corp.example` for `ana@eu.corp.example`), in service like the others. (Whoever
+/// answered for the address's domain had been asked with the user's sign-in anyway.)
 pub(super) fn ews_url(acc: &AccountConfig, store: &Store, user: &str, secret: &str, seen: u64) -> Result<String> {
     let Some(url) = &acc.ews else { return Err(NetError::No("not an Exchange account".into())) };
     if url != crate::ews::AUTODISCOVER {
@@ -68,8 +72,11 @@ pub(super) fn ews_url(acc: &AccountConfig, store: &Store, user: &str, secret: &s
         log::warn!("{}: the Exchange server found before couldn't be read: {e}", acc.id);
         String::new()
     });
+    // (A list that can't be read is one that was: only an empty one says nothing was read there.)
+    let in_service = |url: &str| on_address_site(acc, url) && store.load_folders(&acc.id).map_or(true, |f| !f.is_empty());
     let on_a_neighbour = |url: &str| {
-        let refused = url_host(url).is_some_and(|h| matches!(crate::ews::autodiscover_may_name(&h, &Trust::of(acc, &[])), Err(NetError::Refused(_))));
+        let refused = url_host(url).is_some_and(|h| matches!(crate::ews::autodiscover_may_name(&h, &Trust::of(acc, &[])), Err(NetError::Refused(_))))
+            && !in_service(url);
         if refused {
             log::warn!("{}: the Exchange server kept is on a neighbour of the account's servers: looked for again", acc.id);
         }

@@ -244,6 +244,28 @@ fn an_ews_url_on_a_neighbour_is_refused() {
     }
 }
 
+/// An address on a subdomain (a university's, a group's): the Exchange server of the domain above
+/// it, named for its service, is the account's; another host there isn't, nor another service's.
+#[test]
+fn an_ews_url_on_the_domain_above_the_addresss_is_taken() {
+    let at = |host: &str| {
+        let url = format!("https://{host}/EWS/Exchange.asmx");
+        let server = serve(Data { ews_url_said: Some(url.clone()), ..Default::default() });
+        let user = format!("{DOMAIN}\\{USER}");
+        let acc = AccountConfig { email: "riley@eu.contoso.example".into(), ews: Some(crate::ews::AUTODISCOVER.into()), ..Default::default() };
+        let trust = quatrelle_model::addr::trust::Trust::of(&acc, &[]);
+        (crate::ews::autodiscover(&acc.email, &user, PASSWORD, Some(&server.url), &trust), url)
+    };
+    for own in ["mail.contoso.example", "owa.contoso.example", "exch01.eu.contoso.example"] {
+        let (found, url) = at(own);
+        assert_eq!(found.ok(), Some(url));
+    }
+    for other in ["vps123456.contoso.example", "caldav.contoso.example"] {
+        let (found, _) = at(other);
+        assert!(matches!(found, Err(NetError::Refused(_))), "{other}: {found:?}");
+    }
+}
+
 /// A `RedirectAddr` to an address on a neighbour's domain isn't followed: its Autodiscover would
 /// be asked with the password.
 #[test]

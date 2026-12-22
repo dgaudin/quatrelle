@@ -37,3 +37,47 @@ fn an_exchange_address_kept_on_a_neighbour_is_looked_for_again() {
     assert_eq!(ews_url(&acc, &store, &format!("{DOMAIN}\\{USER}"), PASSWORD, 0).unwrap(), own);
     assert_eq!(server.data.lock().unwrap().hosts.len(), asked, "Autodiscover wasn't asked");
 }
+
+/// An account the wizard of 1.11 added for an address on a subdomain (`ana@eu.corp.example`), as
+/// that version kept it: no mail server set, the Exchange server Autodiscover found
+/// (`exch01.corp.example`, a name of the organisation's own) in `ews.json`, and the folders it
+/// has read there since. Started by this version it connects there, asking nothing. The same
+/// address kept with no folder ever read there is looked for again: nothing says it took the
+/// user's sign-in.
+#[test]
+fn an_exchange_account_kept_by_1_11_on_the_domain_above_goes_on_unasked() {
+    const HOST: &str = "exch01.corp.example";
+    let email = "ana@eu.corp.example";
+    crate::stream::test_loopback(&[HOST]);
+    let server = serve(Data::default());
+    let kept = server.url.replace("127.0.0.1", HOST);
+    // The same Autodiscover as ever: it names the same server.
+    let mut said = Data::default();
+    said.ews_url_said = Some(format!("https://{HOST}/EWS/Exchange.asmx"));
+    let autodiscover = serve(said);
+    crate::ews::TEST_BASES.lock().unwrap().push((email.into(), vec![autodiscover.url.clone()]));
+    let acc: AccountConfig = serde_json::from_value(serde_json::json!({
+        "id": "a1", "name": "Ana", "email": email, "username": format!("{DOMAIN}\\{USER}"),
+        "imap": {"host": "", "port": 0, "security": "tls"}, "smtp": {"host": "", "port": 0, "security": "tls"},
+        "signature": "", "color": 0, "ews": "autodiscover", "pop_keep_days": 14
+    }))
+    .unwrap();
+    let store = crate::fake::tests_store("ews-kept-by-1-11");
+    store.save_account_doc("a1", EWS_FOUND_DOC, &kept).unwrap();
+    let user = format!("{DOMAIN}\\{USER}");
+    let never_read = ews_url(&acc, &store, &user, PASSWORD, 0);
+    assert!(matches!(&never_read, Err(NetError::Refused(m)) if m.contains(HOST)), "{never_read:?}");
+
+    let inbox = quatrelle_model::Folder { path: "INBOX".into(), ..Default::default() };
+    store.save_folders("a1", &[inbox]).unwrap();
+    assert_eq!(ews_url(&acc, &store, &user, PASSWORD, 0).unwrap(), kept, "used as it is");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from(PASSWORD)) });
+    let end = Instant::now() + Duration::from_secs(20);
+    let mut seen = Vec::new();
+    while !seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. })) {
+        assert!(Instant::now() < end, "never online: {seen:?}");
+        seen.extend(pool.wait(Duration::from_millis(100)));
+    }
+    assert!(!seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::NeedsTrust { .. } | SyncStatus::Error { .. }, .. })), "{seen:?}");
+}

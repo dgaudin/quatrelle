@@ -35,7 +35,7 @@ mod syncing;
 mod tests;
 
 use quatrelle_model::AccountConfig;
-use quatrelle_model::addr::trust::{Service, Trust, site, url_host};
+use quatrelle_model::addr::trust::{Service, Trust, on_address_site, site, url_host};
 use quatrelle_model::ical::CalEvent;
 use quatrelle_model::pim::{Pim, StoredEvent};
 use quatrelle_shield::{Sealed, Zeroizing};
@@ -98,6 +98,12 @@ pub struct Dav {
     /// The servers (origins) that asked for the password and had it, this session: the next
     /// requests there carry it.
     signed_in: std::sync::Mutex<std::collections::BTreeSet<String>>,
+    /// The neighbours of the account's servers whose calendars or contacts an earlier version
+    /// read ([`homes_from_before`]): refused as any other, until a server of the account's names
+    /// one again.
+    before: Vec<String>,
+    /// Those one of the account's servers named again, this session.
+    named_again: std::sync::Mutex<std::collections::BTreeSet<String>>,
 }
 
 /// The most servers a session remembers being signed in to.
@@ -122,16 +128,37 @@ pub fn password_trust_of(acc: &AccountConfig, pim: &Pim) -> Trust {
 /// The homes saved before that the account's session trusts as its own: all of them once a sync
 /// that gives discovery's addresses the password only on the account's own hosts checked them
 /// ([`Pim::dav_homes_checked`]); until then, not one on a neighbour of the account's servers (an
-/// earlier version took what a server named there, GHSA-fqq8): that one is looked for again.
+/// earlier version took what a server named there, GHSA-fqq8): that one is looked for again. Unless
+/// it is on the site of the address's own domain and has been read since: an organisation's server
+/// beside the subdomain its addresses are on (`cloud.corp.example` for `ana@eu.corp.example`).
 fn saved_homes(acc: &AccountConfig, pim: &Pim) -> Vec<String> {
     let base = Trust::of(acc, &[]);
-    let neighbour = |h: &str| url_host(h).is_some_and(|host| base.allows(&host) && !base.owns(&host, Service::Dav));
-    [&pim.caldav_home, &pim.carddav_home]
-        .into_iter()
-        .flatten()
-        .filter(|h| !h.is_empty() && (pim.dav_homes_checked || !neighbour(h)))
-        .cloned()
-        .collect()
+    homes(pim).filter(|h| !on_a_neighbour_from_before(&base, pim, h) || (on_address_site(acc, h) && read_from(pim, h))).cloned().collect()
+}
+
+/// The hosts of the homes an earlier version found on a neighbour of the account's mail server
+/// and has read since. Some are a provider's own under a name of its choosing
+/// (`webmail.hoster.example`): once a server of the account's redirects there, or names it, as it
+/// did then, the home goes on with nothing asked. The website of the address's domain, or its
+/// DNS, naming it says nothing: that's how a neighbour would have been put there.
+fn homes_from_before(acc: &AccountConfig, pim: &Pim) -> Vec<String> {
+    let base = Trust::of(acc, &[]);
+    homes(pim).filter(|h| on_a_neighbour_from_before(&base, pim, h) && read_from(pim, h)).filter_map(|h| url_host(h)).collect()
+}
+
+fn homes(pim: &Pim) -> impl Iterator<Item = &String> {
+    [&pim.caldav_home, &pim.carddav_home].into_iter().flatten().filter(|h| !h.is_empty())
+}
+
+fn on_a_neighbour_from_before(base: &Trust, pim: &Pim, home: &str) -> bool {
+    !pim.dav_homes_checked && url_host(home).is_some_and(|host| base.allows(&host) && !base.owns(&host, Service::Dav))
+}
+
+/// Whether a calendar, a task list or an address book kept in `pim` was read from `home`'s host.
+fn read_from(pim: &Pim, home: &str) -> bool {
+    let host = url_host(home);
+    let kept = pim.calendars.iter().map(|c| &c.id).chain(pim.task_lists.iter().map(|l| &l.id)).chain(pim.books.iter().map(|b| &b.id));
+    host.is_some() && kept.map(|id| url_host(id)).any(|h| h == host)
 }
 
 impl Dav {
@@ -139,13 +166,20 @@ impl Dav {
     pub fn new(user: &str, password: &str, trust: Trust) -> Dav {
         let pair = Zeroizing::new(format!("{user}:{password}"));
         let auth = Zeroizing::new(format!("Basic {}", Zeroizing::new(crate::imap::base64(pair.as_bytes())).as_str()));
-        Dav { auth: Sealed::new(auth.as_bytes()), password: trust.clone(), trust, signed_in: std::sync::Mutex::default() }
+        Dav {
+            auth: Sealed::new(auth.as_bytes()),
+            password: trust.clone(),
+            trust,
+            signed_in: std::sync::Mutex::default(),
+            before: Vec::new(),
+            named_again: std::sync::Mutex::default(),
+        }
     }
 
     /// An account's session: requests go to the sites it trusts ([`trust_of`]), the password
     /// to those of [`password_trust_of`].
     pub fn for_account(user: &str, password: &str, acc: &AccountConfig, pim: &Pim) -> Dav {
-        Dav { password: password_trust_of(acc, pim), ..Dav::new(user, password, trust_of(acc, pim)) }
+        Dav { password: password_trust_of(acc, pim), before: homes_from_before(acc, pim), ..Dav::new(user, password, trust_of(acc, pim)) }
     }
 
     /// The `Authorization` header value, in a copy that wipes itself. An error for a secret that
@@ -222,6 +256,7 @@ impl Dav {
                 if here.https && !next.https {
                     return Err(NetError::Tls("redirected from https to http".into()));
                 }
+                self.note_named(&here, &next);
                 url = format!("{}{}", next.origin(), next.path);
                 continue;
             }
@@ -410,11 +445,22 @@ impl Dav {
     /// Whether an address the account didn't set may be asked at all: [`Dav::reachable`], and on
     /// a host of the account's own ([`Trust::owns`]). A neighbour on the site of one of the
     /// account's servers is refused, nothing sent there: at a shared host anyone may rent one
-    /// (GHSA-fqq8-f723-24r4).
+    /// (GHSA-fqq8-f723-24r4), but for a home from before that one of them named again
+    /// ([`Dav::note_named`]).
     fn sendable(&self, url: &Url) -> Result<()> {
         self.reachable(url)?;
         let host = safe_host(url).unwrap_or_default();
-        if self.trust.owns(&host, Service::Dav) { Ok(()) } else { Err(neighbour(&host)) }
+        let named_again = || self.named_again.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&host);
+        if self.trust.owns(&host, Service::Dav) || named_again() { Ok(()) } else { Err(neighbour(&host)) }
+    }
+
+    /// `from` names `to`, in a redirect or an answer: a home from before, named by one of the
+    /// account's servers (which has the password), is the account's again ([`homes_from_before`]).
+    fn note_named(&self, from: &Url, to: &Url) {
+        let (Some(from), Some(to)) = (safe_host(from), safe_host(to)) else { return };
+        if self.before.contains(&to) && self.password.owns(&from, Service::Dav) {
+            self.named_again.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(to);
+        }
     }
 
     /// Whether a saved address is on a neighbour of the account's servers: on a site it trusts,
@@ -433,6 +479,7 @@ impl Dav {
         if from.https && !u.https {
             return Err(NetError::Tls("an address the server gave goes from https down to http".into()));
         }
+        self.note_named(&from, &u);
         self.sendable(&u)?;
         Ok(format!("{}{}", u.origin(), u.path))
     }

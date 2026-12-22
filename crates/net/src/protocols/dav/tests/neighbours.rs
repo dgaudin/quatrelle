@@ -151,6 +151,78 @@ fn a_home_kept_on_a_neighbour_from_before_is_looked_for_again() {
     assert!(out.homes_checked);
 }
 
+/// A home found by a version from before on the domain above the address's (an SRV record of
+/// `eu.corp.example` naming `cloud.corp.example`), whose calendars have been read there since,
+/// goes on as it was: asked nothing, looked for nowhere. One nothing was ever read from is looked
+/// for again.
+#[test]
+fn a_home_kept_from_before_on_the_domain_above_goes_on() {
+    const CLOUD: &str = "cloud.corp.example";
+    crate::stream::test_loopback(&[CLOUD]);
+    let s = fake_dav::serve();
+    let acc = AccountConfig {
+        email: "ana@eu.corp.example".into(),
+        imap: ServerConfig { host: "imap.corp.example".into(), port: 993, security: Security::Tls },
+        ..Default::default()
+    };
+    let home = format!("{}/dav/cal/", on(&s, CLOUD));
+    let event = CalEvent { uid: "a".into(), summary: "Review".into(), start: 1_800_000_000, end: 1_800_003_600, ..Default::default() };
+    s.data.lock().unwrap().put(&format!("{CAL}a.ics"), &quatrelle_model::ical::write(&[event], None, 0));
+    let mut pim = Pim { caldav_home: Some(home.clone()), carddav_home: Some(String::new()), dav_checked: Some(100), ..Default::default() };
+    let nowhere = |_: Kind| Vec::new();
+    let sync = |pim: &Pim| syncing::sync_from(&session(&acc, pim), &nowhere, Me::default(), pim, 100, Zone::UTC).unwrap();
+    assert_eq!(sync(&pim).caldav_home, None, "nothing was ever read from it");
+    assert_eq!(sent_to(&s, CLOUD), (0, 0));
+
+    pim.calendars = vec![quatrelle_model::pim::CalendarInfo { id: format!("{}{CAL}", on(&s, CLOUD)), name: "Work".into(), ..Default::default() }];
+    // As that version kept it, and this one reads it back.
+    let pim: Pim = serde_json::from_str(&serde_json::to_string(&pim).unwrap()).unwrap();
+    assert!(!pim.dav_homes_checked, "kept by a version from before");
+    let out = sync(&pim);
+    assert_eq!(out.caldav_home.as_deref(), Some(home.as_str()));
+    assert!(out.errors.is_empty(), "{:?}", out.errors);
+    assert_eq!(out.events.iter().map(|e| e.event.summary.as_str()).collect::<Vec<_>>(), ["Review"]);
+}
+
+/// A home a version from before found on a host its provider named as it liked, beside the mail
+/// server, and has read since: the mail server still redirects there, so it goes on, nothing
+/// asked. The website of the address's domain redirecting there isn't enough: whoever keeps it
+/// could have put a neighbour there then.
+#[test]
+fn a_home_kept_from_before_goes_on_once_the_mail_server_names_it_again() {
+    let (s, acc) = hosted(WEBSITE);
+    let there = on(&s, NEIGHBOUR);
+    {
+        let mut d = s.data.lock().unwrap();
+        d.well_known = Some(format!("{there}/dav/"));
+        d.open_principals = true;
+    }
+    let pim = Pim {
+        caldav_home: Some(format!("{there}/dav/cal/")),
+        carddav_home: Some(String::new()),
+        dav_checked: Some(100),
+        calendars: vec![quatrelle_model::pim::CalendarInfo { id: format!("{there}{CAL}"), name: "Work".into(), ..Default::default() }],
+        ..Default::default()
+    };
+    let sync = |pim: &Pim, start: &str| {
+        let start = format!("{start}/.well-known/caldav");
+        let starts = |kind: Kind| if kind == Kind::Calendars { vec![start.clone()] } else { Vec::new() };
+        syncing::sync_from(&session(&acc, pim), &starts, Me::default(), pim, 100, Zone::UTC).unwrap()
+    };
+    let website = sync(&pim, &on(&s, WEBSITE));
+    nothing_to_the_neighbour(&s);
+    assert_eq!(website.caldav_home, None);
+    // One never read there is no one's, whoever names it.
+    let never_read = Pim { calendars: Vec::new(), ..pim.clone() };
+    assert_eq!(sync(&never_read, &on(&s, SERVER)).caldav_home, None);
+    nothing_to_the_neighbour(&s);
+
+    let again = sync(&pim, &on(&s, SERVER));
+    assert_eq!(again.caldav_home, pim.caldav_home);
+    assert!(again.errors.is_empty() && again.homes_checked, "{:?}", again.errors);
+    assert!(sent_to(&s, NEIGHBOUR).1 > 0, "read there, signed in");
+}
+
 /// What still works: a home on a server of the account's named for its service, beside its mail
 /// server (a provider's `caldav.` host), is found and synced with the password.
 #[test]

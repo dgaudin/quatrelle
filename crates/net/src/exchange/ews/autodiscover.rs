@@ -177,8 +177,8 @@ pub(super) fn allowed(host: &str, trust: &Trust) -> Result<()> {
 
 /// Whether the password may go where an Autodiscover answer says (an `EwsUrl`'s host, a
 /// `RedirectAddr`'s domain): [`allowed`], and a host of the account's own ([`Trust::owns`]: its
-/// address's domain, its servers and their provider's service hosts, a site the user allowed) or
-/// Microsoft 365's. A neighbour on the site of one of the account's servers is refused, never
+/// address's domain, its servers, the hosts their provider and the domain above the address's name
+/// for Exchange, a site the user allowed) or Microsoft 365's. A neighbour on the site of one of the account's servers is refused, never
 /// asked: at a shared host anyone may rent one (GHSA-fqq8-f723-24r4).
 pub(crate) fn owned(host: &str, trust: &Trust) -> Result<()> {
     allowed(host, trust)?;

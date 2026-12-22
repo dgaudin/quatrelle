@@ -9,7 +9,8 @@
 //! URLs of a JMAP session) gets the credentials only on a host of the account's own: one under the
 //! address's domain, one of its servers, the domain its mail server is under, or a host that domain
 //! names for the service looked for (`caldav.hoster.example`, [`Service`]), or on a site the user
-//! allowed.
+//! allowed. An address on a subdomain (`ana@eu.corp.example`) has the same of the domain above it:
+//! `corp.example`, and the hosts it names for the service (`mail.corp.example`).
 
 use std::collections::BTreeSet;
 use std::net::{Ipv4Addr, Ipv6Addr};
@@ -57,6 +58,8 @@ impl Service {
 pub struct Own {
     /// The address's domain.
     domain: Option<String>,
+    /// The registrable domain the address's is under, when it is on a subdomain.
+    above: Option<String>,
     /// The account's servers, each as it was set or kept.
     servers: BTreeSet<String>,
     /// The sites the user allowed: all of their hosts are the account's.
@@ -85,9 +88,13 @@ fn provider_domain(server: &str) -> Option<&str> {
 }
 
 impl Own {
-    /// The address's domain: every host under it is the account's.
+    /// The address's domain: every host under it is the account's. Of the registrable domain above
+    /// it (`corp.example` for `eu.corp.example`), only itself and the hosts it names for the
+    /// service looked for: at a host that gives its customers a subdomain each, the others are
+    /// someone else's.
     pub(super) fn domain(&mut self, domain: &str) {
         self.domain = host_of(domain);
+        self.above = self.domain.as_deref().map(site).filter(|s| self.domain.as_ref() != Some(s));
     }
 
     /// A server of the account's (a host, or a URL).
@@ -122,6 +129,7 @@ impl Own {
         self.servers
             .iter()
             .filter_map(|s| provider_domain(s))
+            .chain(self.above.as_deref())
             .any(|p| h == p || h.strip_suffix(p).and_then(|r| r.strip_suffix('.')).is_some_and(of_service))
     }
 }
@@ -227,13 +235,27 @@ mod tests {
         assert!(pages.allows("someone.github.io", Dav) && pages.allows("caldav.someone.github.io", Dav));
         assert!(!own("", &["someone.github.io"], &[]).allows("caldav.github.io", Dav));
         assert!(!own("", &["someone.github.io"], &[]).allows("other.github.io", Dav));
-        // Microsoft 365 tenants are each someone else.
-        let tenant = own("", &["contoso.onmicrosoft.com"], &[]);
+        // Microsoft 365 tenants are each someone else, for a server and for an address.
+        let tenant = own("contoso.onmicrosoft.com", &["contoso.onmicrosoft.com"], &[]);
         assert!(EVERY.iter().all(|s| !tenant.allows("mail.onmicrosoft.com", *s) && !tenant.allows("autodiscover.onmicrosoft.com", *s)));
         // IP addresses and single labels: only themselves.
         let lan = own("", &["192.0.2.10", "[2001:db8::1]", "exchange01"], &[]);
         assert!(lan.allows("192.0.2.10", Dav) && lan.allows("2001:db8::1", Dav) && lan.allows("exchange01", Exchange));
         assert!(!lan.allows("192.0.2.11", Dav) && !lan.allows("caldav.0.2.10", Dav) && !lan.allows("mail.exchange01", Exchange));
+    }
+
+    /// An address on a subdomain has its servers on the domain above it as often as on its own (a
+    /// university's, a group's): the hosts that domain names for the service, not its others.
+    #[test]
+    fn the_domain_above_an_addresss_names_its_servers_too() {
+        let o = own("eu.corp.example", &[], &[]);
+        assert!(o.allows("mail.corp.example", Exchange) && o.allows("autodiscover.corp.example", Exchange) && o.allows("corp.example", Exchange));
+        assert!(o.allows("caldav.corp.example", Dav) && o.allows("mail.corp.example", Dav) && o.allows("dav.eu.corp.example", Dav));
+        for host in ["fr.corp.example", "vps123456.corp.example", "mail.fr.corp.example", "caldav.corp.example"] {
+            assert!(!o.allows(host, Exchange), "{host}");
+        }
+        assert!(own("a.b.corp.example", &[], &[]).allows("mail.corp.example", Exchange), "however deep");
+        assert!(!own("someone.github.io", &[], &[]).allows("mail.github.io", Exchange), "never a public suffix");
     }
 
     #[test]
