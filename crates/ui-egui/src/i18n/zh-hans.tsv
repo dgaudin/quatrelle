@@ -4232,6 +4232,7 @@ tick	Read	已读
 	Team	团队
 	E-mail	电子邮件
 	Other server	其他服务器
+	Unknown kind	未知类型
 	Everyone in the group or team joins; people added to it later may join too	群组或团队的所有成员都会加入；之后加入其中的人也可以加入
 	The server sends them an invitation; guests may then join with the link	服务器会向他们发送邀请；之后访客可通过链接加入
 	This server only lets you write to one person at a time	此服务器一次只能给一个人写消息

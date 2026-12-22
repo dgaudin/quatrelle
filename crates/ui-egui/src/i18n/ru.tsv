@@ -4225,6 +4225,7 @@ tick	Read	Прочитано
 	Team	Команда
 	E-mail	Эл. почта
 	Other server	Другой сервер
+	Unknown kind	Неизвестный тип
 	Everyone in the group or team joins; people added to it later may join too	Присоединятся все участники группы или команды; добавленные в неё позже тоже смогут присоединиться
 	The server sends them an invitation; guests may then join with the link	Сервер отправит им приглашение; после этого гости смогут войти по ссылке
 	This server only lets you write to one person at a time	Этот сервер разрешает писать только одному человеку за раз

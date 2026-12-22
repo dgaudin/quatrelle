@@ -4221,6 +4221,7 @@ tick	Read	既読
 	Team	チーム
 	E-mail	メール
 	Other server	他のサーバー
+	Unknown kind	不明な種類
 	Everyone in the group or team joins; people added to it later may join too	グループまたはチームの全員が参加します。後から追加された人も参加できます
 	The server sends them an invitation; guests may then join with the link	サーバーが招待状を送ります。その後、ゲストはリンクから参加できるようになります
 	This server only lets you write to one person at a time	このサーバーでは一度に 1 人にしか書き込めません

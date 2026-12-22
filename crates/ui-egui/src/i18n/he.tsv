@@ -4221,6 +4221,7 @@ tick	Read	נקרא
 	Team	צוות
 	E-mail	דוא״ל
 	Other server	שרת אחר
+	Unknown kind	סוג לא ידוע
 	Everyone in the group or team joins; people added to it later may join too	כל חברי הקבוצה או הצוות מצטרפים; גם מי שיתווסף אליהם מאוחר יותר יוכל להצטרף
 	The server sends them an invitation; guests may then join with the link	השרת שולח להם הזמנה; לאחר מכן אורחים יוכלו להצטרף בקישור
 	This server only lets you write to one person at a time	השרת הזה מאפשר לכתוב רק לאדם אחד בכל פעם

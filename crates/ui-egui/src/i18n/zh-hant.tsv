@@ -4235,6 +4235,7 @@ tick	Read	已讀
 	Team	團隊
 	E-mail	電子郵件
 	Other server	其他伺服器
+	Unknown kind	未知類型
 	Everyone in the group or team joins; people added to it later may join too	群組或團隊的所有成員都會加入；之後加入其中的人也可以加入
 	The server sends them an invitation; guests may then join with the link	伺服器會向他們傳送邀請；之後訪客可透過連結加入
 	This server only lets you write to one person at a time	此伺服器一次只能給一個人寫訊息

@@ -4224,6 +4224,7 @@ tick	Read	Lu
 	Team	Équipe
 	E-mail	Courriel
 	Other server	Autre serveur
+	Unknown kind	Type inconnu
 	Everyone in the group or team joins; people added to it later may join too	Tous les membres du groupe ou de l’équipe entrent ; ceux qui y seront ajoutés plus tard pourront entrer aussi
 	The server sends them an invitation; guests may then join with the link	Le serveur leur envoie une invitation ; des invités pourront alors entrer par le lien
 	This server only lets you write to one person at a time	Ce serveur ne laisse écrire qu’à une personne à la fois

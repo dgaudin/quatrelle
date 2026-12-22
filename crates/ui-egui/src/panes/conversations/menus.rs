@@ -235,6 +235,11 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
             None
         }
         ChatActionId::People => crate::panes::talk::members::open(s, &p.chat),
+        // From a conversation of two ("Add people…"): a new group with that person.
+        ChatActionId::NewChat if p.service == ChatService::Talk => {
+            crate::panes::talk::members::new_group(s, c, &p.chat);
+            None
+        }
         ChatActionId::CopyLink => {
             let link = match p.service {
                 ChatService::Talk => s.talk_link_of(&p.chat),

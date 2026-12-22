@@ -4224,6 +4224,7 @@ tick	Read	Leído
 	Team	Equipo
 	E-mail	Correo
 	Other server	Otro servidor
+	Unknown kind	Tipo desconocido
 	Everyone in the group or team joins; people added to it later may join too	Entran todos los miembros del grupo o equipo; quienes se añadan después también podrán entrar
 	The server sends them an invitation; guests may then join with the link	El servidor les envía una invitación; después, los invitados podrán entrar con el enlace
 	This server only lets you write to one person at a time	Este servidor solo permite escribir a una persona a la vez

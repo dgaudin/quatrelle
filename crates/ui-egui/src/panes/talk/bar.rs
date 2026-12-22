@@ -49,7 +49,10 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
             let (people, count) = (s.talk_chats.people_of_open(), s.talk_chats.people_count);
             let listed = matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) && count > 0;
             if listed {
-                super::presence::participants(ui, t, people, count, s.clock.now);
+                let foot = super::members::foot(s, row);
+                if let Some(foot) = super::presence::participants(ui, t, people, count, s.clock.now, foot) {
+                    acts.extend(super::members::picked(s, row, foot));
+                }
             }
         });
     });

@@ -283,6 +283,15 @@ impl MailApp {
                     conversations::refused(&mut self.ui.conversations, self.session.talk_chats.open.as_deref(), id, &p, &e);
                 }
             }
+            // What the window of a conversation's people asked for and the engine refused is said
+            // in it: it stays open.
+            Action::Run(id @ ("talk.people" | "talk.members" | "talk.addPeople" | "talk.removePerson" | "talk.setModerator"), p)
+                if matches!(self.ui.dialog, Some(Dialog::TalkMembers(_))) =>
+            {
+                if let Err(e) = self.session.run(id, &p) {
+                    self.refused(&e.to_string());
+                }
+            }
             // A Teams page asked for opens at once (no frame may follow before the next input).
             Action::Run(id @ ("teams.openInTeams" | "teams.reopenSignIn" | "teams.call"), p) => {
                 self.run(id, p);

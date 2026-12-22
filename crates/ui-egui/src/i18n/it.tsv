@@ -4223,6 +4223,7 @@ tick	Read	Letto
 	Team	Team
 	E-mail	E-mail
 	Other server	Altro server
+	Unknown kind	Tipo sconosciuto
 	Everyone in the group or team joins; people added to it later may join too	Entrano tutti i membri del gruppo o del team; chi verrà aggiunto in seguito potrà entrare
 	The server sends them an invitation; guests may then join with the link	Il server invia loro un invito; gli ospiti potranno poi entrare con il link
 	This server only lets you write to one person at a time	Questo server permette di scrivere a una sola persona alla volta

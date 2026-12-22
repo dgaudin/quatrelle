@@ -4223,6 +4223,7 @@ tick	Read	Lida
 	Team	Equipe
 	E-mail	E-mail
 	Other server	Outro servidor
+	Unknown kind	Tipo desconhecido
 	Everyone in the group or team joins; people added to it later may join too	Todos do grupo ou da equipe entram; quem for adicionado depois também poderá entrar
 	The server sends them an invitation; guests may then join with the link	O servidor envia um convite a eles; depois, convidados poderão entrar pelo link
 	This server only lets you write to one person at a time	Este servidor só permite escrever para uma pessoa por vez

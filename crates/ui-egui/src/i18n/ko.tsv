@@ -4223,6 +4223,7 @@ tick	Read	읽음
 	Team	팀
 	E-mail	이메일
 	Other server	다른 서버
+	Unknown kind	알 수 없는 종류
 	Everyone in the group or team joins; people added to it later may join too	그룹이나 팀의 모든 사람이 참여합니다. 나중에 추가되는 사람도 참여할 수 있습니다
 	The server sends them an invitation; guests may then join with the link	서버가 초대장을 보냅니다. 그러면 게스트가 링크로 참여할 수 있습니다
 	This server only lets you write to one person at a time	이 서버에서는 한 번에 한 사람에게만 쓸 수 있습니다

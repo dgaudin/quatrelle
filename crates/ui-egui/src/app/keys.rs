@@ -37,6 +37,11 @@ impl MailApp {
                 if matches!(&self.ui.dialog, Some(Dialog::Recover(_))) {
                     self.run("folder.recoverClose", json!({}));
                 }
+                // The people of a conversation: Escape is first a menu's, the question's or the
+                // search's, which their window answers; else it closes there.
+                if matches!(&self.ui.dialog, Some(Dialog::TalkMembers(_))) {
+                    return;
+                }
                 // A folder's permissions are forgotten with their window (never kept).
                 if matches!(&self.ui.dialog, Some(Dialog::Permissions(_) | Dialog::Share(_))) {
                     self.run("folder.closePermissions", json!({}));

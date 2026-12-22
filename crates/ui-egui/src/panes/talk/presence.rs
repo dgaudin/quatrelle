@@ -2,21 +2,26 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Who is there, as Talk draws it: the dot of a status (the colours of Teams' presence), its word,
 //! the line under the name of a one-to-one conversation (the word, then the status message with
-//! its icon), and the participants' menu of the bar (a dot, a name and a message for each).
+//! its icon), and the participants' menu of the bar (a dot, a name and a message for each, then
+//! what manages them: `members.rs`).
 //!
 //! What is hostile here: a status and a name came from a server (the engine bounded them, they are
 //! put on one line again and cut to the room there is). A guest is always marked beside their
-//! name and never has a dot; a user of another server has the server after their name; a message
-//! whose time is past isn't drawn.
+//! name and never has a dot; a user of another server has the server after their name (a name too
+//! long is cut, never the mark after it); a message whose time is past isn't drawn.
 
 use egui::{Color32, Painter, Pos2, RichText, Sense, Ui, vec2};
 use quatrelle_engine::model::pim::talk::{StatusKind, TalkPerson, TalkStatus};
-use quatrelle_engine::model::pim::teams::{Presence, Sender, one_line};
+use quatrelle_engine::model::pim::teams::{Presence, Sender, one_line, short_line};
 
+use super::members::Foot;
+use crate::icons::Icon;
 use crate::panes::conversations::presence_color;
 use crate::theme::{self, Tokens};
 use crate::{i18n, widgets};
 
+/// How wide the participants' menu is.
+const MENU_W: f32 = 320.0;
 /// How many participants a menu draws.
 const MENU_ROWS: usize = quatrelle_engine::model::pim::talk::MAX_PEOPLE;
 
@@ -64,32 +69,54 @@ pub(crate) fn status_line(ui: &mut Ui, t: &Tokens, status: &TalkStatus, now: i64
     });
 }
 
-/// A participant's name as it's shown: a guest marked as one, a user of another server followed
-/// by the server.
-fn name_of(who: &Sender) -> String {
+/// How long the name of a guest, or of someone of another server, may be in the menu, in
+/// characters: the first that fits whole. What marks them comes after it, and must be read.
+const MARKED: [usize; 5] = [80, 40, 24, 14, 8];
+/// And that server's: cut no shorter than this.
+const SERVER: usize = 24;
+
+/// A participant's name as it's shown, `marked` characters of it where a mark follows: a guest
+/// marked as one, a user of another server followed by the server.
+fn name_of(who: &Sender, marked: usize) -> String {
     match who {
         Sender::User { name, .. } | Sender::App { name, .. } => one_line(name),
         Sender::Guest { name, .. } => {
-            let name = one_line(name);
+            let name = short_line(name, marked);
             if name.is_empty() { tl!("Guest").to_string() } else { tf!("{name} (guest)", name = name) }
         }
-        Sender::Federated { name, server, .. } => format!("{} ({})", one_line(name), one_line(server)),
+        Sender::Federated { name, server, .. } => format!("{} ({})", short_line(name, marked), short_line(server, marked.max(SERVER))),
         Sender::Deleted | Sender::Nobody => String::new(),
     }
 }
 
-/// "Participants: n" (`count`, more than `people` in a crowd), and on a click their list, each with a dot and, under their name, the
-/// message of their status.
-pub(super) fn participants(ui: &mut Ui, t: &Tokens, people: &[TalkPerson], count: u32, now: i64) {
+/// "Participants: n" (`count`, more than `people` in a crowd), and on a click their list, each with
+/// a dot and, beside their name, the message of their status; under it, what manages them
+/// (`foot`), given back once clicked.
+pub(crate) fn participants(ui: &mut Ui, t: &Tokens, people: &[TalkPerson], count: u32, now: i64, foot: Option<Foot>) -> Option<Foot> {
+    let mut picked = None;
     ui.menu_button(tf!("Participants: {n}", n = count), |ui| {
-        ui.set_min_width(260.0);
+        ui.set_width(MENU_W);
         let shown = people.get(..MENU_ROWS.min(people.len())).unwrap_or_default();
         egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, 24.0, shown.len(), |ui, range| {
             for p in shown.get(range).unwrap_or_default() {
                 person(ui, t, p, now);
             }
         });
+        let Some(foot) = foot else { return };
+        ui.separator();
+        let label = match foot {
+            Foot::Manage => tl!("Manage people…"),
+            Foot::NewGroup => tl!("Add people…"),
+        };
+        if ui.button((widgets::menu_icon(Some(Icon::People)), label)).clicked() {
+            picked = Some(foot);
+            ui.close();
+        }
+        if foot == Foot::NewGroup {
+            ui.label(RichText::new(tl!("A new group is made; this conversation stays as it is")).size(12.0).color(t.dim));
+        }
     });
+    picked
 }
 
 /// One participant: the dot of their status (a guest has none), their name, their message.
@@ -101,7 +128,17 @@ fn person(ui: &mut Ui, t: &Tokens, p: &TalkPerson, now: i64) {
         if let Some(status) = status {
             dot(ui.painter(), t, at.center(), status.kind);
         }
-        let g = widgets::one_line(ui, &name_of(&p.who), theme::regular(13.0), t.text, (ui.available_width() - 90.0).max(60.0));
+        let room = (ui.available_width() - 90.0).max(60.0);
+        let cut = |marked: usize| widgets::one_line(ui, &name_of(&p.who, marked), theme::regular(13.0), t.text, room);
+        let [whole, shorter @ ..] = MARKED;
+        let mut g = cut(whole);
+        if !matches!(p.who, Sender::User { .. } | Sender::App { .. }) {
+            for marked in shorter {
+                if g.elided {
+                    g = cut(marked);
+                }
+            }
+        }
         ui.label(g);
         let says = match status {
             Some(status) => message_of(status, now),
