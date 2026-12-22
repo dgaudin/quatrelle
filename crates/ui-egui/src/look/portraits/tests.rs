@@ -185,6 +185,34 @@ fn the_work_and_what_is_kept_are_bounded() {
     assert_eq!(shelf.entries.len(), OUT - 2, "those on screen stay");
 }
 
+/// A web picture's file is the session's while it holds it; once it's let go of there, what keeps
+/// it here counts, once whatever the sizes that share it, and makes room as the rest does.
+#[test]
+fn a_web_pictures_file_counts_once_only_this_holds_it() {
+    let entry = |look: u64, file: &Arc<Vec<u8>>, used: u64| Entry {
+        look,
+        source: Source::Web(file.clone()),
+        want: Want::Fit(64),
+        state: State::Failed,
+        bytes: 10,
+        used,
+        asked: used,
+    };
+    let (one, two) = (Arc::new(vec![1; 1_000]), Arc::new(vec![2; 1_000]));
+    let mut shelf = Shelf::default();
+    shelf.entries.extend([entry(1, &one, 1), entry(1, &one, 2), entry(2, &two, 3)]);
+    shelf.let_go(9, 100, ENTRIES);
+    assert_eq!(shelf.entries.len(), 3, "the session holds both files");
+    drop(one);
+    shelf.let_go(9, 1_040, ENTRIES);
+    assert_eq!(shelf.entries.len(), 3, "the first file, counted once");
+    shelf.let_go(9, 500, ENTRIES);
+    assert_eq!(shelf.entries.iter().map(|e| e.look).collect::<Vec<_>>(), [2], "it goes, with both its sizes");
+    drop(two);
+    shelf.let_go(9, 500, ENTRIES);
+    assert!(shelf.entries.is_empty());
+}
+
 /// A picture of a message is shrunk only when it's shown much smaller than it is, to one of a few
 /// sizes; a small drawing never is.
 #[test]

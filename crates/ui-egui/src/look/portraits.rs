@@ -275,7 +275,8 @@ impl Given<'_> {
 }
 
 impl Source {
-    /// The bytes only this holds.
+    /// The bytes only this holds, but for a web picture's file: the session's while it holds it
+    /// ([`Shelf::let_go`] counts it after).
     fn own_bytes(&self) -> usize {
         match self {
             Source::Text(t) => t.len(),
@@ -611,7 +612,32 @@ impl Shelf {
     /// The pictures shown least recently let go, never one drawn in `frame`, until at most `bytes`
     /// and `count` are kept.
     fn let_go(&mut self, frame: u64, bytes: usize, count: usize) {
-        let mut held = self.entries.iter().map(|e| e.bytes).fold(0, usize::saturating_add);
+        // The web pictures' files the session let go of, which only this keeps now, and how many
+        // entries share each: one takes its room once, until the last of them goes.
+        let mut files: HashMap<*const Vec<u8>, usize> = HashMap::new();
+        for e in &self.entries {
+            if let Source::Web(b) = &e.source {
+                *files.entry(Arc::as_ptr(b)).or_default() += 1;
+            }
+        }
+        for e in &self.entries {
+            if let Source::Web(b) = &e.source
+                && files.get(&Arc::as_ptr(b)).is_some_and(|n| Arc::strong_count(b) > *n)
+            {
+                files.remove(&Arc::as_ptr(b));
+            }
+        }
+        let mut held = 0usize;
+        let mut told = std::collections::HashSet::new();
+        for e in &self.entries {
+            held = held.saturating_add(e.bytes);
+            if let Source::Web(b) = &e.source
+                && files.contains_key(&Arc::as_ptr(b))
+                && told.insert(Arc::as_ptr(b))
+            {
+                held = held.saturating_add(b.len());
+            }
+        }
         if held <= bytes && self.entries.len() <= count {
             return;
         }
@@ -623,6 +649,14 @@ impl Shelf {
             if go {
                 held = held.saturating_sub(e.bytes);
                 left -= 1;
+                if let Source::Web(b) = &e.source
+                    && let Some(n) = files.get_mut(&Arc::as_ptr(b))
+                {
+                    *n = n.saturating_sub(1);
+                    if *n == 0 {
+                        held = held.saturating_sub(b.len());
+                    }
+                }
             }
             !go
         });

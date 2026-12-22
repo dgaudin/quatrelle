@@ -41,12 +41,13 @@ pub(super) fn png(w: u32, h: u32) -> Vec<u8> {
     out
 }
 
-/// Frames until the pictures are decoded (at most five seconds).
+/// Frames until the pictures are decoded (at most a minute: eighty made smaller take several
+/// seconds unoptimized, on a busy machine).
 pub(super) fn decoded(ctx: &egui::Context, a: &mut MailApp) {
     let started = std::time::Instant::now();
     loop {
         frame(ctx, a, vec![]);
-        if !a.ui.teams_queue.pictures.busy() || started.elapsed() > std::time::Duration::from_secs(5) {
+        if !a.ui.teams_queue.pictures.busy() || started.elapsed() > std::time::Duration::from_secs(60) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
