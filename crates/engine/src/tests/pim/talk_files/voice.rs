@@ -174,12 +174,10 @@ fn a_command_never_sends_the_windows_recordings() {
     let mine = temp("voice-agent").join("song.wav");
     std::fs::write(&mine, WAV).unwrap();
     let mut named = vec![path.clone(), around.to_string_lossy().into_owned(), elsewhere.join("voice-1.wav").to_string_lossy().into_owned()];
+    let link = mine.with_file_name("link.wav");
     #[cfg(unix)]
-    {
-        let link = mine.with_file_name("link.wav");
-        std::os::unix::fs::symlink(&path, &link).unwrap();
-        named.push(link.to_string_lossy().into_owned());
-    }
+    std::os::unix::fs::symlink(&path, &link).unwrap();
+    named.extend(link.exists().then(|| link.to_string_lossy().into_owned()));
     s.prefs.agents = true;
     s.prefs.agents_run = true;
     for path in &named {
