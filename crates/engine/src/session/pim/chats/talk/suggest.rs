@@ -21,6 +21,7 @@ mod directory;
 mod starting;
 
 pub use directory::{Groups, TALK_KNOWN_MAX, TalkFoundPeople};
+pub(super) use starting::left_of;
 pub use starting::{TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TalkBegun, TalkStarted, TalkStarting};
 
 /// The longest name kept of a suggestion, in characters.

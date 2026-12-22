@@ -114,7 +114,7 @@ impl TalkChats {
 
 impl Session {
     /// The longest message account `account`'s server takes, in characters.
-    fn talk_longest(&self, account: &str) -> usize {
+    pub(super) fn talk_longest(&self, account: &str) -> usize {
         self.talk_caps(account).map_or(MAX_TEXT, |c| usize::try_from(c.max_length).unwrap_or(MAX_TEXT).min(MAX_TEXT))
     }
 

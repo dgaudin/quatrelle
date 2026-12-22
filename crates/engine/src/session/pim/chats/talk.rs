@@ -571,6 +571,8 @@ impl Session {
             self.talk_chats.signed_out.remove(&account);
             self.talk_chats.running.insert(account.clone(), (base.clone(), user.clone()));
             self.talk_chats.user_ids.remove(&account);
+            // Another server or user: who the one before gave isn't who it gives.
+            self.talk_chats.groups.forget(&account);
             // A worker starts knowing nothing of its push: it says when it does.
             self.talk_chats.accounts.entry(account.clone()).or_default().push = None;
             self.push_job(Job::Talk { job: talk::Job::Start { account: account.clone(), base, user } });

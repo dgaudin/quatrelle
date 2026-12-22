@@ -39,6 +39,7 @@ impl Session {
     /// What has expired taken away. Called from [`Session::tick`]: cheap when nothing has.
     pub(crate) fn talk_expire(&mut self) {
         self.talk_chats.expire(self.clock.now);
+        self.talk_members_due();
     }
 
     /// When the next message shown expires, in Unix seconds (the window looks again then).
@@ -48,6 +49,6 @@ impl Session {
         let pinned = t.pinned.iter().flat_map(|(_, l)| l).filter_map(|p| p.expires);
         let hits = t.search.iter().flat_map(|s| &s.groups).flat_map(|g| &g.hits).filter_map(|h| h.expires);
         let rooms = t.accounts.values().flat_map(|a| a.rooms.values()).filter_map(|r| r.preview.as_ref()?.expires);
-        window.chain(pinned).chain(hits).chain(rooms).min().map(|end| end / 1000)
+        window.chain(pinned).chain(hits).chain(rooms).chain(self.talk_members_again()).min().map(|end| end / 1000)
     }
 }

@@ -107,6 +107,9 @@ fn talk_actions_by_kind_and_role() {
             let renames = moderator && *kind != ChatKind::OneOnOne && !federated;
             assert_eq!(on.contains(&A::Rename), renames, "{why}");
             assert_eq!(on.contains(&A::Describe), renames, "{why}");
+            // Its people are read by anyone in it.
+            let people = matches!(kind, ChatKind::Group | ChatKind::Public) && !federated;
+            assert_eq!(on.contains(&A::People), people, "{why}");
             assert_eq!(on.contains(&A::ClearHistory), moderator && !federated, "{why}");
             assert_eq!(on.contains(&A::DeleteConversation), *kind != ChatKind::OneOnOne && !federated, "{why}");
             assert_eq!(on.contains(&A::MailLink), *kind == ChatKind::Public, "{why}");
@@ -198,12 +201,12 @@ fn each_talk_entry_is_impossible_without_its_capability() {
         assert!(listed(&s.chat_actions(ChatService::Talk, Some(&id))).contains(&want), "{want:?} still in its place");
         assert!(!offered(&s, ChatService::Talk, Some(&id)).contains(&want), "{want:?} without its capability");
     }
-    // A bare server, the user no moderator: the link, leaving, a new conversation, the filter.
+    // A bare server, the user no moderator: its people, the link, leaving, a new conversation, the filter.
     checked(&mut s, caps(true));
     rooms(&mut s, "sample", vec![TalkRoom { participant_type: 3, can_delete: false, ..base.clone() }]);
-    assert_eq!(offered(&s, ChatService::Talk, Some(&id)), [A::NewChat, A::CopyLink, A::Leave, A::Filter]);
+    assert_eq!(offered(&s, ChatService::Talk, Some(&id)), [A::NewChat, A::People, A::CopyLink, A::Leave, A::Filter]);
     rooms(&mut s, "sample", vec![TalkRoom { participant_type: 3, can_leave: false, can_delete: false, ..base }]);
-    assert_eq!(offered(&s, ChatService::Talk, Some(&id)), [A::NewChat, A::CopyLink, A::Filter], "the server says it can't be left");
+    assert_eq!(offered(&s, ChatService::Talk, Some(&id)), [A::NewChat, A::People, A::CopyLink, A::Filter], "the server says it can't be left");
     done(s);
 }
 

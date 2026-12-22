@@ -15,6 +15,7 @@
 use quatrelle_model::pim::talk::{MAX_NAME, MAX_PEOPLE, STATUS_ICON, STATUS_TEXT, TalkPerson, TalkStatus};
 use quatrelle_model::pim::teams::{Sender, is_invisible, short_line};
 
+use super::settings::same_people;
 use super::*;
 
 /// A status as it's kept: the message on one line and cut, the icon cut and plain, the time a
@@ -86,7 +87,12 @@ impl Session {
             r.status.clone_from(&other.status);
             t.remake_rows();
         }
-        t.people_count = count.max(u32::try_from(people.len()).unwrap_or(u32::MAX));
-        t.people = Some((row, people));
+        let count = count.max(u32::try_from(people.len()).unwrap_or(u32::MAX));
+        let moved = t.people.as_ref().is_some_and(|(_, before)| t.people_count != count || !same_people(before, &people));
+        t.people_count = count;
+        t.people = Some((row.clone(), people));
+        if moved {
+            self.talk_people_moved(&row);
+        }
     }
 }

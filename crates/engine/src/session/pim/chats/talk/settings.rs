@@ -26,6 +26,7 @@ use super::*;
 mod members;
 
 pub use members::TalkMembers;
+pub(super) use members::{Changing, same_people};
 
 /// The longest message id a setting names (Talk's ids are numbers).
 const MAX_MESSAGE_ID: usize = 20;
