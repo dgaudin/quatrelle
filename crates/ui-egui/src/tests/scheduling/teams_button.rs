@@ -682,14 +682,15 @@ fn quitting_with_webex_and_teams_windows_deletes_each_once() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A3: an appointment saved already, opened again, asks with its own account and calendar, which
-/// its save doesn't name.
+/// A3: an appointment saved already, opened again, asks with its own account and calendar, the
+/// copy its save names too.
 #[test]
 fn a_saved_appointment_asks_with_its_calendar() {
     let (mut a, dir, ctx, jobs) = appointment("teams-saved-asks", "Budget");
     let uid = saved_and_opened(&ctx, &mut a);
     let stored = a.session.find_event(&uid).map(|(account, e)| (account.to_string(), e.calendar.clone())).expect("stored");
-    assert!(form(&mut a).params().get("account").is_none(), "a save names only its uid");
+    let saved = form(&mut a).params();
+    assert_eq!((saved["account"].as_str(), saved["calendar"].as_str()), (Some(stored.0.as_str()), Some(stored.1.as_str())), "a save names its copy");
     let p = add_params(form(&mut a));
     assert_eq!((p["add"]["account"].as_str(), p["add"]["calendar"].as_str()), (Some(stored.0.as_str()), Some(stored.1.as_str())));
     assert_eq!(p["add"]["summary"], "Budget");

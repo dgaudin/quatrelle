@@ -25,16 +25,20 @@ use quatrelle_engine::model::ical::CalEvent;
 use super::*;
 
 impl EventForm {
-    /// What the event `uid`, opened at `occurrence`, says now: `None` once it's deleted.
-    pub(crate) fn stamp_of(s: &Session, uid: &str, occurrence: Option<i64>) -> Option<u64> {
-        let (account, stored) = s.find_event(uid)?;
+    /// What the event `uid`, its `copy` (the one its window opened), opened at `occurrence`,
+    /// says now: `None` once it's deleted.
+    pub(crate) fn stamp_of(s: &Session, copy: &EventCopy, uid: &str, occurrence: Option<i64>) -> Option<u64> {
+        let (account, stored) = s.find_event_copy(&copy.account, &copy.calendar, uid)?;
         let e = &stored.event;
         let mut h = std::hash::DefaultHasher::new();
         stored.calendar.hash(&mut h);
         shown(e, &mut h);
         if let Some(at) = occurrence {
             e.exdates.contains(&at).hash(&mut h);
-            let own = s.pim.get(account).and_then(|p| p.events.iter().find(|x| x.event.uid == e.uid && x.event.recurrence_id == Some(at)));
+            let own = s
+                .pim
+                .get(account)
+                .and_then(|p| p.events.iter().find(|x| x.calendar == stored.calendar && x.event.uid == e.uid && x.event.recurrence_id == Some(at)));
             own.is_some().hash(&mut h);
             if let Some(x) = own {
                 shown(&x.event, &mut h);

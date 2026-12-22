@@ -52,7 +52,7 @@ pub(crate) use collections::{draw_delete_task, draw_task_list_change};
 pub use contact::{ContactForm, contact};
 pub(crate) use contact::{HeaderPhotoAsk, header_photo_made, header_pixels, keep_header_photo, keep_header_photos, picture_for_contact};
 pub(crate) use event::TeamsPrompt;
-pub use event::{EventForm, event};
+pub use event::{EventCopy, EventForm, event};
 pub use files::{FilesOf, ItemFile};
 pub use guests::Guest;
 pub(crate) use meeting::FORWARD_FIELD;
@@ -353,6 +353,11 @@ impl Dialog {
     /// An event, opened at one of its occurrences.
     pub fn open_event(s: &Session, uid: &str, occurrence: i64) -> Option<Dialog> {
         EventForm::open(s, uid, occurrence).map(|f| Dialog::Event(Box::new(f)))
+    }
+
+    /// An event's `copy` (the one clicked in a calendar), opened at one of its occurrences.
+    pub fn open_event_in(s: &Session, copy: &EventCopy, uid: &str, occurrence: i64) -> Option<Dialog> {
+        EventForm::open_in(s, copy, uid, occurrence).map(|f| Dialog::Event(Box::new(f)))
     }
 
     pub fn new_contact() -> Dialog {

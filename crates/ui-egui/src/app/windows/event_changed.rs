@@ -33,7 +33,7 @@ impl MailApp {
     pub(crate) fn event_window_ran(&mut self, w: u64, unmoved: bool) {
         let Some((_, f)) = self.ui.event_windows.iter_mut().find(|(x, _)| *x == w).filter(|_| unmoved) else { return };
         if let (Some(uid), Some(_)) = (f.uid.as_deref(), f.was)
-            && let Some(now) = EventForm::stamp_of(&self.session, uid, f.occurrence)
+            && let Some(now) = EventForm::stamp_of(&self.session, &f.copy, uid, f.occurrence)
         {
             f.was = Some(now);
         }
@@ -69,7 +69,7 @@ fn held(s: &Session, f: &mut EventForm, id: &str) -> bool {
 /// a new one).
 fn moved_on(s: &Session, f: &EventForm) -> Option<Moved> {
     let (uid, was) = (f.uid.as_deref()?, f.was?);
-    match EventForm::stamp_of(s, uid, f.occurrence) {
+    match EventForm::stamp_of(s, &f.copy, uid, f.occurrence) {
         None => Some(Moved::Deleted),
         Some(now) => (now != was).then_some(Moved::Changed(now)),
     }

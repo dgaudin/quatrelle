@@ -209,7 +209,7 @@ pub(super) fn window(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<
                 && let Some(pick) = st.cal_pick.clone()
             {
                 let item = s.agenda(start, start.saturating_add(1)).into_iter().find(|i| i.uid == uid && pick.is(i));
-                if let Some(d) = item.and_then(|i| Dialog::open_event(s, &i.uid, i.occurrence)) {
+                if let Some(d) = item.and_then(|i| Dialog::open_event_in(s, &crate::pim_dialogs::EventCopy::of(&i), &i.uid, i.occurrence)) {
                     acts.push(Action::Dialog(d));
                 }
             }

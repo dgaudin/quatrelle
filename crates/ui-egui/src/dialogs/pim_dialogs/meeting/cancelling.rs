@@ -19,11 +19,13 @@ pub struct CancelForm {
     /// The meeting's window that asked it (its Delete), whose own command it is; `0` for the
     /// main window's.
     pub window: u64,
+    /// The copy deleted (the one clicked, or its window's).
+    pub copy: EventCopy,
 }
 
 impl CancelForm {
-    pub fn new(uid: &str, summary: &str, occurrence: Option<i64>) -> Box<CancelForm> {
-        Box::new(CancelForm { uid: uid.to_string(), summary: summary.to_string(), occurrence, message: String::new(), window: 0 })
+    pub fn new(uid: &str, summary: &str, occurrence: Option<i64>, copy: &EventCopy) -> Box<CancelForm> {
+        Box::new(CancelForm { uid: uid.to_string(), summary: summary.to_string(), occurrence, message: String::new(), window: 0, copy: copy.clone() })
     }
 
     fn params(&self, notify: bool) -> serde_json::Value {
@@ -34,7 +36,7 @@ impl CancelForm {
         if notify && !self.message.trim().is_empty() {
             p["message"] = json!(self.message.trim());
         }
-        p
+        self.copy.named(p)
     }
 
     /// The deletion, `notify`ing the guests or not, as its window's command when a window asked.

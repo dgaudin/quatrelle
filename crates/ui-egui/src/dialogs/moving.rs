@@ -29,6 +29,8 @@ pub struct MoveForm {
     /// The first answer: this occurrence alone (`Some(true)`) or the series.
     pub this_occurrence: Option<bool>,
     pub error: Option<String>,
+    /// The copy dragged (its account and calendar).
+    pub copy: crate::pim_dialogs::EventCopy,
 }
 
 impl MoveForm {
@@ -38,7 +40,7 @@ impl MoveForm {
         if self.this_occurrence == Some(true) {
             p["occurrence"] = json!(self.occurrence);
         }
-        p
+        self.copy.named(p)
     }
 }
 

@@ -226,9 +226,9 @@ fn slow_drawing(ui: &Ui, took: web_time::Duration, found: web_time::Duration, sh
     log::info!("calendar: drawn in {} ms ({} ms finding the {shown} appointments shown)", took.as_millis(), found.as_millis());
 }
 
-/// Open an item (its event).
+/// Open an item: its event's copy in the item's calendar.
 fn open(s: &Session, item: &AgendaItem) -> Option<Action> {
-    Dialog::open_event(s, &item.uid, item.occurrence).map(Action::Dialog)
+    Dialog::open_event_in(s, &crate::pim_dialogs::EventCopy::of(item), &item.uid, item.occurrence).map(Action::Dialog)
 }
 
 /// The id a chip is drawn under: the same meeting can be in two calendars (two accounts', or an

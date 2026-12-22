@@ -9,6 +9,8 @@ use quatrelle_engine::model::ical::ShowAs;
 use super::*;
 use crate::calendar::chip_id;
 
+mod copies;
+
 pub(in crate::tests) const SIZE: egui::Vec2 = egui::vec2(1280.0, 800.0);
 
 /// The sample in the Day view, `step` days on from today, its chips settled (the day scrolled to
@@ -324,11 +326,11 @@ fn a_colleagues_private_appointment_offers_only_open() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The same appointment in the user's calendar and in a colleague's the user may change: the
-/// colleague's chip offers Open only (Delete there deleted the user's own copy), the user's own
-/// chip the whole menu.
+/// The same appointment in the user's calendar and in a colleague's the user may change: each
+/// chip offers the menu for its own copy (its commands name its calendar, `copies.rs`), with no
+/// answer on the colleague's: the user answers on the user's own copy.
 #[test]
-fn a_colleagues_copy_offers_only_open() {
+fn a_colleagues_copy_offers_the_menu_for_hers() {
     let (mut a, dir, ctx) = day_view("menu-colleague-copy", 0);
     let zoe = quatrelle_engine::model::pim::shared_calendar_id("zoe@studio.example");
     a.run("calendar.show", json!({"account": "sample", "calendar": zoe, "shown": true}));
@@ -347,10 +349,10 @@ fn a_colleagues_copy_offers_only_open() {
     let theirs = lunches.iter().find(|i| i.calendar == zoe).cloned().expect("the colleague's copy is shown");
     let mine = lunches.iter().find(|i| i.calendar != zoe).cloned().expect("the user's copy is shown");
     let menu = right_click(&ctx, &mut a, &theirs);
-    assert!(menu.iter().any(|t| t == "Open"), "{menu:?}");
-    for entry in ["Show As", "Categorize", "Private", "Delete", "Accept"] {
-        assert!(!menu.iter().any(|t| t == entry), "{entry} in the colleague's menu: {menu:?}");
+    for entry in ["Open", "Show As", "Categorize", "Private", "Delete"] {
+        assert!(menu.iter().any(|t| t == entry), "no {entry} in the colleague's menu: {menu:?}");
     }
+    assert!(!menu.iter().any(|t| t == "Accept"), "no answer on the colleague's copy: {menu:?}");
     frame(&ctx, &mut a, vec![Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
     for _ in 0..5 {
         frame(&ctx, &mut a, vec![]);

@@ -10,8 +10,12 @@ use quatrelle_engine::model::{Addressee, EmailAddress, addr};
 
 use super::*;
 
+mod copy;
+mod opening;
 mod stamp;
 pub(crate) mod talk;
+
+pub use copy::EventCopy;
 
 /// An event being added or edited.
 #[derive(Clone, Debug, Default)]
@@ -162,6 +166,8 @@ pub struct EventForm {
     /// The guest's proposal whose Accept proposal opened it: once the update is sent, that
     /// message goes the way of an answered invitation.
     pub(crate) proposal_mail: Option<quatrelle_engine::model::MessageKey>,
+    /// The copy of the event it opened (an existing one's): its commands name it.
+    pub(crate) copy: EventCopy,
 }
 
 /// What an appointment's window asks before Teams can make its meeting (`pub`, as the form's
@@ -212,90 +218,6 @@ impl EventForm {
             talk: talk::TalkForm { allowed: true, ..Default::default() },
             ..Default::default()
         }
-    }
-
-    /// An existing event, opened at one of its occurrences.
-    pub fn open(s: &Session, uid: &str, occurrence: i64) -> Option<EventForm> {
-        let (account, stored) = s.find_event(uid)?;
-        let e = &stored.event;
-        let calendars = writable_calendars(s);
-        let read_only = s.pim.get(account).is_some_and(|p| p.calendars.iter().any(|c| c.id == stored.calendar && c.read_only));
-        // A recurring event is edited as a series: its first occurrence's dates.
-        let (start, end) = if e.all_day { (s.clock.utc(e.start), s.clock.utc(e.end - 86_400)) } else { (e.start, e.end) };
-        let mine: Vec<String> = s.accounts.iter().map(|a| a.config.email.to_ascii_lowercase()).collect();
-        let shown = |a: &quatrelle_engine::model::ical::Attendee| if a.name.is_empty() { a.email.clone() } else { a.name.clone() };
-        let cancelled = s.cancelled_part(uid, Some(occurrence)).is_some();
-        Some(EventForm {
-            uid: Some(uid.to_string()),
-            account: account.to_string(),
-            occurrence: Some(occurrence),
-            recurring: e.rrule.is_some(),
-            calendar: calendars.iter().position(|c| c.0 == account && c.1 == stored.calendar).unwrap_or(0),
-            calendars,
-            summary: e.summary.clone(),
-            location: e.location.clone(),
-            description: e.description.clone(),
-            date: local_date(start, s),
-            start: local_time(start, s),
-            end_date: local_date(end, s),
-            end: local_time(end, s),
-            all_day: e.all_day,
-            reminder: quatrelle_engine::model::ical::reminder_minutes(e),
-            repeat: match e.rrule.as_deref() {
-                None => String::new(),
-                Some(r) => match r.to_ascii_uppercase().as_str() {
-                    "FREQ=DAILY" => "daily".into(),
-                    "FREQ=WEEKLY" => "weekly".into(),
-                    "FREQ=MONTHLY" => "monthly".into(),
-                    "FREQ=YEARLY" => "yearly".into(),
-                    _ => r.to_string(),
-                },
-            },
-            organizer: e.organizer.as_ref().map(|o| if o.name.is_empty() { o.email.clone() } else { format!("{} <{}>", o.name, o.email) }),
-            attendees: e
-                .attendees
-                .iter()
-                .filter(|a| !a.is_resource())
-                .map(|a| Guest { name: shown(a), email: a.email.clone(), answer: a.partstat.clone() })
-                .collect(),
-            cancelled,
-            needs_reply: !cancelled && quatrelle_engine::model::ical::awaits_answer(e, &mine),
-            guests: guest_list(&e.attendees, false),
-            optional: guest_list(&e.attendees, true),
-            inviting: e.attendees.iter().any(|a| !a.is_resource()),
-            show_as: e.show_as,
-            private: e.private,
-            responses: !e.no_responses,
-            new_times: !e.no_new_times,
-            rooms: e.attendees.iter().filter(|a| a.is_resource()).map(|a| (shown(a), a.email.clone())).collect(),
-            rooms_line: line_of(e.attendees.iter().filter(|a| a.is_resource()).map(|a| room_entry(&a.name, &a.email))),
-            equipment: e.attendees.iter().filter(|a| s.is_equipment(Some(account), &a.email)).map(|a| a.email.to_ascii_lowercase()).collect(),
-            can_invite: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase())),
-            asks_cancel: e.organizer.as_ref().is_none_or(|o| mine.contains(&o.email.to_ascii_lowercase()))
-                && !e.attendees.is_empty()
-                && !s.server_tells_guests(account),
-            links: e.links(),
-            join: e.join_link(),
-            reading_notes: read_only || !e.links().is_empty(),
-            read_only,
-            categories: e.categories.clone(),
-            all_categories: all_categories(s, &e.categories),
-            error: None,
-            webex_allowed: s.webex_can_hold(e),
-            webex_id: e.webex_id.clone(),
-            teams_allowed: s.teams_meeting_can_hold(e),
-            teams_meeting_id: e.teams_meeting_id.clone(),
-            teams_online: e.teams_online,
-            teams_online_saved: e.teams_online,
-            teams_auto_tried: e.attendees.iter().any(|a| !a.is_resource()),
-            talk: talk::opened(s, account, e),
-            conference: e.conference.clone(),
-            conference_shown: e.conference.as_ref().is_some_and(|c| link_shown(&c.url, &e.location, &e.description)),
-            conference_opened: e.conference.clone(),
-            files: s.event_files(uid, Some(occurrence)),
-            was: EventForm::stamp_of(s, uid, Some(occurrence)),
-            ..Default::default()
-        })
     }
 
     /// The account the event is in, or goes to (its calendar's).
@@ -491,7 +413,10 @@ impl EventForm {
             None => {}
         }
         match &self.uid {
-            Some(u) => p["uid"] = json!(u),
+            Some(u) => {
+                p["uid"] = json!(u);
+                p = self.copy.named(p);
+            }
             None => {
                 if let Some((a, c, _)) = self.calendars.get(self.calendar) {
                     p["account"] = json!(a);
@@ -761,7 +686,7 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             ui.label(RichText::new(tl!("Your answer:")).color(t.text));
             for (label, code) in [("Accept", "accepted"), ("Tentative", "tentative"), ("Decline", "declined")] {
                 if ui.button(tl!(label)).clicked() {
-                    acts.push(Action::Submit("event.respond", json!({"uid": uid, "answer": code})));
+                    acts.push(Action::Submit("event.respond", f.copy.named(json!({"uid": uid, "answer": code}))));
                 }
             }
         });
@@ -777,13 +702,13 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
             // The user's own meeting with guests: how they're told is asked first (issue #235).
             let mut delete = |occurrence: Option<i64>| {
                 if f.asks_cancel {
-                    acts.push(Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&uid, &f.summary, occurrence))));
+                    acts.push(Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&uid, &f.summary, occurrence, &f.copy))));
                 } else {
                     let mut p = json!({"uid": uid});
                     if let Some(at) = occurrence {
                         p["occurrence"] = json!(at);
                     }
-                    acts.push(Action::Submit("event.delete", p));
+                    acts.push(Action::Submit("event.delete", f.copy.named(p)));
                 }
             };
             if f.recurring {

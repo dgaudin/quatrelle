@@ -368,8 +368,9 @@ pub(super) fn paint(ui: &Ui, st: &UiState, s: &Session, t: &Tokens, area: &Area,
 fn commit(s: &Session, item: &AgendaItem, start: i64, end: i64, acts: &mut Vec<Action>) {
     // All-day events keep their days as UTC midnights.
     let (start, end) = if item.all_day { (s.clock.local(start), s.clock.local(end)) } else { (start, end) };
+    let copy = crate::pim_dialogs::EventCopy::of(item);
     if !item.recurring && !item.organized {
-        acts.push(Action::Run("event.move", json!({"uid": item.uid, "start": start, "end": end})));
+        acts.push(Action::Run("event.move", copy.named(json!({"uid": item.uid, "start": start, "end": end}))));
         return;
     }
     let graph = s.account(&item.account).is_some_and(|a| a.config.graph.is_some());
@@ -385,6 +386,7 @@ fn commit(s: &Session, item: &AgendaItem, start: i64, end: i64, acts: &mut Vec<A
         quiet_allowed: !graph,
         this_occurrence: None,
         error: None,
+        copy,
     }))));
 }
 

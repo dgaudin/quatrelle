@@ -241,7 +241,7 @@ fn list(s: &Session, st: &mut UiState, ui: &mut Ui, hits: &[EventHit], acts: &mu
 pub(crate) fn open_hit(s: &Session, st: &mut UiState, h: &EventHit, acts: &mut Vec<Action>) {
     let (y, m, d) = quatrelle_engine::model::dates::civil_from_days(day_of(h.start, s));
     acts.push(Action::Run("calendar.goto", json!({"date": format!("{y:04}-{m:02}-{d:02}")})));
-    if let Some(dialog) = Dialog::open_event(s, &h.uid, h.occurrence) {
+    if let Some(dialog) = Dialog::open_event_in(s, &crate::pim_dialogs::EventCopy::at(&h.account, &h.calendar), &h.uid, h.occurrence) {
         acts.push(Action::Dialog(dialog));
     }
     st.cal_search.query.clear();

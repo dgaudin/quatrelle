@@ -153,7 +153,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             !(ok || cancel)
         }
         // Delete on an appointment of a series, as Outlook asks: this one, or all of them?
-        Dialog::DeleteOccurrence { uid, occurrence, name } => {
+        Dialog::DeleteOccurrence { uid, occurrence, name, copy } => {
             // As wide as its buttons need in the language shown (upstream #376: in Russian the
             // series' word was cut off), 380 at least.
             let need = widgets::primary_button_w(ui, "Cancel")
@@ -166,7 +166,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
             // A meeting the user organizes with guests: how they're told is asked first (issue
             // #235), unless their server tells them itself.
             let asks = s
-                .find_event(uid)
+                .find_event_copy(&copy.account, &copy.calendar, uid)
                 .is_some_and(|(account, e)| s.organizes(&e.event) && !e.event.attendees.is_empty() && !s.server_tells_guests(account));
             let mut keep = true;
             // Deleting can't be taken back: Cancel is the default button (`danger_buttons`).
@@ -176,17 +176,17 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
                 }
                 if ui.button(tl!("Delete the series")).clicked() {
                     if asks {
-                        acts.push(Action::Dialog(Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new(uid, name, None))));
+                        acts.push(Action::Dialog(Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new(uid, name, None, copy))));
                     } else {
-                        acts.push(Action::Run("event.delete", json!({"uid": uid})));
+                        acts.push(Action::Run("event.delete", copy.named(json!({"uid": uid}))));
                     }
                     keep = false;
                 }
                 if ui.button(tl!("Delete this occurrence")).clicked() {
                     if asks {
-                        acts.push(Action::Dialog(Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new(uid, name, Some(*occurrence)))));
+                        acts.push(Action::Dialog(Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new(uid, name, Some(*occurrence), copy))));
                     } else {
-                        acts.push(Action::Run("event.delete", json!({"uid": uid, "occurrence": occurrence})));
+                        acts.push(Action::Run("event.delete", copy.named(json!({"uid": uid, "occurrence": occurrence}))));
                     }
                     keep = false;
                 }

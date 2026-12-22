@@ -99,11 +99,12 @@ pub enum Dialog {
     /// Closing with an update about to be installed, or still downloading: what becomes of it.
     UpdateOnClose(crate::UpdateState),
     /// Delete pressed on an appointment of a series (its uid, the occurrence's start, its
-    /// subject): this occurrence, or the series?
+    /// subject, the copy selected): this occurrence, or the series?
     DeleteOccurrence {
         uid: String,
         occurrence: i64,
         name: String,
+        copy: crate::pim_dialogs::EventCopy,
     },
     /// Confirmation before `contact.delete`, which can't be undone.
     ConfirmDeleteContact {

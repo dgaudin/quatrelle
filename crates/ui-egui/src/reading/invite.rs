@@ -91,7 +91,8 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                         }
                         // Passed on to someone else, where the organizer allows it (issue #234).
                         if quatrelle_engine::forwarding_allowed(e) && widgets::pill_button(ui, Icon::Forward, "Forward", &t).clicked() {
-                            let form = crate::pim_dialogs::ForwardForm::new(&e.uid, &key.account, &e.summary, None);
+                            let form =
+                                crate::pim_dialogs::ForwardForm::new(&e.uid, &crate::pim_dialogs::EventCopy::at(&key.account, ""), &e.summary, None);
                             acts.push(Action::Dialog(crate::Dialog::ForwardMeeting(form)));
                         }
                         // A new time proposed to the organizer, with a maybe or a decline (issue #238),

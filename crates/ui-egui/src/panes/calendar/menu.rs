@@ -13,31 +13,30 @@ use serde_json::json;
 
 use super::pick;
 use super::{Pick, open};
-use crate::dialogs::pim_dialogs::{ForwardForm, ProposeForm, all_categories, show_as_label};
+use crate::dialogs::pim_dialogs::{EventCopy, ForwardForm, ProposeForm, all_categories, show_as_label};
 use crate::icons::Icon;
 use crate::{Action, Dialog, theme, widgets};
 
-/// Whether the user may change `item` here: its calendar isn't read-only, and it's the event the
-/// uid finds (the user's own copy first), what the commands change. A colleague's copy of a
-/// meeting the user also has is opened only.
+/// Whether the user may change `item` here: its calendar isn't read-only. The commands name the
+/// item's calendar ([`EventCopy`]): a colleague's copy of a meeting the user also has changes,
+/// not the user's.
 pub(super) fn changeable(s: &Session, item: &AgendaItem) -> bool {
-    let writable = s.pim.get(&item.account).and_then(|p| p.calendars.iter().find(|c| c.id == item.calendar)).is_some_and(|c| !c.read_only);
-    let this_one = s.find_event(&item.uid).is_some_and(|(account, e)| account == item.account && e.calendar == item.calendar);
-    writable && this_one
+    s.pim.get(&item.account).and_then(|p| p.calendars.iter().find(|c| c.id == item.calendar)).is_some_and(|c| !c.read_only)
 }
 
 /// The action that deletes `item` (one `occurrence` of a series, or the series itself when
 /// `None`): a meeting the user organizes with guests goes through the box asking how the guests
 /// are told, unless their server tells them itself (issue #235).
 pub(super) fn delete_action(s: &Session, item: &AgendaItem, occurrence: Option<i64>) -> Action {
+    let copy = EventCopy::of(item);
     if item.organized && !s.server_tells_guests(&item.account) {
-        Action::Dialog(Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new(&item.uid, &item.summary, occurrence)))
+        Action::Dialog(Dialog::CancelMeeting(crate::pim_dialogs::CancelForm::new(&item.uid, &item.summary, occurrence, &copy)))
     } else {
         let mut p = json!({ "uid": item.uid });
         if let Some(at) = occurrence {
             p["occurrence"] = json!(at);
         }
-        Action::Run("event.delete", p)
+        Action::Run("event.delete", copy.named(p))
     }
 }
 
@@ -63,7 +62,8 @@ pub(super) fn selection_menu(ui: &mut Ui, s: &Session, selection: Option<&Pick>,
 
 /// The menu's entries for `item` (drawn only while it's open: the event is read from here).
 pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<Action>) {
-    let found = s.find_event(&item.uid);
+    let copy = EventCopy::of(item);
+    let found = s.find_event_copy(&item.account, &item.calendar, &item.uid);
     let event = found.map(|(_, e)| &e.event);
     if ui.button((widgets::menu_icon(Some(Icon::PopOut)), tl!("Open"))).clicked() {
         acts.extend(open(s, item));
@@ -83,7 +83,7 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
     if item.cancelled() {
         ui.separator();
         if ui.button((widgets::menu_icon(Some(Icon::MeetingCanceled)), tl!("Remove from calendar"))).clicked() {
-            acts.push(Action::Run("event.removeCancelled", json!({"uid": uid, "occurrence": item.occurrence})));
+            acts.push(Action::Run("event.removeCancelled", copy.named(json!({"uid": uid, "occurrence": item.occurrence}))));
             ui.close();
         }
         return;
@@ -99,7 +99,7 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
             let current = answer.eq_ignore_ascii_case(partstat);
             if ui.add(Button::new((widgets::menu_icon(Some(icon)), tl!(label))).selected(current)).clicked() {
                 if !current {
-                    acts.push(Action::Run("event.respond", json!({"uid": uid, "answer": code})));
+                    acts.push(Action::Run("event.respond", copy.named(json!({"uid": uid, "answer": code}))));
                 }
                 ui.close();
             }
@@ -116,7 +116,7 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
         for x in ShowAs::ALL {
             if ui.add(Button::new((widgets::menu_icon(None), tl!(show_as_label(x)))).selected(show_as == x)).clicked() {
                 if x != show_as {
-                    acts.push(Action::Run("event.update", json!({"uid": uid, "showAs": x.param(), "send": false})));
+                    acts.push(Action::Run("event.update", copy.named(json!({"uid": uid, "showAs": x.param(), "send": false}))));
                 }
                 ui.close();
             }
@@ -135,14 +135,14 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
                     if on {
                         list.push(name.clone());
                     }
-                    acts.push(Action::Run("event.update", json!({"uid": uid, "categories": list, "send": false})));
+                    acts.push(Action::Run("event.update", copy.named(json!({"uid": uid, "categories": list, "send": false}))));
                     ui.close();
                 }
             }
         });
     });
     if ui.add(Button::new((widgets::menu_icon(Some(Icon::Lock)), tl!("Private"))).selected(is_private)).clicked() {
-        acts.push(Action::Run("event.update", json!({"uid": uid, "private": !is_private, "send": false})));
+        acts.push(Action::Run("event.update", copy.named(json!({"uid": uid, "private": !is_private, "send": false}))));
         ui.close();
     }
     ui.separator();
@@ -169,7 +169,8 @@ pub(super) fn menu(ui: &mut Ui, s: &Session, item: &AgendaItem, acts: &mut Vec<A
 fn forward_entry(ui: &mut Ui, s: &Session, item: &AgendaItem, event: Option<&CalEvent>, section: &mut bool, acts: &mut Vec<Action>) {
     let Some(e) = event.filter(|e| !e.attendees.is_empty()) else { return };
     let icon = widgets::menu_icon(Some(Icon::Forward));
-    let ask = |occurrence: Option<i64>| Action::Dialog(Dialog::ForwardMeeting(ForwardForm::new(&item.uid, &item.account, &item.summary, occurrence)));
+    let copy = EventCopy::of(item);
+    let ask = |occurrence: Option<i64>| Action::Dialog(Dialog::ForwardMeeting(ForwardForm::new(&item.uid, &copy, &item.summary, occurrence)));
     if item.organized {
         line_above(ui, section);
         if ui.button((icon, tl!("Forward meeting…"))).clicked() {

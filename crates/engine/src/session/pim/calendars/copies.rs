@@ -73,6 +73,17 @@ impl Session {
         Some((a, self.pim.get(a)?.events.get(at)?))
     }
 
+    /// The copy of the event `uid` in `calendar` of `account` (the one clicked in a calendar's
+    /// view, or opened in its window), as a command naming that account and calendar finds it:
+    /// a colleague's copy of a meeting the user also has is that one, not the user's. Either
+    /// left empty names none ([`Session::find_event`]).
+    pub fn find_event_copy(&self, account: &str, calendar: &str, uid: &str) -> Option<(&str, &StoredEvent)> {
+        let account = Some(account).filter(|a| !a.trim().is_empty()).or(self.event_account.as_deref());
+        let named = Some(calendar).filter(|c| !c.trim().is_empty()).or(self.event_calendar.as_deref());
+        let (a, at) = self.find_index_named(account, named, uid)?;
+        Some((a, self.pim.get(a)?.events.get(at)?))
+    }
+
     /// Each account's calendars and address books, `first`'s first, then in the accounts' order
     /// (the map's own order changes from run to run), then any left, by name.
     pub(crate) fn pim_in_order(&self, first: Option<&str>) -> Vec<(&str, &Pim)> {
@@ -114,7 +125,11 @@ impl Session {
     /// yet) finds nothing: another account's copy of the same meeting, the organizer's, was
     /// deleted or changed in its place, its guests told.
     pub(in crate::session) fn find_event_index_in(&self, account: Option<&str>, uid: &str) -> Option<(&str, usize)> {
-        let named = self.event_calendar.as_deref();
+        self.find_index_named(account, self.event_calendar.as_deref(), uid)
+    }
+
+    /// As [`Session::find_event_index_in`], in the calendar `named` when there's one.
+    fn find_index_named(&self, account: Option<&str>, named: Option<&str>, uid: &str) -> Option<(&str, usize)> {
         let exact = |e: &StoredEvent| e.event.uid == uid && e.event.recurrence_id.is_none();
         let pims = self.pims_of(account);
         for rank in RANKS {
@@ -123,7 +138,7 @@ impl Session {
                 return Some(found);
             }
         }
-        match self.by_name_without_start(&pims, uid) {
+        match self.by_name_without_start(&pims, named, uid) {
             Answering::One(a, at) => Some((a, at)),
             Answering::Several | Answering::Nobody => None,
         }
@@ -153,8 +168,7 @@ impl Session {
     /// nothing is guessed ([`Session::no_event`] says to give the full name). The same one in
     /// two calendars of a rank, two colleagues' copies of a meeting, is the first, as by its full
     /// name; a name carrying a start keeps refusing that, as it did.
-    fn by_name_without_start<'a>(&'a self, pims: &[(&'a str, &'a Pim)], uid: &str) -> Answering<'a> {
-        let named = self.event_calendar.as_deref();
+    fn by_name_without_start<'a>(&'a self, pims: &[(&'a str, &'a Pim)], named: Option<&str>, uid: &str) -> Answering<'a> {
         let (base, bare) = match uid.split_once('#') {
             Some((base, _)) => (base, false),
             None => (uid, true),
@@ -199,7 +213,7 @@ impl Session {
     /// names, as `calendar.events` gives them; else there's no such event.
     pub(crate) fn no_event(&self, uid: &str) -> CmdError {
         let pims = self.pims_of(self.event_account.as_deref());
-        if !uid.contains('#') && matches!(self.by_name_without_start(&pims, uid), Answering::Several) {
+        if !uid.contains('#') && matches!(self.by_name_without_start(&pims, self.event_calendar.as_deref(), uid), Answering::Several) {
             return CmdError::Params(format!(
                 "several appointments answer to `{uid}`: name the one meant by its uid as calendar.events gives it (`{uid}#<start>`)"
             ));

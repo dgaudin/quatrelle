@@ -18,6 +18,8 @@ pub struct ForwardForm {
     pub uid: String,
     /// Whose copy of the meeting (the account of the event shown).
     pub account: String,
+    /// The calendar of that copy (the one clicked); empty: the account's own.
+    pub calendar: String,
     /// The occurrence of a series that's forwarded alone.
     pub occurrence: Option<i64>,
     pub summary: String,
@@ -27,10 +29,11 @@ pub struct ForwardForm {
 }
 
 impl ForwardForm {
-    pub fn new(uid: &str, account: &str, summary: &str, occurrence: Option<i64>) -> Box<ForwardForm> {
+    pub fn new(uid: &str, copy: &EventCopy, summary: &str, occurrence: Option<i64>) -> Box<ForwardForm> {
         Box::new(ForwardForm {
             uid: uid.to_string(),
-            account: account.to_string(),
+            account: copy.account.clone(),
+            calendar: copy.calendar.clone(),
             occurrence,
             summary: summary.to_string(),
             to: String::new(),
@@ -43,6 +46,9 @@ impl ForwardForm {
         let mut p = json!({"uid": self.uid, "account": self.account, "to": self.to});
         if let Some(at) = self.occurrence {
             p["occurrence"] = json!(at);
+        }
+        if !self.calendar.trim().is_empty() {
+            p["calendar"] = json!(self.calendar);
         }
         p
     }
@@ -103,12 +109,13 @@ pub(super) fn ribbon_button(ui: &mut Ui, t: &Tokens, f: &EventForm, s: &Session,
         return;
     }
     let Some(uid) = f.uid.as_deref() else { return };
-    let Some((account, stored)) = s.find_event_in(Some(&f.account), uid) else { return };
+    let Some((account, stored)) = s.find_event_copy(&f.copy.account, &f.copy.calendar, uid) else { return };
     let e = &stored.event;
     if e.attendees.is_empty() || !quatrelle_engine::forwarding_allowed(e) {
         return;
     }
-    let ask = |occurrence: Option<i64>| Action::Dialog(crate::Dialog::ForwardMeeting(ForwardForm::new(uid, account, &e.summary, occurrence)));
+    let copy = EventCopy::at(account, &stored.calendar);
+    let ask = |occurrence: Option<i64>| Action::Dialog(crate::Dialog::ForwardMeeting(ForwardForm::new(uid, &copy, &e.summary, occurrence)));
     let r = widgets::big_button(ui, Icon::Forward, "Forward meeting", t, true);
     if f.recurring {
         egui::Popup::menu(&r).show(|ui| {

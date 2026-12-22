@@ -337,13 +337,13 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
         let asks = f.asks_cancel;
         let mut delete = |occurrence: Option<i64>| {
             if asks {
-                acts.push(Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&uid, &f.summary, occurrence))));
+                acts.push(Action::Dialog(crate::Dialog::CancelMeeting(CancelForm::new(&uid, &f.summary, occurrence, &f.copy))));
             } else {
                 let mut p = json!({"uid": uid});
                 if let Some(at) = occurrence {
                     p["occurrence"] = json!(at);
                 }
-                acts.push(Action::Submit("event.delete", p));
+                acts.push(Action::Submit("event.delete", f.copy.named(p)));
             }
         };
         let r = widgets::big_button(ui, Icon::Delete, "Delete", &t, true);
@@ -402,7 +402,7 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
         for (icon, label, code) in [(Icon::Read, "Accept", "accepted"), (Icon::Clock, "Tentative", "tentative"), (Icon::Close, "Decline", "declined")]
         {
             if widgets::big_button(ui, icon, label, &t, true).clicked() {
-                acts.push(Action::Submit("event.respond", json!({"uid": uid, "answer": code})));
+                acts.push(Action::Submit("event.respond", f.copy.named(json!({"uid": uid, "answer": code}))));
             }
         }
         groups.end(ui, &t, "Respond");
@@ -413,7 +413,7 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
         && let Some(uid) = f.uid.clone()
     {
         if widgets::big_button(ui, Icon::MeetingCanceled, "Remove from calendar", &t, true).clicked() {
-            acts.push(Action::Submit("event.removeCancelled", json!({"uid": uid, "occurrence": f.occurrence})));
+            acts.push(Action::Submit("event.removeCancelled", f.copy.named(json!({"uid": uid, "occurrence": f.occurrence}))));
         }
         groups.end(ui, &t, "Respond");
     }

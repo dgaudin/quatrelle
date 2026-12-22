@@ -153,7 +153,8 @@ pub(super) fn delete(s: &Session, st: &UiState, ui: &mut Ui, items: &[AgendaItem
     let Some(item) = pressed(st, ui, items, Key::Delete).filter(|i| menu::changeable(s, i)) else { return };
     if item.recurring {
         let (uid, occurrence, name) = (item.uid.clone(), item.occurrence, title(item));
-        acts.push(Action::Dialog(Dialog::DeleteOccurrence { uid, occurrence, name }));
+        let copy = crate::pim_dialogs::EventCopy::of(item);
+        acts.push(Action::Dialog(Dialog::DeleteOccurrence { uid, occurrence, name, copy }));
     } else {
         acts.push(menu::delete_action(s, item, None));
     }

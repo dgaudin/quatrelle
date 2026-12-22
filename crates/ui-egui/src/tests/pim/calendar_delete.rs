@@ -239,7 +239,8 @@ fn an_occurrences_delete_question_shows_its_buttons_whole_in_every_language() {
     for lang in Lang::all() {
         let code = lang.code();
         a.ui.language = code.into();
-        a.ui.dialog = Some(Dialog::DeleteOccurrence { uid: second.uid.clone(), occurrence: second.occurrence, name: second.summary.clone() });
+        let (uid, occurrence, name) = (second.uid.clone(), second.occurrence, second.summary.clone());
+        a.ui.dialog = Some(Dialog::DeleteOccurrence { uid, occurrence, name, copy: crate::pim_dialogs::EventCopy::of(&second) });
         for _ in 0..3 {
             frame_sized(&ctx, &mut a, vec![], size);
         }
