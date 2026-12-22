@@ -20,7 +20,7 @@ pub(super) fn error(status: u16, what: &str) -> (u16, Value) {
 impl ChatRoom {
     /// The user can change the room's name and description, delete it and clear its history
     /// (owner, moderator, guest moderator).
-    pub(super) fn moderated(&self) -> bool {
+    pub(in super::super) fn moderated(&self) -> bool {
         matches!(self.participant_type, 1 | 2 | 6)
     }
 }

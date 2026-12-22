@@ -61,7 +61,7 @@ impl Data {
                 let name = path.rsplit('/').next().unwrap_or_default();
                 format!(
                     "<d:resourcetype/><d:getcontentlength>{}</d:getcontentlength><d:getcontenttype>{}</d:getcontenttype>",
-                    content.len(),
+                    self.dav.raw.get(path).map_or(content.len(), Vec::len),
                     quatrelle_mime::mime_from_name(name)
                 )
             }

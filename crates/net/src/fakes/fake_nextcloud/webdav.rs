@@ -27,6 +27,8 @@ pub struct Files {
     pub shares: Vec<(String, String, String)>,
     /// The next `PUT` is answered with this status, nothing kept.
     pub refuse_put: Option<u16>,
+    /// The next `PUT` is kept but its answer is lost: the connection closes.
+    pub lose_next_put: bool,
     /// The next share in a conversation is answered with this status, nothing made.
     pub refuse_share: Option<u16>,
     /// The next share in a conversation is made but its answer is lost: the connection closes.
@@ -150,6 +152,9 @@ impl Data {
                     self.dav.raw.insert(place.clone(), body.to_vec());
                 }
                 self.dav.files.insert(place, String::from_utf8_lossy(body).into_owned());
+                if std::mem::take(&mut self.dav.lose_next_put) {
+                    return (0, Value::Null);
+                }
                 (201, Value::Null)
             }
             "GET" => {
@@ -200,6 +205,13 @@ impl Data {
         let Some(room) = self.chat.rooms.iter().position(|r| r.token == with && !r.gone) else { return ocs(404, json!({})) };
         if !self.dav.files.contains_key(&path) {
             return ocs(404, json!({}));
+        }
+        // What takes no message takes no file.
+        let r = &self.chat.rooms[room];
+        match (r.lobby && !r.moderated(), r.read_only) {
+            (true, _) => return ocs(412, json!({})),
+            (_, true) => return ocs(403, json!({})),
+            _ => {}
         }
         if let Some(status) = self.dav.refuse_share.take() {
             return ocs(status, json!({}));

@@ -13,7 +13,7 @@
 //!   never over a file that was there (a numbered name instead, ` (2)` up to ` (99)`).
 //! * Nothing follows a redirect with the app password: a redirected download is refused.
 //! * An upload is at most [`MAX_UPLOAD`] bytes, sent as it is read (never held whole), and never
-//!   replaces a file (`If-None-Match: *`).
+//!   replaces a file (`If-None-Match: *`). When its answer is lost, the file is looked for once.
 //! * Every transfer has a time limit for the whole of it, so a server that trickles can't hold a
 //!   thread. The log names the request and the status, never a path or a name.
 
@@ -29,6 +29,7 @@ use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::valid_token;
 
 use super::*;
+use crate::dav::multistatus;
 use crate::stream::{self, Stream};
 
 mod folders;
@@ -108,6 +109,18 @@ impl Nextcloud {
         }
     }
 
+    /// Whether the file `path` is there with `len` bytes; false when it can't be known.
+    pub(super) fn dav_holds(&self, path: &str, len: u64) -> bool {
+        let look = || {
+            let req = self.dav_request("PROPFIND", &self.dav_url(path)?, MAX_DAV_ANSWER)?.header("Depth", "0");
+            self.send(&req, "webdav look")
+        };
+        let Some(r) = look().ok().filter(|r| matches!(r.status, 200 | 207)) else { return false };
+        let items = multistatus(&String::from_utf8_lossy(&r.body));
+        let said = |i: &crate::dav::Item| i.props.get("getcontentlength").and_then(|v| v.trim().parse::<u64>().ok());
+        matches!(items.as_slice(), [only] if said(only) == Some(len))
+    }
+
     /// The folder `path` made (`MKCOL`); one that is there already is as good.
     pub fn dav_mkcol(&self, path: &str) -> Result<(), NextcloudError> {
         let req = self.dav_request("MKCOL", &self.dav_url(path)?, MAX_DAV_ANSWER)?;
@@ -158,7 +171,15 @@ impl Nextcloud {
         if matches!(&sent, Err(NetError::Protocol(_))) && read.get() != len {
             return Err(NextcloudError::Failed("The file changed while it was sent".into()));
         }
-        let r = self.answered(&req, "webdav upload", sent)?;
+        let r = match self.answered(&req, "webdav upload", sent) {
+            // The whole of it went and the answer was lost. No file was there before (the server
+            // refuses to replace one): one of its length is this one, not to be put again.
+            Err(NextcloudError::Network(_)) if read.get() == len && self.dav_holds(path, len) => {
+                log::info!("nextcloud: webdav upload: its answer was lost, the file is there");
+                return Ok(());
+            }
+            r => r?,
+        };
         match r.status {
             200..=299 => Ok(()),
             412 => Err(NextcloudError::Failed("A file of that name is on the server already".into())),
@@ -279,6 +300,8 @@ impl Nextcloud {
             fields.push(("talkMetaData", meta));
         }
         match self.ocs("POST", "apps/files_sharing/api/v1/shares", &fields, WITHIN) {
+            // The waiting room of a conversation: an answer to other calls, a refusal of this one.
+            Ok(Answer { status: 412, .. }) => Err(NextcloudError::Refused { status: 412, message: "412".into() }),
             Ok(_) => Ok(()),
             Err(NextcloudError::Refused { status: 413, .. }) => Err(NextcloudError::TooBig),
             Err(e) => Err(e),

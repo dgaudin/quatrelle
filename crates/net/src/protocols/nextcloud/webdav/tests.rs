@@ -253,6 +253,56 @@ fn attach_puts_then_shares_in_the_room() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The file went up and the server's answer never came: it is looked for, and shared, not put a
+/// second time under another name.
+#[test]
+fn a_file_put_whose_answer_is_lost_is_found_and_serves() {
+    let server = serving();
+    let dir = scratch("lost-put");
+    let file = dir.join("sound.wav");
+    std::fs::write(&file, b"RIFF\xFF\xFE\0\0WAVE").unwrap();
+    let caps = caps(&server);
+    server.data.lock().unwrap().dav.lose_next_put = true;
+    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file).unwrap();
+    let data = server.data.lock().unwrap();
+    assert_eq!(data.dav.files.keys().collect::<Vec<_>>(), ["/Talk/sound.wav"]);
+    assert_eq!(data.dav.shares.iter().map(|s| s.1.as_str()).collect::<Vec<_>>(), ["/Talk/sound.wav"]);
+    assert_eq!(data.calls.iter().filter(|c| c.method == "PUT").count(), 1);
+    drop(data);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Only what was sent is taken for it: nothing there, or a file of another size, is a failure.
+#[test]
+fn a_file_that_isnt_the_one_sent_is_not_taken_for_it() {
+    let server = serving();
+    let n = signed_in(&server.base);
+    server.data.lock().unwrap().dav.files.insert("/Talk/a.txt".into(), "four".into());
+    assert!(n.dav_holds("/Talk/a.txt", 4));
+    assert!(!n.dav_holds("/Talk/a.txt", 5) && !n.dav_holds("/Talk/b.txt", 4) && !n.dav_holds("/Talk", 0));
+    server.data.lock().unwrap().next.push_back((0, String::new()));
+    let lost = n.dav_put_from("/Talk/b.txt", b"four".as_slice(), 4, MAX_UPLOAD);
+    assert!(matches!(lost, Err(NextcloudError::Network(_))), "{lost:?}");
+}
+
+/// Nothing is shared where nothing can be written, nor from a waiting room.
+#[test]
+fn a_room_that_takes_no_message_takes_no_file() {
+    for (read_only, lobby, status) in [(true, false, 403), (false, true, 412)] {
+        let server = serving();
+        {
+            let mut data = server.data.lock().unwrap();
+            data.dav.files.insert("/Talk/a.wav".into(), "x".into());
+            let room = &mut data.chat.rooms[0];
+            (room.read_only, room.lobby) = (read_only, lobby);
+        }
+        let voice = ShareMeta { voice: true, ..ShareMeta::default() };
+        let refused = signed_in(&server.base).talk_share(TOKEN, "/Talk/a.wav", "ref", &voice);
+        assert!(matches!(refused, Err(NextcloudError::Refused { status: s, .. }) if s == status), "{refused:?}");
+        assert!(server.data.lock().unwrap().chat.rooms[0].messages.is_empty());
+    }
+}
+
 /// What a share says of its message, as Talk reads it; and the fake keeps a voice message one only
 /// under a name Talk keeps, as Talk does.
 #[test]
