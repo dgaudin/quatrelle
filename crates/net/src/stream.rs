@@ -582,8 +582,11 @@ mod tests {
         use super::seen::test_chains;
         use super::*;
         for goodbye in [false, true] {
-            let config =
-                rustls::ServerConfig::builder().with_no_client_auth().with_single_cert(test_chains::under_p256(), trust::test_certs::server_key());
+            let config = rustls::ServerConfig::builder_with_provider(kx::provider())
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(test_chains::under_p256(), trust::test_certs::server_key());
             let config = Arc::new(config.unwrap());
             let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
             let port = listener.local_addr().unwrap().port();
