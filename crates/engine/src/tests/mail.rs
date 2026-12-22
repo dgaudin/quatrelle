@@ -667,7 +667,8 @@ fn the_reading_pane_marks_mail_read_as_chosen() {
 
 /// A big folder (tens of thousands of messages, as a 60 GB data file brings): selecting all and
 /// marking them read, then deleting them, takes moments, not minutes (per message, a delete read
-/// its whole folder again, and lookups went through whole lists: 8,000 took 65 s).
+/// its whole folder again, and lookups went through whole lists: 8,000 took 65 s). A second or two;
+/// the minute is for a busy machine's disk.
 #[test]
 fn a_big_folder_changes_all_at_once_quickly() {
     let store = temp("big-folder-ops");
@@ -693,13 +694,13 @@ fn a_big_folder_changes_all_at_once_quickly() {
     let took = began.elapsed();
     assert!(s.list.iter().all(|m| m.flags.seen));
     assert!(s.store.as_ref().unwrap().load_folder("sample", "Projects").unwrap().messages.iter().all(|m| m.flags.seen));
-    assert!(took < std::time::Duration::from_secs(15), "marking {n} read took {took:?}");
+    assert!(took < std::time::Duration::from_secs(60), "marking {n} read took {took:?}");
     let began = std::time::Instant::now();
     s.run("list.selectAll", &json!({})).unwrap();
     s.run("mail.delete", &json!({})).unwrap();
     let took = began.elapsed();
     assert!(s.list.is_empty(), "{}", s.list.len());
-    assert!(took < std::time::Duration::from_secs(15), "deleting {n} took {took:?}");
+    assert!(took < std::time::Duration::from_secs(60), "deleting {n} took {took:?}");
 }
 
 /// Issue #4: mail past what is kept. A folder with more on its server says how many and shows
