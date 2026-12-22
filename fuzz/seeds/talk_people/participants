@@ -1,0 +1,10 @@
+{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":[
+{"attendeeId":1,"actorType":"users","actorId":"ana","displayName":"Ana","participantType":2,"permissions":254,"sessionIds":["0"]},
+{"attendeeId":2,"actorType":"users","actorId":"bruno","displayName":"Bruno Modèle","participantType":1,"permissions":254,"sessionIds":[]},
+{"attendeeId":3,"actorType":"guests","actorId":"6b1f","displayName":"","participantType":4,"permissions":246,"sessionIds":[]},
+{"attendeeId":4,"actorType":"groups","actorId":"studio","displayName":"Studio","participantType":3},
+{"attendeeId":5,"actorType":"circles","actorId":"Zq3xR7","displayName":"Site office","participantType":3},
+{"attendeeId":6,"actorType":"federated_users","actorId":"eve@cloud.example.org","displayName":"Eve","participantType":3},
+{"attendeeId":7,"actorType":"bots","actorId":"b","displayName":"Bot","participantType":9},
+{"attendeeId":-8,"actorType":"users","actorId":"nobody","displayName":"Nobody","participantType":3}
+]}}

@@ -1,0 +1,8 @@
+{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":[
+{"id":"bruno","label":"Bruno Modèle","icon":"icon-user","source":"users","status":{"status":"away","message":null,"icon":null,"clearAt":null},"subline":"bruno@example.org","shareWithDisplayNameUnique":"bruno@example.org"},
+{"id":"studio","label":"Studio","icon":"","source":"groups","status":"","subline":"","shareWithDisplayNameUnique":""},
+{"id":"Zq3xR7","label":"Site office","icon":"icon-circle","source":"circles","status":"","subline":"Team","shareWithDisplayNameUnique":""},
+{"id":"guest@example.org","label":"guest@example.org","icon":"icon-mail","source":"emails","status":"","subline":"","shareWithDisplayNameUnique":"guest@example.org"},
+{"id":"eve@cloud.example.org","label":"Eve","icon":"icon-user","source":"remotes","status":[],"subline":"cloud.example.org","shareWithDisplayNameUnique":""},
+{"id":"","label":"Nobody","icon":"","source":"users","status":"","subline":""}
+]}}
