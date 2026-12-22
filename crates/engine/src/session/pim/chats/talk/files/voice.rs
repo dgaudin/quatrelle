@@ -5,14 +5,29 @@
 //! (`talk.listen`), handed to the window once ([`Session::take_talk_heard`]). The engine opens no
 //! microphone and plays nothing: the window does.
 //!
+//! A voice message goes to the room it was recorded for, or not at all, and how it went is told
+//! with its file ([`Session::take_talk_voice_sent`]): the file is kept until the server has the
+//! message, so nothing the user said is lost, and nothing waits in the outbox. One sound is
+//! fetched at a time: another asked for takes its place, and what comes once its room was left
+//! is let go.
+//!
 //! What is hostile here: the message's file is a stranger's (its path is asked for only when it is
 //! on the user's own server, its bytes are bounded and never written to the disk), and the
-//! command's `path`, an agent's to give: it must be a WAV, and a file that isn't one of the
-//! window's own recordings is never deleted.
+//! command's `path`, an agent's to give: it must be a WAV by its first bytes, and a file that isn't
+//! one of the window's own recordings, as it was when it was sent, is never deleted.
 
-use quatrelle_model::pim::talk::NOT_YET;
+use std::io::Read;
+use std::time::SystemTime;
 
-use super::super::*;
+use quatrelle_model::NextcloudError;
+use quatrelle_model::pim::talk::{LISTEN_MAX, VOICE_KEPT, VOICE_MAX};
+
+use super::*;
+
+/// The most voice messages on their way.
+const SENDING_MAX: usize = 8;
+/// The most ended ones waiting for the window.
+const SENT_MAX: usize = 16;
 
 /// A sound fetched, for the window to play.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,60 +50,217 @@ pub struct TalkVoiceSent {
     pub error: Option<String>,
 }
 
+/// A voice message on its way.
+#[derive(Clone, Debug)]
+struct Sending {
+    account: String,
+    chat: String,
+    path: String,
+    /// The file as it was: its size and when it was last changed.
+    was: (u64, Option<SystemTime>),
+}
+
+/// A sound asked for.
+#[derive(Clone, Debug)]
+struct Fetching {
+    ask: u64,
+    account: String,
+    /// The room it is shared in (a row id).
+    chat: String,
+    message: String,
+    attachment: String,
+}
+
 /// What the engine keeps of the sounds.
 #[derive(Clone, Debug, Default)]
 pub struct Sounds {
-    pub(super) heard: VecDeque<TalkHeard>,
-    pub(super) sent: VecDeque<TalkVoiceSent>,
+    sending: HashMap<u64, Sending>,
+    fetching: Option<Fetching>,
+    /// The last sound that came, and its room.
+    heard: Option<(String, TalkHeard)>,
+    sent: VecDeque<TalkVoiceSent>,
 }
 
 impl Sounds {
-    /// `account`'s worker stopped: what was asked of it isn't waited for.
-    pub(in super::super) fn forget(&mut self, _account: &str) {}
+    /// `account`'s worker stopped: what was asked of it isn't waited for. A voice message on its
+    /// way is said not to have gone, its file kept.
+    pub(in super::super) fn forget(&mut self, account: &str) {
+        self.fetching.take_if(|f| f.account == account);
+        self.heard.take_if(|(chat, _)| talk::split_row_id(chat).is_some_and(|(a, _)| a == account));
+        let mut left: Vec<u64> = self.sending.iter().filter(|(_, s)| s.account == account).map(|(ask, _)| *ask).collect();
+        left.sort_unstable();
+        for ask in left {
+            if let Some(s) = self.sending.remove(&ask) {
+                self.told(TalkVoiceSent { ask, chat: s.chat, path: s.path, error: Some(VOICE_KEPT.into()) });
+            }
+        }
+    }
+
+    fn told(&mut self, sent: TalkVoiceSent) {
+        self.sent.push_back(sent);
+        while self.sent.len() > SENT_MAX {
+            self.sent.pop_front();
+        }
+    }
+}
+
+/// A file's size and when it was last changed; none for what isn't a file.
+fn as_it_is(path: &str) -> Option<(u64, Option<SystemTime>)> {
+    let meta = std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file)?;
+    Some((meta.len(), meta.modified().ok()))
+}
+
+/// Whether the file at `path` is a WAV, by its first bytes.
+fn is_wav(path: &str) -> bool {
+    let mut first = Vec::new();
+    let read = std::fs::File::open(path).and_then(|f| f.take(12).read_to_end(&mut first));
+    read.is_ok() && first.starts_with(b"RIFF") && first.get(8..12) == Some(b"WAVE")
+}
+
+/// `path` deleted, if it is one of the window's own recordings (a file of the folder they are
+/// made in, not deeper) and still is what was sent (`was`): any other WAV is its owner's.
+fn recording_done(path: &str, was: (u64, Option<SystemTime>)) {
+    let given = Path::new(path);
+    let ours = crate::store::scratch_dir("voice").is_some_and(|dir| given.parent() == Some(dir.as_path()));
+    let named = given.file_name().and_then(|n| n.to_str()).is_some_and(|n| sanitize_filename(n) == n);
+    if ours
+        && named
+        && as_it_is(path) == Some(was)
+        && let Err(e) = std::fs::remove_file(given)
+    {
+        log::warn!("talk: a recording that was sent couldn't be deleted: {:?}", e.kind());
+    }
 }
 
 impl Session {
     /// Why voice messages can't be sent now, for a command to say.
     pub(crate) fn talk_voice_unavailable(&self) -> Option<&'static str> {
-        self.talk_unavailable().or(Some(NOT_YET))
+        self.talk_unavailable()
     }
 
     /// Why a shared sound can't be listened to now.
     pub(crate) fn talk_listen_unavailable(&self) -> Option<&'static str> {
-        self.talk_unavailable().or(Some(NOT_YET))
+        self.talk_unavailable()
     }
 
     /// Whether a voice message can be sent to `chat` (a row id): offered only where it can.
-    pub fn talk_can_voice(&self, _chat: &str) -> bool {
-        false
+    pub fn talk_can_voice(&self, chat: &str) -> bool {
+        self.talk_voice_refused(chat).is_none()
+    }
+
+    /// Why `chat` takes no voice message: its server's Talk has none, nothing can be written in
+    /// it (read-only, or a lobby its moderators alone go past), or it is on another server that
+    /// takes no files from here.
+    fn talk_voice_refused(&self, chat: &str) -> Option<&'static str> {
+        const GONE: &str = "that conversation isn't there";
+        if let Some(why) = self.talk_voice_unavailable() {
+            return Some(why);
+        }
+        let Some((account, _)) = talk::split_row_id(chat).filter(|(a, _)| self.talk_chats.running.contains_key(*a)) else { return Some(GONE) };
+        let Some(room) = self.talk_chats.room(chat) else { return Some(GONE) };
+        if !self.nextcloud.accounts.get(account).and_then(|n| n.caps.as_ref()).is_some_and(|c| c.voice) {
+            Some("this Nextcloud server's Talk doesn't take voice messages")
+        } else if room.read_only {
+            Some("this conversation is read-only")
+        } else if room.lobby && !room.moderates() {
+            Some("only moderators can write in this conversation for now")
+        } else if room.federated && !self.talk_federated_files(account) {
+            Some(FILES_FEDERATED)
+        } else {
+            None
+        }
+    }
+
+    /// The path and size of the sound `attachment` of the open room's message `message`, when it
+    /// can be fetched to be listened to.
+    fn talk_sound(&self, message: &str, attachment: &str) -> Result<(String, Option<u64>), CmdError> {
+        let refused = |why: &str| CmdError::Disabled(why.into());
+        let (account, _, federated) = self.talk_files_room()?;
+        let m = self.talk_chats.window.iter().find(|m| m.id == message && m.deleted.is_none());
+        let m = m.ok_or_else(|| refused("that message isn't in the open conversation"))?;
+        let found = m.attachments.iter().find_map(|a| match a {
+            Attachment::Shared { id, path, size, mime, audio, voice, .. } if id == attachment => {
+                let sound = *audio || *voice || mime.as_deref().is_some_and(|m| m.starts_with("audio/"));
+                sound.then(|| (path.clone(), *size))
+            }
+            _ => None,
+        });
+        let (path, size) = found.ok_or_else(|| refused("that isn't a sound of the message"))?;
+        let path = path.filter(|p| !p.is_empty()).ok_or_else(|| refused("this sound can only be opened through its link"))?;
+        if size.is_some_and(|s| s > LISTEN_MAX) {
+            return Err(refused("this sound is too big to be listened to here: open it, or save it"));
+        }
+        if federated && !self.talk_federated_files(&account) {
+            return Err(refused(FILES_FEDERATED));
+        }
+        Ok((path, size))
     }
 
     /// Whether the sound `attachment` of the open room's message `message` can be fetched to be
     /// listened to: on the user's own server, within the size taken.
-    pub fn talk_can_listen(&self, _message: &str, _attachment: &str) -> bool {
-        false
+    pub fn talk_can_listen(&self, message: &str, attachment: &str) -> bool {
+        self.talk_listen_unavailable().is_none() && self.talk_sound(message, attachment).is_ok()
     }
 
     /// The WAV at `path` sent to the open room `chat` as a voice message, answering `reply_to`
     /// when given; its ask.
-    pub(crate) fn talk_send_voice(&mut self, _chat: &str, _path: &str, _reply_to: Option<&str>) -> Result<u64, CmdError> {
-        Err(CmdError::Disabled(NOT_YET.into()))
+    pub(crate) fn talk_send_voice(&mut self, chat: &str, path: &str, reply_to: Option<&str>) -> Result<u64, CmdError> {
+        self.talk_still_open(chat)?;
+        let (account, room, _) = self.talk_files_room()?;
+        if let Some(why) = self.talk_voice_refused(chat) {
+            return Err(CmdError::Disabled(why.into()));
+        }
+        let reply_to = self.talk_reply_target(reply_to)?;
+        if !place_ok(path) {
+            return Err(CmdError::Params(format!("`path` is a full path of at most {PLACE_MAX} bytes, without a control character")));
+        }
+        let was = as_it_is(path).ok_or_else(|| CmdError::Failed("that file can't be read".into()))?;
+        if was.0 > VOICE_MAX {
+            return Err(CmdError::Failed("voice messages are limited to 25 MB".into()));
+        }
+        if !is_wav(path) {
+            return Err(CmdError::Params("`path` isn't a WAV file".into()));
+        }
+        let sending = &self.talk_chats.sounds.sending;
+        if sending.values().any(|s| s.chat == chat && s.path == path) {
+            return Err(CmdError::Disabled("this voice message is being sent already".into()));
+        }
+        if sending.len() >= SENDING_MAX {
+            return Err(CmdError::Disabled("too many voice messages are being sent: wait for one to end".into()));
+        }
+        let ask = self.fresh_id();
+        self.talk_chats.sounds.sending.insert(ask, Sending { account: account.clone(), chat: chat.into(), path: path.into(), was });
+        self.push_job(Job::Talk { job: talk::Job::Voice { account, room, ask, file: path.into(), reply_to } });
+        Ok(ask)
     }
 
     /// The sound `attachment` of message `message` of the open room `chat` asked for; whether it
-    /// was: not again while it is being fetched.
-    pub(crate) fn talk_ask_sound(&mut self, _chat: &str, _message: &str, _attachment: &str) -> Result<bool, CmdError> {
-        Err(CmdError::Disabled(NOT_YET.into()))
+    /// was: not again while it is being fetched. The one asked for before isn't waited for any more.
+    pub(crate) fn talk_ask_sound(&mut self, chat: &str, message: &str, attachment: &str) -> Result<bool, CmdError> {
+        self.talk_still_open(chat)?;
+        let (account, room, _) = self.talk_files_room()?;
+        let (path, size) = self.talk_sound(message, attachment)?;
+        if self.talk_fetching_sound(message, attachment) {
+            return Ok(false);
+        }
+        let ask = self.fresh_id();
+        let sounds = &mut self.talk_chats.sounds;
+        sounds.heard = None;
+        sounds.fetching = Some(Fetching { ask, account: account.clone(), chat: chat.into(), message: message.into(), attachment: attachment.into() });
+        self.push_job(Job::Talk { job: talk::Job::Listen { account, room, ask, path, size } });
+        Ok(true)
     }
 
-    /// The message's sound `attachment` is being fetched.
-    pub fn talk_fetching_sound(&self, _message: &str, _attachment: &str) -> bool {
-        false
+    /// The open room's message's sound `attachment` is being fetched.
+    pub fn talk_fetching_sound(&self, message: &str, attachment: &str) -> bool {
+        let open = self.talk_chats.open.as_deref();
+        self.talk_chats.sounds.fetching.as_ref().is_some_and(|f| f.message == message && f.attachment == attachment && open == Some(f.chat.as_str()))
     }
 
-    /// The next sound fetched, once each.
+    /// The next sound fetched, once each; none of a room left since.
     pub fn take_talk_heard(&mut self) -> Option<TalkHeard> {
-        self.talk_chats.sounds.heard.pop_front()
+        let (chat, heard) = self.talk_chats.sounds.heard.take()?;
+        (self.talk_chats.open.as_deref() == Some(chat.as_str())).then_some(heard)
     }
 
     /// How the next voice message sent went, once each.
@@ -96,9 +268,31 @@ impl Session {
         self.talk_chats.sounds.sent.pop_front()
     }
 
-    /// [`talk::Event::VoiceSent`].
-    pub(in super::super) fn talk_voice_sent(&mut self, _account: &str, _ask: u64, _error: Option<String>) {}
+    /// [`talk::Event::VoiceSent`]. Taken only for one asked, of that account.
+    pub(in super::super) fn talk_voice_sent(&mut self, account: &str, ask: u64, error: Option<String>) {
+        let sounds = &mut self.talk_chats.sounds;
+        if sounds.sending.get(&ask).is_none_or(|s| s.account != account) {
+            return;
+        }
+        let Some(s) = sounds.sending.remove(&ask) else { return };
+        if error.is_none() {
+            recording_done(&s.path, s.was);
+        }
+        sounds.told(TalkVoiceSent { ask, chat: s.chat, path: s.path, error: error.as_deref().map(said) });
+    }
 
-    /// [`talk::Event::Heard`].
-    pub(in super::super) fn talk_sound_came(&mut self, _account: &str, _ask: u64, _result: Result<Vec<u8>, String>) {}
+    /// [`talk::Event::Heard`]. Taken only for the one asked for last, while its room is open.
+    pub(in super::super) fn talk_sound_came(&mut self, account: &str, ask: u64, result: Result<Vec<u8>, String>) {
+        let sounds = &mut self.talk_chats.sounds;
+        let Some(f) = sounds.fetching.take_if(|f| f.ask == ask && f.account == account) else { return };
+        if self.talk_chats.open.as_deref() != Some(f.chat.as_str()) {
+            return;
+        }
+        let result = match result {
+            Ok(bytes) if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > LISTEN_MAX => Err(NextcloudError::TooBig.to_string()),
+            Ok(bytes) => Ok(bytes),
+            Err(why) => Err(said(&why)),
+        };
+        self.talk_chats.sounds.heard = Some((f.chat, TalkHeard { message: f.message, attachment: f.attachment, result }));
+    }
 }
