@@ -210,10 +210,63 @@ stays closed for it. The module is not in the browser build.
   top of the list with **Accept** and **Decline**.
 - **Apps and bots** are marked as such; deleted users are shown as deleted.
 
-A new conversation (a public one, whose guests come in by its link) is made from the module. The
-link is built from the address the user typed and the token Talk answered with, never from a guess,
-and **Copy the link** and **Join the call** are in the conversation's bar. Calls are joined in the
-browser; they are not held inside Quatrelle.
+A public conversation has a link, which its guests come in by. It is built from the address the user
+typed and the token Talk answered with, never from a guess, and **Copy the link** and **Join the
+call** are in the conversation's bar. Calls are joined in the browser; they are not held inside
+Quatrelle.
+
+### Writing to colleagues, and starting a group
+
+**New conversation**, at the head of the list and on the ribbon, or Ctrl+N in Talk, opens a pane
+where the conversation is written, in the place of the one open. **New conversation with a
+customer**, under its arrow, makes a public conversation instead
+([below](#a-conversation-started-from-a-mail)).
+
+- **To:** holds the people picked. A name or an address typed is looked up, after a short pause, in
+  the directory of the user's Nextcloud: its accounts and, where the server lets them be invited,
+  its groups and teams, e-mail addresses and people of other servers. What each is (**Group**,
+  **Team**, **E-mail**, **Other server**) stands before its name, and only what the directory gave
+  can be picked: 20 at most. With several accounts signed in to a server, **With the account** says
+  whose directory it is; changing it lets go of the people picked.
+- **One person**: the conversation of two. If there is one already it opens, and the message goes
+  to it.
+- **Several people, a group or a team**: a group conversation, with a **Group name (optional)**;
+  without one it takes the names of its people. Everyone in a group or a team joins, and people
+  added to it later may too. The server sends an e-mail address an invitation, and guests may then
+  join with the link. Some servers only let their users write to one person at a time: the pane
+  says so.
+- **Enter creates the conversation and sends the first message**, its text alone; files are shared
+  once it is open. Nothing is made before, and it needs the network. Whoever the server didn't add
+  is named, with why; when no one could be added the message isn't sent, and waits in the
+  conversation's box.
+- **When Talk doesn't answer**, the group may have been created all the same. The pane says to look
+  at the list first, and Quatrelle never asks a second time by itself.
+- Esc sets the pane aside and **New conversation** brings it back as it was; **Cancel** lets it go.
+
+### The people of a conversation
+
+**Participants**, in the conversation's bar, lists who is there. In a group or a public conversation
+of the user's own server, **Manage people…** (at the foot of that list, in the conversation's menu
+and on the ribbon) opens a window with everyone and their role: owners, moderators, the others by
+name, then groups and teams; the first 1,000.
+
+A moderator can:
+
+- **add people**, found as in a new conversation, 20 at a time. Those the server refuses stay in the
+  field, with why; when inviting an e-mail address has opened the conversation to guests, the window
+  says so;
+- **make a moderator** of an account or a guest, or **take back moderator rights**, from the ⋯ of
+  their row;
+- **remove** someone, asked first with their name and the conversation's. Removing a group or a team
+  takes out the people who are here only through it.
+
+An owner can't be removed or changed from here, and the user's own way out is **Leave**. Anyone else
+sees the list alone, or, where the server keeps it for the moderators, a line that says so. The list
+is always the server's, read again after each change.
+
+No one can be added to a conversation of two: **Add people…**, at the foot of its participants,
+starts a new group with that person, and the conversation stays as it is. The people of a
+conversation of another server are changed there.
 
 ### A conversation started from a mail
 
@@ -226,6 +279,76 @@ browser; they are not held inside Quatrelle.
 
 The link comes after a short sentence the user can change. Nothing is sent by itself: the mail
 opens written, for the user to read and send.
+
+### Polls
+
+Where the server's Talk has polls, the paperclip of a group or a public conversation offers
+**Create a poll…**: a question, 2 to 20 answers, **Anonymous poll** (nobody sees who voted for what)
+and **Several answers allowed**. Talk has none in a conversation of two or in the note to self, and
+none is made or voted in where the user can't write.
+
+- **Voting.** A poll is a card in the conversation: choose, then **Vote**. The vote can be changed
+  or taken back until the poll ends.
+- **Results.** The counts come once the user has voted, and who voted for what once the poll has
+  ended; an anonymous poll gives its counts at the end and never a name. The server decides: the
+  card shows what it sends. Percentages are of the people who voted, so with several answers allowed
+  they can add up to more than 100.
+- **Ending.** Its author or a moderator can end a poll, asked first: for everyone, for good.
+- **Online only.** A poll or a vote never waits in the outbox, where it could go once the poll has
+  ended. When the answer to a new poll is lost, the window says it may have been created, and
+  Quatrelle doesn't make it again by itself.
+- **Very long polls.** One of more than 100 answers is shown cut, and voted in from Talk: a vote
+  from here would take the place of a choice that isn't shown.
+
+### Voice messages
+
+**Recording.** The microphone's button, beside the paperclip, records; the recording takes the place
+of the box, with a red mark, how long it is and how loud. **Stop** ends it, and **Discard** (or Esc)
+lets it go, asked first when it is longer than 5 seconds. The microphone opens on that button alone:
+no command, shortcut or option opens it, so an AI agent can't. It closes on Stop or Discard, after
+**10 minutes**, and at once when:
+
+- the user goes to another conversation, another module or the File page;
+- the window is minimized, put away, closed, or covered (where the system says so);
+- a call rings;
+- the recording is no longer on screen, for any other reason.
+
+What was recorded until then is kept in its conversation.
+
+**Listening back, then sending.** Stopping sends nothing: the recording can be listened to, then
+sent with **Send**, or discarded. It doesn't wait in the outbox: one that couldn't be sent stays
+over the box, with why and **Send again**. If the answer was lost, Quatrelle looks for the message
+in the conversation before sending it again.
+
+**Where the recording goes.** It is a WAV file (16 kHz, mono; about 2 MB a minute), one of the kinds
+Talk takes as a voice message.
+
+- *On this computer*, it is readable by the user alone, in `quatrelle/voice` under
+  `$XDG_RUNTIME_DIR`, or the cache folder without it (Linux and FreeBSD), or in `quatrelle-voice`
+  in the user's temporary folder (Windows). It is deleted as soon as the server has the message, or
+  when it is discarded. One not sent when Quatrelle closes isn't offered again: it is deleted at the
+  first start more than a week later, or sooner by the system (`$XDG_RUNTIME_DIR` is emptied when
+  the session ends).
+- *On the server*, it is put among the user's own files, in the folder Talk names for attachments,
+  as `Voice message <date> <time>.wav`, and shared with the conversation. It stays there, as any
+  file shared does.
+
+**Listening.** A voice message, and any other sound shared in a conversation, has a player: play and
+pause, a line to move along, the speed (1×, 1.5× or 2×; the voice gets higher with it) and, under
+⋯, **Open**, **Save as…** and **Open in browser**. With the keyboard, Space plays or pauses, ← and →
+move by 5 seconds. Nothing is fetched before the click, so how long a sound is isn't known until
+then; it comes from the user's own Nextcloud, into memory and never onto the disk. It stops when the
+user leaves the conversation, records, or is called.
+
+**Formats.** WAV, MP3 and AAC-LC in MP4 are played, up to 25 MiB and two hours. The last is what
+phones record, often under a name in `.mp3`: Quatrelle goes by the file's first bytes, not by its
+name. Another kind (Opus, WebM, HE-AAC) can't be played here: the player says so, with the ways to
+open or save it.
+
+**What it takes.** A server whose Talk takes voice messages; on Linux and FreeBSD, a sound server
+that speaks PulseAudio's protocol (PipeWire with `pipewire-pulse`, or PulseAudio). With no
+microphone, or one the system keeps from Quatrelle, the button says why. On macOS there is no sound
+yet: neither the button nor the player is shown, and a sound opens with another app.
 
 ### Files, both ways
 
@@ -249,12 +372,20 @@ only while it is open and its window is looked at (the module on screen, the win
 the background nothing is marked, and a conversation left unread keeps its count. A message the
 user sends is theirs, not news.
 
+One of the user's own messages has a tick, and two once everyone has read it. Talk lets each person
+keep to themselves how far they have read, and that goes both ways: a user who has chosen so sees no
+ticks.
+
 ### Messages that expire
 
 A conversation can be set, in Talk, to let its messages expire. Past its time a message goes from
 the conversation, from the copy kept on this computer, from the list's last line, from the quotes
 of it, the pinned band and the results of a search, without a word: with the server out of reach
 too, and at the start for what expired while Quatrelle was closed.
+
+The time is the server's, not this computer's alone: Quatrelle learns from the server's answers how
+far apart the two clocks are, so a computer that is an hour ahead doesn't lose a message an hour
+early. A difference of more than a day isn't believed.
 
 ### Notifications
 
@@ -265,16 +396,44 @@ conversation that only tells of mentions unless the message names the user, and,
 messages and mentions are asked for, the others. Nothing is announced before an account's first
 listing is complete, and each message is announced once.
 
+### Commands
+
+What this section describes is done by commands too (`talk.…`; `quatrelle-cli commands` lists them
+with their parameters), all but recording and playing. Those that reach other people are asked about
+before an AI agent runs them: among them `talk.startWith`, `talk.addPeople`, `talk.removePerson`,
+`talk.setModerator`, `talk.createPoll`, `talk.vote`, `talk.closePoll` and `talk.sendVoice`, which
+sends a WAV file and records nothing.
+
 ### What is hostile in it
 
 Everything Talk sends is a stranger's: names, texts, counts, dates and file names are bounded, put
 on one line and drawn cut; a token out of Talk's pattern is never put in an address; a server's
 words of an error are not shown beyond a few known ones. Nothing is fetched for the user on a
-stranger's say: no link, no remote picture; the previews of shared images come from the user's own
-server alone. Messages going out are kept on disk
-before they are sent, so they outlive a restart, and a send whose answer was lost is looked for
-before it is sent again.
+stranger's say: no link, no remote picture, no sound; the previews of shared images come from the
+user's own server alone. Messages going out are kept on disk before they are sent, so they outlive
+a restart, and a send whose answer was lost is looked for before it is sent again.
+
+- **People.** A colleague's name can be borrowed, by a guest, a group or someone of another server:
+  what someone is comes before their name, whole, however long the name; two people of the same name
+  show their ids. Only someone the directory gave is added, only someone of the list last read is
+  changed, and nothing goes to a conversation that isn't the one asked for. A right the server
+  announces only shows an entry: its refusal decides.
+- **Polls.** At most 100 answers and 200 voters' names are read, and 50 polls kept. A burst of votes
+  costs one reading of a poll every 3 seconds, and only of the polls on screen.
+- **Sounds.** A sound received is told by its first bytes, never by its name or what its sender says
+  it is. It is decoded a fraction of a second at a time, never whole, within caps on its size, its
+  length, its channels, its rate and its tables; its loudness is kept within bounds, and a decoder
+  that fails ends that sound and nothing else.
+- **The microphone** is the user's to protect: opened by a click alone, never without the recording
+  in sight, and closed when it is lost from view.
 
 ### Not done
 
-Calls inside Quatrelle, polls, and voice messages recorded from it.
+- Calls inside Quatrelle, audio or video.
+- Drafts of polls.
+- Messages scheduled for later.
+- Threads: the messages of one are shown among the others.
+- The microphone and the sound player on macOS.
+
+Polls, voice messages and the people of a conversation were tested against a fake Nextcloud only:
+what a real server must still confirm is in [the list of gaps](gaps.md).

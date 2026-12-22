@@ -29,7 +29,8 @@ description: |-
 # desktop by default) winit also loads libxkbcommon-x11: without it the window couldn't open
 # ("Library libxkbcommon-x11.so could not be loaded", seen on a clean Debian). D-Bus (the
 # keyring) is spoken in pure Rust; a Secret Service provider (GNOME Keyring, KWallet, KeePassXC)
-# stores the passwords.
+# stores the passwords. PulseAudio's protocol (voice messages in Talk) is spoken in Rust too: no
+# sound library is loaded, and a sound server (PipeWire's, or PulseAudio) is only recommended.
 overrides:
   deb:
     depends:
@@ -48,6 +49,7 @@ overrides:
       - mesa-vulkan-drivers
       - xdg-desktop-portal
       - gnome-keyring | kwalletmanager | keepassxc
+      - pipewire-pulse | pulseaudio
       - xdg-utils
   rpm:
     # Library sonames rather than package names, so the same requirements resolve on Fedora/RHEL
@@ -71,6 +73,7 @@ overrides:
       - libXi.so.6()(64bit)
       - libXrandr.so.2()(64bit)
       - mesa-vulkan-drivers
+      - (pipewire-pulseaudio or pulseaudio)
       - xdg-desktop-portal
       - xdg-utils
 

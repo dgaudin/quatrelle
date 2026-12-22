@@ -7,7 +7,8 @@
 #
 # Run on FreeBSD (CI: a FreeBSD 15 VM via vmactions/freebsd-vm). Runtime needs: libxkbcommon,
 # wayland or libX11 and mesa (Vulkan or EGL): `pkg install libxkbcommon libX11 mesa-libs vulkan-loader`;
-# a Secret Service provider (gnome-keyring, KeePassXC) keeps the passwords.
+# a Secret Service provider (gnome-keyring, KeePassXC) keeps the passwords; voice messages in Talk
+# need a sound server that speaks PulseAudio's protocol (`pkg install pulseaudio`, or pipewire).
 set -euo pipefail
 # shellcheck source=../common.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh"

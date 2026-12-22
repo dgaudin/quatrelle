@@ -34,8 +34,12 @@ finish-args:
   # the OpenURI portal, so picked files work anywhere without broad filesystem access.
   # Downloads is granted so saved attachments land in the usual place.
   - --filesystem=xdg-download
-  # Deliberately not granted: home/host filesystem access and sound. The mail cache lives in the
-  # sandbox's own data folder (~/.var/app/ai.storyteller.quatrelle/data/quatrelle).
+  # Voice messages in Talk: PulseAudio's socket, which PipeWire answers too. It gives the speakers
+  # and the microphone together (Flatpak has no permission for one alone); Quatrelle opens the
+  # microphone only while the user records.
+  - --socket=pulseaudio
+  # Deliberately not granted: home/host filesystem access. The mail cache lives in the sandbox's own
+  # data folder (~/.var/app/ai.storyteller.quatrelle/data/quatrelle).
 modules:
   - name: quatrelle
     buildsystem: simple

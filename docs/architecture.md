@@ -169,8 +169,15 @@ user's messages from others'. The cadences and the copy are in `docs/sync.md`; t
 The screen of a conversation is shared with Teams: `ChatView` (`ui-egui/src/panes/conversations/
 view.rs`) is a service's chats as the screen reads them (the rows, the open chat and its window,
 what is going out, what the service allows), built by `ChatView::of_teams` or `ChatView::of_talk`.
-Talk's own parts, the list with its invitations and the bar of the open room, are in
-`ui-egui/src/panes/talk/`.
+Talk's own parts, the list with its invitations, the bar of the open room, the window of its people
+and that of a poll, are in `ui-egui/src/panes/talk/`.
+
+Sound (voice messages) is the window's, not the engine's. The computer's microphone and speakers are
+a platform service, `Services::audio()` (`ui-egui/src/services/audio.rs`): the desktop app gives it
+(`apps/quatrelle/src/media/sound.rs`, through PulseAudio's protocol on Linux and the BSDs and WASAPI
+on Windows; none on macOS nor in the browser), and `quatrelle-sound` reads and writes what goes
+through it. The engine only sends a WAV file (`talk.sendVoice`) and fetches a shared sound's bytes
+(`talk.listen`), so no command can open the microphone.
 
 ## Transports
 
