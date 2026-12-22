@@ -226,6 +226,8 @@ fn work_of(j: &Job) -> Work {
         Job::ImportPst { .. } | Job::StopImport { .. } | Job::ResumeImport { .. } | Job::ReadMessageFile { .. } => App("imports"),
         Job::ExportPst { .. } | Job::CompactDataFile { .. } => App("data files"),
         Job::CopyFolder { .. } => App("copying a folder"),
+        // Its carnet is on disk: the app goes on from there.
+        Job::Transfer { .. } => App("mail going to another account"),
         Job::FlushOutbox { .. } => App("the Outbox (`sync` sends it too)"),
         Job::ReplaceOutlookRules { .. } => App("the server's rules"),
         Job::SignIn { .. } | Job::WebexSignIn { .. } | Job::WebexSignOut | Job::Teams { .. } | Job::Talk { .. } => App("signing in"),

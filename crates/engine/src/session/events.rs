@@ -303,6 +303,7 @@ impl Session {
             Event::Teams { event } => self.teams_apply(event),
             Event::Talk { event } => self.talk_apply(event),
             Event::Cloud { event } => self.cloud_apply(event),
+            Event::Transfer { .. } => {}
             Event::Exported { account, messages, skipped, already, occurrences, replaced, done, error } => {
                 self.exported(&account, messages, (skipped, already), (occurrences, replaced), done, error)
             }

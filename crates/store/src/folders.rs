@@ -434,7 +434,9 @@ impl Store {
                     let Some(m) = st.messages.iter_mut().find(|m| m.key.uid == key.uid && m.subject != *subject) else { continue };
                     m.subject = subject.clone();
                 }
-                Op::CreateFolder { .. }
+                // The copies come with the folder's next sync; what is copied stays.
+                Op::Copy { .. }
+                | Op::CreateFolder { .. }
                 | Op::RenameFolder { .. }
                 | Op::DeleteFolder { .. }
                 | Op::EmptyFolder { .. }
@@ -513,6 +515,7 @@ impl Store {
             | Op::SetKeyword { .. }
             | Op::SetFollowUp { .. }
             | Op::Move { .. }
+            | Op::Copy { .. }
             | Op::Expunge { .. }
             | Op::MoveToDeletedItems { .. }
             | Op::EmptyFolder { .. }

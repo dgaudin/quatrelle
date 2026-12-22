@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
+use quatrelle_engine::model::job::transfer::BROWSER_TRANSFER;
 use quatrelle_engine::model::{AccountConfig, Checked, Event, Folder, FolderRole, Job, MessageKey, NextcloudError, Op, SyncStatus, WebexError};
 use quatrelle_engine::store::Store;
 use quatrelle_jmap::{Client, Error, State, SyncOptions};

@@ -558,6 +558,8 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
             }
             c.set_emails(update, Vec::new()).await
         }
+        // Not made here yet.
+        Op::Copy { .. } => Err(Error::No("a copy isn't made here yet".into())),
         Op::Expunge { keys, .. } => c.set_emails(Map::new(), ids(keys).into_iter().map(|(id, _)| id).collect()).await,
         // Nothing goes: the engine asks before deleting it for good.
         Op::MoveToDeletedItems { .. } => Err(Error::No("only Exchange puts mail in another mailbox's Deleted Items".into())),

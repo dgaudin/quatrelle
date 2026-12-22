@@ -347,6 +347,8 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         // Outlook saves a draft in place and leaves no old versions to recover. One the server no
         // longer has (`ErrorItemNotFound`, in its own answer) counts as deleted, as in Outlook,
         // and the others in the batch go.
+        // Not made here yet.
+        Op::Copy { .. } => Err(NetError::No("a copy isn't made here yet".into())),
         Op::Expunge { keys, tidy } => {
             let gone: Vec<String> = ids(keys).into_iter().map(|(id, _)| id).collect();
             let how = if *tidy { "HardDelete" } else { "SoftDelete" };

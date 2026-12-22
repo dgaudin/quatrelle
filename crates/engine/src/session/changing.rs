@@ -206,6 +206,8 @@ impl Session {
                     }
                 }
                 Op::Move { to, .. } if to == f => {}
+                // What is copied stays; the copies come with the folder's next sync.
+                Op::Copy { .. } => {}
                 Op::Move { .. } | Op::Expunge { .. } | Op::MoveToDeletedItems { .. } => {
                     let unread = st.messages.iter().filter(|m| mine.contains(&m.key.uid) && !m.flags.seen).count();
                     *unread_delta.entry(f.clone()).or_default() -= i64::try_from(unread).unwrap_or(0);
@@ -395,6 +397,7 @@ impl Session {
                 | Op::SetFollowUp { .. }
                 | Op::SetSubject { .. }
                 | Op::Move { .. }
+                | Op::Copy { .. }
                 | Op::Expunge { .. }
                 | Op::MoveToDeletedItems { .. }
                 | Op::EmptyFolder { .. }
@@ -455,6 +458,7 @@ impl Session {
             | Op::SetFollowUp { .. }
             | Op::SetSubject { .. }
             | Op::Move { .. }
+            | Op::Copy { .. }
             | Op::Expunge { .. }
             | Op::MoveToDeletedItems { .. }
             | Op::EmptyFolder { .. }

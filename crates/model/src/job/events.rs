@@ -733,6 +733,11 @@ pub enum Event {
         #[serde(rename = "cloud")]
         event: cloud::Event,
     },
+    /// How a step of a transfer went ([`Job::Transfer`]). Its key in JSON is `transfer`.
+    Transfer {
+        #[serde(rename = "transfer")]
+        event: transfer::Event,
+    },
 }
 
 /// What saves of a folder's list changed in it ([`Event::FolderSynced`]): the messages come or

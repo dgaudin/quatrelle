@@ -205,7 +205,7 @@ impl Worker {
                     self.broken = None;
                     retried = false;
                     match &op {
-                        Op::Move { to, .. } => destinations.push(to.clone()),
+                        Op::Move { to, .. } | Op::Copy { to, .. } => destinations.push(to.clone()),
                         Op::RenameFolder { to, .. } => {
                             relist = true;
                             destinations.push(to.clone());
@@ -368,7 +368,7 @@ fn unlisted(e: &NetError) -> bool {
 
 /// Whether a change names a folder by its path (one a listing may not know yet).
 fn op_names_folder(op: &Op) -> bool {
-    op.is_folder_op() || matches!(op, Op::Move { .. } | Op::EmptyFolder { .. })
+    op.is_folder_op() || matches!(op, Op::Move { .. } | Op::Copy { .. } | Op::EmptyFolder { .. })
 }
 
 /// Whether `op` changes something in the folder `path`.

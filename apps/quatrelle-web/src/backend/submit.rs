@@ -56,6 +56,13 @@ impl Backend for WebBackend {
                 let kept = keys.into_iter().map(|k| (k, BROWSER_ARCHIVE.to_string())).collect();
                 emit(sh, Event::PutBack { account, back: Vec::new(), kept })
             }
+            // Mail goes between accounts in the desktop app: said at the first step, its messages
+            // staying where they are.
+            Job::Transfer { job } => {
+                if let Some(event) = job.refused(BROWSER_TRANSFER) {
+                    emit(sh, Event::Transfer { event });
+                }
+            }
             Job::ReadMessageFile { path } => emit(sh, Event::MessageFileRead { path, raw: Err(DESKTOP_FILES.into()) }),
             // The browser keeps no data files: nothing to compact.
             Job::CompactDataFile { account } => emit(

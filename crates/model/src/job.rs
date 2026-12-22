@@ -608,6 +608,11 @@ pub enum Job {
         #[serde(rename = "cloud")]
         job: cloud::Job,
     },
+    /// A step of mail moved or copied to another account. Its key in JSON is `transfer`.
+    Transfer {
+        #[serde(rename = "transfer")]
+        job: transfer::Job,
+    },
 }
 
 impl Job {
@@ -711,6 +716,7 @@ impl Job {
             | Job::Teams { .. }
             | Job::Talk { .. }
             | Job::Cloud { .. } => "",
+            Job::Transfer { job } => job.account(),
             Job::SignIn { account }
             | Job::ForgetSignIn { account }
             | Job::RevokeSignIn { account }
@@ -807,7 +813,7 @@ impl SyncStatus {
 }
 
 mod op;
-pub use op::{FieldChange, Op};
+pub use op::{CopyAhead, FieldChange, Op};
 mod events;
 pub use events::{Event, FileNames, HeldKey, ListChange, Revocation};
 mod importing;
@@ -820,6 +826,7 @@ pub use check::{Checked, CheckedAt};
 mod connections;
 pub use connections::{SERVERS_TOLD_MAX, ServerRole, ServerTls};
 mod copying;
+pub use copying::transfer;
 pub use copying::{COPY_BATCH, COPY_MAX_DEPTH, COPY_MAX_FOLDERS, COPY_MAX_MESSAGES, CopyMark};
 mod permissions;
 pub use permissions::{

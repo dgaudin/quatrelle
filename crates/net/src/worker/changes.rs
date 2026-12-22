@@ -449,6 +449,7 @@ impl Worker {
             | Job::Teams { .. }
             | Job::Talk { .. }
             | Job::Cloud { .. }
+            | Job::Transfer { .. }
             | Job::LocalFolderSizes { .. }
             | Job::ExportPst { .. }
             | Job::ImportIdentity { .. }

@@ -83,6 +83,14 @@ pub enum Op {
     },
     /// Move to another folder of the same account.
     Move { keys: Vec<MessageKey>, to: String },
+    /// Copy to a folder of the same account, by the server itself; the copies come into the cache
+    /// with that folder's next sync.
+    Copy {
+        keys: Vec<MessageKey>,
+        to: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ahead: Option<CopyAhead>,
+    },
     /// Delete permanently (`\Deleted` + `UID EXPUNGE`).
     Expunge {
         keys: Vec<MessageKey>,
@@ -149,6 +157,22 @@ pub enum Op {
     },
 }
 
+/// Where the folder a copy goes to stood before the copy was asked ([`Op::Copy`]), written in the
+/// journal first: with the server's answer lost, only what is missing since is asked again.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CopyAhead {
+    /// The UID it would give next (IMAP).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uid_next: Option<u32>,
+    /// Each message's Message-ID, in the order of the change's keys (empty: none that can be
+    /// searched for).
+    #[serde(default)]
+    pub ids: Vec<String>,
+    /// The copies of those messages the folder had already.
+    #[serde(default)]
+    pub before: Vec<String>,
+}
+
 impl Op {
     /// The messages a change touches (none for folder changes).
     pub fn keys(&self) -> &[MessageKey] {
@@ -157,6 +181,7 @@ impl Op {
             | Op::SetKeyword { keys, .. }
             | Op::SetFollowUp { keys, .. }
             | Op::Move { keys, .. }
+            | Op::Copy { keys, .. }
             | Op::Expunge { keys, .. }
             | Op::MoveToDeletedItems { keys }
             | Op::SetArchiveTag { keys, .. } => keys,
@@ -179,6 +204,7 @@ impl Op {
             | Op::SetKeyword { keys, .. }
             | Op::SetFollowUp { keys, .. }
             | Op::Move { keys, .. }
+            | Op::Copy { keys, .. }
             | Op::Expunge { keys, .. }
             | Op::MoveToDeletedItems { keys }
             | Op::SetArchiveTag { keys, .. } => {
@@ -220,6 +246,8 @@ impl Op {
         let mut folders: Vec<String> = self.keys().iter().map(|k| k.folder.clone()).collect();
         match self {
             Op::Move { to, .. } => folders.push(to.clone()),
+            // What it copies stays as it is: only where the copies go changes.
+            Op::Copy { to, .. } => return vec![to.clone()],
             Op::EmptyFolder { path } => folders.push(path.clone()),
             Op::SetArchiveTag { folder: Some(f), .. } => folders.push(f.clone()),
             _ => {}
@@ -239,6 +267,7 @@ impl Op {
             // The subject is the user's words or a stranger's: never in the log.
             Op::SetSubject { .. } => ("SetSubject", None),
             Op::Move { .. } => ("Move", None),
+            Op::Copy { .. } => ("Copy", None),
             Op::Expunge { .. } => ("Expunge", None),
             Op::MoveToDeletedItems { .. } => ("MoveToDeletedItems", None),
             Op::CreateFolder { path } => ("CreateFolder", Some(path.as_str())),
@@ -285,5 +314,31 @@ impl Op {
                 | Op::MoveCalendarGroup { .. }
                 | Op::MoveCalendarToGroup { .. }
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(uid: u32) -> MessageKey {
+        MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 1, uid }
+    }
+
+    #[test]
+    fn op_copy_reads_without_ahead() {
+        let written = r#"{"op":"copy","keys":[{"account":"a1","folder":"INBOX","validity":1,"uid":3}],"to":"Work"}"#;
+        let op: Op = serde_json::from_str(written).unwrap();
+        assert_eq!(op, Op::Copy { keys: vec![key(3)], to: "Work".into(), ahead: None });
+        assert_eq!(serde_json::to_string(&op).unwrap(), written);
+        assert_eq!(op.summary(), "Copy of 1 message in INBOX");
+        assert_eq!(op.mail_folders(), ["Work"], "the folder copied from doesn't change");
+    }
+
+    #[test]
+    fn op_copy_keys_rekey() {
+        let mut op = Op::Copy { keys: vec![key(3), key(4)], to: "Work".into(), ahead: Some(CopyAhead::default()) };
+        op.rekey(&key(3), &key(9));
+        assert_eq!(op.keys(), [key(9), key(4)]);
     }
 }

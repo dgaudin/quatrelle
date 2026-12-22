@@ -1,0 +1,438 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Mail moved or copied from one account to another: the carnet (one [`TransferLot`] per 500
+//! messages at most, kept with the source account), its steps and its limits, and the jobs and
+//! events that carry them ([`crate::Job::Transfer`], [`crate::Event::Transfer`]).
+//!
+//! A message is read where it is and set aside on this computer, filed in the target account,
+//! checked there, and only then, for a move, deleted where it was. Each state is written before
+//! what it announces is done, so a cut or a restart goes on from where it was. A carnet read
+//! back from the disk is hostile until [`TransferLot::check`] has passed it.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{AccountConfig, MAX_ARCHIVE_BATCH, MessageKey, Summary, is_keyword};
+
+/// The most messages one step reads or files, so an opened message goes between two steps.
+pub const TRANSFER_STEP_MESSAGES: usize = 20;
+/// The most bytes one step reads or files (one message at least, whatever its size).
+pub const TRANSFER_STEP_BYTES: u64 = 16 << 20;
+/// The largest message that goes from one account to another.
+pub const TRANSFER_MAX_BYTES: u64 = 64 << 20;
+/// The largest carnet file read back.
+pub const TRANSFER_LOT_MAX_BYTES: usize = 4 << 20;
+/// The most copies of a message, already in the target folder, that an entry names.
+pub const TRANSFER_BEFORE_MAX: usize = 100;
+/// How many times a message is filed when the server's answer is lost and no copy is found.
+pub const TRANSFER_TRIES: u8 = 3;
+
+/// The most keywords a message takes along, and the longest one or its category's name, in bytes.
+const KEYWORDS_MAX: usize = 64;
+const KEYWORD_BYTES: usize = 255;
+/// The longest reason kept, in bytes: a server's words may be any length.
+const WHY_BYTES: usize = 500;
+/// The longest id a server's copy, a folder or an account has in a carnet, in bytes.
+const ID_BYTES: usize = 4096;
+
+/// Why a message, or a whole gesture, stays where it is.
+pub const TRANSFER_OUTBOX: &str = "mail in the Outbox stays there until it is sent";
+pub const TRANSFER_EVENT: &str = "an appointment doesn't go from one calendar to another yet";
+pub const TRANSFER_NOT_MAIL: &str = "it isn't a message";
+pub const BROWSER_TRANSFER: &str = "mail goes between accounts in the desktop app";
+pub const TRANSFER_TOO_BIG: &str = "it is larger than 64 MB";
+pub const TRANSFER_GRAPH_TOO_BIG: &str = "Microsoft Graph takes messages of up to 3 MB this way";
+pub const TRANSFER_GRAPH_PROTECTED: &str = "a signed or encrypted message can't go through Microsoft Graph";
+pub const TRANSFER_QUOTA: &str = "the target mailbox is full";
+pub const TRANSFER_DISK_FULL: &str = "this computer's disk is full";
+pub const TRANSFER_TARGET_CHANGED: &str = "the target account's server changed in the meantime";
+pub const TRANSFER_MAYBE_TWICE: &str = "a copy may also be in the target folder";
+pub const TRANSFER_CANCELLED: &str = "cancelled";
+pub const TRANSFER_UNCONFIRMED: &str = "the server didn't say whether it kept it";
+pub const TRANSFER_ARCHIVE_TARGET: &str = "the online archive can only be read here";
+pub const TRANSFER_TOO_MANY: &str = "more than 50,000 messages at once";
+pub const JMAP_ONE_PER_MESSAGE_ID: &str = "this server keeps one message for each Message-ID";
+
+/// Every reason above, for the interface to have each in its languages.
+pub const TRANSFER_REFUSALS: &[&str] = &[
+    TRANSFER_OUTBOX,
+    TRANSFER_EVENT,
+    TRANSFER_NOT_MAIL,
+    BROWSER_TRANSFER,
+    TRANSFER_TOO_BIG,
+    TRANSFER_GRAPH_TOO_BIG,
+    TRANSFER_GRAPH_PROTECTED,
+    TRANSFER_QUOTA,
+    TRANSFER_DISK_FULL,
+    TRANSFER_TARGET_CHANGED,
+    TRANSFER_MAYBE_TWICE,
+    TRANSFER_CANCELLED,
+    TRANSFER_UNCONFIRMED,
+    TRANSFER_ARCHIVE_TARGET,
+    TRANSFER_TOO_MANY,
+    JMAP_ONE_PER_MESSAGE_ID,
+];
+
+/// A batch of messages on their way from `source` to a folder of another account.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransferLot {
+    /// Its number, which names its file: from a counter, never the clock.
+    pub lot: u64,
+    /// The account the messages are in.
+    pub source: String,
+    pub to_account: String,
+    pub to_folder: String,
+    /// The target's server when the user asked ([`target_server`]): nothing is filed on another.
+    pub target_server: String,
+    /// The originals stay.
+    pub copy: bool,
+    /// Sent by a rule, not by the user.
+    #[serde(default)]
+    pub by_rule: bool,
+    pub entries: Vec<TransferEntry>,
+}
+
+/// One message of a lot. Its Message-ID and SHA-256 are known once it has been read; its size
+/// before that is what the list says, for a step's limits only.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransferEntry {
+    pub key: MessageKey,
+    pub marks: TransferMarks,
+    /// Without angle brackets; none when it has none that can be searched for as it is.
+    #[serde(default)]
+    pub message_id: Option<String>,
+    #[serde(default)]
+    pub size: Option<u64>,
+    #[serde(default)]
+    pub sha256: Option<String>,
+    pub state: TransferState,
+}
+
+/// What goes along with a message besides its source.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TransferMarks {
+    pub seen: bool,
+    pub flagged: bool,
+    pub answered: bool,
+    pub forwarded: bool,
+    pub draft: bool,
+    /// When its server received it (Unix seconds).
+    pub received: Option<i64>,
+    /// Its keywords, each with its category's name (empty: not a category), for the servers that
+    /// keep categories by name.
+    pub categories: Vec<(String, String)>,
+}
+
+/// Where a message is on its way.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "at", rename_all = "camelCase")]
+pub enum TransferState {
+    /// To be read.
+    Waiting,
+    /// Read and set aside on this computer.
+    Staged,
+    /// Written before it is handed to the target: the copies its folder had already, and the UID
+    /// it would give next (IMAP).
+    Sending {
+        #[serde(default)]
+        before: Vec<String>,
+        #[serde(default)]
+        uid_next: Option<u32>,
+        #[serde(default)]
+        tries: u8,
+    },
+    /// In the target and checked there.
+    Filed { id: String },
+    /// It stays where it was.
+    Kept { why: String },
+}
+
+/// Which entries a step takes ([`TransferLot::step`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepOf {
+    Waiting,
+    Staged,
+}
+
+impl TransferMarks {
+    /// What the list knows of a message. The names of its categories are the caller's to give.
+    pub fn of(m: &Summary) -> TransferMarks {
+        TransferMarks {
+            seen: m.flags.seen,
+            flagged: m.flags.flagged,
+            answered: m.flags.answered,
+            forwarded: m.flags.forwarded,
+            draft: m.flags.draft,
+            received: [m.received, m.date].into_iter().find(|t| *t > 0),
+            categories: m.flags.keywords.iter().filter(|k| is_keyword(k)).take(KEYWORDS_MAX).map(|k| (k.clone(), String::new())).collect(),
+        }
+    }
+}
+
+impl TransferEntry {
+    pub fn waiting(m: &Summary) -> TransferEntry {
+        TransferEntry {
+            key: m.key.clone(),
+            marks: TransferMarks::of(m),
+            message_id: None,
+            size: (m.size > 0).then_some(u64::from(m.size)),
+            sha256: None,
+            state: TransferState::Waiting,
+        }
+    }
+
+    /// Leave the message where it is, saying why (cut to what a carnet holds).
+    pub fn keep(&mut self, why: &str) {
+        self.state = TransferState::Kept { why: why.get(..why.floor_char_boundary(WHY_BYTES)).unwrap_or_default().to_string() };
+    }
+
+    /// Whether how it went is known: in the target, or staying.
+    pub fn settled(&self) -> bool {
+        matches!(self.state, TransferState::Filed { .. } | TransferState::Kept { .. })
+    }
+
+    /// Whether its source set aside is still needed.
+    pub fn needs_source(&self) -> bool {
+        matches!(self.state, TransferState::Staged | TransferState::Sending { .. })
+    }
+
+    fn check(&self, source: &str) -> Result<(), String> {
+        let refuse = |what: &str| Err(format!("a transfer entry has {what}"));
+        if self.key.account != source {
+            return refuse("a message of another account");
+        }
+        if self.key.folder.is_empty() || self.key.folder.len() > ID_BYTES {
+            return refuse("no folder, or one too long");
+        }
+        if self.message_id.as_deref().is_some_and(|m| plain_message_id(m) != Some(m)) {
+            return refuse("a Message-ID that isn't plain");
+        }
+        if self.sha256.as_deref().is_some_and(|s| !is_sha256(s)) {
+            return refuse("a damaged fingerprint");
+        }
+        if self.marks.categories.len() > KEYWORDS_MAX
+            || self.marks.categories.iter().any(|(k, n)| !is_keyword(k) || n.len() > KEYWORD_BYTES || n.chars().any(char::is_control))
+        {
+            return refuse("too many categories, or a damaged one");
+        }
+        match &self.state {
+            TransferState::Sending { before, tries, .. } => {
+                if before.len() > TRANSFER_BEFORE_MAX || before.iter().any(|b| b.len() > ID_BYTES) || *tries > TRANSFER_TRIES {
+                    return refuse("too many copies before it, or too many tries");
+                }
+            }
+            TransferState::Filed { id } if id.len() > ID_BYTES => return refuse("an id too long"),
+            TransferState::Kept { why } if why.len() > WHY_BYTES => return refuse("a reason too long"),
+            _ => {}
+        }
+        if self.needs_source() && (self.sha256.is_none() || self.size.is_none()) {
+            return refuse("no fingerprint of its source");
+        }
+        Ok(())
+    }
+}
+
+impl TransferLot {
+    /// A lot read back from the disk: refused when it's too large, damaged or past a limit.
+    pub fn from_json(bytes: &[u8]) -> Result<TransferLot, String> {
+        if bytes.len() > TRANSFER_LOT_MAX_BYTES {
+            return Err("the transfer file is too large".into());
+        }
+        let lot: TransferLot = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        lot.check()?;
+        Ok(lot)
+    }
+
+    pub fn to_json(&self) -> Vec<u8> {
+        serde_json::to_vec(self).unwrap_or_default()
+    }
+
+    /// Whether every limit holds, and each entry is one Quatrelle could have written.
+    pub fn check(&self) -> Result<(), String> {
+        if self.entries.len() > MAX_ARCHIVE_BATCH {
+            return Err("too many messages in a transfer".into());
+        }
+        if self.source.is_empty() || self.to_account.is_empty() || self.source == self.to_account {
+            return Err("a transfer needs two accounts".into());
+        }
+        if self.to_folder.is_empty() || [&self.source, &self.to_account, &self.to_folder, &self.target_server].iter().any(|s| s.len() > ID_BYTES) {
+            return Err("a transfer has no folder to go to, or a name too long".into());
+        }
+        let mut seen = BTreeSet::new();
+        for e in &self.entries {
+            e.check(&self.source)?;
+            if !seen.insert(&e.key) {
+                return Err("a transfer has the same message twice".into());
+            }
+        }
+        Ok(())
+    }
+
+    /// The entries (their places in the lot) of the next step: twenty messages or 16 MB, one at
+    /// least when any is left.
+    pub fn step(&self, from: StepOf) -> Vec<usize> {
+        let mut taken = Vec::new();
+        let mut bytes = 0u64;
+        for (i, e) in self.entries.iter().enumerate() {
+            let next = match from {
+                StepOf::Waiting => e.state == TransferState::Waiting,
+                StepOf::Staged => e.state == TransferState::Staged,
+            };
+            if !next {
+                continue;
+            }
+            bytes = bytes.saturating_add(e.size.unwrap_or(0));
+            if !taken.is_empty() && bytes > TRANSFER_STEP_BYTES {
+                break;
+            }
+            taken.push(i);
+            if taken.len() >= TRANSFER_STEP_MESSAGES {
+                break;
+            }
+        }
+        taken
+    }
+
+    pub fn entry_mut(&mut self, key: &MessageKey) -> Option<&mut TransferEntry> {
+        self.entries.iter_mut().find(|e| e.key == *key)
+    }
+}
+
+/// Whether `s` is a SHA-256 as the carnet writes it (it names a file): 64 lowercase hex digits.
+pub fn is_sha256(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// A Message-ID that can be looked for as it is, without its angle brackets: not empty (`<>` says
+/// a message has none), 998 bytes at most (a header line's limit), no control character.
+pub fn plain_message_id(s: &str) -> Option<&str> {
+    let id = s.trim_matches(['<', '>']).trim();
+    (!id.is_empty() && id.len() <= 998 && !id.chars().any(char::is_control)).then_some(id)
+}
+
+/// Which mailbox on which server an account is, to see that it hasn't changed since: never a
+/// secret (an address given with a password in it is left out of it).
+pub fn target_server(c: &AccountConfig) -> String {
+    let url = |kind: &str, url: &str| {
+        // `https://name:password@host/…`: what comes before the `@` stays out of the file.
+        let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
+        let (host, path) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+        let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
+        let path = path.split(['?', '#']).next().unwrap_or_default();
+        format!("{kind} {scheme}://{host}{path} {}", c.username)
+    };
+    let text = if let Some(u) = &c.jmap {
+        url("jmap", u)
+    } else if let Some(u) = &c.ews {
+        url("ews", u)
+    } else if let Some(u) = &c.graph {
+        format!("{} {}", url("graph", u), c.oauth_tenant.as_deref().unwrap_or_default())
+    } else if let Some(p) = &c.pop {
+        format!("pop {}:{} {}", p.host, p.port, c.username)
+    } else if c.is_local() {
+        "local".to_string()
+    } else {
+        format!("imap {}:{} {}", c.imap.host, c.imap.port, c.username)
+    };
+    text.get(..text.floor_char_boundary(ID_BYTES)).unwrap_or_default().to_string()
+}
+
+/// What to do with a message whose filing was announced and never answered ([`sending_verdict`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// The one new copy is ours: its id.
+    Filed(String),
+    /// Nothing arrived: file it again.
+    Again,
+    /// It can't be told: the message stays where it was.
+    Kept(&'static str),
+}
+
+/// What the target folder says of a message being filed: the copies it had `before`, those it has
+/// `now` (id and size), the message's `size` (0: this server doesn't keep it byte for byte, so
+/// sizes aren't compared) and how many times it was filed.
+pub fn sending_verdict(before: &[String], now: &[(String, u64)], size: u64, tries: u8) -> Verdict {
+    let mut new = now.iter().filter(|(id, _)| !before.contains(id));
+    match (new.next(), new.next()) {
+        // A folder with as many copies as an entry can name may hide the new one.
+        (None, _) if now.len() >= TRANSFER_BEFORE_MAX => Verdict::Kept(TRANSFER_MAYBE_TWICE),
+        (None, _) if tries < TRANSFER_TRIES => Verdict::Again,
+        (None, _) => Verdict::Kept(TRANSFER_UNCONFIRMED),
+        (Some((id, n)), None) if size == 0 || *n == size => Verdict::Filed(id.clone()),
+        _ => Verdict::Kept(TRANSFER_MAYBE_TWICE),
+    }
+}
+
+/// A step of a transfer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "camelCase")]
+pub enum Job {
+    /// Read the next messages of a lot and set them aside (`account`: the source).
+    Read { account: String, lot: u64 },
+    /// File the next messages set aside and check them (`account`: the target). `local`: the
+    /// target has no server, so it is done with the changes to the cache.
+    File {
+        account: String,
+        from: String,
+        lot: u64,
+        #[serde(default)]
+        local: bool,
+    },
+    /// Take finished entries out of the carnet, after the changes made before it (`account`: the
+    /// source).
+    Settle { account: String, lot: u64, keys: Vec<MessageKey> },
+}
+
+impl Job {
+    pub fn account(&self) -> &str {
+        match self {
+            Job::Read { account, .. } | Job::File { account, .. } | Job::Settle { account, .. } => account,
+        }
+    }
+
+    /// The answer of a place that transfers nothing (the browser), `why` in its words: the rest
+    /// of the lot stays where it is. None for a step that only follows another.
+    pub fn refused(self, why: &str) -> Option<Event> {
+        let halt = Some(Halt::Refuse { why: why.to_string() });
+        match self {
+            Job::Read { account, lot } => Some(Event::Staged { account, lot, staged: Vec::new(), kept: Vec::new(), more: false, halt }),
+            Job::File { account, from, lot, .. } => Some(Event::Filed { account, from, lot, filed: Vec::new(), kept: Vec::new(), more: false, halt }),
+            Job::Settle { .. } => None,
+        }
+    }
+}
+
+/// Why a step stopped before its end.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "halt", rename_all = "camelCase")]
+pub enum Halt {
+    /// Nothing changes: it goes on once the account is connected.
+    Wait { why: String },
+    /// The rest of the lot stays where it is.
+    Refuse { why: String },
+}
+
+/// What a step came to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "was", rename_all = "camelCase")]
+pub enum Event {
+    /// `more`: messages are left to read.
+    Staged { account: String, lot: u64, staged: Vec<MessageKey>, kept: Vec<(MessageKey, String)>, more: bool, halt: Option<Halt> },
+    /// Each message filed with its copy's id; `more`: messages set aside are left to file.
+    Filed {
+        account: String,
+        from: String,
+        lot: u64,
+        filed: Vec<(MessageKey, String)>,
+        kept: Vec<(MessageKey, String)>,
+        more: bool,
+        halt: Option<Halt>,
+    },
+    /// `done`: the lot has no entry left.
+    Settled { account: String, lot: u64, done: bool },
+}
+
+#[cfg(test)]
+mod tests;

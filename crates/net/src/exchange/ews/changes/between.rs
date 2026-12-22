@@ -8,6 +8,8 @@
 //! is on the server. A copy that can't be checked is taken away again and the message stays
 //! where it was; an original that can't be removed leaves both (one too many, never none).
 
+use quatrelle_model::job::transfer::plain_message_id;
+
 use super::*;
 
 /// The most copies of one message (by its Message-ID) a folder is looked through for.
@@ -174,12 +176,6 @@ fn plain_time(t: &str) -> bool {
     !t.is_empty() && t.len() <= 40 && t.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | ':' | 'T' | 'Z' | '.' | '+'))
 }
 
-/// Whether a Message-ID as the server gives it can be looked for as it is (an empty one, `<>`,
-/// says the message has none).
-fn plain_message_id(m: &str) -> bool {
-    !m.trim_matches(['<', '>']).trim().is_empty() && m.len() <= 998 && !m.chars().any(char::is_control)
-}
-
 /// The message `id` read: its source and what its copy keeps of it.
 fn read_original(c: &Client, id: &str) -> Result<CopySource> {
     let marks: String = [FLAG_STATUS, COMPLETE_TIME, LAST_VERB, LAST_VERB_TIME, ICON_INDEX]
@@ -257,7 +253,7 @@ pub fn copy_source_read(m: &El) -> Result<CopySource> {
         _ => return Err(NetError::Protocol("the server didn't say whether the message was read".into())),
     };
     let received = it.text_of("DateTimeReceived").map(str::trim).filter(|t| plain_time(t)).map(str::to_string);
-    let message_id = it.text_of("InternetMessageId").map(str::trim).filter(|m| plain_message_id(m)).map(str::to_string);
+    let message_id = it.text_of("InternetMessageId").map(str::trim).filter(|m| plain_message_id(m).is_some()).map(str::to_string);
     let (categories, marks) = kept_marks(it);
     Ok(CopySource { raw, read, received, message_id, categories, marks })
 }

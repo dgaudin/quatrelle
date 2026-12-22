@@ -147,7 +147,7 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
             // The folders it touched, with the server's counts.
             let mut touched: Vec<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
             match &op {
-                Op::Move { to, .. } => touched.push(to.clone()),
+                Op::Move { to, .. } | Op::Copy { to, .. } => touched.push(to.clone()),
                 Op::EmptyFolder { path } => touched.push(path.clone()),
                 Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } => {
                     relist(sh, id).await;

@@ -7,6 +7,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod transfer;
+
 /// The most messages one step copies (`UID COPY` of a set of UIDs): a step is short, so the
 /// opened messages and the changes waiting go between two of them.
 pub const COPY_BATCH: usize = 500;
