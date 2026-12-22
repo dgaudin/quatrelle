@@ -72,7 +72,8 @@ impl Session {
     /// Answers the server refused at two syncs running (one refused for good was otherwise
     /// sent again at every sync, the organizer never told): the meeting is left unanswered
     /// from here, and what waited for it goes (or it would be made the answer on the server's meeting again). Said
-    /// once, with the server's words, so the user can answer it in Outlook on the web. Refused
+    /// once, with the server's words, so the user can answer it in Outlook on the web; their
+    /// words to the organizer are kept, and offered back with that notice. Refused
     /// the first time, the answer stays as it is, nothing said, and is sent again at the next
     /// sync: a busy server refuses for a while (too many connections, an internal error) as it
     /// refuses for good. That first refusal is forgotten once the server takes the answer, or
@@ -102,6 +103,23 @@ impl Session {
             self.refused_once.remove(&key);
             let p = self.pim_mut(account);
             let summary = p.events.iter().find(|e| same_meeting(&e.event.uid, uid)).map(|e| e.event.summary.clone()).unwrap_or_default();
+            // The user's words to the organizer: given back, else they went with the answer.
+            let words: Vec<crate::RefusedAnswer> = p
+                .events
+                .iter()
+                .filter(|e| same_meeting(&e.event.uid, uid) && !e.reply.note.trim().is_empty())
+                .filter_map(|e| {
+                    Some(crate::RefusedAnswer {
+                        account: account.to_string(),
+                        calendar: e.calendar.clone(),
+                        uid: e.event.uid.clone(),
+                        occurrence: e.event.recurrence_id,
+                        summary: e.event.summary.clone(),
+                        answer: e.respond.clone()?,
+                        note: e.reply.note.clone(),
+                    })
+                })
+                .collect();
             p.events.retain(|e| !(e.href.is_empty() && same_meeting(&e.event.uid, uid)));
             // What was changed besides still goes, as any change does.
             for e in p.events.iter_mut().filter(|e| same_meeting(&e.event.uid, uid)) {
@@ -112,11 +130,26 @@ impl Session {
                 e.changed_too = false;
             }
             let summary = if summary.trim().is_empty() { uid.as_str() } else { summary.as_str() };
-            self.notice_with(
-                "Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.",
-                &[("summary", summary), ("error", why)],
-                true,
-            );
+            let mut kept = !words.is_empty();
+            for w in &words {
+                kept &= self.keep_refused_note(account, w);
+            }
+            if kept {
+                self.notice_with(
+                    "Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.",
+                    &[("summary", summary), ("error", why)],
+                    true,
+                );
+            } else {
+                self.notice_with(
+                    "Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.",
+                    &[("summary", summary), ("error", why)],
+                    true,
+                );
+            }
+            if let Some(n) = self.notices.last_mut() {
+                n.answer = words.into_iter().next().map(Box::new);
+            }
         }
     }
 }

@@ -1856,6 +1856,11 @@ month	May	Май
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	Все письма, хранимые на этом компьютере, уже здесь: ещё {count} остаются на сервере, за пределами хранимого (Файл › Параметры › Почта)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	Загрузка писем: {total}… ещё {count} остаются на сервере, за пределами хранимого
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange отклонил ваш ответ на приглашение {summary}: {error}. Ответьте в Outlook в Интернете.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange отклонил ваш ответ на приглашение {summary}: {error}. Ответьте в Outlook в Интернете. Ваше сообщение находится в Проблемы синхронизации › Конфликты.
+	{item} — your message wasn't sent ({account})	{item} — ваше сообщение не отправлено ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	Сервер отклонил ваш ответ на приглашение {item}, поэтому ваше сообщение организатору не отправлено.\n\nУчётная запись: {account}\nГде: {place}\nКогда: {when}\n\nВаше сообщение:\n\n{note}
+	Copy your message	Копировать ваше сообщение
+	Answer again…	Ответить снова…
 	It will be sent {when}	Будет отправлено {when}
 	Mail from {n} senders is never treated as junk	Почта от этих отправителей ({n}) никогда не считается нежелательной
 	Mail from {n} senders now goes to Junk Email	Почта от этих отправителей ({n}) теперь попадает в «Нежелательную почту»

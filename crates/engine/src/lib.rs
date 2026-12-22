@@ -24,7 +24,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-pub use notice::{Notice, fill};
+pub use notice::{Notice, RefusedAnswer, fill};
 pub use quatrelle_mime as mime;
 pub use quatrelle_model as model;
 pub use quatrelle_pgp as pgp;

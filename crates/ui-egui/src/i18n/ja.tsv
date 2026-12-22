@@ -1854,6 +1854,11 @@ month	May	5月
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	このコンピューターに保持するメッセージはすべてあります。保持する範囲外の {count} 件はサーバーに残ります (ファイル › オプション › メール)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	{total} 件のメッセージをダウンロードしています… 保持する範囲外の {count} 件はサーバーに残ります
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange は {summary} への返信を拒否しました: {error}。Outlook on the web で返信してください。
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange は {summary} への返信を拒否しました: {error}。Outlook on the web で返信してください。メッセージは 同期の問題 › 競合 にあります。
+	{item} — your message wasn't sent ({account})	{item} — メッセージは送信されませんでした ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	サーバーが {item} への返信を拒否したため、開催者へのメッセージは送信されませんでした。\n\nアカウント: {account}\n場所: {place}\n日時: {when}\n\nメッセージ:\n\n{note}
+	Copy your message	メッセージをコピー
+	Answer again…	もう一度返信…
 	It will be sent {when}	{when} に送信されます
 	Mail from {n} senders is never treated as junk	{n} 人の差出人からのメールは迷惑メールとして扱われません
 	Mail from {n} senders now goes to Junk Email	{n} 人の差出人からのメールは今後、迷惑メールに移動されます

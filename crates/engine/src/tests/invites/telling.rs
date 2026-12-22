@@ -161,6 +161,50 @@ fn an_answer_sent_again_and_refused_isnt_taken_for_given() {
     done(s);
 }
 
+/// The words of an answer the server refuses at two syncs running aren't lost with it: the notice
+/// has them, with what they answered, and they're kept with the other sync issues, as written.
+/// Refused once, they still wait with the answer; an answer without words is said as before.
+#[test]
+fn a_refused_answers_words_can_be_taken_back() {
+    for graph in [false, true] {
+        let asked = CalEvent { attendees: vec![me("NEEDS-ACTION")], ..mix_review(RILEY) };
+        let mut s = on_exchange(&format!("telling-refused-note-{graph}"), graph, "S1", asked);
+        let copy = s.pim["sample"].events[0].clone();
+        let refused = DavSync {
+            refused_answers: vec![(copy.event.uid.clone(), "the server is busy".into())],
+            events: vec![copy.clone()],
+            checked: NOW,
+            ..Default::default()
+        };
+        s.run("event.respond", &json!({"uid": UID, "answer": "tentative", "note": HOSTILE})).unwrap();
+        s.apply_dav("sample", &refused);
+        assert_eq!(s.pim["sample"].events[0].reply.note, HOSTILE, "sent again at the next sync");
+        assert!(s.notices.iter().all(|n| n.answer.is_none()));
+        s.apply_dav("sample", &refused);
+        let n = s.notices.iter().rfind(|n| n.error).expect("said");
+        let back = n.answer.as_deref().expect("with its words");
+        assert_eq!((back.note.as_str(), back.answer.as_str(), back.occurrence), (HOSTILE, "TENTATIVE", None), "{graph}");
+        assert_eq!((back.account.as_str(), back.calendar.as_str(), back.uid.as_str()), ("sample", copy.calendar.as_str(), copy.event.uid.as_str()));
+        assert!(n.text.contains("the server is busy") && n.text.contains("Sync Issues"), "{}", n.text);
+        let store = s.store.clone().unwrap();
+        let kept = store.load_folder(crate::SYNC_ISSUES, crate::CONFLICTS).unwrap();
+        let [m] = &kept.messages[..] else { panic!("{graph}: {} kept", kept.messages.len()) };
+        let text = quatrelle_mime::parse(&store.read_body(&m.key).unwrap()).unwrap().text;
+        assert!(m.subject.contains(&copy.event.summary) && text.replace("\r\n", "\n").contains(HOSTILE), "{text}");
+        done(s);
+    }
+    let mut s = on_exchange("telling-refused-plain", true, "S1", CalEvent { attendees: vec![me("NEEDS-ACTION")], ..mix_review(RILEY) });
+    let copy = s.pim["sample"].events[0].clone();
+    s.run("event.respond", &json!({"uid": UID, "answer": "accepted"})).unwrap();
+    let refused = DavSync { refused_answers: vec![(copy.event.uid.clone(), "no".into())], events: vec![copy], checked: NOW, ..Default::default() };
+    s.apply_dav("sample", &refused);
+    s.apply_dav("sample", &refused);
+    let n = s.notices.iter().rfind(|n| n.error).expect("said");
+    assert!(n.answer.is_none() && !n.text.contains("Sync Issues"), "{}", n.text);
+    assert!(s.account(crate::SYNC_ISSUES).is_none(), "nothing to keep");
+    done(s);
+}
+
 /// A colleague's meeting as a calendar server that schedules put it in the user's calendar.
 fn scheduled(name: &str) -> (Session, String) {
     let (mut s, id) = imap_session(name, false);

@@ -366,6 +366,8 @@ pub struct Toast {
     pub critical: bool,
     /// Undo on offer while it shows (the newest move's notice only).
     pub undo: bool,
+    /// The refused answer it tells of, its words to take back while it shows.
+    pub answer: Option<Box<quatrelle_engine::RefusedAnswer>>,
     /// When it was first shown: its time runs from then.
     pub shown: Option<f64>,
 }

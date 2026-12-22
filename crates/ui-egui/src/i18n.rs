@@ -405,6 +405,11 @@ pub fn conflict_words(lang: Lang) -> quatrelle_engine::ConflictWords {
             "The server kept its own version of {item}: it changed there while it was being changed here, or the server refused the change.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nThe change made here was set aside. The attachment holds the version that was here: open it to put it back."
         )
         .to_string(),
+        note_subject: tl!("{item} — your message wasn't sent ({account})").to_string(),
+        note_body: tl!(
+            "The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}"
+        )
+        .to_string(),
     };
     CURRENT.set(before);
     words

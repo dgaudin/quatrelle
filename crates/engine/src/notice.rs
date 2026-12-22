@@ -29,6 +29,24 @@ pub struct Notice {
     /// A sign of a compromised mailbox or of fraud: shown before the others, and never put out of
     /// sight by a less grave one.
     pub critical: bool,
+    /// The answer to an invitation it says was refused, with the words that went with it, to be
+    /// taken back.
+    pub answer: Option<Box<RefusedAnswer>>,
+}
+
+/// An answer to a meeting its server refused, and the user's words to the organizer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RefusedAnswer {
+    /// The copy of the meeting that was answered.
+    pub account: String,
+    pub calendar: String,
+    pub uid: String,
+    /// The occurrence answered alone.
+    pub occurrence: Option<i64>,
+    pub summary: String,
+    /// `ACCEPTED`, `TENTATIVE` or `DECLINED`.
+    pub answer: String,
+    pub note: String,
 }
 
 /// `template` with each `{name}` filled in from `values`, in one pass: a value is never read as
@@ -61,7 +79,7 @@ impl Session {
     /// A message for the status bar given whole: a fixed wording, or an error said in full.
     pub fn notice(&mut self, text: impl Into<String>, error: bool) {
         let at = self.clock.now;
-        self.push_notice(Notice { text: text.into(), template: "", values: Vec::new(), at, error, undo: false, critical: false });
+        self.push_notice(Notice { text: text.into(), template: "", values: Vec::new(), at, error, undo: false, critical: false, answer: None });
     }
 
     /// A message for the status bar from an English wording with `{name}` placeholders and
@@ -70,7 +88,7 @@ impl Session {
         let at = self.clock.now;
         let text = fill(template, values);
         let values = values.iter().map(|(k, v)| (*k, (*v).to_string())).collect();
-        self.push_notice(Notice { text, template, values, at, error, undo: false, critical: false });
+        self.push_notice(Notice { text, template, values, at, error, undo: false, critical: false, answer: None });
     }
 
     /// The last notice offers Undo while it shows.

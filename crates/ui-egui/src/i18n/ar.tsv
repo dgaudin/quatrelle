@@ -1854,6 +1854,11 @@ month	May	مايو
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	كل الرسائل المحفوظة على هذا الكمبيوتر موجودة: تبقى {count} رسالة أخرى على الخادم، خارج ما يُحفظ (ملف › الخيارات › البريد)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	جارٍ تنزيل الرسائل: {total}… تبقى {count} رسالة أخرى على الخادم، خارج ما يُحفظ
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	رفض Exchange ردّك على {summary}: {error}. أجب عنه في Outlook على الويب.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	رفض Exchange ردّك على {summary}: {error}. أجب عنه في Outlook على الويب. رسالتك موجودة في مشكلات المزامنة › التعارضات.
+	{item} — your message wasn't sent ({account})	{item} — لم تُرسل رسالتك ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	رفض الخادم ردّك على {item}، لذلك لم تُرسل رسالتك إلى المنظّم.\n\nالحساب: {account}\nفي: {place}\nمتى: {when}\n\nرسالتك:\n\n{note}
+	Copy your message	نسخ رسالتك
+	Answer again…	الرد مجددًا…
 	It will be sent {when}	ستُرسل في {when}
 	Mail from {n} senders is never treated as junk	البريد من هؤلاء المرسلين ({n}) لا يُعامل أبدًا كبريد عشوائي
 	Mail from {n} senders now goes to Junk Email	البريد من هؤلاء المرسلين ({n}) يذهب الآن إلى البريد العشوائي

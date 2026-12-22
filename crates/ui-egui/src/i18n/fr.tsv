@@ -1856,6 +1856,11 @@ month	May	mai
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	Tous les messages conservés sur cet ordinateur y sont : {count} autres restent sur le serveur, au-delà de ce qui est conservé (Fichier › Options › Courrier)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	Téléchargement en cours : {total} messages… {count} autres restent sur le serveur, au-delà de ce qui est conservé
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange a refusé votre réponse à {summary} : {error}. Répondez-y dans Outlook sur le web.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange a refusé votre réponse à {summary} : {error}. Répondez-y dans Outlook sur le web. Votre message est dans Problèmes de synchronisation › Conflits.
+	{item} — your message wasn't sent ({account})	{item} — votre message n’a pas été envoyé ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	Le serveur a refusé votre réponse à {item} : votre message à l’organisateur n’a donc pas été envoyé.\n\nCompte : {account}\nDans : {place}\nQuand : {when}\n\nVotre message :\n\n{note}
+	Copy your message	Copier votre message
+	Answer again…	Répondre à nouveau…
 	It will be sent {when}	Il sera envoyé le {when}
 	Mail from {n} senders is never treated as junk	Le courrier des {n} expéditeurs n’est jamais traité comme indésirable
 	Mail from {n} senders now goes to Junk Email	Le courrier des {n} expéditeurs va désormais dans Courrier indésirable

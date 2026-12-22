@@ -61,6 +61,13 @@ impl AnswerForm {
         }
     }
 
+    /// The answer the server refused, to give again with its words: the whole meeting's (one
+    /// occurrence's isn't given from here).
+    pub fn again(r: &quatrelle_engine::RefusedAnswer) -> Option<AnswerForm> {
+        let (_, code, _) = ANSWERS.iter().find(|(_, code, _)| r.answer.eq_ignore_ascii_case(code)).filter(|_| r.occurrence.is_none())?;
+        Some(AnswerForm { note: r.note.clone(), ..AnswerForm::meeting(&r.uid, &r.summary, code, &EventCopy::at(&r.account, &r.calendar)) })
+    }
+
     /// The answer to the invitation in the open message `key`.
     pub fn invitation(key: &MessageKey, summary: &str, answer: &'static str) -> AnswerForm {
         AnswerForm { uid: None, key: Some(key.clone()), ..AnswerForm::meeting("", summary, answer, &EventCopy::default()) }

@@ -1856,6 +1856,11 @@ month	May	5月
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	此電腦上保留的郵件都已在這裡：另有 {count} 封超出保留範圍，留在伺服器上（檔案 › 選項 › 郵件）
 	Downloading {total} messages… {count} more stay on the server, past what's kept	正在下載 {total} 封郵件…另有 {count} 封超出保留範圍，留在伺服器上
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange 拒絕了你對 {summary} 的回覆: {error}。請在 Outlook 網頁版中回覆。
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange 拒絕了你對 {summary} 的回覆: {error}。請在 Outlook 網頁版中回覆。你的留言在 同步問題 › 衝突 中。
+	{item} — your message wasn't sent ({account})	{item} — 你的留言未傳送 ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	伺服器拒絕了你對 {item} 的回覆，因此你給召集人的留言未傳送。\n\n帳戶: {account}\n位置: {place}\n時間: {when}\n\n你的留言:\n\n{note}
+	Copy your message	複製你的留言
+	Answer again…	再次回覆…
 	It will be sent {when}	將於 {when} 傳送
 	Mail from {n} senders is never treated as junk	來自 {n} 個寄件者的郵件永遠不會被視為垃圾郵件
 	Mail from {n} senders now goes to Junk Email	來自 {n} 個寄件者的郵件現在會進入垃圾郵件

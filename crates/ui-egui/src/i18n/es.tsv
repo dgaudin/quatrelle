@@ -1856,6 +1856,11 @@ month	May	mayo
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	Todos los mensajes guardados en este equipo están aquí: {count} más se quedan en el servidor, fuera de lo que se guarda (Archivo › Opciones › Correo)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	Descargando {total} mensajes… {count} más se quedan en el servidor, fuera de lo que se guarda
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange rechazó tu respuesta a {summary}: {error}. Responde en Outlook en la web.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange rechazó tu respuesta a {summary}: {error}. Responde en Outlook en la web. Tu mensaje está en Problemas de sincronización › Conflictos.
+	{item} — your message wasn't sent ({account})	{item} — su mensaje no se envió ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	El servidor rechazó su respuesta a {item}, por lo que su mensaje al organizador no se envió.\n\nCuenta: {account}\nEn: {place}\nCuándo: {when}\n\nSu mensaje:\n\n{note}
+	Copy your message	Copiar su mensaje
+	Answer again…	Responder de nuevo…
 	It will be sent {when}	Se enviará el {when}
 	Mail from {n} senders is never treated as junk	El correo de {n} remitentes nunca se trata como no deseado
 	Mail from {n} senders now goes to Junk Email	El correo de {n} remitentes va ahora a Correo no deseado

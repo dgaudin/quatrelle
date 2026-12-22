@@ -6,7 +6,8 @@
 //! (« and 2 more » says they're there); an ordinary one (no error, nothing critical) takes the
 //! place of the ordinary one before it. A critical one (a mailbox that shows signs of compromise,
 //! a change of bank details) goes before the others, stays longer, and a less grave one never
-//! puts it out of sight.
+//! puts it out of sight. One that says an answer to an invitation was refused offers the words
+//! that went with it: copied, or in the answer's dialog again.
 
 use crate::state::Toast;
 use crate::*;
@@ -18,7 +19,9 @@ const KEPT: usize = 12;
 
 /// How long a notice shows (seconds).
 fn shows_for(t: &Toast) -> f64 {
-    if t.critical {
+    if t.answer.is_some() {
+        60.0
+    } else if t.critical {
         15.0
     } else if t.error {
         7.0
@@ -39,7 +42,14 @@ impl MailApp {
             .get(self.ui.seen_notices..)
             .unwrap_or_default()
             .iter()
-            .map(|n| Toast { text: crate::i18n::notice(n), error: n.error, critical: n.critical, undo: n.undo, shown: None })
+            .map(|n| Toast {
+                text: crate::i18n::notice(n),
+                error: n.error,
+                critical: n.critical,
+                undo: n.undo,
+                answer: n.answer.clone(),
+                shown: None,
+            })
             .collect();
         self.ui.seen_notices = self.session.notices.len();
         if new.is_empty() {
@@ -92,6 +102,8 @@ impl MailApp {
         let moving = motion::enabled(ctx);
         let (mut animating, mut next) = (false, f64::INFINITY);
         let mut undone = false;
+        // The refused answer to give again, once nothing else is being written.
+        let (mut again, free) = (None, self.ui.dialog.is_none());
         egui::Area::new(egui::Id::unique("toast"))
             .anchor(egui::Align2::RIGHT_BOTTOM, vec2(-16.0, -36.0))
             .order(egui::Order::Foreground)
@@ -131,18 +143,27 @@ impl MailApp {
                                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                                         // Already in the interface's language (`i18n::notice`).
                                         ui.label(RichText::new(&toast.text).color(ink));
-                                        // The move it tells of, taken back (Ctrl+Z does the same).
-                                        if toast.undo
-                                            && undo_on_offer
-                                            && ui
-                                                .add(
-                                                    egui::Label::new(RichText::new(tl!("Undo (Ctrl+Z)")).color(ink).underline())
-                                                        .sense(Sense::click()),
-                                                )
+                                        let link = |ui: &mut Ui, label: &str| {
+                                            ui.add(egui::Label::new(RichText::new(label).color(ink).underline()).sense(Sense::click()))
                                                 .on_hover_cursor(egui::CursorIcon::PointingHand)
                                                 .clicked()
-                                        {
+                                        };
+                                        // The move it tells of, taken back (Ctrl+Z does the same).
+                                        if toast.undo && undo_on_offer && link(ui, tl!("Undo (Ctrl+Z)")) {
                                             undone = true;
+                                        }
+                                        if let Some(r) = &toast.answer {
+                                            ui.horizontal(|ui| {
+                                                if link(ui, tl!("Copy your message")) {
+                                                    ui.ctx().copy_text(r.note.clone());
+                                                }
+                                                if free
+                                                    && let Some(f) = crate::pim_dialogs::AnswerForm::again(r)
+                                                    && link(ui, tl!("Answer again…"))
+                                                {
+                                                    again = Some(f);
+                                                }
+                                            });
                                         }
                                     });
                                 });
@@ -159,6 +180,10 @@ impl MailApp {
             ctx.request_repaint();
         } else if next.is_finite() {
             ctx.request_repaint_after(std::time::Duration::from_secs_f64((next - now).max(0.0)));
+        }
+        if let Some(f) = again {
+            self.ui.toasts.retain(|t| t.answer.as_ref().is_none_or(|r| Some(&r.uid) != f.uid.as_ref()));
+            self.act(Action::Dialog(Dialog::AnswerNote(Box::new(f))));
         }
         if undone {
             self.ui.toasts.retain(|t| !t.undo);

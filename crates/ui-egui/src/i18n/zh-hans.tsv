@@ -1854,6 +1854,11 @@ month	May	5月
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	此电脑上保存的邮件都已在这里：另有 {count} 封超出保存范围，留在服务器上（文件 › 选项 › 邮件）
 	Downloading {total} messages… {count} more stay on the server, past what's kept	正在下载 {total} 封邮件…另有 {count} 封超出保存范围，留在服务器上
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange 拒绝了你对 {summary} 的答复: {error}。请在 Outlook 网页版中答复。
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange 拒绝了你对 {summary} 的答复: {error}。请在 Outlook 网页版中答复。你的留言在 同步问题 › 冲突 中。
+	{item} — your message wasn't sent ({account})	{item} — 你的留言未发送 ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	服务器拒绝了你对 {item} 的答复，因此你给组织者的留言未发送。\n\n帐户: {account}\n位置: {place}\n时间: {when}\n\n你的留言:\n\n{note}
+	Copy your message	复制你的留言
+	Answer again…	再次答复…
 	It will be sent {when}	将于 {when} 发送
 	Mail from {n} senders is never treated as junk	来自 {n} 个发件人的邮件永远不会被视为垃圾邮件
 	Mail from {n} senders now goes to Junk Email	来自 {n} 个发件人的邮件现在会进入垃圾邮件

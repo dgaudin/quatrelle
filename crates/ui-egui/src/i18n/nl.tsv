@@ -1854,6 +1854,11 @@ month	May	mei
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	Alle berichten die op deze computer worden bewaard, staan er: {count} andere blijven op de server, buiten wat wordt bewaard (Bestand › Opties › Mail)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	{total} berichten downloaden… {count} andere blijven op de server, buiten wat wordt bewaard
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange heeft je antwoord op {summary} geweigerd: {error}. Beantwoord het in Outlook op het web.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange heeft je antwoord op {summary} geweigerd: {error}. Beantwoord het in Outlook op het web. Je bericht staat in Synchronisatieproblemen › Conflicten.
+	{item} — your message wasn't sent ({account})	{item} — je bericht is niet verzonden ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	De server heeft je antwoord op {item} geweigerd, dus je bericht aan de organisator is niet verzonden.\n\nAccount: {account}\nIn: {place}\nWanneer: {when}\n\nJe bericht:\n\n{note}
+	Copy your message	Je bericht kopiëren
+	Answer again…	Opnieuw antwoorden…
 	It will be sent {when}	Het wordt verzonden op {when}
 	Mail from {n} senders is never treated as junk	Mail van {n} afzenders wordt nooit als ongewenst behandeld
 	Mail from {n} senders now goes to Junk Email	Mail van {n} afzenders gaat nu naar Ongewenste e-mail

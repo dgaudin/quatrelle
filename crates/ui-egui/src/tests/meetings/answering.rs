@@ -204,6 +204,62 @@ fn the_meetings_window_keeps_the_answers_once_one_is_given() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// An answer the server refused, its words with it: the notice stays long enough to take them
+/// back, copied, or in the answer's dialog again, as written; nothing goes by itself.
+#[test]
+fn a_refused_answers_words_are_offered_back() {
+    let (mut a, dir, ctx) = day_view("answer-refused", 1);
+    ctx.enable_accesskit();
+    let calendar = a.session.find_event(MIX).map(|(_, e)| e.calendar.clone()).unwrap();
+    let refused = quatrelle_engine::RefusedAnswer {
+        account: "sample".into(),
+        calendar,
+        uid: MIX.into(),
+        occurrence: None,
+        summary: "Sound mix playback".into(),
+        answer: "TENTATIVE".into(),
+        note: WORDS.into(),
+    };
+    let say = |a: &mut MailApp, answer: Option<quatrelle_engine::RefusedAnswer>| {
+        a.session.notice("refused", true);
+        a.session.notices.last_mut().unwrap().answer = answer.map(Box::new);
+    };
+    say(&mut a, Some(refused.clone()));
+    frames(&ctx, &mut a, 2);
+    // Long past an ordinary notice's time.
+    a.ui.toasts.iter_mut().for_each(|t| t.shown = t.shown.map(|at| at - 30.0));
+    frames(&ctx, &mut a, 2);
+    let size = egui::vec2(1280.0, 800.0);
+    let offered = |a: &mut MailApp, label: &str| text_at(&frame_shapes(&ctx, a, vec![], size), label);
+    let at = offered(&mut a, "Copy your message").expect("the words offered");
+    let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let mut copied = Vec::new();
+    for events in [vec![Event::PointerMoved(at)], vec![press(true)], vec![press(false)], vec![]] {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        let out = ctx.run_ui(RawInput { screen_rect: Some(screen), events, ..Default::default() }, |ui| a.ui(ui));
+        copied.extend(out.platform_output.commands.into_iter().filter_map(|c| match c {
+            egui::OutputCommand::CopyText(t) => Some(t),
+            _ => None,
+        }));
+    }
+    assert_eq!(copied, [WORDS]);
+    let at = offered(&mut a, "Answer again…").expect("the answer offered again");
+    click_at(&ctx, &mut a, at, 1, size);
+    frames(&ctx, &mut a, 3);
+    let Some(Dialog::AnswerNote(f)) = a.ui.dialog.as_ref() else { panic!("the dialog again: {:?}", a.ui.dialog) };
+    assert_eq!((f.uid.as_deref(), f.answer, f.note.as_str(), f.copy.account.as_str()), (Some(MIX), "tentative", WORDS, "sample"));
+    assert!(answers_sent(&a).is_empty(), "nothing goes by itself");
+    click_named(&ctx, &mut a, "Send the answer");
+    frames(&ctx, &mut a, 3);
+    assert_eq!((answer(&a, MIX).as_str(), answers_sent(&a).len()), ("TENTATIVE", 1));
+
+    // One occurrence's: its words alone, as its own answer isn't given from that dialog.
+    say(&mut a, Some(quatrelle_engine::RefusedAnswer { occurrence: Some(1), ..refused }));
+    frames(&ctx, &mut a, 2);
+    assert!(offered(&mut a, "Copy your message").is_some() && offered(&mut a, "Answer again…").is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// With a message, from the meeting's window: refused (no address to send it to), the words
 /// stay, with why, the window too, and the calendar is as it was; then sent, both close.
 #[test]

@@ -5,7 +5,8 @@
 //! here (changed there in a way that can't go with it, or refused), kept as Outlook keeps it in
 //! Sync Issues › Conflicts: a mailbox on this computer only, made at the first one, never synced,
 //! with one message for each, the version that was here attached as a calendar or contact file to
-//! open to put it back.
+//! open to put it back. So with the user's words to a meeting's organizer when the server refused
+//! the answer they went with ([`Session::keep_refused_note`]).
 
 use quatrelle_model::pim::RefusedChange;
 
@@ -18,7 +19,8 @@ pub const CONFLICTS: &str = "Conflicts";
 
 /// The words of a copy kept: its subject (`{item}`, `{account}`), its text (`{item}`,
 /// `{account}`, `{place}`, `{when}`) and the place of a task (the Tasks folder); `kept_subject`
-/// and `kept_body` the same for a change the server's copy won over.
+/// and `kept_body` the same for a change the server's copy won over; `note_subject` and
+/// `note_body` for the words of an answer the server refused (`{note}`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConflictWords {
     pub subject: String,
@@ -26,6 +28,8 @@ pub struct ConflictWords {
     pub tasks: String,
     pub kept_subject: String,
     pub kept_body: String,
+    pub note_subject: String,
+    pub note_body: String,
 }
 
 impl Default for ConflictWords {
@@ -36,6 +40,8 @@ impl Default for ConflictWords {
             tasks: "Tasks".into(),
             kept_subject: KEPT_SUBJECT.into(),
             kept_body: KEPT_BODY.into(),
+            note_subject: NOTE_SUBJECT.into(),
+            note_body: NOTE_BODY.into(),
         }
     }
 }
@@ -47,6 +53,9 @@ The server's version was kept, so the change made here was dropped. The attachme
 const KEPT_SUBJECT: &str = "{item} — the server kept its version ({account})";
 const KEPT_BODY: &str = "The server kept its own version of {item}: it changed there while it was being changed here, or the server refused the change.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\n\
 The change made here was set aside. The attachment holds the version that was here: open it to put it back.";
+
+const NOTE_SUBJECT: &str = "{item} — your message wasn't sent ({account})";
+const NOTE_BODY: &str = "The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}";
 
 /// What went: its name, where it was (a calendar's or an address book's name; empty for a
 /// task), the version that was here as a file (a calendar file, or a contact's for a `card`), and
@@ -208,9 +217,30 @@ impl Session {
         }
     }
 
-    /// The copy, as a message in Sync Issues › Conflicts (the mailbox made if it isn't there).
-    /// Without a cache (nowhere to keep it), none.
+    /// The copy, as a message in Sync Issues › Conflicts, the version that was here attached.
     fn file_conflict(&mut self, account: &str, d: &Dropped) -> bool {
+        let words = &self.conflict_words;
+        let (subject, body) = if d.kept { (&words.kept_subject, &words.kept_body) } else { (&words.subject, &words.body) };
+        let (subject, body) = (subject.clone(), body.clone());
+        let place = if d.place.is_empty() { words.tasks.clone() } else { d.place.clone() };
+        let (ext, mime) = if d.card { ("vcf", "text/vcard") } else { ("ics", "text/calendar; method=PUBLISH") };
+        let file = mime::OutAttachment { name: file_name(&d.name, ext), mime: mime.into(), data: d.file.clone().into_bytes(), ..Default::default() };
+        self.file_issue(account, (&subject, &body), &[("item", &d.name), ("place", &place)], vec![file])
+    }
+
+    /// The words that went with an answer the server refused, kept in Sync Issues › Conflicts for
+    /// the user to take back. Whether they are.
+    pub(in crate::session) fn keep_refused_note(&mut self, account: &str, r: &crate::RefusedAnswer) -> bool {
+        let (subject, body) = (self.conflict_words.note_subject.clone(), self.conflict_words.note_body.clone());
+        let calendars = self.pim.get(account).map(|p| p.calendars.as_slice()).unwrap_or_default();
+        let place = calendars.iter().find(|c| c.id == r.calendar).map_or_else(|| r.calendar.clone(), |c| c.name.clone());
+        self.file_issue(account, (&subject, &body), &[("item", &r.summary), ("place", &place), ("note", &r.note)], Vec::new())
+    }
+
+    /// A message in Sync Issues › Conflicts (the mailbox made if it isn't there), its subject and
+    /// text filled in from `values`, the account and the time. Without a cache (nowhere to keep
+    /// it), none.
+    fn file_issue(&mut self, account: &str, (subject, body): (&str, &str), values: &[(&str, &str)], attachments: Vec<mime::OutAttachment>) -> bool {
         if self.store.is_none() {
             return false;
         }
@@ -222,12 +252,16 @@ impl Session {
             return false;
         }
         let now = self.clock.now;
-        let words = self.conflict_words.clone();
-        let place = if d.place.is_empty() { words.tasks.as_str() } else { d.place.as_str() };
         let when = quatrelle_model::dates::full_time(now, &self.clock);
-        let values = [("item", d.name.as_str()), ("account", who.as_str()), ("place", place), ("when", when.as_str())];
-        let (subject, body) = if d.kept { (&words.kept_subject, &words.kept_body) } else { (&words.subject, &words.body) };
-        let (ext, mime) = if d.card { ("vcf", "text/vcard") } else { ("ics", "text/calendar; method=PUBLISH") };
+        let mut values = values.to_vec();
+        values.extend([("account", who.as_str()), ("when", when.as_str())]);
+        let seed = {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::hash::DefaultHasher::new();
+            (account, &values).hash(&mut h);
+            attachments.iter().for_each(|a| a.data.hash(&mut h));
+            h.finish()
+        };
         let draft = mime::Draft {
             reply_to: Vec::new(),
             to: Vec::new(),
@@ -237,12 +271,7 @@ impl Session {
             body: crate::fill(body, &values),
             in_reply_to: String::new(),
             references: Vec::new(),
-            attachments: vec![mime::OutAttachment {
-                name: file_name(&d.name, ext),
-                mime: mime.into(),
-                data: d.file.clone().into_bytes(),
-                ..Default::default()
-            }],
+            attachments,
             html: None,
             inline: Vec::new(),
             calendar: None,
@@ -250,12 +279,6 @@ impl Session {
             read_receipt: false,
             voting: String::new(),
             seven_bit: false,
-        };
-        let seed = {
-            use std::hash::{Hash, Hasher};
-            let mut h = std::hash::DefaultHasher::new();
-            (account, &d.name, &d.file).hash(&mut h);
-            h.finish()
         };
         let id = mime::new_message_id(&email, now, seed);
         let raw = match mime::build(&draft, &quatrelle_model::EmailAddress::new("Quatrelle", email), now, &id) {

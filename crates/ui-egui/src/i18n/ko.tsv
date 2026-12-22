@@ -1856,6 +1856,11 @@ month	May	5월
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	이 컴퓨터에 보관하는 메시지는 모두 있습니다. 보관 범위 밖의 {count}개는 서버에 남습니다 (파일 › 옵션 › 메일)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	메시지 {total}개를 다운로드하는 중… 보관 범위 밖의 {count}개는 서버에 남습니다
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange가 {summary}에 대한 회신을 거부했습니다: {error}. 웹용 Outlook에서 회신하세요.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange가 {summary}에 대한 회신을 거부했습니다: {error}. 웹용 Outlook에서 회신하세요. 메시지는 동기화 문제 › 충돌에 있습니다.
+	{item} — your message wasn't sent ({account})	{item} — 메시지를 보내지 못함 ({account})
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	서버가 {item}에 대한 회신을 거부하여 주최자에게 보내는 메시지가 전송되지 않았습니다.\n\n계정: {account}\n위치: {place}\n시간: {when}\n\n메시지:\n\n{note}
+	Copy your message	메시지 복사
+	Answer again…	다시 회신…
 	It will be sent {when}	{when}에 보내집니다
 	Mail from {n} senders is never treated as junk	보낸 사람 {n}명의 메일은 정크로 처리되지 않습니다
 	Mail from {n} senders now goes to Junk Email	보낸 사람 {n}명의 메일은 이제 정크 메일로 갑니다
