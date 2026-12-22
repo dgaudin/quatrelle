@@ -30,6 +30,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use ml_kem::{Ciphertext, Decapsulate, Encapsulate, Generate, KeyExport, MlKem768, TryKeyInit};
 use rand_core::{TryCryptoRng, TryRng};
+use rustls::client::{KeyShareSelection, KeyShareSelector, PostQuantumAndClassical};
 use rustls::crypto::ring::kx_group::{SECP256R1, SECP384R1, X25519};
 use rustls::crypto::{ActiveKeyExchange, CompletedKeyExchange, CryptoProvider, SharedSecret, SupportedKxGroup};
 use rustls::ffdhe_groups::FfdheGroup;
@@ -76,6 +77,25 @@ pub fn provider() -> Arc<CryptoProvider> {
         }
         Arc::new(ours)
     }))
+}
+
+/// The key shares a first ClientHello carries: rustls's choice (the hybrid and X25519, or only
+/// the group the server took last time), with X25519 beside the hybrid each time. rustls 0.23.49
+/// sends the hybrid alone to a server that took it before; one without it that answers for the
+/// same name would then ask for another share, one round trip more, for a key that is the
+/// hybrid's own half and costs nothing to send.
+#[derive(Debug)]
+pub(super) struct WithX25519;
+
+impl KeyShareSelector for WithX25519 {
+    fn select_key_shares(&self, hint: Option<usize>, supported: &[&'static dyn SupportedKxGroup]) -> KeyShareSelection {
+        let chosen = PostQuantumAndClassical.select_key_shares(hint, supported);
+        let at = |name| supported.iter().position(|g| g.name() == name);
+        match at(NamedGroup::X25519) {
+            Some(x25519) if hint.is_some() && hint == at(NamedGroup::X25519MLKEM768) => chosen.with(x25519),
+            _ => chosen,
+        }
+    }
 }
 
 /// What a connection negotiated, for the log: its version and its key exchange, such as

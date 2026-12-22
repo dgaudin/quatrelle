@@ -56,7 +56,8 @@ mail-builder = { version = "2", default-features = false }
 html2text = { version = "0.17", features = ["css"] }
 imap-proto = "0.17"
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "rustls", "ring", "webpki-roots"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+# 0.23.49: which key shares are sent first is ours to say (net/src/stream/kx.rs).
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 webpki-roots = "1"
 
 # ui

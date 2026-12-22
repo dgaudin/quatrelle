@@ -235,6 +235,19 @@ fn a_server_without_the_hybrid_takes_x25519_without_asking_again() {
     assert_eq!(negotiated(&played.client), "TLS 1.2, X25519");
 }
 
+/// A server known to take the hybrid is still sent the X25519 key beside it: behind a name that
+/// several machines answer, one without the hybrid takes that key, with no other round trip.
+#[test]
+fn a_server_that_took_the_hybrid_is_still_offered_x25519() {
+    let client = client();
+    let first = play(client.clone(), server_taking(vec![X25519MLKEM768], &[&TLS13]), |_| {}).unwrap();
+    assert_eq!(group(&first.client), Some(NamedGroup::X25519MLKEM768));
+    let again = play(client, server_taking(vec![X25519], &[&TLS13]), |_| {}).unwrap();
+    assert_eq!(group(&again.client), Some(NamedGroup::X25519));
+    assert!(!asked_again(&again.first_answer), "asked for another share");
+    assert_eq!(again.client_flights, 2);
+}
+
 /// The log names each server and what it negotiated once, and at most so many servers: a
 /// message naming thousands of picture hosts doesn't grow the list.
 #[test]

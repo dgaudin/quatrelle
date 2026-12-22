@@ -89,7 +89,9 @@ pub(super) fn client_config(roots: RootCertStore, distrusted: Arc<Distrusted>) -
     let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().map_err(|e| e.to_string())?;
     let builder = ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?;
     let verifier = Arc::new(Distrusting { inner, distrusted });
-    Ok(Arc::new(builder.dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth()))
+    let mut config = builder.dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth();
+    config.kx_selector = &super::kx::WithX25519;
+    Ok(Arc::new(config))
 }
 
 /// rustls's own checks, after refusing a chain the system distrusts part of: a server, or an

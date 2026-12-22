@@ -319,7 +319,6 @@ fn an_smtp_connection_is_told_too() {
     use crate::stream::seen::{self, test_chains};
     use crate::stream::trust::test_certs::server_key;
     use quatrelle_model::job::{ServerRole, ServerTls};
-    let tls = tls_parameters(test_chains::HOST, &[test_chains::root()]).unwrap();
     let x25519 = rustls::crypto::ring::kx_group::X25519;
     for (group, exchange, post_quantum) in [(X25519MLKEM768, "X25519MLKEM768", true), (x25519, "X25519", false)] {
         #[allow(deprecated)]
@@ -344,7 +343,9 @@ fn an_smtp_connection_is_told_too() {
         });
         let account = format!("smtp-told-{exchange}");
         seen::watch(&account, ServerRole::Smtp, test_chains::HOST, port);
-        // As `open` does, the address aside: the tests' server has no name to look up.
+        // As `open` does, the address aside: the tests' server has no name to look up. Its TLS
+        // parameters are new for each connection, so nothing of the last one is remembered.
+        let tls = tls_parameters(test_chains::HOST, &[test_chains::root()]).unwrap();
         crate::stream::kx::forget_taken();
         let hello = ClientId::Domain("client.example.org".into());
         let conn = SmtpConnection::connect(("127.0.0.1", port), Some(TIMEOUT), &hello, Some(&tls), None).unwrap();
