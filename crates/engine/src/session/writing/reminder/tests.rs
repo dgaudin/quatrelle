@@ -47,7 +47,7 @@ fn every_phrase_is_written_in_a_single_script() {
                     assert!(written.is_none_or(|w| w == s), "{phrase:?}: {c:?} is {s:?}, the phrase began as {written:?}");
                     written = Some(s);
                 }
-                None => assert!(matches!(c, '-' | ' '), "{phrase:?}: {c:?} is no letter and no separator"),
+                None => assert!(matches!(c, '-' | ' ' | '.'), "{phrase:?}: {c:?} is no letter and no separator"),
             }
         }
     }
@@ -63,6 +63,46 @@ fn the_latin_script_languages_read_as_before() {
     assert!(says("Plan", "Zie bijgevoegd."));
     assert!(!says("Plan", "The plan stays unattached to the timeline."));
     assert!(!says("Plan", "See https://files.contoso.example/plan.pdf"));
+}
+
+/// German business mail says it with "Anlage" (upstream #489), in the phrases that say so:
+/// alone it's as often a plant or an investment.
+#[test]
+fn german_anlage() {
+    for said in [
+        "In der Anlage erhalten Sie das Angebot.",
+        "In den Anlagen finden Sie alles.",
+        "In Anlage übersende ich Ihnen den Vertrag.",
+        "Details siehe Anlage",
+        "Mehr dazu siehe Anlagen.",
+        "Preise: s. Anlage 2.",
+        "Preise: s. Anlagen.",
+        "Das Protokoll sende ich Ihnen als Anlage.",
+        "Beides als Anlagen.",
+    ] {
+        assert!(says("Angebot", said), "{said}");
+    }
+    for not in [
+        "Die Anlage im Keller wird morgen gewartet.",
+        "Eine sichere Anlage für das Geld.",
+        "Wir investieren in Anlagen und in Anlagentechnik.",
+        "Details siehe Anlagentechnik",
+        "Das ist als Anlagevermögen gebucht.",
+    ] {
+        assert!(!says("Angebot", not), "{not}");
+    }
+}
+
+/// Words said together are found with a line's end between them too, as in text pasted with its
+/// lines broken; not over an empty line.
+#[test]
+fn words_over_a_lines_end() {
+    assert!(says("", "Details siehe\nAnlage 2."));
+    assert!(says("", "Vous trouverez la pièce \r\n  jointe demain."));
+    assert!(says("", "Vous trouverez la pièce   jointe demain."));
+    assert!(!says("", "Details siehe\n\nAnlage im Keller"));
+    assert!(!says("Details siehe", "Anlage im Keller"), "nor from the subject into the text");
+    assert!(!says("", "Details siehe\nAnlagentechnik"));
 }
 
 /// Russian: folded lower case, ё read as е. A noun's cases and a verb stem's endings run on, so

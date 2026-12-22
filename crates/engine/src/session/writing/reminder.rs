@@ -35,6 +35,16 @@ const ATTACHMENT_PHRASES: &[(&str, Edge)] = &[
     ("anbei", Edge::Whole),
     ("anhang", Edge::Whole),
     ("angehangt", Edge::Whole),
+    // ("Anlage" alone is as often a plant or an investment.)
+    ("in der anlage", Edge::Whole),
+    ("in den anlagen", Edge::Whole),
+    ("in anlage", Edge::Whole),
+    ("siehe anlage", Edge::Whole),
+    ("siehe anlagen", Edge::Whole),
+    ("s. anlage", Edge::Whole),
+    ("s. anlagen", Edge::Whole),
+    ("als anlage", Edge::Whole),
+    ("als anlagen", Edge::Whole),
     // Italian.
     ("allegato", Edge::Whole),
     ("allegata", Edge::Whole),
@@ -153,11 +163,32 @@ fn prefix_blocked(text: &str, mut at: usize, prefixes: &[char]) -> bool {
 
 /// Whether what was written says something goes with the message. Only whole words count:
 /// "unattached" isn't a promise of anything, and neither is a link — except where a script
-/// glues letters onto a word, which [`Edge`] says per phrase.
+/// glues letters onto a word, which [`Edge`] says per phrase. Words said together are found with
+/// a line's end between them ("siehe" over "Anlage"), not an empty line.
 pub(super) fn mentions_attachment(subject: &str, body: &str) -> bool {
-    let whole = format!("{subject}\n{body}");
-    let text = quatrelle_model::search::fold_word(&whole);
+    let whole = format!("{subject}\n\n{body}");
+    let text = one_spaced(&quatrelle_model::search::fold_word(&whole));
     ATTACHMENT_PHRASES.iter().any(|(phrase, edge)| text.match_indices(phrase).any(|(i, _)| edge.allows(&text, i, phrase.len())))
+}
+
+/// `text` with each run of white space made one space, a single line's end included; a run with an
+/// empty line in it is a line's end, which no phrase goes over.
+fn one_spaced(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let (mut blank, mut ends) = (false, 0usize);
+    for c in text.chars() {
+        if c.is_whitespace() {
+            blank = true;
+            ends = ends.saturating_add(usize::from(c == '\n'));
+            continue;
+        }
+        if std::mem::take(&mut blank) {
+            out.push(if ends > 1 { '\n' } else { ' ' });
+        }
+        ends = 0;
+        out.push(c);
+    }
+    out
 }
 
 /// What the user wrote of message `c`: its text without the signature put in it (its text as it
