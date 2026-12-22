@@ -3,7 +3,8 @@
 //! The connection to the sound server, with a server made of the same protocol at its other end.
 //! No server of the computer is looked for.
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use pulseaudio::protocol::{Request, SourceInfo};
@@ -108,6 +109,10 @@ fn spec(channels: u8, sample_rate: u32) -> SampleSpec {
 struct Heard(usize, Vec<f32>, Vec<Format>);
 
 impl Ear for Heard {
+    fn wanted(&self) -> bool {
+        true
+    }
+
     fn heard(&mut self, format: Format, samples: &[f32]) -> ControlFlow<()> {
         self.1.extend(samples);
         self.2.push(format);
@@ -145,6 +150,49 @@ fn the_microphone_is_heard_and_closed() {
     let server = done.join().unwrap();
     let Some(Command::CreateRecordStream(asked)) = server.asked.last() else { panic!("{:?}", server.asked.last()) };
     assert_eq!((asked.source_name.as_deref(), asked.sample_spec, asked.flags.no_move), (Some(c"desk"), spec(1, 16_000), true));
+}
+
+/// An ear nobody wants any more once that is so.
+struct LetGo(Arc<AtomicBool>);
+
+impl Ear for LetGo {
+    fn wanted(&self) -> bool {
+        !self.0.load(Ordering::SeqCst)
+    }
+
+    fn heard(&mut self, _: Format, _: &[f32]) -> ControlFlow<()> {
+        panic!("the microphone was opened");
+    }
+}
+
+/// Let go, or given up, while the server took its time to let us in: it is never asked for the
+/// microphone, whose light would come on after the window said it isn't open.
+#[test]
+fn a_microphone_let_go_while_it_opens_is_never_asked_for() {
+    let (pulse, done) = server(|mut s| {
+        assert!(s.up_to_stream(false).is_none(), "the microphone is asked for");
+        s
+    });
+    assert_eq!(pulse.listen(&mut LetGo(Arc::new(AtomicBool::new(true)))), Ok(()));
+    assert!(matches!(done.join().unwrap().asked.last(), Some(Command::GetSourceInfo(_))));
+}
+
+/// Let go once the microphone was asked for and before it opens: the connection ends at once, and
+/// with it what was asked, whenever the server would have answered.
+#[test]
+fn a_microphone_let_go_after_it_was_asked_for_isnt_waited_for() {
+    let over = Arc::new(AtomicBool::new(false));
+    let theirs = over.clone();
+    let (pulse, done) = server(move |mut s| {
+        assert!(matches!(s.up_to_stream(false), Some((_, Command::CreateRecordStream(_)))));
+        theirs.store(true, Ordering::SeqCst);
+        // Never answered: only the other end can end this.
+        s.until_closed()
+    });
+    let since = Instant::now();
+    assert!(pulse.listen(&mut LetGo(over)).is_err());
+    assert!(since.elapsed() < LONG, "not waited for");
+    done.join().unwrap();
 }
 
 /// Without a microphone the server offers what the speakers play: it isn't recorded.

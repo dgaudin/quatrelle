@@ -60,6 +60,9 @@ trait Device: Send + Sync {
 
 /// Takes what a microphone hears.
 trait Ear {
+    /// Whether the microphone is still to be opened: it was let go, or given up, while the device
+    /// took its time. Asked last thing before it is.
+    fn wanted(&self) -> bool;
     /// What was heard since the last call, interleaved. Called at least every [`TICK`] once the
     /// microphone is open, with nothing when nothing was heard.
     fn heard(&mut self, format: Format, samples: &[f32]) -> ControlFlow<()>;

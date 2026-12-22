@@ -164,6 +164,10 @@ struct Listener<'a> {
 }
 
 impl Ear for Listener<'_> {
+    fn wanted(&self) -> bool {
+        !lock(self.state).over
+    }
+
     fn heard(&mut self, format: Format, samples: &[f32]) -> ControlFlow<()> {
         let mut s = lock(self.state);
         if s.over {

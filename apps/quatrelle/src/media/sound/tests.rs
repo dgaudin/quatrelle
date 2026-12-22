@@ -17,8 +17,10 @@ mod recording;
 struct Fake {
     now: Mutex<Now>,
     changed: Condvar,
-    /// How many times one was asked to open, how many times each did, and how many are open.
+    /// How many times one was asked to open, how many times each did, how many are open, and how
+    /// many times the microphone wasn't opened, nobody wanting it any more.
     asked: AtomicUsize,
+    passed: AtomicUsize,
     listened: AtomicUsize,
     spoke: AtomicUsize,
     open: AtomicUsize,
@@ -71,13 +73,17 @@ impl Fake {
         self.changed.notify_all();
     }
 
-    /// Opens as the test says.
-    fn opened(&self, count: &AtomicUsize) -> Result<Open<'_>, Trouble> {
+    /// Answers as the test says.
+    fn answers(&self) -> Result<(), Trouble> {
         self.asked.fetch_add(1, Ordering::SeqCst);
         let now = self.changed.wait_while(lock(&self.now), |n| n.stuck).unwrap_or_else(PoisonError::into_inner);
-        now.refuse.map_or(Ok(()), Err)?;
+        now.refuse.map_or(Ok(()), Err)
+    }
+
+    /// Opens.
+    fn opened(&self, count: &AtomicUsize) -> Open<'_> {
         count.fetch_add(1, Ordering::SeqCst);
-        Ok(Open::new(&self.open))
+        Open::new(&self.open)
     }
 
     /// The device's next look at the test, or the test's next change.
@@ -109,7 +115,12 @@ impl Fake {
 
 impl Device for Fake {
     fn listen(&self, ear: &mut dyn Ear) -> Result<(), Trouble> {
-        let _open = self.opened(&self.listened)?;
+        self.answers()?;
+        if !ear.wanted() {
+            self.passed.fetch_add(1, Ordering::SeqCst);
+            return Ok(());
+        }
+        let _open = self.opened(&self.listened);
         loop {
             let heard = std::mem::take(&mut self.next()?.heard);
             if ear.heard(SHAPE, &heard).is_break() {
@@ -119,7 +130,8 @@ impl Device for Fake {
     }
 
     fn speak(&self, voice: &mut dyn Voice) -> Result<(), Trouble> {
-        let _open = self.opened(&self.spoke)?;
+        self.answers()?;
+        let _open = self.opened(&self.spoke);
         lock(&self.now).waiting.clear();
         loop {
             let waiting = {

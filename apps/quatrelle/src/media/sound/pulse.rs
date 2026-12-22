@@ -84,7 +84,14 @@ impl Device for Pulse {
             props: named(Prop::MediaName, c"Voice message"),
             ..RecordStreamParams::default()
         };
-        let stream: CreateRecordStreamReply = link.ask(&Command::CreateRecordStream(asked)).map_err(|e| e.trouble(Trouble::NoMicrophone))?;
+        // Let go while the server took its time: the microphone isn't asked for, nor waited for once
+        // it is (a wireless headset takes seconds), which ends the connection and closes it.
+        let wanted = || ear.wanted();
+        if !wanted() {
+            return Ok(());
+        }
+        let stream: CreateRecordStreamReply =
+            link.ask_while(&Command::CreateRecordStream(asked), &wanted).map_err(|e| e.trouble(Trouble::NoMicrophone))?;
         let format = shape(stream.sample_spec)?;
         let mut kept = Vec::new();
         loop {
@@ -291,24 +298,32 @@ impl Link {
         let server: ServerInfo = self.ask(&Command::GetServerInfo).map_err(|e| e.trouble(Trouble::NoSound))?;
         let name = server.default_source_name.filter(|n| !n.is_empty()).ok_or(Trouble::NoMicrophone)?;
         let which = GetSourceInfo { index: None, name: Some(name.clone()) };
-        let about = self.answer(&Command::GetSourceInfo(which)).map_err(|e| e.trouble(Trouble::NoMicrophone))?;
+        let about = self.answer(&Command::GetSourceInfo(which), &|| true).map_err(|e| e.trouble(Trouble::NoMicrophone))?;
         let monitor = is_monitor(&about, self.version).unwrap_or_else(|| name.to_bytes().ends_with(b".monitor"));
         if monitor { Err(Trouble::NoMicrophone) } else { Ok(name) }
     }
 
     /// Asks, and reads the answer.
     fn ask<R: CommandReply>(&mut self, what: &Command) -> Result<R, Refusal> {
-        let body = self.answer(what)?;
+        self.ask_while(what, &|| true)
+    }
+
+    /// [`Link::ask`], for as long as the answer is `wanted`.
+    fn ask_while<R: CommandReply>(&mut self, what: &Command, wanted: &dyn Fn() -> bool) -> Result<R, Refusal> {
+        let body = self.answer(what, wanted)?;
         TagStructReader::new(&mut body.as_slice(), self.version).read().map_err(|e| {
             log::warn!("the sound server's answer can't be read: {e}");
             Refusal::None
         })
     }
 
-    /// Asks, and waits for the answer until the device must be open.
-    fn answer(&mut self, what: &Command) -> Result<Vec<u8>, Refusal> {
+    /// Asks, and waits for the answer until the device must be open, or it isn't `wanted` any more.
+    fn answer(&mut self, what: &Command, wanted: &dyn Fn() -> bool) -> Result<Vec<u8>, Refusal> {
         let seq = self.send(what).map_err(|_| Refusal::None)?;
         while Instant::now() < self.until {
+            if !wanted() {
+                return Err(Refusal::None);
+            }
             match self.next().map_err(|_| Refusal::None)? {
                 Some(Said::Reply(to, body)) if to == seq => return Ok(body),
                 Some(Said::Refused(to, why)) if to == seq => {

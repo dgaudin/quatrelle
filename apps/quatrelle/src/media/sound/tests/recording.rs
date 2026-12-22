@@ -128,7 +128,7 @@ fn a_recording_stops_at_its_longest() {
 }
 
 /// A sound server that never answers: said after a while, without the window waiting. One that
-/// answers in the end finds nobody: the microphone isn't left open.
+/// answers in the end finds nobody: the microphone isn't opened at all.
 #[test]
 fn a_microphone_that_never_opens_is_given_up() {
     let folder = Folder::new("never");
@@ -143,8 +143,22 @@ fn a_microphone_that_never_opens_is_given_up() {
         n.stuck = false;
         n.heard = voice(9_600);
     });
-    until("it opens after all, and is closed", || fake.listened.load(Ordering::SeqCst) == 1 && !fake.is_open());
-    assert_eq!((s.recording(), folder.files().len()), (None, 0), "nothing was recorded");
+    until("the device answers after all", || fake.passed.load(Ordering::SeqCst) == 1);
+    assert_eq!((fake.listened.load(Ordering::SeqCst), s.recording(), folder.files().len()), (0, None, 0), "it isn't opened");
+}
+
+/// Discarded while the microphone opens (a wireless headset takes seconds): it isn't opened.
+#[test]
+fn a_microphone_let_go_while_it_opens_stays_closed() {
+    let folder = Folder::new("let-go");
+    let (fake, mut s) = computer(SLOW, &folder);
+    fake.set(|n| n.stuck = true);
+    s.record().unwrap();
+    until("its thread waits", || fake.asked.load(Ordering::SeqCst) == 1);
+    s.discard();
+    fake.set(|n| n.stuck = false);
+    until("the device answers", || fake.passed.load(Ordering::SeqCst) == 1);
+    assert_eq!((fake.listened.load(Ordering::SeqCst), folder.files().len(), s.take_trouble()), (0, 0, None));
 }
 
 #[test]

@@ -48,7 +48,14 @@ impl Device for Wasapi {
                 let _ = gone.try_send(Heard::Gone);
             }
         };
+        // Let go while the device took its time: the microphone isn't opened, nor started.
+        if !ear.wanted() {
+            return Ok(());
+        }
         let stream = device.build_input_stream(&config, take, end, None).map_err(|e| trouble(&e, Trouble::NoMicrophone))?;
+        if !ear.wanted() {
+            return Ok(());
+        }
         stream.play().map_err(|e| trouble(&e, Trouble::NoMicrophone))?;
         loop {
             let went_on = match heard.recv_timeout(TICK) {
