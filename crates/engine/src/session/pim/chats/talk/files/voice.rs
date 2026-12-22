@@ -14,7 +14,10 @@
 //! What is hostile here: the message's file is a stranger's (its path is asked for only when it is
 //! on the user's own server, its bytes are bounded and never written to the disk), and the
 //! command's `path`, an agent's to give: it must be a WAV by its first bytes, and a file that isn't
-//! one of the window's own recordings, as it was when it was sent, is never deleted.
+//! one of the window's own recordings, as it was when it was sent, is never deleted. What it
+//! protects is the user's voice: a recording was said to one conversation, and only its window
+//! knows which, so the window alone sends it ([`Session::talk_send_recording`]); a command that
+//! names one is refused, and so is any of an agent's (`Session::agent_may_run`).
 
 use std::io::Read;
 use std::time::SystemTime;
@@ -76,6 +79,8 @@ struct Fetching {
 pub struct Sounds {
     sending: HashMap<u64, Sending>,
     fetching: Option<Fetching>,
+    /// The command running is the window's own, for one of its recordings.
+    by_window: bool,
     /// The last sound that came, and its room.
     heard: Option<(String, TalkHeard)>,
     sent: VecDeque<TalkVoiceSent>,
@@ -133,6 +138,15 @@ fn recording_done(path: &str, was: (u64, Option<SystemTime>)) {
 }
 
 impl Session {
+    /// `talk.sendVoice` with these params, for the window: the only way one of its recordings goes,
+    /// on the user's click, to the conversation it was recorded for.
+    pub fn talk_send_recording(&mut self, params: &Value) -> CmdResult {
+        self.talk_chats.sounds.by_window = true;
+        let sent = self.run("talk.sendVoice", params);
+        self.talk_chats.sounds.by_window = false;
+        sent
+    }
+
     /// Why voice messages can't be sent now, for a command to say.
     pub(crate) fn talk_voice_unavailable(&self) -> Option<&'static str> {
         self.talk_unavailable()
@@ -213,6 +227,9 @@ impl Session {
         let reply_to = self.talk_reply_target(reply_to)?;
         if !place_ok(path) {
             return Err(CmdError::Params(format!("`path` is a full path of at most {PLACE_MAX} bytes, without a control character")));
+        }
+        if !self.talk_chats.sounds.by_window && crate::store::is_recorded_voice(Path::new(path)) {
+            return Err(CmdError::Params("`path` is a recording of Quatrelle's window: the user sends it from there".into()));
         }
         let was = as_it_is(path).ok_or_else(|| CmdError::Failed("that file can't be read".into()))?;
         if was.0 > VOICE_MAX {

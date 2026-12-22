@@ -5,8 +5,10 @@
 //! when it isn't sent.
 
 use quatrelle_engine::model::pim::talk::VOICE_KEPT;
+use quatrelle_engine::model::{Event as EngineEvent, NextcloudCaps};
 
 use super::*;
+use crate::services::audio::fake::WithSound;
 
 /// Recorded for `ms`, and stopped by the user.
 fn recorded(name: &str, ms: u64) -> Rig {
@@ -207,4 +209,39 @@ fn a_few_recordings_wait_and_no_more() {
     assert!(r.named(RECORD).is_empty());
     r.went(1, None);
     assert_eq!(r.named(RECORD).len(), 1);
+}
+
+/// With the real engine: a recording is in a folder no command sends from, and the user's click on
+/// Send does.
+#[test]
+fn the_engine_takes_the_windows_own_recordings() {
+    let (mut a, dir, jobs) = talk_app("talk-voice-engine");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    let caps = NextcloudCaps { talk: true, chat: true, voice: true, ..Default::default() };
+    a.session.apply(EngineEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    open(&mut a, "r1");
+    let folder = quatrelle_engine::store::scratch_dir(quatrelle_engine::store::VOICE).unwrap();
+    let file = folder.join(format!("window-{}.wav", std::process::id()));
+    std::fs::write(&file, b"RIFF\x04\x00\x00\x00WAVE").unwrap();
+    let (sound, chat) = (Sound::new(&file, 0), row_id("sample", "r1"));
+    a.services = Box::new(WithSound(NOW, sound.clone()));
+    let ctx = egui::Context::default();
+    for _ in 0..4 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    a.act(Action::Sound(SoundAct::Record { chat: chat.clone() }));
+    assert!(sound.listening());
+    sound.pass(2_000);
+    frame(&ctx, &mut a, vec![]);
+    a.act(Action::Sound(SoundAct::Stop));
+    let n = a.ui.conversations.sound.kept[0].n;
+    let path = file.to_string_lossy().into_owned();
+    assert!(a.session.run("talk.sendVoice", &json!({"chat": chat, "path": path})).is_err(), "no command does");
+    a.act(Action::Sound(SoundAct::Send(n)));
+    assert_eq!(a.ui.conversations.sound.kept[0].stage, Stage::Sending);
+    frame(&ctx, &mut a, vec![]);
+    let sent = |j: &Job| matches!(j, Job::Talk { job: talk::Job::Voice { file, .. } } if *file == path);
+    assert_eq!(jobs.borrow().iter().filter(|j| sent(j)).count(), 1);
+    let _ = std::fs::remove_file(&file);
+    let _ = std::fs::remove_dir_all(dir);
 }

@@ -177,7 +177,8 @@ a platform service, `Services::audio()` (`ui-egui/src/services/audio.rs`): the d
 (`apps/quatrelle/src/media/sound.rs`, through PulseAudio's protocol on Linux and the BSDs and WASAPI
 on Windows; none on macOS nor in the browser), and `quatrelle-sound` reads and writes what goes
 through it. The engine only sends a WAV file (`talk.sendVoice`) and fetches a shared sound's bytes
-(`talk.listen`), so no command can open the microphone.
+(`talk.listen`), so no command can open the microphone. The window's own recordings go by
+`Session::talk_send_recording` alone: a command that names one is refused.
 
 ## Transports
 

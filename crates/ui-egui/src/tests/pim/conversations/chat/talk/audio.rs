@@ -3,9 +3,9 @@
 //! UI tests: sound in a Talk conversation, on a computer whose sound is the test's
 //! (`services/audio/fake.rs`) and with an engine's answers made up
 //! (`writing/voice/engine.rs`): when the microphone opens and closes ([`microphone`]), a voice
-//! message listened to and sent ([`sending`]), and the players of the messages' sounds
-//! ([`listening`]). [`looks`] draws them; with `QUATRELLE_FRAME_PNG` set to a folder, they are
-//! painted there. No test opens a real device.
+//! message listened to and sent ([`sending`]), what closing Quatrelle would lose of them
+//! ([`closing`]), and the players of the messages' sounds ([`listening`]). [`looks`] draws them;
+//! with `QUATRELLE_FRAME_PNG` set to a folder, they are painted there. No test opens a real device.
 
 use std::path::PathBuf;
 

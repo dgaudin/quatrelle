@@ -3,7 +3,8 @@
 //! Commands: polls and voice messages in the open Talk conversation (the Talk module). Reading a
 //! poll and fetching a shared sound change nothing; making a poll, voting, ending one and sending
 //! a voice message reach other people: each asks an agent first. None of them opens the
-//! microphone: only the window records, on the user's click, and `talk.sendVoice` sends a file.
+//! microphone: only the window records, on the user's click, and `talk.sendVoice` sends a file,
+//! never one of the window's recordings but for the window itself.
 //! Every param is checked before anything is asked.
 
 use quatrelle_model::pim::talk::{NewPoll, POLL_OPTIONS_MAX, POLL_OPTIONS_READ};
@@ -31,7 +32,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(polls)
             .asks(),
         CommandSpec::new("talk.sendVoice", "Send a voice message", MODULE, send_voice)
-            .params(r#"{"chat": string (the open conversation), "path": string (a WAV file's full path, at most 25 MB), "replyTo"?: string (a message of the conversation that can be answered)} → {"ask": number} (nothing is recorded: the file is sent as it is; online only)"#)
+            .params(r#"{"chat": string (the open conversation), "path": string (a WAV file's full path, at most 25 MB; not a recording of Quatrelle's window, which the user sends from there), "replyTo"?: string (a message of the conversation that can be answered)} → {"ask": number} (nothing is recorded: the file is sent as it is; online only)"#)
             .when(|s| s.talk_voice_unavailable())
             .asks(),
         CommandSpec::new("talk.listen", "Listen", MODULE, listen)

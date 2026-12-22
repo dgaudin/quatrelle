@@ -60,13 +60,22 @@ pub(crate) fn voice_sent(s: &mut Session) -> Option<TalkVoiceSent> {
     s.take_talk_voice_sent()
 }
 
-/// `talk.listen` or `talk.sendVoice`, run.
-pub(crate) fn run(s: &mut Session, command: &str, params: &Value) -> Result<Value, CmdError> {
+/// `talk.listen`, run.
+pub(crate) fn listen(s: &mut Session, params: &Value) -> Result<Value, CmdError> {
     #[cfg(test)]
-    if let Some(answer) = pretend::with(|p| p.run(command, params)) {
+    if let Some(answer) = pretend::with(|p| p.run("talk.listen", params)) {
         return answer;
     }
-    s.run(command, params)
+    s.run("talk.listen", params)
+}
+
+/// `talk.sendVoice` run for one of the window's recordings, which no other caller can send.
+pub(crate) fn send_recording(s: &mut Session, params: &Value) -> Result<Value, CmdError> {
+    #[cfg(test)]
+    if let Some(answer) = pretend::with(|p| p.run("talk.sendVoice", params)) {
+        return answer;
+    }
+    s.talk_send_recording(params)
 }
 
 /// An engine made up by a test, for the tests of its thread.

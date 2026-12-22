@@ -44,8 +44,9 @@ fn recording(name: &str) -> String {
     at.to_string_lossy().into_owned()
 }
 
+/// Sent by the window, on the user's click.
 fn send(s: &mut Session, path: &str) -> u64 {
-    s.run("talk.sendVoice", &json!({"chat": chat(), "path": path})).unwrap()["ask"].as_u64().unwrap()
+    s.talk_send_recording(&json!({"chat": chat(), "path": path})).unwrap()["ask"].as_u64().unwrap()
 }
 
 fn answered(s: &mut Session, account: &str, ask: u64, error: Option<&str>) {
@@ -108,7 +109,7 @@ fn a_recording_is_kept_until_it_is_sent() {
     let ask = send(&mut s, &path);
     let job = talk::Job::Voice { account: "sample".into(), room: "r2".into(), ask, file: path.clone(), reply_to: None };
     assert_eq!(talk_jobs(&mut s), [job]);
-    assert!(s.run("talk.sendVoice", &json!({"chat": chat(), "path": path})).is_err(), "it is on its way");
+    assert!(s.talk_send_recording(&json!({"chat": chat(), "path": path})).is_err(), "it is on its way");
     // An answer to nothing asked, or of another account, is no answer.
     answered(&mut s, "sample", ask + 1_000, None);
     answered(&mut s, &other, ask, None);
@@ -154,6 +155,51 @@ fn a_file_that_isnt_a_recording_is_never_deleted() {
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(&around);
     let _ = std::fs::remove_dir_all(&deeper);
+    done(s);
+}
+
+/// What the user said to the window is theirs to send, from the window: a command that names one of
+/// its recordings, an agent's or a script's, is refused before anything is asked, however the path
+/// is written, and so is any other command of an agent's that would take the file elsewhere.
+#[test]
+fn a_command_never_sends_the_windows_recordings() {
+    let mut s = speaking("talk-voice-agent", vec![]);
+    let path = recording("agent");
+    let folder = std::path::Path::new(&path).parent().unwrap().to_path_buf();
+    let around = folder.join("..").join(folder.file_name().unwrap()).join(std::path::Path::new(&path).file_name().unwrap());
+    // Another Quatrelle's, or left by one that ended.
+    let elsewhere = folder.parent().unwrap().join(format!("of-another-{}", std::process::id()));
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::write(elsewhere.join("voice-1.wav"), WAV).unwrap();
+    let mine = temp("voice-agent").join("song.wav");
+    std::fs::write(&mine, WAV).unwrap();
+    let mut named = vec![path.clone(), around.to_string_lossy().into_owned(), elsewhere.join("voice-1.wav").to_string_lossy().into_owned()];
+    #[cfg(unix)]
+    {
+        let link = mine.with_file_name("link.wav");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        named.push(link.to_string_lossy().into_owned());
+    }
+    s.prefs.agents = true;
+    s.prefs.agents_run = true;
+    for path in &named {
+        let params = json!({"chat": chat(), "path": path});
+        assert!(s.run("talk.sendVoice", &params).is_err(), "{path}");
+        assert!(s.agent_may_run("talk.sendVoice", &params).is_err(), "{path}");
+        assert!(s.agent_may_run("compose.attach", &json!({"path": path})).is_err(), "{path}");
+        assert!(s.agent_may_run("teams.send", &json!({"chat": "c", "text": "", "files": [path]})).is_err(), "{path}");
+    }
+    assert_eq!(talk_jobs(&mut s), []);
+    // Any other WAV is the agent's to name, once the user allows it.
+    let params = json!({"chat": chat(), "path": mine.to_string_lossy()});
+    assert!(s.agent_may_run("talk.sendVoice", &params).is_ok() && s.run("talk.sendVoice", &params).is_ok());
+    assert!(s.agent_may_run("compose.attach", &json!({"path": mine.to_string_lossy()})).is_ok());
+    assert!(s.agent_may_run("teams.send", &json!({"chat": "c", "text": "", "files": [mine.to_string_lossy()]})).is_ok());
+    // The window's own way.
+    let ask = send(&mut s, &path);
+    answered(&mut s, "sample", ask, None);
+    assert!(!std::path::Path::new(&path).exists());
+    let _ = std::fs::remove_dir_all(&elsewhere);
     done(s);
 }
 

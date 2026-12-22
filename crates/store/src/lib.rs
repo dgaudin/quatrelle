@@ -772,7 +772,7 @@ pub use folders::{NOTED_MAX, NoteGuard, Noted, ThreadIds, message_ids, subject_i
 pub use scratch::handed::clear_scratch;
 #[cfg(not(target_arch = "wasm32"))]
 pub use scratch::remove_older;
-pub use scratch::{HANDED, JUST_HANDED, LEFT_OVER, PASTED_KEPT, VOICE, default_root, env_data_dir, handed_folder, scratch_dir};
+pub use scratch::{HANDED, JUST_HANDED, LEFT_OVER, PASTED_KEPT, VOICE, default_root, env_data_dir, handed_folder, is_recorded_voice, scratch_dir};
 
 mod accounts;
 mod atomic;

@@ -412,7 +412,8 @@ What this section describes is done by commands too (`talk.…`; `quatrelle-cli 
 with their parameters), all but recording and playing. Those that reach other people are asked about
 before an AI agent runs them: among them `talk.startWith`, `talk.addPeople`, `talk.removePerson`,
 `talk.setModerator`, `talk.createPoll`, `talk.vote`, `talk.closePoll` and `talk.sendVoice`, which
-sends a WAV file and records nothing.
+sends a WAV file and records nothing. What the user recorded in the window is theirs alone to send,
+from there: `talk.sendVoice` refuses it, and so does any command an AI agent asks for.
 
 ### What is hostile in it
 

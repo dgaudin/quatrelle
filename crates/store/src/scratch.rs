@@ -66,6 +66,20 @@ pub fn handed_folder(_dir: &Path) -> bool {
     false
 }
 
+/// Whether `path` is of the voice the user recorded ([`VOICE`]), here or in another Quatrelle,
+/// however it is written: `..` and links are followed. Nothing is made to find out.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn is_recorded_voice(path: &Path) -> bool {
+    let Some(voices) = scratch_path(VOICE).and_then(|d| fs::canonicalize(d).ok()) else { return false };
+    fs::canonicalize(path).is_ok_and(|p| p.starts_with(voices))
+}
+
+/// No files in the browser.
+#[cfg(target_arch = "wasm32")]
+pub fn is_recorded_voice(_path: &Path) -> bool {
+    false
+}
+
 /// Where the user's folder `name` is ([`scratch_dir`]), whether it's there or not.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn scratch_path(name: &str) -> Option<PathBuf> {

@@ -208,6 +208,29 @@ fn read_day(s: &str) -> Option<i64> {
 /// certificate in the account's place.
 const USERS_ONLY: [&str; 6] = ["pgp.confirmPublic", "pgp.import", "pgp.importAttached", "pgp.importPublic", "security.import", "security.useKey"];
 
+/// The longest path looked at in an agent's params, in bytes.
+const PATH_MAX: usize = 4096;
+
+/// Whether these params name a recording of the user's voice, anywhere in them: looked for only
+/// where a text could be a WAV's path, and never on another computer's share, which would be asked.
+fn names_recording(v: &Value, depth: usize) -> bool {
+    use std::path::{Component, Path, Prefix};
+    if depth > 32 {
+        return true;
+    }
+    match v {
+        Value::String(s) if s.len() <= PATH_MAX && s.to_ascii_lowercase().contains(".wav") => {
+            let path = Path::new(s);
+            let away =
+                matches!(path.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..)));
+            !away && crate::store::is_recorded_voice(path)
+        }
+        Value::Array(a) => a.iter().any(|x| names_recording(x, depth + 1)),
+        Value::Object(o) => o.values().any(|x| names_recording(x, depth + 1)),
+        _ => false,
+    }
+}
+
 impl Session {
     /// Whether agents may ask to run the command `id` at all (the window asks the user about
     /// each, unless the user always allows it): one there is, and not one of the agents' own
@@ -247,6 +270,10 @@ impl Session {
         }
         if let Some(a) = self.agent_hidden_in(params, 0) {
             return Err(format!("the account `{a}` is kept from AI agents"));
+        }
+        // What the user said to the window's microphone goes where they send it, from the window.
+        if names_recording(params, 0) {
+            return Err("a recording of the user's voice is theirs alone to send, from Quatrelle's window".into());
         }
         // What the command would leave aside isn't shown to the user as what it does.
         let taken = self.registry().params_of(id);

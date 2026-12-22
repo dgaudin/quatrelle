@@ -299,7 +299,7 @@ fn listen(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, chat: &str,
     }
     audio.pause();
     now.failed.remove(&id);
-    match engine::run(s, "talk.listen", &json!({"chat": chat, "message": message, "attachment": attachment})) {
+    match engine::listen(s, &json!({"chat": chat, "message": message, "attachment": attachment})) {
         Ok(_) => {
             now.waiting.retain(|w| w.id != id);
             now.wanted = Some(id.clone());
@@ -372,7 +372,7 @@ fn send(audio: &mut dyn Audio, c: &mut ConversationsUi, s: &mut Session, n: u64)
     if let Some(message) = &k.reply_to {
         params["replyTo"] = json!(message);
     }
-    match engine::run(s, "talk.sendVoice", &params) {
+    match engine::send_recording(s, &params) {
         Ok(v) => (k.stage, k.ask) = (Stage::Sending, v.get("ask").and_then(Value::as_u64)),
         Err(e) => {
             log::info!("talk.sendVoice: {e}");
