@@ -18,7 +18,8 @@ fuzz_target!(|data: &[u8]| {
     let mid = text.lines().next().map(|l| l.trim().trim_matches(['<', '>'])).filter(|l| !l.is_empty()).unwrap_or("1@studio.example");
     let root = ews::parse(&text);
     for m in ews::messages(&root) {
-        let _ = ews::held_listed(m, mid);
+        let held = ews::held_listed(m, mid);
+        assert!(held.len() <= ews::HELD_LOOKED_AT && held.iter().all(|h| !h.id.trim().is_empty()), "found without an id: {held:?}");
         for at in [0, 1_797_584_400, i64::MAX, -1] {
             if ews::time_kept(m, at) {
                 assert!(m.find("IsDraft").is_some_and(|d| d.text.trim() == "true"), "kept on a message that isn't a draft");

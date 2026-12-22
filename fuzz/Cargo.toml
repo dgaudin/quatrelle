@@ -16,6 +16,7 @@ bin = [
     { name = "ews_permissions", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews_permissions.rs" }, # a folder's permissions on Exchange, read and written back
     { name = "ews_between", bench = false, test = false, doc = false, path = "fuzz_targets/net/ews_between.rs" }, # a move between two mailboxes: the message read to be copied, the copies found
     { name = "delayed", bench = false, test = false, doc = false, path = "fuzz_targets/net/exchange/delayed.rs" }, # Delay Delivery on Exchange and Microsoft 365: a message looked for by its Message-ID, a draft's time read back
+    { name = "mapi_http", bench = false, test = false, doc = false, path = "fuzz_targets/net/exchange/mapi_http.rs" }, # MAPI over HTTP's answers, which a message sent for later is submitted through
     { name = "work_time", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/work_time.rs" }, # a mailbox's work time: Exchange's document read, changed in place and made again; Graph's workingHours and its zone of one's own read and written back
     { name = "availability", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/availability.rs" }, # a CalDAV server's work time (RFC 7953 VAVAILABILITY): read whole within its caps, written back and read back the same
     { name = "proppatch_status", bench = false, test = false, doc = false, path = "fuzz_targets/calendar/proppatch_status.rs" }, # how a CalDAV server says a work time written went: a PROPPATCH's multistatus

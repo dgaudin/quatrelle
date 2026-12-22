@@ -1,0 +1,1 @@
+<Autodiscover><Response><User><LegacyDN>/o=Contoso/ou=Exchange Administrative Group/cn=Recipients/cn=riley</LegacyDN></User><Account><Protocol Type="mapiHttp" Version="1"><MailStore><ExternalUrl>https://mail.example.com/mapi/emsmdb/?MailboxId=a1@example.com</ExternalUrl></MailStore></Protocol></Account></Response></Autodiscover>
