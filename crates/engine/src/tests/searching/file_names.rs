@@ -150,6 +150,58 @@ fn what_is_here_settles_a_files_name_and_a_server_the_rest() {
     done(s);
 }
 
+/// A message only the server found, opened: its source comes here, and it stays listed, whatever
+/// part of the search is about its files' names; the same search made again lists it too, the
+/// names no more told. It's in no folder's list here, so the index has nothing of it.
+#[test]
+fn a_servers_find_stays_listed_once_it_is_opened() {
+    let raw = b"From: Ana <ana@studio.example>\r\nTo: riley@contoso.example\r\nSubject: Contract, 2019\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHere, signed.\r\n--b\r\n\
+        Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"contract.pdf\"\r\n\r\nAAAA\r\n--b--\r\n";
+    let key = MessageKey { account: "sample".into(), folder: "Archive".into(), validity: 1, uid: 9_001 };
+    let old = Summary { key: key.clone(), subject: "Contract, 2019".into(), has_attachments: true, date: 1_570_000_000, ..Default::default() };
+    for (q, answers) in [
+        ("attachment:contract", true),
+        ("attachment:\"contract.pdf\"", true),
+        ("attachment:nothing,contract", true),
+        ("subject:2019 (attachment:contract OR attachment:plan)", true),
+        ("attachment:contract OR from:nobody", true),
+        ("subject:2019 -attachment:plan", true),
+        ("signed -(attachment:plan)", true),
+        ("subject:2019 has:attachment", true),
+        ("2019 is:unread", true),
+        ("subject:2019 -is:flagged", true),
+        ("signed -draft", true),
+        ("2019 before:2020-01-01", true),
+        ("attachment:plan", false),
+        ("subject:2019 -attachment:contract", false),
+    ] {
+        let mut s = sample_session("attachment-names-opened");
+        s.accounts[0].config.ews = Some("https://mail.example.org/EWS/Exchange.asmx".into());
+        let listed = |s: &Session| s.list.iter().any(|m| m.key == key);
+        let find = |s: &mut Session, names: &[&str]| {
+            s.apply(Event::FileNames { names: names.iter().map(|n| (key.clone(), n.to_string())).collect() });
+            s.apply(Event::Found { account: "sample".into(), query: q.into(), items: vec![old.clone()], error: None });
+        };
+        s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap();
+        find(&mut s, &["contract.pdf"]);
+        assert_eq!(listed(&s), answers, "{q}: found");
+        if answers {
+            s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        }
+        // As the network layer keeps what it downloads, then says it.
+        s.store.as_ref().unwrap().write_body(&key, raw).unwrap();
+        s.apply(Event::Body { key: key.clone(), raw: raw.to_vec() });
+        s.refresh_list();
+        assert_eq!(listed(&s), answers, "{q}: opened");
+        s.run("search.clear", &json!({})).unwrap();
+        s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap();
+        find(&mut s, &[]);
+        assert_eq!(listed(&s), answers, "{q}: searched again");
+        done(s);
+    }
+}
+
 /// An IMAP server has no word for a file's name: what it found for the rest of the search isn't
 /// listed for one, its files' names not being known.
 #[test]

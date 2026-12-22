@@ -67,9 +67,10 @@ pub(super) fn find(
             if out.len() >= cap || check.spent() {
                 break;
             }
-            // One whose source is here is the index's to find: it has its files' names.
-            let away: Vec<&(MessageKey, Value)> = batch.iter().filter(|(k, _)| !store.has_body(k)).collect();
-            (away.len()..batch.len()).for_each(|_| check.here());
+            // One whose source is here isn't asked about: in its folder's list, it's the index's to
+            // find.
+            let (here, away): (Vec<&(MessageKey, Value)>, Vec<_>) = batch.iter().partition(|(k, _)| store.has_body(k));
+            out.extend(here.into_iter().filter(|(k, _)| check.admits_here(store, k)).map(|(_, m)| m.clone()));
             let told = told(c, st.owner(folder), &away)?;
             for ((k, m), names) in away.into_iter().zip(told) {
                 if check.admits(k, names) {

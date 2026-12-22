@@ -133,6 +133,50 @@ fn a_folder_is_not_filled_with_what_files_hold() {
     let _ = std::fs::remove_dir_all(store.root());
 }
 
+/// A message opened from a search's finds, in no folder's list here: its source is, but the index
+/// has nothing of it. The same search made again gives it still, by the names in its source, with
+/// nothing asked of the server; left out by one, it stays out. Searched for its folder's list, it
+/// comes into it.
+#[test]
+fn a_find_opened_is_found_again() {
+    let server = mailbox(false);
+    let (c, mut st, folders) = signed_in(&server);
+    let store = crate::fake::tests_store("ews-names-opened");
+    let mut search = |q: &str| super::super::search(&c, &mut st, &store, "a1", &folders, q, 50).unwrap().0;
+    let found = search("attachment:report");
+    assert_eq!(subjects(&found), ["Budget, by its name", "By its name"]);
+    for m in &found {
+        let raw = mail(&m.subject, "Here it is.", Some((if m.subject.starts_with("By") { "report-2026.pdf" } else { "Report.docx" }, "figures")));
+        store.write_body(&m.key, &raw).unwrap();
+    }
+    server.data.lock().unwrap().files_listed.clear();
+    for (q, want) in [
+        ("attachment:report", vec!["Budget, by its name", "By its name"]),
+        ("attachment:docx", vec!["Budget, by its name"]),
+        ("budget attachment:plan,docx", vec!["Budget, another file", "Budget, by its name"]),
+        ("budget -attachment:docx", vec!["Budget, another file", "No file", "Only inside"]),
+        ("budget -attachment:plan", vec!["Budget, by its name", "No file", "Only inside"]),
+    ] {
+        assert_eq!(subjects(&search(q)), want, "{q}");
+    }
+    let here: Vec<String> = found.iter().filter_map(|m| st.id(m.key.uid)).collect();
+    assert!(server.data.lock().unwrap().files_listed.iter().all(|id| !here.contains(id)), "their files aren't asked about");
+    // Its folder followed since, all but that one in its list.
+    sync_folder(&c, &mut st, &store, "a1", "Archive", &SyncOptions { window: 2, prefetch: 0, ..Default::default() }).unwrap();
+    let mut list = store.load_folder("a1", "Archive").unwrap();
+    list.messages.retain(|m| m.subject != "Budget, by its name");
+    store.save_folder("a1", "Archive", &list).unwrap();
+    let q = word_query("attachment:docx").unwrap();
+    let (keys, ..) = find_on_server(&c, &mut st, &store, "a1", "Archive", &q, 50).unwrap();
+    assert_eq!(keys.len(), 1);
+    assert!(store.load_folder("a1", "Archive").unwrap().find(keys[0].uid).is_some(), "into its folder's list");
+    // In the list now, its source here: the index's to find, both ways.
+    assert!(find_on_server(&c, &mut st, &store, "a1", "Archive", &q, 50).unwrap().0.is_empty());
+    let again = super::super::search(&c, &mut st, &store, "a1", &folders, "attachment:report", 50).unwrap().0;
+    assert_eq!(subjects(&again), ["By its name"]);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
 /// Pages full of finds that go: the next ones are read, until one stays or the search has asked
 /// enough.
 #[test]

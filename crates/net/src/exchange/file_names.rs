@@ -3,17 +3,22 @@
 //! A search by the names of files (`attachment:`), checked: Exchange's own `attachment:` looks
 //! inside the files too (its `QueryString` page: "in the attachment file name or file body"), so
 //! what it finds isn't an answer until the names of the message's files say so. They're asked of
-//! the server, never the files, for the messages whose source isn't here: this computer's index
-//! knows the others' ([`NameCheck`]). The rules are the index's ([`Query::names_may_hold`]).
+//! the server, never the files, for the messages whose source isn't here ([`NameCheck`]). This
+//! computer's index knows the others', of those in their folder's list; one opened from a search's
+//! finds is in none, and its names are read in its source. The rules are the index's
+//! ([`Query::names_may_hold`]).
 //!
 //! The names are a stranger's: how many, how long, and how many messages one search asks about
 //! are bounded.
 
 use std::time::{Duration, Instant};
 
+use std::collections::{HashMap, HashSet};
+
 use quatrelle_model::MessageKey;
 use quatrelle_model::job::FileNames;
 use quatrelle_model::search::Query;
+use quatrelle_store::Store;
 
 /// Files of one message whose names are read, the longest name kept, and the most one message's
 /// names hold together, in characters.
@@ -70,13 +75,28 @@ pub(crate) struct NameCheck<'a> {
     given: usize,
     kept: usize,
     here: usize,
+    read: usize,
     asked: usize,
     untold: usize,
+    /// Of the folders' lists here, the messages in the pages read so far, by folder.
+    listed: HashMap<String, HashSet<u32>>,
 }
 
 impl<'a> NameCheck<'a> {
     pub fn new(query: &'a Query) -> NameCheck<'a> {
-        NameCheck { query, names: Vec::new(), began: Instant::now(), pages: 0, given: 0, kept: 0, here: 0, asked: 0, untold: 0 }
+        NameCheck {
+            query,
+            names: Vec::new(),
+            began: Instant::now(),
+            pages: 0,
+            given: 0,
+            kept: 0,
+            here: 0,
+            read: 0,
+            asked: 0,
+            untold: 0,
+            listed: HashMap::new(),
+        }
     }
 
     /// Whether another page of finds may be read (counted).
@@ -96,9 +116,31 @@ impl<'a> NameCheck<'a> {
         self.given = self.given.saturating_add(n);
     }
 
-    /// One whose source is here: this computer's index says whether it answers.
-    pub fn here(&mut self) {
+    /// Whether a message whose source is here may answer the search and is this check's to say:
+    /// one in its folder's list is the index's to find (`false`); one in none is read, its files
+    /// named so in its source.
+    pub fn admits_here(&mut self, store: &Store, key: &MessageKey) -> bool {
         self.here += 1;
+        if self.is_listed(store, key) {
+            return false;
+        }
+        let Some(raw) = store.read_body(key) else { return false };
+        self.read += 1;
+        let holds = self.query.names_may_hold(&quatrelle_mime::index_doc(&raw).names.join("\n"));
+        self.kept += usize::from(holds);
+        holds
+    }
+
+    /// Whether a message is in its folder's list here: looked up in the page of it that would have
+    /// it, each read once for those it has.
+    fn is_listed(&mut self, store: &Store, key: &MessageKey) -> bool {
+        let seen = self.listed.entry(key.folder.clone()).or_default();
+        if !seen.contains(&key.uid)
+            && let Ok(page) = store.load_page_of(&key.account, &key.folder, key.uid)
+        {
+            seen.extend(page.iter().filter(|m| m.key.validity == key.validity).map(|m| m.key.uid));
+        }
+        seen.contains(&key.uid)
     }
 
     /// Whether a message found may answer the search, its files being named so (`None`: the
@@ -117,9 +159,10 @@ impl<'a> NameCheck<'a> {
     /// One line in the log: how many the server gave, how many stayed. Never what was searched,
     /// nor a name.
     pub fn log(&self, account: &str) {
-        let NameCheck { given, kept, here, asked, untold, pages, .. } = self;
+        let NameCheck { given, kept, here, read, asked, untold, pages, .. } = self;
+        let checked = asked + read;
         log::info!(
-            "{account}: search by files' names: the server found {given} in {pages} page(s); {kept} kept of {asked} checked \
+            "{account}: search by files' names: the server found {given} in {pages} page(s); {kept} kept of {checked} checked \
              ({untold} not told), {here} here already"
         );
     }

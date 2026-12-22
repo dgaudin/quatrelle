@@ -414,7 +414,7 @@ impl Session {
             self.drop_by_told_names(&c, &mut found);
             for key in hits.into_iter().filter(|k| !have.contains(k)) {
                 if let Some(m) = self.summary_where(&key)
-                    && self.server_find_holds(&c, &m)
+                    && self.server_find_holds(&c, &m, true)
                 {
                     found.push(m);
                 }
@@ -441,11 +441,8 @@ impl Session {
             && found_for == q
         {
             for m in &found {
-                if !check.as_ref().is_some_and(|c| self.server_find_holds(c, m)) {
-                    continue;
-                }
                 let known = list.iter().any(|x| x.key == m.key || (!x.message_id.is_empty() && x.message_id == m.message_id));
-                if !known {
+                if !known && check.as_ref().is_some_and(|c| self.server_find_holds(c, m, false)) {
                     list.push(Arc::new(m.clone()));
                 }
             }

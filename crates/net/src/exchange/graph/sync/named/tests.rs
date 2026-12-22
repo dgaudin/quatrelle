@@ -70,6 +70,29 @@ fn what_a_file_holds_is_not_its_name() {
     }
 }
 
+/// A message whose source is here and that's in no folder's list (opened, then gone from the list)
+/// is found by the names in its source, and comes into the list again; in it, it's the index's to
+/// find.
+#[test]
+fn one_opened_and_in_no_list_is_found_again() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    d.deliver(&inbox, &mail("Recent", "Hello.", None), true, "2026-10-21T09:00:00Z");
+    let raw = mail("By its name", "Here.", Some(("report-2026.pdf", "figures")));
+    d.deliver(&inbox, &raw, true, "2026-10-20T09:03:00Z");
+    let (_server, c, mut st, store) = connected(d, "graph-names-opened");
+    assert_eq!(find(&c, &mut st, &store, "attachment:report").0, ["By its name"]);
+    let mut list = store.load_folder("a1", "INBOX").unwrap();
+    let key = list.messages.iter().find(|m| m.subject == "By its name").unwrap().key.clone();
+    store.write_body(&key, &raw).unwrap();
+    assert_eq!(find(&c, &mut st, &store, "attachment:report").0, [""; 0], "in the list, its source here");
+    list.messages.retain(|m| m.key != key);
+    store.save_folder("a1", "INBOX", &list).unwrap();
+    assert_eq!(find(&c, &mut st, &store, "attachment:plan").0, [""; 0]);
+    assert_eq!(find(&c, &mut st, &store, "attachment:report"), (vec!["By its name".to_string()], 0), "with nothing told");
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
 /// Pages of finds that go: the next ones are read, and a search with nothing to find ends.
 #[test]
 fn a_page_of_false_finds_is_not_the_end() {

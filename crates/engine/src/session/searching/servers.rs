@@ -72,25 +72,43 @@ impl Session {
     /// the parts the server wasn't surely asked, read in what came with it (its subject,
     /// addresses and preview, its files' names; nothing vouches for them, as the index does for
     /// what it found). One only its body, not here, would answer is left out, rather than every
-    /// find shown; one looked for by its files whose source is here is the index's to find.
-    pub(crate) fn server_find_holds(&self, check: &ServerCheck, m: &Summary) -> bool {
-        if !check.asked(&m.key) || (check.names.0 && self.has_source(&m.key)) {
+    /// find shown.
+    ///
+    /// Its files' names are read in its source once that's here (it was opened), whatever the
+    /// server said they were: what an Exchange server alone found is in no folder's list, so the
+    /// index will never have it. The other parts are read as before it was opened: a message
+    /// doesn't leave the results for being read. A message in its folder's list (`listed`, as
+    /// everything another kind of server finds is put there) is the index's to find by its files,
+    /// its source being here.
+    pub(crate) fn server_find_holds(&mut self, check: &ServerCheck, m: &Summary, listed: bool) -> bool {
+        if !check.asked(&m.key) {
             return false;
         }
         // As each kind of server was asked it.
         let exchange = self.account(&m.key.account).is_some_and(|x| x.config.ews.is_some() || x.config.graph.is_some());
         let part = if exchange { &check.by_words } else { &check.by_lists };
-        check.full.dates_hold(m) && self.holds_as_told(part, check, m)
+        if !check.full.dates_hold(m) {
+            return false;
+        }
+        if check.names.0 && self.has_source(&m.key) {
+            if listed || !exchange {
+                return false;
+            }
+            let Some(words) = self.words_of(&m.key) else { return false };
+            return self.holds_as_told(part, check, m, Some(words.names()));
+        }
+        self.holds_as_told(part, check, m, self.server_names.get(&m.key).map(String::as_str))
     }
 
     /// Whether a message read on the server for its folder's list ([`Session::older`]) answers a
     /// search: nothing asked about it, all of the query is read in what's known of it.
     pub(crate) fn older_answers(&self, check: &ServerCheck, m: &Summary) -> bool {
-        check.searched(&m.key) && self.holds_as_told(&check.full, check, m)
+        check.searched(&m.key) && self.holds_as_told(&check.full, check, m, self.server_names.get(&m.key).map(String::as_str))
     }
 
-    fn holds_as_told(&self, query: &Query, check: &ServerCheck, m: &Summary) -> bool {
-        let names = self.server_names.get(&m.key).map(String::as_str);
+    /// Whether what came with a find answers `query`, its files having these names (`None`: not
+    /// known).
+    fn holds_as_told(&self, query: &Query, check: &ServerCheck, m: &Summary, names: Option<&str>) -> bool {
         query.matches(&Doc { summary: m, body: None, names, indexed: false, awaiting: check.awaiting.contains(&m.key) })
     }
 

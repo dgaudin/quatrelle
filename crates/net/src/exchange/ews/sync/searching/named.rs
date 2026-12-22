@@ -107,8 +107,8 @@ fn given<T>(answer: Result<Answer<T>>, offset: usize) -> Result<Option<(Vec<T>, 
 }
 
 /// Of a page's finds (the newest first), the numbers of those that stay by their files' names,
-/// `room` of them at most. One whose source is here isn't among them: the index here has its
-/// files' names, and finds it or not.
+/// `room` of them at most. One whose source is here isn't asked about: in its folder's list, it's
+/// the index's to find ([`NameCheck::admits_here`]).
 fn checked(c: &Client, st: &State, store: &Store, check: &mut NameCheck<'_>, keys: &[MessageKey], room: usize) -> Result<HashSet<u32>> {
     let mut stay = HashSet::new();
     check.given(keys.len());
@@ -119,7 +119,9 @@ fn checked(c: &Client, st: &State, store: &Store, check: &mut NameCheck<'_>, key
         let mut away: Vec<(&MessageKey, String)> = Vec::new();
         for k in batch {
             if store.has_body(k) {
-                check.here();
+                if check.admits_here(store, k) {
+                    stay.insert(k.uid);
+                }
             } else if let Some(id) = st.id(k.uid) {
                 away.push((k, id));
             }
