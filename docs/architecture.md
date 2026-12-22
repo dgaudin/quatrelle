@@ -307,6 +307,11 @@ written (`Compose`), preferences and status-bar notices.
   now (`NO_KEY_TO_ENCRYPT`). `Session::encryption_reach` (`compose.encryption`) says who can't
   receive it encrypted, worked out again only when the recipients, the scheme or the keys
   known change; with File › Options › Safety's option it turns encryption on and off to match.
+- Mail moved or copied to another account is a transfer (`session/mailboxes/archive/transfer.rs`,
+  and `transfer/resume.rs` for what a stop left): the session follows each lot's carnet through
+  `Event::Transfer` and queues the next step, a `Job::Transfer`, to the source account or to the
+  target's; `net/src/worker/changes/transfer.rs` reads, files and checks (`docs/sync.md`).
+  Archiving from an IMAP account and putting back keep the archive's own path.
 - Local-only accounts (the sample mailbox) apply changes to the cache directly, including moves
   (new UIDs in the destination) and, for the sample mailbox alone, sending (filed in Sent).
 - Mail is sent only from an account that can send it (`session/writing/sending.rs`):

@@ -52,6 +52,7 @@ bin = [
     { name = "archive_tags", bench = false, test = false, doc = false, path = "fuzz_targets/archive_tags.rs" }, # Exchange's list of archive policy tags, read as hostile XML
     { name = "autoconfig", bench = false, test = false, doc = false, path = "fuzz_targets/net/autoconfig.rs" }, # a config file found on the network, and hostile lookups' answers
     { name = "import_journal", bench = false, test = false, doc = false, path = "fuzz_targets/pst/journal.rs" }, # a data file import's journal, read back as a hostile cache file
+    { name = "transfers_journal", bench = false, test = false, doc = false, path = "fuzz_targets/transfers/journal.rs" }, # a transfer carnet read back as a hostile cache file
     { name = "search", bench = false, test = false, doc = false, path = "fuzz_targets/search.rs" }, # the search box and its filters
     { name = "signature", bench = false, test = false, doc = false, path = "fuzz_targets/signature.rs" }, # the signature read against the sender
     { name = "scam_answer", bench = false, test = false, doc = false, path = "fuzz_targets/scam_answer.rs" }, # the scam check: a model's answer read as hostile text, the request built from the same bytes, the local signs

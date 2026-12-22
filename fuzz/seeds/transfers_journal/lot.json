@@ -1,0 +1,156 @@
+{
+ "lot": 7,
+ "source": "a1",
+ "to_account": "a2",
+ "to_folder": "Work",
+ "target_server": "imap imap.example.org:993 me",
+ "copy": false,
+ "by_rule": false,
+ "entries": [
+  {
+   "key": {
+    "account": "a1",
+    "folder": "INBOX",
+    "validity": 1,
+    "uid": 1
+   },
+   "marks": {
+    "seen": true,
+    "flagged": false,
+    "answered": false,
+    "forwarded": false,
+    "draft": false,
+    "received": 1791979200,
+    "categories": [
+     [
+      "work",
+      "Work"
+     ]
+    ]
+   },
+   "state": {
+    "at": "waiting"
+   }
+  },
+  {
+   "key": {
+    "account": "a1",
+    "folder": "INBOX",
+    "validity": 1,
+    "uid": 2
+   },
+   "marks": {
+    "seen": true,
+    "flagged": false,
+    "answered": false,
+    "forwarded": false,
+    "draft": false,
+    "received": 1791979200,
+    "categories": [
+     [
+      "work",
+      "Work"
+     ]
+    ]
+   },
+   "message_id": "m2@example.org",
+   "size": 2048,
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "state": {
+    "at": "staged"
+   }
+  },
+  {
+   "key": {
+    "account": "a1",
+    "folder": "INBOX",
+    "validity": 1,
+    "uid": 3
+   },
+   "marks": {
+    "seen": true,
+    "flagged": false,
+    "answered": false,
+    "forwarded": false,
+    "draft": false,
+    "received": 1791979200,
+    "categories": [
+     [
+      "work",
+      "Work"
+     ]
+    ]
+   },
+   "message_id": "m3@example.org",
+   "size": 2048,
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "state": {
+    "at": "sending",
+    "before": [
+     "4",
+     "9"
+    ],
+    "uid_next": 12,
+    "tries": 1
+   }
+  },
+  {
+   "key": {
+    "account": "a1",
+    "folder": "INBOX",
+    "validity": 1,
+    "uid": 4
+   },
+   "marks": {
+    "seen": true,
+    "flagged": false,
+    "answered": false,
+    "forwarded": false,
+    "draft": false,
+    "received": 1791979200,
+    "categories": [
+     [
+      "work",
+      "Work"
+     ]
+    ]
+   },
+   "message_id": "m4@example.org",
+   "size": 2048,
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "state": {
+    "at": "filed",
+    "id": "12"
+   }
+  },
+  {
+   "key": {
+    "account": "a1",
+    "folder": "INBOX",
+    "validity": 1,
+    "uid": 5
+   },
+   "marks": {
+    "seen": true,
+    "flagged": false,
+    "answered": false,
+    "forwarded": false,
+    "draft": false,
+    "received": 1791979200,
+    "categories": [
+     [
+      "work",
+      "Work"
+     ]
+    ]
+   },
+   "message_id": "m5@example.org",
+   "size": 2048,
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "state": {
+    "at": "kept",
+    "why": "the target mailbox is full"
+   }
+  }
+ ]
+}

@@ -210,6 +210,41 @@ Folder changes (create, rename, move, delete) are pending actions too: `CREATE` 
 `RENAME` (subfolders follow; the cache directories move with them), `DELETE`. Deleting a folder
 first moves it into Deleted Items, like mail.
 
+## Mail from one account to another (`crates/net/src/worker/changes/transfer.rs`)
+
+A message moved or copied to another account is read where it is, set aside on this computer,
+filed in the target account, checked there, and only then, for a move, deleted where it was.
+Archiving onto this computer and putting back keep their own path (`changes/archive.rs`).
+
+What was asked is written first, in carnets (`transfers/<lot>.json` of the source account, 500
+messages each at most, `crates/store/src/transfers.rs`), and each message's state is written before
+what it announces is done:
+
+| State | Meaning | After a stop |
+|---|---|---|
+| waiting | to be read | read |
+| staged | its source is in `transfers/src/`, named by its SHA-256 | filed, without reading it again |
+| sending | about to be handed over: the copies the folder had, and its next UID | the folder is looked in first |
+| filed | in the target and checked | its original is deleted if it moves |
+| kept | it stays, with why | back in the list, and said |
+
+- **The check.** The copy is looked for in the target folder: by its Message-ID, or by its size and
+  SHA-256 on an IMAP server when it has none. One that was there before isn't ours, whatever id the
+  server gives; a lost answer is settled by what the folder gained since. Nothing gained: filed
+  again, three times at most. Several new ones, or one of another size: the original stays, and the
+  copies are left alone. Exchange and Microsoft 365 convert messages, so sizes aren't compared there.
+- **The session drives** (`crates/engine/src/session/mailboxes/archive/transfer.rs`): each lot reads
+  two steps ahead at most (20 messages or 16 MB each), each target account files one step at a time,
+  and a step that can't be done waits for its account to be online again. Cancel all keeps what isn't
+  handed over; a message on its way goes to its end. The app takes the carnets up again when it
+  opens; the CLI leaves them to it.
+- **Limits.** 50,000 messages at once, 64 MB each. Nothing is filed once the target account's server
+  is another than the one asked for. A full mailbox stops everything going to that account, once.
+- **What it doesn't keep.** The server's own id, Focused or Other, the retention tag; towards
+  Microsoft 365, the message is made again from its fields (3 MB at most, never a signed one).
+- **A Gmail source** without its Trash folder keeps the originals: an expunge there would only take
+  a label off.
+
 ## Sending
 
 Messages are built with `mail-builder` (Bcc never written into the message), submitted over SMTP
