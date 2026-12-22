@@ -43,7 +43,7 @@ enum Stage {
 enum Job {
     /// `held`: the source of a message not kept here, held while it's open.
     File {
-        store: Store,
+        store: Box<Store>,
         name: String,
         held: Option<Arc<[u8]>>,
     },
@@ -94,7 +94,7 @@ impl Videos {
             });
         }
         let Some(store) = store else { return Some(None) };
-        self.ask(id, || Job::File { store: store.clone(), name: name.to_string(), held });
+        self.ask(id, || Job::File { store: Box::new(store.clone()), name: name.to_string(), held });
         None
     }
 
