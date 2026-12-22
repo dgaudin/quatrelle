@@ -480,7 +480,7 @@ pub(crate) struct Worker {
     mapi: crate::exchange::mapi::submit::Known,
     /// Messages the account's server was given to send at their time, as they're written down on
     /// disk: taken back from there at the user's word ([`Worker::withdraw_all`]), and the user
-    /// told of one an Exchange server still has after its time ([`Worker::late_on_server`]).
+    /// told of one the server still has after its time ([`Worker::late_on_server`]).
     held_there: Vec<send::held::HeldThere>,
 }
 
@@ -544,6 +544,7 @@ impl Worker {
         let followed = Worker::followed_doc(&store, &acc.id);
         // The main connection's alone.
         let held_there = if numbering { send::held::load(&store, &acc) } else { Vec::new() };
+        let soon = send::held::read_again(&held_there, &folders);
         let rest = Arc::new(rest::Rest::new(store.clone(), sink.clone()));
         Worker {
             acc,
@@ -583,7 +584,7 @@ impl Worker {
             no_push: false,
             pushed: false,
             inbox_synced: None,
-            soon: Vec::new(),
+            soon,
             search: Arc::new(AtomicU64::new(0)),
             next_poll: Instant::now() + POLL_EVERY,
             looked: None,

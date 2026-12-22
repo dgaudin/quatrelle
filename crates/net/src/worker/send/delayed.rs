@@ -17,16 +17,16 @@
 //! The user's last word goes before all of it: a message deleted, taken back to be changed or
 //! asked for now while it's being handed over isn't the server's to send ([`super::held`]).
 
-use super::held::{Handing, HeldThere};
+use super::held::Handing;
 use super::*;
 use crate::exchange::delayed::{Found, TIME_NOT_KEPT, not_any_more};
 
 /// The most folders asked to be read again at a held message's time (`Worker::soon`).
-const SOON_MAX: usize = 64;
+pub(super) const SOON_MAX: usize = 64;
 
 /// After a held message's time, how long before its Outbox and Sent Items are read again: the
 /// server sends it, then files it, a moment after.
-const AFTER_ITS_TIME: Duration = Duration::from_secs(90);
+pub(super) const AFTER_ITS_TIME: Duration = Duration::from_secs(90);
 
 /// Said when a message given to the server to send at its time is still in its Outbox a moment
 /// after it.
@@ -255,26 +255,6 @@ impl Worker {
             {
                 self.soon.push((then, f));
             }
-        }
-    }
-
-    /// The messages an Exchange server was given whose time is past, its Outbox just read again:
-    /// one still there wasn't sent, and the user is told, once.
-    pub(in crate::worker) fn late_on_server(&mut self) {
-        let after = i64::try_from(AFTER_ITS_TIME.as_secs()).unwrap_or(i64::MAX);
-        let past = now();
-        let is_due = |h: &HeldThere| h.taken && !h.recall && h.at.saturating_add(after) <= past;
-        let due: Vec<HeldThere> = self.held_there.iter().filter(|h| is_due(h)).cloned().collect();
-        if due.is_empty() {
-            return;
-        }
-        self.held_there.retain(|h| !is_due(h));
-        self.save_held();
-        let outbox = self.folders.iter().find(|f| f.role == FolderRole::Outbox && f.mailbox.is_none()).map(|f| f.path.clone());
-        let Some(listed) = outbox.and_then(|f| self.store.load_folder(&self.acc.id, &f).ok()) else { return };
-        let late = |d: &HeldThere| listed.messages.iter().any(|m| crate::exchange::delayed::same_id(&m.message_id, &d.message_id));
-        if self.acc.ews.is_some() && due.iter().any(late) {
-            self.notice(STILL_THERE);
         }
     }
 

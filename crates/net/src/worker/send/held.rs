@@ -9,6 +9,7 @@
 //! Each is written down before it's submitted, so a stop at any moment forgets neither what the
 //! server may have nor what the user said of it.
 
+use super::delayed::{AFTER_ITS_TIME, SOON_MAX, STILL_THERE};
 use super::*;
 use crate::exchange::delayed::{Recalled, Word};
 use quatrelle_store::Handed;
@@ -49,6 +50,21 @@ pub(in crate::worker) struct HeldThere {
     pub(in crate::worker) recall: bool,
     /// The user was told it may have gone, or that it couldn't be taken back yet.
     pub(in crate::worker) told: bool,
+}
+
+impl HeldThere {
+    /// How long until its server is asked what became of it: none once its time is well past.
+    fn due_in(&self) -> Duration {
+        let after = i64::try_from(AFTER_ITS_TIME.as_secs()).unwrap_or(i64::MAX);
+        Duration::from_secs(u64::try_from(self.at.saturating_add(after).saturating_sub(now())).unwrap_or(0))
+    }
+}
+
+/// When the server's Outbox (among `folders`) is to be read for the messages it was given before
+/// Quatrelle last closed: a moment after each one's time.
+pub(in crate::worker) fn read_again(held: &[HeldThere], folders: &[Folder]) -> Vec<(Instant, String)> {
+    let Some(outbox) = folders.iter().find(|f| f.role == FolderRole::Outbox && f.mailbox.is_none()) else { return Vec::new() };
+    held.iter().take(SOON_MAX).filter_map(|h| Some((Instant::now().checked_add(h.due_in())?, outbox.path.clone()))).collect()
 }
 
 /// The messages written down for `account`, none on an account whose server keeps none.
@@ -236,6 +252,45 @@ impl Worker {
             && !self.soon.iter().any(|(t, g)| *g == f && *t <= at)
         {
             self.soon.push((at, f));
+        }
+    }
+
+    /// The messages the server was given whose time is past, Quatrelle open or not when it came:
+    /// each is looked for there. One still in its Outbox wasn't sent, and the user is told, once;
+    /// one that went, or that the user took out of there, is forgotten. Not to be asked now, the
+    /// server is again in a while, or at the next start.
+    pub(in crate::worker) fn late_on_server(&mut self) {
+        let is_due = |h: &HeldThere| h.taken && !h.recall && h.due_in().is_zero();
+        let due: Vec<HeldThere> = self.held_there.iter().filter(|h| is_due(h)).cloned().collect();
+        if due.is_empty() || self.conn.is_none() {
+            return;
+        }
+        let mut late = false;
+        for h in due {
+            match self.waits_there(&h.message_id) {
+                Ok(there) => late |= there,
+                Err(e) if e.is_retryable() => {
+                    log::info!("{}: what became of a message the server was given couldn't be asked: {e}", self.acc.id);
+                    self.ask_back_soon();
+                    break;
+                }
+                Err(e) => log::warn!("{}: what became of a message the server was given can't be told: {e}", self.acc.id),
+            }
+            self.held_there.retain(|x| x.id != h.id);
+        }
+        self.save_held();
+        if late {
+            self.notice(STILL_THERE);
+        }
+    }
+
+    /// Whether the message `message_id` is still in the server's Outbox.
+    fn waits_there(&self, message_id: &str) -> Result<bool> {
+        match &self.conn {
+            _ if message_id.is_empty() => Ok(false),
+            Some(Conn::Graph(c)) => crate::graph::waits_there(c, message_id),
+            Some(Conn::Ews(c)) => crate::ews::waits_there(c, message_id),
+            _ => Err(NetError::Closed("not connected".into())),
         }
     }
 

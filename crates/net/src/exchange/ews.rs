@@ -798,7 +798,7 @@ pub use changes::{
     held_listed, send, time_kept, vote,
 };
 pub(crate) use changes::{
-    copy_messages, exchange_subject, file_transfer, filed_there, forget, like, make_in_outbox, recall, source_there, take_back,
+    copy_messages, exchange_subject, file_transfer, filed_there, forget, like, make_in_outbox, recall, source_there, take_back, waits_there,
 };
 pub use listening::{Heard, LATE_AFTER_SECS, Listener};
 pub use marks::marks_listed;

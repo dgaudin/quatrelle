@@ -456,3 +456,43 @@ fn one_the_server_did_not_send_is_told() {
     s.w.late_on_server();
     assert_eq!(told(&s), 0);
 }
+
+/// The server took it and didn't send it, Quatrelle closed when its time came: told at the next
+/// start, once, whatever this computer has of its Outbox. Gone from there, nothing is; opened
+/// again before its time, the server's Outbox is to be read after it.
+#[test]
+fn one_the_server_did_not_send_is_told_at_the_next_start() {
+    use crate::worker::send::delayed::STILL_THERE;
+    for rig in [Rig::ews(|_| {}), Rig::graph(|_| {})] {
+        let what = rig.what();
+        let mut s = scene(rig);
+        s.w.flush_outbox();
+        assert_eq!(s.rig.held(), [s.at], "{what}");
+        said(&s.pool);
+        let restart = |s: &Scene| connected(&s.rig, &s.store, &s.pool);
+        let told = |s: &Scene| said(&s.pool).iter().filter(|e| matches!(e, Event::Notice { message, .. } if message == STILL_THERE)).count();
+        let mut w = restart(&s);
+        assert!(w.soon.len() == 1 && w.soon[0].0 > Instant::now() + Duration::from_secs(3000), "{what}: {:?}", w.soon);
+        w.flush_outbox();
+        assert_eq!((told(&s), w.held_there.len()), (0, 1), "{what}: before its time");
+        // Closed; its time comes, and goes.
+        w.held_there[0].at = now() - 200;
+        w.save_held();
+        drop(w);
+        restart(&s).flush_outbox();
+        assert_eq!(told(&s), 1, "{what}");
+        restart(&s).flush_outbox();
+        assert_eq!(told(&s), 0, "{what}: told again");
+    }
+    // Sent, Quatrelle closed.
+    let mut s = scene(rig("Exchange", MapiScript::default()));
+    s.w.flush_outbox();
+    s.w.held_there[0].at = now() - 200;
+    s.w.save_held();
+    s.rig.clock(s.at + 1);
+    said(&s.pool);
+    let mut w = connected(&s.rig, &s.store, &s.pool);
+    w.flush_outbox();
+    assert!(w.held_there.is_empty());
+    assert!(!said(&s.pool).iter().any(|e| matches!(e, Event::Notice { .. })));
+}

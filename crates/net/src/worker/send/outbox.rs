@@ -53,6 +53,7 @@ impl Worker {
         let server_holds = self.acc.server_holds_delayed();
         if server_holds {
             self.withdraw_all();
+            self.late_on_server();
         }
         for mut item in self.store.outbox(&self.acc.id) {
             // Sent, refused or maybe gone already: the Outbox couldn't be told.

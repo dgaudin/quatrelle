@@ -116,6 +116,11 @@ pub(crate) fn recall(c: &Client, mid: &str) -> Result<Recalled> {
     delayed::recall(waiting, || Ok(!in_folder(c, "sentitems", mid)?.is_empty()), |id| delete(c, id))
 }
 
+/// Whether the message `mid` is in the server's Outbox, submitted or not.
+pub(crate) fn waits_there(c: &Client, mid: &str) -> Result<bool> {
+    Ok(!in_folder(c, "outbox", mid)?.is_empty())
+}
+
 /// Where the message whose source is `raw` is on the server, by its Message-ID: submitted and
 /// waiting in the account's Outbox, sent and filed in Sent Items, or left in the Outbox without
 /// having been submitted; `None` when it's in neither (or it has no Message-ID to look by). A

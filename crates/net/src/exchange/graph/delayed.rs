@@ -142,6 +142,11 @@ fn in_folder(c: &Client, folder: &str, mid: &str) -> Result<Vec<String>> {
     Ok(ids_listed(&v, mid))
 }
 
+/// Whether the message `mid` is in the server's Outbox.
+pub(crate) fn waits_there(c: &Client, mid: &str) -> Result<bool> {
+    Ok(!in_folder(c, "outbox", mid)?.is_empty())
+}
+
 /// The message `mid` (its Message-ID, without brackets), handed to the server to be sent at its
 /// time, taken back from its Outbox.
 pub(crate) fn recall(c: &Client, mid: &str) -> Result<Recalled> {
