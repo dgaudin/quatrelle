@@ -263,11 +263,11 @@ listing is complete, and each message is announced once.
 Everything Talk sends is a stranger's: names, texts, counts, dates and file names are bounded, put
 on one line and drawn cut; a token out of Talk's pattern is never put in an address; a server's
 words of an error are not shown beyond a few known ones. Nothing is fetched for the user on a
-stranger's say: no preview, no link, no remote picture. Messages going out are kept on disk
+stranger's say: no link, no remote picture; the previews of shared images come from the user's own
+server alone. Messages going out are kept on disk
 before they are sent, so they outlive a restart, and a send whose answer was lost is looked for
 before it is sent again.
 
 ### Not done
 
-Calls inside Quatrelle, reactions, editing a message, mentions when writing, presence, a search
-of conversations, and a reply to one message (quoting it).
+Calls inside Quatrelle, polls, and voice messages recorded from it.
