@@ -206,7 +206,12 @@ pub(crate) fn show(
         writable,
         members: reader.members,
     };
-    egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 10)).show(ui, |ui| header(&pane, ui, acts));
+    // A header too wide for the pane is cut: it doesn't push what is under it out of the pane (the
+    // mark of a microphone open, in the box's place, least of all).
+    let room = ui.available_rect_before_wrap();
+    let mut top = ui.new_child(egui::UiBuilder::new().max_rect(room));
+    egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 10)).show(&mut top, |ui| header(&pane, ui, acts));
+    ui.advance_cursor_after_rect(egui::Rect::from_min_max(room.min, egui::pos2(room.right(), top.min_rect().bottom())));
     let line = ui.available_rect_before_wrap();
     ui.painter().hline(line.x_range(), line.top(), egui::Stroke::new(1.0, pane.t.border));
     pinned::pinned_band(ui, s, pane.view.service.chat_service(), &pane.t, acts);
@@ -706,12 +711,15 @@ fn bubble(
                 let cx = text::Context { me: p.me, members: p.members, color: t.text, clean_links: p.s.prefs.clean_links };
                 quote::quote(p, c, ui, m, width - 20.0, acts);
                 let (body, mentions) = edit.map_or((&m.body, &m.mentions), |o| (&o.body, &o.mentions));
-                ui.scope(|ui| {
-                    if edit.is_some() {
-                        ui.multiply_opacity(DIMMED);
-                    }
-                    text::body(ui, t, body, mentions, &cx, width - 20.0, acts);
-                });
+                // Files alone: no room is left for words over them.
+                if !body.blocks.is_empty() {
+                    ui.scope(|ui| {
+                        if edit.is_some() {
+                            ui.multiply_opacity(DIMMED);
+                        }
+                        text::body(ui, t, body, mentions, &cx, width - 20.0, acts);
+                    });
+                }
                 parts::pictures(p, c, ui, m, acts);
                 files::files(p, ui, m, width - 20.0, acts);
                 shared::cards(p, c, ui, m, width - 20.0, acts);
