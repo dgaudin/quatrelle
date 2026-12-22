@@ -376,6 +376,7 @@ impl Data {
             if self.chat.caps {
                 features.extend([
                     "chat-read-marker",
+                    "chat-read-status",
                     "federation-v1",
                     "federated-shared-items",
                     "chat-keep-notifications",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: the ticks under the user's own messages in a Talk room. With a server that says how
-//! far the others have read (`chat-read-last`), a message of the user's own carries one tick
+//! far the others have read (`chat-read-status`), a message of the user's own carries one tick
 //! (sent), two once its number is within what the others have read; the others' messages carry
 //! none, and a mark never goes back. Without the capability, none at all.
 
@@ -14,8 +14,9 @@ fn flat(s: egui::Shape, out: &mut Vec<egui::Shape>) {
     }
 }
 
-fn capable(a: &mut MailApp, read_last: bool) {
-    let caps = NextcloudCaps { talk: true, chat: true, chat_read_last: read_last, ..Default::default() };
+/// `chat-read-last`, of a later Talk, has no say in it: it is there when the other isn't.
+fn capable(a: &mut MailApp, read_status: bool) {
+    let caps = NextcloudCaps { talk: true, chat: true, chat_read_status: read_status, chat_read_last: !read_status, ..Default::default() };
     a.session.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
 }
 

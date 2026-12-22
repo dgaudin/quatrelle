@@ -619,6 +619,19 @@ fn a_server_that_deletes_at_any_time_says_so_by_a_feature_of_its_own() {
     assert!(unlimited(Chat { caps: true, delete_unlimited: true, ..Chat::default() }));
 }
 
+/// How far the others have read is `chat-read-status`'s to say; `chat-read-last`, of a later Talk,
+/// is only marking a room read without naming a message.
+#[test]
+fn how_far_the_others_have_read_doesnt_wait_for_a_later_talk() {
+    let read = |chat: Chat| {
+        let caps = signed_in(&fake_nextcloud::serve(Data { chat, ..Data::default() })).capabilities().unwrap();
+        (caps.chat_read_status, caps.chat_read_last)
+    };
+    assert_eq!(read(Chat { caps: true, no_read_last: true, ..Chat::default() }), (true, false));
+    assert_eq!(read(Chat { caps: true, ..Chat::default() }), (true, true));
+    assert_eq!(read(Chat::default()), (false, false));
+}
+
 /// `conversation-subfolders` is a setting of the attachments (`config => attachments`), true or
 /// false, not one of the features.
 #[test]

@@ -191,7 +191,7 @@ pub(crate) struct ChatView<'a> {
     pub read_only: bool,
     pub can: Abilities,
     /// How far the others have read the open room, when its server says it (Talk's
-    /// `chat-read-last`): the user's own messages carry a tick, two once read. None: no ticks.
+    /// `chat-read-status`): the user's own messages carry a tick, two once read. None: no ticks.
     pub read_mark: Option<i64>,
 }
 
@@ -229,7 +229,7 @@ impl<'a> ChatView<'a> {
             unsent: t.unsent,
             read_only: t.read_only,
             can: Abilities::talk(caps),
-            read_mark: caps.filter(|c| c.chat_read_last).and(t.open.as_deref()).map(|o| t.read_mark(o)),
+            read_mark: caps.filter(|c| c.chat_read_status).and(t.open.as_deref()).map(|o| t.read_mark(o)),
         }
     }
 

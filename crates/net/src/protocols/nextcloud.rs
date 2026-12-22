@@ -227,6 +227,7 @@ impl Nextcloud {
             delete_messages_unlimited: talk && has("delete-messages-unlimited"),
             chat_context: talk && has("chat-get-context"),
             chat_read_last: talk && has("chat-read-last"),
+            chat_read_status: talk && has("chat-read-status"),
             user_status: data.pointer("/capabilities/user_status/enabled").and_then(Value::as_bool) == Some(true),
             favorites: talk && has("favorites"),
             notification_levels: talk && has("notification-levels"),
