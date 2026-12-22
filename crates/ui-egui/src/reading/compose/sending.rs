@@ -32,25 +32,38 @@ pub(crate) fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Comp
         }
     }
     ui.separator();
-    // A day and time of one's own (local), kept while the menu is open.
+    // A day and time of one's own (local), kept while the menu is open; opened again, the time set.
     let id = egui::Id::unique(("delay-custom", c.id));
-    let (mut day, mut time) = ui.data(|d| d.get_temp::<(String, String)>(id)).unwrap_or_else(|| {
+    let pass = ui.ctx().cumulative_pass_nr();
+    let kept = ui.data(|d| d.get_temp::<(String, String, u64)>(id)).filter(|(_, _, last)| pass.saturating_sub(*last) <= 1);
+    let (mut day, mut time, _) = kept.unwrap_or_else(|| {
         let c0 = dates::civil(c.send_after.unwrap_or(clock.now + 3600), clock);
-        (format!("{:04}-{:02}-{:02}", c0.year, c0.month, c0.day), format!("{:02}:{:02}", c0.hour, c0.minute))
+        (format!("{:04}-{:02}-{:02}", c0.year, c0.month, c0.day), format!("{:02}:{:02}", c0.hour, c0.minute), pass)
     });
     ui.label(RichText::new(tl!("Don't send before")).color(t.dim).small());
-    let mut chosen = None;
-    ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(&mut day).desired_width(90.0).hint_text(tl!("YYYY-MM-DD")));
-        ui.add(egui::TextEdit::singleline(&mut time).desired_width(50.0).hint_text("HH:MM"));
-        let parsed = parse_local(&day, &time).map(|(d, m)| at(d, m));
-        if ui.add_enabled(parsed.is_some_and(|w| w > clock.now), egui::Button::new(tl!("Set"))).clicked() {
-            chosen = parsed;
-        }
-    });
-    ui.data_mut(|d| d.insert_temp(id, (day, time)));
-    if let Some(w) = chosen {
-        c.send_after = Some(w);
+    let mut done = false;
+    let typed = ui
+        .horizontal(|ui| {
+            let d = ui.add(egui::TextEdit::singleline(&mut day).desired_width(90.0).hint_text(tl!("YYYY-MM-DD")));
+            let h = ui.add(egui::TextEdit::singleline(&mut time).desired_width(50.0).hint_text("HH:MM"));
+            let when = parse_local(&day, &time).map(|(d, m)| at(d, m));
+            let ahead = when.filter(|w| *w > clock.now);
+            let entered = (d.lost_focus() || h.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            done = ahead.is_some() && entered;
+            done |= ui.add_enabled(ahead.is_some(), egui::Button::new(tl!("Set"))).clicked();
+            // What's typed counts at once: left to Set, a time typed and not set was left out
+            // without a word, and the message went at another.
+            if let Some(w) = ahead.filter(|_| done || d.changed() || h.changed()) {
+                c.send_after = Some(w);
+            }
+            when
+        })
+        .inner;
+    if typed.is_some_and(|w| w <= clock.now) {
+        ui.label(RichText::new(tl!("Pick a time in the future.")).color(t.danger).small());
+    }
+    ui.data_mut(|d| d.insert_temp(id, (day, time, pass)));
+    if done {
         ui.close();
     }
     if c.send_after.is_some() {
@@ -62,7 +75,7 @@ pub(crate) fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Comp
     }
 }
 
-/// A local `YYYY-MM-DD` and `HH:MM` as (day, minutes into it).
+/// A local `YYYY-MM-DD` and `HH:MM` (or `HHhMM`, as French writes it) as (day, minutes into it).
 pub(crate) fn parse_local(day: &str, time: &str) -> Option<(i64, i64)> {
     if !quatrelle_engine::model::job::is_day(day.trim()) {
         return None;
@@ -70,7 +83,7 @@ pub(crate) fn parse_local(day: &str, time: &str) -> Option<(i64, i64)> {
     let d = day.trim();
     let num = |a: usize, z: usize| d.get(a..z).and_then(|x| x.parse::<u32>().ok());
     let days = dates::days_from_civil(i64::from(num(0, 4)?), num(5, 7)?, num(8, 10)?);
-    let (h, m) = time.trim().split_once(':')?;
+    let (h, m) = time.trim().split_once([':', 'h', 'H'])?;
     let (h, m) = (h.trim().parse::<i64>().ok()?, m.trim().parse::<i64>().ok()?);
     ((0..24).contains(&h) && (0..60).contains(&m)).then_some((days, h * 60 + m))
 }

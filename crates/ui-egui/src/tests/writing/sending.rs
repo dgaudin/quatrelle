@@ -595,3 +595,59 @@ fn a_send_key_with_another_modifier_sends_nothing() {
     assert!(a.session.compose.as_ref().is_some_and(|c| c.sending), "it is on its way");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Delay Delivery's boxes: a time typed counts as it's typed, with no press of Set (it was left
+/// out without a word, and the message went at the time set before), Enter closes the menu, a
+/// time gone by is said and changes nothing, and the menu opened again shows the time set.
+#[test]
+fn a_time_typed_for_delay_delivery_counts_without_set() {
+    let (mut a, dir) = app("delay-typed");
+    a.session.prefs.new_mail_window = false;
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let id = a.session.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    a.run("mail.new", json!({}));
+    a.run("compose.update", json!({"account": id, "to": "ann@example.org", "subject": "Later", "sendAfter": NOW + 3600}));
+    for _ in 0..3 {
+        frame(&ctx, &mut a, vec![]);
+    }
+    a.ui.editor.as_mut().expect("the editor").tab = crate::rich_edit::ComposeTab::Options;
+    let after = |a: &MailApp| a.session.compose.as_ref().and_then(|c| c.send_after);
+    let named = |ctx: &egui::Context, a: &mut MailApp, name: &str| {
+        for _ in 0..12 {
+            frame(ctx, a, vec![]);
+        }
+        shown(ctx, a).into_iter().find(|(_, n, ..)| n.starts_with(name)).map(|(_, _, r, _)| r.center())
+    };
+    let hour = |at: i64| {
+        let c = quatrelle_engine::model::dates::civil(at, &Clock::new(NOW, 0));
+        format!("{:02}:{:02}", c.hour, c.minute)
+    };
+    let all = || key(Key::A, Modifiers::COMMAND);
+    let menu = named(&ctx, &mut a, "Sends ").expect("Delay Delivery, with its time");
+    click(&ctx, &mut a, menu);
+    let time = named(&ctx, &mut a, &hour(NOW + 3600)).expect("the time set, in its box");
+    click(&ctx, &mut a, time);
+    // Typed, and nothing pressed.
+    frame(&ctx, &mut a, vec![all()]);
+    frame(&ctx, &mut a, vec![Event::Text(hour(NOW + 300))]);
+    assert_eq!(after(&a), Some(NOW + 300), "it counts as typed");
+    // One gone by: said, and the last good one stays.
+    frame(&ctx, &mut a, vec![all()]);
+    frame(&ctx, &mut a, vec![Event::Text(hour(NOW - 600))]);
+    assert_eq!(after(&a), Some(NOW + 300));
+    assert!(named(&ctx, &mut a, "Pick a time in the future.").is_some(), "said");
+    // With an "h", as it's written in French; Enter closes the menu.
+    frame(&ctx, &mut a, vec![all()]);
+    frame(&ctx, &mut a, vec![Event::Text(hour(NOW + 7200).replace(':', "h"))]);
+    frame(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
+    assert_eq!(after(&a), Some(NOW + 7200));
+    assert!(named(&ctx, &mut a, "Don't send before").is_none(), "Enter closed it");
+    // Opened again after another time was set: that one is shown, not what was typed before.
+    a.run("compose.update", json!({"sendAfter": NOW + 10_800}));
+    let menu = named(&ctx, &mut a, "Sends ").expect("Delay Delivery still");
+    click(&ctx, &mut a, menu);
+    assert!(named(&ctx, &mut a, &hour(NOW + 10_800)).is_some(), "the time set now");
+    assert_eq!(after(&a), Some(NOW + 10_800), "opening it changes nothing");
+    let _ = std::fs::remove_dir_all(dir);
+}
