@@ -218,6 +218,9 @@ pub enum Event {
         account: String,
         room: String,
         people: Vec<TalkPerson>,
+        /// How many there are, those past the most told of included.
+        #[serde(default)]
+        count: u32,
     },
     /// The user's own status, as the server has it, told when it changes; `None`: the server has
     /// no user status app.

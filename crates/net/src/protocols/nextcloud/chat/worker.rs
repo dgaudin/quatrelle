@@ -13,7 +13,7 @@
 //!   answering). Nothing is copied in the background: the last page when a room is opened, the
 //!   pages before it when the user goes up.
 //! * The open room's participants (and their status) are read every [`Timing::people`], and told
-//!   only when they changed; a room of more than a hundred isn't read for its dots, and one that
+//!   only when they changed; a room of more than a hundred is read once when it opens, and one that
 //!   can't be listed has none.
 //! * The user's own status is read every [`Timing::beat`] and told when it changes, and the
 //!   heartbeat says the user is there (never over a status they chose): see `rooms/own.rs`.
@@ -654,7 +654,7 @@ impl Worker {
         self.poll = None;
         self.poll_next = self.now();
         // Another room's participants are read at once, and told again.
-        (self.watch.people_due, self.watch.last) = (self.now(), None);
+        (self.watch.people_due, self.watch.last, self.watch.crowd) = (self.now(), None, false);
         // What the disk has, at once.
         if let Some(rec) = self.rooms.get(&token) {
             let messages = self.copy.newest_page(rec);

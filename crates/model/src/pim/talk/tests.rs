@@ -242,18 +242,14 @@ fn what_was_written_before_presence_reads_back_the_same() {
         r#"{"token":"k9z","name":"N","kind":{"kind":"group"},"readOnly":false,"call":false,"federated":false,"lobby":false,"notificationLevel":1,"lastRead":0,"unread":0,"mentioned":false,"lastActivity":0,"preview":null}"#,
     )
     .unwrap();
-    assert_eq!((room.status, room.participants), (None, 0));
-    let with = TalkRoom {
-        token: "k9z".into(),
-        status: Some(TalkStatus { kind: StatusKind::Away, ..Default::default() }),
-        participants: 2,
-        ..Default::default()
-    };
+    assert_eq!(room.status, None);
+    let with = TalkRoom { token: "k9z".into(), status: Some(TalkStatus { kind: StatusKind::Away, ..Default::default() }), ..Default::default() };
     assert_eq!(serde_json::from_str::<TalkRoom>(&serde_json::to_string(&with).unwrap()).unwrap(), with);
     let ev = Event::People {
         account: "a".into(),
         room: "k9z".into(),
         people: vec![TalkPerson { who: Sender::Guest { id: "g".into(), name: "G".into() }, status: None }],
+        count: 150,
     };
     assert_eq!(serde_json::from_str::<Event>(&serde_json::to_string(&ev).unwrap()).unwrap(), ev);
 }

@@ -107,10 +107,9 @@ pub struct ChatRoom {
     pub messages: Vec<Message>,
     /// The other account of a conversation of two (kind 1): its status goes with the room.
     pub peer: String,
-    /// The participants, as (actor type, actor id, name): what the participants list says.
+    /// The participants, as (actor type, actor id, name): what the participants list says (a room
+    /// listed doesn't say how many there are).
     pub members: Vec<(String, String, String)>,
-    /// What `participantCount` says when it isn't what `members` and `peer` make.
-    pub count: Option<u32>,
     /// The participants list is answered with this status (403…) instead; 0: as usual.
     pub people_refused: u16,
     /// The user's settings of the room, as Talk keeps them for a participant.
@@ -150,7 +149,6 @@ impl Default for ChatRoom {
             messages: Vec::new(),
             peer: String::new(),
             members: Vec::new(),
-            count: None,
             people_refused: 0,
             favorite: false,
             archived: false,
@@ -214,8 +212,6 @@ impl ChatRoom {
         if has("mute-conversations") {
             room["muteUntil"] = json!(self.muted_until);
         }
-        let people = if self.peer.is_empty() { self.members.len() } else { self.members.len().max(2) };
-        room["participantCount"] = json!(self.count.map_or(people, |n| usize::try_from(n).unwrap_or(usize::MAX)));
         if let (Some(statuses), 1, false) = (statuses, self.kind, self.peer.is_empty()) {
             for (k, v) in statuses.fields(&self.peer) {
                 room[k] = v;

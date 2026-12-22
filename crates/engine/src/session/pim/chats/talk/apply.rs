@@ -96,7 +96,7 @@ impl Session {
             E::Preview { room, file, answer, .. } => self.talk_previewed(&account, &room, file, answer),
             E::Notices { notices, first, .. } => self.talk_notices(&account, notices, first),
             E::Mentions { ask, list, .. } => self.talk_suggested(&account, ask, list),
-            E::People { room, people, .. } => self.talk_people(&account, &room, people),
+            E::People { room, people, count, .. } => self.talk_people(&account, &room, people, count),
             E::Own { own, .. } => self.talk_own(&account, own),
             E::StatusSet { ask, error, .. } => self.talk_status_set(&account, ask, error),
             E::Predefined { ask, list, .. } => self.talk_chats.take_predefined(&account, ask, list),

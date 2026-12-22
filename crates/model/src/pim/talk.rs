@@ -122,9 +122,6 @@ pub struct TalkRoom {
     /// none).
     #[serde(default)]
     pub status: Option<TalkStatus>,
-    /// How many participants the server counts (`participantCount`), saturated.
-    #[serde(default)]
-    pub participants: u32,
     #[serde(default)]
     pub favorite: bool,
     #[serde(default)]

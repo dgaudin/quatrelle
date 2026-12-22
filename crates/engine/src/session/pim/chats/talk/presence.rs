@@ -67,7 +67,7 @@ impl Session {
     /// The participants of the open room, with their status: kept for the open room only, at most
     /// [`MAX_PEOPLE`]. In a one-to-one room the other person's status is the room's (the one who
     /// isn't the user, by the id the server gave), and the rows are made again.
-    pub(super) fn talk_people(&mut self, account: &str, room: &str, people: Vec<TalkPerson>) {
+    pub(super) fn talk_people(&mut self, account: &str, room: &str, people: Vec<TalkPerson>, count: u32) {
         let row = talk::row_id(account, room);
         if self.talk_chats.open.as_deref() != Some(row.as_str()) {
             return;
@@ -86,6 +86,7 @@ impl Session {
             r.status.clone_from(&other.status);
             t.remake_rows();
         }
+        t.people_count = count.max(u32::try_from(people.len()).unwrap_or(u32::MAX));
         t.people = Some((row, people));
     }
 }

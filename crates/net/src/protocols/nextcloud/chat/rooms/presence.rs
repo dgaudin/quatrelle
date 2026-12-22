@@ -15,19 +15,21 @@ use super::super::worker::{Worker, kind};
 use super::*;
 
 impl Nextcloud {
-    /// The participants of a conversation, with their status (at most [`MAX_PEOPLE`]). A
-    /// conversation the user can't list (403) or that is gone (404) has none: it isn't left
-    /// for that.
-    pub fn talk_people(&self, token: &str) -> Result<Vec<TalkPerson>, NextcloudError> {
+    /// The participants of a conversation, with their status (at most [`MAX_PEOPLE`]), and how
+    /// many there are in all: only this list says it, a room listed doesn't. A conversation the
+    /// user can't list (403) or that is gone (404) has none: it isn't left for that.
+    pub fn talk_people(&self, token: &str) -> Result<(Vec<TalkPerson>, u32), NextcloudError> {
         if !valid_token(token) {
             return Err(NextcloudError::Failed("not a Talk conversation".into()));
         }
         let path = format!("apps/spreed/api/v4/room/{token}/participants");
         let r = match self.ocs_small("GET", &path, &[("includeStatus", "1")], WITHIN, "talk participants", MAX_CAPABILITIES) {
-            Err(NextcloudError::Refused { status: 403 | 404, .. }) => return Ok(Vec::new()),
+            Err(NextcloudError::Refused { status: 403 | 404, .. }) => return Ok((Vec::new(), 0)),
             r => r?,
         };
-        people_of(&r.body)
+        let data = ocs_data(&r.body)?;
+        let count = data.as_array().into_iter().flatten().filter(|v| person_of(v).is_some()).count();
+        Ok((people_in(&data), u32::try_from(count).unwrap_or(u32::MAX)))
     }
 }
 
@@ -35,9 +37,11 @@ impl Nextcloud {
 /// `MAX_PEOPLE * 4` entries (what is neither a user, a guest, a federated user nor an app is left
 /// out). Only a user of this server has a status. A fuzz target.
 pub fn people_of(body: &[u8]) -> Result<Vec<TalkPerson>, NextcloudError> {
-    let data = ocs_data(body)?;
-    let all = data.as_array().map(Vec::as_slice).unwrap_or_default();
-    Ok(all.iter().take(MAX_PEOPLE.saturating_mul(4)).filter_map(person_of).take(MAX_PEOPLE).collect())
+    Ok(people_in(&ocs_data(body)?))
+}
+
+fn people_in(data: &Value) -> Vec<TalkPerson> {
+    data.as_array().into_iter().flatten().take(MAX_PEOPLE.saturating_mul(4)).filter_map(person_of).take(MAX_PEOPLE).collect()
 }
 
 /// The id a sender is known by.
@@ -94,6 +98,9 @@ pub(in super::super) struct Watch {
     pub(in super::super) people_due: Duration,
     /// The room last told of, and the people said then.
     pub(in super::super) last: Option<(String, Vec<TalkPerson>)>,
+    /// The room open has more people than are kept, or a list too long to be read: it isn't read
+    /// again until the room is opened again.
+    pub(in super::super) crowd: bool,
     /// The user's own status as last told, none until it is or when the server has no such app.
     pub(in super::super) own: Option<TalkOwn>,
     /// The soonest it is read again.
@@ -110,12 +117,10 @@ pub(in super::super) struct Watch {
 
 impl Worker {
     /// The token of the open room when its participants are worth reading: its messages are
-    /// read, it isn't kept behind a lobby, and it isn't bigger than [`MAX_PEOPLE`] (the server's
-    /// own count says: a room of a thousand isn't read for its dots).
+    /// read, it isn't kept behind a lobby, and its list, read once, didn't say it is bigger than
+    /// [`MAX_PEOPLE`] (a room of a thousand isn't read each minute for its dots).
     pub(in super::super) fn watched(&self) -> Option<String> {
-        let open = self.open.as_ref().filter(|o| o.loaded && !o.lobby)?;
-        let big = self.rooms.get(&open.token).is_some_and(|r| usize::try_from(r.room.participants).unwrap_or(usize::MAX) > MAX_PEOPLE);
-        (!big).then(|| open.token.clone())
+        self.open.as_ref().filter(|o| o.loaded && !o.lobby && !self.watch.crowd).map(|o| o.token.clone())
     }
 
     /// The open room's participants, read every [`Timing::people`](super::super::worker::Timing)
@@ -130,19 +135,28 @@ impl Worker {
         self.watch.people_due = now + self.d.timing.people;
         let Some(n) = self.client() else { return };
         match n.talk_people(&token) {
-            Ok(people) => {
+            Ok((mut people, count)) => {
                 self.succeeded();
                 if self.open.as_ref().is_none_or(|o| o.token != token) {
                     return;
+                }
+                self.watch.crowd = usize::try_from(count).unwrap_or(usize::MAX) > MAX_PEOPLE;
+                if self.watch.crowd {
+                    // Not read again, so no dot: it would grow old.
+                    people.iter_mut().for_each(|p| p.status = None);
                 }
                 if self.watch.last.as_ref().is_some_and(|(t, last)| *t == token && *last == people) {
                     return;
                 }
                 self.watch.last = Some((token.clone(), people.clone()));
-                self.emit(Event::People { account: self.account.clone(), room: token, people });
+                self.emit(Event::People { account: self.account.clone(), room: token, people, count });
             }
             Err(e @ (NextcloudError::Network(_) | NextcloudError::Busy { .. } | NextcloudError::SignIn)) => self.trouble(&e),
-            Err(e) => log::info!("{}: talk: the participants aren't known: {}", self.account, kind(&e)),
+            Err(e) => {
+                // The first list since the room opened can't be read (too long): not asked for again.
+                self.watch.crowd = self.watch.last.is_none() && matches!(e, NextcloudError::Failed(_));
+                log::info!("{}: talk: the participants aren't known: {}", self.account, kind(&e));
+            }
         }
     }
 }

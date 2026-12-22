@@ -6,9 +6,10 @@
 
 use quatrelle_model::job::Secret;
 use quatrelle_model::pim::talk::{Event, MAX_PEOPLE, StatusKind, TalkPerson, TalkStatus};
+use quatrelle_model::pim::teams::Status;
 use serde_json::json;
 
-use super::super::worker_tests::{ACCOUNT, harness, room, serving};
+use super::super::worker_tests::{ACCOUNT, Harness, harness, room, serving};
 use super::*;
 use crate::fake_nextcloud::{APP_PASSWORD, ChatRoom, LOGIN, Server};
 
@@ -83,8 +84,8 @@ fn a_guest_has_no_status() {
     }]);
     server.set_user_status("g1", "online", "", "", 0);
     server.set_user_status("bob", "dnd", "", "", 0);
-    let people = signed_in(&server).talk_people("abc123").unwrap();
-    assert_eq!(people.len(), 2);
+    let (people, count) = signed_in(&server).talk_people("abc123").unwrap();
+    assert_eq!((people.len(), count), (2, 2));
     assert_eq!(people[0].status, None);
     assert_eq!(people[1].status.as_ref().map(|s| s.kind), Some(StatusKind::Dnd));
     let call = server.calls().into_iter().find(|c| c.target.contains("/participants")).unwrap();
@@ -154,7 +155,7 @@ fn people_of_a_room_that_cant_be_listed_is_none_and_a_bad_token_asks_nothing() {
     let n = signed_in(&server);
     for status in [403, 404] {
         server.data.lock().unwrap().next.push_back((status, "{}".into()));
-        assert_eq!(n.talk_people("abc123").unwrap(), Vec::<TalkPerson>::new(), "{status}");
+        assert_eq!(n.talk_people("abc123").unwrap(), (Vec::<TalkPerson>::new(), 0), "{status}");
     }
     server.data.lock().unwrap().next.push_back((500, "{}".into()));
     assert!(n.talk_people("abc123").is_err());
@@ -208,23 +209,63 @@ fn the_open_room_participants_are_read_once_a_minute() {
     }
 }
 
+/// How many participants there are is their list's to say (a room listed doesn't). Past the most
+/// kept, the list is read once when the room opens, not each minute for its dots.
 #[test]
-fn a_big_room_is_not_asked_for_its_participants() {
+fn a_big_room_is_read_once_when_it_opens() {
     let mut big = team("abc123");
-    big.count = Some(500);
+    big.members.extend((0..147).map(|i| member("users", &format!("u{i}"), &format!("User {i}"))));
+    // A group and a team are in the list beside their members: nobody more.
+    big.members.extend([member("groups", "staff", "Staff"), member("circles", "c1", "Crew")]);
     let mut h = harness(vec![big, team("def456")]);
+    h.server().set_user_status("bob", "away", "☕", "Coffee", 0);
+    let minutes = |h: &mut Harness| {
+        for _ in 0..3 {
+            h.advance(61);
+            h.settle();
+        }
+    };
+    let reads = |h: &Harness, token: &str| h.routes_matching(&format!("/room/{token}/participants")).len();
+    let said = |h: &Harness| -> Vec<(usize, u32, bool)> {
+        h.take()
+            .into_iter()
+            .filter_map(|e| match e {
+                Event::People { people, count, .. } => Some((people.len(), count, people.iter().any(|p| p.status.is_some()))),
+                _ => None,
+            })
+            .collect()
+    };
     h.open("abc123", true);
     h.settle();
-    h.advance(61);
-    h.settle();
-    h.advance(61);
-    h.settle();
-    assert!(h.routes_matching("/participants").is_empty(), "{:?}", h.server().routes());
-    assert!(told(&h.take()).is_empty());
-    // A room of the size the cap allows is read.
+    minutes(&mut h);
+    assert_eq!(reads(&h, "abc123"), 1);
+    assert_eq!(said(&h), [(MAX_PEOPLE, 150, false)], "no dot that would grow old");
+    // A room of the size the cap allows is read each minute, its dots with it.
     h.open("def456", true);
     h.settle();
-    assert_eq!(h.routes_matching("/room/def456/participants").len(), 1);
+    minutes(&mut h);
+    assert_eq!((reads(&h, "def456"), said(&h)), (4, vec![(3, 3, true)]));
+    // Opened again, once more.
+    h.open("abc123", true);
+    h.settle();
+    minutes(&mut h);
+    assert_eq!((reads(&h, "abc123"), said(&h)), (2, vec![(MAX_PEOPLE, 150, false)]));
+}
+
+/// A list too long to be read at all is a big room's too.
+#[test]
+fn a_list_of_participants_too_large_is_not_asked_for_each_minute() {
+    let mut big = team("abc123");
+    big.members.extend((0..100).map(|i| member("users", &format!("u{i}"), &"n".repeat(3_000))));
+    let mut h = harness(vec![big]);
+    h.open("abc123", true);
+    h.settle();
+    for _ in 0..3 {
+        h.advance(61);
+        h.settle();
+    }
+    assert_eq!(h.routes_matching("/participants").len(), 1);
+    assert!(!h.take().iter().any(|e| matches!(e, Event::People { .. } | Event::Status { status: Status::Failed { .. }, .. })));
 }
 
 #[test]
@@ -308,8 +349,8 @@ fn the_participants_are_read_for_at_most_a_small_answer() {
     // 100 participants of a real server (about 1.5 kB each) are an answer of 150 kB: read.
     let server = serving(vec![team("abc123")]);
     server.data.lock().unwrap().next.push_back((200, participants_of_size(100, 1_400)));
-    let people = signed_in(&server).talk_people("abc123").unwrap();
-    assert_eq!(people.len(), MAX_PEOPLE);
+    let (people, count) = signed_in(&server).talk_people("abc123").unwrap();
+    assert_eq!((people.len(), count), (MAX_PEOPLE, 100));
     // An answer of 300 kB is refused as too large, not read into memory and cut.
     let server = serving(vec![team("abc123")]);
     server.data.lock().unwrap().next.push_back((200, participants_of_size(3, 100_000)));

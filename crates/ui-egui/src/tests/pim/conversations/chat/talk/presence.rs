@@ -25,7 +25,8 @@ fn member(id: &str, name: &str, status: Option<TalkStatus>) -> TalkPerson {
 }
 
 fn people(a: &mut MailApp, token: &str, people: Vec<TalkPerson>) {
-    a.session.apply(talk_event(talk::Event::People { account: "sample".into(), room: token.into(), people }));
+    let count = u32::try_from(people.len()).unwrap();
+    a.session.apply(talk_event(talk::Event::People { account: "sample".into(), room: token.into(), people, count }));
 }
 
 /// The size of the frames drawn.
@@ -121,11 +122,11 @@ fn the_bar_names_the_status_and_its_message() {
 #[test]
 fn the_participants_menu_marks_guests() {
     let (mut a, dir, _) = talk_app("talk-presence-menu");
-    rooms(&mut a, "sample", vec![TalkRoom { participants: 4, ..room("r1", "Agenda", 200) }], vec![]);
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 200)], vec![]);
     open(&mut a, "r1");
     let ctx = egui::Context::default();
     let shown = texts(&ctx, &mut a);
-    assert!(rect_of(&shown, "Participants: 4").is_some(), "the count the server gave: {shown:?}");
+    assert!(!shown.iter().any(|(t, _)| t.starts_with("Participants")), "none said until their list has come: {shown:?}");
     people(
         &mut a,
         "r1",
@@ -151,6 +152,19 @@ fn the_participants_menu_marks_guests() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// More participants than are listed: the bar says how many there are, not how many are shown.
+#[test]
+fn a_crowd_is_counted_whole() {
+    let (mut a, dir, _) = talk_app("talk-presence-crowd");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 200)], vec![]);
+    open(&mut a, "r1");
+    let some: Vec<TalkPerson> = (0..100).map(|i| member(&format!("u{i}"), &format!("User {i}"), None)).collect();
+    a.session.apply(talk_event(talk::Event::People { account: "sample".into(), room: "r1".into(), people: some, count: 150 }));
+    let shown = texts(&egui::Context::default(), &mut a);
+    assert!(rect_of(&shown, "Participants: 150").is_some(), "{shown:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The list, the bar and the menu painted, light and dark.
 #[test]
 fn talk_presence_light_dark() {
@@ -160,11 +174,7 @@ fn talk_presence_light_dark() {
     rooms(
         &mut a,
         "sample",
-        vec![
-            pair("p1", "Bo Member", 400, Some(away.clone())),
-            pair("p2", "Cy Quiet", 300, Some(dnd)),
-            TalkRoom { participants: 2, ..room("r1", "Agenda", 200) },
-        ],
+        vec![pair("p1", "Bo Member", 400, Some(away.clone())), pair("p2", "Cy Quiet", 300, Some(dnd)), room("r1", "Agenda", 200)],
         vec![],
     );
     open(&mut a, "p1");

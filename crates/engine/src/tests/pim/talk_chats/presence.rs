@@ -24,7 +24,8 @@ fn person(id: &str, name: &str, status: Option<TalkStatus>) -> TalkPerson {
 }
 
 fn people(s: &mut Session, token: &str, people: Vec<TalkPerson>) {
-    s.apply(event(talk::Event::People { account: "sample".into(), room: token.into(), people }));
+    let count = u32::try_from(people.len()).unwrap();
+    s.apply(event(talk::Event::People { account: "sample".into(), room: token.into(), people, count }));
 }
 
 fn status_of(s: &Session, token: &str) -> Option<TalkStatus> {
@@ -77,6 +78,7 @@ fn participants_are_kept_for_the_open_room_only() {
     assert_eq!(s.talk_chats.people_of_open().len(), 1);
     open(&mut s, "r2");
     assert!(s.talk_chats.people.is_none() && s.talk_chats.people_of_open().is_empty());
+    assert_eq!(s.talk_chats.people_count, 0);
     s.run("talk.open", &json!({"chat": null})).unwrap();
     people(&mut s, "r2", team);
     assert!(s.talk_chats.people.is_none(), "a room closed isn't open");
@@ -128,6 +130,7 @@ fn participants_are_bounded_and_on_one_line() {
     let crowd: Vec<TalkPerson> =
         (0..5_000).map(|i| person(&format!("u{i}"), &format!("Name\n{}\u{202E}{}", i, "z".repeat(5_000)), Some(hostile.clone()))).collect();
     people(&mut s, "r1", crowd);
+    assert_eq!(s.talk_chats.people_count, 5_000, "all of them counted");
     let kept = s.talk_chats.people_of_open();
     assert_eq!(kept.len(), MAX_PEOPLE);
     for p in kept {
@@ -178,7 +181,7 @@ fn the_other_person_of_a_one_to_one_is_not_the_user() {
 fn an_event_for_an_account_not_running_is_not_obeyed() {
     let mut s = started("talk-presence-8");
     open(&mut s, "r1");
-    s.apply(event(talk::Event::People { account: "ghost".into(), room: "r1".into(), people: vec![person("bo", "Bo", None)] }));
+    s.apply(event(talk::Event::People { account: "ghost".into(), room: "r1".into(), people: vec![person("bo", "Bo", None)], count: 1 }));
     assert!(s.talk_chats.people.is_none(), "an account Talk doesn't run for");
     // What the stopped worker still says isn't taken either.
     s.apply(Event::NextcloudSignedOut { account: "sample".into(), error: None });

@@ -179,6 +179,9 @@ pub struct TalkChats {
     /// and at most [`talk::MAX_PEOPLE`] people (a guest has no status). Gone when another room
     /// opens.
     pub people: Option<(String, Vec<talk::TalkPerson>)>,
+    /// How many participants the open room has, those not in `people` included; 0 until its
+    /// server has said.
+    pub people_count: u32,
     /// The ready-made status messages last asked for (`talk.predefinedStatuses`): the ask, the
     /// account asked and the list, empty until the answer comes; at most
     /// [`talk::MAX_PREDEFINED`].
@@ -355,6 +358,7 @@ impl TalkChats {
         self.reactors = None;
         self.reactors_ask = None;
         self.people = None;
+        self.people_count = 0;
         self.pinned = None;
         self.private_reply = None;
         self.forget_previews();

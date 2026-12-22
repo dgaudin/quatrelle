@@ -78,11 +78,10 @@ fn name_of(who: &Sender) -> String {
     }
 }
 
-/// "Participants: n", and on a click their list, each with a dot and, under their name, the
+/// "Participants: n" (`count`, more than `people` in a crowd), and on a click their list, each with a dot and, under their name, the
 /// message of their status.
 pub(super) fn participants(ui: &mut Ui, t: &Tokens, people: &[TalkPerson], count: u32, now: i64) {
-    let n = if people.is_empty() { usize::try_from(count).unwrap_or(usize::MAX) } else { people.len() };
-    ui.menu_button(tf!("Participants: {n}", n = n), |ui| {
+    ui.menu_button(tf!("Participants: {n}", n = count), |ui| {
         ui.set_min_width(260.0);
         let shown = people.get(..MENU_ROWS.min(people.len())).unwrap_or_default();
         egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, 24.0, shown.len(), |ui, range| {

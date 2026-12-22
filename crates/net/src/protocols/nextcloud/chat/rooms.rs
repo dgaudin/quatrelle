@@ -130,7 +130,6 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         preview,
         // Only a conversation of two says the other's status: a group has none, a guest none.
         status: if one_to_one { status_of(v) } else { None },
-        participants: count(v.get("participantCount")),
         favorite: flag(v.get("isFavorite")),
         archived: flag(v.get("isArchived")),
         notify_calls: flag(v.get("notificationCalls")),

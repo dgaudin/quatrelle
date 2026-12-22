@@ -46,8 +46,8 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
             {
                 ui.ctx().copy_text(link);
             }
-            let (people, count) = (s.talk_chats.people_of_open(), room.map_or(0, |r| r.participants));
-            let listed = matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) && (!people.is_empty() || count > 0);
+            let (people, count) = (s.talk_chats.people_of_open(), s.talk_chats.people_count);
+            let listed = matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) && count > 0;
             if listed {
                 super::presence::participants(ui, t, people, count, s.clock.now);
             }
