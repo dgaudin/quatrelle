@@ -241,7 +241,12 @@ impl Session {
     fn quick_step_writes(&mut self, w: &StepWrite) -> Result<(), CmdError> {
         let key = self.selection.first().cloned().ok_or_else(|| CmdError::Disabled("no message selected".into()))?;
         if self.reading.as_ref().map(|r| &r.key) != Some(&key) {
-            self.show_message(&key, false);
+            // On a message named, the reading pane stays on its own.
+            if self.acts_on_named() {
+                self.reading = Some(self.window_reading(&key));
+            } else {
+                self.show_message(&key, false);
+            }
         }
         match w {
             StepWrite::Reply => self.reply_compose(ReplyMode::Reply).map(drop)?,

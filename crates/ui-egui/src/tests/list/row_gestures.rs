@@ -336,3 +336,68 @@ fn in_deleted_items_a_rows_delete_is_asked_for_it_alone() {
     assert!(c.kept(&other).is_some());
     c.done();
 }
+
+/// What's done to a message that isn't the one read — by an agent, asked about or not, by its
+/// row's button, by dropping its row on a folder — leaves the one read chosen and read; Ctrl+Z
+/// puts that message back, and Delete then takes the one read.
+#[test]
+fn delete_after_a_command_on_another_message_takes_the_one_read() {
+    use crate::AgentAnswer;
+    for gesture in ["agent", "agent asked", "button", "drop"] {
+        let (mut a, dir) = app(&format!("row-gestures-after-{}", gesture.replace(' ', "-")));
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        a.run("options.agents", json!({"on": true}));
+        a.run("options.agentsRun", json!({"on": true}));
+        a.run("options.agentsAlwaysAll", json!({"on": true}));
+        a.run("folder.open", json!({"account": "sample", "folder": "INBOX"}));
+        let rows = a.session.row_keys();
+        a.run("list.open", json!({"key": rows[1].to_id()}));
+        settle(&ctx, &mut a);
+        let mut c = Conversation { a, dir, ctx, row: rows[3].clone(), read: rows[1].clone() };
+        let (row, read) = (c.row.clone(), c.read.clone());
+        let id = c.kept(&row).expect("the row's message").message_id;
+        match gesture {
+            "agent" => {
+                let answer = c.a.agent_request("engine.execute", &json!({"command": "mail.delete", "params": {"keys": [row.to_id()]}}));
+                assert!(matches!(answer, AgentAnswer::Now(Ok(_))), "{answer:?}");
+            }
+            "agent asked" => {
+                let params = json!({"keys": [row.to_id()], "folder": "Archive"});
+                let AgentAnswer::Asking(ticket) = c.a.agent_request("engine.execute", &json!({"command": "mail.move", "params": params})) else {
+                    panic!("a move is asked about")
+                };
+                frame(&c.ctx, &mut c.a, vec![]);
+                c.a.agent_decide(ticket, true, false);
+                assert!(c.a.agent_decisions().iter().any(|(t, done)| *t == ticket && done.is_ok()));
+            }
+            "button" => c.press_button(&row, "Delete", Modifiers::NONE),
+            _ => {
+                let from = c.rect(&row).center();
+                let onto = settled_text_at(&c.ctx, &mut c.a, "Archive", SIZE).expect("the Archive folder");
+                let press = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+                frame(&c.ctx, &mut c.a, vec![Event::PointerMoved(from)]);
+                frame(&c.ctx, &mut c.a, vec![press(from, true)]);
+                for step in 1..=8 {
+                    frame(&c.ctx, &mut c.a, vec![Event::PointerMoved(from + (onto - from) * (step as f32 / 8.0))]);
+                }
+                frame(&c.ctx, &mut c.a, vec![press(onto, false)]);
+            }
+        }
+        frame(&c.ctx, &mut c.a, vec![]);
+        let chosen = |c: &Conversation| (c.a.session.selection.clone(), c.a.session.reading.as_ref().map(|r| r.key.clone()));
+        let own = (vec![read.clone()], Some(read.clone()));
+        assert!(c.kept(&row).is_none(), "{gesture}: done");
+        assert_eq!(chosen(&c), own, "{gesture}: the one read is still the one chosen");
+        frame(&c.ctx, &mut c.a, vec![key(Key::Z, Modifiers::COMMAND)]);
+        frame(&c.ctx, &mut c.a, vec![]);
+        let back = |c: &Conversation| c.folder("INBOX").iter().any(|m| m.message_id == id);
+        assert!(back(&c), "{gesture}: Ctrl+Z puts it back");
+        assert_eq!(chosen(&c), own, "{gesture}: and the one read stays");
+        frame(&c.ctx, &mut c.a, vec![key(Key::Delete, Modifiers::NONE)]);
+        frame(&c.ctx, &mut c.a, vec![]);
+        assert!(c.kept(&read).is_none(), "{gesture}: Delete takes the one read");
+        assert!(back(&c), "{gesture}: not the other");
+        c.done();
+    }
+}

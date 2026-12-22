@@ -72,7 +72,7 @@ it, as the Quatrelle beside it does: give its full path as the command.
 | `find_people` | `query` | People from the address books, and from the mail and meetings with them. |
 | `everything_with` | `email`, `query?` | Everything with one person: the conversations, the files and links in them, the meetings, the others on that mail. |
 | `list_commands` | `search?` | Quatrelle's commands: id, label, where they are, their params, whether they can run now (and why not), whether agents run them without asking, and whether they take `keys`. |
-| `execute_command` | `command`, `params?` | Runs one of them in the window, once you allow it (with agents let ask to run commands). A command that acts on the selected messages (`mail.delete`, `mail.move`, `mail.markRead`…) takes `"keys"`, the messages' keys in the list shown: they're selected first, as clicks would. One that asks a server (`account.vacation`) answers with what the server says, a minute at most. |
+| `execute_command` | `command`, `params?` | Runs one of them in the window, once you allow it (with agents let ask to run commands). A command that acts on the selected messages (`mail.delete`, `mail.move`, `mail.markRead`…) takes `"keys"`, the messages' keys in the list shown: it acts on those alone, and what you have selected and are reading stays (the next message shows if the one you're reading is among those that go). One that asks a server (`account.vacation`) answers with what the server says, a minute at most. |
 | `inspect` | | What the window shows: the module, folder, search, selection, the message open or being written, a dialog, the commands waiting for you. |
 | `screenshot` | | A picture of the window (PNG). |
 

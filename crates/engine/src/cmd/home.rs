@@ -356,42 +356,13 @@ fn row_action(s: &mut Session, v: &Value) -> CmdResult {
         .ok_or_else(|| CmdError::Params(format!("no message kept as `{id}`")))?;
     let code = p::req_str(v, "action")?;
     let action = crate::RowAction::from_code(code).ok_or_else(|| CmdError::Params(format!("`{code}` isn't delete, archive, flag, read or pin")))?;
-    let next = s.successor(std::slice::from_ref(&key));
-    let elsewhere = s.reading.as_ref().is_some_and(|r| r.key != key && s.is_elsewhere(&r.key));
-    let selection = std::mem::replace(&mut s.selection, vec![key.clone()]);
-    let (focus, anchor, reading) = (s.focus.take(), s.anchor.take(), s.reading.take());
-    // (An Outbox key counts rows: another message's once one above it goes.)
-    let outbox: Option<Vec<(String, u64)>> = (key.folder == crate::session::OUTBOX).then(|| s.outbox_rows());
-    s.row_acts = true;
-    let done = match action {
+    s.on_named(vec![key], |s| match action {
         crate::RowAction::Delete => delete(s, &json!({})),
         crate::RowAction::Archive => s.archive_selection(),
         crate::RowAction::Flag => flag(s, &json!({})),
         crate::RowAction::Read => s.flag_selection(Flag::Seen, None),
         crate::RowAction::Pin => s.pin_selection(None),
-    };
-    s.row_acts = false;
-    let gone = matches!(action, crate::RowAction::Delete | crate::RowAction::Archive) && done.is_ok();
-    // The one open was read from the row's conversation, in another folder: with none of it left
-    // in the list, it's no longer shown there, and the next message is.
-    if gone && elsewhere && reading.as_ref().is_some_and(|r| !s.is_elsewhere(&r.key)) {
-        s.after_removal(next);
-        return done;
-    }
-    // Put back as it was, but the message deleted or archived.
-    let kept = |k: &Option<quatrelle_model::MessageKey>| if gone && k.as_ref() == Some(&key) { None } else { k.clone() };
-    s.selection = selection.into_iter().filter(|k| !gone || *k != key).collect();
-    s.focus = kept(&focus);
-    s.anchor = kept(&anchor);
-    s.reading = if gone && reading.as_ref().is_some_and(|r| r.key == key) { None } else { reading };
-    if gone && s.reading.as_ref().is_some_and(|r| r.thread.contains(&key)) {
-        s.rethread(true);
-    }
-    if let Some(rows) = outbox.filter(|_| gone) {
-        s.follow_outbox_rows(&rows);
-        s.show_outbox_again();
-    }
-    done
+    })
 }
 
 pub(super) fn move_to(s: &mut Session, v: &Value) -> CmdResult {

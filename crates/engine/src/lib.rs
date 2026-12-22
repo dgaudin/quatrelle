@@ -122,8 +122,8 @@ pub struct CommandSpec {
     /// `None` = enabled; `Some(reason)` = disabled.
     pub enabled: fn(&Session) -> Option<&'static str>,
     pub run: fn(&mut Session, &Value) -> CmdResult,
-    /// It acts on the selected messages: `keys` (messages in the list shown) selects them first,
-    /// as clicks would (issue #255: an agent couldn't name the messages to delete).
+    /// It acts on the selected messages, or on those `keys` names (messages in the list shown;
+    /// issue #255: an agent couldn't name the messages to delete), the selection left as it is.
     pub on_selection: bool,
     /// Whether agents are still asked before it runs with these params, as things are, when they
     /// may run every other command without asking (issue #281): it sends mail or invitations to

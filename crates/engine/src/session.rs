@@ -277,10 +277,9 @@ pub struct Session {
     pub windows: Vec<Reading>,
     /// What's kept of the windows: the one acting, each one's message and zoom ([`Session::enter_window`]).
     pub(crate) own_windows: opening::OwnWindows,
-    /// A row's own button is acting on its message (`list.rowAction`): the message open and the
-    /// selection are put aside and come back, so what's taken off the list shows no other
-    /// ([`Session::after_removal`]).
-    pub(crate) row_acts: bool,
+    /// What the user has chosen and reads, put aside while a command acts on messages it names
+    /// ([`Session::on_named`]): what's taken off the list meanwhile shows no other.
+    pub(crate) named: Vec<opening::Chosen>,
     /// Messages' sources, each shown in a window of its own (issue #27), oldest first.
     pub sources: Vec<SourceView>,
     /// Messages read apart from the folders (an email attached, a message file), each in a window
@@ -689,8 +688,8 @@ impl Session {
     /// Run a command by id. Disabled commands fail with [`CmdError::Disabled`]. A panic inside a
     /// command is caught and reported as an error rather than taking the app down.
     pub fn run(&mut self, id: &str, params: &Value) -> CmdResult {
-        // The messages it acts on named (issue #255): selected first, as clicks would, from the
-        // list shown, as a click can.
+        // The messages it acts on named (issue #255), from the list shown, as a click could: it
+        // acts on them, and what's selected and read stays.
         if let Some(spec) = self.registry.get(id)
             && spec.on_selection
             && let Some(keys) = params.get("keys").and_then(Value::as_array)
@@ -699,13 +698,7 @@ impl Session {
             if keys.is_empty() || keys.iter().any(|k| self.list.iter().all(|m| &m.key != k)) {
                 return Err(CmdError::Params("`keys`: messages in the list shown (its folder opened first: folder.open)".into()));
             }
-            let was = std::mem::replace(&mut self.selection, keys);
-            let done = self.run_on_selection(id, params);
-            // Not done: the messages it named aren't left selected in place of the one read.
-            if done.is_err() {
-                self.selection = was.into_iter().filter(|k| self.summary(k).is_some()).collect();
-            }
-            return done;
+            return self.on_named(keys, |s| s.run_on_selection(id, params));
         }
         self.run_on_selection(id, params)
     }
@@ -717,6 +710,7 @@ impl Session {
         if crate::cmd::changes_mail(id) {
             self.mail_stamp = self.mail_stamp.wrapping_add(1);
         }
+        let put_aside = self.named.len();
         let reg = self.registry.clone();
         let spec = reg.get(id).ok_or_else(|| CmdError::Unknown(id.to_string()))?;
         // What the command acts on is the message as shown: its body, still being got ready on
@@ -765,10 +759,10 @@ impl Session {
                 r
             }
             Err(_) => {
-                self.row_acts = false;
                 log::error!("command {id} panicked");
                 PANICS_CAUGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 self.refresh_list();
+                self.give_back_to(put_aside);
                 Err(CmdError::Failed(format!("{id} failed unexpectedly")))
             }
         }

@@ -258,8 +258,9 @@ impl Session {
     /// The body the reading pane waits for, got ready here and shown: a command acts on the
     /// message as shown.
     pub fn finish_pending_body(&mut self) {
-        // A window's message stands in for the pane's, whose body keeps coming.
-        if self.window_stands_in() {
+        // A window's message, or those a command names, stand in for the pane's, whose body keeps
+        // coming.
+        if self.window_stands_in() || self.acts_on_named() {
             return;
         }
         let Some(work) = self.body.waiting.clone() else { return };

@@ -11,6 +11,7 @@ pub(crate) use senders::Senders;
 mod docs;
 mod held;
 mod loose;
+mod named;
 mod prepare;
 mod selecting;
 mod source;
@@ -19,6 +20,7 @@ mod stepping;
 mod windows;
 pub use held::{HELD_SOURCE_MAX, HeldSource, NOT_DOWNLOADED, STILL_DOWNLOADING};
 pub use loose::{Loose, MAX_LOOSE, attached_key};
+pub(crate) use named::Chosen;
 pub(crate) use prepare::BodyLane;
 pub use prepare::{BodyWork, PreparedBody};
 pub use selecting::Toward;
@@ -235,7 +237,7 @@ impl Session {
     }
 
     /// Message `key` as its window shows it: read from the cache, or asked for.
-    fn window_reading(&mut self, key: &MessageKey) -> Reading {
+    pub(crate) fn window_reading(&mut self, key: &MessageKey) -> Reading {
         let cached = self.cached_source(key);
         // Not kept here and shown in the reading pane: the window holds its source too.
         let held = self.held_source(key).cloned();

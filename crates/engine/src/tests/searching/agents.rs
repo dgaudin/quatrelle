@@ -168,7 +168,7 @@ fn an_account_kept_from_agents_is_left_out_of_all_they_read() {
 }
 
 /// Issue #255: a command that acts on the selection takes the messages to act on (`keys`), as an
-/// agent can't click: they're selected first, as clicks would. Only from the list shown; none, or
+/// agent can't click, and acts on those alone. Only from the list shown; none, or
 /// one not there, is refused with nothing done. The command list says which take them.
 #[test]
 fn a_selection_command_takes_the_messages_named() {
