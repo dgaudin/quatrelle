@@ -29,8 +29,8 @@ impl Target for Fake<'_> {
         Ok(self.holds.iter().any(|(i, _)| i == id && i != "wrong"))
     }
 
-    fn copies(&mut self, _: &str, _: &TransferEntry, _: Option<u32>) -> Result<Option<Vec<(String, u64)>>> {
-        Ok(Some(self.holds.clone()))
+    fn copies(&mut self, _: &str, _: &TransferEntry, _: Option<u32>, _: Option<&[u8]>) -> Result<Option<Vec<String>>> {
+        Ok(Some(self.holds.iter().map(|(id, _)| id.clone()).collect()))
     }
 }
 

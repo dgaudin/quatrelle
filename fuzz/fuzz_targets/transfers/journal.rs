@@ -23,9 +23,7 @@ fuzz_target!(|data: &[u8]| {
     }
     for e in &lot.entries {
         if let TransferState::Sending { before, tries, .. } = &e.state {
-            let size = e.size.unwrap_or(0);
-            let there: Vec<(String, u64)> = before.iter().map(|id| (id.clone(), size)).collect();
-            assert!(!matches!(sending_verdict(before, &there, size, *tries), Verdict::Filed(_)), "a copy there before is not ours");
+            assert!(!matches!(sending_verdict(before, before, *tries), Verdict::Filed(_)), "a copy there before is not ours");
         }
     }
 });

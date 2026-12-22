@@ -109,6 +109,9 @@ pub struct State {
     pub huge_on: Option<String>,
     /// The size every message is said to be (`RFC822.SIZE`), whatever its source's.
     pub size_said: Option<u32>,
+    /// The size every message is said to be leaves out its carriage returns: a server that keeps
+    /// its mail with bare line feeds, sends it with whole line ends, and counts what it keeps.
+    pub sizes_kept: bool,
     /// The first command containing its text is held unanswered until the test lets it go
     /// ([`Hold::on`]): the connection that sent it waits, others don't.
     pub hold_on: Option<Hold>,
@@ -177,6 +180,7 @@ impl State {
             stall_on: None,
             huge_on: None,
             size_said: None,
+            sizes_kept: false,
             hold_on: None,
             rate: 0,
             refuse_expunge: 0,

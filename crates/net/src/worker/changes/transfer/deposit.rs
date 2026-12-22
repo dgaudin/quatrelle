@@ -38,11 +38,6 @@ pub(super) enum Handed {
 
 /// An account mail is filed in, as this module needs it: a server's, or one on this computer.
 pub(super) trait Target {
-    /// Whether it keeps a message byte for byte, so that a copy has its size (Exchange and Graph
-    /// make theirs again).
-    fn exact(&self) -> bool {
-        true
-    }
     /// How `folder` stands for this message, before it is filed.
     fn stands(&mut self, folder: &str, e: &TransferEntry) -> Result<Stands>;
     /// The message filed, once.
@@ -50,9 +45,9 @@ pub(super) trait Target {
     /// Whether the message `id` is there, in `folder`, and is this one, whose source is `raw`:
     /// all of it that such a server keeps.
     fn holds(&mut self, folder: &str, id: &str, e: &TransferEntry, raw: &[u8]) -> Result<bool>;
-    /// The copies of the message `folder` has now (from `uid_next` on), each its id and its size
-    /// (0: not kept byte for byte); `None` when nothing tells this message from others.
-    fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>) -> Result<Option<Vec<(String, u64)>>>;
+    /// The copies of the message (its source `raw`, when it's still here) `folder` has now, from
+    /// `uid_next` on: their ids; `None` when nothing tells this message from others.
+    fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>, raw: Option<&[u8]>) -> Result<Option<Vec<String>>>;
     /// The message `id` of `folder` is this one's copy, and no other's from now on.
     fn give(&mut self, _folder: &str, _e: &TransferEntry, _id: &str) {}
     /// The copies in `folder` given so to messages with this one's Message-ID ([`Target::give`]):
@@ -149,14 +144,14 @@ impl Deposit<'_> {
             // Handed over before, how it went unknown: what the folder has gained says it.
             let (stands, tries) = match &state {
                 TransferState::Sending { before, uid_next, tries } => {
-                    let now = match target.copies(self.folder, e, *uid_next) {
+                    let now = match target.copies(self.folder, e, *uid_next, raw.as_deref()) {
                         Ok(Some(now)) => now,
                         Err(e) if !is_refusal(&e) => return Err(e),
                         // Nothing to look by, or the folder can't be looked in.
                         _ => return Ok(Done::Kept(TRANSFER_UNCONFIRMED.into())),
                     };
                     let before = but_taken(before);
-                    match sending_verdict(&before, &now, if target.exact() { e.size.unwrap_or(0) } else { 0 }, *tries) {
+                    match sending_verdict(&before, &now, *tries) {
                         // The only new one, and looked at as one the server names is.
                         Verdict::Filed(id) => match raw.as_deref().map(|raw| target.holds(self.folder, &id, e, raw)) {
                             Some(Ok(true)) => return Ok(Done::Filed(id)),

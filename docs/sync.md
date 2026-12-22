@@ -236,8 +236,10 @@ what it announces is done:
 - **The check.** The copy is looked for in the target folder: by its Message-ID, or by its size and
   SHA-256 on an IMAP server when it has none. One that was there before isn't ours, whatever id the
   server gives; a lost answer is settled by what the folder gained since. Nothing gained: filed
-  again, three times at most. Several new ones, or one of another size: the original stays, and the
-  copies are left alone. Exchange and Microsoft 365 convert messages, so sizes aren't compared there:
+  again, three times at most. One whose size
+  the server says otherwise is read back and compared, line ends aside (some count theirs as bare line
+  feeds). Several new ones, or one that isn't this message: the original stays, and the copies are
+  left alone. Exchange and Microsoft 365 convert messages, so sizes aren't compared there:
   a message with files has its copy read back, and every file must be in it, as big (a text file's
   line ends aside, a message attached only counted). Microsoft 365 makes a message from its fields:
   Bcc and Reply-To are among them, its conversation and its other header lines aren't, which the

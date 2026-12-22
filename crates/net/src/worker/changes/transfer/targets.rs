@@ -23,6 +23,14 @@ fn sha256(raw: &[u8]) -> String {
     ring::digest::digest(&ring::digest::SHA256, raw).as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Whether a message said to be `size` bytes may be this one: as big as its source, or as big as
+/// that is with other line ends.
+fn as_big(size: u64, e: &TransferEntry, raw: Option<&[u8]>) -> bool {
+    let count = |of: u8| raw.map_or(0, |raw| u64::try_from(raw.iter().filter(|b| **b == of).count()).unwrap_or(u64::MAX));
+    let least = e.size.unwrap_or(0).saturating_sub(count(b'\r'));
+    Some(size) == e.size || (raw.is_some() && (least..=least.saturating_add(count(b'\n'))).contains(&size))
+}
+
 /// Whether the copy a server made again of the source `raw` has all its files, as big: read back
 /// (`copy`) when the message has any.
 fn files_kept(raw: &[u8], copy: impl FnOnce() -> Result<Vec<u8>>) -> Result<bool> {
@@ -91,13 +99,13 @@ impl Target for Here<'_> {
         self.same(folder, uid, list.validity, e)
     }
 
-    fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>) -> Result<Option<Vec<(String, u64)>>> {
+    fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>, _: Option<&[u8]>) -> Result<Option<Vec<String>>> {
         let list = self.store.load_folder(self.account, folder)?;
         let new = list.messages.iter().filter(|m| m.key.uid >= uid_next.unwrap_or(0) && Some(u64::from(m.size)) == e.size);
         let mut found = Vec::new();
         for m in new {
             if self.same(folder, m.key.uid, list.validity, e)? {
-                found.push((m.key.uid.to_string(), u64::from(m.size)));
+                found.push(m.key.uid.to_string());
             }
         }
         Ok(Some(found))
@@ -112,10 +120,6 @@ impl Target for Worker {
 
     fn given(&self, folder: &str, e: &TransferEntry) -> Vec<String> {
         self.given.to(folder, e)
-    }
-
-    fn exact(&self) -> bool {
-        !matches!(self.conn, Some(Conn::Ews(_) | Conn::Graph(_)))
     }
 
     fn stands(&mut self, folder: &str, e: &TransferEntry) -> Result<Stands> {
@@ -154,11 +158,22 @@ impl Target for Worker {
         match self.conn.as_mut() {
             Some(Conn::Imap(c)) => {
                 let Ok(uid) = id.parse::<u32>() else { return Ok(false) };
-                c.select(folder, true)?;
+                let validity = c.select(folder, true)?.validity;
                 let found = c.uid_fetch(&uid.to_string(), "UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)]", "")?;
                 let Some(m) = found.into_iter().find(|f| f.uid == uid) else { return Ok(false) };
                 let id = quatrelle_mime::written_message_id(m.header.as_deref().unwrap_or_default());
-                Ok(Some(u64::from(m.size)) == e.size && e.message_id.as_deref().is_none_or(|mid| mid == id))
+                if e.message_id.as_deref().is_some_and(|mid| mid != id) {
+                    return Ok(false);
+                }
+                if Some(u64::from(m.size)) == e.size {
+                    return Ok(true);
+                }
+                // It may count its line ends otherwise: read back, when it's no bigger than that.
+                if !as_big(u64::from(m.size), e, Some(raw)) {
+                    return Ok(false);
+                }
+                let key = MessageKey { account: self.acc.id.clone(), folder: folder.to_string(), validity, uid };
+                Ok(quatrelle_mime::same_source(raw, &crate::sync::fetch_source(c, &key)?))
             }
             Some(Conn::Jmap(c)) => Ok(jmap::filed_there(c, &self.jstate, folder, id)? == e.size),
             Some(Conn::Ews(c)) => Ok(crate::ews::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.seen)?
@@ -169,10 +184,10 @@ impl Target for Worker {
         }
     }
 
-    fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>) -> Result<Option<Vec<(String, u64)>>> {
+    fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>, raw: Option<&[u8]>) -> Result<Option<Vec<String>>> {
         if let Some(mid) = asked(e) {
-            let mut now = self.copies_now(folder, mid)?;
-            now.retain(|(id, _)| uid_next.is_none_or(|next| id.parse::<u32>().is_ok_and(|u| u >= next)));
+            let now = self.copies_now(folder, mid)?.into_iter().map(|(id, _)| id);
+            let now = now.filter(|id| uid_next.is_none_or(|next| id.parse::<u32>().is_ok_and(|u| u >= next))).collect();
             return Ok(Some(now));
         }
         // No Message-ID to look by: on IMAP, what came since is told by its size, then its source.
@@ -182,15 +197,16 @@ impl Target for Worker {
         }
         let validity = c.select(folder, true)?.validity;
         let sizes = c.uid_fetch(&format!("{next}:*"), "UID RFC822.SIZE", "")?;
-        let like: Vec<u32> = sizes.iter().filter(|f| f.uid >= next && Some(u64::from(f.size)) == e.size).map(|f| f.uid).collect();
+        let like: Vec<u32> = sizes.iter().filter(|f| f.uid >= next && as_big(u64::from(f.size), e, raw)).map(|f| f.uid).collect();
         if like.len() > COMPARED_MAX {
             return Ok(None);
         }
         let mut found = Vec::new();
         for uid in like {
             let key = MessageKey { account: self.acc.id.clone(), folder: folder.to_string(), validity, uid };
-            if Some(sha256(&crate::sync::fetch_source(c, &key)?)) == e.sha256 {
-                found.push((uid.to_string(), e.size.unwrap_or(0)));
+            let there = crate::sync::fetch_source(c, &key)?;
+            if Some(sha256(&there)) == e.sha256 || raw.is_some_and(|raw| quatrelle_mime::same_source(raw, &there)) {
+                found.push(uid.to_string());
             }
         }
         Ok(Some(found))

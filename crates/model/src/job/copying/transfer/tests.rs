@@ -127,16 +127,13 @@ fn a_step_stops_at_twenty_or_sixteen_megabytes_and_takes_at_least_one() {
 #[test]
 fn the_verdict_follows_the_difference() {
     let before = ["1".to_string()];
-    let now = |ids: &[(&str, u64)]| ids.iter().map(|(i, n)| (i.to_string(), *n)).collect::<Vec<_>>();
-    assert_eq!(sending_verdict(&before, &now(&[("1", 9)]), 9, 0), Verdict::Again);
-    assert_eq!(sending_verdict(&before, &now(&[("1", 9)]), 9, 3), Verdict::Kept(TRANSFER_UNCONFIRMED));
-    assert_eq!(sending_verdict(&before, &now(&[("1", 9), ("2", 9)]), 9, 3), Verdict::Filed("2".into()));
-    assert_eq!(sending_verdict(&before, &now(&[("1", 9), ("2", 8)]), 9, 1), Verdict::Kept(TRANSFER_MAYBE_TWICE), "cut short");
-    assert_eq!(sending_verdict(&before, &now(&[("2", 8)]), 0, 1), Verdict::Filed("2".into()), "a server that converts it");
-    assert_eq!(sending_verdict(&before, &now(&[("2", 9), ("3", 9)]), 9, 1), Verdict::Kept(TRANSFER_MAYBE_TWICE));
+    let now = |ids: &[&str]| ids.iter().map(|i| i.to_string()).collect::<Vec<_>>();
+    assert_eq!(sending_verdict(&before, &now(&["1"]), 0), Verdict::Again);
+    assert_eq!(sending_verdict(&before, &now(&["1"]), 3), Verdict::Kept(TRANSFER_UNCONFIRMED));
+    assert_eq!(sending_verdict(&before, &now(&["1", "2"]), 3), Verdict::Filed("2".into()), "still to be looked at");
+    assert_eq!(sending_verdict(&before, &now(&["2", "3"]), 1), Verdict::Kept(TRANSFER_MAYBE_TWICE));
     let full: Vec<String> = (0..100).map(|i| i.to_string()).collect();
-    let same: Vec<(String, u64)> = full.iter().map(|i| (i.clone(), 9)).collect();
-    assert_eq!(sending_verdict(&full, &same, 9, 0), Verdict::Kept(TRANSFER_MAYBE_TWICE), "the new one may be past the limit");
+    assert_eq!(sending_verdict(&full, &full, 0), Verdict::Kept(TRANSFER_MAYBE_TWICE), "the new one may be past the limit");
 }
 
 #[test]

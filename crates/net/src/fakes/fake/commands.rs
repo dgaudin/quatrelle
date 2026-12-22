@@ -276,7 +276,7 @@ impl Fake {
             // and archives the message into "[Gmail]/All Mail".
             let labels = st.caps.contains("X-GM-EXT-1");
             let keywords = st.keywords;
-            let size_said = st.size_said;
+            let (size_said, sizes_kept) = (st.size_said, st.sizes_kept);
             let mut copied_from = 0;
             let mut everywhere: Vec<Vec<u8>> = Vec::new();
             let mut copyuid = String::new();
@@ -330,7 +330,8 @@ impl Fake {
                         }
                         let mut item = format!("* {} FETCH (UID {} FLAGS ({}) MODSEQ ({})", i + 1, m.uid, m.flags.join(" "), m.modseq).into_bytes();
                         if upper.contains("RFC822.SIZE") {
-                            item.extend(format!(" RFC822.SIZE {}", size_said.unwrap_or(u32::try_from(m.raw.len()).unwrap_or(u32::MAX))).as_bytes());
+                            let kept = m.raw.iter().filter(|b| !sizes_kept || **b != b'\r').count();
+                            item.extend(format!(" RFC822.SIZE {}", size_said.unwrap_or(u32::try_from(kept).unwrap_or(u32::MAX))).as_bytes());
                         }
                         if upper.contains("INTERNALDATE") {
                             item.extend(format!(" INTERNALDATE \"{}\"", internal_date(m.received)).as_bytes());

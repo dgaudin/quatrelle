@@ -350,7 +350,7 @@ pub fn target_server(c: &AccountConfig) -> String {
 /// What to do with a message whose filing was announced and never answered ([`sending_verdict`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// The one new copy is ours: its id.
+    /// The one new copy, ours if it is this message: its id.
     Filed(String),
     /// Nothing arrived: file it again.
     Again,
@@ -359,16 +359,16 @@ pub enum Verdict {
 }
 
 /// What the target folder says of a message being filed: the copies it had `before`, those it has
-/// `now` (id and size), the message's `size` (0: this server doesn't keep it byte for byte, so
-/// sizes aren't compared) and how many times it was filed.
-pub fn sending_verdict(before: &[String], now: &[(String, u64)], size: u64, tries: u8) -> Verdict {
-    let mut new = now.iter().filter(|(id, _)| !before.contains(id));
+/// `now` (their ids), and how many times it was filed. The one new copy is still to be looked at:
+/// only what's in it says it is this message.
+pub fn sending_verdict(before: &[String], now: &[String], tries: u8) -> Verdict {
+    let mut new = now.iter().filter(|id| !before.contains(id));
     match (new.next(), new.next()) {
         // A folder with as many copies as an entry can name may hide the new one.
         (None, _) if now.len() >= TRANSFER_BEFORE_MAX => Verdict::Kept(TRANSFER_MAYBE_TWICE),
         (None, _) if tries < TRANSFER_TRIES => Verdict::Again,
         (None, _) => Verdict::Kept(TRANSFER_UNCONFIRMED),
-        (Some((id, n)), None) if size == 0 || *n == size => Verdict::Filed(id.clone()),
+        (Some(id), None) => Verdict::Filed(id.clone()),
         _ => Verdict::Kept(TRANSFER_MAYBE_TWICE),
     }
 }

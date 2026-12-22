@@ -71,3 +71,49 @@ fn graph_keeps_hidden_recipients_and_where_answers_go() {
     assert_eq!(those(&p.reply_to), ["desk@studio.example"]);
     rig.end();
 }
+
+fn on_imap(name: &str, raws: &[Vec<u8>], set: impl FnOnce(&mut State)) -> Rig {
+    let rig = Rig::new(name, Peer::new(Kind::Imap, "a2"), raws);
+    if let Server::Imap(st, _) = &rig.to.server {
+        set(&mut st.lock().unwrap());
+    }
+    rig
+}
+
+/// Found in review: a server that counts its messages without the carriage returns had none of
+/// its copies recognised: every original stayed, and each new try filed one more copy.
+#[test]
+fn a_size_counted_with_other_line_ends_is_read_back() {
+    let bare = b"From: zoe@studio.example\r\nSubject: No id\r\n\r\nOne.\r\nTwo.\r\n".to_vec();
+    let raws = [mail("Plans", "s1"), bare];
+    for (name, uidplus, cut) in [("sizes", true, false), ("sizes-unsaid", false, false), ("sizes-cut", true, true)] {
+        let mut rig = on_imap(name, &raws, |st| {
+            st.sizes_kept = true;
+            if !uidplus {
+                st.caps = "IMAP4rev1 MOVE CONDSTORE ENABLE";
+            }
+        });
+        if cut {
+            rig.to.cut_after_deposit();
+        }
+        rig.file_all();
+        assert!(rig.all_filed(), "{name}: {:?}", rig.states());
+        assert_eq!(rig.there().len(), 2, "{name}: each filed once");
+        rig.end();
+    }
+}
+
+/// Another size, and it isn't its line ends: the message there isn't this one.
+#[test]
+fn a_copy_the_server_changed_leaves_the_original() {
+    for sizes_kept in [false, true] {
+        let mut rig = on_imap("changed", &[mail("Plans", "s2")], |st| {
+            st.sizes_kept = sizes_kept;
+            st.stamp_appends = Some("X-Added: by the server".into());
+        });
+        rig.file_all();
+        assert_eq!(rig.states(), [kept(TRANSFER_MAYBE_TWICE)]);
+        assert_eq!(rig.there().len(), 1);
+        rig.end();
+    }
+}
