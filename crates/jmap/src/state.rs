@@ -7,17 +7,29 @@ use std::sync::Arc;
 
 use super::*;
 
+pub(crate) mod counter;
 mod ids;
+mod old;
 mod ticks;
+use counter::Counter;
 pub(crate) use ids::Ids;
+pub use old::mark_of;
 pub use ticks::{TICKS_TRIES, Ticks};
 
 /// What an account keeps between syncs: the numbers given to message ids, and the mailbox id
 /// behind each folder path.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct State {
+    /// The last number given here (what numbers are still to give is `counter`'s to say).
     #[serde(default)]
     pub(super) next: u32,
+    /// Gives each number once, for every connection of the account.
+    #[serde(skip)]
+    counter: Arc<Counter>,
+    /// The numbers from before `counter` the server said are the messages listed
+    /// ([`State::checked`]).
+    #[serde(skip)]
+    right: std::collections::HashSet<u32>,
     /// Both ways, each id kept small ([`Ids`]): an Exchange id is some 150 characters, and a
     /// 530,000-message mailbox's ids were in memory twice, three times during a full sync —
     /// some 500 MB.
@@ -175,6 +187,7 @@ impl State {
         let mut s: State = store.load_account_doc_strict(account, STATE_DOC)?;
         s.next = s.next.max(s.ids.numbers().max().unwrap_or(0));
         s.saved.set(s.fingerprint());
+        s.count_from(store, account)?;
         Ok(s)
     }
 
@@ -221,21 +234,23 @@ impl State {
         Ok(())
     }
 
-    /// The number standing for a message id (given on first sight).
-    pub fn number(&mut self, id: &str) -> u32 {
+    /// The number standing for a message id: given on first sight, never one given before, even
+    /// to a message since forgotten or by a run cut short ([`counter`]). An error when it can't
+    /// be noted as given (the disk failing).
+    pub fn number(&mut self, id: &str) -> Result<u32> {
         if let Some(n) = self.known(id) {
-            return n;
+            return Ok(n);
         }
-        self.next = self.next.saturating_add(1);
-        let n = self.next;
+        let n = self.counter.next()?;
         self.set_number(id, n);
-        n
+        Ok(n)
     }
 
     /// Give an id the number it had: a message found again after the numbering lost it.
     pub fn set_number(&mut self, id: &str, n: u32) {
         self.ids.insert(id, n);
         self.next = self.next.max(n);
+        self.counter.past(n);
         if self.base.is_some() {
             self.given.push((id.to_string(), n));
         }
@@ -266,20 +281,19 @@ impl State {
         self.mailboxes.get(path).map(String::as_str).ok_or_else(|| Error::No(format!("{NO_FOLDER}{} on the server", utf7::decode(path))))
     }
 
-    /// A copy of this state for a connection syncing on its own, with `count` numbers kept for it
-    /// so that two connections never give the same number to different messages. The numbers it
-    /// took are given back by [`State::absorb`], and [`State::compact`] returns the counter to
-    /// the numbers really in use once every such connection has finished.
+    /// A copy of this state for a connection syncing on its own: it takes its numbers where this
+    /// one does, so that two connections never give the same number to different messages. Those
+    /// it gave are taken back by [`State::absorb`].
     ///
     /// It knows the numbers given before (`numbering`, [`State::numbering`]): one that didn't
     /// numbered every message of a folder it listed again (their downloads thrown away, edits
     /// made meanwhile on the old numbers lost) and ignored the read marks and deletions of the
     /// messages it had.
-    pub fn reserve(&mut self, count: u32, numbering: &Arc<Numbering>) -> State {
-        let base = self.next;
-        self.next = self.next.saturating_add(count);
+    pub fn reserve(&self, numbering: &Arc<Numbering>) -> State {
         State {
-            next: base,
+            next: self.next,
+            counter: self.counter.clone(),
+            right: self.right.clone(),
             ids: Ids::default(),
             mailboxes: self.mailboxes.clone(),
             owners: self.owners.clone(),
@@ -321,12 +335,14 @@ impl State {
     pub fn learn(&mut self, given: Vec<(String, u32)>) {
         for (id, n) in given {
             self.ids.insert(&id, n);
+            self.next = self.next.max(n);
         }
     }
 
     /// Take what a connection of its own numbered while it read folders.
     pub fn absorb(&mut self, other: State) {
         self.ids.absorb(&other.ids);
+        self.next = self.next.max(other.next);
         // A folder it listed for the first time, or another mailbox it met.
         for (path, id) in other.mailboxes {
             self.mailboxes.entry(path).or_insert(id);
@@ -419,12 +435,6 @@ impl State {
         if self.base.is_some() {
             self.delta_touched.insert(id.to_string());
         }
-    }
-
-    /// Put the counter back after the numbers kept by [`State::reserve`], so a long run of
-    /// parallel syncs doesn't walk the whole range.
-    pub fn compact(&mut self) {
-        self.next = self.ids.numbers().max().unwrap_or(0).saturating_add(1);
     }
 
     /// Forget numbers no cached message uses any more.

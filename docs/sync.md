@@ -157,9 +157,10 @@ for 2, so three with the main one), each taking folders from a shared list. The 
 stays free, so an opened message, a send or an automatic-reply change is answered while folders are
 still being read; it also takes a folder of its own when only one is left.
 
-- **Numbers (JMAP, Graph, EWS):** each reader gets `State::reserve` — its own copy with a block of
-  message numbers kept for it — and `State::absorb`/`compact` give them back once it's done, so two
-  connections never number two messages the same. Stored keys (folder states) stay valid.
+- **Numbers (JMAP, Graph, EWS):** each reader gets `State::reserve` — its own copy, taking its
+  numbers from the account's one counter — and `State::absorb` takes back what it numbered once
+  it's done, so two connections never number two messages the same. Stored keys (folder states)
+  stay valid.
 - **Each folder is read with its own options** (`Worker::options_for`): one asked to keep more
   (Show more) keeps them on a reader too, rather than being cut back to the account's window.
 - **A server that takes one connection** (or says it's busy): the reader that can't connect says so
@@ -272,13 +273,24 @@ method calls, signed in with Basic authentication or an OAuth bearer token.
   them as it first sees them (`<account>/jmap.json`, numbers never reused) and uses the number as
   the UID, with a constant UIDVALIDITY of 1, so the cache, the engine and offline changes are the
   same as for IMAP. Numbers no cached message or pending change uses are pruned after a full sync.
-  A numbering that can't be read (the disk failing) or is damaged is never taken for an empty one,
-  which would number every message again and download the account again: the file stays where it
-  is, as it is, and the account is set aside for its mail (its cache shows, nothing is listed, read
-  or written, its changes waiting are kept, and the account says why) until it can be read at a
-  connection; a damaged one is cured by removing the account and adding it again. Sending by
-  the second connection (EWS, SMTP), which has no numbering, goes on; a JMAP message waits in the
-  Outbox. In the browser such an account isn't started.
+- **A number is given once, even past a power cut** (`crates/jmap/src/state/counter.rs`). A
+  folder's list is written as soon as it's read, the numbering (tens of megabytes on a big
+  mailbox) later: cut in between, the lists had numbers the numbering didn't know, and gave again
+  to other messages. Numbers are set aside 10,000 at a time in `<account>/numbers.json` (some 30
+  bytes), written before the first of them is given, and a start goes on past the last block. A
+  list with a number the numbering doesn't know (`State::lost_any`) is listed whole, not by its
+  changes. The numbers from before that file (`before` in it) may stand for another message: what
+  each was listed as is noted once in `numbers-old.bin`, and the server is asked what a message is
+  before the first change to it, or download of it, in a run (`Worker::check_old_numbers`); another
+  one is never touched, the change is refused, the messages with the nearest numbers are checked
+  too, and the folder is listed again.
+- **A numbering unread.** One that can't be read (the disk failing) or is damaged is never taken for
+  an empty one, which would number every message again and download the account again: the file
+  stays where it is, as it is, and the account is set aside for its mail (its cache shows, nothing
+  is listed, read or written, its changes waiting are kept, and the account says why) until it can
+  be read at a connection; a damaged one is cured by removing the account and adding it again.
+  Sending by the second connection (EWS, SMTP), which has no numbering, goes on; a JMAP message
+  waits in the Outbox. In the browser such an account isn't started.
 - **Folders** are named by their path of mailbox names joined by `/` (the Inbox is `INBOX`); the
   mailbox id behind each path is kept with the numbers. Roles come from the mailbox `role`.
 - **A folder sync** is two requests: `Email/query` (newest first, up to the window) with an

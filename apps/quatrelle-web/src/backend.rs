@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
-use quatrelle_engine::model::{AccountConfig, Checked, Event, Folder, FolderRole, Job, NextcloudError, Op, SyncStatus, WebexError};
+use quatrelle_engine::model::{AccountConfig, Checked, Event, Folder, FolderRole, Job, MessageKey, NextcloudError, Op, SyncStatus, WebexError};
 use quatrelle_engine::store::Store;
 use quatrelle_jmap::{Client, Error, State, SyncOptions};
 use quatrelle_ui_egui::Backend;
@@ -30,7 +30,7 @@ use accounts::{account_failed, connect, relist, sync_all, sync_one};
 use fetching::{fetch_calendar, fetch_url};
 use jobs::{BROWSER_ARCHIVE, job};
 use push::{poll, push};
-use remote::{remote, search_server};
+use remote::{check_old_numbers, remote, search_server};
 
 /// How often the Inbox is checked for new mail, and every how many checks everything is.
 const POLL_MS: i32 = 120_000;

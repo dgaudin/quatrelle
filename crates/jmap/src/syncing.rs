@@ -109,12 +109,12 @@ pub async fn sync_folder<H: Http>(
         report.reset = true;
     }
     fs.validity = VALIDITY;
-    let wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
+    let wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| Ok((st.number(id)?, f.clone()))).collect::<Result<_>>()?;
     let mut wanted = wanted;
     // Found by a search of the server past the window: kept while still in the mailbox.
     let extra = st.found_outside(folder, &fs.messages, &wanted);
     for (id, f) in c.still_in(&mailbox, &extra).await? {
-        wanted.insert(st.number(&id), f);
+        wanted.insert(st.number(&id)?, f);
     }
     st.keep_found(folder, |n| wanted.contains_key(&n));
     // Gone, out of the window or received before the time kept (the server measures it, by
@@ -137,7 +137,7 @@ pub async fn sync_folder<H: Http>(
     let missing: Vec<String> = newest.iter().filter(|(id, _)| st.known(id).is_some_and(|n| fs.find(n).is_none())).map(|(id, _)| id.clone()).collect();
     for e in c.headers(&missing).await? {
         let Some(id) = e.get("id").and_then(Value::as_str) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id)? };
         if fs.find(key.uid).is_some() {
             continue;
         }
@@ -185,6 +185,14 @@ impl<H: Http> Client<H> {
     }
 }
 
+/// What the server says these messages are, by id ([`State::checked`]); one it no longer has isn't
+/// said.
+pub async fn marks<H: Http>(c: &Client<H>, ids: &[String]) -> Result<Vec<(String, u64)>> {
+    let key = MessageKey { account: String::new(), folder: String::new(), validity: VALIDITY, uid: 0 };
+    let said = c.headers(ids).await?;
+    Ok(said.iter().filter_map(|e| Some((e.get("id")?.as_str()?.to_string(), mark_of(&email_summary(e, key.clone()))))).collect())
+}
+
 /// Of `ids`, those still in the mailbox `mailbox` (its id), with their flags.
 pub async fn still_in<H: Http>(c: &Client<H>, mailbox: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
     c.still_in(mailbox, ids).await
@@ -209,12 +217,12 @@ pub async fn find_on_server<H: Http>(
         return Ok((Vec::new(), 0));
     }
     let ids = c.search(&mailbox, filter, cap.min(FOUND_MAX)).await?;
-    let numbers: Vec<u32> = ids.iter().map(|id| st.number(id)).collect();
+    let numbers: Vec<u32> = ids.iter().map(|id| st.number(id)).collect::<Result<_>>()?;
     let missing: Vec<String> = ids.iter().zip(&numbers).filter(|(_, n)| fs.find(**n).is_none()).map(|(id, _)| id.clone()).collect();
     let mut new = 0;
     for e in c.headers(&missing).await? {
         let Some(id) = e.get("id").and_then(Value::as_str) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id)? };
         if fs.find(key.uid).is_none() {
             fs.messages.push(email_summary(&e, key));
             new += 1;

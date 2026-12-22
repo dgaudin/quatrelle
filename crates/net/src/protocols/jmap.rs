@@ -9,7 +9,9 @@ use quatrelle_model::{Flags, Folder, MessageKey, Op};
 use quatrelle_store::Store;
 use zeroize::Zeroizing;
 
-pub use quatrelle_jmap::{FOUND_MAX, FolderMark, Mailbox, NUMBERING_UNREAD, State, VALIDITY, block_on, folders, name_special, session_url, utc_date};
+pub use quatrelle_jmap::{
+    FOUND_MAX, FolderMark, Mailbox, NUMBERING_UNREAD, State, VALIDITY, block_on, folders, mark_of, name_special, session_url, utc_date,
+};
 
 use crate::sync::{SyncOptions, SyncReport};
 use crate::{NetError, Result, http};
@@ -160,6 +162,11 @@ pub fn find_on_server(
 /// Download one message's source (and cache it), with its summary filled from it.
 pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey) -> Result<(Vec<u8>, Option<quatrelle_model::Summary>)> {
     Ok(block_on(quatrelle_jmap::fetch_body(&c.0, st, store, key))?)
+}
+
+/// What the server says these messages are ([`State::checked`]).
+pub fn marks(c: &Client, ids: &[String]) -> Result<Vec<(String, u64)>> {
+    Ok(block_on(quatrelle_jmap::marks(&c.0, ids))?)
 }
 
 /// Of `ids`, those still in `folder`, with their flags.

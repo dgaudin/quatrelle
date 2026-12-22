@@ -110,10 +110,14 @@ impl Worker {
     /// `folders` are read in full at the next sync, not only for what changed on the server since:
     /// the cache holds what a change that isn't sent made. On IMAP no change count nor next UID is
     /// kept (and so no "nothing changed" is taken), over Exchange the folder's last read and its
-    /// sync state are let go (Graph lists the newest each time).
-    fn mark_to_read_in_full(&mut self, folders: &[String]) {
+    /// sync state are let go, over Graph its link.
+    pub(in crate::worker) fn mark_to_read_in_full(&mut self, folders: &[String]) {
         for f in folders {
             self.jstate.marks.remove(f);
+            if let Some(id) = self.jstate.mailboxes.get(f).cloned() {
+                self.jstate.drop_delta(&id);
+                self.jstate.drop_round(&id);
+            }
             // Not once the account was removed: its files would come back.
             let marked = self.store.while_kept(&self.acc.id, self.removals, || {
                 let mut st = self.store.load_folder(&self.acc.id, f).ok()?;
@@ -168,7 +172,9 @@ impl Worker {
             let connected = self.conn.is_some();
             // A message the server replaced by a checked copy with its new subject.
             let mut replaced: Option<subject::Replacement> = None;
-            let r = if let Op::SetSubject { key, subject, .. } = &op {
+            let r = if let Err(e) = self.check_old_numbers(op.keys()) {
+                Err(e)
+            } else if let Op::SetSubject { key, subject, .. } = &op {
                 self.set_subject(key, subject, trash.as_deref()).map(|r| replaced = r)
             } else {
                 match self.conn.as_mut() {

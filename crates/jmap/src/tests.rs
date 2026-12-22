@@ -6,6 +6,8 @@ use zeroize::Zeroizing;
 
 use super::*;
 
+mod numbers;
+
 /// The trust of an account whose user allowed these sites.
 fn allowing(sites: &[&str]) -> Trust {
     Trust::of(&quatrelle_model::AccountConfig { trusted_domains: sites.iter().map(|s| s.to_string()).collect(), ..Default::default() }, &[])
@@ -17,14 +19,14 @@ fn an_empty_numbering_never_overwrites_the_one_on_disk() {
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
     let mut st = State::default();
-    assert_eq!(st.number("A"), 1);
+    assert_eq!(st.number("A").unwrap(), 1);
     st.save(&store, "a1").unwrap();
     // A state that numbered nothing (a connection refused halfway, a mistake) must not take
     // the numbering with it: the next sync would renumber every folder and delete the cache.
     State::default().save(&store, "a1").unwrap();
     let mut back = State::load(&store, "a1").unwrap();
     assert_eq!(back.id(1).as_deref(), Some("A"));
-    assert_eq!(back.number("A"), 1, "and the same number");
+    assert_eq!(back.number("A").unwrap(), 1, "and the same number");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -37,24 +39,24 @@ fn the_numbering_is_written_only_when_it_changed() {
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
     let mut st = State::default();
-    st.number("m1");
+    st.number("m1").unwrap();
     st.save(&store, "a1").unwrap();
     // Something else on disk: an unchanged state doesn't write over it...
     let mut other = State::default();
-    other.number("x");
-    other.number("y");
+    other.number("x").unwrap();
+    other.number("y").unwrap();
     store.save_account_doc("a1", "jmap.json", &other).unwrap();
     st.save(&store, "a1").unwrap();
     assert_eq!(State::load(&store, "a1").unwrap().len(), 2, "unchanged: not written");
     // ...a changed one does.
-    st.number("m2");
+    st.number("m2").unwrap();
     st.save(&store, "a1").unwrap();
-    assert!(State::load(&store, "a1").unwrap().id(st.number("m2")).is_some());
+    assert!(State::load(&store, "a1").unwrap().id(st.number("m2").unwrap()).is_some());
     // Marks: the newer of each.
     let mark = |at| FolderMark { stamp: "s".into(), at, ..Default::default() };
     st.marks.insert("INBOX".into(), mark(10));
     st.marks.insert("Sent".into(), mark(30));
-    let mut reader = st.reserve(100, &st.numbering());
+    let mut reader = st.reserve(&st.numbering());
     reader.marks.insert("INBOX".into(), mark(20));
     st.absorb(reader);
     assert_eq!((st.marks["INBOX"].at, st.marks["Sent"].at), (20, 30));
@@ -114,17 +116,17 @@ fn session_urls_must_be_on_a_trusted_site() {
     assert_eq!(Error::Untrusted { site: "evil.test".into() }.to_string(), "evil.test isn't allowed for this account");
 }
 
-/// Two connections numbering messages at once never give the same number to two of them,
-/// and the counter comes back to what's really in use once they're done.
+/// Two connections numbering messages at once never give the same number to two of them: they
+/// take them where the main one does.
 #[test]
 fn numbers_reserved_for_connections_of_their_own() {
     let mut main = State::default();
     main.mailboxes.insert("INBOX".into(), "mb1".into());
     let numbering = main.numbering();
-    let mut a = main.reserve(1_000_000, &numbering);
-    let mut b = main.reserve(1_000_000, &numbering);
-    let na = a.number("id-a");
-    let nb = b.number("id-b");
+    let mut a = main.reserve(&numbering);
+    let mut b = main.reserve(&numbering);
+    let na = a.number("id-a").unwrap();
+    let nb = b.number("id-b").unwrap();
     assert_ne!(na, nb, "two connections, two numbers");
     assert!(main.known("id-a").is_none() && main.known("id-b").is_none(), "the main one saw neither yet");
     assert_eq!(a.mailbox("INBOX").unwrap(), "mb1", "the folders come with the copy");
@@ -132,27 +134,25 @@ fn numbers_reserved_for_connections_of_their_own() {
     main.absorb(b);
     assert_eq!(main.id(na).as_deref(), Some("id-a"));
     assert_eq!(main.id(nb).as_deref(), Some("id-b"));
-    assert_eq!(main.number("id-a"), na, "absorbed ids keep their number");
-    main.compact();
-    assert_eq!(main.next, nb.max(na) + 1, "the counter is back to what's used");
+    assert_eq!(main.number("id-a").unwrap(), na, "absorbed ids keep their number");
     // A number it had already: the same one.
-    assert_eq!(main.number("id-a"), na);
-    let base = main.next;
-    let mut c = main.reserve(10, &main.numbering());
-    assert_eq!(c.number("id-c"), base + 1, "a fresh block, above the numbers in use");
-    assert_eq!(main.next, base + 10, "and the main one keeps clear of it");
+    assert_eq!(main.number("id-a").unwrap(), na);
+    let mut c = main.reserve(&main.numbering());
+    let nc = c.number("id-c").unwrap();
+    assert!(nc > na.max(nb), "past the numbers in use");
+    assert!(main.number("id-m").unwrap() > nc, "and the main one past it");
     // A reader knows the numbers given before it: a message it finds again keeps its number
     // (a reader that didn't numbered a whole folder anew at every full read).
-    assert_eq!(c.number("id-a"), na, "an old message, its old number");
+    assert_eq!(c.number("id-a").unwrap(), na, "an old message, its old number");
     assert_eq!(c.known("id-b"), Some(nb));
     assert_eq!(c.id(na).as_deref(), Some("id-a"));
     // What it gives is told as it goes, for the main one to know before the reader is done.
-    let nd = c.number("id-d");
-    assert_eq!(c.take_given(), vec![("id-c".to_string(), base + 1), ("id-d".to_string(), nd)], "only the new ones");
+    let nd = c.number("id-d").unwrap();
+    assert_eq!(c.take_given(), vec![("id-c".to_string(), nc), ("id-d".to_string(), nd)], "only the new ones");
     assert!(c.take_given().is_empty(), "told once");
     main.learn(vec![("id-d".to_string(), nd)]);
     assert_eq!(main.id(nd).as_deref(), Some("id-d"));
-    assert_eq!(main.number("id-d"), nd);
+    assert_eq!(main.number("id-d").unwrap(), nd);
 }
 
 #[test]
@@ -183,11 +183,11 @@ fn mailbox_paths() {
     assert_eq!(paths[7], "Projects~8", "duplicate names stay apart");
     assert_eq!(f[2].0.display_name(), "Café");
     let mut st = State::default();
-    let (a, b) = (st.number("M1"), st.number("M2"));
-    assert_eq!((a, b, st.number("M1"), st.id(b).as_deref()), (1, 2, 1, Some("M2")));
+    let (a, b) = (st.number("M1").unwrap(), st.number("M2").unwrap());
+    assert_eq!((a, b, st.number("M1").unwrap(), st.id(b).as_deref()), (1, 2, 1, Some("M2")));
     st.prune(&[b].into_iter().collect());
     assert_eq!(st.id(a), None);
-    assert_eq!(st.number("M3"), 3, "numbers aren't reused");
+    assert_eq!(st.number("M3").unwrap(), 3, "numbers aren't reused");
 }
 
 /// A canned server: the session, then whatever the test hands back per API call.
@@ -305,7 +305,7 @@ fn the_completed_follow_ups_pass_is_kept_per_account() {
     let mut main = State::default();
     assert!(main.ticks_wanted("INBOX"));
     main.ticks_read("INBOX");
-    let mut reader = main.reserve(10, &main.numbering());
+    let mut reader = main.reserve(&main.numbering());
     assert!(!reader.ticks_wanted("INBOX"), "a reader knows what was done");
     reader.ticks_read("Projects");
     main.absorb(reader);
@@ -339,7 +339,7 @@ fn the_completed_follow_ups_pass_is_kept_per_account() {
     // a damaged one is done again, and the other pass's state stays.
     let mut main = State::default();
     main.ticks_read("INBOX");
-    let mut reader = main.reserve(10, &main.numbering());
+    let mut reader = main.reserve(&main.numbering());
     reader.replies_read("Projects");
     main.absorb(reader);
     assert!(!main.replies_wanted("Projects") && main.replies_wanted("INBOX") && !main.ticks_wanted("INBOX"));
@@ -359,7 +359,7 @@ fn the_kinds_pass_is_kept_per_account_and_a_failure_waits_for_the_next_start() {
     assert!(main.kinds_wanted("INBOX") && main.kinds_due("INBOX"));
     main.kinds_read("INBOX");
     main.kinds_failed("Archive");
-    let mut reader = main.reserve(10, &main.numbering());
+    let mut reader = main.reserve(&main.numbering());
     assert!(!reader.kinds_wanted("INBOX"), "a reader knows what was done");
     assert!(reader.kinds_wanted("Archive") && !reader.kinds_due("Archive"), "and what failed in this run");
     reader.kinds_read("Projects");
@@ -382,7 +382,7 @@ fn the_kinds_pass_is_kept_per_account_and_a_failure_waits_for_the_next_start() {
     let _ = std::fs::remove_dir_all(&dir);
     let store = Store::open(&dir).unwrap();
     let mut st = State::default();
-    st.number("m1");
+    st.number("m1").unwrap();
     st.save(&store, "a1").unwrap();
     st.kinds_read("INBOX");
     st.save(&store, "a1").unwrap();
@@ -404,7 +404,7 @@ fn load_says_when_it_cant_read() {
     let store = Store::failing();
     assert!(State::load(&store, "a1").unwrap().is_empty(), "none there: nothing numbered yet");
     let mut st = State::default();
-    st.number("m1");
+    st.number("m1").unwrap();
     st.save(&store, "a1").unwrap();
     store.fail(Some("jmap.json"), None);
     let read = State::load(&store, "a1");
@@ -481,7 +481,7 @@ fn a_kinds_pass_failed_at_three_starts_is_given_up() {
     // Quatrelle started again: the state written and read back.
     let start = |st: &State| -> State { serde_json::from_value(serde_json::to_value(st).unwrap()).unwrap() };
     let mut st = State::default();
-    let mut reader = st.reserve(10, &st.numbering());
+    let mut reader = st.reserve(&st.numbering());
     assert!(!reader.kinds_failed("Public"), "a first start it failed at");
     st.absorb(reader);
     assert!(!st.kinds_due("Public") && !st.kinds_failed("Public"), "counted once a run, a reader's too");
@@ -537,7 +537,7 @@ fn the_kinds_count_reads_before_and_is_read_before() {
     assert!(!damaged.kinds_wanted("INBOX") && damaged.kinds.failed.is_empty());
 
     let mut now = State::default();
-    now.number("m1");
+    now.number("m1").unwrap();
     now.mailboxes.insert("INBOX".into(), "mb1".into());
     now.ticks_read("INBOX");
     now.replies_read("INBOX");
@@ -598,7 +598,7 @@ fn a_reader_takes_the_delta_links_and_gives_back_those_it_changed() {
     main.keep_delta("old", "L-old".into(), 0, None);
     main.keep_delta("other", "L-other".into(), 0, None);
     let numbering = main.numbering();
-    let mut reader = main.reserve(10, &numbering);
+    let mut reader = main.reserve(&numbering);
     assert_eq!(reader.deltas, main.deltas, "the reader asks what changed, as this connection would");
     reader.keep_delta("inbox", "L-inbox-2".into(), 30, None);
     reader.drop_delta("old");
@@ -609,12 +609,12 @@ fn a_reader_takes_the_delta_links_and_gives_back_those_it_changed() {
     assert!(!main.deltas.contains_key("old") && !main.delta_since.contains_key("old"), "let go");
     assert_eq!(main.deltas.get("other").map(String::as_str), Some("L-other-2"), "not the reader's to change");
     // A refusal met by a reader: every folder is listed whole, here too.
-    let mut reader = main.reserve(10, &numbering);
+    let mut reader = main.reserve(&numbering);
     reader.refuse_deltas();
     main.absorb(reader);
     assert!(main.delta_refused && main.deltas.is_empty() && main.delta_since.is_empty());
     // And a refusal met here goes to the readers.
-    assert!(main.reserve(10, &numbering).delta_refused);
+    assert!(main.reserve(&numbering).delta_refused);
 }
 
 /// A whole folder's round a reader stopped on the way is gone on with on this connection, and one
@@ -625,7 +625,7 @@ fn a_reader_gives_back_the_rounds_it_stopped_on() {
     let mut main = State::default();
     main.keep_round("inbox", round("page 2"));
     main.keep_round("sent", round("page 5"));
-    let mut reader = main.reserve(10, &main.numbering());
+    let mut reader = main.reserve(&main.numbering());
     assert_eq!(reader.take_round("inbox").map(|r| r.next).as_deref(), Some("page 2"));
     reader.keep_delta("inbox", "L".into(), 0, Some(LinkOf::Whole));
     reader.keep_round("new", round("page 7"));

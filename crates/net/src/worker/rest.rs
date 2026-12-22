@@ -329,6 +329,9 @@ impl Worker {
         {
             return self.body_failed(key, e);
         }
+        if let Err(e) = self.check_old_numbers(std::slice::from_ref(&key)) {
+            return self.body_failed(key, e);
+        }
         let (asked, numbered) = (Instant::now(), self.jstate.len());
         // IMAP: the whole message on one more connection, signed in as this one is.
         let imap_copy = if matches!(self.conn, Some(Conn::Imap(_))) { self.imap_copy() } else { None };

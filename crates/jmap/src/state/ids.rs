@@ -196,6 +196,11 @@ impl Ids {
         }
     }
 
+    /// Whether a number stands for an id.
+    pub fn has(&self, n: u32) -> bool {
+        self.codes.contains_key(&n) || self.whole_ids.contains_key(&n)
+    }
+
     /// Give an id a number.
     pub fn insert(&mut self, id: &str, n: u32) {
         match self.code(id) {

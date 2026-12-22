@@ -374,6 +374,8 @@ impl Store {
             reads: Mutex::default(),
             writes: Mutex::default(),
             quiet: Mutex::default(),
+            left: Mutex::default(),
+            written: Mutex::default(),
         };
         Store {
             files: Routed::new(&root, Files::Failing(Arc::new(faults))),
@@ -407,6 +409,32 @@ impl Store {
     pub fn fail_quietly(&self, removals: Option<&str>) {
         if let Files::Failing(f) = &self.files.main {
             *f.quiet.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = removals.map(str::to_string);
+        }
+    }
+
+    /// A [`Store::failing`] cache makes `writes` more writes and removals, then none, as when the
+    /// power goes or the process is killed: what's kept is what was written till then. `None`:
+    /// the power is back. Other caches ignore it.
+    #[doc(hidden)]
+    pub fn cut_after(&self, writes: Option<usize>) {
+        if let Files::Failing(f) = &self.files.main {
+            *f.left.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = writes;
+        }
+    }
+
+    /// Whether [`Store::cut_after`]'s writes are all made.
+    #[doc(hidden)]
+    pub fn is_cut(&self) -> bool {
+        matches!(&self.files.main, Files::Failing(f) if *f.left.lock().unwrap_or_else(std::sync::PoisonError::into_inner) == Some(0))
+    }
+
+    /// What a [`Store::failing`] cache wrote so far: by file name, how many times and the bytes
+    /// (nothing for other caches).
+    #[doc(hidden)]
+    pub fn written(&self) -> BTreeMap<String, (usize, u64)> {
+        match &self.files.main {
+            Files::Failing(f) => f.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone(),
+            _ => BTreeMap::new(),
         }
     }
 

@@ -70,14 +70,13 @@ pub(super) fn find(
     while out.len() < cap && check.next_page() {
         let Some((ids, full)) = given(c.find(folder, query, Page { offset, size: PAGE }), offset)? else { break };
         offset = offset.saturating_add(PAGE);
-        let finds: Vec<(String, MessageKey)> = ids
-            .into_iter()
-            .map(|id| {
-                let uid = st.number(&id);
-                (id, MessageKey { account: account.to_string(), folder: path.to_string(), validity: VALIDITY, uid })
-            })
-            .filter(|(_, k)| seen.insert(k.uid))
-            .collect();
+        let mut finds: Vec<(String, MessageKey)> = Vec::new();
+        for id in ids {
+            let uid = st.number(&id)?;
+            if seen.insert(uid) {
+                finds.push((id, MessageKey { account: account.to_string(), folder: path.to_string(), validity: VALIDITY, uid }));
+            }
+        }
         let keys: Vec<MessageKey> = finds.iter().map(|(_, k)| k.clone()).collect();
         let stay = checked(c, st, store, &mut check, &keys, cap - out.len())?;
         out.extend(finds.into_iter().filter(|(_, k)| stay.contains(&k.uid)).map(|(id, _)| id));

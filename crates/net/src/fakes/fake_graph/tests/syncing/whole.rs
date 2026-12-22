@@ -287,7 +287,7 @@ fn a_whole_folders_round_that_failed_goes_on_from_there() {
     let (server, _) = big_inbox(3500);
     let mut s = signed_in(&server, "graph-whole-failed");
     let numbering = s.1.numbering();
-    let mut reader = s.1.reserve(1_000_000, &numbering);
+    let mut reader = s.1.reserve(&numbering);
     server.data.lock().unwrap().delta_stops_at = Some(3000);
     assert!(crate::graph::sync_folder(&s.0, &mut reader, &s.2, "a1", "INBOX", &options(ALL)).is_err());
     assert!(subjects(&s.2).len() == 3_000, "what came is kept: {}", subjects(&s.2).len());

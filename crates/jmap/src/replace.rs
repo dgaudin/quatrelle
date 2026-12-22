@@ -107,7 +107,7 @@ async fn replaced_by_copy<H: Http>(
             // Its source gone from here too: its copy, if a try put one, found by what it noted.
             None => {
                 let Some(copy) = noted_copy(c, &mailbox, &id, subject, tried.as_ref()).await? else { return Ok(None) };
-                let to = MessageKey { account: key.account.clone(), folder: key.folder.clone(), validity: VALIDITY, uid: st.number(&copy) };
+                let to = MessageKey { account: key.account.clone(), folder: key.folder.clone(), validity: VALIDITY, uid: st.number(&copy)? };
                 return Ok(Some(Replacement { to, kept: None }));
             }
         },
@@ -165,7 +165,7 @@ async fn replaced_by_copy<H: Http>(
     if let Some(e) = refused {
         return Err(taken_back(c, key, &made, fresh, e).await);
     }
-    let to = MessageKey { account: key.account.clone(), folder: key.folder.clone(), validity: VALIDITY, uid: st.number(&made) };
+    let to = MessageKey { account: key.account.clone(), folder: key.folder.clone(), validity: VALIDITY, uid: st.number(&made)? };
     let mut kept = None;
     if was.is_some() {
         match c.set_emails(Map::new(), vec![id]).await {

@@ -28,9 +28,25 @@ pub(super) struct Faults {
     pub(super) reads: Mutex<Option<String>>,
     pub(super) writes: Mutex<Option<String>>,
     pub(super) quiet: Mutex<Option<String>>,
+    /// The writes and removals still made before the power goes ([`Store::cut_after`]).
+    pub(super) left: Mutex<Option<usize>>,
+    /// How many times each file name was written, and the bytes ([`Store::written`]).
+    pub(super) written: Mutex<BTreeMap<String, (usize, u64)>>,
 }
 
 impl Faults {
+    /// One write or removal about to be made: refused once the power is gone.
+    fn step(&self) -> io::Result<()> {
+        match self.left.lock().unwrap_or_else(std::sync::PoisonError::into_inner).as_mut() {
+            Some(0) => Err(io::Error::other("the power went")),
+            Some(left) => {
+                *left -= 1;
+                Ok(())
+            }
+            None => Ok(()),
+        }
+    }
+
     /// Whether a removal of `p` answers `Ok` and removes nothing, as a data file does when it
     /// can't look whether the file is there ([`Store::fail_quietly`]).
     fn silent(&self, p: &Path) -> bool {
@@ -164,7 +180,12 @@ impl Files {
             }
             Files::Failing(f) => {
                 Faults::check(&f.writes, p).map_err(io_err(p))?;
-                f.files.write(p, bytes)
+                f.step().map_err(io_err(p))?;
+                f.files.write(p, bytes)?;
+                let mut written = f.written.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let of = written.entry(p.file_name().unwrap_or_default().to_string_lossy().into_owned()).or_default();
+                *of = (of.0.saturating_add(1), of.1.saturating_add(bytes.len() as u64));
+                Ok(())
             }
         }
     }
@@ -210,6 +231,7 @@ impl Files {
             Files::Failing(f) => {
                 Faults::check(&f.writes, from)?;
                 Faults::check(&f.writes, to)?;
+                f.step()?;
                 f.files.rename(from, to)
             }
         }
@@ -230,6 +252,7 @@ impl Files {
                 if f.silent(p) {
                     return Ok(());
                 }
+                f.step()?;
                 f.files.remove_file(p)
             }
         }
@@ -259,6 +282,7 @@ impl Files {
                 if f.silent(p) {
                     return Ok(());
                 }
+                f.step()?;
                 f.files.remove_dir_all(p)
             }
         }

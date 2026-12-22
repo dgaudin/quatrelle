@@ -101,8 +101,11 @@ impl Worker {
     /// ids follow a message from folder to folder, so a copy listed here may have been moved
     /// out by another client — expunging it would destroy it for good. A server that can't be
     /// asked, or a folder it doesn't know, keeps them all on the server: none is said to be
-    /// still there.
-    pub(super) fn still_in_folder(&self, folder: &str, keys: &[quatrelle_model::MessageKey]) -> Vec<quatrelle_model::MessageKey> {
+    /// still there. Nor one that isn't the message listed ([`Worker::check_old_numbers`]).
+    pub(super) fn still_in_folder(&mut self, folder: &str, keys: &[quatrelle_model::MessageKey]) -> Vec<quatrelle_model::MessageKey> {
+        if self.check_old_numbers(keys).is_err() {
+            return Vec::new();
+        }
         let ids: Vec<String> = keys.iter().filter_map(|k| self.jstate.id(k.uid)).collect();
         if ids.is_empty() {
             return Vec::new();

@@ -34,6 +34,7 @@ impl Worker {
             if self.conn.is_none() {
                 self.connect()?;
             }
+            self.check_old_numbers(std::slice::from_ref(&key))?;
             match self.conn.as_mut() {
                 Some(Conn::Jmap(c)) => jmap::fetch_body(c, &self.jstate, &store, &key),
                 Some(Conn::Graph(c)) => crate::graph::fetch_body(c, &self.jstate, &store, &key),
@@ -120,6 +121,7 @@ impl Worker {
             if self.conn.is_none() {
                 self.connect()?;
             }
+            self.check_old_numbers(std::slice::from_ref(&key))?;
             match self.conn.as_ref() {
                 Some(Conn::Ews(c)) => crate::ews::read_online(c, &mut self.jstate, &store, &key),
                 _ => Err(NetError::No("this account reads its mail by keeping it".into())),

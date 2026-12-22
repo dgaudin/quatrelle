@@ -89,7 +89,8 @@ pub(super) fn sync(
     // A list from before summaries knew when the server received its mail (received 0), with an
     // age kept, is listed whole once to learn them — a delta round says only what changed.
     let learned = opts.since_days == 0 || of == Some(LinkOf::Whole) || fs.messages.iter().all(|m| m.received != 0);
-    let current = fs.validity == VALIDITY && fs.window >= opts.window && (every || fs.window != usize::MAX) && covers && learned;
+    let current =
+        fs.validity == VALIDITY && fs.window >= opts.window && (every || fs.window != usize::MAX) && covers && learned && !st.lost_any(&fs.messages);
     drop(fs);
     if let Some(link) = st.deltas.get(&id).filter(|_| current).cloned() {
         match walk(c, link)? {
@@ -181,13 +182,13 @@ fn apply(
     // What the round said: each message's id and flags, and each item by its number (one lookup
     // per message of the cache, not a scan of the round's items for each).
     let said: Vec<(String, Flags)> = items.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), flags(m)))).collect();
-    let mut wanted: HashMap<u32, Flags> = said.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
+    let mut wanted: HashMap<u32, Flags> = said.iter().map(|(id, f)| Ok((st.number(id)?, f.clone()))).collect::<Result<_>>()?;
     let by_uid: HashMap<u32, &Value> = items.iter().filter_map(|m| Some((st.known(m.get("id")?.as_str()?)?, m))).collect();
     // Found by a search of the server past the window: kept while still in the folder.
     let extra = st.found_outside(folder, &fs.messages, &wanted);
     let extra_numbers: Vec<u32> = extra.iter().filter_map(|i| st.known(i)).collect();
     for (found, f) in c.still_in(id, &extra)? {
-        wanted.insert(st.number(&found), f);
+        wanted.insert(st.number(&found)?, f);
     }
     // What leaves: what the round said went, and the finds it no longer has there.
     let mut gone_uids: HashSet<u32> = gone.iter().filter_map(|g| st.known(g)).collect();
@@ -230,7 +231,7 @@ fn apply(
     // New or changed: those the cache doesn't have come in whole.
     for m in &items {
         let Some(gid) = m.get("id").and_then(Value::as_str) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(gid) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(gid)? };
         if fs.find(key.uid).is_none() && !too_old(m) {
             fs.messages.push(message_summary(m, key));
             report.new += 1;

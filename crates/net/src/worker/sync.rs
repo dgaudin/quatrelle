@@ -10,6 +10,7 @@ use super::*;
 mod listing;
 #[cfg(test)]
 pub(super) use listing::BEFORE_FOLDERS_SAVED;
+mod numbers;
 mod searching;
 pub(super) mod zones;
 
@@ -436,8 +437,8 @@ impl Worker {
         // they find (see `State::reserve`).
         let numbering = self.jstate.numbering();
         for _ in 0..n {
-            // The numbers it may give, kept apart from this connection's (see `State::reserve`).
-            let state = self.jstate.reserve(1_000_000, &numbering);
+            // It takes its numbers where this connection does (see `State::reserve`).
+            let state = self.jstate.reserve(&numbering);
             let (acc, store) = (self.acc.clone(), self.store.clone());
             let (secret, q, tx, seen) = (sealed.clone(), queue.clone(), tx.clone(), self.removals);
             if std::thread::Builder::new()
@@ -531,7 +532,6 @@ impl Worker {
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
         }
-        self.jstate.compact();
         self.save_jstate();
         // Whatever no connection took (a refusal, or a thread that couldn't start).
         let _ = refused;
@@ -617,6 +617,7 @@ impl Worker {
             }
             let subject =
                 self.store.load_folder(&key.account, &key.folder).ok().and_then(|f| f.find(key.uid).map(|m| m.subject.clone())).unwrap_or_default();
+            self.check_old_numbers(std::slice::from_ref(&key))?;
             match self.conn.as_ref() {
                 Some(Conn::Graph(c)) => crate::graph::vote(c, &self.jstate, &key, &choice, &subject),
                 Some(Conn::Ews(c)) => crate::ews::vote(c, &self.jstate, &key, &choice, &subject),

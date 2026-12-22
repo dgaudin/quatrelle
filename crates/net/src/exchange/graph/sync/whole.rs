@@ -117,7 +117,7 @@ pub(super) fn sync(
                     round.said.remove(&n);
                 }
             } else {
-                round.said.insert(st.number(&id));
+                round.said.insert(st.number(&id)?);
                 fresh.insert(id, m);
             }
         }
@@ -197,7 +197,7 @@ fn take_in(st: &mut State, store: &Store, at: Place, items: Vec<Value>, since: O
     let place: HashMap<u32, usize> = fs.messages.iter().enumerate().map(|(i, m)| (m.key.uid, i)).collect();
     for m in items.iter().filter(|m| of_time(m, since)) {
         let Some(id) = m.get("id").and_then(Value::as_str) else { continue };
-        let uid = st.number(id);
+        let uid = st.number(id)?;
         match place.get(&uid).and_then(|i| fs.messages.get_mut(*i)) {
             Some(here) => {
                 if here.received == 0 {

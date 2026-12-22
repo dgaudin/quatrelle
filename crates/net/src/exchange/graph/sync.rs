@@ -138,13 +138,13 @@ pub fn sync_folder_then(
     }
     fs.validity = VALIDITY;
     fs.window = opts.window;
-    let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
+    let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| Ok((st.number(id)?, f.clone()))).collect::<Result<_>>()?;
     // What each says it is (nothing, when the server wasn't asked or refused to say).
     let said: HashMap<u32, (MessageKind, Smime)> = listed.iter().filter_map(|m| Some((st.known(m.get("id")?.as_str()?)?, kind_of(m)))).collect();
     // Found by a search of the server past the window: kept while still in the folder.
     let extra = st.found_outside(folder, &fs.messages, &wanted);
     for (found, f) in c.still_in(&id, &extra)? {
-        wanted.insert(st.number(&found), f);
+        wanted.insert(st.number(&found)?, f);
     }
     st.keep_found(folder, |n| wanted.contains_key(&n));
     // Summaries kept from before they had it learn when the server received them, the time
@@ -173,7 +173,7 @@ pub fn sync_folder_then(
             report.changed += usize::from(take_kind(m, *what));
         }
     }
-    let missing: Vec<String> = newest.iter().filter(|(id, _)| fs.find(st.number(id)).is_none()).map(|(id, _)| id.clone()).collect();
+    let missing: Vec<String> = newest.iter().filter(|(id, _)| st.known(id).is_none_or(|n| fs.find(n).is_none())).map(|(id, _)| id.clone()).collect();
     // Small gap: per-message GETs with internet headers. Big gap: reuse the listing entries.
     let mut details = if missing.len() <= FEW { c.headers(&missing, owner)? } else { Vec::new() };
     // (One the server didn't give, too busy past its retries, comes as listed: a delta link past
@@ -184,7 +184,7 @@ pub fn sync_folder_then(
     details.extend(more);
     for m in details {
         let Some(id) = m.get("id").and_then(Value::as_str) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id)? };
         if fs.find(key.uid).is_some() {
             continue;
         }
@@ -300,7 +300,7 @@ pub fn find_on_server(
     let mut new = 0;
     for m in &found {
         let Some(mid) = m.get("id").and_then(Value::as_str) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(mid) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(mid)? };
         numbers.push(key.uid);
         if fs.find(key.uid).is_none() {
             fs.messages.push(message_summary(m, key));
@@ -378,6 +378,14 @@ pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey) -> Re
     let raw = c.download(&id, st.owner(&key.folder))?;
     let filled = crate::sync::keep_source(store, key, &raw)?;
     Ok((raw, filled))
+}
+
+/// What the server says these messages of one mailbox are ([`State::checked`]); one it no longer
+/// has isn't said.
+pub fn marks(c: &Client, ids: &[String], owner: Option<&str>) -> Result<Vec<(String, u64)>> {
+    let key = MessageKey { account: String::new(), folder: String::new(), validity: VALIDITY, uid: 0 };
+    let said = c.headers(ids, owner)?;
+    Ok(said.iter().filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), jmap::mark_of(&message_summary(m, key.clone()))))).collect())
 }
 
 /// The voting buttons on a message (its `PidLidVerbStream`, when asked for).

@@ -230,7 +230,7 @@ fn found_in(
             }
             // The folder it's in, by the id it says it belongs to (a request may span several).
             let folder = it.child("ParentFolderId").and_then(|p| p.attr("Id")).and_then(|i| path_of.get(i).copied()).unwrap_or(here);
-            let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id) };
+            let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id)? };
             let received = it.text_of("DateTimeReceived").and_then(jmap::utc_date).unwrap_or(0);
             let size = it.text_of("Size").and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
             let mut found = mime::summary_from_header(&header_block(it), key, flags(it), size, received);
@@ -267,12 +267,12 @@ pub fn find_on_server(
         Some(asked) => named::find(c, st, store, (account, folder), &id, query, asked, cap)?,
         None => (c.find(&id, query, Page { offset: 0, size: cap })?.into_result()?, Vec::new()),
     };
-    let numbers: Vec<u32> = ids.iter().map(|i| st.number(i)).collect();
+    let numbers: Vec<u32> = ids.iter().map(|i| Ok(st.number(i)?)).collect::<Result<_>>()?;
     let missing: Vec<String> = ids.iter().zip(&numbers).filter(|(_, n)| fs.find(**n).is_none()).map(|(i, _)| i.clone()).collect();
     let mut new = 0;
     for it in c.headers(&missing)? {
         let Some(i) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(i) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(i)? };
         if fs.find(key.uid).is_none() {
             fs.messages.push(item_summary(&it, key));
             new += 1;

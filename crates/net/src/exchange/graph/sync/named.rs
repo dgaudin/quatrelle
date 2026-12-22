@@ -57,7 +57,7 @@ pub(super) fn find(
             if !query.admits(&flags(&m), m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false)) {
                 continue;
             }
-            let uid = st.number(id);
+            let uid = st.number(id)?;
             if seen.insert(uid) {
                 finds.push((MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid }, m));
             }

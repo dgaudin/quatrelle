@@ -50,7 +50,7 @@ pub fn older(
     let mut out = Vec::new();
     for it in m.find("Items").map(|i| i.kids.as_slice()).unwrap_or_default() {
         let Some(item) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(item) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(item)? };
         out.push(item_summary(it, key));
     }
     Ok((out, more))
@@ -140,7 +140,12 @@ pub fn sync_folder_then(
         |m: &jmap::FolderMark| kept && !opts.list_only && !m.sync.is_empty() && m.window == opts.window && within(m.days, opts.since_days);
     if let Some((since, read)) = before.filter(following).map(|m| (m.sync, m.categories)) {
         match changes(c, st, store, account, folder, &since, opts, listed) {
-            Ok((mut report, sync)) => {
+            // Listed in full; its state is as good as it was (a change said again changes nothing).
+            Ok(None) => {
+                log::info!("{account}: {}: messages listed aren't in the numbering; listed in full", utf7::decode(folder));
+                mark.sync = since;
+            }
+            Ok(Some((mut report, sync))) => {
                 report.changed += ticked;
                 // Categories Outlook put on before they were read here: asked for once.
                 if !read {
@@ -161,7 +166,7 @@ pub fn sync_folder_then(
     // again next time rather than being missed. Not for a folder only listed, nor one known to
     // be too big for it (asked again a week later).
     mark.too_big = too_big;
-    if !opts.list_only && too_big.is_none() {
+    if !opts.list_only && too_big.is_none() && mark.sync.is_empty() {
         match state_now(c, &id) {
             Ok(Some(state)) => mark.sync = state,
             Ok(None) => {
@@ -180,11 +185,11 @@ pub fn sync_folder_then(
         report.reset = true;
     }
     fs.validity = VALIDITY;
-    let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| (st.number(id), f.clone())).collect();
+    let mut wanted: HashMap<u32, Flags> = newest.iter().map(|(id, f)| Ok((st.number(id)?, f.clone()))).collect::<Result<_>>()?;
     // Found by a search of the server past the window: kept while still in the folder.
     let extra = st.found_outside(folder, &fs.messages, &wanted);
     for (found, f) in c.still_in(&id, &extra)? {
-        wanted.insert(st.number(&found), f);
+        wanted.insert(st.number(&found)?, f);
     }
     st.keep_found(folder, |n| wanted.contains_key(&n));
     let (kept, gone): (Vec<Summary>, Vec<Summary>) = std::mem::take(&mut fs.messages).into_iter().partition(|m| wanted.contains_key(&m.key.uid));
@@ -200,10 +205,10 @@ pub fn sync_folder_then(
             report.changed += 1;
         }
     }
-    let missing: Vec<String> = newest.iter().filter(|(id, _)| fs.find(st.number(id)).is_none()).map(|(id, _)| id.clone()).collect();
+    let missing: Vec<String> = newest.iter().filter(|(id, _)| st.known(id).is_none_or(|n| fs.find(n).is_none())).map(|(id, _)| id.clone()).collect();
     for it in c.headers(&missing)? {
         let Some(id) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(id)? };
         if fs.find(key.uid).is_some() {
             continue;
         }
@@ -285,7 +290,8 @@ fn catch_up_categories(
 
 /// What changed in a folder since its state `since`, made on its list: new messages listed
 /// (their details asked for), read and flag marks set, deleted ones taken out. The report, and
-/// the folder's state now.
+/// the folder's state now. `None`, nothing changed: the list has messages the numbering doesn't
+/// know (a sync cut before it was written), which the server's changes don't name.
 #[allow(clippy::too_many_arguments)]
 fn changes(
     c: &Client,
@@ -296,9 +302,12 @@ fn changes(
     since: &str,
     opts: &SyncOptions,
     listed: &mut dyn FnMut(),
-) -> Result<(SyncReport, String)> {
+) -> Result<Option<(SyncReport, String)>> {
     let id = st.mailbox(folder)?.to_string();
     let mut fs = store.load_folder(account, folder)?;
+    if st.lost_any(&fs.messages) {
+        return Ok(None);
+    }
     let mut report = SyncReport::default();
     let mut state = since.to_string();
     let mut created: Vec<String> = Vec::new();
@@ -348,7 +357,7 @@ fn changes(
     created.dedup();
     for it in c.headers(&created)? {
         let Some(item) = it.child("ItemId").and_then(|i| i.attr("Id")) else { continue };
-        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(item) };
+        let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(item)? };
         if fs.find(key.uid).is_some() {
             continue;
         }
@@ -376,7 +385,7 @@ fn changes(
     } else {
         report.fetched = prefetch(c, st, store, account, folder, &mut fs, opts, &mut || {})?;
     }
-    Ok((report, state))
+    Ok(Some((report, state)))
 }
 
 /// An item's list entry from its details.
@@ -620,6 +629,13 @@ pub fn server_id(c: &Client, st: &mut State, store: &Store, key: &MessageKey) ->
         ),
     }
     Ok(again)
+}
+
+/// What the server says these messages are ([`State::checked`]); one it no longer has isn't said.
+pub fn marks(c: &Client, ids: &[String]) -> Result<Vec<(String, u64)>> {
+    let key = MessageKey { account: String::new(), folder: String::new(), validity: VALIDITY, uid: 0 };
+    let said = c.headers(ids)?;
+    Ok(said.iter().filter_map(|it| Some((it.child("ItemId")?.attr("Id")?.to_string(), jmap::mark_of(&item_summary(it, key.clone()))))).collect())
 }
 
 /// Messages a change names that the numbering lost, looked for again ([`server_id`]) before the

@@ -434,7 +434,7 @@ fn numbers_are_kept_until_a_listing_misses_nothing() {
     w.sync_one(SALES_INBOX);
     assert!(cached(&store, SALES_INBOX).iter().any(|m| m.key == key), "taken for new");
     assert_eq!(given(&server, &ids.sales_inbox), given_before);
-    let gone = w.jstate.number("M-gone");
+    let gone = w.jstate.number("M-gone").unwrap();
     w.prune_jmap_numbers();
     assert_eq!(w.jstate.id(gone), None);
     store.fail(None, None);
@@ -460,7 +460,7 @@ fn a_zone_with_nothing_here_doesnt_hold_the_list_back() {
     assert!(w.folders_unread, "set as it starts");
     assert!(w.relist());
     assert!(!w.folders_unread, "held back by public folders the server hasn't");
-    let gone = w.jstate.number("M-gone");
+    let gone = w.jstate.number("M-gone").unwrap();
     w.prune_jmap_numbers();
     assert_eq!(w.jstate.id(gone), None);
     store.fail(None, None);

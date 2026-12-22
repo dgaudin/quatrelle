@@ -113,7 +113,7 @@ fn jmap_numbers_are_kept_when_the_changes_cant_be_read() {
     w.folders = vec![folder("INBOX")];
     cache(&store, "INBOX", 1);
     // Message 2, moved here, is waiting to be marked read on the server.
-    let (cached, waiting) = (w.jstate.number("M-cached"), w.jstate.number("M-waiting"));
+    let (cached, waiting) = (w.jstate.number("M-cached").unwrap(), w.jstate.number("M-waiting").unwrap());
     assert_eq!((cached, waiting), (1, 2));
     let key = MessageKey { account: "a1".into(), folder: "INBOX".into(), validity: 7, uid: waiting };
     store.add_op("a1", Op::SetFlag { keys: vec![key], flag: Flag::Seen, on: true, all: false }).unwrap();
@@ -125,7 +125,7 @@ fn jmap_numbers_are_kept_when_the_changes_cant_be_read() {
         assert_eq!(w.jstate.id(cached).as_deref(), Some("M-cached"), "{unreadable}: forgotten");
     }
     // Read, the numbers not used go, as ever.
-    let gone = w.jstate.number("M-gone");
+    let gone = w.jstate.number("M-gone").unwrap();
     w.prune_jmap_numbers();
     assert_eq!(w.jstate.id(waiting).as_deref(), Some("M-waiting"));
     assert_eq!(w.jstate.id(cached).as_deref(), Some("M-cached"));
@@ -560,7 +560,7 @@ fn nothing_is_saved_over_a_numbering_that_wasnt_read() {
     let read = read_in_full();
     read.store.fail(Some("jmap.json"), None);
     let mut w = read.restarted();
-    w.jstate.number("x");
+    let _ = w.jstate.number("x");
     w.save_jstate();
     read.store.fail(None, None);
     let kept = jmap::State::load(&read.store, "a1").unwrap();
@@ -600,7 +600,7 @@ fn a_jmap_message_waits_in_the_outbox_while_the_numbering_cant_be_read() {
     w.connect().unwrap();
     assert!(w.relist());
     // A numbering with a message in it is kept (an empty one is not: `State::save`).
-    w.jstate.number("M-kept");
+    w.jstate.number("M-kept").unwrap();
     w.save_jstate();
     drop(w);
     store.fail(Some("jmap.json"), None);

@@ -60,6 +60,22 @@ pub(super) async fn search_server(sh: &Rcs, id: &str, folders: &[String], query:
     emit(sh, answer(Vec::new(), error, true));
 }
 
+/// Before a change to these messages, or a download: those numbered by a version that could give a
+/// number again are checked with the server ([`State::to_check`]), and refused when one isn't the
+/// message listed (its folder's next sync lists it under a number of its own).
+pub(super) async fn check_old_numbers(sh: &Rcs, id: &str, c: &Client<Fetch>, keys: &[MessageKey]) -> Result<(), Error> {
+    let mut st = state(sh, id);
+    let asked = st.to_check(keys);
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<String> = asked.iter().map(|(_, id)| id.clone()).collect();
+    let said = quatrelle_jmap::marks(c, &ids).await?;
+    let wrong = st.checked(&store(sh), id, &asked, &said)?;
+    put_state(sh, id, st);
+    if wrong.is_empty() { Ok(()) } else { Err(Error::No("the message is no longer on the server".into())) }
+}
+
 /// A change on the server (after the cache has it); then what it touched is shown afresh.
 pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
     let Some(c) = client(sh, id) else {
@@ -68,6 +84,14 @@ pub(super) async fn remote(sh: &Rcs, id: &str, op: Op) {
         }
         return;
     };
+    if let Err(e) = check_old_numbers(sh, id, &c, op.keys()).await {
+        let folders: std::collections::BTreeSet<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
+        emit(sh, Event::OpFailed { account: id.to_string(), op, error: e.to_string() });
+        for f in folders {
+            sync_one(sh, id, &f).await;
+        }
+        return;
+    }
     // A subject changed (adapted from upstream 8b0e7fa): a checked copy put in the message's
     // place (`quatrelle_jmap::set_subject`); the changes waiting after it, and the window, follow.
     if let Op::SetSubject { key, subject, was } = &op {

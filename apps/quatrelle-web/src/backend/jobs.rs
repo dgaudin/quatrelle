@@ -55,7 +55,10 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
         Job::SyncFolder { folder, .. } => sync_one(sh, id, &folder).await,
         Job::FetchBody { key } | Job::FetchTextFirst { key } => {
             let r = match client(sh, id) {
-                Some(c) => quatrelle_jmap::fetch_body(&c, &state(sh, id), &store, &key).await,
+                Some(c) => match check_old_numbers(sh, id, &c, std::slice::from_ref(&key)).await {
+                    Ok(()) => quatrelle_jmap::fetch_body(&c, &state(sh, id), &store, &key).await,
+                    Err(e) => Err(e),
+                },
                 None => {
                     store.read_body(&key).map(|raw| (raw, None)).ok_or_else(|| Error::No("not downloaded yet, and the account is offline".into()))
                 }
@@ -111,8 +114,11 @@ pub(super) async fn job(sh: &Rcs, id: &str, j: Job) {
             let Some(c) = client(sh, id) else {
                 return emit(sh, Event::DraftReturned { account: id.to_string(), raw, error: "the account is offline".into(), encrypt: false });
             };
-            let st = state(sh, id);
             let r = async {
+                if let Some(old) = &replaces {
+                    check_old_numbers(sh, id, &c, std::slice::from_ref(old)).await?;
+                }
+                let st = state(sh, id);
                 quatrelle_jmap::append(&c, &st, &folder, &raw, &["$draft", "$seen"]).await?;
                 if let Some(old) = replaces {
                     quatrelle_jmap::apply_remote(&c, &st, &Op::Expunge { keys: vec![old], tidy: true }).await?;
