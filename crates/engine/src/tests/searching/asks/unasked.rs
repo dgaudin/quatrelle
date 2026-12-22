@@ -276,7 +276,6 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "mail.moveToFocused",
             "mail.moveToOther",
             "category.create",
-            "edit.undo",
             "folder.create",
             "folder.rename",
             "folder.move",

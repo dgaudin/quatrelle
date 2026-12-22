@@ -31,7 +31,7 @@ const WEEK: i64 = 7 * 86_400;
 const ANA: (&str, &str) = ("Ana Exemple", "ana@soundlab.example");
 
 /// Put a message carrying a calendar in the sample Inbox and open it.
-fn deliver(s: &mut Session, n: u32, from: (&str, &str), method: &str, events: &[CalEvent], stamp: i64) {
+pub(super) fn deliver(s: &mut Session, n: u32, from: (&str, &str), method: &str, events: &[CalEvent], stamp: i64) {
     let key = put(s, "INBOX", n, from, &format!("{method} {n}"), method, events, stamp);
     s.run("folder.open", &json!({"account": "sample", "folder": "INBOX"})).unwrap();
     s.run("list.open", &json!({"key": key.to_id()})).unwrap();

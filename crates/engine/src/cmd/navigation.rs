@@ -27,7 +27,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(|s| if s.can_cancel_work() { None } else { Some("nothing going on can be stopped") }),
         CommandSpec::new("edit.undo", "Undo", "Quick access", |s, _| s.undo_last())
             .key("Mod+Z")
-            .when(|s| if s.undo.is_empty() { Some("nothing to undo") } else { None }),
+            .when(|s| if s.undo.is_empty() { Some("nothing to undo") } else { None })
+            // A meeting moved back: its guests hear of it again.
+            .asks_when(|s, v| !s.agent_writes_to("edit.undo", v).is_empty()),
         CommandSpec::new("mail.workOffline", "Work offline", "Send / Receive", |s, v| {
             let on = p::bool(v, "on").unwrap_or(!s.prefs.work_offline);
             s.set_work_offline(on);

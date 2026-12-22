@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod mailing;
 mod unasked;
 mod when;
 

@@ -18,6 +18,8 @@ use serde_json::{Value, json};
 
 use crate::Session;
 
+mod mailing;
+
 /// The most messages one answer lists.
 pub const MESSAGES_MAX: usize = 200;
 /// The most characters of a message's text one answer holds.

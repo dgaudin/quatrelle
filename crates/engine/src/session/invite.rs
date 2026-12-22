@@ -174,7 +174,7 @@ impl Session {
     /// one starting at `at` where several share the UID (a series sent as separate items), else
     /// the only one. An answer or a cancellation names the meeting by its UID alone, and found
     /// nothing kept so.
-    fn kept_uid(&self, account: Option<&str>, uid: &str, at: i64) -> Option<String> {
+    pub(crate) fn kept_uid(&self, account: Option<&str>, uid: &str, at: i64) -> Option<String> {
         // Only the account the message came to: an Exchange `UID#start` kept in another of the
         // user's accounts must not name the meeting here.
         let pims: Vec<&quatrelle_model::pim::Pim> = match account {
