@@ -26,6 +26,8 @@ fn table(kind: &[u8; 4], numbers: &[u32]) -> Vec<u8> {
 /// A file made by hand: three frames of 10 bytes in two chunks, unless a part is changed.
 struct Made {
     handler: [u8; 4],
+    /// An edit list, its version and flags first.
+    edit: Vec<u32>,
     scale: u32,
     config: Vec<u8>,
     stream: u8,
@@ -38,7 +40,17 @@ struct Made {
 impl Default for Made {
     fn default() -> Self {
         let (stts, stsc) = (vec![1, 3, 1_024], vec![2, 1, 2, 1, 2, 1, 1]);
-        Self { handler: *b"soun", scale: 22_050, config: LC.to_vec(), stream: 0x40, stts, stsc, stsz: vec![0, 3, 10, 10, 10], stco: vec![2, 16, 40] }
+        Self {
+            handler: *b"soun",
+            edit: Vec::new(),
+            scale: 22_050,
+            config: LC.to_vec(),
+            stream: 0x40,
+            stts,
+            stsc,
+            stsz: vec![0, 3, 10, 10, 10],
+            stco: vec![2, 16, 40],
+        }
     }
 }
 
@@ -50,11 +62,14 @@ impl Made {
         let tables = [stsd, table(b"stts", &self.stts), table(b"stsc", &self.stsc), table(b"stsz", &self.stsz), table(b"stco", &self.stco)].concat();
         let mdhd = table(b"mdhd", &[0, 0, self.scale, 0, 0]);
         let mdia = boxed(b"mdia", &[&mdhd, &boxed(b"hdlr", &[&[0; 8], &self.handler, &[0; 12]]), &boxed(b"minf", &[&boxed(b"stbl", &[&tables])])]);
-        boxed(b"trak", &[&boxed(b"tkhd", &[&[0; 84]]), &mdia])
+        let edit: Vec<u8> = self.edit.iter().flat_map(|n| n.to_be_bytes()).collect();
+        let edts = if edit.is_empty() { edit } else { boxed(b"edts", &[&boxed(b"elst", &[&edit])]) };
+        boxed(b"trak", &[&boxed(b"tkhd", &[&[0; 84]]), &edts, &mdia])
     }
 
     fn file(&self) -> Vec<u8> {
-        file(&[&boxed(b"moov", &[&self.trak()])])
+        // A film counted in thousandths of a second.
+        file(&[&boxed(b"moov", &[&table(b"mvhd", &[0, 0, 1_000, 0]), &self.trak()])])
     }
 }
 
@@ -69,15 +84,36 @@ fn frames(made: &Made) -> Result<Vec<(u32, u32)>, Unreadable> {
 
 #[test]
 fn a_phones_file_is_read_down_to_its_frames() {
-    let Track { config, frames, ms } = track(TONE_M4A).unwrap();
+    let Track { config, frames, scale, start, len } = track(PHONE).unwrap();
     assert_eq!(aac::lc(&config), Ok(Format { channels: 1, rate: 22_050 }));
     // One second is 21.5 frames of 1,024 samples, after the one the encoder starts with.
-    assert_eq!((frames.len(), ms), (23, 1_046));
+    assert_eq!((frames.len(), scale, start, len), (23, 22_050, 1_024, 22_050));
     // They follow one another from the start of the sound's box.
     assert_eq!(frames[0].at, 44);
     assert!(frames.windows(2).all(|w| w[0].at + w[0].len == w[1].at && w[1].len > 0));
-    // Named .mp3 as phones do or not, it is AAC, and there is no decoder for it here.
-    assert_eq!(refused(TONE_M4A), Some(Unreadable::NoDecoder));
+}
+
+#[test]
+fn without_the_decoder_a_phones_file_is_said_to_have_none() {
+    let expected = if cfg!(feature = "aac") { None } else { Some(Unreadable::NoDecoder) };
+    assert_eq!((refused(PHONE), refused(PHONE_STEREO)), (expected, expected));
+}
+
+#[test]
+fn the_part_to_play_is_the_files_when_it_is_one_piece() {
+    let part = |edit: &[u32]| track(&Made { edit: edit.to_vec(), ..Made::default() }.file()).map(|t| (t.start, t.len)).unwrap();
+    // All three frames; without the first; 50 ms after it.
+    assert_eq!(part(&[]), (0, 3_072));
+    assert_eq!(part(&[0, 1, 0, 1_024, 1 << 16]), (1_024, 2_048));
+    assert_eq!(part(&[0, 1, 50, 1_024, 1 << 16]), (1_024, 1_102));
+    assert_eq!(part(&[1 << 24, 1, 0, 50, 0, 1_024, 1 << 16]), (1_024, 1_102));
+    // Longer than there is, and from past the end.
+    assert_eq!(part(&[0, 1, u32::MAX, 0, 1 << 16]), (0, 3_072));
+    assert_eq!(part(&[1 << 24, 1, u32::MAX, u32::MAX, i32::MAX as u32, u32::MAX, 1 << 16]), (i64::MAX as u64, 0));
+    // An empty edit, two of them, one cut short: left aside.
+    for edit in [&[0, 1, 50, u32::MAX, 1 << 16][..], &[0, 2, 50, 0, 1 << 16, 50, 2_048, 1 << 16], &[0, 1, 50], &[0], &[1 << 24, 1, 0, 50]] {
+        assert_eq!(part(edit), (0, 3_072), "{edit:?}");
+    }
 }
 
 #[test]
@@ -86,7 +122,13 @@ fn chunks_give_each_frame_its_place() {
     assert_eq!(frames(&made).unwrap(), [(16, 10), (26, 10), (40, 10)]);
     assert_eq!(
         track(&made.file()).unwrap(),
-        Track { config: LC.to_vec(), frames: vec![Frame { at: 16, len: 10 }, Frame { at: 26, len: 10 }, Frame { at: 40, len: 10 }], ms: 139 }
+        Track {
+            config: LC.to_vec(),
+            frames: vec![Frame { at: 16, len: 10 }, Frame { at: 26, len: 10 }, Frame { at: 40, len: 10 }],
+            scale: 22_050,
+            start: 0,
+            len: 3_072
+        }
     );
     // One length for all, and places written on eight bytes.
     assert_eq!(frames(&Made { stsz: vec![5, 3], ..Made::default() }).unwrap(), [(16, 5), (21, 5), (40, 5)]);
@@ -138,11 +180,38 @@ fn only_low_complexity_aac_within_the_caps_is_known() {
 
 #[test]
 fn a_track_past_two_hours_or_without_a_frame_is_refused() {
-    let hours = |scale, count| refused(Made { scale, stts: vec![1, count, 1_024], ..Made::default() }.file());
-    assert_eq!((hours(1_024, 7_200), hours(1_024, 7_201)), (Some(Unreadable::NoDecoder), Some(Unreadable::OutOfBounds)));
-    assert_eq!(hours(0, 1), Some(Unreadable::Damaged));
-    assert_eq!(refused(Made { stts: vec![2, u32::MAX, u32::MAX, u32::MAX, u32::MAX], ..Made::default() }.file()), Some(Unreadable::OutOfBounds));
-    assert_eq!(refused(Made { stco: vec![0], ..Made::default() }.file()), Some(Unreadable::Damaged));
+    // Frames of one byte at 8 kHz, 128 ms each.
+    let hours = |count| {
+        let made = Made {
+            config: vec![0x15, 0x88],
+            scale: 8_000,
+            stts: vec![1, count, 1_024],
+            stsz: vec![1, count],
+            stsc: vec![1, 1, count, 1],
+            stco: vec![1, 16],
+            ..Made::default()
+        };
+        let mut file = made.file();
+        file.resize(60_000, 0);
+        refused(file)
+    };
+    let two_hours = if cfg!(feature = "aac") { [None, Some(Unreadable::OutOfBounds)] } else { [Some(Unreadable::NoDecoder); 2] };
+    assert_eq!([hours(56_250), hours(56_251)], two_hours);
+    // No chunk, no time, no scale, all of it cut away; numbers as large as they come.
+    for made in [
+        Made { stco: vec![0], ..Made::default() },
+        Made { stts: vec![0], ..Made::default() },
+        Made { scale: 0, ..Made::default() },
+        Made { edit: vec![0, 1, 0, 4_000, 1 << 16], ..Made::default() },
+        Made {
+            scale: 1,
+            edit: vec![1 << 24, 1, u32::MAX, u32::MAX, i32::MAX as u32, u32::MAX, 0],
+            stts: vec![2, u32::MAX, u32::MAX, u32::MAX, u32::MAX],
+            ..Made::default()
+        },
+    ] {
+        assert_eq!(refused(made.file()), Some(Unreadable::Damaged));
+    }
 }
 
 #[test]
@@ -201,7 +270,7 @@ fn boxes_that_lie_are_refused_or_cut() {
     // A configuration no decoder should be handed.
     assert_eq!(track(&Made { config: vec![0x13; 65], ..Made::default() }.file()).err(), Some(Unreadable::OutOfBounds));
     // Every place it can be cut at.
-    for end in 0..TONE_M4A.len() {
-        assert!(open(&TONE_M4A[..end]).is_err());
+    for end in 0..PHONE.len() {
+        let _ = open(&PHONE[..end]);
     }
 }

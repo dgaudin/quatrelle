@@ -9,6 +9,8 @@ use proptest::prelude::*;
 
 use super::*;
 
+#[cfg(feature = "aac")]
+mod aac;
 mod framed;
 mod mp3;
 mod mp4;
@@ -17,7 +19,9 @@ mod wav;
 
 const TONE_MP3: &[u8] = include_bytes!("../tests/data/tone.mp3");
 const TONE_STEREO_MP3: &[u8] = include_bytes!("../tests/data/tone-stereo.mp3");
-const TONE_M4A: &[u8] = include_bytes!("../tests/data/tone.m4a");
+/// As phones send them: AAC in MP4, named `.mp3`.
+const PHONE: &[u8] = include_bytes!("../tests/data/phone.mp3");
+const PHONE_STEREO: &[u8] = include_bytes!("../tests/data/phone-stereo.mp3");
 
 /// An A of 440 Hz at half volume.
 fn tone(rate: u32, ms: u64) -> Vec<f32> {
@@ -201,7 +205,7 @@ proptest! {
             1 => b"\0\0\0\x08ftyp",
             2 => b"ID3\x03\0\0\0\0\0\0",
             3 => &TONE_MP3[..2_000],
-            _ => &TONE_M4A[..4_600],
+            _ => &PHONE[..4_600],
         };
         let mut bytes = start.to_vec();
         bytes.extend(junk);
@@ -215,8 +219,8 @@ proptest! {
 
     /// A real file with some of its bytes changed.
     #[test]
-    fn damage_never_crashes(which in 0usize..3, changes in prop::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 1..20)) {
-        let mut bytes = [TONE_MP3, TONE_STEREO_MP3, TONE_M4A][which].to_vec();
+    fn damage_never_crashes(which in 0usize..4, changes in prop::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 1..20)) {
+        let mut bytes = [TONE_MP3, TONE_STEREO_MP3, PHONE, PHONE_STEREO][which].to_vec();
         for (place, value) in changes {
             let at = place.index(bytes.len());
             bytes[at] = value;

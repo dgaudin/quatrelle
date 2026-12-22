@@ -31,9 +31,12 @@ pub(crate) struct Track {
     /// The decoder's configuration (an `AudioSpecificConfig`).
     pub config: Vec<u8>,
     pub frames: Vec<Frame>,
-    /// How long its frames last, in milliseconds, as the file says: what the encoder added at the
-    /// start (a frame or two) is in it.
-    pub ms: u64,
+    /// The units of a second the next two are in, never 0.
+    pub scale: u32,
+    /// Where what is heard starts: after what the encoder added, when the file says how much.
+    pub start: u64,
+    /// How long it is heard.
+    pub len: u64,
 }
 
 pub(crate) fn is(bytes: &[u8]) -> bool {
@@ -44,10 +47,14 @@ pub(crate) fn is(bytes: &[u8]) -> bool {
 pub(crate) fn track(bytes: &[u8]) -> Result<Track, Unreadable> {
     let mut boxes = Boxes { bytes, left: MAX_BOXES };
     let moov = boxes.find(0..bytes.len(), b"moov")?.ok_or(Unreadable::Damaged)?;
+    let movie_scale = match boxes.find(moov.clone(), b"mvhd")? {
+        Some(header) => boxes.scale(&header).unwrap_or(0),
+        None => 0,
+    };
     let mut at = moov.start;
     while let Some((kind, body)) = boxes.next(&mut at, moov.end)? {
         if &kind == b"trak"
-            && let Some(track) = boxes.sound_track(body)?
+            && let Some(track) = boxes.sound_track(body, movie_scale)?
         {
             return Ok(track);
         }
@@ -105,25 +112,44 @@ impl<'a> Boxes<'a> {
         Ok(within)
     }
 
+    /// The time scale in a film's or a track's header, which start alike.
+    fn scale(&self, header: &Range<usize>) -> Option<u32> {
+        self.field(header, if self.field(header, 0)? >> 24 == 0 { 12 } else { 20 })
+    }
+
     /// A `trak` box read whole, `None` when it isn't sound.
-    fn sound_track(&mut self, trak: Range<usize>) -> Result<Option<Track>, Unreadable> {
-        let mdia = self.path(trak, &[b"mdia"])?;
+    fn sound_track(&mut self, trak: Range<usize>, movie_scale: u32) -> Result<Option<Track>, Unreadable> {
+        let mdia = self.path(trak.clone(), &[b"mdia"])?;
         let handler = self.path(mdia.clone(), &[b"hdlr"])?;
         if self.field(&handler, 8) != Some(u32::from_be_bytes(*b"soun")) {
             return Ok(None);
         }
         let header = self.path(mdia.clone(), &[b"mdhd"])?;
-        let scale = match self.field(&header, 0).ok_or(Unreadable::Damaged)? >> 24 {
-            0 => self.field(&header, 12),
-            _ => self.field(&header, 20),
-        };
-        let scale = scale.filter(|&s| s > 0).ok_or(Unreadable::Damaged)?;
+        let scale = self.scale(&header).filter(|&s| s > 0).ok_or(Unreadable::Damaged)?;
         let stbl = self.path(mdia, &[b"minf", b"stbl"])?;
         let config = self.config(stbl.clone())?;
         let ticks = self.ticks(stbl.clone())?;
-        let ms = u64::try_from(u128::from(ticks) * 1000 / u128::from(scale)).unwrap_or(u64::MAX);
+        let (start, shown) = self.edit(trak)?.unwrap_or_default();
+        let mut len = ticks.saturating_sub(start);
+        if shown > 0 && movie_scale > 0 {
+            len = len.min(u64::try_from(u128::from(shown) * u128::from(scale) / u128::from(movie_scale)).unwrap_or(u64::MAX));
+        }
         let frames = self.frames(stbl)?;
-        Ok(Some(Track { config, frames, ms }))
+        Ok(Some(Track { config, frames, scale, start, len }))
+    }
+
+    /// The part of the track to play, when the file says it in one piece: where it starts, in the
+    /// track's time scale, and how long it is, in the film's. Any other edit is left aside.
+    fn edit(&mut self, trak: Range<usize>) -> Result<Option<(u64, u64)>, Unreadable> {
+        let Some(edits) = self.find(trak, b"edts")? else { return Ok(None) };
+        let Some(list) = self.find(edits, b"elst")? else { return Ok(None) };
+        let list = self.bytes.get(list).unwrap_or_default();
+        let one = || match (be32(list, 0)? >> 24, be32(list, 4)?) {
+            (0, 1) => Some((be32(list, 12)? as i32 as i64, u64::from(be32(list, 8)?))),
+            (1, 1) => Some((be64(list, 16)? as i64, be64(list, 8)?)),
+            _ => None,
+        };
+        Ok(one().and_then(|(start, shown)| Some((u64::try_from(start).ok()?, shown))))
     }
 
     /// Four bytes at a place in a box.

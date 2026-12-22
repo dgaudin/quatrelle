@@ -5,10 +5,15 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Quatrelle's sounds, read and written: WAV and MP3 decoded a piece at a time within strict caps, voice recordings written as WAV, resampling and levels. No device (native only)"
+description = "Quatrelle's sounds, read and written: WAV, MP3 and AAC-LC decoded a piece at a time within strict caps, voice recordings written as WAV, resampling and levels. No device (native only)"
 
 [lints]
 workspace = true
+
+[features]
+default = ["aac"]
+# The AAC-LC decoder, for what phones record. Off, an AAC sound is said to have no decoder.
+aac = ["dep:rusty_aac"]
 
 [dependencies]
 thiserror = { workspace = true }
@@ -16,6 +21,10 @@ thiserror = { workspace = true }
 # features it has no dependency but its own core: `wide` would bring SIMD crates written with
 # `unsafe`, `layer12` the MP1 and MP2 decoders no voice message needs.
 nanomp3 = { version = "0.2", default-features = false }
+# AAC (Apache-2.0, no dependency), this version only: what it does with `unsafe` was read in it.
+# Without its default features its SIMD is gone; what is left is a scratch buffer filled whole
+# before it is read, its length from the frame's, never from the file.
+rusty_aac = { version = "=2.3.1", default-features = false, optional = true }
 
 [dev-dependencies]
 proptest = "1"

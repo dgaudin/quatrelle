@@ -9,8 +9,8 @@
 //!   16 bits.
 //! * [`Resampler`], [`remix`] and [`level`] fit a sound to a device and show how loud it is.
 //!
-//! WAV and MP3 are read. AAC in MP4 (what phones record) is recognised and checked, but this crate
-//! has no decoder for it: it is [`Unreadable::NoDecoder`] (`aac.rs` says why).
+//! WAV, MP3 and AAC-LC in MP4 (what phones record) are read; AAC's decoder is behind the `aac`
+//! feature, on by default, and without it such a sound is [`Unreadable::NoDecoder`].
 //!
 //! **A sound received is hostile.** Its size, length, channels, rate and tables are capped
 //! ([`MAX_BYTES`], [`MAX_MS`], [`MAX_CHANNELS`], [`RATES`]), its samples are always finite and
@@ -132,7 +132,8 @@ pub fn open(bytes: impl Into<Arc<[u8]>>) -> Result<Reader, Unreadable> {
     if wav::is(&bytes) {
         wav::open(bytes)
     } else if mp4::is(&bytes) {
-        aac::open(mp4::track(&bytes)?)
+        let track = mp4::track(&bytes)?;
+        aac::open(bytes, track)
     } else if mp3::is(&bytes) {
         mp3::open(bytes)
     } else {
