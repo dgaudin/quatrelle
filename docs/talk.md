@@ -344,6 +344,7 @@ user leaves the conversation, records, or is called.
 phones record, often under a name in `.mp3`: Quatrelle goes by the file's first bytes, not by its
 name. Another kind (Opus, WebM, HE-AAC) can't be played here: the player says so, with the ways to
 open or save it.
+A build with `--no-default-features` (package `quatrelle`) leaves the AAC decoder out.
 
 **What it takes.** A server whose Talk takes voice messages; on Linux and FreeBSD, a sound server
 that speaks PulseAudio's protocol (PipeWire with `pipewire-pulse`, or PulseAudio). With no

@@ -12,6 +12,12 @@ default-run = "quatrelle"
 [lints]
 workspace = true
 
+[features]
+default = ["aac"]
+# AAC-LC decoded, what phones record voice messages with. `--no-default-features` leaves the decoder
+# out: such a sound is then opened with another app.
+aac = ["quatrelle-sound/aac"]
+
 [dependencies]
 # Closes the process to the other programs of the account at start, and wipes the key at exit;
 # under native Wayland, also takes the window over (`unsafe`, which only the shield may hold).
