@@ -4080,7 +4080,7 @@ tick	Read	تمت القراءة
 	Answer with a message	الرد مع رسالة
 	Message to the organizer	رسالة إلى المنظّم
 	Send the answer	إرسال الرد
-	the invitation isn't open any more	لم تعد الدعوة مفتوحة
+	the invitation isn't open any more	لم تعد الدعوة معروضة
 	the meeting's organizer has no address to send an answer to	ليس لمنظّم الاجتماع عنوان يمكن إرسال رد إليه
 	the proposal isn't for a meeting you organize from this account	الاقتراح ليس لاجتماع تنظّمه من هذا الحساب
 	the proposal doesn't say which occurrence of the series it's for	لا يذكر الاقتراح أي تكرار من السلسلة يخصّ
@@ -4097,7 +4097,7 @@ tick	Read	تمت القراءة
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	النهاية ليست تاريخاً (YYYY-MM-DD أو YYYY-MM-DDTHH:MM)
 	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	هذه الرسالة مُعدّة للتشفير، وليس لحسابها شهادة أو مفتاح OpenPGP لتشفير المسودة به، لذا لم تُحفظ المسودة: أعدّ واحدًا في ملف › معلومات › الأمان، أو أوقف التشفير لهذه الرسالة. تبقى النسخة المحفوظة سابقًا كما كانت
 	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	هذه الرسالة مُعدّة للتشفير، وما زالت شهادة حسابها أو مفتاح OpenPGP قيد الإعداد، لذا لم تُحفظ المسودة بعد: احفظها مرة أخرى بعد لحظة
-	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	رسائل مُعدّة للتشفير لا يمكن حفظها: {n}. ليس لحسابها شهادة أو مفتاح OpenPGP لتشفير مسوداتها به. اختر إلغاء، ثم أوقف تشفيرها أو أعدّ واحدًا في ملف › معلومات › الأمان؛ عدم الحفظ يُضيّعها.
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	رسائل مُعدّة للتشفير لا يمكن حفظها: {n}. ليس لحسابها شهادة أو مفتاح OpenPGP لتشفير مسوداتها به. اختر «إلغاء»، ثم أوقف تشفيرها أو أعدّ واحدًا في ملف › معلومات › الأمان؛ اختيار «عدم الحفظ» يُضيّعها.
 	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	لا يحتوي على مفتاح لعنوان المرسل: المفتاح المرفق برسالة يُحفظ لمرسلها وحده
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	المفتاح المحفوظ للمرسل استوردتَه أو أكّدتَه بنفسك: المفتاح المرفق برسالة لا يحلّ محلّه
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	لم يُحفظ هذا المفتاح: المفتاح المحفوظ للمرسل جاء مع بريد أحدث، أو لا يتّسع المكان لمفتاح آخر
@@ -4115,10 +4115,10 @@ tick	Read	تمت القراءة
 	Neither signed nor encrypted	غير موقَّعة وغير مشفَّرة
 	the message has no sender to keep a key for	لا مُرسِل لهذه الرسالة يُحفظ المفتاح له
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	الرسالة من أحد عناوينك أنت: مفاتيحك في ملف › معلومات › الأمان
-	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	هذا العنوان على الإنترنت ويبدأ بـ http://، لذا فإن ما يُرسل إليه سيعبر الإنترنت دون تشفير؛ لم يُرسل أي شيء. استخدم عنوانه https://، أو خادمًا على هذا الحاسوب أو على شبكته
+	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	هذا العنوان على الإنترنت ويبدأ بـ http://، لذا فإن ما يُرسل إليه سيعبر الإنترنت دون تشفير؛ لم يُرسل أي شيء. استخدم عنوانه https://، أو خادمًا على هذا الكمبيوتر أو على شبكته
 	Rename account…	إعادة تسمية الحساب…
 	Rename account	إعادة تسمية الحساب
-	The folder pane shows {email} by this name. Left empty, it shows the address.	يعرض جزء المجلدات {email} بهذا الاسم. إذا تُرك فارغًا، يعرض العنوان.
+	The folder pane shows {email} by this name. Left empty, it shows the address.	يعرض جزء المجلدات {email} بهذا الاسم. من دون اسم، يعرض العنوان.
 	Account name	اسم الحساب
 	The folder pane shows its address.	يعرض جزء المجلدات عنوانه.
 	The folder pane shows it as {name}.	يعرضه جزء المجلدات باسم {name}.

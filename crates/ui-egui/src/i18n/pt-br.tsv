@@ -2744,7 +2744,7 @@ presence	Offline	Offline
 	Always list a conversation's messages	Sempre listar as mensagens de uma conversa
 	Above the message read, the list of its conversation's messages stays unfolded	Acima da mensagem lida, a lista de mensagens da conversa fica aberta
 	Include mail from other folders	Incluir as mensagens de outras pastas
-	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Suas respostas em Itens Enviados e as mensagens guardadas em outras pastas, cada uma com o nome da pasta
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Suas respostas em Itens enviados e as mensagens guardadas em outras pastas, cada uma com o nome da pasta
 	Add columns	Adicionar colunas
 	The columns are those of the message list as a table	Estas colunas são as da lista de mensagens em forma de tabela
 	Message icon	Ícone da mensagem
@@ -3075,7 +3075,7 @@ presence	Offline	Offline
 	Every account	Todas as contas
 	Cancelled	Cancelado
 	{work} — cancelled, what was done is kept	{work} — cancelado, o que foi feito é mantido
-	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Cancelar tudo para Baixar tudo, a pesquisa nos servidores, as importações, as cópias de pastas e as mensagens que passam de uma conta para outra, mantendo o que já foi feito. Nunca mexe nas alterações aguardando um servidor, na Caixa de saída nem em um rascunho.
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Cancelar tudo interrompe Baixar tudo, a pesquisa nos servidores, as importações, as cópias de pastas e as mensagens que passam de uma conta para outra, mantendo o que já foi feito. Nunca mexe nas alterações aguardando um servidor, na Caixa de saída nem em um rascunho.
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	A cópia de {folder} parou após {n} mensagens, nada foi tirado dela: {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	A cópia de {folder} parou em {max} mensagens, o máximo de uma cópia
 	{folder} copied	{folder} copiada
@@ -4074,7 +4074,7 @@ tick	Read	Lida
 	Answer with a message	Responder com uma mensagem
 	Message to the organizer	Mensagem para o organizador
 	Send the answer	Enviar a resposta
-	the invitation isn't open any more	o convite não está mais aberto
+	the invitation isn't open any more	o convite não está mais em exibição
 	the meeting's organizer has no address to send an answer to	o organizador da reunião não tem um endereço para receber uma resposta
 	the proposal isn't for a meeting you organize from this account	a proposta não é para uma reunião que você organiza a partir desta conta
 	the proposal doesn't say which occurrence of the series it's for	a proposta não diz a qual ocorrência da série se refere
@@ -4112,13 +4112,13 @@ tick	Read	Lida
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	este endereço está na internet e começa com http://, então o que for enviado a ele atravessaria a internet sem criptografia; nada foi enviado. Use o endereço https:// dele, ou um servidor neste computador ou na rede dele
 	Rename account…	Renomear conta…
 	Rename account	Renomear conta
-	The folder pane shows {email} by this name. Left empty, it shows the address.	O painel de pastas mostra {email} com este nome. Se ficar vazio, mostra o endereço.
+	The folder pane shows {email} by this name. Left empty, it shows the address.	O painel de pastas mostra {email} com este nome. Sem nome, mostra o endereço.
 	Account name	Nome da conta
 	The folder pane shows its address.	O painel de pastas mostra o endereço.
 	The folder pane shows it as {name}.	O painel de pastas a mostra como {name}.
 	Copy to	Copiar para
-	Copy to folder…	Copiar para a pasta…
-	Copy to folder	Copiar para a pasta
+	Copy to folder…	Copiar para uma pasta…
+	Copy to folder	Copiar para uma pasta
 	Copy to a folder (Ctrl+Shift+Y)	Copiar para uma pasta (Ctrl+Shift+Y)
 	Copy to {folder}	Copiar para {folder}
 	Copying to {folder}: {done} of {total} messages	Copiando para {folder}: {done} de {total} mensagens
@@ -4131,8 +4131,8 @@ tick	Read	Lida
 	an appointment doesn't go from one calendar to another yet	um compromisso ainda não passa de um calendário para outro
 	it isn't a message	não é uma mensagem
 	mail goes between accounts in the desktop app	as mensagens passam de uma conta para outra no aplicativo para computador
-	it is larger than 64 MB	tem mais de 64 MB
-	Microsoft Graph takes messages of up to 3 MB this way	o Microsoft Graph aceita assim mensagens de até 3 MB
+	it is larger than 64 MB	mais de 64 MB
+	Microsoft Graph takes messages of up to 3 MB this way	por este meio, o Microsoft Graph só aceita mensagens de até 3 MB
 	a signed or encrypted message can't go through Microsoft Graph	uma mensagem assinada ou criptografada não pode passar pelo Microsoft Graph
 	the target mailbox is full	a caixa de correio de destino está cheia
 	this computer's disk is full	o disco deste computador está cheio
@@ -4140,7 +4140,7 @@ tick	Read	Lida
 	a copy may also be in the target folder	talvez também haja uma cópia na pasta de destino
 	cancelled	cancelado
 	the server didn't say whether it kept it	o servidor não disse se a guardou
-	the online archive can only be read here	o arquivo morto online só pode ser lido aqui
+	the online archive can only be read here	o arquivo online só pode ser lido aqui
 	its transfer is no longer on this computer	a transferência dela não está mais neste computador
 	more than 50,000 messages at once	mais de 50.000 mensagens de uma vez
 	this server keeps one message for each Message-ID	este servidor guarda uma mensagem por Message-ID

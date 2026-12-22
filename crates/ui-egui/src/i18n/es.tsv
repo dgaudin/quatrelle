@@ -1855,8 +1855,8 @@ month	May	mayo
 	Every message is already on this computer	Todos los mensajes ya están en este equipo
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	Todos los mensajes guardados en este equipo están aquí: {count} más se quedan en el servidor, fuera de lo que se guarda (Archivo › Opciones › Correo)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	Descargando {total} mensajes… {count} más se quedan en el servidor, fuera de lo que se guarda
-	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange rechazó tu respuesta a {summary}: {error}. Responde en Outlook en la web.
-	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange rechazó tu respuesta a {summary}: {error}. Responde en Outlook en la web. Tu mensaje está en Problemas de sincronización › Conflictos.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange rechazó su respuesta a {summary}: {error}. Responda en Outlook en la web.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange rechazó su respuesta a {summary}: {error}. Responda en Outlook en la web. Su mensaje está en Problemas de sincronización › Conflictos.
 	{item} — your message wasn't sent ({account})	{item} — su mensaje no se envió ({account})
 	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	El servidor rechazó su respuesta a {item}, por lo que su mensaje al organizador no se envió.\n\nCuenta: {account}\nEn: {place}\nCuándo: {when}\n\nSu mensaje:\n\n{note}
 	Copy your message	Copiar su mensaje
@@ -4075,7 +4075,7 @@ tick	Read	Leído
 	Answer with a message	Responder con un mensaje
 	Message to the organizer	Mensaje para el organizador
 	Send the answer	Enviar la respuesta
-	the invitation isn't open any more	la invitación ya no está abierta
+	the invitation isn't open any more	la invitación ya no se muestra
 	the meeting's organizer has no address to send an answer to	el organizador de la reunión no tiene una dirección a la que enviar una respuesta
 	the proposal isn't for a meeting you organize from this account	la propuesta no es para una reunión que usted organice desde esta cuenta
 	the proposal doesn't say which occurrence of the series it's for	la propuesta no indica a qué repetición de la serie se refiere
@@ -4113,13 +4113,13 @@ tick	Read	Leído
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	esta dirección está en Internet y empieza por http://, así que lo que se le envíe cruzaría Internet sin cifrar; no se ha enviado nada. Use su dirección https://, o un servidor en este equipo o en su red
 	Rename account…	Cambiar el nombre de la cuenta…
 	Rename account	Cambiar el nombre de la cuenta
-	The folder pane shows {email} by this name. Left empty, it shows the address.	El panel de carpetas muestra {email} con este nombre. Si se deja vacío, muestra la dirección.
+	The folder pane shows {email} by this name. Left empty, it shows the address.	El panel de carpetas muestra {email} con este nombre. Sin nombre, muestra la dirección.
 	Account name	Nombre de la cuenta
 	The folder pane shows its address.	El panel de carpetas muestra su dirección.
 	The folder pane shows it as {name}.	El panel de carpetas la muestra como {name}.
 	Copy to	Copiar a
-	Copy to folder…	Copiar a la carpeta…
-	Copy to folder	Copiar a la carpeta
+	Copy to folder…	Copiar a una carpeta…
+	Copy to folder	Copiar a una carpeta
 	Copy to a folder (Ctrl+Shift+Y)	Copiar a una carpeta (Ctrl+Mayús+Y)
 	Copy to {folder}	Copiar a {folder}
 	Copying to {folder}: {done} of {total} messages	Copiando a {folder}: {done} de {total} mensajes
@@ -4132,8 +4132,8 @@ tick	Read	Leído
 	an appointment doesn't go from one calendar to another yet	una cita todavía no pasa de un calendario a otro
 	it isn't a message	no es un mensaje
 	mail goes between accounts in the desktop app	el correo pasa de una cuenta a otra en la aplicación de escritorio
-	it is larger than 64 MB	ocupa más de 64 MB
-	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph acepta así mensajes de hasta 3 MB
+	it is larger than 64 MB	más de 64 MB
+	Microsoft Graph takes messages of up to 3 MB this way	por esta vía, Microsoft Graph solo acepta mensajes de hasta 3 MB
 	a signed or encrypted message can't go through Microsoft Graph	un mensaje firmado o cifrado no puede pasar por Microsoft Graph
 	the target mailbox is full	el buzón de destino está lleno
 	this computer's disk is full	el disco de este equipo está lleno

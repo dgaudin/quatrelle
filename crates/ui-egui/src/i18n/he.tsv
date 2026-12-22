@@ -4072,7 +4072,7 @@ tick	Read	נקרא
 	Answer with a message	תשובה עם הודעה
 	Message to the organizer	הודעה למארגן
 	Send the answer	שליחת התשובה
-	the invitation isn't open any more	ההזמנה כבר אינה פתוחה
+	the invitation isn't open any more	ההזמנה כבר אינה מוצגת
 	the meeting's organizer has no address to send an answer to	למארגן הפגישה אין כתובת שאפשר לשלוח אליה תשובה
 	the proposal isn't for a meeting you organize from this account	ההצעה אינה לפגישה שמאורגנת מהחשבון הזה
 	the proposal doesn't say which occurrence of the series it's for	ההצעה אינה מציינת לאיזה מופע בסדרה היא מתייחסת
@@ -4089,11 +4089,11 @@ tick	Read	נקרא
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	הסיום אינו תאריך (YYYY-MM-DD או YYYY-MM-DDTHH:MM)
 	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	ההודעה הזו אמורה להיות מוצפנת, ולחשבון שלה אין תעודה או מפתח OpenPGP להצפנת הטיוטה, ולכן הטיוטה לא נשמרה: הגדר אחד בקובץ › מידע › אבטחה, או כבה את ההצפנה להודעה הזו. עותק שנשמר קודם נשאר כפי שהיה
 	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	ההודעה הזו אמורה להיות מוצפנת, והתעודה או מפתח ה-OpenPGP של החשבון עדיין בהגדרה, ולכן הטיוטה עוד לא נשמרה: שמור אותה שוב בעוד רגע
-	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	הודעות שאמורות להיות מוצפנות ולא ניתן לשמור אותן: {n}. לחשבון שלהן אין תעודה או מפתח OpenPGP להצפנת הטיוטות שלהן. בחר ביטול, ואז כבה את ההצפנה שלהן או הגדר אחד בקובץ › מידע › אבטחה; אל תשמור יאבד אותן.
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	הודעות שאמורות להיות מוצפנות ולא ניתן לשמור אותן: {n}. לחשבון שלהן אין תעודה או מפתח OpenPGP להצפנת הטיוטות שלהן. בחר „ביטול”, ואז כבה את ההצפנה שלהן או הגדר אחד בקובץ › מידע › אבטחה; בחירה ב„אל תשמור” תאבד אותן.
 	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	אין בו מפתח לכתובת השולח: מפתח שמגיע עם הודעה נשמר לשולח שלה בלבד
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	המפתח השמור לשולח יובא או אושר על ידך: מפתח שמגיע עם הודעה אינו בא במקומו
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	המפתח הזה לא נשמר: המפתח השמור לשולח הגיע עם דואר חדש יותר, או שאין מקום למפתח נוסף
-	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	לא ניתן היה להעביר במחזיק המפתחות את האישורים ואת מפתחות OpenPGP לחשבון ב־Microsoft Graph: יש לייבא אותם שוב בקובץ › מידע › אבטחה: {error}
+	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	לא ניתן היה להעביר במחזיק המפתחות את התעודות ואת מפתחות OpenPGP לחשבון ב־Microsoft Graph: יש לייבא אותם שוב בקובץ › מידע › אבטחה: {error}
 	From: {who}	מאת: {who}
 	Cc: {who}	עותק: {who}
 	Bcc: {who}	עותק מוסתר: {who}
@@ -4101,10 +4101,10 @@ tick	Read	נקרא
 	Will be sent on {when}	תישלח ב-{when}
 	Attachments ({n}): {names}	קבצים מצורפים ({n}): {names}
 	Pictures in the text: {n}	תמונות בטקסט: {n}
-	Signed and encrypted	חתום ומוצפן
-	Signed, not encrypted	חתום, לא מוצפן
-	Encrypted, not signed	מוצפן, לא חתום
-	Neither signed nor encrypted	לא חתום ולא מוצפן
+	Signed and encrypted	חתומה ומוצפנת
+	Signed, not encrypted	חתומה, לא מוצפנת
+	Encrypted, not signed	מוצפנת, לא חתומה
+	Neither signed nor encrypted	לא חתומה ולא מוצפנת
 	the message has no sender to keep a key for	להודעה אין שולח שאפשר לשמור עבורו מפתח
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	ההודעה נשלחה מאחת הכתובות שלך: המפתחות שלך נמצאים בקובץ › מידע › אבטחה
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	הכתובת הזו נמצאת באינטרנט ומתחילה ב-http://, ולכן מה שיישלח אליה יעבור באינטרנט ללא הצפנה; לא נשלח דבר. השתמש בכתובת ה-https:// שלה, או בשרת במחשב הזה או ברשת שלו
@@ -4129,7 +4129,7 @@ tick	Read	נקרא
 	an appointment doesn't go from one calendar to another yet	פגישה עדיין לא עוברת מלוח שנה אחד לאחר
 	it isn't a message	זו אינה הודעה
 	mail goes between accounts in the desktop app	דואר עובר בין חשבונות ביישום לשולחן העבודה
-	it is larger than 64 MB	היא גדולה מ-64 MB
+	it is larger than 64 MB	יותר מ-64 MB
 	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph מקבל בדרך זו הודעות של עד 3 MB
 	a signed or encrypted message can't go through Microsoft Graph	הודעה חתומה או מוצפנת אינה יכולה לעבור דרך Microsoft Graph
 	the target mailbox is full	תיבת הדואר של היעד מלאה

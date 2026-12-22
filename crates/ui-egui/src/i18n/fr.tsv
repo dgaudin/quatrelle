@@ -4129,16 +4129,16 @@ tick	Read	Lu
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} messages restent aussi dans le compte Gmail : il n’a pas de dossier Corbeille ici, ils ne peuvent donc pas être supprimés définitivement
 	A damaged transfer file was set aside: its messages stay where they were	Un fichier de transfert abîmé a été mis de côté : ses messages restent où ils étaient
 	mail in the Outbox stays there until it is sent	un message de la Boîte d’envoi y reste jusqu’à son envoi
-	an appointment doesn't go from one calendar to another yet	un rendez-vous ne passe pas encore d’un agenda à l’autre
+	an appointment doesn't go from one calendar to another yet	un rendez-vous ne passe pas encore d’un calendrier à l’autre
 	it isn't a message	ce n’est pas un message
 	mail goes between accounts in the desktop app	le courrier passe d’un compte à l’autre dans l’application de bureau
-	it is larger than 64 MB	il dépasse 64 Mo
-	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph prend ainsi des messages de 3 Mo au plus
+	it is larger than 64 MB	plus de 64 Mo
+	Microsoft Graph takes messages of up to 3 MB this way	par ce moyen, Microsoft Graph n’accepte que des messages de 3 Mo au plus
 	a signed or encrypted message can't go through Microsoft Graph	un message signé ou chiffré ne peut pas passer par Microsoft Graph
-	the target mailbox is full	la boîte cible est pleine
+	the target mailbox is full	la boîte de destination est pleine
 	this computer's disk is full	le disque de cet ordinateur est plein
-	the target account's server changed in the meantime	le serveur du compte cible a changé entre-temps
-	a copy may also be in the target folder	une copie est peut-être aussi dans le dossier cible
+	the target account's server changed in the meantime	le serveur du compte de destination a changé entre-temps
+	a copy may also be in the target folder	une copie est peut-être aussi dans le dossier de destination
 	cancelled	annulé
 	the server didn't say whether it kept it	le serveur n’a pas dit s’il l’a gardé
 	the online archive can only be read here	l’archive en ligne peut seulement être lue ici

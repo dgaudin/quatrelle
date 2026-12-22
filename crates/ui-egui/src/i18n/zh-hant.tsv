@@ -2748,7 +2748,7 @@ presence	Offline	離線
 	Always list a conversation's messages	一律列出交談中的郵件
 	Above the message read, the list of its conversation's messages stays unfolded	在所讀郵件上方，其交談中的郵件清單保持展開
 	Include mail from other folders	包含其他資料夾中的郵件
-	Your replies in Sent Items and messages filed in other folders, each with its folder's name	顯示「寄件備份」中您的回覆以及歸入其他資料夾的郵件，並各自標明資料夾名稱
+	Your replies in Sent Items and messages filed in other folders, each with its folder's name	顯示「寄件備份」中你的回覆以及歸入其他資料夾的郵件，並各自標明資料夾名稱
 	Add columns	新增欄
 	The columns are those of the message list as a table	這些欄屬於以表格顯示的郵件清單
 	Message icon	郵件圖示
@@ -4115,10 +4115,10 @@ tick	Read	已讀
 	Will be sent on {when}	將於 {when} 傳送
 	Attachments ({n}): {names}	附件（{n}）：{names}
 	Pictures in the text: {n}	內文中的圖片：{n}
-	Signed and encrypted	已簽章並加密
-	Signed, not encrypted	已簽章，未加密
-	Encrypted, not signed	已加密，未簽章
-	Neither signed nor encrypted	未簽章也未加密
+	Signed and encrypted	已簽署並加密
+	Signed, not encrypted	已簽署，未加密
+	Encrypted, not signed	已加密，未簽署
+	Neither signed nor encrypted	未簽署也未加密
 	the message has no sender to keep a key for	該郵件沒有可為其保存金鑰的寄件者
 	the message comes from one of your own addresses: your own keys are in File › Info › Security	該郵件來自你自己的地址之一：你自己的金鑰在 檔案 › 資訊 › 安全性 中
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	此位址位於網際網路上且以 http:// 開頭，傳送給它的內容會未經加密穿越網際網路；未傳送任何內容。請使用其 https:// 位址，或此電腦或其網路上的伺服器
@@ -4138,12 +4138,12 @@ tick	Read	已讀
 	{count} messages moved to {account} › {folder}	已將 {count} 封郵件移到 {account} › {folder}
 	{count} messages copied to {account} › {folder}	已將 {count} 封郵件複製到 {account} › {folder}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} 封郵件也留在 Gmail 帳戶中：這裡沒有垃圾桶資料夾，因此無法永久刪除
-	A damaged transfer file was set aside: its messages stay where they were	一個損壞的傳輸檔案已另外保存：其中的郵件仍在原處
+	A damaged transfer file was set aside: its messages stay where they were	一個損壞的傳輸檔案已擱置：其中的郵件仍在原處
 	mail in the Outbox stays there until it is sent	寄件匣中的郵件在寄出前會留在那裡
 	an appointment doesn't go from one calendar to another yet	約會目前還不能從一個行事曆轉到另一個行事曆
 	it isn't a message	這不是郵件
 	mail goes between accounts in the desktop app	請在桌面應用程式中於帳戶之間移動郵件
-	it is larger than 64 MB	它超過 64 MB
+	it is larger than 64 MB	超過 64 MB
 	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph 以這種方式最多接受 3 MB 的郵件
 	a signed or encrypted message can't go through Microsoft Graph	已簽署或加密的郵件無法透過 Microsoft Graph 傳送
 	the target mailbox is full	目標信箱已滿

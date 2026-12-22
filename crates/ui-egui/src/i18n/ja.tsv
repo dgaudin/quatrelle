@@ -1853,12 +1853,12 @@ month	May	5月
 	Every message is already on this computer	すべてのメッセージがすでにこのコンピューターにあります
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	このコンピューターに保持するメッセージはすべてあります。保持する範囲外の {count} 件はサーバーに残ります (ファイル › オプション › メール)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	{total} 件のメッセージをダウンロードしています… 保持する範囲外の {count} 件はサーバーに残ります
-	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange は {summary} への返信を拒否しました: {error}。Outlook on the web で返信してください。
-	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange は {summary} への返信を拒否しました: {error}。Outlook on the web で返信してください。メッセージは 同期の問題 › 競合 にあります。
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange は {summary} への回答を拒否しました: {error}。Outlook on the web で回答してください。
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange は {summary} への回答を拒否しました: {error}。Outlook on the web で回答してください。メッセージは 同期の問題 › 競合 にあります。
 	{item} — your message wasn't sent ({account})	{item} — メッセージは送信されませんでした ({account})
-	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	サーバーが {item} への返信を拒否したため、開催者へのメッセージは送信されませんでした。\n\nアカウント: {account}\n場所: {place}\n日時: {when}\n\nメッセージ:\n\n{note}
+	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	サーバーが {item} への回答を拒否したため、開催者へのメッセージは送信されませんでした。\n\nアカウント: {account}\n場所: {place}\n日時: {when}\n\nメッセージ:\n\n{note}
 	Copy your message	メッセージをコピー
-	Answer again…	もう一度返信…
+	Answer again…	もう一度回答…
 	It will be sent {when}	{when} に送信されます
 	Mail from {n} senders is never treated as junk	{n} 人の差出人からのメールは迷惑メールとして扱われません
 	Mail from {n} senders now goes to Junk Email	{n} 人の差出人からのメールは今後、迷惑メールに移動されます
@@ -4072,7 +4072,7 @@ tick	Read	既読
 	Answer with a message	メッセージを付けて回答
 	Message to the organizer	開催者へのメッセージ
 	Send the answer	回答を送信
-	the invitation isn't open any more	招待はもう開かれていません
+	the invitation isn't open any more	招待はもう表示されていません
 	the meeting's organizer has no address to send an answer to	会議の開催者に回答を送るためのアドレスがありません
 	the proposal isn't for a meeting you organize from this account	この提案は、このアカウントで開催している会議に対するものではありません
 	the proposal doesn't say which occurrence of the series it's for	この提案は、シリーズのどの回に対するものかを示していません
@@ -4093,7 +4093,7 @@ tick	Read	既読
 	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	差出人のアドレスの鍵が含まれていません。メッセージに付いてきた鍵は、その差出人の鍵としてのみ保存されます
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	差出人用に保存されている鍵は、あなたがインポートまたは確認したものです。メッセージに付いてきた鍵で置き換えられることはありません
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	この鍵は保存されません。差出人用に保存されている鍵がより新しいメールで届いたか、これ以上保存する余地がありません
-	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	証明書と OpenPGP 鍵をキーチェーン内で Microsoft Graph のアカウントに移せませんでした。ファイル › 情報 › セキュリティ でもう一度インポートしてください: {error}
+	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	証明書と OpenPGP キーをキーチェーン内で Microsoft Graph のアカウントに移せませんでした。ファイル › 情報 › セキュリティ でもう一度インポートしてください: {error}
 	From: {who}	差出人: {who}
 	Cc: {who}	CC: {who}
 	Bcc: {who}	BCC: {who}
@@ -4132,7 +4132,7 @@ tick	Read	既読
 	it is larger than 64 MB	64 MB を超えています
 	Microsoft Graph takes messages of up to 3 MB this way	この方法で Microsoft Graph が受け付けるメッセージは 3 MB までです
 	a signed or encrypted message can't go through Microsoft Graph	署名または暗号化されたメッセージは Microsoft Graph を通せません
-	the target mailbox is full	移動先のメールボックスがいっぱいです
+	the target mailbox is full	対象のメールボックスがいっぱいです
 	this computer's disk is full	このコンピューターのディスクがいっぱいです
 	the target account's server changed in the meantime	その間に対象アカウントのサーバーが変わりました
 	a copy may also be in the target folder	対象フォルダーにもコピーがあるかもしれません

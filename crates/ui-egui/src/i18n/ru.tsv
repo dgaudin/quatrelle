@@ -1856,7 +1856,7 @@ month	May	Май
 	Every message kept on this computer is here: {count} more stay on the server, past what's kept (File › Options › Mail)	Все письма, хранимые на этом компьютере, уже здесь: ещё {count} остаются на сервере, за пределами хранимого (Файл › Параметры › Почта)
 	Downloading {total} messages… {count} more stay on the server, past what's kept	Загрузка писем: {total}… ещё {count} остаются на сервере, за пределами хранимого
 	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.	Exchange отклонил ваш ответ на приглашение {summary}: {error}. Ответьте в Outlook в Интернете.
-	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange отклонил ваш ответ на приглашение {summary}: {error}. Ответьте в Outlook в Интернете. Ваше сообщение находится в Проблемы синхронизации › Конфликты.
+	Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.	Exchange отклонил ваш ответ на приглашение {summary}: {error}. Ответьте в Outlook в Интернете. Ваше сообщение находится в папке «Проблемы синхронизации › Конфликты».
 	{item} — your message wasn't sent ({account})	{item} — ваше сообщение не отправлено ({account})
 	The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}	Сервер отклонил ваш ответ на приглашение {item}, поэтому ваше сообщение организатору не отправлено.\n\nУчётная запись: {account}\nГде: {place}\nКогда: {when}\n\nВаше сообщение:\n\n{note}
 	Copy your message	Копировать ваше сообщение
@@ -4091,9 +4091,9 @@ tick	Read	Прочитано
 	the account has no outgoing (SMTP) server: add one in its settings to send mail	у учётной записи нет сервера исходящей почты (SMTP): добавьте его в её настройках, чтобы отправлять почту
 	`start` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	начало — не дата (YYYY-MM-DD или YYYY-MM-DDTHH:MM)
 	`end` is not a date (YYYY-MM-DD or YYYY-MM-DDTHH:MM)	конец — не дата (YYYY-MM-DD или YYYY-MM-DDTHH:MM)
-	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	это сообщение нужно зашифровать, а у его учётной записи нет сертификата или ключа OpenPGP, чтобы зашифровать черновик, поэтому черновик не сохранён: настройте его в Файл › Сведения › Безопасность или отключите шифрование для этого сообщения. Копия, сохранённая ранее, остаётся как была
-	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	это сообщение нужно зашифровать, а сертификат или ключ OpenPGP его учётной записи ещё настраивается, поэтому черновик пока не сохранён: сохраните его снова через мгновение
-	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Сообщения для шифрования, которые нельзя сохранить: {n}. У их учётной записи нет сертификата или ключа OpenPGP, чтобы зашифровать черновики. Нажмите «Отмена», затем отключите их шифрование или настройте его в Файл › Сведения › Безопасность; «Не сохранять» их потеряет.
+	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	это сообщение нужно зашифровать, а у его учётной записи нет сертификата или ключа OpenPGP, чтобы зашифровать черновик, поэтому черновик не сохранён: настройте сертификат или ключ в разделе Файл › Сведения › Безопасность или отключите шифрование для этого сообщения. Копия, сохранённая ранее, остаётся как была
+	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	это сообщение нужно зашифровать, а сертификат или ключ OpenPGP его учётной записи ещё настраивается, поэтому черновик пока не сохранён: сохраните его снова чуть позже
+	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Сообщения, которые нужно зашифровать, но нельзя сохранить: {n}. У их учётной записи нет сертификата или ключа OpenPGP, чтобы зашифровать черновики. Нажмите «Отмена», затем отключите их шифрование или настройте сертификат или ключ в разделе Файл › Сведения › Безопасность; при выборе «Не сохранять» они будут потеряны.
 	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	в нём нет ключа для адреса отправителя: ключ, пришедший с письмом, сохраняется только для его отправителя
 	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	ключ, сохранённый для отправителя, импортирован или подтверждён вами: ключ, пришедший с письмом, его не заменяет
 	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	этот ключ не сохранён: ключ отправителя пришёл с более новым письмом, или для ещё одного нет места
@@ -4101,7 +4101,7 @@ tick	Read	Прочитано
 	From: {who}	От: {who}
 	Cc: {who}	Копия: {who}
 	Bcc: {who}	Скрытая копия: {who}
-	Replies go to: {who}	Ответы идут на: {who}
+	Replies go to: {who}	Адрес для ответов: {who}
 	Will be sent on {when}	Будет отправлено {when}
 	Attachments ({n}): {names}	Вложения ({n}): {names}
 	Pictures in the text: {n}	Изображений в тексте: {n}
@@ -4130,11 +4130,11 @@ tick	Read	Прочитано
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	Сообщений, оставшихся и в учётной записи Gmail: {count}. Здесь у неё нет папки «Корзина», поэтому удалить их навсегда нельзя
 	A damaged transfer file was set aside: its messages stay where they were	Повреждённый файл переноса отложен: его сообщения остались на месте
 	mail in the Outbox stays there until it is sent	письма в «Исходящих» остаются там до отправки
-	an appointment doesn't go from one calendar to another yet	встреча пока не переходит из одного календаря в другой
+	an appointment doesn't go from one calendar to another yet	встречу пока нельзя перенести из одного календаря в другой
 	it isn't a message	это не сообщение
-	mail goes between accounts in the desktop app	письма переходят между учётными записями в приложении для компьютера
-	it is larger than 64 MB	оно больше 64 МБ
-	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph принимает так сообщения до 3 МБ
+	mail goes between accounts in the desktop app	письма между учётными записями переносит приложение для компьютера
+	it is larger than 64 MB	больше 64 МБ
+	Microsoft Graph takes messages of up to 3 MB this way	этим путём Microsoft Graph принимает только сообщения до 3 МБ
 	a signed or encrypted message can't go through Microsoft Graph	подписанное или зашифрованное сообщение не может пройти через Microsoft Graph
 	the target mailbox is full	целевой почтовый ящик переполнен
 	this computer's disk is full	диск этого компьютера заполнен
@@ -4142,7 +4142,7 @@ tick	Read	Прочитано
 	a copy may also be in the target folder	копия может быть и в целевой папке
 	cancelled	отменено
 	the server didn't say whether it kept it	сервер не сообщил, сохранил ли он его
-	the online archive can only be read here	сетевой архив здесь можно только читать
+	the online archive can only be read here	онлайн-архив здесь можно только читать
 	its transfer is no longer on this computer	его переноса больше нет на этом компьютере
 	more than 50,000 messages at once	более 50 000 сообщений за раз
 	this server keeps one message for each Message-ID	этот сервер хранит одно сообщение на каждый Message-ID

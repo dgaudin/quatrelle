@@ -4089,9 +4089,9 @@ tick	Read	Gelesen
 	this message is to be encrypted, and its account has no certificate or OpenPGP key to encrypt the draft with, so the draft isn't saved: set one up in File › Info › Security, or turn encryption off for this message. A copy saved before stays as it was	diese Nachricht soll verschlüsselt werden, und ihr Konto hat kein Zertifikat und keinen OpenPGP-Schlüssel, um den Entwurf zu verschlüsseln, daher wird der Entwurf nicht gespeichert: Richten Sie eins davon unter Datei › Informationen › Sicherheit ein oder schalten Sie die Verschlüsselung für diese Nachricht aus. Eine zuvor gespeicherte Kopie bleibt, wie sie war
 	this message is to be encrypted, and its account's certificate or OpenPGP key is still being set up, so the draft isn't saved yet: save it again in a moment	diese Nachricht soll verschlüsselt werden, und das Zertifikat oder der OpenPGP-Schlüssel ihres Kontos wird noch eingerichtet, daher wird der Entwurf noch nicht gespeichert: Speichern Sie ihn gleich noch einmal
 	Messages to be encrypted that can't be saved: {n}. Their account has no certificate or OpenPGP key to encrypt their drafts with. Cancel, then turn their encryption off or set one up in File › Info › Security; Don't save loses them.	Zu verschlüsselnde Nachrichten, die nicht gespeichert werden können: {n}. Ihr Konto hat kein Zertifikat und keinen OpenPGP-Schlüssel, um ihre Entwürfe zu verschlüsseln. Wählen Sie Abbrechen und schalten Sie dann ihre Verschlüsselung aus oder richten Sie eins davon unter Datei › Informationen › Sicherheit ein; mit Nicht speichern gehen sie verloren.
-	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	darin ist kein Schlüssel für die Adresse des Absenders: ein Schlüssel, der mit einer Nachricht kommt, wird nur für ihren Absender aufbewahrt
-	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	den für den Absender aufbewahrten Schlüssel haben Sie importiert oder bestätigt: ein Schlüssel, der mit einer Nachricht kommt, tritt nicht an seine Stelle
-	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	dieser Schlüssel wird nicht aufbewahrt: der für den Absender aufbewahrte kam mit neuerer Post, oder es ist kein Platz für einen weiteren
+	there's no key in it for the sender's address: a key that comes with a message is kept for its sender alone	darin ist kein Schlüssel für die Adresse des Absenders: Ein Schlüssel, der mit einer Nachricht kommt, wird nur für ihren Absender aufbewahrt
+	the key kept for the sender was imported or confirmed by you: one that comes with a message doesn't take its place	den für den Absender aufbewahrten Schlüssel haben Sie importiert oder bestätigt: Ein Schlüssel, der mit einer Nachricht kommt, tritt nicht an seine Stelle
+	this key isn't kept: the one kept for the sender came with newer mail, or there's no room for another	dieser Schlüssel wird nicht aufbewahrt: Der für den Absender aufbewahrte kam mit neuerer Post, oder es ist kein Platz für einen weiteren
 	the certificates and OpenPGP keys couldn't be moved in the keychain to the account on Microsoft Graph: import them again in File › Info › Security: {error}	die Zertifikate und OpenPGP-Schlüssel konnten im Schlüsselbund nicht zum Konto auf Microsoft Graph verschoben werden: Importieren Sie sie erneut unter Datei › Informationen › Sicherheit: {error}
 	From: {who}	Von: {who}
 	Cc: {who}	Cc: {who}
@@ -4109,7 +4109,7 @@ tick	Read	Gelesen
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	diese Adresse liegt im Internet und beginnt mit http://, also würde alles, was an sie gesendet wird, unverschlüsselt durch das Internet gehen; es wurde nichts gesendet. Verwenden Sie ihre https://-Adresse oder einen Server auf diesem Computer oder in seinem Netzwerk
 	Rename account…	Konto umbenennen…
 	Rename account	Konto umbenennen
-	The folder pane shows {email} by this name. Left empty, it shows the address.	Der Ordnerbereich zeigt {email} unter diesem Namen. Bleibt er leer, wird die Adresse gezeigt.
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Der Ordnerbereich zeigt {email} unter diesem Namen. Ohne Namen zeigt er die Adresse.
 	Account name	Kontoname
 	The folder pane shows its address.	Der Ordnerbereich zeigt seine Adresse.
 	The folder pane shows it as {name}.	Der Ordnerbereich zeigt es als {name}.
@@ -4117,7 +4117,7 @@ tick	Read	Gelesen
 	Copy to folder…	In Ordner kopieren…
 	Copy to folder	In Ordner kopieren
 	Copy to a folder (Ctrl+Shift+Y)	In einen Ordner kopieren (Strg+Umschalt+Y)
-	Copy to {folder}	Nach {folder} kopieren
+	Copy to {folder}	Kopieren nach {folder}
 	Copying to {folder}: {done} of {total} messages	Kopieren nach {folder}: {done} von {total} Nachrichten
 	Moving to {folder}: {done} of {total} messages	Verschieben nach {folder}: {done} von {total} Nachrichten
 	{count} messages moved to {account} › {folder}	{count} Nachrichten nach {account} › {folder} verschoben
@@ -4128,7 +4128,7 @@ tick	Read	Gelesen
 	an appointment doesn't go from one calendar to another yet	ein Termin geht noch nicht von einem Kalender in einen anderen
 	it isn't a message	es ist keine Nachricht
 	mail goes between accounts in the desktop app	Nachrichten gehen nur in der Desktop-App von einem Konto zum anderen
-	it is larger than 64 MB	sie ist größer als 64 MB
+	it is larger than 64 MB	größer als 64 MB
 	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph nimmt auf diesem Weg Nachrichten bis 3 MB an
 	a signed or encrypted message can't go through Microsoft Graph	eine signierte oder verschlüsselte Nachricht kann nicht über Microsoft Graph gehen
 	the target mailbox is full	das Zielpostfach ist voll
@@ -4137,7 +4137,7 @@ tick	Read	Gelesen
 	a copy may also be in the target folder	eine Kopie liegt möglicherweise auch im Zielordner
 	cancelled	abgebrochen
 	the server didn't say whether it kept it	der Server hat nicht gesagt, ob er sie behalten hat
-	the online archive can only be read here	das Onlinearchiv kann hier nur gelesen werden
+	the online archive can only be read here	das Online-Archiv kann hier nur gelesen werden
 	its transfer is no longer on this computer	ihre Übertragung ist nicht mehr auf diesem Computer
 	more than 50,000 messages at once	mehr als 50.000 Nachrichten auf einmal
 	this server keeps one message for each Message-ID	dieser Server behält eine Nachricht pro Message-ID

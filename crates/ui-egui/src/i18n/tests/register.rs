@@ -11,8 +11,8 @@ use super::super::LANGUAGES;
 /// meeting (Korean, whose invitations say 모임), or for one occurrence of a series (Italian, whose
 /// Forward this occurrence says ripetizione).
 const ODD: &[(&str, &[&str])] = &[
-    ("es", &["tu servidor", "tu buzón", "tu calendario"]),
-    ("nl", &["je server", "je agenda", "je postvak"]),
+    ("es", &["tu servidor", "tu buzón", "tu calendario", "tu respuesta", "Tu mensaje"]),
+    ("nl", &["je server", "je agenda", "je postvak", "je antwoord", "je bericht", "Je bericht"]),
     ("zh-hans", &["您"]),
     ("zh-hant", &["您", "日曆"]),
     ("ja", &["カレンダー"]),
@@ -36,6 +36,13 @@ const LINES: &[&str] = &[
     "This occurrence of “{meeting}” moves to {when}.",
     "say who to forward it to: not yourself, nor someone already invited",
     "the proposal isn't for a meeting you organize from this account",
+    "Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web.",
+    "Exchange refused your answer to {summary}: {error}. Answer it in Outlook on the web. Your message is in Sync Issues › Conflicts.",
+    "{item} — your message wasn't sent ({account})",
+    "The server refused your answer to {item}, so your message to its organizer wasn't sent.\n\nAccount: {account}\nIn: {place}\nWhen: {when}\n\nYour message:\n\n{note}",
+    "Copy your message",
+    "Answer again…",
+    "Send only the answer",
 ];
 
 #[test]

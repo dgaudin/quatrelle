@@ -4074,7 +4074,7 @@ tick	Read	Letto
 	Answer with a message	Rispondi con un messaggio
 	Message to the organizer	Messaggio per l’organizzatore
 	Send the answer	Invia la risposta
-	the invitation isn't open any more	l’invito non è più aperto
+	the invitation isn't open any more	l’invito non è più visualizzato
 	the meeting's organizer has no address to send an answer to	l’organizzatore della riunione non ha un indirizzo a cui inviare una risposta
 	the proposal isn't for a meeting you organize from this account	la proposta non riguarda una riunione che organizzi da questo account
 	the proposal doesn't say which occurrence of the series it's for	la proposta non dice a quale ripetizione della serie si riferisce
@@ -4112,13 +4112,13 @@ tick	Read	Letto
 	this address is on the internet and starts with http://, so what is sent to it would cross the internet unencrypted; nothing was sent. Use its https:// address, or a server on this computer or its network	questo indirizzo è su Internet e inizia con http://, quindi ciò che gli viene inviato attraverserebbe Internet senza cifratura; non è stato inviato nulla. Usa il suo indirizzo https://, oppure un server su questo computer o sulla sua rete
 	Rename account…	Rinomina account…
 	Rename account	Rinomina account
-	The folder pane shows {email} by this name. Left empty, it shows the address.	Il riquadro delle cartelle mostra {email} con questo nome. Se lasciato vuoto, mostra l'indirizzo.
+	The folder pane shows {email} by this name. Left empty, it shows the address.	Il riquadro delle cartelle mostra {email} con questo nome. Senza nome, mostra l'indirizzo.
 	Account name	Nome dell'account
 	The folder pane shows its address.	Il riquadro delle cartelle mostra il suo indirizzo.
 	The folder pane shows it as {name}.	Il riquadro delle cartelle lo mostra come {name}.
 	Copy to	Copia in
-	Copy to folder…	Copia nella cartella…
-	Copy to folder	Copia nella cartella
+	Copy to folder…	Copia in una cartella…
+	Copy to folder	Copia in una cartella
 	Copy to a folder (Ctrl+Shift+Y)	Copia in una cartella (Ctrl+Maiusc+Y)
 	Copy to {folder}	Copia in {folder}
 	Copying to {folder}: {done} of {total} messages	Copia in {folder}: {done} di {total} messaggi
@@ -4131,9 +4131,9 @@ tick	Read	Letto
 	an appointment doesn't go from one calendar to another yet	un appuntamento non passa ancora da un calendario all'altro
 	it isn't a message	non è un messaggio
 	mail goes between accounts in the desktop app	la posta passa da un account all'altro nell'app desktop
-	it is larger than 64 MB	supera i 64 MB
-	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph accetta così messaggi fino a 3 MB
-	a signed or encrypted message can't go through Microsoft Graph	un messaggio firmato o crittografato non può passare da Microsoft Graph
+	it is larger than 64 MB	più di 64 MB
+	Microsoft Graph takes messages of up to 3 MB this way	per questa via Microsoft Graph accetta solo messaggi fino a 3 MB
+	a signed or encrypted message can't go through Microsoft Graph	un messaggio firmato o cifrato non può passare da Microsoft Graph
 	the target mailbox is full	la casella di destinazione è piena
 	this computer's disk is full	il disco di questo computer è pieno
 	the target account's server changed in the meantime	nel frattempo il server dell'account di destinazione è cambiato
