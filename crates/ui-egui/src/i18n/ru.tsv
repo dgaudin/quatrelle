@@ -4213,6 +4213,8 @@ tick	Read	Прочитано
 	The recording couldn't be saved on this computer	Не удалось сохранить запись на этом компьютере
 	The sound stopped: the microphone or the speakers are no longer there	Звук прервался: микрофон или динамики отключены
 	Recordings stop after 10 minutes	Запись останавливается через 10 минут
+	The recording stopped: Quatrelle wasn't used for a minute	Запись остановлена: Quatrelle не использовался минуту
+	The recording stopped: the computer was asleep	Запись остановлена: компьютер был в спящем режиме
 	The voice message wasn't sent; it is kept here	Голосовое сообщение не отправлено; оно сохранено здесь
 	Discard this recording?	Удалить эту запись?
 	Play	Воспроизвести

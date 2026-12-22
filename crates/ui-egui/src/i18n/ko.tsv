@@ -4211,6 +4211,8 @@ tick	Read	읽음
 	The recording couldn't be saved on this computer	녹음을 이 컴퓨터에 저장할 수 없습니다
 	The sound stopped: the microphone or the speakers are no longer there	소리가 멈췄습니다. 마이크나 스피커가 더 이상 없습니다
 	Recordings stop after 10 minutes	녹음은 10분이 지나면 멈춥니다
+	The recording stopped: Quatrelle wasn't used for a minute	녹음이 멈췄습니다. 1분 동안 Quatrelle를 사용하지 않았습니다
+	The recording stopped: the computer was asleep	녹음이 멈췄습니다. 컴퓨터가 절전 상태였습니다
 	The voice message wasn't sent; it is kept here	음성 메시지를 보내지 못했습니다. 여기에 보관됩니다
 	Discard this recording?	이 녹음을 버릴까요?
 	Play	재생

@@ -4217,6 +4217,8 @@ tick	Read	تمت القراءة
 	The recording couldn't be saved on this computer	تعذّر حفظ التسجيل على هذا الكمبيوتر
 	The sound stopped: the microphone or the speakers are no longer there	توقّف الصوت: لم يعد الميكروفون أو مكبرات الصوت موجودة
 	Recordings stop after 10 minutes	يتوقف التسجيل بعد 10 دقائق
+	The recording stopped: Quatrelle wasn't used for a minute	توقف التسجيل: لم يُستخدم Quatrelle لمدة دقيقة
+	The recording stopped: the computer was asleep	توقف التسجيل: كان الكمبيوتر في وضع السكون
 	The voice message wasn't sent; it is kept here	لم تُرسل الرسالة الصوتية؛ وهي محفوظة هنا
 	Discard this recording?	هل تريد تجاهل هذا التسجيل؟
 	Play	تشغيل

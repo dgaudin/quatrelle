@@ -10,10 +10,14 @@
 //! What it protects: the user's voice.
 //! * The microphone opens on the button alone ([`SoundAct::Record`]): no command, key of the
 //!   window's own or option asks for it.
-//! * It is never open unseen: the recording's bar says at each frame that it was drawn
-//!   ([`Taking::unseen`]), and the microphone closes once it isn't, whatever hid it. Another
-//!   conversation or module, the window put away, minimized, covered or closing, and a call that
-//!   rings close it at once; so do [`LONGEST`] milliseconds.
+//! * It is never open unseen, as far as the window can tell: the recording's bar says at each frame
+//!   that it was drawn ([`Taking::unseen`]), and the microphone closes once it isn't, whatever hid
+//!   it. Another conversation or module, the window put away, minimized or closing, covered where
+//!   the system says so, and a call that rings close it at once; so do [`LONGEST`] milliseconds.
+//! * Under X11 and Windows a window behind a locked screen, or on another desktop, is drawn all the
+//!   same: the microphone closes once it had no keyboard for [`LEFT_MAX`] seconds
+//!   ([`Taking::left`]), and the computer's sound closes it when the computer slept
+//!   ([`crate::Trouble::Slept`]).
 //! * What was recorded is lost by the user's word only: closed by anything else, it waits in its
 //!   conversation; not sent, it stays there too, with why.
 //! * Nothing is played while the microphone is open.
@@ -39,6 +43,8 @@ pub(crate) const ASKED_PAST: u64 = 5_000;
 /// The wakes a recording's bar may miss before the microphone closes: one for the frame that
 /// comes, and one for a frame the system was slow to ask for.
 pub(crate) const UNSEEN_MAX: u8 = 2;
+/// How long the window may be without the keyboard before the microphone closes, in seconds.
+pub(crate) const LEFT_MAX: f64 = 60.0;
 /// The most loudnesses kept, one a tenth of a second: more than the widest bar shows.
 const LEVELS_MAX: usize = 400;
 /// The most voice messages of a conversation waiting to be sent (the worker's own share): past
@@ -94,6 +100,8 @@ pub(crate) struct Taking {
     pub(crate) levels: VecDeque<f32>,
     /// The wakes since its bar was last drawn.
     pub(crate) unseen: u8,
+    /// Since when the window hasn't the keyboard, by the window's clock; none while it has.
+    pub(crate) left: Option<f64>,
 }
 
 impl Taking {

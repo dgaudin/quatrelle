@@ -312,9 +312,14 @@ no command, shortcut or option opens it, so an AI agent can't. It closes on Stop
 - the user goes to another conversation, another module or the File page;
 - the window is minimized, put away, closed, or covered (where the system says so);
 - a call rings;
+- the computer went to sleep: nothing it hears once awake is recorded;
 - the recording is no longer on screen, for any other reason.
 
-What was recorded until then is kept in its conversation.
+Some systems (Windows, and Linux under X11) don't tell a program that the screen was locked, or that
+another desktop is shown. So it closes too once Quatrelle's window hasn't had the keyboard for **one
+minute**.
+
+What was recorded until then is kept in its conversation, with why it stopped.
 
 **Listening back, then sending.** Stopping sends nothing: the recording can be listened to, then
 sent with **Send**, or discarded. It doesn't wait in the outbox: one that couldn't be sent stays
@@ -428,7 +433,8 @@ a restart, and a send whose answer was lost is looked for before it is sent agai
   length, its channels, its rate and its tables; its loudness is kept within bounds, and a decoder
   that fails ends that sound and nothing else.
 - **The microphone** is the user's to protect: opened by a click alone, never without the recording
-  in sight, and closed when it is lost from view.
+  in sight, and closed when it is lost from view, after a minute without the keyboard (a locked
+  screen isn't always told), and when the computer slept.
 
 ### Not done
 

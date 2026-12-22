@@ -4209,6 +4209,8 @@ tick	Read	既読
 	The recording couldn't be saved on this computer	録音をこのコンピューターに保存できませんでした
 	The sound stopped: the microphone or the speakers are no longer there	音声が止まりました。マイクかスピーカーがなくなっています
 	Recordings stop after 10 minutes	録音は 10 分で止まります
+	The recording stopped: Quatrelle wasn't used for a minute	録音が止まりました。Quatrelle が 1 分間使われませんでした
+	The recording stopped: the computer was asleep	録音が止まりました。コンピューターがスリープしていました
 	The voice message wasn't sent; it is kept here	ボイスメッセージは送信されませんでした。ここに保存されています
 	Discard this recording?	この録音を破棄しますか？
 	Play	再生

@@ -140,7 +140,7 @@ fn record(state: &Mutex<State>, bench: &Bench, folder: Option<PathBuf>) {
         }
         (s.path, s.out) = (Some(path), Some(out));
     }
-    let mut ear = Listener { state, bench, last: None, patience: bench.limits.open };
+    let mut ear = Listener { state, bench, looked: (bench.clock)(), last: None, patience: bench.limits.open };
     let ended = contained(|| bench.device.listen(&mut ear));
     if ear.last.is_some() {
         log::info!("the microphone is closed");
@@ -157,6 +157,8 @@ fn record(state: &Mutex<State>, bench: &Bench, folder: Option<PathBuf>) {
 struct Listener<'a> {
     state: &'a Mutex<State>,
     bench: &'a Bench,
+    /// When this was last looked at, by both clocks.
+    looked: (Instant, SystemTime),
     /// When something was last heard, from when the microphone opened, and how long it may be
     /// before something is again.
     last: Option<Instant>,
@@ -165,12 +167,23 @@ struct Listener<'a> {
 
 impl Ear for Listener<'_> {
     fn wanted(&self) -> bool {
-        !lock(self.state).over
+        let mut s = lock(self.state);
+        if !s.over && self.bench.slept(self.looked, (self.bench.clock)()) {
+            s.fail(Trouble::Slept, self.bench);
+        }
+        !s.over
     }
 
     fn heard(&mut self, format: Format, samples: &[f32]) -> ControlFlow<()> {
         let mut s = lock(self.state);
         if s.over {
+            return ControlFlow::Break(());
+        }
+        let now = (self.bench.clock)();
+        if self.bench.slept(std::mem::replace(&mut self.looked, now), now) {
+            // What comes with this is of after: the user may not be the one who woke it.
+            log::info!("the computer slept while the microphone was open");
+            s.fail(Trouble::Slept, self.bench);
             return ControlFlow::Break(());
         }
         if s.opening.take().is_some() {

@@ -4212,6 +4212,8 @@ tick	Read	Lu
 	The recording couldn't be saved on this computer	L’enregistrement n’a pas pu être sauvegardé sur cet ordinateur
 	The sound stopped: the microphone or the speakers are no longer there	Le son s’est arrêté : le micro ou les haut-parleurs ne sont plus disponibles
 	Recordings stop after 10 minutes	L’enregistrement s’arrête au bout de 10 minutes
+	The recording stopped: Quatrelle wasn't used for a minute	L’enregistrement s’est arrêté : Quatrelle n’a pas été utilisé pendant une minute
+	The recording stopped: the computer was asleep	L’enregistrement s’est arrêté : l’ordinateur s’était mis en veille
 	The voice message wasn't sent; it is kept here	Le message vocal n’est pas parti ; il est gardé ici
 	Discard this recording?	Abandonner cet enregistrement ?
 	Play	Lire

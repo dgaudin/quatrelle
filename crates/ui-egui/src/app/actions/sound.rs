@@ -14,7 +14,9 @@ use quatrelle_engine::model::pim::talk::{VOICE_KEPT, VOICE_MAX};
 use quatrelle_engine::{TalkHeard, TalkVoiceSent};
 
 use super::*;
-use crate::conversations::writing::voice::{ASKED_PAST, Kept, LONGEST, SoundUi, Stage, Taking, UNSEEN_MAX, Voice, Waited, engine, kept_id, sound_id};
+use crate::conversations::writing::voice::{
+    ASKED_PAST, Kept, LEFT_MAX, LONGEST, SoundUi, Stage, Taking, UNSEEN_MAX, Voice, Waited, engine, kept_id, sound_id,
+};
 use crate::conversations::{ConversationsUi, SoundAct};
 use crate::panes::talk::file_why_text;
 use crate::{Audio, Trouble};
@@ -95,6 +97,8 @@ impl MailApp {
         let room = self.session.talk_chats.open.clone().filter(|_| !elsewhere);
         // Minimized, or covered where the system says so.
         let unseen = ctx.input(|i| i.viewport().visible() == Some(false));
+        // Another program has the keyboard, or the session is locked: some systems draw it still.
+        let left = ctx.input(|i| (i.viewport().focused == Some(false)).then_some(i.time));
         let ring = self.session.talk_ringing().map(|r| (r.chat.clone(), r.since));
         let (now, s) = (&mut self.ui.conversations.sound, &mut self.session);
         let Some(audio) = self.services.audio() else {
@@ -109,7 +113,11 @@ impl MailApp {
             leave(audio, now);
             now.room = room;
         }
-        microphone(audio, now, s, &mut trouble, called || unseen);
+        if let Some(take) = &mut now.taking {
+            take.left = left.map(|at| take.left.unwrap_or(at));
+        }
+        let left = left.zip(now.taking.as_ref().and_then(|t| t.left)).is_some_and(|(at, since)| at - since >= LEFT_MAX);
+        microphone(audio, now, s, &mut trouble, called || unseen, left);
         if called {
             audio.pause();
             now.wanted = None;
@@ -187,8 +195,9 @@ fn finish(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, why: Option
 }
 
 /// The recording under way, followed; the microphone closed as soon as it is to be: `hide` for a
-/// call that begins to ring or a window that can't be seen.
-fn microphone(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, trouble: &mut Option<Trouble>, hide: bool) {
+/// call that begins to ring or a window that can't be seen, `left` for one nobody has used for a
+/// while.
+fn microphone(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, trouble: &mut Option<Trouble>, hide: bool, left: bool) {
     let heard = audio.recording();
     let Some(take) = now.taking.as_mut() else {
         // Without its bar, no microphone.
@@ -206,6 +215,8 @@ fn microphone(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, trouble
     let kept = tl!("The recording stopped; it is kept in its conversation");
     if hide || now.room.as_ref() != Some(&take.chat) || take.unseen > UNSEEN_MAX {
         finish(audio, now, s, Some(kept));
+    } else if left {
+        finish(audio, now, s, Some(tl!("The recording stopped: Quatrelle wasn't used for a minute")));
     } else if take.ms >= LONGEST {
         finish(audio, now, s, Some(tl!("Recordings stop after 10 minutes")));
     } else if heard.is_none()

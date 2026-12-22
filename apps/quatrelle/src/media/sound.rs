@@ -14,7 +14,8 @@
 //!
 //! **The microphone** is opened by [`Audio::record`] only, which the window calls on the user's
 //! click. It is closed as soon as the recording is stopped, let go, long enough or in trouble, and
-//! when [`Sound`] is dropped: the thread looks every [`TICK`]. No command, option or variable
+//! when [`Sound`] is dropped: the thread looks every [`TICK`]. So it is once the computer slept
+//! ([`Limits::asleep`]): it may wake locked, with nobody there. No command, option or variable
 //! opens it, and in the tests there is no way to the real one ([`Sound::of_this_computer`]).
 #![cfg_attr(target_os = "macos", allow(dead_code))]
 
@@ -22,7 +23,7 @@ use std::ops::ControlFlow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use quatrelle_sound::Format;
 use quatrelle_ui_egui::{Audio, Playing, Recording, SPEEDS, Trouble};
@@ -48,6 +49,9 @@ const AHEAD: Duration = Duration::from_millis(200);
 /// Wakes the window, after a while. Called with a recording's or a sound's lock held: it asks
 /// nothing of [`Sound`].
 type Wake = Arc<dyn Fn(Duration) + Send + Sync>;
+/// The time, by the clock that only goes on and by the system's. While the computer sleeps the first
+/// stands still on Linux and goes on on Windows; the second always goes on.
+type Clock = Arc<dyn Fn() -> (Instant, SystemTime) + Send + Sync>;
 
 /// The way to a computer's microphone and speakers. Each call works on the thread it is made on,
 /// and has closed the device when it returns.
@@ -97,13 +101,16 @@ struct Limits {
     /// One that did to give or take nothing more, before it is held to be gone: PipeWire says
     /// nothing of a microphone unplugged.
     still: Duration,
+    /// Between two looks of the microphone's thread, before it is held that the computer slept. Far
+    /// past a [`TICK`], for a computer too busy to give the thread its turn.
+    asleep: Duration,
     /// A recording, in milliseconds.
     longest: u64,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Self { open: Duration::from_secs(5), still: Duration::from_secs(2), longest: 10 * 60 * 1000 }
+        Self { open: Duration::from_secs(5), still: Duration::from_secs(2), asleep: Duration::from_secs(6), longest: 10 * 60 * 1000 }
     }
 }
 
@@ -113,6 +120,7 @@ struct Bench {
     device: Arc<dyn Device>,
     limits: Limits,
     wake: Wake,
+    clock: Clock,
     /// What went wrong and the window hasn't been told.
     trouble: Arc<Mutex<Option<Trouble>>>,
 }
@@ -136,6 +144,13 @@ impl Bench {
             (self.wake)(left + TICK);
         }
         left.is_zero()
+    }
+
+    /// Whether the computer slept between these two looks: by either clock, as it depends on the
+    /// system which one goes on meanwhile. A clock set back says nothing.
+    fn slept(&self, before: (Instant, SystemTime), now: (Instant, SystemTime)) -> bool {
+        let (gone, by_the_wall) = (now.0.saturating_duration_since(before.0), now.1.duration_since(before.1).unwrap_or_default());
+        gone.max(by_the_wall) > self.limits.asleep
     }
 }
 
@@ -162,7 +177,8 @@ impl Sound {
     }
 
     fn new(device: Arc<dyn Device>, limits: Limits, folder: Option<PathBuf>, wake: Wake) -> Self {
-        let bench = Bench { device, limits, wake, trouble: Arc::default() };
+        let clock: Clock = Arc::new(|| (Instant::now(), SystemTime::now()));
+        let bench = Bench { device, limits, wake, clock, trouble: Arc::default() };
         Self { bench, folder, recording: None, playing: None, speed: SPEEDS[0] }
     }
 

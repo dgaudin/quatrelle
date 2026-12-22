@@ -4211,6 +4211,8 @@ tick	Read	Letto
 	The recording couldn't be saved on this computer	Impossibile salvare la registrazione su questo computer
 	The sound stopped: the microphone or the speakers are no longer there	L'audio si è interrotto: il microfono o gli altoparlanti non ci sono più
 	Recordings stop after 10 minutes	Le registrazioni si interrompono dopo 10 minuti
+	The recording stopped: Quatrelle wasn't used for a minute	La registrazione si è interrotta: Quatrelle non è stato usato per un minuto
+	The recording stopped: the computer was asleep	La registrazione si è interrotta: il computer era in sospensione
 	The voice message wasn't sent; it is kept here	Il messaggio vocale non è stato inviato; è conservato qui
 	Discard this recording?	Scartare questa registrazione?
 	Play	Riproduci

@@ -4212,6 +4212,8 @@ tick	Read	Leído
 	The recording couldn't be saved on this computer	No se pudo guardar la grabación en este equipo
 	The sound stopped: the microphone or the speakers are no longer there	El sonido se detuvo: el micrófono o los altavoces ya no están
 	Recordings stop after 10 minutes	Las grabaciones se detienen a los 10 minutos
+	The recording stopped: Quatrelle wasn't used for a minute	La grabación se detuvo: Quatrelle no se usó durante un minuto
+	The recording stopped: the computer was asleep	La grabación se detuvo: el equipo estaba en suspensión
 	The voice message wasn't sent; it is kept here	El mensaje de voz no se envió; se conserva aquí
 	Discard this recording?	¿Descartar esta grabación?
 	Play	Reproducir

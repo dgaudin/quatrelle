@@ -182,7 +182,7 @@ fn until(what: &str, mut is: impl FnMut() -> bool) {
 }
 
 /// Limits no test reaches, unless it asks for it.
-const SLOW: Limits = Limits { open: Duration::from_secs(600), still: Duration::from_secs(600), longest: 600_000 };
+const SLOW: Limits = Limits { open: Duration::from_secs(600), still: Duration::from_secs(600), asleep: Duration::from_secs(600), longest: 600_000 };
 const AT_ONCE: Duration = Duration::from_millis(1);
 
 /// A folder of the test's own, gone with it.

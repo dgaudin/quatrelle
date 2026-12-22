@@ -37,11 +37,13 @@ pub enum Trouble {
     Disk,
     /// It stopped on its own (the headset was unplugged).
     Lost,
+    /// The computer slept while the microphone was open.
+    Slept,
 }
 
 impl Trouble {
-    pub const ALL: [Trouble; 7] =
-        [Trouble::NoMicrophone, Trouble::Refused, Trouble::NoSound, Trouble::Busy, Trouble::Unreadable, Trouble::Disk, Trouble::Lost];
+    pub const ALL: [Trouble; 8] =
+        [Trouble::NoMicrophone, Trouble::Refused, Trouble::NoSound, Trouble::Busy, Trouble::Unreadable, Trouble::Disk, Trouble::Lost, Trouble::Slept];
 
     /// What is said of it, in the interface's language.
     pub fn said(self) -> &'static str {
@@ -54,6 +56,7 @@ impl Trouble {
             Trouble::Unreadable => tl!("Quatrelle can't play this sound: open it with another app"),
             Trouble::Disk => tl!("The recording couldn't be saved on this computer"),
             Trouble::Lost => tl!("The sound stopped: the microphone or the speakers are no longer there"),
+            Trouble::Slept => tl!("The recording stopped: the computer was asleep"),
         }
     }
 }
@@ -84,8 +87,9 @@ pub struct Playing {
 pub trait Audio {
     /// Open the microphone and record to a file of the user's own. A sound being played pauses.
     fn record(&mut self) -> Result<(), Trouble>;
-    /// The recording under way: none before it starts, once it is stopped, or when it was lost
-    /// ([`Audio::take_trouble`] says so; what was recorded can still be taken by [`Audio::stop`]).
+    /// The recording under way: none before it starts, once it is stopped, or when it was lost or
+    /// the computer slept ([`Audio::take_trouble`] says so; what was recorded can still be taken by
+    /// [`Audio::stop`]).
     fn recording(&self) -> Option<Recording>;
     /// Close the microphone: the recording's file (a WAV), the window's from then on.
     fn stop(&mut self) -> Result<PathBuf, Trouble>;

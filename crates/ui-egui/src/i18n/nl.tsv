@@ -4210,6 +4210,8 @@ tick	Read	Gelezen
 	The recording couldn't be saved on this computer	De opname kon niet op deze computer worden opgeslagen
 	The sound stopped: the microphone or the speakers are no longer there	Het geluid is gestopt: de microfoon of de luidsprekers zijn er niet meer
 	Recordings stop after 10 minutes	Opnamen stoppen na 10 minuten
+	The recording stopped: Quatrelle wasn't used for a minute	De opname is gestopt: Quatrelle werd een minuut niet gebruikt
+	The recording stopped: the computer was asleep	De opname is gestopt: de computer was in de slaapstand
 	The voice message wasn't sent; it is kept here	Het spraakbericht is niet verzonden; het blijft hier bewaard
 	Discard this recording?	Deze opname verwerpen?
 	Play	Afspelen

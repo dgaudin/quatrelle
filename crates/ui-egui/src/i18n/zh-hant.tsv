@@ -4223,6 +4223,8 @@ tick	Read	已讀
 	The recording couldn't be saved on this computer	無法將錄音儲存到此電腦
 	The sound stopped: the microphone or the speakers are no longer there	聲音已停止：麥克風或喇叭已中斷連接
 	Recordings stop after 10 minutes	錄音在 10 分鐘後停止
+	The recording stopped: Quatrelle wasn't used for a minute	錄音已停止：Quatrelle 有一分鐘未使用
+	The recording stopped: the computer was asleep	錄音已停止：電腦曾進入睡眠狀態
 	The voice message wasn't sent; it is kept here	語音訊息未傳送；已保留在此處
 	Discard this recording?	捨棄此錄音？
 	Play	播放

@@ -4208,6 +4208,8 @@ tick	Read	Gelesen
 	The recording couldn't be saved on this computer	Die Aufnahme konnte auf diesem Computer nicht gespeichert werden
 	The sound stopped: the microphone or the speakers are no longer there	Der Ton wurde unterbrochen: Das Mikrofon oder die Lautsprecher sind nicht mehr da
 	Recordings stop after 10 minutes	Aufnahmen enden nach 10 Minuten
+	The recording stopped: Quatrelle wasn't used for a minute	Die Aufnahme wurde beendet: Quatrelle wurde eine Minute lang nicht benutzt
+	The recording stopped: the computer was asleep	Die Aufnahme wurde beendet: Der Computer war im Ruhezustand
 	The voice message wasn't sent; it is kept here	Die Sprachnachricht wurde nicht gesendet; sie bleibt hier erhalten
 	Discard this recording?	Diese Aufnahme verwerfen?
 	Play	Abspielen

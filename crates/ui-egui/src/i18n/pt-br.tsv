@@ -4211,6 +4211,8 @@ tick	Read	Lida
 	The recording couldn't be saved on this computer	Não foi possível salvar a gravação neste computador
 	The sound stopped: the microphone or the speakers are no longer there	O som parou: o microfone ou os alto-falantes não estão mais lá
 	Recordings stop after 10 minutes	As gravações param após 10 minutos
+	The recording stopped: Quatrelle wasn't used for a minute	A gravação parou: o Quatrelle ficou um minuto sem ser usado
+	The recording stopped: the computer was asleep	A gravação parou: o computador estava suspenso
 	The voice message wasn't sent; it is kept here	A mensagem de voz não foi enviada; ela fica guardada aqui
 	Discard this recording?	Descartar esta gravação?
 	Play	Reproduzir

@@ -4209,6 +4209,8 @@ tick	Read	נקרא
 	The recording couldn't be saved on this computer	לא ניתן היה לשמור את ההקלטה במחשב הזה
 	The sound stopped: the microphone or the speakers are no longer there	הצליל נעצר: המיקרופון או הרמקולים כבר לא מחוברים
 	Recordings stop after 10 minutes	ההקלטה נעצרת אחרי 10 דקות
+	The recording stopped: Quatrelle wasn't used for a minute	ההקלטה נעצרה: Quatrelle לא היה בשימוש במשך דקה
+	The recording stopped: the computer was asleep	ההקלטה נעצרה: המחשב היה במצב שינה
 	The voice message wasn't sent; it is kept here	ההודעה הקולית לא נשלחה; היא נשמרת כאן
 	Discard this recording?	לבטל את ההקלטה הזו?
 	Play	ניגון

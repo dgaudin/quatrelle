@@ -183,6 +183,36 @@ fn a_window_that_cant_be_seen_closes_the_microphone() {
     }
 }
 
+/// The window drawn at `at` seconds, with the keyboard or without.
+fn drawn_at(r: &mut Rig, at: f64, focused: bool) {
+    let viewport = egui::ViewportInfo { focused: Some(focused), ..Default::default() };
+    let input = RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, r.size)),
+        time: Some(at),
+        viewports: std::iter::once((egui::ViewportId::ROOT, viewport)).collect(),
+        ..Default::default()
+    };
+    let a = &mut r.a;
+    r.ctx.run_ui(input, |ui| a.ui(ui)).textures_delta.clear();
+}
+
+/// The session locked, or another program used, over a window the system still draws (X11,
+/// Windows): a minute without the keyboard closes it. Used again before, the minute starts over.
+#[test]
+fn a_window_left_for_a_minute_closes_the_microphone() {
+    const LEFT: &str = "The recording stopped: Quatrelle wasn't used for a minute";
+    let mut r = Rig::new("talk-mic-left", vec![]);
+    r.record(3_000);
+    drawn_at(&mut r, 1_000.0, true);
+    for (at, focused) in [(1_100.0, false), (1_159.0, false), (1_160.0, true), (1_500.0, false), (1_559.0, false)] {
+        drawn_at(&mut r, at, focused);
+        assert!(r.sound.listening(), "{at}");
+    }
+    drawn_at(&mut r, 1_560.0, false);
+    closed_and_kept(&r, LEFT);
+    assert!(r.sees(LEFT) && r.sees("Send"), "said on the recording: {:?}", r.texts());
+}
+
 /// Under Wayland a window doesn't know that it was minimized: no frame is asked for any more, and
 /// that is how it is seen. So does whatever else keeps the bar from being drawn (here, the room
 /// made read-only).
@@ -296,15 +326,18 @@ fn a_microphone_that_takes_its_time_is_seen_opening() {
     assert!(r.sees(Trouble::NoSound.said()));
 }
 
-/// The headset unplugged: why is said, and what was recorded until then is kept.
+/// The headset unplugged, or the computer asleep: why is said, and what was recorded until then is
+/// kept.
 #[test]
 fn a_microphone_lost_on_the_way_keeps_what_it_heard() {
-    let mut r = Rig::new("talk-mic-lost", vec![]);
-    r.record(4_000);
-    r.sound.lose(Trouble::Lost);
-    r.frames(1);
-    closed_and_kept(&r, Trouble::Lost.said());
-    assert!(r.sees("Send") && r.sees("0:00 / 0:04"), "{:?}", r.texts());
+    for (name, why) in [("talk-mic-lost", Trouble::Lost), ("talk-mic-slept", Trouble::Slept)] {
+        let mut r = Rig::new(name, vec![]);
+        r.record(4_000);
+        r.sound.lose(why);
+        r.frames(1);
+        closed_and_kept(&r, why.said());
+        assert!(r.sees("Send") && r.sees("0:00 / 0:04"), "{:?}", r.texts());
+    }
 }
 
 /// What was recorded can't be used (the system gave silence, the disk is full): why is said, under

@@ -89,6 +89,76 @@ fn a_microphone_unplugged_leaves_what_was_said() {
     assert!(!fake.is_open());
 }
 
+/// Clocks a test moves: how far each one went, the one that only goes on and the system's.
+type Moved = Arc<Mutex<(Duration, Duration)>>;
+
+fn moved(s: &mut Sound) -> Moved {
+    let by = Moved::default();
+    let (theirs, start) = (by.clone(), (Instant::now(), std::time::SystemTime::now()));
+    s.bench.clock = Arc::new(move || {
+        let by = *lock(&theirs);
+        (start.0 + by.0, start.1 + by.1)
+    });
+    by
+}
+
+/// The computer slept (its lid closed, or by itself): nothing it hears once awake is recorded, for
+/// it may wake locked, or for someone else. What was said before is kept, with why. The system's
+/// clock alone goes on meanwhile on Linux, both do on Windows.
+#[test]
+fn a_computer_that_slept_closes_the_microphone() {
+    let night = Duration::from_secs(8 * 3600);
+    for (name, both) in [("slept", false), ("slept-both", true)] {
+        let folder = Folder::new(name);
+        let (fake, mut s) = computer(Limits { asleep: Duration::from_secs(5), ..SLOW }, &folder);
+        let clocks = moved(&mut s);
+        s.record().unwrap();
+        fake.hear(400);
+        recorded(&s, 350);
+        // A busy computer isn't one that slept, nor is a clock set back.
+        lock(&clocks).0 += Duration::from_secs(4);
+        fake.hear(100);
+        recorded(&s, 450);
+        *lock(&clocks) = (if both { night } else { Duration::from_secs(4) }, night);
+        fake.hear(5_000);
+        until("the recording is over", || s.recording().is_none());
+        until("the microphone is closed", || !fake.is_open());
+        assert_eq!((s.take_trouble(), s.take_trouble()), (Some(Trouble::Slept), None), "said once");
+        assert_eq!(length(&s.stop().unwrap()), 500, "nothing of after");
+    }
+}
+
+/// Asleep while the microphone was being opened: it isn't.
+#[test]
+fn a_computer_that_slept_opens_no_microphone() {
+    let folder = Folder::new("slept-opening");
+    let (fake, mut s) = computer(Limits { asleep: Duration::from_secs(5), ..SLOW }, &folder);
+    let clocks = moved(&mut s);
+    fake.set(|n| n.stuck = true);
+    s.record().unwrap();
+    until("its thread waits", || fake.asked.load(Ordering::SeqCst) == 1);
+    lock(&clocks).1 += Duration::from_secs(3_600);
+    fake.set(|n| n.stuck = false);
+    until("it is said", || s.take_trouble() == Some(Trouble::Slept));
+    assert_eq!((fake.listened.load(Ordering::SeqCst), s.stop(), folder.files().len()), (0, Err(Trouble::Slept), 0));
+}
+
+/// A clock put right by the user, or the network, takes nothing away.
+#[test]
+fn a_clock_set_back_leaves_the_microphone_open() {
+    let folder = Folder::new("set-back");
+    let (fake, mut s) = computer(Limits { asleep: Duration::from_secs(5), ..SLOW }, &folder);
+    let clocks = moved(&mut s);
+    lock(&clocks).1 = Duration::from_secs(7_200);
+    s.record().unwrap();
+    fake.hear(200);
+    recorded(&s, 150);
+    lock(&clocks).1 = Duration::ZERO;
+    fake.hear(200);
+    recorded(&s, 350);
+    assert_eq!((s.take_trouble(), length(&s.stop().unwrap())), (None, 400));
+}
+
 /// A microphone that gives nothing at all any more, not even silence, is one that is gone.
 #[test]
 fn a_microphone_gone_quiet_is_lost() {
