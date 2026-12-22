@@ -121,11 +121,13 @@ asked about first, never followed on its own.
 
 **Removing the account gives its sign-in back** (RFC 7009): the account is gone from Quatrelle at
 once, then the token kept for it (the refresh token, or for a sign-in that gave none, the access
-token while it runs) is sent, with its `token_type_hint` and the client ID, to the
+token while it runs; the newest, when the keychain has an older one, and the one a refresh under
+way then brings) is sent, with its `token_type_hint` and the client ID, to the
 `revocation_endpoint` the issuer's discovery document publishes, so a copy left behind (a
 keychain's backup) no longer opens the mailbox. Only to an `https` endpoint on the issuer's own
 host, never redirected: an issuer that publishes none, or one elsewhere, is sent nothing. It
-takes at most 25 seconds and never holds the removal; a refusal or no answer is written to the
+takes at most 25 seconds and never holds the removal; closing Quatrelle waits for it two seconds at
+most. A refusal or no answer is written to the
 log, never the token. Google's and Microsoft's sign-ins aren't given back this way: Microsoft
 publishes no revocation endpoint and Google's is on another host than its issuer; their tokens
 leave the keychain with the account.

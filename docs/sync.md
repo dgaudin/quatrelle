@@ -347,13 +347,14 @@ The transport is written once (`quatrelle-jmap`, async over an `Http` trait) and
 desktop worker runs it over its own HTTP client, the browser app over `fetch`.
 
 **Trusted sites.** The session is the server's to describe, so its URLs don't get the credentials
-on its word: `Client::connect` takes the account's trusted sites (`Trust::of(&acc, &[]).sites()`,
-plus the session address's own). The session GET follows redirects with them, and where it ended
-must be one of them (a redirect elsewhere arrives without the credentials, and its 401 is
-`Untrusted { site }`, not a refused password); its relative URLs resolve against that final URL.
-Each of `apiUrl`, `downloadUrl`, `uploadUrl` and `eventSourceUrl` must be on a trusted site too,
-or the connection fails with `Untrusted` before anything is sent there (Fastmail's downloads are
-on `fastmailusercontent.com`). Every later request carries the same list. In the browser, `fetch`
+on its word: `Client::connect` takes the account's trust (`Trust::of(&acc, &[])`, plus the
+session address's server). The session GET follows redirects, with the credentials only to a host
+of the account's own (`Trust::own_hosts`, "The account's own hosts" below), and where it ended
+must be one: on another site that is `Untrusted { site }`, on a neighbour of its server `Refused`,
+not a refused password. Its relative URLs resolve against that final URL. Each of `apiUrl`,
+`downloadUrl`, `uploadUrl` and `eventSourceUrl` is judged the same before anything is sent there
+(Fastmail's downloads are on `fastmailusercontent.com`, which is asked about). Every later request
+carries the same hosts. In the browser, `fetch`
 drops `Authorization` at any change of origin whatever the list, so a well-known redirect to the
 provider's host fails there naming the site: the user types the provider's session URL instead
 (`packaging/web/README.md`).
@@ -649,8 +650,10 @@ servers that don't offer IMAP. Every call is SOAP over HTTPS.
   for a password); mail sent meanwhile waits in the Outbox and goes once the account is started
   again with the site allowed. Exchange hybrid asks twice (the cloud's address, then its
   server). The address kept in `ews.json` is in service, so the worker uses it as it is, before
-  any Autodiscover and with no look at `Trust` (`worker/connect.rs`, `ews_url`): an account found
-  before never asks. The one exception is a site the user removed: see below.
+  any Autodiscover (`worker/connect.rs`, `ews_url`): an account found before never asks. The
+  exceptions are a site the user removed (see below), and a neighbour of the account's servers
+  ("The account's own hosts"), unless it is on the site of the address's domain and the mailbox's
+  folders have been read there.
 - **An Autodiscover address that never answers** is left after 5 seconds without a first word (the
   connection made, or the answer begun) when another address can still be asked; once it has
   begun to answer it has the usual delays, and so has the last address. The time of each try is
@@ -731,7 +734,7 @@ answers a server that asks for it (a 401 offering Basic), which then has it for 
 sync. It answers only on a site of the account's servers, an allowed domain or a saved home
 (`Trust::of_servers`): the address's own domain, often a website kept by someone else than the
 mail, is asked where the calendars are but is `Untrusted` once it asks for the password, so the
-user is asked first. Discovery skips such a start
+user is asked first. On a trusted site, only the account's own hosts are asked. Discovery skips such a start
 when another one finds the home (an address's website commonly redirects everything to a web
 host), and asks only when none does. A look for a missing home that ends so doesn't stop the
 sync: what has a home syncs, the site comes back in `DavSync::untrusted` to ask about once
@@ -739,6 +742,19 @@ sync: what has a home syncs, the site comes back in `DavSync::untrusted` to ask 
 when the site noted (`Pim::dav_untrusted`) has been allowed. An `Untrusted` anywhere else (an item's
 or a collection's address) stops the sync like a refused sign-in (it is never one of the items'
 errors), asks once, and the account's calendars and contacts wait for its next start.
+
+**The account's own hosts** (`model/src/addr/trust/own.rs`, GHSA-fqq8). At a shared host anyone may
+rent a neighbour of the mail server (`vps123456.hoster.example` beside `ssl0.hoster.example`): the
+same site isn't reason enough to follow a server's word there. An address a server or the DNS
+gives, in an answer or in a redirect (`.well-known`, DAV, JMAP, any request with a credential:
+`net/src/http/redirect.rs`), gets the password or the token only on a host of the account's own:
+under the address's domain, one of its servers, on the domain its server is under or the one above
+the address's (`corp.example` for `ana@eu.corp.example`) under a name of the service looked for
+(`Service`: `caldav.`, `exchange.`, `jmap.`…, and `mail.`, `imap.`, `smtp.` for all), or on a site
+the user allowed. Any other is refused, nothing sent, saying which site to allow if it is the
+provider's. A home an earlier version found on such a neighbour and has read since is refused too,
+until one of the account's servers (not the website of the address's domain, nor its DNS) redirects
+there or names it again.
 
 **Removing a site** (`account.distrustDomain`, Server settings' Remove) forgets what was found
 there, so nothing is sent there again and the question comes back: `ews.json` if it is on that
