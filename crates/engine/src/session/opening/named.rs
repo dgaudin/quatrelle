@@ -69,11 +69,11 @@ impl Session {
     pub(crate) fn give_back_to(&mut self, depth: usize) {
         while self.named.len() > depth {
             let Some(c) = self.named.pop() else { return };
-            self.give_back(c);
+            self.choose_again(c);
         }
     }
 
-    fn give_back(&mut self, c: Chosen) {
+    fn choose_again(&mut self, c: Chosen) {
         let Chosen { selection, focus, anchor, reading, listed, outbox, left } = c;
         let (had_some, had_read) = (!selection.is_empty(), reading.is_some());
         (self.selection, self.focus, self.anchor, self.reading) = (selection, focus, anchor, reading);
