@@ -56,6 +56,7 @@ mod desktop;
 mod display;
 mod graphics;
 mod logfile;
+mod media;
 mod portable;
 mod screenshot;
 mod secrets;
@@ -63,7 +64,6 @@ mod self_update;
 mod single_instance;
 #[cfg(windows)]
 mod toast;
-mod video;
 #[cfg(test)]
 mod windows_manifest;
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -724,6 +724,7 @@ fn run(
 mod tests {
     use super::*;
 
+    use crate::media::video;
     use quatrelle_ui_egui::VideoFrame;
 
     /// eframe is used without its default features, and copy and paste are one of them since

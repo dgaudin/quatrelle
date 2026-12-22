@@ -11,9 +11,10 @@ use std::sync::Arc;
 use quatrelle_engine::store::location;
 use quatrelle_ui_egui::{BrowserProfile, FileAsk, ReminderAction, Services, VideoFrame};
 
+use crate::media::video;
 #[cfg(all(unix, not(target_os = "macos")))]
 use crate::xdnd;
-use crate::{display, self_update, video};
+use crate::{display, self_update};
 
 pub(crate) mod agents;
 pub(crate) mod appearance;
