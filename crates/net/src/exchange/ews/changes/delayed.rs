@@ -10,8 +10,9 @@ use crate::exchange::mapi::abort::{Aborted, abort};
 use crate::exchange::mapi::submit::Known;
 
 /// Make a message that the server is to send at `at` (Unix seconds), as Outlook leaves it to
-/// Exchange: in the account's Outbox there, unsent, carrying `PidTagDeferredSendTime`
-/// (`CreateItem`, `SaveOnly`), then read back to see that the server keeps that very time and
+/// Exchange: in the account's Outbox there, unsent, carrying `PidTagDeferredSendTime` and
+/// `PidTagDeferredDeliveryTime` (both are set before a submission, [MS-OXOMSG] 2.2.1.6: a server
+/// may look at either), by `CreateItem`, `SaveOnly`, then read back to see that the server keeps that very time and
 /// that it's still unsent. In the Outbox from the start: a server may send at its time only what
 /// is there, and take a message moved elsewhere for a cancelled one. Nothing sends it until it's
 /// submitted. Exchange reads the recipients from the source, Bcc as [`send`] has it.
@@ -21,12 +22,14 @@ use crate::exchange::mapi::submit::Known;
 /// isn't submitted, whatever went wrong here.
 pub(crate) fn make_in_outbox(c: &Client, raw: &[u8], recipients: &[String], at: i64, made: &mut Option<String>) -> Result<Vec<u8>> {
     let (raw, verbs, from) = c.outgoing(&with_bcc(raw, recipients)?);
+    let when = utc(at);
     // Unsent (`PidTagMessageFlags`): a draft, which nothing sends by itself.
     let props = format!(
         "<t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"0x0E07\" PropertyType=\"Integer\"/><t:Value>8</t:Value></t:ExtendedProperty>\
          <t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"{DEFERRED_SEND_TIME}\" PropertyType=\"SystemTime\"/>\
-         <t:Value>{}</t:Value></t:ExtendedProperty>",
-        utc(at)
+         <t:Value>{when}</t:Value></t:ExtendedProperty>\
+         <t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"{DEFERRED_DELIVERY_TIME}\" PropertyType=\"SystemTime\"/>\
+         <t:Value>{when}</t:Value></t:ExtendedProperty>"
     );
     let answer = c.call_one(&format!(
         "<m:CreateItem MessageDisposition=\"SaveOnly\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"outbox\"/></m:SavedItemFolderId>\
@@ -60,6 +63,8 @@ fn timed(c: &Client, id: &str, at: i64) -> Result<Vec<u8>> {
     Ok(entry.unwrap_or_default())
 }
 
+/// `PidTagDeferredDeliveryTime`'s tag ([MS-OXOMSG] 2.2.1.5).
+const DEFERRED_DELIVERY_TIME: &str = "0x000F";
 /// `PidTagEntryId`'s tag.
 const ENTRY_ID: &str = "0x0FFF";
 /// `PidTagMessageFlags`' tag, and its flag of a message submitted (`mfSubmitted`, [MS-OXCMSG]

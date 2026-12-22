@@ -27,6 +27,11 @@ pub struct Deferred {
     pub times: Vec<String>,
     /// A message sent or saved with a time is refused (`ErrorInvalidPropertyValue`), nothing kept.
     pub refused: bool,
+    /// The server goes by `PidTagDeferredDeliveryTime` alone: a message submitted without it goes
+    /// at once.
+    pub by_delivery_time: bool,
+    /// The messages that carried it, by their item id, and what it said.
+    pub delivery: Vec<(String, String)>,
     /// The time is taken but not kept: a server that doesn't know the property (a draft reads
     /// back without it; a message sent with it goes at once).
     pub ignored: bool,
@@ -49,9 +54,20 @@ impl Data {
 
     /// The time a message sent carries, as written; `None` for none.
     fn deferred_value(m: &El) -> Option<&str> {
+        Self::time_value(m, deferred_tag)
+    }
+
+    /// `PidTagDeferredDeliveryTime` of a message saved, kept by its item id.
+    pub(super) fn delivery_given(&mut self, m: &El, id: &str) {
+        if let Some(at) = Self::time_value(m, |t| crate::ews::is_tag(t, "0x000F")) {
+            self.deferred.delivery.push((id.to_string(), at.to_string()));
+        }
+    }
+
+    fn time_value(m: &El, tag: impl Fn(&str) -> bool) -> Option<&str> {
         let p = m.children("ExtendedProperty").find(|p| {
             let uri = p.child("ExtendedFieldURI");
-            uri.and_then(|u| u.attr("PropertyTag")).is_some_and(deferred_tag)
+            uri.and_then(|u| u.attr("PropertyTag")).is_some_and(&tag)
                 && uri.and_then(|u| u.attr("PropertyType")).is_some_and(|t| t.eq_ignore_ascii_case("SystemTime"))
         })?;
         Some(p.text_of("Value").unwrap_or_default())

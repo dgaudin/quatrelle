@@ -256,7 +256,8 @@ impl Data {
     /// `RopSubmitMessage` on the message `item`: held until the time it was given, or sent now.
     fn submitted(&mut self, item: &str, sent: bool, spooler: bool) -> u32 {
         let now = self.server_now();
-        let at = self.deferred.given.iter().rev().find(|(i, _)| i == item).and_then(|(_, at)| quatrelle_jmap::utc_date(at));
+        let given = if self.deferred.by_delivery_time { &self.deferred.delivery } else { &self.deferred.given };
+        let at = given.iter().rev().find(|(i, _)| i == item).and_then(|(_, at)| quatrelle_jmap::utc_date(at));
         let Some(it) = self.items.iter_mut().find(|i| i.id == item) else { return NOT_FOUND };
         it.draft = false;
         self.mapi.submitted_raw.push((item.to_string(), it.raw.clone()));

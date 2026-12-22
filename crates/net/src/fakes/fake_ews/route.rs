@@ -500,6 +500,9 @@ impl Data {
                     if let Some(given) = given {
                         self.deferred.given.push((id.clone(), given));
                     }
+                    if !send {
+                        self.delivery_given(&m, &id);
+                    }
                     let id = self.between.create_lies.take_if(|_| !send).unwrap_or(id);
                     out.push(ok(if send { String::new() } else { format!("<m:Items><t:Message><t:ItemId Id=\"{id}\"/></t:Message></m:Items>") }));
                 }

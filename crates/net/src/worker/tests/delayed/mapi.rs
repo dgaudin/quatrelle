@@ -496,3 +496,12 @@ fn one_the_server_did_not_send_is_told_at_the_next_start() {
     assert!(w.held_there.is_empty());
     assert!(!said(&s.pool).iter().any(|e| matches!(e, Event::Notice { .. })));
 }
+
+/// A server that goes by `PidTagDeferredDeliveryTime` alone holds it until its time too.
+#[test]
+fn a_server_going_by_the_delivery_time_holds_it() {
+    let mut s = scene(Rig::ews(|d| d.deferred.by_delivery_time = true));
+    s.w.flush_outbox();
+    assert_eq!(s.data().deferred.delivery.len(), 1, "not given");
+    s.held_and_goes_once("by its delivery time");
+}
