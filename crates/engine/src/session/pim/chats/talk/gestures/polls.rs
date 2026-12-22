@@ -180,10 +180,6 @@ impl Session {
         Ok((account, token, room))
     }
 
-    fn talk_offline(&self, account: &str) -> bool {
-        self.talk_chats.accounts.get(account).is_some_and(|a| a.status == Status::Offline)
-    }
-
     /// The numbers of the polls the window's messages show.
     fn talk_polls_shown(&self) -> HashSet<i64> {
         let messages = self.talk_chats.window.iter().filter(|m| m.deleted.is_none());
