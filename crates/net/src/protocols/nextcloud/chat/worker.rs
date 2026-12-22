@@ -405,6 +405,7 @@ impl Worker {
         self.woke(now);
         self.again = false;
         self.expiring();
+        self.adding_stalled();
         if !self.offline && now >= self.blocked_until {
             self.pass();
         }
