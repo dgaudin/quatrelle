@@ -590,6 +590,19 @@ pub(crate) fn event_fields(e: &CalEvent, me: &str) -> Vec<(&'static str, String)
     f
 }
 
+/// The occurrence at `at` of a series, as the series has it.
+pub(crate) fn occurrence_of(master: &CalEvent, at: i64) -> CalEvent {
+    CalEvent {
+        start: at,
+        end: at.saturating_add(master.end.saturating_sub(master.start)),
+        recurrence_id: Some(at),
+        rrule: None,
+        exdates: Vec::new(),
+        rdates: Vec::new(),
+        ..master.clone()
+    }
+}
+
 /// The guests [`event_fields`] writes (required, optional and rooms): the attendees of a meeting
 /// the user organizes (or no one does) with an address, the user aside. None: there's no one for
 /// the server to tell, and asked to, it refuses ("no recipients").

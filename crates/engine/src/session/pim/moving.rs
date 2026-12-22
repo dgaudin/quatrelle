@@ -128,6 +128,7 @@ impl Session {
                     let mut remote = false;
                     for e in p.events.iter_mut().filter(|e| here(e) && e.event.recurrence_id.is_some()) {
                         let old = e.event.clone();
+                        e.changing();
                         e.event.recurrence_id = e.event.recurrence_id.map(|r| r.saturating_add(delta));
                         e.event.start = e.event.start.saturating_add(delta);
                         e.event.end = e.event.end.saturating_add(delta);
@@ -231,6 +232,7 @@ impl Session {
                 changed_too: false,
                 teams_meeting_taken_off: false,
                 talk_link_taken_off: false,
+                was: None,
                 proposed: None,
                 reply: Default::default(),
             }),

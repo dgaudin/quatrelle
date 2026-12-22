@@ -60,6 +60,7 @@ impl Session {
                 }
                 p.events.retain(|e| !(here(e) && e.event.recurrence_id == Some(at)));
                 if let Some(m) = p.events.iter_mut().find(|e| here(e) && e.event.recurrence_id.is_none()) {
+                    m.changing();
                     if !m.event.exdates.contains(&at) {
                         m.event.exdates.push(at);
                     }

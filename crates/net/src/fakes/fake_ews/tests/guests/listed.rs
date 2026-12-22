@@ -10,10 +10,10 @@
 use super::*;
 
 /// Bob, a colleague, as Exchange names him inside the organisation.
-const BOB: &str = "/o=Example/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=bob";
+pub(super) const BOB: &str = "/o=Example/ou=Exchange Administrative Group (FYDIBOHF23SPDLT)/cn=Recipients/cn=bob";
 
 /// The meeting E1 on the server, the user its organizer, with these guests (name, address, kind).
-fn with_guests(server: &super::super::server::Server, guests: &[(&str, &str, &str)]) {
+pub(super) fn with_guests(server: &super::super::server::Server, guests: &[(&str, &str, &str)]) {
     let listed: String = guests
         .iter()
         .map(|(name, email, kind)| {
@@ -31,7 +31,7 @@ fn with_guests(server: &super::super::server::Server, guests: &[(&str, &str, &st
 }
 
 /// The addresses the server lists among the meeting's guests now.
-fn listed(server: &super::super::server::Server) -> Vec<String> {
+pub(super) fn listed(server: &super::super::server::Server) -> Vec<String> {
     let data = server.data.lock().unwrap();
     let Some((_, _, el)) = data.pim.iter().find(|(i, _, _)| i == "E1") else { return Vec::new() };
     let guests = el.child("RequiredAttendees").map(|l| l.children("Attendee").collect::<Vec<_>>()).unwrap_or_default();

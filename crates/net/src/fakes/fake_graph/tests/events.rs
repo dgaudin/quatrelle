@@ -8,6 +8,8 @@ use serde_json::json;
 
 use super::*;
 
+mod elsewhere;
+
 fn stored(sync: &quatrelle_model::pim::DavSync, summary: &str) -> StoredEvent {
     sync.events.iter().find(|e| e.event.summary == summary).cloned().unwrap()
 }

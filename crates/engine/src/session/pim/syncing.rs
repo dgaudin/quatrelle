@@ -140,7 +140,12 @@ impl Session {
                 // Whether the copy stored leaves the meeting's messages to Quatrelle, as the
                 // server now has it.
                 e.event.client_scheduled = x.event.client_scheduled;
-                e.dirty &= e.event != x.event;
+                // Stored without the change to its guests: that's still to go, its guests told
+                // then, from what the server has now.
+                let waits = sync.guests_waiting.contains(&x.href);
+                e.dirty &= waits || e.event != x.event;
+                // Changed again meanwhile: from what was just stored.
+                e.was = if waits { x.was.clone() } else { e.dirty.then(|| Box::new(x.event.clone())) };
                 // An answer kept quiet: the server has it.
                 if !e.dirty {
                     e.reply = Default::default();
@@ -377,6 +382,10 @@ impl Session {
         // and ask, again at each sync rather than a day later), and the address book worked out
         // again only when the contacts did.
         let p = self.pim_mut(account);
+        // How the server had an appointment goes with the change it was kept for.
+        for e in p.events.iter_mut().filter(|e| !e.dirty) {
+            e.was = None;
+        }
         let events_changed = events_digest(&p.events) != events_were;
         let events = std::mem::take(&mut p.events);
         let checked = p.dav_checked;
@@ -463,6 +472,8 @@ fn events_digest(events: &[StoredEvent]) -> u64 {
         let mut h = std::hash::DefaultHasher::new();
         (&e.calendar, &e.href, &e.etag, &e.event.uid, e.event.recurrence_id, e.event.sequence).hash(&mut h);
         (e.dirty, e.notify, &e.respond, e.proposed, &e.reply, e.changed_too, e.teams_meeting_taken_off, e.talk_link_taken_off).hash(&mut h);
+        // (What it had goes with the change or is what was last stored: its version changes too.)
+        e.was.is_some().hash(&mut h);
         sum = sum.wrapping_add(h.finish());
     }
     sum

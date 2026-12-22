@@ -275,6 +275,7 @@ pub fn event_json(e: &CalEvent) -> Value {
 }
 
 mod answering;
+mod changed;
 mod contacts;
 pub use contacts::{card_json, card_of};
 mod files;
@@ -507,8 +508,11 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
             let Some(cal) = cal else { continue };
             c.post(&format!("/me/calendars/{}/events", seg(&cal)), &body).map(|v| (v, cal))
         } else {
-            let b = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
-            c.patch_item(&format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), b)
+            // What was changed here alone; not known (a change kept by a version before), all.
+            if let Some(was) = e.was.as_deref() {
+                changed::only(&mut body, &if guests_copy { event_json(&without_zone(was)) } else { event_json(was) });
+            }
+            changed::send(c, &format!("{}/events/{}", owner_path(&e.calendar), seg(&e.href)), &body)
                 .and_then(|v| occurrences::take_out(c, &e.calendar, &e.href, &e.event).map(|()| v))
                 .map(|v| (v, e.calendar.clone()))
         };

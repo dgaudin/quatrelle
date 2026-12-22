@@ -180,6 +180,12 @@ pub struct StoredEvent {
     /// server.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub talk_link_taken_off: bool,
+    /// The appointment as its server last had it, kept with a change still to go
+    /// ([`StoredEvent::changing`]): Exchange and Microsoft 365 are sent only what the change
+    /// changed, so what was changed there meanwhile stays. None: a change kept by a version that
+    /// didn't keep it. Goes with the change once it's on the server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<Box<CalEvent>>,
 }
 
 /// A new time proposed for a meeting (iTIP's COUNTER), Unix seconds.
@@ -199,8 +205,19 @@ impl StoredEvent {
         self.teams_meeting_taken_off = remote && had && e.teams_meeting_id.is_none();
         let had_talk = self.talk_link_taken_off || self.event.talk_link.is_some();
         self.talk_link_taken_off = remote && had_talk && e.talk_link.is_none();
+        self.changing();
         self.event = e;
         self.changed_here(remote);
+    }
+
+    /// About to be changed here: as it is now is as its server has it ([`StoredEvent::was`]),
+    /// unless a change made before still waits to go (an answer to an invitation isn't one: the
+    /// server gives it itself).
+    pub fn changing(&mut self) {
+        let waits = self.dirty && (self.respond.is_none() || self.changed_too);
+        if !waits {
+            self.was = (!self.href.is_empty()).then(|| Box::new(self.event.clone()));
+        }
     }
 
     /// Changed here: to go to the server when it lives on one (`remote`), and, with an answer
@@ -637,6 +654,12 @@ pub struct DavSync {
     /// same sync kept, for that copy alone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused_changes: Vec<RefusedChange>,
+    /// Among [`DavSync::pushed_events`] (by their item), those stored without the change to
+    /// their guests, the server's copy unreadable then (Exchange names some guests in a way only
+    /// that copy has): still to go, the guests told once it has; what the server has of each is in
+    /// its [`StoredEvent::was`], when known.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guests_waiting: Vec<String>,
     /// Among [`DavSync::refused_changes`], those whose server's copy won (CalDAV: changed there in
     /// a way that can't go with the change made here, or refused for that item alone): the
     /// version here is set aside (Sync Issues › Conflicts, as Outlook keeps it), and the meeting

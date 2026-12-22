@@ -233,8 +233,14 @@ pub(super) fn push(c: &Client, pim: &Pim, e: &StoredEvent) -> Result<Pushed> {
             fields.remove(k);
         }
     }
-    let b = serde_json::to_vec(&body).map_err(|x| NetError::Protocol(x.to_string()))?;
-    let v = match c.patch_item(&format!("{}/events/{}", owner_path(calendar), seg(&id)), b) {
+    // What was changed here alone: from how the server had it, else, changed for the first time,
+    // from what its series says of it.
+    let first = e.was.is_none() && (e.href.is_empty() || e.href == series.href);
+    let of_series = first.then(|| crate::ews_pim::occurrence_of(&series.event, at));
+    if let Some(was) = e.was.as_deref().or(of_series.as_ref()) {
+        changed::only(&mut body, &event_json(&without_zone(was)));
+    }
+    let v = match changed::send(c, &format!("{}/events/{}", owner_path(calendar), seg(&id)), &body) {
         Err(x) if crate::gone(&x) => return Ok(gone),
         r => r?,
     };

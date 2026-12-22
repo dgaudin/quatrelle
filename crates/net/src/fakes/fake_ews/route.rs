@@ -199,6 +199,11 @@ impl Data {
                         out.push(err("ErrorAccessDenied"));
                         continue;
                     }
+                    if let Some(at) = self.unread_copies.iter().position(|i| *i == id) {
+                        self.unread_copies.remove(at);
+                        out.push(err("ErrorInternalServerError"));
+                        continue;
+                    }
                     if self.refuse_fields_each && self.item_shapes.last().is_some_and(|s| s == "fields") {
                         out.push(err("ErrorInvalidPropertyRequest"));
                         continue;

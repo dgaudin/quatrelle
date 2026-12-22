@@ -9,6 +9,7 @@ use quatrelle_model::pim::{CalendarInfo, DavSync, Pim, StoredEvent};
 
 use super::*;
 
+mod elsewhere;
 mod new_series;
 mod shared_copies;
 

@@ -6,15 +6,20 @@
 //! item — and the guests told when the change asks for it; invitations answered as Outlook
 //! answers them, by the server.
 
-use super::events::{appointment, guests_written};
+use super::events::{appointment, guests_written, occurrence_of};
 use super::*;
 
+mod fields;
 mod guests;
+
+use fields::Change;
+#[cfg(test)]
+pub(super) use fields::{changes, updates};
 
 /// The guests of the server's copy of a meeting (`theirs`) a list written from `e` keeps, as
 /// written back, every list together ([`guests`]).
 pub(super) fn guests_kept(theirs: &El, e: &CalEvent, me: &str, as_read: bool) -> String {
-    guests::Kept::of(theirs, e, me, as_read).written()
+    guests::Kept::of(theirs, e, None, me, as_read).written()
 }
 
 /// Send every appointment changed here, noting each one's item on the server in `out`.
@@ -41,23 +46,32 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
         let own = own_folder(&e.calendar);
         // The server is asked to tell the guests only when the appointment goes with some: asked
         // to send to no one (the user alone, as Exchange lists the organizer), it refuses.
-        let guests = guests_written(&e.event, c.email());
+        // One whose last guest was taken off here has those to tell.
+        let series = e.event.recurrence_id.filter(|_| e.href.is_empty()).and_then(|at| series_of(pim, out, e).map(|s| (at, s)));
+        // How the server had it when it was changed here; an occurrence changed for the first
+        // time, as its series has it.
+        let of_series = series.as_ref().map(|(at, (_, master))| occurrence_of(master, *at));
+        let was = e.was.as_deref().or(of_series.as_ref());
+        let mut guests = guests_written(&e.event, c.email());
+        if guests.is_empty() {
+            guests = was.map(|w| guests_written(w, c.email())).unwrap_or_default();
+        }
         let notify = e.notify && !guests.is_empty();
+        let change = Change { e: &e.event, was, me: c.email(), teams_meeting_taken_off: e.teams_meeting_taken_off };
         // The item a change goes to, if there's one already: the appointment's, or its series'.
         let mut item = e.href.clone();
         let r = match e.event.recurrence_id.filter(|_| e.href.is_empty()) {
             // One occurrence of a series, changed on its own: the occurrence's item is asked for
             // by its place in the series, then changed as any appointment is.
-            Some(at) => match series_of(pim, out, e) {
-                Some((master_id, master)) => {
-                    item.clone_from(&master_id);
-                    occurrence_item_id(c, &master_id, &master, at)
-                        .and_then(|(id, key)| update_item(c, &id, &key, &e.event, notify, e.teams_meeting_taken_off))
+            Some(_) => match &series {
+                Some((at, (master_id, master))) => {
+                    item.clone_from(master_id);
+                    occurrence_item_id(c, master_id, master, *at).and_then(|(id, key)| update_item(c, &id, &key, &change, notify))
                 }
                 None => Err(NetError::No("the series isn't on the server yet".into())),
             },
             None if e.href.is_empty() => create_item(c, owner, own, &e.event, notify),
-            None => update_item(c, &e.href, &e.etag, &e.event, notify, e.teams_meeting_taken_off),
+            None => update_item(c, &e.href, &e.etag, &change, notify),
         };
         match r {
             // Deleted on the server meanwhile (a "test" appointment, 03/11, refused at every sync):
@@ -69,13 +83,22 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                 }
             }
             // Someone else's event stays in their calendar.
-            Ok(Saved { href, etag, untold, guests_kept }) => {
+            Ok(Saved { href, etag, untold, guests_kept, guests_waiting }) => {
                 // Saved, but the server wouldn't send to its guests: said once, not tried again.
                 if let Some(why) = untold {
                     out.errors.push(format!("{}: saved, but the server wouldn't tell the guests ({}): {why}", e.event.summary, some_names(&guests)));
                 }
                 if guests_kept {
                     out.errors.push(format!("{}: its guests were changed on the server meanwhile; those taken off here stay there", e.event.summary));
+                }
+                // The server's copy unreadable as the change went: the rest is stored, the guests
+                // still to go, and to be told, at the next sync.
+                if guests_waiting {
+                    out.errors.push(format!(
+                        "{}: its guests weren't changed: the server's copy couldn't be read; tried again at the next sync",
+                        e.event.summary
+                    ));
+                    out.guests_waiting.push(href.clone());
                 }
                 // The days taken out of a series: its fields say nothing of them, each occurrence
                 // is deleted, those the user cancelled with their guests told by the server. One
@@ -104,6 +127,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
                     changed_too: false,
                     teams_meeting_taken_off: false,
                     talk_link_taken_off: false,
+                    was: if guests_waiting { change.without_guests().map(Box::new) } else { None },
                     proposed: None,
                     reply: Default::default(),
                 });
@@ -374,6 +398,8 @@ struct Saved {
     untold: Option<String>,
     /// Guests missing here kept on the server, its copy changed since it was read ([`guests`]).
     guests_kept: bool,
+    /// The change to its guests not made, the server's copy unreadable: still to go.
+    guests_waiting: bool,
 }
 
 /// What Exchange answers a meeting it won't send for its recipients: none left, or one it won't
@@ -454,41 +480,54 @@ fn create_item(c: &Client, owner: Option<&str>, own: Option<&str>, e: &CalEvent,
     let first = call(if notify { "SendToAllAndSaveCopy" } else { "SendToNone" });
     let (m, untold) = or_untold(&e.summary, first, || call("SendToNone"))?;
     let (href, etag) = new_id(&m);
-    Ok(Saved { href, etag, untold, guests_kept: false })
+    Ok(Saved { href, etag, untold, guests_kept: false, guests_waiting: false })
 }
 
 /// An appointment changed, field by field. Asked to tell the guests (`notify`), the server
 /// sends the update to all of them and keeps a copy, as Outlook's "Send update" does — on the
 /// item as last seen (its change key), so a change made meanwhile isn't overwritten unseen;
 /// otherwise the change goes in over whatever is there, telling no one. One the server won't
-/// send for its recipients goes in all the same, telling no one. `teams_meeting_taken_off`: the
-/// change takes the Teams meeting out of an appointment that had one ([`updates`]).
-fn update_item(c: &Client, id: &str, change_key: &str, e: &CalEvent, notify: bool, teams_meeting_taken_off: bool) -> Result<Saved> {
-    // As Outlook writes only what was changed: the item's copy is read, and only the fields that
-    // differ from it go (issue #312). Every field went, whatever was changed: a reminder set here
-    // rewrote the rule and times, which Exchange won't let be set on some items, and a rule set
-    // again makes a series anew, without its changed occurrences (grommunio). A copy that can't
-    // be read gets every field, as before.
+/// send for its recipients goes in all the same, telling no one.
+///
+/// Its guests are written only with the server's copy in hand: Exchange names some in a way only
+/// that copy has, and a list written without them took them off the meeting. Unreadable, the rest
+/// goes, telling no one yet, and the guests wait ([`Saved::guests_waiting`]).
+fn update_item(c: &Client, id: &str, change_key: &str, change: &Change, notify: bool) -> Result<Saved> {
+    // As Outlook writes only what was changed ([`fields`]): the item's copy is read, and only the
+    // fields changed here that differ from it go (issue #312). Every field went, whatever was
+    // changed: a reminder set here rewrote the rule and times, which Exchange won't let be set on
+    // some items, and a rule set again makes a series anew, without its changed occurrences
+    // (grommunio); and a place changed there meanwhile was written over.
+    let e = change.e;
     let theirs = server_copy(c, id);
     let there = theirs.as_ref().and_then(appointment);
     // The guests it lists that a list written from here keeps ([`guests`]): its copy is the one
     // read while its change key is the one kept here.
     let as_read = change_key.is_empty() || theirs.as_ref().is_some_and(|t| new_id(t).1 == change_key);
-    let listed = theirs.as_ref().map(|t| guests::Kept::of(t, e, c.email(), as_read)).unwrap_or_default();
-    let (mut updates, mut names) = changes_keeping(e, c.email(), teams_meeting_taken_off, there.as_ref(), &listed);
-    if names.is_empty() {
+    let listed = theirs.as_ref().map(|t| guests::Kept::of(t, e, change.was, c.email(), as_read)).unwrap_or_default();
+    let guests_waiting = there.is_none() && change.guests_changed();
+    let notify = notify && !guests_waiting;
+    let mut fields = change.fields(there.as_ref(), &listed, there.is_none());
+    if fields.names.is_empty() {
         // Nothing differs: nothing to send, unless the guests are to be told of it all the same.
-        if !notify {
+        match &there {
+            Some(there) if notify => fields = change.same_fields(there, &listed),
+            None if notify => return Err(NetError::Protocol("the server's copy couldn't be read".into())),
+            None => still_there(c, id)?,
+            Some(_) => {}
+        }
+        if fields.names.is_empty() {
             let (new, key) = theirs.as_ref().map_or_else(Default::default, new_id);
             return Ok(Saved {
                 href: if new.is_empty() { id.to_string() } else { new },
                 etag: if key.is_empty() { change_key.to_string() } else { key },
                 untold: None,
                 guests_kept: false,
+                guests_waiting,
             });
         }
-        (updates, names) = changes_keeping(e, c.email(), teams_meeting_taken_off, None, &listed);
     }
+    let updates = &fields.updates;
     let call = |resolution: &str, key: &str, send: &str| {
         call_sending(
             c,
@@ -518,13 +557,33 @@ fn update_item(c: &Client, id: &str, change_key: &str, e: &CalEvent, notify: boo
     let (m, untold) = or_untold(&e.summary, r, || call("AlwaysOverwrite", "", "SendToNone")).inspect_err(|x| {
         // What kind of item, and what was sent: the notice says the appointment's title alone.
         let kind = theirs.as_ref().and_then(|t| t.text_of("CalendarItemType")).map_or("unknown", str::trim);
-        log::warn!("an appointment's change not sent (a {kind} item; sent {}): {x}", names.join(", "));
+        log::warn!("an appointment's change not sent (a {kind} item; sent {}): {x}", fields.names.join(", "));
     })?;
     let (new, key) = new_id(&m);
-    // Said only when a list of guests was written.
-    let guests_kept =
-        listed.stayed && names.iter().any(|n| matches!(*n, "calendar:RequiredAttendees" | "calendar:OptionalAttendees" | "calendar:Resources"));
-    Ok(Saved { href: if new.is_empty() { id.to_string() } else { new }, etag: key, untold, guests_kept })
+    // The copy the guests were read from isn't known to be the one just stored: they're weighed
+    // against it next time as one changed since.
+    let etag = if guests_waiting && change.was.is_none() { change_key.to_string() } else { key };
+    Ok(Saved {
+        href: if new.is_empty() { id.to_string() } else { new },
+        etag,
+        untold,
+        // Said only when a list of guests was written.
+        guests_kept: listed.stayed && fields.guests(),
+        guests_waiting,
+    })
+}
+
+/// Nothing but guests to write, and the item's copy couldn't be read: whether it's there at all (an
+/// item deleted there would be waited for at every sync).
+fn still_there(c: &Client, id: &str) -> Result<()> {
+    let asked = format!(
+        "<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape><m:ItemIds><t:ItemId Id=\"{}\"/></m:ItemIds></m:GetItem>",
+        esc(id)
+    );
+    match call_item(c, &asked) {
+        Err(NetError::Gone(why)) => Err(NetError::Gone(why)),
+        _ => Ok(()),
+    }
 }
 
 /// The appointment `id` as the server has it now (its fields as a sync reads them); `None` when
@@ -535,98 +594,4 @@ fn server_copy(c: &Client, id: &str) -> Option<El> {
         .ok()?
         .into_iter()
         .find(|it| it.name == "CalendarItem")
-}
-
-/// What the user's copy of someone else's meeting keeps as its organizer made it, neither set nor
-/// taken off here: the meeting's pattern and the zone it's set in, and the id of a Teams meeting of
-/// Quatrelle's own.
-const KEPT_ON_A_GUESTS_COPY: [&str; 4] = ["calendar:Recurrence", "calendar:StartTimeZone", "calendar:EndTimeZone", events::TEAMS_MEETING_ID];
-
-/// The changes [`update_item`] makes, field by field: each field of the appointment set, and
-/// those it no longer has taken off. `me`: this account's address. `teams_meeting_taken_off`: the
-/// change takes the Teams meeting out of an appointment that had one, the one time its property
-/// is taken off (an appointment that never had it is sent no deletion of it).
-///
-/// The user's copy of someone else's meeting (the server keeps the user's answer to it, where
-/// it says "Organizer" of the user's own) keeps [`KEPT_ON_A_GUESTS_COPY`]: Exchange refuses the
-/// zone written on a guest's copy, and the whole change with it ("Set action is invalid for
-/// property.", naming `calendar:StartTimeZone`). Two outside meetings changed here were refused
-/// so at every sync on 04/11, which was taken at first for a refused answer.
-#[cfg(test)]
-pub(super) fn updates(e: &CalEvent, me: &str, teams_meeting_taken_off: bool) -> String {
-    changes(e, me, teams_meeting_taken_off, None).0
-}
-
-/// [`updates`] with the fields' names, and only those that differ from `theirs`, the server's
-/// copy when it was read (issue #312): a field it has as it is here isn't set, the rule is taken
-/// off only a copy that has one, as the rooms and optional guests are. `None`: all of them.
-#[cfg(test)]
-pub(super) fn changes(e: &CalEvent, me: &str, teams_meeting_taken_off: bool, theirs: Option<&CalEvent>) -> (String, Vec<&'static str>) {
-    changes_keeping(e, me, teams_meeting_taken_off, theirs, &guests::Kept::default())
-}
-
-/// The changes [`update_item`] makes, field by field, and their names: only those that differ
-/// from `theirs`, the server's copy when it was read (`None`: all of them), as [`changes`] says. A
-/// list of guests written keeps those of the server's that `listed` keeps ([`guests`]).
-fn changes_keeping(
-    e: &CalEvent,
-    me: &str,
-    teams_meeting_taken_off: bool,
-    theirs: Option<&CalEvent>,
-    listed: &guests::Kept,
-) -> (String, Vec<&'static str>) {
-    let guests_copy = !e.my_answer.is_empty();
-    let kept = |uri: &str| guests_copy && KEPT_ON_A_GUESTS_COPY.contains(&uri);
-    let now = theirs.map(|t| event_fields(t, me));
-    let mut names = Vec::new();
-    let mut updates = String::new();
-    for (uri, x) in event_fields(e, me) {
-        if kept(uri) || now.as_ref().is_some_and(|now| now.iter().any(|(n, y)| *n == uri && *y == x)) {
-            continue;
-        }
-        let x = listed.with_kept(uri, x);
-        updates.push_str(&format!("<t:SetItemField>{}<t:CalendarItem>{x}</t:CalendarItem></t:SetItemField>", tasks::path(uri)));
-        names.push(uri);
-    }
-    // Taken off: the Teams meeting's id, from an appointment whose meeting was taken out; the
-    // Talk meeting's link, from one that no longer has it where the server's copy does (left
-    // there, it would come back with the next sync and be followed again); the pattern of an
-    // appointment that no longer repeats (an occurrence never had one), where the server's copy
-    // has one.
-    let off = [
-        (events::TEAMS_MEETING_ID, teams_meeting_taken_off),
-        (events::TALK_LINK, e.talk_link.is_none() && theirs.is_some_and(|t| t.talk_link.is_some())),
-        ("calendar:Recurrence", e.rrule.is_none() && e.recurrence_id.is_none() && theirs.is_none_or(|t| t.rrule.is_some())),
-    ];
-    for (uri, _) in off.into_iter().filter(|(uri, off)| *off && !kept(uri)) {
-        updates.push_str(&format!("<t:DeleteItemField>{}</t:DeleteItemField>", tasks::path(uri)));
-        names.push(uri);
-    }
-    // A meeting of the user's whose room was taken off loses its resources too (a plain
-    // appointment, with no one invited, is left alone: nothing to take off).
-    let mine = e.organizer.as_ref().is_none_or(|o| o.email.eq_ignore_ascii_case(me));
-    if mine
-        && !e.attendees.is_empty()
-        && !e.attendees.iter().any(|a| a.is_resource())
-        && theirs.is_none_or(|t| t.attendees.iter().any(|a| a.is_resource()))
-    {
-        updates.push_str(&match listed.of_field("calendar:Resources") {
-            "" => "<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:Resources\"/></t:DeleteItemField>".to_string(),
-            more => format!("<t:SetItemField><t:FieldURI FieldURI=\"calendar:Resources\"/><t:CalendarItem><t:Resources>{more}</t:Resources></t:CalendarItem></t:SetItemField>"),
-        });
-        names.push("calendar:Resources");
-    }
-    // So with its optional guests, all taken off (or all made required).
-    if mine
-        && !e.attendees.is_empty()
-        && !e.attendees.iter().any(|a| a.is_optional())
-        && theirs.is_none_or(|t| t.attendees.iter().any(|a| a.is_optional()))
-    {
-        updates.push_str(&match listed.of_field("calendar:OptionalAttendees") {
-            "" => "<t:DeleteItemField><t:FieldURI FieldURI=\"calendar:OptionalAttendees\"/></t:DeleteItemField>".to_string(),
-            more => format!("<t:SetItemField><t:FieldURI FieldURI=\"calendar:OptionalAttendees\"/><t:CalendarItem><t:OptionalAttendees>{more}</t:OptionalAttendees></t:CalendarItem></t:SetItemField>"),
-        });
-        names.push("calendar:OptionalAttendees");
-    }
-    (updates, names)
 }

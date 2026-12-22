@@ -13,6 +13,14 @@ use super::*;
 /// Exchange's lists of guests, as an update names them.
 const LISTS: [&str; 3] = ["RequiredAttendees", "OptionalAttendees", "Resources"];
 
+/// The fields of those lists.
+pub(super) const FIELDS: [&str; 3] = ["calendar:RequiredAttendees", "calendar:Resources", "calendar:OptionalAttendees"];
+
+/// Whether a field is one of those lists.
+pub(super) fn is_list(uri: &str) -> bool {
+    FIELDS.contains(&uri)
+}
+
 /// Guests read of each list, at most (as an appointment is read): those past them, never shown
 /// here, stay.
 const MAX_GUESTS: usize = 500;
@@ -31,9 +39,11 @@ pub(super) struct Kept {
 impl Kept {
     /// The guests of the server's copy `theirs` a list written from `e` keeps: those named by no
     /// address of the internet's, those past the ones read, and, that copy changed since it was
-    /// read (`as_read` false), those `e` hasn't. The user (`me`) isn't a guest of their own
-    /// meeting.
-    pub(super) fn of(theirs: &El, e: &CalEvent, me: &str, as_read: bool) -> Self {
+    /// read (`as_read` false), those `e` hasn't; and, how the meeting was when changed here
+    /// known (`was`), those it didn't have: put in there since, never taken off here. The user
+    /// (`me`) isn't a guest of their own meeting.
+    pub(super) fn of(theirs: &El, e: &CalEvent, was: Option<&CalEvent>, me: &str, as_read: bool) -> Self {
+        let has = |x: &CalEvent, email: &str| x.attendees.iter().any(|g| g.email.trim().eq_ignore_ascii_case(email));
         let mut kept = Self::default();
         for (list, out) in LISTS.iter().zip(kept.lists.iter_mut()) {
             for (n, a) in theirs.child(list).into_iter().flat_map(|l| l.children("Attendee")).take(MAX_KEPT).enumerate() {
@@ -41,11 +51,12 @@ impl Kept {
                 let email = text(m, "EmailAddress");
                 let email = email.trim();
                 let servers_own = !email.contains('@');
-                let missing = !email.eq_ignore_ascii_case(me) && !e.attendees.iter().any(|g| g.email.trim().eq_ignore_ascii_case(email));
+                let missing = !email.eq_ignore_ascii_case(me) && !has(e, email);
+                let put_in_there = missing && was.is_some_and(|w| !has(w, email));
                 let unread = n >= MAX_GUESTS;
-                if servers_own || (missing && (unread || !as_read)) {
+                if servers_own || (missing && (unread || !as_read || put_in_there)) {
                     out.push_str(&as_listed(m));
-                    kept.stayed |= missing && !servers_own && !unread && !as_read;
+                    kept.stayed |= missing && !servers_own && !unread && !as_read && !put_in_there;
                 }
             }
         }

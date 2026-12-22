@@ -254,6 +254,7 @@ impl Session {
             return false;
         };
         let Some(stored) = p.events.get_mut(at) else { return false };
+        stored.changing();
         ical::set_reminder(&mut stored.event, None);
         stored.changed_here(remote);
         self.after_pim_change(&account, remote);
@@ -330,6 +331,7 @@ impl Session {
         } else if snooze_until.is_none() {
             let Some(i) = own.or(series).filter(|&i| p.events.get(i).is_some_and(writable)) else { return };
             let Some(e) = p.events.get_mut(i) else { return };
+            e.changing();
             ical::acknowledge(&mut e.event, now);
             e.changed_here(true);
         } else {

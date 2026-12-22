@@ -92,6 +92,7 @@ impl Session {
             if says(&e.event, &who.email, &stat) {
                 continue;
             }
+            e.changing();
             put_answer(&mut e.event, who, &stat);
             changed = true;
             remote |= e.calendar != LOCAL;

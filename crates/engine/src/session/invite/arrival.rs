@@ -464,6 +464,7 @@ impl Session {
                 e.event.uid == uid && own_calendar(&e.calendar) && (whole || e.event.recurrence_id.is_some_and(|at| named.contains(&at)))
             };
             for e in p.events.iter_mut().filter(|e| off(e)) {
+                e.changing();
                 e.event.status = "CANCELLED".into();
                 e.dirty |= e.calendar != LOCAL;
                 remote |= e.calendar != LOCAL;

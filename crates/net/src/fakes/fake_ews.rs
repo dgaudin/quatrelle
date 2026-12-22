@@ -363,6 +363,8 @@ pub struct Data {
     /// The words each of them carried (its `Body`, as text; empty for none), and the folder one
     /// kept unsent went to, in order.
     pub answer_notes: Vec<(String, String)>,
+    /// Items whose copy isn't given (`ErrorInternalServerError`), once for each time they're listed.
+    pub unread_copies: Vec<String>,
     /// Answers to meetings are refused with this code, text and `MessageXml` content, and not
     /// given.
     pub refuse_answers: Option<(String, String, String)>,
@@ -471,6 +473,7 @@ pub const PF_GUID: &str = "1ec2a236-ed93-4f88-b9c6-33e63fa4aa44";
 impl Default for Data {
     fn default() -> Data {
         let mut d = Data {
+            unread_copies: Vec::new(),
             folders: Vec::new(),
             items: Vec::new(),
             pim: Vec::new(),

@@ -63,7 +63,10 @@ pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>) -> b
             continue;
         }
         match rest.get(&g.href).and_then(|i| p.events.get_mut(*i)) {
-            Some(shared) => shared.dirty = true,
+            Some(shared) => {
+                shared.changing();
+                shared.dirty = true;
+            }
             None => {
                 delete_items(p, std::slice::from_ref(g));
             }
@@ -71,6 +74,7 @@ pub(super) fn drop_occurrences(p: &mut Pim, uid: &str, ats: &BTreeSet<i64>) -> b
         remote = true;
     }
     if let Some(m) = p.events.iter_mut().find(|e| own_part(e, uid) && e.event.recurrence_id.is_none()) {
+        m.changing();
         for at in ats {
             if !m.event.exdates.contains(at) && m.event.exdates.len() < MAX_EXDATES {
                 m.event.exdates.push(*at);
@@ -117,13 +121,16 @@ pub(super) fn put_parts(p: &mut Pim, calendar: &str, uid: &str, parts: Vec<quatr
         let calendar = was.as_ref().map_or_else(|| calendar.to_string(), |o| o.calendar.clone());
         let r = calendar != LOCAL;
         remote |= r;
-        let (href, etag) = was.map(|o| (o.href, o.etag)).unwrap_or_default();
-        p.events.push(StoredEvent { href, etag, calendar, event: e, dirty: r, ..Default::default() });
+        // Its item, and how the server had it (a change before still waiting: before that one).
+        let mut o = was.unwrap_or_default();
+        o.changing();
+        p.events.push(StoredEvent { href: o.href, etag: o.etag, was: o.was.filter(|_| r), calendar, event: e, dirty: r, ..Default::default() });
     }
     if !back.is_empty()
         && let Some(m) = p.events.iter_mut().find(|x| own_part(x, uid) && x.event.recurrence_id.is_none())
         && m.event.exdates.iter().any(|x| back.contains(x))
     {
+        m.changing();
         m.event.exdates.retain(|x| !back.contains(x));
         m.dirty |= m.calendar != LOCAL;
     }

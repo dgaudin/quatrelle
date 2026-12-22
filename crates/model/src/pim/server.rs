@@ -26,6 +26,7 @@ impl Pim {
             e.href.clear();
             e.etag.clear();
             e.dirty = false;
+            e.was = None;
             kept_any = true;
             true
         });
