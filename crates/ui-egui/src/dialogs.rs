@@ -168,6 +168,8 @@ pub enum Dialog {
         filter: String,
         /// The folder picked (its account and path), which Move moves the mail to.
         chosen: Option<(String, String)>,
+        /// Copy to folder: the mail stays where it is too.
+        copy: bool,
     },
     EmptySubject,
     /// Talk: a conversation made for a customer, its link then written in a new mail.

@@ -176,7 +176,7 @@ fn move_to_lists_the_archives_folders() {
     let (mut a, dir, handed) = archiving_app("move-to-archives");
     let ctx = egui::Context::default();
     select(&mut a, "Plans");
-    a.ui.dialog = Some(Dialog::MoveTo { filter: String::new(), chosen: None });
+    a.ui.dialog = Some(Dialog::move_to());
     // IMAP mail: its own account's folders, then the Archives account's, under its name.
     let at = settled_text_at(&ctx, &mut a, "Projects", SIZE).expect("the account's own folder");
     assert!(settled_text_at(&ctx, &mut a, "Archives", SIZE).is_some(), "the Archives account's name");
@@ -194,7 +194,7 @@ fn move_to_lists_the_archives_folders() {
     handed.borrow_mut().clear();
     a.session.run("folder.open", &json!({"account": "a2", "folder": "Work/INBOX"})).unwrap();
     select(&mut a, "Old plans");
-    a.ui.dialog = Some(Dialog::MoveTo { filter: String::new(), chosen: None });
+    a.ui.dialog = Some(Dialog::move_to());
     let projects = settled_text_at(&ctx, &mut a, "Projects", SIZE).expect("a folder of the server");
     assert!(settled_text_at(&ctx, &mut a, "me@studio.example", SIZE).is_some(), "under the account that has it");
     click_at(&ctx, &mut a, projects, 1, SIZE);
@@ -371,4 +371,5 @@ fn the_account_settings_offer_archiving_by_age() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+mod across;
 mod online_archive;

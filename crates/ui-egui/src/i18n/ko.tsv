@@ -201,7 +201,6 @@
 	Password needed	암호 필요
 	Password…	암호…
 	Personal	개인
-	Pick messages from one account to move them to a folder.	한 계정의 메시지를 선택해 폴더로 이동하세요.
 	Picture	그림
 	Pictures from the web are hidden to protect your privacy.	개인 정보를 보호하기 위해 웹의 그림을 숨겼습니다.
 	Picture…	그림…
@@ -3051,7 +3050,7 @@ presence	Offline	오프라인
 	Every account	모든 계정
 	Cancelled	취소됨
 	{work} — cancelled, what was done is kept	{work} — 취소됨, 끝난 부분은 유지됨
-	Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	모두 취소는 모두 다운로드, 서버 검색, 가져오기, 폴더 복사를 중지하고 끝난 부분은 유지합니다. 서버를 기다리는 변경 내용, 보낼 편지함, 임시 보관 메일은 절대 건드리지 않습니다.
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	모두 취소는 모두 다운로드, 서버 검색, 가져오기, 폴더 복사, 계정 간 메일 이동을 중지하고 끝난 부분은 유지합니다. 서버를 기다리는 변경 내용, 보낼 편지함, 임시 보관 메일은 절대 건드리지 않습니다.
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	{folder} 복사가 메시지 {n}개 후 중지됨, 원래 폴더에서 빠진 것 없음: {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	{folder} 복사가 메시지 {max}개에서 중지됨(한 번 복사의 최대치)
 	{folder} copied	{folder} 복사됨
@@ -4090,3 +4089,30 @@ tick	Read	읽음
 	Account name	계정 이름
 	The folder pane shows its address.	폴더 창에 주소가 표시됩니다.
 	The folder pane shows it as {name}.	폴더 창에 {name}(으)로 표시됩니다.
+	Copy to folder…	폴더로 복사…
+	Copy to folder	폴더로 복사
+	Copy to a folder (Ctrl+Shift+Y)	폴더로 복사 (Ctrl+Shift+Y)
+	Copy to {folder}	{folder}(으)로 복사
+	Copying to {folder}: {done} of {total} messages	{folder}(으)로 복사 중: 메시지 {total}개 중 {done}개
+	Moving to {folder}: {done} of {total} messages	{folder}(으)로 이동 중: 메시지 {total}개 중 {done}개
+	{count} messages moved to {account} › {folder}	메시지 {count}개를 {account} › {folder}(으)로 이동했습니다
+	{count} messages copied to {account} › {folder}	메시지 {count}개를 {account} › {folder}(으)로 복사했습니다
+	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	메시지 {count}개는 Gmail 계정에도 남습니다: 여기에 휴지통 폴더가 없어 영구 삭제할 수 없습니다
+	A damaged transfer file was set aside: its messages stay where they were	손상된 전송 파일을 따로 보관했습니다: 해당 메시지는 원래 자리에 있습니다
+	mail in the Outbox stays there until it is sent	보낼 편지함의 메일은 보낼 때까지 그대로 있습니다
+	an appointment doesn't go from one calendar to another yet	약속은 아직 다른 일정으로 옮길 수 없습니다
+	it isn't a message	메시지가 아닙니다
+	mail goes between accounts in the desktop app	계정 간 메일 이동은 데스크톱 앱에서 할 수 있습니다
+	it is larger than 64 MB	64MB보다 큽니다
+	Microsoft Graph takes messages of up to 3 MB this way	이 방법으로 Microsoft Graph는 3MB 이하의 메시지만 받습니다
+	a signed or encrypted message can't go through Microsoft Graph	서명되거나 암호화된 메시지는 Microsoft Graph를 거칠 수 없습니다
+	the target mailbox is full	대상 사서함이 가득 찼습니다
+	this computer's disk is full	이 컴퓨터의 디스크가 가득 찼습니다
+	the target account's server changed in the meantime	그사이 대상 계정의 서버가 바뀌었습니다
+	a copy may also be in the target folder	대상 폴더에도 복사본이 있을 수 있습니다
+	cancelled	취소됨
+	the server didn't say whether it kept it	서버가 보관했는지 알려 주지 않았습니다
+	the online archive can only be read here	온라인 보관함은 여기서 읽기만 할 수 있습니다
+	its transfer is no longer on this computer	해당 전송이 더 이상 이 컴퓨터에 없습니다
+	more than 50,000 messages at once	한 번에 메시지 50,000개를 넘었습니다
+	this server keeps one message for each Message-ID	이 서버는 Message-ID마다 메시지 하나만 보관합니다

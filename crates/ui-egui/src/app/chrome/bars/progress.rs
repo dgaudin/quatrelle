@@ -41,6 +41,14 @@ fn line_text(s: &Session, l: &WorkLine) -> String {
             let name = l.account.as_deref().and_then(|a| s.folder(a, &l.what)).map_or_else(|| l.what.clone(), crate::i18n::folder);
             tf!("Copying {folder}: {done} of {total} messages", folder = name, done = n(l.done), total = n(l.total))
         }
+        WorkKind::Transfer { copy } => {
+            let name = l.account.as_deref().and_then(|a| s.folder(a, &l.what)).map_or_else(|| l.what.clone(), crate::i18n::folder);
+            if copy {
+                tf!("Copying to {folder}: {done} of {total} messages", folder = name, done = n(l.done), total = n(l.total))
+            } else {
+                tf!("Moving to {folder}: {done} of {total} messages", folder = name, done = n(l.done), total = n(l.total))
+            }
+        }
     }
 }
 
@@ -51,7 +59,7 @@ fn kept_why(kind: WorkKind) -> Option<&'static str> {
         WorkKind::Changes => Some(tl!("Never cancelled: your changes reach the server as soon as it answers")),
         WorkKind::Connecting | WorkKind::Sync => Some(tl!("Can't be stopped midway: Work offline closes the connections")),
         WorkKind::Compact => Some(tl!("Can't be stopped midway: the data file is finished first")),
-        WorkKind::Download | WorkKind::ServerSearch | WorkKind::Import | WorkKind::CopyFolder => None,
+        WorkKind::Download | WorkKind::ServerSearch | WorkKind::Import | WorkKind::CopyFolder | WorkKind::Transfer { .. } => None,
     }
 }
 
@@ -133,7 +141,7 @@ impl MailApp {
                 ui.add_space(8.0);
                 ui.label(
                     RichText::new(tl!(
-                        "Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft."
+                        "Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft."
                     ))
                     .color(t.dim)
                     .small(),

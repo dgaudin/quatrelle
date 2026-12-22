@@ -201,7 +201,6 @@
 	Password needed	Senha necessária
 	Password…	Senha…
 	Personal	Pessoal
-	Pick messages from one account to move them to a folder.	Escolha mensagens de uma só conta para movê-las para uma pasta.
 	Picture	Imagem
 	Pictures from the web are hidden to protect your privacy.	As imagens da web estão ocultas para proteger sua privacidade.
 	Picture…	Imagem…
@@ -3051,7 +3050,7 @@ presence	Offline	Offline
 	Every account	Todas as contas
 	Cancelled	Cancelado
 	{work} — cancelled, what was done is kept	{work} — cancelado, o que foi feito é mantido
-	Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Cancelar tudo para Baixar tudo, a pesquisa nos servidores, as importações e as cópias de pastas, mantendo o que já foi feito. Nunca mexe nas alterações aguardando um servidor, na Caixa de saída nem em um rascunho.
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Cancelar tudo para Baixar tudo, a pesquisa nos servidores, as importações, as cópias de pastas e as mensagens que passam de uma conta para outra, mantendo o que já foi feito. Nunca mexe nas alterações aguardando um servidor, na Caixa de saída nem em um rascunho.
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	A cópia de {folder} parou após {n} mensagens, nada foi tirado dela: {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	A cópia de {folder} parou em {max} mensagens, o máximo de uma cópia
 	{folder} copied	{folder} copiada
@@ -4090,3 +4089,30 @@ tick	Read	Lida
 	Account name	Nome da conta
 	The folder pane shows its address.	O painel de pastas mostra o endereço.
 	The folder pane shows it as {name}.	O painel de pastas a mostra como {name}.
+	Copy to folder…	Copiar para a pasta…
+	Copy to folder	Copiar para a pasta
+	Copy to a folder (Ctrl+Shift+Y)	Copiar para uma pasta (Ctrl+Shift+Y)
+	Copy to {folder}	Copiar para {folder}
+	Copying to {folder}: {done} of {total} messages	Copiando para {folder}: {done} de {total} mensagens
+	Moving to {folder}: {done} of {total} messages	Movendo para {folder}: {done} de {total} mensagens
+	{count} messages moved to {account} › {folder}	{count} mensagens movidas para {account} › {folder}
+	{count} messages copied to {account} › {folder}	{count} mensagens copiadas para {account} › {folder}
+	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} mensagens também permanecem na conta do Gmail: ela não tem pasta Lixeira aqui, então não podem ser excluídas definitivamente
+	A damaged transfer file was set aside: its messages stay where they were	Um arquivo de transferência danificado foi separado: as mensagens dele continuam onde estavam
+	mail in the Outbox stays there until it is sent	as mensagens da Caixa de saída ficam lá até serem enviadas
+	an appointment doesn't go from one calendar to another yet	um compromisso ainda não passa de um calendário para outro
+	it isn't a message	não é uma mensagem
+	mail goes between accounts in the desktop app	as mensagens passam de uma conta para outra no aplicativo para computador
+	it is larger than 64 MB	tem mais de 64 MB
+	Microsoft Graph takes messages of up to 3 MB this way	o Microsoft Graph aceita assim mensagens de até 3 MB
+	a signed or encrypted message can't go through Microsoft Graph	uma mensagem assinada ou criptografada não pode passar pelo Microsoft Graph
+	the target mailbox is full	a caixa de correio de destino está cheia
+	this computer's disk is full	o disco deste computador está cheio
+	the target account's server changed in the meantime	o servidor da conta de destino mudou nesse meio-tempo
+	a copy may also be in the target folder	talvez também haja uma cópia na pasta de destino
+	cancelled	cancelado
+	the server didn't say whether it kept it	o servidor não disse se a guardou
+	the online archive can only be read here	o arquivo morto online só pode ser lido aqui
+	its transfer is no longer on this computer	a transferência dela não está mais neste computador
+	more than 50,000 messages at once	mais de 50.000 mensagens de uma vez
+	this server keeps one message for each Message-ID	este servidor guarda uma mensagem por Message-ID

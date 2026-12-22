@@ -301,8 +301,8 @@ impl MailApp {
                     self.act(Action::DeleteMail { for_good });
                     continue;
                 }
-                if id == "mail.move" {
-                    self.ui.dialog = Some(Dialog::move_to());
+                if matches!(id, "mail.move" | "mail.copy") {
+                    self.ui.dialog = Some(if id == "mail.copy" { Dialog::copy_to() } else { Dialog::move_to() });
                     continue;
                 }
                 // Page Up and Page Down go as many rows as the list shows (with Shift too: the

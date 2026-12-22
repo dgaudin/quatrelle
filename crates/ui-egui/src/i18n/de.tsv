@@ -201,7 +201,6 @@
 	Password needed	Kennwort erforderlich
 	Password…	Kennwort…
 	Personal	Persönlich
-	Pick messages from one account to move them to a folder.	Wählen Sie Nachrichten aus einem Konto, um sie in einen Ordner zu verschieben.
 	Picture	Bild
 	Pictures from the web are hidden to protect your privacy.	Bilder aus dem Web werden zum Schutz Ihrer Privatsphäre ausgeblendet.
 	Picture…	Bild…
@@ -3052,7 +3051,7 @@ presence	Offline	Offline
 	Every account	Alle Konten
 	Cancelled	Abgebrochen
 	{work} — cancelled, what was done is kept	{work} – abgebrochen, Erledigtes bleibt
-	Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Alle abbrechen hält Alles herunterladen, die Suche auf den Servern, Importe und Ordnerkopien an; Erledigtes bleibt. Änderungen, die auf einen Server warten, der Postausgang und Entwürfe werden nie angetastet.
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Alle abbrechen hält Alles herunterladen, die Suche auf den Servern, Importe, Ordnerkopien und Nachrichten zwischen Konten an; Erledigtes bleibt. Änderungen, die auf einen Server warten, der Postausgang und Entwürfe werden nie angetastet.
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	Kopie von {folder} nach {n} Nachrichten angehalten, nichts daraus entfernt: {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	Kopie von {folder} bei {max} Nachrichten angehalten, so viele nimmt eine Kopie
 	{folder} copied	{folder} kopiert
@@ -4087,3 +4086,30 @@ tick	Read	Gelesen
 	Account name	Kontoname
 	The folder pane shows its address.	Der Ordnerbereich zeigt seine Adresse.
 	The folder pane shows it as {name}.	Der Ordnerbereich zeigt es als {name}.
+	Copy to folder…	In Ordner kopieren…
+	Copy to folder	In Ordner kopieren
+	Copy to a folder (Ctrl+Shift+Y)	In einen Ordner kopieren (Strg+Umschalt+Y)
+	Copy to {folder}	Nach {folder} kopieren
+	Copying to {folder}: {done} of {total} messages	Kopieren nach {folder}: {done} von {total} Nachrichten
+	Moving to {folder}: {done} of {total} messages	Verschieben nach {folder}: {done} von {total} Nachrichten
+	{count} messages moved to {account} › {folder}	{count} Nachrichten nach {account} › {folder} verschoben
+	{count} messages copied to {account} › {folder}	{count} Nachrichten nach {account} › {folder} kopiert
+	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} Nachrichten bleiben auch im Gmail-Konto: Es hat hier keinen Papierkorb, daher können sie nicht endgültig gelöscht werden
+	A damaged transfer file was set aside: its messages stay where they were	Eine beschädigte Übertragungsdatei wurde beiseitegelegt: Ihre Nachrichten bleiben, wo sie waren
+	mail in the Outbox stays there until it is sent	Nachrichten im Postausgang bleiben dort, bis sie gesendet sind
+	an appointment doesn't go from one calendar to another yet	ein Termin geht noch nicht von einem Kalender in einen anderen
+	it isn't a message	es ist keine Nachricht
+	mail goes between accounts in the desktop app	Nachrichten gehen nur in der Desktop-App von einem Konto zum anderen
+	it is larger than 64 MB	sie ist größer als 64 MB
+	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph nimmt auf diesem Weg Nachrichten bis 3 MB an
+	a signed or encrypted message can't go through Microsoft Graph	eine signierte oder verschlüsselte Nachricht kann nicht über Microsoft Graph gehen
+	the target mailbox is full	das Zielpostfach ist voll
+	this computer's disk is full	die Festplatte dieses Computers ist voll
+	the target account's server changed in the meantime	der Server des Zielkontos hat sich inzwischen geändert
+	a copy may also be in the target folder	eine Kopie liegt möglicherweise auch im Zielordner
+	cancelled	abgebrochen
+	the server didn't say whether it kept it	der Server hat nicht gesagt, ob er sie behalten hat
+	the online archive can only be read here	das Onlinearchiv kann hier nur gelesen werden
+	its transfer is no longer on this computer	ihre Übertragung ist nicht mehr auf diesem Computer
+	more than 50,000 messages at once	mehr als 50.000 Nachrichten auf einmal
+	this server keeps one message for each Message-ID	dieser Server behält eine Nachricht pro Message-ID

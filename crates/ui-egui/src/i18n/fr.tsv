@@ -201,7 +201,6 @@
 	Password needed	Mot de passe requis
 	Password…	Mot de passe…
 	Personal	Personnel
-	Pick messages from one account to move them to a folder.	Choisissez des messages d’un seul compte pour les déplacer vers un dossier.
 	Picture	Image
 	Pictures from the web are hidden to protect your privacy.	Les images du Web sont masquées pour protéger votre vie privée.
 	Picture…	Image…
@@ -3052,7 +3051,7 @@ presence	Offline	Hors ligne
 	Every account	Tous les comptes
 	Cancelled	Annulé
 	{work} — cancelled, what was done is kept	{work} — annulé, ce qui est fait est gardé
-	Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Annuler tout arrête Télécharger tout, la recherche sur les serveurs, les importations et les copies de dossiers, en gardant ce qui est fait. Il ne touche jamais aux modifications en attente pour un serveur, à la Boîte d’envoi ni aux brouillons.
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Annuler tout arrête Télécharger tout, la recherche sur les serveurs, les importations, les copies de dossiers et le courrier qui passe d’un compte à l’autre, en gardant ce qui est fait. Il ne touche jamais aux modifications en attente pour un serveur, à la Boîte d’envoi ni aux brouillons.
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	Copie du dossier {folder} arrêtée après {n} messages, rien n’en a été retiré : {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	Copie du dossier {folder} arrêtée à {max} messages, le maximum d’une copie
 	{folder} copied	Dossier {folder} copié
@@ -4091,3 +4090,30 @@ tick	Read	Lu
 	Account name	Nom du compte
 	The folder pane shows its address.	Le volet Dossiers affiche son adresse.
 	The folder pane shows it as {name}.	Le volet Dossiers l'affiche sous le nom {name}.
+	Copy to folder…	Copier dans un dossier…
+	Copy to folder	Copier dans un dossier
+	Copy to a folder (Ctrl+Shift+Y)	Copier dans un dossier (Ctrl+Maj+Y)
+	Copy to {folder}	Copier vers {folder}
+	Copying to {folder}: {done} of {total} messages	Copie vers {folder} : {done} messages sur {total}
+	Moving to {folder}: {done} of {total} messages	Déplacement vers {folder} : {done} messages sur {total}
+	{count} messages moved to {account} › {folder}	{count} messages déplacés vers {account} › {folder}
+	{count} messages copied to {account} › {folder}	{count} messages copiés vers {account} › {folder}
+	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} messages restent aussi dans le compte Gmail : il n’a pas de dossier Corbeille ici, ils ne peuvent donc pas être supprimés définitivement
+	A damaged transfer file was set aside: its messages stay where they were	Un fichier de transfert abîmé a été mis de côté : ses messages restent où ils étaient
+	mail in the Outbox stays there until it is sent	un message de la Boîte d’envoi y reste jusqu’à son envoi
+	an appointment doesn't go from one calendar to another yet	un rendez-vous ne passe pas encore d’un agenda à l’autre
+	it isn't a message	ce n’est pas un message
+	mail goes between accounts in the desktop app	le courrier passe d’un compte à l’autre dans l’application de bureau
+	it is larger than 64 MB	il dépasse 64 Mo
+	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph prend ainsi des messages de 3 Mo au plus
+	a signed or encrypted message can't go through Microsoft Graph	un message signé ou chiffré ne peut pas passer par Microsoft Graph
+	the target mailbox is full	la boîte cible est pleine
+	this computer's disk is full	le disque de cet ordinateur est plein
+	the target account's server changed in the meantime	le serveur du compte cible a changé entre-temps
+	a copy may also be in the target folder	une copie est peut-être aussi dans le dossier cible
+	cancelled	annulé
+	the server didn't say whether it kept it	le serveur n’a pas dit s’il l’a gardé
+	the online archive can only be read here	l’archive en ligne peut seulement être lue ici
+	its transfer is no longer on this computer	son transfert n’est plus sur cet ordinateur
+	more than 50,000 messages at once	plus de 50 000 messages à la fois
+	this server keeps one message for each Message-ID	ce serveur garde un seul message par Message-ID

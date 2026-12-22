@@ -19,7 +19,7 @@ use crate::list::DragKeys;
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog};
 
-mod dropping;
+pub(crate) mod dropping;
 mod order;
 use dropping::dropped;
 use order::{ancestors, folder_key};
@@ -243,17 +243,16 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
             if resp.hovered() || resp.dragged() {
                 ui.painter().rect_filled(rect, 6.0, t.hover_row);
             }
-            // Mail dropped on the Archives account itself is archived. (Asked first: taking a
-            // payload of another type, as `section_drag` does, would drop this one.)
-            if a.config.role == Some(quatrelle_engine::model::AccountRole::Archives) && egui::DragAndDrop::has_payload_of_type::<DragKeys>(ui.ctx()) {
+            // Mail dropped on an account goes to its Inbox; on the Archives account, where archiving
+            // puts it. (Asked first: taking a payload of another type, as `section_drag` does,
+            // would drop this one.)
+            if egui::DragAndDrop::has_payload_of_type::<DragKeys>(ui.ctx())
+                && let Some(into) = account_drop(a)
+            {
                 if resp.contains_pointer() {
                     ui.painter().rect_filled(rect, 6.0, t.accent.gamma_multiply(0.3));
                 }
-                if let Some(p) = dropped::<DragKeys>(&resp)
-                    && p.0.iter().all(|k| k.account != a.config.id)
-                {
-                    acts.push(Action::Run("mail.move", p.onto(json!({"account": a.config.id, "folder": "-"}))));
-                }
+                dropping::mail_on(ui, &resp, s, &a.config.id, &into, acts);
             }
             section_drag(ui, t, &resp, rect, &sections, at, acts);
             let chev = egui::Rect::from_min_size(rect.min + vec2(6.0, 9.0), vec2(12.0, 12.0));
@@ -444,7 +443,7 @@ fn shared_section(
 ) {
     let key = folder_key(&a.config.id, &top.path);
     let open = !s.prefs.collapsed.contains(&key);
-    if shared_header(t, ui, acts, a, top, open, sections, at) {
+    if shared_header(s, t, ui, acts, a, top, open, sections, at) {
         acts.push(Action::Run("view.collapse", json!({"key": key})));
     }
     if !open {
@@ -514,6 +513,7 @@ fn move_items(ui: &mut Ui, sections: &[quatrelle_engine::PaneSection], at: usize
 /// a menu. Whether it was clicked.
 #[allow(clippy::too_many_arguments)]
 fn shared_header(
+    s: &Session,
     t: &Tokens,
     ui: &mut Ui,
     acts: &mut Vec<Action>,
@@ -572,11 +572,7 @@ fn shared_header(
     }
     let resp = resp.on_hover_text(tf!("Shared mailbox {address}, opened by {email}", address = address, email = a.config.email));
     // Dropped messages or folders go into its top folder, as onto a folder.
-    if let Some(p) = dropped::<DragKeys>(&resp)
-        && p.0.iter().all(|k| k.account == top.account)
-    {
-        acts.push(Action::Run("mail.move", p.onto(json!({"folder": top.path}))));
-    }
+    dropping::mail_on(ui, &resp, s, &top.account, &top.path, acts);
     if let Some(p) = dropped::<DragFolder>(&resp)
         && p.account == top.account
     {
@@ -611,6 +607,14 @@ fn shared_header(
         move_items(ui, sections, at, acts);
     });
     resp.clicked()
+}
+
+/// Where mail dropped on an account's own row goes: its Inbox, or the Archives account's naming.
+fn account_drop(a: &quatrelle_engine::AccountState) -> Option<String> {
+    if a.config.role == Some(quatrelle_engine::model::AccountRole::Archives) {
+        return Some("-".into());
+    }
+    a.folder(FolderRole::Inbox).filter(|_| a.config.id != quatrelle_engine::SYNC_ISSUES).map(|f| f.path.clone())
 }
 
 /// A folder's row; `collapse` is whether it's collapsed, for one with folders in it (it gets
@@ -652,17 +656,10 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
     if f.selectable && resp.clicked() {
         acts.push(Action::Run("folder.open", json!({"account": f.account, "folder": f.path})));
     }
-    if f.selectable
-        && !f.archive
-        && let Some(p) = dropped::<DragKeys>(&resp)
-    {
-        // Into a folder of the account, or of another one: onto the Archives account's folder it
-        // archives, onto an IMAP account's folder archived mail is put back there.
-        if p.0.iter().all(|k| k.account == f.account) {
-            acts.push(Action::Run("mail.move", p.onto(json!({"folder": f.path}))));
-        } else if p.0.iter().all(|k| k.account != f.account) {
-            acts.push(Action::Run("mail.move", p.onto(json!({"account": f.account, "folder": f.path}))));
-        }
+    // Into a folder of the account or of another one: onto the Archives account's it archives,
+    // archived mail onto an IMAP account's is put back there.
+    if f.selectable && !f.archive {
+        dropping::mail_on(ui, &resp, s, &f.account, &f.path, acts);
     }
     if let Some(p) = dropped::<DragFolder>(&resp)
         && !f.archive

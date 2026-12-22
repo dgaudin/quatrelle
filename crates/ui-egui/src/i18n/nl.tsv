@@ -201,7 +201,6 @@
 	Password needed	Wachtwoord nodig
 	Password…	Wachtwoord…
 	Personal	Persoonlijk
-	Pick messages from one account to move them to a folder.	Kies berichten uit één account om ze naar een map te verplaatsen.
 	Picture	Afbeelding
 	Pictures from the web are hidden to protect your privacy.	Afbeeldingen van het web zijn verborgen om je privacy te beschermen.
 	Picture…	Afbeelding…
@@ -3050,7 +3049,7 @@ presence	Offline	Offline
 	Every account	Alle accounts
 	Cancelled	Geannuleerd
 	{work} — cancelled, what was done is kept	{work} — geannuleerd, wat klaar is blijft
-	Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Alles annuleren stopt Alles downloaden, het zoeken op de servers, importen en mapkopieën, met behoud van wat klaar is. Het raakt nooit de wijzigingen die op een server wachten, Postvak UIT of een concept.
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Alles annuleren stopt Alles downloaden, het zoeken op de servers, importen, mapkopieën en berichten die van account naar account gaan, met behoud van wat klaar is. Het raakt nooit de wijzigingen die op een server wachten, Postvak UIT of een concept.
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	Kopie van {folder} gestopt na {n} berichten, er is niets uit gehaald: {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	Kopie van {folder} gestopt bij {max} berichten, zoveel als één kopie neemt
 	{folder} copied	{folder} gekopieerd
@@ -4089,3 +4088,30 @@ tick	Read	Gelezen
 	Account name	Accountnaam
 	The folder pane shows its address.	Het mappenvenster toont het adres.
 	The folder pane shows it as {name}.	Het mappenvenster toont het als {name}.
+	Copy to folder…	Naar map kopiëren…
+	Copy to folder	Naar map kopiëren
+	Copy to a folder (Ctrl+Shift+Y)	Naar een map kopiëren (Ctrl+Shift+Y)
+	Copy to {folder}	Kopiëren naar {folder}
+	Copying to {folder}: {done} of {total} messages	Kopiëren naar {folder}: {done} van {total} berichten
+	Moving to {folder}: {done} of {total} messages	Verplaatsen naar {folder}: {done} van {total} berichten
+	{count} messages moved to {account} › {folder}	{count} berichten verplaatst naar {account} › {folder}
+	{count} messages copied to {account} › {folder}	{count} berichten gekopieerd naar {account} › {folder}
+	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} berichten blijven ook in het Gmail-account: het heeft hier geen Prullenbak, dus ze kunnen niet definitief worden verwijderd
+	A damaged transfer file was set aside: its messages stay where they were	Een beschadigd overdrachtsbestand is apart gezet: de berichten blijven waar ze waren
+	mail in the Outbox stays there until it is sent	berichten in Postvak UIT blijven daar tot ze zijn verzonden
+	an appointment doesn't go from one calendar to another yet	een afspraak gaat nog niet van de ene agenda naar de andere
+	it isn't a message	het is geen bericht
+	mail goes between accounts in the desktop app	berichten gaan van account naar account in de desktop-app
+	it is larger than 64 MB	het is groter dan 64 MB
+	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph neemt zo berichten tot 3 MB aan
+	a signed or encrypted message can't go through Microsoft Graph	een ondertekend of versleuteld bericht kan niet via Microsoft Graph
+	the target mailbox is full	het doelpostvak is vol
+	this computer's disk is full	de schijf van deze computer is vol
+	the target account's server changed in the meantime	de server van het doelaccount is intussen veranderd
+	a copy may also be in the target folder	er staat mogelijk ook een kopie in de doelmap
+	cancelled	geannuleerd
+	the server didn't say whether it kept it	de server zei niet of hij het heeft bewaard
+	the online archive can only be read here	het onlinearchief kan hier alleen worden gelezen
+	its transfer is no longer on this computer	de overdracht staat niet meer op deze computer
+	more than 50,000 messages at once	meer dan 50.000 berichten tegelijk
+	this server keeps one message for each Message-ID	deze server bewaart één bericht per Message-ID

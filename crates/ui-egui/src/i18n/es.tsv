@@ -201,7 +201,6 @@
 	Password needed	Se necesita la contraseña
 	Password…	Contraseña…
 	Personal	Personal
-	Pick messages from one account to move them to a folder.	Elige mensajes de una sola cuenta para moverlos a una carpeta.
 	Picture	Imagen
 	Pictures from the web are hidden to protect your privacy.	Las imágenes de la web están ocultas para proteger tu privacidad.
 	Picture…	Imagen…
@@ -3052,7 +3051,7 @@ presence	Offline	Desconectado
 	Every account	Todas las cuentas
 	Cancelled	Cancelado
 	{work} — cancelled, what was done is kept	{work}: cancelado, se conserva lo hecho
-	Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Cancelar todo detiene Descargar todo, la búsqueda en los servidores, las importaciones y las copias de carpetas, conservando lo hecho. Nunca toca los cambios que esperan a un servidor, la Bandeja de salida ni un borrador.
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	Cancelar todo detiene Descargar todo, la búsqueda en los servidores, las importaciones, las copias de carpetas y el correo que pasa de una cuenta a otra, conservando lo hecho. Nunca toca los cambios que esperan a un servidor, la Bandeja de salida ni un borrador.
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	La copia de {folder} se detuvo tras {n} mensajes, sin quitarle nada: {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	La copia de {folder} se detuvo en {max} mensajes, el máximo de una copia
 	{folder} copied	{folder} copiada
@@ -4091,3 +4090,30 @@ tick	Read	Leído
 	Account name	Nombre de la cuenta
 	The folder pane shows its address.	El panel de carpetas muestra su dirección.
 	The folder pane shows it as {name}.	El panel de carpetas la muestra como {name}.
+	Copy to folder…	Copiar a la carpeta…
+	Copy to folder	Copiar a la carpeta
+	Copy to a folder (Ctrl+Shift+Y)	Copiar a una carpeta (Ctrl+Mayús+Y)
+	Copy to {folder}	Copiar a {folder}
+	Copying to {folder}: {done} of {total} messages	Copiando a {folder}: {done} de {total} mensajes
+	Moving to {folder}: {done} of {total} messages	Moviendo a {folder}: {done} de {total} mensajes
+	{count} messages moved to {account} › {folder}	{count} mensajes movidos a {account} › {folder}
+	{count} messages copied to {account} › {folder}	{count} mensajes copiados a {account} › {folder}
+	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} mensajes permanecen también en la cuenta de Gmail: aquí no tiene carpeta Papelera, así que no se pueden eliminar definitivamente
+	A damaged transfer file was set aside: its messages stay where they were	Se apartó un archivo de transferencia dañado: sus mensajes siguen donde estaban
+	mail in the Outbox stays there until it is sent	el correo de la Bandeja de salida se queda allí hasta que se envíe
+	an appointment doesn't go from one calendar to another yet	una cita todavía no pasa de un calendario a otro
+	it isn't a message	no es un mensaje
+	mail goes between accounts in the desktop app	el correo pasa de una cuenta a otra en la aplicación de escritorio
+	it is larger than 64 MB	ocupa más de 64 MB
+	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph acepta así mensajes de hasta 3 MB
+	a signed or encrypted message can't go through Microsoft Graph	un mensaje firmado o cifrado no puede pasar por Microsoft Graph
+	the target mailbox is full	el buzón de destino está lleno
+	this computer's disk is full	el disco de este equipo está lleno
+	the target account's server changed in the meantime	el servidor de la cuenta de destino ha cambiado entretanto
+	a copy may also be in the target folder	puede que haya también una copia en la carpeta de destino
+	cancelled	cancelado
+	the server didn't say whether it kept it	el servidor no dijo si lo conservó
+	the online archive can only be read here	el archivo en línea aquí solo se puede leer
+	its transfer is no longer on this computer	su transferencia ya no está en este equipo
+	more than 50,000 messages at once	más de 50.000 mensajes a la vez
+	this server keeps one message for each Message-ID	este servidor conserva un mensaje por cada Message-ID

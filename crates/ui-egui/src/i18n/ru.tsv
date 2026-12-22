@@ -201,7 +201,6 @@
 	Password needed	Нужен пароль
 	Password…	Пароль…
 	Personal	Личное
-	Pick messages from one account to move them to a folder.	Выберите письма одной учётной записи, чтобы переместить их в папку.
 	Picture	Изображение
 	Pictures from the web are hidden to protect your privacy.	Изображения из интернета скрыты для защиты вашей конфиденциальности.
 	Picture…	Изображение…
@@ -3053,7 +3052,7 @@ presence	Offline	Не в сети
 	Every account	Все учётные записи
 	Cancelled	Отменено
 	{work} — cancelled, what was done is kept	{work} — отменено, сделанное сохранено
-	Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	«Отменить всё» останавливает «Скачать всё», поиск на серверах, импорт и копирование папок, сохраняя сделанное. Изменения, ждущие сервера, «Исходящие» и черновики не затрагиваются никогда.
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	«Отменить всё» останавливает «Скачать всё», поиск на серверах, импорт, копирование папок и перенос писем между учётными записями, сохраняя сделанное. Изменения, ждущие сервера, «Исходящие» и черновики не затрагиваются никогда.
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	Копирование папки {folder} остановлено после {n} сообщ., из неё ничего не убрано: {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	Копирование папки {folder} остановлено на {max} сообщ. — это предел одной копии
 	{folder} copied	Папка {folder} скопирована
@@ -4092,3 +4091,30 @@ tick	Read	Прочитано
 	Account name	Имя учётной записи
 	The folder pane shows its address.	Область папок показывает её адрес.
 	The folder pane shows it as {name}.	Область папок показывает её как {name}.
+	Copy to folder…	Копировать в папку…
+	Copy to folder	Копировать в папку
+	Copy to a folder (Ctrl+Shift+Y)	Копировать в папку (Ctrl+Shift+Y)
+	Copy to {folder}	Копировать в {folder}
+	Copying to {folder}: {done} of {total} messages	Копирование в {folder}: {done} из {total}
+	Moving to {folder}: {done} of {total} messages	Перемещение в {folder}: {done} из {total}
+	{count} messages moved to {account} › {folder}	Перемещено сообщений в {account} › {folder}: {count}
+	{count} messages copied to {account} › {folder}	Скопировано сообщений в {account} › {folder}: {count}
+	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	Сообщений, оставшихся и в учётной записи Gmail: {count}. Здесь у неё нет папки «Корзина», поэтому удалить их навсегда нельзя
+	A damaged transfer file was set aside: its messages stay where they were	Повреждённый файл переноса отложен: его сообщения остались на месте
+	mail in the Outbox stays there until it is sent	письма в «Исходящих» остаются там до отправки
+	an appointment doesn't go from one calendar to another yet	встреча пока не переходит из одного календаря в другой
+	it isn't a message	это не сообщение
+	mail goes between accounts in the desktop app	письма переходят между учётными записями в приложении для компьютера
+	it is larger than 64 MB	оно больше 64 МБ
+	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph принимает так сообщения до 3 МБ
+	a signed or encrypted message can't go through Microsoft Graph	подписанное или зашифрованное сообщение не может пройти через Microsoft Graph
+	the target mailbox is full	целевой почтовый ящик переполнен
+	this computer's disk is full	диск этого компьютера заполнен
+	the target account's server changed in the meantime	сервер целевой учётной записи за это время изменился
+	a copy may also be in the target folder	копия может быть и в целевой папке
+	cancelled	отменено
+	the server didn't say whether it kept it	сервер не сообщил, сохранил ли он его
+	the online archive can only be read here	сетевой архив здесь можно только читать
+	its transfer is no longer on this computer	его переноса больше нет на этом компьютере
+	more than 50,000 messages at once	более 50 000 сообщений за раз
+	this server keeps one message for each Message-ID	этот сервер хранит одно сообщение на каждый Message-ID

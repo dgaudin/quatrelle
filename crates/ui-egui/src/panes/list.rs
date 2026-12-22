@@ -536,8 +536,12 @@ fn row_input(
             // Over a message being written, the drag attaches them to it instead (issue #270).
             let attach = crate::reading::dragged::over_message(ui.ctx());
             egui::Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), id.with("drag"), egui::PopupAnchor::Pointer).show(|ui| {
+                // On one line, however near the window's edge.
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                 ui.label(if attach {
                     attaching
+                } else if let Some(said) = super::nav::dropping::drop_label(ui.ctx()) {
+                    said
                 } else if n == 1 {
                     tl!("Move 1 message").to_string()
                 } else {
@@ -606,6 +610,11 @@ fn row_input(
             }
         };
         change(ui, acts, Icon::Move, tl!("Move to…"), Action::Dialog(Dialog::move_to()));
+        // Copied from the online archive too: it is only read.
+        if ui.button((widgets::menu_icon(Some(Icon::Copy)), tl!("Copy to folder…"))).clicked() {
+            acts.push(Action::Dialog(Dialog::copy_to()));
+            ui.close();
+        }
         change(ui, acts, Icon::Archive, tl!("Archive"), Action::Run("mail.archive", json!({})));
         change(ui, acts, Icon::Junk, tl!("Report junk"), Action::Run("mail.junk", json!({})));
         ui.add_enabled_ui(!locked, |ui| {

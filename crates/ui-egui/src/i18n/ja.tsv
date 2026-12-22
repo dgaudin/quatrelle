@@ -201,7 +201,6 @@
 	Password needed	パスワードが必要です
 	Password…	パスワード…
 	Personal	個人
-	Pick messages from one account to move them to a folder.	1 つのアカウントのメッセージを選んでフォルダーに移動します。
 	Picture	画像
 	Pictures from the web are hidden to protect your privacy.	プライバシー保護のため、Web 上の画像は表示されません。
 	Picture…	画像…
@@ -3049,7 +3048,7 @@ presence	Offline	オフライン
 	Every account	すべてのアカウント
 	Cancelled	キャンセル済み
 	{work} — cancelled, what was done is kept	{work} — キャンセルしました (済んだ分は残ります)
-	Cancel all stops Download all, the search of the servers, imports and folder copies, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	すべてキャンセルは、すべてダウンロード、サーバーでの検索、インポート、フォルダーのコピーを停止し、済んだ分は残します。サーバーを待っている変更、送信トレイ、下書きには決して触れません。
+	Cancel all stops Download all, the search of the servers, imports, folder copies and mail going from one account to another, keeping what's done. It never touches the changes waiting for a server, the Outbox or a draft.	すべてキャンセルは、すべてダウンロード、サーバーでの検索、インポート、フォルダーのコピー、アカウント間のメールの移動を停止し、済んだ分は残します。サーバーを待っている変更、送信トレイ、下書きには決して触れません。
 	Copying {folder} stopped after {n} messages, nothing taken from it: {error}	{folder} のコピーは {n} 件で停止しました (元からは何も取り除かれていません): {error}
 	Copying {folder} stopped at {max} messages, as many as one copy takes	{folder} のコピーは {max} 件で停止しました (1 回のコピーの上限です)
 	{folder} copied	{folder} をコピーしました
@@ -4088,3 +4087,30 @@ tick	Read	既読
 	Account name	アカウント名
 	The folder pane shows its address.	フォルダー ウィンドウにはアドレスが表示されます。
 	The folder pane shows it as {name}.	フォルダー ウィンドウでは {name} と表示されます。
+	Copy to folder…	フォルダーへコピー…
+	Copy to folder	フォルダーへコピー
+	Copy to a folder (Ctrl+Shift+Y)	フォルダーへコピー (Ctrl+Shift+Y)
+	Copy to {folder}	{folder} へコピー
+	Copying to {folder}: {done} of {total} messages	{folder} へコピーしています: {total} 件中 {done} 件
+	Moving to {folder}: {done} of {total} messages	{folder} へ移動しています: {total} 件中 {done} 件
+	{count} messages moved to {account} › {folder}	{count} 件のメッセージを {account} › {folder} へ移動しました
+	{count} messages copied to {account} › {folder}	{count} 件のメッセージを {account} › {folder} へコピーしました
+	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} 件のメッセージは Gmail アカウントにも残ります: ここにはごみ箱フォルダーがないため、完全に削除できません
+	A damaged transfer file was set aside: its messages stay where they were	壊れた転送ファイルを別に保管しました: そのメッセージは元の場所に残っています
+	mail in the Outbox stays there until it is sent	送信トレイのメールは送信されるまでそこに残ります
+	an appointment doesn't go from one calendar to another yet	予定はまだ別の予定表へ移せません
+	it isn't a message	メッセージではありません
+	mail goes between accounts in the desktop app	アカウント間のメールの移動はデスクトップアプリで行えます
+	it is larger than 64 MB	64 MB を超えています
+	Microsoft Graph takes messages of up to 3 MB this way	この方法で Microsoft Graph が受け付けるメッセージは 3 MB までです
+	a signed or encrypted message can't go through Microsoft Graph	署名または暗号化されたメッセージは Microsoft Graph を通せません
+	the target mailbox is full	移動先のメールボックスがいっぱいです
+	this computer's disk is full	このコンピューターのディスクがいっぱいです
+	the target account's server changed in the meantime	その間に対象アカウントのサーバーが変わりました
+	a copy may also be in the target folder	対象フォルダーにもコピーがあるかもしれません
+	cancelled	キャンセルされました
+	the server didn't say whether it kept it	サーバーは保存したかどうかを答えませんでした
+	the online archive can only be read here	オンライン アーカイブはここでは読み取り専用です
+	its transfer is no longer on this computer	その転送はもうこのコンピューターにありません
+	more than 50,000 messages at once	一度に 50,000 件を超えるメッセージです
+	this server keeps one message for each Message-ID	このサーバーは Message-ID ごとに 1 件だけ保持します

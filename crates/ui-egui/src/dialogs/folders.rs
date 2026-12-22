@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! Dialogs: moving mail (to another account's folders too, [`move_across`]), and making,
+//! Dialogs: moving and copying mail (to any account's folders, [`move_across`]), and making,
 //! renaming, moving, copying, deleting and emptying folders; a folder's permissions
 //! ([`permissions`]).
 
@@ -54,66 +54,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
-        Dialog::MoveTo { filter, chosen } => {
-            ui.set_width(340.0);
-            title(ui, t, "Move to folder");
-            let r = ui.add(egui::TextEdit::singleline(filter).hint_text(tl!("Search folders")).desired_width(f32::INFINITY));
-            r.request_focus();
-            let mut accounts: Vec<String> = s.selected_iter().map(|m| m.key.account.clone()).collect();
-            accounts.sort_unstable();
-            accounts.dedup();
-            let Some(account) = accounts.first().and_then(|a| s.account(a)) else {
-                ui.label(RichText::new(tl!("Select a message first.")).color(t.dim));
-                return !buttons(ui, t, "Close", false).1;
-            };
-            if accounts.len() > 1 {
-                ui.label(RichText::new(tl!("Pick messages from one account to move them to a folder.")).color(t.warn).small());
-            }
-            let needle = filter.to_lowercase();
-            let folders: Vec<&Folder> = account
-                .folders
-                .iter()
-                .filter(|f| f.selectable && !f.archive && quatrelle_engine::model::utf7::decode(&f.path).to_lowercase().contains(&needle))
-                .collect();
-            // A click picks the folder and Move moves the mail there: a click moved it at once,
-            // and Move was never on. A double click still moves it at once.
-            let mut now = None;
-            // Every row shown this frame, picked or not: a picked one the search has since left
-            // out isn't moved to unseen.
-            let mut shown: Vec<(String, String)> = Vec::new();
-            egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                for f in &folders {
-                    let indent = "    ".repeat(f.depth());
-                    shown.push((account.config.id.clone(), f.path.clone()));
-                    let picked = chosen.as_ref().is_some_and(|(a, p)| *a == account.config.id && *p == f.path);
-                    let row = ui.selectable_label(picked, format!("{indent}{}", crate::i18n::folder(f)));
-                    if row.clicked() {
-                        *chosen = Some((account.config.id.clone(), f.path.clone()));
-                    }
-                    if row.double_clicked() {
-                        now = Some((account.config.id.clone(), f.path.clone()));
-                    }
-                }
-                // Mail from one account only: archiving, or putting archived mail back.
-                if accounts.len() == 1 && move_across::other_accounts(ui, s, t, &account.config.id, &needle, chosen, &mut shown) {
-                    now = chosen.clone();
-                }
-            });
-            if chosen.as_ref().is_some_and(|c| !shown.contains(c)) {
-                *chosen = None;
-            }
-            let (ok, cancel) = buttons(ui, t, "Move", chosen.is_some());
-            // Enter: the folder picked, or the one row the search left.
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            let only = (shown.len() == 1).then(|| shown.first().cloned()).flatten();
-            let go = now.or_else(|| chosen.clone().filter(|_| ok || enter)).or_else(|| only.filter(|_| enter));
-            if let Some((to, path)) = go {
-                let params = if to == account.config.id { json!({ "folder": path }) } else { json!({ "account": to, "folder": path }) };
-                acts.push(Action::Run("mail.move", params));
-                return false;
-            }
-            !cancel
-        }
+        Dialog::MoveTo { filter, chosen, copy } => move_across::draw(ui, s, t, acts, filter, chosen, *copy),
         Dialog::FolderName { account, parent, rename, name, error } => {
             ui.set_width(360.0);
             title(ui, t, if rename.is_some() { "Rename folder" } else { "New folder" });
@@ -272,7 +213,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
 // The folder dialogs as they open.
 impl Dialog {
     pub fn move_to() -> Dialog {
-        Dialog::MoveTo { filter: String::new(), chosen: None }
+        Dialog::MoveTo { filter: String::new(), chosen: None, copy: false }
+    }
+
+    /// The same window, which copies.
+    pub fn copy_to() -> Dialog {
+        Dialog::MoveTo { filter: String::new(), chosen: None, copy: true }
     }
 
     /// A folder's Properties, from what this computer keeps of it.

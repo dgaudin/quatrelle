@@ -75,12 +75,18 @@ pub(crate) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.last(ui, &t, "Find");
 }
 
-/// Move: Move to, and Rules (one made from the sender of the message selected, or all of them,
+/// Move: Move to, Copy to folder, and Rules (one made from the sender of the message selected, or all of them,
 /// as a message's own window offers them).
 fn move_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     if widgets::big_button(ui, Icon::Move, "Move to", t, can_run(s, "mail.move")).on_hover_text(tl!("Move to a folder (Ctrl+Shift+V)")).clicked() {
         acts.push(Action::Dialog(Dialog::move_to()));
     }
+    widgets::small_stack(ui, |ui| {
+        let r = widgets::small_button(ui, Icon::Copy, "Copy to folder…", t, can_run(s, "mail.copy"));
+        if r.on_hover_text(tl!("Copy to a folder (Ctrl+Shift+Y)")).clicked() {
+            acts.push(Action::Dialog(Dialog::copy_to()));
+        }
+    });
     let r = widgets::big_button(ui, Icon::MailRules, "Rules", t, true);
     egui::Popup::menu(&r).show(|ui| {
         if let Some(m) = s.first_selected()
