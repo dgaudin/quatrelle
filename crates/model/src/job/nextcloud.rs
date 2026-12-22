@@ -174,7 +174,9 @@ pub struct NextcloudCaps {
     pub chat_context: bool,
     /// A room can be marked read without naming a message (`chat-read-last`).
     pub chat_read_last: bool,
-    /// A room says how far the others have read it (`chat-read-status`: `lastCommonReadMessage`).
+    /// A room says how far the others have read it (`chat-read-status`: `lastCommonReadMessage`),
+    /// and the user shares how far they read too (`config.chat.read-privacy`): who keeps it to
+    /// themselves isn't shown the others'.
     pub chat_read_status: bool,
     /// The server has the user status app (`capabilities.user_status.enabled`): people's presence
     /// can be read, and the user's own set.

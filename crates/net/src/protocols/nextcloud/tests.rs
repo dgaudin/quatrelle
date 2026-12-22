@@ -638,6 +638,20 @@ fn how_far_the_others_have_read_doesnt_wait_for_a_later_talk() {
     assert_eq!(read(Chat::default()), (false, false));
 }
 
+/// Who keeps how far they have read to themselves isn't shown how far the others have, as in
+/// Talk's own clients; a server that doesn't say of it is an older one, which shows it.
+#[test]
+fn how_far_the_others_have_read_is_for_who_shares_their_own() {
+    let read = |read_privacy: Value| {
+        let chat = Chat { caps: true, read_privacy, ..Chat::default() };
+        signed_in(&fake_nextcloud::serve(Data { chat, ..Data::default() })).capabilities().unwrap().chat_read_status
+    };
+    assert!(read(json!(0)) && read(Value::Null));
+    for kept in [json!(1), json!(2), json!("1"), json!(true)] {
+        assert!(!read(kept.clone()), "{kept}");
+    }
+}
+
 /// `conversation-subfolders` is a setting of the attachments (`config => attachments`), true or
 /// false, not one of the features.
 #[test]

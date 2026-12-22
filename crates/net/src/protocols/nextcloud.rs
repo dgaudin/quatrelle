@@ -207,6 +207,8 @@ impl Nextcloud {
         let talk = has("conversation-v4");
         let config = data.pointer("/capabilities/spreed/config");
         let setting = |path: &str| config.and_then(|c| c.pointer(path)).and_then(Value::as_bool);
+        // 0: the user lets the others see how far they have read. Anything else said is no.
+        let shares_reading = config.and_then(|c| c.pointer("/chat/read-privacy")).is_none_or(|p| p.as_i64() == Some(0));
         let max_length = config
             .and_then(|c| c.pointer("/chat/max-length"))
             .and_then(Value::as_u64)
@@ -228,7 +230,7 @@ impl Nextcloud {
             delete_messages_unlimited: talk && has("delete-messages-unlimited"),
             chat_context: talk && has("chat-get-context"),
             chat_read_last: talk && has("chat-read-last"),
-            chat_read_status: talk && has("chat-read-status"),
+            chat_read_status: talk && has("chat-read-status") && shares_reading,
             user_status: data.pointer("/capabilities/user_status/enabled").and_then(Value::as_bool) == Some(true),
             favorites: talk && has("favorites"),
             notification_levels: talk && has("notification-levels"),

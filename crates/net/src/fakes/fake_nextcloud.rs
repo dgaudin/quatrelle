@@ -408,6 +408,9 @@ impl Data {
                     features.push("delete-messages-unlimited");
                 }
                 config["chat"] = json!({"max-length": self.chat.max_length});
+                if !self.chat.read_privacy.is_null() {
+                    config["chat"]["read-privacy"] = self.chat.read_privacy.clone();
+                }
                 let m = &self.chat.membership;
                 config["conversations"] = json!({"can-create": !m.no_groups});
                 config["federation"] = json!({"enabled": !m.no_federation, "outgoing-enabled": !m.no_federation, "incoming-enabled": true});

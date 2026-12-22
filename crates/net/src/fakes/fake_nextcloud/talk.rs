@@ -281,6 +281,9 @@ pub struct Chat {
     pub no_context: bool,
     /// The server doesn't have `chat-read-last`.
     pub no_read_last: bool,
+    /// What the user set for how far they have read (`config.chat.read-privacy`): 0 shown to the
+    /// others, 1 kept to themselves; null: the server doesn't say.
+    pub read_privacy: Value,
     /// The server deletes one's own message whatever its age (`delete-messages-unlimited`).
     pub delete_unlimited: bool,
     /// The server puts every room's files in one folder: `conversation-subfolders` is `false`
@@ -350,6 +353,7 @@ impl Default for Chat {
             caps: false,
             no_context: false,
             no_read_last: false,
+            read_privacy: json!(0),
             delete_unlimited: false,
             no_subfolders: false,
             max_length: 32_000,
