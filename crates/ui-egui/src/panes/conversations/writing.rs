@@ -7,7 +7,8 @@
 //! "@" offers the chat's people, mentioned by name (`mentions.rs`); ↑ in an empty box edits the
 //! user's last message, Esc lets an edit go (`editing.rs`). The paperclip beside the emoji button
 //! asks the window for files to attach, a screenshot pasted asks it to add the picture: they go
-//! with the message as chips over the box, sent with the text or alone (`attach.rs`).
+//! with the message as chips over the box, sent with the text or alone (`attach.rs`). In a Talk
+//! room that takes voice messages, the microphone's button is beside it (`voice.rs`).
 //! The new conversation's box is one too (`new_chat.rs`, its draft under [`NEW`]): there's no chat
 //! yet, so no "@" offer nor ↑, and Enter hands what's written to the pane, which asks for the
 //! conversation with it and keeps it until the chat is made ([`Who::send`]); while one is
@@ -349,6 +350,15 @@ fn span(out: &mut Vec<Range<usize>>, open: &mut Option<usize>, on: bool, at: usi
 /// one Teams won't let be read. The new conversation's ([`NEW`]) while its pane is open.
 pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
     let new = is_new(chat);
+    // The room's voice messages: one being recorded, or listened to before it goes, takes the
+    // box's place, and what the box holds waits as it is.
+    let rooms_box = !new && view.service == Service::Talk && !view.read_only;
+    if rooms_box && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable) {
+        voice::bars::question(&c.sound, ui.ctx(), t, acts);
+        if voice::bars::in_place(view, c, ui, t, chat, acts) {
+            return;
+        }
+    }
     // A private reply being written is what the open room's box holds, under its own key.
     let private = c.private_draft.as_ref().filter(|p| p.origin.0 == chat && !new).map(|p| (p.origin.clone(), p.name.clone()));
     let (key_of, mut dropped) = (if private.is_some() { PRIVATE } else { chat }, false);
@@ -363,8 +373,15 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let full = all || (!new && view.outgoing.len() >= OUTBOX_CHAT_MAX);
     // The quote of a message answered (Talk), put back with the box's state.
     let mut reply = reply::take(c, chat, new);
+    // So are the voice messages.
+    let mut sound = std::mem::take(&mut c.sound);
+    let mic = rooms_box && private.is_none() && voice::offered(s, &sound, chat);
     let d = draft(c, key_of);
     d.handed = None;
+    if rooms_box && std::mem::take(&mut sound.to_box) && d.caret_to.is_none() {
+        let end = d.text.chars().count();
+        d.caret_to = Some(end..end);
+    }
     if let Some(message) = edit_asked {
         editing::asked(s, view, d, &message);
     }
@@ -407,6 +424,9 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         if d.editing.is_none() {
             attach::chips(ui, t, d);
         }
+        if rooms_box && private.is_none() {
+            voice::bars::waiting(ui, t, &sound, chat, acts);
+        }
         let border = egui::Frame::new()
             .fill(if t.dark { t.surface } else { egui::Color32::WHITE })
             .stroke(egui::Stroke::new(1.0, if focused { t.accent } else { t.border }))
@@ -417,16 +437,28 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
                 // Files go with a message, not with an edit nor Talk's first (its files are shared in a
                 // conversation there is); the browser has none.
                 let clip = d.editing.is_none() && private.is_none() && chat != NEW_TALK && view.can.attach && !cfg!(target_arch = "wasm32");
-                let room = (ui.available_width() - if clip { 66.0 } else { 36.0 }).max(80.0);
+                let mic = mic && d.editing.is_none();
+                // Each button and the gap before it.
+                let buttons = 1 + usize::from(clip) + usize::from(mic);
+                let room = (ui.available_width() - buttons as f32 * (28.0 + ui.spacing().item_spacing.x)).max(80.0);
                 egui::ScrollArea::vertical()
                     .id_salt(("teams-box-scroll", key_of))
                     .max_height(TALLEST)
                     .max_width(room)
                     .auto_shrink([false, true])
-                    .show(ui, |ui| edit(ui, t, d, id));
+                    .show(ui, |ui| {
+                        let before = sound.refused.is_some().then(|| d.text.clone());
+                        edit(ui, t, d, id);
+                        if before.is_some_and(|b| b != d.text) {
+                            sound.refused = None;
+                        }
+                    });
                 emoji(ui, t, d, id, &s.prefs.recent_emoji, acts);
                 if clip {
                     attach::clip(s, view, ui, t, chat, acts);
+                }
+                if mic {
+                    voice::bars::button(ui, t, chat, acts);
                 }
             });
         });
@@ -485,7 +517,8 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             d.said.map(Refusal::sentence)
         };
         // Then what of the files wasn't taken (a sentence said already isn't said twice).
-        let lines: Vec<&str> = said.into_iter().chain(d.not_taken.iter().map(String::as_str).filter(|l| Some(*l) != said)).collect();
+        let mut lines: Vec<&str> = said.into_iter().chain(d.not_taken.iter().map(String::as_str).filter(|l| Some(*l) != said)).collect();
+        lines.extend(sound.refused.as_deref().filter(|_| mic));
         if !lines.is_empty() {
             ui.add_space(4.0);
         }
@@ -494,6 +527,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         }
     });
     c.replying = reply;
+    c.sound = sound;
     c.private_cancel |= dropped;
     if let (Some(p), Some(d)) = (c.private_draft.as_mut().filter(|_| private.is_some()), c.drafts.get(PRIVATE)) {
         p.text.clone_from(&d.text);

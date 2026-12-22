@@ -4206,6 +4206,8 @@ tick	Read	已读
 	The answers are too long together	所有答案加起来太长
 	Record a voice message	录制语音消息
 	Recording…	正在录音…
+	Opening the microphone…	正在打开麦克风…
+	The recording stopped; it is kept in its conversation	录音已停止；已保留在其会话中
 	Voice message	语音消息
 	Send a voice message	发送语音消息
 	No microphone was found	未找到麦克风

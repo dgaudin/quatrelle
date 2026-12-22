@@ -232,6 +232,12 @@ impl MailApp {
                     conversations::escape_new_chat(ctx, &self.session, &mut self.ui.conversations);
                     continue;
                 }
+                // In Talk, a recording in the box's place takes it: let go, or asked about first.
+                if self.session.module == Module::Talk
+                    && conversations::writing::voice::takes_escape(&self.ui.conversations.sound, self.session.talk_chats.open.as_deref())
+                {
+                    continue;
+                }
                 // In Conversations, it empties its search: the list comes back.
                 if self.session.module == Module::Conversations && !self.ui.conversations.query.is_empty() {
                     self.ui.conversations.query.clear();

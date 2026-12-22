@@ -4209,6 +4209,8 @@ tick	Read	已讀
 	The answers are too long together	所有答案加起來太長
 	Record a voice message	錄製語音訊息
 	Recording…	正在錄音…
+	Opening the microphone…	正在開啟麥克風…
+	The recording stopped; it is kept in its conversation	錄音已停止；已保留在其對話中
 	Voice message	語音訊息
 	Send a voice message	傳送語音訊息
 	No microphone was found	找不到麥克風

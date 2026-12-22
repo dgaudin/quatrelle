@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! What the window asks the engine of a conversation's sounds, all of it here, so that the window's
+//! tests can answer in its place ([`pretend`]) and try the screen alone.
+
+use quatrelle_engine::{CmdError, Session, TalkHeard, TalkVoiceSent};
+use serde_json::Value;
+
+/// Whether a voice message can be sent to `chat`.
+pub(crate) fn can_voice(s: &Session, chat: &str) -> bool {
+    #[cfg(test)]
+    if pretend::on() {
+        return true;
+    }
+    s.talk_can_voice(chat)
+}
+
+/// Whether this sound of the open conversation can be fetched to be listened to.
+pub(crate) fn can_listen(s: &Session, message: &str, attachment: &str) -> bool {
+    #[cfg(test)]
+    if let Some(can) = pretend::with(|p| p.sounds.contains(&(message.to_string(), attachment.to_string()))) {
+        return can;
+    }
+    s.talk_can_listen(message, attachment)
+}
+
+/// Whether it is being fetched.
+pub(crate) fn fetching(s: &Session, message: &str, attachment: &str) -> bool {
+    #[cfg(test)]
+    if let Some(is) = pretend::with(|p| p.fetching.contains(&(message.to_string(), attachment.to_string()))) {
+        return is;
+    }
+    s.talk_fetching_sound(message, attachment)
+}
+
+/// The next sound fetched, once each.
+pub(crate) fn heard(s: &mut Session) -> Option<TalkHeard> {
+    #[cfg(test)]
+    if let Some(next) = pretend::with(|p| p.next_heard()) {
+        return next;
+    }
+    s.take_talk_heard()
+}
+
+/// How the next voice message went, once each.
+pub(crate) fn voice_sent(s: &mut Session) -> Option<TalkVoiceSent> {
+    #[cfg(test)]
+    if let Some(next) = pretend::with(|p| p.sent.pop_front()) {
+        return next;
+    }
+    s.take_talk_voice_sent()
+}
+
+/// `talk.listen` or `talk.sendVoice`, run.
+pub(crate) fn run(s: &mut Session, command: &str, params: &Value) -> Result<Value, CmdError> {
+    #[cfg(test)]
+    if let Some(answer) = pretend::with(|p| p.run(command, params)) {
+        return answer;
+    }
+    s.run(command, params)
+}
+
+/// An engine made up by a test, for the tests of its thread.
+#[cfg(test)]
+pub(crate) mod pretend {
+    use std::cell::RefCell;
+    use std::collections::{HashSet, VecDeque};
+
+    use serde_json::json;
+
+    use super::*;
+
+    #[derive(Default)]
+    pub(crate) struct Made {
+        /// The sounds that can be listened to, and those being fetched: a message's and a file's id.
+        pub(crate) sounds: HashSet<(String, String)>,
+        pub(crate) fetching: HashSet<(String, String)>,
+        pub(crate) heard: VecDeque<TalkHeard>,
+        pub(crate) sent: VecDeque<TalkVoiceSent>,
+        /// The next command is refused.
+        pub(crate) refuses: bool,
+        /// The commands run since they were last looked at.
+        pub(crate) ran: Vec<(String, Value)>,
+        asks: u64,
+    }
+
+    thread_local! {
+        static MADE: RefCell<Option<Made>> = const { RefCell::new(None) };
+    }
+
+    /// Made up from now on, until it is dropped.
+    pub(crate) struct Pretence;
+
+    impl Pretence {
+        pub(crate) fn new() -> Pretence {
+            MADE.with(|m| *m.borrow_mut() = Some(Made::default()));
+            Pretence
+        }
+    }
+
+    impl Drop for Pretence {
+        fn drop(&mut self) {
+            MADE.with(|m| *m.borrow_mut() = None);
+        }
+    }
+
+    pub(crate) fn on() -> bool {
+        with(|_| ()).is_some()
+    }
+
+    pub(crate) fn with<T>(f: impl FnOnce(&mut Made) -> T) -> Option<T> {
+        MADE.with(|m| m.borrow_mut().as_mut().map(f))
+    }
+
+    impl Made {
+        pub(super) fn next_heard(&mut self) -> Option<TalkHeard> {
+            let next = self.heard.pop_front()?;
+            self.fetching.remove(&(next.message.clone(), next.attachment.clone()));
+            Some(next)
+        }
+
+        pub(super) fn run(&mut self, command: &str, params: &Value) -> Result<Value, CmdError> {
+            self.ran.push((command.to_string(), params.clone()));
+            if std::mem::take(&mut self.refuses) {
+                return Err(CmdError::Disabled("made up".into()));
+            }
+            if command == "talk.listen" {
+                let of = |k: &str| params[k].as_str().unwrap_or_default().to_string();
+                return Ok(json!({"asked": self.fetching.insert((of("message"), of("attachment")))}));
+            }
+            self.asks += 1;
+            Ok(json!({"ask": self.asks}))
+        }
+    }
+}

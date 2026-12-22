@@ -4194,6 +4194,8 @@ tick	Read	Gelesen
 	The answers are too long together	Die Antworten sind zusammen zu lang
 	Record a voice message	Sprachnachricht aufnehmen
 	Recording…	Aufnahme läuft…
+	Opening the microphone…	Mikrofon wird geöffnet…
+	The recording stopped; it is kept in its conversation	Die Aufnahme wurde beendet; sie bleibt in ihrer Unterhaltung erhalten
 	Voice message	Sprachnachricht
 	Send a voice message	Sprachnachricht senden
 	No microphone was found	Es wurde kein Mikrofon gefunden

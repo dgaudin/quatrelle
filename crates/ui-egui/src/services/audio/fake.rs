@@ -24,6 +24,11 @@ struct State {
     file: PathBuf,
     speed: u16,
     asked: Vec<String>,
+    /// How loud the microphone hears.
+    level: f32,
+    /// The microphone takes its time ([`Sound::slow`]), and is being opened.
+    slow: bool,
+    opening: bool,
 }
 
 /// The test's hold on it: a clone is the same computer.
@@ -33,15 +38,15 @@ pub(crate) struct Sound(Rc<RefCell<State>>);
 impl Sound {
     /// One whose recordings are the file `file`, and whose sounds last `total` milliseconds.
     pub(crate) fn new(file: &Path, total: u64) -> Sound {
-        Sound(Rc::new(RefCell::new(State { file: file.to_path_buf(), total, speed: 100, ..State::default() })))
+        Sound(Rc::new(RefCell::new(State { file: file.to_path_buf(), total, speed: 100, level: 0.5, ..State::default() })))
     }
 
     /// `ms` milliseconds go by.
     pub(crate) fn pass(&self, ms: u64) {
         let mut s = self.0.borrow_mut();
-        let speed = u64::from(s.speed);
+        let (speed, level) = (u64::from(s.speed), s.level);
         if let Some(r) = s.recording.as_mut() {
-            (r.ms, r.level) = (r.ms.saturating_add(ms), 0.5);
+            (r.ms, r.level) = (r.ms.saturating_add(ms), level);
         }
         if let Some(p) = s.playing.as_mut().filter(|p| !p.paused && !p.ended) {
             p.ms = p.ms.saturating_add(ms.saturating_mul(speed) / 100).min(p.total);
@@ -57,12 +62,35 @@ impl Sound {
     /// What is under way stops on its own, with `t`.
     pub(crate) fn lose(&self, t: Trouble) {
         let mut s = self.0.borrow_mut();
-        (s.recording, s.playing, s.trouble) = (None, None, Some(t));
+        (s.recording, s.playing, s.trouble, s.opening) = (None, None, Some(t), false);
     }
 
-    /// Whether the microphone is open.
+    /// The recording is long enough: it stops, and nothing is wrong.
+    pub(crate) fn runs_out(&self) {
+        self.0.borrow_mut().recording = None;
+    }
+
+    /// The microphone hears this loud from now on.
+    pub(crate) fn loud(&self, level: f32) {
+        self.0.borrow_mut().level = level;
+    }
+
+    /// From now on the microphone is asked for, and only then opens ([`Sound::opens`]).
+    pub(crate) fn slow(&self) {
+        self.0.borrow_mut().slow = true;
+    }
+
+    pub(crate) fn opens(&self) {
+        let mut s = self.0.borrow_mut();
+        if std::mem::take(&mut s.opening) {
+            s.recording = Some(Recording::default());
+        }
+    }
+
+    /// Whether the microphone is open, or being opened.
     pub(crate) fn listening(&self) -> bool {
-        self.0.borrow().recording.is_some()
+        let s = self.0.borrow();
+        s.recording.is_some() || s.opening
     }
 
     /// What it was asked since the last call, in order (`record`, `play a@0`…).
@@ -83,7 +111,8 @@ impl Audio for Sound {
         self.pause();
         let mut s = self.0.borrow_mut();
         s.ask("record".into())?;
-        s.recording = Some(Recording::default());
+        s.opening = s.slow;
+        s.recording = (!s.slow).then(Recording::default);
         Ok(())
     }
 
@@ -93,7 +122,7 @@ impl Audio for Sound {
 
     fn stop(&mut self) -> Result<PathBuf, Trouble> {
         let mut s = self.0.borrow_mut();
-        s.recording = None;
+        (s.recording, s.opening) = (None, false);
         s.ask("stop".into())?;
         Ok(s.file.clone())
     }
@@ -101,7 +130,7 @@ impl Audio for Sound {
     fn discard(&mut self) {
         let mut s = self.0.borrow_mut();
         s.asked.push("discard".into());
-        s.recording = None;
+        (s.recording, s.opening) = (None, false);
     }
 
     fn play(&mut self, id: &str, _sound: Arc<[u8]>, from_ms: u64) -> Result<(), Trouble> {

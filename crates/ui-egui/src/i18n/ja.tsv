@@ -4195,6 +4195,8 @@ tick	Read	既読
 	The answers are too long together	回答が全体で長すぎます
 	Record a voice message	ボイスメッセージを録音
 	Recording…	録音中…
+	Opening the microphone…	マイクを開いています…
+	The recording stopped; it is kept in its conversation	録音が止まりました。会話に保存されています
 	Voice message	ボイスメッセージ
 	Send a voice message	ボイスメッセージを送信
 	No microphone was found	マイクが見つかりませんでした

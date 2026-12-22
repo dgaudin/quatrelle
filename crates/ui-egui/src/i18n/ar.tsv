@@ -4203,6 +4203,8 @@ tick	Read	تمت القراءة
 	The answers are too long together	الإجابات مجتمعة طويلة جدًا
 	Record a voice message	تسجيل رسالة صوتية
 	Recording…	جارٍ التسجيل…
+	Opening the microphone…	جارٍ فتح الميكروفون…
+	The recording stopped; it is kept in its conversation	توقف التسجيل؛ وهو محفوظ في محادثته
 	Voice message	رسالة صوتية
 	Send a voice message	إرسال رسالة صوتية
 	No microphone was found	لم يُعثر على ميكروفون
