@@ -91,7 +91,7 @@ fn finds_reads_writes_and_deletes() {
     stale.events = vec![StoredEvent { event: CalEvent { summary: "Old edit".into(), ..review.event.clone() }, dirty: true, ..review }];
     let third = sync(&dav, USER, "imap.example", &stale, 300, Zone::UTC).unwrap();
     assert!(third.errors.is_empty(), "{:?}", third.errors);
-    assert_eq!(third.set_aside, [(stale.events[0].event.uid.clone(), None)]);
+    assert_eq!(third.set_aside, [quatrelle_model::pim::RefusedChange::of(&stale.events[0])]);
     assert!(!data.lock().unwrap().items.values().any(|(_, v)| v.contains("Old edit")));
     // Nothing changed since: the calendar isn't read again.
     let mut settled = pim.clone();

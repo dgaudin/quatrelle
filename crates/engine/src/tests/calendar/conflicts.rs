@@ -141,8 +141,8 @@ fn a_change_the_server_kept_its_version_over_is_set_aside() {
         calendars: Some(vec![CalendarInfo { id: MINE.into(), name: "Calendar".into(), ..Default::default() }]),
         synced_calendars: vec![MINE.into()],
         events: vec![StoredEvent { calendar: MINE.into(), href: "M1".into(), etag: "b".into(), event: theirs.clone(), ..Default::default() }],
-        refused_changes: vec![("m-1".into(), None)],
-        set_aside: vec![("m-1".into(), None)],
+        refused_changes: vec![quatrelle_model::pim::RefusedChange { uid: "m-1".into(), recurrence_id: None, calendar: MINE.into() }],
+        set_aside: vec![quatrelle_model::pim::RefusedChange { uid: "m-1".into(), recurrence_id: None, calendar: MINE.into() }],
         ..Default::default()
     };
     s.apply_dav(&id, &sync);

@@ -7,6 +7,8 @@
 //! with one message for each, the version that was here attached as a calendar or contact file to
 //! open to put it back.
 
+use quatrelle_model::pim::RefusedChange;
+
 use super::*;
 
 /// The mailbox on this computer that keeps them (an account of its own, as a data file opened
@@ -109,22 +111,21 @@ pub(super) fn drop_gone_tasks(p: &mut Pim, gone: &[String], now: i64) -> Vec<Dro
     out
 }
 
-/// The appointments whose change the server's copy won over (`set_aside`, by UID and
-/// occurrence), each meeting as it was here, to keep a copy and say so (the server's copy, read
-/// in the same sync, comes back in its place); and the names of the meetings whose messages
-/// waited for that change: no longer waiting, they'd go with the server's copy, so they're said
-/// unsent. A cancellation waiting for an item to be deleted waits on.
-pub(super) fn set_aside_events(p: &mut Pim, set_aside: &[(String, Option<i64>)], now: i64) -> (Vec<Dropped>, Vec<String>) {
+/// The appointments whose change the server's copy won over (`set_aside`, by UID, occurrence and
+/// calendar), each meeting as it was here, to keep a copy and say so (the server's copy, read in
+/// the same sync, comes back in its place); and the names of the meetings whose messages waited
+/// for that change: no longer waiting, they'd go with the server's copy, so they're said unsent.
+/// A cancellation waiting for an item to be deleted waits on.
+pub(super) fn set_aside_events(p: &mut Pim, set_aside: &[RefusedChange], now: i64) -> (Vec<Dropped>, Vec<String>) {
     if set_aside.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    let mut uids: Vec<&str> = set_aside.iter().map(|(u, _)| u.as_str()).collect();
+    let mut uids: Vec<&str> = set_aside.iter().map(|r| r.uid.as_str()).collect();
     uids.sort_unstable();
     uids.dedup();
     let mut out = Vec::new();
     for uid in &uids {
-        let parts: Vec<&StoredEvent> =
-            p.events.iter().filter(|e| e.event.uid == *uid && set_aside.iter().any(|(u, at)| u == uid && *at == e.event.recurrence_id)).collect();
+        let parts: Vec<&StoredEvent> = p.events.iter().filter(|e| e.event.uid == *uid && set_aside.iter().any(|r| r.names(e, &p.events))).collect();
         let Some(first) = parts.iter().find(|e| e.event.recurrence_id.is_none()).or_else(|| parts.first()) else { continue };
         let place = p.calendars.iter().find(|c| c.id == first.calendar).map_or_else(|| first.calendar.clone(), |c| c.name.clone());
         let events: Vec<CalEvent> = parts.iter().map(|e| e.event.clone()).collect();

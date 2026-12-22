@@ -103,7 +103,7 @@ pub(super) fn push_events(c: &Client, pim: &Pim, out: &mut DavSync) {
             // appointment in a calendar the user may only read): refused again at every sync, it
             // stayed stuck here for good. (A new one refused so is said, and tried again.)
             Err(x) if crate::ews::property_refused(&x) || (!item.is_empty() && crate::ews::access_denied(&x)) => {
-                out.refused_changes.push((e.event.uid.clone(), e.event.recurrence_id));
+                out.refused_changes.push(quatrelle_model::pim::RefusedChange::of(e));
                 out.errors.push(format!("{}: {x}; the server's copy is kept", e.event.summary));
             }
             Err(x) => out.errors.push(format!("{}: {x}", e.event.summary)),

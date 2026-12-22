@@ -93,15 +93,19 @@ impl Session {
         // again, and the server's copy, read in this sync, comes back in its place. A changed
         // occurrence made here that the server never stored has no copy to come back: it goes,
         // else it stayed, as if stored, for good. Only the one refused: the series and its other
-        // occurrences share its UID, and a change of theirs that failed otherwise goes again.
+        // occurrences share its UID, and a change of theirs that failed otherwise goes again; so
+        // do the user's own copy of a meeting and a colleague's, each in its calendar.
         if !sync.refused_changes.is_empty() {
-            let refused = |e: &StoredEvent| sync.refused_changes.iter().any(|(uid, at)| e.event.uid == *uid && e.event.recurrence_id == *at);
-            for e in p.events.iter_mut().filter(|e| refused(e)) {
+            let refused: Vec<bool> = p.events.iter().map(|e| sync.refused_changes.iter().any(|r| r.names(e, &p.events))).collect();
+            for (e, _) in p.events.iter_mut().zip(&refused).filter(|(_, r)| **r) {
                 e.dirty = false;
                 e.notify = false;
             }
+            let mut at = 0;
             p.events.retain(|e| {
-                !(refused(e)
+                let refused = refused.get(at).copied().unwrap_or(false);
+                at += 1;
+                !(refused
                     && e.href.is_empty()
                     && e.event.recurrence_id.is_some()
                     && e.calendar != quatrelle_model::pim::LOCAL

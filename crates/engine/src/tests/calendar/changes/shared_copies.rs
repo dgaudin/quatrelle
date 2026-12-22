@@ -328,3 +328,33 @@ fn a_goid_two_appointments_answer_to_names_neither() {
     assert!(r.as_ref().err().map(ToString::to_string).unwrap_or_default().contains("no event"), "{r:?}");
     done(s);
 }
+
+/// A refusal kept by an older version (`[uid, occurrence]`, no calendar), or one made now.
+fn refusing(id: &str, s: &mut Session, refusal: Value) {
+    let mut sync = serde_json::to_value(DavSync { partial: true, ..Default::default() }).unwrap();
+    sync["refused_changes"] = json!([refusal]);
+    let sync: DavSync = serde_json::from_value(sync).expect("read as it was kept");
+    s.apply_dav(id, &sync);
+}
+
+/// A change waiting in the user's own calendar and one in Ana's (a calendar the user may change
+/// here), the same meeting: the server refuses Ana's. The user's own copy keeps its change, still
+/// to go; Ana's alone is let go. A refusal kept by an older version, without its calendar, is
+/// read all the same and still lets go of Ana's copy alone.
+#[test]
+fn a_change_refused_in_a_colleagues_calendar_leaves_ones_own_copy_waiting() {
+    for kept_before in [false, true] {
+        let name = format!("refused-in-theirs-{kept_before}");
+        let (mut s, id) = exchange(&name, false, vec![board(THEIRS, "ana-series"), board("ews:calendar", "my-series")]);
+        s.run("event.update", &json!({"uid": UID, "location": "Room 4"})).unwrap();
+        s.run("event.update", &json!({"uid": UID, "calendar": THEIRS, "location": "Room 5"})).unwrap();
+        let waiting = |s: &Session, calendar: &str| copy_in(s, &id, calendar, None).map(|e| (e.event.location.clone(), e.dirty));
+        assert_eq!(waiting(&s, "ews:calendar"), Some(("Room 4".into(), true)));
+        assert_eq!(waiting(&s, THEIRS), Some(("Room 5".into(), true)));
+        let refusal = if kept_before { json!([UID, null]) } else { json!([UID, null, THEIRS]) };
+        refusing(&id, &mut s, refusal);
+        assert_eq!(waiting(&s, "ews:calendar"), Some(("Room 4".into(), true)), "{name}: the user's own change still to go");
+        assert_eq!(waiting(&s, THEIRS).map(|(_, dirty)| dirty), Some(false), "{name}: Ana's let go");
+        done(s);
+    }
+}

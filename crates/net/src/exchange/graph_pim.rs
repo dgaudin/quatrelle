@@ -13,7 +13,7 @@
 //! series' occurrences taken out or changed go both ways ([`occurrences`]).
 
 use quatrelle_model::ical::{Attendee, CalEvent};
-use quatrelle_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, StoredCard, StoredEvent, TaskListInfo};
+use quatrelle_model::pim::{BookInfo, CalendarInfo, DavSync, LOCAL, Pim, RefusedChange, StoredCard, StoredEvent, TaskListInfo};
 use quatrelle_model::vcard::{Card, PostalAddress, Typed};
 use quatrelle_model::zone::Zone;
 use serde_json::{Value, json};
@@ -437,7 +437,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
             match occurrences::push(c, pim, e) {
                 Ok(occurrences::Pushed::Stored(x)) => out.pushed_events.push(*x),
                 Ok(occurrences::Pushed::Gone) => {
-                    out.refused_changes.push((e.event.uid.clone(), e.event.recurrence_id));
+                    out.refused_changes.push(RefusedChange::of(e));
                     out.errors
                         .push(format!("{}: the series on the server no longer has that occurrence; the server's copy is kept", e.event.summary));
                 }
@@ -582,7 +582,7 @@ pub fn sync_as(c: &Client, pim: &Pim, now: i64, without_tasks: bool) -> Result<D
 /// A change the server refused for want of rights: said once, and given up (the engine lets it
 /// go, and the server's copy, read in this sync, comes back in its place).
 fn refuse_change(out: &mut DavSync, e: &StoredEvent, why: &NetError) {
-    out.refused_changes.push((e.event.uid.clone(), e.event.recurrence_id));
+    out.refused_changes.push(RefusedChange::of(e));
     out.errors.push(format!("{}: {why}; the server's copy is kept", e.event.summary));
 }
 

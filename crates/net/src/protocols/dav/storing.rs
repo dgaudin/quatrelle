@@ -11,7 +11,7 @@
 mod cards;
 
 use quatrelle_model::ical::{self, CalEvent};
-use quatrelle_model::pim::{DavSync, LOCAL, Pim, StoredEvent};
+use quatrelle_model::pim::{DavSync, LOCAL, Pim, RefusedChange, StoredEvent};
 use quatrelle_model::zone::Zone;
 
 use super::crossing::{self, Again, MOST_EVENTS};
@@ -101,7 +101,7 @@ pub(super) fn store_events(dav: &Dav, me: Me<'_>, pim: &Pim, schedules: bool, no
         }
         let data = ical::write_for_server(&events, now);
         let set_aside = |out: &mut DavSync, reread: &mut Vec<String>| {
-            let these = parts.iter().map(|p| (p.event.uid.clone(), p.event.recurrence_id));
+            let these = parts.iter().map(|p| RefusedChange::of(p));
             out.refused_changes.extend(these.clone());
             out.set_aside.extend(these);
             if !reread.contains(&master.calendar) {

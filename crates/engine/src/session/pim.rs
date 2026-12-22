@@ -35,7 +35,7 @@ mod webex;
 /// nor one subscribed to by its link (a holiday list is someone else's, as Outlook has it: set
 /// aside away from the calendar, its alarms not reminders).
 pub(super) fn own_calendar(id: &str) -> bool {
-    quatrelle_model::pim::shared_calendar_owner(id).is_none() && !id.starts_with("public:") && !quatrelle_model::pim::is_web_calendar(id)
+    quatrelle_model::pim::own_calendar(id)
 }
 pub(crate) use calendars::WorkSync;
 pub use calendars::{

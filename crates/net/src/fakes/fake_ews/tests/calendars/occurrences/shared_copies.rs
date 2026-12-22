@@ -65,7 +65,8 @@ fn a_change_refused_for_want_of_rights_is_given_up_and_read_again() {
     // Ana's calendar read by its changes, as the next sync reads it: nothing changed there.
     assert!(first.calendars.iter().flatten().any(|k| k.id == ana && !k.ctag.is_empty()), "read by its changes");
     let second = crate::ews_pim::sync(&c, &pim, 1_792_000_100).unwrap();
-    assert_eq!(second.refused_changes, [("standup-2".to_string(), None)], "given up");
+    let refused = quatrelle_model::pim::RefusedChange { uid: "standup-2".into(), recurrence_id: None, calendar: ana.clone() };
+    assert_eq!(second.refused_changes, [refused], "given up, Ana's copy alone");
     assert_eq!(second.errors.len(), 1, "said once: {:?}", second.errors);
     assert!(second.errors[0].contains("ErrorAccessDenied") && second.errors[0].contains("the server's copy is kept"), "{:?}", second.errors);
     let hers = second.events.iter().find(|e| e.calendar == ana && e.event.uid == "standup-2");

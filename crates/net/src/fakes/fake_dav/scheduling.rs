@@ -130,6 +130,11 @@ fn sync_at(server: &Server, pim: &Pim) -> DavSync {
     sync(&session(server, PASSWORD), USER, "imap.example", pim, 100, Zone::UTC).unwrap()
 }
 
+/// The appointments set aside by a sync, by UID and occurrence (all in the one calendar here).
+fn set_aside(out: &DavSync) -> Vec<(&str, Option<i64>)> {
+    out.set_aside.iter().map(|r| (r.uid.as_str(), r.recurrence_id)).collect()
+}
+
 /// The `DAV` header of an `OPTIONS` answer says whether the server schedules (each header may
 /// list several, comma-separated, any case); the word alone, not one like it, nor another header.
 #[test]
@@ -390,7 +395,8 @@ fn an_answer_taken_in_while_the_server_took_another_keeps_both() {
     server.data.lock().unwrap().log.clear();
     let out = sync_at(&server, &renamed);
     assert!(out.errors.is_empty(), "{:?}", out.errors);
-    assert_eq!(out.set_aside, [("m".to_string(), None)]);
+    assert_eq!(out.set_aside, [quatrelle_model::pim::RefusedChange::of(&renamed.events[0])]);
+    assert_eq!((out.set_aside[0].uid.as_str(), out.set_aside[0].recurrence_id), ("m", None));
     assert_eq!(out.refused_changes, out.set_aside);
     let d = server.data.lock().unwrap();
     assert!(!d.items[&href].1.contains("renamed"));
@@ -423,7 +429,7 @@ fn a_crossing_is_tried_again_once() {
     server.data.lock().unwrap().refuse_puts = true;
     let out = sync_at(&server, &pim);
     assert!(out.errors.is_empty(), "{:?}", out.errors);
-    assert_eq!(out.set_aside, [("m".to_string(), None)]);
+    assert_eq!(set_aside(&out), [("m", None)]);
     let d = server.data.lock().unwrap();
     // The change, then the copy merged: no more.
     assert_eq!(d.log.iter().filter(|l| l.starts_with("PUT")).count(), 2, "{:?}", d.log);
@@ -494,7 +500,7 @@ fn a_guests_answer_crossing_another_guests_is_stored() {
     let mut unasked = pim.clone();
     unasked.notices.clear();
     let out = sync_at(&server, &unasked);
-    assert_eq!(out.set_aside, [("theirs".to_string(), None)], "{:?}", out.errors);
+    assert_eq!(set_aside(&out), [("theirs", None)], "{:?}", out.errors);
     assert!(stored(&server.data.lock().unwrap(), "theirs").1.contains("PARTSTAT=ACCEPTED:mailto:me@studio.example"));
 
     let out = sync_at(&server, &pim);
@@ -539,7 +545,7 @@ fn a_crossing_merges_the_same_meeting_only() {
             ..Default::default()
         });
         let out = sync_at(&server, &pim);
-        assert_eq!(out.set_aside, [("m".to_string(), None)], "{what}: {:?}", out.errors);
+        assert_eq!(set_aside(&out), [("m", None)], "{what}: {:?}", out.errors);
         assert!(!server.data.lock().unwrap().items[&href].1.contains("TENTATIVE"), "{what}");
     }
 }

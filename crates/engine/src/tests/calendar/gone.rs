@@ -121,7 +121,10 @@ fn a_change_the_server_refused_for_good_is_given_up() {
         calendars: Some(vec![CalendarInfo { id: MINE.into(), name: "Calendar".into(), ..Default::default() }]),
         synced_calendars: vec![MINE.into()],
         events: vec![series.clone()],
-        refused_changes: vec![("standup-1".into(), None), ("standup-1".into(), Some(start + 7 * 86_400))],
+        refused_changes: vec![
+            quatrelle_model::pim::RefusedChange { uid: "standup-1".into(), recurrence_id: None, calendar: MINE.into() },
+            quatrelle_model::pim::RefusedChange { uid: "standup-1".into(), recurrence_id: Some(start + 7 * 86_400), calendar: MINE.into() },
+        ],
         errors: vec![
             "Stand-up: Set action is invalid for property. (ErrorInvalidPropertySet: calendar:Recurrence); the server's copy is kept".into(),
             "Stand-up, that week: Set action is invalid for property. (ErrorInvalidPropertySet: calendar:Location); the server's copy is kept".into(),
@@ -177,7 +180,11 @@ fn a_change_refused_for_good_leaves_the_seriess_other_changes() {
         calendars: Some(vec![CalendarInfo { id: MINE.into(), name: "Calendar".into(), ..Default::default() }]),
         synced_calendars: vec![MINE.into()],
         events: vec![series.clone()],
-        refused_changes: vec![("standup-1".into(), Some(start + 7 * 86_400))],
+        refused_changes: vec![quatrelle_model::pim::RefusedChange {
+            uid: "standup-1".into(),
+            recurrence_id: Some(start + 7 * 86_400),
+            calendar: MINE.into(),
+        }],
         errors: vec![
             "Stand-up, week 1: Set action is invalid for property. (ErrorInvalidPropertySet: calendar:Location); the server's copy is kept".into(),
             "Stand-up, week 2: the connection was lost".into(),

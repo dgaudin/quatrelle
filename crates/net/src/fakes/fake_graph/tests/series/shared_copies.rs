@@ -73,8 +73,10 @@ fn a_change_refused_for_want_of_rights_is_given_up_through_graph() {
     let mut review = read.events.iter().find(|e| e.event.uid == "review-1").cloned().expect("Ana's review read");
     review.event.summary = "Ana's review (moved)".into();
     review.dirty = true;
+    let refused = quatrelle_model::pim::RefusedChange::of(&review);
+    assert_eq!(refused.calendar, quatrelle_model::pim::shared_calendar_id(ANA));
     let sync = crate::graph_pim::sync(&c, &Pim { events: vec![review], ..pim }, FIRST - 86_000).unwrap();
-    assert_eq!(sync.refused_changes, [("review-1".to_string(), None)], "given up");
+    assert_eq!(sync.refused_changes, [refused], "given up, Ana's copy");
     assert_eq!(sync.errors.len(), 1, "said once: {:?}", sync.errors);
     assert!(sync.errors[0].contains("ErrorAccessDenied") && sync.errors[0].contains("the server's copy is kept"), "{:?}", sync.errors);
     let back = sync.events.iter().find(|e| e.event.uid == "review-1").map(|e| e.event.summary.as_str());

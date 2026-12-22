@@ -18,6 +18,7 @@ pub mod markdown;
 mod notes;
 pub mod notices;
 pub mod others;
+mod refused;
 pub mod scheduling;
 mod server;
 pub mod talk;
@@ -32,9 +33,10 @@ pub use groups::FoundGroup;
 pub use notes::{NOTE_COLORS, NOTE_MAX_SIDE, NOTE_MIN_HEIGHT, NOTE_MIN_WIDTH, NOTE_YELLOW, Note, StoredNote, note_side};
 pub use notices::{AnswerStamp, EarlyCancel, MAX_ANSWER_STAMPS, MAX_EARLY_CANCELS, MAX_NOTICES, Notice};
 pub use others::{
-    MAX_OTHERS_TASKS, MAX_SHARED_FOLDERS, shared_book_id, shared_book_owner, shared_calendar_id, shared_calendar_owner, shared_tasks_id,
-    shared_tasks_owner,
+    MAX_OTHERS_TASKS, MAX_SHARED_FOLDERS, own_calendar, shared_book_id, shared_book_owner, shared_calendar_id, shared_calendar_owner,
+    shared_tasks_id, shared_tasks_owner,
 };
+pub use refused::RefusedChange;
 pub use task_lists::{
     LOCAL_TASK_LIST, MAX_TASK_LIST_CHANGES, MAX_TASK_LISTS, TASK_LIST_NAME_CHARS, TODO_TASK_HREF, TODO_TASK_LIST, TaskListChange, TaskListInfo,
     is_local_task_list, is_todo_task, todo_task_list,
@@ -615,18 +617,20 @@ pub struct DavSync {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused_answers: Vec<(String, String)>,
     /// Appointments changed here whose change the server refused for good (a field it won't let
-    /// be set on that item, issue #312), or took merged with its own copy (CalDAV: a guest's
-    /// answer crossing one taken in here), by UID and occurrence (`RECURRENCE-ID`; none for the
-    /// series or a single appointment), as a series and its changed occurrences share the UID:
-    /// no longer sent (a refusal said once), and the server's copy read in the same sync kept.
+    /// be set on that item, issue #312; a colleague's appointment the user may only read), or took
+    /// merged with its own copy (CalDAV: a guest's answer crossing one taken in here), by UID,
+    /// occurrence (`RECURRENCE-ID`; none for the series or a single appointment) and calendar, as
+    /// a series and its changed occurrences share the UID, and so do the user's copy of a meeting
+    /// and a colleague's: no longer sent (a refusal said once), and the server's copy read in the
+    /// same sync kept, for that copy alone.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub refused_changes: Vec<(String, Option<i64>)>,
+    pub refused_changes: Vec<RefusedChange>,
     /// Among [`DavSync::refused_changes`], those whose server's copy won (CalDAV: changed there in
-    /// a way that can't go with the change made here, or refused for that item alone), by UID and
-    /// occurrence: the version here is set aside (Sync Issues › Conflicts, as Outlook keeps it),
-    /// and the meeting messages waiting for it go unsent, both said.
+    /// a way that can't go with the change made here, or refused for that item alone): the
+    /// version here is set aside (Sync Issues › Conflicts, as Outlook keeps it), and the meeting
+    /// messages waiting for it go unsent, both said.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub set_aside: Vec<(String, Option<i64>)>,
+    pub set_aside: Vec<RefusedChange>,
     /// Contacts changed here whose change the server's copy won over (CardDAV: changed there
     /// meanwhile, or refused for that card alone), by UID: no longer sent, the version here set
     /// aside as an appointment's is, and the server's copy, read in the same sync, in its place.

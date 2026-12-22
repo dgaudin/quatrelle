@@ -141,10 +141,12 @@ fn changed_occurrences_go_both_ways_through_graph() {
         event: quatrelle_model::ical::CalEvent { recurrence_id: Some(FIRST + 4 * WEEK), start: FIRST + 4 * WEEK, ..moved.event.clone() },
         ..moved.clone()
     };
+    let refused = quatrelle_model::pim::RefusedChange::of(&lost);
     let pim = Pim { events: vec![series, moved, lost], ..Default::default() };
     let sync = crate::graph_pim::sync(&c, &pim, FIRST - 86_000).unwrap();
     assert!(sync.errors.len() == 1 && sync.errors[0].contains("the server's copy is kept"), "said once: {:?}", sync.errors);
-    assert_eq!(sync.refused_changes, [("weekly-1".to_string(), Some(FIRST + 4 * WEEK))], "the lost one left to the server's copy");
+    assert_eq!((refused.uid.as_str(), refused.recurrence_id), ("weekly-1", Some(FIRST + 4 * WEEK)));
+    assert_eq!(sync.refused_changes, [refused], "the lost one left to the server's copy");
     {
         let d = server.data.lock().unwrap();
         assert!(!d.calls.iter().any(|c| c.starts_with("POST /me/calendars")), "no new event: {:?}", d.calls);

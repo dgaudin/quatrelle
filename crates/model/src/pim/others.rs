@@ -14,6 +14,12 @@ pub fn shared_calendar_owner(id: &str) -> Option<&str> {
     id.strip_prefix("shared:").filter(|e| !e.is_empty())
 }
 
+/// Whether a calendar is the user's own: not a colleague's shared one, nor a public folder's,
+/// nor one subscribed to by its link (a holiday list is someone else's, as Outlook has it).
+pub fn own_calendar(id: &str) -> bool {
+    shared_calendar_owner(id).is_none() && !id.starts_with("public:") && !super::is_web_calendar(id)
+}
+
 /// The most other people's address books, and task lists, an account opens; the most tasks kept
 /// of each.
 pub const MAX_SHARED_FOLDERS: usize = 20;

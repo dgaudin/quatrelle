@@ -362,9 +362,11 @@ pub(super) fn again_in(refused: &[Tombstone], id: &str) -> Vec<String> {
 
 /// The appointments whose change the server refused for good ([`DavSync::refused_changes`]),
 /// read again with the deletions it refused: the server's copy comes back in place of the one
-/// changed here, which a calendar read by its changes kept (its item unchanged there).
+/// changed here, which a calendar read by its changes kept (its item unchanged there). The copy
+/// refused alone: the user's own copy of a meeting refused in a colleague's calendar went, or
+/// waits to.
 fn changes_refused(pim: &Pim, out: &DavSync) -> Vec<Tombstone> {
-    let refused = |e: &StoredEvent| out.refused_changes.iter().any(|(uid, at)| e.event.uid == *uid && e.event.recurrence_id == *at);
+    let refused = |e: &StoredEvent| out.refused_changes.iter().any(|r| r.names(e, &pim.events));
     pim.events
         .iter()
         .filter(|e| e.dirty && !e.href.is_empty() && refused(e))

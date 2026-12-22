@@ -101,7 +101,7 @@ fn a_change_the_server_wont_take_is_set_aside_and_its_copy_read_again() {
     });
     let out = sync_at(&server, &pim);
     assert!(out.errors.is_empty(), "{:?}", out.errors);
-    assert_eq!(out.set_aside, [("m".to_string(), None)]);
+    assert_eq!(out.set_aside, [quatrelle_model::pim::RefusedChange { uid: "m".into(), recurrence_id: None, calendar: cal.clone() }]);
     assert_eq!(out.refused_changes, out.set_aside);
     assert!(out.synced_calendars.contains(&cal), "read again");
     let back = out.events.iter().find(|e| e.event.uid == "m").expect("the server's copy");
@@ -130,7 +130,7 @@ fn an_item_refused_alone_leaves_the_sync_going() {
     assert_eq!(out.errors.len(), 2, "{:?}", out.errors);
     assert!(out.errors.iter().any(|e| e.contains("Planning") && e.contains("HTTP 403: unique-scheduling-object-resource")), "{:?}", out.errors);
     assert!(out.errors.iter().any(|e| e.contains("won't let it be deleted")), "{:?}", out.errors);
-    assert_eq!(out.set_aside, [("refused".to_string(), None)]);
+    assert_eq!(out.set_aside, [quatrelle_model::pim::RefusedChange { uid: "refused".into(), recurrence_id: None, calendar: cal.clone() }]);
     assert!(out.pushed_events.iter().any(|e| e.event.uid == "fine"));
     assert!(out.calendars.is_some() && out.events.iter().any(|e| e.event.uid == "kept"), "the calendars read");
     assert!(out.deleted.is_empty(), "tried again next time");
