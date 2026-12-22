@@ -676,6 +676,7 @@ impl MailApp {
         json!({ "prefs": self.session.prefs.to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.ui.list_columns, "envelope": self.session.envelope_keys() })
     }
 
+    /// What [`MailApp::saved_state`] kept, taken back; `Value::Null` when nothing was yet.
     pub fn restore_state(&mut self, v: &Value) {
         // Each setting read alone: one that another version typed otherwise starts over, the
         // others are kept (and saved again as they are). Only names are logged: a value, or
@@ -721,6 +722,9 @@ impl MailApp {
             if offline {
                 self.session.set_work_offline(true);
             }
+        } else {
+            // No settings kept yet (the first start): the calendars tick as they will at the next.
+            self.session.note_new_calendars();
         }
         // New mail still unread as Quatrelle closed: the envelope shows again.
         if let Some(keys) = saved_key(v, "envelope") {

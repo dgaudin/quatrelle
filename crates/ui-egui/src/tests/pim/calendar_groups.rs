@@ -415,3 +415,26 @@ fn an_engine_refusal_is_shown_in_the_interfaces_language() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The calendars ticked at the first start, with no settings kept yet, are those ticked at the
+/// next ones: a colleague's or a room's that comes in a group isn't, the user's own is, whatever
+/// group it was put in, and one listed among the user's own that isn't theirs goes by whose it is.
+#[test]
+fn the_first_start_ticks_the_calendars_the_next_ones_do() {
+    let start = |name: &str, kept: &serde_json::Value| {
+        let (mut a, dir) = app(name);
+        let info = |id: &str, not_own| CalendarInfo { id: id.into(), name: id.into(), group: "Team".into(), not_own, ..Default::default() };
+        a.session.pim_mut("sample").calendars.extend([info("AAMkMine=", false), info("AAMkAna=", true)]);
+        a.restore_state(kept);
+        let p = &a.session.pim["sample"];
+        let shown: Vec<(String, bool)> = p.calendars.iter().map(|c| (c.id.clone(), a.session.calendar_shown("sample", &c.id))).collect();
+        let saved = a.saved_state();
+        let _ = std::fs::remove_dir_all(dir);
+        (shown, saved)
+    };
+    let (first, saved) = start("first-start", &serde_json::Value::Null);
+    let of = |id: &str| first.iter().find(|(c, _)| c == id).map(|(_, on)| *on);
+    let room = quatrelle_engine::model::pim::shared_calendar_id(quatrelle_engine::sample::ROOMS[0].0);
+    assert_eq!((of("AAMkMine="), of("AAMkAna="), of(&room)), (Some(true), Some(false), Some(false)), "{first:?}");
+    assert_eq!(start("second-start", &saved).0, first);
+}

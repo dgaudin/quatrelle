@@ -665,9 +665,8 @@ fn run(
             app.install_fonts(&cc.egui_ctx, regular, bold);
             // White letters on the title bar as full as dark ones (upstream issue #512).
             quatrelle_ui_egui::theme::draw_light_text_fuller(&cc.egui_ctx);
-            if let Some(v) = &saved_ui {
-                app.restore_state(v);
-            }
+            // At the first start too, with nothing kept: the calendars tick as at the next ones.
+            app.restore_state(saved_ui.as_ref().unwrap_or(&serde_json::Value::Null));
             if args.iter().any(|a| a == "--light") {
                 app.ui.dark = Some(false);
             } else if args.iter().any(|a| a == "--dark") {

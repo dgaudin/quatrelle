@@ -369,16 +369,21 @@ impl Session {
         !self.prefs.removed_calendars.is_empty() && self.prefs.removed_calendars.contains(&Session::calendar_key(account, calendar))
     }
 
-    /// Calendars come ticked when they're an account's own or opened here by address; others'
-    /// that come with Outlook's calendar groups, and public folders', come unticked the first
-    /// time they're seen (a dozen colleagues' weeks at once are slow to draw and hard to read),
-    /// as Outlook leaves them until they're ticked. Run after a sync and once the settings are
-    /// read (the calendars kept on this computer were seen before the settings came).
+    /// Calendars come ticked when they're an account's own, in a calendar group or not, or opened
+    /// here by address; others' that come with Outlook's calendar groups, and public folders',
+    /// come unticked the first time they're seen (a dozen colleagues' weeks at once are slow to
+    /// draw and hard to read), as Outlook leaves them until they're ticked. Run after a sync and
+    /// once the settings are read, or found missing at the first start (the calendars kept on this
+    /// computer were seen before the settings came).
     pub fn note_new_calendars(&mut self) {
         let seen: Vec<(String, bool)> = self
             .pim
             .iter()
-            .flat_map(|(a, p)| p.calendars.iter().map(move |c| (Session::calendar_key(a, &c.id), !c.group.is_empty() || c.id.starts_with("public:"))))
+            .flat_map(|(a, p)| {
+                p.calendars
+                    .iter()
+                    .map(move |c| (Session::calendar_key(a, &c.id), (!c.group.is_empty() && !c.is_own()) || c.id.starts_with("public:")))
+            })
             .collect();
         for (key, others) in seen {
             if self.prefs.known_calendars.insert(key.clone()) && others {

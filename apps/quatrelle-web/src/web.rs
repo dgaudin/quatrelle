@@ -117,9 +117,9 @@ pub fn start() {
                     if sample {
                         app.ui.title_base = "Quatrelle – Sample mailbox".into();
                     }
-                    if let Some(v) = cc.storage.and_then(|s| s.get_string(UI_KEY)).and_then(|j| serde_json::from_str(&j).ok()) {
-                        app.restore_state(&v);
-                    }
+                    // At the first start too, with nothing kept: the calendars tick as at the next ones.
+                    let saved = cc.storage.and_then(|s| s.get_string(UI_KEY)).and_then(|j| serde_json::from_str(&j).ok());
+                    app.restore_state(&saved.unwrap_or(serde_json::Value::Null));
                     // A message's own window (opened from a message's pop-out).
                     if let Some(key) = param("open") {
                         app.show_message_page(&key);
