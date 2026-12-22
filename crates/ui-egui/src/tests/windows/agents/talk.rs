@@ -492,6 +492,19 @@ fn the_sound_sent_is_the_one_asked_about() {
     // Sent, the copy goes; the agent's file is its own.
     a.session.apply(event(talk::Event::VoiceSent { account: "sample".into(), ask: *ask, error: None }));
     assert!(!std::path::Path::new(file).exists() && path.exists());
+    let noted = a.session.notices.len();
+    let t = asks(&mut a, "talk.sendVoice", &params);
+    a.agent_decide(t, true, false);
+    assert!(matches!(a.agent_decisions().as_slice(), [(_, Ok(_))]));
+    let jobs = talk_jobs(&mut a);
+    let [talk::Job::Voice { ask, file, .. }] = &jobs[..] else { panic!("{jobs:?}") };
+    assert!(!file.contains("/voice/"), "never among the recordings of the user's voice: {file}");
+    let failed = |account: &str| event(talk::Event::VoiceSent { account: account.into(), ask: *ask, error: Some("Refused".into()) });
+    a.session.apply(failed("another"));
+    assert!(std::path::Path::new(file).exists());
+    a.session.apply(failed("sample"));
+    assert!(!std::path::Path::new(file).exists(), "not sent, the copy goes too");
+    assert_eq!(a.session.notices[noted..].iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["This message couldn't be sent"]);
 
     let copy = |a: &MailApp, t| waiting(a, t).held.as_ref().and_then(|h| h.made()).and_then(Result::ok).map(|h| h.path().to_string()).unwrap();
     let t = asks(&mut a, "talk.sendVoice", &params);

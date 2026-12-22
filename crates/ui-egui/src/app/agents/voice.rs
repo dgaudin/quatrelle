@@ -74,18 +74,16 @@ impl MailApp {
         Some(held)
     }
 
-    /// `command` run for an agent as the user was asked about it: a sound is the copy `held`.
+    /// `command` run for an agent as the user was asked about it: a sound is the copy `held`, the
+    /// engine's from then on.
     pub(super) fn agent_run_asked(&mut self, command: &str, params: &Value, held: Option<Held>) -> Result<Value, String> {
-        let Some(held) = held else { return self.agent_run(command, params) };
-        let mut params = params.clone();
-        let copy = held.made().and_then(Result::ok).map(|h| h.path().to_string());
-        if let (Some(o), Some(copy)) = (params.as_object_mut(), copy) {
-            o.insert("path".into(), Value::String(copy));
+        match held.as_ref().and_then(Held::made).and_then(Result::ok).cloned() {
+            Some(sound) => {
+                let ran = self.session.send_held_sound(params, sound);
+                self.agent_ran(command, ran)
+            }
+            None if held.is_some() => Err("the sound isn't there any more".into()),
+            None => self.agent_run(command, params),
         }
-        let ran = self.agent_run(command, &params);
-        if ran.is_err() {
-            held.stop();
-        }
-        ran
     }
 }

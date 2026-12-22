@@ -175,6 +175,8 @@ pub struct TalkChats {
     pub polls: Polls,
     /// The voice messages sent and the sounds fetched.
     sounds: Sounds,
+    /// The sounds agents had sent, on their way: by ask, the account and the copy that goes.
+    pub(crate) agent_sounds: std::collections::BTreeMap<u64, (String, crate::agents::HeldSound)>,
     /// Who is looked for, written to, and in the conversations.
     pub groups: Groups,
     /// The last search for people to @mention.

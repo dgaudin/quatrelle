@@ -4,8 +4,9 @@
 //! user is asked about it: what they are asked about is this copy, and it is what goes. The
 //! agent's own file is read once, here, and can change or go afterwards without a word.
 //!
-//! The copy is in the window's folder of recordings, for the user alone: the engine deletes it
-//! once it is sent, as it does a recording, and one left is deleted with the old recordings.
+//! The copy is in a folder of its own ([`FOLDER`]), for the user alone, never among the recordings of
+//! their voice: it goes once it is sent or can't be ([`Session::send_held_sound`]), and one left
+//! behind with the next one made a day later.
 //!
 //! What is hostile here: the path (an agent's: a folder, a device, a link, a file that grows), so
 //! only a file is opened, read up to what a voice message can be, off the window's thread
@@ -16,8 +17,18 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
-use quatrelle_model::pim::talk::VOICE_MAX;
+use quatrelle_model::pim::talk::{VOICE_MAX, split_row_id};
+use serde_json::Value;
 
+use crate::{CmdResult, Session};
+
+/// The folder of the copies (`store::scratch_dir`).
+const FOLDER: &str = "agent-sounds";
+/// How long a copy nobody let go of is left there.
+#[cfg(not(target_arch = "wasm32"))]
+const LEFT: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+/// The most copies on their way that are followed.
+const GOING_MAX: usize = 64;
 /// The longest path taken, in bytes.
 const PATH_MAX: usize = 4096;
 
@@ -94,10 +105,52 @@ pub fn hold_sound(path: &str) -> Result<HeldSound, NotHeld> {
     copied(&bytes).ok_or(NotHeld::Unreadable)
 }
 
-/// `bytes` in a new file of the folder of recordings, for the user alone.
+impl Session {
+    /// `talk.sendVoice` with `params`, asked for by an agent and allowed: `held` is what goes, in the
+    /// place of the file they name.
+    pub fn send_held_sound(&mut self, params: &Value, held: HeldSound) -> CmdResult {
+        let mut params = params.clone();
+        if let Some(o) = params.as_object_mut() {
+            o.insert("path".into(), Value::String(held.path().to_string()));
+        }
+        let ran = self.run_for_agent("talk.sendVoice", &params);
+        let ask = ran.as_ref().ok().and_then(|v| v.get("ask")).and_then(Value::as_u64);
+        let account = params.get("chat").and_then(Value::as_str).and_then(split_row_id).map(|(a, _)| a.to_string());
+        match ask.zip(account) {
+            Some((ask, account)) => {
+                let going = &mut self.talk_chats.agent_sounds;
+                going.insert(ask, (account, held));
+                while going.len() > GOING_MAX {
+                    if let Some((_, (_, old))) = going.pop_first() {
+                        old.let_go();
+                    }
+                }
+            }
+            None => held.let_go(),
+        }
+        ran
+    }
+
+    /// The voice message `ask` of `account` went, or not: an agent's has no place in the window, so
+    /// that it didn't is said as a notice, and its copy goes either way.
+    pub(crate) fn held_sound_ended(&mut self, account: &str, ask: u64, sent: bool) {
+        let going = &mut self.talk_chats.agent_sounds;
+        if going.get(&ask).is_none_or(|(a, _)| a != account) {
+            return;
+        }
+        if let Some((_, held)) = going.remove(&ask) {
+            held.let_go();
+        }
+        if !sent {
+            self.notice("This message couldn't be sent", true);
+        }
+    }
+}
+
+/// `bytes` in a new file of [`FOLDER`], for the user alone.
 fn copied(bytes: &[u8]) -> Option<HeldSound> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
-    let dir = crate::store::scratch_dir("voice")?;
+    let dir = crate::store::scratch_dir(FOLDER)?;
     let mut options = std::fs::OpenOptions::new();
     // One there already, or a link, is never opened.
     options.write(true).create_new(true);
@@ -115,7 +168,14 @@ fn copied(bytes: &[u8]) -> Option<HeldSound> {
         drop(file);
         let held = path.to_str().and_then(|p| Some(HeldSound { path: p.to_string(), was: as_it_is(p)? }));
         return match (written, held) {
-            (Ok(()), Some(held)) => Some(held),
+            (Ok(()), Some(held)) => {
+                // Those a Quatrelle that ended left there, by the time this one was written.
+                #[cfg(not(target_arch = "wasm32"))]
+                if let Some(now) = held.was.1 {
+                    crate::store::remove_older(&dir, LEFT, now);
+                }
+                Some(held)
+            }
             _ => {
                 let _ = std::fs::remove_file(&path);
                 None

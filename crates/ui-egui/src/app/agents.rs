@@ -349,7 +349,13 @@ impl MailApp {
     /// returns isn't given them: a command can read (`list.messages`, `account.list`…), and
     /// only the reading tools leave that account out.
     fn agent_run(&mut self, command: &str, params: &Value) -> Result<Value, String> {
-        let ran = self.session.run_for_agent(command, params).map_err(|e| e.to_string());
+        let ran = self.session.run_for_agent(command, params);
+        self.agent_ran(command, ran)
+    }
+
+    /// What an agent's `command` came to, noted, as it is given back.
+    fn agent_ran(&mut self, command: &str, ran: quatrelle_engine::CmdResult) -> Result<Value, String> {
+        let ran = ran.map_err(|e| e.to_string());
         self.agent_log(command.to_string(), ran.as_ref().map_or_else(|e| AgentOutcome::Failed(e.clone()), |_| AgentOutcome::Ran));
         if self.session.prefs.agents_hidden.is_empty() {
             ran
