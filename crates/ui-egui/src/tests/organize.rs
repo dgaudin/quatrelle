@@ -19,6 +19,7 @@ mod row_buttons;
 mod rules_across;
 mod rules_undo;
 mod server_rules;
+mod step_folders;
 
 #[test]
 fn the_follow_up_dialog_sets_start_due_and_reminder() {

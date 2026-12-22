@@ -597,7 +597,7 @@ pub(crate) fn describe(s: &Session, r: &Rule) -> String {
                 let said: String = format!("{} ({email})", folder_path_label(s, folder)).chars().take(200).collect();
                 tf!("move to {folder}", folder = said)
             }
-            RuleAction::MoveToRole(role) => tf!("move to {folder}", folder = tl!(role.label().unwrap_or("folder"))),
+            RuleAction::MoveToRole(role) => tf!("move to {folder}", folder = crate::i18n::tc("folder", role.label().unwrap_or("folder"))),
             RuleAction::MarkRead => tl!("mark read").to_string(),
             RuleAction::Flag => tl!("flag").to_string(),
             RuleAction::Pin => tl!("pin").to_string(),
