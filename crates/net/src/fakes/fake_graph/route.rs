@@ -420,6 +420,17 @@ impl Data {
                     _ => not_found(),
                 }
             }
+            ("POST", ["me", "messages", id, "copy"]) => {
+                let dest = input["destinationId"].as_str().and_then(|d| self.resolve(d));
+                match (dest, self.messages.iter().find(|m| m.id == plain_id(id)).cloned()) {
+                    (Some(folder), Some(m)) => {
+                        let new = self.id("I");
+                        self.messages.push(Msg { id: new.clone(), folder, ..m });
+                        (201, json!({ "id": new }).to_string().into_bytes(), "application/json")
+                    }
+                    _ => not_found(),
+                }
+            }
             ("GET", ["me", "messages", id, "$value"]) if self.unreadable.iter().any(|u| u == plain_id(id)) => {
                 (500, json!({"error": {"code": "ErrorInternalServerError", "message": "can't read it"}}).to_string().into_bytes(), "application/json")
             }

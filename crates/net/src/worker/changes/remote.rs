@@ -91,8 +91,8 @@ pub fn apply_remote_with<S: std::io::Read + std::io::Write>(c: &mut Client<S>, o
         }
         Op::SetKeyword { .. } => Ok(()),
         Op::Move { keys, to } => by_folder(c, keys, |c, folder, set| if folder == to { Ok(()) } else { c.uid_move(set, to) }),
-        // Not made here yet.
-        Op::Copy { .. } => Err(NetError::No("a copy isn't made here yet".into())),
+        // The worker's go by [`super::copy_mail`], which finds a lost answer's copies.
+        Op::Copy { keys, to, .. } => by_folder(c, keys, |c, _, set| c.uid_copy(set, to).map(drop)),
         Op::Expunge { keys, .. } => expunge_keys(c, keys, trash),
         // Nothing goes: the engine asks before deleting it for good.
         Op::MoveToDeletedItems { .. } => Err(NetError::No("only Exchange puts mail in another mailbox's Deleted Items".into())),

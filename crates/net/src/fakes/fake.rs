@@ -93,6 +93,9 @@ pub struct State {
     /// The next command containing this text is never answered: the connection that sent it is
     /// cut there (the network lost part way through a sync).
     pub hang_up_on: Option<String>,
+    /// The next command starting with this text (case ignored) is done, and the connection cut
+    /// before its answer: the client can't tell whether it was.
+    pub cut_after: Option<String>,
     /// How many times in a row [`State::hang_up_on`] cuts (0 is once): a network that keeps
     /// dropping as the same command is sent.
     pub hang_ups: usize,
@@ -160,6 +163,7 @@ impl State {
             create_under: None,
             hang_up_idle: None,
             hang_up_on: None,
+            cut_after: None,
             hang_ups: 0,
             stall_on: None,
             huge_on: None,
@@ -288,6 +292,8 @@ pub struct Fake {
     flood: Option<Vec<u8>>,
     /// In IDLE (this tag) until `DONE`.
     idling: Option<String>,
+    /// The connection is to be closed, nothing more said (see `State::cut_after`).
+    cut: bool,
     /// NOTIFY is on (`notifying.rs`): each folder's next UID when last told of.
     notifying: Option<std::collections::HashMap<String, u32>>,
 }
@@ -307,6 +313,7 @@ impl Fake {
             refused: false,
             flood: None,
             idling: None,
+            cut: false,
             notifying: None,
         };
         f.say("* OK fake ready");
@@ -330,7 +337,7 @@ impl Fake {
                 let data = self.inbuf[..n].to_vec();
                 self.inbuf.drain(..n + end + 2);
                 self.literal = None;
-                self.command(&line, Some(data));
+                self.answered(&line, Some(data));
                 continue;
             }
             let Some(end) = self.inbuf.windows(2).position(|w| w == b"\r\n") else { return };
@@ -356,7 +363,19 @@ impl Fake {
                 self.sasl_step(&tag, token_next.then_some(line.as_str()));
                 continue;
             }
-            self.command(&line, None);
+            self.answered(&line, None);
+        }
+    }
+
+    /// A command done and answered; or done, and the connection cut with nothing said of it.
+    fn answered(&mut self, line: &str, literal: Option<Vec<u8>>) {
+        self.command(line, literal);
+        let said = line.split_once(' ').map_or("", |(_, r)| r).to_ascii_uppercase();
+        if let Ok(mut st) = self.st.lock()
+            && st.cut_after.take_if(|c| said.starts_with(&c.to_ascii_uppercase())).is_some()
+        {
+            self.out.clear();
+            self.cut = true;
         }
     }
 
@@ -478,6 +497,9 @@ pub fn serve_tcp(st: &Arc<Mutex<State>>) -> u16 {
                                 return;
                             }
                             let _ = fake.write(&buf[..n]);
+                            if fake.cut {
+                                return;
+                            }
                         }
                         Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
                             fake.tell_notified();

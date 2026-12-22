@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Mail copied within an account, and copied or moved between two, over the fake servers: what
+//! these tests share. A [`Peer`] is an account of one kind with its server, an Inbox and a
+//! folder "Work", asked the same things whatever its protocol.
+
+use super::*;
+use crate::fakes::{fake_ews, fake_graph, fake_jmap};
+use quatrelle_model::Summary;
+
+mod copy_op;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kind {
+    Imap,
+    Jmap,
+    Ews,
+    Graph,
+    Local,
+}
+
+const SERVERS: [Kind; 4] = [Kind::Imap, Kind::Jmap, Kind::Ews, Kind::Graph];
+
+enum Server {
+    Imap(Arc<Mutex<State>>, u16),
+    Jmap(fake_jmap::Server),
+    Ews(fake_ews::Server),
+    Graph(fake_graph::Server),
+    Local,
+}
+
+/// A message as an account holds it.
+#[derive(Clone, Debug)]
+struct Held {
+    raw: Vec<u8>,
+    seen: bool,
+    flagged: bool,
+    received: i64,
+}
+
+struct Peer {
+    id: String,
+    kind: Kind,
+    server: Server,
+}
+
+/// When every message of these tests came in, unless said: 14 October 2026, 09:30 UTC.
+const CAME: &str = "2026-10-14T09:30:00Z";
+
+fn mail(subject: &str, id: &str) -> Vec<u8> {
+    format!(
+        "From: Zoe Park <zoe@studio.example>\r\nTo: me@studio.example\r\nSubject: {subject}\r\nMessage-ID: <{id}@studio.example>\r\n\
+         Date: Wed, 14 Oct 2026 09:30:00 +0000\r\n\r\nHello about {subject}.\r\n"
+    )
+    .into_bytes()
+}
+
+impl Peer {
+    fn new(kind: Kind, id: &str) -> Peer {
+        let server = match kind {
+            Kind::Imap => {
+                let st = State::new();
+                let boxes = &mut st.lock().unwrap().boxes;
+                boxes.push(Mailbox { name: "Work".into(), attr: "", validity: 700, uid_next: 1, msgs: Vec::new(), expunged: Vec::new() });
+                let port = serve_tcp(&st);
+                Server::Imap(st.clone(), port)
+            }
+            Kind::Jmap => {
+                let mut d = fake_jmap::Data::default();
+                d.mailbox("Inbox", None, Some("inbox"));
+                d.mailbox("Work", None, None);
+                Server::Jmap(fake_jmap::serve(d))
+            }
+            Kind::Ews => {
+                let mut d = fake_ews::Data::default();
+                d.folder("Inbox", None, Some("inbox"), "IPF.Note");
+                d.folder("Deleted Items", None, Some("deleteditems"), "IPF.Note");
+                d.folder("Work", None, None, "IPF.Note");
+                Server::Ews(fake_ews::serve(d))
+            }
+            Kind::Graph => {
+                let mut d = fake_graph::Data::default();
+                d.folder("Inbox", None, Some("inbox"));
+                d.folder("Deleted Items", None, Some("deleteditems"));
+                d.folder("Work", None, None);
+                Server::Graph(fake_graph::serve(d))
+            }
+            Kind::Local => Server::Local,
+        };
+        Peer { id: id.into(), kind, server }
+    }
+
+    fn account(&self) -> AccountConfig {
+        let base = AccountConfig { id: self.id.clone(), name: self.id.clone(), email: "me@studio.example".into(), ..Default::default() };
+        match &self.server {
+            Server::Imap(_, port) => AccountConfig {
+                username: "me@studio.example".into(),
+                imap: ServerConfig { host: "127.0.0.1".into(), port: *port, security: Security::None },
+                smtp: ServerConfig { host: "127.0.0.1".into(), port: 1, security: Security::None },
+                ..base
+            },
+            Server::Jmap(s) => AccountConfig { username: fake_jmap::USER.into(), jmap: Some(s.base.clone()), ..base },
+            Server::Ews(s) => AccountConfig {
+                email: "riley@contoso.example".into(),
+                username: format!("{}\\{}", fake_ews::DOMAIN, fake_ews::USER),
+                ews: Some(s.url.clone()),
+                ..base
+            },
+            Server::Graph(s) => {
+                AccountConfig { email: "me@contoso.example".into(), username: "me@contoso.example".into(), graph: Some(s.base.clone()), ..base }
+            }
+            Server::Local => base,
+        }
+    }
+
+    fn secret(&self) -> Option<Secret> {
+        match self.kind {
+            Kind::Imap | Kind::Jmap | Kind::Ews => Some(Secret::from("pw")),
+            Kind::Graph => Some(Secret::from(fake_graph::TOKEN)),
+            Kind::Local => None,
+        }
+    }
+
+    /// A message put in one of its folders by another client.
+    fn deliver(&self, store: &Store, folder: &str, raw: &[u8], seen: bool) {
+        match &self.server {
+            Server::Imap(st, _) => {
+                let mut st = st.lock().unwrap();
+                let uid = st.add_raw(folder, raw.to_vec());
+                if let Some(m) = st.mailbox(folder).and_then(|b| b.msgs.iter_mut().find(|m| m.uid == uid)).filter(|_| seen) {
+                    m.flags.push("\\Seen".into());
+                }
+            }
+            Server::Jmap(s) => {
+                let mut d = s.data.lock().unwrap();
+                let at = d.mailboxes.iter().find(|m| m.name.eq_ignore_ascii_case(folder)).map(|m| m.id.clone()).unwrap();
+                d.deliver(&at, raw, if seen { &["$seen"] } else { &[] }, CAME);
+            }
+            Server::Ews(s) => {
+                let mut d = s.data.lock().unwrap();
+                let at = d.folders.iter().find(|f| f.name.eq_ignore_ascii_case(folder)).map(|f| f.id.clone()).unwrap();
+                d.deliver(&at, raw, seen, CAME);
+            }
+            Server::Graph(s) => {
+                let mut d = s.data.lock().unwrap();
+                let at = d.folders.iter().find(|f| f.name.eq_ignore_ascii_case(folder)).map(|f| f.id.clone()).unwrap();
+                d.deliver(&at, raw, seen, CAME);
+            }
+            Server::Local => {
+                let mut st = store.load_folder(&self.id, folder).unwrap();
+                st.validity = st.validity.max(1);
+                let uid = st.uid_next.max(1);
+                st.uid_next = uid + 1;
+                let key = MessageKey { account: self.id.clone(), folder: folder.into(), validity: st.validity, uid };
+                store.write_body(&key, raw).unwrap();
+                let flags = quatrelle_model::Flags { seen, ..Default::default() };
+                let received = quatrelle_jmap::utc_date(CAME).unwrap();
+                st.messages.push(quatrelle_mime::summary_from_header(raw, key, flags, u32::try_from(raw.len()).unwrap(), received));
+                store.save_folder(&self.id, folder, &st).unwrap();
+            }
+        }
+    }
+
+    /// The messages one of its folders holds, on its server (or here), in the order they came.
+    fn held(&self, store: &Store, folder: &str) -> Vec<Held> {
+        let when = |s: &str| quatrelle_jmap::utc_date(s).unwrap_or(0);
+        match &self.server {
+            Server::Imap(st, _) => {
+                let mut st = st.lock().unwrap();
+                let has = |m: &Msg, f: &str| m.flags.iter().any(|x| x == f);
+                let msgs = st.mailbox(folder).map(|b| &b.msgs).unwrap();
+                msgs.iter().map(|m| Held { raw: m.raw.clone(), seen: has(m, "\\Seen"), flagged: has(m, "\\Flagged"), received: m.received }).collect()
+            }
+            Server::Jmap(s) => {
+                let d = s.data.lock().unwrap();
+                let at = d.mailboxes.iter().find(|m| m.name.eq_ignore_ascii_case(folder)).map(|m| m.id.clone()).unwrap();
+                d.emails
+                    .iter()
+                    .filter(|e| e.mailboxes.contains(&at))
+                    .map(|e| Held {
+                        raw: d.blobs[&e.blob].clone(),
+                        seen: e.keywords.contains("$seen"),
+                        flagged: e.keywords.contains("$flagged"),
+                        received: when(&e.received),
+                    })
+                    .collect()
+            }
+            Server::Ews(s) => {
+                let d = s.data.lock().unwrap();
+                let at = d.folders.iter().find(|f| f.name.eq_ignore_ascii_case(folder)).map(|f| f.id.clone()).unwrap();
+                let here = d.items.iter().filter(|i| i.folder == at);
+                here.map(|i| Held { raw: i.raw.clone(), seen: i.read, flagged: i.flagged, received: when(&i.received) }).collect()
+            }
+            Server::Graph(s) => {
+                let d = s.data.lock().unwrap();
+                let at = d.folders.iter().find(|f| f.name.eq_ignore_ascii_case(folder)).map(|f| f.id.clone()).unwrap();
+                let here = d.messages.iter().filter(|m| m.folder == at);
+                here.map(|m| Held { raw: m.raw.clone(), seen: m.read, flagged: m.flagged, received: when(&m.received) }).collect()
+            }
+            Server::Local => {
+                let mut list = store.load_folder(&self.id, folder).unwrap().messages;
+                list.sort_by_key(|m| m.key.uid);
+                let raw = |m: &Summary| store.load_body(&m.key).unwrap().unwrap_or_default();
+                list.iter().map(|m| Held { raw: raw(m), seen: m.flags.seen, flagged: m.flags.flagged, received: m.date }).collect()
+            }
+        }
+    }
+
+    /// The next message filed or copied on its server is, and the connection cut before the
+    /// answer.
+    fn cut_after_filing(&self) {
+        match &self.server {
+            Server::Imap(st, _) => st.lock().unwrap().cut_after = Some("UID COPY".into()),
+            Server::Jmap(s) => s.data.lock().unwrap().imports_cut = 1,
+            Server::Ews(s) => s.data.lock().unwrap().between.creates_cut = 1,
+            Server::Graph(s) => s.data.lock().unwrap().files_cut = 1,
+            Server::Local => {}
+        }
+    }
+}
+
+/// These accounts online, their mail listed and none downloaded ahead.
+fn online(store: &Store, peers: &[&Peer]) -> crate::worker::Pool {
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.opts.prefetch = 0;
+    store.save_accounts(&peers.iter().map(|p| p.account()).collect::<Vec<_>>()).unwrap();
+    for p in peers.iter().filter(|p| p.kind != Kind::Local) {
+        pool.submit(Job::Start { account: p.account(), password: p.secret() });
+        until(&pool, "online", |e| matches!(e, Event::Status { account, status: SyncStatus::Online { .. } } if *account == p.id));
+    }
+    pool
+}
+
+/// The keys of an account's folder as the cache has it, the first come first.
+fn keys(store: &Store, account: &str, folder: &str) -> Vec<MessageKey> {
+    let mut v: Vec<MessageKey> = store.load_folder(account, folder).unwrap().messages.into_iter().map(|m| m.key).collect();
+    v.sort_by_key(|k| k.uid);
+    v
+}
+
+/// The subjects of what a folder holds.
+fn subjects(held: &[Held]) -> Vec<String> {
+    let mut v: Vec<String> = held.iter().map(|m| quatrelle_mime::parse(&m.raw).unwrap().subject).collect();
+    v.sort();
+    v
+}

@@ -69,6 +69,7 @@ pub struct Data {
     /// answer, this many times.
     pub sends_cut: usize,
     /// The next messages made in a folder from their fields (`POST …/mailFolders/{id}/messages`)
+    /// or copied into one (`POST …/messages/{id}/copy`)
     /// are made, then the connection closed before the answer, this many times.
     pub files_cut: usize,
     /// The next To Do tasks made (`POST /me/todo/lists/{id}/tasks`) are made, then the connection
@@ -677,8 +678,10 @@ pub fn serve(data: Data) -> Server {
                     // Sent (or made in a folder), and the connection closed before the answer.
                     let sending = target == "/me/sendMail" || (target.starts_with("/me/messages/") && target.ends_with("/send"));
                     let sent = method == "POST" && sending && status == 202 && d.sends_cut > 0;
-                    let filed =
-                        method == "POST" && target.contains("/mailFolders/") && target.ends_with("/messages") && status == 200 && d.files_cut > 0;
+                    let filed = method == "POST"
+                        && ((target.contains("/mailFolders/") && target.ends_with("/messages") && status == 200)
+                            || (target.contains("/messages/") && target.ends_with("/copy") && status == 201))
+                        && d.files_cut > 0;
                     let task_made =
                         method == "POST" && target.contains("/todo/lists/") && target.ends_with("/tasks") && status == 201 && d.tasks_post_cut > 0;
                     if sent {

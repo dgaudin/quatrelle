@@ -22,7 +22,7 @@ pub struct Between {
     pub creates_wrong_read: bool,
     /// The messages filed so ([`Between::creates_wrong_read`]), by id.
     pub stuck_read: Vec<String>,
-    /// The next messages filed (`CreateItem` `SaveOnly`) are filed, then the connection closed
+    /// The next messages filed (`CreateItem` `SaveOnly`) or copied (`CopyItem`) are filed, then the connection closed
     /// before the answer (a laptop asleep, a VPN gone), this many times.
     pub creates_cut: usize,
     /// The next connections opened are closed before anything is read on them (the network gone

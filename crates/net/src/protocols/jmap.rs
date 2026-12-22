@@ -175,6 +175,25 @@ pub fn still_in(c: &Client, st: &State, folder: &str, ids: &[String]) -> Result<
     Ok(block_on(quatrelle_jmap::still_in(&c.0, &mailbox, ids))?)
 }
 
+/// The messages of `folder` with the Message-ID `mid` (no angle brackets): each its id and size.
+pub fn by_message_id(c: &Client, st: &State, folder: &str, mid: &str) -> Result<Vec<(String, u64)>> {
+    Ok(block_on(quatrelle_jmap::by_message_id(&c.0, st.mailbox(folder)?, mid))?)
+}
+
+/// Copy messages to the folder `to`: which were seen to (copied, or gone from the server), and
+/// why the others weren't.
+pub fn copy_messages(c: &Client, st: &State, keys: &[MessageKey], to: &str) -> (Vec<bool>, Result<()>) {
+    let refused = |why: NetError| (vec![false; keys.len()], Err(why));
+    let to = match st.mailbox(to) {
+        Ok(to) => to,
+        Err(e) => return refused(e.into()),
+    };
+    let ids: Option<Vec<String>> = keys.iter().map(|k| st.id(k.uid).filter(|_| k.validity == VALIDITY)).collect();
+    let Some(ids) = ids else { return refused(NetError::No("a message is no longer on the server".into())) };
+    let (done, r) = block_on(quatrelle_jmap::copy_emails(&c.0, &ids, to));
+    (done, r.map_err(NetError::from))
+}
+
 /// Apply one change on the server.
 pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     Ok(block_on(quatrelle_jmap::apply_remote(&c.0, st, op))?)

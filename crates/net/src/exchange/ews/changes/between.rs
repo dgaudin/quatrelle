@@ -16,12 +16,12 @@ use super::*;
 pub const COPIES_LOOKED_AT: usize = 100;
 
 /// Whether a `MoveItem` answer for one item is the server's refusal to move it into another mailbox.
-fn crosses(m: &El) -> bool {
+pub(super) fn crosses(m: &El) -> bool {
     m.attr("ResponseClass") == Some("Error") && m.text_of("ResponseCode").map(str::trim) == Some("ErrorCrossMailboxMoveCopy")
 }
 
 /// Whether a `MoveItem` answer for one item says it's gone already (a rule, another client).
-fn gone(m: &El) -> bool {
+pub(super) fn gone(m: &El) -> bool {
     m.attr("ResponseClass") == Some("Error") && m.text_of("ResponseCode").map(str::trim) == Some("ErrorItemNotFound")
 }
 
@@ -111,6 +111,27 @@ fn at<T>(c: &Client, mailbox: Option<&str>, f: impl FnOnce() -> Result<T>) -> Re
 /// have been filed, a failure is said as final ([`NetError::Refused`]): the change isn't tried
 /// again, which would file another.
 fn move_across(c: &Client, id: &str, from: &str, dest: &str) -> Result<()> {
+    let here = copy_across(c, id, from, dest)?;
+    // The copy is there, as it should be: only now does the original go, as Delete puts it in
+    // its mailbox's Deleted Items (another's too: the server puts it in that mailbox's own).
+    match at(c, here.as_deref(), || {
+        c.call_all_present(&format!(
+            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
+            item_ids(&[id.to_string()])
+        ))
+    }) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(NetError::Refused(format!(
+            "the message was copied into the other mailbox, but the original couldn't be removed, so it's in both: {}",
+            plain(&e)
+        ))),
+    }
+}
+
+/// One message (`id`, in the folder `from`) copied into `dest`, in another mailbox: read, filed
+/// there, found and checked there. The mailbox it is in (`None`: the account's own). A failure
+/// once a copy may have been filed is final ([`NetError::Refused`]).
+pub(super) fn copy_across(c: &Client, id: &str, from: &str, dest: &str) -> Result<Option<String>> {
     let (here, there) = (mailbox_of(c, from), mailbox_of(c, dest));
     let original = at(c, here.as_deref(), || read_original(c, id)).map_err(|e| {
         e.reworded(|why| format!("the message couldn't be read to be copied into the other mailbox, so it stays where it was: {why}"))
@@ -126,20 +147,14 @@ fn move_across(c: &Client, id: &str, from: &str, dest: &str) -> Result<()> {
     if let Err(e) = at(c, there.as_deref(), || checked_copy(c, &original, dest, made.as_ref(), &before)) {
         return Err(NetError::Refused(format!("{}, so the message stays where it was", plain(&e))));
     }
-    // The copy is there, as it should be: only now does the original go, as Delete puts it in
-    // its mailbox's Deleted Items (another's too: the server puts it in that mailbox's own).
-    match at(c, here.as_deref(), || {
-        c.call_all_present(&format!(
-            "<m:DeleteItem DeleteType=\"MoveToDeletedItems\"><m:ItemIds>{}</m:ItemIds></m:DeleteItem>",
-            item_ids(&[id.to_string()])
-        ))
-    }) {
-        Ok(_) => Ok(()),
-        Err(e) => Err(NetError::Refused(format!(
-            "the message was copied into the other mailbox, but the original couldn't be removed, so it's in both: {}",
-            plain(&e)
-        ))),
-    }
+    Ok(here)
+}
+
+/// The messages of the folder `dest` (wherever its mailbox) with the Message-ID `mid`, as
+/// written.
+pub(super) fn like(c: &Client, dest: &str, mid: &str) -> Result<Vec<String>> {
+    let there = mailbox_of(c, dest);
+    Ok(at(c, there.as_deref(), || copies_in(c, dest, mid))?.into_iter().map(|(id, _)| id).collect())
 }
 
 /// An error's words alone (its kind aside).

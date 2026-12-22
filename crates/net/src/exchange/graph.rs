@@ -635,6 +635,7 @@ use requests::bearer_of;
 pub use sync::{
     append, append_received, apply_remote, fetch_body, files_named, find_on_server, list_folders, marks, send, sync_folder, sync_folder_then, vote,
 };
+pub(crate) use sync::{copy_message, like};
 pub(crate) use sync::{download_ahead, shared_refusal_granted};
 pub use text_first::{fetch_text, text_first};
 

@@ -288,7 +288,7 @@ impl<H: Http> Client<H> {
     }
 
     /// These messages' `properties` (`Email/get`); those the server hasn't left out.
-    async fn emails(&self, ids: &[String], properties: &[&str]) -> Result<Vec<Value>> {
+    pub(crate) async fn emails(&self, ids: &[String], properties: &[&str]) -> Result<Vec<Value>> {
         let mut out = Vec::new();
         for chunk in ids.chunks(self.max_get.clamp(1, 200)) {
             let r = self.mail(vec![("Email/get", json!({"accountId": self.account, "ids": chunk, "properties": properties}))]).await?;

@@ -412,6 +412,28 @@ pub const SUBJECT_REFUSED: &str =
 /// Why it wasn't changed when Microsoft 365 refuses the change itself.
 pub const SUBJECT_UNCHANGEABLE: &str = "Microsoft 365 wouldn't change this message's subject; the message is as it was";
 
+/// Copy one message into the folder `to` of its mailbox, asked once: an answer lost on the way is
+/// [`NetError::Unconfirmed`]. One gone from the server is passed over; into another mailbox,
+/// refused as a move is ([`between`]).
+pub(crate) fn copy_message(c: &Client, st: &State, key: &MessageKey, to: &str) -> Result<()> {
+    let dest = st.mailbox(to)?.to_string();
+    if !between::one_mailbox(st.owner(&key.folder), st.owner(to)) {
+        return Err(NetError::Refused(between::COPY_BETWEEN_REFUSED.into()));
+    }
+    let id = st.id(key.uid).filter(|_| key.validity == VALIDITY).ok_or_else(|| NetError::No("a message is no longer on the server".into()))?;
+    let body = serde_json::to_vec(&json!({"destinationId": dest})).map_err(|e| NetError::Protocol(e.to_string()))?;
+    match c.post_item_once(&format!("{}/messages/{}/copy", who(st.owner(&key.folder)), seg(&id)), body) {
+        Err(NetError::Gone(_)) => Ok(()),
+        r => r.map(drop),
+    }
+}
+
+/// The messages of the folder `path` with the Message-ID `mid` (no angle brackets), a hundred at
+/// most.
+pub(crate) fn like(c: &Client, st: &State, path: &str, mid: &str) -> Result<Vec<String>> {
+    c.like(&who(st.owner(path)), st.mailbox(path)?, &format!("<{mid}>"))
+}
+
 /// Apply one change on the server.
 pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     // Each message by its id, in its own mailbox (another one opened here is under `/users`).
@@ -464,8 +486,8 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         // Not asked of Graph (its mail deleted in another mailbox goes as it always has): nothing
         // goes, and the engine asks before deleting it for good.
         Op::MoveToDeletedItems { .. } => Err(NetError::No("only Exchange puts mail in another mailbox's Deleted Items".into())),
-        // Not made here yet.
-        Op::Copy { .. } => Err(NetError::No("a copy isn't made here yet".into())),
+        // The worker's go by `copy_mail`, which finds a lost answer's copies.
+        Op::Copy { keys, to, .. } => keys.iter().try_for_each(|k| copy_message(c, st, k, to)),
         Op::Expunge { keys, .. } => {
             let reqs: Vec<(&str, String, Option<Value>)> =
                 ids(keys).into_iter().map(|(id, f)| ("DELETE", format!("{}/messages/{}", at(&f), seg(&id)), None)).collect();

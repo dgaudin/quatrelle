@@ -26,6 +26,7 @@ mod search;
 mod sent;
 mod subject;
 mod sync;
+mod transfer;
 
 /// The ids a `ServerRules` event carries.
 fn ids_of(e: &Event) -> Vec<(String, String)> {

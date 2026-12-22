@@ -92,6 +92,7 @@ impl Session {
             }
             Op::Expunge { keys, tidy } => Op::Expunge { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), tidy },
             Op::MoveToDeletedItems { keys } => Op::MoveToDeletedItems { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect() },
+            Op::Copy { keys, to, ahead } => Op::Copy { keys: keys.into_iter().filter(|k| k.folder != OUTBOX).collect(), to, ahead },
             other => other,
         };
         if !op.is_folder_op() && !matches!(op, Op::EmptyFolder { .. }) && op.keys().is_empty() {
@@ -106,7 +107,7 @@ impl Session {
         let folder_op = op.is_folder_op();
         let mut touched: Vec<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
         match &op {
-            Op::Move { to, .. } => touched.push(to.clone()),
+            Op::Move { to, .. } | Op::Copy { to, .. } => touched.push(to.clone()),
             Op::EmptyFolder { path } => touched.push(path.clone()),
             _ => {}
         }
@@ -244,7 +245,7 @@ impl Session {
         // The folders it touches (counted again after; all of them for a folder change).
         let mut touched: Vec<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
         match op {
-            Op::Move { to, .. } => touched.push(to.clone()),
+            Op::Move { to, .. } | Op::Copy { to, .. } => touched.push(to.clone()),
             Op::EmptyFolder { path } => touched.push(path.clone()),
             _ => {}
         }
@@ -283,7 +284,8 @@ impl Session {
         if let Op::Move { keys, to } = op {
             // Not filed in the destination: the messages stay where they were (taken from the
             // sources after all, they were lost), and the lists in memory are read again.
-            if let Err(e) = Self::file_moved(&store, account, keys, to) {
+            let going: Vec<MessageKey> = keys.iter().filter(|k| k.folder != *to).cloned().collect();
+            if let Err(e) = store.copy_messages(account, &going, to) {
                 for f in &touched {
                     self.reload_folder(account, f);
                 }
@@ -291,6 +293,13 @@ impl Session {
                 return Err(e);
             }
             self.reload_folder(account, to);
+        }
+        // Filed there too, under new numbers; the messages stay where they are.
+        if let Op::Copy { keys, to, .. } = op {
+            let made = store.copy_messages(account, keys, to);
+            self.reload_folder(account, to);
+            self.recount_local(account, Some(&touched));
+            return made;
         }
         match store.apply_op(account, op) {
             Ok(changed) => {
@@ -311,55 +320,6 @@ impl Session {
         }
         self.recount_local(account, (!op.is_folder_op()).then_some(&touched));
         Ok(())
-    }
-
-    /// A local move's first half: the messages filed in `to` with new numbers, their sources with
-    /// them. Every list is read before anything is written, and any error but a source that
-    /// isn't here stops it (a list read as empty was saved over the destination's mail).
-    fn file_moved(store: &Store, account: &str, keys: &[MessageKey], to: &str) -> Result<(), quatrelle_store::StoreError> {
-        let mut dest = store.load_folder(account, to)?;
-        if dest.validity == 0 {
-            dest.validity = 1;
-        }
-        // Each source folder read once, its messages found by number; the bodies written
-        // together (a folder's every message may go at once: per message, all of this was
-        // read again, and each body was a write of its own).
-        let mut sources: HashMap<String, HashMap<u32, Summary>> = HashMap::new();
-        for k in keys.iter().filter(|k| k.folder != to) {
-            if !sources.contains_key(&k.folder) {
-                let st = store.load_folder(account, &k.folder)?;
-                sources.insert(k.folder.clone(), st.messages.into_iter().map(|m| (m.key.uid, m)).collect());
-            }
-        }
-        let mut uid = dest.free_uid(account, to)?;
-        let mut bodies: Vec<(MessageKey, Vec<u8>)> = Vec::new();
-        let mut pending = 0usize;
-        for k in keys.iter().filter(|k| k.folder != to) {
-            let Some(m) = sources.get(&k.folder).and_then(|src| src.get(&k.uid)) else { continue };
-            let mut moved = m.clone();
-            moved.key = MessageKey {
-                account: account.to_string(),
-                folder: to.to_string(),
-                validity: dest.validity,
-                uid: FolderState::take_uid(&mut uid, account, to)?,
-            };
-            // One never downloaded moves without it.
-            if let Some(raw) = store.load_body(k)? {
-                pending = pending.saturating_add(raw.len());
-                bodies.push((moved.key.clone(), raw));
-            }
-            if bodies.len() >= 1000 || pending >= 16 << 20 {
-                store.write_bodies(&std::mem::take(&mut bodies))?;
-                pending = 0;
-            }
-            dest.messages.push(moved);
-        }
-        if !bodies.is_empty() {
-            store.write_bodies(&bodies)?;
-        }
-        dest.uid_next = uid;
-        sort_newest_first(&mut dest.messages);
-        store.save_folder(account, to, &dest)
     }
 
     /// A folder-list change, in memory: the account's folders, the open view, cached folder

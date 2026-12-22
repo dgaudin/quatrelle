@@ -163,7 +163,7 @@ impl Worker {
             }
             // As queued (what's taken off the queue), and as made: one named as a message was
             // before the server replaced it by a copy is made on the copy (issue #392).
-            let stored = op.clone();
+            let mut stored = op.clone();
             let mut op = op;
             for (from, to) in &self.replaced {
                 op.rekey(from, to);
@@ -176,6 +176,8 @@ impl Worker {
                 Err(e)
             } else if let Op::SetSubject { key, subject, .. } = &op {
                 self.set_subject(key, subject, trash.as_deref()).map(|r| replaced = r)
+            } else if matches!(op, Op::Copy { .. }) && !matches!(self.conn, Some(Conn::Pop) | None) {
+                self.copy_mail(&mut stored)
             } else {
                 match self.conn.as_mut() {
                     Some(Conn::Imap(c)) => {

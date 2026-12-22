@@ -8,6 +8,7 @@ use super::*;
 mod archive;
 mod copies;
 mod copy_folder;
+mod copy_mail;
 mod filing;
 mod pending_drafts;
 mod permissions;
@@ -16,6 +17,7 @@ mod remote;
 mod replaying;
 pub(super) mod rules;
 mod subject;
+mod transfer;
 
 /// How many times in all an IMAP change is tried when the server keeps refusing it for now
 /// (Gmail's "System Error", RFC 5530's `UNAVAILABLE`): the third refusal drops it, as a final one.
@@ -121,6 +123,9 @@ impl Worker {
                     let noted = crate::pop::deleted_for_good(&self.store, &self.acc.id, &gone);
                     let applied = match &op {
                         Op::Move { keys, to } if self.acc.pop.is_some() => crate::pop::move_locally(&self.store, &self.acc.id, keys, to),
+                        Op::Copy { keys, to, .. } => {
+                            self.store.copy_messages(&self.acc.id, keys, to).map(|()| vec![to.clone()]).map_err(NetError::from)
+                        }
                         Op::SetSubject { .. } if self.acc.pop.is_some() => subject::subject_locally(&self.store, &self.acc.id, &op),
                         _ => self.store.apply_op(&self.acc.id, &op).map_err(NetError::from),
                     };

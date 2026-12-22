@@ -25,6 +25,9 @@ pub(super) fn one_mailbox(a: Option<&str>, b: Option<&str>) -> bool {
     }
 }
 
+/// Why mail isn't copied into another mailbox: no copy Graph files there is the message.
+pub(super) const COPY_BETWEEN_REFUSED: &str = "Microsoft 365 doesn't let Quatrelle copy mail into another mailbox as it is";
+
 /// Refuse a move when any of its messages (each its id, with its folder here) would go into
 /// another mailbox than theirs: for good (it isn't tried again), nothing asked of the server.
 pub(super) fn refuse_between(between: &[(String, String)]) -> Result<()> {

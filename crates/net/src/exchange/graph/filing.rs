@@ -99,9 +99,15 @@ impl Client {
         if mid.is_empty() {
             return Ok(None);
         }
+        Ok(self.like(me, folder, mid)?.into_iter().next())
+    }
+
+    /// The messages of `folder` (of the mailbox at `me`) with the Message-ID `mid` (as written,
+    /// angle brackets kept), a hundred at most.
+    pub(super) fn like(&self, me: &str, folder: &str, mid: &str) -> Result<Vec<String>> {
         let filter = http::pct(&format!("internetMessageId eq '{}'", mid.replace('\'', "''")));
-        let found = self.get(&format!("{me}/mailFolders/{}/messages?$filter={filter}&$select=id&$top=1", seg(folder)))?;
-        let first = found.get("value").and_then(Value::as_array).and_then(|v| v.first()).and_then(|m| m.get("id")).and_then(Value::as_str);
-        Ok(first.map(str::to_string))
+        let found = self.get(&format!("{me}/mailFolders/{}/messages?$filter={filter}&$select=id&$top=100", seg(folder)))?;
+        let ids = found.get("value").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+        Ok(ids.iter().filter_map(|m| m.get("id").and_then(Value::as_str)).take(100).map(str::to_string).collect())
     }
 }

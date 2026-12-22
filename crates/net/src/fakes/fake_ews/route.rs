@@ -515,6 +515,23 @@ impl Data {
                     }
                 }
             }
+            // Each message copied under a new id; into another mailbox, refused as a move is.
+            "CopyItem" => {
+                let to = op.child("ToFolderId").and_then(|t| t.kids.first()).and_then(|f| self.folder_id(f)).unwrap_or_default();
+                for id in ids(op.child("ItemIds")) {
+                    if self.refuses_move_between(&id, &to) {
+                        out.push(err("ErrorCrossMailboxMoveCopy").replace("</m:R>", "<m:Items/></m:R>"));
+                        continue;
+                    }
+                    let Some(it) = self.items.iter().find(|i| i.id == id).cloned() else {
+                        out.push(err("ErrorItemNotFound"));
+                        continue;
+                    };
+                    let new = self.id("I");
+                    self.items.push(It { id: new.clone(), folder: to.clone(), ..it });
+                    out.push(ok(format!("<m:Items><t:Message><t:ItemId Id=\"{new}\"/></t:Message></m:Items>")));
+                }
+            }
             "MoveItem" => {
                 let to = op.child("ToFolderId").and_then(|t| t.kids.first()).and_then(|f| self.folder_id(f)).unwrap_or_default();
                 for id in ids(op.child("ItemIds")) {

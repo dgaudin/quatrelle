@@ -6,6 +6,7 @@
 use super::*;
 
 mod between;
+mod copy;
 mod delayed;
 
 pub use between::{COPIES_LOOKED_AT, CopySource, copies_listed, copy_source_read};
@@ -227,6 +228,38 @@ pub fn vote(c: &Client, st: &State, key: &MessageKey, choice: &str, subject: &st
     c.vote(&id, choice, subject)
 }
 
+/// Items (each its id and its folder's path) with their folders by the server's id.
+fn in_folders(st: &State, items: Vec<(String, String)>) -> Vec<(String, String)> {
+    items.into_iter().map(|(id, from)| (id, st.mailbox(&from).map(str::to_string).unwrap_or_default())).collect()
+}
+
+/// Copy the messages `keys` into the folder `to`: which were seen to (copied, or gone from the
+/// server), and why the others weren't.
+pub(crate) fn copy_messages(c: &Client, st: &State, keys: &[MessageKey], to: &str) -> (Vec<bool>, Result<()>) {
+    let mut done = vec![false; keys.len()];
+    let dest = match st.mailbox(to) {
+        Ok(d) => d.to_string(),
+        Err(e) => return (done, Err(e.into())),
+    };
+    let known = |k: &MessageKey| st.id(k.uid).filter(|_| k.validity == VALIDITY).map(|id| (id, k.folder.clone()));
+    let Some(items) = keys.iter().map(known).collect::<Option<Vec<_>>>() else {
+        return (done, Err(NetError::No("a message is no longer on the server".into())));
+    };
+    for (at, step) in in_folders(st, items).chunks(BATCH).enumerate() {
+        let (made, r) = copy::copy_items(c, step, &dest);
+        done.iter_mut().skip(at.saturating_mul(BATCH)).zip(made).for_each(|(d, m)| *d = m);
+        if r.is_err() {
+            return (done, r);
+        }
+    }
+    (done, Ok(()))
+}
+
+/// The messages of the folder `path` with the Message-ID `mid` (no angle brackets).
+pub(crate) fn like(c: &Client, st: &State, path: &str, mid: &str) -> Result<Vec<String>> {
+    between::like(c, st.mailbox(path)?, &format!("<{mid}>"))
+}
+
 /// Apply one change on the server.
 pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
     let ids = |keys: &[MessageKey]| -> Vec<(String, String)> {
@@ -333,12 +366,16 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         // copy ([`between::move_items`]).
         Op::Move { keys, to } => {
             let dest = st.mailbox(to)?.to_string();
-            let moving: Vec<(String, String)> = ids(keys)
-                .into_iter()
-                .filter(|(_, from)| from != to)
-                .map(|(id, from)| (id, st.mailbox(&from).map(str::to_string).unwrap_or_default()))
-                .collect();
+            let moving = in_folders(st, ids(keys).into_iter().filter(|(_, from)| from != to).collect());
             between::move_items(c, &moving, &dest)
+        }
+        // The worker's go by `copy_mail`, which finds a lost answer's copies.
+        Op::Copy { keys, to, .. } => {
+            let dest = st.mailbox(to)?.to_string();
+            for step in in_folders(st, ids(keys)).chunks(BATCH) {
+                copy::copy_items(c, step, &dest).1?;
+            }
+            Ok(())
         }
         // Deleted for good as Outlook in Cached Exchange Mode deletes (Shift+Delete, Delete in
         // Deleted Items, emptying a folder): into Recoverable Items, where Recover Deleted Items
@@ -347,8 +384,6 @@ pub fn apply_remote(c: &Client, st: &State, op: &Op) -> Result<()> {
         // Outlook saves a draft in place and leaves no old versions to recover. One the server no
         // longer has (`ErrorItemNotFound`, in its own answer) counts as deleted, as in Outlook,
         // and the others in the batch go.
-        // Not made here yet.
-        Op::Copy { .. } => Err(NetError::No("a copy isn't made here yet".into())),
         Op::Expunge { keys, tidy } => {
             let gone: Vec<String> = ids(keys).into_iter().map(|(id, _)| id).collect();
             let how = if *tidy { "HardDelete" } else { "SoftDelete" };

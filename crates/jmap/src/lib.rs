@@ -38,11 +38,13 @@ use serde_json::{Map, Value, json};
 
 pub use url::{Url, base64, pct};
 
+mod filing;
 mod replace;
 mod search;
 mod session;
 mod state;
 mod syncing;
+pub use filing::{Brief, FOUND_LIKE_MAX, Imported, brief, by_message_id, copy_emails, import_dated};
 pub use replace::{NOT_NOTED, Replacement, SUBJECT_TRIES, SubjectTry, forget_subject_try, note_subject_try, set_subject, subject_try};
 pub use search::*;
 use session::*;
@@ -50,6 +52,9 @@ pub use session::{Client, Credential, Http, Request, Response, session_url};
 use state::*;
 pub use state::*;
 pub use syncing::{download_ahead, fetch_body, find_on_server, marks, still_in, sync_folder};
+
+/// The messages copied by one request.
+const COPIED_AT_ONCE: usize = 20;
 
 const CORE: &str = "urn:ietf:params:jmap:core";
 const MAIL: &str = "urn:ietf:params:jmap:mail";
@@ -558,8 +563,16 @@ pub async fn apply_remote<H: Http>(c: &Client<H>, st: &State, op: &Op) -> Result
             }
             c.set_emails(update, Vec::new()).await
         }
-        // Not made here yet.
-        Op::Copy { .. } => Err(Error::No("a copy isn't made here yet".into())),
+        // The browser's: one whose answer is lost is said, never sent again (the desktop finds
+        // out what was made, `worker/changes/copy_mail.rs`).
+        Op::Copy { keys, to, .. } => {
+            let to_box = st.mailbox(to)?.to_string();
+            let from: Vec<String> = ids(keys).into_iter().map(|(id, _)| id).collect();
+            for step in from.chunks(COPIED_AT_ONCE) {
+                copy_emails(c, step, &to_box).await.1?;
+            }
+            Ok(())
+        }
         Op::Expunge { keys, .. } => c.set_emails(Map::new(), ids(keys).into_iter().map(|(id, _)| id).collect()).await,
         // Nothing goes: the engine asks before deleting it for good.
         Op::MoveToDeletedItems { .. } => Err(Error::No("only Exchange puts mail in another mailbox's Deleted Items".into())),

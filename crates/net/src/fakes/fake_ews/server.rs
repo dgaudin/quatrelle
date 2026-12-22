@@ -625,7 +625,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
         let (name, parts) = d.route(&op);
         // Sent (or filed), and the connection closed before the answer.
         let sending = op.name == "SendItem" || (op.name == "CreateItem" && op.attr("MessageDisposition").is_some_and(|m| m.starts_with("Send")));
-        let filing = op.name == "CreateItem" && op.attr("MessageDisposition") == Some("SaveOnly");
+        let filing = op.name == "CopyItem" || (op.name == "CreateItem" && op.attr("MessageDisposition") == Some("SaveOnly"));
         if (sending && take_one(&mut d.sends_cut)) || (filing && take_one(&mut d.between.creates_cut)) {
             drop(d);
             let _ = s.shutdown(std::net::Shutdown::Both);

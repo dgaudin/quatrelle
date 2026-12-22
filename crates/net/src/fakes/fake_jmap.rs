@@ -77,6 +77,9 @@ pub struct Data {
     pub destroys_cut: usize,
     /// The next so many `Email/import` calls answer a message made, and keep nothing.
     pub imports_lost: usize,
+    /// The next so many `Email/import` calls are done, then the connection closed before the
+    /// answer.
+    pub imports_cut: usize,
     /// Emails imported go in [`Data::keep`]: `Email/set` won't destroy them.
     pub keep_imported: bool,
     /// A header line the server writes at the top of each message imported (a server that
@@ -557,7 +560,7 @@ fn handle(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>, auth: &str) {
                 let req: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
                 let mut earlier = BTreeMap::new();
                 let mut out = Vec::new();
-                let mut submitted = false;
+                let (mut submitted, mut imported) = (false, false);
                 let calls = req["methodCalls"].as_array().cloned().unwrap_or_default();
                 // A delete lost on the way: the connection closed, nothing done.
                 let destroys = |c: &Value| c[0] == "Email/set" && c[1]["destroy"].as_array().is_some_and(|a| !a.is_empty());
@@ -569,9 +572,14 @@ fn handle(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>, auth: &str) {
                     let (name, args, id) =
                         (call[0].as_str().unwrap_or_default().to_string(), call[1].clone(), call[2].as_str().unwrap_or_default().to_string());
                     submitted |= name == "EmailSubmission/set";
+                    imported |= name == "Email/import";
                     let (rname, result) = d.method(&name, &args, &earlier);
                     earlier.insert(id.clone(), result.clone());
                     out.push(json!([rname, result, id]));
+                }
+                if imported && d.imports_cut > 0 {
+                    d.imports_cut -= 1;
+                    return;
                 }
                 // Submitted, and the connection closed before the answer.
                 if submitted && d.sends_cut > 0 {
