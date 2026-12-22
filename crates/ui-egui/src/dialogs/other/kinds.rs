@@ -21,6 +21,7 @@ impl Dialog {
                     | Dialog::ConfirmDeleteContact { .. }
                     | Dialog::ConfirmDeleteServerRule { .. }
                     | Dialog::ConfirmDeleteTask { .. }
+                    | Dialog::TalkEndPoll { .. }
                     | Dialog::DeleteOccurrence { .. }
                     | Dialog::ConfirmEmpty { .. }
                     | Dialog::DeleteFolder { .. }
@@ -119,6 +120,7 @@ impl Dialog {
             | Dialog::TalkNew { error, .. }
             | Dialog::NewCategory { error, .. } => *error = Some(e),
             Dialog::TalkStatus(b) => b.error = Some(e),
+            Dialog::TalkPoll(f) => f.error = Some(e),
             Dialog::EditRule(f) => f.error = Some(e),
             Dialog::SearchFolder(f) => f.error = Some(e),
             Dialog::QuickStep(f) => f.error = Some(e),

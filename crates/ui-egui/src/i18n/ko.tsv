@@ -4157,3 +4157,62 @@ tick	Read	읽음
 	its transfer is no longer on this computer	해당 전송이 더 이상 이 컴퓨터에 없습니다
 	more than 50,000 messages at once	한 번에 메시지 50,000개를 넘었습니다
 	this server keeps one message for each Message-ID	이 서버는 Message-ID마다 메시지 하나만 보관합니다
+	Create a poll…	설문 만들기…
+	Create a poll	설문 만들기
+	Poll	설문
+	Question	질문
+	Answer {n}	답변 {n}
+	Add an answer	답변 추가
+	Anonymous poll	익명 설문
+	Anonymous	익명
+	Nobody sees who voted for what	누가 무엇에 투표했는지 아무도 볼 수 없습니다
+	Several answers allowed	여러 답변 선택 가능
+	One answer	답변 하나
+	Your vote	내 투표
+	Change my vote	내 투표 바꾸기
+	Take my vote back	내 투표 취소
+	End poll	설문 종료
+	End this poll? Nobody will be able to vote any more.	이 설문을 종료할까요? 더 이상 아무도 투표할 수 없습니다.
+	{n} voters	투표자 {n}명
+	1 voter	투표자 1명
+	Poll ended	설문이 종료됨
+	Results are shown when the poll ends	결과는 설문이 종료되면 표시됩니다
+	This poll has more answers than Quatrelle shows: vote in Talk	이 설문에는 Quatrelle이 표시하는 것보다 답변이 많습니다. Talk에서 투표하세요
+	The poll may have been created: look at the conversation before trying again	설문이 이미 만들어졌을 수 있습니다. 다시 시도하기 전에 대화를 확인하세요
+	The server refused this poll: the question or an answer may be too long	서버가 이 설문을 거부했습니다. 질문이나 답변이 너무 길 수 있습니다
+	Talk can't be reached: polls need the network	Talk에 연결할 수 없습니다. 설문에는 네트워크가 필요합니다
+	This poll is no longer there	이 설문은 더 이상 없습니다
+	This poll has ended	이 설문은 종료되었습니다
+	Only its author or a moderator can end this poll	만든 사람이나 진행자만 이 설문을 종료할 수 있습니다
+	Talk didn't take this vote	Talk에서 이 투표를 받지 않았습니다
+	Nothing can be written in this conversation now	지금은 이 대화에 글을 쓸 수 없습니다
+	This conversation can't have polls	이 대화에서는 설문을 만들 수 없습니다
+	A poll needs a question	설문에는 질문이 필요합니다
+	The question is at most 1,000 characters	질문은 최대 1,000자입니다
+	A poll needs at least two answers	설문에는 답변이 두 개 이상 필요합니다
+	A poll has at most 20 answers	설문의 답변은 최대 20개입니다
+	An answer is empty	빈 답변이 있습니다
+	An answer is at most 500 characters	답변은 최대 500자입니다
+	Two answers are the same	같은 답변이 두 개 있습니다
+	The answers are too long together	답변을 합친 길이가 너무 깁니다
+	Record a voice message	음성 메시지 녹음
+	Recording…	녹음 중…
+	Voice message	음성 메시지
+	Send a voice message	음성 메시지 보내기
+	No microphone was found	마이크를 찾을 수 없습니다
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	이 컴퓨터에서 Quatrelle의 마이크 사용을 허용하지 않습니다. 개인 정보 설정을 확인하세요
+	No sound server answers (PulseAudio or PipeWire)	응답하는 사운드 서버가 없습니다(PulseAudio 또는 PipeWire)
+	This computer has no speakers or headphones	이 컴퓨터에는 스피커나 헤드폰이 없습니다
+	Another program is using the microphone or the speakers	다른 프로그램이 마이크나 스피커를 사용하고 있습니다
+	Quatrelle can't play this sound: open it with another app	Quatrelle이 이 소리를 재생할 수 없습니다. 다른 앱으로 여세요
+	The recording couldn't be saved on this computer	녹음을 이 컴퓨터에 저장할 수 없습니다
+	The sound stopped: the microphone or the speakers are no longer there	소리가 멈췄습니다. 마이크나 스피커가 더 이상 없습니다
+	Recordings stop after 10 minutes	녹음은 10분이 지나면 멈춥니다
+	The voice message wasn't sent; it is kept here	음성 메시지를 보내지 못했습니다. 여기에 보관됩니다
+	Discard this recording?	이 녹음을 버릴까요?
+	Play	재생
+	Pause	일시 중지
+	Playback speed: the voice gets higher with it	재생 속도: 빨라질수록 목소리가 높아집니다
+	Read a poll	설문 읽기
+	End the poll	설문 종료하기
+	Listen	듣기

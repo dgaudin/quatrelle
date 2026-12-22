@@ -12,6 +12,10 @@ use quatrelle_engine::model::{Event, Job};
 use crate::VideoFrame;
 use crate::theme;
 
+pub(crate) mod audio;
+
+pub use audio::{Audio, Playing, Recording, SPEEDS, Trouble};
+
 /// The network side: the desktop app plugs in `quatrelle-net`'s worker pool.
 pub trait Backend {
     fn submit(&mut self, job: Job);
@@ -441,6 +445,11 @@ pub trait Services {
     /// [`VideoFrame::Pending`], so slow work belongs on another thread.
     fn video_frame(&mut self, _path: &std::path::Path) -> VideoFrame {
         VideoFrame::Unavailable
+    }
+    /// The computer's microphone and speakers; none where there is no way to them (the browser):
+    /// nothing that needs them is offered then.
+    fn audio(&mut self) -> Option<&mut dyn Audio> {
+        None
     }
     /// Run `work` on `lane`'s thread. `Err` gives it back (no threads here: the browser, the
     /// tests, a thread that couldn't start), and the caller does it a step a frame instead.

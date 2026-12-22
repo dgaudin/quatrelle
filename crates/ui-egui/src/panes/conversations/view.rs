@@ -61,6 +61,12 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.mailLink",
     "talk.filter",
     "talk.sendPrivately",
+    "talk.poll",
+    "talk.createPoll",
+    "talk.vote",
+    "talk.closePoll",
+    "talk.sendVoice",
+    "talk.listen",
 ];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the

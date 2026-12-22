@@ -4154,3 +4154,62 @@ tick	Read	Gelesen
 	its transfer is no longer on this computer	ihre Übertragung ist nicht mehr auf diesem Computer
 	more than 50,000 messages at once	mehr als 50.000 Nachrichten auf einmal
 	this server keeps one message for each Message-ID	dieser Server behält eine Nachricht pro Message-ID
+	Create a poll…	Umfrage erstellen…
+	Create a poll	Umfrage erstellen
+	Poll	Umfrage
+	Question	Frage
+	Answer {n}	Antwort {n}
+	Add an answer	Antwort hinzufügen
+	Anonymous poll	Anonyme Umfrage
+	Anonymous	Anonym
+	Nobody sees who voted for what	Niemand sieht, wer wofür gestimmt hat
+	Several answers allowed	Mehrere Antworten möglich
+	One answer	Eine Antwort
+	Your vote	Ihre Stimme
+	Change my vote	Meine Stimme ändern
+	Take my vote back	Meine Stimme zurückziehen
+	End poll	Umfrage beenden
+	End this poll? Nobody will be able to vote any more.	Diese Umfrage beenden? Danach kann niemand mehr abstimmen.
+	{n} voters	{n} Abstimmende
+	1 voter	1 Person hat abgestimmt
+	Poll ended	Umfrage beendet
+	Results are shown when the poll ends	Die Ergebnisse erscheinen, wenn die Umfrage endet
+	This poll has more answers than Quatrelle shows: vote in Talk	Diese Umfrage hat mehr Antworten, als Quatrelle zeigt: Stimmen Sie in Talk ab
+	The poll may have been created: look at the conversation before trying again	Die Umfrage wurde möglicherweise erstellt: Sehen Sie in der Unterhaltung nach, bevor Sie es erneut versuchen
+	The server refused this poll: the question or an answer may be too long	Der Server hat diese Umfrage abgelehnt: Die Frage oder eine Antwort ist möglicherweise zu lang
+	Talk can't be reached: polls need the network	Talk ist nicht erreichbar: Umfragen brauchen das Netzwerk
+	This poll is no longer there	Diese Umfrage gibt es nicht mehr
+	This poll has ended	Diese Umfrage ist beendet
+	Only its author or a moderator can end this poll	Nur die Person, die sie erstellt hat, oder ein Moderator kann diese Umfrage beenden
+	Talk didn't take this vote	Talk hat diese Stimme nicht angenommen
+	Nothing can be written in this conversation now	In dieser Unterhaltung kann gerade nichts geschrieben werden
+	This conversation can't have polls	In dieser Unterhaltung sind keine Umfragen möglich
+	A poll needs a question	Eine Umfrage braucht eine Frage
+	The question is at most 1,000 characters	Die Frage hat höchstens 1.000 Zeichen
+	A poll needs at least two answers	Eine Umfrage braucht mindestens zwei Antworten
+	A poll has at most 20 answers	Eine Umfrage hat höchstens 20 Antworten
+	An answer is empty	Eine Antwort ist leer
+	An answer is at most 500 characters	Eine Antwort hat höchstens 500 Zeichen
+	Two answers are the same	Zwei Antworten sind gleich
+	The answers are too long together	Die Antworten sind zusammen zu lang
+	Record a voice message	Sprachnachricht aufnehmen
+	Recording…	Aufnahme läuft…
+	Voice message	Sprachnachricht
+	Send a voice message	Sprachnachricht senden
+	No microphone was found	Es wurde kein Mikrofon gefunden
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Dieser Computer lässt Quatrelle das Mikrofon nicht verwenden: Prüfen Sie die Datenschutzeinstellungen
+	No sound server answers (PulseAudio or PipeWire)	Kein Soundserver antwortet (PulseAudio oder PipeWire)
+	This computer has no speakers or headphones	Dieser Computer hat weder Lautsprecher noch Kopfhörer
+	Another program is using the microphone or the speakers	Ein anderes Programm verwendet das Mikrofon oder die Lautsprecher
+	Quatrelle can't play this sound: open it with another app	Quatrelle kann diesen Ton nicht abspielen: Öffnen Sie ihn mit einer anderen App
+	The recording couldn't be saved on this computer	Die Aufnahme konnte auf diesem Computer nicht gespeichert werden
+	The sound stopped: the microphone or the speakers are no longer there	Der Ton wurde unterbrochen: Das Mikrofon oder die Lautsprecher sind nicht mehr da
+	Recordings stop after 10 minutes	Aufnahmen enden nach 10 Minuten
+	The voice message wasn't sent; it is kept here	Die Sprachnachricht wurde nicht gesendet; sie bleibt hier erhalten
+	Discard this recording?	Diese Aufnahme verwerfen?
+	Play	Abspielen
+	Pause	Pause
+	Playback speed: the voice gets higher with it	Wiedergabegeschwindigkeit: Die Stimme wird dabei höher
+	Read a poll	Umfrage lesen
+	End the poll	Die Umfrage beenden
+	Listen	Anhören

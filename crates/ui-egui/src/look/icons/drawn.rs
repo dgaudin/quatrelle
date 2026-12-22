@@ -317,6 +317,27 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.closed(&[(1.5, 4.5), (10.5, 4.5), (10.5, 11.5), (1.5, 11.5)]);
             pen.closed(&[(10.5, 7.0), (14.5, 4.5), (14.5, 11.5), (10.5, 9.0)]);
         }
+        Icon::Poll => {
+            // Three bars standing, the middle one the tallest.
+            pen.closed(&[(1.5, 9.0), (4.5, 9.0), (4.5, 14.5), (1.5, 14.5)]);
+            pen.closed(&[(6.5, 1.5), (9.5, 1.5), (9.5, 14.5), (6.5, 14.5)]);
+            pen.closed(&[(11.5, 5.0), (14.5, 5.0), (14.5, 14.5), (11.5, 14.5)]);
+        }
+        Icon::Mic => {
+            // The capsule, the arc under it and the stand.
+            pen.closed(&[(5.8, 1.5), (10.2, 1.5), (10.2, 9.5), (5.8, 9.5)]);
+            pen.arc(8.0, 8.0, 4.8, 0.0, PI);
+            pen.line(&[(8.0, 12.8), (8.0, 15.0)]);
+        }
+        Icon::Play => pen.closed(&[(4.0, 2.0), (13.5, 8.0), (4.0, 14.0)]),
+        Icon::Pause => {
+            pen.closed(&[(3.0, 2.0), (6.0, 2.0), (6.0, 14.0), (3.0, 14.0)]);
+            pen.closed(&[(10.0, 2.0), (13.0, 2.0), (13.0, 14.0), (10.0, 14.0)]);
+        }
+        Icon::RecordStop => {
+            pen.circle(8.0, 8.0, 6.5);
+            pen.closed(&[(5.5, 5.5), (10.5, 5.5), (10.5, 10.5), (5.5, 10.5)]);
+        }
         Icon::Seal => {
             // A rosette (a circle with notches round it) and a tick inside.
             let pts: Vec<(f32, f32)> = (0..24)

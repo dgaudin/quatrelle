@@ -70,8 +70,8 @@ pub use os_windows::APP_ID;
 pub use os_windows::trace_window;
 use os_windows::{first_frame, os_window, window_title};
 pub use services::{
-    Backend, BrowserProfile, FileAsk, Lane, NullBackend, NullServices, PrintOutcome, ReminderAction, RingAction, Services, TrayAction, TrayIcon,
-    UpdateOutcome, UpdateState, Work,
+    Audio, Backend, BrowserProfile, FileAsk, Lane, NullBackend, NullServices, Playing, PrintOutcome, Recording, ReminderAction, RingAction, SPEEDS,
+    Services, TrayAction, TrayIcon, Trouble, UpdateOutcome, UpdateState, Work,
 };
 pub use state::UiState;
 use theme::Tokens;

@@ -179,6 +179,14 @@ pub enum Dialog {
     },
     /// Talk: a status message set, its time to clear and the ready-made ones to pick from.
     TalkStatus(crate::panes::talk::status::StatusBox),
+    /// Talk: a poll written for a conversation, then made there.
+    TalkPoll(Box<crate::panes::talk::poll::PollForm>),
+    /// Confirmation before `talk.closePoll`, for everyone and for good: the conversation (a row
+    /// id) and the poll's number.
+    TalkEndPoll {
+        chat: String,
+        poll: String,
+    },
     /// Ctrl+Enter pressed in a message: send it? `remember`: "Don't ask again".
     CtrlEnter {
         remember: bool,
@@ -656,6 +664,8 @@ fn body(
         | Dialog::OpenSharedMailbox { .. } => accounts::draw(ui, d, s, people, t, acts),
         Dialog::TalkNew { name, error } => crate::panes::talk::new::draw(ui, name, error, t, acts),
         Dialog::TalkStatus(b) => crate::panes::talk::status::draw_box(ui, b, s, t, acts),
+        Dialog::TalkPoll(f) => crate::panes::talk::poll::draw(ui, f, s, t, acts),
+        Dialog::TalkEndPoll { chat, poll } => crate::panes::talk::poll::draw_end(ui, chat, poll, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::FolderSize { .. } => folder_sizes::draw(ui, d, s, t, acts),
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),

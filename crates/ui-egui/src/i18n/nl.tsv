@@ -4156,3 +4156,62 @@ tick	Read	Gelezen
 	its transfer is no longer on this computer	de overdracht staat niet meer op deze computer
 	more than 50,000 messages at once	meer dan 50.000 berichten tegelijk
 	this server keeps one message for each Message-ID	deze server bewaart één bericht per Message-ID
+	Create a poll…	Een peiling maken…
+	Create a poll	Een peiling maken
+	Poll	Peiling
+	Question	Vraag
+	Answer {n}	Antwoord {n}
+	Add an answer	Een antwoord toevoegen
+	Anonymous poll	Anonieme peiling
+	Anonymous	Anoniem
+	Nobody sees who voted for what	Niemand ziet wie waarop heeft gestemd
+	Several answers allowed	Meerdere antwoorden mogelijk
+	One answer	Eén antwoord
+	Your vote	Uw stem
+	Change my vote	Mijn stem wijzigen
+	Take my vote back	Mijn stem intrekken
+	End poll	Peiling sluiten
+	End this poll? Nobody will be able to vote any more.	Deze peiling sluiten? Niemand kan dan nog stemmen.
+	{n} voters	{n} stemmers
+	1 voter	1 stemmer
+	Poll ended	Peiling gesloten
+	Results are shown when the poll ends	De resultaten verschijnen als de peiling sluit
+	This poll has more answers than Quatrelle shows: vote in Talk	Deze peiling heeft meer antwoorden dan Quatrelle toont: stem in Talk
+	The poll may have been created: look at the conversation before trying again	De peiling is misschien al gemaakt: kijk in het gesprek voordat u het opnieuw probeert
+	The server refused this poll: the question or an answer may be too long	De server weigerde deze peiling: de vraag of een antwoord is misschien te lang
+	Talk can't be reached: polls need the network	Talk is niet bereikbaar: peilingen hebben het netwerk nodig
+	This poll is no longer there	Deze peiling is er niet meer
+	This poll has ended	Deze peiling is gesloten
+	Only its author or a moderator can end this poll	Alleen de maker of een moderator kan deze peiling sluiten
+	Talk didn't take this vote	Talk heeft deze stem niet aangenomen
+	Nothing can be written in this conversation now	In dit gesprek kan nu niets worden geschreven
+	This conversation can't have polls	Dit gesprek kan geen peilingen hebben
+	A poll needs a question	Een peiling heeft een vraag nodig
+	The question is at most 1,000 characters	De vraag is hoogstens 1.000 tekens lang
+	A poll needs at least two answers	Een peiling heeft minstens twee antwoorden nodig
+	A poll has at most 20 answers	Een peiling heeft hoogstens 20 antwoorden
+	An answer is empty	Een antwoord is leeg
+	An answer is at most 500 characters	Een antwoord is hoogstens 500 tekens lang
+	Two answers are the same	Twee antwoorden zijn hetzelfde
+	The answers are too long together	De antwoorden zijn samen te lang
+	Record a voice message	Een spraakbericht opnemen
+	Recording…	Opnemen…
+	Voice message	Spraakbericht
+	Send a voice message	Een spraakbericht verzenden
+	No microphone was found	Er is geen microfoon gevonden
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Deze computer laat Quatrelle de microfoon niet gebruiken: controleer de privacyinstellingen
+	No sound server answers (PulseAudio or PipeWire)	Er antwoordt geen geluidsserver (PulseAudio of PipeWire)
+	This computer has no speakers or headphones	Deze computer heeft geen luidsprekers of koptelefoon
+	Another program is using the microphone or the speakers	Een ander programma gebruikt de microfoon of de luidsprekers
+	Quatrelle can't play this sound: open it with another app	Quatrelle kan dit geluid niet afspelen: open het met een andere app
+	The recording couldn't be saved on this computer	De opname kon niet op deze computer worden opgeslagen
+	The sound stopped: the microphone or the speakers are no longer there	Het geluid is gestopt: de microfoon of de luidsprekers zijn er niet meer
+	Recordings stop after 10 minutes	Opnamen stoppen na 10 minuten
+	The voice message wasn't sent; it is kept here	Het spraakbericht is niet verzonden; het blijft hier bewaard
+	Discard this recording?	Deze opname verwerpen?
+	Play	Afspelen
+	Pause	Pauzeren
+	Playback speed: the voice gets higher with it	Afspeelsnelheid: de stem wordt er hoger van
+	Read a poll	Een peiling lezen
+	End the poll	De peiling sluiten
+	Listen	Luisteren

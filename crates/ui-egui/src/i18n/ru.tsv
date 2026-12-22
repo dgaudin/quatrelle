@@ -4159,3 +4159,62 @@ tick	Read	Прочитано
 	its transfer is no longer on this computer	его переноса больше нет на этом компьютере
 	more than 50,000 messages at once	более 50 000 сообщений за раз
 	this server keeps one message for each Message-ID	этот сервер хранит одно сообщение на каждый Message-ID
+	Create a poll…	Создать опрос…
+	Create a poll	Создать опрос
+	Poll	Опрос
+	Question	Вопрос
+	Answer {n}	Ответ {n}
+	Add an answer	Добавить ответ
+	Anonymous poll	Анонимный опрос
+	Anonymous	Анонимно
+	Nobody sees who voted for what	Никто не видит, кто за что голосовал
+	Several answers allowed	Можно выбрать несколько ответов
+	One answer	Один ответ
+	Your vote	Ваш голос
+	Change my vote	Изменить мой голос
+	Take my vote back	Отозвать мой голос
+	End poll	Завершить опрос
+	End this poll? Nobody will be able to vote any more.	Завершить этот опрос? Больше никто не сможет проголосовать.
+	{n} voters	Проголосовавших: {n}
+	1 voter	Проголосовал один человек
+	Poll ended	Опрос завершён
+	Results are shown when the poll ends	Результаты появятся по завершении опроса
+	This poll has more answers than Quatrelle shows: vote in Talk	В этом опросе больше ответов, чем показывает Quatrelle: голосуйте в Talk
+	The poll may have been created: look at the conversation before trying again	Опрос, возможно, уже создан: загляните в беседу, прежде чем пробовать снова
+	The server refused this poll: the question or an answer may be too long	Сервер отклонил этот опрос: возможно, вопрос или один из ответов слишком длинный
+	Talk can't be reached: polls need the network	Talk недоступен: для опросов нужна сеть
+	This poll is no longer there	Этого опроса больше нет
+	This poll has ended	Этот опрос завершён
+	Only its author or a moderator can end this poll	Завершить этот опрос может только его автор или модератор
+	Talk didn't take this vote	Talk не принял этот голос
+	Nothing can be written in this conversation now	Сейчас в этой беседе нельзя писать
+	This conversation can't have polls	В этой беседе нельзя проводить опросы
+	A poll needs a question	Опросу нужен вопрос
+	The question is at most 1,000 characters	Вопрос — не длиннее 1000 символов
+	A poll needs at least two answers	Опросу нужно хотя бы два ответа
+	A poll has at most 20 answers	В опросе не больше 20 ответов
+	An answer is empty	Один из ответов пуст
+	An answer is at most 500 characters	Ответ — не длиннее 500 символов
+	Two answers are the same	Два ответа одинаковы
+	The answers are too long together	Ответы вместе слишком длинные
+	Record a voice message	Записать голосовое сообщение
+	Recording…	Запись…
+	Voice message	Голосовое сообщение
+	Send a voice message	Отправить голосовое сообщение
+	No microphone was found	Микрофон не найден
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Компьютер не разрешает Quatrelle использовать микрофон: проверьте параметры конфиденциальности
+	No sound server answers (PulseAudio or PipeWire)	Звуковой сервер не отвечает (PulseAudio или PipeWire)
+	This computer has no speakers or headphones	У этого компьютера нет ни динамиков, ни наушников
+	Another program is using the microphone or the speakers	Микрофон или динамики заняты другой программой
+	Quatrelle can't play this sound: open it with another app	Quatrelle не может воспроизвести этот звук: откройте его в другом приложении
+	The recording couldn't be saved on this computer	Не удалось сохранить запись на этом компьютере
+	The sound stopped: the microphone or the speakers are no longer there	Звук прервался: микрофон или динамики отключены
+	Recordings stop after 10 minutes	Запись останавливается через 10 минут
+	The voice message wasn't sent; it is kept here	Голосовое сообщение не отправлено; оно сохранено здесь
+	Discard this recording?	Удалить эту запись?
+	Play	Воспроизвести
+	Pause	Пауза
+	Playback speed: the voice gets higher with it	Скорость воспроизведения: голос становится выше
+	Read a poll	Прочитать опрос
+	End the poll	Завершить опрос
+	Listen	Слушать

@@ -4158,3 +4158,62 @@ tick	Read	Leído
 	its transfer is no longer on this computer	su transferencia ya no está en este equipo
 	more than 50,000 messages at once	más de 50.000 mensajes a la vez
 	this server keeps one message for each Message-ID	este servidor conserva un mensaje por cada Message-ID
+	Create a poll…	Crear una encuesta…
+	Create a poll	Crear una encuesta
+	Poll	Encuesta
+	Question	Pregunta
+	Answer {n}	Respuesta {n}
+	Add an answer	Añadir una respuesta
+	Anonymous poll	Encuesta anónima
+	Anonymous	Anónima
+	Nobody sees who voted for what	Nadie ve quién votó qué
+	Several answers allowed	Se permiten varias respuestas
+	One answer	Una sola respuesta
+	Your vote	Su voto
+	Change my vote	Cambiar mi voto
+	Take my vote back	Retirar mi voto
+	End poll	Cerrar la encuesta
+	End this poll? Nobody will be able to vote any more.	¿Cerrar esta encuesta? Ya nadie podrá votar.
+	{n} voters	{n} votantes
+	1 voter	1 votante
+	Poll ended	Encuesta cerrada
+	Results are shown when the poll ends	Los resultados se muestran al cerrar la encuesta
+	This poll has more answers than Quatrelle shows: vote in Talk	Esta encuesta tiene más respuestas de las que muestra Quatrelle: vote en Talk
+	The poll may have been created: look at the conversation before trying again	Puede que la encuesta se haya creado: mire la conversación antes de volver a intentarlo
+	The server refused this poll: the question or an answer may be too long	El servidor rechazó esta encuesta: puede que la pregunta o una respuesta sea demasiado larga
+	Talk can't be reached: polls need the network	No se puede acceder a Talk: las encuestas necesitan la red
+	This poll is no longer there	Esta encuesta ya no está
+	This poll has ended	Esta encuesta está cerrada
+	Only its author or a moderator can end this poll	Solo su autor o un moderador puede cerrar esta encuesta
+	Talk didn't take this vote	Talk no aceptó este voto
+	Nothing can be written in this conversation now	Ahora no se puede escribir en esta conversación
+	This conversation can't have polls	Esta conversación no admite encuestas
+	A poll needs a question	Una encuesta necesita una pregunta
+	The question is at most 1,000 characters	La pregunta tiene como máximo 1000 caracteres
+	A poll needs at least two answers	Una encuesta necesita al menos dos respuestas
+	A poll has at most 20 answers	Una encuesta tiene como máximo 20 respuestas
+	An answer is empty	Una respuesta está vacía
+	An answer is at most 500 characters	Una respuesta tiene como máximo 500 caracteres
+	Two answers are the same	Dos respuestas son iguales
+	The answers are too long together	Las respuestas son demasiado largas en conjunto
+	Record a voice message	Grabar un mensaje de voz
+	Recording…	Grabando…
+	Voice message	Mensaje de voz
+	Send a voice message	Enviar un mensaje de voz
+	No microphone was found	No se encontró ningún micrófono
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Este equipo no permite a Quatrelle usar el micrófono: revise la configuración de privacidad
+	No sound server answers (PulseAudio or PipeWire)	Ningún servidor de sonido responde (PulseAudio o PipeWire)
+	This computer has no speakers or headphones	Este equipo no tiene altavoces ni auriculares
+	Another program is using the microphone or the speakers	Otro programa está usando el micrófono o los altavoces
+	Quatrelle can't play this sound: open it with another app	Quatrelle no puede reproducir este sonido: ábralo con otra aplicación
+	The recording couldn't be saved on this computer	No se pudo guardar la grabación en este equipo
+	The sound stopped: the microphone or the speakers are no longer there	El sonido se detuvo: el micrófono o los altavoces ya no están
+	Recordings stop after 10 minutes	Las grabaciones se detienen a los 10 minutos
+	The voice message wasn't sent; it is kept here	El mensaje de voz no se envió; se conserva aquí
+	Discard this recording?	¿Descartar esta grabación?
+	Play	Reproducir
+	Pause	Pausar
+	Playback speed: the voice gets higher with it	Velocidad de reproducción: la voz se vuelve más aguda
+	Read a poll	Leer una encuesta
+	End the poll	Cerrar la encuesta
+	Listen	Escuchar

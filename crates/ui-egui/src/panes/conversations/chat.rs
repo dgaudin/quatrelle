@@ -43,6 +43,7 @@ use heights::Plan;
 pub(super) use parts::THUMB;
 pub(super) use quote::name_of;
 
+mod audio;
 mod files;
 mod header;
 mod heights;
@@ -50,6 +51,7 @@ mod hover;
 mod outgoing;
 mod parts;
 mod pinned;
+mod poll;
 mod previews;
 mod quote;
 mod reactions;
@@ -713,6 +715,7 @@ fn bubble(
                 parts::pictures(p, c, ui, m, acts);
                 files::files(p, ui, m, width - 20.0, acts);
                 shared::cards(p, c, ui, m, width - 20.0, acts);
+                poll::cards(p, c, ui, m, width - 20.0, acts);
                 parts::cards(p, ui, m, acts);
             });
         });

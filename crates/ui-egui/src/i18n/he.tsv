@@ -4155,3 +4155,62 @@ tick	Read	נקרא
 	its transfer is no longer on this computer	ההעברה שלה כבר אינה במחשב זה
 	more than 50,000 messages at once	יותר מ-50,000 הודעות בבת אחת
 	this server keeps one message for each Message-ID	שרת זה שומר הודעה אחת לכל Message-ID
+	Create a poll…	יצירת סקר…
+	Create a poll	יצירת סקר
+	Poll	סקר
+	Question	שאלה
+	Answer {n}	תשובה {n}
+	Add an answer	הוספת תשובה
+	Anonymous poll	סקר אנונימי
+	Anonymous	אנונימי
+	Nobody sees who voted for what	איש לא רואה מי הצביע למה
+	Several answers allowed	אפשר לבחור כמה תשובות
+	One answer	תשובה אחת
+	Your vote	ההצבעה שלך
+	Change my vote	שינוי ההצבעה שלי
+	Take my vote back	ביטול ההצבעה שלי
+	End poll	סיום הסקר
+	End this poll? Nobody will be able to vote any more.	לסיים את הסקר? איש לא יוכל עוד להצביע.
+	{n} voters	{n} מצביעים
+	1 voter	מצביע אחד
+	Poll ended	הסקר הסתיים
+	Results are shown when the poll ends	התוצאות יוצגו בסיום הסקר
+	This poll has more answers than Quatrelle shows: vote in Talk	בסקר הזה יש יותר תשובות ממה ש-Quatrelle מציג: יש להצביע ב-Talk
+	The poll may have been created: look at the conversation before trying again	ייתכן שהסקר נוצר: כדאי להסתכל בשיחה לפני שמנסים שוב
+	The server refused this poll: the question or an answer may be too long	השרת דחה את הסקר: ייתכן שהשאלה או אחת התשובות ארוכה מדי
+	Talk can't be reached: polls need the network	אין גישה ל-Talk: סקרים זקוקים לרשת
+	This poll is no longer there	הסקר הזה כבר לא קיים
+	This poll has ended	הסקר הזה הסתיים
+	Only its author or a moderator can end this poll	רק מי שיצר את הסקר או מנחה יכולים לסיים אותו
+	Talk didn't take this vote	Talk לא קיבל את ההצבעה
+	Nothing can be written in this conversation now	אי אפשר לכתוב בשיחה הזו כעת
+	This conversation can't have polls	אי אפשר ליצור סקרים בשיחה הזו
+	A poll needs a question	סקר זקוק לשאלה
+	The question is at most 1,000 characters	השאלה היא עד 1,000 תווים
+	A poll needs at least two answers	סקר זקוק לשתי תשובות לפחות
+	A poll has at most 20 answers	בסקר יש עד 20 תשובות
+	An answer is empty	אחת התשובות ריקה
+	An answer is at most 500 characters	תשובה היא עד 500 תווים
+	Two answers are the same	שתי תשובות זהות
+	The answers are too long together	התשובות יחד ארוכות מדי
+	Record a voice message	הקלטת הודעה קולית
+	Recording…	מקליט…
+	Voice message	הודעה קולית
+	Send a voice message	שליחת הודעה קולית
+	No microphone was found	לא נמצא מיקרופון
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	המחשב הזה לא מאפשר ל-Quatrelle להשתמש במיקרופון: יש לבדוק את הגדרות הפרטיות
+	No sound server answers (PulseAudio or PipeWire)	אף שרת שמע אינו מגיב (PulseAudio או PipeWire)
+	This computer has no speakers or headphones	למחשב הזה אין רמקולים או אוזניות
+	Another program is using the microphone or the speakers	תוכנית אחרת משתמשת במיקרופון או ברמקולים
+	Quatrelle can't play this sound: open it with another app	Quatrelle לא יכול לנגן את הצליל הזה: יש לפתוח אותו ביישום אחר
+	The recording couldn't be saved on this computer	לא ניתן היה לשמור את ההקלטה במחשב הזה
+	The sound stopped: the microphone or the speakers are no longer there	הצליל נעצר: המיקרופון או הרמקולים כבר לא מחוברים
+	Recordings stop after 10 minutes	ההקלטה נעצרת אחרי 10 דקות
+	The voice message wasn't sent; it is kept here	ההודעה הקולית לא נשלחה; היא נשמרת כאן
+	Discard this recording?	לבטל את ההקלטה הזו?
+	Play	ניגון
+	Pause	השהיה
+	Playback speed: the voice gets higher with it	מהירות הניגון: הקול נעשה גבוה יותר
+	Read a poll	קריאת סקר
+	End the poll	לסיים את הסקר
+	Listen	האזנה

@@ -4157,3 +4157,62 @@ tick	Read	Letto
 	its transfer is no longer on this computer	il suo trasferimento non è più su questo computer
 	more than 50,000 messages at once	più di 50.000 messaggi alla volta
 	this server keeps one message for each Message-ID	questo server conserva un messaggio per ogni Message-ID
+	Create a poll…	Crea un sondaggio…
+	Create a poll	Crea un sondaggio
+	Poll	Sondaggio
+	Question	Domanda
+	Answer {n}	Risposta {n}
+	Add an answer	Aggiungi una risposta
+	Anonymous poll	Sondaggio anonimo
+	Anonymous	Anonimo
+	Nobody sees who voted for what	Nessuno vede chi ha votato cosa
+	Several answers allowed	Più risposte possibili
+	One answer	Una sola risposta
+	Your vote	Il voto espresso
+	Change my vote	Cambia il mio voto
+	Take my vote back	Ritira il mio voto
+	End poll	Chiudi il sondaggio
+	End this poll? Nobody will be able to vote any more.	Chiudere questo sondaggio? Nessuno potrà più votare.
+	{n} voters	{n} votanti
+	1 voter	1 votante
+	Poll ended	Sondaggio chiuso
+	Results are shown when the poll ends	I risultati compaiono alla chiusura del sondaggio
+	This poll has more answers than Quatrelle shows: vote in Talk	Questo sondaggio ha più risposte di quante Quatrelle ne mostri: vota in Talk
+	The poll may have been created: look at the conversation before trying again	Il sondaggio potrebbe essere stato creato: guarda la conversazione prima di riprovare
+	The server refused this poll: the question or an answer may be too long	Il server ha rifiutato questo sondaggio: la domanda o una risposta è forse troppo lunga
+	Talk can't be reached: polls need the network	Talk non è raggiungibile: i sondaggi hanno bisogno della rete
+	This poll is no longer there	Questo sondaggio non c'è più
+	This poll has ended	Questo sondaggio è chiuso
+	Only its author or a moderator can end this poll	Solo l'autore o un moderatore può chiudere questo sondaggio
+	Talk didn't take this vote	Talk non ha accettato questo voto
+	Nothing can be written in this conversation now	Al momento non si può scrivere in questa conversazione
+	This conversation can't have polls	Questa conversazione non può avere sondaggi
+	A poll needs a question	Un sondaggio ha bisogno di una domanda
+	The question is at most 1,000 characters	La domanda è lunga al massimo 1.000 caratteri
+	A poll needs at least two answers	Un sondaggio ha bisogno di almeno due risposte
+	A poll has at most 20 answers	Un sondaggio ha al massimo 20 risposte
+	An answer is empty	Una risposta è vuota
+	An answer is at most 500 characters	Una risposta è lunga al massimo 500 caratteri
+	Two answers are the same	Due risposte sono uguali
+	The answers are too long together	Le risposte sono troppo lunghe nel complesso
+	Record a voice message	Registra un messaggio vocale
+	Recording…	Registrazione…
+	Voice message	Messaggio vocale
+	Send a voice message	Invia un messaggio vocale
+	No microphone was found	Nessun microfono trovato
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Questo computer non permette a Quatrelle di usare il microfono: controlla le impostazioni della privacy
+	No sound server answers (PulseAudio or PipeWire)	Nessun server audio risponde (PulseAudio o PipeWire)
+	This computer has no speakers or headphones	Questo computer non ha altoparlanti né cuffie
+	Another program is using the microphone or the speakers	Un altro programma sta usando il microfono o gli altoparlanti
+	Quatrelle can't play this sound: open it with another app	Quatrelle non può riprodurre questo audio: aprilo con un'altra app
+	The recording couldn't be saved on this computer	Impossibile salvare la registrazione su questo computer
+	The sound stopped: the microphone or the speakers are no longer there	L'audio si è interrotto: il microfono o gli altoparlanti non ci sono più
+	Recordings stop after 10 minutes	Le registrazioni si interrompono dopo 10 minuti
+	The voice message wasn't sent; it is kept here	Il messaggio vocale non è stato inviato; è conservato qui
+	Discard this recording?	Scartare questa registrazione?
+	Play	Riproduci
+	Pause	Pausa
+	Playback speed: the voice gets higher with it	Velocità di riproduzione: la voce diventa più acuta
+	Read a poll	Leggi un sondaggio
+	End the poll	Chiudi il sondaggio
+	Listen	Ascolta

@@ -11,6 +11,7 @@ mod cloud;
 mod contact_picture;
 pub(crate) use contact_picture::PictureAsk;
 mod pictures;
+mod sound;
 mod submitting;
 mod teams;
 mod templates;
@@ -87,6 +88,7 @@ impl MailApp {
         crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
         self.teams_pages();
         self.teams_files();
+        self.sound_each_frame(ctx);
         let unread = self.session.inbox_unread();
         let view = match self.session.module {
             Module::Mail => view_title(&self.session),
@@ -298,6 +300,7 @@ impl MailApp {
                 }
             }
             Action::Teams(a) => self.teams_act(a),
+            Action::Sound(a) => self.sound_act(a),
             Action::Run(id, p) => {
                 // A Search Folder isn't a search typed in: the box is left empty.
                 if matches!(id, "search.clear" | "searchFolder.open") {

@@ -58,6 +58,7 @@ mod editing;
 mod mentions;
 mod params;
 mod reply;
+mod voice;
 
 pub(crate) use attach::{add_files, add_picture};
 #[cfg(test)]
@@ -69,6 +70,8 @@ use mentions::Offer;
 pub(crate) use params::refused;
 use params::{Refusal, mention_pairs, mentions_of, pairs, ranges_of, styled};
 pub(crate) use reply::{PRIVATE, prepare};
+pub use voice::SoundAct;
+pub(crate) use voice::SoundUi;
 
 /// The most chats whose drafts are kept: past it, the one drawn longest ago goes (an empty one
 /// first).
@@ -425,8 +428,8 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
                     .auto_shrink([false, true])
                     .show(ui, |ui| edit(ui, t, d, id));
                 emoji(ui, t, d, id, &s.prefs.recent_emoji, acts);
-                if clip && widgets::bar_icon_button(ui, Icon::Attach, "Attach a file", t).clicked() {
-                    acts.push(Action::Teams(TeamsAct::Attach { chat: chat.to_string() }));
+                if clip {
+                    attach::clip(s, view, ui, t, chat, acts);
                 }
             });
         });

@@ -4169,3 +4169,62 @@ tick	Read	已讀
 	its transfer is no longer on this computer	它的傳輸已不在這台電腦上
 	more than 50,000 messages at once	一次超過 50,000 封郵件
 	this server keeps one message for each Message-ID	此伺服器對每個 Message-ID 只保留一封郵件
+	Create a poll…	建立投票…
+	Create a poll	建立投票
+	Poll	投票
+	Question	問題
+	Answer {n}	答案 {n}
+	Add an answer	新增答案
+	Anonymous poll	匿名投票
+	Anonymous	匿名
+	Nobody sees who voted for what	沒有人能看到誰投了什麼
+	Several answers allowed	可複選
+	One answer	單選
+	Your vote	你的選擇
+	Change my vote	變更我的投票
+	Take my vote back	撤回我的投票
+	End poll	結束投票
+	End this poll? Nobody will be able to vote any more.	結束此投票？之後將無人能再投票。
+	{n} voters	{n} 人已投票
+	1 voter	1 人已投票
+	Poll ended	投票已結束
+	Results are shown when the poll ends	投票結束後顯示結果
+	This poll has more answers than Quatrelle shows: vote in Talk	此投票的答案多於 Quatrelle 能顯示的數量：請在 Talk 中投票
+	The poll may have been created: look at the conversation before trying again	投票可能已建立：重試前請先查看對話
+	The server refused this poll: the question or an answer may be too long	伺服器拒絕了此投票：問題或某個答案可能太長
+	Talk can't be reached: polls need the network	無法連線到 Talk：投票需要網路
+	This poll is no longer there	此投票已不存在
+	This poll has ended	此投票已結束
+	Only its author or a moderator can end this poll	只有建立者或主持人可以結束此投票
+	Talk didn't take this vote	Talk 未接受此次投票
+	Nothing can be written in this conversation now	目前無法在此對話中發言
+	This conversation can't have polls	此對話不支援投票
+	A poll needs a question	投票需要一個問題
+	The question is at most 1,000 characters	問題最多 1,000 個字元
+	A poll needs at least two answers	投票至少需要兩個答案
+	A poll has at most 20 answers	投票最多 20 個答案
+	An answer is empty	有一個答案是空的
+	An answer is at most 500 characters	每個答案最多 500 個字元
+	Two answers are the same	有兩個答案相同
+	The answers are too long together	所有答案加起來太長
+	Record a voice message	錄製語音訊息
+	Recording…	正在錄音…
+	Voice message	語音訊息
+	Send a voice message	傳送語音訊息
+	No microphone was found	找不到麥克風
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	此電腦不允許 Quatrelle 使用麥克風：請檢查隱私權設定
+	No sound server answers (PulseAudio or PipeWire)	沒有音效伺服器回應（PulseAudio 或 PipeWire）
+	This computer has no speakers or headphones	此電腦沒有喇叭或耳機
+	Another program is using the microphone or the speakers	另一個程式正在使用麥克風或喇叭
+	Quatrelle can't play this sound: open it with another app	Quatrelle 無法播放此聲音：請用其他應用程式開啟
+	The recording couldn't be saved on this computer	無法將錄音儲存到此電腦
+	The sound stopped: the microphone or the speakers are no longer there	聲音已停止：麥克風或喇叭已中斷連接
+	Recordings stop after 10 minutes	錄音在 10 分鐘後停止
+	The voice message wasn't sent; it is kept here	語音訊息未傳送；已保留在此處
+	Discard this recording?	捨棄此錄音？
+	Play	播放
+	Pause	暫停
+	Playback speed: the voice gets higher with it	播放速度：速度越快聲音越尖
+	Read a poll	讀取投票
+	End the poll	結束投票
+	Listen	收聽

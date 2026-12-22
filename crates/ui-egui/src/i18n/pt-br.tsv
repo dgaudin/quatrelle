@@ -4157,3 +4157,62 @@ tick	Read	Lida
 	its transfer is no longer on this computer	a transferência dela não está mais neste computador
 	more than 50,000 messages at once	mais de 50.000 mensagens de uma vez
 	this server keeps one message for each Message-ID	este servidor guarda uma mensagem por Message-ID
+	Create a poll…	Criar uma enquete…
+	Create a poll	Criar uma enquete
+	Poll	Enquete
+	Question	Pergunta
+	Answer {n}	Resposta {n}
+	Add an answer	Adicionar uma resposta
+	Anonymous poll	Enquete anônima
+	Anonymous	Anônima
+	Nobody sees who voted for what	Ninguém vê quem votou em quê
+	Several answers allowed	Várias respostas permitidas
+	One answer	Uma só resposta
+	Your vote	Seu voto
+	Change my vote	Mudar meu voto
+	Take my vote back	Retirar meu voto
+	End poll	Encerrar a enquete
+	End this poll? Nobody will be able to vote any more.	Encerrar esta enquete? Ninguém mais poderá votar.
+	{n} voters	{n} votantes
+	1 voter	1 votante
+	Poll ended	Enquete encerrada
+	Results are shown when the poll ends	Os resultados aparecem quando a enquete terminar
+	This poll has more answers than Quatrelle shows: vote in Talk	Esta enquete tem mais respostas do que o Quatrelle mostra: vote no Talk
+	The poll may have been created: look at the conversation before trying again	A enquete pode ter sido criada: olhe a conversa antes de tentar de novo
+	The server refused this poll: the question or an answer may be too long	O servidor recusou esta enquete: a pergunta ou uma resposta pode ser longa demais
+	Talk can't be reached: polls need the network	Não é possível acessar o Talk: as enquetes precisam da rede
+	This poll is no longer there	Esta enquete não está mais lá
+	This poll has ended	Esta enquete está encerrada
+	Only its author or a moderator can end this poll	Só quem a criou ou um moderador pode encerrar esta enquete
+	Talk didn't take this vote	O Talk não aceitou este voto
+	Nothing can be written in this conversation now	Não é possível escrever nesta conversa agora
+	This conversation can't have polls	Esta conversa não pode ter enquetes
+	A poll needs a question	Uma enquete precisa de uma pergunta
+	The question is at most 1,000 characters	A pergunta tem no máximo 1.000 caracteres
+	A poll needs at least two answers	Uma enquete precisa de pelo menos duas respostas
+	A poll has at most 20 answers	Uma enquete tem no máximo 20 respostas
+	An answer is empty	Uma resposta está vazia
+	An answer is at most 500 characters	Uma resposta tem no máximo 500 caracteres
+	Two answers are the same	Duas respostas são iguais
+	The answers are too long together	As respostas são longas demais no total
+	Record a voice message	Gravar uma mensagem de voz
+	Recording…	Gravando…
+	Voice message	Mensagem de voz
+	Send a voice message	Enviar uma mensagem de voz
+	No microphone was found	Nenhum microfone foi encontrado
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Este computador não deixa o Quatrelle usar o microfone: verifique as configurações de privacidade
+	No sound server answers (PulseAudio or PipeWire)	Nenhum servidor de som responde (PulseAudio ou PipeWire)
+	This computer has no speakers or headphones	Este computador não tem alto-falantes nem fones
+	Another program is using the microphone or the speakers	Outro programa está usando o microfone ou os alto-falantes
+	Quatrelle can't play this sound: open it with another app	O Quatrelle não consegue reproduzir este som: abra-o com outro aplicativo
+	The recording couldn't be saved on this computer	Não foi possível salvar a gravação neste computador
+	The sound stopped: the microphone or the speakers are no longer there	O som parou: o microfone ou os alto-falantes não estão mais lá
+	Recordings stop after 10 minutes	As gravações param após 10 minutos
+	The voice message wasn't sent; it is kept here	A mensagem de voz não foi enviada; ela fica guardada aqui
+	Discard this recording?	Descartar esta gravação?
+	Play	Reproduzir
+	Pause	Pausar
+	Playback speed: the voice gets higher with it	Velocidade de reprodução: a voz fica mais aguda
+	Read a poll	Ler uma enquete
+	End the poll	Encerrar a enquete
+	Listen	Ouvir

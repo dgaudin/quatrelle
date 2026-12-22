@@ -57,6 +57,29 @@ pub(crate) struct BoxPart {
     pub(crate) picture: bool,
 }
 
+/// The paperclip beside the emoji button: a click asks the window for files. In a Talk conversation
+/// that can have polls it opens a short menu instead, the files first.
+pub(super) fn clip(s: &Session, view: &ChatView, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
+    let r = widgets::bar_icon_button(ui, Icon::Attach, "Attach a file", t);
+    let files = || Action::Teams(TeamsAct::Attach { chat: chat.to_string() });
+    if view.service != Service::Talk || !crate::panes::talk::poll::offered(s, chat) {
+        if r.clicked() {
+            acts.push(files());
+        }
+        return;
+    }
+    egui::Popup::menu(&r).show(|ui| {
+        if ui.button((widgets::menu_icon(Some(Icon::Attach)), tl!("Attach a file"))).clicked() {
+            acts.push(files());
+            ui.close();
+        }
+        if ui.button((widgets::menu_icon(Some(Icon::Poll)), tl!("Create a poll…"))).clicked() {
+            acts.push(crate::panes::talk::poll::open(chat));
+            ui.close();
+        }
+    });
+}
+
 /// Why a file wasn't taken.
 enum NotTaken {
     /// The message has [`PARTS_MAX`] parts already.

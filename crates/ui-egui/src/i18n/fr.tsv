@@ -4158,3 +4158,62 @@ tick	Read	Lu
 	its transfer is no longer on this computer	son transfert n’est plus sur cet ordinateur
 	more than 50,000 messages at once	plus de 50 000 messages à la fois
 	this server keeps one message for each Message-ID	ce serveur garde un seul message par Message-ID
+	Create a poll…	Créer un sondage…
+	Create a poll	Créer un sondage
+	Poll	Sondage
+	Question	Question
+	Answer {n}	Réponse {n}
+	Add an answer	Ajouter une réponse
+	Anonymous poll	Sondage anonyme
+	Anonymous	Anonyme
+	Nobody sees who voted for what	Personne ne voit qui a voté pour quoi
+	Several answers allowed	Plusieurs réponses possibles
+	One answer	Une seule réponse
+	Your vote	Votre vote
+	Change my vote	Changer mon vote
+	Take my vote back	Retirer mon vote
+	End poll	Clore le sondage
+	End this poll? Nobody will be able to vote any more.	Clore ce sondage ? Plus personne ne pourra voter.
+	{n} voters	{n} votants
+	1 voter	1 votant
+	Poll ended	Sondage terminé
+	Results are shown when the poll ends	Les résultats s’affichent à la fin du sondage
+	This poll has more answers than Quatrelle shows: vote in Talk	Ce sondage a plus de réponses que Quatrelle n’en montre : votez dans Talk
+	The poll may have been created: look at the conversation before trying again	Le sondage a peut-être été créé : regardez la conversation avant de réessayer
+	The server refused this poll: the question or an answer may be too long	Le serveur a refusé ce sondage : la question ou une réponse est peut-être trop longue
+	Talk can't be reached: polls need the network	Talk est injoignable : les sondages ont besoin du réseau
+	This poll is no longer there	Ce sondage n’est plus là
+	This poll has ended	Ce sondage est terminé
+	Only its author or a moderator can end this poll	Seul son auteur ou un modérateur peut clore ce sondage
+	Talk didn't take this vote	Talk n’a pas pris ce vote
+	Nothing can be written in this conversation now	On ne peut rien écrire dans cette conversation pour le moment
+	This conversation can't have polls	Cette conversation ne peut pas avoir de sondages
+	A poll needs a question	Un sondage a besoin d’une question
+	The question is at most 1,000 characters	La question fait au plus 1 000 caractères
+	A poll needs at least two answers	Un sondage a besoin d’au moins deux réponses
+	A poll has at most 20 answers	Un sondage a au plus 20 réponses
+	An answer is empty	Une réponse est vide
+	An answer is at most 500 characters	Une réponse fait au plus 500 caractères
+	Two answers are the same	Deux réponses sont les mêmes
+	The answers are too long together	Les réponses sont trop longues à elles toutes
+	Record a voice message	Enregistrer un message vocal
+	Recording…	Enregistrement…
+	Voice message	Message vocal
+	Send a voice message	Envoyer un message vocal
+	No microphone was found	Aucun micro n’a été trouvé
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Cet ordinateur ne laisse pas Quatrelle utiliser le micro : vérifiez ses réglages de confidentialité
+	No sound server answers (PulseAudio or PipeWire)	Aucun serveur de son ne répond (PulseAudio ou PipeWire)
+	This computer has no speakers or headphones	Cet ordinateur n’a ni haut-parleurs ni casque
+	Another program is using the microphone or the speakers	Un autre programme utilise le micro ou les haut-parleurs
+	Quatrelle can't play this sound: open it with another app	Quatrelle ne sait pas lire ce son : ouvrez-le avec une autre application
+	The recording couldn't be saved on this computer	L’enregistrement n’a pas pu être gardé sur cet ordinateur
+	The sound stopped: the microphone or the speakers are no longer there	Le son s’est arrêté : le micro ou les haut-parleurs ne sont plus là
+	Recordings stop after 10 minutes	L’enregistrement s’arrête au bout de 10 minutes
+	The voice message wasn't sent; it is kept here	Le message vocal n’est pas parti ; il est gardé ici
+	Discard this recording?	Abandonner cet enregistrement ?
+	Play	Lire
+	Pause	Pause
+	Playback speed: the voice gets higher with it	Vitesse de lecture : la voix devient plus aiguë avec elle
+	Read a poll	Lire un sondage
+	End the poll	Clore le sondage
+	Listen	Écouter

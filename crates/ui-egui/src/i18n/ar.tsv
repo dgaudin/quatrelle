@@ -4163,3 +4163,62 @@ tick	Read	تمت القراءة
 	its transfer is no longer on this computer	لم يعد نقلها موجودًا على هذا الكمبيوتر
 	more than 50,000 messages at once	أكثر من 50,000 رسالة دفعة واحدة
 	this server keeps one message for each Message-ID	يحتفظ هذا الخادم برسالة واحدة لكل Message-ID
+	Create a poll…	إنشاء استطلاع…
+	Create a poll	إنشاء استطلاع
+	Poll	استطلاع
+	Question	السؤال
+	Answer {n}	الإجابة {n}
+	Add an answer	إضافة إجابة
+	Anonymous poll	استطلاع مجهول
+	Anonymous	مجهول
+	Nobody sees who voted for what	لا يرى أحد من صوّت لماذا
+	Several answers allowed	يُسمح بعدة إجابات
+	One answer	إجابة واحدة
+	Your vote	صوتك
+	Change my vote	تغيير صوتي
+	Take my vote back	سحب صوتي
+	End poll	إنهاء الاستطلاع
+	End this poll? Nobody will be able to vote any more.	هل تريد إنهاء هذا الاستطلاع؟ لن يتمكن أحد من التصويت بعد ذلك.
+	{n} voters	عدد المصوّتين: {n}
+	1 voter	مصوّت واحد
+	Poll ended	انتهى الاستطلاع
+	Results are shown when the poll ends	تظهر النتائج عند انتهاء الاستطلاع
+	This poll has more answers than Quatrelle shows: vote in Talk	يحتوي هذا الاستطلاع على إجابات أكثر مما يعرضه Quatrelle: صوّت في Talk
+	The poll may have been created: look at the conversation before trying again	ربما أُنشئ الاستطلاع: انظر في المحادثة قبل المحاولة مجددًا
+	The server refused this poll: the question or an answer may be too long	رفض الخادم هذا الاستطلاع: قد يكون السؤال أو إحدى الإجابات طويلة جدًا
+	Talk can't be reached: polls need the network	تعذّر الوصول إلى Talk: تحتاج الاستطلاعات إلى الشبكة
+	This poll is no longer there	لم يعد هذا الاستطلاع موجودًا
+	This poll has ended	انتهى هذا الاستطلاع
+	Only its author or a moderator can end this poll	لا يمكن إلا لمن أنشأه أو لمشرف إنهاء هذا الاستطلاع
+	Talk didn't take this vote	لم يقبل Talk هذا الصوت
+	Nothing can be written in this conversation now	لا يمكن الكتابة في هذه المحادثة الآن
+	This conversation can't have polls	لا يمكن إجراء استطلاعات في هذه المحادثة
+	A poll needs a question	يحتاج الاستطلاع إلى سؤال
+	The question is at most 1,000 characters	السؤال 1000 حرف على الأكثر
+	A poll needs at least two answers	يحتاج الاستطلاع إلى إجابتين على الأقل
+	A poll has at most 20 answers	للاستطلاع 20 إجابة على الأكثر
+	An answer is empty	إحدى الإجابات فارغة
+	An answer is at most 500 characters	الإجابة 500 حرف على الأكثر
+	Two answers are the same	هناك إجابتان متطابقتان
+	The answers are too long together	الإجابات مجتمعة طويلة جدًا
+	Record a voice message	تسجيل رسالة صوتية
+	Recording…	جارٍ التسجيل…
+	Voice message	رسالة صوتية
+	Send a voice message	إرسال رسالة صوتية
+	No microphone was found	لم يُعثر على ميكروفون
+	This computer doesn't let Quatrelle use the microphone: check its privacy settings	لا يسمح هذا الكمبيوتر لـ Quatrelle باستخدام الميكروفون: تحقق من إعدادات الخصوصية
+	No sound server answers (PulseAudio or PipeWire)	لا يستجيب أي خادم صوت (PulseAudio أو PipeWire)
+	This computer has no speakers or headphones	لا توجد مكبرات صوت أو سماعات في هذا الكمبيوتر
+	Another program is using the microphone or the speakers	يستخدم برنامج آخر الميكروفون أو مكبرات الصوت
+	Quatrelle can't play this sound: open it with another app	يتعذر على Quatrelle تشغيل هذا الصوت: افتحه بتطبيق آخر
+	The recording couldn't be saved on this computer	تعذّر حفظ التسجيل على هذا الكمبيوتر
+	The sound stopped: the microphone or the speakers are no longer there	توقّف الصوت: لم يعد الميكروفون أو مكبرات الصوت موجودة
+	Recordings stop after 10 minutes	يتوقف التسجيل بعد 10 دقائق
+	The voice message wasn't sent; it is kept here	لم تُرسل الرسالة الصوتية؛ وهي محفوظة هنا
+	Discard this recording?	هل تريد تجاهل هذا التسجيل؟
+	Play	تشغيل
+	Pause	إيقاف مؤقت
+	Playback speed: the voice gets higher with it	سرعة التشغيل: يصبح الصوت أعلى حدّة معها
+	Read a poll	قراءة استطلاع
+	End the poll	إنهاء الاستطلاع
+	Listen	استماع

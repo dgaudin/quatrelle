@@ -14,6 +14,9 @@ pub enum Action {
     /// An entry of a conversation's menu, picked (Talk or Teams): it runs its command, or asks
     /// first (`panes/conversations/menus.rs`).
     ChatPick(crate::panes::conversations::Pick),
+    /// What a conversation asks of the computer's sound (`app/actions/sound.rs`): the microphone, a
+    /// sound played. No command does it: only the user's click.
+    Sound(crate::panes::conversations::SoundAct),
     /// Close Quatrelle though online-only accounts hold unsent mail or changes (issue #4).
     CloseAnyway,
     /// Close, install the downloaded version, and open it.

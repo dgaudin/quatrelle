@@ -119,6 +119,13 @@ pub enum Icon {
     Seal,
     /// A video camera (an online meeting).
     Video,
+    /// Three bars (a poll in a conversation).
+    Poll,
+    /// A microphone, and what a recording and a sound played have: play, pause, stop.
+    Mic,
+    Play,
+    Pause,
+    RecordStop,
     /// A list with ticks (Outlook's Tasks).
     Tasks,
     /// A tick in a circle (Mark Complete).
@@ -290,6 +297,11 @@ fn svg(icon: Icon) -> &'static str {
         Icon::Lock => f!("lock_closed"),
         Icon::Seal => f!("ribbon"),
         Icon::Video => f!("video"),
+        Icon::Poll => f!("poll"),
+        Icon::Mic => f!("mic"),
+        Icon::Play => f!("play"),
+        Icon::Pause => f!("pause"),
+        Icon::RecordStop => f!("record_stop"),
         Icon::Tasks => f!("task_list_ltr"),
         Icon::Complete => f!("checkmark_circle"),
         Icon::Done => f!("checkmark"),
@@ -475,6 +487,11 @@ mod tests {
             Lock,
             Seal,
             Video,
+            Poll,
+            Mic,
+            Play,
+            Pause,
+            RecordStop,
             Tasks,
             Complete,
             Question,
