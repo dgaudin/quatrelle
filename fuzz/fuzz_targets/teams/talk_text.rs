@@ -7,7 +7,7 @@
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_mime::rich::talk::talk_text;
-use quatrelle_model::pim::talk::{MAX_OBJECTS, MAX_TEXT, RichObject};
+use quatrelle_model::pim::talk::{MAX_OBJECTS, MAX_TEXT, POLL_QUESTION, RichObject, poll_number};
 use quatrelle_model::pim::teams::Attachment;
 
 fuzz_target!(|data: &[u8]| {
@@ -19,7 +19,7 @@ fuzz_target!(|data: &[u8]| {
     let mut pieces = all.split('\0');
     let message = pieces.next().unwrap_or("");
     let rest: Vec<&str> = pieces.collect();
-    let kinds = ["user", "file", "call", "guest", "other"];
+    let kinds = ["user", "file", "call", "guest", "other", "talk-poll"];
     let objects: Vec<RichObject> = rest
         .chunks(3)
         .take(usize::from(head >> 1) % (MAX_OBJECTS + 8))
@@ -50,8 +50,14 @@ fuzz_target!(|data: &[u8]| {
     }
     assert!(t.files.len() <= MAX_OBJECTS);
     for f in &t.files {
-        if let Attachment::Shared { link: Some(l), .. } = f {
-            assert!(l.to_ascii_lowercase().starts_with("http"), "file link {l:?}");
+        match f {
+            Attachment::Shared { link: Some(l), .. } => assert!(l.to_ascii_lowercase().starts_with("http"), "file link {l:?}"),
+            // Its number goes into an address.
+            Attachment::Poll { id, question } => {
+                assert!(poll_number(id).is_some(), "poll {id:?}");
+                assert!(question.chars().count() <= POLL_QUESTION);
+            }
+            _ => {}
         }
     }
 });

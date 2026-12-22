@@ -1,0 +1,1 @@
+{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":{"id":7,"question":"Which day?","options":["Monday","Tuesday","Friday"],"actorType":"users","actorId":"bob","actorDisplayName":"Bob","status":0,"resultMode":0,"maxVotes":1,"votedSelf":[]}}}
