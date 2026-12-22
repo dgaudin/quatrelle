@@ -92,6 +92,51 @@ fn a_zone_named_as_nothing_known_here_is_placed_by_its_bias() {
     assert_eq!(from_xml(&no_bias), None);
 }
 
+/// A change of clocks as EWS's schema writes one (`SerializableTimeZoneTime`: the time, the order,
+/// the month and the weekday's name in the element itself), with a zone's name not known here:
+/// the document is read, in the summer time it gives.
+#[test]
+fn a_zone_named_as_nothing_known_here_keeps_the_changes_of_clocks_ews_writes() {
+    let named = from_xml(PARIS).unwrap();
+    let ews = PARIS
+        .replace("Standard>", "StandardTime>")
+        .replace("DaylightSavings>", "DaylightTime>")
+        .replace("Romance Standard Time", "Heure de Nulle-Part")
+        .replace(
+            "<ChangeDate><Time>03:00:00</Time><Date>0000/10/05</Date><DayOfWeek>0</DayOfWeek></ChangeDate>",
+            "<Time>03:00:00</Time><DayOrder>5</DayOrder><Month>10</Month><DayOfWeek>Sunday</DayOfWeek>",
+        )
+        .replace(
+            "<ChangeDate><Time>02:00:00</Time><Date>0000/03/05</Date><DayOfWeek>0</DayOfWeek></ChangeDate>",
+            "<Time>02:00:00</Time><DayOrder>5</DayOrder><Month>3</Month><DayOfWeek>Sunday</DayOfWeek>",
+        );
+    assert!(!ews.contains("ChangeDate") && ews.contains("Nulle-Part"), "{ews}");
+    let h = from_xml(&ews).unwrap();
+    assert_eq!((&h.periods, &h.zone), (&named.periods, &WorkZone { name: None, ..named.zone.clone() }));
+    assert_eq!((h.zone.offset_at(JULY), h.zone.offset_at(JANUARY)), (2 * 3600, 3600), "summer time as the document says");
+    // Its hours changed in place, its zone stays as it was written.
+    let p = WorkPeriod { days: MONDAY_TO_FRIDAY, start: 7 * 60, end: 15 * 60 };
+    let doc = with_work(&ews, p).unwrap();
+    assert!(doc.contains("<DayOrder>5</DayOrder><Month>3</Month>") && doc.contains("Nulle-Part"), "{doc}");
+    assert_eq!(from_xml(&doc), Some(WorkHours { periods: vec![p], zone: h.zone.clone() }));
+    // Month 0: the clocks never change.
+    let fixed = ews.replace("<Month>10</Month>", "<Month>0</Month>").replace("<Month>3</Month>", "<Month>0</Month>");
+    let fixed = from_xml(&fixed).unwrap();
+    assert_eq!((fixed.zone.standard, fixed.zone.daylight, fixed.zone.offset_at(JULY)), (None, None, 3600));
+    // Hostile: one of the two changes that isn't one is no summer time to place hours by.
+    for (good, bad) in [
+        ("<Month>3</Month>", "<Month>13</Month>"),
+        ("<Month>3</Month>", "<Month>99999999999</Month>"),
+        ("<DayOrder>5</DayOrder><Month>3</Month>", "<DayOrder>9</DayOrder><Month>3</Month>"),
+        ("<Month>3</Month><DayOfWeek>Sunday</DayOfWeek>", "<Month>3</Month><DayOfWeek>Caturday</DayOfWeek>"),
+        ("<Time>02:00:00</Time>", "<Time>99:99</Time>"),
+        ("<Time>02:00:00</Time>", ""),
+    ] {
+        assert!(ews.contains(good), "{good}");
+        assert_eq!(from_xml(&ews.replace(good, bad)), None, "{bad}");
+    }
+}
+
 /// Made in another zone, the document keeps what it doesn't understand, in its zone and beside
 /// it, and reads back as written; one whose zone can't be found is made again from nothing.
 #[test]

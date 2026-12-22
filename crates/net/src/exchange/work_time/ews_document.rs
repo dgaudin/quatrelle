@@ -26,7 +26,7 @@ use quatrelle_model::pim::work_hours::{BIAS_MAX, ClockChange, PERIODS_MAX, WorkH
 use quick_xml::Reader;
 use quick_xml::events::Event as X;
 
-use super::{NAMESPACE, XML_MAX, clock, day_names, days_named, minutes, sound};
+use super::{DAYS, NAMESPACE, XML_MAX, clock, day_names, days_named, minutes, sound};
 use crate::ews::{El, esc, parse};
 
 /// How deep the document's elements go at most (Outlook's go four deep).
@@ -92,12 +92,27 @@ fn bias(e: &El) -> Option<i32> {
     }
 }
 
+/// A change of clocks written as EWS's schema has one (`SerializableTimeZoneTime`), in the element
+/// itself: `<Time>`, `<DayOrder>`, `<Month>` and the weekday's name; `None` when there's none, or
+/// one that isn't a change every year (month 0: the clocks never change).
+fn schema_change(e: &El, bias: i32) -> Option<ClockChange> {
+    let number = |name: &str| e.text_of(name)?.trim().parse::<u32>().ok();
+    let (month, order) = (number("Month")?, number("DayOrder")?);
+    if !(1..=12).contains(&month) || !(1..=5).contains(&order) {
+        return None;
+    }
+    let day = e.text_of("DayOfWeek")?.trim();
+    let weekday = u32::try_from(DAYS.iter().position(|d| d.eq_ignore_ascii_case(day))?).ok()?;
+    let minute = u32::from(minutes(e.text_of("Time")?, false)?);
+    Some(ClockChange { bias, month, order, weekday, minute })
+}
+
 /// A time zone as the document writes one: minutes west of UTC, and when its clocks change;
 /// `None` when a bias in it can't be read.
 fn xml_zone(z: &El) -> Option<WorkZone> {
     let change = |e: &El| -> Option<Option<ClockChange>> {
         let bias = bias(e)?;
-        let Some(at) = e.child("ChangeDate") else { return Some(None) };
+        let Some(at) = e.child("ChangeDate") else { return Some(schema_change(e, bias)) };
         let read = || -> Option<ClockChange> {
             let (year, rest) = at.text_of("Date")?.trim().split_once('/')?;
             let (month, order) = rest.split_once('/')?;
@@ -114,7 +129,8 @@ fn xml_zone(z: &El) -> Option<WorkZone> {
         };
         Some(read())
     };
-    // Outlook's names, and those of EWS's own zones, which some servers write.
+    // Outlook's names, and those of EWS's own zones, which some servers write (their changes in
+    // Outlook's form or in the schema's).
     let either = |a: &str, b: &str| z.child(a).or_else(|| z.child(b));
     let standard = match either("Standard", "StandardTime") {
         Some(e) => change(e)?,
