@@ -14,7 +14,31 @@ use quatrelle_model::pim::DavSync;
 
 use super::*;
 
+/// Whether the server's copy of a meeting (`stored`) is what an invitation to it (`msg`) says:
+/// its organizer's, at its times, and of its version, unless the copy says none (Exchange's has
+/// neither `SEQUENCE` nor `DTSTAMP`).
+fn as_it_says(msg: &CalEvent, stored: &CalEvent) -> bool {
+    let organizer = msg.organizer.as_ref().zip(stored.organizer.as_ref()).is_some_and(|(a, b)| same_address(&a.email, &b.email));
+    let unsaid = stored.sequence == 0 && stored.dtstamp == 0;
+    organizer && (unsaid || msg.sequence == stored.sequence) && (msg.start, msg.end, msg.all_day) == (stored.start, stored.end, stored.all_day)
+}
+
 impl Session {
+    /// Whether `msg`, a `REQUEST`, is the invitation to the very meeting Exchange put in the
+    /// calendar as it delivered it (`parts`: its copy in `account`'s own calendars, on the
+    /// server), as [`as_it_says`] has it. A calendar service sends for the organizer from an
+    /// address of its own (Google Calendar's); Exchange's copy, which says no version, wasn't
+    /// the invitation as it arrived, and the invitation "wasn't sent by the meeting's
+    /// organizer": it couldn't be answered. It's answered as the calendar has it. Elsewhere the
+    /// server puts nothing in the calendar, and the organizer is checked as before (adapted from
+    /// upstream ece3e00a).
+    pub(super) fn as_placed(&self, account: &str, msg: &[&CalEvent], parts: &[&StoredEvent]) -> bool {
+        let on_server = |s: &StoredEvent| !s.href.is_empty() && s.calendar != quatrelle_model::pim::LOCAL;
+        self.exchange_places_invites(account)
+            && !msg.is_empty()
+            && msg.iter().all(|m| parts.iter().any(|s| on_server(s) && s.event.recurrence_id == m.recurrence_id && as_it_says(m, &s.event)))
+    }
+
     /// Whether `account`'s calendar is on Exchange (on premises through EWS, or Microsoft 365
     /// through Graph), whose server puts the invitations it delivers in the calendar itself.
     pub(crate) fn exchange_places_invites(&self, account: &str) -> bool {

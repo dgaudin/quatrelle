@@ -9,6 +9,8 @@ use quatrelle_model::pim::same_meeting;
 
 use super::*;
 
+mod services;
+
 /// The sample account on Exchange: EWS, or Microsoft 365 through Graph; its main calendar read,
 /// with nothing in it.
 fn on_exchange(name: &str, graph: bool) -> Session {

@@ -233,7 +233,9 @@ impl Session {
                 // The very invitation put in the calendar as it arrived, unanswered: answered
                 // from its message whoever sent it (`arrival`).
                 let as_arrived = cal.method.as_deref() == Some("REQUEST") && self.as_arrived(account, &msg, &parts);
-                if !as_arrived && !same_address(&organizer, sender) {
+                // So the invitation to the very meeting Exchange put there as it delivered it.
+                let as_placed = cal.method.as_deref() == Some("REQUEST") && self.as_placed(account, &msg, &parts);
+                if !as_arrived && !as_placed && !same_address(&organizer, sender) {
                     return Some(InviteProblem::NotFromOrganizer);
                 }
                 // An appointment of its own stands for whatever of the meeting the message names.
