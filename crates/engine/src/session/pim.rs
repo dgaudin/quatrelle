@@ -481,14 +481,16 @@ impl Session {
                     if start >= to || end.max(start.saturating_add(1)) <= from {
                         continue;
                     }
+                    // Answered only in the user's own calendars: in a colleague's, even one the
+                    // user may change, the meeting isn't the user's to answer, and awaits no
+                    // answer there either (their time it takes isn't tentative for it).
+                    let answered_here = !cal.read_only && own_calendar(&cal.id);
                     // Called off: no answer is awaited any more. Answered (the answer shown):
                     // none either, whatever the guest list says ([`ical::awaits_answer`]).
                     let cancelled = e.status.eq_ignore_ascii_case("CANCELLED");
-                    let needs_reply = !cancelled && ical::awaits_answer(e, &mine);
+                    let needs_reply = answered_here && !cancelled && ical::awaits_answer(e, &mine);
                     let organizer_is_me = e.organizer.as_ref().is_some_and(|o| mine.contains(&o.email.to_ascii_lowercase()));
-                    // Only in the user's own calendars: in a colleague's, even one the user may
-                    // change, the meeting isn't the user's to answer.
-                    let answer = if cal.read_only || !own_calendar(&cal.id) { None } else { self.answer_to(e, &mine) };
+                    let answer = if answered_here { self.answer_to(e, &mine) } else { None };
                     out.push(AgendaItem {
                         private: e.private,
                         show_as: e.show_as,

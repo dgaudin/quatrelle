@@ -55,3 +55,26 @@ fn a_meeting_answered_from_another_program_awaits_no_answer() {
     let accepted = listed.as_array().and_then(|l| l.iter().find(|e| e["summary"] == "accepted")).cloned().unwrap_or_default();
     assert_eq!((accepted["answer"].clone(), accepted["needsReply"].clone()), (json!("ACCEPTED"), json!(false)), "{accepted}");
 }
+
+/// In a colleague's calendar opened here, their copy of a meeting the user is invited to keeps
+/// the user's line waiting until the user answers. It isn't the user's to answer there (no
+/// answer is shown, the user's own copy is the one answered): it asks for none, and the Schedule
+/// view drew the colleague's time it takes as tentative rather than busy.
+#[test]
+fn a_meeting_in_a_colleagues_calendar_awaits_no_answer_there() {
+    use quatrelle_model::pim::CalendarInfo;
+    use quatrelle_model::scheduling::BusyKind;
+    let (mut s, id) = session("colleague-awaits-none", Server::Ews);
+    let anas = "shared:ana@contoso.example";
+    let mine = meeting("board", NOW + HOUR, "NEEDS-ACTION", "NEEDS-ACTION");
+    let hers = StoredEvent { calendar: anas.into(), href: "AAMkAna=".into(), ..meeting("board", NOW + HOUR, "", "NEEDS-ACTION") };
+    {
+        let p = s.pim_mut(&id);
+        p.calendars.push(CalendarInfo { id: anas.into(), name: "Ana".into(), read_only: true, ..Default::default() });
+        p.events = vec![mine, hers];
+    }
+    let items = s.agenda(NOW, NOW + DAY);
+    let of = |calendar: &str| items.iter().find(|i| i.calendar == calendar).map(|i| (i.answer.clone(), i.needs_reply, crate::busy_kind(i)));
+    assert_eq!(of("ews:calendar"), Some((Some("NEEDS-ACTION".into()), true, BusyKind::Tentative)), "the user's own copy: {items:?}");
+    assert_eq!(of(anas), Some((None, false, BusyKind::Busy)), "Ana's: {items:?}");
+}
