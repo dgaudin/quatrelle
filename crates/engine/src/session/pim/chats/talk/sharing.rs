@@ -204,12 +204,7 @@ impl Session {
         let account = self.talk_chats.account_of(chat).unwrap_or_default().to_string();
         let max = self.talk_longest(&account).saturating_sub(2);
         let text = quoted(m, &m.plain_or_files(), max, &self.clock).map(|q| q + "\n\n").unwrap_or_default();
-        let t = &self.talk_chats;
-        let listed = t
-            .rows
-            .iter()
-            .find(|r| r.kind == ChatKind::OneOnOne && r.person.as_deref() == Some(user.as_str()) && t.account_of(&r.id) == Some(account.as_str()))
-            .map(|r| r.id.clone());
+        let listed = self.talk_two_with(&account, &user);
         match &listed {
             Some(row) => {
                 self.talk_show(Some(row.clone()));

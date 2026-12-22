@@ -288,6 +288,19 @@ fn a_private_reply_opens_the_listed_one_to_one() {
     done(s);
 }
 
+/// A conversation of two of another server that bears the author's id isn't theirs: the private
+/// reply waits, and is never prepared there.
+#[test]
+fn a_private_reply_never_opens_another_servers_one_to_one() {
+    let mut s = opened("talk-msg-private-elsewhere");
+    let far = TalkRoom { kind: ChatKind::OneOnOne, peer: Some("carl".into()), federated: true, ..room("far", "Carl Diaz", 500) };
+    s.apply(event(talk::Event::Rooms { account: ACCOUNT.into(), rooms: vec![far], invitations: vec![], full: false }));
+    let out = s.run("talk.replyPrivately", &json!({"chat": r("r1"), "message": "17"})).unwrap();
+    assert_eq!((out.get("chat"), s.talk_chats.open.clone()), (None, Some(r("r1"))));
+    assert_eq!(s.talk_chats.private_reply.as_ref().map(|p| p.user.as_str()), Some("carl"));
+    done(s);
+}
+
 #[test]
 fn a_private_reply_to_someone_unlisted_is_made_only_when_sent() {
     let mut s = opened("talk-msg-private-new");

@@ -108,8 +108,10 @@ impl Session {
     }
 
     /// The listed conversation of two with `person` (their id on `account`'s server): its row id.
-    fn talk_two_with(&self, account: &str, person: &str) -> Option<String> {
-        let rows = self.talk_chats.rows.iter().filter(|r| r.kind == ChatKind::OneOnOne && r.source.as_deref() == Some(account));
+    /// Not one of another server: whoever it names there isn't this server's `person`.
+    pub(in super::super) fn talk_two_with(&self, account: &str, person: &str) -> Option<String> {
+        let two = |r: &&ChatRow| r.kind == ChatKind::OneOnOne && !r.federated && r.source.as_deref() == Some(account);
+        let rows = self.talk_chats.rows.iter().filter(two);
         rows.filter(|r| r.person.as_deref() == Some(person)).map(|r| r.id.clone()).next()
     }
 

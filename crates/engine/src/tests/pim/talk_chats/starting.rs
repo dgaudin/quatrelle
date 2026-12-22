@@ -243,6 +243,19 @@ fn a_conversation_of_two_listed_is_opened_without_a_call() {
     done(s);
 }
 
+/// A conversation of two of another server that bears a colleague's id isn't theirs: the first
+/// message for the colleague is never written there, their conversation is asked for.
+#[test]
+fn a_conversation_of_two_of_another_server_isnt_a_colleagues() {
+    let mut s = searched("talk-start-elsewhere");
+    rooms(&mut s, ACCOUNT, vec![TalkRoom { federated: true, ..two("far", "carl") }]);
+    s.take_jobs();
+    let (_, room, _) = asked(&mut s, &[("user", "carl")], "Between us");
+    assert_eq!(room.people, [pick(TalkSource::User, "carl", "Carl Exemple")]);
+    assert_eq!(s.talk_chats.open, None, "the other server's isn't opened");
+    done(s);
+}
+
 /// "Add people…" in a conversation of two: the other person is known by it, though the directory
 /// never gave them; of another server, or as a group of the same id, they aren't.
 #[test]
