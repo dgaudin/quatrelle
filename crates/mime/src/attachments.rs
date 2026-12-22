@@ -13,6 +13,7 @@ pub use tnef::{
     unsupported_code_page, utf16_code_page,
 };
 
+mod flowed;
 mod index_text;
 mod kind;
 mod parts;

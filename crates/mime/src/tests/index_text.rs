@@ -161,6 +161,43 @@ fn encoded_text_is_decoded() {
     assert_eq!(d.files, 0);
 }
 
+/// Lines the sender wrapped softly (`format=flowed`, RFC 3676) are joined, in a message attached
+/// too: a word wrapped (`delsp=yes`, Apple Mail's) was kept as two, and a phrase over two lines
+/// of a quote had its `>` in it. A signature's `-- ` stays a line of its own, and text that
+/// doesn't say it's flowed stays as it came.
+#[test]
+fn flowed_lines_are_joined() {
+    let flowed = "text/plain; charset=utf-8; format=flowed; delsp=yes";
+    assert_eq!(index_doc(&message(flowed, "One para \r\ngraph.")).text, "One paragraph.");
+    let attached = format!("Content-Type: message/rfc822\r\n\r\n{HEAD}Content-Type: {flowed}\r\n\r\nAn inv \r\noice.");
+    let raw = message("multipart/mixed; boundary=\"mix\"", &parts("mix", &[text("See"), attached]));
+    assert_eq!(index_doc(&raw).text, "See\nPlans\nAn invoice.");
+    let quoted = "> the plan \r\n> for Monday\r\n>> older \r\n> newer\r\nFine. \r\n-- \r\nAna \r\nStudio";
+    assert_eq!(index_doc(&message("text/plain; format=Flowed", quoted)).text, "> the plan for Monday\n>> older \n> newer\nFine. \n-- \nAna Studio");
+    assert_eq!(index_doc(&message("text/plain", "One para \r\ngraph.")).text, "One para \r\ngraph.");
+    // Nothing but soft breaks and quote marks: read without a panic, and no longer than it came.
+    let wild = format!("{}{}", ">".repeat(50_000), " \r\n>\r\n \r\n".repeat(20_000));
+    assert!(index_doc(&message(flowed, &wild)).text.len() <= wild.len());
+}
+
+/// An alternative whose plain text is empty (a newsletter's stub) gives its HTML's words, those
+/// the reading pane shows: nothing of it was found.
+#[test]
+fn an_alternative_with_empty_plain_text_gives_its_html() {
+    let encoded = "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n=20=\r\n=C2=A0\r\n";
+    let long =
+        format!("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n{}", "=20=20=\r\n".repeat(2_000));
+    for empty in [text(""), text(" \r\n\r\n"), encoded.into(), long] {
+        let raw = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[empty.clone(), html("<p>html words</p>")]));
+        assert_eq!(index_doc(&raw).text, "html words", "{empty:?}");
+    }
+    let alone = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[text(" ")]));
+    assert!(!index_doc(&alone).has_text);
+    // With no HTML, a plain text after it that isn't empty.
+    let second = message("multipart/alternative; boundary=\"alt\"", &parts("alt", &[text(" "), text("plain words")]));
+    assert_eq!(index_doc(&second).text, "plain words");
+}
+
 /// Past the old 50,000-character cut a word is found; past a million characters the text stops
 /// there, flagged.
 #[test]
