@@ -91,6 +91,9 @@ pub(super) fn serve_at(data: Data, at: &str) -> Server {
                 break;
             }
             let Ok(s) = conn else { continue };
+            // An answer's head and body are two writes: the second waited some 40 ms for the
+            // first to be acknowledged, at every request on a connection kept open.
+            let _ = s.set_nodelay(true);
             let shared = shared.clone();
             std::thread::spawn(move || serve_connection(s, &shared));
         }
