@@ -19,7 +19,9 @@ use crate::list::DragKeys;
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog};
 
+mod dropping;
 mod order;
+use dropping::dropped;
 use order::{ancestors, folder_key};
 
 /// What a folder's row counts: the unread of the mail you receive, the items of Drafts.
@@ -121,13 +123,6 @@ fn held_over(ui: &Ui, resp: &egui::Response, path: &str) -> bool {
     }
     ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(left));
     false
-}
-
-/// What was dropped on `resp`, if it is a `T`. egui's `dnd_release_payload::<T>()` takes the
-/// payload before it tries the type, so asking for the wrong one loses the drop for the right
-/// one: every drop in this pane asks through here.
-fn dropped<T: std::any::Any + Send + Sync>(resp: &egui::Response) -> Option<std::sync::Arc<T>> {
-    if egui::DragAndDrop::has_payload_of_type::<T>(&resp.ctx) { resp.dnd_release_payload::<T>() } else { None }
 }
 
 /// A section's heading that collapses it (Favorites), with its arrow; whether it was clicked.
