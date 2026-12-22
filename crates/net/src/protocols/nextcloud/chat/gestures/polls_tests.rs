@@ -369,6 +369,21 @@ fn a_moderator_ends_anyones_poll_and_a_room_closed_takes_neither_vote_nor_end() 
     }
 }
 
+/// The server counts the answers together, in the bytes of their JSON: what is past it is refused
+/// here first, and by the server if it ever went.
+#[test]
+fn answers_too_long_together_are_refused_before_they_are_asked() {
+    let wide = |c: &str, n: usize| NewPoll { options: (0..20).map(|i| format!("{i:02}{}", c.repeat(n))).collect(), ..new_poll() };
+    let mut h = with(vec![]);
+    assert_eq!(make(&mut h, wide("\u{1F600}", 498)).as_deref(), Some(PollProblem::AnswersTooLong.said()));
+    assert_eq!(asked(&h, "POST"), 0);
+    let n = connecting(h.server.as_ref().unwrap())().unwrap();
+    let refused = n.talk_poll_make(ROOM, &wide("\u{1F600}", 498));
+    assert!(matches!(&refused, Err(NextcloudError::Refused { status: 400, message }) if message == "options"), "{refused:?}");
+    // The widest that is let through is taken.
+    assert_eq!(make(&mut h, wide("é", 498)), None);
+}
+
 /// A sign-in gone is the account's to say, not the poll's.
 #[test]
 fn a_poll_asked_without_a_sign_in_says_so() {
@@ -466,23 +481,54 @@ fn what_isnt_a_poll_is_refused_and_an_unknown_state_takes_no_vote() {
     assert_eq!((odd.options, odd.mine), (vec!["a".to_string(), String::new(), "c".into()], vec![2]), "the numbers stay theirs");
 }
 
-/// An answer longer than a poll can be is refused before it is read, and one of another poll isn't
-/// taken for the one asked for.
+/// An answer that can't be read, a proxy's page, a server's word that isn't about the poll, or
+/// another poll's: the poll isn't said to be gone, and is asked for again later.
 #[test]
-fn an_answer_too_long_or_of_another_poll_is_no_poll() {
-    let mut h = with(vec![days(7)]);
-    let answer = |id: i64, pad: usize| {
-        let options = ["a".to_string(), "b".repeat(pad)];
-        json!({"ocs": {"meta": {}, "data": {"id": id, "question": "q", "options": options}}}).to_string()
+fn an_answer_that_isnt_the_polls_is_no_word_that_it_is_gone() {
+    let other = json!({"ocs": {"meta": {}, "data": {"id": 8, "question": "q", "options": ["a", "b"]}}}).to_string();
+    for (status, body) in [(200, "<html>Sign in to the Wi-Fi</html>".to_string()), (200, other), (409, "{}".into())] {
+        let mut h = with(vec![days(7)]);
+        show(&mut h, 7);
+        h.server().data.lock().unwrap().next.push_back((status, body.clone()));
+        h.w.ballots();
+        assert!(h.take().iter().all(|e| !matches!(e, Event::Poll { .. } | Event::PollGone { .. })), "{body}");
+        assert!(!h.w.blocked());
+        assert_eq!(h.w.ballots_due(), Some(h.w.now() + std::time::Duration::from_secs(60)), "{body}");
+        h.advance(60);
+        h.settle();
+        assert_eq!(told(&h).iter().map(|p| p.id).collect::<Vec<_>>(), [7], "{body}");
+    }
+    for status in [400, 403, 404] {
+        let mut h = with(vec![days(7)]);
+        show(&mut h, 7);
+        h.server().data.lock().unwrap().next.push_back((status, "{}".into()));
+        h.w.ballots();
+        assert_eq!(gone(&h), [7], "{status}");
+    }
+}
+
+/// The poll of a whole company, ended: who voted for what is longer than what is read. It is shown
+/// with its counts and the first names, cut, so that no vote goes from here.
+#[test]
+fn a_poll_longer_than_what_is_read_is_shown_cut() {
+    let votes = (0..6_000).map(|n| (format!("someone{n:0>80}"), vec![1])).collect();
+    let mut h = with(vec![FakePoll { closed: true, votes, ..days(7) }]);
+    show(&mut h, 7);
+    h.settle();
+    let events = h.take();
+    let Some(Event::Poll { poll: p, .. }) = events.iter().find(|e| matches!(e, Event::Poll { .. } | Event::PollGone { .. })) else {
+        panic!("{events:?}")
     };
+    assert!(p.cut && p.closed && !p.votable());
+    assert_eq!((p.options.len(), p.votes.clone(), p.voters, p.details.len()), (3, Some(vec![0, 6_000, 0]), Some(6_000), POLL_NAMES));
+    // Cut among its answers: those that came, and no count.
+    let long = format!(r#"{{"ocs":{{"meta":{{}},"data":{{"id":7,"question":"q","options":["a","{}"]}}}}}}"#, "b".repeat(POLL_BODY));
+    h.advance(4);
     show(&mut h, 7);
-    h.server().data.lock().unwrap().next.push_back((200, answer(7, POLL_BODY)));
+    h.server().data.lock().unwrap().next.push_back((200, long));
     h.w.ballots();
-    assert_eq!(gone(&h), [7]);
-    show(&mut h, 7);
-    h.server().data.lock().unwrap().next.push_back((200, answer(8, 1)));
-    h.w.ballots();
-    assert_eq!(gone(&h), [7]);
+    let p = told(&h).remove(0);
+    assert_eq!((p.cut, p.options, p.votes), (true, vec!["a".to_string()], None));
 }
 
 // ---- in the messages ----

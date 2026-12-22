@@ -32,7 +32,7 @@ mod tests;
 
 pub use making::found_of;
 pub(super) use members::Joining;
-pub use members::members_of;
+pub use members::{members_begun, members_of};
 pub use own::{own_of, predefined_of};
 pub(super) use pending::Pending;
 pub(super) use pins::Reminders;

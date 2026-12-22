@@ -11,9 +11,10 @@
 //!   When nothing goes through for five minutes, those left are given up.
 //! * After any change the list is read again and told: what is shown is the server's, never a guess.
 //!
-//! Hostile: the list (read for [`MEMBERS_BODY`] bytes and [`MEMBERS_MAX`] people, a number to act by
-//! from 1 up, names on one line, a role not known is none) and the words of a refusal (looked up
-//! among those known, never told). The log says counts and statuses, never who.
+//! Hostile: the list (read for [`MEMBERS_BODY`] bytes and [`MEMBERS_MAX`] people, the first of them
+//! told when it is longer; a number to act by from 1 up, names on one line, a role not known is
+//! none) and the words of a refusal (looked up among those known, never told). The log says counts
+//! and statuses, never who.
 //!
 //! [`Job::Members`]: quatrelle_model::pim::talk::Job::Members
 //! [`Job::AddPeople`]: quatrelle_model::pim::talk::Job::AddPeople
@@ -29,6 +30,7 @@ use quatrelle_model::pim::talk::{
 use quatrelle_model::pim::teams::short_line;
 use serde_json::json;
 
+use super::super::super::cut::mended;
 use super::super::worker::{Worker, kind, token_of};
 use super::making::same_id;
 use super::*;
@@ -152,6 +154,14 @@ pub fn members_of(body: &[u8], me: &str) -> Result<(Vec<TalkMember>, bool), Next
     Ok((people, more))
 }
 
+/// [`members_of`] of an answer of which only this beginning was read: those who are whole in it,
+/// said not to be all. A fuzz target.
+pub fn members_begun(beginning: &[u8], me: &str) -> Result<(Vec<TalkMember>, bool), NextcloudError> {
+    // In the answer, its `ocs`, its `data`: nobody by half.
+    let whole = mended(beginning, 3).ok_or_else(|| NextcloudError::Failed("Talk's answer has no list of people".into()))?;
+    members_of(&whole, me).map(|(people, _)| (people, true))
+}
+
 fn member_of(v: &Value, me: &str) -> Option<TalkMember> {
     let attendee = int(v.get("attendeeId"));
     let said = text(v.get("actorId"));
@@ -194,14 +204,18 @@ impl Nextcloud {
         Ok(Said { status: r.status, data: ocs_data(&r.body).unwrap_or_default() })
     }
 
-    /// Everyone in room `token`, at most [`MEMBERS_MAX`], and whether there are more; `me`: the
-    /// user's own id.
+    /// Everyone in room `token`, at most [`MEMBERS_MAX`] and as many as [`MEMBERS_BODY`] holds, and
+    /// whether there are more; `me`: the user's own id.
     pub(super) fn talk_members(&self, token: &str, me: &str) -> Result<(Vec<TalkMember>, bool), NextcloudError> {
-        let r = self.ocs_small("GET", &people_path(token, "participants")?, &[], WITHIN, "talk participants", MEMBERS_BODY)?;
-        if r.status != 200 {
-            return Err(NextcloudError::Refused { status: r.status, message: String::new() });
+        let mut req = self.ocs_json("GET", &people_path(token, "participants")?, None)?;
+        req.max = MEMBERS_BODY;
+        let (r, cut) = self.send_cut(req, "talk participants", WITHIN)?;
+        match r.status {
+            200 if cut => members_begun(&r.body, me),
+            200 => members_of(&r.body, me),
+            429 | 503 => Err(NextcloudError::Busy { retry_after: r.header("Retry-After").and_then(|v| v.trim().parse().ok()) }),
+            status => Err(NextcloudError::Refused { status, message: String::new() }),
         }
-        members_of(&r.body, me)
     }
 
     /// `who` added to room `token`.

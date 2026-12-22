@@ -3,10 +3,12 @@
 //! Polls: one read, made, voted in and ended ([`Job::Poll`], [`Job::MakePoll`], [`Job::Vote`],
 //! [`Job::ClosePoll`]), and those of the open room read again when it says someone voted in them.
 //!
-//! What is hostile here: the poll, read for at most [`POLL_BODY`] and brought within the model's
-//! bounds; and a burst of votes, which costs one read of a poll every [`BETWEEN`] at most, one
-//! request at a time, only for the polls the window asked for, forgotten once the room is left. A
-//! poll that can't be read is its own trouble: it never slows the rest of the conversations down.
+//! What is hostile here: the poll, read for at most [`POLL_BODY`] (past it, what is whole of the
+//! beginning is shown, cut, and takes no vote) and brought within the model's bounds; and a burst
+//! of votes, which costs one read of a poll every [`BETWEEN`] at most, one request at a time, only
+//! for the polls the window asked for, forgotten once the room is left. A poll that can't be read
+//! is its own trouble: it never slows the rest of the conversations down. It is gone only when the
+//! server says so; anything else is read again later.
 //!
 //! Nothing is asked twice on its own: a poll whose making got no answer may have been made (Talk
 //! keeps no reference of it), so it is said, not made again. A vote replaces the one before, so one
@@ -27,6 +29,7 @@ use quatrelle_model::pim::talk::{
 use quatrelle_model::pim::teams::ChatKind;
 use serde_json::json;
 
+use super::super::super::cut::mended;
 use super::super::worker::{Worker, kind, token_of};
 use super::*;
 
@@ -67,7 +70,21 @@ impl Ballot {
 /// The poll of a `/poll/<token>/<id>` answer, within the bounds of the model; an error for one
 /// without a number, a question or an answer, and for a draft. A fuzz target.
 pub fn poll_of(body: &[u8]) -> Result<TalkPoll, NextcloudError> {
-    let unusable = || NextcloudError::Failed("Talk's answer has no usable poll".into());
+    poll_in(body, false)
+}
+
+/// [`poll_of`] of an answer of which only this beginning was read: what is whole of it, said to be
+/// cut. A fuzz target.
+pub fn poll_begun(beginning: &[u8]) -> Result<TalkPoll, NextcloudError> {
+    // In the answer, its `ocs`, its `data`, a list of it: each of the names is whole or isn't there.
+    poll_in(&mended(beginning, 4).ok_or_else(unusable)?, true)
+}
+
+fn unusable() -> NextcloudError {
+    NextcloudError::Failed("Talk's answer has no usable poll".into())
+}
+
+fn poll_in(body: &[u8], begun: bool) -> Result<TalkPoll, NextcloudError> {
     let data = ocs_data(body)?;
     let (id, status) = (int(data.get("id")), int(data.get("status")));
     let question = short_line(text(data.get("question")), POLL_QUESTION);
@@ -80,13 +97,15 @@ pub fn poll_of(body: &[u8]) -> Result<TalkPoll, NextcloudError> {
     let here = |n: u32| usize::try_from(n).is_ok_and(|n| n < options.len());
     let chosen: Vec<u32> = data.get("votedSelf").and_then(Value::as_array).into_iter().flatten().filter_map(number).collect();
     let mine: BTreeSet<u32> = chosen.iter().copied().filter(|n| here(*n)).collect();
+    // Talk writes the names after the counts: without them, the counts may be a part of them.
+    let counted = !begun || data.get("details").is_some();
     let anonymous = int(data.get("resultMode")) & ANONYMOUS != 0;
     let details = data.get("details").and_then(Value::as_array).filter(|_| !anonymous).into_iter().flatten();
     Ok(TalkPoll {
         id,
         question,
-        cut: all.len() > options.len() || chosen.iter().any(|n| !here(*n)),
-        votes: votes_of(data.get("votes"), options.len()),
+        cut: begun || all.len() > options.len() || chosen.iter().any(|n| !here(*n)),
+        votes: votes_of(data.get("votes").filter(|_| counted), options.len()),
         voters: data.get("numVoters").filter(|n| n.is_number()).map(|n| count(Some(n))),
         author: voter(&data),
         closed: status != OPEN,
@@ -174,23 +193,24 @@ impl Nextcloud {
         Ok(the_poll(&self.poll_call("DELETE", &polls_path(token, Some(poll))?, None)?, poll).ok())
     }
 
-    /// An OCS call about polls, its body in JSON, its answer of at most [`POLL_BODY`]. A room's
-    /// lobby (412) is a refusal here.
-    fn poll_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Vec<u8>, NextcloudError> {
+    /// An OCS call about polls, its body in JSON, its answer cut at [`POLL_BODY`] (whether it was).
+    /// A room's lobby (412) is a refusal here.
+    fn poll_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<(Vec<u8>, bool), NextcloudError> {
         let mut req = self.ocs_json(method, path, body)?;
         req.max = POLL_BODY;
-        let r = self.send(&req, "talk poll")?;
+        let (r, cut) = self.send_cut(req, "talk poll", WITHIN)?;
         match r.status {
-            200..=299 => Ok(r.body),
+            200..=299 => Ok((r.body, cut)),
             429 | 503 => Err(NextcloudError::Busy { retry_after: r.header("Retry-After").and_then(|v| v.trim().parse().ok()) }),
             _ => Err(refusal(&r)),
         }
     }
 }
 
-/// The poll an answer holds, when it is the one asked for.
-fn the_poll(body: &[u8], asked: i64) -> Result<TalkPoll, NextcloudError> {
-    poll_of(body).and_then(|p| if p.id == asked { Ok(p) } else { Err(NextcloudError::Failed("Talk's answer is another poll".into())) })
+/// The poll an answer (and whether it was cut) holds, when it is the one asked for.
+fn the_poll((body, cut): &(Vec<u8>, bool), asked: i64) -> Result<TalkPoll, NextcloudError> {
+    let read = if *cut { poll_begun(body) } else { poll_of(body) };
+    read.and_then(|p| if p.id == asked { Ok(p) } else { Err(NextcloudError::Failed("Talk's answer is another poll".into())) })
 }
 
 /// Whether what failed is the connection's or the sign-in's, not the poll's own.
@@ -402,17 +422,19 @@ impl Worker {
                 }
                 // Still due: read once the server can be asked again.
                 Err(e) if is_connection(&e) => return self.trouble(&e),
-                // The lobby is closed, or the server fails on this poll: later.
-                Err(NextcloudError::Refused { status: status @ (412 | 500..), .. }) => {
-                    log::info!("{}: talk: a poll can't be read now: {status}", self.account);
+                // The server says that it isn't there, or not for the user.
+                Err(NextcloudError::Refused { status: status @ (400 | 403 | 404 | 410), .. }) => {
+                    log::info!("{}: talk: a poll isn't known: {status}", self.account);
+                    self.poll_gone(&token, poll);
+                }
+                // The lobby is closed, the server fails on this poll, or what came isn't its
+                // answer (a proxy's page): no word of the poll, so later.
+                Err(e) => {
+                    log::info!("{}: talk: a poll can't be read now: {}", self.account, kind(&e));
                     let later = now.saturating_add(self.d.timing.people);
                     if let Some(b) = self.ballot(&token, poll) {
                         (b.read, b.due) = (Some(now), Some(later));
                     }
-                }
-                Err(e) => {
-                    log::info!("{}: talk: a poll isn't known: {}", self.account, kind(&e));
-                    self.poll_gone(&token, poll);
                 }
             }
         }

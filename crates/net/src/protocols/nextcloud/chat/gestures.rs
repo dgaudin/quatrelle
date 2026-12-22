@@ -220,7 +220,7 @@ const MAX_READ_ACTORS: usize = 10_000;
 mod polls;
 
 pub(super) use polls::Ballots;
-pub use polls::poll_of;
+pub use polls::{poll_begun, poll_of};
 
 #[cfg(test)]
 mod around;

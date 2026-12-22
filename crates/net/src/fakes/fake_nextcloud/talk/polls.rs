@@ -112,6 +112,25 @@ impl Chat {
     }
 }
 
+/// A poll as the server writes it: who voted for what after all the rest, however long it is.
+fn as_written(mut poll: Value) -> (u16, Value) {
+    let details = poll.as_object_mut().and_then(|p| p.remove("details"));
+    let (status, answer) = ocs(200, json!("<poll>"));
+    let mut text = poll.to_string();
+    if let Some(details) = details {
+        text.truncate(text.len() - 1);
+        text.push_str(&format!(r#","details":{details}}}"#));
+    }
+    (status, Value::String(answer.to_string().replace(r#""<poll>""#, &text)))
+}
+
+/// The bytes `options` take in the JSON the server keeps them in, written as PHP does: in ASCII
+/// alone, `/` escaped.
+fn json_bytes(options: &[String]) -> usize {
+    let wide = |c: char| if c.is_ascii() { usize::from(c == '/') } else { 6 * c.len_utf16() - c.len_utf8() };
+    json!(options).to_string().chars().map(|c| c.len_utf8() + wide(c)).sum()
+}
+
 impl Data {
     /// A call about the polls of room `token`: `rest` is the path after the token, `body` the
     /// request's own (JSON).
@@ -133,7 +152,7 @@ impl Data {
         };
         let poll = p.id;
         match method {
-            "GET" => return ocs(200, p.json(moderates)),
+            "GET" => return as_written(p.json(moderates)),
             "POST" => {
                 if vote_refused != 0 {
                     return rooms::error(vote_refused, "room");
@@ -172,7 +191,7 @@ impl Data {
         if question.trim().is_empty() || question.len() > 32_000 {
             return rooms::error(400, "question");
         }
-        if options.len() < 2 || options.iter().any(|o| o.trim().is_empty()) {
+        if options.len() < 2 || json_bytes(&options) > 60_000 || options.iter().any(|o| o.trim().is_empty()) {
             return rooms::error(400, "options");
         }
         let id = self.chat.polls.all.iter().map(|(_, p)| p.id).max().unwrap_or(0) + 1;

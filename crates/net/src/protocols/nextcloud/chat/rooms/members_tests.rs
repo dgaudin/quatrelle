@@ -181,7 +181,7 @@ fn the_people_are_listed_or_it_is_said_why_not() {
     assert_eq!(ids(&members(&mut h)), ["bruno", "ana", "g1", "carl"]);
     let asked = h.server().calls().pop().unwrap();
     assert!(asked.method == "GET" && !asked.target.contains("includeStatus"), "{asked:?}");
-    // A list of 5 MiB is refused before it is read, and the messages go on.
+    // One person of 5 MiB: nobody can be read of it, and the messages go on.
     let person = json!({"attendeeId": 1, "actorType": "users", "actorId": "x", "displayName": "x".repeat(5 << 20)});
     h.server().data.lock().unwrap().next.push_back((200, String::from_utf8(wire(json!([person]))).unwrap()));
     assert!(members(&mut h).is_err());
@@ -349,6 +349,26 @@ fn nobody_is_added_long_after_it_was_asked() {
         h.pass_time(600);
         h.settle();
         assert!(!ids(&members(&mut h)).contains(&"dora"), "offline: {offline}");
+    }
+}
+
+/// A conversation of thousands: the first of them come, and it is said that there are more.
+#[test]
+fn a_list_longer_than_what_is_read_gives_the_first() {
+    let mut h = ready(vec![staffed(2)]);
+    for (people, long, at_least) in [(3_000, 300, MEMBERS_MAX), (2_000, 3_000, 200)] {
+        {
+            let room = &mut h.server().data.lock().unwrap().chat.rooms[0];
+            room.members = (0..people).map(|i| ("users".into(), format!("u{i}"), format!("{i} {}", "x".repeat(long)))).collect();
+            room.attendees = Vec::new();
+        }
+        let (read, more) = members(&mut h).unwrap();
+        assert!(more && (at_least..=MEMBERS_MAX).contains(&read.len()), "{} {more}", read.len());
+        // Whole people only, those the server gives first.
+        assert!(read.iter().all(|m| m.role == Some(TalkRole::User) && m.name.chars().count() > 250));
+        let mut numbers: Vec<i64> = read.iter().map(|m| m.attendee).collect();
+        numbers.sort();
+        assert_eq!(numbers, (1..=i64::try_from(read.len()).unwrap()).collect::<Vec<_>>());
     }
 }
 
