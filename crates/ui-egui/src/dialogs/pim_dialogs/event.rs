@@ -72,8 +72,9 @@ pub struct EventForm {
     pub next_free_none: Option<i64>,
     /// The user can change the guests (a new event, or one they organize).
     pub can_invite: bool,
-    /// The user was invited and hasn't answered.
-    pub needs_reply: bool,
+    /// The user's answer to someone else's meeting, theirs to give here (`NEEDS-ACTION`: not
+    /// given yet): given or not, all three stay offered, as Outlook has them.
+    pub answer: Option<String>,
     /// Its organizer called it off (the occurrence opened, or the whole meeting).
     pub cancelled: bool,
     /// Its reminder: minutes before the start (0: when it starts); `None`: none.
@@ -678,14 +679,14 @@ pub fn event(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut
     if !f.can_invite && !f.rooms.is_empty() {
         ui.label(RichText::new(tf!("Rooms: {names}", names = f.rooms_text())).color(t.dim).small());
     }
-    if f.needs_reply
-        && let Some(uid) = &f.uid
-    {
+    if let (Some(given), Some(uid)) = (&f.answer, &f.uid) {
         ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(tl!("Your answer:")).color(t.text));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(tl!(super::meeting::answer_said(given).unwrap_or("Your answer:"))).color(t.text));
             for (label, code, _) in super::meeting::ANSWERS {
-                ui.menu_button(tl!(label), |ui| answer_choices(ui, &AnswerForm::meeting(uid, &f.summary, code, &f.copy), true, acts));
+                let button = egui::Button::new(tl!(label)).selected(given.eq_ignore_ascii_case(code));
+                egui::containers::menu::MenuButton::from_button(button)
+                    .ui(ui, |ui| answer_choices(ui, &AnswerForm::meeting(uid, &f.summary, code, &f.copy), true, acts));
             }
         });
     }

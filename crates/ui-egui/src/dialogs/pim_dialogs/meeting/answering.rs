@@ -15,6 +15,16 @@ use super::*;
 pub const ANSWERS: [(&str, &str, Icon); 3] =
     [("Accept", "accepted", Icon::Read), ("Tentative", "tentative", Icon::Clock), ("Decline", "declined", Icon::Close)];
 
+/// The answer given (`ACCEPTED`…), said; `None`: none yet.
+pub fn answer_said(answer: &str) -> Option<&'static str> {
+    match answer.to_ascii_uppercase().as_str() {
+        "ACCEPTED" => Some("You accepted."),
+        "TENTATIVE" => Some("You said maybe."),
+        "DECLINED" => Some("You declined."),
+        _ => None,
+    }
+}
+
 /// What's answered, with which answer, and the words that go with it.
 #[derive(Clone, Debug)]
 pub struct AnswerForm {

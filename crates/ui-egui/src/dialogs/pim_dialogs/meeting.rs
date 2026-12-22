@@ -13,7 +13,7 @@ mod answering;
 mod cancelling;
 mod forward;
 mod propose;
-pub use answering::{ANSWERS, AnswerForm, answer_choices, answer_note};
+pub use answering::{ANSWERS, AnswerForm, answer_choices, answer_note, answer_said};
 pub use cancelling::{CancelForm, cancel};
 pub(crate) use forward::FORWARD_FIELD;
 pub use forward::{ForwardForm, forward};
@@ -119,6 +119,9 @@ pub fn meeting(ui: &mut Ui, f: &mut EventForm, s: &Session, people: &mut PeopleF
     ui.add_space(8.0);
     if f.cancelled {
         ui.label(RichText::new(tl!("This event was cancelled.")).color(t.danger));
+        ui.add_space(4.0);
+    } else if let Some(said) = f.answer.as_deref().and_then(answer_said) {
+        ui.label(RichText::new(tl!(said)).color(t.dim));
         ui.add_space(4.0);
     }
     let waits = [
@@ -397,12 +400,10 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
         });
         groups.end(ui, &t, "Online meeting");
     }
-    // Someone else's invitation, not answered yet.
-    if f.needs_reply
-        && let Some(uid) = f.uid.clone()
-    {
+    // Someone else's invitation: the answer given is lit, and any can be given again.
+    if let (Some(given), Some(uid)) = (f.answer.clone(), f.uid.clone()) {
         for (label, code, icon) in ANSWERS {
-            let r = widgets::big_button(ui, icon, label, &t, true);
+            let r = widgets::big_toggle(ui, icon, label, &t, given.eq_ignore_ascii_case(code));
             egui::Popup::menu(&r).show(|ui| answer_choices(ui, &AnswerForm::meeting(&uid, &f.summary, code, &f.copy), true, acts));
         }
         groups.end(ui, &t, "Respond");

@@ -80,7 +80,7 @@ fn a_cancelled_meetings_window_removes_it() {
     settle(&ctx, &mut a, &d);
     let w = a.ui.event_windows.last().map(|(w, _)| *w).expect("its window");
     let window = egui::ViewportId::from_hash_of(("event-window", w));
-    let form = a.ui.event_windows.last().map(|(_, f)| (f.cancelled, f.needs_reply));
+    let form = a.ui.event_windows.last().map(|(_, f)| (f.cancelled, f.answer.is_some()));
     assert_eq!(form, Some((true, false)), "said cancelled, nothing to answer");
     let drawn = settle(&ctx, &mut a, &d);
     let told = told_in(&drawn, window);

@@ -63,10 +63,7 @@ impl EventForm {
                 .collect(),
             cancelled,
             // Answered on the user's own copy, as the calendar's menu offers it.
-            needs_reply: !cancelled
-                && !read_only
-                && quatrelle_engine::model::pim::own_calendar(&stored.calendar)
-                && quatrelle_engine::model::ical::awaits_answer(e, &mine),
+            answer: s.answer_given(e).filter(|_| !cancelled && !read_only && quatrelle_engine::model::pim::own_calendar(&stored.calendar)),
             guests: guest_list(&e.attendees, false),
             optional: guest_list(&e.attendees, true),
             inviting: e.attendees.iter().any(|a| !a.is_resource()),

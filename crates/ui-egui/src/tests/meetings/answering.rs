@@ -121,7 +121,23 @@ fn an_answer_kept_quiet_on_the_card_is_sent_later() {
 
 /// The meeting's own window, its three ways open under `label`.
 fn meeting_window(name: &str, label: &str) -> (MailApp, std::path::PathBuf, egui::Context, Rc<RefCell<Desktop>>, egui::ViewportId) {
-    let (mut a, dir) = app(name);
+    let (a, dir) = app(name);
+    let (mut a, ctx, d, window) = window_of(a);
+    ways_open(&ctx, &mut a, &d, window, label);
+    (a, dir, ctx, d, window)
+}
+
+/// The three ways opened under `label`, in the meeting's window.
+fn ways_open(ctx: &egui::Context, a: &mut MailApp, d: &Rc<RefCell<Desktop>>, window: egui::ViewportId, label: &str) {
+    let drawn = settle(ctx, a, d);
+    let at = lowest(&told_in(&drawn, window), label).unwrap_or_else(|| panic!("no {label} in the ribbon: {drawn:?}"));
+    click_in(ctx, a, d, at);
+    let drawn = settle(ctx, a, d);
+    ways_shown(&told_in(&drawn, window));
+}
+
+/// The meeting's own window, open.
+fn window_of(mut a: MailApp) -> (MailApp, egui::Context, Rc<RefCell<Desktop>>, egui::ViewportId) {
     let (ctx, d) = desktop();
     pass(&ctx, &mut a, vec![]);
     let start = a.session.find_event(MIX).map(|(_, e)| e.event.start).expect("the sound mix");
@@ -129,12 +145,7 @@ fn meeting_window(name: &str, label: &str) -> (MailApp, std::path::PathBuf, egui
     settle(&ctx, &mut a, &d);
     let w = a.ui.event_windows.last().map(|(w, _)| *w).expect("its window");
     let window = egui::ViewportId::from_hash_of(("event-window", w));
-    let drawn = settle(&ctx, &mut a, &d);
-    let at = lowest(&told_in(&drawn, window), label).unwrap_or_else(|| panic!("no {label} in the ribbon: {drawn:?}"));
-    click_in(&ctx, &mut a, &d, at);
-    let drawn = settle(&ctx, &mut a, &d);
-    ways_shown(&told_in(&drawn, window));
-    (a, dir, ctx, d, window)
+    (a, ctx, d, window)
 }
 
 /// One of the ways of the menu open in `window`, clicked.
@@ -160,6 +171,37 @@ fn the_meetings_window_offers_three_ways() {
         }
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+/// Once answered, the window says the answer given and still offers the three, as Outlook does:
+/// another one chosen takes its place, and goes to the organizer. The user's own meeting has none.
+#[test]
+fn the_meetings_window_keeps_the_answers_once_one_is_given() {
+    let (mut a, dir) = app("answer-window-again");
+    for (given, said, then, code) in [("accepted", "You accepted.", "Tentative", "TENTATIVE"), ("tentative", "You said maybe.", "Accept", "ACCEPTED")]
+    {
+        a.session.run("event.respond", &json!({"uid": MIX, "answer": given, "send": false})).unwrap();
+        let before = answers_sent(&a).len();
+        let (b, ctx, d, window) = window_of(a);
+        a = b;
+        let drawn = settle(&ctx, &mut a, &d);
+        let told = told_in(&drawn, window);
+        for label in ["Accept", "Tentative", "Decline"] {
+            assert!(lowest(&told, label).is_some(), "{given}: no {label}: {told:?}");
+        }
+        assert!(d.borrow().said.iter().any(|t| t == said), "{given}: {:?}", d.borrow().said);
+        ways_open(&ctx, &mut a, &d, window, then);
+        choose_way(&ctx, &mut a, &d, window, WAYS[1]);
+        assert!(a.ui.event_windows.is_empty(), "answered: its window closes");
+        assert_eq!((answer(&a, MIX).as_str(), answers_sent(&a).len()), (code, before + 1));
+    }
+    let e = a.session.pim_mut("sample").events.iter_mut().find(|e| e.event.uid == MIX).unwrap();
+    e.event.organizer.as_mut().unwrap().email = RILEY.into();
+    let (mut a, ctx, d, window) = window_of(a);
+    let drawn = settle(&ctx, &mut a, &d);
+    let told = told_in(&drawn, window);
+    assert!(lowest(&told, "Accept").is_none() && !d.borrow().said.iter().any(|t| t.starts_with("You ")), "{told:?}");
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// With a message, from the meeting's window: refused (no address to send it to), the words

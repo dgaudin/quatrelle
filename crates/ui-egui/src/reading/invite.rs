@@ -73,13 +73,7 @@ pub(super) fn invite_card(s: &Session, st: &mut UiState, ui: &mut Ui, key: &Mess
                     // The user's own meeting (an invitation they sent): nothing to answer,
                     // forward or propose; it changes in its form.
                     if !inv.organized {
-                        let current = match inv.answer.as_str() {
-                            "ACCEPTED" => Some("You accepted."),
-                            "TENTATIVE" => Some("You said maybe."),
-                            "DECLINED" => Some("You declined."),
-                            _ => None,
-                        };
-                        if let Some(c) = current {
+                        if let Some(c) = crate::pim_dialogs::answer_said(&inv.answer) {
                             ui.label(RichText::new(tl!(c)).color(t.text));
                         }
                         for (label, code, icon) in crate::pim_dialogs::ANSWERS {

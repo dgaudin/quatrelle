@@ -540,6 +540,13 @@ impl Session {
         all.iter().filter(own).find(|c| c.main).or_else(|| all.iter().filter(own).find(|c| !c.read_only)).map(|c| c.id.as_str())
     }
 
+    /// The user's answer to the meeting `e` (`NEEDS-ACTION`: still awaited), `None` when it isn't
+    /// one they answer: their own, or an appointment.
+    pub fn answer_given(&self, e: &CalEvent) -> Option<String> {
+        let mine = self.my_addresses();
+        self.answer_to(e, &mine).or_else(|| ical::awaits_answer(e, &mine).then(|| "NEEDS-ACTION".into()))
+    }
+
     /// The user's answer to a meeting someone else organizes: the organizer is known and isn't
     /// the user, or isn't known and the user has answered. Their own answer when set, else their
     /// guest line's, else awaited.

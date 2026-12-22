@@ -128,6 +128,8 @@ pub(in crate::tests) struct Desktop {
     events: Vec<Event>,
     time: Option<f64>,
     drawn: Vec<(egui::ViewportId, Vec<(String, egui::Pos2)>)>,
+    /// The plain texts (labels) the last window drawn told, not to click.
+    pub(in crate::tests) said: Vec<String>,
 }
 
 pub(in crate::tests) fn desktop() -> (egui::Context, Rc<RefCell<Desktop>>) {
@@ -149,6 +151,8 @@ pub(in crate::tests) fn desktop() -> (egui::Context, Rc<RefCell<Desktop>>) {
         };
         let mut out = ctx.run_ui(input, |ui| (viewport.viewport_ui_cb)(ui));
         out.textures_delta.clear();
+        let nodes = out.platform_output.accesskit_update.iter().flat_map(|u| u.nodes.iter());
+        seen.borrow_mut().said = nodes.filter_map(|(_, n)| n.value().map(str::to_string)).collect();
         seen.borrow_mut().drawn.push((id, names(&out)));
     });
     let ctx = egui::Context::default();
