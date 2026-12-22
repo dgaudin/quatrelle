@@ -318,7 +318,9 @@ fn a_panic_in_a_step_waits_and_goes_on() {
     let hooks = Hooks { trip_list: Arc::new(AtomicU32::new(1)), panic_wait: Some(Duration::from_secs(3)), ..Hooks::default() };
     let r = rig_with(one_chat(), grant(Some(TENANT)), Store::memory(), Arc::new(Kept::default()), hooks);
     r.sign_in("organizations");
-    let signed_in = r.wait("the account", |e| account(e).is_some() || failed(e));
+    // (The last the sign-in says: a busy machine said it after the account.)
+    let settled = |e: &[model::Event]| e.iter().any(|x| matches!(x, model::Event::LocalSettings { .. }));
+    let signed_in = r.wait("the account and its settings", |e| (account(e).is_some() && settled(e)) || failed(e));
     let at = Instant::now();
     // The first list pass panics: nothing is said or asked for the wait.
     std::thread::sleep(Duration::from_secs(1));
