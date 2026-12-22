@@ -565,8 +565,8 @@ proptest::proptest! {
 }
 
 proptest::proptest! {
-    /// Any text typed in the search box: the parser reads all of it without a panic, the groups
-    /// stay at most `MAX_DEPTH` deep, and the tokens joined back with spaces give the same query,
+    /// Any text typed in the search box: the parser reads all of it without a panic, the terms
+    /// stay at most `MAX_LEVELS` deep, and the tokens joined back with spaces give the same query,
     /// so the same answers on the same messages.
     #[test]
     fn a_query_parses_whole_and_round_trips_through_its_tokens(
@@ -588,7 +588,7 @@ proptest::proptest! {
         }
         let q = Query::parse(&text);
         for c in &q.clauses {
-            proptest::prop_assert!(depth(&c.term) <= grouping::MAX_DEPTH, "too deep: {:?}", text);
+            proptest::prop_assert!(depth(&c.term) <= grouping::MAX_LEVELS, "too deep: {:?}", text);
         }
         let again = Query::parse(&parse::split_tokens(&text).join(" "));
         proptest::prop_assert_eq!(&q, &again, "tokens joined back: {:?}", text);

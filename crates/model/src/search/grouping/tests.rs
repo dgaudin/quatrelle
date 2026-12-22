@@ -81,6 +81,12 @@ fn depth_is_capped() {
     let deep = format!("{}zoe{}", "(".repeat(40), ")".repeat(40));
     let parsed = Query::parse(&deep);
     assert_eq!(parsed.clauses.len(), 1);
+    // The most a group can add, as often as groups nest and past it.
+    let worst = |groups: usize| {
+        let parsed = Query::parse(&format!("{}is:read OR -is:unread", "is:read OR -(is:flagged ".repeat(groups)));
+        parsed.clauses.iter().map(|c| depth(&c.term)).max()
+    };
+    assert_eq!((worst(MAX_DEPTH), worst(40)), (Some(MAX_LEVELS), Some(MAX_LEVELS)));
     fn depth(t: &Term) -> usize {
         match t {
             Term::All(cs) => 1 + cs.iter().map(|c| depth(&c.term)).max().unwrap_or(0),

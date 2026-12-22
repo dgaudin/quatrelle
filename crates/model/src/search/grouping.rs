@@ -12,8 +12,14 @@
 
 use super::*;
 
-/// The deepest groups nest (each one a level of recursion when a message is checked).
+/// The deepest groups nest.
 pub const MAX_DEPTH: usize = 8;
+
+/// The deepest terms nest, so the levels of recursion when a message is checked. A group is up to
+/// three of them, the `OR` it's in, what holds a negated one there and itself, and the innermost
+/// has two of its own: `x OR -y`.
+#[cfg(test)]
+pub(super) const MAX_LEVELS: usize = 3 * MAX_DEPTH + 2;
 
 /// A token, or the brackets and `OR`s around the terms.
 #[derive(Debug, PartialEq, Eq)]
