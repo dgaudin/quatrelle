@@ -124,7 +124,7 @@ impl Clocked {
 
 /// A message with a page, a macro document and a PDF attached, put in the sample's Inbox.
 fn files_to_check(a: &mut MailApp) -> MessageKey {
-    let raw = b"From: Zoe Park <zoe@studio.example>\r\nTo: riley@studio.example\r\nSubject: Files to check\r\nMessage-ID: <risky@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSee the files.\r\n--b\r\nContent-Type: text/html; name=\"page.html\"\r\nContent-Disposition: attachment; filename=\"page.html\"\r\nContent-Transfer-Encoding: base64\r\n\r\nPGh0bWw+PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0PjwvaHRtbD4=\r\n--b\r\nContent-Type: application/vnd.ms-word.document.macroEnabled.12; name=\"budget.docm\"\r\nContent-Disposition: attachment; filename=\"budget.docm\"\r\nContent-Transfer-Encoding: base64\r\n\r\nUEsDBAo=\r\n--b\r\nContent-Type: application/pdf; name=\"report.pdf\"\r\nContent-Disposition: attachment; filename=\"report.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0=\r\n--b--\r\n";
+    let raw = b"From: Zoe Park <zoe@studio.example>\r\nTo: riley@studio.example\r\nSubject: Files to check\r\nMessage-ID: <risky@x>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSee the files.\r\n--b\r\nContent-Type: text/html; name=\"risky-page.html\"\r\nContent-Disposition: attachment; filename=\"risky-page.html\"\r\nContent-Transfer-Encoding: base64\r\n\r\nPGh0bWw+PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0PjwvaHRtbD4=\r\n--b\r\nContent-Type: application/vnd.ms-word.document.macroEnabled.12; name=\"risky-budget.docm\"\r\nContent-Disposition: attachment; filename=\"risky-budget.docm\"\r\nContent-Transfer-Encoding: base64\r\n\r\nUEsDBAo=\r\n--b\r\nContent-Type: application/pdf; name=\"report.pdf\"\r\nContent-Disposition: attachment; filename=\"report.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0=\r\n--b--\r\n";
     let store = a.session.store.clone().unwrap();
     let mut inbox = store.load_folder("sample", "INBOX").unwrap();
     let key = MessageKey { account: "sample".into(), folder: "INBOX".into(), validity: inbox.validity, uid: 9902 };
@@ -153,23 +153,23 @@ fn a_page_or_a_macro_document_asks_before_it_opens() {
             .map(|x| x.index)
             .unwrap_or_else(|| panic!("{name} is attached"))
     };
-    let (page, macro_doc, pdf) = (at(&a, "page.html"), at(&a, "budget.docm"), at(&a, "report.pdf"));
+    let (page, macro_doc, pdf) = (at(&a, "risky-page.html"), at(&a, "risky-budget.docm"), at(&a, "report.pdf"));
     // A page: asked first, and nothing handed to another program yet.
     a.act(crate::Action::OpenAttachment(page));
     match &a.ui.dialog {
-        Some(Dialog::RiskyAttachment { name, risk: quatrelle_engine::mime::OpenRisk::WebPage, .. }) => assert_eq!(name, "page.html"),
+        Some(Dialog::RiskyAttachment { name, risk: quatrelle_engine::mime::OpenRisk::WebPage, .. }) => assert_eq!(name, "risky-page.html"),
         other => panic!("asked: {other:?}"),
     }
     assert!(a.session.notices.is_empty(), "nothing opened: {:?}", a.session.notices);
     // The question's Open: the file goes to its program (which the test's refuses, and is said).
     a.ui.dialog = None;
     a.act(crate::Action::InWindow(key.clone(), Box::new(crate::Action::OpenAttachmentNow(page))));
-    assert!(a.session.notices.last().is_some_and(|n| n.text.contains("page.html could not be opened")), "{:?}", a.session.notices);
+    assert!(a.session.notices.last().is_some_and(|n| n.text.contains("risky-page.html could not be opened")), "{:?}", a.session.notices);
     a.session.notices.clear();
     // A macro document: its own warning.
     a.act(crate::Action::OpenAttachment(macro_doc));
     match &a.ui.dialog {
-        Some(Dialog::RiskyAttachment { name, risk: quatrelle_engine::mime::OpenRisk::Macros, .. }) => assert_eq!(name, "budget.docm"),
+        Some(Dialog::RiskyAttachment { name, risk: quatrelle_engine::mime::OpenRisk::Macros, .. }) => assert_eq!(name, "risky-budget.docm"),
         other => panic!("asked: {other:?}"),
     }
     a.ui.dialog = None;
@@ -249,7 +249,7 @@ fn a_page_asks_in_the_message_window_it_is_opened_from() {
         .iter()
         .find(|w| w.key == key)
         .and_then(|w| w.parsed.as_ref())
-        .and_then(|p| p.attachments.iter().find(|x| x.name == "page.html"))
+        .and_then(|p| p.attachments.iter().find(|x| x.name == "risky-page.html"))
         .map(|x| x.index)
         .expect("the window's page");
     a.act(crate::Action::InWindow(key.clone(), Box::new(crate::Action::OpenAttachment(page))));
@@ -257,7 +257,7 @@ fn a_page_asks_in_the_message_window_it_is_opened_from() {
     match &a.ui.window_dialog {
         Some((k, Dialog::RiskyAttachment { key: of, name, .. })) => {
             assert_eq!((k, of), (&key, &key));
-            assert_eq!(name, "page.html");
+            assert_eq!(name, "risky-page.html");
         }
         other => panic!("asked in the window: {other:?}"),
     }
@@ -267,7 +267,7 @@ fn a_page_asks_in_the_message_window_it_is_opened_from() {
     let at = settled_text_at(&ctx, &mut a, "Open", size).expect("the question's Open");
     click_at(&ctx, &mut a, at, 1, size);
     assert!(a.ui.window_dialog.is_none(), "answered");
-    assert!(a.session.notices.iter().any(|n| n.text.contains("page.html could not be opened")), "{:?}", a.session.notices);
+    assert!(a.session.notices.iter().any(|n| n.text.contains("risky-page.html could not be opened")), "{:?}", a.session.notices);
     assert_eq!(a.session.reading.as_ref().map(|r| r.key.clone()), Some(plain), "the main window reads its own message");
     let _ = std::fs::remove_dir_all(dir);
 }
