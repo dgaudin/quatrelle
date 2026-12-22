@@ -20,6 +20,8 @@ mod updates;
 mod webex;
 mod windows;
 
+#[cfg(test)]
+pub(crate) use agents::AgentAsk;
 pub use agents::{AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, Agents};
 
 pub(crate) use actions::PictureAsk;

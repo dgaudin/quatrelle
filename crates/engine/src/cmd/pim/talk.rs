@@ -53,6 +53,11 @@ fn fields_of(s: &Session, v: &Value) -> Result<TalkFields, CmdError> {
     Ok(TalkFields::of(&event_from(s, v, CalEvent::default())?))
 }
 
+/// The title and the start a meeting's params give; none for ones no meeting can be made with.
+pub(crate) fn meeting_given(s: &Session, v: &Value) -> Option<(String, i64)> {
+    fields_of(s, v).ok().map(|f| (f.title, f.start))
+}
+
 /// `link`, when it is a Talk link on the account's Nextcloud server.
 fn link_on(s: &Session, account: &str, v: &Value) -> Result<String, CmdError> {
     let link = p::req_str(v, "link")?;

@@ -36,7 +36,7 @@ const KINDS: [(StatusKind, &str); 4] =
     [(StatusKind::Online, "online"), (StatusKind::Away, "away"), (StatusKind::Dnd, "dnd"), (StatusKind::Invisible, "invisible")];
 
 /// What a kind is called to oneself: "Invisible" is what the user chose (others see "Offline").
-fn own_word(kind: StatusKind) -> &'static str {
+pub(crate) fn own_word(kind: StatusKind) -> &'static str {
     match kind {
         StatusKind::Invisible => tl!("Invisible"),
         k => word(k),

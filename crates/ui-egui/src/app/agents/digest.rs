@@ -112,10 +112,10 @@ impl MailApp {
         while let Some(i) = self.ui.agents.asks.iter().position(ready) {
             let mut ask = self.ui.agents.asks.remove(i);
             let Some(allowing) = ask.allowing.take() else { continue };
-            let ((about, _), acts) = (self.described(&ask.command, &ask.params), self.acts_on(&ask.command, &ask.params));
+            let (now, acts) = (self.told(&ask.command, &ask.params, None), self.acts_on(&ask.command, &ask.params));
             let same = ask.sent.as_ref().and_then(SendDigest::made) == allowing.digest.made()
                 && self.session.compose.as_ref().is_some_and(|c| c.sends_as(&allowing.message))
-                && about == ask.about
+                && ask.says(&now)
                 && acts == ask.acts;
             if same {
                 self.agent_allowed(ask, allowing.always);
@@ -129,10 +129,14 @@ impl MailApp {
     /// `ask` asked again, as things are now, said changed: its words, what it acts on, and, for a
     /// Send, the message's digest made anew.
     pub(super) fn ask_again(&mut self, ask: &mut AgentAsk) {
+        // A sound copied is still the one that would go; one that isn't there any more is copied again.
+        let held = ask.held.take().filter(|h| h.made().is_none_or(|m| m.is_ok()));
         ask.stop();
-        let ((about, _), acts) = (self.described(&ask.command, &ask.params), self.acts_on(&ask.command, &ask.params));
+        ask.held = held.or_else(|| self.held_sound(&ask.command, &ask.params));
+        let (now, acts) = (self.told(&ask.command, &ask.params, ask.held.as_ref()), self.acts_on(&ask.command, &ask.params));
+        ask.tell(now);
         let sent = self.sent_digest(&ask.command);
-        (ask.about, ask.acts, ask.sent, ask.allowing, ask.changed) = (about, acts, sent, None, true);
+        (ask.acts, ask.sent, ask.allowing, ask.changed) = (acts, sent, None, true);
     }
 
     /// Whether a Send allowed is being compared with what it asked about: the window waits.

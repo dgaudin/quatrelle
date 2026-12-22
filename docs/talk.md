@@ -437,6 +437,14 @@ before an AI agent runs them: among them `talk.startWith`, `talk.addPeople`, `ta
 sends a WAV file and records nothing. What the user recorded in the window is theirs alone to send,
 from there: `talk.sendVoice` refuses it, and so does any command an AI agent asks for.
 
+The question says in words what would happen: the account, the conversation and how many are in it,
+each person with what they are and their id, whether a group joins or guests may, and, whole, the
+message, the poll or the answers chosen. What it can't name can't be allowed, and what changed since
+it was asked is asked again. The sound of a voice message is copied as the agent asks: what is
+allowed is the copy, whatever becomes of the agent's file. What an agent looks for or reads never
+takes the place of what the window shows. A change made with no window open on the conversation's
+people (an agent's, or one closed meanwhile) says what it came to by a notification.
+
 ### What is hostile in it
 
 Everything Talk sends is a stranger's: names, texts, counts, dates and file names are bounded, put
@@ -447,8 +455,9 @@ user's own server alone. Messages going out are kept on disk before they are sen
 a restart, and a send whose answer was lost is looked for before it is sent again.
 
 - **People.** A colleague's name can be borrowed, by a guest, a group or someone of another server:
-  what someone is comes before their name, whole, however long the name; two people of the same name
-  show their ids. Only someone the directory gave is added, only someone of the list last read is
+  what someone is comes before their name, whole, however long the name; the people found show their
+  ids beside their names, as do two people of a conversation with the same name, and the question
+  before someone is taken out. Only someone the directory gave is added, only someone of the list last read is
   changed, and nothing goes to a conversation that isn't the one asked for. A right the server
   announces only shows an entry: its refusal decides.
 - **Polls.** At most 100 answers and 200 voters' names are read, and 50 polls kept. A burst of votes

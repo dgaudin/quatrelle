@@ -4268,6 +4268,14 @@ tick	Read	Lu
 	People in a conversation	Personnes d’une conversation
 	Remove someone	Retirer quelqu’un
 	Make or unmake a moderator	Nommer ou retirer un modérateur
+	{what}: {value}	{what} : {value}
+	“{name}” ({id})	« {name} » ({id})
+	Message from {from}: “{text}”	Message envoyé par {from} : « {text} »
+	In answer to {from}: “{text}”	En réponse à {from} : « {text} »
+	Take back the reaction {emoji}	Retirer la réaction {emoji}
+	The description is taken off	La description est retirée
+	This isn't a WAV file of at most 25 MB	Ce n’est pas un fichier WAV d’au plus 25 Mo
+	What this is about can't be named, so it can't be allowed.	Impossible de nommer ce que cette demande concerne : elle ne peut pas être autorisée.
 	Search for these people again	Recherchez de nouveau ces personnes
 	Guests can now join “{name}” with its link	Des invités peuvent maintenant rejoindre « {name} » par son lien
 	Not added to “{name}”: {names}	Ajout impossible dans « {name} » : {names}

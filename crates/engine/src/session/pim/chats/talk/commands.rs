@@ -9,6 +9,10 @@ use quatrelle_model::pim::talk::{MAX_TEXT, TalkInvitation};
 
 use super::*;
 
+mod asked;
+
+pub use asked::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid};
+
 /// The most creations waiting for an answer.
 const ASKS_MAX: usize = 16;
 

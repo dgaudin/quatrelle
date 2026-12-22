@@ -4265,6 +4265,14 @@ tick	Read	既読
 	People in a conversation	会話の参加者
 	Remove someone	参加者を外す
 	Make or unmake a moderator	モデレーターにする、または取り消す
+	{what}: {value}	{what}: {value}
+	“{name}” ({id})	「{name}」({id})
+	Message from {from}: “{text}”	{from} のメッセージ: 「{text}」
+	In answer to {from}: “{text}”	{from} への返信: 「{text}」
+	Take back the reaction {emoji}	リアクション {emoji} を取り消す
+	The description is taken off	説明が削除されます
+	This isn't a WAV file of at most 25 MB	25 MB 以下の WAV ファイルではありません
+	What this is about can't be named, so it can't be allowed.	対象を特定できないため、許可できません。
 	Search for these people again	これらのユーザーをもう一度検索してください
 	Guests can now join “{name}” with its link	ゲストがリンクから「{name}」に参加できるようになりました
 	Not added to “{name}”: {names}	「{name}」に追加されなかった人: {names}

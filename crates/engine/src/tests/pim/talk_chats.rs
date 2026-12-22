@@ -14,6 +14,8 @@ use crate::{Module, TeamsAnnouncement};
 
 /// What a conversation offers, the filters, favourites first, a link of a room not open.
 mod actions;
+/// What an AI agent's Talk commands are about, and whose account they reach.
+mod agents;
 /// A message whose time is past goes from the window, the list, the pinned, the quotes and the results.
 mod expiring;
 /// The people of a conversation: read, added, taken out, a moderator made or unmade.

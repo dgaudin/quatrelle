@@ -16,6 +16,10 @@ use crate::*;
 
 mod described;
 mod digest;
+mod talk;
+mod voice;
+
+use described::turns;
 
 /// What agents asked lately, kept for File › Info.
 const LOG_KEPT: usize = 50;
@@ -45,8 +49,16 @@ pub struct AgentAsk {
     pub params: Value,
     /// The params as the asking window shows them, made once.
     pub shown: String,
-    /// What it's about, in words, made once ([`MailApp::described`]).
+    /// What it's about, in words, made once ([`MailApp::told`]).
     pub about: Vec<String>,
+    /// The texts that go, whole.
+    pub texts: Vec<String>,
+    /// What it acts on can't be named: it is said, and nobody can allow it.
+    pub unnamed: bool,
+    /// The sound it would send isn't here, to be sent (yet, or at all): nor can this be allowed.
+    pub waits: bool,
+    /// That sound, copied: what goes.
+    pub(crate) held: Option<voice::Held>,
     /// Whether those words say every param it has (but secrets): if not, its details are shown
     /// unfolded.
     pub all_said: bool,
@@ -69,9 +81,41 @@ impl AgentAsk {
         if let Some(d) = &self.sent {
             d.stop();
         }
+        if let Some(h) = &self.held {
+            h.stop();
+        }
         if let Some(a) = &self.allowing {
             a.stop();
         }
+    }
+}
+
+/// What a command an agent asks for is about, in words.
+#[derive(Clone, Debug, Default)]
+struct About {
+    lines: Vec<String>,
+    texts: Vec<String>,
+    /// The params the words say whole, and whether that is every one.
+    params: Vec<&'static str>,
+    every: bool,
+    unnamed: bool,
+    waits: bool,
+}
+
+impl AgentAsk {
+    /// What it's about is `now`.
+    fn tell(&mut self, now: About) {
+        (self.about, self.texts, self.all_said, self.unnamed, self.waits) = (now.lines, now.texts, now.every, now.unnamed, now.waits);
+    }
+
+    /// Whether the question says what `now` does.
+    fn says(&self, now: &About) -> bool {
+        self.about == now.lines && self.texts == now.texts && (self.unnamed, self.waits) == (now.unnamed, now.waits)
+    }
+
+    /// Whether the user can allow it: all it acts on is named, and here.
+    fn can_allow(&self) -> bool {
+        !self.unnamed && !self.waits
     }
 }
 
@@ -207,11 +251,28 @@ impl MailApp {
         self.ui.agents.next = self.ui.agents.next.wrapping_add(1);
         let ticket = self.ui.agents.next;
         let shown = shown_params(&params);
-        let (about, all_said) = self.described(command, &params);
+        let held = self.held_sound(command, &params);
+        let now = self.told(command, &params, held.as_ref());
         let acts = self.acts_on(command, &params);
         let sent = self.sent_digest(command);
-        let ask =
-            AgentAsk { ticket, command: command.to_string(), label, params, shown, about, all_said, acts, sent, allowing: None, changed: false };
+        let mut ask = AgentAsk {
+            ticket,
+            command: command.to_string(),
+            label,
+            params,
+            shown,
+            about: Vec::new(),
+            texts: Vec::new(),
+            unnamed: false,
+            waits: false,
+            held,
+            all_said: false,
+            acts,
+            sent,
+            allowing: None,
+            changed: false,
+        };
+        ask.tell(now);
         self.ui.agents.asks.push(ask);
         AgentAnswer::Asking(ticket)
     }
@@ -298,12 +359,20 @@ impl MailApp {
     }
 
     /// The asks that may no longer run (agents let ask no more, an account kept meanwhile, the
-    /// window showing one) are refused, each said: every frame, before the user is asked.
+    /// window showing one) are refused, each said; one that can't be allowed as it is, something in
+    /// it not named or not here yet, is said again as things are: every frame, before the user is
+    /// asked.
     pub(crate) fn agents_recheck(&mut self) {
         let asks = std::mem::take(&mut self.ui.agents.asks);
-        for ask in asks {
+        for mut ask in asks {
             match self.agent_gate(&ask.command, &ask.params) {
-                Ok(_) => self.ui.agents.asks.push(ask),
+                Ok(_) => {
+                    if !ask.can_allow() {
+                        ask.tell(self.told(&ask.command, &ask.params, ask.held.as_ref()));
+                        ask.acts = self.acts_on(&ask.command, &ask.params);
+                    }
+                    self.ui.agents.asks.push(ask);
+                }
                 Err(e) => {
                     ask.stop();
                     self.agent_log(ask.command.clone(), AgentOutcome::Failed(e.clone()));
@@ -370,10 +439,15 @@ impl MailApp {
                 self.ui.agents.asks.insert(i, ask);
                 return;
             }
-            let ((about, _), acts) = (self.described(&ask.command, &ask.params), self.acts_on(&ask.command, &ask.params));
+            let (now, acts) = (self.told(&ask.command, &ask.params, ask.held.as_ref()), self.acts_on(&ask.command, &ask.params));
             let writing = ask.command == "compose.send" && self.session.compose.is_some();
-            if about != ask.about || acts != ask.acts || writing != ask.sent.is_some() {
+            if !ask.says(&now) || acts != ask.acts || writing != ask.sent.is_some() {
                 self.ask_again(&mut ask);
+                self.ui.agents.asks.insert(i, ask);
+                return;
+            }
+            // What it is about can't be said: there is nothing to allow.
+            if !ask.can_allow() {
                 self.ui.agents.asks.insert(i, ask);
                 return;
             }
@@ -385,10 +459,10 @@ impl MailApp {
                 return;
             }
         }
-        ask.stop();
         if allow {
             self.agent_allowed(ask, always);
         } else {
+            ask.stop();
             self.agent_log(ask.command.clone(), AgentOutcome::Denied);
             self.ui.agents.decided.push((ticket, Err(format!("the user didn't allow `{}`", ask.command))));
         }
@@ -396,14 +470,16 @@ impl MailApp {
 
     /// `ask` allowed (`always`: and its command from then on), as things are now, not as they
     /// were when it asked: run, its answer given (or awaited from the server).
-    fn agent_allowed(&mut self, ask: AgentAsk, always: bool) {
+    fn agent_allowed(&mut self, mut ask: AgentAsk, always: bool) {
+        // The sound it sends stays, until it is sent.
+        let held = ask.held.take();
         ask.stop();
         let answer = match self.agent_gate(&ask.command, &ask.params) {
             Ok(_) => {
                 if always {
                     let _ = self.session.run("options.agentsAlways", &json!({"allow": ask.command}));
                 }
-                let ran = self.agent_run(&ask.command, &ask.params);
+                let ran = self.agent_run_asked(&ask.command, &ask.params, held);
                 if awaits_server(&ask.command, &ran) {
                     self.ui.agents.settling.push(Settling { ticket: ask.ticket, command: ask.command, params: ask.params, since: None });
                     return;
@@ -411,6 +487,7 @@ impl MailApp {
                 ran
             }
             Err(e) => {
+                held.iter().for_each(voice::Held::stop);
                 self.agent_log(ask.command.clone(), AgentOutcome::Failed(e.clone()));
                 Err(e)
             }
@@ -532,7 +609,7 @@ impl MailApp {
         self.agents_recheck();
         // The Sends allowed whose messages have been digested on the lane: sent, or asked again.
         self.agents_allowed();
-        if self.agents_comparing() {
+        if self.agents_comparing() || self.ui.agents.asks.iter().any(|a| a.held.as_ref().is_some_and(voice::Held::pending)) {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         let Some(ask) = self.ui.agents.asks.first().cloned() else { return };
@@ -567,11 +644,28 @@ impl MailApp {
                 }
                 // What it's about, in words; the command and its params as sent, folded away when the
                 // words say every one.
-                egui::ScrollArea::vertical().id_salt(("agent-about", ask.ticket)).max_height((room * 0.4).max(60.0)).show(ui, |ui| {
+                let most = if ask.texts.is_empty() { 0.4 } else { 0.25 };
+                egui::ScrollArea::vertical().id_salt(("agent-about", ask.ticket)).max_height((room * most).max(60.0)).show(ui, |ui| {
                     for line in &ask.about {
                         ui.add(egui::Label::new(egui::RichText::new(line.as_str()).color(t.text)).wrap());
                     }
                 });
+                // The words that go, apart from the question's own, however long.
+                for (n, text) in ask.texts.iter().enumerate() {
+                    ui.label(egui::RichText::new(tl!("Message text")).color(t.dim).small());
+                    egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(4).inner_margin(6).show(ui, |ui| {
+                        let area = egui::ScrollArea::vertical().id_salt(("agent-text", ask.ticket, n)).max_height((room * 0.2).clamp(48.0, 180.0));
+                        area.show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.add(egui::Label::new(egui::RichText::new(text.as_str()).color(t.text)).wrap());
+                        });
+                    });
+                }
+                if ask.unnamed {
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(tl!("What this is about can't be named, so it can't be allowed.")).color(t.warn)).wrap(),
+                    );
+                }
                 egui::CollapsingHeader::new(tl!("Details"))
                     .id_salt(("agent-ask", ask.ticket))
                     .default_open(ask.about.is_empty() || !ask.all_said)
@@ -588,7 +682,7 @@ impl MailApp {
                 }
                 ui.add_space(6.0);
                 // Allowed, while its message is compared with the one asked about: once is enough.
-                let open = ask.allowing.is_none();
+                let open = ask.allowing.is_none() && ask.can_allow();
                 ui.horizontal(|ui| {
                     if ui.add_enabled(open, egui::Button::new(tl!("Allow"))).clicked() {
                         decided = Some((true, false));

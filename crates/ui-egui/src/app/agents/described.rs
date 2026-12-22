@@ -26,6 +26,7 @@ impl MailApp {
         if !named && spec.is_some_and(|c| c.asks.is_some()) {
             out.extend(s.reading.as_ref().map(|r| r.key.to_id()));
         }
+        out.extend(s.agent_talk(command, params).map(|a| a.stamp).unwrap_or_default());
         if runs_quick_step(command) {
             out.push(serde_json::to_string(&self.quick_step_asked(command, params)).unwrap_or_default());
         }
@@ -49,10 +50,23 @@ impl MailApp {
     /// shared with, which rule runs, which server, address or program. Only what's found here:
     /// the JSON says the rest, and the second value says whether there is any (every param said
     /// in words, but the secrets the JSON masks anyway). Whom it writes to comes first (the
-    /// notification shows the first lines), and each line stays one ([`one_line`]).
-    pub(super) fn described(&self, command: &str, params: &Value) -> (Vec<String>, bool) {
-        let (said, every) = self.in_words(command, params);
-        (said.iter().map(|l| one_line(l)).collect(), every)
+    /// notification shows the first lines), and each line stays one ([`one_line`]). What Talk's
+    /// commands do is the engine's to say (`talk.rs`); `held` is the sound one of them would send.
+    pub(super) fn told(&self, command: &str, params: &Value, held: Option<&voice::Held>) -> About {
+        let mut about = match self.session.agent_talk(command, params) {
+            Some(asked) => {
+                let when = |t: i64| crate::i18n::date(&quatrelle_engine::model::dates::full_time(t, &self.session.clock));
+                let mut about = talk::in_words(&asked, held, when);
+                about.every = params.as_object().is_none_or(|o| o.keys().all(|k| about.params.contains(&k.as_str())));
+                about
+            }
+            None => {
+                let (lines, every) = self.in_words(command, params);
+                About { lines, every, ..About::default() }
+            }
+        };
+        about.lines.iter_mut().for_each(|l| *l = one_line(l));
+        about
     }
 
     fn in_words(&self, command: &str, params: &Value) -> (Vec<String>, bool) {
@@ -265,9 +279,13 @@ fn runs_quick_step(command: &str) -> bool {
 /// name someone else wrote made a line of its own, read as one of the question's, and a mark that
 /// turns the reading direction hid what followed.
 fn one_line(line: &str) -> String {
-    let marks = |c: &char| matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{061C}');
-    let plain: String = line.chars().filter(|c| !marks(c)).map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let plain: String = line.chars().filter(|c| !turns(*c)).map(|c| if c.is_control() { ' ' } else { c }).collect();
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether `c` is a mark that turns the reading direction.
+pub(super) fn turns(c: char) -> bool {
+    matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{061C}')
 }
 
 /// People, addresses or names in a line: how many first when there are several, which a line cut

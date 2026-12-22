@@ -4273,6 +4273,14 @@ tick	Read	تمت القراءة
 	People in a conversation	الأشخاص في محادثة
 	Remove someone	إزالة شخص
 	Make or unmake a moderator	تعيين مشرف أو سحب صلاحياته
+	{what}: {value}	{what}: {value}
+	“{name}” ({id})	«{name}» ({id})
+	Message from {from}: “{text}”	رسالة من {from}: «{text}»
+	In answer to {from}: “{text}”	ردًا على {from}: «{text}»
+	Take back the reaction {emoji}	سحب التفاعل {emoji}
+	The description is taken off	تتم إزالة الوصف
+	This isn't a WAV file of at most 25 MB	هذا ليس ملف WAV لا يتجاوز 25 ميغابايت
+	What this is about can't be named, so it can't be allowed.	لا يمكن تسمية ما يتعلق به هذا الطلب، لذا لا يمكن السماح به.
 	Search for these people again	ابحث عن هؤلاء الأشخاص مجددًا
 	Guests can now join “{name}” with its link	يمكن للضيوف الآن الانضمام إلى «{name}» برابطها
 	Not added to “{name}”: {names}	لم تتم إضافتهم إلى «{name}»: {names}

@@ -4264,6 +4264,14 @@ tick	Read	Gelesen
 	People in a conversation	Personen in einer Unterhaltung
 	Remove someone	Jemanden entfernen
 	Make or unmake a moderator	Moderator ernennen oder absetzen
+	{what}: {value}	{what}: {value}
+	“{name}” ({id})	„{name}“ ({id})
+	Message from {from}: “{text}”	Nachricht von {from}: „{text}“
+	In answer to {from}: “{text}”	Als Antwort an {from}: „{text}“
+	Take back the reaction {emoji}	Reaktion {emoji} zurücknehmen
+	The description is taken off	Die Beschreibung wird entfernt
+	This isn't a WAV file of at most 25 MB	Das ist keine WAV-Datei von höchstens 25 MB
+	What this is about can't be named, so it can't be allowed.	Worum es geht, lässt sich nicht benennen; deshalb kann es nicht erlaubt werden.
 	Search for these people again	Suchen Sie diese Personen erneut
 	Guests can now join “{name}” with its link	Gäste können „{name}“ jetzt über den Link beitreten
 	Not added to “{name}”: {names}	Nicht zu „{name}“ hinzugefügt: {names}

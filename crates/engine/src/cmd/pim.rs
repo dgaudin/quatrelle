@@ -24,6 +24,7 @@ pub(super) use card::card_from;
 use card::picture_kept;
 
 pub use printing::CalStyle;
+pub(crate) use talk::meeting_given;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = contacts::commands();

@@ -20,6 +20,9 @@ use crate::Session;
 
 mod mailing;
 mod params;
+mod voice;
+
+pub use voice::{HeldSound, NotHeld, hold_sound};
 
 /// The most messages one answer lists.
 pub const MESSAGES_MAX: usize = 200;
@@ -271,7 +274,11 @@ impl Session {
         if id == "compose.send" && crate::p::bool(params, "checked") == Some(true) {
             return Err("only the user says a message was checked before it goes: send it without `checked`, and the window asks them about what the checks find".into());
         }
-        if let Some(a) = self.agent_hidden_in(params, 0) {
+        let hidden = match self.prefs.agents_hidden.is_empty() {
+            true => None,
+            false => self.agent_hidden_in(params, 0).or_else(|| self.agent_talk_hidden(id, params)),
+        };
+        if let Some(a) = hidden {
             return Err(format!("the account `{a}` is kept from AI agents"));
         }
         // What the user said to the window's microphone goes where they send it, from the window.
@@ -310,15 +317,17 @@ impl Session {
             && self.search.as_ref().is_some_and(|(_, scope)| self.scope_folders(*scope).iter().any(|(a, _)| !self.agent_sees(a)))
     }
 
-    /// An account kept from agents that `v` names: its id, or a key of one of its messages,
-    /// folders or items (`work:…`), anywhere in it.
+    /// An account kept from agents that `v` names: its id, a key of one of its messages, folders
+    /// or items (`work:…`), or one of its Talk conversations (`token@work`), anywhere in it.
     fn agent_hidden_in(&self, v: &Value, depth: usize) -> Option<String> {
         if depth > 32 {
             return self.prefs.agents_hidden.first().cloned();
         }
         match v {
             Value::String(s) => {
-                self.prefs.agents_hidden.iter().find(|a| s == *a || s.strip_prefix(a.as_str()).is_some_and(|r| r.starts_with([':', '|']))).cloned()
+                let talk = quatrelle_model::pim::talk::split_row_id(s).map(|(a, _)| a);
+                let named = |a: &String| s == a || talk == Some(a.as_str()) || s.strip_prefix(a.as_str()).is_some_and(|r| r.starts_with([':', '|']));
+                self.prefs.agents_hidden.iter().find(|a| named(a)).cloned()
             }
             Value::Array(a) => a.iter().find_map(|x| self.agent_hidden_in(x, depth + 1)),
             Value::Object(o) => o.values().find_map(|x| self.agent_hidden_in(x, depth + 1)),

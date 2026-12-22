@@ -4279,6 +4279,14 @@ tick	Read	已讀
 	People in a conversation	對話中的人員
 	Remove someone	移除某人
 	Make or unmake a moderator	設為或取消主持人
+	{what}: {value}	{what}：{value}
+	“{name}” ({id})	「{name}」（{id}）
+	Message from {from}: “{text}”	{from} 的訊息：「{text}」
+	In answer to {from}: “{text}”	回覆 {from}：「{text}」
+	Take back the reaction {emoji}	撤回回應 {emoji}
+	The description is taken off	描述將被移除
+	This isn't a WAV file of at most 25 MB	這不是不超過 25 MB 的 WAV 檔案
+	What this is about can't be named, so it can't be allowed.	無法說明此要求涉及的對象，因此不能允許。
 	Search for these people again	請重新搜尋這些人
 	Guests can now join “{name}” with its link	現在訪客可以透過連結加入「{name}」
 	Not added to “{name}”: {names}	未新增至「{name}」：{names}

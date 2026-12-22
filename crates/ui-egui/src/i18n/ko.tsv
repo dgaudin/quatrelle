@@ -4267,6 +4267,14 @@ tick	Read	읽음
 	People in a conversation	대화의 사람
 	Remove someone	사람 내보내기
 	Make or unmake a moderator	진행자 지정 또는 해제
+	{what}: {value}	{what}: {value}
+	“{name}” ({id})	“{name}”({id})
+	Message from {from}: “{text}”	{from}의 메시지: “{text}”
+	In answer to {from}: “{text}”	{from}에게 답장: “{text}”
+	Take back the reaction {emoji}	{emoji} 반응 취소
+	The description is taken off	설명이 삭제됩니다
+	This isn't a WAV file of at most 25 MB	25MB 이하의 WAV 파일이 아닙니다
+	What this is about can't be named, so it can't be allowed.	무엇에 관한 요청인지 확인할 수 없어 허용할 수 없습니다.
 	Search for these people again	이 사람들을 다시 검색하세요
 	Guests can now join “{name}” with its link	이제 게스트가 링크로 “{name}”에 참여할 수 있습니다
 	Not added to “{name}”: {names}	“{name}”에 추가되지 않음: {names}

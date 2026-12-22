@@ -233,6 +233,24 @@ impl Session {
         self.talk_delete(config, link);
     }
 
+    /// The appointment of the Talk meeting at `link`: its title and its start, as it was last sent,
+    /// else as an appointment here says them.
+    pub(in crate::session) fn talk_meeting_at(&self, link: &str) -> Option<(String, i64)> {
+        let line = |t: &str| quatrelle_model::pim::teams::one_line(t);
+        if let Some(f) = self.talk.sent.get(link) {
+            return Some((line(&f.title), f.start));
+        }
+        let mut events = self.pim.values().flat_map(|p| p.events.iter());
+        events.find(|e| e.event.talk_link.as_deref() == Some(link)).map(|e| (line(&e.event.summary), e.event.start))
+    }
+
+    /// The conversation at `link`, when it is one of `account`'s listed: its name and its token.
+    pub(in crate::session) fn talk_row_at(&self, account: &str, link: &str) -> Option<(String, String)> {
+        let (_, token) = talk_link_parts(link)?;
+        let row = self.talk_chats.row(&quatrelle_model::pim::talk::row_id(account, &token))?;
+        Some((row.name.clone(), token.to_string()))
+    }
+
     /// Whether the conversation at `link` was made by Quatrelle here, or made or changed in this
     /// run.
     pub(crate) fn talk_made_here(&self, link: &str) -> bool {

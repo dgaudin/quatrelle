@@ -105,7 +105,7 @@ impl Session {
     }
 
     /// The accounts a command's params name: `account`, or all of them, or the open room's.
-    fn talk_status_targets(&self, account: Option<&str>, all: bool) -> Result<Vec<String>, CmdError> {
+    pub(super) fn talk_status_targets(&self, account: Option<&str>, all: bool) -> Result<Vec<String>, CmdError> {
         let usable = self.talk_chats.status_accounts();
         if all {
             return match usable.is_empty() {
@@ -239,7 +239,7 @@ const NO_STATUS_APP: &str = "no Nextcloud server has the user status app";
 
 /// When a message clears itself, as a command's word says it: `never`, `today`, `week`, or a
 /// number of minutes (`30m`) or hours (`4h`), at least one.
-fn parse_clear(word: &str) -> Result<ClearAfter, CmdError> {
+pub(super) fn parse_clear(word: &str) -> Result<ClearAfter, CmdError> {
     let bad = || CmdError::Params("`clear` is never, today, week, or a number of minutes or hours such as 30m, 4h".into());
     match word {
         "never" => return Ok(ClearAfter::Never),

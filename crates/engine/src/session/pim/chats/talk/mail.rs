@@ -65,10 +65,31 @@ impl Session {
         })
     }
 
+    /// The account whose server makes the room of a new mail: `account` if it chats, else the
+    /// current one, else the first that does.
+    pub(super) fn talk_new_mail_account(&self, account: Option<&str>) -> Result<String, CmdError> {
+        let prefer = self.current_account().map(|a| a.config.id.clone());
+        self.talk_account_for(account, prefer.as_deref())
+    }
+
+    /// The room a mail received on `account`, of subject `subject`, is answered by: the account
+    /// whose server makes it, and its name (`untitled` for a mail without a subject).
+    fn talk_room_for(&self, account: &str, subject: &str, untitled: Option<&str>) -> Result<(String, String), CmdError> {
+        let subject = quatrelle_model::thread::base_subject(&one_line(subject));
+        let name: String = subject.trim().chars().take(talk::MAX_NAME).collect();
+        let name = if name.is_empty() { one_line(untitled.unwrap_or(UNTITLED)).chars().take(talk::MAX_NAME).collect() } else { name };
+        Ok((self.talk_account_for(None, Some(account))?, name))
+    }
+
+    /// The room the mail open would be answered by; none with no mail to answer.
+    pub(super) fn talk_reply_room(&self, untitled: Option<&str>) -> Option<(String, String)> {
+        let r = self.reading.as_ref()?;
+        self.talk_room_for(&r.key.account, &r.parsed.as_ref()?.subject, untitled).ok()
+    }
+
     /// A room named `name` made for a new mail with its link: the ask's number.
     pub(crate) fn talk_new_with_mail(&mut self, account: Option<&str>, name: &str, intro: Option<&str>) -> Result<u64, CmdError> {
-        let prefer = self.current_account().map(|a| a.config.id.clone());
-        let account = self.talk_account_for(account, prefer.as_deref())?;
+        let account = self.talk_new_mail_account(account)?;
         self.talk_make_then(&account, name, Some(After::NewMail { intro: intro_of(intro) }))
     }
 
@@ -78,10 +99,7 @@ impl Session {
             return Err(CmdError::Disabled(why.into()));
         }
         let answered = self.answered_from_reading(ReplyMode::Reply)?;
-        let subject = quatrelle_model::thread::base_subject(&one_line(&answered.parsed.subject));
-        let name: String = subject.trim().chars().take(talk::MAX_NAME).collect();
-        let name = if name.is_empty() { one_line(untitled.unwrap_or(UNTITLED)).chars().take(talk::MAX_NAME).collect() } else { name };
-        let account = self.talk_account_for(None, Some(&answered.account))?;
+        let (account, name) = self.talk_room_for(&answered.account, &answered.parsed.subject, untitled)?;
         self.talk_make_then(&account, &name, Some(After::Reply { intro: intro_of(intro), answered: Box::new(answered) }))
     }
 

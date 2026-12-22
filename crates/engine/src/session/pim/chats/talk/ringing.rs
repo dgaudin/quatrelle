@@ -132,6 +132,11 @@ impl Session {
         self.talk_chats.ringing.current.as_ref().map(|r| &r.ring)
     }
 
+    /// The call of the conversation `chat` ringing, or waiting to.
+    pub(super) fn talk_ring_of(&self, chat: &str) -> Option<&TalkRing> {
+        self.talk_chats.ringing.all().map(|r| &r.ring).find(|r| r.chat == chat)
+    }
+
     /// What the window does about the rings, taken each frame; the time a ring has is applied
     /// first (a missed call is announced).
     pub fn take_talk_ring_changes(&mut self) -> Vec<RingChange> {

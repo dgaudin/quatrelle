@@ -4265,6 +4265,14 @@ tick	Read	נקרא
 	People in a conversation	אנשים בשיחה
 	Remove someone	הסרת אדם
 	Make or unmake a moderator	מינוי מנחה או ביטול המינוי
+	{what}: {value}	{what}: {value}
+	“{name}” ({id})	„{name}” ({id})
+	Message from {from}: “{text}”	הודעה מאת {from}: „{text}”
+	In answer to {from}: “{text}”	בתשובה אל {from}: „{text}”
+	Take back the reaction {emoji}	בטל את התגובה {emoji}
+	The description is taken off	התיאור יוסר
+	This isn't a WAV file of at most 25 MB	זה אינו קובץ WAV של 25 מ״ב לכל היותר
+	What this is about can't be named, so it can't be allowed.	לא ניתן לציין במה מדובר, ולכן לא ניתן לאשר זאת.
 	Search for these people again	חפש שוב את האנשים האלה
 	Guests can now join “{name}” with its link	אורחים יכולים כעת להצטרף אל „{name}” בקישור שלה
 	Not added to “{name}”: {names}	לא נוספו אל „{name}”: {names}

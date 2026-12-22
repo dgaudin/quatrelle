@@ -157,6 +157,9 @@ fn an_account_kept_from_agents_is_left_out_of_all_they_read() {
         assert!(refused.contains("kept from AI agents"), "{params}: {refused}");
     }
     assert!(s.agent_may_run("mail.new", &json!({"to": "sampled"})).is_ok(), "a word that only starts like it");
+    // A Talk conversation's id names its account after its token.
+    assert!(s.agent_may_run("talk.members", &json!({"chat": "x7k2p9qa@sample"})).unwrap_err().contains("kept from AI agents"));
+    assert!(s.agent_may_run("talk.members", &json!({"chat": "x7k2p9qa@sampled"})).is_ok());
     // A reminder's key names its account before a bar.
     assert!(s.agent_may_run("reminders.dismiss", &json!({"key": "sample|standup|1795000000"})).is_err());
 

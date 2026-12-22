@@ -4267,6 +4267,14 @@ tick	Read	Letto
 	People in a conversation	Persone di una conversazione
 	Remove someone	Rimuovi qualcuno
 	Make or unmake a moderator	Nomina o revoca un moderatore
+	{what}: {value}	{what}: {value}
+	“{name}” ({id})	«{name}» ({id})
+	Message from {from}: “{text}”	Messaggio di {from}: «{text}»
+	In answer to {from}: “{text}”	In risposta a {from}: «{text}»
+	Take back the reaction {emoji}	Ritira la reazione {emoji}
+	The description is taken off	La descrizione viene tolta
+	This isn't a WAV file of at most 25 MB	Non è un file WAV di al massimo 25 MB
+	What this is about can't be named, so it can't be allowed.	Non si può dire di che cosa si tratta, quindi non può essere consentito.
 	Search for these people again	Cerca di nuovo queste persone
 	Guests can now join “{name}” with its link	Gli ospiti possono ora entrare in «{name}» con il link
 	Not added to “{name}”: {names}	Non aggiunti a «{name}»: {names}

@@ -4267,6 +4267,14 @@ tick	Read	Lida
 	People in a conversation	Pessoas de uma conversa
 	Remove someone	Remover alguém
 	Make or unmake a moderator	Nomear ou retirar um moderador
+	{what}: {value}	{what}: {value}
+	“{name}” ({id})	“{name}” ({id})
+	Message from {from}: “{text}”	Mensagem de {from}: “{text}”
+	In answer to {from}: “{text}”	Em resposta a {from}: “{text}”
+	Take back the reaction {emoji}	Retirar a reação {emoji}
+	The description is taken off	A descrição é removida
+	This isn't a WAV file of at most 25 MB	Este não é um arquivo WAV de no máximo 25 MB
+	What this is about can't be named, so it can't be allowed.	Não é possível nomear do que se trata; por isso, não pode ser permitido.
 	Search for these people again	Pesquise essas pessoas novamente
 	Guests can now join “{name}” with its link	Convidados agora podem entrar em “{name}” pelo link
 	Not added to “{name}”: {names}	Não adicionados a “{name}”: {names}
