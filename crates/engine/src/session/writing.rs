@@ -659,7 +659,11 @@ impl Session {
             self.finish_sent(c, false);
             // finish_sent says "sent"; it isn't yet.
             self.notices.pop();
-            self.notice_with("It will be sent {when}", &[("when", &quatrelle_model::dates::full_time(at, &self.clock))], false);
+            if self.server_may_have(&c.account) {
+                self.notice_with("It will be sent {when}", &[("when", &quatrelle_model::dates::full_time(at, &self.clock))], false);
+            } else {
+                self.waits_here(at);
+            }
             return Ok(serde_json::json!({ "queued": c.id, "sendAfter": at }));
         }
         if local {

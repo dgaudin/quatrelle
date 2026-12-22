@@ -657,6 +657,9 @@ fn a_notice_is_said_in_the_interfaces_language() {
     s.notice_with("It will be sent {when}", &[("when", "Wed 29 Oct 14:30")], false);
     let said = s.notices.last().map(notice).unwrap_or_default();
     assert!(!said.contains("Wed") && !said.contains("It will"), "{said}");
+    s.notice_with("It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)", &[("when", "Wed 29 Oct 14:30")], false);
+    let said = s.notices.last().map(notice).unwrap_or_default();
+    assert!(said.starts_with("Il attend dans Quatrelle") && !said.contains("Wed"), "{said}");
     // OpenPGP's keychain locked (GNOME's keyring): Quatrelle's words translated, the system's
     // as they came.
     let locked = format!("{}: the collection is locked", quatrelle_engine::model::job::NO_KEYCHAIN);

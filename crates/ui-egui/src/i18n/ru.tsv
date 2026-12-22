@@ -725,7 +725,7 @@
 	Don't send before	Не отправлять до
 	Have replies sent to another address	Отправлять ответы на другой адрес
 	Held in the Outbox: it will be sent {when}.	Задержано в папке «Исходящие»: будет отправлено {when}.
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	Оставить в папке «Исходящие» и отправить позже (Quatrelle должен быть запущен)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	Оставить в папке «Исходящие» и отправить позже. Если сервер учётной записи не хранит его до этого времени, Quatrelle должен быть запущен в этот момент.
 	Replies to	Ответы на
 	Send right away	Отправить сразу
 	Sends {when}	Отправка {when}
@@ -1863,6 +1863,7 @@ month	May	Май
 	Copy your message	Копировать ваше сообщение
 	Answer again…	Ответить снова…
 	It will be sent {when}	Будет отправлено {when}
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	Ожидает в Quatrelle и будет отправлено {when} (Quatrelle должен быть запущен)
 	Mail from {n} senders is never treated as junk	Почта от этих отправителей ({n}) никогда не считается нежелательной
 	Mail from {n} senders now goes to Junk Email	Почта от этих отправителей ({n}) теперь попадает в «Нежелательную почту»
 	Mail from {sender} is never treated as junk	Почта от {sender} никогда не считается нежелательной

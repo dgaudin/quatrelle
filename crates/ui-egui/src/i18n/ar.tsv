@@ -727,7 +727,7 @@ month	May	مايو
 	Don't send before	عدم الإرسال قبل
 	Have replies sent to another address	إرسال الردود إلى عنوان آخر
 	Held in the Outbox: it will be sent {when}.	محتجزة في علبة الصادر: ستُرسل في {when}.
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	إبقاؤها في علبة الصادر وإرسالها لاحقاً (يجب أن يكون Quatrelle قيد التشغيل حينها)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	إبقاؤها في علبة الصادر وإرسالها لاحقاً. إذا لم يحتفظ بها خادم الحساب حتى ذلك الحين، فيجب أن يكون Quatrelle قيد التشغيل حينها.
 	Replies to	الردود إلى
 	Send right away	الإرسال فوراً
 	Sends {when}	تُرسل في {when}
@@ -1861,6 +1861,7 @@ month	May	مايو
 	Copy your message	نسخ رسالتك
 	Answer again…	الرد مجددًا…
 	It will be sent {when}	ستُرسل في {when}
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	تنتظر في Quatrelle وستُرسل في {when} (يجب أن يكون Quatrelle قيد التشغيل حينها)
 	Mail from {n} senders is never treated as junk	البريد من هؤلاء المرسلين ({n}) لا يُعامل أبدًا كبريد عشوائي
 	Mail from {n} senders now goes to Junk Email	البريد من هؤلاء المرسلين ({n}) يذهب الآن إلى البريد العشوائي
 	Mail from {sender} is never treated as junk	البريد من {sender} لا يُعامل أبدًا كبريد عشوائي

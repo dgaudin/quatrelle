@@ -725,7 +725,7 @@
 	Don't send before	다음 시간 이전에 보내지 않음
 	Have replies sent to another address	회신을 다른 주소로 받기
 	Held in the Outbox: it will be sent {when}.	보낼 편지함에 보류됨: {when}에 보내집니다.
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	보낼 편지함에 두었다가 나중에 보냅니다(그때 Quatrelle가 실행 중이어야 함)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	보낼 편지함에 두었다가 나중에 보냅니다. 계정의 서버가 그때까지 보관하지 않으면 그 시간에 Quatrelle가 실행 중이어야 합니다.
 	Replies to	회신 받을 주소
 	Send right away	바로 보내기
 	Sends {when}	{when}에 보냄
@@ -1863,6 +1863,7 @@ month	May	5월
 	Copy your message	메시지 복사
 	Answer again…	다시 응답…
 	It will be sent {when}	{when}에 보내집니다
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	Quatrelle에서 기다렸다가 {when}에 보내집니다(그때 Quatrelle가 실행 중이어야 함)
 	Mail from {n} senders is never treated as junk	보낸 사람 {n}명의 메일은 정크로 처리되지 않습니다
 	Mail from {n} senders now goes to Junk Email	보낸 사람 {n}명의 메일은 이제 정크 메일로 갑니다
 	Mail from {sender} is never treated as junk	{sender}의 메일은 정크로 처리되지 않습니다

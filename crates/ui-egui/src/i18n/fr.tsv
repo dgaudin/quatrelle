@@ -725,7 +725,7 @@
 	Don't send before	Ne pas envoyer avant
 	Have replies sent to another address	Faire envoyer les réponses à une autre adresse
 	Held in the Outbox: it will be sent {when}.	Retenu dans la Boîte d'envoi : il sera envoyé le {when}.
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	Le garder dans la Boîte d'envoi et l'envoyer plus tard (Quatrelle doit alors être ouvert)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	Le garder dans la Boîte d'envoi et l'envoyer plus tard. Si le serveur du compte ne le garde pas jusque-là, Quatrelle devra être ouvert à ce moment.
 	Replies to	Réponses à
 	Send right away	Envoyer tout de suite
 	Sends {when}	Envoi le {when}
@@ -1863,6 +1863,7 @@ month	May	mai
 	Copy your message	Copier votre message
 	Answer again…	Répondre à nouveau…
 	It will be sent {when}	Il sera envoyé le {when}
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	Il attend dans Quatrelle et sera envoyé le {when} (Quatrelle doit alors être ouvert)
 	Mail from {n} senders is never treated as junk	Le courrier des {n} expéditeurs n’est jamais traité comme indésirable
 	Mail from {n} senders now goes to Junk Email	Le courrier des {n} expéditeurs va désormais dans Courrier indésirable
 	Mail from {sender} is never treated as junk	Le courrier de l’expéditeur {sender} n’est jamais traité comme indésirable

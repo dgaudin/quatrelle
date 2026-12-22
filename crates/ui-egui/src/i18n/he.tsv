@@ -727,7 +727,7 @@ month	May	מאי
 	Don't send before	אל תשלח לפני
 	Have replies sent to another address	שלח תשובות לכתובת אחרת
 	Held in the Outbox: it will be sent {when}.	מוחזקת בתיבת הדואר היוצא: תישלח ב-{when}.
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	השאר בתיבת הדואר היוצא ושלח מאוחר יותר (Quatrelle צריך לפעול אז)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	השאר בתיבת הדואר היוצא ושלח מאוחר יותר. אם שרת החשבון לא ישמור אותה עד אז, Quatrelle צריך לפעול באותה שעה.
 	Replies to	תשובות אל
 	Send right away	שלח מיד
 	Sends {when}	נשלחת ב-{when}
@@ -1861,6 +1861,7 @@ month	May	מאי
 	Copy your message	העתק את ההודעה שלך
 	Answer again…	מענה נוסף…
 	It will be sent {when}	תישלח ב-{when}
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	ממתינה ב-Quatrelle ותישלח ב-{when} (Quatrelle צריך לפעול אז)
 	Mail from {n} senders is never treated as junk	דואר מ-{n} שולחים לעולם לא ייחשב לדואר זבל
 	Mail from {n} senders now goes to Junk Email	דואר מ-{n} שולחים יעבור מעכשיו אל דואר זבל
 	Mail from {sender} is never treated as junk	דואר מ-{sender} לעולם לא ייחשב לדואר זבל

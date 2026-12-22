@@ -186,8 +186,23 @@ impl Session {
         self.after_outbox_change();
     }
 
+    /// A message sent for later goes from here at `at`: said, as Quatrelle has to be running then.
+    pub(super) fn waits_here(&mut self, at: i64) {
+        let when = quatrelle_model::dates::full_time(at, &self.clock);
+        self.notice_with("It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)", &[("when", &when)], false);
+    }
+
+    /// The message `id` still waits: said when it's because its server didn't keep its time, which
+    /// only the handing over told ("It will be sent" was said as Send was clicked).
+    pub(super) fn kept_from_server(&mut self, account: &str, id: u64) {
+        let item = self.store.as_ref().and_then(|s| s.outbox_item(account, id));
+        if let Some(i) = item.filter(|i| i.not_before > self.clock.now && i.error.as_deref().is_some_and(|e| e.starts_with(KEPT_HERE))) {
+            self.waits_here(i.not_before);
+        }
+    }
+
     /// Whether `account`'s server keeps what's sent for later: a message here may be there too.
-    fn server_may_have(&self, account: &str) -> bool {
+    pub(super) fn server_may_have(&self, account: &str) -> bool {
         self.account(account).is_some_and(|a| a.config.server_holds_delayed())
     }
 

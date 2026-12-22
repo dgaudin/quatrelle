@@ -510,6 +510,7 @@ impl Session {
                     self.notice("Saved in the Outbox: it will be sent when you're back online", false);
                 } else {
                     log::info!("outbox {id}: still waiting ({error})");
+                    self.kept_from_server(&account, id);
                 }
                 self.after_outbox_change();
             }

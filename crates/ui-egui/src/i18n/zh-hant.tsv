@@ -725,7 +725,7 @@
 	Don't send before	在此之前不傳送
 	Have replies sent to another address	將回覆傳送到其他地址
 	Held in the Outbox: it will be sent {when}.	保留在寄件匣中:將於 {when} 傳送。
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	保留在寄件匣中稍後傳送(屆時 Quatrelle 必須在執行)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	保留在寄件匣中稍後傳送。如果帳戶的伺服器不將其保留到那時，屆時 Quatrelle 必須在執行。
 	Replies to	回覆傳送至
 	Send right away	立即傳送
 	Sends {when}	{when} 傳送
@@ -1863,6 +1863,7 @@ month	May	5月
 	Copy your message	複製你的留言
 	Answer again…	再次回覆…
 	It will be sent {when}	將於 {when} 傳送
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	在 Quatrelle 中等待，將於 {when} 傳送(屆時 Quatrelle 必須在執行)
 	Mail from {n} senders is never treated as junk	來自 {n} 個寄件者的郵件永遠不會被視為垃圾郵件
 	Mail from {n} senders now goes to Junk Email	來自 {n} 個寄件者的郵件現在會進入垃圾郵件
 	Mail from {sender} is never treated as junk	來自 {sender} 的郵件永遠不會被視為垃圾郵件

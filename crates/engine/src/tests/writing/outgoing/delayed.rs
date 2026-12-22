@@ -53,6 +53,12 @@ fn reply_later(s: &mut Session, key: &MessageKey) -> u64 {
     done["queued"].as_u64().unwrap()
 }
 
+/// What's said of a message that goes from here in an hour.
+fn waits_here(s: &Session) -> String {
+    let when = quatrelle_model::dates::full_time(NOW + 3600, &s.clock);
+    format!("It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)")
+}
+
 /// Whether `jobs` set the Replied mark on `key`.
 fn marks_replied(jobs: &[Job], key: &MessageKey) -> bool {
     jobs.iter().any(|j| matches!(j, Job::Apply { op: Op::SetFlag { keys, flag: Flag::Answered, on: true, .. }, .. } if keys.contains(key)))
@@ -95,6 +101,7 @@ fn other_accounts_keep_it_in_the_outbox() {
         let jobs = s.take_jobs();
         assert!(!jobs.iter().any(|j| matches!(j, Job::FlushOutbox { .. } | Job::Send { .. })), "{kind}: {jobs:?}");
         assert_eq!(s.outbox.len(), 1, "{kind}");
+        assert_eq!(s.notices.last().unwrap().text, waits_here(&s), "{kind}");
         s.run("folder.outbox", &json!({})).unwrap();
         assert!(s.list[0].preview.starts_with("Will be sent"), "{kind}: {}", s.list[0].preview);
         // Its time come: the account is asked to send it, as before.
@@ -119,10 +126,12 @@ fn held_here_it_shows_its_time_until_refused() {
     store.outbox_update(&id, &item).unwrap();
     s.run("folder.outbox", &json!({})).unwrap();
     assert!(s.list[0].preview.starts_with("Will be sent"), "{}", s.list[0].preview);
+    assert!(s.notices.iter().all(|n| !n.text.starts_with("It waits in Quatrelle")), "the server may keep it yet");
     // The server wouldn't keep its time: it waits here for it, as on any other account.
     item.error = Some("kept here: the server didn't keep the time the message is to be sent at".into());
     store.outbox_update(&id, &item).unwrap();
     s.apply(Event::Queued { account: id.clone(), id: sent, error: "the server didn't keep the time".into() });
+    assert_eq!(s.notices.last().unwrap().text, waits_here(&s));
     s.run("folder.outbox", &json!({})).unwrap();
     assert!(s.list[0].preview.starts_with("Will be sent"), "{}", s.list[0].preview);
     item.error = Some("refused: the server refused it: ErrorInvalidPropertyValue".into());

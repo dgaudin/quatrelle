@@ -725,7 +725,7 @@
 	Don't send before	Niet verzenden vóór
 	Have replies sent to another address	Antwoorden naar een ander adres laten sturen
 	Held in the Outbox: it will be sent {when}.	Vastgehouden in Postvak UIT: het wordt verzonden op {when}.
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	In Postvak UIT houden en later verzenden (Quatrelle moet dan actief zijn)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	In Postvak UIT houden en later verzenden. Als de server van het account het niet tot dan bewaart, moet Quatrelle op dat moment actief zijn.
 	Replies to	Antwoorden naar
 	Send right away	Meteen verzenden
 	Sends {when}	Wordt verzonden op {when}
@@ -1861,6 +1861,7 @@ month	May	mei
 	Copy your message	Uw bericht kopiëren
 	Answer again…	Opnieuw antwoorden…
 	It will be sent {when}	Het wordt verzonden op {when}
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	Het wacht in Quatrelle en wordt verzonden op {when} (Quatrelle moet dan actief zijn)
 	Mail from {n} senders is never treated as junk	Mail van {n} afzenders wordt nooit als ongewenst behandeld
 	Mail from {n} senders now goes to Junk Email	Mail van {n} afzenders gaat nu naar Ongewenste e-mail
 	Mail from {sender} is never treated as junk	Mail van {sender} wordt nooit als ongewenst behandeld

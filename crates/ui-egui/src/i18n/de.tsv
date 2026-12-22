@@ -725,7 +725,7 @@
 	Don't send before	Nicht senden vor
 	Have replies sent to another address	Antworten an eine andere Adresse senden lassen
 	Held in the Outbox: it will be sent {when}.	Im Postausgang zurückgehalten: wird am {when} gesendet.
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	Im Postausgang behalten und später senden (Quatrelle muss dann laufen)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	Im Postausgang behalten und später senden. Wenn der Server des Kontos sie nicht bis dahin aufbewahrt, muss Quatrelle zu dieser Zeit laufen.
 	Replies to	Antworten an
 	Send right away	Sofort senden
 	Sends {when}	Wird am {when} gesendet
@@ -1863,6 +1863,7 @@ month	May	Mai
 	Copy your message	Ihre Nachricht kopieren
 	Answer again…	Erneut antworten…
 	It will be sent {when}	Wird am {when} gesendet
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	Sie wartet in Quatrelle und wird am {when} gesendet (Quatrelle muss dann laufen)
 	Mail from {n} senders is never treated as junk	E-Mails von {n} Absendern werden nie als Junk behandelt
 	Mail from {n} senders now goes to Junk Email	E-Mails von {n} Absendern gehen jetzt in „Junk-E-Mail“
 	Mail from {sender} is never treated as junk	E-Mails von {sender} werden nie als Junk behandelt

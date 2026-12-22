@@ -727,7 +727,7 @@ month	May	5月
 	Don't send before	次の日時以降に送信
 	Have replies sent to another address	返信を別のアドレスに送信する
 	Held in the Outbox: it will be sent {when}.	送信トレイで保留中: {when} に送信されます。
-	Keep it in the Outbox and send it later (Quatrelle has to be running then)	送信トレイに保留して後で送信します (その時点で Quatrelle が起動している必要があります)
+	Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time.	送信トレイに保留して後で送信します。アカウントのサーバーがその時刻まで保持しない場合は、その時点で Quatrelle が起動している必要があります。
 	Replies to	返信先
 	Send right away	すぐに送信
 	Sends {when}	{when} に送信
@@ -1861,6 +1861,7 @@ month	May	5月
 	Copy your message	メッセージをコピー
 	Answer again…	もう一度回答…
 	It will be sent {when}	{when} に送信されます
+	It waits in Quatrelle and will be sent {when} (Quatrelle has to be running then)	Quatrelle で待機し、{when} に送信されます (その時点で Quatrelle が起動している必要があります)
 	Mail from {n} senders is never treated as junk	{n} 人の差出人からのメールは迷惑メールとして扱われません
 	Mail from {n} senders now goes to Junk Email	{n} 人の差出人からのメールは今後、迷惑メールに移動されます
 	Mail from {sender} is never treated as junk	{sender} からのメールは迷惑メールとして扱われません

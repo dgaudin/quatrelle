@@ -582,8 +582,9 @@ fn options(ui: &mut Ui, t: Tokens, c: &mut Compose, input: &RibbonInput<'_>, gro
             Some(at) => tf!("Sends {when}", when = crate::i18n::date(&quatrelle_engine::model::dates::full_time(at, input.clock))),
             None => tl!("Delay delivery").to_string(),
         };
-        let r = widgets::big_toggle(ui, Icon::DelayDelivery, &label, &t, c.send_after.is_some())
-            .on_hover_text(tl!("Keep it in the Outbox and send it later (Quatrelle has to be running then)"));
+        let r = widgets::big_toggle(ui, Icon::DelayDelivery, &label, &t, c.send_after.is_some()).on_hover_text(tl!(
+            "Keep it in the Outbox and send it later. If the account's server doesn't keep it until then, Quatrelle has to be running at that time."
+        ));
         egui::Popup::menu(&r)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| crate::reading::delay_menu(ui, &t, c, input.clock));
