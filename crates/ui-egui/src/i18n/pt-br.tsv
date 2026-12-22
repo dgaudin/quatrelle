@@ -2743,7 +2743,7 @@ presence	Offline	Offline
 	Conversation settings	Configurações de conversas
 	Always list a conversation's messages	Sempre listar as mensagens de uma conversa
 	Above the message read, the list of its conversation's messages stays unfolded	Acima da mensagem lida, a lista de mensagens da conversa fica aberta
-	Show messages from other folders	Mostrar mensagens de outras pastas
+	Include mail from other folders	Incluir as mensagens de outras pastas
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Suas respostas em Itens Enviados e as mensagens guardadas em outras pastas, cada uma com o nome da pasta
 	Add columns	Adicionar colunas
 	The columns are those of the message list as a table	Estas colunas são as da lista de mensagens em forma de tabela
@@ -4069,7 +4069,7 @@ tick	Read	Lida
 	a meeting is forwarded to 100 people at most	uma reunião é encaminhada a no máximo 100 pessoas
 	this message proposes no new time	esta mensagem não propõe um novo horário
 	Add a message…	Adicionar uma mensagem…
-	Send the answer now	Enviar a resposta agora
+	Send only the answer	Enviar só a resposta
 	Don't tell the organizer	Não avisar o organizador
 	Answer with a message	Responder com uma mensagem
 	Message to the organizer	Mensagem para o organizador

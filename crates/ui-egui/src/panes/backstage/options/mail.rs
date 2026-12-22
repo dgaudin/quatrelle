@@ -22,8 +22,8 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
             o.switch(ui, s.prefs.conversations, tl!("Group messages by conversation"), "view.conversations", acts);
         });
         let about = tl!("Your replies in Sent Items and messages filed in other folders, each with its folder's name");
-        o.setting(ui, false, tl!("Show messages from other folders"), Some(about), &mut |ui| {
-            o.switch(ui, s.prefs.conversation_folders, tl!("Show messages from other folders"), "view.conversationFolders", acts);
+        o.setting(ui, false, tl!("Include mail from other folders"), Some(about), &mut |ui| {
+            o.switch(ui, s.prefs.conversation_folders, tl!("Include mail from other folders"), "view.conversationFolders", acts);
         });
         o.setting(ui, false, tl!("Show a line of each message in the list"), None, &mut |ui| {
             o.switch(ui, s.prefs.show_preview, tl!("Show a line of each message in the list"), "view.preview", acts);

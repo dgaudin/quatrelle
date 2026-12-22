@@ -106,7 +106,7 @@ pub fn answer_choices(ui: &mut Ui, f: &AnswerForm, submits: bool, acts: &mut Vec
     };
     let entry = |ui: &mut Ui, icon: Icon, label: &str| ui.button((widgets::menu_icon(Some(icon)), tl!(label))).clicked();
     let noted = entry(ui, Icon::Edit, "Add a message…");
-    if entry(ui, Icon::Send, "Send the answer now") {
+    if entry(ui, Icon::Send, "Send only the answer") {
         run(true);
         ui.close();
     }

@@ -2743,7 +2743,7 @@ presence	Offline	오프라인
 	Conversation settings	대화 설정
 	Always list a conversation's messages	대화의 메시지 항상 나열
 	Above the message read, the list of its conversation's messages stays unfolded	읽고 있는 메시지 위에 해당 대화의 메시지 목록이 펼쳐진 상태로 유지됩니다
-	Show messages from other folders	다른 폴더의 메시지 표시
+	Include mail from other folders	다른 폴더의 메일도 포함
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	보낸 편지함에 있는 내 답장과 다른 폴더에 보관한 메시지를 각각 폴더 이름과 함께 표시합니다
 	Add columns	열 추가
 	The columns are those of the message list as a table	이 열은 표 형식 메시지 목록의 열입니다
@@ -4069,7 +4069,7 @@ tick	Read	읽음
 	a meeting is forwarded to 100 people at most	모임은 최대 100명에게 전달할 수 있습니다
 	this message proposes no new time	이 메시지는 새 시간을 제안하지 않습니다
 	Add a message…	메시지 추가…
-	Send the answer now	지금 응답 보내기
+	Send only the answer	응답만 보내기
 	Don't tell the organizer	주최자에게 알리지 않기
 	Answer with a message	메시지와 함께 응답
 	Message to the organizer	주최자에게 보내는 메시지

@@ -72,7 +72,7 @@ fn an_answer_in_sent_items_is_listed_with_its_folder_and_opens() {
     // Turned off from View › Conversation settings.
     a.ui.tab = RibbonTab::View;
     click(&ctx, &mut a, "Conversation settings");
-    click(&ctx, &mut a, "Show messages from other folders");
+    click(&ctx, &mut a, "Include mail from other folders");
     assert!(!a.session.prefs.conversation_folders);
     settle(&ctx, &mut a);
     let drawn = texts(&ctx, &mut a);

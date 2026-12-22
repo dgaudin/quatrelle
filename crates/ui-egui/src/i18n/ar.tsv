@@ -2741,7 +2741,7 @@ presence	Offline	غير متصل
 	Conversation settings	إعدادات المحادثات
 	Always list a conversation's messages	إدراج رسائل المحادثة دائمًا
 	Above the message read, the list of its conversation's messages stays unfolded	فوق الرسالة المقروءة، تبقى قائمة رسائل محادثتها مفتوحة
-	Show messages from other folders	إظهار الرسائل من المجلدات الأخرى
+	Include mail from other folders	تضمين رسائل المجلدات الأخرى
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	ردودك في العناصر المرسلة والرسائل المحفوظة في مجلدات أخرى، كلٌّ منها مع اسم مجلدها
 	Add columns	إضافة أعمدة
 	The columns are those of the message list as a table	هذه الأعمدة هي أعمدة قائمة الرسائل المعروضة كجدول
@@ -4075,7 +4075,7 @@ tick	Read	تمت القراءة
 	a meeting is forwarded to 100 people at most	يُعاد توجيه الاجتماع إلى 100 شخص على الأكثر
 	this message proposes no new time	لا تقترح هذه الرسالة وقتاً جديداً
 	Add a message…	إضافة رسالة…
-	Send the answer now	إرسال الرد الآن
+	Send only the answer	إرسال الرد فقط
 	Don't tell the organizer	عدم إبلاغ المنظّم
 	Answer with a message	الرد مع رسالة
 	Message to the organizer	رسالة إلى المنظّم

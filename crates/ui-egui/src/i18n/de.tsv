@@ -2744,7 +2744,7 @@ presence	Offline	Offline
 	Conversation settings	Unterhaltungseinstellungen
 	Always list a conversation's messages	Nachrichten einer Unterhaltung immer auflisten
 	Above the message read, the list of its conversation's messages stays unfolded	Über der gelesenen Nachricht bleibt die Liste der Nachrichten ihrer Unterhaltung aufgeklappt
-	Show messages from other folders	Nachrichten aus anderen Ordnern anzeigen
+	Include mail from other folders	Nachrichten anderer Ordner einbeziehen
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Ihre Antworten unter „Gesendete Elemente“ und anderswo abgelegte Nachrichten, jeweils mit dem Namen ihres Ordners
 	Add columns	Spalten hinzufügen
 	The columns are those of the message list as a table	Diese Spalten gehören zur Nachrichtenliste in Tabellenform
@@ -4066,7 +4066,7 @@ tick	Read	Gelesen
 	a meeting is forwarded to 100 people at most	eine Besprechung wird an höchstens 100 Personen weitergeleitet
 	this message proposes no new time	diese Nachricht schlägt keine neue Zeit vor
 	Add a message…	Nachricht hinzufügen…
-	Send the answer now	Antwort jetzt senden
+	Send only the answer	Nur die Antwort senden
 	Don't tell the organizer	Organisator nicht informieren
 	Answer with a message	Mit einer Nachricht antworten
 	Message to the organizer	Nachricht an den Organisator

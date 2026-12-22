@@ -2745,7 +2745,7 @@ presence	Offline	Не в сети
 	Conversation settings	Параметры бесед
 	Always list a conversation's messages	Всегда показывать список сообщений беседы
 	Above the message read, the list of its conversation's messages stays unfolded	Над прочитанным сообщением список сообщений его беседы остается развернутым
-	Show messages from other folders	Показывать сообщения из других папок
+	Include mail from other folders	Включать письма из других папок
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Ваши ответы из папки «Отправленные» и сообщения, разложенные по другим папкам, с названием папки у каждого
 	Add columns	Добавить столбцы
 	The columns are those of the message list as a table	Это столбцы списка сообщений в виде таблицы
@@ -4071,7 +4071,7 @@ tick	Read	Прочитано
 	a meeting is forwarded to 100 people at most	встречу можно переслать не более чем 100 людям
 	this message proposes no new time	в этом сообщении не предлагается другое время
 	Add a message…	Добавить сообщение…
-	Send the answer now	Отправить ответ сейчас
+	Send only the answer	Отправить только ответ
 	Don't tell the organizer	Не сообщать организатору
 	Answer with a message	Ответить с сообщением
 	Message to the organizer	Сообщение организатору

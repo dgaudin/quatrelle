@@ -2741,7 +2741,7 @@ presence	Offline	オフライン
 	Conversation settings	スレッドの設定
 	Always list a conversation's messages	スレッドのメッセージを常に一覧表示
 	Above the message read, the list of its conversation's messages stays unfolded	読んでいるメッセージの上に、そのスレッドのメッセージの一覧を展開したまま表示します
-	Show messages from other folders	他のフォルダーのメッセージも表示
+	Include mail from other folders	他のフォルダーのメールも含める
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	送信済みアイテムにある自分の返信と、他のフォルダーに整理したメッセージを、フォルダー名付きで表示します
 	Add columns	列の追加
 	The columns are those of the message list as a table	これらはメッセージ一覧を表形式で表示したときの列です
@@ -4067,7 +4067,7 @@ tick	Read	既読
 	a meeting is forwarded to 100 people at most	会議を転送できるのは 100 人までです
 	this message proposes no new time	このメッセージは新しい時間を提案していません
 	Add a message…	メッセージを追加…
-	Send the answer now	今すぐ回答を送信
+	Send only the answer	回答のみを送信
 	Don't tell the organizer	開催者に知らせない
 	Answer with a message	メッセージを付けて回答
 	Message to the organizer	開催者へのメッセージ

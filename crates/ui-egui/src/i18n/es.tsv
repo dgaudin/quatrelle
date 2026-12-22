@@ -2744,7 +2744,7 @@ presence	Offline	Desconectado
 	Conversation settings	Configuración de conversaciones
 	Always list a conversation's messages	Mostrar siempre la lista de mensajes de una conversación
 	Above the message read, the list of its conversation's messages stays unfolded	Sobre el mensaje leído, la lista de mensajes de su conversación permanece desplegada
-	Show messages from other folders	Mostrar mensajes de otras carpetas
+	Include mail from other folders	Incluir los mensajes de otras carpetas
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Sus respuestas en Elementos enviados y los mensajes guardados en otras carpetas, cada uno con el nombre de su carpeta
 	Add columns	Agregar columnas
 	The columns are those of the message list as a table	Estas columnas son las de la lista de mensajes en forma de tabla
@@ -4070,7 +4070,7 @@ tick	Read	Leído
 	a meeting is forwarded to 100 people at most	una reunión se reenvía a 100 personas como máximo
 	this message proposes no new time	este mensaje no propone un nuevo horario
 	Add a message…	Añadir un mensaje…
-	Send the answer now	Enviar la respuesta ahora
+	Send only the answer	Enviar solo la respuesta
 	Don't tell the organizer	No avisar al organizador
 	Answer with a message	Responder con un mensaje
 	Message to the organizer	Mensaje para el organizador

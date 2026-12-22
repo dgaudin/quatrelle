@@ -114,7 +114,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.prefs.expand_conversation}))
         })
         .params(r#"{"on"?: bool (the reading pane lists them above the message read, unfolded; default: the other way)}"#),
-        CommandSpec::new("view.conversationFolders", "Show messages from other folders", "View › Messages", |s, v| {
+        CommandSpec::new("view.conversationFolders", "Include mail from other folders", "View › Messages", |s, v| {
             let on = p::bool(v, "on").unwrap_or(!s.prefs.conversation_folders);
             if on != s.prefs.conversation_folders {
                 s.leave_elsewhere();

@@ -2741,7 +2741,7 @@ presence	Offline	לא מחובר
 	Conversation settings	הגדרות שיחה
 	Always list a conversation's messages	תמיד להציג את רשימת הודעות השיחה
 	Above the message read, the list of its conversation's messages stays unfolded	מעל ההודעה הנקראת, רשימת הודעות השיחה שלה נשארת פתוחה
-	Show messages from other folders	הצג הודעות מתיקיות אחרות
+	Include mail from other folders	כלול הודעות מתיקיות אחרות
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	התשובות שלך בפריטים שנשלחו והודעות שתויקו בתיקיות אחרות, כל אחת עם שם התיקייה שלה
 	Add columns	הוספת עמודות
 	The columns are those of the message list as a table	אלה העמודות של רשימת ההודעות כטבלה
@@ -4067,7 +4067,7 @@ tick	Read	נקרא
 	a meeting is forwarded to 100 people at most	אפשר להעביר פגישה ל-100 אנשים לכל היותר
 	this message proposes no new time	ההודעה הזו אינה מציעה מועד חדש
 	Add a message…	הוספת הודעה…
-	Send the answer now	שליחת התשובה עכשיו
+	Send only the answer	שליחת התשובה בלבד
 	Don't tell the organizer	לא להודיע למארגן
 	Answer with a message	תשובה עם הודעה
 	Message to the organizer	הודעה למארגן

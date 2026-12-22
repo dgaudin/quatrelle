@@ -2742,7 +2742,7 @@ presence	Offline	Offline
 	Conversation settings	Gespreksinstellingen
 	Always list a conversation's messages	De berichten van een gesprek altijd tonen
 	Above the message read, the list of its conversation's messages stays unfolded	Boven het gelezen bericht blijft de lijst met berichten van het gesprek uitgevouwen
-	Show messages from other folders	Berichten uit andere mappen tonen
+	Include mail from other folders	Berichten uit andere mappen meenemen
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	Uw antwoorden in Verzonden items en elders opgeborgen berichten, elk met de naam van de map
 	Add columns	Kolommen toevoegen
 	The columns are those of the message list as a table	Deze kolommen horen bij de berichtenlijst als tabel
@@ -4068,7 +4068,7 @@ tick	Read	Gelezen
 	a meeting is forwarded to 100 people at most	een vergadering wordt naar hoogstens 100 personen doorgestuurd
 	this message proposes no new time	dit bericht stelt geen nieuwe tijd voor
 	Add a message…	Bericht toevoegen…
-	Send the answer now	Antwoord nu verzenden
+	Send only the answer	Alleen het antwoord verzenden
 	Don't tell the organizer	Organisator niet inlichten
 	Answer with a message	Antwoorden met een bericht
 	Message to the organizer	Bericht aan de organisator

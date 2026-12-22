@@ -2747,7 +2747,7 @@ presence	Offline	離線
 	Conversation settings	交談設定
 	Always list a conversation's messages	一律列出交談中的郵件
 	Above the message read, the list of its conversation's messages stays unfolded	在所讀郵件上方，其交談中的郵件清單保持展開
-	Show messages from other folders	顯示其他資料夾中的郵件
+	Include mail from other folders	包含其他資料夾中的郵件
 	Your replies in Sent Items and messages filed in other folders, each with its folder's name	顯示「寄件備份」中您的回覆以及歸入其他資料夾的郵件，並各自標明資料夾名稱
 	Add columns	新增欄
 	The columns are those of the message list as a table	這些欄屬於以表格顯示的郵件清單
@@ -4081,7 +4081,7 @@ tick	Read	已讀
 	a meeting is forwarded to 100 people at most	會議最多轉寄給 100 人
 	this message proposes no new time	此郵件未建議新時間
 	Add a message…	新增留言…
-	Send the answer now	立即傳送回覆
+	Send only the answer	僅傳送回覆
 	Don't tell the organizer	不通知召集人
 	Answer with a message	附留言回覆
 	Message to the organizer	給召集人的留言

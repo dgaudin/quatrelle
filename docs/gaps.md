@@ -528,7 +528,7 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   messages in the same mailbox's other folders too (your answers in Sent Items, what was filed
   away), greyed and indented with their folder's name, from the mail kept on this computer; never
   Deleted Items or Junk. The open folder's list and counts stay its own, and so does what's done
-  to a conversation from the list. View › Conversation settings › Show messages from other
+  to a conversation from the list. View › Conversation settings › Include mail from other
   folders (also in File › Options › Mail) turns it off.
 - **The conversation above a message:** the reading pane listed every message of a conversation
   above the one opened even when the list wasn't grouped by conversation, and nothing turned it

@@ -77,7 +77,7 @@ fn messages_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Ac
             }
             let mut others = s.prefs.conversation_folders;
             if ui
-                .checkbox(&mut others, tl!("Show messages from other folders"))
+                .checkbox(&mut others, tl!("Include mail from other folders"))
                 .on_hover_text(tl!("Your replies in Sent Items and messages filed in other folders, each with its folder's name"))
                 .clicked()
             {

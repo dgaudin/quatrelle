@@ -15,7 +15,7 @@ use quatrelle_engine::model::pim::MAX_ANSWER_NOTE;
 const MIX: &str = "mix@sample.quatrelle";
 const RILEY: &str = "riley@studio.example";
 /// The ways each answer offers, in their order.
-const WAYS: [&str; 3] = ["Add a message…", "Send the answer now", "Don't tell the organizer"];
+const WAYS: [&str; 3] = ["Add a message…", "Send only the answer", "Don't tell the organizer"];
 /// Words with what iCalendar, XML and JSON set apart.
 const WORDS: &str = "Late; sorry, <b>5 & 6</b> \\n \"ok\"";
 
