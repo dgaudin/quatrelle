@@ -14,9 +14,10 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
+use quatrelle_model::pim::talk::{POLL_QUESTION, poll_number};
 use quatrelle_model::pim::teams::{
     Attachment, Block, ChatMessage, ChatText, MAX_ATTACHMENTS, MAX_BODY, MAX_MENTIONS, MAX_REACTION_USERS, MAX_REACTIONS, MESSAGE_PAGES, OPEN_WINDOW,
-    WINDOW_MAX, one_line,
+    WINDOW_MAX, one_line, short_line,
 };
 use serde::de::{IgnoredAny, SeqAccess, Visitor};
 use serde::{Deserializer, Serialize};
@@ -94,9 +95,15 @@ fn held(m: &mut ChatMessage) -> bool {
     // As Graph's reader keeps them: ids usable, texts on one line.
     m.attachments.retain(|a| match a {
         Attachment::File { id, .. } | Attachment::Shared { id, .. } | Attachment::Hosted { id } => id_ok(id),
+        Attachment::Poll { id, .. } => poll_number(id).is_some(),
         Attachment::Card => true,
     });
     m.attachments.truncate(MAX_ATTACHMENTS);
+    for a in &mut m.attachments {
+        if let Attachment::Poll { question, .. } = a {
+            *question = short_line(question, POLL_QUESTION);
+        }
+    }
     m.mentions.truncate(MAX_MENTIONS);
     for x in &mut m.mentions {
         x.text = one_line(&x.text);
@@ -123,6 +130,7 @@ pub(super) fn within_caps(m: &ChatMessage, chat: &str) -> std::result::Result<()
         && m.reactions.iter().all(|r| r.users.len() <= MAX_REACTION_USERS && r.users.iter().all(|u| id_ok(u)));
     let ids = m.attachments.iter().all(|a| match a {
         Attachment::File { id, .. } | Attachment::Shared { id, .. } | Attachment::Hosted { id } => id_ok(id),
+        Attachment::Poll { id, question } => poll_number(id).is_some() && short_line(question, POLL_QUESTION) == *question,
         Attachment::Card => true,
     }) && m.mentions.iter().all(|x| x.user_id.as_deref().is_none_or(id_ok) && one_line(&x.text) == x.text)
         && m.body.blocks.iter().flat_map(|b| &b.runs).all(|r| r.hosted.as_deref().is_none_or(id_ok))

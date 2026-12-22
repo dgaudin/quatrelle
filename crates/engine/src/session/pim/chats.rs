@@ -14,8 +14,8 @@ mod teams;
 pub use actions::*;
 pub use announce::{Announced, TeamsAnnouncement};
 pub use talk::{
-    IDLE_AWAY_SECS, PrivateReply, RingChange, Settling, TALK_INVITATIONS_MAX, TALK_NO_CHAT, TalkChats, TalkRing, TalkSaved, TalkSavedHow, TalkSearch,
-    TalkSearchGroup, bounded_status,
+    IDLE_AWAY_SECS, PollMaking, Polls, PrivateReply, RingChange, Settling, TALK_INVITATIONS_MAX, TALK_NO_CHAT, TalkChats, TalkHeard, TalkRing,
+    TalkSaved, TalkSavedHow, TalkSearch, TalkSearchGroup, TalkVoiceSent, bounded_status,
 };
 pub(crate) use teams::Created;
 pub(crate) use teams::TeamsPrivately;

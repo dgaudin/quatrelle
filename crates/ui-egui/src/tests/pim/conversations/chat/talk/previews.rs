@@ -21,6 +21,8 @@ fn image(id: &str, name: &str, shape: Option<(u32, u32)>) -> Attachment {
         size: Some(2048),
         mime: Some("image/png".into()),
         preview: shape.map(|(width, height)| SharedPreview { width, height }),
+        audio: false,
+        voice: false,
     }
 }
 

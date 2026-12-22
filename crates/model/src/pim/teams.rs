@@ -374,7 +374,18 @@ pub enum Attachment {
         mime: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         preview: Option<SharedPreview>,
+        /// A sound: the server says so (`audio/*`), or it was sent as a voice message. A hint for
+        /// how it is shown: what it really is, its first bytes say once it is fetched.
+        #[serde(default, skip_serializing_if = "is_false")]
+        audio: bool,
+        /// Sent as a voice message (Talk's `voice-message`), when the server says so.
+        #[serde(default, skip_serializing_if = "is_false")]
+        voice: bool,
     },
+    /// A poll of a Talk conversation: its number on the server
+    /// ([`super::talk::poll_number`]) and its question on one line, all a message says of it; the
+    /// rest is asked of the server.
+    Poll { id: String, question: String },
     /// An image kept with the message (its hosted content).
     Hosted { id: String },
     /// A card, not shown.
@@ -424,7 +435,7 @@ pub const MAX_MESSAGE_LINK: usize = 2_048;
 
 impl ChatMessage {
     /// What a one-line summary of the message says: its words, or when it has none the names of
-    /// the files it shares (a Talk message that is only a file).
+    /// the files it shares and the questions of its polls (a Talk message that is only one).
     pub fn plain_or_files(&self) -> String {
         let text = self.body.plain();
         if !text.trim().is_empty() {
@@ -435,6 +446,7 @@ impl ChatMessage {
             .iter()
             .filter_map(|a| match a {
                 Attachment::Shared { name, .. } | Attachment::File { name, .. } if !name.is_empty() => Some(name.as_str()),
+                Attachment::Poll { question, .. } if !question.is_empty() => Some(question.as_str()),
                 _ => None,
             })
             .collect();

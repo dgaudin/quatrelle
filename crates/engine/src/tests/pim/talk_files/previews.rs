@@ -20,6 +20,8 @@ fn image(id: &str, previewed: bool) -> Attachment {
         size: Some(8),
         mime: Some("image/png".into()),
         preview: previewed.then_some(SharedPreview { width: 640, height: 480 }),
+        audio: false,
+        voice: false,
     }
 }
 

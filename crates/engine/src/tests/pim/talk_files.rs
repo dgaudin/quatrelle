@@ -13,6 +13,8 @@ use super::*;
 use crate::{TalkSavedHow, TeamsOpen};
 
 mod previews;
+/// A voice message sent, a shared sound fetched to be listened to.
+mod voice;
 
 fn shared(id: &str, name: &str, path: Option<&str>) -> Attachment {
     Attachment::Shared {
@@ -23,6 +25,8 @@ fn shared(id: &str, name: &str, path: Option<&str>) -> Attachment {
         size: Some(8),
         mime: None,
         preview: None,
+        audio: false,
+        voice: false,
     }
 }
 

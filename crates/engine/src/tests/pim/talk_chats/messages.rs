@@ -55,8 +55,17 @@ fn opened(name: &str) -> Session {
     let mut deleted = said("r1", 15, user("bob", "Bob Stone"), "");
     deleted.deleted = Some(NOW * 1000);
     let mut file = said("r1", 16, user("carl", "Carl Diaz"), "");
-    file.attachments =
-        vec![Attachment::Shared { id: "7".into(), name: "plan.pdf".into(), path: None, link: None, size: None, mime: None, preview: None }];
+    file.attachments = vec![Attachment::Shared {
+        id: "7".into(),
+        name: "plan.pdf".into(),
+        path: None,
+        link: None,
+        size: None,
+        mime: None,
+        preview: None,
+        audio: false,
+        voice: false,
+    }];
     let mut unshowable = said("r1", 18, user("carl", "Carl Diaz"), "");
     unshowable.unshowable = true;
     let messages = vec![

@@ -200,6 +200,9 @@ impl<'a> Reader<'a> {
             size: object.size,
             mime: object.mime.clone().filter(|m| m.chars().count() <= 255 && !m.chars().any(char::is_control)),
             preview: preview_of(object),
+            // Said by the message's own type and the file's (`chat/messages.rs`).
+            audio: false,
+            voice: false,
         });
         true
     }

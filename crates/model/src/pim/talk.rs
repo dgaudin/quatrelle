@@ -12,12 +12,18 @@ use super::teams::{ChatKind, ChatSetting, NotifyLevel, Preview, Sender, clean_de
 mod expiry;
 mod job;
 mod notes;
+mod polls;
 mod search;
 mod status;
 
 pub use expiry::is_over;
 pub use job::{Event, Job, PreviewAnswer, PushState};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
+pub use polls::{
+    NewPoll, POLL_ANSWER, POLL_BODY, POLL_CLOSED_ROOM, POLL_CUT, POLL_ENDED, POLL_GONE, POLL_MAYBE, POLL_NAMES, POLL_NO_VOTE, POLL_NOT_HERE,
+    POLL_NOT_YOURS, POLL_OFFLINE, POLL_OPTIONS_MAX, POLL_OPTIONS_MIN, POLL_OPTIONS_READ, POLL_QUESTION, POLL_REFUSED, POLL_SAID, POLLS_KEPT,
+    PollProblem, TalkPoll, poll_number, share_of,
+};
 pub use search::{
     CURSOR_MAX, HIT_TEXT, HITS_KEPT, MAX_HITS, SEARCH_MAX, SEARCH_MIN, SEARCH_MISSING, SEARCH_NO_ANSWER, TalkFound, TalkHit, cursor_ok, term_ok,
 };
@@ -39,6 +45,9 @@ pub struct TalkReactors {
     pub mine: bool,
 }
 
+/// What answers something asked of a part of Talk that isn't written yet: nothing is done.
+pub const NOT_YET: &str = "this can't be done yet";
+
 /// The most rooms kept of an account.
 pub const MAX_ROOMS: usize = 500;
 /// The most messages kept of a room.
@@ -55,6 +64,13 @@ pub const MAX_NAME: usize = 255;
 pub const FILE_MAX_DOWNLOAD: u64 = 512 << 20;
 /// The most a file put on the user's Nextcloud to be shared in a room can be: 100 MiB.
 pub const FILE_MAX_UPLOAD: u64 = 100 << 20;
+/// The most a voice message sent, and a sound fetched to be listened to, can be: 25 MiB.
+pub const VOICE_MAX: u64 = 25 << 20;
+pub const LISTEN_MAX: u64 = 25 << 20;
+/// The longest a recording lasts, in seconds: it stops there by itself.
+pub const VOICE_SECS: u64 = 600;
+/// What is said of a voice message that wasn't sent.
+pub const VOICE_KEPT: &str = "The voice message wasn't sent; it is kept here";
 /// What is said of a conversation of another server whose files can't be shared from here.
 pub const FILES_FEDERATED: &str = "Files can't be shared in a conversation on another server: this server's Talk doesn't allow it";
 

@@ -6,7 +6,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Predefined, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkNotice, TalkOwn, TalkPerson, TalkReactors, TalkRoom, TalkSuggestion,
+    NewPoll, Predefined, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkNotice, TalkOwn, TalkPerson, TalkPoll, TalkReactors, TalkRoom,
+    TalkSuggestion,
 };
 use crate::pim::teams::{ChatMessage, ChatSetting, OutKind, Outcome, Outgoing, PinnedMessage, Removal, SetReminder, Status};
 
@@ -92,6 +93,33 @@ pub enum Job {
     /// the server only now, then the text sent there as `local`. Online only: nothing is made
     /// or kept without the network. Answered by [`Event::PrivateDone`].
     SendPrivately { account: String, user: String, local: String, text: String },
+    /// Read poll `poll` of `room`; answered by [`Event::Poll`], or [`Event::PollGone`]. Asked again
+    /// by the worker itself when the room says someone voted or it ended.
+    Poll { account: String, room: String, poll: i64 },
+    /// Make `poll` in `room`, once: a lost answer is never asked again. Online only. Answered by
+    /// [`Event::PollDone`] with the same `ask`.
+    MakePoll { account: String, room: String, ask: u64, poll: NewPoll },
+    /// The user's vote in poll `poll` is now `options` (numbers of its answers; none: taken back),
+    /// in place of the one before. Online only. Answered by [`Event::PollDone`], and by the poll
+    /// as it is then.
+    Vote { account: String, room: String, ask: u64, poll: i64, options: Vec<u32> },
+    /// End poll `poll`: nobody votes any more. Answered as [`Job::Vote`] is.
+    ClosePoll { account: String, room: String, ask: u64, poll: i64 },
+    /// Put the sound `file` (a WAV of at most [`super::VOICE_MAX`] bytes) on the user's server and
+    /// share it in `room` as a voice message; `reply_to`: the id of the message it answers. Online
+    /// only. Answered by [`Event::VoiceSent`].
+    Voice {
+        account: String,
+        room: String,
+        ask: u64,
+        file: String,
+        #[serde(default)]
+        reply_to: Option<i64>,
+    },
+    /// The bytes of the sound at `path` on the user's server, shared in `room`, `size` bytes by
+    /// what its message says: at most [`super::LISTEN_MAX`], nothing written to the disk. Answered
+    /// by [`Event::Heard`].
+    Listen { account: String, room: String, ask: u64, path: String, size: Option<u64> },
 }
 
 /// Where an account's Client Push (the server's instant notifications) stands.
@@ -307,6 +335,37 @@ pub enum Event {
         account: String,
         set_here: Vec<SetReminder>,
         due: Vec<SetReminder>,
+    },
+    /// A poll of `room` as it is now: asked for, voted in from here, or changed by someone.
+    Poll {
+        account: String,
+        room: String,
+        poll: TalkPoll,
+    },
+    /// How [`Job::MakePoll`], [`Job::Vote`] or [`Job::ClosePoll`] `ask` went: `error` is why it
+    /// didn't (one of [`super::POLL_SAID`], or what the server's refusal reads as).
+    PollDone {
+        account: String,
+        ask: u64,
+        error: Option<String>,
+    },
+    /// Poll `poll` is no longer on the server (404): its card goes back to its question.
+    PollGone {
+        account: String,
+        room: String,
+        poll: i64,
+    },
+    /// How the voice message of [`Job::Voice`] `ask` went; not sent (`error`), its file is kept.
+    VoiceSent {
+        account: String,
+        ask: u64,
+        error: Option<String>,
+    },
+    /// What [`Job::Listen`] `ask` fetched, or why it couldn't.
+    Heard {
+        account: String,
+        ask: u64,
+        result: Result<Vec<u8>, String>,
     },
 }
 

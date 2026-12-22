@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 use super::*;
 use crate::ical::is_meeting_link;
-use crate::pim::teams::{Attachment, ChatRow, Quote, QuotedImage, Sender, SharedPreview};
+use crate::pim::teams::{Attachment, ChatMessage, ChatRow, Quote, QuotedImage, Sender, SharedPreview};
 use crate::{Event as AnyEvent, Job as AnyJob, NextcloudCaps, attachments_folder_or_default};
 
 #[test]
@@ -77,6 +77,8 @@ fn new_senders_and_attachments_round_trip() {
         size: Some(9),
         mime: Some("application/vnd.oasis.opendocument.text".into()),
         preview: None,
+        audio: false,
+        voice: true,
     };
     assert_eq!(serde_json::from_str::<Attachment>(&serde_json::to_string(&a).unwrap()).unwrap(), a);
     // One written before previews existed reads back without one, and one with a preview round trips.
@@ -90,6 +92,8 @@ fn new_senders_and_attachments_round_trip() {
         size: None,
         mime: Some("image/png".into()),
         preview: Some(SharedPreview { width: 640, height: 480 }),
+        audio: false,
+        voice: false,
     };
     assert_eq!(serde_json::from_str::<Attachment>(&serde_json::to_string(&b).unwrap()).unwrap(), b);
 }
@@ -364,4 +368,69 @@ fn talk_push_events_round_trip() {
     assert_eq!(serde_json::from_str::<Event>(&serde_json::to_string(&files).unwrap()).unwrap(), files);
     let any = AnyEvent::Talk { event: push };
     assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&any).unwrap()).unwrap(), any);
+}
+
+/// What a poll and a voice message ask and answer goes through the common enums; a message kept by
+/// a Quatrelle that knew neither reads back as it was.
+#[test]
+fn polls_and_sounds_go_through_the_common_enums() {
+    let (account, room) = ("a".to_string(), "k9z".to_string());
+    let made = NewPoll { question: "Which day?".into(), options: vec!["Monday".into(), "Tuesday".into()], anonymous: true, multiple: false };
+    for job in [
+        Job::Poll { account: account.clone(), room: room.clone(), poll: 7 },
+        Job::MakePoll { account: account.clone(), room: room.clone(), ask: 1, poll: made },
+        Job::Vote { account: account.clone(), room: room.clone(), ask: 2, poll: 7, options: vec![0, 1] },
+        Job::ClosePoll { account: account.clone(), room: room.clone(), ask: 3, poll: 7 },
+        Job::Voice { account: account.clone(), room: room.clone(), ask: 4, file: "/tmp/a.wav".into(), reply_to: Some(5) },
+        Job::Listen { account: account.clone(), room: room.clone(), ask: 5, path: "/Talk/a.mp3".into(), size: Some(9) },
+    ] {
+        let job = AnyJob::Talk { job };
+        assert_eq!(serde_json::from_str::<AnyJob>(&serde_json::to_string(&job).unwrap()).unwrap(), job);
+    }
+    let poll = TalkPoll {
+        id: 7,
+        question: "Which day?".into(),
+        options: vec!["Monday".into(), "Tuesday".into()],
+        votes: Some(vec![1, 0]),
+        voters: Some(1),
+        author: Sender::User { id: "ana".into(), name: "Ana Exemple".into(), identity_type: None, tenant_id: None },
+        max_votes: 1,
+        mine: vec![0],
+        details: vec![(0, Sender::Guest { id: "g".into(), name: "Eve".into() })],
+        ..TalkPoll::default()
+    };
+    for event in [
+        Event::Poll { account: account.clone(), room: room.clone(), poll },
+        Event::PollDone { account: account.clone(), ask: 1, error: Some(POLL_MAYBE.into()) },
+        Event::PollGone { account: account.clone(), room, poll: 7 },
+        Event::VoiceSent { account: account.clone(), ask: 4, error: None },
+        Event::Heard { account, ask: 5, result: Ok(vec![0, 255]) },
+    ] {
+        let event = AnyEvent::Talk { event };
+        assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&event).unwrap()).unwrap(), event);
+    }
+}
+
+#[test]
+fn a_shared_sound_and_a_poll_are_kept_and_an_old_copy_reads_back_without_them() {
+    let old = r#"{"type":"shared","id":"1","name":"a.mp3","path":null,"link":null,"size":null,"mime":"audio/mpeg"}"#;
+    assert!(matches!(serde_json::from_str::<Attachment>(old), Ok(Attachment::Shared { audio: false, voice: false, .. })));
+    let file = Attachment::Shared {
+        id: "1".into(),
+        name: "a.odt".into(),
+        path: None,
+        link: None,
+        size: None,
+        mime: None,
+        preview: None,
+        audio: false,
+        voice: false,
+    };
+    // One that is neither is written as it always was: an older Quatrelle reads the same copy.
+    let written = serde_json::to_string(&file).unwrap();
+    assert!(!written.contains("audio") && !written.contains("voice"), "{written}");
+    let poll = Attachment::Poll { id: "7".into(), question: "Which day?".into() };
+    assert_eq!(serde_json::from_str::<Attachment>(&serde_json::to_string(&poll).unwrap()).unwrap(), poll);
+    let m = ChatMessage { attachments: vec![poll], ..ChatMessage::default() };
+    assert_eq!(m.plain_or_files(), "Which day?", "the list and a quote say its question");
 }

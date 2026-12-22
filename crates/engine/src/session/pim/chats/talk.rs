@@ -45,8 +45,9 @@ mod settings;
 mod sharing;
 mod suggest;
 
-pub use files::{TalkSaved, TalkSavedHow};
+pub use files::{Sounds, TalkHeard, TalkSaved, TalkSavedHow, TalkVoiceSent};
 pub use finding::{TalkSearch, TalkSearchGroup};
+pub use gestures::{PollMaking, Polls};
 pub(crate) use mail::After;
 use open_at::message_number;
 pub use own::IDLE_AWAY_SECS;
@@ -163,6 +164,10 @@ pub struct TalkChats {
     files: files::Files,
     /// The previews of the open room's shared images.
     previews: previews::Previews,
+    /// The open room's polls.
+    pub polls: Polls,
+    /// The voice messages sent and the sounds fetched.
+    sounds: Sounds,
     /// The last search for people to @mention.
     suggested: suggest::Suggested,
     /// What each running account's server lets be done to a message.
@@ -361,6 +366,7 @@ impl TalkChats {
         self.people_count = 0;
         self.pinned = None;
         self.private_reply = None;
+        self.polls = Default::default();
         self.forget_previews();
         self.remake_outgoing();
         self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
@@ -544,6 +550,7 @@ impl Session {
             self.talk_chats.settling.retain(|row, _| talk::split_row_id(row).is_none_or(|(a, _)| a != account));
             self.talk_search_forget(&account);
             self.talk_chats.forget_shared(&account);
+            self.talk_chats.sounds.forget(&account);
             if self.talk_chats.predefined.as_ref().is_some_and(|(_, a, _)| *a == account) {
                 self.talk_chats.predefined = None;
                 self.talk_chats.predefined_ask = None;

@@ -35,7 +35,7 @@ pub use notes::FakeNote;
 pub use push::{FakePush, Said};
 pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
-pub use talk::{Chat, ChatRoom, Invitation, Message};
+pub use talk::{Chat, ChatRoom, FakePoll, Invitation, Message, Polls};
 pub use webdav::{FakePreview, Files};
 
 /// The login the server knows the user by.

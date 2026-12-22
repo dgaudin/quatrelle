@@ -11,6 +11,9 @@ use quatrelle_model::{NextcloudCaps, TALK_MAX_LENGTH};
 use super::talk_chats::{event, started, talk_jobs};
 use super::*;
 
+/// A poll read, made, voted in and ended.
+mod polls;
+
 const NOW: i64 = 1_763_200_000;
 const THUMB: &str = "\u{1F44D}";
 const HOUR: i64 = 3_600;

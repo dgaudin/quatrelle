@@ -23,6 +23,10 @@ use quatrelle_model::pim::teams::{MAX_ID, MAX_REACTIONS, MessageKind, OutKind, O
 use super::super::teams::shown_reactions;
 use super::*;
 
+mod polls;
+
+pub use polls::{PollMaking, Polls};
+
 /// How long after it was written the user's message can be edited, in seconds.
 pub const EDIT_SECS: i64 = 86_400;
 /// How long after it was written the user's message can be deleted, in seconds, on a server that

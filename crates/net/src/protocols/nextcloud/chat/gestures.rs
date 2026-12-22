@@ -177,6 +177,7 @@ impl Nextcloud {
             messages: read.messages,
             changed: read.changed,
             unsettled: read.unsettled,
+            polls: read.polls,
             reached: read.reached,
             given: read.given,
             ..Page::default()
@@ -214,9 +215,16 @@ fn changed_by(token: &str, r: Answer) -> Result<Option<ChatMessage>, NextcloudEr
 /// The most actors looked through for one reaction.
 const MAX_READ_ACTORS: usize = 10_000;
 
+mod polls;
+
+pub(super) use polls::Ballots;
+pub use polls::poll_of;
+
 #[cfg(test)]
 mod around;
 #[cfg(test)]
 mod outgoing;
+#[cfg(test)]
+mod polls_tests;
 #[cfg(test)]
 mod tests;

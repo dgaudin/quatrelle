@@ -413,6 +413,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         &["talk.preview"],
     ),
     (
+        "asks the user's own Nextcloud server for a poll the open conversation shows, or for the bytes of a sound shared in it, which the window plays (nothing is saved, changed or said to anyone, no microphone is opened)",
+        &["talk.poll", "talk.listen"],
+    ),
+    (
         "asks the user's own Nextcloud server for its ready-made status messages (the request is sent, nothing is changed or said to anyone)",
         &["talk.predefinedStatuses"],
     ),

@@ -9,7 +9,10 @@ use super::*;
 
 mod gestures;
 mod pins;
+mod polls;
 mod rooms;
+
+pub use polls::{FakePoll, Polls};
 
 /// The path every chat call starts with.
 const SPREED: &str = "/ocs/v2.php/apps/spreed/api/";
@@ -302,6 +305,8 @@ pub struct Chat {
     pub written: Vec<(String, String)>,
     /// How many conversations of two the server has made (a second `POST` finds the first).
     pub rooms_made: u32,
+    /// The polls.
+    pub polls: Polls,
 }
 
 impl Chat {
@@ -345,6 +350,7 @@ impl Default for Chat {
             mute: false,
             written: Vec::new(),
             rooms_made: 0,
+            polls: Polls::default(),
         }
     }
 }
@@ -413,6 +419,7 @@ impl Data {
             }
             (_, ["v1", "federation", "invitation", id]) => self.answer_invitation(method, id),
             (_, ["v4", "room", token, rest @ ..]) => self.room_write(method, token, rest, &sent),
+            (_, ["v1", "poll", token, rest @ ..]) => self.poll_call(method, token, rest, body),
             (_, ["v1", "reaction", token, id]) => self.reaction_call(method, token, id, &sent),
             (_, ["v1", "chat", token, rest @ ..]) => {
                 let Some(at) = self.chat.rooms.iter().position(|r| r.token == *token && !r.gone) else { return ocs(404, json!({})) };

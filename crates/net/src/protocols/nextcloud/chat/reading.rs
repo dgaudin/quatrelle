@@ -46,6 +46,7 @@ impl Worker {
     pub(super) fn keep(&mut self, token: &str, page: Page) -> Vec<ChatMessage> {
         let (reached, changed) = (page.reached, page.changed.into_iter().map(|(_, m)| m).collect::<Vec<_>>());
         self.note_unsettled(token, &page.unsettled);
+        self.polls_said(token, &page.polls);
         if let Some(common) = page.common_read {
             self.note_common_read(token, common);
         }

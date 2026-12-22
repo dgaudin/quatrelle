@@ -135,7 +135,13 @@ fn account_of(job: &talk::Job) -> &str {
         | Setting { account, .. }
         | Remove { account, .. }
         | Pinned { account, .. }
-        | SendPrivately { account, .. } => account,
+        | SendPrivately { account, .. }
+        | Poll { account, .. }
+        | MakePoll { account, .. }
+        | Vote { account, .. }
+        | ClosePoll { account, .. }
+        | Voice { account, .. }
+        | Listen { account, .. } => account,
     }
 }
 
@@ -173,6 +179,11 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
         talk::Job::Remove { account, room, what } => {
             Some(talk::Event::RemovalDone { account: account.clone(), room: room.clone(), what: *what, outcome: Outcome::Refused { code: 0 } })
         }
+        talk::Job::MakePoll { account, ask, .. } | talk::Job::Vote { account, ask, .. } | talk::Job::ClosePoll { account, ask, .. } => {
+            Some(talk::Event::PollDone { account: account.clone(), ask: *ask, error: Some(why()) })
+        }
+        talk::Job::Voice { account, ask, .. } => Some(talk::Event::VoiceSent { account: account.clone(), ask: *ask, error: Some(why()) }),
+        talk::Job::Listen { account, ask, .. } => Some(talk::Event::Heard { account: account.clone(), ask: *ask, result: Err(why()) }),
         _ => None,
     }
 }

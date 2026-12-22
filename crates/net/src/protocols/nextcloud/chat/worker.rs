@@ -288,6 +288,10 @@ pub(crate) struct Worker {
     /// (`rooms/pins.rs`).
     pub(super) pins_asked: BTreeSet<String>,
     pub(super) reminders: Reminders,
+    /// The polls the window shows (`gestures/polls.rs`).
+    pub(super) ballots: super::gestures::Ballots,
+    /// The sounds being fetched (`files/voice.rs`).
+    pub(super) listening: super::files::Listening,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -349,6 +353,8 @@ impl Worker {
             pending,
             pins_asked: BTreeSet::new(),
             reminders,
+            ballots: Default::default(),
+            listening: Default::default(),
         };
         Ok((w, opened))
     }
@@ -449,6 +455,9 @@ impl Worker {
             self.pins();
         }
         if !self.blocked() {
+            self.ballots();
+        }
+        if !self.blocked() {
             self.open_room();
         }
         if !self.blocked() {
@@ -503,6 +512,9 @@ impl Worker {
         }
         if self.watched().is_some() {
             due = due.min(self.watch.people_due);
+        }
+        if let Some(poll) = self.ballots_due() {
+            due = due.min(poll);
         }
         if let Some(settle) = self.settle_due() {
             due = due.min(settle);

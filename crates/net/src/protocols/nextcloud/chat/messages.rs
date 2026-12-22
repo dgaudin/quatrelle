@@ -55,6 +55,9 @@ pub struct Page {
     /// The messages of the page whose text the server worded for the reader at the time
     /// (`{actor} …`, not a system message): worded again later, they may read differently.
     pub unsettled: Vec<i64>,
+    /// The polls the page says someone voted in, or that ended, by number: at most
+    /// [`POLLS_KEPT`](quatrelle_model::pim::talk::POLLS_KEPT), each once. Read again only while the window shows them (`gestures/polls.rs`).
+    pub polls: Vec<i64>,
     /// How far the others have read (`X-Chat-Last-Common-Read`), when the server says it.
     pub common_read: Option<i64>,
     /// The room's lobby is closed to the user (412): there is nothing to read.
@@ -101,6 +104,7 @@ impl Nextcloud {
                     messages: read.messages,
                     changed: read.changed,
                     unsettled: read.unsettled,
+                    polls: read.polls,
                     common_read: r.header("X-Chat-Last-Common-Read").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n >= 0),
                     last_given,
                     reached: read.reached,
@@ -218,6 +222,7 @@ pub(super) struct Read {
     pub(super) messages: Vec<ChatMessage>,
     pub(super) changed: Vec<(i64, ChatMessage)>,
     pub(super) unsettled: Vec<i64>,
+    pub(super) polls: Vec<i64>,
     pub(super) reached: i64,
     pub(super) given: usize,
 }
@@ -227,7 +232,7 @@ pub(super) struct Read {
 pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> {
     let data = ocs_data(body)?;
     if !valid_token(token) {
-        return Ok(Read { messages: Vec::new(), changed: Vec::new(), unsettled: Vec::new(), reached: 0, given: 0 });
+        return Ok(Read { messages: Vec::new(), changed: Vec::new(), unsettled: Vec::new(), polls: Vec::new(), reached: 0, given: 0 });
     }
     let mut read: Vec<(ChatMessage, Option<ChatMessage>, bool)> = data
         .as_array()
@@ -261,7 +266,13 @@ pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> 
         merge_changes(&mut latest, vec![(at, change)]);
     }
     let messages = read.into_iter().filter(|(.., hidden)| !hidden).map(|(m, ..)| m).collect();
-    Ok(Read { messages, changed: latest.into_values().collect(), unsettled, reached, given })
+    Ok(Read { messages, changed: latest.into_values().collect(), unsettled, polls: polls_said(&data), reached, given })
+}
+
+/// The polls the system messages of a chat answer speak of (a vote, an end), by number, each once,
+/// at most [`POLLS_KEPT`](quatrelle_model::pim::talk::POLLS_KEPT). None yet.
+fn polls_said(_data: &Value) -> Vec<i64> {
+    Vec::new()
 }
 
 /// The marker Talk leaves in a text it words for the reader at the time it is read.

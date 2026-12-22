@@ -201,6 +201,10 @@ pub struct NextcloudCaps {
     pub mute: bool,
     /// A message can be answered in private (`private-reply`).
     pub private_reply: bool,
+    /// Polls can be made and voted in (`talk-polls`).
+    pub polls: bool,
+    /// A sound can be shared as a voice message (`voice-message-sharing`).
+    pub voice: bool,
     /// The longest message, in characters (the server's `chat.max-length`, never above
     /// [`TALK_MAX_LENGTH`]).
     pub max_length: u32,
@@ -246,6 +250,8 @@ impl Default for NextcloudCaps {
             pinned_messages: false,
             mute: false,
             private_reply: false,
+            polls: false,
+            voice: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),
             links: LinkPolicy::default(),

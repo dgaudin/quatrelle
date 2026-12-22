@@ -26,6 +26,10 @@ use quatrelle_model::pim::teams::Attachment;
 use super::*;
 use crate::session::pim::chats::teams::{TeamsOpen, teams_open};
 
+mod voice;
+
+pub use voice::{Sounds, TalkHeard, TalkVoiceSent};
+
 /// The most downloads waiting for an answer.
 const DOWNLOADS_MAX: usize = 8;
 /// The most uploads waiting for an answer.

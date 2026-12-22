@@ -53,7 +53,12 @@ impl Session {
             | E::RemovalDone { account, .. }
             | E::Pinned { account, .. }
             | E::PrivateDone { account, .. }
-            | E::Reminders { account, .. } => account.clone(),
+            | E::Reminders { account, .. }
+            | E::Poll { account, .. }
+            | E::PollDone { account, .. }
+            | E::PollGone { account, .. }
+            | E::VoiceSent { account, .. }
+            | E::Heard { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             return;
@@ -111,6 +116,11 @@ impl Session {
             E::Pinned { room, messages, .. } => self.talk_pinned(&account, &room, messages),
             E::PrivateDone { local, room, outcome, .. } => self.talk_private_done(&account, &local, room, outcome),
             E::Reminders { set_here, due, .. } => self.talk_reminders(&account, set_here, due),
+            E::Poll { room, poll, .. } => self.talk_poll_said(&account, &room, poll),
+            E::PollDone { ask, error, .. } => self.talk_poll_done(&account, ask, error),
+            E::PollGone { room, poll, .. } => self.talk_poll_gone(&account, &room, poll),
+            E::VoiceSent { ask, error, .. } => self.talk_voice_sent(&account, ask, error),
+            E::Heard { ask, result, .. } => self.talk_sound_came(&account, ask, result),
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);

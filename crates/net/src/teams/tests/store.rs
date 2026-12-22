@@ -503,6 +503,8 @@ fn what_is_read_back_keeps_the_readers_rules() {
         Attachment::Hosted { id: long.clone() },
         Attachment::Hosted { id: "h1".into() },
         Attachment::Card,
+        Attachment::Poll { id: "../7".into(), question: "Which day?".into() },
+        Attachment::Poll { id: "7".into(), question: "Which\n\u{202E}day?".into() },
     ];
     m.body.blocks[0].runs.push(Run { text: String::new(), hosted: Some(long.clone()), ..Default::default() });
     let nobody = ChatMessage { sender: user("", "Ghost"), ..msg(A, 1) };
@@ -531,7 +533,8 @@ fn what_is_read_back_keeps_the_readers_rules() {
     assert_eq!(m.sender, user("u-ok", "Ana Exemple"));
     assert_eq!(m.mentions, [Mention { id: 0, text: "Paul x".into(), user_id: None }]);
     assert_eq!(m.reactions[0].users, ["u-ok"]);
-    assert_eq!(m.attachments, [Attachment::Hosted { id: "h1".into() }, Attachment::Card]);
+    let poll = Attachment::Poll { id: "7".into(), question: "Which day?".into() };
+    assert_eq!(m.attachments, [Attachment::Hosted { id: "h1".into() }, Attachment::Card, poll]);
     assert_eq!(m.body.blocks[0].runs[1].hosted, None);
     assert_eq!(nobody.sender, Sender::Nobody, "a sender without a usable id is no one");
 }

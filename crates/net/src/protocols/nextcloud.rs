@@ -34,7 +34,7 @@ mod webdav;
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{
     Ask, NoteMessage, NotesAnswer, Page, Rooms, changes_of, hits_of, invitations_of, messages_of, note_message_of, notes_of, own_of, people_of,
-    pinned_of, predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
+    pinned_of, poll_of, predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of, talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub(crate) use push::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
@@ -240,6 +240,8 @@ impl Nextcloud {
             pinned_messages: talk && has("pinned-messages"),
             mute: talk && has("mute-conversations"),
             private_reply: talk && has("private-reply"),
+            polls: talk && has("talk-polls"),
+            voice: talk && has("voice-message-sharing"),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),

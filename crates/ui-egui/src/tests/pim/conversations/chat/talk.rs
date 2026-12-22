@@ -355,6 +355,8 @@ fn shared(id: &str, name: &str, path: Option<&str>, link: Option<&str>) -> Attac
         size: Some(2048),
         mime: None,
         preview: None,
+        audio: false,
+        voice: false,
     }
 }
 

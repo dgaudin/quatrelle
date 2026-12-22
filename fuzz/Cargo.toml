@@ -80,6 +80,7 @@ bin = [
     { name = "talk_notes", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_notes.rs" }, # Nextcloud's notifications of Talk as a server says them
     { name = "talk_push", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_push.rs" }, # Client Push's WebSocket frames, words and announced addresses, as a server says them
     { name = "talk_search", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_search.rs" }, # the answer of Nextcloud's search of Talk messages, as a server says it
+    { name = "talk_polls", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_polls.rs" }, # a poll of a Talk conversation as a server says it
     { name = "teams_index", bench = false, test = false, doc = false, path = "fuzz_targets/teams/index.rs" }, # a chat's search tranche read back, changed, cut and written
     { name = "trust", bench = false, test = false, doc = false, path = "fuzz_targets/trust.rs" }, # the URLs and hosts servers hand out
     { name = "vcard", bench = false, test = false, doc = false, path = "fuzz_targets/vcard.rs" }, # contact cards

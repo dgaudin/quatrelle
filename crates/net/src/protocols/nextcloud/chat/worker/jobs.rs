@@ -60,6 +60,12 @@ impl Worker {
             Job::Remove { room, what, .. } => self.remove_job(&room, what),
             Job::Pinned { room, .. } => self.pinned_job(&room),
             Job::SendPrivately { user, local, text, .. } => self.send_privately_job(&user, local, text),
+            Job::Poll { room, poll, .. } => self.poll_job(&room, poll),
+            Job::MakePoll { room, ask, poll, .. } => self.make_poll_job(&room, ask, &poll),
+            Job::Vote { room, ask, poll, options, .. } => self.vote_job(&room, ask, poll, &options),
+            Job::ClosePoll { room, ask, poll, .. } => self.close_poll_job(&room, ask, poll),
+            Job::Voice { room, ask, file, reply_to, .. } => self.voice_job(&room, ask, file, reply_to),
+            Job::Listen { room, ask, path, size, .. } => self.listen_job(&room, ask, path, size),
         }
         true
     }
