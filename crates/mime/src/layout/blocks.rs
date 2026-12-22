@@ -18,7 +18,13 @@ pub(super) struct Ctx {
     pub(super) color: Option<String>,
     /// The font they inherit to it: each of [`FONT`] a box around sets, as written.
     pub(super) font: [Option<String>; 4],
+    /// How words here line up, as the boxes around set it (`text-align`).
+    pub(super) lines_up: Align,
 }
+
+/// Boxes with a line down their side deeper than this are read as what they hold: a thread's
+/// quotes, each in the one before, leave room for the tables in them.
+const MAX_SIDED: usize = MAX_DEPTH - 4;
 
 /// What of a box's font its text inherits (a mailing's template sets 13.5pt on each cell).
 const FONT: [&str; 4] = ["font-size", "font-family", "font-weight", "font-style"];
@@ -33,7 +39,7 @@ impl Ctx {
     }
 }
 
-/// `f` with the text colour and font `n` sets, as CSS inherits them.
+/// `f` with the text colour, the font and the place across its line `n` sets, as CSS inherits them.
 pub(super) fn inheriting<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) -> R) -> R {
     // Only what a colour or a font is written with: it goes back into markup.
     let safe = |v: &String, more: &str| v.len() < 80 && v.chars().all(|ch| ch.is_ascii_alphanumeric() || more.contains(ch));
@@ -54,8 +60,11 @@ pub(super) fn inheriting<R>(ctx: &mut Ctx, n: &Node, f: impl FnOnce(&mut Ctx) ->
             *slot = v;
         }
     }
+    let lines_up = n.lines_up(ctx.lines_up);
+    let around = std::mem::replace(&mut ctx.lines_up, lines_up);
     let r = f(ctx);
     (ctx.color, ctx.font) = saved;
+    ctx.lines_up = around;
     r
 }
 
@@ -179,7 +188,7 @@ pub(crate) fn laid_out(html: &str) -> (Vec<Block>, Vec<String>) {
         let root = parse(html);
         let mut css = String::new();
         collect_css(&root, &mut css, 0);
-        let mut ctx = Ctx { css, cells: 0, color: None, font: Default::default() };
+        let mut ctx = Ctx { css, cells: 0, color: None, font: Default::default(), lines_up: Align::Left };
         let body = find(&root, "body", 0).unwrap_or(&root);
         let out = if body.tag == "body" && strays(&root, body, 0) {
             // Words outside the body as well (#389): everything, in the order it comes.
@@ -414,6 +423,8 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         valign: c.valign(Some(tr)),
                                         nowrap: c.attr("nowrap").is_some()
                                             || c.style("white-space").is_some_and(|v| v.trim().eq_ignore_ascii_case("nowrap")),
+                                        // A table's cell keeps no margins, as in a browser.
+                                        beside: [0, 0],
                                     };
                                     (cell, row_spans::rows_spanned(c.attr("rowspan")))
                                 })
@@ -455,6 +466,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     radius: n.radius(),
                     spacing: Some(n.cell_spacing()),
                     wrap: false,
+                    beside: [0, 0],
                 }));
             }
             // A box with others placed over it: its content, and theirs on top.
@@ -488,9 +500,12 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     span: 1,
                     overlays,
                     padding: n.padding(None),
+                    borders: n.borders(None),
+                    radius: n.radius(),
                     ..Default::default()
                 };
-                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), ..Default::default() }));
+                let beside = n.side_margins();
+                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), beside, ..Default::default() }));
             }
             // A box with a picture behind it (a banner): one cell that carries it.
             Kid::El(n) if depth < MAX_DEPTH && !matches!(n.tag.as_str(), "img" | "td" | "th" | "tr") && n.background_image().is_some() => {
@@ -504,9 +519,12 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     align: n.align(),
                     span: 1,
                     padding: n.padding(None),
+                    borders: n.borders(None),
+                    radius: n.radius(),
                     ..Default::default()
                 };
-                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), ..Default::default() }));
+                let beside = n.side_margins();
+                out.push(Block::Table(Table { rows: vec![vec![cell]], width: n.width(), align: n.table_align(), beside, ..Default::default() }));
             }
             // Boxes side by side with CSS: a table of one row per line of boxes.
             Kid::El(n) if depth < MAX_DEPTH && n.columns().is_some() => {
@@ -546,6 +564,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                                         padding: if own { c.padding(None) } else { None },
                                         valign: VAlign::Top,
                                         nowrap: false,
+                                        beside: c.side_margins(),
                                     }
                                 })
                                 .filter(|c| !c.blocks.is_empty() || c.background.is_some() || c.background_image.is_some())
@@ -565,6 +584,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                         radius: n.radius(),
                         spacing: None,
                         wrap: n.wraps(),
+                        beside: n.side_margins(),
                     }));
                 }
             }
@@ -574,6 +594,37 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                 flush(&mut pending, &mut room, &mut out, ctx, true);
                 ctx.cells += 1;
                 out.push(button_box(n, ctx, depth));
+            }
+            // A box with a line down its side in a table's cell (a signature's phone numbers, the
+            // rule between them and the logo, upstream #445): a box of its own, as wide as the
+            // cell unless it says otherwise, the room beside it outside its line. Its line wasn't
+            // drawn. In a cell only: outside one, Outlook and Gmail put such a box around each
+            // message quoted, which flows as text.
+            Kid::El(n) if depth > 0 && depth <= MAX_SIDED && n.lined_at_a_side() && (n.has_text(0) || n.has_picture(0)) => {
+                flush(&mut pending, &mut room, &mut out, ctx, true);
+                ctx.cells += 1;
+                let align = n.lines_up(ctx.lines_up);
+                let inner = inheriting(ctx, n, |ctx| blocks(&n.kids, ctx, depth + 1));
+                if !inner.is_empty() {
+                    let shrinks = n.style("display").is_some_and(|d| d == "inline-block");
+                    let cell = Cell {
+                        blocks: inner,
+                        align,
+                        background: n.background(),
+                        span: 1,
+                        borders: n.borders(None),
+                        radius: n.radius(),
+                        padding: n.padding(None),
+                        ..Default::default()
+                    };
+                    out.push(Block::Table(Table {
+                        rows: vec![vec![cell]],
+                        width: n.width().or((!shrinks).then_some(Width::Percent(100))),
+                        align: n.table_align(),
+                        beside: n.side_margins(),
+                        ..Default::default()
+                    }));
+                }
             }
             // Pictures, or text, centred in a block of their own (a report's charts, a title
             // `text-align: center` in a newsletter's column, upstream issue #41): a centred cell.
@@ -592,6 +643,7 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                     out.push(Block::Table(Table {
                         rows: vec![vec![Cell { blocks: inner, align: Align::Center, background: n.background(), span: 1, ..Default::default() }]],
                         align: Align::Center,
+                        beside: n.side_margins(),
                         ..Default::default()
                     }));
                 }
@@ -611,10 +663,13 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
                             background: n.background(),
                             span: 1,
                             padding: n.padding(None),
+                            borders: n.borders(None),
+                            radius: n.radius(),
                             ..Default::default()
                         }]],
                         width: n.width(),
                         align,
+                        beside: n.side_margins(),
                         ..Default::default()
                     }));
                 }
@@ -644,6 +699,16 @@ fn blocks_of(kids: &[Kid], ctx: &mut Ctx, depth: usize) -> Vec<Block> {
     }
     flush(&mut pending, &mut room, &mut out, ctx, false);
     out
+}
+
+impl Node {
+    /// A box (not a quote) with a line down its left or its right.
+    fn lined_at_a_side(&self) -> bool {
+        matches!(self.tag.as_str(), "div" | "center" | "section" | "article" | "main" | "header" | "footer") && {
+            let lines = self.borders(None);
+            lines.left.is_some() || lines.right.is_some()
+        }
+    }
 }
 
 /// Whether a part of a box shows something: words, an element not hidden nor empty, or a line

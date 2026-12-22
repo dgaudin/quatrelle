@@ -32,7 +32,9 @@ pub(super) fn button_box(n: &Node, ctx: &mut Ctx, depth: usize) -> Block {
         blocks: within(ctx, &boxes, depth),
         ..Default::default()
     };
-    Block::Table(Table { rows: vec![vec![cell]], width: boxes.iter().find_map(|b| b.width()), ..Default::default() })
+    // The room beside the widest set of them: a box's in a box is inside it, its colour's too.
+    let beside = boxes.iter().map(|b| b.side_margins()).fold([0; 2], |[r, l], [right, left]| [r.max(right), l.max(left)]);
+    Block::Table(Table { rows: vec![vec![cell]], width: boxes.iter().find_map(|b| b.width()), beside, ..Default::default() })
 }
 
 /// The words of the innermost of `boxes`, with what each box around them gives its text (its

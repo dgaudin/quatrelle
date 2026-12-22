@@ -27,11 +27,26 @@ pub(super) struct Column {
     pub(super) set: bool,
 }
 
+/// What a column of a table asks for: a width, as written, and past it the room the cell that
+/// sets it keeps beside it (upstream #445), which the column's cells in the other rows leave too.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ColumnAsks {
+    pub(super) width: mime::layout::Width,
+    pub(super) beside: f32,
+}
+
+impl ColumnAsks {
+    /// `px` pixels in all.
+    pub(super) fn px(px: u32) -> Self {
+        Self { width: mime::layout::Width::Px(px), beside: 0.0 }
+    }
+}
+
 /// The width each column of a table asks for: the first cell of one column that sets one, in any
 /// row (HTML sizes a whole column so; only the first row set it in a report whose other rows then
 /// lined up elsewhere).
-pub(super) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<mime::layout::Width>> {
-    let mut out: Vec<Option<mime::layout::Width>> = Vec::new();
+pub(super) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<ColumnAsks>> {
+    let mut out: Vec<Option<ColumnAsks>> = Vec::new();
     for row in rows {
         let mut col = 0usize;
         for c in row {
@@ -43,7 +58,7 @@ pub(super) fn column_widths(rows: &[Vec<mime::layout::Cell>]) -> Vec<Option<mime
                 if let (Some(slot), Some(w)) = (out.get_mut(col), c.width)
                     && slot.is_none()
                 {
-                    *slot = Some(w);
+                    *slot = Some(ColumnAsks { width: w, beside: both_beside(c.beside, 1.0) });
                 }
             }
             col = col.saturating_add(span);
@@ -72,7 +87,8 @@ pub(super) fn figure_columns(ui: &Ui, table: &mime::layout::Table, zoom: f32) ->
                 return None;
             }
             let span = usize::from(c.span.max(1));
-            let pad = padding_of(c).sum().x;
+            // (With the room it keeps beside it, which its column is wider by.)
+            let pad = padding_of(c).sum().x + both_beside(c.beside, zoom);
             // The width it sets is its content's, as CSS's `width` is: its padding is added.
             let set = match c.width {
                 Some(Width::Px(px)) => Some(px as f32 * zoom + pad),
@@ -209,7 +225,7 @@ fn text_widths(ui: &Ui, blocks: &[mime::layout::Block], zoom: f32, depth: u8) ->
                 let [row] = t.rows.as_slice() else { return None };
                 let [c] = row.as_slice() else { return None };
                 if depth >= 3
-                    || t.width.is_some()
+                    || !matches!(t.width, None | Some(mime::layout::Width::Percent(100)))
                     || c.width.is_some()
                     || t.background_image.is_some()
                     || c.background_image.is_some()
@@ -218,7 +234,7 @@ fn text_widths(ui: &Ui, blocks: &[mime::layout::Block], zoom: f32, depth: u8) ->
                     return None;
                 }
                 let (lo, hi) = text_widths(ui, &c.blocks, zoom, depth + 1)?;
-                let pad = padding_of(c).sum().x;
+                let pad = padding_of(c).sum().x + both_beside(t.beside, zoom) + both_beside(c.beside, zoom);
                 (lo + pad, hi + pad)
             }
         };

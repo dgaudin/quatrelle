@@ -4,7 +4,8 @@
 //! A laid-out message written out as HTML again, around text the caller writes: the original
 //! under a reply or forward, its blocks of text changed where they stand, as it goes out. Its
 //! tables, rows and cells keep their widths, colours, pictures behind them, borders, corners,
-//! room (`cellspacing`, padding) and alignment, and the boxes placed over cells their places.
+//! room (`cellspacing`, padding, a box's margins) and alignment, and the boxes placed over cells
+//! their places.
 
 use super::*;
 
@@ -65,6 +66,31 @@ fn edges(e: &Edges, radius: u8) -> String {
     css
 }
 
+/// The room to write after and before each column of a line of boxes that keep some beside them
+/// ([`Cell::beside`]), as cells of their own: a table's cells have no margins. None when a row
+/// has a cell over several columns (HTML's own tables, whose cells keep none).
+fn spacers(rows: &[Vec<Cell>]) -> Vec<[u16; 2]> {
+    if rows.iter().flatten().any(|c| c.span > 1) {
+        return Vec::new();
+    }
+    let mut out: Vec<[u16; 2]> = Vec::new();
+    for row in rows {
+        for (i, c) in row.iter().enumerate() {
+            if out.len() <= i {
+                out.push([0; 2]);
+            }
+            if let Some([after, before]) = out.get_mut(i) {
+                (*after, *before) = ((*after).max(c.beside[0].min(MAX_BESIDE)), (*before).max(c.beside[1].min(MAX_BESIDE)));
+            }
+        }
+    }
+    out
+}
+
+fn spacer(px: u16) -> String {
+    if px == 0 { String::new() } else { format!("<td width=\"{px}\" style=\"padding:0\"></td>") }
+}
+
 fn write(blocks: &[Block], gone: &dyn Fn(&Block) -> bool, text: &mut dyn FnMut(usize) -> String, n: &mut usize, out: &mut String, depth: usize) {
     if depth > MAX_DEPTH * 2 {
         return;
@@ -81,6 +107,12 @@ fn write(blocks: &[Block], gone: &dyn Fn(&Block) -> bool, text: &mut dyn FnMut(u
                 *n += 1;
             }
             Block::Table(t) => {
+                // The room beside a box: a box of no colour around it, with the margins.
+                let [right, left] = t.beside.map(|b| b.min(MAX_BESIDE));
+                if right > 0 || left > 0 {
+                    out.push_str(&format!("<div style=\"margin:0 {right}px 0 {left}px\">"));
+                }
+                let spacers = spacers(&t.rows);
                 let centred = if t.align == Align::Center { ";margin:0 auto" } else { "" };
                 let spacing = t.spacing.unwrap_or(0);
                 out.push_str(&format!(
@@ -97,6 +129,8 @@ fn write(blocks: &[Block], gone: &dyn Fn(&Block) -> bool, text: &mut dyn FnMut(u
                 for (ri, row) in t.rows.iter().enumerate() {
                     out.push_str("<tr>");
                     for (ci, c) in row.iter().enumerate() {
+                        let [after, before] = spacers.get(ci).copied().unwrap_or_default();
+                        out.push_str(&spacer(before));
                         let span = if c.span > 1 { format!(" colspan=\"{}\"", c.span) } else { String::new() };
                         let borders = match &shared {
                             Some(s) => Edges { top: s[ri][ci][0], right: s[ri][ci][1], bottom: s[ri][ci][2], left: s[ri][ci][3] },
@@ -139,10 +173,14 @@ fn write(blocks: &[Block], gone: &dyn Fn(&Block) -> bool, text: &mut dyn FnMut(u
                             out.push_str("</div>");
                         }
                         out.push_str("</td>");
+                        out.push_str(&spacer(after));
                     }
                     out.push_str("</tr>");
                 }
                 out.push_str("</table>");
+                if right > 0 || left > 0 {
+                    out.push_str("</div>");
+                }
             }
         }
     }

@@ -38,7 +38,7 @@ pub(crate) use blocks::{background_pictures, laid_out};
 pub use clean::{clean_html, quote_html};
 pub(crate) use edges::length_px;
 use edges::*;
-pub use edges::{Border, Edges, MAX_BORDER, MAX_PADDING, MAX_RADIUS, Padding, VAlign};
+pub use edges::{Border, Edges, MAX_BESIDE, MAX_BORDER, MAX_PADDING, MAX_RADIUS, Padding, VAlign};
 pub(crate) use flat::each_span;
 pub use flat::{BlockAt, all_blocks, cell_text, flatten, text_blocks};
 pub use styling::inline_css;
@@ -115,6 +115,16 @@ pub struct Table {
     /// next lines, as a browser lays them out (they went one under the other).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wrap: bool,
+    /// The room it keeps beside it, outside its line and its colour, `[right, left]` in pixels
+    /// (a box's `margin-right` and `margin-left`, upstream #445): what's next to it stands that
+    /// far off, as in a browser. Kept on the table rather than in another around it, which would
+    /// make each box two tables deep.
+    #[serde(default, skip_serializing_if = "none_beside")]
+    pub beside: [u16; 2],
+}
+
+fn none_beside(beside: &[u16; 2]) -> bool {
+    *beside == [0, 0]
 }
 
 fn is_zero(v: &u8) -> bool {
@@ -161,6 +171,11 @@ pub struct Cell {
     /// cells): a table of figures gives its column the width of its line.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub nowrap: bool,
+    /// The room it keeps beside it in its column, outside its line and its colour, `[right, left]`
+    /// in pixels (the side margins of a box in a line of boxes): its column is that much wider
+    /// than it.
+    #[serde(default, skip_serializing_if = "none_beside")]
+    pub beside: [u16; 2],
 }
 
 fn is_top(v: &VAlign) -> bool {
@@ -320,6 +335,22 @@ impl Node {
             "center" | "middle" => Align::Center,
             "right" | "end" => Align::Right,
             _ => Align::Left,
+        }
+    }
+
+    /// How the words in it line up, as CSS inherits it, given how those around it do. (A table's
+    /// own place across its room is not its words'.)
+    fn lines_up(&self, around: Align) -> Align {
+        let said = match self.tag.as_str() {
+            "table" => return Align::Left,
+            "center" => return Align::Center,
+            _ => self.attr("align").map(str::to_ascii_lowercase).or_else(|| self.style("text-align")).unwrap_or_default(),
+        };
+        match said.trim() {
+            "center" | "middle" => Align::Center,
+            "right" | "end" => Align::Right,
+            "left" | "start" | "justify" => Align::Left,
+            _ => around,
         }
     }
 
@@ -622,7 +653,8 @@ fn copy(k: &Kid) -> Kid {
 }
 
 impl Node {
-    /// The element without its background (the cell around it carries that).
+    /// The element without its background, its lines and the room beside it (the cell around it
+    /// carries them).
     fn without_background(&self) -> Node {
         let attrs = self
             .attrs
@@ -634,7 +666,12 @@ impl Node {
                 }
                 let kept: Vec<&str> = v
                     .split(';')
-                    .filter(|d| d.split_once(':').is_none_or(|(p, _)| !p.trim().to_ascii_lowercase().starts_with("background")))
+                    .filter(|d| {
+                        d.split_once(':').is_none_or(|(p, _)| {
+                            let p = p.trim().to_ascii_lowercase();
+                            !["background", "border", "margin"].iter().any(|b| p.starts_with(b))
+                        })
+                    })
                     .collect();
                 (k.clone(), kept.join(";"))
             })

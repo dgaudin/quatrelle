@@ -104,3 +104,90 @@ fn a_pasted_tables_shared_lines_are_written_once() {
     let again = html_layout(&code);
     assert_eq!(to_html(&again, &mut |n| format!("t{n}")), code);
 }
+
+/// The room each table with a line, and each cell of it, keeps beside it.
+fn beside(b: &[Block]) -> Vec<[u16; 2]> {
+    let lined = |t: &&Table| t.rows.iter().flatten().any(|c| !c.borders.is_none());
+    tables(b).into_iter().filter(lined).map(|t| t.beside).collect()
+}
+
+/// A box with a line on one side and room past it (`border-right; margin-right: 20px`, a
+/// signature's phone numbers beside its logo, upstream #445): the room is kept outside the line,
+/// and its own inside.
+#[test]
+fn a_boxs_side_margins_stay_outside_its_line() {
+    let html = r#"<table cellpadding="0" cellspacing="0"><tr><td><div style="border-right: 2px solid gray; margin-right: 20px; padding-right: 20px">T +1 555 0100</div></td><td>Logo</td></tr></table>"#;
+    let b = html_layout(html);
+    // Kept on the box itself, straight in the outer table's cell: no table around it.
+    let Some(Block::Table(outer)) = b.first() else { panic!("{b:?}") };
+    let [Block::Table(boxed)] = outer.rows[0][0].blocks.as_slice() else { panic!("the box: {b:?}") };
+    assert_eq!((boxed.beside, boxed.rows[0][0].padding), ([20, 0], Some([0, 20, 0, 0])));
+    assert_eq!(boxed.rows[0][0].borders.right.map(|b| b.width), Some(2));
+
+    // `margin`'s lengths, a side's after them; `auto` and a negative length keep none.
+    for (style, want) in [
+        ("margin: 0 12px", [12, 12]),
+        ("margin: 0 12px 0 4px", [12, 4]),
+        ("margin: 8px; margin-left: 0", [8, 0]),
+        ("margin-left: 0; margin: 8px", [8, 8]),
+        ("margin: 0 auto", [0, 0]),
+        ("margin-right: -10px", [0, 0]),
+        ("margin: 0 1e30px", [MAX_BESIDE, MAX_BESIDE]),
+        ("width: 100px; margin-right: 20px", [20, 0]),
+        ("width: 100px; margin: 0 auto", [0, 0]),
+        ("text-align: center; margin-left: 20px", [0, 20]),
+    ] {
+        let html = format!(r#"<table><tr><td><div style="border: 1px solid #444; {style}">Note</div></td><td>Logo</td></tr></table>"#);
+        assert_eq!(beside(&html_layout(&html)), [want], "{style}");
+    }
+}
+
+/// Such a box outside a table's cell is a message quoted, as Outlook and Gmail put one: it flows
+/// as text, as before. In a cell, one box in another past the depth a layout keeps is read as
+/// what it holds.
+#[test]
+fn a_quotes_line_makes_no_layout() {
+    let quote = r#"<p>Fine.</p><div style="border:none;border-left:solid blue 1.5pt;padding:0cm 0cm 0cm 4.0pt"><p>The plan</p></div>"#;
+    assert!(html_layout(quote).is_empty());
+    let deep = format!(
+        "<table><tr><td>A</td><td>{}<table><tr><td>B</td><td>C</td></tr></table>{}</td></tr></table>",
+        r#"<div style="border-left:1px solid #444">"#.repeat(30),
+        "</div>".repeat(30)
+    );
+    let b = html_layout(&deep);
+    assert!(tables(&b).iter().filter(|t| t.rows[0].len() == 2).count() == 2, "the table in them is still one: {b:?}");
+}
+
+/// Side by side with CSS, with a colour, a picture behind it or as a button, a box keeps the room
+/// beside it too. In a line of boxes the room is its cell's: the box keeps the width it sets.
+#[test]
+fn every_kind_of_box_keeps_its_side_margins() {
+    let row = r#"<div style="display: flex"><div style="width: 100px; border: 1px solid #444; margin-right: 20px">Phone</div><div style="margin-left: 8px">Logo</div></div>"#;
+    let b = html_layout(row);
+    let Some(Block::Table(t)) = b.first() else { panic!("{b:?}") };
+    assert_eq!(t.rows[0].iter().map(|c| (c.width, c.beside)).collect::<Vec<_>>(), [(Some(Width::Px(100)), [20, 0]), (None, [0, 8])]);
+    for boxed in [
+        r#"<div style="background: #eee; text-align: center; margin-left: 20px">Title</div>"#,
+        r#"<div style="background: #eee; width: 200px; margin-left: 20px">Note</div>"#,
+        r#"<div style="background-image: url(https://example.com/a.png); margin-left: 20px">Sale</div>"#,
+        r#"<div style="background-image: url(https://example.com/a.png); width: 200px; margin-left: 20px; border-left: 1px solid #444">Sale</div>"#,
+        r#"<a href="https://example.com" style="display: inline-block; background: #07c; padding: 8px; margin-left: 20px">Go</a>"#,
+    ] {
+        let b = html_layout(&format!("<table><tr><td>{boxed}</td><td>Side</td></tr></table>"));
+        let kept: Vec<[u16; 2]> = tables(&b).iter().map(|t| t.beside).filter(|r| *r != [0, 0]).collect();
+        assert_eq!(kept, [[0, 20]], "once: {b:?}");
+    }
+}
+
+/// Written out again (an original changed under a reply), the room beside a box, and beside each
+/// of a line of boxes, goes with it.
+#[test]
+fn the_room_beside_a_box_is_written_out() {
+    let boxed = r#"<table><tr><td><div style="border-left: 1px solid #444; margin: 0 20px 0 4px">Note</div></td><td>Side</td></tr></table>"#;
+    let code = to_html(&html_layout(boxed), &mut |n| format!("t{n}"));
+    assert!(code.contains(r#"<div style="margin:0 20px 0 4px"><table"#), "{code}");
+    let row = r#"<div style="display: flex"><div style="margin-right: 20px">Phone</div><div>Logo</div></div>"#;
+    let code = to_html(&html_layout(row), &mut |n| format!("t{n}"));
+    assert_eq!(code.matches(r#"<td width="20" style="padding:0"></td>"#).count(), 1, "{code}");
+    assert!(code.find("t0") < code.find(r#"<td width="20""#) && code.find(r#"<td width="20""#) < code.find("t1"), "{code}");
+}

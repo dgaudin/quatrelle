@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod boxes;
 mod word_report;
 
 /// A report's table of figures (twelve columns, a dark heading row) stays a table, as Outlook

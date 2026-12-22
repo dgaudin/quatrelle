@@ -31,9 +31,15 @@ impl Body<'_> {
     ) {
         use mime::layout::{Align as A, Width};
         let mut columns = column_widths(&table.rows);
+        // The room it keeps beside it, outside its line (a box's side margins, upstream #445),
+        // comes out of the room it's drawn in; a share it asks for is of the whole, as in a
+        // browser.
+        let (left, right) = room_beside(table.beside, self.zoom, width);
+        let whole = width;
+        let width = (width - left - right).max(1.0);
         let asked = |w: Option<Width>| match w {
             Some(Width::Px(px)) => Some(px as f32 * self.zoom),
-            Some(Width::Percent(pc)) => Some(width * f32::from(pc) / 100.0),
+            Some(Width::Percent(pc)) => Some((whole * f32::from(pc) / 100.0).min(width)),
             None => None,
         };
         // A table of figures, sized as a browser sizes one ([`columns`]): each column between
@@ -48,30 +54,31 @@ impl Body<'_> {
                 // narrowed in proportion, and one with fewer cells not, its lines off the others'.
                 // (`Width::Px` is as written: `row` applies the zoom.)
                 let zoom = self.zoom.max(0.01);
-                columns = widths.iter().map(|w| Some(Width::Px((w / zoom).floor() as u32))).collect();
+                columns = widths.iter().map(|w| Some(ColumnAsks::px((w / zoom).floor() as u32))).collect();
                 widths.iter().sum()
             }
             None => match table.width {
                 Some(Width::Px(px)) => (px as f32 * self.zoom).min(width),
-                Some(Width::Percent(pc)) => width * f32::from(pc) / 100.0,
+                Some(Width::Percent(pc)) => (whole * f32::from(pc) / 100.0).min(width),
                 None => shrunk(ui, table, self.zoom).map_or(width, |w| w.min(width)),
             },
         }
         .max(1.0);
         if tw > width + 0.5 {
             egui::ScrollArea::horizontal().id_salt(("message-table", self.key.to_id(), self.cells)).auto_shrink([false, true]).show(ui, |ui| {
-                self.table_box(st, ui, table, &columns, figures.is_some(), tw, 0.0, page, depth);
+                self.table_box(st, ui, table, &columns, figures.is_some(), tw, left, page, depth);
             });
             return;
         }
         // Where it sits: as it says, else as the box around it lines up its content
         // (a button's table in a centred cell, which browsers centre).
-        let indent = match if table.align == A::Left { align } else { table.align } {
-            A::Center => (width - tw) / 2.0,
-            A::Right => width - tw,
-            A::Left => 0.0,
-        }
-        .max(0.0);
+        let indent = left
+            + match if table.align == A::Left { align } else { table.align } {
+                A::Center => (width - tw) / 2.0,
+                A::Right => width - tw,
+                A::Left => 0.0,
+            }
+            .max(0.0);
         self.table_box(st, ui, table, &columns, figures.is_some(), tw, indent, page, depth);
     }
 
@@ -82,7 +89,7 @@ impl Body<'_> {
         st: &mut UiState,
         ui: &mut Ui,
         table: &mime::layout::Table,
-        columns: &[Option<mime::layout::Width>],
+        columns: &[Option<ColumnAsks>],
         figures: bool,
         tw: f32,
         indent: f32,
@@ -144,12 +151,12 @@ impl Body<'_> {
     /// steps. `figures`: `columns` are a table of figures' own, and a width one cell sets doesn't
     /// move its row off them.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn row(
+    fn row(
         &mut self,
         st: &mut UiState,
         ui: &mut Ui,
         row: &[mime::layout::Cell],
-        columns: &[Option<mime::layout::Width>],
+        columns: &[Option<ColumnAsks>],
         figures: bool,
         width: f32,
         page: [u8; 3],
@@ -176,11 +183,15 @@ impl Body<'_> {
                 let span = usize::from(c.span.max(1));
                 let from_columns = || {
                     let parts = columns.get(col..col + span)?;
-                    (parts.len() == span && parts.iter().all(Option::is_some)).then(|| parts.iter().flatten().map(|w| px(*w)).sum::<f32>())
+                    (parts.len() == span && parts.iter().all(Option::is_some))
+                        .then(|| parts.iter().flatten().map(|a| px(a.width) + a.beside * self.zoom).sum::<f32>())
                 };
                 // A floated picture's box (a signature's logo): as wide as the picture, padding added.
-                let set = if figures { from_columns().or(c.width.map(px)) } else { c.width.map(px).or_else(from_columns) };
-                let w = set.or_else(|| c.fit.map(|f| f as f32 * self.zoom + pad.sum().x));
+                // A width it sets is its own, without the room it keeps beside it.
+                let beside = both_beside(c.beside, self.zoom);
+                let own = c.width.map(|w| px(w) + beside);
+                let set = if figures { from_columns().or(own) } else { own.or_else(from_columns) };
+                let w = set.or_else(|| c.fit.map(|f| f as f32 * self.zoom + pad.sum().x + beside));
                 col += span;
                 w
             })
@@ -312,7 +323,14 @@ impl Body<'_> {
                 if c.blocks.is_empty() {
                     continue;
                 }
-                let d = cell(self, st, ui, c, full, pads.get(i).copied().unwrap_or_default(), first.saturating_add(i), None);
+                let (left, right) = room_beside(c.beside, self.zoom, full);
+                let d = ui
+                    .horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        ui.add_space(left);
+                        cell(self, st, ui, c, full - left - right, pads.get(i).copied().unwrap_or_default(), first.saturating_add(i), None)
+                    })
+                    .inner;
                 d.finish(ui, d.rect.bottom(), page, &t);
             }
         } else {
@@ -327,7 +345,12 @@ impl Body<'_> {
                             text_selection::cell(st);
                         }
                         let h = heights.get(i).copied().flatten();
-                        cell(self, st, ui, c, *w, pads.get(i).copied().unwrap_or_default(), first.saturating_add(i), h)
+                        // Drawn inside the room it keeps beside it, its line and its colour too.
+                        let (left, right) = room_beside(c.beside, self.zoom, *w);
+                        ui.add_space(left);
+                        let d = cell(self, st, ui, c, *w - left - right, pads.get(i).copied().unwrap_or_default(), first.saturating_add(i), h);
+                        ui.add_space(right);
+                        d
                     })
                     .collect();
                 // Every cell as tall as the row's tallest, as a browser draws a row: its colour
@@ -357,10 +380,11 @@ impl Body<'_> {
         let wanted: Vec<f32> = row
             .iter()
             .map(|c| {
-                let pad = padding_of(c).sum().x;
+                let beside = both_beside(c.beside, self.zoom);
+                let pad = padding_of(c).sum().x + beside;
                 let w = match c.width {
-                    Some(Width::Px(px)) => px as f32 * self.zoom,
-                    Some(Width::Percent(pc)) => width * f32::from(pc) / 100.0,
+                    Some(Width::Px(px)) => px as f32 * self.zoom + beside,
+                    Some(Width::Percent(pc)) => width * f32::from(pc) / 100.0 + beside,
                     None => c
                         .fit
                         .map(|f| f as f32 * self.zoom + pad)
@@ -388,7 +412,7 @@ impl Body<'_> {
         for line in lines {
             let (Some(cells), Some(widths)) = (row.get(line.clone()), wanted.get(line)) else { continue };
             // Each box at its width, as a table of figures' columns are (a width one sets moves no other).
-            let columns: Vec<Option<Width>> = widths.iter().map(|w| Some(Width::Px((w / zoom).floor() as u32))).collect();
+            let columns: Vec<Option<ColumnAsks>> = widths.iter().map(|w| Some(ColumnAsks::px((w / zoom).floor() as u32))).collect();
             let across = widths.iter().sum::<f32>() + room.spacing * cells.len().saturating_sub(1) as f32;
             self.row(st, ui, cells, &columns, true, across.min(width), page, room, depth);
         }
@@ -448,6 +472,22 @@ const PAD: i8 = 6;
 pub(super) struct Room {
     spacing: f32,
     lines: f32,
+}
+
+/// The room a box keeps beside it ([`mime::layout::Table::beside`]), both sides, at `zoom`.
+fn both_beside(beside: [u16; 2], zoom: f32) -> f32 {
+    (f32::from(beside[0]) + f32::from(beside[1])) * zoom
+}
+
+/// The room a box keeps beside it in `width`, left and right: at most half of it, the box keeping
+/// the other half (margins of hundreds of pixels in a narrow pane left its words a letter a line).
+fn room_beside(beside: [u16; 2], zoom: f32, width: f32) -> (f32, f32) {
+    let both = both_beside(beside, zoom);
+    if both <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let scale = zoom * (width.max(0.0) / 2.0 / both).min(1.0);
+    (f32::from(beside[1]) * scale, f32::from(beside[0]) * scale)
 }
 
 /// A table without a width that is one box of text (a newsletter's button, a note in a frame,

@@ -13,6 +13,8 @@ pub const MAX_BORDER: u8 = 8;
 pub const MAX_PADDING: u8 = 64;
 /// The roundest corner, in pixels.
 pub const MAX_RADIUS: u8 = 40;
+/// The most room kept on one side of a box, outside it, in pixels.
+pub const MAX_BESIDE: u16 = 200;
 /// A border without a colour of its own (`border: 1px solid`, a table's `border="1"`): grey.
 const PLAIN: [u8; 3] = [0x99, 0x99, 0x99];
 
@@ -317,6 +319,28 @@ impl Node {
             }
         }
         pad
+    }
+
+    /// The room it keeps beside it, outside its line: right and left, in pixels (`margin`,
+    /// `margin-right`, `margin-left`, in order). `auto` (where it sits: [`Node::table_align`]), a
+    /// share and a length less than none keep none.
+    pub(super) fn side_margins(&self) -> [u16; 2] {
+        let px = |w: &str| length_px(w).map_or(0, |px| px.round().clamp(0.0, f32::from(MAX_BESIDE)) as u16);
+        let (mut right, mut left) = (0, 0);
+        for (prop, value) in declarations(self.attr("style").unwrap_or("")) {
+            let ws = words(&value);
+            match (prop.as_str(), ws.first()) {
+                ("margin", _) => {
+                    if let Some([_, r, _, l]) = four(&ws) {
+                        (right, left) = (px(r), px(l));
+                    }
+                }
+                ("margin-right", Some(w)) => right = px(w),
+                ("margin-left", Some(w)) => left = px(w),
+                _ => {}
+            }
+        }
+        [right, left]
     }
 
     /// A table's `cellpadding` attribute, in pixels.
