@@ -452,3 +452,15 @@ fn a_subject_waiting_is_made_again_on_the_list() {
     assert_eq!(list.iter().filter(|m| matches!(m, std::borrow::Cow::Owned(_))).count(), 1, "only the one changed is copied");
     assert!(touched.contains(&2) && touched.contains(&3));
 }
+
+/// Going back to a version that doesn't know a change (1.11 and a copy asked for in 1.12): it reads
+/// as a damaged one, so it's kept aside with those after it, and said; the ones before it go.
+#[test]
+fn a_change_of_a_later_version_is_kept_apart_not_skipped() {
+    let s = Store::memory();
+    let (ops, files) = three_the_second_damaged(&s);
+    s.files.write(&files[1].0, br#"{"op":"ofALaterVersion","keys":[{"account":"a1","folder":"INBOX","validity":1,"uid":3}],"to":"Work"}"#).unwrap();
+    assert!(damaged_at(&s.load_ops("a1"), &files[1].0));
+    assert_eq!(s.set_ops_aside_from("a1", &files[1].0).unwrap().0, 2);
+    assert_eq!(s.load_ops("a1").unwrap(), std::slice::from_ref(&ops[0]));
+}

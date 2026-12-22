@@ -125,3 +125,21 @@ fn a_message_gone_during_the_drag_doesnt_hold_back_the_others() {
     assert!(a.session.notices.iter().all(|n| !n.error), "{:?}", a.session.notices);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Found while looking at the window: mail that can't go to another account at all (one message
+/// too big, more than 50,000) stayed without a word, its refusal only logged.
+#[test]
+fn mail_that_cant_go_at_all_says_why() {
+    let (mut a, dir, _) = beside("across-refused", false);
+    let key = a.session.selection[0].clone();
+    for m in &mut a.session.list {
+        if m.key == key {
+            std::sync::Arc::make_mut(m).size = 70 << 20;
+        }
+    }
+    a.run("mail.move", json!({"account": "b2", "folder": "Projects"}));
+    let why = quatrelle_engine::model::job::transfer::TRANSFER_TOO_BIG;
+    assert!(a.session.notices.iter().any(|n| n.error && n.text.contains(why)), "{:?}", a.session.notices);
+    assert!(a.session.list.iter().any(|m| m.key == key), "and it stays");
+    let _ = std::fs::remove_dir_all(dir);
+}

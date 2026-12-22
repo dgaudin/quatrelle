@@ -453,3 +453,18 @@ fn fifty_thousand_named_one_by_one_go_at_once() {
     assert!(s.list.is_empty() && lot(&s, 100).is_some());
     done(s);
 }
+
+/// A conversation shown as one row moves and copies its newest message alone, as Delete deletes
+/// it: the others stay in the list, none is hidden nor lost.
+#[test]
+fn a_conversations_row_sends_its_newest_message_alone() {
+    let mut s = three_accounts("transfer-conversation", &["Plans", "RE: Plans"]);
+    s.run("view.conversations", &json!({"on": true})).unwrap();
+    let row = s.row_keys();
+    assert_eq!((row.len(), s.list.len()), (1, 2), "one row for both");
+    s.run("list.select", &json!({"key": row[0].to_id()})).unwrap();
+    s.run("mail.move", &json!({"account": "a2", "folder": "Work"})).unwrap();
+    assert_eq!(lot(&s, 1).unwrap().entries.iter().map(|e| e.key.clone()).collect::<Vec<_>>(), row);
+    assert_eq!((s.row_keys().len(), s.list.len()), (1, 1), "the other one is the row now");
+    done(s);
+}
