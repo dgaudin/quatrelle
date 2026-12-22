@@ -6,6 +6,11 @@
 use super::super::sync::aqs_of;
 use super::*;
 
+/// What the server finds, as the search box asks it, nothing of it here.
+fn search(c: &Client, st: &mut State, account: &str, folders: &[String], query: &str, limit: usize) -> crate::Result<Vec<Summary>> {
+    crate::ews::search(c, st, &Store::memory(), account, folders, query, limit).map(|(found, _)| found)
+}
+
 #[test]
 fn a_query_is_put_in_the_servers_own_words() {
     // The words, and the fields Exchange knows; what only the local index can answer for is
@@ -180,7 +185,7 @@ fn a_folders_finds_on_a_server_that_ignores_the_words_are_the_words() {
         sync_folder(&c, &mut st, &store, "a1", "INBOX", &opts).unwrap();
         assert_eq!(store.load_folder("a1", "INBOX").unwrap().messages.len(), 1);
         let q = crate::sync::word_query("riche").unwrap_or_default();
-        let (keys, _) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 50).unwrap();
+        let (keys, ..) = find_on_server(&c, &mut st, &store, "a1", "INBOX", &q, 50).unwrap();
         let listed: Vec<String> = store.load_folder("a1", "INBOX").unwrap().messages.iter().map(|m| m.subject.clone()).collect();
         let want = if grommunio { 1 } else { 2 };
         assert_eq!(keys.len(), want, "grommunio {grommunio}: {listed:?}");

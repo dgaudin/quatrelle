@@ -89,15 +89,17 @@ impl Terms {
     }
 
     /// The condition that finds the words in the fields a server searches (`None` when there is
-    /// none to ask, or a word is only for the body or a file's name): each word in its field (anywhere: the
+    /// none to ask, or a word is only for the body; one for a file's name is left out, the names
+    /// being checked in what's found for the others): each word in its field (anywhere: the
     /// subject, the sender, the people it went to; `narrow`: the subject and the sender only, for
     /// a server that won't take the others), every word needed.
     pub fn condition(&self, narrow: bool) -> Option<String> {
         let mut parts = Vec::new();
         for t in &self.0 {
             let fields: &[&str] = match (t.field, narrow) {
-                (Field::Body | Field::Attachment, _) if t.not => continue,
-                (Field::Body | Field::Attachment, _) => return None,
+                (Field::Attachment, _) => continue,
+                (Field::Body, _) if t.not => continue,
+                (Field::Body, _) => return None,
                 (Field::Subject, _) => &["item:Subject"],
                 (Field::From, _) => &["message:From"],
                 (Field::To, false) => &["item:DisplayTo", "item:DisplayCc"],
@@ -127,7 +129,8 @@ impl Terms {
     }
 
     /// Whether a message's subject, sender and recipients (as [`heard`] reads them) hold the
-    /// words: those for the body or a file's name aren't checked here (never asked).
+    /// words: those for the body or a file's name aren't checked here (the body is never asked,
+    /// the files' names are checked after).
     pub fn admits(&self, (subject, from, to): &(String, String, String)) -> bool {
         self.0.iter().all(|t| {
             let has = match t.field {
@@ -192,6 +195,8 @@ mod tests {
         assert_eq!(Terms::of("body:riche").condition(false), None, "the body isn't asked");
         assert_eq!(Terms::of("to:ana").condition(true), None);
         assert!(Terms::of("riche NOT body:x").condition(false).is_some(), "a word kept out of the body is left to the local search");
+        assert_eq!(Terms::of("attachment:riche").condition(false), None, "nor a file's name alone");
+        assert_eq!(Terms::of("attachment:x ana").condition(false), Terms::of("ana").condition(false), "with a word, the word alone");
         assert!(Terms::of("a&b\"").condition(false).unwrap_or_default().contains("a&amp;b"), "escaped");
     }
 

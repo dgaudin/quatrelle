@@ -83,24 +83,86 @@ fn a_message_is_left_out_by_the_name_of_a_file_in_it() {
     done(s);
 }
 
-/// A message whose text isn't on this computer has no names known: it isn't found by one. One a
-/// server was asked by the name (Exchange's search has the word) is listed on its word; an IMAP
-/// server has none for it, so what it found for the rest isn't.
+/// A message whose text isn't on this computer has no names known: it isn't found by one, nor on
+/// a server's word (Exchange's search looks inside the files too). It's listed once the server
+/// has told the names of its files, and one of them is the one looked for: in a mixed search, an
+/// `OR` or a list too.
 #[test]
-fn a_server_is_believed_for_the_names_it_was_asked() {
-    for (exchange, listed) in [(true, 1), (false, 0)] {
-        let mut s = sample_session(if exchange { "attachment-names-ews" } else { "attachment-names-imap" });
-        if exchange {
-            s.accounts[0].config.ews = Some("https://mail.example.org/EWS/Exchange.asmx".into());
-        }
-        let q = "attachment:budget";
-        assert_eq!(found(&mut s, q), [""; 0]);
+fn a_servers_find_is_listed_by_the_names_it_told() {
+    let mut s = sample_session("attachment-names-told");
+    s.accounts[0].config.ews = Some("https://mail.example.org/EWS/Exchange.asmx".into());
+    let key = |uid| MessageKey { account: "sample".into(), folder: "Archive".into(), validity: 1, uid };
+    let find = |uid: u32, subject: &str| Summary { key: key(uid), subject: subject.into(), date: 1_107_248_400, ..Default::default() };
+    for (q, want) in [
+        ("attachment:budget", vec!["By its name"]),
+        ("attachment:pdf", vec!["By its name", "Only inside"]),
+        ("attachment:\"budget 2026\"", vec!["By its name"]),
+        ("attachment:nothing,budget", vec!["By its name"]),
+        ("attachment:budget figures", vec!["By its name"]),
+        ("figures (attachment:budget OR attachment:plan)", vec!["By its name"]),
+        ("figures (attachment:annex OR subject:bare)", vec!["Bare", "Only inside"]),
+        ("figures -attachment:budget", vec!["Bare", "Only inside", "Untold"]),
+        ("figures -attachment:pdf", vec!["Bare", "Untold"]),
+        ("attachment:two", vec![]),
+    ] {
+        s.run("search.run", &json!({"query": q, "scope": "all"})).unwrap();
+        let names = vec![(key(9_001), "Budget 2026.pdf\nnotes.txt".into()), (key(9_002), "annex.pdf".into()), (key(9_003), String::new())];
+        s.apply(Event::FileNames { names });
+        let items = vec![find(9_001, "By its name"), find(9_002, "Only inside"), find(9_003, "Bare"), find(9_004, "Untold")];
+        s.apply(Event::Found { account: "sample".into(), query: q.into(), items, error: None });
+        let mut listed: Vec<&str> = s.list.iter().filter(|m| m.key.uid > 9_000).map(|m| m.subject.as_str()).collect();
+        listed.sort_unstable();
+        assert_eq!(listed, want, "{q}");
+    }
+    done(s);
+}
+
+/// A message whose source is here is the index's to find, whatever a server says of it; one that
+/// isn't, listed because nothing says its files' names, goes once a server says one is left out.
+#[test]
+fn what_is_here_settles_a_files_name_and_a_server_the_rest() {
+    let mut s = sample_session("attachment-names-here");
+    s.accounts[0].config.ews = Some("https://mail.example.org/EWS/Exchange.asmx".into());
+    found(&mut s, "colour key");
+    let here = s.list.iter().find(|m| m.subject == COLOURS).expect("in the sample").clone();
+    let tell = |s: &mut Session, q: &str, m: &Summary, names: &str| {
+        s.apply(Event::FileNames { names: vec![(m.key.clone(), names.into())] });
+        s.apply(Event::Found { account: "sample".into(), query: q.into(), items: vec![m.clone()], error: None });
+        s.list.iter().any(|x| x.key == m.key)
+    };
+    found(&mut s, "attachment:budget");
+    assert!(!tell(&mut s, "attachment:budget", &here, "budget.pdf"), "its source says otherwise");
+    found(&mut s, "riley -attachment:budget");
+    assert!(tell(&mut s, "riley -attachment:budget", &here, "budget.pdf"), "its source says otherwise");
+    // Not here: listed for its subject, its files not known; then known.
+    let key = MessageKey { account: "sample".into(), folder: "Archive".into(), validity: 1, uid: 9_001 };
+    let store = s.store.clone().unwrap();
+    let mut st = store.load_folder("sample", "Archive").unwrap();
+    let validity = st.validity;
+    let away = Summary { key: MessageKey { validity, ..key }, subject: "Budget elsewhere".into(), has_attachments: true, ..Default::default() };
+    st.messages.push(away.clone());
+    store.save_folder("sample", "Archive", &st).unwrap();
+    s.apply(Event::FolderChanged { account: "sample".into(), folder: "Archive".into() });
+    let q = "subject:elsewhere -attachment:budget";
+    assert_eq!(found(&mut s, q), ["Budget elsewhere"]);
+    assert!(tell(&mut s, q, &away, "plan.pdf"), "another file's name");
+    assert!(!tell(&mut s, q, &away, "plan.pdf\nbudget.pdf"));
+    done(s);
+}
+
+/// An IMAP server has no word for a file's name: what it found for the rest of the search isn't
+/// listed for one, its files' names not being known.
+#[test]
+fn a_server_without_the_word_is_not_believed_for_a_files_name() {
+    let mut s = sample_session("attachment-names-imap");
+    for q in ["attachment:budget", "attachment:budget figures"] {
+        found(&mut s, q);
         let key = MessageKey { account: "sample".into(), folder: "Archive".into(), validity: 1, uid: 9_001 };
         let m = Summary { key, subject: "Figures".into(), has_attachments: true, date: 1_107_248_400, ..Default::default() };
         s.apply(Event::Found { account: "sample".into(), query: q.into(), items: vec![m], error: None });
-        assert_eq!(s.list.len(), listed, "Exchange: {exchange}");
-        done(s);
+        assert_eq!(s.list.len(), 0, "{q}");
     }
+    done(s);
 }
 
 /// Everything with one person, narrowed: their mail and its files by the files' names, a name in

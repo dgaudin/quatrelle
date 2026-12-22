@@ -411,6 +411,7 @@ impl Session {
             let hits: Vec<MessageKey> = self.server_search.iter().filter(|ss| ss.query == q).flat_map(|ss| ss.found.iter().cloned()).collect();
             let have: HashSet<MessageKey> = found.iter().map(|m| m.key.clone()).collect();
             let c = self.server_check(&q, scope);
+            self.drop_by_told_names(&c, &mut found);
             for key in hits.into_iter().filter(|k| !have.contains(k)) {
                 if let Some(m) = self.summary_where(&key)
                     && self.server_find_holds(&c, &m)

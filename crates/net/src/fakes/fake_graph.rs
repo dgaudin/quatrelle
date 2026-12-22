@@ -198,6 +198,8 @@ pub struct Data {
     /// A folder's messages listed at most this many a page (`None`: all of `$top` at once), the
     /// rest through `@odata.nextLink`.
     pub page_messages: Option<usize>,
+    /// The files of the messages aren't listed (`$expand=attachments`) with a search: a 400.
+    pub no_files_with_a_search: bool,
     /// Teams (chats, their messages, shared files); `None`: the fake answers no Teams route.
     pub(crate) teams: Option<FakeTeams>,
     /// A series' occurrences, as `/me/events/{id}/instances` lists them: (series id, its
@@ -422,7 +424,8 @@ fn received_since(cond: &str) -> Option<Option<i64>> {
 
 /// Whether a message meets a KQL (Graph's `$search`) or AQS (EWS's `QueryString`) query, as
 /// far as Quatrelle writes them: words and `"phrases"`, `from:` `to:` `subject:` `body:`, `NOT`;
-/// a word as a part of what's searched, case aside.
+/// a word as a part of what's searched, case aside. `attachment:` as Exchange's index has it:
+/// in the names of the files and in what they hold.
 pub(crate) fn words_match(query: &str, raw: &[u8]) -> bool {
     let p = quatrelle_mime::parse(raw);
     let field = |f: &str| -> String {
@@ -433,6 +436,10 @@ pub(crate) fn words_match(query: &str, raw: &[u8]) -> bool {
             "to" => p.to.iter().map(addr).collect::<Vec<_>>().join(" "),
             "subject" => p.subject.clone(),
             "body" => p.text.clone(),
+            "attachment" => {
+                let held = |a: &quatrelle_mime::AttachmentInfo| quatrelle_mime::attachment_data(raw, a.index).unwrap_or_default();
+                p.attachments.iter().map(|a| format!("{} {} ", a.name, String::from_utf8_lossy(&held(a)))).collect()
+            }
             _ => format!("{} {} {}", addr(&p.from), p.subject, p.text),
         }
         .to_lowercase()
@@ -461,7 +468,7 @@ pub(crate) fn words_match(query: &str, raw: &[u8]) -> bool {
             continue;
         }
         let (f, w) = match t.split_once(':') {
-            Some((f, w)) if ["from", "to", "subject", "body"].contains(&f) => (f, w),
+            Some((f, w)) if ["from", "to", "subject", "body", "attachment"].contains(&f) => (f, w),
             _ => ("", t.as_str()),
         };
         if field(f).contains(&w.to_lowercase()) == not {
@@ -494,6 +501,15 @@ pub struct Server {
     pub data: Arc<Mutex<Data>>,
     /// Ends the listening thread when the server is dropped.
     pub(crate) _stop: Stop,
+}
+
+/// A message's files as `$expand=attachments` lists them: names, types and sizes, no bytes.
+fn files_json(raw: &[u8]) -> Value {
+    let file = |a: &quatrelle_mime::AttachmentInfo| {
+        let kind = if a.mime == "message/rfc822" { "itemAttachment" } else { "fileAttachment" };
+        json!({"@odata.type": format!("#microsoft.graph.{kind}"), "name": a.name, "contentType": a.mime, "size": a.size, "isInline": a.inline})
+    };
+    json!(quatrelle_mime::parse(raw).map(|p| p.attachments.iter().map(file).collect::<Vec<_>>()).unwrap_or_default())
 }
 
 /// Prefix that turns a stored id into its non-immutable spelling.

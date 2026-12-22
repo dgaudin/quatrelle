@@ -14,7 +14,7 @@ use super::*;
 const FIELDS: &str = "subject,body,from,sender,toRecipients,ccRecipients,replyTo,sentDateTime,receivedDateTime,internetMessageId,importance";
 /// The files' names, types and sizes. Their `@odata.type`, which Graph writes unasked on a
 /// derived type, tells an attached message from a file.
-const FILE_FIELDS: &str = "$expand=attachments($select=name,contentType,size,isInline)";
+pub(super) const FILE_FIELDS: &str = "$expand=attachments($select=name,contentType,size,isInline)";
 const ANY_FILE: &str = "application/octet-stream";
 /// Most recipients of one kind read, as in a message's headers.
 const MOST_RECIPIENTS: usize = 500;

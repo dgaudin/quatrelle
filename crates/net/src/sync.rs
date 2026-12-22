@@ -345,6 +345,9 @@ pub struct WordQuery {
     pub unread: Option<bool>,
     pub flagged: Option<bool>,
     pub attachment: Option<bool>,
+    /// The query itself when it asks about files' names (`attachment:`): Exchange's searches look
+    /// inside the files too, so what they find is checked by the names.
+    pub names: Option<quatrelle_model::search::Query>,
 }
 
 impl WordQuery {
@@ -362,6 +365,9 @@ pub fn word_query(query: &str) -> Option<WordQuery> {
     let q = Query::parse(query);
     let mut out = WordQuery::default();
     let mut parts: Vec<String> = Vec::new();
+    // What a file's name leaves out is asked only when nothing else is: a server leaves out what
+    // the files hold too, which the names, checked, don't.
+    let mut left_out: Vec<String> = Vec::new();
     let prefix = |f: &Field| match f {
         Field::Any => "",
         Field::From => "from:",
@@ -380,6 +386,10 @@ pub fn word_query(query: &str) -> Option<WordQuery> {
     };
     for c in q.clauses.iter().take(16) {
         let not = if c.negated { "NOT " } else { "" };
+        let parts = match &c.term {
+            Term::Words(Field::Attachment, _) | Term::Phrase(Field::Attachment, _) if c.negated => &mut left_out,
+            _ => &mut parts,
+        };
         match &c.term {
             Term::Words(f, words) => {
                 for w in words.iter().filter(|w| !w.is_empty()).take(8) {
@@ -395,6 +405,12 @@ pub fn word_query(query: &str) -> Option<WordQuery> {
             Term::HasAttachment(on) => out.attachment = Some(*on != c.negated),
             _ => {}
         }
+    }
+    if parts.is_empty() && out == WordQuery::default() {
+        parts = left_out;
+    }
+    if q.asks_names().0 {
+        out.names = Some(q);
     }
     // Words that were nothing but quotes.
     parts.retain(|p| !p.ends_with("\"\"") && !p.ends_with(':') && !p.trim_start_matches("NOT ").is_empty());

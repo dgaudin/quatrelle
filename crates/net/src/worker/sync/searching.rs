@@ -48,6 +48,12 @@ impl Worker {
             if !still() {
                 break;
             }
+            // The names of the files told go before what they were asked for.
+            let named = |names: quatrelle_model::job::FileNames| {
+                if !names.is_empty() {
+                    sink.emit(Event::FileNames { names });
+                }
+            };
             // What a folder finds goes out as it's found.
             let mut sent = |keys: Vec<MessageKey>, new: usize| {
                 if new > 0 {
@@ -65,12 +71,14 @@ impl Worker {
                     sent(keys, new);
                 }),
                 (Some(Conn::Graph(c)), _, _, Some(q)) => {
-                    crate::graph::find_on_server(c, &mut self.jstate, &store, &id, f, q, FOUND_MAX).map(|(keys, new)| {
+                    crate::graph::find_on_server(c, &mut self.jstate, &store, &id, f, q, FOUND_MAX).map(|(keys, new, names)| {
+                        named(names);
                         sent(keys, new);
                     })
                 }
                 (Some(Conn::Ews(c)), _, _, Some(q)) => {
-                    crate::ews::find_on_server(c, &mut self.jstate, &store, &id, f, q, FOUND_MAX).map(|(keys, new)| {
+                    crate::ews::find_on_server(c, &mut self.jstate, &store, &id, f, q, FOUND_MAX).map(|(keys, new, names)| {
+                        named(names);
                         sent(keys, new);
                     })
                 }
@@ -121,7 +129,7 @@ impl Worker {
         let mut state = std::mem::take(&mut self.jstate);
         let store = self.store.clone();
         let r = match self.conn.as_mut() {
-            Some(Conn::Ews(c)) => crate::ews::search(c, &mut state, &account, &paths, &query, SEARCH_LIMIT),
+            Some(Conn::Ews(c)) => crate::ews::search(c, &mut state, &store, &account, &paths, &query, SEARCH_LIMIT),
             // IMAP's own SEARCH: the words may be in a message older than the window kept here,
             // or in a body never downloaded.
             Some(Conn::Imap(c)) => crate::sync::search_folders(
@@ -133,11 +141,12 @@ impl Worker {
                 SEARCH_LIMIT,
                 std::time::Duration::from_secs(crate::sync::SEARCH_SECONDS),
                 crate::sync::SEARCH_FOLDERS,
-            ),
+            )
+            .map(|items| (items, Vec::new())),
             // The other transports answer from this computer alone.
-            _ => Ok(Vec::new()),
+            _ => Ok(Default::default()),
         };
-        let numbers: Vec<u32> = r.as_ref().map(|items| items.iter().map(|m| m.key.uid).collect()).unwrap_or_default();
+        let numbers: Vec<u32> = r.as_ref().map(|(items, _)| items.iter().map(|m| m.key.uid).collect()).unwrap_or_default();
         let _ = state.save(&self.store, &account);
         self.jstate = state;
         // What only a search found isn't in any folder's cache, so the numbers it may not be
@@ -155,7 +164,12 @@ impl Worker {
             }
         }
         match r {
-            Ok(items) => self.sink.emit(Event::Found { account, query, items, error: None }),
+            Ok((items, names)) => {
+                if !names.is_empty() {
+                    self.sink.emit(Event::FileNames { names });
+                }
+                self.sink.emit(Event::Found { account, query, items, error: None });
+            }
             Err(e) => {
                 self.sink.emit(Event::Found { account, query, items: Vec::new(), error: Some(e.to_string()) });
                 if e.is_fatal() {

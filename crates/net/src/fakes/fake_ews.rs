@@ -129,6 +129,8 @@ pub struct Data {
     pub chunked: bool,
     /// Operations asked for, in order.
     pub calls: Vec<String>,
+    /// The messages whose files were asked about by their list alone (`item:Attachments`).
+    pub files_listed: Vec<String>,
     /// Fields (`calendar:Recurrence`) it won't let be set on its appointments, as Exchange keeps
     /// some for itself on some items: a change setting one is refused (`ErrorInvalidPropertySet`,
     /// naming it). A changed occurrence's rule is refused so whatever this holds (issue #312).
@@ -482,6 +484,7 @@ impl Default for Data {
             ntlm_password: None,
             chunked: false,
             calls: Vec::new(),
+            files_listed: Vec::new(),
             unsettable: Vec::new(),
             appointment_changes: Vec::new(),
             updates: Vec::new(),

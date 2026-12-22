@@ -143,6 +143,14 @@ impl Client {
         Ok(out)
     }
 
+    /// One page of a listing (`url`, whole), and the link to the next one, on this server only
+    /// ([`next_link`]).
+    pub(super) fn page(&self, url: &str) -> Result<(Vec<Value>, Option<String>)> {
+        let v = self.request(Request::get(url, MAX_JSON))?;
+        let next = next_link(&self.base, &v);
+        Ok((v.get("value").and_then(Value::as_array).cloned().unwrap_or_default(), next))
+    }
+
     /// Every item of a listing, or `None` when it holds more than `limit` items, or its pages
     /// go on past [`MAX_PAGES`] or bring in more than the bytes a round may ([`super::ROUND_BYTES`]),
     /// or its next link leaves this server: taken whole or not at all.

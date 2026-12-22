@@ -7,6 +7,7 @@ pub mod delayed;
 pub mod ews;
 pub(crate) mod ews_pim;
 pub mod ews_sharing;
+pub(crate) mod file_names;
 pub mod graph;
 pub mod graph_pim;
 pub mod kerberos;

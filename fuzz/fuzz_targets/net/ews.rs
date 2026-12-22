@@ -66,6 +66,9 @@ fuzz_target!(|data: &[u8]| {
     for it in listings.iter().take(256) {
         let summary = ews::summary_listed(it);
         assert!(summary.subject.chars().count() <= 64 * 1024);
+        // Its files' names, as a search by them reads them: a line each, so many and so long.
+        let files = ews::files_named(it);
+        assert!(files.chars().count() <= 66 * 1024 && files.lines().count() <= 1_000);
     }
 
     // The directory: people and members each once, at most their caps, names and addresses cut.

@@ -5,13 +5,15 @@
 
 use std::collections::HashSet;
 
-use quatrelle_model::job::SharedRefusal;
+use quatrelle_model::job::{FileNames, SharedRefusal};
 
 use super::*;
 
 mod ahead;
 mod delta;
+mod named;
 mod whole;
+pub use named::files_named;
 
 /// Refresh the folder list (and the folder ids behind it), with the mailboxes of `shared` that
 /// couldn't be listed this time ([`Listed::missed`]) and why ([`Listed::refused`]).
@@ -253,7 +255,8 @@ pub(super) fn message_summary(m: &Value, key: MessageKey) -> Summary {
 /// The messages of `folder` the server finds for a search (issue #4), the newest `cap` of them:
 /// its words through `$search` (KQL), or, with none, its read and flag conditions through
 /// `$filter`. Those not kept yet come into its list and stay there past the window while the
-/// folder has them. Their keys, and how many came in.
+/// folder has them; one found by its files' names, once they say so ([`named`]). Their keys, how
+/// many came in, and the names told.
 pub fn find_on_server(
     c: &Client,
     st: &mut State,
@@ -262,11 +265,11 @@ pub fn find_on_server(
     folder: &str,
     query: &WordQuery,
     cap: usize,
-) -> Result<(Vec<MessageKey>, usize)> {
+) -> Result<(Vec<MessageKey>, usize, FileNames)> {
     let id = st.mailbox(folder)?.to_string();
     let mut fs = store.load_folder(account, folder)?;
     if fs.validity != VALIDITY {
-        return Ok((Vec::new(), 0));
+        return Ok(Default::default());
     }
     let cap = cap.min(jmap::FOUND_MAX);
     let ask = if query.text.is_empty() {
@@ -284,12 +287,18 @@ pub fn find_on_server(
     } else {
         format!("$search={}", http::pct(&format!("\"{}\"", query.text.replace('"', "\\\""))))
     };
-    let found = c.all(&format!("/me/mailFolders/{}/messages?{ask}&$top={}&$select={HEADER_FIELDS}", seg(&id), cap.clamp(1, 1000)), cap)?;
-    let found: Vec<&Value> =
-        found.iter().filter(|m| query.admits(&flags(m), m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false))).collect();
+    let list = format!("/me/mailFolders/{}/messages?{ask}&$select={HEADER_FIELDS}", seg(&id));
+    let (found, names) = match &query.names {
+        Some(asked) => named::find(c, st, store, (account, folder), &list, query, asked, cap)?,
+        None => {
+            let mut found = c.all(&format!("{list}&$top={}", cap.clamp(1, 1000)), cap)?;
+            found.retain(|m| query.admits(&flags(m), m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false)));
+            (found, Vec::new())
+        }
+    };
     let mut numbers = Vec::new();
     let mut new = 0;
-    for m in found {
+    for m in &found {
         let Some(mid) = m.get("id").and_then(Value::as_str) else { continue };
         let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(mid) };
         numbers.push(key.uid);
@@ -304,7 +313,7 @@ pub fn find_on_server(
         fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
         store.save_folder(account, folder, &fs)?;
     }
-    Ok((numbers.iter().filter_map(|n| fs.find(*n).map(|m| m.key.clone())).collect(), new))
+    Ok((numbers.iter().filter_map(|n| fs.find(*n).map(|m| m.key.clone())).collect(), new, names))
 }
 
 /// The newest sources, downloaded with the folder's list; how many came.

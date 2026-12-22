@@ -194,6 +194,19 @@ impl Data {
                 let bad = |code: &str, message: &str| {
                     (400, json!({"error": {"code": code, "message": message}}).to_string().into_bytes(), "application/json")
                 };
+                let files = query.contains("$expand=attachments");
+                if files && q("$search").is_some() && self.no_files_with_a_search {
+                    // (Graph quotes the search in a refusal.)
+                    let said = crate::oauth::unpct(&q("$search").unwrap_or_default());
+                    return bad("ErrorInvalidUrlQuery", &format!("The query parameters can't be combined with {said}."));
+                }
+                let listed = |m: &Msg| {
+                    let mut v = self.message_json(m);
+                    if files {
+                        v["attachments"] = files_json(&m.raw);
+                    }
+                    v
+                };
                 let attached = |m: &Msg| quatrelle_mime::parse(&m.raw).is_some_and(|p| !p.attachments.is_empty());
                 if let Some(f) = q("$filter") {
                     let f = crate::oauth::unpct(&f);
@@ -231,11 +244,11 @@ impl Data {
                 let top: usize = q("$top").and_then(|t| t.parse().ok()).unwrap_or(10);
                 let skip: usize = q("$skip").and_then(|s| s.parse().ok()).unwrap_or(0);
                 let Some(size) = self.page_messages.map(|n| n.min(top).max(1)) else {
-                    let list: Vec<Value> = list.into_iter().skip(skip).take(top).map(|m| self.message_json(m)).collect();
+                    let list: Vec<Value> = list.into_iter().skip(skip).take(top).map(listed).collect();
                     return ok(json!({ "value": list }));
                 };
                 // A page, and the link to the next one (the same query, further on).
-                let page: Vec<Value> = list.iter().skip(skip).take(size).map(|m| self.message_json(m)).collect();
+                let page: Vec<Value> = list.iter().skip(skip).take(size).map(|m| listed(m)).collect();
                 let mut v = json!({ "value": page });
                 if skip + size < list.len() {
                     let rest: String = query.split('&').filter(|kv| !kv.starts_with("$skip=")).collect::<Vec<_>>().join("&");
@@ -249,7 +262,8 @@ impl Data {
                 let Some(folder) = self.resolve(id) else { return not_found() };
                 let who = |a: &Value| a["emailAddress"]["address"].as_str().unwrap_or_default().to_string();
                 let to: Vec<String> = input["toRecipients"].as_array().map(|a| a.iter().map(who).collect()).unwrap_or_default();
-                let mut raw = format!("From: {}\r\nTo: {}\r\nSubject: {}\r\n", who(&input["from"]), to.join(", "), input["subject"].as_str().unwrap_or(""));
+                let mut raw =
+                    format!("From: {}\r\nTo: {}\r\nSubject: {}\r\n", who(&input["from"]), to.join(", "), input["subject"].as_str().unwrap_or(""));
                 if let Some(m) = input["internetMessageId"].as_str() {
                     raw.push_str(&format!("Message-ID: {m}\r\n"));
                 }
@@ -286,11 +300,7 @@ impl Data {
                 let mut v = self.message_json(m);
                 let p = quatrelle_mime::parse(&m.raw);
                 v["body"] = json!({"contentType": "text", "content": p.as_ref().map(|p| p.text.clone())});
-                let file = |a: &quatrelle_mime::AttachmentInfo| {
-                    let kind = if a.mime == "message/rfc822" { "itemAttachment" } else { "fileAttachment" };
-                    json!({"@odata.type": format!("#microsoft.graph.{kind}"), "name": a.name, "contentType": a.mime, "size": a.size, "isInline": a.inline})
-                };
-                v["attachments"] = json!(p.map(|p| p.attachments.iter().map(file).collect::<Vec<_>>()).unwrap_or_default());
+                v["attachments"] = files_json(&m.raw);
                 ok(v)
             }),
             ("GET", ["me", "messages", id]) => self.message(id).map_or_else(not_found, |m| {

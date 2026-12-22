@@ -13,7 +13,7 @@ use catch_up::{catch_up_once, kinds_after_read, take_found};
 pub use listing::list_folders;
 #[cfg(test)]
 pub(super) use searching::aqs_of;
-pub use searching::{find_on_server, search};
+pub use searching::{files_named, find_on_server, search};
 
 /// A page of a folder's mail older than what's kept (`before`, Unix seconds), newest first from
 /// `offset`, read on the server with what a list shows (Cached Exchange Mode's "more on the

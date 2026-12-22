@@ -108,7 +108,7 @@ fn graph_lets_older_mail_go_with_its_source_but_keeps_what_a_search_found() {
     let old: Vec<quatrelle_model::MessageKey> =
         store.load_folder("a1", "INBOX").unwrap().messages.into_iter().filter(|m| !m.subject.starts_with("Recent")).map(|m| m.key).collect();
     let budget = WordQuery { text: "Budget".into(), ..Default::default() };
-    let (found, _) = crate::graph::find_on_server(&c, &mut st, &store, "a1", "INBOX", &budget, 10).unwrap();
+    let (found, ..) = crate::graph::find_on_server(&c, &mut st, &store, "a1", "INBOX", &budget, 10).unwrap();
     assert_eq!(found.len(), 1);
     let month = SyncOptions { since_days: 30, ..Default::default() };
     let r = crate::graph::sync_folder(&c, &mut st, &store, "a1", "INBOX", &month).unwrap();

@@ -213,6 +213,9 @@ pub struct Session {
     /// The query (and scope) the server was asked about: once per search, however many slices
     /// the local index takes.
     server_asked: Option<(String, SearchScope)>,
+    /// The names of the files of messages the servers found for the search on screen, a line
+    /// each ([`Event::FileNames`]).
+    server_names: HashMap<MessageKey, String>,
     /// The Search Folder last opened ([`Session::open_search_folder_name`]: while the search is
     /// still its own).
     pub search_folder: Option<String>,

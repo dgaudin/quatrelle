@@ -6,6 +6,9 @@
 use super::*;
 use crate::Addressee;
 
+/// The names of the files of some messages, a line each.
+pub type FileNames = Vec<(MessageKey, String)>;
+
 /// What the network layer reports back.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "camelCase")]
@@ -64,6 +67,11 @@ pub enum Event {
         query: String,
         items: Vec<crate::Summary>,
         error: Option<String>,
+    },
+    /// The names of the files of messages a server's search was asked about (`attachment:`), told
+    /// before what it found ([`Event::Found`], [`Event::ServerSearched`]).
+    FileNames {
+        names: FileNames,
     },
     /// A message's source arrived (it is cached on disk too).
     Body {

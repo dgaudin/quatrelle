@@ -254,7 +254,13 @@ impl Data {
                         ),
                         Some(i) => {
                             let x = super::fields::with_kind(self.item_xml(i, mime, text), i, op, text);
-                            let x = self.deferred_fields(op, &i.id, x);
+                            let mut x = self.deferred_fields(op, &i.id, x);
+                            // Its files alone, asked by their list.
+                            if !text && super::fields_named(op).contains(&"item:Attachments") {
+                                let p = quatrelle_mime::parse(&i.raw).unwrap_or_default();
+                                x = x.replacen("</t:Message>", &format!("{}</t:Message>", super::fields::files_xml(i, &p)), 1);
+                                self.files_listed.push(i.id.clone());
+                            }
                             out.push(ok(format!("<m:Items>{}</m:Items>", self.with_item_policy(op, &i.id, x))))
                         }
                         None => out.push(err("ErrorItemNotFound")),

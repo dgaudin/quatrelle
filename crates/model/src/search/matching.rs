@@ -44,18 +44,33 @@ impl Query {
     /// Whether a file of this name is one the query's `attachment:` looks for: a list of files
     /// narrowed as the mail they're in is. Holds for every name when the query asks for none.
     pub fn file_name_holds(&self, name: &str) -> bool {
-        fn holds(t: &Term, negated: bool, name: &str) -> bool {
+        self.clauses.iter().all(|c| files_may_hold(&c.term, c.negated, &[name]))
+    }
+
+    /// Whether a message whose files have these names, a line each, may answer the query,
+    /// whatever its other parts say (they're taken as holding): `attachment:` read as
+    /// [`matches`](Query::matches) reads it, alone, in a list, an `OR` or a group, left out by a
+    /// `-`. What a server found for a file's name, or for the rest of the query, is checked by
+    /// this once the names are known.
+    pub fn names_may_hold(&self, names: &str) -> bool {
+        let names: Vec<&str> = names.lines().collect();
+        self.clauses.iter().all(|c| files_may_hold(&c.term, c.negated, &names))
+    }
+
+    /// Whether the query looks for the names of files (`attachment:`), and whether it leaves
+    /// messages out by one (`-attachment:`): what a summary alone would let through.
+    pub fn asks_names(&self) -> (bool, bool) {
+        fn look(t: &Term, negated: bool, out: &mut (bool, bool)) {
             match t {
-                Term::Words(Field::Attachment, ws) => has_words(name, ws) != negated,
-                Term::Phrase(Field::Attachment, p) => has_phrase(name, p) != negated,
-                Term::AnyOf(ts) if negated => ts.iter().all(|t| holds(t, negated, name)),
-                Term::AnyOf(ts) => ts.iter().any(|t| holds(t, negated, name)),
-                Term::All(cs) if negated => cs.iter().any(|c| holds(&c.term, !c.negated, name)),
-                Term::All(cs) => cs.iter().all(|c| holds(&c.term, c.negated, name)),
-                _ => true,
+                Term::Phrase(Field::Attachment, _) | Term::Words(Field::Attachment, _) => *out = (true, out.1 || negated),
+                Term::AnyOf(ts) => ts.iter().for_each(|t| look(t, negated, out)),
+                Term::All(cs) => cs.iter().for_each(|c| look(&c.term, negated != c.negated, out)),
+                _ => {}
             }
         }
-        self.clauses.iter().all(|c| holds(&c.term, c.negated, name))
+        let mut out = (false, false);
+        self.clauses.iter().for_each(|c| look(&c.term, c.negated, &mut out));
+        out
     }
 
     pub fn matches(&self, doc: &Doc<'_>) -> bool {
@@ -96,6 +111,20 @@ fn field_texts(field: &Field, doc: &Doc<'_>) -> Vec<String> {
     match field {
         Field::Attachment => doc.names.unwrap_or_default().lines().map(str::to_string).collect(),
         f => vec![field_text(f, doc)],
+    }
+}
+
+/// Whether a term (left out, when `negated`) may hold for files of these names, whatever isn't
+/// about their names taken as holding.
+fn files_may_hold(t: &Term, negated: bool, names: &[&str]) -> bool {
+    match t {
+        Term::Words(Field::Attachment, ws) => names.iter().any(|n| has_words(n, ws)) != negated,
+        Term::Phrase(Field::Attachment, p) => names.iter().any(|n| has_phrase(n, p)) != negated,
+        Term::AnyOf(ts) if negated => ts.iter().all(|t| files_may_hold(t, negated, names)),
+        Term::AnyOf(ts) => ts.iter().any(|t| files_may_hold(t, negated, names)),
+        Term::All(cs) if negated => cs.iter().any(|c| files_may_hold(&c.term, !c.negated, names)),
+        Term::All(cs) => cs.iter().all(|c| files_may_hold(&c.term, c.negated, names)),
+        _ => true,
     }
 }
 

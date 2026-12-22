@@ -804,7 +804,7 @@ pub(crate) use requests::{masked, plain_words, shown};
 pub(crate) use shared::tags_read;
 pub use shared::{ItemPolicy, tags_listed};
 pub use sync::{
-    AheadTodo, Missed, PublicMissed, download_ahead, fetch_body, find_by_message_id, find_lost, find_on_server, list_folders, older,
+    AheadTodo, Missed, PublicMissed, download_ahead, fetch_body, files_named, find_by_message_id, find_lost, find_on_server, list_folders, older,
     read_archive_tag, read_online, search, sync_folder, sync_folder_then,
 };
 pub use text_first::{fetch_text, text_first};

@@ -420,6 +420,16 @@ the item ids numbered as a sync numbers them, so a message found this way can be
 are shown after the local ones, once each. What a server wasn't surely asked is checked here
 first, in what came with the find (subject, addresses, preview): its dates, and on Exchange, never
 asked a list or a group, those too; a find only its body (not here) would answer is left out.
+A new search, or the same made again, asks again; an answer to the one before is dropped.
+
+A file's name (`attachment:`) is always checked: Exchange's own `attachment:` looks inside the files
+too. The worker asks the server for the names of the finds' files, never the files (EWS's
+`item:Attachments`, Graph's `$expand=attachments`; `exchange/file_names.rs`), drops what none
+answers (`Query::names_may_hold`), reads the next page of finds while too few stay (five pages, a
+thousand messages, eight seconds at most), and tells the names (`Event::FileNames`) before the
+finds. A message whose source is here is the index's to find or not. An IMAP or JMAP server has no
+word for a name: what it finds for the rest of such a search isn't listed (for `-attachment:` it
+is, as mail not downloaded is by the index: its files aren't known).
 
 An IMAP server is asked the same way (`sync::search_folders`): the query's clauses become `SEARCH`
 keys (`sync::imap_criteria`, RFC 3501 §6.4.4 — `TEXT` for words anywhere, `FROM`/`SUBJECT`/

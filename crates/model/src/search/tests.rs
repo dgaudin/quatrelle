@@ -631,3 +631,44 @@ fn a_files_name_is_looked_for_in_each_name() {
         assert!(!file(q), "{q}");
     }
 }
+
+/// The names of a message's files settle what the query says of files, the rest taken as holding:
+/// what a server found is checked so before the rest is.
+#[test]
+fn a_messages_file_names_settle_what_the_query_says_of_files() {
+    let names = "annex.pdf\nReport-2026.docx\nPhoto \u{e9}quipe.jpg";
+    let may = |q: &str| Query::parse(q).names_may_hold(names);
+    for q in [
+        "attachment:report",
+        "attachment:rep",
+        "attachment:docx",
+        "attachment:equipe",
+        "attachment:\"report-2026\"",
+        "attachment:nothing,annex",
+        "attachment:report attachment:annex budget",
+        "attachment:nothing OR from:ana",
+        "budget (attachment:report OR attachment:plan)",
+        "-attachment:plan",
+        "-(attachment:report from:ana)",
+        "budget is:unread",
+        "",
+    ] {
+        assert!(may(q), "{q}");
+    }
+    for q in [
+        "attachment:port",
+        "attachment:\"pdf report\"",
+        "attachment:plan budget",
+        "attachment:report attachment:plan",
+        "attachment:annex -attachment:report",
+        "attachment:plan OR attachment:sheet",
+        "-(attachment:report OR from:ana)",
+        "-attachment:annex,plan",
+    ] {
+        assert!(!may(q), "{q}");
+    }
+    assert!(!Query::parse("attachment:a").names_may_hold("") && Query::parse("-attachment:a").names_may_hold(""));
+    let asks = |q: &str| Query::parse(q).asks_names();
+    assert_eq!((asks("budget"), asks("attachment:a"), asks("b -attachment:a")), ((false, false), (true, false), (true, true)));
+    assert_eq!((asks("b (c OR attachment:a)"), asks("-(b attachment:a)")), ((true, false), (true, true)));
+}

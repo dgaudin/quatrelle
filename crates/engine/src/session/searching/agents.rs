@@ -44,7 +44,7 @@ impl Session {
         // An agent has no index to settle a word looked for anywhere with: the text is read
         // (the preview alone doesn't answer for the body), and counted.
         let wants_body = wants_body(&q);
-        let (names, leaves_out) = asks_names(&q);
+        let (names, leaves_out) = q.asks_names();
         let mut hits: Vec<Arc<Summary>> = Vec::new();
         // With whether they answer as long as their files' names aren't known.
         let mut unsure: Vec<(Arc<Summary>, bool)> = Vec::new();
@@ -99,21 +99,4 @@ fn wants_body(q: &Query) -> bool {
         }
     }
     q.clauses.iter().any(|c| any(&c.term))
-}
-
-/// Whether the query looks for the names of files (`attachment:`), and whether it leaves
-/// messages out by one (`-attachment:`): what a summary alone would let through.
-fn asks_names(q: &Query) -> (bool, bool) {
-    use quatrelle_model::search::{Field, Term};
-    fn look(t: &Term, negated: bool, out: &mut (bool, bool)) {
-        match t {
-            Term::Phrase(Field::Attachment, _) | Term::Words(Field::Attachment, _) => *out = (true, out.1 || negated),
-            Term::AnyOf(ts) => ts.iter().for_each(|t| look(t, negated, out)),
-            Term::All(cs) => cs.iter().for_each(|c| look(&c.term, negated != c.negated, out)),
-            _ => {}
-        }
-    }
-    let mut out = (false, false);
-    q.clauses.iter().for_each(|c| look(&c.term, c.negated, &mut out));
-    out
 }

@@ -451,7 +451,14 @@ fn a_files_name_is_asked_where_the_server_has_the_word() {
     use crate::sync::{SearchArg, imap_criteria, word_query};
     let words = |q: &str| word_query(q).map(|w| w.text);
     assert_eq!(words("attachment:budget").as_deref(), Some("attachment:budget"));
-    assert_eq!(words("attachments:\"final plan\" -attachment:draft ana").as_deref(), Some("attachment:\"final plan\" NOT attachment:draft ana"));
+    // One left out isn't asked beside the rest: the server would leave out what's in the files
+    // too. What it finds is checked by the names.
+    assert_eq!(words("attachments:\"final plan\" -attachment:draft ana").as_deref(), Some("attachment:\"final plan\" ana"));
+    assert_eq!(words("-attachment:draft").as_deref(), Some("NOT attachment:draft"));
+    assert_eq!(words("is:unread -attachment:draft").as_deref(), Some(""));
+    assert!(
+        word_query("ana (budget OR attachment:draft)").is_some_and(|w| w.names.is_some()) && word_query("ana").is_some_and(|w| w.names.is_none())
+    );
     let ana = Some(vec![SearchArg::Atom("FROM".into()), SearchArg::Str("ana".into())]);
     for q in ["attachment:budget", "-attachment:budget", "attachment:budget,plan", "attachment:\"final plan\""] {
         assert_eq!(imap_criteria(q), None, "{q}");

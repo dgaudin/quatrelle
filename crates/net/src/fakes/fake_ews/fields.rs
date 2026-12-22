@@ -83,10 +83,8 @@ pub(super) fn fields_named(op: &El) -> Vec<&str> {
     op.find("AdditionalProperties").map(|a| a.kids.iter().filter_map(|f| f.attr("FieldURI")).collect()).unwrap_or_default()
 }
 
-/// What `item:Body` and the fields asked with it add to an item: its text, the list of its files
-/// (no bytes, as `GetItem` gives them), its class and importance.
-pub(super) fn text_fields(it: &It, p: &quatrelle_mime::Parsed) -> String {
-    let (kind, body) = if p.had_html { ("HTML", format!("<p>{}</p>", esc(&p.text))) } else { ("Text", p.text.clone()) };
+/// The list of an item's files, as `GetItem` gives it: no bytes, nothing when it has none.
+pub(super) fn files_xml(it: &It, p: &quatrelle_mime::Parsed) -> String {
     let files: String = p
         .attachments
         .iter()
@@ -104,7 +102,14 @@ pub(super) fn text_fields(it: &It, p: &quatrelle_mime::Parsed) -> String {
             )
         })
         .collect();
-    let files = if files.is_empty() { files } else { format!("<t:Attachments>{files}</t:Attachments>") };
+    if files.is_empty() { files } else { format!("<t:Attachments>{files}</t:Attachments>") }
+}
+
+/// What `item:Body` and the fields asked with it add to an item: its text, the list of its files,
+/// its class and importance.
+pub(super) fn text_fields(it: &It, p: &quatrelle_mime::Parsed) -> String {
+    let (kind, body) = if p.had_html { ("HTML", format!("<p>{}</p>", esc(&p.text))) } else { ("Text", p.text.clone()) };
+    let files = files_xml(it, p);
     let importance = match quatrelle_mime::summary_from_header(&it.raw, Default::default(), Default::default(), 0, 0).importance {
         1 => "High",
         -1 => "Low",

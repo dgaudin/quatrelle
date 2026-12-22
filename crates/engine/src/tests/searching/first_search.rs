@@ -119,6 +119,21 @@ fn the_same_search_made_twice_lists_the_same() {
     done(s);
 }
 
+/// What an Exchange server gives for a file's name isn't an answer by itself (its index reads
+/// what's in the files too): a message with no file, found by it, is in neither of two searches.
+#[test]
+fn what_exchange_gives_for_a_files_name_is_checked() {
+    let (mut s, _store, id) = exchange("first-search-trust");
+    for time in ["first", "second"] {
+        s.run("search.run", &json!({"query": Q})).unwrap();
+        let bare = message(&id, "INBOX", 70, "No file at all");
+        s.apply(Event::Found { account: id.clone(), query: Q.into(), items: vec![bare], error: None });
+        assert_eq!(listed(&s), ["Figures"], "the {time} time");
+        s.run("search.clear", &json!({})).unwrap();
+    }
+    done(s);
+}
+
 /// What a server found for the search before, or for the same words in more folders, isn't
 /// listed for this one, whenever it comes.
 #[test]

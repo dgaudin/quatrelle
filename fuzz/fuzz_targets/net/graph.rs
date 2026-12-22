@@ -50,6 +50,9 @@ fuzz_target!(|data: &[u8]| {
     if let Some(parsed) = quatrelle_mime::parse(&headers) {
         assert!(parsed.subject.chars().count() <= 64 * 1024);
     }
+    // The files it lists, as a search by their names reads them: a line each, so many and so long.
+    let files = graph::files_named(v.get("attachments").or(Some(&v)).and_then(Value::as_array).map_or(&[], Vec::as_slice));
+    assert!(files.chars().count() <= 66 * 1024 && files.lines().count() <= 1_000);
     let _summary = graph::summary_of(&v, MessageKey::default());
     let _ = graph::mailboxes_listed(&v, 0);
 
