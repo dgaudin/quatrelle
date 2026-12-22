@@ -50,9 +50,6 @@ pub struct TalkReactors {
     pub mine: bool,
 }
 
-/// What answers something asked of a part of Talk that isn't written yet: nothing is done.
-pub const NOT_YET: &str = "this can't be done yet";
-
 /// The most rooms kept of an account.
 pub const MAX_ROOMS: usize = 500;
 /// The most messages kept of a room.

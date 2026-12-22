@@ -132,11 +132,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         ChatService::Talk => s.talk_chats.open.clone(),
         ChatService::Teams => s.teams.open.clone(),
     };
-    let chats = Chats {
-        service,
-        open: open.clone(),
-        list: s.chat_actions(service, open.as_deref()).into_iter().filter(|a| conversations::shown(a.id)).collect(),
-    };
+    let chats = Chats { service, open: open.clone(), list: s.chat_actions(service, open.as_deref()) };
     let mut new_chat = false;
     groups.fold(ui, &t, "New", Icon::NewMail, |ui| {
         let can = chats.entry(&[A::NewChat]).is_some_and(|a| a.possible) && (service != ChatService::Talk || s.talk_can_chat());

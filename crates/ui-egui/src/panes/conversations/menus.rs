@@ -101,15 +101,10 @@ pub(crate) fn entries(s: &Session, service: ChatService, chat: &str) -> Vec<Chat
     let mut list: Vec<ChatAction> = s
         .chat_actions(service, Some(chat))
         .into_iter()
-        .filter(|a| a.possible && shown(a.id) && !matches!(a.group, ActionGroup::New | ActionGroup::View | ActionGroup::Message))
+        .filter(|a| a.possible && !matches!(a.group, ActionGroup::New | ActionGroup::View | ActionGroup::Message))
         .collect();
     list.sort_by_key(|a| rank(a.group));
     list
-}
-
-/// Whether the window has what `id` opens: the people of a conversation only once their window is.
-pub(crate) fn shown(id: ChatActionId) -> bool {
-    id != ChatActionId::People || crate::panes::talk::members::offered()
 }
 
 pub(crate) fn pick_of(service: ChatService, chat: &str, a: &ChatAction, params: Value) -> Action {

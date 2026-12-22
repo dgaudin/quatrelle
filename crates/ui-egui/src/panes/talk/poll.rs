@@ -14,7 +14,7 @@
 
 use egui::{RichText, Ui, vec2};
 use quatrelle_engine::model::pim::talk::{
-    NewPoll, POLL_ANSWER, POLL_ENDED, POLL_OPTIONS_MAX, POLL_OPTIONS_MIN, POLL_QUESTION, PollProblem, TalkPoll, poll_number,
+    NewPoll, POLL_ANSWER, POLL_ENDED, POLL_OPTIONS_MAX, POLL_OPTIONS_MIN, POLL_QUESTION, PollProblem, poll_number,
 };
 use quatrelle_engine::model::pim::teams::short_line;
 use quatrelle_engine::{PollMaking, Session};
@@ -25,15 +25,13 @@ use crate::icons::Icon;
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog, widgets};
 
-/// The window is written: "Create a poll…" is offered beside "Attach a file" where the server and
-/// the conversation let one be made, and the cards ask for their polls. The engine has the last
-/// word on each.
-const WRITTEN: bool = true;
-
 /// The widest the two are laid out: a dialog's own width, so what they hold ends where its buttons do.
 const WIDEST: f32 = 560.0;
 /// The most characters of the question shown before a poll is ended.
 const QUESTION_SHOWN: usize = 200;
+/// How long after the question about ending a poll appeared its yes isn't taken, in seconds: the
+/// second click of a double one on "End poll" doesn't answer it.
+const TOO_SOON: f64 = 0.4;
 
 /// What the window holds.
 #[derive(Clone, Debug, Default)]
@@ -46,40 +44,6 @@ pub struct PollForm {
     pub(crate) making: bool,
     /// The answer that takes the keyboard at the next frame (one just added).
     pub(crate) go_to: Option<usize>,
-}
-
-#[cfg(test)]
-thread_local! {
-    /// The tests' word that polls can be read, made and ended, before the engine's own.
-    pub(crate) static ALLOWED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Whether the tests running on this thread allow it ([`ALLOWED`]).
-fn allowed() -> bool {
-    #[cfg(test)]
-    return ALLOWED.with(std::cell::Cell::get);
-    #[cfg(not(test))]
-    false
-}
-
-/// Whether a poll can be made in conversation `chat`.
-fn can_make(s: &Session, chat: &str) -> bool {
-    s.talk_can_poll(chat) || allowed()
-}
-
-/// Whether a poll is offered in conversation `chat`.
-pub(crate) fn offered(s: &Session, chat: &str) -> bool {
-    WRITTEN && can_make(s, chat)
-}
-
-/// Whether polls can be read now: the engine takes `talk.poll`.
-pub(crate) fn readable(s: &Session) -> bool {
-    WRITTEN && (allowed() || s.registry().get("talk.poll").is_some_and(|c| (c.enabled)(s).is_none()))
-}
-
-/// Whether the user can end `poll` of conversation `chat`.
-pub(crate) fn can_end(s: &Session, chat: &str, poll: &TalkPoll) -> bool {
-    WRITTEN && (s.talk_can_end_poll(chat, poll) || allowed())
 }
 
 /// What opens the window for conversation `chat`, two answers to fill in.
@@ -133,7 +97,7 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut PollForm, s: &Session, t: &Tokens, acts:
         // What isn't filled in yet shows by itself; the rest is said.
         ui.label(RichText::new(tl!(p.said())).color(t.dim).small());
     }
-    let ready = problem.is_none() && !f.making && can_make(s, &f.chat);
+    let ready = problem.is_none() && !f.making && s.talk_can_poll(&f.chat);
     let (ok, cancel) = buttons(ui, t, "Create", ready);
     if ok {
         (f.error, f.making) = (None, true);
@@ -221,8 +185,26 @@ fn fields(ui: &mut Ui, f: &mut PollForm, t: &Tokens) {
     ui.checkbox(&mut f.poll.multiple, tl!("Several answers allowed"));
 }
 
-/// "End this poll?" for poll `poll` of conversation `chat`; whether it stays open.
-pub(crate) fn draw_end(ui: &mut Ui, chat: &str, poll: &str, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+/// "End this poll?"
+#[derive(Clone, Debug, Default)]
+pub struct EndPoll {
+    /// The conversation (a row id) and the poll's number.
+    pub(crate) chat: String,
+    pub(crate) poll: String,
+    /// When it was first drawn (the window's clock, in seconds).
+    since: Option<f64>,
+}
+
+/// What asks whether poll `poll` of conversation `chat` is to be ended.
+pub(crate) fn ask_end(chat: &str, poll: &str) -> Action {
+    Action::Dialog(Dialog::TalkEndPoll(EndPoll { chat: chat.to_string(), poll: poll.to_string(), since: None }))
+}
+
+/// The question about ending a poll; whether it stays open.
+pub(crate) fn draw_end(ui: &mut Ui, f: &mut EndPoll, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+    let now = ui.input(|i| i.time);
+    let since = *f.since.get_or_insert(now);
+    let (chat, poll) = (f.chat.as_str(), f.poll.as_str());
     ui.set_width(ui.available_width().min(WIDEST));
     title(ui, t, "End poll");
     let known = poll_number(poll).and_then(|n| s.talk_chats.polls.known.get(&n));
@@ -234,7 +216,8 @@ pub(crate) fn draw_end(ui: &mut Ui, chat: &str, poll: &str, s: &Session, t: &Tok
     let ended = known.is_some_and(|p| p.closed);
     let said = if ended { tl!(POLL_ENDED) } else { tl!("End this poll? Nobody will be able to vote any more.") };
     ui.label(RichText::new(said).color(t.text));
-    let (ok, cancel) = danger_buttons(ui, t, "End poll", known.is_some_and(|p| can_end(s, chat, p)) && !ended);
+    let (ok, cancel) = danger_buttons(ui, t, "End poll", known.is_some_and(|p| s.talk_can_end_poll(chat, p)) && !ended);
+    let ok = ok && now - since >= TOO_SOON;
     if ok {
         acts.push(Action::Run("talk.closePoll", json!({"chat": chat, "poll": poll})));
     }

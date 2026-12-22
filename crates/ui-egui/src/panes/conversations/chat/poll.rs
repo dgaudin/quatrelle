@@ -23,7 +23,7 @@ use serde_json::json;
 use super::{ConversationsUi, Pane, Service};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
-use crate::{Action, Dialog, widgets};
+use crate::{Action, widgets};
 
 /// The most polls of a message drawn.
 const MOST: usize = 20;
@@ -111,7 +111,7 @@ fn ask(p: &Pane, c: &ConversationsUi, ui: &Ui, poll: (&str, &str, i64), top: f32
         state.taken = true;
         return true;
     }
-    if !crate::panes::talk::poll::readable(p.s) {
+    if !p.s.talk_reads_polls(chat) {
         return false;
     }
     let settled = c.chat_view.as_ref().is_some_and(|v| v.0 == chat);
@@ -415,7 +415,7 @@ impl Drawn<'_> {
 
     fn buttons(&self, ui: &mut Ui, state: &mut Card, (can_vote, voting, going): (bool, bool, bool), acts: &mut Vec<Action>) {
         let (poll, t) = (self.poll, &self.p.t);
-        let can_end = !poll.closed && !state.changing && crate::panes::talk::poll::can_end(self.p.s, self.chat, poll);
+        let can_end = !poll.closed && !state.changing && self.p.s.talk_can_end_poll(self.chat, poll);
         if !can_vote && !can_end {
             return;
         }
@@ -446,7 +446,7 @@ impl Drawn<'_> {
         };
         let end = |ui: &mut Ui, acts: &mut Vec<Action>| {
             if can_end && ui.add_enabled(!going, egui::Button::new(tl!("End poll"))).clicked() {
-                acts.push(Action::Dialog(Dialog::TalkEndPoll { chat: self.chat.to_string(), poll: self.id.to_string() }));
+                acts.push(crate::panes::talk::poll::ask_end(self.chat, self.id));
             }
         };
         let first = if voting { widgets::primary_button_w(ui, "Vote") } else { widgets::plain_button_w(ui, "Change my vote") };

@@ -30,10 +30,6 @@ use crate::{Action, Dialog, widgets};
 
 mod rows;
 
-/// The window is written: "Manage people…" is offered where the engine says the conversation has
-/// people to manage. Until then no menu, ribbon or bar shows it.
-const WRITTEN: bool = true;
-
 /// How wide the window is, inside: as wide as a dialog gets by itself, or what the app's window
 /// has room for.
 const WIDTH: f32 = 556.0;
@@ -75,11 +71,6 @@ pub(crate) enum Foot {
     NewGroup,
 }
 
-/// Whether the entry is shown at all, possible or not.
-pub(crate) fn offered() -> bool {
-    WRITTEN
-}
-
 /// What opens the window for conversation `chat`; nothing for one not listed.
 pub(crate) fn open(s: &Session, chat: &str) -> Option<Action> {
     let name = one_line(&s.talk_chats.row(chat)?.name);
@@ -88,7 +79,7 @@ pub(crate) fn open(s: &Session, chat: &str) -> Option<Action> {
 
 /// What the participants' menu of conversation `row` ends with, if anything.
 pub(super) fn foot(s: &Session, row: &ChatRow) -> Option<Foot> {
-    if WRITTEN && s.talk_has_people(&row.id) {
+    if s.talk_has_people(&row.id) {
         return Some(Foot::Manage);
     }
     grows(s, row).then_some(Foot::NewGroup)

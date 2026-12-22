@@ -7,10 +7,11 @@
 //! dark, right to left and very long.
 
 use quatrelle_engine::PollMaking;
+use quatrelle_engine::model::NextcloudCaps;
 use quatrelle_engine::model::pim::talk::{NewPoll, POLL_CUT, POLL_ENDED, POLL_MAYBE, POLL_NO_VOTE, POLL_SAID, TalkPoll, VOICE_KEPT};
 
 use super::*;
-use crate::panes::talk::poll::{self, ALLOWED, PollForm};
+use crate::panes::talk::poll::{self, EndPoll, PollForm};
 use crate::{Action, Dialog};
 
 const PANE: egui::Vec2 = egui::vec2(760.0, 700.0);
@@ -38,6 +39,17 @@ fn voted() -> TalkPoll {
     TalkPoll { votes: Some(vec![2, 5, 0]), voters: Some(7), mine: vec![1], details, ..day() }
 }
 
+/// The account's server says whether it has polls.
+fn has_polls(a: &mut MailApp, polls: bool) {
+    let caps = NextcloudCaps { talk: true, chat: true, polls, ..Default::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+}
+
+/// Conversation `r1`, a group's the user moderates, the only one listed.
+fn moderated() -> TalkRoom {
+    TalkRoom { kind: ChatKind::Group, participant_type: 2, ..room("r1", "Agenda", 100) }
+}
+
 /// The open conversation drawn alone, and what it asks for.
 struct Seen {
     a: MailApp,
@@ -50,11 +62,12 @@ struct Seen {
 }
 
 impl Seen {
-    /// Conversation `r1` open with a message that is poll 7; polls allowed on this test's thread.
+    /// Conversation `r1`, moderated by the user on a server with polls, open with a message that is
+    /// poll 7.
     fn new(name: &str, known: Option<TalkPoll>) -> Seen {
-        ALLOWED.with(|a| a.set(true));
         let (mut a, dir, _) = talk_app(name);
-        rooms(&mut a, "sample", vec![room("r1", "Agenda", 100)], vec![]);
+        has_polls(&mut a, true);
+        rooms(&mut a, "sample", vec![moderated()], vec![]);
         open(&mut a, "r1");
         let ask = Attachment::Poll { id: "7".into(), question: "Which day\u{202E}\nfor the roof?".into() };
         messages(&mut a, "r1", vec![ChatMessage { attachments: vec![ask], ..from("r1", 5, person("bob", "Bruno Modèle"), "") }]);
@@ -85,7 +98,7 @@ impl Seen {
         for a in acts {
             match a {
                 Action::Run(id, p) => self.acts.push((id.to_string(), p)),
-                Action::Dialog(Dialog::TalkEndPoll { chat, poll }) => self.dialogs.push((chat, poll)),
+                Action::Dialog(Dialog::TalkEndPoll(f)) => self.dialogs.push((f.chat, f.poll)),
                 _ => {}
             }
         }
@@ -134,7 +147,6 @@ impl Seen {
 
 impl Drop for Seen {
     fn drop(&mut self) {
-        ALLOWED.with(|a| a.set(false));
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
@@ -180,13 +192,77 @@ fn a_poll_that_cant_be_read_is_its_question() {
     assert!(s.shows("Which day for the roof?") && !s.shows("Loading…"));
     assert!(s.asked("talk.poll").is_empty(), "gone");
     s.a.session.talk_chats.polls.gone.clear();
-    // Polls the server hasn't: the engine's word alone.
-    ALLOWED.with(|a| a.set(false));
-    if !poll::readable(&s.a.session) {
-        s.time += 100.0;
-        assert!(s.shows("Which day for the roof?") && !s.shows("Loading…"));
-        assert!(s.asked("talk.poll").is_empty(), "polls can't be used");
+    // Polls the server hasn't.
+    has_polls(&mut s.a, false);
+    s.time += 100.0;
+    assert!(s.shows("Which day for the roof?") && !s.shows("Loading…"));
+    assert!(s.asked("talk.poll").is_empty(), "polls can't be used");
+}
+
+/// "End poll" is on the card of whoever the engine lets end it, and of nobody else: a moderator or
+/// its author, where something can be written.
+#[test]
+fn only_who_may_end_a_poll_is_offered_to() {
+    let mut s = Seen::new("talk-poll-may-end", Some(voted()));
+    assert!(s.shows("End poll"), "a moderator");
+    let mut as_it_is = |r: TalkRoom, author: &str, wanted: bool, why: &str| {
+        rooms(&mut s.a, "sample", vec![r], vec![]);
+        s.known(Some(TalkPoll { author: person(author, "Someone"), ..voted() }));
+        assert_eq!(s.shows("End poll"), wanted, "{why}");
+    };
+    let user = || TalkRoom { participant_type: 3, ..moderated() };
+    as_it_is(user(), "bob", false, "another's poll, in a conversation another moderates");
+    as_it_is(user(), "ana", true, "its author");
+    as_it_is(TalkRoom { read_only: true, ..moderated() }, "ana", false, "read-only");
+    as_it_is(TalkRoom { lobby: true, ..user() }, "ana", false, "a waiting room");
+    as_it_is(moderated(), "bob", true, "a moderator again");
+    has_polls(&mut s.a, false);
+    assert!(!s.shows("End poll"), "a server without polls");
+}
+
+/// Where the engine says no poll can be made, the paperclip picks files and nothing else, and the
+/// window's "Create" does nothing.
+#[test]
+fn a_poll_is_offered_only_where_one_can_be_made() {
+    let mut s = Seen::new("talk-poll-may-make", None);
+    let chat = row_id("sample", "r1");
+    let offered = |s: &Seen| s.a.session.talk_can_poll(&chat);
+    assert!(offered(&s));
+    let refused = [
+        ("of two", TalkRoom { kind: ChatKind::OneOnOne, peer: Some("bob".into()), ..moderated() }),
+        ("the notes to oneself", TalkRoom { kind: ChatKind::NoteToSelf, ..moderated() }),
+        ("read-only", TalkRoom { read_only: true, ..moderated() }),
+        ("a waiting room", TalkRoom { lobby: true, participant_type: 3, ..moderated() }),
+    ];
+    for (why, r) in refused {
+        rooms(&mut s.a, "sample", vec![r], vec![]);
+        assert_eq!(clip_offers(&mut s.a), None, "{why}");
     }
+    rooms(&mut s.a, "sample", vec![moderated()], vec![]);
+    assert!(clip_offers(&mut s.a).is_some());
+    has_polls(&mut s.a, false);
+    assert_eq!(clip_offers(&mut s.a), None, "a server without polls");
+    let mut m = Making::over(s);
+    m.fill("Which day?", &["Monday", "Tuesday"]);
+    m.click("Create");
+    assert!(m.sent().is_empty(), "the window open, the server without polls since");
+}
+
+/// Where "Create a poll…" is once the paperclip of the whole window is clicked; none when it isn't
+/// offered.
+fn clip_offers(a: &mut MailApp) -> Option<egui::Pos2> {
+    let (ctx, size) = (egui::Context::default(), egui::vec2(1280.0, 800.0));
+    ctx.enable_accesskit();
+    for _ in 0..4 {
+        frame(&ctx, a, vec![]);
+    }
+    let mut out = ctx.run_ui(RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), ..Default::default() }, |ui| a.ui(ui));
+    out.textures_delta.clear();
+    let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+    let clip = nodes.iter().find(|(_, n)| n.label() == Some("Attach a file")).and_then(|(_, n)| n.bounds())?;
+    let at = egui::pos2(((clip.x0 + clip.x1) / 2.0) as f32, ((clip.y0 + clip.y1) / 2.0) as f32);
+    click_at(&ctx, a, at, 1, size);
+    settled_text_at(&ctx, a, "Create a poll…", size)
 }
 
 /// One answer: a click chooses it in place of the other, and nothing goes out before "Vote"; the
@@ -371,7 +447,8 @@ fn who_voted_is_named_on_hover() {
     assert!(named.0.ends_with("P 19, …") && !named.0.contains('\u{202E}'), "{}", named.0);
 }
 
-/// "End poll" asks first; the question names the poll, and a poll ended meanwhile isn't ended again.
+/// "End poll" asks first; the question names the poll, a click as it appears (the second of a
+/// double one) isn't its yes, and a poll ended meanwhile isn't ended again.
 #[test]
 fn a_poll_is_ended_only_after_a_yes() {
     let mut s = Seen::new("talk-poll-end", Some(voted()));
@@ -380,30 +457,43 @@ fn a_poll_is_ended_only_after_a_yes() {
     let chat = row_id("sample", "r1");
     assert_eq!(std::mem::take(&mut s.dialogs), [(chat.clone(), "7".to_string())]);
     let ctx = egui::Context::default();
-    let run = |s: &Seen, events: Vec<Event>| {
+    let asks = || {
+        let Action::Dialog(Dialog::TalkEndPoll(f)) = poll::ask_end(&chat, "7") else { panic!("the question") };
+        f
+    };
+    let (mut f, mut time) = (asks(), 10.0);
+    let mut run = |s: &Seen, f: &mut EndPoll, after: f64, events: Vec<Event>| {
         let (mut acts, mut stays) = (Vec::new(), true);
         let t = s.a.ui.tokens;
-        let shapes = shapes_of(&ctx, events, |ui| stays = poll::draw_end(ui, &chat, "7", &s.a.session, &t, &mut acts));
+        time += after;
+        let shapes = shapes_at(&ctx, Some(time), events, |ui| stays = poll::draw_end(ui, f, &s.a.session, &t, &mut acts));
         (stays, acts, texts_of(&shapes))
     };
-    run(&s, vec![]);
-    let (stays, acts, seen) = run(&s, vec![]);
+    run(&s, &mut f, 0.0, vec![]);
+    let (stays, acts, seen) = run(&s, &mut f, 0.01, vec![]);
     assert!(stays && acts.is_empty());
     assert!(rect_of(&seen, "Which day for the roof?").is_some() && rect_of(&seen, "End this poll? Nobody will be able to vote any more.").is_some());
-    let (stays, acts, _) = run(&s, vec![key(Key::Enter, Modifiers::NONE)]);
-    assert!(!stays && acts.is_empty(), "Enter is the safe answer");
     let yes = seen.iter().rfind(|(t, _)| t == "End poll").map(|(_, r)| r.center()).unwrap();
+    for e in click(yes) {
+        let (stays, acts, _) = run(&s, &mut f, 0.02, vec![e]);
+        assert!(stays && acts.is_empty(), "too soon to be meant");
+    }
+    let (stays, acts, _) = run(&s, &mut f, 0.02, vec![key(Key::Enter, Modifiers::NONE)]);
+    assert!(!stays && acts.is_empty(), "Enter is the safe answer");
+    let mut f = asks();
+    run(&s, &mut f, 1.0, vec![]);
+    run(&s, &mut f, 1.0, vec![]);
     let mut asked = Vec::new();
     for e in click(yes) {
-        asked.extend(run(&s, vec![e]).1);
+        asked.extend(run(&s, &mut f, 0.02, vec![e]).1);
     }
     assert!(matches!(asked.as_slice(), [Action::Run("talk.closePoll", p)] if *p == json!({"chat": chat, "poll": "7"})));
     s.known(Some(TalkPoll { closed: true, ..voted() }));
-    let (_, _, seen) = run(&s, vec![]);
+    let (_, _, seen) = run(&s, &mut f, 1.0, vec![]);
     assert!(rect_of(&seen, POLL_ENDED).is_some(), "{seen:?}");
     let mut asked = Vec::new();
     for e in click(yes) {
-        asked.extend(run(&s, vec![e]).1);
+        asked.extend(run(&s, &mut f, 0.02, vec![e]).1);
     }
     assert!(asked.is_empty());
 }
@@ -413,8 +503,13 @@ fn click(at: egui::Pos2) -> [Event; 3] {
     [Event::PointerMoved(at), press(true), press(false)]
 }
 
-fn shapes_of(ctx: &egui::Context, events: Vec<Event>, mut draw: impl FnMut(&mut egui::Ui)) -> Vec<egui::Shape> {
-    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(760.0, 1000.0))), events, ..Default::default() };
+fn shapes_of(ctx: &egui::Context, events: Vec<Event>, draw: impl FnMut(&mut egui::Ui)) -> Vec<egui::Shape> {
+    shapes_at(ctx, None, events, draw)
+}
+
+fn shapes_at(ctx: &egui::Context, time: Option<f64>, events: Vec<Event>, mut draw: impl FnMut(&mut egui::Ui)) -> Vec<egui::Shape> {
+    let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(760.0, 1000.0)));
+    let input = RawInput { screen_rect, time, events, ..Default::default() };
     let mut out = ctx.run_ui(input, |ui| {
         egui::CentralPanel::default().show(ui, |ui| ui.vertical(|ui| draw(ui)));
     });
@@ -436,7 +531,10 @@ struct Making {
 
 impl Making {
     fn new(name: &str) -> Making {
-        let s = Seen::new(name, None);
+        Making::over(Seen::new(name, None))
+    }
+
+    fn over(s: Seen) -> Making {
         let Action::Dialog(Dialog::TalkPoll(form)) = poll::open(&row_id("sample", "r1")) else { panic!("the window") };
         Making { s, ctx: egui::Context::default(), form: *form, acts: vec![] }
     }
@@ -526,18 +624,19 @@ fn a_poll_not_made_stays_in_the_window() {
 /// The command refused as it was asked: the window says it and takes "Create" again.
 #[test]
 fn a_command_refused_is_said_in_the_window() {
-    let s = Seen::new("talk-poll-command", None);
-    let (mut a, chat) = (talk_app("talk-poll-command-app").0, "sample:none".to_string());
+    let mut s = Seen::new("talk-poll-command", None);
+    // Offline: a poll is made now or never.
+    s.a.session.apply(talk_event(talk::Event::Status { account: "sample".into(), status: Status::Offline }));
+    let (a, chat) = (&mut s.a, row_id("sample", "r1"));
     let poll = NewPoll { question: "Which day?".into(), options: vec!["a".into(), "b".into()], ..NewPoll::default() };
     a.ui.dialog = Some(Dialog::TalkPoll(Box::new(PollForm { chat, poll: poll.clone(), ..PollForm::default() })));
     // An earlier poll's, which mustn't close this one's window.
     a.session.talk_chats.polls.making = Some(PollMaking::Made);
     let (ctx, size) = (egui::Context::default(), egui::vec2(1280.0, 800.0));
-    let at = settled_text_at(&ctx, &mut a, "Create", size).expect("Create");
-    click_at(&ctx, &mut a, at, 1, size);
+    let at = settled_text_at(&ctx, a, "Create", size).expect("Create");
+    click_at(&ctx, a, at, 1, size);
     let Some(Dialog::TalkPoll(f)) = &a.ui.dialog else { panic!("the window went with what was typed") };
     assert!(f.error.is_some() && !f.making && f.poll == poll, "{f:?}");
-    drop(s);
 }
 
 /// Answers are added up to twenty, taken out down to two, each cross its own row's.
@@ -571,11 +670,11 @@ fn answers_are_added_and_taken_out() {
 #[test]
 fn the_paperclips_menu_opens_the_window() {
     let (mut a, dir, _) = talk_app("talk-poll-menu");
-    rooms(&mut a, "sample", vec![room("r1", "Agenda", 100)], vec![]);
+    has_polls(&mut a, true);
+    rooms(&mut a, "sample", vec![moderated()], vec![]);
     open(&mut a, "r1");
     let (ctx, size) = (egui::Context::default(), egui::vec2(1280.0, 800.0));
     ctx.enable_accesskit();
-    ALLOWED.with(|x| x.set(true));
     for _ in 0..4 {
         frame(&ctx, &mut a, vec![]);
     }
@@ -586,7 +685,6 @@ fn the_paperclips_menu_opens_the_window() {
     click_at(&ctx, &mut a, egui::pos2(((clip.x0 + clip.x1) / 2.0) as f32, ((clip.y0 + clip.y1) / 2.0) as f32), 1, size);
     let at = settled_text_at(&ctx, &mut a, "Create a poll…", size).expect("the menu");
     click_at(&ctx, &mut a, at, 1, size);
-    ALLOWED.with(|x| x.set(false));
     let Some(Dialog::TalkPoll(f)) = &a.ui.dialog else { panic!("the window") };
     assert_eq!((f.chat.as_str(), f.poll.options.len()), (row_id("sample", "r1").as_str(), 2));
     let _ = std::fs::remove_dir_all(dir);
@@ -638,11 +736,11 @@ fn gallery(a: &mut MailApp, arabic: bool) {
 #[test]
 fn the_cards_are_drawn_light_dark_and_right_to_left() {
     let folder = std::env::var_os("QUATRELLE_FRAME_PNG").map(std::path::PathBuf::from);
-    ALLOWED.with(|x| x.set(true));
     let mut english = Vec::new();
     for (name, language, dark) in [("light", "en", false), ("dark", "en", true), ("arabic", "ar", false)] {
         let (mut a, dir, _) = talk_app(&format!("talk-poll-{name}"));
-        rooms(&mut a, "sample", vec![room("r1", "Agenda", 100)], vec![]);
+        has_polls(&mut a, true);
+        rooms(&mut a, "sample", vec![moderated()], vec![]);
         open(&mut a, "r1");
         gallery(&mut a, language == "ar");
         a.ui.language = language.into();
@@ -693,7 +791,8 @@ fn the_cards_are_drawn_light_dark_and_right_to_left() {
             frame_with_size(&ctx, &mut a, &mut tex, vec![], None, (1100, 700));
         }
         frame_with_size(&ctx, &mut a, &mut tex, vec![], png("window"), (1100, 700));
-        a.ui.dialog = Some(Dialog::TalkEndPoll { chat: row_id("sample", "r1"), poll: "6".into() });
+        let Action::Dialog(ends) = poll::ask_end(&row_id("sample", "r1"), "6") else { panic!("the question") };
+        a.ui.dialog = Some(ends);
         for _ in 0..12 {
             frame_with_size(&ctx, &mut a, &mut tex, vec![], None, (1100, 700));
         }
@@ -701,5 +800,4 @@ fn the_cards_are_drawn_light_dark_and_right_to_left() {
         crate::i18n::set_current(crate::i18n::Lang::EN);
         let _ = std::fs::remove_dir_all(dir);
     }
-    ALLOWED.with(|x| x.set(false));
 }

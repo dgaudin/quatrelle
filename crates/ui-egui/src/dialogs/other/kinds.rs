@@ -21,7 +21,7 @@ impl Dialog {
                     | Dialog::ConfirmDeleteContact { .. }
                     | Dialog::ConfirmDeleteServerRule { .. }
                     | Dialog::ConfirmDeleteTask { .. }
-                    | Dialog::TalkEndPoll { .. }
+                    | Dialog::TalkEndPoll(_)
                     | Dialog::DeleteOccurrence { .. }
                     | Dialog::ConfirmEmpty { .. }
                     | Dialog::DeleteFolder { .. }

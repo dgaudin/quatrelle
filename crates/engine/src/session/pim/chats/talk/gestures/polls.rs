@@ -150,6 +150,11 @@ impl Session {
         self.talk_caps(account).is_some_and(|c| c.polls)
     }
 
+    /// Whether the polls of `chat` (a row id) can be read: its account's server has them.
+    pub fn talk_reads_polls(&self, chat: &str) -> bool {
+        self.talk_polls_unavailable().is_none() && self.talk_aimed(chat).is_ok_and(|(account, ..)| self.talk_has_polls(&account))
+    }
+
     /// Whether a poll can be made in `chat` (a row id): offered only where it is. Being offline
     /// doesn't take the offer away: the making says it.
     pub fn talk_can_poll(&self, chat: &str) -> bool {

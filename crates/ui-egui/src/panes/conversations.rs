@@ -43,7 +43,7 @@ pub(crate) use menus::entries as menu_entries;
 pub(crate) use menus::local_texts;
 pub(crate) use menus::{
     PrivateDraft, begin_private_chat, chat_menu, draw_asks, each_frame as prepared_each_frame, icon_of, notifications_items, pick_of, picked,
-    row_menu, shown,
+    row_menu,
 };
 pub(crate) use menus::{STAR, filter_label, first_local_note, label_of, local_notifications_items, mark};
 pub(crate) use view::ChatView;

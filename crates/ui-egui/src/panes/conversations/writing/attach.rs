@@ -62,7 +62,7 @@ pub(crate) struct BoxPart {
 pub(super) fn clip(s: &Session, view: &ChatView, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
     let r = widgets::bar_icon_button(ui, Icon::Attach, "Attach a file", t);
     let files = || Action::Teams(TeamsAct::Attach { chat: chat.to_string() });
-    if view.service != Service::Talk || !crate::panes::talk::poll::offered(s, chat) {
+    if view.service != Service::Talk || !s.talk_can_poll(chat) {
         if r.clicked() {
             acts.push(files());
         }
