@@ -224,8 +224,8 @@ mailbox; packaging for every desktop.
     due (red once overdue) and when mail came with high or low importance. The day is kept on
     this computer, as Outlook keeps it for IMAP accounts.
   - **Delay delivery** (held in the Outbox until its time, dated when it goes; Quatrelle has to
-    be running, except on Microsoft 365, whose server keeps it in the account's Outbox until
-    then) and **Replies to** (a Reply-To) while writing.
+    be running, except on Microsoft 365 and on an Exchange server reached through MAPI over
+    HTTP, which keep it in the account's Outbox until then) and **Replies to** (a Reply-To) while writing.
   - **Menus as Outlook's:** Quick print, Ignore and Find related on a message; Reply with
     meeting and Forward as attachment (the original as an `.eml`) under the reading pane's ⋯;
     Delete all… (to Deleted Items) and Properties… on a folder; Open file location and Account

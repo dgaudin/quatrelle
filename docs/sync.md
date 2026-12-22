@@ -297,12 +297,43 @@ from here, and after an answer lost or unreadable (`unconfirmed:`, never handed 
 message is looked for by its Message-ID in the server's Outbox and Sent Items, and taken out of
 Quatrelle's only when found there.
 
-Exchange through EWS lists the server's Outbox the same way (what Outlook left there for later),
-but a message sent for later from Quatrelle waits in Quatrelle's own Outbox: through EWS, a
-server may keep the time it's given and still send the message at once when asked (`SendItem`),
-waiting only for a MAPI submission. The EWS half is written (`ews/changes/delayed.rs`: the draft
-made with its time and read back; its fake in `fake_ews/route/deferred.rs`) for when the
-submission goes through MAPI over HTTP. IMAP, JMAP and POP accounts are unchanged.
+**Delay Delivery on Exchange (EWS)** goes the same way, but EWS alone isn't enough: a server may
+keep the time it's given and still send the message at once when EWS asks (`SendItem`), waiting
+only for a MAPI submission, which is how Outlook does it. So EWS makes the message and MAPI over
+HTTP submits it (`net/src/exchange/mapi/submit.rs`, the same for every server, never told by its
+name):
+1. Autodiscover, asked with `X-MapiHttpCapability: 1`, names the `mapiHttp` address. Only its
+   `MailboxId` is kept: the requests, which carry the account's sign-in, go to `/mapi/emsmdb/` on
+   the very host EWS is on, and a redirection isn't followed.
+2. `Connect` as the user's X.500 name, then `RopLogon`, on a connection of its own.
+3. EWS makes the message in the server's Outbox, unsent (`CreateItem`, `SaveOnly`), with its time;
+   it's read back (the very time, still a draft) with its EntryID.
+4. `RopIdFromLongTermId`, `RopOpenMessage`; the message must be of that mailbox, in its Outbox.
+5. In one request: `PidTagSentMailSvrEID` (its copy goes to Sent Items), saved,
+   `RopSubmitMessage`. The server then keeps it until its time. `Disconnect`.
+
+*Refused at any step before the submission* (no MAPI over HTTP, a sign-in it doesn't take, an
+error, an answer that can't be read), the message made there is deleted and the message waits for
+its time in Quatrelle's Outbox (`kept here:`), as before; Quatrelle has to be running then. The
+refusal is remembered while the account runs with the same settings: the next message waits here at
+once, nothing made on the server. A server busy or cut off (HTTP 503, the network) is tried again
+at the next rounds, three times in all.
+
+*After the submission went out whole*, only what `RopSubmitMessage` returned says it was taken or
+refused. Anything else (no answer, one that can't be read) is settled on the server: a message in
+its Outbox counts as held only when it's marked submitted (`PidTagMessageFlags`, `mfSubmitted`),
+since it's there before that already. One that isn't was never submitted (Quatrelle stopped in
+between): it's deleted there, and goes from here. The same is looked at before any message whose
+time passed is sent from here. A server that hides the mark loses only the copy it holds, which
+then goes from here: one goes either way. Still in the server's Outbox 90 seconds after its time,
+the user is told. `RopAbortSubmit` isn't used: cancelling is deleting the message from the
+server's Outbox, and changing its time is deleting it and sending it again.
+
+What the server answers is hostile: 256 KB at most, 600 `PENDING` lines, 16 cookies in 8 KB, one
+uncompressed block, every length checked; the whole is behind `catch_unwind`, a connection lasts
+two minutes at most, and the log says the host, the step and numbers only (no X.500 name,
+`MailboxId`, cookie nor token). Fuzzed by `mapi_http`; the fake is
+`net/src/fakes/fake_ews/route/mapi.rs`. IMAP, JMAP and POP accounts are unchanged.
 
 **Following up mail sent.** A message flagged while it's written (Message › Tags › Follow up) goes
 with nothing of it in its source. Its Message-ID is kept in `reply-watches.json` (at most 1000,
