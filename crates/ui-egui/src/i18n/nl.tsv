@@ -4140,6 +4140,8 @@ tick	Read	Gelezen
 	cancelled	geannuleerd
 	the server didn't say whether it kept it	de server zei niet of hij het heeft bewaard
 	the online archive can only be read here	het online-archief kan hier alleen worden gelezen
+	the online archive can only be read here	het onlinearchief kan hier alleen worden gelezen
+	the message read isn't the one in the list	het gelezen bericht is niet dat uit de lijst
 	its transfer is no longer on this computer	de overdracht staat niet meer op deze computer
 	more than 50,000 messages at once	meer dan 50.000 berichten tegelijk
 	this server keeps one message for each Message-ID	deze server bewaart één bericht per Message-ID

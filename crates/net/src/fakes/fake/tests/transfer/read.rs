@@ -3,7 +3,7 @@
 //! The source's half of a transfer: messages read a step at a time and set aside on this computer.
 
 use super::*;
-use quatrelle_model::job::transfer::{Halt, TRANSFER_MAX_BYTES, TRANSFER_TOO_BIG, TransferState};
+use quatrelle_model::job::transfer::{Halt, TRANSFER_MAX_BYTES, TRANSFER_NOT_LISTED, TRANSFER_TOO_BIG, TransferState};
 
 fn local() -> AccountConfig {
     AccountConfig { id: "a9".into(), name: "a9".into(), ..Default::default() }
@@ -167,4 +167,139 @@ fn a_gone_message_is_kept_with_the_servers_reason() {
     assert!(kept.len() == 1 && kept[0].0 == all[0] && kept[0].1.contains("server"), "{kept:?}");
     drop(pool);
     let _ = std::fs::remove_dir_all(store.root());
+}
+
+/// The kinds of accounts whose messages are numbered here.
+const NUMBERED: [Kind; 3] = [Kind::Jmap, Kind::Ews, Kind::Graph];
+
+/// Two messages of a numbered account listed and downloaded, then `meanwhile` with no connection;
+/// numbered, as far as this version can tell, by an earlier one when `old`. Their keys, "Note 3"
+/// first, once online again.
+fn cached(name: &str, kind: Kind, old: bool, meanwhile: impl FnOnce(&Store, &[MessageKey])) -> (Store, Peer, crate::worker::Pool, Vec<MessageKey>) {
+    let store = store(&format!("transfer-read-{name}-{kind:?}"));
+    let p = Peer::new(kind, "a1");
+    for n in ["3", "19"] {
+        p.deliver(&store, "INBOX", &mail(&format!("Note {n}"), n), false);
+    }
+    drop(online(&store, &[&p]));
+    let mut list = store.load_folder("a1", "INBOX").unwrap().messages;
+    list.sort_by_key(|m| m.subject != "Note 3");
+    let all: Vec<MessageKey> = list.into_iter().map(|m| m.key).collect();
+    for (k, n) in all.iter().zip(["3", "19"]) {
+        store.write_body(k, &mail(&format!("Note {n}"), n)).unwrap();
+    }
+    meanwhile(&store, &all);
+    if old {
+        store.remove_account_doc("a1", "numbers.json").unwrap();
+    }
+    let pool = online(&store, &[&p]);
+    (store, p, pool, all)
+}
+
+/// The Message-ID of the one message set aside.
+fn set_aside_id(store: &Store) -> Option<String> {
+    let e = store.transfer_lot("a1", 1).unwrap().unwrap().entries.remove(0);
+    let raw = store.staged_source("a1", 1, &e.sha256?).unwrap()?;
+    Some(quatrelle_mime::parse(&raw).unwrap().message_id)
+}
+
+/// Downloaded under a number an earlier version gave again: "Note 3" is listed, the source kept
+/// under its number is Note 19's. What goes is what the list says, read from its server.
+#[test]
+fn a_source_kept_for_another_message_never_goes_in_its_place() {
+    for kind in NUMBERED {
+        let wrong = |store: &Store, all: &[MessageKey]| store.write_body(&all[0], &mail("Note 19", "19")).unwrap();
+        let (store, _p, mut pool, all) = cached("wrong-body", kind, true, wrong);
+        lot_of(&store, "a1", &all[..1], &local(), "Work", false);
+        let said = step(&mut pool, read());
+        assert!(matches!(&said, transfer::Event::Staged { staged, .. } if staged.len() == 1), "{kind:?}: {said:?}");
+        assert_eq!(set_aside_id(&store).as_deref(), Some("3@studio.example"), "{kind:?}");
+        drop(pool);
+        // With no connection, it waits for one.
+        store.write_body(&all[0], &mail("Note 19", "19")).unwrap();
+        store.update_transfer_lot("a1", 1, |l| l.entries.clear()).unwrap();
+        lot_of(&store, "a1", &all[..1], &local(), "Work", false);
+        let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+        let said = step(&mut pool, read());
+        assert!(matches!(&said, transfer::Event::Staged { staged, halt: Some(Halt::Wait { .. }), .. } if staged.is_empty()), "{kind:?}: {said:?}");
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
+/// The number itself is another message's on the server: the source kept is the one listed, but
+/// its original would never be deleted. It stays, before a copy is made.
+#[test]
+fn a_number_given_again_is_checked_though_its_source_is_here() {
+    for kind in NUMBERED {
+        let swapped = |store: &Store, all: &[MessageKey]| {
+            let mut list = store.load_folder("a1", "INBOX").unwrap();
+            for m in &mut list.messages {
+                m.key = if m.key == all[0] { all[1].clone() } else { all[0].clone() };
+            }
+            store.save_folder("a1", "INBOX", &list).unwrap();
+            store.write_body(&all[1], &mail("Note 3", "3")).unwrap();
+            store.write_body(&all[0], &mail("Note 19", "19")).unwrap();
+        };
+        let (store, _p, mut pool, all) = cached("wrong-number", kind, true, swapped);
+        lot_of(&store, "a1", &all[1..], &local(), "Work", false);
+        let said = step(&mut pool, read());
+        assert!(matches!(&said, transfer::Event::Staged { staged, kept, .. } if staged.is_empty() && kept.len() == 1), "{kind:?}: {said:?}");
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
+/// How many requests a server answered.
+fn asked(p: &Peer) -> usize {
+    match &p.server {
+        Server::Jmap(s) => s.data.lock().unwrap().calls.len(),
+        Server::Ews(s) => s.data.lock().unwrap().calls.len(),
+        Server::Graph(s) => s.data.lock().unwrap().calls.len(),
+        _ => panic!("numbered"),
+    }
+}
+
+/// Numbered by this version, or checked already: what is kept here is used, and nothing is asked.
+#[test]
+fn a_source_kept_by_this_version_asks_the_server_nothing() {
+    for kind in NUMBERED {
+        let (store, p, mut pool, all) = cached("right", kind, false, |_, _| {});
+        std::thread::sleep(Duration::from_millis(300));
+        lot_of(&store, "a1", &all, &local(), "Work", false);
+        let before = asked(&p);
+        let said = step(&mut pool, read());
+        assert!(matches!(&said, transfer::Event::Staged { staged, .. } if staged.len() == 2), "{kind:?}: {said:?}");
+        assert_eq!(asked(&p), before, "{kind:?}");
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
+/// The server answers with another message than the one listed: it isn't taken for it.
+#[test]
+fn another_message_read_from_the_server_stays() {
+    for kind in NUMBERED {
+        let (store, p, mut pool, all) = cached("server", kind, false, |store, all| store.remove_body(&all[0]));
+        lot_of(&store, "a1", &all[..1], &local(), "Work", false);
+        let other = mail("Note 40", "40");
+        match &p.server {
+            Server::Jmap(s) => {
+                let mut d = s.data.lock().unwrap();
+                d.blobs.values_mut().filter(|raw| **raw == mail("Note 3", "3")).for_each(|raw| *raw = other.clone());
+            }
+            Server::Ews(s) => s.data.lock().unwrap().items.iter_mut().filter(|i| i.raw == mail("Note 3", "3")).for_each(|i| i.raw = other.clone()),
+            Server::Graph(s) => {
+                s.data.lock().unwrap().messages.iter_mut().filter(|m| m.raw == mail("Note 3", "3")).for_each(|m| m.raw = other.clone())
+            }
+            _ => panic!("numbered"),
+        }
+        let said = step(&mut pool, read());
+        assert!(
+            matches!(&said, transfer::Event::Staged { staged, kept, .. } if staged.is_empty() && kept[0].1 == TRANSFER_NOT_LISTED),
+            "{kind:?}: {said:?}"
+        );
+        drop(pool);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
 }

@@ -4147,6 +4147,7 @@ tick	Read	تمت القراءة
 	cancelled	أُلغي
 	the server didn't say whether it kept it	لم يذكر الخادم ما إذا كان قد احتفظ بها
 	the online archive can only be read here	لا يمكن هنا سوى قراءة الأرشيف عبر الإنترنت
+	the message read isn't the one in the list	الرسالة المقروءة ليست الرسالة الموجودة في القائمة
 	its transfer is no longer on this computer	لم يعد نقلها موجودًا على هذا الكمبيوتر
 	more than 50,000 messages at once	أكثر من 50,000 رسالة دفعة واحدة
 	this server keeps one message for each Message-ID	يحتفظ هذا الخادم برسالة واحدة لكل Message-ID

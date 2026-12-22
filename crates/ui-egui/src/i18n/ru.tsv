@@ -4143,6 +4143,8 @@ tick	Read	Прочитано
 	cancelled	отменено
 	the server didn't say whether it kept it	сервер не сообщил, сохранил ли он его
 	the online archive can only be read here	онлайн-архив здесь можно только читать
+	the online archive can only be read here	сетевой архив здесь можно только читать
+	the message read isn't the one in the list	прочитанное сообщение — не то, что в списке
 	its transfer is no longer on this computer	его переноса больше нет на этом компьютере
 	more than 50,000 messages at once	более 50 000 сообщений за раз
 	this server keeps one message for each Message-ID	этот сервер хранит одно сообщение на каждый Message-ID

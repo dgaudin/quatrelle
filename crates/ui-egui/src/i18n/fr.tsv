@@ -4142,6 +4142,7 @@ tick	Read	Lu
 	cancelled	annulé
 	the server didn't say whether it kept it	le serveur n’a pas dit s’il l’a gardé
 	the online archive can only be read here	l’archive en ligne peut seulement être lue ici
+	the message read isn't the one in the list	le message lu n’est pas celui de la liste
 	its transfer is no longer on this computer	son transfert n’est plus sur cet ordinateur
 	more than 50,000 messages at once	plus de 50 000 messages à la fois
 	this server keeps one message for each Message-ID	ce serveur garde un seul message par Message-ID

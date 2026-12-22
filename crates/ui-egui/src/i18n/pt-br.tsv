@@ -4141,6 +4141,8 @@ tick	Read	Lida
 	cancelled	cancelado
 	the server didn't say whether it kept it	o servidor não disse se a guardou
 	the online archive can only be read here	o arquivo online só pode ser lido aqui
+	the online archive can only be read here	o arquivo morto online só pode ser lido aqui
+	the message read isn't the one in the list	a mensagem lida não é a da lista
 	its transfer is no longer on this computer	a transferência dela não está mais neste computador
 	more than 50,000 messages at once	mais de 50.000 mensagens de uma vez
 	this server keeps one message for each Message-ID	este servidor guarda uma mensagem por Message-ID

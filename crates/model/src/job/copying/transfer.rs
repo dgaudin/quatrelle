@@ -51,6 +51,7 @@ pub const TRANSFER_MAYBE_TWICE: &str = "a copy may also be in the target folder"
 pub const TRANSFER_CANCELLED: &str = "cancelled";
 pub const TRANSFER_UNCONFIRMED: &str = "the server didn't say whether it kept it";
 pub const TRANSFER_ARCHIVE_TARGET: &str = "the online archive can only be read here";
+pub const TRANSFER_NOT_LISTED: &str = "the message read isn't the one in the list";
 pub const TRANSFER_LOST: &str = "its transfer is no longer on this computer";
 pub const TRANSFER_TOO_MANY: &str = "more than 50,000 messages at once";
 pub const JMAP_ONE_PER_MESSAGE_ID: &str = "this server keeps one message for each Message-ID";
@@ -71,6 +72,7 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_CANCELLED,
     TRANSFER_UNCONFIRMED,
     TRANSFER_ARCHIVE_TARGET,
+    TRANSFER_NOT_LISTED,
     TRANSFER_LOST,
     TRANSFER_TOO_MANY,
     JMAP_ONE_PER_MESSAGE_ID,
@@ -101,6 +103,9 @@ pub struct TransferLot {
 pub struct TransferEntry {
     pub key: MessageKey,
     pub marks: TransferMarks,
+    /// What the list says its Message-ID is, when it can be told: the message read is this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listed_id: Option<String>,
     /// Without angle brackets; none when it has none that can be searched for as it is.
     #[serde(default)]
     pub message_id: Option<String>,
@@ -178,6 +183,7 @@ impl TransferEntry {
         TransferEntry {
             key: m.key.clone(),
             marks: TransferMarks::of(m),
+            listed_id: plain_message_id(&m.message_id).map(str::to_string),
             message_id: None,
             size: (m.size > 0).then_some(u64::from(m.size)),
             sha256: None,
@@ -208,7 +214,7 @@ impl TransferEntry {
         if self.key.folder.is_empty() || self.key.folder.len() > ID_BYTES {
             return refuse("no folder, or one too long");
         }
-        if self.message_id.as_deref().is_some_and(|m| plain_message_id(m) != Some(m)) {
+        if [&self.message_id, &self.listed_id].into_iter().flatten().any(|m| plain_message_id(m) != Some(m)) {
             return refuse("a Message-ID that isn't plain");
         }
         if self.sha256.as_deref().is_some_and(|s| !is_sha256(s)) {

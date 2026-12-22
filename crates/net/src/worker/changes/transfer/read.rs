@@ -2,11 +2,12 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The first half of a transfer: the source's messages read, from the cache or their server, and
 //! set aside on this computer under their content's name. What can't go stays where it is, and
-//! says why; what can't be read now waits, and doesn't hold back what can.
+//! says why; what can't be read now waits, and doesn't hold back what can. What is read is the
+//! message the list showed, by its Message-ID, wherever it comes from.
 
 use quatrelle_model::job::transfer::{
-    Event, Halt, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_MAX_BYTES, TRANSFER_NOT_MAIL, TRANSFER_STEP_BYTES, TRANSFER_STEP_MESSAGES,
-    TRANSFER_TOO_BIG, plain_message_id,
+    Event, Halt, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_MAX_BYTES, TRANSFER_NOT_LISTED, TRANSFER_NOT_MAIL, TRANSFER_STEP_BYTES,
+    TRANSFER_STEP_MESSAGES, TRANSFER_TOO_BIG, TransferEntry, plain_message_id,
 };
 
 use super::archive::room_for;
@@ -41,6 +42,19 @@ fn known(raw: &[u8]) -> Known {
     Some(plain_message_id(&id).filter(whole).map(str::to_string))
 }
 
+/// Whether a source is the message listed, by its Message-ID: `None` when one of them has none.
+fn is_listed(e: &TransferEntry, raw: &[u8]) -> Option<bool> {
+    let listed = e.listed_id.as_deref()?;
+    let written = connect::fenced(|| quatrelle_mime::written_message_id(raw))?;
+    plain_message_id(&written).map(|id| id == listed)
+}
+
+/// Whether an account's messages go by numbers given here (Exchange, Graph, JMAP): an earlier
+/// version could give one again, and keep a source under it that is another message's.
+fn numbered(a: &AccountConfig) -> bool {
+    a.jmap.is_some() || a.ews.is_some() || a.graph.is_some()
+}
+
 /// Whether a write failed for want of room.
 fn disk_full(e: &quatrelle_store::StoreError) -> bool {
     matches!(e, quatrelle_store::StoreError::Io { source, .. } if source.kind() == std::io::ErrorKind::StorageFull)
@@ -60,13 +74,13 @@ pub(super) fn read_step(
     account: &str,
     lot: u64,
     around: &Around,
-    read: &mut dyn FnMut(&MessageKey) -> std::result::Result<Vec<u8>, Unread>,
+    read: &mut dyn FnMut(&TransferEntry) -> std::result::Result<Vec<u8>, Unread>,
 ) -> Event {
     let (mut staged, mut kept) = (Vec::new(), Vec::new());
     let mut later: Option<String> = None;
     let mut full = false;
-    let waiting: Vec<(MessageKey, Option<u64>)> = match store.transfer_lot(account, lot) {
-        Ok(Some(l)) => l.entries.into_iter().filter(|e| e.state == TransferState::Waiting).map(|e| (e.key, e.size)).collect(),
+    let waiting: Vec<TransferEntry> = match store.transfer_lot(account, lot) {
+        Ok(Some(l)) => l.entries.into_iter().filter(|e| e.state == TransferState::Waiting).collect(),
         Ok(None) => {
             let halt = Some(Halt::Refuse { why: TRANSFER_LOST.into() });
             return Event::Staged { account: account.into(), lot, staged, kept, more: false, halt };
@@ -85,8 +99,8 @@ pub(super) fn read_step(
         Ok(())
     };
     let (mut looked, mut bytes) = (0usize, 0u64);
-    for (key, size) in &waiting {
-        let expected = size.unwrap_or(0);
+    for e in &waiting {
+        let (key, expected) = (&e.key, e.size.unwrap_or(0));
         if looked >= TRANSFER_STEP_MESSAGES || (looked > 0 && bytes.saturating_add(expected) > TRANSFER_STEP_BYTES) {
             break;
         }
@@ -94,7 +108,7 @@ pub(super) fn read_step(
             if expected > TRANSFER_MAX_BYTES {
                 return keep(key, TRANSFER_TOO_BIG, &mut kept);
             }
-            let raw = match read(key) {
+            let raw = match read(e) {
                 Ok(raw) => raw,
                 Err(Unread::Keep(why)) => {
                     looked += 1;
@@ -163,25 +177,41 @@ pub(super) fn read_step(
 /// A step for an account whose thread isn't running: what the cache keeps whole goes on, the
 /// rest waits for the connection. An account without a server has nowhere else to look.
 pub(super) fn from_the_cache(store: &Store, account: &str, lot: u64) -> Event {
-    let local = store.load_accounts().is_ok_and(|all| all.iter().any(|a| a.id == account && a.is_local()));
-    read_step(store, account, lot, &Around { room: &|n| room_for(store, n), known: &known }, &mut |key| match store.load_body(key) {
-        Ok(Some(raw)) => Ok(raw),
+    let known_accounts = store.load_accounts().unwrap_or_default();
+    let of = known_accounts.iter().find(|a| a.id == account);
+    let (local, numbered) = (of.is_some_and(AccountConfig::is_local), of.is_none_or(numbered));
+    // Its numbering, read for a message nothing else vouches for: not at all if it can't be.
+    let numbering = std::cell::OnceCell::new();
+    let new_number = |key: &MessageKey| {
+        let state = numbering.get_or_init(|| jmap::State::load(store, account).ok());
+        state.as_ref().is_some_and(|s| s.to_check(std::slice::from_ref(key)).is_empty())
+    };
+    read_step(store, account, lot, &Around { room: &|n| room_for(store, n), known: &known }, &mut |e| match store.load_body(&e.key) {
+        Ok(Some(raw)) if !numbered || is_listed(e, &raw).unwrap_or_else(|| new_number(&e.key)) => Ok(raw),
         Ok(None) if local => Err(Unread::Keep("this message isn't on this computer".into())),
-        Ok(None) => Err(Unread::Later(OFFLINE.into())),
+        Ok(_) => Err(Unread::Later(OFFLINE.into())),
         Err(e) => Err(Unread::Later(e.to_string())),
     })
 }
 
 impl Worker {
     pub(super) fn read_transfer(&mut self, lot: u64) -> Event {
-        let (store, account) = (self.store.clone(), self.id());
+        let (store, account, numbered) = (self.store.clone(), self.id(), numbered(&self.acc));
         // Once the server can't be reached, only the cache is asked: one try a step.
         let mut down: Option<String> = self.auth_failed.then(|| OFFLINE.to_string());
         let around = Around { room: &|n| room_for(&store, n), known: &known };
-        read_step(&store, &account, lot, &around, &mut |key| {
-            if let Ok(Some(raw)) = store.load_body(key) {
-                return Ok(raw);
-            }
+        read_step(&store, &account, lot, &around, &mut |e| {
+            let key = &e.key;
+            let cached = store.load_body(key).ok().flatten();
+            // A number of this version's own is one message's; one from before is asked about,
+            // though its source is here ([`Worker::check_old_numbers`]).
+            let old = numbered && (self.numbering_unread.is_some() || !self.jstate.to_check(std::slice::from_ref(key)).is_empty());
+            let listed = cached.as_deref().filter(|_| numbered).and_then(|raw| is_listed(e, raw));
+            let ours = !numbered || listed.unwrap_or(!old);
+            let cached = match cached {
+                Some(raw) if ours && (!old || down.is_some()) => return Ok(raw),
+                cached => cached,
+            };
             if let Some(why) = &down {
                 return Err(Unread::Later(why.clone()));
             }
@@ -191,9 +221,21 @@ impl Worker {
                 let why = e.to_string();
                 self.connect_failed(e);
                 down = Some(why.clone());
-                return Err(Unread::Later(why));
+                // The one listed all the same: its original is checked before it's deleted.
+                return cached.filter(|_| ours).ok_or(Unread::Later(why));
             }
-            match self.source(key) {
+            let brought = match cached {
+                Some(raw) if ours => self.check_old_numbers(std::slice::from_ref(key)).map(|()| (raw, None)),
+                other => {
+                    if other.is_some() {
+                        // Another message's, or nothing says whose.
+                        store.remove_body(key);
+                    }
+                    self.source(key)
+                }
+            };
+            match brought {
+                Ok((raw, _)) if numbered && is_listed(e, &raw) == Some(false) => Err(Unread::Keep(TRANSFER_NOT_LISTED.into())),
                 Ok((raw, filled)) => {
                     if let Some(summary) = filled {
                         self.sink.emit(super::Event::Filled { summary: Box::new(summary) });

@@ -4142,6 +4142,7 @@ tick	Read	Leído
 	cancelled	cancelado
 	the server didn't say whether it kept it	el servidor no dijo si lo conservó
 	the online archive can only be read here	el archivo en línea aquí solo se puede leer
+	the message read isn't the one in the list	el mensaje leído no es el de la lista
 	its transfer is no longer on this computer	su transferencia ya no está en este equipo
 	more than 50,000 messages at once	más de 50.000 mensajes a la vez
 	this server keeps one message for each Message-ID	este servidor conserva un mensaje por cada Message-ID

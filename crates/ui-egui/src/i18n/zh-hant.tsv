@@ -4153,6 +4153,7 @@ tick	Read	已讀
 	cancelled	已取消
 	the server didn't say whether it kept it	伺服器沒有說明是否已保留它
 	the online archive can only be read here	線上封存在這裡只能讀取
+	the message read isn't the one in the list	讀取的郵件不是清單中的那一封
 	its transfer is no longer on this computer	它的傳輸已不在這台電腦上
 	more than 50,000 messages at once	一次超過 50,000 封郵件
 	this server keeps one message for each Message-ID	此伺服器對每個 Message-ID 只保留一封郵件

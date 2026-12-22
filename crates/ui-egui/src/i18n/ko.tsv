@@ -4141,6 +4141,7 @@ tick	Read	읽음
 	cancelled	취소됨
 	the server didn't say whether it kept it	서버가 보관했는지 알려 주지 않았습니다
 	the online archive can only be read here	온라인 보관함은 여기서 읽기만 할 수 있습니다
+	the message read isn't the one in the list	읽은 메시지가 목록의 메시지와 다릅니다
 	its transfer is no longer on this computer	해당 전송이 더 이상 이 컴퓨터에 없습니다
 	more than 50,000 messages at once	한 번에 메시지 50,000개를 넘었습니다
 	this server keeps one message for each Message-ID	이 서버는 Message-ID마다 메시지 하나만 보관합니다

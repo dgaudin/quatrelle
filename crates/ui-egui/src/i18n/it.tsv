@@ -4141,6 +4141,7 @@ tick	Read	Letto
 	cancelled	annullato
 	the server didn't say whether it kept it	il server non ha detto se l'ha conservato
 	the online archive can only be read here	l'archivio online qui si può solo leggere
+	the message read isn't the one in the list	il messaggio letto non è quello dell’elenco
 	its transfer is no longer on this computer	il suo trasferimento non è più su questo computer
 	more than 50,000 messages at once	più di 50.000 messaggi alla volta
 	this server keeps one message for each Message-ID	questo server conserva un messaggio per ogni Message-ID

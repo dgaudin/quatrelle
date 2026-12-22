@@ -4138,6 +4138,8 @@ tick	Read	Gelesen
 	cancelled	abgebrochen
 	the server didn't say whether it kept it	der Server hat nicht gesagt, ob er sie behalten hat
 	the online archive can only be read here	das Online-Archiv kann hier nur gelesen werden
+	the online archive can only be read here	das Onlinearchiv kann hier nur gelesen werden
+	the message read isn't the one in the list	die gelesene Nachricht ist nicht die in der Liste
 	its transfer is no longer on this computer	ihre Übertragung ist nicht mehr auf diesem Computer
 	more than 50,000 messages at once	mehr als 50.000 Nachrichten auf einmal
 	this server keeps one message for each Message-ID	dieser Server behält eine Nachricht pro Message-ID

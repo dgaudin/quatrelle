@@ -228,6 +228,11 @@ what it announces is done:
 | filed | in the target and checked | its original is deleted if it moves |
 | kept | it stays, with why | back in the list, and said |
 
+- **What is read** is the message the list showed. On Exchange, Microsoft 365 and JMAP, a source kept
+  here under a number from before numbers were given once is checked first: its number with the
+  server, and its Message-ID with the list's. Another message's source is dropped and read again; a
+  server that gives another message leaves the original alone. A cache made by this version asks the
+  server nothing.
 - **The check.** The copy is looked for in the target folder: by its Message-ID, or by its size and
   SHA-256 on an IMAP server when it has none. One that was there before isn't ours, whatever id the
   server gives; a lost answer is settled by what the folder gained since. Nothing gained: filed

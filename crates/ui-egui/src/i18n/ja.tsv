@@ -4139,6 +4139,7 @@ tick	Read	既読
 	cancelled	キャンセルされました
 	the server didn't say whether it kept it	サーバーは保存したかどうかを答えませんでした
 	the online archive can only be read here	オンライン アーカイブはここでは読み取り専用です
+	the message read isn't the one in the list	読み込んだメッセージは一覧のものと異なります
 	its transfer is no longer on this computer	その転送はもうこのコンピューターにありません
 	more than 50,000 messages at once	一度に 50,000 件を超えるメッセージです
 	this server keeps one message for each Message-ID	このサーバーは Message-ID ごとに 1 件だけ保持します

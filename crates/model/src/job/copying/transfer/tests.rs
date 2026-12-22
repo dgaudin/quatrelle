@@ -10,7 +10,15 @@ fn key(uid: u32) -> MessageKey {
 }
 
 fn entry(uid: u32) -> TransferEntry {
-    TransferEntry { key: key(uid), marks: TransferMarks::default(), message_id: None, size: None, sha256: None, state: TransferState::Waiting }
+    TransferEntry {
+        key: key(uid),
+        marks: TransferMarks::default(),
+        listed_id: None,
+        message_id: None,
+        size: None,
+        sha256: None,
+        state: TransferState::Waiting,
+    }
 }
 
 fn lot(entries: Vec<TransferEntry>) -> TransferLot {
@@ -49,6 +57,7 @@ proptest! {
     ) {
         let entries = states.into_iter().enumerate().map(|(i, (state, b, received, message_id, size))| TransferEntry {
             key: key(i as u32),
+            listed_id: None,
             marks: TransferMarks { seen: b[0], flagged: b[1], answered: b[2], forwarded: b[3], draft: b[4], received, categories: vec![("work".into(), "Travail é".into())] },
             message_id,
             size: Some(size),
