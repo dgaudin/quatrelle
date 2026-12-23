@@ -4390,7 +4390,7 @@ tick	Read	Lu
 	No one is notified	Personne n’est notifié
 	Send later	Envoyer plus tard
 	Will be sent {when}	Partira le {when}
-	Files can't be sent later	Des fichiers ne peuvent pas partir plus tard
+	Files can't be sent later	Les fichiers ne peuvent pas être envoyés plus tard
 	Scheduled messages	Messages programmés
 	Scheduled messages: {n}	Messages programmés : {n}
 	No message is scheduled here	Aucun message n’est programmé ici
@@ -4418,7 +4418,7 @@ tick	Read	Lu
 	Settings of “{name}”	Réglages de la conversation « {name} »
 	Change a conversation's settings	Changer les réglages d’une conversation
 	Description	Description
-	Guests can join with the link	Des invités peuvent entrer par le lien
+	Guests can join with the link	Les invités peuvent entrer avec le lien
 	Anyone with the link will be able to join, with no account.	Toute personne ayant le lien pourra entrer, sans compte.
 	Guests will no longer be able to join.	Les invités ne pourront plus entrer.
 	Open to guests	Ouvrir aux invités
@@ -4442,18 +4442,18 @@ tick	Read	Lu
 	Who can write @all	Qui peut écrire @tous
 	Moderators only	Modérateurs seulement
 	Set by the server's administrator	Fixé par l’administrateur du serveur
-	Kept as it is: this conversation is protected	Inchangeable : cette conversation est protégée
-	Its name follows the calendar	Son nom suit l’agenda
-	Its description follows the calendar	Sa description suit l’agenda
+	Kept as it is: this conversation is protected	Non modifiable : cette conversation est protégée
+	Its name follows the calendar	Son nom suit le calendrier
+	Its description follows the calendar	Sa description suit le calendrier
 	Only a moderator can change this	Seul un modérateur peut changer cela
-	The server didn't take this change	Le serveur n’a pas pris ce changement
+	The server didn't take this change	Le serveur n’a pas accepté cette modification
 	Note to self	Note à soi-même
 	Open conversations…	Conversations ouvertes…
 	Open conversations	Conversations ouvertes
-	No open conversation found	Aucune conversation ouverte
+	No open conversation found	Aucune conversation ouverte trouvée
 	This conversation asks for a password	Cette conversation demande un mot de passe
 	You are banned from this conversation	Vous êtes banni de cette conversation
-	a conversation is already being joined	une conversation est déjà en train d’être rejointe
+	a conversation is already being joined	vous rejoignez déjà une conversation
 	Talk didn't keep you in this conversation: join it in the browser	Talk ne vous a pas gardé dans cette conversation : rejoignez-la dans le navigateur
 	The server didn't let you in	Le serveur ne vous a pas laissé entrer
 	Join it in the browser	Rejoindre dans le navigateur
