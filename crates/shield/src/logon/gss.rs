@@ -2,8 +2,12 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The session's ticket through MIT Kerberos's GSS-API (RFC 2744), loaded by its system name when
 //! it's first wanted. The negotiation (SPNEGO) is limited to Kerberos (`gss_set_neg_mechs`): an
-//! NTLM mechanism installed beside it isn't offered. The service is `HTTP@<host>`, so the
-//! computer's `krb5.conf` says how a host's name is read, as for its other programs.
+//! NTLM mechanism installed beside it isn't offered.
+//!
+//! The service is named as Kerberos writes it, `HTTP/<host>@`, not as a service at a host
+//! (`HTTP@<host>`): for that, the library asks the DNS what the host is an alias of and takes a ticket
+//! for the answer (its default, which Debian and Ubuntu keep). Nothing after the `@`: the realm is for the
+//! domain's controllers to say, as for a computer of an Active Directory.
 
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
@@ -85,8 +89,8 @@ struct Gss {
     release_buffer: ReleaseBuffer,
 }
 
-/// `1.2.840.113554.1.2.1.4`, a service at a host (`GSS_C_NT_HOSTBASED_SERVICE`).
-static HOST_SERVICE: [u8; 10] = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x12, 0x01, 0x02, 0x01, 0x04];
+/// `1.2.840.113554.1.2.2.1`, a name as Kerberos writes it (`GSS_KRB5_NT_PRINCIPAL_NAME`).
+static PRINCIPAL: [u8; 10] = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x12, 0x01, 0x02, 0x02, 0x01];
 /// `1.2.840.113554.1.2.2`, Kerberos.
 static KRB5: [u8; 9] = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x12, 0x01, 0x02, 0x02];
 /// `1.3.6.1.5.5.2`, SPNEGO.
@@ -119,8 +123,8 @@ fn library() -> Option<&'static Gss> {
 
 fn load() -> Option<Gss> {
     // SAFETY: loading runs the library's initialisers. It is the system's own Kerberos, asked for
-    // by its name alone: the loader looks where it does for any program's libraries, never in
-    // the current folder.
+    // by its name alone: the loader looks where it does for all this program's libraries (the folder
+    // the package installs its own in, then the system's), never in the current folder.
     let lib = unsafe { Library::open(Some(LIBRARY), RTLD_NOW | RTLD_LOCAL) }.ok()?;
     // Never unloaded: the functions below are used until the process ends.
     let lib: &'static Library = Box::leak(Box::new(lib));
@@ -128,8 +132,8 @@ fn load() -> Option<Gss> {
         ($name:literal, $kind:ty) => {{
             // SAFETY: the type is the function's own in RFC 2744 and MIT's `gssapi.h`, whose
             // interface the library's soname (`.so.2`) fixes.
-            let found: Symbol<$kind> = unsafe { lib.get($name) }.ok()?;
-            *found
+            let found: Symbol<Option<$kind>> = unsafe { lib.get($name) }.ok()?;
+            (*found)?
         }};
     }
     Some(Gss {
@@ -205,6 +209,11 @@ pub(super) fn begin(host: &str, binding: Option<&[u8]>) -> Result<(Context, Zero
         Err(failed) => failed,
     };
     drop(spnego);
+    // No controller answers: asked again, it would only be waited for twice.
+    if refusal(said.0, said.1) == Refusal::Unreachable {
+        log::info!("logon: no domain controller answers (GSS-API {:#x}, {})", said.0, said.1);
+        return Err(Refusal::Unreachable);
+    }
     // The negotiation hides the reason behind codes of its own: Kerberos alone says it. When it
     // gives a token after all, that one serves: `Negotiate` takes it as it is.
     let mut kerberos = Context::new(gss, host, &KRB5, binding)?;
@@ -221,8 +230,8 @@ pub(super) fn begin(host: &str, binding: Option<&[u8]>) -> Result<(Context, Zero
 impl Context {
     fn new(gss: &'static Gss, host: &str, mechanism: &'static [u8], binding: Option<&[u8]>) -> Result<Context, Refusal> {
         let mut made = Context { gss, context: null_mut(), name: null_mut(), cred: null_mut(), mechanism, binding: binding.map(<[u8]>::to_vec) };
-        let service = format!("HTTP@{host}");
-        let (text, kind) = (reading(service.as_bytes()), oid(&HOST_SERVICE));
+        let service = format!("HTTP/{host}@");
+        let (text, kind) = (reading(service.as_bytes()), oid(&PRINCIPAL));
         let mut minor = 0;
         // SAFETY: every pointer is to a live value of the type the function takes; it copies the
         // text and the kind, and writes a name of its own in `made.name`, released on drop.
@@ -336,8 +345,10 @@ fn refusal(major: u32, minor: u32) -> Refusal {
         // The ticket ran out or was taken back; none in the cache; no cache the user can read; a
         // computer that belongs to no realm.
         20 | 32 | 141..=143 | 193..=196 | 199 | 224 => Refusal::NoTicket,
-        // Unknown to the domain, or of no domain this computer knows.
-        7 | 217 => Refusal::NoServiceName,
+        // Unknown to the domain, there twice, or of no domain this computer knows.
+        7 | 8 | 217 => Refusal::NoServiceName,
+        // Locked or disabled, its password out of date.
+        18 | 23 => Refusal::Denied,
         37 | 148 => Refusal::Skew,
         // No controller answered, none is known for the realm, or its name doesn't resolve.
         29 | 154 | 156 | 220 => Refusal::Unreachable,
@@ -364,6 +375,7 @@ mod tests {
             (-1_765_328_243, Refusal::NoTicket),      // KRB5_CC_NOTFOUND
             (-1_765_328_189, Refusal::NoTicket),      // KRB5_FCC_NOFILE
             (-1_765_328_377, Refusal::NoServiceName), // KRB5KDC_ERR_S_PRINCIPAL_UNKNOWN
+            (-1_765_328_366, Refusal::Denied),        // KRB5KDC_ERR_CLIENT_REVOKED
             (-1_765_328_347, Refusal::Skew),          // KRB5KRB_AP_ERR_SKEW
             (-1_765_328_228, Refusal::Unreachable),   // KRB5_KDC_UNREACH
             (-1_765_328_230, Refusal::Unreachable),   // KRB5_REALM_UNKNOWN

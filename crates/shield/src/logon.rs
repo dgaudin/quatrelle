@@ -11,8 +11,12 @@
 //!
 //! **Only Kerberos leaves.** Both systems negotiate, and Windows falls back to NTLM without saying
 //! so: what NTLM sends for a session can be guessed offline and relayed. Every token is looked at
-//! before it's given ([`kerberos_only`]), a later one too: a server may ask for NTLM in its answer.
-//! No delegation is ever asked for, so the server can't act as the user elsewhere.
+//! before it's given ([`kerberos_only`]), and every later one: a server may ask for NTLM in its answer.
+//! What leaves is what's looked at, whatever the system says it chose. No delegation is ever asked for,
+//! so the server can't act as the user elsewhere.
+//!
+//! **A ticket is for the host named**, as it's named: no alias of the DNS is followed, which whoever
+//! holds that name could point at another server, to be given a ticket for it.
 //!
 //! [`Logon::begin`] may ask a domain controller and wait for as long as the system does: call it
 //! on a thread that can be left behind. Nothing here is logged but the system's error codes.
@@ -33,6 +37,10 @@ use zeroize::Zeroizing;
 /// ticket and what surrounds it is 65,535.
 pub const LONGEST: usize = 64 * 1024;
 
+/// The most tokens given for one sign-in: the first, one more once the system corrected its clock, and
+/// the end of a negotiation. A server that asks for more is led nowhere.
+const STEPS: u8 = 3;
+
 /// Why the session's ticket didn't sign in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -46,6 +54,9 @@ pub enum Refusal {
     Unreachable,
     /// This computer's clock and the domain's are too far apart.
     Skew,
+    /// The domain refuses this session: its password was changed elsewhere, or the account is locked,
+    /// disabled or expired. Not to be asked again and again: a domain may count it.
+    Denied,
     /// The server's answer doesn't verify, or asks for something other than Kerberos.
     Refused,
     /// Anything else, with the system's own code.
@@ -54,7 +65,10 @@ pub enum Refusal {
 
 /// A sign-in under way with the session's ticket, closed when dropped.
 pub struct Logon {
-    context: imp::Context,
+    /// `None` once it's over, well or not: nothing more is asked of it.
+    context: Option<imp::Context>,
+    /// The tokens given so far.
+    steps: u8,
 }
 
 impl std::fmt::Debug for Logon {
@@ -80,34 +94,45 @@ impl Logon {
             return Err(Refusal::Refused);
         }
         let (context, token) = imp::begin(&host, binding)?;
-        Ok((Logon { context }, token))
+        Ok((Logon { context: Some(context), steps: 1 }, token))
     }
 
     /// The server's answer (`WWW-Authenticate: Negotiate …`). `Ok(None)`: the server proved who it
     /// is, all is done. `Ok(Some(_))`: the server wants this token next (the system corrected its
-    /// clock, say). A false answer, or one that asks for NTLM, is [`Refusal::Refused`].
+    /// clock, say). A false answer, or one that asks for NTLM, is [`Refusal::Refused`]. After an error
+    /// or `Ok(None)` the sign-in is over, and any other answer is refused.
     pub fn answer(&mut self, token: &[u8]) -> Result<Option<Zeroizing<Vec<u8>>>, Refusal> {
+        let mut context = self.context.take().ok_or(Refusal::Refused)?;
         if token.is_empty() || token.len() > LONGEST {
             return Err(Refusal::Refused);
         }
-        let step = self.context.step(token)?;
+        let step = context.step(token)?;
         if step.done {
-            return Ok(None);
+            // Something left to say, which the server never heard: it isn't done for it.
+            return if step.token.is_empty() { Ok(None) } else { Err(Refusal::Refused) };
         }
-        if !kerberos_only(&step.token) {
+        if !still_kerberos(&step.token) {
             log::warn!("logon: the server asked the session for something other than Kerberos; nothing is sent");
             return Err(Refusal::Refused);
         }
+        if self.steps >= STEPS {
+            log::warn!("logon: the server keeps asking; given up");
+            return Err(Refusal::Refused);
+        }
+        self.steps = self.steps.saturating_add(1);
+        self.context = Some(context);
         Ok(Some(step.token))
     }
 }
 
 /// The host as a service's name has it: lower case, an IPv6 address without its brackets. `None`
-/// when it can't be one: a `/` or `@` would name another service or another realm.
+/// when it can't be one: a `/` or `@` would name another service or another realm, a port isn't part
+/// of it.
 fn service_host(host: &str) -> Option<String> {
     let bare = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host);
-    let fine = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b':');
-    ((1..=253).contains(&bare.len()) && bare.bytes().all(fine)).then(|| bare.to_ascii_lowercase())
+    let fine = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_');
+    let named = (1..=253).contains(&bare.len()) && bare.bytes().all(fine);
+    (named || bare.parse::<std::net::Ipv6Addr>().is_ok()).then(|| bare.to_ascii_lowercase())
 }
 
 /// A Kerberos token's beginning in GSS-API's framing (RFC 4121 §4.1): the mechanism's identifier,
@@ -116,10 +141,23 @@ const AP_REQ: &[u8] = &[0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x12, 0x01, 0x
 /// How every NTLM message begins.
 const NTLM: &[u8] = b"NTLMSSP\0";
 
-/// Whether `token` carries a Kerberos ticket and no NTLM message.
+/// How every message of Windows' other negotiation begins (NegoEx: sign-ins of its own, between
+/// computers or with a Microsoft account).
+const NEGOEX: &[u8] = b"NEGOEXTS";
+
+fn has(token: &[u8], what: &[u8]) -> bool {
+    token.windows(what.len()).any(|w| w == what)
+}
+
+/// Whether `token` carries a Kerberos ticket and no message of another way to sign in.
 fn kerberos_only(token: &[u8]) -> bool {
-    let has = |what: &[u8]| token.windows(what.len()).any(|w| w == what);
-    token.len() <= LONGEST && has(AP_REQ) && !has(NTLM)
+    has(token, AP_REQ) && still_kerberos(token)
+}
+
+/// Whether `token` may follow a first one that was [`kerberos_only`]: the end of a negotiation has no
+/// ticket in it, only the proof that nobody changed what was offered.
+fn still_kerberos(token: &[u8]) -> bool {
+    !token.is_empty() && token.len() <= LONGEST && !has(token, NTLM) && !has(token, NEGOEX)
 }
 
 #[cfg(test)]
@@ -140,13 +178,37 @@ mod tests {
         let mut long = AP_REQ.to_vec();
         long.resize(LONGEST + 1, 0);
         assert!(!kerberos_only(&long));
+        let mut other = AP_REQ.to_vec();
+        other.extend_from_slice(b"NEGOEXTS");
+        assert!(!kerberos_only(&other));
+        // Later: the end of a negotiation, and still nothing else.
+        assert!(still_kerberos(&[0xa1, 0x07, 0x30, 0x05, 0xa3, 0x03, 0x04, 0x01, 0x00]));
+        assert!(!still_kerberos(b"\xa1\x10NTLMSSP\0\x03") && !still_kerberos(&[]) && !still_kerberos(&long));
+    }
+
+    /// It is begun on a thread, which may be left behind, and used on another.
+    #[test]
+    fn a_sign_in_goes_from_thread_to_thread() {
+        fn sent<T: Send>() {}
+        sent::<Logon>();
     }
 
     #[test]
     fn a_host_names_one_service_only() {
         assert_eq!(service_host("Mail.Example.ORG").as_deref(), Some("mail.example.org"));
         assert_eq!(service_host("[2001:DB8::1]").as_deref(), Some("2001:db8::1"));
-        for bad in ["", "mail.example.org@OTHER.EXAMPLE", "a/b", "a b", "a\0b", "b\u{fc}ro.example", &"a".repeat(254)] {
+        for bad in [
+            "",
+            "mail.example.org:444",
+            "[mail.example.org]:444",
+            "a:b",
+            "mail.example.org@OTHER.EXAMPLE",
+            "a/b",
+            "a b",
+            "a\0b",
+            "b\u{fc}ro.example",
+            &"a".repeat(254),
+        ] {
             assert_eq!(service_host(bad), None, "{bad:?}");
         }
     }
@@ -169,7 +231,11 @@ mod tests {
             Err(refusal) => format!("{refusal:?}"),
             Ok((mut logon, token)) => match accepted(&env("QUATRELLE_LOGON_ACCEPTOR"), &token) {
                 None => "the server refused".into(),
-                Some(answer) => format!("{:?}", logon.answer(&answer).map(|next| next.map(|t| t.len()))),
+                Some(answer) => {
+                    let came = format!("{:?}", logon.answer(&answer).map(|next| next.map(|t| t.len())));
+                    assert_eq!(logon.answer(&answer).map(|_| ()), Err(Refusal::Refused), "it is over");
+                    came
+                }
             },
         };
         assert_eq!(came, env("QUATRELLE_LOGON_EXPECT"));

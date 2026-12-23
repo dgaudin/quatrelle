@@ -8,8 +8,9 @@ use std::ffi::c_void;
 use std::ptr::null;
 
 use windows_sys::Win32::Foundation::{
-    SEC_E_CONTEXT_EXPIRED, SEC_E_DOWNGRADE_DETECTED, SEC_E_KDC_UNABLE_TO_REFER, SEC_E_NO_AUTHENTICATING_AUTHORITY, SEC_E_NO_CREDENTIALS,
-    SEC_E_NO_KERB_KEY, SEC_E_OK, SEC_E_SECPKG_NOT_FOUND, SEC_E_TARGET_UNKNOWN, SEC_E_TIME_SKEW, SEC_E_WRONG_PRINCIPAL, SEC_I_CONTINUE_NEEDED,
+    SEC_E_CONTEXT_EXPIRED, SEC_E_DOWNGRADE_DETECTED, SEC_E_KDC_UNABLE_TO_REFER, SEC_E_LOGON_DENIED, SEC_E_NO_AUTHENTICATING_AUTHORITY,
+    SEC_E_NO_CREDENTIALS, SEC_E_NO_KERB_KEY, SEC_E_OK, SEC_E_SECPKG_NOT_FOUND, SEC_E_TARGET_UNKNOWN, SEC_E_TIME_SKEW, SEC_E_TOO_MANY_PRINCIPALS,
+    SEC_E_WRONG_PRINCIPAL, SEC_I_CONTINUE_NEEDED,
 };
 use windows_sys::Win32::Security::Authentication::Identity::{
     AcquireCredentialsHandleW, DeleteSecurityContext, FreeCredentialsHandle, ISC_REQ_MUTUAL_AUTH, ISC_RET_MUTUAL_AUTH, InitializeSecurityContextW,
@@ -42,6 +43,14 @@ impl Drop for Context {
     }
 }
 
+/// No context: what Windows calls an invalid handle, and never gives.
+const NONE: SecHandle = SecHandle { dwLower: usize::MAX, dwUpper: usize::MAX };
+
+/// Whether Windows wrote a context there.
+fn is_one(handle: &SecHandle) -> bool {
+    !matches!((handle.dwLower, handle.dwUpper), (usize::MAX, usize::MAX) | (0, 0))
+}
+
 /// `text` as Windows takes it, ended by a zero.
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
@@ -66,6 +75,11 @@ pub(super) fn begin(host: &str, binding: Option<&[u8]>) -> Result<(Context, Zero
         Ok((context, step)) if kerberos_only(&step.token) => return Ok((context, step.token)),
         // NTLM, picked without a word: dropped here, wiped and never sent.
         Ok(_) => 0,
+        // No controller answers: asked again, it would only be waited for twice.
+        Err(code) if refusal(code) == Refusal::Unreachable => {
+            log::info!("logon: no domain controller answers (SSPI {code:#x})");
+            return Err(Refusal::Unreachable);
+        }
         Err(code) => code,
     };
     let kerberos = Context::new("Kerberos", host, binding).and_then(|mut c| c.exchange(None).map(|step| (c, step)));
@@ -117,7 +131,7 @@ impl Context {
         let mut taken =
             SecBuffer { cbBuffer: u32::try_from(LONGEST).unwrap_or(0), BufferType: SECBUFFER_TOKEN, pvBuffer: room.as_mut_ptr().cast::<c_void>() };
         let mut taken_desc = SecBufferDesc { ulVersion: SECBUFFER_VERSION, cBuffers: 1, pBuffers: &mut taken };
-        let mut next = self.context.unwrap_or_default();
+        let mut next = self.context.unwrap_or(NONE);
         let (mut flags, mut expiry) = (0u32, 0i64);
         // SAFETY: every pointer is to a live value of the type the function takes, or null where it
         // may be: no context at the first step, no input when there's none. The input buffers and
@@ -138,11 +152,11 @@ impl Context {
                 &mut expiry,
             )
         };
+        // Whatever came of it: one made or changed by a step that failed is closed on drop, once.
+        self.context = is_one(&next).then_some(next);
         if code != SEC_E_OK && code != SEC_I_CONTINUE_NEEDED {
-            // A first step that fails makes no context; a later one leaves the one it had.
             return Err(code);
         }
-        self.context = Some(next);
         let over = code == SEC_E_OK;
         if over && flags & ISC_RET_MUTUAL_AUTH == 0 {
             // Over without the server having proved anything.
@@ -168,7 +182,8 @@ fn refusal(code: i32) -> Refusal {
         // A session outside a domain has none; one signed in while no controller answered (with the
         // password Windows remembers) has no ticket yet.
         SEC_E_NO_CREDENTIALS | SEC_E_CONTEXT_EXPIRED | SEC_E_NO_KERB_KEY => Refusal::NoTicket,
-        SEC_E_TARGET_UNKNOWN | SEC_E_WRONG_PRINCIPAL | SEC_E_KDC_UNABLE_TO_REFER => Refusal::NoServiceName,
+        SEC_E_TARGET_UNKNOWN | SEC_E_TOO_MANY_PRINCIPALS | SEC_E_WRONG_PRINCIPAL | SEC_E_KDC_UNABLE_TO_REFER => Refusal::NoServiceName,
+        SEC_E_LOGON_DENIED => Refusal::Denied,
         SEC_E_NO_AUTHENTICATING_AUTHORITY | SEC_E_DOWNGRADE_DETECTED => Refusal::Unreachable,
         SEC_E_TIME_SKEW => Refusal::Skew,
         SEC_E_SECPKG_NOT_FOUND => Refusal::Unsupported,
