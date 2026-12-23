@@ -13,7 +13,10 @@ use mail_parser::{MessageParser, MessagePart};
 
 use crate::attachments::contents;
 
+mod kept;
 pub mod pgp;
+
+pub use kept::{header_field, same_protection};
 
 /// What protects a whole message.
 #[derive(Clone, Debug, PartialEq, Eq)]

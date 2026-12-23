@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Graph: a message brought from another account, made from its fields with the marks it had:
-//! never as a draft, which is all Graph makes of a source.
+//! Graph: a message brought from another account, made from its fields with the marks it
+//! had: never as a draft, which is all Graph makes of a source.
 //!
 //! One request takes 4 MB. A message that fits is made in its folder at once. A larger one is
 //! made among the deleted messages, its files put in it one by one ([`super::uploading`]), and
 //! moved to its folder once it has them all: the folder never shows it unfinished, and one left
 //! there by a connection cut is where nobody misses it. It carries a mark by which the next try
 //! finds it and takes it away.
+//!
+//! Signed and encrypted mail is made as Exchange keeps it ([`crate::exchange::protected`]), the
+//! same way, and read back before it is moved: only one whose signature still holds goes on.
 
 use quatrelle_model::job::transfer::{
     TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_PROTECTED, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG, TRANSFER_MAX_BYTES,
@@ -16,6 +19,7 @@ use quatrelle_model::job::transfer::{
 
 use super::filing::{fields_json, file_json, flag_json};
 use super::*;
+use crate::exchange::protected::{self, P7M};
 use mime::smime;
 
 /// The most a request that makes a message, or puts a file in one, is given: Graph takes 4 MB.
@@ -26,6 +30,13 @@ pub(super) const SESSION_MIN: usize = 3_000_000;
 const FILES_MAX: usize = 250;
 /// How many times a file is put in a message whose answer doesn't come.
 const FILE_TRIES: u32 = 3;
+/// The longest value of a header field taken along.
+const FIELD_MAX: usize = 998;
+
+/// `PidTagMessageClass`, and the `Content-Type` an opaque-signed or encrypted message had
+/// (MS-OXOSMIME 2.1.3.2).
+const CLASS: &str = "String 0x001A";
+const CONTENT_TYPE: &str = "String {00020386-0000-0000-C000-000000000046} Name Content-Type";
 /// What an unfinished message carries: which one it is.
 const FILING: &str = "String {00020329-0000-0000-C000-000000000046} Name QuatrelleFiling";
 
@@ -50,6 +61,8 @@ struct Made {
     /// How many files `fields` has.
     with: usize,
     files: Vec<File>,
+    /// Signed or encrypted: compared before it goes to its folder.
+    protected: bool,
 }
 
 fn refused(why: &str) -> NetError {
@@ -91,10 +104,33 @@ fn made_of(raw: &[u8], marks: &TransferMarks) -> Result<Made> {
     let p = mime::parse(raw).ok_or_else(|| refused(TRANSFER_NOT_MAIL))?;
     let mut v = fields_json(raw, &p);
     mark(&mut v, marks);
-    // Its signature wouldn't hold, nor its encrypted part open, made again from its fields.
-    if smime::is_protected(raw) {
-        return Err(refused(TRANSFER_GRAPH_PROTECTED));
+    let guarded = smime::is_protected(raw);
+    let kept = if guarded { protected::protected(raw, &p).or_else(|| protected::pgp_signed(raw, &p)) } else { None };
+    if let Some(kept) = kept {
+        set(&mut v, CLASS, kept.class);
+        if kept.mime != "multipart/signed"
+            && let Some(said) = smime::header_field(raw, "Content-Type", FIELD_MAX)
+        {
+            set(&mut v, CONTENT_TYPE, &said);
+        }
+        v["body"] = match &kept.html {
+            Some(html) => json!({"contentType": "html", "content": html}),
+            None => json!({"contentType": "text", "content": kept.body}),
+        };
+        // What it says is in its file: its text here is for searching.
+        if size_of(&v) > REQUEST_MAX {
+            v["body"] = json!({"contentType": "text", "content": ""});
+        }
+        let file = File { name: P7M.into(), mime: kept.mime.into(), inline: false, content_id: None, bytes: kept.data };
+        return pack(v, vec![file], true);
     }
+    // One encrypted with OpenPGP is two files Exchange has no form for: they would be no more
+    // than that there.
+    let inline = match guarded.then(|| mime::pgp::protection(raw)) {
+        Some(mime::pgp::Protection::Encrypted(_)) => return Err(refused(TRANSFER_GRAPH_PROTECTED)),
+        Some(mime::pgp::Protection::Inline { .. }) => true,
+        _ => false,
+    };
     if p.attachments.len() > FILES_MAX {
         return Err(refused(TRANSFER_GRAPH_FILES));
     }
@@ -106,11 +142,11 @@ fn made_of(raw: &[u8], marks: &TransferMarks) -> Result<Made> {
         let bytes = data.remove(&a.index).ok_or_else(|| refused(TRANSFER_GRAPH_TOO_BIG))?;
         files.push(File { name: a.name, mime: a.mime, inline: a.inline, content_id: a.content_id, bytes });
     }
-    pack(v, files)
+    pack(v, files, inline)
 }
 
 /// The message, with the first of its files that fit in the request that makes it.
-fn pack(mut fields: Value, files: Vec<File>) -> Result<Made> {
+fn pack(mut fields: Value, files: Vec<File>, protected: bool) -> Result<Made> {
     let mut size = size_of(&fields);
     if size > REQUEST_MAX {
         return Err(refused(TRANSFER_GRAPH_TEXT));
@@ -122,7 +158,7 @@ fn pack(mut fields: Value, files: Vec<File>) -> Result<Made> {
         let more = size.saturating_add(size_of(&json)).saturating_add(64);
         if more > REQUEST_MAX {
             let files = std::iter::once(f).chain(rest).collect();
-            return Ok(Made { with: with.len(), fields: with_files(fields, with), files });
+            return Ok(Made { with: with.len(), fields: with_files(fields, with), files, protected });
         }
         size = more;
         with.push(json);
@@ -130,7 +166,7 @@ fn pack(mut fields: Value, files: Vec<File>) -> Result<Made> {
     let files = rest.collect();
     fields = with_files(fields, std::mem::take(&mut with));
     let with = fields.get("attachments").and_then(Value::as_array).map_or(0, Vec::len);
-    Ok(Made { with, fields, files })
+    Ok(Made { with, fields, files, protected })
 }
 
 fn with_files(mut fields: Value, files: Vec<Value>) -> Value {
@@ -170,7 +206,7 @@ impl Client {
     pub(crate) fn import_transfer(&self, raw: &[u8], folder: &str, owner: Option<&str>, marks: &TransferMarks, again: bool) -> Result<String> {
         // The source is a stranger's: one that breaks its reading is refused alone.
         let made = crate::worker::fenced(|| made_of(raw, marks)).unwrap_or_else(|| Err(refused(TRANSFER_NOT_MAIL)))?;
-        if made.files.is_empty() {
+        if made.files.is_empty() && !made.protected {
             return self.make(&who(owner), folder, &made).map_err(said);
         }
         // Graph makes no upload session in another mailbox (a known issue of its documentation).
@@ -208,7 +244,8 @@ impl Client {
             r => r.map_err(said)?,
         };
         let item = format!("{me}/messages/{}", seg(&id));
-        if let Err(e) = self.put_files(&item, &made) {
+        let whole = self.put_files(&item, &made).and_then(|()| self.still_protected(raw, &id, owner, &made));
+        if let Err(e) = whole {
             return Err(self.take_away(&item, said(e)));
         }
         let to = serde_json::to_vec(&json!({"destinationId": folder})).map_err(|e| NetError::Protocol(e.to_string()))?;
@@ -259,6 +296,16 @@ impl Client {
     /// How many files the message has.
     pub(super) fn files_in(&self, item: &str) -> Result<usize> {
         Ok(self.all(&format!("{item}/attachments?$select=id&$top=100"), FILES_MAX.saturating_add(1))?.len())
+    }
+
+    /// One signed or encrypted is read back: as it was sent, to the byte, or refused.
+    fn still_protected(&self, raw: &[u8], id: &str, owner: Option<&str>, made: &Made) -> Result<()> {
+        if !made.protected {
+            return Ok(());
+        }
+        let copy = self.download(id, owner)?;
+        let same = crate::worker::fenced(|| smime::same_protection(raw, &copy)) == Some(true);
+        if same { Ok(()) } else { Err(refused(TRANSFER_GRAPH_PROTECTED)) }
     }
 
     /// The unfinished message deleted, for `why`: what the transfer is told. One that can't be

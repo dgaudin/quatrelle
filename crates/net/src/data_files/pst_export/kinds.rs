@@ -4,12 +4,7 @@
 //! What a message is beyond a note, as Outlook keeps it: the reverse of what the import reads
 //! (`pst/protected.rs`, `pst/report.rs`).
 //!
-//! Signed and encrypted mail (MS-OXOSMIME 2.1): a clear-signed message is
-//! `IPM.Note.SMIME.MultipartSigned` with one attachment, `smime.p7m` (`multipart/signed`),
-//! holding the whole signed entity, its `Content-*` header fields and all; an opaque-signed or
-//! encrypted one is `IPM.Note.SMIME` with `smime.p7m` (`application/pkcs7-mime`) holding the CMS.
-//! The body is the text Quatrelle shows: what was signed (for an opaque signature, the content it
-//! carries), nothing for encrypted mail.
+//! Signed and encrypted mail is Exchange's own form of it ([`crate::exchange::protected`]).
 //!
 //! Reports (RFC 6522): a delivery report is `REPORT.IPM.Note.NDR`, `.DelayedDR` or `.DR` by its
 //! recipients' `Action`, a read receipt `REPORT.IPM.Note.IPNRN` or `.IPNNRN` by its
@@ -17,13 +12,8 @@
 //! attached message), and its header block says `multipart/report`, which the import makes it
 //! again.
 
-use quatrelle_mime::smime::{self, Protection};
-
 use super::files::File;
 use super::*;
-
-const SIGNED: &str = "IPM.Note.SMIME.MultipartSigned";
-const OPAQUE: &str = "IPM.Note.SMIME";
 
 /// The longest delivery status or disposition read for a report's class; they are a few lines
 /// for each recipient.
@@ -40,25 +30,9 @@ pub(super) struct Protected {
 
 /// `raw` (parsed as `p`) as Outlook keeps it when it is signed or encrypted as a whole.
 pub(super) fn protected(raw: &[u8], p: &mime::Parsed) -> Option<Protected> {
-    if !smime::is_protected(raw) {
-        return None;
-    }
-    let p7m = |mime: &str, data: Vec<u8>| File::Data { name: "smime.p7m".into(), mime: mime.into(), cid: None, data };
-    match smime::protection(raw) {
-        Protection::None => None,
-        Protection::Signed { .. } => {
-            let (_, entity) = smime::entity_of(raw);
-            Some(Protected { class: SIGNED, file: p7m("multipart/signed", entity), body: p.text.clone(), html: mime::html_body(raw) })
-        }
-        Protection::Opaque(cms) => {
-            // What the signature carries, as the reading pane shows it.
-            let shown = quatrelle_smime::carried(&cms).ok().map(|content| smime::with_entity(raw, &content));
-            let body = shown.as_deref().and_then(mime::parse).map(|s| s.text).unwrap_or_default();
-            let html = shown.as_deref().and_then(mime::html_body);
-            Some(Protected { class: OPAQUE, file: p7m("application/pkcs7-mime", cms), body, html })
-        }
-        Protection::Encrypted(cms) => Some(Protected { class: OPAQUE, file: p7m("application/pkcs7-mime", cms), body: String::new(), html: None }),
-    }
+    let crate::exchange::protected::Protected { class, mime, data, body, html } = crate::exchange::protected::protected(raw, p)?;
+    let file = File::Data { name: crate::exchange::protected::P7M.into(), mime: mime.into(), cid: None, data };
+    Some(Protected { class, file, body, html })
 }
 
 /// The class of a report (`raw`, parsed as `p`, `headers` its header block), when it is a

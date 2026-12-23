@@ -14,6 +14,7 @@ pub mod kerberos;
 pub mod mapi;
 pub mod missed;
 pub mod ntlm;
+pub(crate) mod protected;
 pub mod work_time;
 
 /// An automatic reply's text as the HTML both transports send it as: the text's own `&`, `<`

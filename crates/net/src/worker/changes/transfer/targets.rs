@@ -47,6 +47,20 @@ fn files_kept(raw: &[u8], copy: impl FnOnce() -> Result<Vec<u8>>) -> Result<bool
     }
 }
 
+/// [`files_kept`], and what is signed or encrypted is as it was, to the byte.
+fn kept_whole(raw: &[u8], copy: impl FnOnce() -> Result<Vec<u8>>) -> Result<bool> {
+    if connect::fenced(|| quatrelle_mime::smime::is_protected(raw)) == Some(false) {
+        return files_kept(raw, copy);
+    }
+    let theirs = match copy() {
+        Ok(theirs) => theirs,
+        Err(NetError::Protocol(_)) => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    let same = connect::fenced(|| quatrelle_mime::smime::same_protection(raw, &theirs)) == Some(true);
+    Ok(same && files_kept(raw, || Ok(theirs))?)
+}
+
 /// A message's marks as the cache keeps them, and IMAP writes them.
 fn flags_of(m: &TransferMarks) -> Flags {
     Flags {
@@ -182,7 +196,7 @@ impl Target for Worker {
             Some(Conn::Ews(c)) => Ok(crate::ews::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.seen)?
                 && files_kept(raw, || crate::ews::source_there(c, &self.jstate, folder, id))?),
             Some(Conn::Graph(c)) => Ok(crate::graph::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.draft)?
-                && files_kept(raw, || crate::graph::source_there(c, &self.jstate, folder, id))?),
+                && kept_whole(raw, || crate::graph::source_there(c, &self.jstate, folder, id))?),
             Some(Conn::Pop) | None => Err(NetError::Closed("not connected".into())),
         }
     }
