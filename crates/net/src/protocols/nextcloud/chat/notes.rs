@@ -202,15 +202,14 @@ fn note_of(v: &Value) -> Option<TalkNote> {
     let (token, kind) = match text(v.get("object_type")) {
         "call" => (object, NoteKind::Call),
         "chat" => {
-            let (token, message) = object.split_once('/')?;
-            let message = message.parse::<i64>().ok().filter(|m| *m > 0)?;
-            (token, NoteKind::Chat { message })
+            let (token, rest) = object.split_once('/')?;
+            (token, NoteKind::Chat { message: named_message(rest)? })
         }
         "room" => (object, NoteKind::Room),
         // A reminder due: the server names its message after the token, as for a message, unless
         // the user keeps the conversation private (the token alone).
         "reminder" => match object.split_once('/') {
-            Some((token, message)) => (token, NoteKind::Reminder { message: message.parse::<i64>().ok().filter(|m| *m > 0)? }),
+            Some((token, rest)) => (token, NoteKind::Reminder { message: named_message(rest)? }),
             None => (object, NoteKind::Reminder { message: 0 }),
         },
         _ => return None,
@@ -236,6 +235,12 @@ fn note_of(v: &Value) -> Option<TalkNote> {
     let room_name = named("call").map(|c| short(text(c.get("name")))).unwrap_or_default();
     let should_notify = v.get("shouldNotify").is_none_or(|s| s.is_null() || flag(Some(s)));
     Some(TalkNote { id, token: token.into(), kind, at, actor, should_notify, room_name })
+}
+
+/// The message named after the token in an `object_id` (`token/message`), above 0. A server that has
+/// threads may name the thread after it (`token/message/thread`): that is let go, not the message.
+fn named_message(rest: &str) -> Option<i64> {
+    rest.split('/').next()?.parse::<i64>().ok().filter(|m| *m > 0)
 }
 
 /// A name on one line, without control or bidi characters, at most [`NOTE_NAME`] characters.

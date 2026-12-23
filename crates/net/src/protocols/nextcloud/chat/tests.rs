@@ -441,6 +441,21 @@ fn hostile_notifications_are_bounded() {
     }
 }
 
+/// A server that has threads may name the thread after the message: the message is told of all the
+/// same, and what follows it is let go, whatever it holds.
+#[test]
+fn a_notification_naming_its_thread_too_keeps_its_message() {
+    for (kind, read) in [("chat", NoteKind::Chat { message: 42 }), ("reminder", NoteKind::Reminder { message: 42 })] {
+        for object in ["abc123/42/7", "abc123/42/", "abc123/42/x/../1"] {
+            let got = notes_of(notes_answer(&[note("spreed", kind, object, "")]).as_bytes()).unwrap();
+            assert_eq!(got.iter().map(|n| (n.token.as_str(), n.kind.clone())).collect::<Vec<_>>(), [("abc123", read.clone())], "{kind} {object}");
+        }
+        for object in ["abc123/x/42", "abc123/0/42", "abc123//42", "../42/7"] {
+            assert!(notes_of(notes_answer(&[note("spreed", kind, object, "")]).as_bytes()).unwrap().is_empty(), "{kind} {object}");
+        }
+    }
+}
+
 #[test]
 fn a_room_says_when_its_call_started() {
     let body = |extra: &str| format!(r#"{{"ocs":{{"meta":{{}},"data":[{{"token":"abc","type":2,"name":"n"{extra}}}]}}}}"#);
