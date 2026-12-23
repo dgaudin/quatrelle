@@ -4411,6 +4411,7 @@ tick	Read	נקרא
 	No open conversation found	לא נמצאה שיחה פתוחה
 	This conversation asks for a password	השיחה הזו מבקשת סיסמה
 	You are banned from this conversation	נחסמת בשיחה הזו
+	a conversation is already being joined	כבר מתבצעת הצטרפות לשיחה
 	Talk didn't keep you in this conversation: join it in the browser	Talk לא השאיר אותך בשיחה הזו: הצטרפו אליה בדפדפן
 	The server didn't let you in	השרת לא אפשר לך להיכנס
 	Join it in the browser	הצטרפות בדפדפן

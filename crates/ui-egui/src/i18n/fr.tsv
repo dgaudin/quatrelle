@@ -4414,6 +4414,7 @@ tick	Read	Lu
 	No open conversation found	Aucune conversation ouverte
 	This conversation asks for a password	Cette conversation demande un mot de passe
 	You are banned from this conversation	Vous êtes banni de cette conversation
+	a conversation is already being joined	une conversation est déjà en train d’être rejointe
 	Talk didn't keep you in this conversation: join it in the browser	Talk ne vous a pas gardé dans cette conversation : rejoignez-la dans le navigateur
 	The server didn't let you in	Le serveur ne vous a pas laissé entrer
 	Join it in the browser	Rejoindre dans le navigateur

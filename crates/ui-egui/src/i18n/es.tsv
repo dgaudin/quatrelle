@@ -4414,6 +4414,7 @@ tick	Read	Leído
 	No open conversation found	No se encontró ninguna conversación abierta
 	This conversation asks for a password	Esta conversación pide una contraseña
 	You are banned from this conversation	Está expulsado de esta conversación
+	a conversation is already being joined	ya se está entrando en una conversación
 	Talk didn't keep you in this conversation: join it in the browser	Talk no le mantuvo en esta conversación: entre en ella desde el navegador
 	The server didn't let you in	El servidor no le dejó entrar
 	Join it in the browser	Entrar desde el navegador

@@ -4412,6 +4412,7 @@ tick	Read	Gelezen
 	No open conversation found	Geen open gesprek gevonden
 	This conversation asks for a password	Dit gesprek vraagt een wachtwoord
 	You are banned from this conversation	Je bent uit dit gesprek verbannen
+	a conversation is already being joined	er wordt al aan een gesprek deelgenomen
 	Talk didn't keep you in this conversation: join it in the browser	Talk heeft je niet in dit gesprek gehouden: doe mee in de browser
 	The server didn't let you in	De server heeft je niet binnengelaten
 	Join it in the browser	Meedoen in de browser

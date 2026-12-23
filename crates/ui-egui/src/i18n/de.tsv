@@ -4410,6 +4410,7 @@ tick	Read	Gelesen
 	No open conversation found	Keine offene Unterhaltung gefunden
 	This conversation asks for a password	Diese Unterhaltung verlangt ein Passwort
 	You are banned from this conversation	Sie sind aus dieser Unterhaltung ausgeschlossen
+	a conversation is already being joined	einer Unterhaltung wird bereits beigetreten
 	Talk didn't keep you in this conversation: join it in the browser	Talk hat Sie nicht in dieser Unterhaltung behalten: Treten Sie ihr im Browser bei
 	The server didn't let you in	Der Server hat Sie nicht hereingelassen
 	Join it in the browser	Im Browser beitreten

@@ -11,12 +11,13 @@
 //! [`Secret`](quatrelle_model::job::Secret), which goes with its job.
 
 use quatrelle_model::job::Secret;
-use quatrelle_model::pim::talk::{ListedRoom, NOT_YET, NotEntered};
+use quatrelle_model::pim::talk::{LISTED_MAX, LISTED_TEXT, ListedRoom, NotEntered, TALK_AWAY, valid_token};
 
 use super::super::*;
+use super::{TalkStarted, TalkStarting};
 
-/// An open conversation can be found and joined, the note opened: said once they can.
-const WRITTEN: bool = false;
+/// The refusal of a second conversation while one is being joined.
+const BEING_JOINED: &str = "a conversation is already being joined";
 
 /// The open conversations found on a server.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -61,8 +62,8 @@ pub struct Entering {
     pub listed: Option<TalkListed>,
     /// Those an agent last looked for: only for it to name one.
     pub(crate) agents: Option<TalkListed>,
-    /// What was last asked, until the window has seen how it went or another is asked. One joined
-    /// opens as a conversation just made does (`Session::take_talk_created`).
+    /// What was last asked, until it has gone well or the window has said how it went, or another is
+    /// asked. One joined opens as a conversation just made does (`Session::take_talk_started`).
     pub going: Option<TalkEntering>,
 }
 
@@ -90,7 +91,7 @@ impl Session {
         if !self.talk_caps(account).is_some_and(|c| c.open_rooms) {
             return Some(NOT_THERE);
         }
-        (!WRITTEN).then_some(NOT_YET)
+        None
     }
 
     /// Whether the user has a conversation with themself on some account's server.
@@ -102,7 +103,7 @@ impl Session {
         if !self.talk_caps(account).is_some_and(|c| c.note) {
             return Some(NOT_THERE);
         }
-        (!WRITTEN).then_some(NOT_YET)
+        None
     }
 
     /// The account whose note `given` names; without one, the current account's, else the first
@@ -123,40 +124,160 @@ impl Session {
     }
 
     /// `term` (checked; empty: all) looked for among the conversations `account`'s server opens; the
-    /// ask.
-    pub(crate) fn talk_look_for_rooms(&mut self, account: &str, _term: &str) -> Result<u64, CmdError> {
+    /// ask. What an agent looks for is kept beside the window's; the same looked for again is asked
+    /// once.
+    pub(crate) fn talk_look_for_rooms(&mut self, account: &str, term: &str) -> Result<u64, CmdError> {
         self.talk_group_account(account)?;
-        Err(CmdError::Disabled(self.talk_open_rooms_refused(account).unwrap_or(NOT_YET).into()))
+        if let Some(why) = self.talk_open_rooms_refused(account) {
+            return Err(CmdError::Disabled(why.into()));
+        }
+        if self.talk_offline(account) {
+            return Err(CmdError::Disabled(TALK_AWAY.into()));
+        }
+        let ask = self.fresh_id();
+        let by_agent = self.talk_chats.groups.by_agent;
+        let e = &mut self.talk_chats.entering;
+        let list = if by_agent { &mut e.agents } else { &mut e.listed };
+        let before = list.take_if(|l| l.account == account);
+        if let Some(l) = &before
+            && l.term == term
+            && let Some(ask) = l.waiting
+        {
+            *list = before;
+            return Ok(ask);
+        }
+        // What was found stays until the answer: the list doesn't blink as one types.
+        let rooms = before.map(|l| l.rooms).unwrap_or_default();
+        *list = Some(TalkListed { account: account.to_string(), term: term.to_string(), rooms, waiting: Some(ask), error: None });
+        self.push_job(Job::Talk { job: talk::Job::Listed { account: account.to_string(), ask, term: term.to_string() } });
+        Ok(ask)
     }
 
     /// The open conversation `token` of `account`'s server joined, one of a list that was read; the
-    /// ask.
-    pub(crate) fn talk_enter(&mut self, account: &str, token: &str, _password: Option<Secret>) -> Result<u64, CmdError> {
+    /// ask. One the user is in already opens, with nothing asked.
+    pub(crate) fn talk_enter(&mut self, account: &str, token: &str, password: Option<Secret>) -> Result<u64, CmdError> {
         self.talk_group_account(account)?;
         if self.talk_chats.entering.listed_room(account, token).is_none() {
             return Err(CmdError::Params("`token` names a conversation `talk.openRooms` found".into()));
         }
-        Err(CmdError::Disabled(self.talk_open_rooms_refused(account).unwrap_or(NOT_YET).into()))
+        if let Some(why) = self.talk_open_rooms_refused(account) {
+            return Err(CmdError::Disabled(why.into()));
+        }
+        self.talk_can_enter()?;
+        let row = talk::row_id(account, token);
+        if self.talk_chats.row(&row).is_some() {
+            self.talk_chats.entering.going = None;
+            self.talk_entered_in(row);
+            return Ok(self.fresh_id());
+        }
+        if self.talk_offline(account) {
+            return Err(CmdError::Disabled(TALK_AWAY.into()));
+        }
+        let (ask, account, token) = (self.fresh_id(), account.to_string(), token.to_string());
+        self.talk_chats.entering.going = Some(TalkEntering::Waiting { ask, account: account.clone(), token: Some(token.clone()) });
+        self.push_job(Job::Talk { job: talk::Job::Enter { account, ask, token, password } });
+        Ok(ask)
     }
 
     /// The user's conversation with themself on `account`'s server, open, or asked for when it isn't
     /// listed.
     pub(crate) fn talk_open_note(&mut self, account: Option<&str>) -> Result<TalkNoted, CmdError> {
         let account = self.talk_note_account(account)?;
-        Err(CmdError::Disabled(self.talk_note_refused(&account).unwrap_or(NOT_YET).into()))
+        if let Some(why) = self.talk_note_refused(&account) {
+            return Err(CmdError::Disabled(why.into()));
+        }
+        if let Some(row) = self.talk_note_row(&account).map(str::to_string) {
+            self.talk_entered_in(row.clone());
+            return Ok(TalkNoted::Chat(row));
+        }
+        // Asked for twice, it is opened once.
+        if let Some(TalkEntering::Waiting { ask, account: a, token: None }) = &self.talk_chats.entering.going
+            && *a == account
+        {
+            return Ok(TalkNoted::Asked(*ask));
+        }
+        self.talk_can_enter()?;
+        if self.talk_offline(&account) {
+            return Err(CmdError::Disabled(TALK_AWAY.into()));
+        }
+        let ask = self.fresh_id();
+        self.talk_chats.entering.going = Some(TalkEntering::Waiting { ask, account: account.clone(), token: None });
+        self.push_job(Job::Talk { job: talk::Job::Note { account, ask } });
+        Ok(TalkNoted::Asked(ask))
     }
 
-    /// [`talk::Event::ListedFound`].
-    pub(in super::super) fn talk_listed_found(&mut self, account: &str, ask: u64, _result: Result<Vec<ListedRoom>, String>) {
-        let e = &mut self.talk_chats.entering;
-        for l in [&mut e.listed, &mut e.agents].into_iter().flatten().filter(|l| l.account == account) {
-            l.waiting.take_if(|a| *a == ask);
+    /// One at a time: which of two opens would be a matter of luck.
+    fn talk_can_enter(&self) -> Result<(), CmdError> {
+        match self.talk_chats.entering.going {
+            Some(TalkEntering::Waiting { .. }) => Err(CmdError::Disabled(BEING_JOINED.into())),
+            _ => Ok(()),
         }
     }
 
-    /// [`talk::Event::Entered`], for the note too.
-    pub(in super::super) fn talk_entered(&mut self, account: &str, ask: u64, _result: Result<Box<TalkRoom>, NotEntered>) {
+    /// The listed conversation `row`, just entered, open: the window leaves what it shows in its
+    /// place, but for a conversation being made, whose own end does.
+    fn talk_entered_in(&mut self, row: String) {
+        if !matches!(self.talk_chats.groups.starting, Some(TalkStarting::Waiting { .. })) {
+            self.talk_chats.groups.started = Some(TalkStarted { chat: row.clone(), left: Vec::new(), sent: true });
+        }
+        self.talk_show(Some(row));
+    }
+
+    /// Why the last conversation wasn't joined (its token), or the note opened (none), once: for
+    /// the window to say.
+    pub fn take_talk_not_entered(&mut self) -> Option<(Option<String>, NotEntered)> {
+        match self.talk_chats.entering.going.take_if(|g| matches!(g, TalkEntering::Failed { .. }))? {
+            TalkEntering::Failed { token, why } => Some((token, why)),
+            TalkEntering::Waiting { .. } => None,
+        }
+    }
+
+    /// [`talk::Event::ListedFound`]: for the search waited for only. A failure leaves what was found
+    /// before.
+    pub(in super::super) fn talk_listed_found(&mut self, account: &str, ask: u64, result: Result<Vec<ListedRoom>, String>) {
+        let e = &mut self.talk_chats.entering;
+        let Some(l) = [&mut e.listed, &mut e.agents].into_iter().flatten().find(|l| l.account == account && l.waiting == Some(ask)) else { return };
+        l.waiting = None;
+        match result {
+            Ok(rooms) => {
+                let mut kept: Vec<ListedRoom> = Vec::new();
+                for r in rooms.into_iter().take(LISTED_MAX) {
+                    if valid_token(&r.token) && !kept.iter().any(|k| k.token == r.token) {
+                        let description = r.description.chars().take(LISTED_TEXT).collect();
+                        kept.push(ListedRoom { name: bounded_name(&r.name), description, ..r });
+                    }
+                }
+                (l.rooms, l.error) = (kept, None);
+            }
+            Err(why) => l.error = Some(bounded_name(&why)),
+        }
+    }
+
+    /// [`talk::Event::Entered`], for the note too: for what is waited for only. It is listed (until
+    /// the worker's list says it) and open; an answer about another conversation opens nothing.
+    pub(in super::super) fn talk_entered(&mut self, account: &str, ask: u64, result: Result<Box<TalkRoom>, NotEntered>) {
+        let going = &mut self.talk_chats.entering.going;
         let waited = |g: &mut TalkEntering| matches!(g, TalkEntering::Waiting { ask: k, account: a, .. } if *k == ask && a == account);
-        self.talk_chats.entering.going.take_if(waited);
+        let Some(TalkEntering::Waiting { token, .. }) = going.take_if(waited) else { return };
+        let asked_for = |room: &TalkRoom| match &token {
+            Some(token) => room.token == *token && matches!(room.kind, ChatKind::Group | ChatKind::Public),
+            None => valid_token(&room.token) && room.kind == ChatKind::NoteToSelf,
+        };
+        let room = match result.and_then(|room| if asked_for(&room) { Ok(*room) } else { Err(NotEntered::Refused { status: 0 }) }) {
+            Ok(room) => room,
+            Err(why) => {
+                *going = Some(TalkEntering::Failed { token, why });
+                return;
+            }
+        };
+        let row = talk::row_id(account, &room.token);
+        let last_activity = if room.last_activity > 0 { room.last_activity } else { self.clock.now };
+        let t = &mut self.talk_chats;
+        if let Some(a) = t.accounts.get_mut(account) {
+            // Listed meanwhile, the list's word stands.
+            a.rooms.entry(room.token.clone()).or_insert(TalkRoom { name: bounded_name(&room.name), status: None, last_activity, ..room });
+        }
+        t.remake_rows();
+        self.talk_entered_in(row);
     }
 }

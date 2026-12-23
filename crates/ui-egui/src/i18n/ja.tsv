@@ -4411,6 +4411,7 @@ tick	Read	既読
 	No open conversation found	公開されている会話が見つかりません
 	This conversation asks for a password	この会話にはパスワードが必要です
 	You are banned from this conversation	この会話から締め出されています
+	a conversation is already being joined	すでに会話に参加しているところです
 	Talk didn't keep you in this conversation: join it in the browser	Talk はこの会話への参加を維持しませんでした。ブラウザーから参加してください
 	The server didn't let you in	サーバーが参加を許可しませんでした
 	Join it in the browser	ブラウザーで参加

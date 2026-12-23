@@ -4419,6 +4419,7 @@ tick	Read	تمت القراءة
 	No open conversation found	لم يُعثر على أي محادثة مفتوحة
 	This conversation asks for a password	تطلب هذه المحادثة كلمة مرور
 	You are banned from this conversation	أنت محظور من هذه المحادثة
+	a conversation is already being joined	يجري الانضمام إلى محادثة بالفعل
 	Talk didn't keep you in this conversation: join it in the browser	لم يُبقِك Talk في هذه المحادثة: انضم إليها من المتصفح
 	The server didn't let you in	لم يسمح لك الخادم بالدخول
 	Join it in the browser	الانضمام من المتصفح

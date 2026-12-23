@@ -4413,6 +4413,7 @@ tick	Read	Lida
 	No open conversation found	Nenhuma conversa aberta encontrada
 	This conversation asks for a password	Esta conversa pede uma senha
 	You are banned from this conversation	Você foi banido desta conversa
+	a conversation is already being joined	já se está entrando em uma conversa
 	Talk didn't keep you in this conversation: join it in the browser	O Talk não manteve você nesta conversa: entre nela pelo navegador
 	The server didn't let you in	O servidor não deixou você entrar
 	Join it in the browser	Entrar pelo navegador

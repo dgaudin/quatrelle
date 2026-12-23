@@ -4413,6 +4413,7 @@ tick	Read	읽음
 	No open conversation found	공개 대화를 찾을 수 없음
 	This conversation asks for a password	이 대화에는 암호가 필요합니다
 	You are banned from this conversation	이 대화에서 차단되었습니다
+	a conversation is already being joined	이미 대화에 참여하는 중입니다
 	Talk didn't keep you in this conversation: join it in the browser	Talk이 이 대화에 남겨 두지 않았습니다. 브라우저에서 참여하세요
 	The server didn't let you in	서버가 들어가는 것을 허용하지 않았습니다
 	Join it in the browser	브라우저에서 참여

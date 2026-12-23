@@ -4413,6 +4413,7 @@ tick	Read	Letto
 	No open conversation found	Nessuna conversazione aperta trovata
 	This conversation asks for a password	Questa conversazione chiede una password
 	You are banned from this conversation	Sei escluso da questa conversazione
+	a conversation is already being joined	è già in corso l’accesso a una conversazione
 	Talk didn't keep you in this conversation: join it in the browser	Talk non ti ha tenuto in questa conversazione: entra dal browser
 	The server didn't let you in	Il server non ti ha lasciato entrare
 	Join it in the browser	Entra dal browser

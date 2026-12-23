@@ -4422,6 +4422,7 @@ tick	Read	已读
 	No open conversation found	未找到开放的会话
 	This conversation asks for a password	此会话需要密码
 	You are banned from this conversation	你已被禁止进入此会话
+	a conversation is already being joined	正在加入一个会话
 	Talk didn't keep you in this conversation: join it in the browser	Talk 未将你保留在此会话中：请在浏览器中加入
 	The server didn't let you in	服务器未允许你进入
 	Join it in the browser	在浏览器中加入

@@ -89,6 +89,7 @@ impl MailApp {
         crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
         crate::panes::talk::members::each_wake(&mut self.session, &self.ui, ctx);
         crate::panes::talk::rules::each_wake(&mut self.session, &self.ui, ctx);
+        crate::panes::talk::entering::each_wake(&mut self.session, &mut self.ui);
         self.teams_pages();
         self.teams_files();
         self.sound_each_frame(ctx);

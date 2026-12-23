@@ -4415,6 +4415,7 @@ tick	Read	Прочитано
 	No open conversation found	Открытых бесед не найдено
 	This conversation asks for a password	Эта беседа требует пароль
 	You are banned from this conversation	Вы заблокированы в этой беседе
+	a conversation is already being joined	вход в беседу уже выполняется
 	Talk didn't keep you in this conversation: join it in the browser	Talk не оставил вас в этой беседе: войдите в неё через браузер
 	The server didn't let you in	Сервер вас не впустил
 	Join it in the browser	Войти через браузер
