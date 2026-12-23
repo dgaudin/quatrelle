@@ -182,7 +182,18 @@ What the screen keeps from a frame to the next of the conversation it draws (its
 done with its messages) is a `Reading` (`reading.rs`), whose `place` names every egui id and the draft:
 the messages and the box can be drawn twice in a frame, with a `Reading` each.
 Talk's own parts, the list with its invitations, the bar of the open room, the window of its people
-and that of a poll, are in `ui-egui/src/panes/talk/`.
+and that of a poll, are in `ui-egui/src/panes/talk/`, with the column of what was shared (`shared.rs`)
+and the windows of the scheduled messages (`later.rs`), the settings (`rules.rs`) and the open
+conversations (`entering.rs`).
+
+Each of these has a file of its own in every layer: its types and bounds in the model
+(`parcel.rs`, `later.rs`, `shared.rs`, `rules.rs`, `entering.rs`, `avatar.rs`), its calls in the
+worker (`chat/files/`, `chat/outbox/later.rs`, `chat/rooms/settings/rules.rs`,
+`chat/rooms/making/entering.rs`), its state in the engine. `Place` (`place.rs`) is where and how
+anything sent goes: the message it answers, its thread, silent or not. `rules_of` alone says which
+settings a conversation has and which can be changed, for the window, the command, the worker and an
+agent's question. What was shared and may not have gone is remembered by its content
+(`chat/files/tries.rs`), for files and voice messages alike, by the pool: it outlives the worker.
 
 Sound (voice messages) is the window's, not the engine's. The computer's microphone and speakers are
 a platform service, `Services::audio()` (`ui-egui/src/services/audio.rs`): the desktop app gives it

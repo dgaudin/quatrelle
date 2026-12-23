@@ -934,6 +934,10 @@ before anything is asked.
 - **Sending** is one message at a time, in order, from records kept on disk before anything goes;
   a send whose answer was lost is looked for by its reference before it is sent again.
 - **The read marker** moves only on the engine's job.
+- **Scheduled messages** are the server's, never in the copy: a room's list is read when asked for,
+  after each change, and 3 minutes after one of them was to go.
+- **The rooms' pictures** are kept beside the copy, each under the SHA-256 of its content
+  (`avatars/`, `avatars.json`), and asked for only for the rows on screen.
 - **Trouble**: a busy server (429, 503), a cut network or a sign-in that is gone doubles the wait
   from 30 to 300 seconds, longer if the server's `Retry-After` is, and nothing is asked before it
   ends. A clock that jumped (the computer slept) lists again at once, and a message is announced

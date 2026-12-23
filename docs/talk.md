@@ -193,6 +193,20 @@ Talk, confirm once:
    build working links.
 9. **Who has read:** the picture, or "Read by everyone", comes under the right message as the other
    people read, and nothing does once either side stops sharing their reading in Talk's settings.
+10. **Several files:** three files with a text arrive once each, in order, the text with the last,
+    in the conversation's own folder; Talk's own apps show them together (the first is numbered
+    001). A conversation of another server takes them too.
+11. **Send without notifying:** nobody's phone rings for a text, a file or a voice message sent so.
+12. **Scheduled messages:** one goes at its time, or how late; what the list says of it then; one
+    changed and one deleted here are so in Talk.
+13. **Files and links:** the kinds are those Talk shows, polls among them or not, and a file whose
+    share forbids the download has no **Save as…**.
+14. **Settings:** each is changed in Talk as here; a password is taken off; what the administrator
+    imposes comes back with the refusal.
+15. **Open conversations:** once joined, the user is still a participant after Quatrelle has ended
+    the session, and is notified of what is written; a password is asked for where there is one.
+16. **Pictures:** an emoji chosen in Talk is drawn in the list, and a colleague's new photo comes,
+    at the latest a day after.
 
 ## 8. Conversations: the Talk module
 
@@ -394,18 +408,113 @@ the sound of any program the user runs, by the system's own privacy settings.
 
 ### Files, both ways
 
-A file shared in a conversation opens with the system's app or is saved where the user says. It is
-fetched from the user's own Nextcloud over WebDAV, never from a link in the message, and a file
-that isn't on the user's server is only opened by its link, in the browser, on a click. A file of
-the user's is put on their Nextcloud, in the folder Talk names for attachments, then shared in the
-conversation. At most 512 MiB come down and 100 MiB go up; four transfers run at once, off the
-conversation's own thread. Names are made safe before anything is written, files are readable by
-the user alone, and a name that could run code is never opened: its folder is shown. A
-conversation on another server takes and gives files only where Talk allows it.
+**Sending.** Files are chosen with the paperclip, dropped on the conversation, or copied in the
+system's file manager and pasted (Ctrl+V); a picture copied is pasted the same way. They wait over
+the box, 10 at most, each of 1 byte to 100 MiB: nothing goes before Enter. What is written goes with
+them, on the last one. Ctrl+Shift+V pastes the text alone. A message being changed, a private reply
+and a new conversation take no file.
+
+- **All are put on the server first, then shared one after the other**, each as a message of its
+  own. A file that can't be read or is refused doesn't keep the others back; a cut network or a
+  lost sign-in stops there, and a full server shares what it took.
+- **What didn't go comes back in the box**, with the text if it didn't go either, and why. Sent
+  again, each file is first looked for in the conversation, so it isn't shared twice. A share whose
+  answer was lost is looked for as well, and never asked again by itself.
+- **Where they are put.** Where the server keeps a folder for each conversation, they wait there
+  under a name made at random, which the others don't see, until Talk moves them to their place.
+  Everywhere else, and in a conversation of another server, they go in the folder Talk names for
+  attachments, each shared from there. A server that announces the first way and then doesn't have
+  it is served the second.
+- **Closing Quatrelle** while files are on their way asks first. Files on their way can't be
+  called back.
+
+**Receiving.** A file shared in a conversation opens with the system's app or is saved where the
+user says; one whose share asks that it not be saved is only opened. It is fetched from the user's
+own Nextcloud over WebDAV, never from a link in the message, and a file that isn't on the user's
+server is only opened by its link, in the browser, on a click. At most 512 MiB come down; four
+transfers run at once, off the conversation's own thread. Names are made safe before anything is
+written, files are readable by the user alone, and a name that could run code is never opened: its
+folder is shown. A conversation on another server takes and gives files only where Talk allows it.
 
 The user's files are named, on the server, by the user's own id, which an identity provider may
 have chosen differently from the login. Quatrelle reads it from the server after signing in, and
 uses the login until it has.
+
+### Without notifying, and later
+
+The clock beside the emoji button has both.
+
+- **Send without notifying** is the conversation's, for texts, files, voice messages and scheduled
+  messages, until it is taken back or Quatrelle closes. A line over the box says so all that time.
+  A poll has no such choice. Where the server can't keep a file silent, neither files nor voice
+  messages are offered meanwhile.
+- **Send later** takes a time, at most a year ahead; Enter then schedules the message, and the next
+  one goes at once again. Its text alone goes: Talk sends no file later.
+
+**The server sends a scheduled message**, not Quatrelle, which can be closed. It does so when its
+own tasks run, so sometimes a few minutes late. A line under the conversation's bar says how many
+wait; **Show** opens them, each with **Change…** (its text and its time) and **Delete**. There is no
+"send now": Talk has none, and deleting one to send it again could send it twice.
+
+- **"The server says this one wasn't sent: look at the conversation first."** Talk can say so of a
+  message that did go. Quatrelle shows what it says and sends nothing again.
+- **When Talk's answer is lost**, the list is read to know whether the message is in it. If that
+  doesn't tell, Quatrelle says it may have been scheduled, and the text comes back in the box. Asked
+  for again, it is looked for first.
+
+### Files and links of a conversation
+
+**Files and links**, in the conversation's bar and menu, opens a column beside the messages (in
+their place in a narrow window, but never over a recording): pictures and videos, files, links,
+voice messages, sounds, recordings of calls, places, cards, polls and the rest. The newest of each
+come first; **Show all** has one kind, a page of 100 at a time, up to 1,000 messages in all. They
+open, play and are saved as in the conversation, and **Go to the message**, under ⋯, shows where one
+was shared. Nothing of it is kept on this computer.
+
+### The settings of a conversation
+
+**Conversation settings…**, in the conversation's menu and on the ribbon, is for its moderators. A
+change is made at the click and shown once the server has agreed; a refusal is said under its line.
+
+| Setting | Which conversations | What can keep it as it is |
+|---|---|---|
+| Messages expire after (1 or 8 hours, 1 day, 1 or 4 weeks, never) | groups, public ones, those of two, the note to self | the administrator |
+| Name, description | groups, public ones, the note to self | a calendar event the conversation is for |
+| Guests can join with the link | groups, public ones | a protected conversation |
+| Password | public ones | the server can want one: it can't be taken off then |
+| Open to: its participants, or the users of the server | groups, public ones | the administrator; a protected conversation, or one for announcements |
+| Read-only | groups, public ones | |
+| Waiting room, until a time or until it is taken off | groups, public ones | |
+| Who can write @all: everyone, or the moderators | groups, public ones | the administrator |
+
+- A breakout room has neither guests nor waiting room of its own. A conversation of another server
+  has none of these settings here.
+- What the administrator imposes is only known when the server refuses: the line then shows the
+  value imposed, with a lock.
+- **Letting guests in is asked first**, with the password they will need. On an older Talk, which
+  takes the password after the opening, a conversation whose password is refused is closed again;
+  if even that fails, it is shown open, as it is.
+- **A password is never shown**, only whether there is one.
+
+### Open conversations, and the note to self
+
+Both are under the arrow of **New conversation**.
+
+- **Open conversations…** lists those the server lets its users join without being added, 200 at
+  most, found by name. **Join** makes the user a participant, whom the others see; a password is
+  asked for where there is one. Joining tells Talk that the user is looking at the conversation,
+  and Talk then notifies them of nothing: Quatrelle ends that at once. If Talk doesn't keep the user
+  in the conversation afterwards, the window says so and offers the browser.
+- **Note to self** opens the user's conversation with themself, made by the server if there is none
+  yet. With several accounts, it is the current one's, else the first that has one.
+
+### The pictures of conversations
+
+The list shows the picture chosen for a conversation, or the other person's photo in one of two;
+the others keep the drawing of their kind. An emoji chosen as a picture is drawn by Quatrelle itself.
+Pictures are asked for only for the rows on screen, from the user's own server, and kept beside the
+copy of the conversations: 600 of them and 32 MiB at most for an account. A photo is asked for again
+after a day, as Talk may not say that it changed.
 
 ### What is marked read, and when
 
@@ -470,22 +579,55 @@ conversation that only tells of mentions unless the message names the user, and,
 messages and mentions are asked for, the others. Nothing is announced before an account's first
 listing is complete, and each message is announced once.
 
+### Without the network, and on an older Talk
+
+**Without the network**, a text written still waits in the outbox, silent or not, and the pictures
+come from this computer. All the rest here is refused in a sentence and nothing waits for the
+network: files (they come back in the box), scheduled messages, settings, joining, what was shared, and
+the note to self when it isn't listed yet. A conversation opened to guests hours later would be a
+surprise.
+
+**On an older Talk**, what it can't do isn't offered. Quatrelle goes by what the server announces,
+never by its version:
+
+| Talk announces | Without it |
+|---|---|
+| `media-caption` | the text goes as a message of its own, after the files; files and voice messages always notify |
+| `attachments/conversation-subfolders` (a setting) | files go in the attachments folder |
+| `silent-send` | no **Send without notifying** |
+| `scheduled-messages` | no **Send later**, nor list |
+| `rich-object-list-media` | no **Files and links** |
+| `federated-shared-items` | neither files nor **Files and links** in a conversation of another server |
+| `note-to-self` | no **Note to self** |
+| `listable-rooms` | no **Open conversations…**, nor **Open to** |
+| `avatar` | the drawings of each kind |
+| `room-description`, `read-only-rooms`, `webinary-lobby`, `message-expiration`, `mention-permissions` | that setting isn't in the window |
+| `conversation-creation-password` | the password is given right after the opening to guests |
+| `chat-permission` | a conversation where the user alone may not write is only known by the server's refusal |
+
+A conversation of another server has no scheduled messages.
+
 ### Commands
 
 What this section describes is done by commands too (`talk.…`; `quatrelle-cli commands` lists them
 with their parameters), all but recording and playing. Those that reach other people are asked about
 before an AI agent runs them: among them `talk.startWith`, `talk.addPeople`, `talk.removePerson`,
-`talk.setModerator`, `talk.createPoll`, `talk.vote`, `talk.closePoll` and `talk.sendVoice`, which
-sends a WAV file and records nothing. What the user recorded in the window is theirs alone to send,
-from there: `talk.sendVoice` refuses it, and so does any command an AI agent asks for.
+`talk.setModerator`, `talk.createPoll`, `talk.vote`, `talk.closePoll`, `talk.sendFiles`,
+`talk.schedule`, `talk.reschedule`, `talk.unschedule`, `talk.configure` (one setting at a time),
+`talk.joinRoom`, `talk.note` and `talk.sendVoice`, which sends a WAV file and records nothing. Those
+that only read aren't: `talk.shared`, `talk.scheduled`, `talk.openRooms` and `talk.avatar` among
+them. What the user recorded in the window is theirs alone to send, from there: `talk.sendVoice`
+refuses it, and so does any command an AI agent asks for.
 
 The question says in words what would happen: the account, the conversation and how many are in it,
 each person with what they are and their id, whether a group joins or guests may, and, whole, the
-message, the poll or the answers chosen. What it can't name can't be allowed, and what changed since
-it was asked is asked again. The sound of a voice message is copied as the agent asks: what is
-allowed is the copy, whatever becomes of the agent's file. What an agent looks for or reads never
-takes the place of what the window shows. A change made with no window open on the conversation's
-people (an agent's, or one closed meanwhile) says what it came to by a notification.
+message, the poll or the answers chosen, the path of each file, when a message goes, what a setting
+will do, and that no one is notified. A password is said to be there, never shown. What it can't
+name can't be allowed, and what changed since it was asked is asked again. The sound of a voice
+message is copied as the agent asks: what is allowed is the copy, whatever becomes of the agent's
+file. What an agent looks for or reads never takes the place of what the window shows. A change made
+with no window open on the conversation's people (an agent's, or one closed meanwhile) says what it
+came to by a notification.
 
 ### What is hostile in it
 
@@ -509,6 +651,24 @@ a restart, and a send whose answer was lost is looked for before it is sent agai
   it is. It is decoded a fraction of a second at a time, never whole, within caps on its size, its
   length, its channels, its rate and its tables; its loudness is kept within bounds, and a decoder
   that fails ends that sound and nothing else.
+- **Files to send.** Each is looked at again as it goes: an ordinary file, still the one that was
+  read first. The folder the server names must be inside the user's files, and only a file under a
+  random name Quatrelle made is ever deleted there. 8 lots of files wait at most for an account.
+- **What was shared.** The first look is read for at most 2 MiB, a page for 8 MiB and 500 messages;
+  a kind that isn't known is left out, and a list that turns in circles ends. Nothing is fetched
+  without a click but the preview of an image of the user's own server.
+- **Scheduled messages.** At most 100 are read, in 1 MiB; one is named to the server by its number,
+  digits alone.
+- **Settings.** The rights announced only grey a line: the server's refusal decides. Its words are
+  shown for a refused password alone: one line of 200 characters, between quotes, left out when it
+  repeats the password. A password is never in the copy nor the log.
+- **Open conversations.** Their names and descriptions are strangers': cleaned, cut, never a link.
+  Nothing is joined without a click. The session's cookies go back with the call that ends it, and
+  nowhere else.
+- **Pictures of conversations.** Chosen by a moderator, perhaps on another server: at most 2 MiB, no
+  redirect followed, PNG, JPEG, GIF or WebP by the first bytes, decoded within bounds off the
+  window's thread. An SVG is never drawn: at most 64 KiB is read, for its emoji alone. The copy is
+  named by the content and checked against it when read.
 - **The microphone** is the user's to protect: opened by a click alone, never without the recording
   in sight, and closed when it is lost from view, after a minute without the keyboard (a locked
   screen isn't always told), and when the computer slept.
@@ -517,9 +677,12 @@ a restart, and a send whose answer was lost is looked for before it is sent agai
 
 - Calls inside Quatrelle, audio or video.
 - Drafts of polls.
-- Messages scheduled for later.
+- Files sent later, and a scheduled message sent at once.
+- Banning someone, a person's own rights, and changing a conversation's picture.
+- Files sent together shown together: each is a message of its own.
 - Threads: the messages of one are shown among the others.
 - The microphone and the sound player on macOS.
 
-Polls, voice messages and the people of a conversation were tested against a fake Nextcloud only:
-what a real server must still confirm is in [the list of gaps](gaps.md).
+Files sent together, silent and scheduled messages, what was shared, the settings, open conversations
+and the pictures were tested against a fake Nextcloud only: what a real server must still confirm is
+in section 7 and, with the rest, in [the list of gaps](gaps.md) (row 68).
