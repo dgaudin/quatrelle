@@ -220,6 +220,13 @@ The version lives only in `[workspace.package]` of `Cargo.toml` (`cargo xtask ve
 `cargo xtask version set 0.2.0`). App icons are drawn by `cargo xtask icons`; put a square picture
 of your own in `assets/icon.png` and run it again to use that instead.
 
+## Help, problems and ideas
+
+Something doesn't work, or something is missing? File › About › *Report a problem…*, or
+[open an issue](https://github.com/dgaudin/quatrelle/issues/new/choose), in English or French. For a security
+problem, [write privately](https://github.com/dgaudin/quatrelle/security/advisories/new):
+[SECURITY.md](SECURITY.md).
+
 ## License and credits
 
 MIT OR Apache-2.0. Quatrelle started as a fork of [ZIDAN44/mailcraft](https://github.com/ZIDAN44/mailcraft)

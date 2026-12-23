@@ -6,8 +6,8 @@ body:
     attributes:
       value: |
         Thank you for taking the time. What you write here is public: please leave out passwords, mail
-        addresses, server names and the content of your messages. If it is a security problem, say only that
-        there is one, without how to use it: we will find a private way to talk about it.
+        addresses, server names and the content of your messages. For a security problem, please
+        [write to us privately](https://github.com/dgaudin/quatrelle/security/advisories/new) instead.
   - type: textarea
     id: what
     attributes:

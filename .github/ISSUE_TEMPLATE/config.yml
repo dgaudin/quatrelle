@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: A security problem
+    url: https://github.com/dgaudin/quatrelle/security/advisories/new
+    about: Privately, please. Only the maintainer sees it until it is fixed.
   - name: What is known to be missing
     url: https://github.com/dgaudin/quatrelle/blob/main/docs/gaps.md
     about: The ranked list. It may already be there.
