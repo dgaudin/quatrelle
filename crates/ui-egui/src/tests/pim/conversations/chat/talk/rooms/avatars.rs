@@ -51,10 +51,15 @@ fn size() -> egui::Vec2 {
 
 /// The round pictures of the rows: where each is, and its texture.
 fn faces(ctx: &egui::Context, a: &mut MailApp) -> Vec<(egui::Rect, egui::TextureId)> {
+    faces_of(ctx, a, 36.0)
+}
+
+/// The round pictures `side` points wide.
+fn faces_of(ctx: &egui::Context, a: &mut MailApp, side: f32) -> Vec<(egui::Rect, egui::TextureId)> {
     frame_shapes(ctx, a, vec![], size())
         .iter()
         .filter_map(|s| match s {
-            egui::Shape::Rect(r) if (r.rect.width() - 36.0).abs() < 1.0 && (r.rect.height() - 36.0).abs() < 1.0 => {
+            egui::Shape::Rect(r) if (r.rect.width() - side).abs() < 1.0 && (r.rect.height() - side).abs() < 1.0 => {
                 r.brush.as_ref().map(|b| (r.rect, b.fill_texture_id))
             }
             _ => None,
@@ -81,6 +86,28 @@ fn a_row_on_screen_asks_for_its_avatar_once_and_shows_it() {
 }
 
 /// The same image in two conversations is one texture.
+/// In a conversation of two, the small picture under the last message the other has read is the
+/// list's: their photo, reduced to its own size.
+#[test]
+fn who_read_is_shown_by_the_same_picture() {
+    let (mut a, dir, _) = capable("talk-avatar-read-by");
+    let caps = NextcloudCaps { talk: true, chat: true, chat_read_status: true, avatars: true, ..Default::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    let two = TalkRoom { kind: ChatKind::OneOnOne, last_common_read: 5, others_counted: Some(true), ..pictured("r1", "Ana Exemple", 300) };
+    rooms(&mut a, "sample", vec![two], vec![]);
+    let own = Sender::User { id: "ana".into(), name: "Ana".into(), identity_type: None, tenant_id: None };
+    messages(&mut a, "r1", vec![from("r1", 5, own, "On my way")]);
+    let ctx = egui::Context::default();
+    drawn(&ctx, &mut a);
+    assert!(faces_of(&ctx, &mut a, 16.0).is_empty(), "initials until it is here");
+    image(&mut a, "r1", 1, png(200, BLUE, SAND));
+    decoded(&ctx, &mut a);
+    let (row, under) = (faces(&ctx, &mut a), faces_of(&ctx, &mut a, 16.0));
+    assert_eq!((row.len(), under.len()), (1, 1));
+    assert!(under[0].0.left() > row[0].0.right() && under[0].1 != egui::TextureId::default(), "in the conversation: {under:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn the_same_image_twice_is_one_texture() {
     let (mut a, dir, _) = capable("talk-avatar-same");

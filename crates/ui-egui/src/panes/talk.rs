@@ -48,7 +48,7 @@ pub(crate) mod search;
 pub(crate) mod shared;
 pub(crate) mod status;
 
-pub(crate) use list::list;
+pub(crate) use list::{list, picture};
 pub(crate) use saved::file_why_text;
 
 /// The open room (the right pane of the module): its bar, its messages and the box to write in;

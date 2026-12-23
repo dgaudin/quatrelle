@@ -104,6 +104,11 @@ impl<'a> Pane<'a> {
         self.s
     }
 
+    /// The pictures of the people and conversations, kept for the window.
+    pub(crate) fn pictures(&self) -> &'a TeamsPictures {
+        self.pics
+    }
+
     /// "Open in Teams", when the chat's link is one: asked of the engine, which hands the window
     /// the link to open in the meetings browser's window.
     fn open_in_teams(&self, ui: &mut Ui, acts: &mut Vec<Action>) {

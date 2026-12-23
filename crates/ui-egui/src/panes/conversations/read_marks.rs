@@ -14,12 +14,9 @@
 use egui::{RichText, Sense, Ui, vec2};
 use quatrelle_engine::model::pim::teams::{ChatMessage, MessageKind, one_line};
 
-use super::RowPicture;
 use super::chat::{Pane, Service};
-use super::list::picture_of;
 use super::view::ReadBy;
-use crate::theme::{self, Tokens};
-use crate::widgets;
+use crate::theme::Tokens;
 
 /// How big the picture of who read is, in points.
 const SIDE: f32 = 16.0;
@@ -75,9 +72,7 @@ pub(super) fn read_by(p: &Pane, ui: &mut Ui) {
             ui.add_space(2.0);
             let (rect, response) = ui.allocate_exact_size(vec2(SIDE, SIDE), Sense::hover());
             // The picture the list has for the conversation.
-            if let RowPicture::Person { initials, .. } | RowPicture::Initials(initials) = picture_of(row) {
-                widgets::avatar(ui, rect.center(), SIDE / 2.0, &initials, theme::avatar_color(&row.id, t.dark));
-            }
+            crate::panes::talk::picture(p.session(), p.pictures(), ui, ui.painter(), t, row, (rect.center(), SIDE / 2.0));
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &said));
             response.on_hover_text(said);
         }
