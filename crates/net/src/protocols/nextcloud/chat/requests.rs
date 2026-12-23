@@ -3,7 +3,7 @@
 //! What the user asks of the worker that gets an answer of its own: a room made, an invitation answered, a room read, the messages before the ones shown.
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::Event;
+use quatrelle_model::pim::talk::{Event, TALK_AWAY};
 use quatrelle_model::pim::teams::ChatMessage;
 
 use super::gestures::CONTEXT;
@@ -82,7 +82,7 @@ impl Worker {
     /// The client for something the user asked, now: none while the server is being waited on.
     pub(super) fn asking(&mut self) -> Result<Nextcloud, String> {
         if self.offline || self.blocked() {
-            return Err("Nextcloud can't be reached right now".to_string());
+            return Err(TALK_AWAY.to_string());
         }
         self.client().ok_or_else(|| NextcloudError::SignIn.to_string())
     }
