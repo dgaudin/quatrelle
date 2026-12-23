@@ -125,6 +125,40 @@ fn the_hover_bar_has_more_and_the_menu_has_every_gesture() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The menu of a message's ⋯ stays while the pointer goes to it and down its entries, whichever
+/// message it is; over another message meanwhile, the bar stays where the menu is. Esc closes both.
+#[test]
+fn the_more_menu_stays_while_the_pointer_goes_to_it() {
+    let (mut a, dir, _, ctx) = room_app("msg-menu-stays");
+    for (on, other) in [("Lunch at noon", "Sounds good"), ("Sounds good", "Lunch at noon")] {
+        hover(&ctx, &mut a, on);
+        let more = control(&ctx, &mut a, "More actions").expect("the bar's More button");
+        click(&ctx, &mut a, more.center());
+        for entry in ["Copy the text", "Remind me"] {
+            let at = settled_text_at(&ctx, &mut a, entry, size()).unwrap_or_else(|| panic!("{entry:?} in the menu of {on:?}"));
+            for _ in 0..4 {
+                copies(&ctx, &mut a, vec![Event::PointerMoved(at)]);
+            }
+            assert!(here(&ctx, &mut a, "Copy the message link"), "the pointer on {entry:?}, the menu of {on:?} is still there");
+        }
+        let away = settled_text_at(&ctx, &mut a, other, size()).expect("the other message");
+        for _ in 0..4 {
+            copies(&ctx, &mut a, vec![Event::PointerMoved(away)]);
+        }
+        let bar = control(&ctx, &mut a, "More actions").expect("the bar");
+        assert_eq!(bar, more, "the bar stays on {on:?} while its menu is open");
+        copies(
+            &ctx,
+            &mut a,
+            vec![Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }],
+        );
+        copies(&ctx, &mut a, vec![Event::PointerGone]);
+        assert!(!here(&ctx, &mut a, "Copy the message link"), "Esc closes the menu of {on:?}");
+        assert_eq!(control(&ctx, &mut a, "More actions"), None, "and its bar goes with the pointer");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Forwarding opens the destination room with the quote in its box, and sends nothing.
 #[test]
 fn forward_opens_the_destination_with_text_and_sends_nothing() {

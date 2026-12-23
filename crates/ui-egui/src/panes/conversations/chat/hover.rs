@@ -69,16 +69,22 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
     let ctx = ui.ctx().clone();
     let layer = egui::LayerId::new(egui::Order::Foreground, bar_id(c));
     let on_bar = was.zip(ctx.pointer_hover_pos()).is_some_and(|(r, at)| r.contains(at) && ctx.layer_id_at(at) == Some(layer));
-    // The bar stays while the menu of its ⋯ is open (the pointer is on the menu then).
-    let menu_here = c.reading.more_open.as_ref().is_some_and(|(id, popup)| *id == m.id && egui::Popup::is_id_open(&ctx, *popup));
+    // The bar stays while the menu of its ⋯ is open (the pointer is on the menu then), and no other
+    // message has one meanwhile.
+    let menu = c.reading.more_open.as_ref().filter(|(_, popup)| egui::Popup::is_id_open(&ctx, *popup)).map(|(id, _)| *id == m.id);
     // Worked out for the message under the pointer only (whether the box can hold it is a parse).
-    let hovered =
-        (on_bar || menu_here || ui.rect_contains_pointer(row)) && c.reading.deleting.is_none() && c.reading.reacting.is_none() && c.viewing.is_none();
+    let hovered = menu.unwrap_or_else(|| on_bar || ui.rect_contains_pointer(row))
+        && c.reading.deleting.is_none()
+        && c.reading.reacting.is_none()
+        && c.viewing.is_none();
     let Some(offered) = hovered.then(|| offers(p, m)).flatten() else {
         if was.is_some() {
             c.reading.hovered = None;
         }
-        c.reading.more_open = None;
+        // Another message's menu isn't this one's to forget.
+        if c.reading.more_open.as_ref().is_some_and(|(id, _)| *id == m.id) {
+            c.reading.more_open = None;
+        }
         return;
     };
     let t = p.t;
