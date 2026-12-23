@@ -60,7 +60,7 @@ proptest! {
             key: key(i as u32),
             listed_id: None,
             looks: 2,
-            marks: TransferMarks { seen: b[0], flagged: b[1], answered: b[2], forwarded: b[3], draft: b[4], received, categories: vec![("work".into(), "Travail é".into())] },
+            marks: TransferMarks { seen: b[0], flagged: b[1], answered: b[2], forwarded: b[3], draft: b[4], received, follow_up: crate::FollowUp { due: 86_400, title: "Call".into(), ..Default::default() }, completed: i64::from(b[0]), categories: vec![("work".into(), "Travail é".into())] },
             message_id,
             size: Some(size),
             sha256: Some(format!("{i:064x}")),
@@ -171,4 +171,21 @@ fn the_web_refuses_a_transfer_clearly() {
     };
     assert_eq!((account.as_str(), staged.len(), why.as_str()), ("a1", 0, BROWSER_TRANSFER));
     assert_eq!(Job::Settle { account: "a1".into(), lot: 3, keys: vec![] }.refused("x"), None);
+}
+
+/// A follow-up read back from the disk is checked too: its days are reckoned with.
+#[test]
+fn a_damaged_follow_up_is_refused() {
+    let with = |f: crate::FollowUp, completed: i64| {
+        let mut e = entry(1);
+        (e.marks.follow_up, e.marks.completed) = (f, completed);
+        lot(vec![e]).check()
+    };
+    let day = crate::FollowUp { start: 86_400, due: 172_800, reminder: 90_000, title: "é".repeat(255) };
+    assert!(with(day.clone(), 253_402_300_799).is_ok());
+    assert!(with(day.clone(), i64::MAX).is_err());
+    assert!(with(crate::FollowUp { due: i64::MAX, ..day.clone() }, 0).is_err());
+    assert!(with(crate::FollowUp { start: -1, ..day.clone() }, 0).is_err());
+    assert!(with(crate::FollowUp { title: "a\nb".into(), ..day.clone() }, 0).is_err());
+    assert!(with(crate::FollowUp { title: "a".repeat(2000), ..day }, 0).is_err());
 }

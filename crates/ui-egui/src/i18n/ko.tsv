@@ -4176,6 +4176,7 @@ tick	Read	읽음
 	{count} messages moved to {account} › {folder}	메시지 {count}개를 {account} › {folder}(으)로 이동했습니다
 	{count} messages copied to {account} › {folder}	메시지 {count}개를 {account} › {folder}(으)로 복사했습니다
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	메시지 {count}개는 Gmail 계정에도 남습니다: 여기에 휴지통 폴더가 없어 영구 삭제할 수 없습니다
+	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	메시지 {count}개의 후속 작업 제목 또는 미리 알림은 이 컴퓨터에만 보관됩니다. Microsoft 365에는 이를 저장할 곳이 없습니다
 	A damaged transfer file was set aside: its messages stay where they were	손상된 전송 파일을 따로 보관했습니다: 해당 메시지는 원래 자리에 있습니다
 	mail in the Outbox stays there until it is sent	보낼 편지함의 메일은 보낼 때까지 그대로 있습니다
 	an appointment doesn't go from one calendar to another yet	약속은 아직 다른 일정으로 옮길 수 없습니다

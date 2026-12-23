@@ -4174,6 +4174,7 @@ tick	Read	נקרא
 	{count} messages moved to {account} › {folder}	{count} הודעות הועברו אל {account} › {folder}
 	{count} messages copied to {account} › {folder}	{count} הודעות הועתקו אל {account} › {folder}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} הודעות נשארות גם בחשבון Gmail: אין בו כאן תיקיית אשפה, ולכן אי אפשר למחוק אותן לצמיתות
+	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} הודעות שומרות את הכותרת או התזכורת של המעקב שלהן במחשב זה בלבד: ב-Microsoft 365 אין להן מקום
 	A damaged transfer file was set aside: its messages stay where they were	קובץ העברה פגום הונח בצד: ההודעות שלו נשארות במקומן
 	mail in the Outbox stays there until it is sent	דואר בתיבת הדואר היוצא נשאר שם עד שיישלח
 	an appointment doesn't go from one calendar to another yet	פגישה עדיין לא עוברת מלוח שנה אחד לאחר

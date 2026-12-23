@@ -549,6 +549,31 @@ impl Session {
     }
 }
 
+/// A follow-up kept here for a message now in another account, by its Message-ID.
+impl Session {
+    pub(crate) fn keep_follow_up_days(&mut self, id: &str, start: Option<i64>, due: Option<i64>) {
+        put_day(&mut self.prefs.follow_up_start, id.to_string(), start);
+        put_day(&mut self.prefs.follow_up, id.to_string(), due);
+    }
+
+    pub(crate) fn keep_follow_up_extras(&mut self, id: &str, reminder: Option<i64>, title: Option<String>) {
+        put_day(&mut self.prefs.follow_up_reminder, id.to_string(), reminder);
+        put_title(&mut self.prefs.follow_up_title, id.to_string(), title);
+    }
+
+    pub(crate) fn keep_follow_up_done(&mut self, id: &str, day: i64) {
+        put_day(&mut self.prefs.follow_up_done, id.to_string(), Some(day));
+    }
+
+    pub(crate) fn forget_follow_up(&mut self, id: &str) {
+        let p = &mut self.prefs;
+        for days in [&mut p.follow_up_start, &mut p.follow_up, &mut p.follow_up_reminder, &mut p.follow_up_done] {
+            days.remove(id);
+        }
+        p.follow_up_title.remove(id);
+    }
+}
+
 /// A day put back as it was (`None`: none), within [`MAX_FOLLOW_UP`].
 fn put_day(days: &mut BTreeMap<String, i64>, id: String, day: Option<i64>) {
     match day {

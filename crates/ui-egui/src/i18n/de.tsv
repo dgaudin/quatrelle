@@ -4173,6 +4173,7 @@ tick	Read	Gelesen
 	{count} messages moved to {account} › {folder}	{count} Nachrichten nach {account} › {folder} verschoben
 	{count} messages copied to {account} › {folder}	{count} Nachrichten nach {account} › {folder} kopiert
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} Nachrichten bleiben auch im Gmail-Konto: Es hat hier keinen Papierkorb, daher können sie nicht endgültig gelöscht werden
+	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} Nachrichten behalten Titel oder Erinnerung ihrer Nachverfolgung nur auf diesem Computer: Microsoft 365 hat keinen Platz dafür
 	A damaged transfer file was set aside: its messages stay where they were	Eine beschädigte Übertragungsdatei wurde beiseitegelegt: Ihre Nachrichten bleiben, wo sie waren
 	mail in the Outbox stays there until it is sent	Nachrichten im Postausgang bleiben dort, bis sie gesendet sind
 	an appointment doesn't go from one calendar to another yet	ein Termin geht noch nicht von einem Kalender in einen anderen

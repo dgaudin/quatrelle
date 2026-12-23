@@ -20,6 +20,7 @@ use super::*;
 
 mod brought;
 mod copied;
+mod followed;
 mod resume;
 mod unanswered;
 mod undo;
@@ -59,6 +60,8 @@ struct Tally {
     filed: usize,
     /// Filed, and their originals left: a Gmail account without a Trash folder.
     both: usize,
+    /// Those whose follow-up Microsoft 365 can't keep whole: the rest is kept here.
+    here_only: usize,
     /// Those that stay, by reason.
     kept: BTreeMap<String, usize>,
 }
@@ -357,6 +360,9 @@ impl Session {
                 for (keyword, name) in entries.iter_mut().flat_map(|e| e.marks.categories.iter_mut()) {
                     *name = names.get(&keyword.to_lowercase()).cloned().unwrap_or_default();
                 }
+                for (e, m) in entries.iter_mut().zip(batch) {
+                    (e.marks.follow_up, e.marks.completed) = self.follow_up_marks(m, to);
+                }
                 let lot = TransferLot {
                     lot: self.work.transfers.last,
                     source: source.clone(),
@@ -475,9 +481,12 @@ impl Session {
         }
         let (gesture, undo) = (m.gesture.clone(), m.undo);
         let both = !gesture.copy && !filed.is_empty() && self.keeps_all_mail(&id.1);
-        let mut gone = undo.and_then(|n| self.work.transfers.gone.get_mut(&n));
+        let gone = undo.and_then(|n| self.work.transfers.gone.get(&n));
         let undone = gone.as_ref().is_some_and(|g| g.undone);
         let leaves = !gesture.copy && !both && !undone;
+        let there: Vec<MessageKey> = filed.iter().filter(|_| !undone).map(|(k, _)| k.clone()).collect();
+        let here_only = self.keep_follow_ups(id, &gesture, &there);
+        let mut gone = undo.and_then(|n| self.work.transfers.gone.get_mut(&n));
         if let Some(g) = &mut gone {
             filed.iter().for_each(|(k, copy)| g.filed(k, copy, leaves));
             kept.iter().for_each(|(k, _)| g.stayed(k));
@@ -488,6 +497,7 @@ impl Session {
             *n = n.saturating_add(filed.len());
         } else {
             tally.filed = tally.filed.saturating_add(filed.len());
+            tally.here_only = tally.here_only.saturating_add(here_only);
             if both {
                 tally.both = tally.both.saturating_add(filed.len());
             }
@@ -637,6 +647,13 @@ impl Session {
             self.notice_with(
                 "{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good",
                 &[("count", &t.both.to_string())],
+                false,
+            );
+        }
+        if t.here_only > 0 {
+            self.notice_with(
+                "{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them",
+                &[("count", &t.here_only.to_string())],
                 false,
             );
         }

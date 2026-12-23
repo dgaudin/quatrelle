@@ -4182,6 +4182,7 @@ tick	Read	تمت القراءة
 	{count} messages moved to {account} › {folder}	تم نقل {count} رسالة إلى {account} › {folder}
 	{count} messages copied to {account} › {folder}	تم نسخ {count} رسالة إلى {account} › {folder}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	تبقى {count} رسالة في حساب Gmail أيضًا: لا يوجد فيه مجلد مهملات هنا، لذا لا يمكن حذفها نهائيًا
+	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} من الرسائل يبقى عنوان متابعتها أو تذكيرها على هذا الكمبيوتر فقط: لا مكان لهما في Microsoft 365
 	A damaged transfer file was set aside: its messages stay where they were	وُضع ملف نقل تالف جانبًا: تبقى رسائله في مكانها
 	mail in the Outbox stays there until it is sent	تبقى الرسائل في علبة الصادر حتى تُرسل
 	an appointment doesn't go from one calendar to another yet	لا ينتقل الموعد بعد من تقويم إلى آخر

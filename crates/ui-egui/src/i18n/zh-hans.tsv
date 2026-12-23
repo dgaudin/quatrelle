@@ -4185,6 +4185,7 @@ tick	Read	已读
 	{count} messages moved to {account} › {folder}	已将 {count} 封邮件移动到 {account} › {folder}
 	{count} messages copied to {account} › {folder}	已将 {count} 封邮件复制到 {account} › {folder}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} 封邮件也留在 Gmail 帐户中：此处没有“已删除邮件”文件夹，因此无法永久删除
+	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} 封邮件的后续标志标题或提醒仅保存在此计算机上：Microsoft 365 没有存放它们的位置
 	A damaged transfer file was set aside: its messages stay where they were	一个损坏的传输文件已搁置：其中的邮件仍在原处
 	mail in the Outbox stays there until it is sent	发件箱中的邮件在发送前会留在那里
 	an appointment doesn't go from one calendar to another yet	约会暂时还不能从一个日历转到另一个日历

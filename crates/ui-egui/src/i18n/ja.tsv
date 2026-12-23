@@ -4174,6 +4174,7 @@ tick	Read	既読
 	{count} messages moved to {account} › {folder}	{count} 件のメッセージを {account} › {folder} へ移動しました
 	{count} messages copied to {account} › {folder}	{count} 件のメッセージを {account} › {folder} へコピーしました
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} 件のメッセージは Gmail アカウントにも残ります: ここにはごみ箱フォルダーがないため、完全に削除できません
+	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} 件のメッセージのフォローアップの件名またはアラームは、このコンピューターにのみ保存されます。Microsoft 365 には保存する場所がありません
 	A damaged transfer file was set aside: its messages stay where they were	壊れた転送ファイルを別に保管しました: そのメッセージは元の場所に残っています
 	mail in the Outbox stays there until it is sent	送信トレイのメールは送信されるまでそこに残ります
 	an appointment doesn't go from one calendar to another yet	予定はまだ別の予定表へ移せません

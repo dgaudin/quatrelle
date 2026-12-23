@@ -4178,6 +4178,7 @@ tick	Read	Прочитано
 	{count} messages moved to {account} › {folder}	Перемещено сообщений в {account} › {folder}: {count}
 	{count} messages copied to {account} › {folder}	Скопировано сообщений в {account} › {folder}: {count}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	Сообщений, оставшихся и в учётной записи Gmail: {count}. Здесь у неё нет папки «Корзина», поэтому удалить их навсегда нельзя
+	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	Название или напоминание отметки к исполнению хранится только на этом компьютере (сообщений: {count}): в Microsoft 365 для них нет места
 	A damaged transfer file was set aside: its messages stay where they were	Повреждённый файл переноса отложен: его сообщения остались на месте
 	mail in the Outbox stays there until it is sent	письма в «Исходящих» остаются там до отправки
 	an appointment doesn't go from one calendar to another yet	встречу пока нельзя перенести из одного календаря в другой

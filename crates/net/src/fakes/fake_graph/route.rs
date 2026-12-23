@@ -267,6 +267,11 @@ impl Data {
                 let Some(folder) = self.resolve(id) else { return not_found() };
                 self.quota_after = self.quota_after.map(|n| n - 1);
                 let raw = filing::source_of(&input, self.files_dropped);
+                // Refused as a change is: a due date goes with a start one.
+                if input["flag"]["dueDateTime"].is_object() && !input["flag"]["startDateTime"].is_object() {
+                    let e = json!({"error": {"code": "BadRequest", "message": "To set the due date, you must also specify the startDateTime."}});
+                    return (400, e.to_string().into_bytes(), "application/json");
+                }
                 let prop = |name: &str| {
                     input["singleValueExtendedProperties"]
                         .as_array()
@@ -279,6 +284,9 @@ impl Data {
                 if let Some(m) = self.messages.iter_mut().find(|m| m.id == new) {
                     m.draft = flags.is_none_or(|f| f & 8 != 0);
                     m.flagged = input["flag"]["flagStatus"] == "flagged";
+                    m.complete = (input["flag"]["flagStatus"] == "complete").then(|| "2026-11-05T10:00:00.0000000".to_string());
+                    let day = |key: &str| input["flag"][key]["dateTime"].as_str().map(str::to_string);
+                    (m.start, m.due) = (day("startDateTime"), day("dueDateTime"));
                     (m.verb, m.icon) = (prop("Integer 0x1081"), prop("Integer 0x1080"));
                 }
                 ok(json!({ "id": new, "parentFolderId": folder }))

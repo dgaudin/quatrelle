@@ -91,10 +91,30 @@ fn transfer_json(raw: &[u8], marks: &TransferMarks) -> Result<Value> {
             props.push(json!({"id": id, "value": value}));
         }
     }
-    if marks.flagged {
-        v["flag"] = json!({"flagStatus": "flagged"});
+    if marks.flagged || marks.complete() {
+        v["flag"] = flag_json(marks);
     }
     Ok(v)
+}
+
+/// The flag of a message brought from another account: its days, each as its date at midnight UTC
+/// (as `flag_patch` writes it), a due one never without a start one, which Graph refuses. Its
+/// title and reminder have no place there: the session keeps them, and says so.
+fn flag_json(marks: &TransferMarks) -> Value {
+    let day = |t: i64| {
+        let at = quatrelle_jmap::utc_date_string(t.saturating_sub(t.rem_euclid(86_400)));
+        json!({"dateTime": at.trim_end_matches('Z'), "timeZone": "UTC"})
+    };
+    let (start, due) = (marks.follow_up.start, marks.follow_up.due);
+    let mut flag = serde_json::Map::new();
+    flag.insert("flagStatus".into(), json!(if marks.flagged { "flagged" } else { "complete" }));
+    if let Some(start) = [start, due].into_iter().find(|t| *t > 0) {
+        flag.insert("startDateTime".into(), day(start));
+    }
+    if due > 0 {
+        flag.insert("dueDateTime".into(), day(due));
+    }
+    Value::Object(flag)
 }
 
 impl Client {

@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{AccountConfig, MAX_ARCHIVE_BATCH, MessageKey, Summary, is_keyword};
+use crate::{AccountConfig, FOLLOW_UP_COMPLETE, FollowUp, MAX_ARCHIVE_BATCH, MessageKey, Summary, is_keyword};
 
 mod limits;
 pub use limits::{SIZE_LIMITS_DOC, SIZE_LIMITS_FOLDERS, SIZE_LIMITS_MAX_BYTES, SizeLimits};
@@ -34,6 +34,9 @@ pub const TRANSFER_TRIES: u8 = 3;
 /// The most keywords a message takes along, and the longest one or its category's name, in bytes.
 const KEYWORDS_MAX: usize = 64;
 const KEYWORD_BYTES: usize = 255;
+/// The longest title of a follow-up, in bytes (255 characters), and the last second of a date.
+const TITLE_BYTES: usize = 1020;
+const LAST_SECOND: i64 = 253_402_300_799;
 /// The longest reason kept, in bytes: a server's words may be any length.
 const WHY_BYTES: usize = 500;
 /// The most times a message handed over is looked for without an answer before its original comes
@@ -160,6 +163,12 @@ pub struct TransferMarks {
     pub draft: bool,
     /// When its server received it (Unix seconds).
     pub received: Option<i64>,
+    /// Its follow-up: its days (floating midnights), its reminder and its title.
+    #[serde(skip_serializing_if = "FollowUp::is_none")]
+    pub follow_up: FollowUp,
+    /// When that was done (Unix seconds), once it is marked complete; 0: not known.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub completed: i64,
     /// Its keywords, each with its category's name (empty: not a category), for the servers that
     /// keep categories by name.
     pub categories: Vec<(String, String)>,
@@ -196,8 +205,17 @@ pub enum StepOf {
     Staged,
 }
 
+fn is_zero(n: &i64) -> bool {
+    *n == 0
+}
+
 impl TransferMarks {
-    /// What the list knows of a message. The names of its categories are the caller's to give.
+    /// Whether its follow-up is marked complete.
+    pub fn complete(&self) -> bool {
+        self.categories.iter().any(|(k, _)| k.eq_ignore_ascii_case(FOLLOW_UP_COMPLETE))
+    }
+
+    /// What the list knows of a message. The names of its categories and its follow-up are the caller's to give.
     pub fn of(m: &Summary) -> TransferMarks {
         TransferMarks {
             seen: m.flags.seen,
@@ -205,6 +223,8 @@ impl TransferMarks {
             answered: m.flags.answered,
             forwarded: m.flags.forwarded,
             draft: m.flags.draft,
+            follow_up: FollowUp::default(),
+            completed: 0,
             received: [m.received, m.date].into_iter().find(|t| *t > 0),
             categories: m.flags.keywords.iter().filter(|k| is_keyword(k)).take(KEYWORDS_MAX).map(|k| (k.clone(), String::new())).collect(),
         }
@@ -258,6 +278,13 @@ impl TransferEntry {
             || self.marks.categories.iter().any(|(k, n)| !is_keyword(k) || n.len() > KEYWORD_BYTES || n.chars().any(char::is_control))
         {
             return refuse("too many categories, or a damaged one");
+        }
+        let f = &self.marks.follow_up;
+        if [f.start, f.due, f.reminder, self.marks.completed].iter().any(|t| !(0..=LAST_SECOND).contains(t))
+            || f.title.len() > TITLE_BYTES
+            || f.title.chars().any(char::is_control)
+        {
+            return refuse("a damaged follow-up");
         }
         match &self.state {
             TransferState::Sending { before, tries, .. } => {

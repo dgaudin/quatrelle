@@ -158,13 +158,42 @@ pub(super) fn like(c: &Client, dest: &str, mid: &str) -> Result<Vec<String>> {
     Ok(at(c, there.as_deref(), || copies_in(c, dest, mid))?.into_iter().map(|(id, _)| id).collect())
 }
 
+/// The flag of a message brought from another account, as Outlook writes it ([MS-OXOFLAG]
+/// 3.1.4.1.3): its days (each in its two properties), its title and its reminder. The reminder in
+/// the user's `own` mailbox only: it would ring for another's owner.
+fn follow_up_props(marks: &TransferMarks, own: bool) -> Vec<(String, String)> {
+    let complete = marks.complete();
+    if !marks.flagged && !complete {
+        return Vec::new();
+    }
+    let f = &marks.follow_up;
+    let time = quatrelle_jmap::utc_date_string;
+    let mut props = vec![(FLAG_STATUS.to_string(), if marks.flagged { "2" } else { "1" }.to_string())];
+    if !marks.flagged && marks.completed > 0 {
+        props.push((COMPLETE_TIME.to_string(), time(marks.completed)));
+    }
+    for (day, task, common) in [(f.start, task_start(), common_start()), (f.due, task_due(), common_end())] {
+        if day > 0 {
+            props.push((task, time(day)));
+            props.push((common, time(crate::system_zone().to_utc(day))));
+        }
+    }
+    if !f.title.trim().is_empty() && f.title.chars().count() <= MARK_CHARS && !f.title.chars().any(char::is_control) {
+        props.push((todo_title(), f.title.clone()));
+    }
+    if own && marks.flagged && f.reminder > 0 {
+        props.push((reminder_set(), "true".to_string()));
+        props.push((reminder_time(), time(f.reminder)));
+        props.push((reminder_signal(), time(f.reminder)));
+    }
+    props
+}
+
 /// A message brought from another account, filed in the folder `dest` (wherever its mailbox) with
 /// its marks: its id, or `None` when the answer was lost.
 pub(super) fn file_brought(c: &Client, dest: &str, raw: &[u8], marks: &TransferMarks) -> Result<Option<String>> {
-    let mut props = Vec::new();
-    if marks.flagged {
-        props.push((FLAG_STATUS.to_string(), "2".to_string()));
-    }
+    let there = mailbox_of(c, dest);
+    let mut props = follow_up_props(marks, there.is_none());
     // The last thing done with it: one of the two, as Exchange keeps it.
     if marks.answered || marks.forwarded {
         let (verb, icon) = crate::ews::replied_verb(marks.forwarded, false);
@@ -181,7 +210,6 @@ pub(super) fn file_brought(c: &Client, dest: &str, raw: &[u8], marks: &TransferM
         categories: marks.categories.iter().map(|(_, n)| n).filter(named).take(CATEGORIES_MAX).cloned().collect(),
         marks: props,
     };
-    let there = mailbox_of(c, dest);
     Ok(at(c, there.as_deref(), || file_copy(c, &source, dest))?.filter(|id| !id.is_empty()))
 }
 
@@ -514,6 +542,18 @@ fn retired(c: &Client, id: &str, why: &str) -> NetError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Another person's mailbox gets the days and the title, never the reminder: it would ring
+    /// for them.
+    #[test]
+    fn a_reminder_never_goes_to_another_persons_mailbox() {
+        let follow_up = quatrelle_model::FollowUp { start: 86_400, due: 172_800, reminder: 90_000, title: "Call Zoe back".into() };
+        let marks = TransferMarks { flagged: true, follow_up, ..Default::default() };
+        let written = |own: bool| follow_up_props(&marks, own).into_iter().map(|(uri, _)| uri).collect::<Vec<_>>();
+        assert!([reminder_set(), reminder_time(), reminder_signal()].iter().all(|r| written(true).contains(r) && !written(false).contains(r)));
+        assert!(written(false).contains(&task_due()) && written(false).contains(&todo_title()));
+        assert!(follow_up_props(&TransferMarks { flagged: false, ..marks.clone() }, true).is_empty(), "no flag, nothing of it");
+    }
 
     /// The Message-ID a `GetItem` answer gives, as [`copy_source_read`] keeps it.
     fn kept(mid: &str) -> Option<String> {
