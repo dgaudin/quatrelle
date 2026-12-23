@@ -592,7 +592,9 @@ text: what looks like markup in a message is shown as written.
   message".
 - Nothing is announced while Do not disturb holds, nor afterwards for what came meanwhile.
 - A click opens the conversation at the message. On Linux and BSD, where the desktop shows buttons,
-  **Reply** also gives the keyboard to the box, and **Mark as read** only marks the conversation.
+  **Reply** also gives the keyboard to the box, and **Mark as read** only marks the conversation, up
+  to the message announced: what came after stays unread, and what was read further meanwhile, on
+  another device too, is never unread again (Teams is asked how far just before).
 - The conversation on the screen isn't announced: it's marked read instead (when it can be). It is
   announced when the window isn't in front.
 - Hidden chats aren't announced, nor your own messages, edits, reactions, or what the first copy

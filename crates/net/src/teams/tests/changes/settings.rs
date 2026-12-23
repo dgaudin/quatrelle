@@ -396,3 +396,35 @@ fn read_up_to_a_message_leaves_what_came_after() {
     r.turns(Duration::from_secs(10));
     assert_eq!((r.hits("markChatReadForUser"), r.hits("markChatUnreadForUser")), (reads + 1, unreads + 1));
 }
+
+/// Probe: all of it read on another device since, which the copy doesn't know yet: a notification left
+/// on screen, answered, makes nothing unread again there, and what was read further is known here. Read
+/// less far than the message, it is read up to it. An answer that doesn't say marks nothing.
+#[test]
+fn read_up_to_a_message_never_unreads_what_was_read_elsewhere() {
+    let mut r = run(plans());
+    assert_eq!(r.setting_made(CHAT, ChatSetting::Read), [Outcome::Done]);
+    let at = [NOW + MINUTE, NOW + 2 * MINUTE, NOW + 3 * MINUTE];
+    for t in at {
+        r.fake(|f| {
+            f.clock = Some(t + 1000);
+            f.chat_mut(CHAT).unwrap().messages.push(FakeMessage::new(&t.to_string(), Some("u-ana"), &rfc3339(t), "<p>Hi</p>"));
+        });
+    }
+    r.turns(Duration::from_secs(11));
+    assert_eq!(r.row(CHAT).unread, 3);
+    let to = |t: i64| ChatSetting::ReadTo { message: t.to_string() };
+    let unreads = r.hits("markChatUnreadForUser");
+    let elsewhere = |r: &mut Run, t: &str| r.fake(|f| f.chat_mut(CHAT).unwrap().read_time = t.to_string());
+    elsewhere(&mut r, "some day");
+    assert_eq!(r.setting_made(CHAT, to(at[0])), [Outcome::Refused { code: 0 }]);
+    assert_eq!((r.hits("markChatUnreadForUser"), r.row(CHAT).unread), (unreads, 3));
+    elsewhere(&mut r, &rfc3339(at[0]));
+    assert_eq!(r.setting_made(CHAT, to(at[1])), [Outcome::Done]);
+    assert_eq!((r.hits("markChatUnreadForUser"), r.fake_chat(CHAT, |c| c.read_time.clone())), (unreads + 1, rfc3339(at[1])));
+    let more = [at[2] + MINUTE, at[2] + 2 * MINUTE];
+    elsewhere(&mut r, &rfc3339(more[1]));
+    assert_eq!(r.setting_made(CHAT, to(at[2])), [Outcome::Done]);
+    assert_eq!((r.hits("markChatUnreadForUser"), r.fake_chat(CHAT, |c| c.read_time.clone())), (unreads + 1, rfc3339(more[1])));
+    assert_eq!((r.row(CHAT).unread, r.record(CHAT).chat.last_read), (0, Some(more[1])));
+}

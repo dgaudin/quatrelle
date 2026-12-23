@@ -70,6 +70,16 @@ impl TeamsClient {
         self.chat_post(chat, "markChatUnreadForUser", &body)
     }
 
+    /// Up to when the signed-in user has read a chat, on whichever device, as Graph has it now; none:
+    /// never. An answer that doesn't say is an error.
+    pub fn read_up_to(&self, chat: &str) -> Result<Option<i64>> {
+        if !own_segment(chat) {
+            return Err(NetError::Refused("not a chat's id".into()));
+        }
+        let v = self.json("GET", &self.at(&format!("/chats/{}", seg(chat))), None, false)?;
+        read_time(&v).ok_or_else(|| NetError::Refused("Teams doesn't say up to where the chat is read".into()))
+    }
+
     /// Hide a chat for the signed-in user (`on`), or show it again.
     pub fn hide(&self, chat: &str, user: &str, tenant: &str, on: bool) -> Result<()> {
         let body = json!({"user": {"id": user, "tenantId": tenant}});

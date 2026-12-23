@@ -56,12 +56,11 @@ pub fn chat_of_unguarded(v: &Value) -> Option<Chat> {
 fn chat_with(v: &Value, preview: impl Fn(&str, &Value) -> Option<Preview>) -> Option<Chat> {
     let id = id_at(v, "id")?;
     let preview = v.get("lastMessagePreview").filter(|p| p.is_object()).and_then(|p| preview(&id, p));
-    let read = v.pointer("/viewpoint/lastMessageReadDateTime").and_then(Value::as_str).filter(|t| !t.trim_start().starts_with(NEVER));
     Some(Chat {
         kind: ChatKind::of_graph(str_at(v, "chatType").unwrap_or_default()),
         topic: str_at(v, "topic").map(one_line).filter(|t| !t.is_empty()),
         members: v.get("members").and_then(Value::as_array).into_iter().flatten().filter_map(member_of).take(MAX_MEMBERS).collect(),
-        last_read: read.and_then(ms_of),
+        last_read: read_time(v).flatten(),
         hidden: v.pointer("/viewpoint/isHidden").and_then(Value::as_bool).unwrap_or(false),
         left: false,
         unreadable: None,
@@ -72,6 +71,13 @@ fn chat_with(v: &Value, preview: impl Fn(&str, &Value) -> Option<Preview>) -> Op
         preview,
         id,
     })
+}
+
+/// Up to when a chat was read by the signed-in user, or never (an inner `None`); `None` when it isn't
+/// said.
+pub(super) fn read_time(v: &Value) -> Option<Option<i64>> {
+    let t = v.pointer("/viewpoint/lastMessageReadDateTime")?.as_str()?;
+    if t.trim_start().starts_with(NEVER) { Some(None) } else { ms_of(t).map(Some) }
 }
 
 /// A chat's `lastMessagePreview`: `None` without its time. A deleted message's text isn't kept.

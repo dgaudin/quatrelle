@@ -5,7 +5,10 @@
 //!
 //! * Read up to a message (a notification's "Mark as read") goes no further than it, and never
 //!   back: its time is that of the message among those the copy has unread. One that isn't there
-//!   was read since, and nothing is asked; nor while the whole chat waits to be marked read.
+//!   was read since, and nothing is asked; nor while the whole chat waits to be marked read. Graph
+//!   has no such mark, only that of what is unread from a time on, and the copy may not know yet
+//!   what was read on another device: how far the chat is read is asked just before ([`read_to`]),
+//!   and what is read further than the message is left so.
 //! * A setting is the last value wanted per chat and setting ([`ChatSetting::key`]): one value,
 //!   not a history (renamed twice, only the second name goes). What waits is kept in the copy
 //!   (`pending-settings.json`), shown as wanted in every row the worker tells ([`overlay`]), and
@@ -357,7 +360,7 @@ fn send(w: &mut Worker, chat: String, s: ChatSetting, now: Instant) {
     let record = w.copy.as_ref().and_then(|c| c.chat(&chat));
     let made = match &s {
         ChatSetting::ReadTo { message } => match record.and_then(|r| unread_at(&r, message)) {
-            Some(at) => w.request(route, now, |c| c.mark_unread(&chat, &me, &tenant, Some(at))),
+            Some(at) => read_to(w, &chat, at, now),
             None => Ok(()),
         },
         ChatSetting::Read => w.request(route, now, |c| c.mark_read(&chat, &me, &tenant)),
@@ -393,6 +396,27 @@ fn send(w: &mut Worker, chat: String, s: ChatSetting, now: Instant) {
     w.say(Event::SettingDone { chat: chat.clone(), setting: s, outcome });
     dirty(w, &chat);
     flush(w);
+}
+
+/// The chat read up to `at` and no less: asked first how far it is, which the copy may not know yet.
+/// Read that far already, nothing is marked, and the copy has it so.
+fn read_to(w: &mut Worker, chat: &str, at: i64, now: Instant) -> crate::Result<()> {
+    let (me, tenant) = (w.settings.object_id.clone(), w.settings.tenant_id.clone());
+    let route = Route::Send(w.key_of(chat));
+    let read = w.request(Route::Members, now, |c| c.read_up_to(chat))?;
+    let Some(read) = read.filter(|read| *read >= at) else {
+        return w.request(route, now, |c| c.mark_unread(chat, &me, &tenant, Some(at)));
+    };
+    if let Some(copy) = &w.copy
+        && let Some(mut r) = copy.chat(chat)
+    {
+        r.chat.last_read = r.chat.last_read.max(Some(read));
+        r.unread.retain(|(_, t)| *t > read);
+        if let Err(e) = copy.put_chat(&r) {
+            log::warn!("teams: a conversation's read state couldn't be kept: {}", kind(&NetError::Store(e)));
+        }
+    }
+    Ok(())
 }
 
 /// A setting made: written in the copy (the read state as Graph's clock has it), and a pin's
