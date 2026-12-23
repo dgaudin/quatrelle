@@ -119,8 +119,11 @@ elsewhere, the account locked): these wait for Send / Receive.
 Tested against the fake Exchange with a stand-in for the system's part. Under Linux, against the real
 thing too: MIT Kerberos (no ticket, one that ran out, a controller off, an alias of the DNS, a false
 answer, an NTLM mechanism beside it), and an Active Directory of Samba with a grommunio server. Under
-Windows, only that a computer outside a domain gives nothing: a real Windows domain must confirm the
-rest (gaps.md #27).
+Windows, that a computer outside a domain gives nothing; and, reported by someone who called this part
+(`quatrelle_shield`'s `logon`) from a program of their own on a Windows 11 joined to its domain, that
+an Exchange 2016 takes the ticket, with and without the channel binding, and that its answer verifies
+(issue #3). An address the domain has no name for (an alias) is said so. The whole app on a Windows
+domain is still to be confirmed (gaps.md #27).
 
 ## krb5.conf caveat
 
