@@ -156,8 +156,10 @@ pub enum Icon {
     MailRules,
     /// The assistant (the language model set in Options).
     Sparkle,
-    /// A speech bubble (Conversations: Teams' chats).
+    /// A speech bubble (mail shown by conversation).
     Conversations,
+    /// People and a speech bubble (the Conversations module: Teams' chats).
+    Teams,
     /// Two speech bubbles (Talk: Nextcloud's conversations).
     Talk,
     /// A text cursor between two boxes: rename.
@@ -325,6 +327,7 @@ fn svg(icon: Icon) -> &'static str {
         Icon::MailRules => f!("mail_settings"),
         Icon::Sparkle => f!("sparkle"),
         Icon::Conversations => f!("chat"),
+        Icon::Teams => f!("people_chat"),
         Icon::Talk => f!("chat_multiple"),
         Icon::Rename => f!("rename"),
         Icon::Color => f!("color"),
@@ -516,6 +519,7 @@ mod tests {
             MailRules,
             Sparkle,
             Conversations,
+            Teams,
             Talk,
             Rename,
             Color,

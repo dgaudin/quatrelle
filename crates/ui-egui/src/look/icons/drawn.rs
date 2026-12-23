@@ -656,6 +656,14 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(5.5, 6.5), (10.5, 6.5)]);
             pen.line(&[(5.5, 9.0), (8.5, 9.0)]);
         }
+        Icon::Teams => {
+            // Two people, and a bubble before the second.
+            pen.circle(5.5, 4.5, 2.5);
+            pen.line(&[(1.5, 13.0), (1.5, 10.5), (3.0, 9.0), (7.5, 9.0)]);
+            pen.circle(11.5, 5.0, 1.8);
+            pen.arc(11.0, 11.5, 3.5, PI * 0.75, PI * 2.75);
+            pen.line(&[(8.6, 14.0), (8.0, 15.5), (10.0, 14.9)]);
+        }
         Icon::Talk => {
             // A round bubble and, behind it to the right, the edge of a second one.
             pen.arc(6.5, 7.5, 5.0, PI * 0.75, PI * 2.75);

@@ -347,8 +347,7 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
     ui.spacing_mut().item_spacing.y = 4.0;
     let module = s.module;
     // The web app doesn't offer Teams (signing in needs a browser on this computer).
-    let teams =
-        (s.prefs.teams.on && !cfg!(target_arch = "wasm32")).then_some((Module::Conversations, Icon::Conversations, "Conversations", "conversations"));
+    let teams = (s.prefs.teams.on && !cfg!(target_arch = "wasm32")).then_some((Module::Conversations, Icon::Teams, "Conversations", "conversations"));
     // Talk with an account signed in to a Nextcloud server that chats.
     let talk = (s.talk_available() && !cfg!(target_arch = "wasm32")).then_some((Module::Talk, Icon::Talk, "Talk", "talk"));
     for (m, icon, label, code) in [
