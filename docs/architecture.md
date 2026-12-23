@@ -273,6 +273,9 @@ answers `webex::NOT_YET`. It follows Talk's shape, with one worker, as there is 
   sent is read as it goes (`http/multipart.rs`), only as it was when it was added: changed since, even on
   its way, its last bytes are held back and Webex has no message of it. An answer lost once all of it went
   is never taken for a refusal.
+- **Sending** (`outbox.rs` and its pieces) is written: messages, edits, deletions, new conversations. What
+  writes goes through `Worker::tell`, for which an answer lost is that request's trouble and not the
+  connection's. `docs/sync.md` says how a message is neither doubled nor lost in silence.
 
 ## Transports
 

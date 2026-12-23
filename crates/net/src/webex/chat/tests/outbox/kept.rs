@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The outbox on the disk: what Quatrelle finds of it as it starts again, and whose it is.
+
+use super::*;
+
+fn keys(h: &Harness) -> Vec<String> {
+    h.store.account_files(&account_name(&me()), "outbox").unwrap_or_default()
+}
+
+/// What waits goes after a restart, in its order, and leaves nothing behind.
+#[test]
+fn what_waits_goes_after_a_restart() {
+    let mut h = ready();
+    h.w.hear(Msg::Offline(true));
+    for (local, words) in [("webex-1", "one"), ("webex-2", "two")] {
+        h.send("s0", local, words);
+    }
+    assert_eq!(keys(&h).len(), 2);
+    let mut h = h.again();
+    assert_eq!(stand(&h.told()), [("webex-1".to_string(), OutState::Waiting), ("webex-2".to_string(), OutState::Waiting)]);
+    h.on_time();
+    h.during(10);
+    assert_eq!((h.posted("s0"), keys(&h), stand(&h.told())), (vec!["one".to_string(), "two".to_string()], vec![], vec![]));
+}
+
+/// Quatrelle ends while it goes: it is looked for before it is sent again.
+#[test]
+fn what_was_going_is_looked_for_before_it_is_sent_again() {
+    for there in [true, false] {
+        let mut h = ready();
+        h.fake(|c| if there { c.lost = Some("send") } else { c.cut = 1 });
+        h.send("s0", "webex-1", "ok");
+        h.settle();
+        let mut h = h.again();
+        let before = h.calls().len();
+        h.settle();
+        let calls = h.calls().split_off(before);
+        let looked = calls.iter().position(|c| c.starts_with("GET /v1/messages?roomId=")).unwrap();
+        assert!(!calls[..looked].iter().any(|c| c.starts_with("POST /v1/messages")), "{calls:?}");
+        h.during(120);
+        assert_eq!((h.posted("s0").len(), h.posts(), stand(&h.told())), (1, if there { 1 } else { 2 }, vec![]));
+    }
+}
+
+/// Someone else is signed in as it starts again, or signs in while it runs: what one person wrote never
+/// goes in the other's name, and isn't lost.
+#[test]
+fn what_someone_wrote_never_goes_in_anothers_name() {
+    let mut h = ready();
+    h.w.hear(Msg::Offline(true));
+    h.send("s0", "webex-1", "Mine alone");
+    h.fake(|c| c.me = json!({"id": id("PEOPLE", "karim")}));
+    let mut h = h.again();
+    h.during(3_600);
+    assert_eq!((h.posts(), keys(&h).len()), (0, 1));
+    h.fake(|c| c.me = json!({"id": me().id}));
+    let mut h = h.again();
+    h.settle();
+    assert_eq!((h.posted("s0"), h.posts()), (vec!["Mine alone".to_string()], 1));
+    // While it runs.
+    let access = h.w.api.access.clone();
+    locked(&access).signed_in("s1").unwrap();
+    h.send("s0", "webex-2", "Mine too");
+    h.during(600);
+    assert_eq!((h.posts(), stand(&h.told())), (1, vec![("webex-2".to_string(), OutState::Waiting)]));
+    locked(&access).owned_by(&me().id);
+    h.during(600);
+    assert_eq!(h.posts(), 2);
+}
+
+/// Hostile: records another person's name is on, or that no one could have written, are never sent; and
+/// what comes after them doesn't take their place.
+#[test]
+fn a_record_of_someone_elses_is_never_sent() {
+    let mut h = ready();
+    h.w.hear(Msg::Offline(true));
+    h.send("s0", "webex-1", "ok");
+    let account = account_name(&me());
+    let name = "outbox/00000000000000000001.json";
+    let sound: Value = serde_json::from_slice(&h.store.account_file(&account, name).unwrap().unwrap()).unwrap();
+    let with = |field: &str, v: Value| {
+        let mut r = sound.clone();
+        r[field] = v;
+        r
+    };
+    let odd = [
+        with("by", json!(id("PEOPLE", "karim"))),
+        with("by", json!("")),
+        with("seq", json!(7)),
+        with("chat", json!("a/../b")),
+        with("chat", json!("")),
+        with("local", json!("")),
+        with("since", json!(-1)),
+        with("known", json!(["a/b"])),
+        with("replyTo", json!(1)),
+        with("reply_to", json!("../x")),
+        with("what", json!({"what": "react", "message": "TQ", "created": 1, "emoji": "x", "on": true})),
+        with("what", json!({"what": "delete", "message": "../TQ", "created": 1})),
+        with("text", serde_json::to_value(text(&"x".repeat(7_440))).unwrap()),
+        json!("nothing"),
+    ];
+    for r in odd {
+        let taken = r["replyTo"] == 1;
+        h.store.write_account_files(&account, &[(name.into(), r.to_string().into_bytes())]).unwrap();
+        h = h.again();
+        assert_eq!(last(&h.told()).is_some(), taken, "{r}");
+        if !taken {
+            h.settle();
+            assert_eq!(h.posts(), 0, "{r}");
+            assert_eq!(keys(&h), [name.trim_start_matches("outbox/")], "it is left where it is");
+        }
+    }
+    h.w.hear(Msg::Offline(true));
+    h.send("s0", "webex-2", "ok");
+    assert_eq!(last(&h.told()).unwrap()[0].seq, 2);
+}
+
+/// Hostile: a file named in a record read back isn't sent until its writer says so again, by the name of
+/// the file it is.
+#[test]
+fn a_file_read_back_waits_for_its_writer() {
+    let store = packed("webex-file-kept");
+    std::fs::create_dir_all(store.root()).unwrap();
+    let path = store.root().join("secret.txt");
+    std::fs::write(&path, b"1234").unwrap();
+    let mut h = ready();
+    h.w.hear(Msg::Offline(true));
+    let file = Some(Part::File { path: path.to_string_lossy().into_owned() });
+    h.job(Job::Send { chat: space_id("s0"), local: "webex-1".into(), text: text("Here"), reply_to: None, file });
+    let mut r = h.store.account_file(&account_name(&me()), "outbox/00000000000000000001.json").unwrap().unwrap();
+    r = String::from_utf8(r).unwrap().replace(r#""name":"secret.txt""#, r#""name":"holiday.txt""#).into_bytes();
+    h.store.write_account_files(&account_name(&me()), &[("outbox/00000000000000000001.json".into(), r)]).unwrap();
+    let h = h.again();
+    let out = last(&h.told()).unwrap();
+    assert_eq!((&out[0].state, &out[0].parts[0].name), (&not_sent("", Unsent::FileGone, None).1, &"secret.txt".to_string()));
+}
+
+/// Signing out takes what waits with the copy.
+#[test]
+fn signing_out_leaves_nothing_going() {
+    let mut h = ready();
+    h.w.hear(Msg::Offline(true));
+    h.send("s0", "webex-1", "ok");
+    assert!(!h.w.hear(Msg::Job(Job::Stop { me: me(), forget: true })));
+    assert_eq!(keys(&h), [""; 0]);
+}
+
+/// Started again without having ended, it goes on, and says again what waits.
+#[test]
+fn a_new_start_says_again_what_waits() {
+    let mut h = ready();
+    h.fake(|c| c.lost = Some("send"));
+    h.send("s0", "webex-1", "ok");
+    h.settle();
+    h.told();
+    h.job(Job::Start { run: 2, client_id: "C1".into(), me: me() });
+    assert_eq!(stand(&h.told()), [("webex-1".to_string(), OutState::Sending)]);
+    h.during(20);
+    assert_eq!((h.posts(), stand(&h.told())), (1, vec![]));
+}

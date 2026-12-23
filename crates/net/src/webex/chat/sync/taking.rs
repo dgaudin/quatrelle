@@ -37,6 +37,7 @@ fn unkept(e: &quatrelle_store::StoreError) -> ApiError {
 pub(super) fn take(w: &mut Worker, chat: &str, rows: Rows, before: Option<i64>) -> Result<Vec<ChatMessage>, ApiError> {
     let now = server_ms(w);
     let (page, whole) = read::page_of(&rows.items, chat, now);
+    w.sync.unsound |= !whole;
     let Some(known) = w.sync.spaces.get(chat) else { return Ok(page) };
     let mut r = known.clone();
     let (low, high) = (page.first().map(key_of), page.last().map(key_of));

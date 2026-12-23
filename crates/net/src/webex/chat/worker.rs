@@ -153,6 +153,9 @@ pub(crate) struct Worker {
     blocked_until: Duration,
     delay: Duration,
     last_unix: i64,
+    /// How far Webex's clock is ahead of this computer's, in seconds, by its last answer that said the
+    /// time; none: it never did.
+    ahead: Option<i64>,
     pub(super) sync: sync::Syncing,
     pub(super) outbox: outbox::Outbox,
     pub(super) files: files::Files,
@@ -181,6 +184,7 @@ impl Worker {
             blocked_until: Duration::ZERO,
             delay: Duration::ZERO,
             last_unix: 0,
+            ahead: None,
             sync: Default::default(),
             outbox: Default::default(),
             files: Default::default(),
@@ -275,13 +279,41 @@ impl Worker {
 
     /// One request, counted, and what it says of the connection.
     pub(super) fn ask<T>(&mut self, ask: impl FnOnce(&mut Api) -> Result<T, ApiError>) -> Result<T, ApiError> {
-        self.pace.asked(self.now());
-        let r = ask(&mut self.api);
+        let r = self.asking(ask);
         match &r {
             Ok(_) => self.answered(),
             Err(e) => self.trouble(e),
         }
         r
+    }
+
+    /// [`Worker::ask`], for what writes: an answer lost, or a server's trouble (5xx), is that request's
+    /// alone. Whether Webex can be reached, the next reading says.
+    pub(super) fn tell<T>(&mut self, ask: impl FnOnce(&mut Api) -> Result<T, ApiError>) -> Result<T, ApiError> {
+        let r = self.asking(ask);
+        match &r {
+            Ok(_) => self.answered(),
+            Err(e @ (ApiError::Unconfirmed | ApiError::Damaged)) => log::warn!("webex: what was written got no answer: {}", e.kind()),
+            Err(e @ ApiError::Refused(_)) => log::warn!("webex: what was written failed: {}", e.kind()),
+            Err(e) => self.trouble(e),
+        }
+        r
+    }
+
+    fn asking<T>(&mut self, ask: impl FnOnce(&mut Api) -> Result<T, ApiError>) -> Result<T, ApiError> {
+        self.pace.asked(self.now());
+        let before = self.api.client.date();
+        let r = ask(&mut self.api);
+        if let Some(date) = self.api.client.date().filter(|date| Some(*date) != before) {
+            self.ahead = Some(date.saturating_sub(self.unix()));
+        }
+        r
+    }
+
+    /// Webex's time now, in milliseconds since 1970, by what its last answers said and the time gone by
+    /// since; this computer's, if it never said.
+    pub(super) fn server_ms(&self) -> i64 {
+        self.unix().saturating_add(self.ahead.unwrap_or(0)).saturating_mul(1_000)
     }
 
     /// Webex answered: no more waiting, and the connection is told to be up again. Its first listing

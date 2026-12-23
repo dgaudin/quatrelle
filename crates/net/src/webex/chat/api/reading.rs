@@ -56,7 +56,7 @@ pub(in crate::webex::chat) fn listing(whole: bool) -> Pages {
 }
 
 /// `id`, as it goes in an address.
-fn step(id: &str) -> Result<String, ApiError> {
+pub(super) fn step(id: &str) -> Result<String, ApiError> {
     if webex_id_ok(id) { Ok(pct(id)) } else { Err(ApiError::Damaged) }
 }
 

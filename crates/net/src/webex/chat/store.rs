@@ -11,7 +11,8 @@
 //! * `spaces/<hash>.json`: a space, how far its copy has come, how far it is read, its settings
 //!   ([`spaces::SpaceRecord`]); at most `MAX_SPACES`;
 //! * `members/<hash>.json`: its members, at most `MAX_SPACE_MEMBERS`;
-//! * `messages/<hash>/<n>.json`: its messages ([`pages`]), at most `MAX_KEPT`.
+//! * `messages/<hash>/<n>.json`: its messages ([`pages`]), at most `MAX_KEPT`;
+//! * `outbox/<n>.json`: what is going out ([`outbox`]), at most `OUTBOX_MAX`.
 //!
 //! The file is as hostile as a server: every record carries what it is for (one under another's key is
 //! passed over), is read within a size cap, and a record that can't be read is left out, never fatal.
@@ -23,6 +24,7 @@ use quatrelle_store::{DATA_FILE_EXTENSION, Result, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub(super) mod outbox;
 pub(super) mod pages;
 pub(super) mod spaces;
 
@@ -202,6 +204,7 @@ fn copy_holds(copy: &Copy, me: &str) -> std::result::Result<(), String> {
     let check = |ok: bool, what: &str| if ok { Ok(()) } else { Err(what.to_string()) };
     let _ = copy.list();
     check(copy.people().len() <= MAX_NAMES, "too many names")?;
+    outbox::holds(copy, me)?;
     let spaces = copy.spaces();
     check(spaces.len() <= MAX_SPACES, "too many spaces")?;
     for mut r in spaces.into_iter().take(20) {

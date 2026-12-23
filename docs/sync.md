@@ -1043,6 +1043,23 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   for three times; one Webex says nothing of, when its space is opened again.
 - **A file comes and goes** on a thread of its own, one each way at a time (`files.rs`), so the readings
   above go on. One the antivirus is still at is asked for again as Webex says, for a minute at most.
+- **What is written** (`outbox.rs`) is kept in the copy before anything is sent, with whose it is: a record
+  of anyone else's, or that no one could have written, is never sent. Each space has its own order; what
+  is "Not sent" holds nothing back and goes again only when its writer says so. A post may last a minute in
+  all, however steadily it is answered.
+- **A message is never doubled in silence, nor lost without a word** (`outbox/checking.rs`). Webex has no
+  key against doubles, so it is written down as going before it goes. Its answer lost, or a 5xx, the last
+  two pages of its space are read five seconds later for a message of the user's that wasn't known, made
+  since by Webex's clock, with the same words, parent and number of files. Found: it went. Absent from a
+  time read whole, and still absent once a listing can't be behind (`assumed::LAG_MS`, a minute): sent
+  again, three times in all. Any doubt, and any file: "not confirmed", and its writer decides; sent
+  again by them, it is looked for once more first. The same is done of what was going as Quatrelle ended.
+- **Edits and deletions** (`outbox/changes.rs`) do no harm twice: they are asked again, three times when
+  Webex fails on them; the old words stay until Webex has the new ones.
+- **A new conversation** (`outbox/direct.rs`) goes now or the window is told that it didn't. Its answer
+  lost, it is looked for among the conversations of two active since, and never sent again unasked.
+- **A file** waiting as Quatrelle ended is sent once its writer says so again: a path read back from the
+  disk says nothing of who wrote it there.
 
 ## Automatic replies on IMAP servers (`crates/net/src/protocols/sieve.rs`)
 

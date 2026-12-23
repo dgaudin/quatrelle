@@ -12,7 +12,7 @@ use crate::webex::{CallError, Client};
 
 pub(super) mod contents;
 pub(super) mod reading;
-mod writing;
+pub(super) mod writing;
 
 /// Why a request came to nothing. Never with Webex's own words.
 #[derive(Clone, Debug, PartialEq, Eq)]
