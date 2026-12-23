@@ -148,7 +148,11 @@ fn why(service: Service, reason: Unsent) -> &'static str {
 /// Why an edit or a deletion wasn't made: as a message's, but of a change.
 fn change_why(service: Service, reason: Unsent) -> &'static str {
     match reason {
-        Unsent::Refused => tl!("Teams refused this change"),
+        Unsent::Refused => match service {
+            Service::Teams => tl!("Teams refused this change"),
+            Service::Talk => tl!("Talk refused this change"),
+            Service::Webex => tl!("Webex refused it"),
+        },
         Unsent::Unconfirmed => tl!("Quatrelle couldn't confirm the change was made"),
         other => why(service, other),
     }

@@ -11,7 +11,7 @@
 //! light and dark.
 
 use quatrelle_engine::model::pim::talk::TalkReactors;
-use quatrelle_engine::model::pim::teams::{OutKind, OutState, Outgoing, Quote, Reaction};
+use quatrelle_engine::model::pim::teams::{OutKind, OutState, Outgoing, Quote, Reaction, Unsent};
 
 use super::super::super::super::list::follow_up::{Textures, frame_with_size};
 use super::*;
@@ -464,5 +464,25 @@ fn ctrl_z_in_a_conversation_leaves_the_mail_alone() {
     settle(&ctx, &mut a);
     seen(&ctx, &mut a, vec![key(Key::Z, Modifiers::COMMAND)]);
     assert_eq!(inbox(&mut a), all, "it was still to be undone, in Mail");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A change Talk refused is said to be Talk's doing.
+#[test]
+fn a_change_refused_is_said_of_talk() {
+    let (mut a, dir, _) = talk_app("talk-change-refused");
+    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300)], vec![]);
+    open(&mut a, "r1");
+    let mine = Sender::User { id: "ana".into(), name: "Ana".into(), identity_type: None, tenant_id: None };
+    messages(&mut a, "r1", vec![from("r1", 3, mine, "See you at nine")]);
+    let ctx = egui::Context::default();
+    for what in [OutKind::Edit { message: "3".into(), created: 0 }, OutKind::Delete { message: "3".into(), created: 0 }] {
+        let state = OutState::NotSent { reason: Unsent::Refused, code: Some("HTTP 403".into()) };
+        let refused = Outgoing { seq: 1, local: "l1".into(), chat: row_id("sample", "r1"), what: what.clone(), state, ..Outgoing::default() };
+        a.session.apply(talk_event(talk::Event::Outbox { account: "sample".into(), outgoing: vec![refused] }));
+        let seen = texts(&ctx, &mut a);
+        assert!(seen.iter().any(|(t, _)| t == "Talk refused this change (HTTP 403)"), "{what:?}: {seen:?}");
+        assert!(!seen.iter().any(|(t, _)| t.contains("Teams")), "{what:?}: {seen:?}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
