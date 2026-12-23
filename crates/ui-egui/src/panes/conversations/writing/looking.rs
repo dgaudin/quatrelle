@@ -148,8 +148,8 @@ pub(super) fn entered(d: &mut ChatDraft) -> Option<BoxKey> {
 
 /// At every wake: the files looked at since, in their boxes. An Enter that waits in a box no longer
 /// on screen (`open`: the conversation that is, a new one's box when it is) is let go: its
-/// conversation, for that to be said.
-pub(crate) fn settle(c: &mut ConversationsUi, open: Option<&str>) -> Vec<String> {
+/// conversation, and its thread when it was in one, for that to be said.
+pub(crate) fn settle(c: &mut ConversationsUi, open: Option<&str>) -> Vec<(String, Option<String>)> {
     let shown = open.map(|o| [c.reading.key(o), c.threads.reading.key(o)]);
     let mut unsent = Vec::new();
     for (key, d) in &mut c.drafts {

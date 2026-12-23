@@ -170,8 +170,11 @@ fn a_voice_message_not_sent_stays_in_its_thread() {
     click_in(&mut r, "Stop", true);
     click_in(&mut r, "Send", true);
     beside(&mut r, None);
+    let listed = vec![ThreadSummary { root: "5".into(), title: Some("Roof".into()), ..ThreadSummary::default() }];
+    r.a.session.apply(talk_event(talk::Event::Threads { account: "sample".into(), room: "r1".into(), threads: listed, up_to: 6 }));
     r.went(1, Some("Nextcloud can't be reached right now"));
-    assert!(r.said(quatrelle_engine::model::pim::talk::VOICE_KEPT) && !r.sees("Send again"));
+    let said = format!("Agenda › Roof: {}", quatrelle_engine::model::pim::talk::VOICE_KEPT);
+    assert!(r.said(&said) && !r.sees("Send again"));
     beside(&mut r, Some(5));
     assert!(at(&mut r, "Send again", true).is_some() && at(&mut r, "Send again", false).is_none());
     let first = r.ran();

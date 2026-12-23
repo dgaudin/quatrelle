@@ -300,6 +300,17 @@ impl MailApp {
                 if let Err(e) = self.session.run(id, &p) {
                     log::info!("{id}: {e}");
                     conversations::refused(&mut self.ui.conversations, self.session.talk_chats.open.as_deref(), id, &p, &e);
+                    // Its box may have closed since Enter.
+                    let what = match id {
+                        "talk.send" | "talk.startThread" => tl!("This message couldn't be sent"),
+                        "talk.sendFiles" | "talk.attach" => tl!("These files couldn't be shared"),
+                        "talk.schedule" => tl!("This message couldn't be scheduled"),
+                        _ => "",
+                    };
+                    let of = |k: &str| p.get(k).and_then(Value::as_str);
+                    if let Some(chat) = of("chat").filter(|_| !what.is_empty()) {
+                        self.say_if_away(chat, of("thread"), what);
+                    }
                 }
             }
             // What the window of a conversation's people asked for and the engine refused is said

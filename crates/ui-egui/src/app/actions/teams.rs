@@ -25,6 +25,7 @@ use super::*;
 use crate::conversations::TeamsAct;
 use crate::conversations::writing::looking;
 use crate::conversations::writing::voice::engine;
+use crate::panes::talk::threads;
 
 /// The most characters of a name said in a notice.
 const NAME_MAX: usize = 80;
@@ -82,8 +83,8 @@ impl MailApp {
     /// message.
     pub(crate) fn teams_files(&mut self) {
         let open = self.box_on_screen();
-        for chat in looking::settle(&mut self.ui.conversations, open.as_deref()) {
-            self.say_of(&chat, tl!("This message couldn't be sent"));
+        for (chat, thread) in looking::settle(&mut self.ui.conversations, open.as_deref()) {
+            self.say_of(&chat, thread.as_deref(), tl!("This message couldn't be sent"));
         }
         while let Some(saved) = self.session.take_teams_saved() {
             self.teams_saved(saved);
@@ -97,10 +98,12 @@ impl MailApp {
         while let Some(left) = engine::parcel_left(&mut self.session) {
             let open = self.session.talk_chats.open.clone();
             conversations::give_back(&mut self.ui.conversations, open.as_deref(), &left);
-            self.say_if_away(&left.chat, tl!("These files couldn't be shared"));
+            let thread = left.params.get("thread").and_then(Value::as_str);
+            self.say_if_away(&left.chat, thread, tl!("These files couldn't be shared"));
         }
         while let Some(left) = self.session.take_talk_parcel_unshared() {
-            self.say_of(&left.chat, &conversations::unshared(&left));
+            let thread = left.params.get("thread").and_then(Value::as_str);
+            self.say_of(&left.chat, thread, &conversations::unshared(&left));
         }
     }
 
@@ -117,20 +120,19 @@ impl MailApp {
         new.map(str::to_string).or_else(|| open.clone())
     }
 
-    /// `what`, back in the box of conversation `chat`: said in a notice too, with the conversation's
-    /// name, when that isn't the one on screen.
-    fn say_if_away(&mut self, chat: &str, what: &str) {
-        if self.session.module == Module::Talk && self.session.talk_chats.open.as_deref() == Some(chat) {
-            return;
+    /// `what`, back in the box of conversation `chat`, or of its `thread`: said in a notice too, with
+    /// their names, when that box isn't on screen.
+    pub(super) fn say_if_away(&mut self, chat: &str, thread: Option<&str>, what: &str) {
+        if threads::away(&self.session, chat, thread) {
+            self.say_of(chat, thread, what);
         }
-        self.say_of(chat, what);
     }
 
-    /// `what`, said in a notice with the name of conversation `chat`, when it has one.
-    fn say_of(&mut self, chat: &str, what: &str) {
-        let row = self.session.talk_chats.row(chat).or_else(|| self.session.teams.row(chat));
-        let said = match row.map(|r| plain(&r.name)).filter(|n| !n.is_empty()) {
-            Some(room) => format!("{room}: {what}"),
+    /// `what`, said in a notice with the name of conversation `chat` and of its `thread`, when it has one.
+    fn say_of(&mut self, chat: &str, thread: Option<&str>, what: &str) {
+        let teams = || self.session.teams.row(chat).map(|r| plain(&r.name)).filter(|n| !n.is_empty());
+        let said = match threads::place_name(&self.session, chat, thread).or_else(teams) {
+            Some(place) => format!("{place}: {what}"),
             None => what.to_string(),
         };
         self.session.notice(said, true);

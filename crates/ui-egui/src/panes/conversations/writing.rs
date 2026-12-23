@@ -130,10 +130,10 @@ pub(crate) struct ChatDraft {
     handed: Option<(String, Typed)>,
     /// The files and pictures going with the message, in the order added (`attach.rs`).
     pub(crate) parts: Vec<attach::BoxPart>,
-    /// Those that are still looked at, and the conversation Enter was pressed for meanwhile: it is
-    /// done once they are there (`looking.rs`).
+    /// Those that are still looked at, and the conversation, or the thread of it, that Enter was pressed
+    /// for meanwhile: it is done once they are there (`looking.rs`).
     looked: Vec<looking::Lot>,
-    entered: Option<String>,
+    entered: Option<(String, Option<String>)>,
     /// What of the files and pictures added wasn't taken, and why: said under the box until the
     /// text or the parts change.
     not_taken: Vec<String>,
@@ -563,7 +563,9 @@ impl Foot<'_> {
         let (service, chat, full) = (self.view.service, self.chat, self.full);
         match key {
             // What goes with it isn't all there: done once it is.
-            Some(BoxKey::Send) if !d.looked.is_empty() && self.private.is_none() && d.editing.is_none() => d.entered = Some(chat.to_string()),
+            Some(BoxKey::Send) if !d.looked.is_empty() && self.private.is_none() && d.editing.is_none() => {
+                d.entered = Some((chat.to_string(), self.thread().map(str::to_string)));
+            }
             Some(BoxKey::Send) if self.new => create(d, who, full, acts),
             Some(BoxKey::Send) if self.private.is_some() => reply::send_private(self.s, d, self.private.as_ref().map(|(o, _)| o), acts),
             Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, service, chat, full, acts),

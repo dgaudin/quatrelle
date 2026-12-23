@@ -415,3 +415,54 @@ fn a_private_reply_from_a_thread_is_seen() {
     assert_eq!(where_is(&shown, "Private reply to Bob").len(), 1, "{shown:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// What couldn't go comes back in the box it was written in; that of a thread closed since is out of
+/// sight, so a notice names it, after its conversation. Nothing is said while the box is there to say it.
+#[test]
+fn what_comes_back_to_a_closed_thread_is_said_with_its_name() {
+    let (mut a, dir, _) = threaded("talk-threads-back", true, true);
+    let caps = NextcloudCaps { talk: true, chat: true, threads: true, captions: true, later: true, ..Default::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    let ctx = egui::Context::default();
+    let there = thread_draft(&r1(), "5");
+    let path = dir.join("plan.pdf");
+    std::fs::write(&path, b"plan").unwrap();
+    let path = path.to_string_lossy().into_owned();
+    let said = |a: &mut MailApp| std::mem::take(&mut a.session.notices).into_iter().map(|n| n.text).collect::<Vec<_>>();
+    let files = |a: &mut MailApp| {
+        let p = json!({"chat": r1(), "paths": [path], "thread": "5"});
+        let ask = a.session.run("talk.sendFiles", &p).expect("they go")["ask"].as_u64().unwrap();
+        let left = vec![talk::ParcelLeft { file: 0, why: "no room".into() }];
+        talk::Event::ParcelDone { account: "sample".into(), ask, left, caption_left: false }
+    };
+    let later = |a: &mut MailApp| {
+        let p = json!({"chat": r1(), "text": "At nine", "at": NOW + 3600, "thread": "5"});
+        let ask = a.session.run("talk.schedule", &p).expect("it goes")["ask"].as_u64().unwrap();
+        talk::Event::LaterDone { account: "sample".into(), room: "r1".into(), ask, error: Some(talk::LaterError::Refused { status: 403 }) }
+    };
+    for closed in [false, true] {
+        beside(&mut a);
+        seen(&ctx, &mut a, WIDE);
+        let (parcel, scheduled) = (files(&mut a), later(&mut a));
+        if closed {
+            a.act(Action::Run("talk.closeThread", json!({"chat": r1()})));
+        }
+        said(&mut a);
+        a.session.apply(talk_event(parcel));
+        a.session.apply(talk_event(scheduled));
+        a.logic(&ctx);
+        let why = ["Agenda › Delivery: This message couldn't be scheduled", "Agenda › Delivery: These files couldn't be shared"];
+        assert_eq!(said(&mut a), if closed { why.to_vec() } else { vec![] });
+        // Enter as the thread closes.
+        if closed {
+            a.act(Action::Run("talk.send", json!({"chat": r1(), "text": "I go", "thread": "5"})));
+            assert_eq!(said(&mut a), ["Agenda › Delivery: This message couldn't be sent"]);
+        }
+        seen(&ctx, &mut a, WIDE);
+        let d = draft(&mut a.ui.conversations, &there);
+        assert_eq!((d.parts.len(), d.text.as_str()), (1, if closed { "I go\nAt nine" } else { "At nine" }), "all of it is there");
+        *d = Default::default();
+        assert!(text_of(&mut a, &r1()).is_empty());
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

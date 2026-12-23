@@ -186,7 +186,7 @@ fn a_recording_not_sent_is_said_wherever_the_user_is() {
     r.frames(2);
     assert!(!r.said(VOICE_KEPT));
     r.went(1, Some("Nextcloud can't be reached right now"));
-    assert!(r.said(VOICE_KEPT));
+    assert!(r.said(&format!("Agenda: {VOICE_KEPT}")));
     assert_eq!(r.kept().len(), 1);
 }
 

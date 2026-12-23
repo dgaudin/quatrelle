@@ -18,8 +18,8 @@
 //! `conversations/menus/thread.rs`.
 
 use egui::{Align, Layout, Ui};
-use quatrelle_engine::model::pim::teams::ChatRow;
-use quatrelle_engine::{ChatActionId, Session};
+use quatrelle_engine::model::pim::teams::{ChatRow, short_line};
+use quatrelle_engine::{ChatActionId, Module, Session};
 use serde_json::{Value, json};
 
 use super::Beside;
@@ -35,6 +35,8 @@ pub(crate) mod renaming;
 const WIDTH: f32 = 380.0;
 const WIDTHS: std::ops::RangeInclusive<f32> = 320.0..=640.0;
 const BOTH: f32 = 760.0;
+/// The most characters of a conversation's name and of a thread's title in a notice.
+const NAMED: usize = 60;
 /// The column's name among the panes whose width is kept.
 const PANE: &str = "talk-threads";
 
@@ -128,6 +130,30 @@ pub(crate) fn escape(ctx: &egui::Context, s: &Session, c: &mut ConversationsUi) 
         }
         close(s, c, &mut acts);
         acts
+    })
+}
+
+/// Whether the box of conversation `chat`, or that of its `thread`, is out of sight: what comes back in
+/// it is said elsewhere too, by the name of the place ([`place_name`]).
+pub(crate) fn away(s: &Session, chat: &str, thread: Option<&str>) -> bool {
+    let t = &s.talk_chats;
+    let there = match (thread, t.thread.as_ref()) {
+        (Some(root), open) => open.is_some_and(|o| o.root.to_string() == root),
+        // The conversation's own, unless a thread has its place.
+        (None, open) => open.is_none_or(|o| !o.alone),
+    };
+    s.module != Module::Talk || t.open.as_deref() != Some(chat) || !there
+}
+
+/// What conversation `chat` is called in a notice, with its `thread` after it, by its title; none for one
+/// that isn't listed.
+pub(crate) fn place_name(s: &Session, chat: &str, thread: Option<&str>) -> Option<String> {
+    let room = Some(short_line(&s.talk_chats.row(chat)?.name, NAMED)).filter(|n| !n.is_empty()).unwrap_or_else(|| tl!("Talk").to_string());
+    let known = thread.and_then(|t| t.parse().ok()).and_then(|root| s.talk_chats.thread_known(chat, root));
+    let title = known.and_then(|t| t.title.as_deref()).map(|t| short_line(t, NAMED)).filter(|t| !t.is_empty());
+    Some(match title {
+        Some(title) => tf!("{conversation} › {thread}", conversation = room, thread = title),
+        None => room,
     })
 }
 

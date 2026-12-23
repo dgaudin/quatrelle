@@ -19,6 +19,7 @@ use crate::conversations::writing::voice::{
 };
 use crate::conversations::{ConversationsUi, SoundAct, thread_place};
 use crate::panes::talk::file_why_text;
+use crate::panes::talk::threads::place_name;
 use crate::{Audio, Trouble};
 
 /// How often the screen is drawn while something is recorded or played.
@@ -435,7 +436,9 @@ fn went(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, sent: TalkVoi
             log::info!("a voice message wasn't sent: {why}");
             k.stage = failed(&why);
             if now.room.as_ref() != Some(&sent.chat) || (k.thread.is_some() && now.thread != k.thread) {
-                s.notice(tl!(VOICE_KEPT).to_string(), true);
+                let place = place_name(s, &k.chat, k.thread.as_deref());
+                let said = tl!(VOICE_KEPT);
+                s.notice(place.map_or_else(|| said.to_string(), |place| format!("{place}: {said}")), true);
             }
         }
     }
