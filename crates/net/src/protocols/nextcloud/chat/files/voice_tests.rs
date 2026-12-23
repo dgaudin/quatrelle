@@ -41,9 +41,15 @@ fn the_fake_says_a_voice_message_and_a_read_only_room() {
     assert!(String::from_utf8_lossy(&page.body).contains(r#""messageType":"voice-message""#));
 }
 
-/// A worker whose server has the room `abc123` (messages 1 to 3) and Talk's folder.
+/// A worker whose server has the room `abc123` (messages 1 to 3) and Talk's folder, where it puts
+/// the files of every room.
 fn talking() -> Harness {
+    talking_to(true)
+}
+
+fn talking_to(flat: bool) -> Harness {
     let mut h = harness(vec![room("abc123", 1..=3)]);
+    with(&h, |d| d.chat.no_subfolders = flat);
     h.settle();
     h.take();
     with(&h, |d| {
@@ -158,6 +164,31 @@ fn a_recording_is_put_then_shared_as_a_voice_message() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A server that keeps each room's files apart has a voice message there too, and it stays one;
+/// its answer lost, it is found; the move refused, it goes flat, once.
+#[test]
+fn a_recording_goes_to_the_rooms_own_folder() {
+    let dir = temp("own-folder");
+    let file = recorded(&dir);
+    let mut h = talking_to(false);
+    for (ask, own) in [(1, true), (2, true), (3, false)] {
+        with(&h, |d| match ask {
+            1 => {}
+            2 => d.dav.attachments.lose_next = true,
+            _ => d.dav.attachments.refuse_publish = [422].into(),
+        });
+        assert_eq!(sent(&mut h, ask, &file, Some(2)), None, "{ask}");
+        let last = with(&h, |d| d.chat.rooms[0].messages.last().cloned()).unwrap();
+        assert!(last.voice && last.parent["id"] == 2 && last.reference.len() == 64, "{last:?}");
+        let path = last.parameters["file"]["path"].as_str().unwrap().to_string();
+        assert!(path.starts_with(if own { "Talk/Budget-abc123/Voice message 20" } else { "Talk/Voice message 20" }), "{path}");
+        assert_eq!(voices_in(&h), usize::try_from(ask).unwrap());
+        with(&h, |d| assert_eq!(d.dav.raw.get(&format!("/{path}")), Some(&wav())));
+    }
+    assert!(with(&h, |d| d.dav.files.keys().all(|f| !f.contains("/Draft/"))));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The server made the message and its answer never came: it is found, not made twice.
 #[test]
 fn a_share_whose_answer_is_lost_is_looked_for_not_made_again() {
@@ -202,6 +233,7 @@ fn one_after_the_other() -> (Harness, Harness) {
     let (first, second) = (ready(), ready());
     with(&first, |d| {
         d.dav.folders.insert("/Talk".into());
+        d.chat.no_subfolders = true;
         d.calls.clear();
     });
     (first, second)

@@ -5,8 +5,8 @@
 //! ([`Job::Listen`]).
 //!
 //! * A voice message is a WAV by its first bytes and at most [`VOICE_MAX`]: what was checked is
-//!   what goes, held in memory (the file isn't read again). It is put in Talk's attachments
-//!   folder under the time it is sent, then shared; it is never deleted here.
+//!   what goes, held in memory (the file isn't read again). It is put and shared as any file of
+//!   the room (`parcel/sharing.rs`), named by the time it is sent; never with others, nor said to be.
 //! * It is shared once, whatever becomes of the answer and of the worker (`tries.rs`).
 //! * A sound to listen to comes from the user's own server, on a click, into memory: at most
 //!   [`LISTEN_MAX`], counted as it comes. One at a time: another asked for ends the one coming
@@ -30,6 +30,7 @@ use quatrelle_model::pim::talk::{LISTEN_MAX, VOICE_MAX};
 use quatrelle_model::zone::Zone;
 use sha2::{Digest, Sha256};
 
+use super::parcel::sharing::{Item, Places, Unshared};
 use super::tries::{Going, Sending, held};
 use super::*;
 use crate::protocols::nextcloud::webdav::ShareMeta;
@@ -212,9 +213,8 @@ fn sound_of(path: &Path) -> Result<Vec<u8>, NextcloudError> {
 /// `s` put on the server and shared in its room, unless a try before did.
 fn send(n: &Nextcloud, s: &Spoken, tries: &Tries) -> Result<(), NextcloudError> {
     let sound = sound_of(Path::new(&s.file))?;
-    let Some(mut going) = Going::begin(tries, &s.by, Sha256::digest(&sound).into(), BUSY)? else { return Ok(()) };
-    if going.made.shared && going.is_there(n)? {
-        going.sent = true;
+    let mut going = Going::begin(tries, &s.by, Sha256::digest(&sound).into(), BUSY)?;
+    if going.went_before(n)? {
         return Ok(());
     }
     let caps = n.capabilities()?;
@@ -224,36 +224,11 @@ fn send(n: &Nextcloud, s: &Spoken, tries: &Tries) -> Result<(), NextcloudError> 
     if s.federated && !caps.federated_files {
         return Err(NextcloudError::Failed(FEDERATED_FILES.into()));
     }
-    let there = match &going.made.at {
-        Some(at) if n.dav_exists(at)? => Some(at.clone()),
-        _ => None,
-    };
-    let at = match there {
-        Some(at) => at,
-        None => {
-            let folder = n.folder_made(&caps.attachments_folder)?;
-            let at = n.free_place(&folder, &s.name)?;
-            let len = u64::try_from(sound.len()).unwrap_or(u64::MAX);
-            n.dav_put_from(&at, sound.as_slice(), len, VOICE_MAX)?;
-            going.made.at = Some(at.clone());
-            at
-        }
-    };
-    let before = std::mem::replace(&mut going.made.shared, true);
+    let len = u64::try_from(sound.len()).unwrap_or(u64::MAX);
+    let mut put = |n: &Nextcloud, at: &str| n.dav_put_from(at, sound.as_slice(), len, VOICE_MAX);
+    let mut item = Item { name: &s.name, put: &mut put };
+    let mut places = Places::new(n, &caps, &s.by.token, s.federated, vec![s.name.clone()]);
+    places.put(&mut going, &mut item)?;
     let meta = ShareMeta { voice: true, caption: None, place: s.place.clone() };
-    let Err(e) = n.talk_share(&going.made.token, &at, &going.made.reference, &meta) else {
-        going.sent = true;
-        return Ok(());
-    };
-    // A refusal is an answer: nothing was made, unless a try before did while its answer was lost.
-    let refused = matches!(e, NextcloudError::Refused { status: 400..=499, .. } | NextcloudError::SignIn | NextcloudError::TooBig);
-    if refused && !before {
-        going.made.shared = false;
-        return Err(e);
-    }
-    if going.is_there(n).unwrap_or(false) {
-        going.sent = true;
-        return Ok(());
-    }
-    Err(e)
+    places.share(&mut going, &mut item, &meta).map_err(Unshared::why)
 }

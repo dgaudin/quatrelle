@@ -99,7 +99,8 @@ fn a_voice_message_is_remembered_by_the_next_worker() {
     let file = dir.join("recording.wav");
     std::fs::write(&file, b"RIFF\x04\x00\x00\x00WAVE").unwrap();
     let room = ChatRoom { messages: vec![Message::said(1, "bob", "Hello")], ..ChatRoom::new("abc123", "Budget", 2) };
-    let server = fake_nextcloud::serve(Data { chat: Chat { caps: true, rooms: vec![room], ..Chat::default() }, ..Data::default() });
+    let server =
+        fake_nextcloud::serve(Data { chat: Chat { caps: true, no_subfolders: true, rooms: vec![room], ..Chat::default() }, ..Data::default() });
     {
         let mut d = server.data.lock().unwrap();
         d.dav.folders.insert("/Talk".into());

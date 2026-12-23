@@ -45,7 +45,7 @@ pub(crate) use tries::Tries;
 pub(super) use voice::Listening;
 
 use super::worker::{Msg, Worker, token_of};
-use super::{FEDERATED_FILES, MAX_DOWNLOAD, Nextcloud};
+use super::{FEDERATED_FILES, MAX_DOWNLOAD, Nextcloud, NextcloudCaps};
 use crate::worker::connect::fenced;
 
 /// The most transfers running at once for an account.
@@ -64,10 +64,11 @@ pub(super) struct Wanted {
 }
 
 impl Worker {
-    /// A transfer started on its own thread: `work` makes its answer, which is emitted.
-    fn transfer(&mut self, what: &'static str, work: impl FnOnce() -> Event + Send + 'static, refuse: impl FnOnce(String) -> Event) {
+    /// A transfer started on its own thread: `work` makes its answer, which is emitted (none: it
+    /// tells the worker itself, as `refuse` does then).
+    fn transfer<E: Into<Option<Event>>>(&mut self, what: &'static str, work: impl FnOnce() -> E + Send + 'static, refuse: impl FnOnce(String) -> E) {
         if self.transfers.load(std::sync::atomic::Ordering::SeqCst) >= MAX_TRANSFERS {
-            return self.emit(refuse("Too many files are going up or down: wait for one to end".into()));
+            return self.emit_some(refuse("Too many files are going up or down: wait for one to end".into()).into());
         }
         let (emit, transfers, tx) = (self.d.emit.clone(), self.transfers.clone(), self.tx.clone());
         transfers.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -77,7 +78,11 @@ impl Worker {
             let event = fenced(work);
             done.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
             match event {
-                Some(event) => emit(event),
+                Some(event) => {
+                    if let Some(event) = event.into() {
+                        emit(event);
+                    }
+                }
                 None => log::warn!("talk: a file transfer stopped unexpectedly"),
             }
             // Its place is free: what waits for one goes at once.
@@ -86,7 +91,13 @@ impl Worker {
         if let Err(e) = started {
             transfers.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
             log::warn!("{}: talk: no thread for a file: {e}", self.account);
-            self.emit(refuse("The file couldn't be started; try again".into()));
+            self.emit_some(refuse("The file couldn't be started; try again".into()).into());
+        }
+    }
+
+    fn emit_some(&self, event: Option<Event>) {
+        if let Some(event) = event {
+            self.emit(event);
         }
     }
 

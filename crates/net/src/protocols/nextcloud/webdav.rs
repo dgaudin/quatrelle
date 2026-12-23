@@ -14,6 +14,8 @@
 //! * Nothing follows a redirect with the app password: a redirected download is refused.
 //! * An upload is at most [`MAX_UPLOAD`] bytes, sent as it is read (never held whole), and never
 //!   replaces a file (`If-None-Match: *`). When its answer is lost, the file is looked for once.
+//! * Nothing is deleted but a file put here under a name made at random, before it was shared
+//!   (`webdav/folders.rs`).
 //! * Every transfer has a time limit for the whole of it, so a server that trickles can't hold a
 //!   thread. The log names the request and the status, never a path or a name.
 
@@ -35,6 +37,7 @@ use crate::stream::{self, Stream};
 mod folders;
 
 pub use folders::FEDERATED_FILES;
+pub(super) use folders::draft_name;
 
 /// The most a download takes: 512 MiB.
 pub const MAX_DOWNLOAD: u64 = quatrelle_model::pim::talk::FILE_MAX_DOWNLOAD;
