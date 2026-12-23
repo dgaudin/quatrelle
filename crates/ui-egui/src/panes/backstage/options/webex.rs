@@ -28,6 +28,10 @@ fn said(e: &WebexError) -> String {
     match e {
         WebexError::SignIn => tl!("Sign in to Webex again").to_string(),
         WebexError::Forbidden => tl!("Your Webex account can't schedule meetings on this site").to_string(),
+        WebexError::NotAllowed { code } => tf!(
+            "Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.",
+            code = code
+        ),
         other => other.to_string(),
     }
 }

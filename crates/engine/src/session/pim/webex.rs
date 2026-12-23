@@ -4,6 +4,7 @@
 //! here for the window that asked, and a meeting whose window has closed is deleted, as nothing
 //! else will ever hold its id.
 
+use quatrelle_model::pim::webex::WebexMe;
 use quatrelle_model::{WebexError, WebexFields, WebexMeeting};
 
 use super::*;
@@ -129,10 +130,13 @@ impl Session {
         self.webex.answers.remove(&ask)
     }
 
-    pub(in crate::session) fn webex_signed_in(&mut self, user: Option<String>, error: Option<WebexError>) {
+    /// The browser came back: signed in, `me` with the chat's permissions; or not, and the sign-in there
+    /// was stays, the meetings' and the chat's.
+    pub(in crate::session) fn webex_signed_in(&mut self, user: Option<String>, me: Option<WebexMe>, error: Option<WebexError>) {
         self.webex.signing_in = false;
         self.webex.sign_in_error = error;
         if self.webex.sign_in_error.is_none() {
+            self.webex_chat_signed_in(user.as_deref(), me);
             self.prefs.webex_user = user.unwrap_or_default();
             self.prefs.webex_signed_in = true;
         }

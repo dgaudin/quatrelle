@@ -1570,6 +1570,37 @@ month	May	5月
 	Password: {password}	密碼: {password}
 	Video: {address}	視訊: {address}
 	Webex answered {status}: {message}	Webex 回應 {status}: {message}
+	Use Webex messaging	使用 Webex 訊息
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle 會在這台電腦上保留您近期訊息的副本。Webex 既不會告知您已讀過哪些訊息，也不會告知回應：已讀狀態只屬於這台電腦。
+	Allow messaging	允許訊息
+	Delete the copy of the messages too?	同時刪除訊息的副本嗎？
+	Keep	保留
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	您的組織不允許此整合（{code}）。請聯絡您的 Webex 管理員：Management › Apps › Integrations。
+	Webex asks to wait: next try at {time}	Webex 要求等待：下次嘗試時間為 {time}
+	Webex can't be reached: next try at {time}	無法連線到 Webex：下次嘗試時間為 {time}
+	Webex: sign in again to go on	Webex：請重新登入以繼續
+	Allow messaging again: Webex refuses to list your spaces	請重新允許訊息：Webex 拒絕列出您的空間
+	Title unavailable	標題無法取得
+	Webex doesn't let this space be read here	Webex 不允許在此處讀取這個空間
+	An older message	較早的訊息
+	Only moderators write here	只有主持人可在此發言
+	This card is used in Webex	此卡片需在 Webex 中使用
+	Open in Webex	在 Webex 中開啟
+	Call in Webex	在 Webex 中通話
+	Write to {address}	寫給 {address}
+	This message is too long for Webex	此訊息對 Webex 來說太長
+	Webex refused it	Webex 拒絕了要求
+	Not confirmed: it may be in Webex	未確認：它可能已在 Webex 中
+	Webex takes at most ten edits of a message	Webex 最多接受對一則訊息進行十次編輯
+	Webex didn't create the conversation	Webex 未建立對話
+	Your organization's antivirus is checking this file: try again in a moment	您組織的防毒軟體正在檢查此檔案：請稍後再試
+	Your organization's antivirus refused this file	您組織的防毒軟體拒絕了此檔案
+	Webex couldn't check this file. Open it anyway?	Webex 無法檢查此檔案。仍要開啟嗎？
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex 不知道這項設定：它只在 Quatrelle 中、在這台電腦上有效。
+	This setting stays on this computer: the Webex app and your other devices don't see it.	這項設定只保留在這台電腦上：Webex 應用程式和您的其他裝置都看不到它。
+	Everyone in this space is notified	此空間中的所有人都會收到通知
+	This person is outside your organization	此人不屬於您的組織
+	A file is bigger than a conversation takes (100 MB)	有檔案超過對話接受的大小（100 MB）
 	Tasks	工作
 	New task	新增工作
 	{n} tasks to do	{n} 項待辦工作

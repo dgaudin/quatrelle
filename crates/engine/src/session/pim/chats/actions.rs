@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What a conversation offers, one list for Talk and Teams: [`Session::chat_actions`] gives the
+//! What a conversation offers, one list for Talk, Teams and Webex: [`Session::chat_actions`] gives the
 //! entries of a conversation's menu in their order, the ribbon's Home tab and Shift+F10 read the
-//! same list, and so do `talk.actions` and `teams.actions`. Each entry names the command it runs
+//! same list, and so do `talk.actions`, `teams.actions` and `webex.actions`. Each entry names the command it runs
 //! (none for what only the screen does: a new conversation's box, copying a text) with its params,
 //! its group (the menu draws a line between two groups, the ribbon makes one group of each), and
 //! whether the conversation allows it now (`possible`).
@@ -15,7 +15,7 @@
 //! user: the screen sets the level of Notifications, the filter of Filter, the name of Rename and
 //! the text of Describe, given there as they are now.
 //!
-//! The filters of the list ([`ChatFilter`]) are shown by `talk_listed` and `teams_listed`, the
+//! The filters of the list ([`ChatFilter`]) are shown by `talk_listed`, `teams_listed` and `webex_listed`, the
 //! favourites first then by activity (the rows' own order). "All" leaves the archived out.
 //!
 //! What is hostile here: a room's rights and the server's capabilities are hints for showing an
@@ -32,6 +32,7 @@ use super::ChatService;
 
 mod talk;
 mod teams;
+mod webex;
 
 /// An entry of a conversation's or a message's menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -59,6 +60,8 @@ pub enum ChatActionId {
     JoinCall,
     Call,
     OpenInTeams,
+    OpenInWebex,
+    CallInWebex,
     Hide,
     Unhide,
     ClearHistory,
@@ -84,7 +87,7 @@ pub enum ChatActionId {
 }
 
 impl ChatActionId {
-    pub const ALL: [ChatActionId; 44] = [
+    pub const ALL: [ChatActionId; 46] = [
         ChatActionId::MarkRead,
         ChatActionId::MarkUnread,
         ChatActionId::Favorite,
@@ -107,6 +110,8 @@ impl ChatActionId {
         ChatActionId::JoinCall,
         ChatActionId::Call,
         ChatActionId::OpenInTeams,
+        ChatActionId::OpenInWebex,
+        ChatActionId::CallInWebex,
         ChatActionId::Hide,
         ChatActionId::Unhide,
         ChatActionId::ClearHistory,
@@ -156,6 +161,8 @@ impl ChatActionId {
             ChatActionId::JoinCall => "joinCall",
             ChatActionId::Call => "call",
             ChatActionId::OpenInTeams => "openInTeams",
+            ChatActionId::OpenInWebex => "openInWebex",
+            ChatActionId::CallInWebex => "callInWebex",
             ChatActionId::Hide => "hide",
             ChatActionId::Unhide => "unhide",
             ChatActionId::ClearHistory => "clearHistory",
@@ -207,6 +214,8 @@ impl ChatActionId {
             ChatActionId::JoinCall => "Join the call",
             ChatActionId::Call => "Call",
             ChatActionId::OpenInTeams => "Open in Teams",
+            ChatActionId::OpenInWebex => "Open in Webex",
+            ChatActionId::CallInWebex => "Call in Webex",
             ChatActionId::Hide => "Hide",
             ChatActionId::Unhide => "Show again",
             ChatActionId::ClearHistory => "Clear the history…",
@@ -246,12 +255,12 @@ pub enum ActionGroup {
     Organize,
     /// Rename, describe, its people and settings, hide.
     Manage,
-    /// The link: copied, mailed, opened in Teams; what was shared in it.
+    /// The link: copied, mailed, opened in Teams or in Webex; what was shared in it.
     Share,
     Call,
     /// What takes the conversation away or empties it, asked first.
     Remove,
-    /// What only Quatrelle keeps, on this computer (Teams' own settings).
+    /// What only Quatrelle keeps, on this computer (Teams' and Webex's own settings).
     Local,
     /// A message's.
     Message,
@@ -295,7 +304,7 @@ fn with_chat(chat: Option<&str>, mut params: Value) -> Value {
 
 /// Whether the list shows `row` under `filter`: "All" without the archived, "Unread" and
 /// "Favorites" among those, "Archived" the archived alone, "Hidden" the hidden alone.
-fn shows(filter: ChatFilter, row: &ChatRow) -> bool {
+pub(super) fn shows(filter: ChatFilter, row: &ChatRow) -> bool {
     match filter {
         ChatFilter::All => !row.archived,
         ChatFilter::Unread => !row.archived && row.unread > 0,
@@ -312,6 +321,7 @@ impl Session {
         match service {
             ChatService::Talk => self.talk_actions(chat),
             ChatService::Teams => self.teams_actions(chat),
+            ChatService::Webex => self.webex_actions(chat),
         }
     }
 
@@ -324,6 +334,7 @@ impl Session {
         match service {
             ChatService::Talk => self.talk_message_actions(chat, message),
             ChatService::Teams => self.teams_message_actions(chat, message),
+            ChatService::Webex => self.webex_message_actions(chat, message),
         }
     }
 }

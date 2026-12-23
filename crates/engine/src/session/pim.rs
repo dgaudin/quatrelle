@@ -38,6 +38,7 @@ pub use calendars::{
 };
 pub(crate) use chats::Created;
 pub(crate) use chats::TeamsPrivately;
+pub(crate) use chats::WebexWantedFile;
 pub(crate) use chats::default_settings as default_teams_settings;
 #[cfg(test)]
 pub(crate) use chats::row_scans as teams_row_scans;
@@ -53,6 +54,7 @@ pub use chats::{
     TeamsCreating, TeamsFileState, TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage, TeamsPeople, TeamsSaved,
     TeamsSettling, TeamsState, bounded_status, chat_change_in, teams_could_run, teams_open,
 };
+pub use chats::{WebexChats, WebexFound, WebexNewSend, WebexStarting};
 pub use conflicts::{CONFLICTS, ConflictWords, SYNC_ISSUES};
 pub(crate) use deleting::{hold_unsent, written_quietly};
 pub use files::FilesComing;
@@ -89,6 +91,8 @@ pub enum Module {
     Conversations,
     /// Nextcloud Talk's conversations: shown while an account is signed in to a Nextcloud server.
     Talk,
+    /// Webex's spaces: shown while its chat is on and allowed (File › Options › Webex).
+    Webex,
 }
 
 /// How much of the calendar is shown.

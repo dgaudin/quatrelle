@@ -532,6 +532,7 @@ impl MailApp {
                     Module::Conversations => conversations::list(&self.session, &mut self.ui, ui, &mut acts),
                     // Talk's rooms, in the same place.
                     Module::Talk => crate::panes::talk::list(&self.session, &mut self.ui, ui, &mut acts),
+                    Module::Webex => crate::panes::webex::list(&self.session, &mut self.ui, ui, &mut acts),
                 }
             });
             self.ui.pane_sizes.drawn(ui, nav_pane);
@@ -583,6 +584,11 @@ impl MailApp {
                 (Module::Talk, _) => {
                     egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
                         crate::panes::talk::chat(&self.session, &mut self.ui, ui, &mut acts);
+                    });
+                }
+                (Module::Webex, _) => {
+                    egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
+                        crate::panes::webex::chat(&self.session, &mut self.ui, ui, &mut acts);
                     });
                 }
                 (Module::Mail, pane) => match pane {

@@ -62,6 +62,10 @@ pub(crate) fn error_text(e: &WebexError) -> String {
     match e {
         WebexError::SignIn => tl!("Sign in to Webex again").to_string(),
         WebexError::Forbidden => tl!("Your Webex account can't schedule meetings on this site").to_string(),
+        WebexError::NotAllowed { code } => tf!(
+            "Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.",
+            code = code
+        ),
         WebexError::Refused { status, message } => tf!("Webex answered {status}: {message}", status = status, message = message),
         WebexError::Failed(why) => crate::i18n::error(why),
     }

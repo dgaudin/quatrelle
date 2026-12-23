@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Tests of Webex's chat in the pool: its worker started and ended, and what becomes of the copy.
+
+use quatrelle_model::pim::teams::NotCreated;
+use quatrelle_model::pim::webex::{DirectTo, NewText};
+
+use super::*;
+use crate::fake_webex::Chat;
+use crate::webex::chat::store_name;
+use crate::webex::chat::tests::{me, packed, serving, signed_in};
+
+/// A pool whose chat is the fake's.
+fn pool(name: &str) -> (Pool, crate::fake_webex::Server) {
+    let server = serving(Chat::new(serde_json::json!({"id": me().id})));
+    let mut pool = Pool::new(packed(name), Arc::new(MemoryCredentials::default()));
+    pool.webex_chat.api.clone_from(&server.base);
+    pool.webex_access = signed_in(&server);
+    (pool, server)
+}
+
+fn start(run: u64, me: WebexMe) -> Job {
+    Job::WebexChat { job: Asked::Start { run, client_id: "C1".into(), me } }
+}
+
+fn stop(me: WebexMe, forget: bool) -> Job {
+    Job::WebexChat { job: Asked::Stop { me, forget } }
+}
+
+/// The next event of the chat: the start it is of, and what it says.
+fn next(pool: &Pool) -> (u64, Said) {
+    match pool.wait(Duration::from_secs(60)) {
+        Some(Event::WebexChat { run, event }) => (run, event),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Whether the copy kept for `me` is there, once what is under way has let go of it.
+fn kept(pool: &mut Pool, me: &WebexMe) -> bool {
+    let lock = pool.webex_chat.lock(me);
+    let _free = lock.lock().unwrap();
+    pool.store.data_file(&store_name(me)).is_some_and(|f| f.exists())
+}
+
+fn other() -> WebexMe {
+    WebexMe { id: "S2FyaW0".into(), name: "Karim Exemple".into(), ..me() }
+}
+
+/// Nothing runs until asked, and whoever waits for an answer has one all the same.
+#[test]
+fn a_job_without_a_worker_is_answered_not_now() {
+    let (mut pool, server) = pool("webex-chat-none");
+    let to = DirectTo::Address("bruno@studio.example".into());
+    pool.submit(Job::WebexChat { job: Asked::Open { chat: Some("R".into()), focused: true } });
+    pool.submit(Job::WebexChat { job: Asked::StartDirect { local: "webex-1".into(), to, text: NewText::default() } });
+    assert_eq!(next(&pool), (0, Said::Started { local: "webex-1".into(), result: Err(NotCreated::Offline) }));
+    assert!(pool.webex_chat.handle.is_none());
+    assert_eq!(server.data.lock().unwrap().calls, [""; 0]);
+}
+
+#[test]
+fn a_worker_goes_on_for_the_same_person_and_says_each_start() {
+    let (mut pool, _server) = pool("webex-chat-again");
+    let ask = |ask| Job::WebexChat { job: Asked::People { ask, query: "an".into() } };
+    for (run, n) in [(1, 7), (2, 8)] {
+        pool.submit(start(run, me()));
+        pool.submit(ask(n));
+        assert_eq!(next(&pool), (run, Said::People { ask: n, people: vec![], failed: true }));
+    }
+    pool.submit(stop(me(), false));
+    assert!(kept(&mut pool, &me()), "switched off, the copy stays");
+}
+
+/// Hostile settings: no worker, no copy, and it is said.
+#[test]
+fn a_start_for_no_one_starts_nothing() {
+    let (mut pool, _server) = pool("webex-chat-no-one");
+    pool.submit(start(3, WebexMe { id: "../x".into(), ..me() }));
+    assert_eq!(next(&pool), (3, Said::Status { status: Status::SignInAgain, again: None }));
+    assert!(pool.webex_chat.handle.is_none());
+}
+
+/// Signed out, or in as someone else, the copy goes: with its worker, after it, or without one.
+#[test]
+fn a_copy_is_deleted_whether_its_worker_runs_or_not() {
+    let (mut pool, _server) = pool("webex-chat-forget");
+    let ready = |pool: &mut Pool, run, who: WebexMe| {
+        pool.submit(start(run, who));
+        pool.submit(Job::WebexChat { job: Asked::People { ask: run, query: String::new() } });
+        assert_eq!(next(pool).0, run);
+    };
+    ready(&mut pool, 1, me());
+    pool.submit(stop(me(), true));
+    assert!(!kept(&mut pool, &me()), "by its worker");
+
+    ready(&mut pool, 2, me());
+    pool.submit(stop(me(), false));
+    pool.submit(stop(me(), true));
+    assert!(gone(&mut pool, &me()), "after its worker");
+
+    // Someone else signs in: the copy of the one before stays until it is said to go.
+    ready(&mut pool, 3, me());
+    ready(&mut pool, 4, other());
+    assert!(pool.store.data_file(&store_name(&me())).is_some_and(|f| f.exists()));
+    pool.submit(stop(me(), true));
+    assert!(gone(&mut pool, &me()));
+    // The other's stays, and goes on.
+    pool.submit(Job::WebexChat { job: Asked::People { ask: 5, query: String::new() } });
+    assert_eq!(next(&pool).0, 4);
+    assert!(pool.store.data_file(&store_name(&other())).is_some_and(|f| f.exists()));
+}
+
+/// Whether the copy is gone in the end, whichever thread comes first.
+fn gone(pool: &mut Pool, me: &WebexMe) -> bool {
+    (0..600).any(|_| {
+        std::thread::sleep(Duration::from_millis(100));
+        !kept(pool, me)
+    })
+}
+
+/// A sign-in left on Webex's own address, as a test that forgot the fake would have it: nothing goes.
+#[test]
+fn the_chat_never_reaches_webex_from_a_test() {
+    let mut pool = Pool::new(crate::fake::tests_store("webex-chat-real"), Arc::new(MemoryCredentials::default()));
+    pool.submit(start(1, me()));
+    assert_eq!(pool.webex_chat.api, crate::webex::API);
+    let mut api = crate::webex::Client::new(&pool.webex_chat.api, crate::webex::access::Shared::new(pool.webex_access.clone()));
+    assert!(api.get("rooms").is_err());
+}

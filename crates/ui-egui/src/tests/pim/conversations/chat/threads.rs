@@ -106,6 +106,7 @@ impl Screen {
                 open(&mut a, "r1");
                 (a, dir)
             }
+            Service::Webex => panic!("it has no thread apart"),
         };
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
@@ -139,6 +140,7 @@ impl Screen {
                 let (view, row) = match service {
                     Service::Teams => (ChatView::of_teams(s), s.teams.row(&chat)),
                     Service::Talk => (ChatView::of_talk(s), s.talk_chats.row(&chat)),
+                    Service::Webex => (ChatView::of_webex(s), s.webex_chats.row(&chat)),
                 };
                 let mut view = ChatView { window, threads: if apart { threads } else { &[] }, ..view };
                 view.can.threads = apart;

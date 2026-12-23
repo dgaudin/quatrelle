@@ -1568,6 +1568,37 @@ month	May	مايو
 	Password: {password}	كلمة المرور: {password}
 	Video: {address}	الفيديو: {address}
 	Webex answered {status}: {message}	ردّ Webex بالرمز {status}: {message}
+	Use Webex messaging	استخدام مراسلة Webex
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	يحتفظ Quatrelle بنسخة من رسائلك الحديثة على هذا الكمبيوتر. لا يخبره Webex بما قرأته من قبل ولا بالتفاعلات: حالة القراءة خاصة بهذا الكمبيوتر.
+	Allow messaging	السماح بالمراسلة
+	Delete the copy of the messages too?	هل تريد حذف نسخة الرسائل أيضًا؟
+	Keep	إبقاء
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	لا تسمح مؤسستك بهذا التكامل ({code}). اطلب ذلك من مسؤول Webex لديك: Management › Apps › Integrations.
+	Webex asks to wait: next try at {time}	يطلب Webex الانتظار: المحاولة التالية في {time}
+	Webex can't be reached: next try at {time}	تعذّر الوصول إلى Webex: المحاولة التالية في {time}
+	Webex: sign in again to go on	Webex: سجّل الدخول مجدداً للمتابعة
+	Allow messaging again: Webex refuses to list your spaces	اسمح بالمراسلة من جديد: يرفض Webex عرض مساحاتك
+	Title unavailable	العنوان غير متاح
+	Webex doesn't let this space be read here	لا يسمح Webex بقراءة هذه المساحة هنا
+	An older message	رسالة أقدم
+	Only moderators write here	يكتب المشرفون فقط هنا
+	This card is used in Webex	تُستخدم هذه البطاقة في Webex
+	Open in Webex	فتح في Webex
+	Call in Webex	اتصال في Webex
+	Write to {address}	الكتابة إلى {address}
+	This message is too long for Webex	هذه الرسالة طويلة جدًا على Webex
+	Webex refused it	رفضه Webex
+	Not confirmed: it may be in Webex	غير مؤكَّد: ربما وصل إلى Webex
+	Webex takes at most ten edits of a message	يقبل Webex عشرة تعديلات على الرسالة كحد أقصى
+	Webex didn't create the conversation	لم يُنشئ Webex المحادثة
+	Your organization's antivirus is checking this file: try again in a moment	يفحص برنامج مكافحة الفيروسات في مؤسستك هذا الملف: أعد المحاولة بعد لحظات
+	Your organization's antivirus refused this file	رفض برنامج مكافحة الفيروسات في مؤسستك هذا الملف
+	Webex couldn't check this file. Open it anyway?	تعذّر على Webex فحص هذا الملف. هل تريد فتحه رغم ذلك؟
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	لا يعرف Webex هذا الإعداد: فهو يسري في Quatrelle فقط، على هذا الكمبيوتر.
+	This setting stays on this computer: the Webex app and your other devices don't see it.	يبقى هذا الإعداد على هذا الكمبيوتر: لا يراه تطبيق Webex ولا أجهزتك الأخرى.
+	Everyone in this space is notified	سيُشعَر الجميع في هذه المساحة
+	This person is outside your organization	هذا الشخص من خارج مؤسستك
+	A file is bigger than a conversation takes (100 MB)	أحد الملفات أكبر مما تقبله المحادثة (100 ميغابايت)
 	Tasks	المهام
 	New task	مهمة جديدة
 	{n} tasks to do	{n} مهام للقيام بها

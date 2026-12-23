@@ -220,9 +220,12 @@ struct Asked<'a> {
 }
 
 impl Session {
-    /// What the Talk command `id`, run with `v`, would do as things are; none for one that isn't
-    /// Talk's, or that no agent is asked about.
+    /// What the Talk or Webex command `id`, run with `v`, would do as things are; none for one that is
+    /// neither's, or that no agent is asked about.
     pub fn agent_talk(&self, id: &str, v: &Value) -> Option<AgentTalk> {
+        if id.starts_with("webex.") {
+            return self.agent_webex(id, v);
+        }
         let verb = id.strip_prefix("talk.")?;
         let mut a = Asked { s: self, v, said: vec![], then: vec![], params: vec![], accounts: vec![], stamp: vec![] };
         a.of(verb)?;

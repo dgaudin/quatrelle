@@ -1568,6 +1568,37 @@ month	May	מאי
 	Password: {password}	סיסמה: {password}
 	Video: {address}	וידאו: {address}
 	Webex answered {status}: {message}	Webex השיב {status}: {message}
+	Use Webex messaging	שימוש בהודעות של Webex
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle שומר במחשב הזה עותק של ההודעות האחרונות שלכם. Webex לא מוסר לו מה כבר קראתם ולא את התגובות: מה שנקרא תקף במחשב הזה בלבד.
+	Allow messaging	אישור הודעות
+	Delete the copy of the messages too?	למחוק גם את עותק ההודעות?
+	Keep	השאר
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	הארגון שלכם לא מתיר את השילוב הזה ({code}). פנו למנהל ה-Webex שלכם: Management › Apps › Integrations.
+	Webex asks to wait: next try at {time}	Webex מבקש להמתין: הניסיון הבא בשעה {time}
+	Webex can't be reached: next try at {time}	אין גישה אל Webex: הניסיון הבא בשעה {time}
+	Webex: sign in again to go on	Webex: היכנסו שוב כדי להמשיך
+	Allow messaging again: Webex refuses to list your spaces	אשרו שוב את ההודעות: Webex מסרב למסור את המרחבים שלכם
+	Title unavailable	הכותרת אינה זמינה
+	Webex doesn't let this space be read here	Webex לא מאפשר לקרוא את המרחב הזה כאן
+	An older message	הודעה ישנה יותר
+	Only moderators write here	רק מנחים כותבים כאן
+	This card is used in Webex	הכרטיס הזה פועל ב-Webex
+	Open in Webex	פתח ב-Webex
+	Call in Webex	התקשר ב-Webex
+	Write to {address}	כתיבה אל {address}
+	This message is too long for Webex	הודעה זו ארוכה מדי עבור Webex
+	Webex refused it	Webex סירב לו
+	Not confirmed: it may be in Webex	לא אושר: ייתכן שהוא כבר ב-Webex
+	Webex takes at most ten edits of a message	Webex מקבל עשר עריכות של הודעה לכל היותר
+	Webex didn't create the conversation	Webex לא יצר את השיחה
+	Your organization's antivirus is checking this file: try again in a moment	האנטי-וירוס של הארגון שלכם בודק את הקובץ הזה: נסו שוב בעוד רגע
+	Your organization's antivirus refused this file	האנטי-וירוס של הארגון שלכם דחה את הקובץ הזה
+	Webex couldn't check this file. Open it anyway?	Webex לא הצליח לבדוק את הקובץ הזה. לפתוח אותו בכל זאת?
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex לא מכיר הגדרה זו: היא תקפה רק ב-Quatrelle, במחשב הזה.
+	This setting stays on this computer: the Webex app and your other devices don't see it.	הגדרה זו נשארת במחשב הזה: אפליקציית Webex והמכשירים האחרים שלכם לא רואים אותה.
+	Everyone in this space is notified	כולם במרחב הזה יקבלו התראה
+	This person is outside your organization	האדם הזה נמצא מחוץ לארגון שלכם
+	A file is bigger than a conversation takes (100 MB)	קובץ גדול ממה ששיחה מקבלת (100 מ״ב)
 	Tasks	משימות
 	New task	משימה חדשה
 	{n} tasks to do	{n} משימות לביצוע

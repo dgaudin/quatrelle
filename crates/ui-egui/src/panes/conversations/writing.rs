@@ -44,9 +44,11 @@ use std::ops::Range;
 
 use egui::{RichText, Ui};
 use quatrelle_engine::Session;
+use quatrelle_engine::mime::rich::webex::webex_write;
 use quatrelle_engine::mime::rich::{self, Style, Styles};
 use quatrelle_engine::mime::{Typed, teams_compose_typed, teams_write_mentions};
 use quatrelle_engine::model::pim::teams::{MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX, OUTBOX_MAX, is_internal, mentionable};
+use quatrelle_engine::model::pim::webex;
 use serde_json::{Map, Value, json};
 
 use super::new_chat::{NEW, NEW_TALK, Who, is_new};
@@ -249,12 +251,17 @@ impl ChatDraft {
 
 /// Whether `typed` is longer than `service` takes in a message, as that one counts. Teams counts the
 /// HTML sent. Talk's box is weighed the same way: its server's own limit, in characters, is the
-/// engine's to say. A draft not drawn yet is weighed as Teams' until it is.
+/// engine's to say. Webex counts the bytes of what is sent. A draft not drawn yet is weighed as Teams'
+/// until it is.
 fn too_long(service: Option<Service>, typed: &Typed) -> bool {
     match service {
         None | Some(Service::Teams | Service::Talk) => {
             let (body, mentions) = teams_compose_typed(typed);
             teams_write_mentions(&body, &mentions).is_err()
+        }
+        Some(Service::Webex) => {
+            let (body, mentions) = teams_compose_typed(typed);
+            webex_write(&body, &mentions).is_err()
         }
     }
 }
@@ -646,6 +653,10 @@ impl Foot<'_> {
                     let (me, tenant) = (&s.prefs.teams.object_id, &s.prefs.teams.tenant_id);
                     mentions::refresh(d, s.teams.members(), |m| mentionable(m, tenant), |m| !is_internal(m, tenant), me, focused);
                 }
+                Service::Webex => {
+                    let me = &s.prefs.webex_chat.me;
+                    mentions::refresh(d, &s.webex_chats.members, |_| true, |m| !webex::is_internal(m, &me.org), &me.id, focused);
+                }
             }
         }
         // While people are offered or a message is edited, Tab and Esc are the box's (picking,
@@ -662,6 +673,7 @@ impl Foot<'_> {
             Some(match self.view.service {
                 Service::Talk => tl!("This message is too long for Talk"),
                 Service::Teams => tl!("This message is too long for Teams"),
+                Service::Webex => tl!("This message is too long for Webex"),
             })
         } else if self.full {
             Some(tl!("Too many messages are waiting"))

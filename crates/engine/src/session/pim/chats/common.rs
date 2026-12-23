@@ -19,10 +19,11 @@ use super::super::*;
 pub enum ChatService {
     Talk,
     Teams,
+    Webex,
 }
 
 impl ChatService {
-    pub const ALL: [ChatService; 2] = [ChatService::Talk, ChatService::Teams];
+    pub const ALL: [ChatService; 3] = [ChatService::Talk, ChatService::Teams, ChatService::Webex];
 
     /// The name it is written by: before the dot of its commands (`talk.send`), at the head of its
     /// reminders' keys.
@@ -30,6 +31,7 @@ impl ChatService {
         match self {
             ChatService::Talk => "talk",
             ChatService::Teams => "teams",
+            ChatService::Webex => "webex",
         }
     }
 
@@ -42,6 +44,7 @@ impl ChatService {
         match self {
             ChatService::Talk => "Talk",
             ChatService::Teams => "Teams",
+            ChatService::Webex => "Webex",
         }
     }
 
@@ -50,6 +53,7 @@ impl ChatService {
         match self {
             ChatService::Talk => Module::Talk,
             ChatService::Teams => Module::Conversations,
+            ChatService::Webex => Module::Webex,
         }
     }
 
@@ -72,6 +76,7 @@ impl Session {
         match service {
             ChatService::Talk => self.talk_chats.row(id),
             ChatService::Teams => self.teams.row(id),
+            ChatService::Webex => self.webex_chats.row(id),
         }
     }
 
@@ -80,6 +85,7 @@ impl Session {
         match service {
             ChatService::Talk => self.talk_chats.open.as_deref(),
             ChatService::Teams => self.teams.open.as_deref(),
+            ChatService::Webex => self.webex_chats.open.as_deref(),
         }
     }
 
@@ -89,6 +95,7 @@ impl Session {
         match service {
             ChatService::Talk => chat_change_in(&self.talk_chats.outgoing, message),
             ChatService::Teams => self.teams.change_of(message),
+            ChatService::Webex => chat_change_in(&self.webex_chats.outgoing, message),
         }
     }
 
@@ -98,6 +105,7 @@ impl Session {
         match service {
             ChatService::Talk => self.talk_reader().is_some_and(|me| self.talk_chats.editable(m, me, self.clock.now)),
             ChatService::Teams => self.teams.editable(m, &self.prefs.teams.object_id),
+            ChatService::Webex => self.webex_editable(m),
         }
     }
 
@@ -107,6 +115,7 @@ impl Session {
         match service {
             ChatService::Talk => self.talk_reader().is_some_and(|me| self.talk_chats.deletable(m, me, self.clock.now)),
             ChatService::Teams => self.teams.deletable(m, &self.prefs.teams.object_id),
+            ChatService::Webex => self.webex_deletable(m),
         }
     }
 
@@ -119,6 +128,10 @@ impl Session {
             ChatService::Teams => {
                 let m = self.teams.window.iter().find(|m| m.id == message)?;
                 self.teams.editable(m, &self.prefs.teams.object_id).then(|| self.teams.typed_for(m)).flatten()
+            }
+            ChatService::Webex => {
+                let m = self.webex_chats.message(message)?;
+                self.webex_editable(m).then(|| self.webex_typed(message)).flatten()
             }
         }
     }
@@ -153,5 +166,6 @@ mod tests {
     fn the_names_written_stay() {
         assert_eq!((ChatService::Talk.code(), ChatService::Teams.code()), ("talk", "teams"));
         assert_eq!((ChatService::Talk.module(), ChatService::Teams.module()), (Module::Talk, Module::Conversations));
+        assert_eq!((ChatService::Webex.code(), ChatService::Webex.module()), ("webex", Module::Webex));
     }
 }

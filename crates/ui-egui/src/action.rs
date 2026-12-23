@@ -233,6 +233,9 @@ pub enum Action {
     /// A link in a message was clicked (web pages open in the browser; `mailto:` starts a message;
     /// a network share asks first, unless its server is trusted).
     OpenUrl(String),
+    /// Hand the Webex application one of the links made for it (a conversation with someone, a call to
+    /// them): any other isn't opened.
+    OpenWebexApp(String),
     /// A meeting's link was clicked in an event or meeting (its Join button, its notes): a Teams
     /// meeting joins in a browser's app window, as File › Options › Applications says; any other
     /// link opens as [`Action::OpenUrl`] does.

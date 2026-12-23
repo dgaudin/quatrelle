@@ -626,6 +626,8 @@ pub struct Session {
     pub teams: pim::TeamsState,
     /// Talk's conversations (the Talk module).
     pub talk_chats: pim::TalkChats,
+    /// Webex's spaces and messages (the Webex module).
+    pub webex_chats: pim::WebexChats,
     pub teams_meetings: pim::TeamsMeetingsState,
     /// The sample's made-up Talk and Teams, which answer their jobs here ([`crate::sample::give_chats`]).
     pub(crate) sample_chats: Option<Box<crate::sample::chats::SampleChats>>,

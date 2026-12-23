@@ -36,7 +36,7 @@ pub(crate) fn thread_tools(p: &Pane, ui: &mut Ui, thread: &ThreadSummary, acts: 
             let renames = !p.view.read_only && (thread.own || moderates());
             (s.talk_chats.threads.going.is_some(), s.talk_message_link(chat, &thread.root), renames)
         }
-        Service::Teams => (false, None, false),
+        Service::Teams | Service::Webex => (false, None, false),
     };
     if link.is_some() || renames {
         let more = more_button(ui, t);
@@ -87,7 +87,7 @@ pub(crate) fn thread_tools(p: &Pane, ui: &mut Ui, thread: &ThreadSummary, acts: 
 pub(crate) fn thread_refused(p: &Pane, ui: &mut Ui, thread: &ThreadSummary) {
     let refused = match p.view.service {
         Service::Talk => p.session().talk_chats.threads.refused.as_ref(),
-        Service::Teams => None,
+        Service::Teams | Service::Webex => None,
     };
     let Some((row, root, why)) = refused else { return };
     if p.view.open == Some(row.as_str()) && root.to_string() == thread.root {

@@ -458,6 +458,7 @@ impl Worker {
             | Job::TalkDelete { .. }
             | Job::Teams { .. }
             | Job::Talk { .. }
+            | Job::WebexChat { .. }
             | Job::Cloud { .. }
             | Job::LocalFolderSizes { .. }
             | Job::ExportPst { .. }

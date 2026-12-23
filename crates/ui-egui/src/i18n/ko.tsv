@@ -1570,6 +1570,37 @@ month	May	5월
 	Password: {password}	암호: {password}
 	Video: {address}	비디오: {address}
 	Webex answered {status}: {message}	Webex 응답 {status}: {message}
+	Use Webex messaging	Webex 메시지 사용
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle은 최근 메시지의 사본을 이 컴퓨터에 보관합니다. Webex는 이미 읽은 메시지도 반응도 알려 주지 않습니다. 읽음 상태는 이 컴퓨터에서만 적용됩니다.
+	Allow messaging	메시지 허용
+	Delete the copy of the messages too?	메시지 사본도 삭제할까요?
+	Keep	유지
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	조직에서 이 통합을 허용하지 않습니다({code}). Webex 관리자에게 문의하세요: Management › Apps › Integrations
+	Webex asks to wait: next try at {time}	Webex에서 기다리라고 합니다: 다음 시도 {time}
+	Webex can't be reached: next try at {time}	Webex에 연결할 수 없습니다: 다음 시도 {time}
+	Webex: sign in again to go on	Webex: 계속하려면 다시 로그인하세요
+	Allow messaging again: Webex refuses to list your spaces	메시지를 다시 허용하세요: Webex가 스페이스 목록을 거부합니다
+	Title unavailable	제목을 가져올 수 없음
+	Webex doesn't let this space be read here	Webex에서 이 스페이스를 여기서 읽을 수 없게 합니다
+	An older message	이전 메시지
+	Only moderators write here	여기에는 중재자만 쓸 수 있습니다
+	This card is used in Webex	이 카드는 Webex에서 사용합니다
+	Open in Webex	Webex에서 열기
+	Call in Webex	Webex에서 전화 걸기
+	Write to {address}	{address}에게 쓰기
+	This message is too long for Webex	이 메시지는 Webex에 보내기에 너무 깁니다
+	Webex refused it	Webex가 거부했습니다
+	Not confirmed: it may be in Webex	확인되지 않음: Webex에 있을 수 있습니다
+	Webex takes at most ten edits of a message	Webex는 메시지 하나에 편집을 최대 10번까지 받습니다
+	Webex didn't create the conversation	Webex에서 대화를 만들지 못했습니다
+	Your organization's antivirus is checking this file: try again in a moment	조직의 백신이 이 파일을 검사하고 있습니다: 잠시 후 다시 시도하세요
+	Your organization's antivirus refused this file	조직의 백신이 이 파일을 거부했습니다
+	Webex couldn't check this file. Open it anyway?	Webex에서 이 파일을 검사하지 못했습니다. 그래도 열까요?
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex는 이 설정을 알지 못합니다. Quatrelle 안에서, 이 컴퓨터에서만 적용됩니다.
+	This setting stays on this computer: the Webex app and your other devices don't see it.	이 설정은 이 컴퓨터에만 남습니다. Webex 앱과 다른 기기에서는 보이지 않습니다.
+	Everyone in this space is notified	이 스페이스의 모든 사람에게 알림이 갑니다
+	This person is outside your organization	이 사람은 조직 외부에 있습니다
+	A file is bigger than a conversation takes (100 MB)	파일이 대화가 받는 크기(100MB)를 넘습니다
 	Tasks	작업
 	New task	새 작업
 	{n} tasks to do	할 일 {n}개

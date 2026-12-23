@@ -178,6 +178,7 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
             c.to_copy = match p.service {
                 ChatService::Talk => s.talk_message_link(&p.chat, &message),
                 ChatService::Teams => s.teams.message_link(&p.chat, &message).map(str::to_string),
+                ChatService::Webex => None,
             };
             None
         }
@@ -209,6 +210,7 @@ fn words_of(s: &Session, service: ChatService, message: &str) -> Option<String> 
     let m = match service {
         ChatService::Talk => s.talk_chats.held(message),
         ChatService::Teams => s.teams.window.iter().find(|m| m.id == message),
+        ChatService::Webex => s.webex_chats.message(message),
     }?;
     match s.chat_change_of(service, message) {
         Some(o) if matches!(o.what, OutKind::Edit { .. }) => Some(o.body.plain()),

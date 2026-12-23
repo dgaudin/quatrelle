@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What is shown on the desktop, source by source (File › Options › Notifications): the mail,
-//! the reminders, Talk and Teams each show a notification or not, of all their messages or some,
+//! the reminders, Talk, Teams and Webex each show a notification or not, of all their messages or some,
 //! with a sound or not, saying what was written or only who wrote; and Do not disturb ([`Quiet`])
 //! over them all.
 //!
@@ -50,6 +50,9 @@ pub struct Notifying {
     pub reminders_text: bool,
     /// Talk's own; none: as Teams' (before Talk had its own).
     talk: Option<ChatNotify>,
+    /// Webex's own; none: as at first (every message, without a sound).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    webex: Option<ChatNotify>,
     /// Talk's calls ring with a sound; none: as the mail's sound, which decided it before.
     ring: Option<bool>,
     /// Teams' that `prefs.teams` has no place for.
@@ -67,6 +70,7 @@ impl Default for Notifying {
             reminders_sound: true,
             reminders_text: true,
             talk: None,
+            webex: None,
             ring: None,
             teams_none: false,
             teams_sound: false,
@@ -98,14 +102,16 @@ impl Prefs {
         match service {
             ChatService::Teams => teams,
             ChatService::Talk => n.talk.unwrap_or(ChatNotify { show: teams.show, of: teams.of, ..ChatNotify::default() }),
+            ChatService::Webex => n.webex.unwrap_or_default(),
         }
     }
 
     pub(crate) fn set_chat_notify(&mut self, service: ChatService, c: ChatNotify) {
-        self.talk_notify_apart();
         match service {
             ChatService::Talk => self.notifying.talk = Some(c),
+            ChatService::Webex => self.notifying.webex = Some(c),
             ChatService::Teams => {
+                self.talk_notify_apart();
                 self.teams.notify = c.show;
                 self.teams.notify_only_direct = c.of == NotifyOf::Direct;
                 (self.notifying.teams_none, self.notifying.teams_sound, self.notifying.teams_text) = (c.of == NotifyOf::None, c.sound, c.text);

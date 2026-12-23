@@ -22,6 +22,7 @@ mod signing_out;
 pub(super) mod talk;
 pub(super) mod teams;
 mod transferring;
+pub(super) mod webex_chat;
 
 /// What the edit writer's thread is handed, in order.
 pub(super) enum Edit {
@@ -149,6 +150,7 @@ impl Pool {
         let (etx, erx) = mpsc::channel();
         let (st, sk) = (store.clone(), sink.clone());
         let edits_thread = std::thread::Builder::new().name("mail-edits".into()).spawn(move || edit_writer(st, sk, erx)).ok();
+        let webex_access = crate::webex::access::Access::shared("", creds.clone());
         Pool {
             edits: edits_thread.is_some().then_some(etx),
             edits_thread,
@@ -165,6 +167,8 @@ impl Pool {
             sieve_port: crate::sieve::PORT,
             fetcher: None,
             webex_jobs: None,
+            webex_access,
+            webex_chat: webex_chat::WebexChat::default(),
             nextcloud_jobs: meetings::NextcloudJobs::new(tokens),
             offline: false,
             search: Arc::new(AtomicU64::new(0)),
@@ -377,6 +381,7 @@ impl Pool {
             Job::Transfer { job } => self.transfer(job),
             Job::Teams { job } => self.teams_job(job),
             Job::Talk { job } => self.talk_job(job),
+            Job::WebexChat { job } => self.webex_chat_job(job),
             Job::SealDraft { account, raw, folder, replaces, keep } => {
                 // One that couldn't be encrypted came back unsaved ([`Pool::seal`]).
                 if let Some(raw) = self.seal(&account, raw.into_bytes()) {
@@ -411,6 +416,7 @@ impl Pool {
                 for talk in self.talk.values() {
                     talk.work_offline(on);
                 }
+                self.webex_chat.work_offline(on);
                 if on {
                     let ids: Vec<String> = self.workers.keys().cloned().collect();
                     for id in ids {

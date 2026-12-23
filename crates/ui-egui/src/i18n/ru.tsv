@@ -1570,6 +1570,37 @@ month	May	Май
 	Password: {password}	Пароль: {password}
 	Video: {address}	Видео: {address}
 	Webex answered {status}: {message}	Webex ответил {status}: {message}
+	Use Webex messaging	Использовать сообщения Webex
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle хранит на этом компьютере копию ваших последних сообщений. Webex не сообщает ни о том, что вы уже прочитали, ни о реакциях: отметка о прочтении действует только на этом компьютере.
+	Allow messaging	Разрешить сообщения
+	Delete the copy of the messages too?	Удалить и копию сообщений?
+	Keep	Оставить
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Ваша организация не разрешает эту интеграцию ({code}). Обратитесь к администратору Webex: Management › Apps › Integrations.
+	Webex asks to wait: next try at {time}	Webex просит подождать: следующая попытка в {time}
+	Webex can't be reached: next try at {time}	Webex недоступен: следующая попытка в {time}
+	Webex: sign in again to go on	Webex: войдите снова, чтобы продолжить
+	Allow messaging again: Webex refuses to list your spaces	Разрешите сообщения ещё раз: Webex отказывается показать ваши пространства
+	Title unavailable	Название недоступно
+	Webex doesn't let this space be read here	Webex не даёт читать это пространство здесь
+	An older message	Более раннее сообщение
+	Only moderators write here	Здесь пишут только модераторы
+	This card is used in Webex	Эта карточка используется в Webex
+	Open in Webex	Открыть в Webex
+	Call in Webex	Позвонить в Webex
+	Write to {address}	Написать на {address}
+	This message is too long for Webex	Это сообщение слишком длинное для Webex
+	Webex refused it	Webex отклонил запрос
+	Not confirmed: it may be in Webex	Не подтверждено: возможно, оно уже в Webex
+	Webex takes at most ten edits of a message	Webex принимает не более десяти изменений одного сообщения
+	Webex didn't create the conversation	Webex не создал беседу
+	Your organization's antivirus is checking this file: try again in a moment	Антивирус вашей организации проверяет этот файл: повторите попытку чуть позже
+	Your organization's antivirus refused this file	Антивирус вашей организации отклонил этот файл
+	Webex couldn't check this file. Open it anyway?	Webex не удалось проверить этот файл. Всё равно открыть?
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex не знает об этой настройке: она действует только в Quatrelle, на этом компьютере.
+	This setting stays on this computer: the Webex app and your other devices don't see it.	Эта настройка остаётся на этом компьютере: приложение Webex и другие ваши устройства её не видят.
+	Everyone in this space is notified	Все в этом пространстве получат уведомление
+	This person is outside your organization	Этот человек не из вашей организации
+	A file is bigger than a conversation takes (100 MB)	Файл больше, чем принимает беседа (100 МБ)
 	Tasks	Задачи
 	New task	Новая задача
 	{n} tasks to do	Задач к выполнению: {n}

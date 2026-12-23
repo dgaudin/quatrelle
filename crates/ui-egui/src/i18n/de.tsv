@@ -1570,6 +1570,37 @@ month	May	Mai
 	Password: {password}	Kennwort: {password}
 	Video: {address}	Video: {address}
 	Webex answered {status}: {message}	Webex hat mit {status} geantwortet: {message}
+	Use Webex messaging	Webex-Nachrichten verwenden
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle bewahrt auf diesem Computer eine Kopie Ihrer letzten Nachrichten auf. Webex teilt weder mit, was Sie schon gelesen haben, noch die Reaktionen: Was gelesen ist, gilt nur auf diesem Computer.
+	Allow messaging	Nachrichten erlauben
+	Delete the copy of the messages too?	Auch die Kopie der Nachrichten löschen?
+	Keep	Behalten
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Ihre Organisation erlaubt diese Integration nicht ({code}). Wenden Sie sich an Ihren Webex-Administrator: Management › Apps › Integrations.
+	Webex asks to wait: next try at {time}	Webex bittet zu warten: nächster Versuch um {time}
+	Webex can't be reached: next try at {time}	Webex ist nicht erreichbar: nächster Versuch um {time}
+	Webex: sign in again to go on	Webex: Melden Sie sich erneut an, um fortzufahren
+	Allow messaging again: Webex refuses to list your spaces	Erlauben Sie die Nachrichten erneut: Webex gibt Ihre Bereiche nicht heraus
+	Title unavailable	Titel nicht verfügbar
+	Webex doesn't let this space be read here	Webex lässt diesen Bereich hier nicht lesen
+	An older message	Eine ältere Nachricht
+	Only moderators write here	Hier schreiben nur Moderatoren
+	This card is used in Webex	Diese Karte wird in Webex verwendet
+	Open in Webex	In Webex öffnen
+	Call in Webex	In Webex anrufen
+	Write to {address}	An {address} schreiben
+	This message is too long for Webex	Diese Nachricht ist zu lang für Webex
+	Webex refused it	Webex hat sie abgelehnt
+	Not confirmed: it may be in Webex	Nicht bestätigt: Sie ist vielleicht in Webex
+	Webex takes at most ten edits of a message	Webex nimmt höchstens zehn Änderungen einer Nachricht an
+	Webex didn't create the conversation	Webex hat die Unterhaltung nicht erstellt
+	Your organization's antivirus is checking this file: try again in a moment	Der Virenschutz Ihrer Organisation prüft diese Datei: Versuchen Sie es gleich noch einmal
+	Your organization's antivirus refused this file	Der Virenschutz Ihrer Organisation hat diese Datei abgelehnt
+	Webex couldn't check this file. Open it anyway?	Webex konnte diese Datei nicht prüfen. Trotzdem öffnen?
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex kennt diese Einstellung nicht: Sie gilt nur in Quatrelle, auf diesem Computer.
+	This setting stays on this computer: the Webex app and your other devices don't see it.	Diese Einstellung bleibt auf diesem Computer: Die Webex-App und Ihre anderen Geräte sehen sie nicht.
+	Everyone in this space is notified	Alle in diesem Bereich werden benachrichtigt
+	This person is outside your organization	Diese Person gehört nicht zu Ihrer Organisation
+	A file is bigger than a conversation takes (100 MB)	Eine Datei ist größer, als eine Unterhaltung annimmt (100 MB)
 	Tasks	Aufgaben
 	New task	Neue Aufgabe
 	{n} tasks to do	{n} Aufgaben offen

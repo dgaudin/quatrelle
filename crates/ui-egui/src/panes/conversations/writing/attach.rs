@@ -182,7 +182,7 @@ fn say_why(d: &mut ChatDraft, why: NotTaken, path: &Path) {
     let sentence = match why {
         NotTaken::Full => tl!("At most 10 files and pictures go with a message").to_string(),
         NotTaken::TooBig => match d.service {
-            Some(Service::Talk) => tf!("{name} is bigger than a conversation takes (100 MB)", name = name),
+            Some(Service::Talk | Service::Webex) => tf!("{name} is bigger than a conversation takes (100 MB)", name = name),
             None | Some(Service::Teams) => tf!("{name} is bigger than Teams takes here (100 MB)", name = name),
         },
         NotTaken::Empty => tf!("{name} is empty", name = name),

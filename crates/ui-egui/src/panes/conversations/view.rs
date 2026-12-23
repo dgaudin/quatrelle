@@ -12,6 +12,7 @@ use std::collections::{HashMap, VecDeque};
 use quatrelle_engine::mime::Typed;
 use quatrelle_engine::model::NextcloudCaps;
 use quatrelle_engine::model::pim::teams::{ChatKind, ChatMessage, ChatRow, Outgoing, Presence, Status, ThreadSummary};
+use quatrelle_engine::model::pim::webex::{self, MayWrite};
 use quatrelle_engine::{ChatService, Session, chat_change_in};
 use serde_json::{Value, json};
 
@@ -25,6 +26,7 @@ pub(super) const LOCAL: &str = "local:";
 pub(crate) enum Service {
     Teams,
     Talk,
+    Webex,
 }
 
 /// The commands the screen asks of Talk, by verb: the same, `Action::Run` takes names that live
@@ -111,6 +113,28 @@ const TEAMS_COMMANDS: &[&str] = &[
     "teams.visible",
 ];
 
+/// The commands the screen asks of Webex, by verb: `Action::Run` takes names that live for the whole
+/// run.
+const WEBEX_COMMANDS: &[&str] = &[
+    "webex.send",
+    "webex.edit",
+    "webex.delete",
+    "webex.retry",
+    "webex.discard",
+    "webex.open",
+    "webex.older",
+    "webex.filter",
+    "webex.setRead",
+    "webex.setFavorite",
+    "webex.setNotify",
+    "webex.mute",
+    "webex.people",
+    "webex.startWith",
+    "webex.download",
+    "webex.openInWebex",
+    "webex.call",
+];
+
 impl Service {
     /// The id of this service's command for `verb` ("send" is "teams.send" or "talk.send").
     pub(crate) fn cmd(self, verb: &str) -> String {
@@ -122,6 +146,7 @@ impl Service {
         match self {
             Service::Teams => ChatService::Teams,
             Service::Talk => ChatService::Talk,
+            Service::Webex => ChatService::Webex,
         }
     }
 
@@ -129,7 +154,8 @@ impl Service {
     /// choosing: they are then marked as guests wherever they are named.
     pub(crate) fn has_guests(self) -> bool {
         match self {
-            Service::Teams => false,
+            // Everyone in a space has an account of Webex's, their name what it says.
+            Service::Teams | Service::Webex => false,
             Service::Talk => true,
         }
     }
@@ -141,6 +167,7 @@ impl Service {
         let known = match self {
             Service::Teams => TEAMS_COMMANDS,
             Service::Talk => TALK_COMMANDS,
+            Service::Webex => WEBEX_COMMANDS,
         };
         let name = known.iter().copied().find(|c| *c == id)?;
         Some(Action::Run(name, params))
@@ -234,6 +261,33 @@ impl Abilities {
         previews: true,
         more_reactions: true,
         copy_unsent: true,
+    };
+
+    /// What Webex offers: words written with their looks, answered, edited and deleted, people mentioned,
+    /// a new conversation of two; files once they can be sent. It says nothing here of reactions, of who
+    /// is there, nor of who read.
+    pub(crate) const WEBEX: Abilities = Abilities {
+        reply: true,
+        context: false,
+        react: false,
+        edit: true,
+        delete: true,
+        mention: true,
+        attach: webex::ATTACH,
+        new_chat: true,
+        presence: false,
+        search: false,
+        pictures: false,
+        open_in_web: false,
+        meetings: false,
+        threads: false,
+        rich: true,
+        rooms: false,
+        local_ids: true,
+        edit_waiting: false,
+        previews: false,
+        more_reactions: false,
+        copy_unsent: false,
     };
 }
 
@@ -363,6 +417,29 @@ impl<'a> ChatView<'a> {
         }
     }
 
+    /// Webex's spaces, as the screen reads them: the open one's messages and those going out.
+    pub(crate) fn of_webex(s: &'a Session) -> ChatView<'a> {
+        let w = &s.webex_chats;
+        ChatView {
+            service: Service::Webex,
+            status: &w.status,
+            rows: s.webex_listed(),
+            open: w.open.as_deref(),
+            window: &w.window,
+            newer_left_out: w.newer_left_out,
+            outgoing: &w.outgoing,
+            unsent: w.unsent,
+            read_only: w.may_write != MayWrite::Yes,
+            can: Abilities::WEBEX,
+            presence: None,
+            read_mark: None,
+            read_by: None,
+            read_by_to: 0,
+            threads: &[],
+            thread: None,
+        }
+    }
+
     /// The thread open beside the open room, as its messages and its box are drawn; none without one.
     pub(crate) fn of_thread(s: &'a Session) -> Option<ChatView<'a>> {
         let t = s.talk_chats.thread.as_ref()?;
@@ -413,7 +490,7 @@ impl<'a> ChatView<'a> {
     pub(crate) fn typed(&self, s: &Session, id: &str) -> Option<Typed> {
         match (self.service, &self.thread) {
             (Service::Talk, Some(_)) => s.talk_thread_typed(id),
-            (Service::Talk, None) | (Service::Teams, _) => s.chat_typed(self.service.chat_service(), id),
+            (Service::Talk, None) | (Service::Teams | Service::Webex, _) => s.chat_typed(self.service.chat_service(), id),
         }
     }
 
@@ -445,6 +522,37 @@ mod tests {
         // Whatever the server can, nothing of these changes.
         assert_eq!(own(Abilities::talk(Some(&NextcloudCaps::default()))), [true; 6]);
         assert_eq!((Service::Teams.has_guests(), Service::Talk.has_guests()), (false, true));
+    }
+
+    /// Webex offers what its API has, and files only once they can be sent.
+    #[test]
+    fn webex_offers_what_it_has() {
+        let w = Abilities::WEBEX;
+        assert_eq!([w.reply, w.edit, w.delete, w.mention, w.new_chat, w.rich, w.local_ids], [true; 7]);
+        let without = Abilities {
+            reply: false,
+            edit: false,
+            delete: false,
+            mention: false,
+            new_chat: false,
+            rich: false,
+            local_ids: false,
+            attach: false,
+            ..w
+        };
+        assert_eq!((without, w.attach), (Abilities::default(), webex::ATTACH));
+        assert_eq!((Service::Webex.has_guests(), Service::Webex.chat_service()), (false, ChatService::Webex));
+        assert!(matches!(Service::Webex.act("startWith", Value::Null), Some(Action::Run("webex.startWith", _))));
+        assert!(Service::Webex.act("react", Value::Null).is_none() && Service::Webex.act("signOut", Value::Null).is_none());
+    }
+
+    /// Every command the screen asks by its verb is one there is.
+    #[test]
+    fn the_screens_commands_are_the_engines() {
+        let s = Session::open(None, quatrelle_engine::model::dates::Clock::new(1_791_979_200, 0));
+        for id in [TEAMS_COMMANDS, TALK_COMMANDS, WEBEX_COMMANDS].into_iter().flatten() {
+            assert!(s.registry().get(id).is_some(), "{id}");
+        }
     }
 
     #[test]

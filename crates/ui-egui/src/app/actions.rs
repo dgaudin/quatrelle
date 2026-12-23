@@ -107,7 +107,7 @@ impl MailApp {
             Module::Notes => tl!("Notes").to_string(),
             Module::Tasks => tl!("Tasks").to_string(),
             // Drawn with the module's panes.
-            Module::Conversations | Module::Talk => String::new(),
+            Module::Conversations | Module::Talk | Module::Webex => String::new(),
         };
         let base = tl!(&self.ui.title_base).to_string();
         let title = if self.session.view == quatrelle_engine::View::Empty {
@@ -637,6 +637,7 @@ impl MailApp {
             Action::SetSystemAccent(on) => self.ui.system_accent = on,
             Action::SetLanguage(l) => self.ui.language = l,
             Action::OpenUrl(url) => self.open_link(&url),
+            Action::OpenWebexApp(link) => self.open_webex_app(&link),
             Action::OpenMeeting(url) => self.open_meeting(&url),
             Action::OpenItemFile(f) => self.item_file(f, true, false),
             Action::OpenItemFileNow(f) => self.item_file(f, true, true),

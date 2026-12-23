@@ -12,7 +12,7 @@ use super::*;
 use crate::RibbonTab;
 
 /// Each module, by the name `view.module` takes.
-const MODULES: [(Module, &str); 7] = [
+const MODULES: [(Module, &str); 8] = [
     (Module::Mail, "mail"),
     (Module::Calendar, "calendar"),
     (Module::People, "people"),
@@ -20,6 +20,7 @@ const MODULES: [(Module, &str); 7] = [
     (Module::Notes, "notes"),
     (Module::Conversations, "conversations"),
     (Module::Talk, "talk"),
+    (Module::Webex, "webex"),
 ];
 
 /// What doesn't fit: each tab of each module, in each language and at each width, the ribbon
@@ -35,7 +36,7 @@ fn every_tab_of_every_module_fits_1320_and_1100_points_in_english_and_in_french(
         for (module, name) in MODULES {
             a.run("view.module", json!({"name": name}));
             // Conversations are Teams' (signed in, in File › Options): shown as its tests show it.
-            if matches!(module, Module::Conversations | Module::Talk) {
+            if matches!(module, Module::Conversations | Module::Talk | Module::Webex) {
                 a.session.module = module;
             }
             for &(tab, _) in crate::app::tabs_of(module) {
@@ -170,6 +171,6 @@ fn search(a: &mut MailApp, module: Module, on: bool) {
         Module::Calendar => a.ui.cal_search.query = words.into(),
         Module::People => a.ui.people_query = words.into(),
         Module::Tasks => a.ui.tasks.query = words.into(),
-        Module::Notes | Module::Conversations | Module::Talk => {}
+        Module::Notes | Module::Conversations | Module::Talk | Module::Webex => {}
     }
 }

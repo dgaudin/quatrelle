@@ -91,13 +91,13 @@ impl Backend for WebBackend {
                 emit(sh, Event::LlmModels { url, models: Vec::new(), error: Some("the language model needs the desktop app".into()) })
             }
             Job::SetLlmKey { .. } => {}
-            Job::WebexSignIn { .. } => emit(sh, Event::WebexSignedIn { user: None, error: Some(webex_refused()) }),
+            Job::WebexSignIn { .. } => emit(sh, Event::WebexSignedIn { user: None, me: None, error: Some(webex_refused()) }),
             Job::WebexCreate { ask, .. } => emit(sh, Event::WebexCreated { ask, meeting: None, error: Some(webex_refused()) }),
             Job::WebexUpdate { id, .. } => emit(sh, Event::WebexUpdated { id, meeting: None, error: Some(webex_refused()) }),
             Job::WebexDelete { id, .. } => emit(sh, Event::WebexDeleted { id, error: Some(webex_refused()) }),
             Job::WebexSignOut | Job::SetWebexSecret { .. } => {}
-            // Teams needs the desktop app: the browser's build never shows it.
-            Job::Teams { .. } => {}
+            // Teams and Webex's spaces need the desktop app: the browser's build never shows them.
+            Job::Teams { .. } | Job::WebexChat { .. } => {}
             Job::FindCertificates { account, .. } => {
                 let error = Some("only an Exchange account's address book keeps certificates".to_string());
                 emit(sh, Event::DirectoryCertificates { account, found: Vec::new(), error })

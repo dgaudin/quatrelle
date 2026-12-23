@@ -50,6 +50,7 @@ fn targets(s: &Session, service: ChatService, chat: &str) -> Vec<(String, String
             s.talk_forward_targets(chat).iter().take(TARGETS_SHOWN).map(|r| (r.id.clone(), short_line(&r.name, NAME_SHOWN))).collect()
         }
         ChatService::Teams => s.teams.forward_targets().take(TARGETS_SHOWN).map(|r| (r.id.clone(), short_line(&r.name, NAME_SHOWN))).collect(),
+        ChatService::Webex => Vec::new(),
     }
 }
 

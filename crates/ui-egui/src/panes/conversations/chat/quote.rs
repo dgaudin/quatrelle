@@ -62,6 +62,8 @@ pub(super) fn target(p: &Pane, c: &mut ConversationsUi) -> (Option<String>, u64)
             Service::Talk => p.s.talk_chats.focus.clone(),
             // Its hits are gone to by the messages themselves (`scroll.rs`).
             Service::Teams => None,
+            // Nothing opens a space at one of its messages yet.
+            Service::Webex => None,
         },
     };
     let go = c.reading.quote_target.clone().or_else(opened_at);

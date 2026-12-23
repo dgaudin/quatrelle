@@ -299,7 +299,7 @@ impl Session {
                 }
             }
             Event::LlmModels { url, models, error } => self.llm_models_answered(url, models, error),
-            Event::WebexSignedIn { user, error } => self.webex_signed_in(user, error),
+            Event::WebexSignedIn { user, me, error } => self.webex_signed_in(user, me, error),
             Event::WebexCreated { ask, meeting, error } => self.webex_created(ask, meeting, error),
             Event::WebexUpdated { id, meeting, error } => self.webex_updated(&id, meeting, error),
             Event::WebexDeleted { error, .. } => self.webex_deleted(error),
@@ -311,6 +311,7 @@ impl Session {
             Event::TalkDeleted { link, error } => self.talk_deleted(&link, error),
             Event::Teams { event } => self.teams_apply(event),
             Event::Talk { event } => self.talk_apply(event),
+            Event::WebexChat { run, event } => self.webex_apply(run, event),
             Event::Cloud { event } => self.cloud_apply(event),
             Event::Transfer { event } => {
                 self.transfer_event(event);

@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use quatrelle_model::pim::webex::assumed::SEALED;
 use serde_json::Value;
 
 use super::super::client::{OddLink, Pages};
@@ -15,8 +16,6 @@ const RECENT: &str = "rooms?sortBy=lastactivity&max=100";
 const ALL: &str = "rooms?sortBy=lastactivity&max=1000";
 /// The pages of all of them read at most.
 const PAGES: usize = 5;
-/// How a title still encrypted begins (a JSON object, in base64).
-const SEALED: &str = "eyJ";
 
 /// The space a person names.
 #[derive(Clone, Debug, PartialEq, Eq)]

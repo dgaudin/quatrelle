@@ -259,7 +259,15 @@ fn hits<'a>(s: &'a Session, ui: &mut Ui, t: &Tokens) -> Vec<&'a ChatRow> {
 
 /// The rows of `view` (the search's hits while searching), only those on screen drawn; where its
 /// service has them, the people on them told to its worker (presence) and their photos asked once.
-fn rows_pane(s: &Session, view: &ChatView, c: &mut ConversationsUi, pics: &TeamsPictures, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
+pub(crate) fn rows_pane(
+    s: &Session,
+    view: &ChatView,
+    c: &mut ConversationsUi,
+    pics: &TeamsPictures,
+    ui: &mut Ui,
+    t: &Tokens,
+    acts: &mut Vec<Action>,
+) {
     let rows = &view.rows;
     let searching = view.can.search && !c.query.trim().is_empty();
     let open_at = view.open.and_then(|o| rows.iter().position(|r| r.id == o));
@@ -292,6 +300,8 @@ fn rows_pane(s: &Session, view: &ChatView, c: &mut ConversationsUi, pics: &Teams
                 match view.service {
                     Service::Teams => super::new_chat::leave(c),
                     Service::Talk => super::new_chat::leave_talk(c),
+                    // Its new conversation isn't written yet.
+                    Service::Webex => {}
                 }
             }
         }

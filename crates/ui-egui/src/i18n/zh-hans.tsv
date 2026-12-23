@@ -1568,6 +1568,37 @@ month	May	5月
 	Password: {password}	密码: {password}
 	Video: {address}	视频: {address}
 	Webex answered {status}: {message}	Webex 返回 {status}: {message}
+	Use Webex messaging	使用 Webex 消息
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle 会在这台电脑上保留您近期消息的副本。Webex 既不会告知您已读过哪些消息，也不会告知回应：已读状态只属于这台电脑。
+	Allow messaging	允许消息
+	Delete the copy of the messages too?	同时删除消息的副本吗？
+	Keep	保留
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	您的组织不允许此集成（{code}）。请联系您的 Webex 管理员：Management › Apps › Integrations。
+	Webex asks to wait: next try at {time}	Webex 要求等待：下次尝试时间为 {time}
+	Webex can't be reached: next try at {time}	无法连接到 Webex：下次尝试时间为 {time}
+	Webex: sign in again to go on	Webex：请重新登录以继续
+	Allow messaging again: Webex refuses to list your spaces	请重新允许消息：Webex 拒绝列出您的空间
+	Title unavailable	标题不可用
+	Webex doesn't let this space be read here	Webex 不允许在此处读取这个空间
+	An older message	较早的消息
+	Only moderators write here	只有主持人可在此发言
+	This card is used in Webex	此卡片需在 Webex 中使用
+	Open in Webex	在 Webex 中打开
+	Call in Webex	在 Webex 中呼叫
+	Write to {address}	写给 {address}
+	This message is too long for Webex	此消息对 Webex 来说太长
+	Webex refused it	Webex 拒绝了请求
+	Not confirmed: it may be in Webex	未确认：它可能已在 Webex 中
+	Webex takes at most ten edits of a message	Webex 最多接受对一条消息进行十次编辑
+	Webex didn't create the conversation	Webex 未创建对话
+	Your organization's antivirus is checking this file: try again in a moment	您组织的防病毒软件正在检查此文件：请稍后重试
+	Your organization's antivirus refused this file	您组织的防病毒软件拒绝了此文件
+	Webex couldn't check this file. Open it anyway?	Webex 无法检查此文件。仍要打开吗？
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex 不知道这项设置：它只在 Quatrelle 中、在这台电脑上有效。
+	This setting stays on this computer: the Webex app and your other devices don't see it.	这项设置只保留在这台电脑上：Webex 应用和您的其他设备都看不到它。
+	Everyone in this space is notified	此空间中的所有人都会收到通知
+	This person is outside your organization	此人不属于您的组织
+	A file is bigger than a conversation takes (100 MB)	有文件超过了会话接受的大小（100 MB）
 	Tasks	任务
 	New task	新建任务
 	{n} tasks to do	{n} 项待办任务

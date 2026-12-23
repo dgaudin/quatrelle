@@ -1568,6 +1568,37 @@ month	May	mei
 	Password: {password}	Wachtwoord: {password}
 	Video: {address}	Video: {address}
 	Webex answered {status}: {message}	Webex antwoordde {status}: {message}
+	Use Webex messaging	Webex-berichten gebruiken
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle bewaart op deze computer een kopie van uw recente berichten. Webex vertelt niet wat u al hebt gelezen en ook de reacties niet: wat gelezen is, geldt alleen op deze computer.
+	Allow messaging	Berichten toestaan
+	Delete the copy of the messages too?	Ook de kopie van de berichten verwijderen?
+	Keep	Bewaren
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Uw organisatie staat deze integratie niet toe ({code}). Vraag het uw Webex-beheerder: Management › Apps › Integrations.
+	Webex asks to wait: next try at {time}	Webex vraagt om te wachten: volgende poging om {time}
+	Webex can't be reached: next try at {time}	Webex is niet bereikbaar: volgende poging om {time}
+	Webex: sign in again to go on	Webex: meld u opnieuw aan om verder te gaan
+	Allow messaging again: Webex refuses to list your spaces	Sta berichten opnieuw toe: Webex weigert uw ruimten te geven
+	Title unavailable	Titel niet beschikbaar
+	Webex doesn't let this space be read here	Webex laat deze ruimte hier niet lezen
+	An older message	Een ouder bericht
+	Only moderators write here	Hier schrijven alleen moderators
+	This card is used in Webex	Deze kaart gebruikt u in Webex
+	Open in Webex	Openen in Webex
+	Call in Webex	Bellen in Webex
+	Write to {address}	Schrijven aan {address}
+	This message is too long for Webex	Dit bericht is te lang voor Webex
+	Webex refused it	Webex heeft het geweigerd
+	Not confirmed: it may be in Webex	Niet bevestigd: misschien staat het in Webex
+	Webex takes at most ten edits of a message	Webex staat hooguit tien wijzigingen van een bericht toe
+	Webex didn't create the conversation	Webex heeft het gesprek niet gemaakt
+	Your organization's antivirus is checking this file: try again in a moment	De antivirus van uw organisatie controleert dit bestand: probeer het zo opnieuw
+	Your organization's antivirus refused this file	De antivirus van uw organisatie heeft dit bestand geweigerd
+	Webex couldn't check this file. Open it anyway?	Webex kon dit bestand niet controleren. Toch openen?
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex kent deze instelling niet: ze geldt alleen in Quatrelle, op deze computer.
+	This setting stays on this computer: the Webex app and your other devices don't see it.	Deze instelling blijft op deze computer: de Webex-app en uw andere apparaten zien haar niet.
+	Everyone in this space is notified	Iedereen in deze ruimte krijgt een melding
+	This person is outside your organization	Deze persoon hoort niet bij uw organisatie
+	A file is bigger than a conversation takes (100 MB)	Een bestand is groter dan een gesprek aanneemt (100 MB)
 	Tasks	Taken
 	New task	Nieuwe taak
 	{n} tasks to do	{n} taken te doen

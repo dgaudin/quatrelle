@@ -59,7 +59,7 @@ pub(crate) fn icon_of(id: ChatActionId) -> Icon {
         ChatActionId::MarkUnread | ChatActionId::UnreadFrom => Icon::Unread,
         ChatActionId::Favorite | ChatActionId::Unfavorite => Icon::Star,
         ChatActionId::Notifications | ChatActionId::Remind | ChatActionId::Unremind => Icon::Reminder,
-        ChatActionId::Calls | ChatActionId::Call => Icon::Phone,
+        ChatActionId::Calls | ChatActionId::Call | ChatActionId::CallInWebex => Icon::Phone,
         ChatActionId::Mute | ChatActionId::Unmute | ChatActionId::Hide | ChatActionId::Unhide => Icon::Ignore,
         ChatActionId::Archive | ChatActionId::Unarchive => Icon::Archive,
         ChatActionId::Rename => Icon::Rename,
@@ -72,7 +72,7 @@ pub(crate) fn icon_of(id: ChatActionId) -> Icon {
         ChatActionId::CopyLink | ChatActionId::CopyMessageLink => Icon::Link,
         ChatActionId::MailLink | ChatActionId::NewChat => Icon::NewMail,
         ChatActionId::JoinCall => Icon::Video,
-        ChatActionId::OpenInTeams => Icon::PopOut,
+        ChatActionId::OpenInTeams | ChatActionId::OpenInWebex => Icon::PopOut,
         ChatActionId::ClearHistory | ChatActionId::DeleteConversation | ChatActionId::Delete => Icon::Delete,
         ChatActionId::Leave => Icon::Close,
         ChatActionId::NewMeeting => Icon::Calendar,
@@ -246,6 +246,7 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
             let link = match p.service {
                 ChatService::Talk => s.talk_link_of(&p.chat),
                 ChatService::Teams => a.params.get("link").and_then(Value::as_str).map(str::to_string),
+                ChatService::Webex => None,
             };
             c.to_copy = link;
             None

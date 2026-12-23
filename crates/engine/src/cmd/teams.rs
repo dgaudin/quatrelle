@@ -345,7 +345,7 @@ fn mention(m: &Value, text: &str) -> Option<(Range<usize>, String)> {
 }
 
 /// What the box holds, from the params: `text`, its `bold` and `italic` ranges and its `mentions`.
-fn typed(v: &Value) -> Result<Typed, CmdError> {
+pub(super) fn typed(v: &Value) -> Result<Typed, CmdError> {
     let text = p::req_str(v, "text")?;
     let (bold, italic, mentions) = (ranges(v, "bold", text)?, ranges(v, "italic", text)?, mentions(v, text)?);
     Ok(Typed { text: text.to_string(), bold, italic, mentions })
@@ -354,7 +354,7 @@ fn typed(v: &Value) -> Result<Typed, CmdError> {
 /// The files and pictures from the params (`"files"`, then `"pictures"`: lists of paths, absent or
 /// null for none), at most [`PARTS_MAX`] together; whether each path can be one is the session's
 /// to say.
-fn parts(v: &Value) -> Result<Vec<Part>, CmdError> {
+pub(super) fn parts(v: &Value) -> Result<Vec<Part>, CmdError> {
     let list = |k: &str| match v.get(k) {
         None | Some(Value::Null) => Ok(&[][..]),
         Some(Value::Array(given)) => Ok(given.as_slice()),

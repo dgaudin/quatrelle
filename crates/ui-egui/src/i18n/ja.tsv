@@ -1568,6 +1568,37 @@ month	May	5月
 	Password: {password}	パスワード: {password}
 	Video: {address}	ビデオ: {address}
 	Webex answered {status}: {message}	Webex の応答 {status}: {message}
+	Use Webex messaging	Webex のメッセージを使う
+	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle は最近のメッセージのコピーをこのコンピューターに保存します。Webex は、すでに読んだものもリアクションも伝えません。既読の状態はこのコンピューターだけのものです。
+	Allow messaging	メッセージを許可
+	Delete the copy of the messages too?	メッセージのコピーも削除しますか?
+	Keep	残す
+	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	組織でこの統合が許可されていません ({code})。Webex の管理者に確認してください: Management › Apps › Integrations
+	Webex asks to wait: next try at {time}	Webex から待つように求められています: 次の試行は {time}
+	Webex can't be reached: next try at {time}	Webex に接続できません: 次の試行は {time}
+	Webex: sign in again to go on	Webex: 続けるにはサインインし直してください
+	Allow messaging again: Webex refuses to list your spaces	メッセージをもう一度許可してください: Webex がスペースの一覧を拒否しています
+	Title unavailable	タイトルを取得できません
+	Webex doesn't let this space be read here	Webex により、このスペースはここでは読めません
+	An older message	以前のメッセージ
+	Only moderators write here	ここに書き込めるのはモデレーターだけです
+	This card is used in Webex	このカードは Webex で使います
+	Open in Webex	Webex で開く
+	Call in Webex	Webex で通話
+	Write to {address}	{address} に書く
+	This message is too long for Webex	このメッセージは Webex には長すぎます
+	Webex refused it	Webex に拒否されました
+	Not confirmed: it may be in Webex	未確認: Webex に届いている可能性があります
+	Webex takes at most ten edits of a message	Webex で 1 件のメッセージを編集できるのは 10 回までです
+	Webex didn't create the conversation	Webex で会話を作成できませんでした
+	Your organization's antivirus is checking this file: try again in a moment	組織のウイルス対策ソフトがこのファイルを検査しています: 少し待ってからもう一度お試しください
+	Your organization's antivirus refused this file	組織のウイルス対策ソフトがこのファイルを拒否しました
+	Webex couldn't check this file. Open it anyway?	Webex はこのファイルを検査できませんでした。それでも開きますか?
+	Webex doesn't know this setting: it only holds in Quatrelle, on this computer.	Webex はこの設定を知りません。Quatrelle の中の、このコンピューターでのみ有効です。
+	This setting stays on this computer: the Webex app and your other devices don't see it.	この設定はこのコンピューターに残ります。Webex アプリやほかのデバイスからは見えません。
+	Everyone in this space is notified	このスペースの全員に通知されます
+	This person is outside your organization	この人は組織外の人です
+	A file is bigger than a conversation takes (100 MB)	ファイルが、会話が受け付ける大きさ (100 MB) を超えています
 	Tasks	タスク
 	New task	新しいタスク
 	{n} tasks to do	未完了のタスク {n} 件

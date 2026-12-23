@@ -301,5 +301,6 @@ fn why_not(why: NotCreated, code: Option<&str>) -> String {
             None => tl!("Teams refused it").to_string(),
         },
         NotCreated::TooMany => tl!("Another conversation is being created").to_string(),
+        NotCreated::Unconfirmed => tl!("Not confirmed: it may be in Webex").to_string(),
     }
 }

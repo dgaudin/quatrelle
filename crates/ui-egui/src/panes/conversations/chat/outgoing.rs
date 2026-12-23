@@ -122,16 +122,24 @@ fn why(service: Service, reason: Unsent) -> &'static str {
         Unsent::Refused => match service {
             Service::Teams => tl!("Teams refused this message"),
             Service::Talk => tl!("The server refused this message"),
+            Service::Webex => tl!("Webex refused it"),
         },
         Unsent::TooLong => match service {
             Service::Teams => tl!("Too long for Teams"),
             Service::Talk => tl!("Too long for this server"),
+            Service::Webex => tl!("This message is too long for Webex"),
         },
         Unsent::TooMany => tl!("Too many messages are waiting"),
         Unsent::Left => tl!("You're no longer in this conversation"),
-        Unsent::Unconfirmed => tl!("Quatrelle couldn't confirm it was sent"),
+        Unsent::Unconfirmed => match service {
+            Service::Teams | Service::Talk => tl!("Quatrelle couldn't confirm it was sent"),
+            Service::Webex => tl!("Not confirmed: it may be in Webex"),
+        },
         Unsent::FileGone => tl!("A file is no longer there, or has changed"),
-        Unsent::FileTooBig => tl!("A file is bigger than Teams takes here (100 MB)"),
+        Unsent::FileTooBig => match service {
+            Service::Teams | Service::Talk => tl!("A file is bigger than Teams takes here (100 MB)"),
+            Service::Webex => tl!("A file is bigger than a conversation takes (100 MB)"),
+        },
         Unsent::NotShared => tl!("OneDrive didn't share the file with everyone in this conversation"),
         Unsent::ThreadGone => tl!("This thread is no longer there"),
     }

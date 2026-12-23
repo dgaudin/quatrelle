@@ -630,8 +630,9 @@ impl MailApp {
             // On a screen shared or locked: nothing of the mail or the conversations where their
             // words are hidden, only what the agent wants to do.
             let prefs = &self.session.prefs;
-            let chats = [quatrelle_engine::ChatService::Talk, quatrelle_engine::ChatService::Teams];
-            let said = prefs.notifying.mail_text && prefs.notifying.reminders_text && chats.into_iter().all(|c| prefs.chat_notify(c).text);
+            let said = prefs.notifying.mail_text
+                && prefs.notifying.reminders_text
+                && quatrelle_engine::ChatService::ALL.into_iter().all(|c| prefs.chat_notify(c).text);
             for line in ask.about.iter().take(if said { 3 } else { 0 }) {
                 body.push('\n');
                 body.push_str(&crate::widgets::shorten(line, NOTIFIED));

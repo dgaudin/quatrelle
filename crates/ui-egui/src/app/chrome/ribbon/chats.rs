@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Talk's and Teams' ribbon: Home, from the list of actions the conversation's menu draws
+//! Talk's, Teams' and Webex's ribbon: Home, from the list of actions the conversation's menu draws
 //! (`Session::chat_actions`), for the conversation open. The places are fixed, as Outlook's are:
 //! of two entries that undo each other (read and unread, favourite or not...) the one the list
 //! gives takes the place; what the service never has is not drawn (Teams' description), what the
@@ -44,8 +44,8 @@ const MANAGE: [Slot; 9] = [
 ];
 /// Those of [`MANAGE`] that take a place only where the service, or a server, has them.
 const SOMETIMES: [ChatActionId; 3] = [A::People, A::Settings, A::Scheduled];
-const SHARE: [Slot; 5] = [&[A::CopyLink], &[A::MailLink], &[A::SharedItems], &[A::Threads], &[A::OpenInTeams]];
-const CALL: Slot = &[A::JoinCall, A::Call];
+const SHARE: [Slot; 5] = [&[A::CopyLink], &[A::MailLink], &[A::SharedItems], &[A::Threads], &[A::OpenInTeams, A::OpenInWebex]];
+const CALL: Slot = &[A::JoinCall, A::Call, A::CallInWebex];
 
 /// What Home draws of one conversation service.
 struct Chats {
@@ -120,6 +120,8 @@ impl Chats {
             ChatService::Teams => {
                 ("teams.filter", &[ChatFilter::All, ChatFilter::Unread, ChatFilter::Favorites, ChatFilter::Archived, ChatFilter::Hidden])
             }
+            // None is archived nor hidden.
+            ChatService::Webex => ("webex.filter", &[ChatFilter::All, ChatFilter::Unread, ChatFilter::Favorites]),
         };
         egui::Popup::menu(&r).show(|ui| {
             for f in filters {
@@ -146,7 +148,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         let can = chats.entry(&[A::NewChat]).is_some_and(|a| a.possible)
             && match service {
                 ChatService::Talk => s.talk_can_chat(),
-                ChatService::Teams => true,
+                ChatService::Teams | ChatService::Webex => true,
             };
         if widgets::big_accent(ui, conversations::icon_of(A::NewChat), A::NewChat.label(), &t, can).clicked() {
             new_chat = true;
@@ -198,6 +200,8 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         match service {
             ChatService::Talk => conversations::open_new_talk(s, &mut st.conversations),
             ChatService::Teams => conversations::open_new_chat(s, &mut st.conversations),
+            // Its new conversation isn't written yet, nor its entry given.
+            ChatService::Webex => {}
         }
     }
 }

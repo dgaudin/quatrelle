@@ -3,10 +3,8 @@
 //! Webex's scheduled meetings: a meeting made for an appointment, changed with it and deleted with
 //! it, and who is signed in.
 //!
-//! The client secret and the refresh token stay in the keychain, under [`keyring`] (a new refresh
-//! token it refuses waits in memory, as the old one no longer works). The access token lives in
-//! memory alone, and the password an answer carries goes into a [`Secret`]. None of them is ever
-//! logged.
+//! The sign-in is shared with the chat ([`super::access`]). The password an answer carries goes into a
+//! [`Secret`], and is never logged.
 //!
 //! Answers are hostile input: they are capped, what is kept of them is cleaned, and a meeting
 //! with no usable id or link is refused, not half kept.
@@ -16,15 +14,16 @@ use std::sync::Arc;
 use quatrelle_model::addr::trust::OwnHosts;
 use quatrelle_model::ical::valid_webex_id;
 use quatrelle_model::job::Secret;
+use quatrelle_model::pim::teams::one_line;
+use quatrelle_model::pim::webex::{WebexMe, webex_id_ok};
 use quatrelle_model::{WebexError, WebexFields, WebexMeeting};
-use quatrelle_shield::{Sealed, Zeroizing};
 use serde_json::{Value, json};
 
-use super::{API, REFRESH_KEY, SECRET_KEY, SignIn, TOKEN_URL, keyring, provider, signed};
+use super::access::{Access, Shared, SharedAccess};
+use super::{API, signed};
 use crate::NetError;
 use crate::ews_pim::utc;
 use crate::http::{self, Request, Response, pct};
-use crate::oauth::{self, Tokens};
 use crate::worker::Credentials;
 
 /// The longest answer read.
@@ -37,18 +36,18 @@ const MAX_LINK: usize = 2048;
 /// A client of Webex's meetings.
 pub struct Webex {
     pub(crate) api: String,
-    pub(crate) token_url: String,
-    client_id: String,
-    creds: Arc<dyn Credentials>,
-    /// The access token, and the keychain's refresh token it goes with.
-    access: Option<(Tokens, Sealed)>,
-    /// A new refresh token the keychain refused, and the value there that it replaces.
-    unsaved: Option<(Sealed, Sealed)>,
+    sign_in: Shared,
 }
 
 impl Webex {
+    /// A client with a sign-in of its own, the one kept in `creds` for the integration `client_id`.
     pub fn new(client_id: &str, creds: Arc<dyn Credentials>) -> Webex {
-        Webex { api: API.into(), token_url: TOKEN_URL.into(), client_id: client_id.into(), creds, access: None, unsaved: None }
+        Webex::sharing(Access::shared(client_id, creds))
+    }
+
+    /// A client whose sign-in others share.
+    pub fn sharing(access: SharedAccess) -> Webex {
+        Webex { api: API.into(), sign_in: Shared::new(access) }
     }
 
     /// Make a meeting on `site` for an appointment. `quiet`: Webex mails no one.
@@ -99,12 +98,20 @@ impl Webex {
 
     /// The address of whoever is signed in; any failure is none.
     pub fn me(&mut self) -> Option<String> {
+        Some(self.who()?.address).filter(|address| !address.is_empty())
+    }
+
+    /// Who is signed in, as far as Webex says it: an id or an organisation that can't be one is
+    /// empty. Any failure is none.
+    pub fn who(&mut self) -> Option<WebexMe> {
         let r = self.call(&Request::get(&format!("{}/people/me", self.api), MAX_ANSWER)).ok()?;
         if !r.ok() {
             return None;
         }
         let v: Value = serde_json::from_slice(&r.body).ok()?;
-        Some(clean(v.pointer("/emails/0")?.as_str()?)).filter(|address| !address.is_empty())
+        let text = |at: &str| v.pointer(at).and_then(Value::as_str).unwrap_or_default();
+        let id = |at: &str| Some(text(at)).filter(|id| webex_id_ok(id)).unwrap_or_default().to_string();
+        Some(WebexMe { id: id("/id"), name: one_line(text("/displayName")), address: clean(text("/emails/0")), org: id("/orgId") })
     }
 
     fn meeting_url(&self, id: &str) -> String {
@@ -124,59 +131,8 @@ impl Webex {
     fn call(&mut self, req: &Request) -> Result<Response, WebexError> {
         // Webex is alone on its site: a redirect within it keeps the token.
         let own = OwnHosts::on_site(&self.api);
-        signed(self, |bearer| http::send(&req.clone().header("Authorization", bearer).trusting(own.clone())).map_err(failed))
+        signed(&mut self.sign_in, |bearer| http::send(&req.clone().header("Authorization", bearer).trusting(own.clone())).map_err(failed))
     }
-}
-
-impl SignIn for Webex {
-    /// The access token: the one held, while it hasn't run out and the keychain's refresh token
-    /// is still the one it goes with (else the person signed out, or in as someone else), or a
-    /// fresh one.
-    fn bearer(&mut self) -> Result<Zeroizing<String>, WebexError> {
-        let keyring = keyring();
-        let kept = self.creds.get_secret(&keyring, REFRESH_KEY);
-        // A token the keychain refused stands in for the value it replaces and no other: if
-        // that has gone, the person signed out or in again, and that wins.
-        self.unsaved.take_if(|(_, replaces)| !kept.as_ref().is_some_and(|k| is(replaces, k)));
-        let kept = kept.ok_or(WebexError::SignIn)?;
-        let secret = self.creds.get_secret(&keyring, SECRET_KEY).ok_or(WebexError::SignIn)?;
-        if let Some((t, from)) = &self.access
-            && is(from, &kept)
-            && !t.expired()
-        {
-            return t.bearer().map_err(failed);
-        }
-        let refresh = self.unsaved.as_ref().map_or_else(|| Ok(kept.clone()), |(new, _)| oauth::unsealed(new)).map_err(failed)?;
-        let mut p = provider(&self.client_id, &secret).ok_or(WebexError::SignIn)?;
-        p.token_url.clone_from(&self.token_url);
-        let t = oauth::refresh(&p, &refresh).map_err(|e| if matches!(e, NetError::Auth(_)) { WebexError::SignIn } else { failed(e) })?;
-        // A refresh may hand out a new refresh token, which replaces the old one for good. If
-        // the keychain refuses it, it waits here for the next refresh, which offers it again.
-        let newest = t.refresh.as_ref().map(oauth::unsealed).transpose().map_err(failed)?.filter(|r| !r.is_empty()).unwrap_or(refresh);
-        self.unsaved = None;
-        let mut from = kept;
-        if *newest != *from {
-            match self.creds.set_secret(&keyring, REFRESH_KEY, &newest) {
-                Ok(()) => from = newest,
-                Err(e) => {
-                    log::warn!("the new Webex sign-in couldn't be saved in the keychain: {e}");
-                    self.unsaved = Some((Sealed::new(newest.as_bytes()), Sealed::new(from.as_bytes())));
-                }
-            }
-        }
-        let bearer = t.bearer().map_err(failed)?;
-        self.access = Some((t, Sealed::new(from.as_bytes())));
-        Ok(bearer)
-    }
-
-    fn refused(&mut self) {
-        self.access = None;
-    }
-}
-
-/// Whether a sealed token is this text.
-fn is(sealed: &Sealed, text: &str) -> bool {
-    sealed.open_str(|s| s == text).unwrap_or(false)
 }
 
 fn failed(e: NetError) -> WebexError {

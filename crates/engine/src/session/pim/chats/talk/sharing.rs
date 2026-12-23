@@ -136,6 +136,8 @@ impl Session {
                 }
                 (self.teams.window.iter().find(|m| m.id == message)?, MAX_TEXT)
             }
+            // Not offered: a message of Webex's isn't forwarded from here.
+            ChatService::Webex => return None,
         };
         if !m.attachments.is_empty() {
             return None;

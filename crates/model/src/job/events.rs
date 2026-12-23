@@ -571,9 +571,11 @@ pub enum Event {
         error: Option<String>,
     },
     /// Webex's sign-in is done ([`Job::WebexSignIn`]): who signed in, when Webex said, or why
-    /// it failed.
+    /// it failed. `me`: who the chat is for, when its permissions were asked for and given.
     WebexSignedIn {
         user: Option<String>,
+        #[serde(default)]
+        me: Option<webex::chat::WebexMe>,
         error: Option<WebexError>,
     },
     /// The meeting [`Job::WebexCreate`] made, or why there's none.
@@ -736,6 +738,13 @@ pub enum Event {
     Talk {
         #[serde(rename = "talk")]
         event: talk::Event,
+    },
+    /// What the Webex worker reports ([`Job::WebexChat`]); `run`: the start it is of. Its key in JSON is
+    /// `webex`.
+    WebexChat {
+        run: u64,
+        #[serde(rename = "webex")]
+        event: webex::chat::Event,
     },
     /// What a job on the user's Nextcloud files came to ([`Job::Cloud`]). Its key in JSON is
     /// `cloud`.

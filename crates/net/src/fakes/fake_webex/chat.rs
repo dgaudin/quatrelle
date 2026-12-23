@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The fake Webex's spaces: listed by pages, their messages read, posted, changed and deleted,
-//! their members, the people and the files; and what a server that goes wrong, or means harm,
-//! answers instead.
+//! The fake Webex's spaces: what an account has, and what a server that goes wrong, or means harm,
+//! answers instead. What each route says is in its file: what is read ([`spaces`]), what is written
+//! ([`posting`]), the files ([`contents`]). A route that is known and not written yet answers 501.
 
 use serde_json::{Value, json};
 
 use super::Reply;
 use crate::fakes::fake_graph::rfc3339;
 use crate::oauth::unpct;
+
+mod contents;
+mod posting;
+mod spaces;
 
 /// The time of the first message, in milliseconds.
 pub const T0: i64 = 1_790_812_800_000;
@@ -139,123 +143,46 @@ impl Chat {
 
     fn routed(&mut self, base: &str, method: &str, target: &str, body: &[u8]) -> Option<Reply> {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
-        let get = |name: &str| query.split('&').filter_map(|kv| kv.split_once('=')).find(|(n, _)| *n == name).map(|(_, v)| unpct(v));
-        let number = |name: &str| get(name).and_then(|v| v.parse::<usize>().ok());
         let (rest, asked) = (path.strip_prefix("/v1/")?, target.strip_prefix("/v1/")?);
         let (what, one) = rest.split_once('/').map_or((rest, None), |(what, id)| (what, Some(unpct(id))));
-        let gone = || Reply::from((404, json!({"message": "The requested resource could not be found."})));
-        Some(match (method, what, one) {
-            ("GET", "people", Some(one)) if one == "me" => (200, self.me.clone()).into(),
-            ("GET", "people", None) => {
-                let ids = get("id").unwrap_or_default();
-                let found: Vec<Value> = self.people.iter().filter(|p| ids.split(',').any(|i| p["id"] == i)).cloned().collect();
-                (200, json!({"items": found, "notFoundIds": null})).into()
-            }
-            ("GET", "rooms", None) => {
-                let mut order: Vec<&Space> = self.spaces.iter().collect();
-                if get("sortBy").as_deref() == Some("lastactivity") && !self.unsorted {
-                    order.sort_by_key(|s| std::cmp::Reverse(s.at));
-                }
-                let rows = order.iter().map(|s| s.row()).collect();
-                self.page(base, asked, rows, number("cursor"), number("max").unwrap_or(100).min(self.rooms_cap))
-            }
-            ("GET", "rooms", Some(one)) => self.spaces.iter().find(|s| s.id == one).map_or_else(gone, |s| (200, s.row()).into()),
-            ("GET", "memberships", None) => match self.spaces.iter().find(|s| Some(&s.id) == get("roomId").as_ref()) {
-                None => gone(),
-                Some(s) => self.page(base, asked, s.members.clone(), number("cursor"), number("max").unwrap_or(100)),
-            },
-            ("GET", "messages", None) => match self.spaces.iter().position(|s| Some(&s.id) == get("roomId").as_ref()) {
-                None => gone(),
-                Some(i) => {
-                    let rows = self.spaces.get(i).map(|s| s.messages.clone()).unwrap_or_default();
-                    self.spaces.iter_mut().for_each(|s| s.messages.retain(|m| m["deleted"].is_null()));
-                    self.page(base, asked, rows, number("cursor"), number("max").unwrap_or(50).min(self.messages_cap))
-                }
-            },
-            ("GET", "messages", Some(one)) => {
-                self.spaces.iter().flat_map(|s| &s.messages).find(|m| m["id"] == one).map_or_else(gone, |m| (200, m.clone()).into())
-            }
-            ("HEAD", "contents", Some(_)) => Reply { headers: self.file.1.clone(), ..(self.file.0, Value::Null).into() },
-            ("POST", "messages", None) => self.post(&serde_json::from_slice(body).unwrap_or_default()),
-            ("PUT", "messages", Some(one)) => self.change(&one, &serde_json::from_slice(body).unwrap_or_default()),
-            ("DELETE", "messages", Some(one)) => self.delete(&one),
-            _ => return None,
-        })
+        let ask = Ask { base, method, what, one: one.as_deref(), query, asked, body };
+        self.read(&ask).or_else(|| self.written(&ask)).or_else(|| self.contents(&ask))
+    }
+}
+
+/// A request about the spaces, taken apart.
+struct Ask<'a> {
+    base: &'a str,
+    method: &'a str,
+    /// `rooms`, `messages`…
+    what: &'a str,
+    /// The one of them it is about, by its id.
+    one: Option<&'a str>,
+    query: &'a str,
+    /// The path under the API, with its query.
+    asked: &'a str,
+    body: &'a [u8],
+}
+
+impl Ask<'_> {
+    fn get(&self, name: &str) -> Option<String> {
+        self.query.split('&').filter_map(|kv| kv.split_once('=')).find(|(n, _)| *n == name).map(|(_, v)| unpct(v))
     }
 
-    /// A page of `rows` from `at`, with a `Link` to the next one when some are left.
-    fn page(&self, base: &str, asked: &str, rows: Vec<Value>, at: Option<usize>, most: usize) -> Reply {
-        let at = at.unwrap_or(0);
-        let end = at.saturating_add(most);
-        let query: String =
-            asked.split_once('?').map_or("", |(_, q)| q).split('&').filter(|kv| !kv.starts_with("cursor=")).map(|kv| format!("{kv}&")).collect();
-        let path = asked.split('?').next().unwrap_or_default();
-        let link = self.link.clone().or_else(|| (end < rows.len()).then(|| format!("<{base}/{path}?{query}cursor={end}>; rel=\"next\"")));
-        let mut reply = Reply::from((200, json!({"items": rows.iter().skip(at).take(most).collect::<Vec<_>>()})));
-        reply.headers.extend(link.map(|link| ("Link".to_string(), link)));
-        reply
+    fn number(&self, name: &str) -> Option<usize> {
+        self.get(name).and_then(|v| v.parse().ok())
     }
 
-    /// Something done in the space at `i`: its answer, or none when it's to be lost.
-    fn did(&mut self, i: usize, gesture: &'static str, answer: (u16, Value)) -> Reply {
-        self.clock += 1000;
-        if let Some(s) = self.spaces.get_mut(i) {
-            if self.moves.contains(&gesture) {
-                s.at = self.clock;
-            }
-            self.done.push((gesture, s.id.clone()));
-        }
-        Reply { lost: self.lost.take_if(|l| *l == gesture).is_some(), ..answer.into() }
+    fn json(&self) -> Value {
+        serde_json::from_slice(self.body).unwrap_or_default()
     }
+}
 
-    fn holder(&self, message: &str) -> Option<usize> {
-        self.spaces.iter().position(|s| s.messages.iter().any(|m| m["id"] == message))
-    }
+fn gone() -> Reply {
+    (404, json!({"message": "The requested resource could not be found."})).into()
+}
 
-    fn post(&mut self, body: &Value) -> Reply {
-        let Some(i) = self.spaces.iter().position(|s| s.id == body["roomId"]) else {
-            return (404, json!({"message": "The requested resource could not be found."})).into();
-        };
-        self.posted += 1;
-        let mut m = json!({
-            "id": id("MESSAGE", &format!("posted-{}", self.posted)),
-            "roomId": body["roomId"], "text": body["text"], "personId": self.me["id"], "created": rfc3339(self.clock)
-        });
-        let reply = !body["parentId"].is_null();
-        if reply {
-            m["parentId"] = body["parentId"].clone();
-        }
-        if let Some(s) = self.spaces.get_mut(i) {
-            s.messages.insert(0, m.clone());
-            if let Some(theirs) = self.meanwhile.take() {
-                s.messages.insert(0, theirs);
-            }
-        }
-        self.did(i, if reply { "reply" } else { "send" }, (200, m))
-    }
-
-    fn change(&mut self, message: &str, body: &Value) -> Reply {
-        let Some(i) = self.holder(message) else {
-            return (404, json!({"message": "The requested resource could not be found."})).into();
-        };
-        let at = rfc3339(self.clock);
-        let mut changed = Value::Null;
-        for m in self.spaces.get_mut(i).into_iter().flat_map(|s| &mut s.messages).filter(|m| m["id"] == message) {
-            m["text"] = body["text"].clone();
-            m["updated"] = json!(at);
-            changed = m.clone();
-        }
-        self.did(i, "edit", (200, changed))
-    }
-
-    fn delete(&mut self, message: &str) -> Reply {
-        let Some(i) = self.holder(message) else {
-            return (404, json!({"message": "The requested resource could not be found."})).into();
-        };
-        if let Some(s) = self.spaces.get_mut(i) {
-            s.messages.iter_mut().filter(|m| m["id"] == message).for_each(|m| m["deleted"] = json!(true));
-            s.messages.retain(|m| self.lingers || m["deleted"].is_null());
-        }
-        self.did(i, "delete", (204, Value::Null))
-    }
+/// What a route that isn't written yet answers.
+fn not_yet() -> Reply {
+    (501, json!({"message": "The fake doesn't do this yet."})).into()
 }

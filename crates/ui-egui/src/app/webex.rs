@@ -2,12 +2,23 @@
 // Copyright (c) 2026 Didier Gaudin
 //! An appointment window's Webex meeting: asked for, taken in when Webex answers, and deleted
 //! when the window leaves it unsaved. What each of these does to the form is in
-//! `pim_dialogs/webex.rs`.
+//! `pim_dialogs/webex.rs`. And what is handed to the Webex application.
 
 use crate::pim_dialogs::webex::{error_text, leaving, take_meeting};
 use crate::*;
 
 impl MailApp {
+    /// A link to the Webex application, checked again: made here from an address, and nothing more in it.
+    pub(super) fn open_webex_app(&mut self, link: &str) {
+        if !quatrelle_engine::model::pim::webex::app_link_ok(link) {
+            log::warn!("a link to the Webex application wasn't one of Quatrelle's: not opened");
+            return;
+        }
+        if let Err(e) = self.services.open_url(link) {
+            self.session.notice(tf!("The link couldn't be opened: {error}", error = e), true);
+        }
+    }
+
     /// Window `w` asks for a meeting: it waits for the answer, or says why the engine refused. A
     /// window gone, already waiting for one, or holding a Teams or Talk meeting or waiting for one
     /// (whatever asked first in the frame), asks nothing.

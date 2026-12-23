@@ -2,7 +2,9 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! The types the Webex scheduling tasks share: the fields of an event that a Webex meeting is
-//! made from, the meeting Webex answers with, and what can go wrong.
+//! made from, the meeting Webex answers with, and what can go wrong. The chat's are in [`chat`].
+
+pub mod chat;
 
 use super::Secret;
 use crate::ical::CalEvent;
@@ -48,6 +50,11 @@ pub enum WebexError {
     SignIn,
     /// The account isn't allowed to schedule meetings.
     Forbidden,
+    /// The organisation doesn't allow the integration: Webex's own code, letters, digits, `_`, `.` and
+    /// `-`.
+    NotAllowed {
+        code: String,
+    },
     Refused {
         status: u16,
         message: String,
@@ -60,6 +67,12 @@ impl std::fmt::Display for WebexError {
         match self {
             WebexError::SignIn => f.write_str("Sign in to Webex again"),
             WebexError::Forbidden => f.write_str("Your Webex account can't schedule meetings on this site"),
+            WebexError::NotAllowed { code } => {
+                write!(
+                    f,
+                    "Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations."
+                )
+            }
             WebexError::Refused { status, message } => write!(f, "Webex answered {status}: {message}"),
             WebexError::Failed(text) => f.write_str(text),
         }

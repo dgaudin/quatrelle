@@ -35,6 +35,8 @@ pub(super) fn reactions(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &Chat
     let shown = match p.view.service {
         Service::Teams => p.s.teams.shown_reactions(m, p.me),
         Service::Talk => p.s.talk_chats.shown_reactions(m),
+        // Webex says nothing of them.
+        Service::Webex => return,
     };
     if shown.is_empty() {
         return;

@@ -7,9 +7,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use quatrelle_model::AccountConfig;
 use serde_json::json;
 
+use quatrelle_shield::Sealed;
+
+use super::super::access::{is, locked};
 use super::*;
 use crate::fake_webex::{self, Data, REVOKED, SECRET, Server};
-use crate::webex::{AUTHORIZE_URL, SCOPE};
+use crate::webex::{AUTHORIZE_URL, REFRESH_KEY, SCOPE, SECRET_KEY, SignIn, TOKEN_URL, keyring, provider};
 use crate::worker::MemoryCredentials;
 
 const SITE: &str = "acme.webex.com";
@@ -38,11 +41,22 @@ fn keychain(refresh: Option<&str>) -> MemoryCredentials {
     creds
 }
 
+impl Webex {
+    /// The sign-in it shares with nobody else here.
+    fn access(&self) -> std::sync::MutexGuard<'_, Access> {
+        locked(&self.sign_in.access)
+    }
+
+    fn bearer(&mut self) -> Result<quatrelle_shield::Zeroizing<String>, WebexError> {
+        self.sign_in.bearer()
+    }
+}
+
 /// A client of the fake.
 fn pointed_at(server: &Server, creds: Arc<dyn Credentials>) -> Webex {
     let mut w = Webex::new("C1", creds);
     w.api = server.base.clone();
-    w.token_url = format!("{}/access_token", server.base);
+    w.access().token_url = format!("{}/access_token", server.base);
     w
 }
 
@@ -81,7 +95,7 @@ fn refuse(server: &Server, status: u16, body: Value) {
 
 /// The access token held runs out.
 fn run_out(w: &mut Webex) {
-    if let Some((t, _)) = &mut w.access {
+    if let Some((t, _)) = &mut w.access().held {
         t.expires_at = 0;
     }
 }
@@ -280,7 +294,7 @@ fn a_new_refresh_token_the_keychain_refuses_loses_nothing() {
     run_out(&mut w);
     w.create(SITE, &fields(), true).unwrap();
     assert_eq!(held().as_deref().map(String::as_str), Some("rotated-4"), "the write is tried again at the next refresh");
-    assert_eq!(w.unsaved, None);
+    assert_eq!(w.access().unsaved, None);
 }
 
 /// The refresh that offers it again needn't bring a newer one: Webex answering with the token it
@@ -297,7 +311,7 @@ fn a_refused_token_is_saved_though_no_newer_one_comes() {
     run_out(&mut w);
     w.create(SITE, &fields(), true).unwrap();
     assert_eq!(creds.get_secret(&keyring(), REFRESH_KEY).as_deref().map(String::as_str), Some("rotated-1"));
-    assert_eq!(w.unsaved, None);
+    assert_eq!(w.access().unsaved, None);
 }
 
 /// A refused token stands in for the keychain's value it replaces and no other: another sign-in
@@ -316,7 +330,7 @@ fn a_sign_out_or_another_sign_in_beats_a_token_the_keychain_refused() {
 
     creds.held.delete_secret(&keyring(), REFRESH_KEY);
     assert_eq!(w.create(SITE, &fields(), true), Err(WebexError::SignIn));
-    assert_eq!(w.unsaved, None, "nothing of it stays in memory");
+    assert_eq!(w.access().unsaved, None, "nothing of it stays in memory");
 }
 
 #[test]
@@ -340,7 +354,7 @@ fn no_refresh_token_asks_to_sign_in() {
     creds.delete_secret(&keyring(), SECRET_KEY);
     assert_eq!(w.create(SITE, &fields(), true), Err(WebexError::SignIn));
     let (mut w, _) = client(&server, Some("r1"));
-    w.client_id = "not an id!".into();
+    w.access().integration("not an id!");
     assert_eq!(w.create(SITE, &fields(), true), Err(WebexError::SignIn));
     assert_eq!(calls(&server), Vec::<String>::new());
 }
@@ -361,7 +375,7 @@ fn a_service_out_of_reach_is_a_failure_not_a_sign_in() {
         format!("http://127.0.0.1:{}/v1", l.local_addr().unwrap().port())
     };
     let (mut w, _) = client(&server, Some("r1"));
-    w.token_url = format!("{closed}/access_token");
+    w.access().token_url = format!("{closed}/access_token");
     assert!(matches!(w.create(SITE, &fields(), true), Err(WebexError::Failed(_))));
 
     let (mut w, _, _) = signed_in(Data::default());
@@ -494,7 +508,8 @@ fn the_provider_is_webexs_own() {
 #[test]
 fn webex_tokens_are_sealed() {
     let (w, _server, _creds) = signed_in(Data::default());
-    let (tokens, from) = w.access.as_ref().expect("signed in");
+    let access = w.access();
+    let (tokens, from) = access.held.as_ref().expect("signed in");
     // The refresh token the access token goes with reads back, and neither shows in a `Debug`.
     assert!(is(from, "r1"));
     let shown = format!("{:?} {from:?}", tokens);
@@ -509,7 +524,8 @@ fn a_refused_new_refresh_token_waits_sealed() {
     let mut w = pointed_at(&server, held.clone());
     held.locked.store(true, Ordering::SeqCst);
     w.bearer().unwrap();
-    let (newer, replaces) = w.unsaved.as_ref().expect("the keychain refused it");
+    let access = w.access();
+    let (newer, replaces) = access.unsaved.as_ref().expect("the keychain refused it");
     assert!(is(replaces, "r1") && is(newer, "rotated-1"));
     let shown = format!("{newer:?} {replaces:?}");
     assert!(!shown.contains("rotated") && !shown.contains("r1\""), "{shown}");
@@ -519,7 +535,7 @@ fn a_refused_new_refresh_token_waits_sealed() {
 #[test]
 fn a_webex_token_that_cant_be_read_is_never_sent() {
     let (mut w, server, creds) = signed_in(Data::default());
-    if let Some((t, _)) = &mut w.access {
+    if let Some((t, _)) = &mut w.access().held {
         t.access = Sealed::damaged(12);
     }
     let refresh = creds.get_secret(&keyring(), REFRESH_KEY).map(|r| r.to_string());

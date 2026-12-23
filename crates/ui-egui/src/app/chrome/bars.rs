@@ -82,8 +82,8 @@ impl MailApp {
                 .stroke(egui::Stroke::new(1.0, t.border))
                 .corner_radius(4)
                 .inner_margin(Margin::symmetric(8, 3));
-            // Conversations and Talk have their own box, over their list.
-            if !matches!(self.session.module, Module::Conversations | Module::Talk) {
+            // Conversations and Talk have their own box, over their list; Webex's spaces aren't searched.
+            if !matches!(self.session.module, Module::Conversations | Module::Talk | Module::Webex) {
                 let boxed = frame.show(ui, |ui| {
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
@@ -343,8 +343,8 @@ pub(crate) fn account_status(s: &Session, t: &Tokens, a: &quatrelle_engine::Acco
 }
 
 /// Mail, Calendar, People, Tasks and Notes down the window's edge, as Outlook's: the module shown
-/// lit, with a bar at its edge. Conversations too with Teams on, and Talk, their unread messages in a
-/// badge over their icon and the service's name under it: both are speech, told apart by it.
+/// lit, with a bar at its edge. Conversations too with Teams on, Talk and Webex, their unread messages in
+/// a badge over their icon and the service's name under it: all are speech, told apart by it.
 pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<Action>) {
     ui.spacing_mut().item_spacing.y = 4.0;
     let module = s.module;
@@ -357,6 +357,8 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
     ));
     // Talk with an account signed in to a Nextcloud server that chats.
     let talk = (s.talk_available() && (s.sample_talks() || !cfg!(target_arch = "wasm32"))).then_some((Module::Talk, Icon::Talk, "Talk", "talk"));
+    // Webex's spaces once its messaging is switched on, allowed yet or not.
+    let webex = (s.prefs.webex_chat.on && !cfg!(target_arch = "wasm32")).then_some((Module::Webex, Icon::Webex, "Webex", "webex"));
     for (m, icon, label, code) in [
         (Module::Mail, Icon::Unread, "Mail", "mail"),
         (Module::Calendar, Icon::Calendar, "Calendar", "calendar"),
@@ -367,6 +369,7 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
     .into_iter()
     .chain(teams)
     .chain(talk)
+    .chain(webex)
     {
         let under = service_name(m);
         let (r, resp) = ui.allocate_exact_size(if under.is_some() { vec2(40.0, 46.0) } else { vec2(38.0, 38.0) }, Sense::click());
@@ -380,6 +383,7 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
         let count = match m {
             Module::Conversations => s.teams.unread_badge(s.prefs.teams.show_unreadable),
             Module::Talk => s.talk_chats.unread_badge(),
+            Module::Webex => s.webex_badge(),
             _ => None,
         };
         // To a screen reader, the badge is said with the name.
@@ -412,6 +416,8 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
             // Signed out, Conversations can't be shown: File › Options, where Teams is signed in.
             if m == Module::Conversations && !s.prefs.teams.signed_in {
                 acts.push(Action::Backstage(backstage::Page::Options));
+            } else if m == Module::Webex && s.webex_unavailable().is_some() {
+                acts.push(Action::WebexOptions);
             } else {
                 acts.push(Action::Run("view.module", json!({"name": code})));
             }
@@ -425,6 +431,7 @@ fn service_name(m: Module) -> Option<&'static str> {
     match m {
         Module::Conversations => Some("Teams"),
         Module::Talk => Some("NC Talk"),
+        Module::Webex => Some("Webex"),
         _ => None,
     }
 }

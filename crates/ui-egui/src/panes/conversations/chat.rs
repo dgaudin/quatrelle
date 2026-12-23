@@ -131,11 +131,11 @@ impl<'a> Pane<'a> {
     }
 
     /// The chat the commands on `m` name: the open room's id in Talk (its messages carry the
-    /// server's token), the message's own in Teams.
+    /// server's token), the message's own in Teams and Webex.
     fn chat_of(&self, m: &'a ChatMessage) -> &'a str {
         match self.view.service {
             Service::Talk => self.view.open.unwrap_or(&m.chat),
-            Service::Teams => &m.chat,
+            Service::Teams | Service::Webex => &m.chat,
         }
     }
 
@@ -365,6 +365,8 @@ fn outsider(p: &Pane, m: &ChatMessage) -> bool {
     match p.view.service {
         Service::Teams => matches!(m.sender, Sender::User { .. }) && !p.members.sender_internal(&m.sender, p.tenant),
         Service::Talk => false,
+        // Nothing is said of anyone while the members aren't known.
+        Service::Webex => p.s.webex_outsider(m) == Some(true),
     }
 }
 

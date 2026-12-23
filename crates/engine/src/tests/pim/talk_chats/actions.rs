@@ -72,7 +72,7 @@ fn every_entry_has_its_code_and_a_label() {
         assert_eq!(serde_json::to_value(a).unwrap(), json!(a.code()), "the code is the name it's written by");
         assert!(!a.label().is_empty());
     }
-    assert_eq!(seen.len(), 44);
+    assert_eq!(seen.len(), 46);
 }
 
 #[test]

@@ -13,6 +13,7 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use quatrelle_model::WebexError;
+use quatrelle_model::pim::webex::assumed::CONTENTS;
 use quatrelle_shield::Zeroizing;
 use serde_json::Value;
 
@@ -218,7 +219,7 @@ impl<S: SignIn> Client<S> {
     /// Whether this address, as a message gives it, is a file's at Webex's API: no other gets the
     /// token.
     pub fn is_file(&self, address: &str) -> bool {
-        own_address(&self.api, address).is_some_and(|own| own.starts_with(&format!("{}/contents/", self.api)))
+        own_address(&self.api, address).is_some_and(|own| own.starts_with(&format!("{}/{CONTENTS}", self.api)))
     }
 
     /// `path` of the API, read.

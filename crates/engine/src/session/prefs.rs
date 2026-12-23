@@ -435,6 +435,9 @@ pub struct Prefs {
     pub webex_user: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub webex_signed_in: bool,
+    /// Webex's chat: used or not, and who it is for.
+    #[serde(skip_serializing_if = "quatrelle_model::pim::webex::WebexChatSettings::is_default")]
+    pub webex_chat: quatrelle_model::pim::webex::WebexChatSettings,
     /// The language model asked about mail (File › Options › Assistant): an OpenAI-compatible
     /// server's address (`…/v1`; empty: none) and the model; its key is in the keychain.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -598,6 +601,7 @@ impl Default for Prefs {
             webex_client_id: String::new(),
             webex_user: String::new(),
             webex_signed_in: false,
+            webex_chat: Default::default(),
             llm_url: String::new(),
             llm_model: String::new(),
             scam_check: false,

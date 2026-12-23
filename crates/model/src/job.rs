@@ -509,9 +509,14 @@ pub enum Job {
     ListLlmModels { url: String },
     /// Keep the language model's key in the keychain (empty: forget it).
     SetLlmKey { key: Secret },
-    /// Sign in to Webex through the browser, with the integration `client_id`; answered by
-    /// [`Event::WebexSignedIn`].
-    WebexSignIn { client_id: String },
+    /// Sign in to Webex through the browser, with the integration `client_id`; `chat`: asking for the
+    /// chat's permissions besides the meetings'. The sign-in kept stays until this one is done.
+    /// Answered by [`Event::WebexSignedIn`].
+    WebexSignIn {
+        client_id: String,
+        #[serde(default)]
+        chat: bool,
+    },
     /// Forget the Webex sign-in, once the Webex jobs before it are done.
     WebexSignOut,
     /// Keep the Webex integration's client secret in the keychain (empty: forget it).
@@ -601,6 +606,11 @@ pub enum Job {
     Talk {
         #[serde(rename = "talk")]
         job: talk::Job,
+    },
+    /// Work for the Webex worker (Webex's spaces and messages). Its key in JSON is `webex`.
+    WebexChat {
+        #[serde(rename = "webex")]
+        job: webex::chat::Job,
     },
     /// Work on the files of the user's own Nextcloud (links and copies for a message). Its key
     /// in JSON is `cloud`.
@@ -715,6 +725,7 @@ impl Job {
             | Job::FindHeldKeys { .. }
             | Job::Teams { .. }
             | Job::Talk { .. }
+            | Job::WebexChat { .. }
             | Job::Cloud { .. } => "",
             Job::Transfer { job } => job.account(),
             Job::SignIn { account }
@@ -854,7 +865,7 @@ pub use nextcloud::{
     NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, TALK_FOLDER, TALK_MAX_LENGTH, TalkFields, TalkMeeting, attachments_folder_or_default,
     nextcloud_secret, same_origin, talk_link, talk_link_parts, valid_nextcloud_base, valid_talk_token,
 };
-mod webex;
+pub(crate) mod webex;
 pub use webex::{WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting};
 
 #[cfg(test)]

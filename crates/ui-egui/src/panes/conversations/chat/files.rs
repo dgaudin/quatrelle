@@ -49,6 +49,9 @@ fn why_said(why: FileWhy, code: Option<&str>) -> String {
         FileWhy::Stalled => tl!("The download was too slow").to_string(),
         FileWhy::Busy => tl!("Too many files are being downloaded").to_string(),
         FileWhy::Gone => tl!("This file is no longer in the conversation").to_string(),
+        FileWhy::Scanning => tl!("Your organization's antivirus is checking this file: try again in a moment").to_string(),
+        FileWhy::Infected => tl!("Your organization's antivirus refused this file").to_string(),
+        FileWhy::Unscanned => tl!("Webex couldn't check this file. Open it anyway?").to_string(),
     }
 }
 

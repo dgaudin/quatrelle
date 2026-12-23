@@ -58,11 +58,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
                     return Err(CmdError::Disabled("sign in to a Nextcloud server in File › Info first".into()));
                 }
                 "talk" => crate::Module::Talk,
+                "webex" => match s.webex_unavailable() {
+                    Some(why) => return Err(CmdError::Disabled(why.into())),
+                    None => crate::Module::Webex,
+                },
                 other => return Err(CmdError::Params(format!("unknown module `{other}`"))),
             };
             Ok(json!({"module": s.module}))
         })
-        .params(r#"{"name": "mail"|"calendar"|"people"|"tasks"|"notes"|"conversations" (Teams on and signed in)|"talk" (an account signed in to a Nextcloud server)}"#),
+        .params(r#"{"name": "mail"|"calendar"|"people"|"tasks"|"notes"|"conversations" (Teams on and signed in)|"talk" (an account signed in to a Nextcloud server)|"webex" (its messaging on and allowed)}"#),
         // Outlook's keys for its modules: Ctrl+1 Mail, Ctrl+2 Calendar, Ctrl+3 People, Ctrl+4
         // Tasks, Ctrl+5 Notes.
         CommandSpec::new("view.mail", "Mail", "Navigation", |s, _| {

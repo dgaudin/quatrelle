@@ -65,6 +65,8 @@ fn chat_key_parts(key: &str) -> Option<(ChatService, &str, &str, i64)> {
             number && talk::split_row_id(chat).is_some()
         }
         ChatService::Teams => teams_id(chat) && chat.contains(':') && teams_id(message),
+        // None is set on a message of Webex's.
+        ChatService::Webex => false,
     };
     ok.then_some((service, chat, message, at))
 }
@@ -192,7 +194,7 @@ impl Session {
         let Some((service, chat, message, at)) = chat_key_parts(key) else { return false };
         self.prefs.reminders.insert(key.to_string(), 0);
         match service {
-            ChatService::Talk => {}
+            ChatService::Talk | ChatService::Webex => {}
             ChatService::Teams => self.teams_reminder_answered(chat, message, at),
         }
         true
@@ -211,6 +213,7 @@ impl Session {
         match service {
             ChatService::Talk => self.talk_set(chat, ChatSetting::Remind { message: message.to_string(), at: until }),
             ChatService::Teams => self.teams_set_local(chat, ChatSetting::Remind { message: message.to_string(), at: until }),
+            ChatService::Webex => Err(CmdError::Params(format!("no reminder `{key}` is due"))),
         }
     }
 

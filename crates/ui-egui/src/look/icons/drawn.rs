@@ -675,6 +675,11 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(3.0, 11.0), (1.5, 13.5), (4.5, 12.6)]);
             pen.line(&[(10.5, 3.2), (11.5, 2.5), (14.5, 5.5), (14.5, 11.0), (12.5, 13.5), (13.5, 14.8), (10.5, 13.2)]);
         }
+        Icon::Webex => {
+            // A round bubble with its tail at the bottom left, nothing in it.
+            pen.arc(8.0, 7.5, 6.0, PI * 0.75, PI * 2.75);
+            pen.line(&[(3.8, 11.7), (2.0, 14.5), (5.6, 13.4)]);
+        }
         Icon::Rename => {
             // A text cursor, its serifs, between a box's two halves.
             pen.line(&[(6.5, 1.5), (9.5, 1.5)]);

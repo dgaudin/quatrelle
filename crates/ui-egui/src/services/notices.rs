@@ -23,7 +23,7 @@ impl ChatSpot {
     pub(crate) fn names_message(&self) -> bool {
         match self.service {
             ChatService::Talk => self.message.parse::<i64>().is_ok_and(|m| m > 0),
-            ChatService::Teams => !self.message.is_empty(),
+            ChatService::Teams | ChatService::Webex => !self.message.is_empty(),
         }
     }
 }

@@ -164,6 +164,8 @@ pub enum Icon {
     Teams,
     /// Two speech bubbles (Talk: Nextcloud's conversations).
     Talk,
+    /// An empty speech bubble (Webex's spaces).
+    Webex,
     /// A text cursor between two boxes: rename.
     Rename,
     /// A painter's palette: a colour to choose.
@@ -332,6 +334,7 @@ fn svg(icon: Icon) -> &'static str {
         Icon::Conversations => f!("chat"),
         Icon::Teams => f!("people_chat"),
         Icon::Talk => f!("chat_multiple"),
+        Icon::Webex => f!("chat_empty"),
         Icon::Rename => f!("rename"),
         Icon::Color => f!("color"),
         Icon::Edit => f!("edit"),
@@ -525,6 +528,7 @@ mod tests {
             Conversations,
             Teams,
             Talk,
+            Webex,
             Rename,
             Color,
             Edit,

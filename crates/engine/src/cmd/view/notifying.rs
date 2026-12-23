@@ -15,7 +15,7 @@ const PAGE: &str = "File › Options › Notifications";
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("notify.source", "Notifications", PAGE, source).params(
-            r#"{"source": "mail"|"reminders"|"talk"|"teams", "show"?: bool (a desktop notification), "of"?: "all"|"direct"|"none" (Talk and Teams: every message; conversations of two and mentions; none but in the conversations given a level of their own), "sound"?: bool, "text"?: bool (what was written or what it's about; false: only who, or that there is one), "ring"?: bool (Talk: calls ring with a sound)} → the source's settings"#,
+            r#"{"source": "mail"|"reminders"|"talk"|"teams"|"webex", "show"?: bool (a desktop notification), "of"?: "all"|"direct"|"none" (Talk, Teams and Webex: every message; conversations of two and mentions; none but in the conversations given a level of their own), "sound"?: bool, "text"?: bool (what was written or what it's about; false: only who, or that there is one), "ring"?: bool (Talk: calls ring with a sound)} → the source's settings"#,
         ),
         CommandSpec::new("notify.silence", "Silence everything", PAGE, silence).params(
             r#"{"for": "30m"|"1h"|"tomorrow" (8:00)|"untilEnded"|"end" (end the silence that holds, the quiet hours running with it)} → {"silent": bool, "until": Unix seconds | null (until ended)}"#,
@@ -48,11 +48,12 @@ fn source(s: &mut Session, v: &Value) -> CmdResult {
     let service = match name {
         "talk" => Some(ChatService::Talk),
         "teams" => Some(ChatService::Teams),
+        "webex" => Some(ChatService::Webex),
         "mail" | "reminders" => None,
-        _ => return Err(CmdError::Params("`source` is \"mail\", \"reminders\", \"talk\" or \"teams\"".into())),
+        _ => return Err(CmdError::Params("`source` is \"mail\", \"reminders\", \"talk\", \"teams\" or \"webex\"".into())),
     };
     if of.is_some() && service.is_none() {
-        return Err(CmdError::Params("`of` is for \"talk\" and \"teams\"".into()));
+        return Err(CmdError::Params("`of` is for \"talk\", \"teams\" and \"webex\"".into()));
     }
     if ring.is_some() && service != Some(ChatService::Talk) {
         return Err(CmdError::Params("`ring` is for \"talk\"".into()));

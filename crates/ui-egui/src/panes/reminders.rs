@@ -264,6 +264,7 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
                 let open = match c.service {
                     ChatService::Talk => "talk.openHit",
                     ChatService::Teams => "teams.open",
+                    ChatService::Webex => "webex.open",
                 };
                 if ui.add_enabled(s.chat_row(c.service, &c.chat).is_some(), egui::Button::new(tl!("Open Item"))).clicked() {
                     acts.push(Action::Run("view.module", json!({"name": c.service.module()})));

@@ -51,11 +51,12 @@ pub(crate) fn label_of(a: &ChatAction) -> &'static str {
     if a.local && a.id == ChatActionId::Notifications { NOTIFICATIONS } else { a.id.label() }
 }
 
-/// The English name of a list's view for `service`: Teams' favourites and archive are Quatrelle's.
+/// The English name of a list's view for `service`: Teams' favourites and archive are Quatrelle's, as
+/// Webex's favourites are.
 pub(crate) fn filter_label(service: ChatService, f: ChatFilter) -> &'static str {
     match (service, f) {
         (ChatService::Teams, ChatFilter::Archived) => ARCHIVED_VIEW,
-        (ChatService::Teams, ChatFilter::Favorites) => FAVORITES_VIEW,
+        (ChatService::Teams | ChatService::Webex, ChatFilter::Favorites) => FAVORITES_VIEW,
         _ => f.label(),
     }
 }

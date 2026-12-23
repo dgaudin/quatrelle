@@ -230,7 +230,9 @@ fn work_of(j: &Job) -> Work {
         Job::Transfer { .. } => App("mail going to another account"),
         Job::FlushOutbox { .. } => App("the Outbox (`sync` sends it too)"),
         Job::ReplaceOutlookRules { .. } => App("the server's rules"),
-        Job::SignIn { .. } | Job::WebexSignIn { .. } | Job::WebexSignOut | Job::Teams { .. } | Job::Talk { .. } => App("signing in"),
+        Job::SignIn { .. } | Job::WebexSignIn { .. } | Job::WebexSignOut | Job::Teams { .. } | Job::Talk { .. } | Job::WebexChat { .. } => {
+            App("signing in")
+        }
         Job::ForgetSignIn { .. } => App("forgetting the kept sign-in"),
         Job::WebexCreate { .. } | Job::WebexUpdate { .. } | Job::WebexDelete { .. } => App("Webex meetings"),
         // Left to the app, as Webex's: a sign-in in the browser, an app password for the keychain

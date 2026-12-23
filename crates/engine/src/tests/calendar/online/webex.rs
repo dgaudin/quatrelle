@@ -127,12 +127,12 @@ fn signing_in_keeps_who_and_stops_waiting() {
     let mut s = sample_session("webex-sign-in");
     s.webex.signing_in = true;
     let refused = WebexError::Failed("the client secret isn't set".into());
-    s.apply(Event::WebexSignedIn { user: None, error: Some(refused.clone()) });
+    s.apply(Event::WebexSignedIn { user: None, me: None, error: Some(refused.clone()) });
     assert!(!s.webex.signing_in);
     assert_eq!(s.webex.sign_in_error, Some(refused));
     assert!(!s.prefs.webex_signed_in);
     s.webex.signing_in = true;
-    s.apply(Event::WebexSignedIn { user: Some("zoe@acme.example".into()), error: None });
+    s.apply(Event::WebexSignedIn { user: Some("zoe@acme.example".into()), me: None, error: None });
     assert!(!s.webex.signing_in);
     assert_eq!(s.webex.sign_in_error, None, "a sign-in that works ends the last one's error");
     assert!(s.prefs.webex_signed_in);
@@ -144,7 +144,7 @@ fn signing_in_keeps_who_and_stops_waiting() {
 fn every_webex_job_goes_to_no_account() {
     let (client_id, id, f) = (String::from("C1"), String::from("m1"), WebexFields::default());
     let jobs = [
-        Job::WebexSignIn { client_id: client_id.clone() },
+        Job::WebexSignIn { client_id: client_id.clone(), chat: false },
         Job::WebexSignOut,
         Job::SetWebexSecret { secret: Secret::from("s") },
         Job::WebexCreate { ask: ASK, client_id: client_id.clone(), site: "acme.webex.com".into(), fields: f.clone(), quiet: false },
@@ -310,7 +310,7 @@ fn signing_in_needs_a_client_id_and_waits() {
     s.prefs.webex_client_id = "C1".into();
     s.webex.sign_in_error = Some(WebexError::SignIn);
     s.run("webex.signIn", &json!({})).unwrap();
-    assert_eq!(webex_jobs(&mut s), [Job::WebexSignIn { client_id: "C1".into() }]);
+    assert_eq!(webex_jobs(&mut s), [Job::WebexSignIn { client_id: "C1".into(), chat: false }]);
     assert!(s.webex.signing_in);
     assert_eq!(s.webex.sign_in_error, None);
     assert!(s.run("webex.signIn", &json!({})).is_err(), "one at a time");

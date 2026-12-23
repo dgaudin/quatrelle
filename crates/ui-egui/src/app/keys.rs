@@ -453,6 +453,8 @@ impl MailApp {
             Module::Tasks => self.ui.tasks.new_task(),
             Module::Conversations => conversations::open_new_chat(&self.session, &mut self.ui.conversations),
             Module::Talk => conversations::open_new_talk(&self.session, &mut self.ui.conversations),
+            // Its new conversation isn't written yet.
+            Module::Webex => {}
             Module::Notes => {
                 let mut acts = Vec::new();
                 notes::new_note(&mut acts);

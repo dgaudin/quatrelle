@@ -1,25 +1,36 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Commands: Webex scheduled meetings (File › Options › Calendar and the appointment window).
-//! The engine only asks: the worker's thread calls Webex, and its answers wait in
-//! [`Session::webex_take_answer`] for the window that asked.
+//! Commands: Webex: its sign-in, the scheduled meetings (File › Options › Calendar and the
+//! appointment window), and its spaces ([`reading`], [`writing`]). The engine only asks: the worker's
+//! threads call Webex. A meeting's answer waits in [`Session::webex_take_answer`] for the window that
+//! asked; what is said of the spaces is applied by [`Session::webex_apply`].
 
 use quatrelle_model::addr::trust::url_host;
 use quatrelle_model::ical::{CalEvent, valid_webex_id};
 use quatrelle_model::job::Secret;
+use quatrelle_model::pim::webex::webex_id_ok;
 use quatrelle_model::{Job, WebexFields};
 
 use super::pim::event_from;
 use super::*;
 use crate::WebexAsk;
 
+mod reading;
+mod writing;
+
+/// Where the chat's switch and its spaces are.
+const OPTIONS: &str = "File › Options › Webex";
+const MODULE: &str = "Webex";
+
 pub(super) fn commands() -> Vec<CommandSpec> {
-    vec![
+    let mut all = vec![
         CommandSpec::new("webex.settings", "Webex settings", "File › Options › Calendar", settings)
             .params(r#"{"site"?: string (the Webex site, `acme.webex.com` or its address; "" for none), "clientId"?: string (the integration's client ID; "" for none), "secret"?: string (the integration's client secret, kept in the keychain; "" forgets it)}"#)
             // The integration Webex signs in to.
             .asks_when(|_, v| v.get("clientId").is_some() || v.get("secret").is_some()),
-        CommandSpec::new("webex.signIn", "Sign in to Webex", "File › Options › Calendar", sign_in).params("(opens the browser to sign in)").asks(),
+        CommandSpec::new("webex.signIn", "Sign in to Webex", "File › Options › Calendar", sign_in)
+            .params("(opens the browser to sign in; with webex.chat on, for its permissions too)")
+            .asks(),
         CommandSpec::new("webex.signOut", "Sign out of Webex", "File › Options › Calendar", |s, _| {
             s.prefs.webex_signed_in = false;
             s.prefs.webex_user.clear();
@@ -27,16 +38,62 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.webex.sign_in_error = None;
             s.webex.unacknowledged.clear();
             s.push_job(Job::WebexSignOut);
+            s.webex_chat_signed_out();
             Ok(json!({}))
         })
-        .params("()"),
+        .params("() (the copy kept of the Webex messages goes with it, and what waits to be sent)"),
         CommandSpec::new("webex.createMeeting", "Webex meeting", "Appointment › Meeting", create)
             .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "quiet"?: bool (Webex mails no one)} → {"ask": number}, answered later: see webex_take_answer"#).asks(),
         CommandSpec::new("webex.updateMeeting", "Update Webex meeting", "Appointment › Meeting", update)
             .params(r#"{"id": string, … as webex.createMeeting}"#).asks(),
         CommandSpec::new("webex.deleteMeeting", "Delete Webex meeting", "Appointment › Meeting", delete)
             .params(r#"{"id": string, "quiet"?: bool} | {"ask": number (its window closed before the answer was taken)}"#).asks(),
-    ]
+    ];
+    all.extend(reading::commands());
+    all.extend(writing::commands());
+    all
+}
+
+fn ready(s: &Session) -> Option<&'static str> {
+    s.webex_unavailable()
+}
+
+/// An id of Webex's from the params, required.
+fn id_param<'a>(v: &'a Value, k: &str) -> Result<&'a str, CmdError> {
+    p::str(v, k).filter(|x| webex_id_ok(x)).ok_or_else(|| CmdError::Params(format!("`{k}` (an id of Webex's) is required")))
+}
+
+/// The space the `chat` param names, one of the list.
+fn listed(s: &Session, v: &Value) -> Result<String, CmdError> {
+    let chat = id_param(v, "chat")?;
+    if s.webex_chats.row(chat).is_none() {
+        return Err(CmdError::Params("that conversation isn't listed".into()));
+    }
+    Ok(chat.to_string())
+}
+
+/// The space the `chat` param names, the open one: what is asked of a message never goes to another
+/// opened since.
+fn opened(s: &Session, v: &Value) -> Result<String, CmdError> {
+    let chat = id_param(v, "chat")?;
+    if s.webex_chats.open.as_deref() != Some(chat) {
+        return Err(CmdError::Params("`chat` isn't the open conversation".into()));
+    }
+    Ok(chat.to_string())
+}
+
+/// A bool param, when it's there: anything else is refused, not taken as absent.
+fn switch(v: &Value, k: &str) -> Result<Option<bool>, CmdError> {
+    match v.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(b)) => Ok(Some(*b)),
+        Some(_) => Err(CmdError::Params(format!("`{k}` is true or false"))),
+    }
+}
+
+/// A bool param, required.
+fn flag(v: &Value, k: &str) -> Result<bool, CmdError> {
+    switch(v, k)?.ok_or_else(|| CmdError::Params(format!("`{k}` (true or false) is required")))
 }
 
 const SETUP: &str = "sign in to Webex in File › Options › Calendar first";
@@ -61,6 +118,8 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
     }
     if let Some(x) = client_id {
         s.prefs.webex_client_id = x;
+        // The chat goes on with the integration it is given.
+        s.webex_reconcile();
     }
     if let Some(x) = p::str(v, "secret") {
         s.push_job(Job::SetWebexSecret { secret: Secret::from(x) });
@@ -77,7 +136,9 @@ fn sign_in(s: &mut Session, _: &Value) -> CmdResult {
     }
     s.webex.signing_in = true;
     s.webex.sign_in_error = None;
-    s.push_job(Job::WebexSignIn { client_id: s.prefs.webex_client_id.clone() });
+    // One sign-in for the meetings and the chat; the one there is stays until it is done.
+    let chat = s.prefs.webex_chat.on;
+    s.push_job(Job::WebexSignIn { client_id: s.prefs.webex_client_id.clone(), chat });
     Ok(json!({}))
 }
 

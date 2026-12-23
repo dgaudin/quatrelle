@@ -228,7 +228,7 @@ fn reminders(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     });
 }
 
-/// Talk's or Teams' card: another messaging service gets one the same way.
+/// Talk's, Teams' or Webex's card: another messaging service gets one the same way.
 fn chats(s: &Session, t: &Tokens, ui: &mut Ui, service: ChatService, acts: &mut Vec<Action>) {
     let own = s.prefs.chat_notify(service);
     let (source, title, about) = match service {
@@ -237,6 +237,9 @@ fn chats(s: &Session, t: &Tokens, ui: &mut Ui, service: ChatService, acts: &mut 
         }
         ChatService::Teams => {
             ("teams", tl!("Teams"), tl!("What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it."))
+        }
+        ChatService::Webex => {
+            ("webex", tl!("Webex"), tl!("What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it."))
         }
     };
     Rows(t).group(ui, title, Some(about), &mut |ui| {

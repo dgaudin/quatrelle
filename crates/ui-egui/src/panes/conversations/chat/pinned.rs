@@ -34,6 +34,8 @@ fn pinned(s: &Session, service: ChatService) -> Option<(&str, &[PinnedMessage])>
             let (chat, list) = t.pinned.as_ref().filter(|(chat, list)| t.open.as_deref() == Some(chat.as_str()) && !list.is_empty())?;
             Some((chat.as_str(), list.as_slice()))
         }
+        // Webex says nothing of them.
+        ChatService::Webex => None,
     }
 }
 
@@ -70,6 +72,7 @@ pub(crate) fn pinned_band(ui: &mut Ui, s: &Session, service: ChatService, t: &To
             ChatService::Talk => ("talk.openAt", json!({"chat": chat, "message": first.id})),
             // As a search's hit opens its chat at the message found.
             ChatService::Teams => ("teams.open", json!({"chat": chat, "message": first.id})),
+            ChatService::Webex => ("webex.open", json!({"chat": chat})),
         };
         acts.push(Action::Run(verb, params));
     }

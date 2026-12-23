@@ -231,6 +231,7 @@ impl Session {
             talk: pim::TalkState::default(),
             teams: pim::TeamsState::default(),
             talk_chats: pim::TalkChats::default(),
+            webex_chats: pim::WebexChats::default(),
             cloud: CloudState::default(),
             teams_meetings: pim::TeamsMeetingsState::default(),
             sample_chats: None,
@@ -274,6 +275,7 @@ impl Session {
         }
         s.teams_start();
         s.nextcloud_start();
+        s.webex_start();
         // Counted again on opening, unless big: a big data file's counts were kept as it came in
         // and with every change since (counting meant reading its every folder's list).
         for id in &local {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The chat modules, Teams and Talk, which share the announcer of their new messages
+//! The chat modules, Teams, Talk and Webex, which share the announcer of their new messages
 //! (`announce.rs`), the list of what a conversation offers (`actions.rs`) and what is asked of
-//! either in the same words (`common.rs`). The paths outside this folder are the same as before the
+//! each in the same words (`common.rs`). The paths outside this folder are the same as before the
 //! move.
 
 use super::*;
@@ -12,6 +12,7 @@ mod announce;
 mod common;
 mod talk;
 mod teams;
+mod webex;
 
 pub use actions::*;
 pub use announce::{Announced, TeamsAnnouncement};
@@ -35,3 +36,5 @@ pub use teams::{
     TEAMS_TOO_MANY_FILES, TeamsAuto, TeamsAutoAsk, TeamsCreating, TeamsFileState, TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState,
     TeamsOpen, TeamsPage, TeamsPeople, TeamsSaved, TeamsSettling, TeamsState, teams_could_run, teams_open,
 };
+pub(crate) use webex::WantedFile as WebexWantedFile;
+pub use webex::{NewSend as WebexNewSend, WebexChats, WebexFound, WebexStarting};

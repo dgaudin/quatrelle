@@ -156,6 +156,10 @@ pub struct Pool {
     fetcher: Option<Sender<String>>,
     /// Webex's jobs, on their own thread, one after the other.
     webex_jobs: Option<Sender<Job>>,
+    /// Webex's sign-in, which the meetings' thread and the chat's share.
+    webex_access: crate::webex::access::SharedAccess,
+    /// The worker of Webex's chat (`pool/webex_chat.rs`).
+    webex_chat: pool::webex_chat::WebexChat,
     /// Nextcloud's and Talk's jobs: the thread of their calls, the sign-ins waiting on the
     /// browser, and what makes a client (`meetings/nextcloud.rs`).
     nextcloud_jobs: meetings::NextcloudJobs,

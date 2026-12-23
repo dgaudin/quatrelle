@@ -204,7 +204,7 @@ pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Con
             match p.view.service {
                 // Teams keeps it, to be put back.
                 Service::Teams => {}
-                Service::Talk => {
+                Service::Talk | Service::Webex => {
                     ui.label(RichText::new(tl!("This can't be undone.")).color(t.text));
                 }
             }

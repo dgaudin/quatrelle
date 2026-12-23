@@ -88,6 +88,7 @@ impl MailApp {
             (ChatService::Teams, true) => ("teams.open", json!({"chat": spot.chat, "message": spot.message})),
             (ChatService::Talk, false) => ("talk.open", json!({"chat": spot.chat})),
             (ChatService::Teams, false) => ("teams.open", json!({"chat": spot.chat})),
+            (ChatService::Webex, _) => ("webex.open", json!({"chat": spot.chat})),
         };
         self.act(Action::Run(command, params));
     }

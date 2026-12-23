@@ -95,6 +95,12 @@ pub enum FileWhy {
     Stalled,
     Busy,
     Gone,
+    /// The organisation's antivirus hasn't done with it yet (Webex).
+    Scanning,
+    /// The organisation's antivirus refused it (Webex).
+    Infected,
+    /// It couldn't be checked: it is fetched only if the user says so (Webex).
+    Unscanned,
 }
 
 /// Why a conversation wasn't created.
@@ -104,4 +110,6 @@ pub enum NotCreated {
     Offline,
     Refused,
     TooMany,
+    /// No answer came: it may be there (Webex).
+    Unconfirmed,
 }
