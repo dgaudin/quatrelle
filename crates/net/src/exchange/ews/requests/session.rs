@@ -137,6 +137,8 @@ fn problem(r: Refusal) -> KerberosProblem {
         Refusal::NoServiceName => KerberosProblem::NoServiceName,
         Refusal::Unreachable => KerberosProblem::NoKdc,
         Refusal::Skew => KerberosProblem::Skew,
+        // Waits until asked, like a password: a domain may count each try.
+        Refusal::Denied => KerberosProblem::AccountLocked,
         Refusal::Refused => KerberosProblem::TicketRefused,
         Refusal::Other(code) => {
             log::info!("ews: the system can't sign in with this computer's session (its code: {code:#x})");

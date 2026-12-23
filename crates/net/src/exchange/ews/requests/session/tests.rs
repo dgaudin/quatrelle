@@ -13,6 +13,7 @@ fn each_refusal_of_the_system_is_said_as_itself() {
         (Refusal::NoServiceName, KerberosProblem::NoServiceName, false),
         (Refusal::Unreachable, KerberosProblem::NoKdc, true),
         (Refusal::Skew, KerberosProblem::Skew, true),
+        (Refusal::Denied, KerberosProblem::AccountLocked, false),
         (Refusal::Refused, KerberosProblem::TicketRefused, false),
         (Refusal::Other(0x8009_0304), KerberosProblem::BadAnswer, false),
     ] {

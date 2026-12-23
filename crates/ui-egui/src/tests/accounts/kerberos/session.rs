@@ -11,7 +11,7 @@ use quatrelle_engine::model::addr::kerberos::SESSION_SIGN_IN;
 const SIZE: egui::Vec2 = egui::vec2(1280.0, 1600.0);
 const CHOICE: &str = "This computer's session, without a password (Kerberos)";
 /// Every problem a sign-in with the session can meet, as the network side names it.
-const PROBLEMS: [&str; 7] = ["NoTicket", "NoKdc", "Skew", "Unsupported", "NoServiceName", "TicketRefused", "BadAnswer"];
+const PROBLEMS: [&str; 8] = ["NoTicket", "NoKdc", "Skew", "Unsupported", "NoServiceName", "AccountLocked", "TicketRefused", "BadAnswer"];
 
 /// The texts drawn once the window has settled.
 fn drawn(ctx: &egui::Context, a: &mut MailApp) -> String {

@@ -3663,6 +3663,7 @@ kind	Home	المنزل
 	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	الفارق بين ساعة هذا الكمبيوتر وساعة النطاق كبير جدًا. اضبط ساعة هذا الكمبيوتر: يعيد Quatrelle المحاولة من تلقاء نفسه.
 	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	لا يستطيع هذا الكمبيوتر تسجيل الدخول بجلسته. في Linux، ثبّت مكتبة Kerberos (krb5-libs أو libgssapi-krb5-2).
 	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	لا يعرف نطاق مؤسستك خادم Exchange هذا. تحقق من عنوانه، أو اسأل مسؤوله.
+	Your organisation's domain refuses this computer's session. Its password was changed elsewhere, or the account is locked: open the session again with today's password (on Linux, with kinit), or ask the administrator.	يرفض نطاق مؤسستك جلسة هذا الكمبيوتر: تم تغيير كلمة المرور في مكان آخر، أو أن الحساب مقفل. افتح الجلسة من جديد بكلمة المرور الحالية (على Linux باستخدام kinit)، أو اسأل المسؤول.
 	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	رفض خادم Exchange جلسة هذا الكمبيوتر. اسأل مسؤوله، أو اختر أمان تسجيل دخول آخر.
 	Signing in with this computer's session didn't work. Send / Receive tries again.	لم ينجح تسجيل الدخول بجلسة هذا الكمبيوتر. يعيد «إرسال / استلام» المحاولة.
 	No Kerberos ticket: sign in to your domain	لا توجد تذكرة Kerberos: سجّل الدخول إلى نطاقك

@@ -54,6 +54,11 @@ pub(crate) fn session_note(error: &str) -> Option<&'static str> {
         KerberosProblem::Unsupported => {
             tl!("This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).")
         }
+        KerberosProblem::AccountLocked => {
+            tl!(
+                "Your organisation's domain refuses this computer's session. Its password was changed elsewhere, or the account is locked: open the session again with today's password (on Linux, with kinit), or ask the administrator."
+            )
+        }
         KerberosProblem::NoServiceName => {
             tl!("Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.")
         }

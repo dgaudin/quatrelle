@@ -100,6 +100,7 @@ pub(crate) fn session_said(error: &str) -> Option<&'static str> {
         "NoKdc" => "your organisation's domain didn't answer: check that this computer is on its network",
         "Skew" => "this computer's clock and the domain's are too far apart",
         "Unsupported" => "this computer can't sign in with its session (on Linux, install krb5-libs or libgssapi-krb5-2)",
+        "AccountLocked" => "your organisation's domain refuses this computer's session: its password was changed elsewhere, or the account is locked",
         "NoServiceName" => "your organisation's domain doesn't know this Exchange server",
         "TicketRefused" => "the Exchange server refused this computer's session",
         _ => "signing in with this computer's session didn't work",
@@ -214,7 +215,7 @@ mod tests {
     fn a_sessions_trouble_is_said_in_words() {
         let said =
             |error: &str| progress(&Event::Status { account: "a1".into(), status: SyncStatus::Error { error: error.into() } }).unwrap_or_default();
-        for problem in ["NoTicket", "NoKdc", "Skew", "Unsupported", "NoServiceName", "TicketRefused", "BadAnswer"] {
+        for problem in ["NoTicket", "NoKdc", "Skew", "Unsupported", "NoServiceName", "AccountLocked", "TicketRefused", "BadAnswer"] {
             let line = said(&format!("session: {problem}"));
             assert!(line.starts_with("error: ") && !line.contains(problem), "{line}");
         }

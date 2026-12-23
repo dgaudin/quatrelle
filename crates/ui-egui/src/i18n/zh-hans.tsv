@@ -3666,6 +3666,7 @@ kind	Home	住宅
 	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	此计算机与域的时钟相差过大。请校准此计算机的时钟：Quatrelle 会自行重试。
 	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	此计算机无法用其会话登录。在 Linux 上，请安装 Kerberos 库（krb5-libs 或 libgssapi-krb5-2）。
 	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	贵组织的域不认识此 Exchange 服务器。请检查其地址，或询问其管理员。
+	Your organisation's domain refuses this computer's session. Its password was changed elsewhere, or the account is locked: open the session again with today's password (on Linux, with kinit), or ask the administrator.	贵组织的域拒绝了此计算机的会话：密码已在别处更改，或帐户已被锁定。请使用当前密码重新打开会话（在 Linux 上使用 kinit），或询问管理员。
 	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	Exchange 服务器拒绝了此计算机的会话。请询问其管理员，或选择其他登录安全性。
 	Signing in with this computer's session didn't work. Send / Receive tries again.	未能用此计算机的会话登录。“发送/接收”会重试。
 	No Kerberos ticket: sign in to your domain	没有 Kerberos 票据：请登录您的域
