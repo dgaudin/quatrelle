@@ -27,7 +27,9 @@ fn list(s: &mut Session, permissions: u32) {
 /// message, a poll, a message forwarded there, its menu's answer.
 fn ways_to_write(s: &mut Session) -> [bool; 8] {
     let chat = row_id(ACCOUNT, "r1");
-    let dir = std::env::temp_dir().join(format!("quatrelle-talk-rights-{}", std::process::id()));
+    // Each test's own: they run side by side.
+    let test = std::thread::current().name().unwrap_or_default().rsplit("::").next().unwrap_or_default().to_string();
+    let dir = std::env::temp_dir().join(format!("quatrelle-talk-rights-{test}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("plan.txt");
     std::fs::write(&file, "the plan").unwrap();
