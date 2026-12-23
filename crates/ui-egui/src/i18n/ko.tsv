@@ -3300,15 +3300,11 @@ kind	Home	집
 	Other categories	기타 범주
 	the message this task was made from isn't on this computer	이 작업을 만든 메시지가 이 컴퓨터에 없습니다
 	For mail to	대상 계정
-	A rule couldn't move mail into {folder}: not between these accounts yet	규칙이 메일을 {folder}(으)로 옮기지 못했습니다: 아직 이 계정들 사이에서는 안 됩니다
 	a rule on the server can't move mail into another account	서버의 규칙은 메일을 다른 계정으로 옮길 수 없습니다
 	Follow up · Due today	후속 조치 · 오늘까지
 	Follow up · Due {date}	후속 조치 · 기한: {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	보낸 편지함에서 후속 조치 플래그를 지정합니다. 회신이 오면 완료로 표시됩니다
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	후속 조치용으로 보낸 메일을 읽을 수 없습니다. 회신이 와도 완료로 표시되지 않습니다
-	This rule's mail can't go into this account yet	이 규칙의 메일은 아직 이 계정으로 옮길 수 없습니다
-	This rule's mail can't go into that folder's account yet	이 규칙의 메일은 아직 그 폴더의 계정으로 옮길 수 없습니다
-	a rule can't move this account's mail into that account yet	규칙은 아직 이 계정의 메일을 그 계정으로 옮길 수 없습니다
 	Sign-in split by the proxy	프록시가 로그인을 나누고 있음
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange 앞의 프록시가 로그인의 두 단계를 서로 다른 서버로 보내므로 올바른 암호가 거부됩니다. 프록시는 각 연결을 한 서버에 유지해야 합니다. 관련 서버: {error}
 	Certificate to check	확인이 필요한 인증서

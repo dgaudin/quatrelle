@@ -3300,15 +3300,11 @@ kind	Home	Residencial
 	Other categories	Outras categorias
 	the message this task was made from isn't on this computer	a mensagem da qual esta tarefa foi criada não está neste computador
 	For mail to	Para emails de
-	A rule couldn't move mail into {folder}: not between these accounts yet	Uma regra não pôde mover emails para {folder}: ainda não entre estas contas
 	a rule on the server can't move mail into another account	uma regra no servidor não pode mover emails para outra conta
 	Follow up · Due today	Acompanhamento · Vence hoje
 	Follow up · Due {date}	Acompanhamento · Vence em {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Sinalizar em Itens enviados para acompanhamento: uma resposta a ele o marca como concluído
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Não foi possível ler os emails enviados para acompanhamento: uma resposta não os marcará como concluídos
-	This rule's mail can't go into this account yet	Os emails desta regra ainda não podem ir para esta conta
-	This rule's mail can't go into that folder's account yet	Os emails desta regra ainda não podem ir para a conta dessa pasta
-	a rule can't move this account's mail into that account yet	uma regra ainda não pode mover os emails desta conta para aquela conta
 	Sign-in split by the proxy	Login dividido pelo proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	o proxy na frente do Exchange envia as duas metades de um login para servidores diferentes, que recusam a senha correta; ele precisa manter cada conexão em um só servidor. Servidores envolvidos: {error}
 	Certificate to check	Certificado a verificar

@@ -3298,15 +3298,11 @@ kind	Home	בית
 	Other categories	קטגוריות אחרות
 	the message this task was made from isn't on this computer	ההודעה שממנה נוצרה המשימה הזו אינה במחשב הזה
 	For mail to	לדואר אל
-	A rule couldn't move mail into {folder}: not between these accounts yet	כלל לא הצליח להעביר דואר אל {folder}: עדיין לא בין החשבונות האלה
 	a rule on the server can't move mail into another account	כלל בשרת לא יכול להעביר דואר לחשבון אחר
 	Follow up · Due today	מעקב · היעד היום
 	Follow up · Due {date}	מעקב · היעד: {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	סימון בפריטים שנשלחו למעקב: תשובה אליו מסמנת אותו כהושלם
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	לא ניתן היה לקרוא את הדואר שנשלח למעקב: תשובה אליו לא תסמן אותו כהושלם
-	This rule's mail can't go into this account yet	עדיין לא ניתן להעביר את הדואר של כלל זה לחשבון זה
-	This rule's mail can't go into that folder's account yet	עדיין לא ניתן להעביר את הדואר של כלל זה לחשבון של תיקייה זו
-	a rule can't move this account's mail into that account yet	כלל עדיין לא יכול להעביר את הדואר של חשבון זה לחשבון ההוא
 	Sign-in split by the proxy	השרת המתווך מפצל את הכניסה
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	השרת המתווך שלפני Exchange שולח את שני חלקי הכניסה לשרתים שונים, והם דוחים את הסיסמה הנכונה; עליו לשמור כל חיבור על שרת אחד. השרתים המעורבים: {error}
 	Certificate to check	תעודה שיש לבדוק

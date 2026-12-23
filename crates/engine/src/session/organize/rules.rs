@@ -20,12 +20,6 @@ fn server_shape(rules: &[Rule], kind: &impl Fn(&str) -> Option<ServerKind>) -> V
 }
 
 impl Session {
-    /// Whether a rule for `from`'s mail can move it into a folder of account `to`: its own, or
-    /// one the two accounts can send mail between ([`Session::across`]).
-    pub fn rule_can_move(&self, from: &str, to: &str) -> bool {
-        from == to || self.across(from, to).is_some()
-    }
-
     /// The folders `rule` moves mail into, named as they read by an agent or a script
     /// (`Réunions`), named as they're kept (`R&AOk-unions`: [`Session::kept_path`]).
     fn rule_folders_as_kept(&self, rule: &mut Rule) {
@@ -62,17 +56,6 @@ impl Session {
                 if !a.within_bounds() {
                     return Err(CmdError::Params(format!("rule {}: the account or the folder it moves mail into is too long", r.name)));
                 }
-            }
-            // Into a folder of an account its mail can't go to: it would set its marks on the
-            // mail (read keeps it out of the new mail announced) and leave it where it is. Made,
-            // changed or turned on, it's refused; one kept as it was saved stays (the accounts
-            // changed since), and is said when it runs.
-            if let Some(from) = r.account.as_deref()
-                && r.enabled
-                && !self.rules.contains(r)
-                && r.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { account, .. } if !self.rule_can_move(from, account)))
-            {
-                return Err(CmdError::Disabled(quatrelle_model::organize::RULE_ACROSS_NOT_YET.into()));
             }
         }
         // What goes to the server has to be something it can run (Exchange's rules, or an IMAP
@@ -356,28 +339,17 @@ impl Session {
 
     /// The rules' moves into other accounts' folders, once the rest of what they do is done:
     /// each folder's mail sent there as *Move to* sends mail between accounts
-    /// ([`Session::file_across`]), copied and checked before it's taken from where it was. What
-    /// can't go between its account and that one stays where it is, said once a session for
-    /// each pair of accounts. Mail sent to Deleted Items or Junk isn't announced (`quiet`).
+    /// ([`Session::rule_sends`]), copied and checked before it's taken from where it was. Mail
+    /// sent to Deleted Items or Junk isn't announced (`quiet`).
     pub(crate) fn rules_move_across(&mut self, across: Vec<(String, String, Arc<Summary>)>, quiet: &mut Vec<MessageKey>) {
         let mut by_folder: BTreeMap<(String, String), Vec<Arc<Summary>>> = BTreeMap::new();
         for (account, folder, m) in across {
             by_folder.entry((account, folder)).or_default().push(m);
         }
         for ((account, folder), mail) in by_folder {
-            let stays = self.file_across(&mail, &account, &folder, true);
-            let away = matches!(self.folder(&account, &folder).map(|f| f.role), Some(FolderRole::Trash | FolderRole::Junk));
-            if away {
+            let stays = self.rule_sends(&mail, &account, &folder);
+            if matches!(self.folder(&account, &folder).map(|f| f.role), Some(FolderRole::Trash | FolderRole::Junk)) {
                 quiet.extend(mail.iter().filter(|m| !stays.iter().any(|s| s.key == m.key)).map(|m| m.key.clone()));
-            }
-            let from: BTreeSet<String> = stays.iter().map(|m| m.key.account.clone()).collect();
-            for from in from {
-                if !self.rules_across_told.insert((from, account.clone())) {
-                    continue;
-                }
-                let email = self.account(&account).map(|a| a.config.email.clone()).unwrap_or_default();
-                let name = format!("{} ({email})", quatrelle_model::utf7::decode(&folder));
-                self.notice_with("A rule couldn't move mail into {folder}: not between these accounts yet", &[("folder", &name)], true);
             }
         }
     }
@@ -454,13 +426,6 @@ impl Session {
                 }
             }
             if unknown && rule.enabled {
-                rule.enabled = false;
-                off += 1;
-            }
-            // Into an account its mail can't go to here (`set_rules` would refuse it): off too.
-            if let Some(from) = rule.account.as_deref().filter(|_| rule.enabled)
-                && rule.actions.iter().any(|a| matches!(a, RuleAction::MoveToAccount { account, .. } if !self.rule_can_move(from, account)))
-            {
                 rule.enabled = false;
                 off += 1;
             }

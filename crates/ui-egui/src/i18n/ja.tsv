@@ -3298,15 +3298,11 @@ kind	Home	自宅
 	Other categories	その他のカテゴリ
 	the message this task was made from isn't on this computer	このタスクの作成元のメッセージはこのコンピューターにありません
 	For mail to	対象のアカウント
-	A rule couldn't move mail into {folder}: not between these accounts yet	ルールでメールを {folder} に移動できませんでした: これらのアカウント間ではまだできません
 	a rule on the server can't move mail into another account	サーバー上のルールはメールを別のアカウントに移動できません
 	Follow up · Due today	フォローアップ · 期限は今日
 	Follow up · Due {date}	フォローアップ · 期限は {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	送信済みアイテムでフラグを設定して管理します。返信が届くと完了になります
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	フォローアップ用に送信したメールを読み込めませんでした。返信が届いても完了になりません
-	This rule's mail can't go into this account yet	このルールのメールはまだこのアカウントに移動できません
-	This rule's mail can't go into that folder's account yet	このルールのメールはまだそのフォルダーのアカウントに移動できません
-	a rule can't move this account's mail into that account yet	ルールはまだこのアカウントのメールをそのアカウントに移動できません
 	Sign-in split by the proxy	プロキシがサインインを分割しています
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange の前にあるプロキシがサインインの 2 つの段階を別々のサーバーに送るため、正しいパスワードが拒否されます。プロキシは各接続を 1 台のサーバーに固定する必要があります。関係するサーバー: {error}
 	Certificate to check	確認が必要な証明書

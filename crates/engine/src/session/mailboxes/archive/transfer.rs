@@ -17,6 +17,7 @@ use quatrelle_model::{archive_folder, google_mailbox, utf7};
 
 use super::*;
 
+mod brought;
 mod copied;
 mod resume;
 mod unanswered;
@@ -35,6 +36,8 @@ struct Gesture {
     to: String,
     folder: String,
     copy: bool,
+    /// A rule's: what went well isn't said.
+    by_rule: bool,
 }
 
 /// Whose doing a transfer is.
@@ -44,6 +47,8 @@ enum Way {
     User { copy: bool },
     /// Undo's: mail moved back where it was.
     Back,
+    /// A rule's: not on Undo, and said only when something stays.
+    Rule,
 }
 
 /// How a gesture is going.
@@ -92,6 +97,8 @@ pub(crate) struct Transfers {
     last_gone: u64,
     /// When a step on this computer that couldn't be done is asked for again (0: none waits).
     again_at: i64,
+    /// What is on its way to where new mail is looked for (`brought.rs`), once read.
+    brought: Option<brought::Expected>,
 }
 
 impl Transfers {
@@ -132,7 +139,7 @@ impl Session {
         }
         let account = self.named_account(account);
         let (here, elsewhere): (Vec<Arc<Summary>>, Vec<Arc<Summary>>) = sel.into_iter().partition(|m| m.key.account == account);
-        self.send_across(here, elsewhere, &account, folder, true)
+        self.send_across(here, elsewhere, &account, folder, true, false)
     }
 
     /// Copy the selection to the folder `folder` of its own account.
@@ -168,6 +175,47 @@ impl Session {
         Ok(())
     }
 
+    /// Refuse to send the selection to `folder` of `account` when nothing of it could go: asked
+    /// before anything else is done to it (a Quick Step's marks).
+    pub(crate) fn refuse_sending(&self, account: &str, folder: &str) -> Result<(), CmdError> {
+        let elsewhere: Vec<&Summary> = self.selected_iter().filter(|m| m.key.account != account).collect();
+        self.refuse_target(account, folder, !elsewhere.is_empty())?;
+        let whys: Vec<&str> = elsewhere.iter().filter_map(|m| self.stays_put(m)).collect();
+        match whys.first() {
+            Some(why) if whys.len() == self.selection.len() => Err(CmdError::Disabled((*why).into())),
+            _ => Ok(()),
+        }
+    }
+
+    /// A rule's mail to `folder` of `account`, which it has: sent as the user's is, but not on
+    /// Undo, and said only when something stays. What is on its way already isn't sent again.
+    /// The messages that stay are handed back.
+    pub(crate) fn rule_sends(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str) -> Vec<Arc<Summary>> {
+        let (mut archive, mut back, mut going, mut stay) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for m in mail.iter().filter(|m| !self.leaving.contains_key(&m.key)) {
+            match (self.stays_put(m), self.route(&m.key.account, account, false)) {
+                (Some(why), _) => stay.push((m.clone(), why)),
+                (None, Across::Archive) => archive.push(m.clone()),
+                (None, Across::PutBack) => back.push(m.clone()),
+                (None, Across::Transfer) => going.push(m.clone()),
+            }
+        }
+        let most = usize::try_from(COPY_MAX_MESSAGES).unwrap_or(usize::MAX);
+        let why = if self.store.is_none() { BROWSER_TRANSFER } else { TRANSFER_TOO_MANY };
+        let most = if self.store.is_none() { 0 } else { most };
+        stay.extend(going.split_off(going.len().min(most)).into_iter().map(|m| (m, why)));
+        if !archive.is_empty() && self.queue_archive_into(&archive, Some(folder), true).is_err() {
+            stay.extend(archive.drain(..).map(|m| (m, TRANSFER_LOST)));
+        }
+        if !back.is_empty() {
+            self.queue_put_back(&back, account, folder, true);
+        }
+        self.queue_transfer(&going, account, folder, Way::Rule);
+        self.say_stayed(stay.iter().map(|(_, why)| *why));
+        self.refresh_list();
+        stay.into_iter().map(|(m, _)| m).collect()
+    }
+
     /// Why a message doesn't leave its account, if it doesn't.
     fn stays_put(&self, m: &Summary) -> Option<&'static str> {
         if m.key.folder == OUTBOX {
@@ -183,7 +231,8 @@ impl Session {
 
     /// Send mail to a folder of `account`: `here`, already in it, by its own server; `elsewhere`,
     /// of other accounts, archived, put back or transferred. Refused as a whole before anything
-    /// is done; past that, what can't go stays and is said.
+    /// is done; past that, what can't go stays and is said. `named`: archived into that folder of
+    /// Archives, not into the one named after where each message was.
     pub(super) fn send_across(
         &mut self,
         here: Vec<Arc<Summary>>,
@@ -191,6 +240,7 @@ impl Session {
         account: &str,
         folder: &str,
         copy: bool,
+        named: bool,
     ) -> CmdResult {
         self.refuse_target(account, folder, !elsewhere.is_empty())?;
         self.refuse_graph_crossing(here.iter().map(|m| &m.key), folder)?;
@@ -227,7 +277,7 @@ impl Session {
             also = undo;
         }
         if !archive.is_empty() {
-            self.queue_archive(&archive)?;
+            self.queue_archive_into(&archive, named.then_some(folder), false)?;
         }
         if !back.is_empty() {
             self.queue_put_back(&back, &account, folder, false);
@@ -239,7 +289,7 @@ impl Session {
         }
         self.forget_gone();
         if copy && !here.is_empty() {
-            let gesture = Gesture { to: account.clone(), folder: folder.to_string(), copy };
+            let gesture = Gesture { to: account.clone(), folder: folder.to_string(), copy, by_rule: false };
             self.say_transferred(&gesture, &Tally { filed: moved, ..Default::default() });
             self.offer_undo();
         }
@@ -280,7 +330,8 @@ impl Session {
         let store = self.store.clone()?;
         let mut refused = None;
         for ((source, folder), mail) in groups {
-            let gesture = Gesture { to: to.to_string(), folder, copy };
+            let gesture = Gesture { to: to.to_string(), folder, copy, by_rule: way == Way::Rule };
+            let mut going: Vec<Arc<Summary>> = Vec::new();
             let source_server = self.account(&source).map(|a| target_server(&a.config)).unwrap_or_default();
             for batch in mail.chunks(MAX_ARCHIVE_BATCH) {
                 self.work.transfers.last = self.work.transfers.last.saturating_add(1);
@@ -296,13 +347,14 @@ impl Session {
                     target_server: server.clone(),
                     source_server: source_server.clone(),
                     copy,
-                    by_rule: false,
+                    by_rule: gesture.by_rule,
                     unanswered_since: None,
                     entries,
                 };
                 // Written whole before anything is done; one that can't be leaves its mail alone.
                 match store.add_transfer_lot(&lot) {
                     Ok(()) => {
+                        going.extend(batch.iter().map(|m| Arc::clone(m)));
                         self.follow_lot(&lot, gone.is_some().then_some(number));
                         if let Some(g) = &mut gone {
                             batch.iter().for_each(|m| g.add(m, &gesture.folder, &source_server));
@@ -311,6 +363,7 @@ impl Session {
                     Err(e) => refused = Some((refused.map_or(0, |(n, _)| n) + batch.len(), e.to_string())),
                 }
             }
+            self.expect_brought(&going, &gesture.to, &gesture.folder);
         }
         if let Some((n, why)) = refused {
             self.notice_with("{count} messages stay where they were: {error}", &[("count", &n.to_string()), ("error", &why)], true);
@@ -337,7 +390,7 @@ impl Session {
     /// Take a lot in: its messages counted, those of a move out of the list. `undo`: what Undo
     /// knows it by.
     fn follow_lot(&mut self, lot: &TransferLot, undo: Option<u64>) {
-        let gesture = Gesture { to: lot.to_account.clone(), folder: lot.to_folder.clone(), copy: lot.copy };
+        let gesture = Gesture { to: lot.to_account.clone(), folder: lot.to_folder.clone(), copy: lot.copy, by_rule: lot.by_rule };
         let tally = self.work.transfers.tallies.entry(gesture.clone()).or_default();
         tally.total = tally.total.saturating_add(lot.entries.len());
         if !lot.copy {
@@ -425,6 +478,8 @@ impl Session {
             let n = tally.kept.entry(why.clone()).or_default();
             *n = n.saturating_add(1);
         }
+        let stayed: Vec<MessageKey> = kept.iter().map(|(k, _)| k.clone()).collect();
+        self.not_brought(&stayed, &gesture.to, &gesture.folder);
         let filed: Vec<MessageKey> = filed.into_iter().map(|(k, _)| k).collect();
         if leaves && !filed.is_empty() {
             self.apply_op(&id.1, Op::Expunge { keys: filed.clone(), tidy: false });
@@ -548,7 +603,7 @@ impl Session {
         let account =
             self.account(&g.to).map(|a| if a.config.name.is_empty() { a.config.email.clone() } else { a.config.name.clone() }).unwrap_or_default();
         let folder = utf7::decode(&g.folder);
-        if t.filed > 0 {
+        if t.filed > 0 && !g.by_rule {
             let count = t.filed.to_string();
             let values = [("count", count.as_str()), ("account", account.as_str()), ("folder", folder.as_str())];
             if g.copy {

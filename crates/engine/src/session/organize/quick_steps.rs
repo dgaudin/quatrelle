@@ -191,16 +191,13 @@ impl Session {
         if self.quick_step_refused(&q.actions) {
             return Err(CmdError::Disabled(crate::ARCHIVE_READ_ONLY.into()));
         }
-        // Into another account's folder: refused before any mark when some of the mail can't go
-        // between its account and that one.
+        // Into another account's folder: refused before any mark when none of the mail can go.
         let across = q.actions.iter().find_map(|a| match a {
             RuleAction::MoveToAccount { account, folder } => Some((account.clone(), folder.clone())),
             _ => None,
         });
-        if let Some((account, _)) = &across
-            && self.selection.iter().any(|k| k.account != *account && self.across(&k.account, account).is_none())
-        {
-            return Err(CmdError::Disabled(crate::session::mailboxes::NOT_YET.into()));
+        if let Some((account, folder)) = &across {
+            self.refuse_sending(account, folder)?;
         }
         let mut target: Option<MoveTarget> = None;
         for a in &q.actions {

@@ -13,6 +13,7 @@ use super::*;
 use crate::WorkKind;
 use crate::session::OUTBOX;
 
+mod by_rule;
 mod resume;
 mod unanswered;
 mod undo;

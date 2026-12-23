@@ -3309,15 +3309,11 @@ kind	Home	住宅
 	Other categories	其他类别
 	the message this task was made from isn't on this computer	创建此任务的邮件不在这台电脑上
 	For mail to	适用于发送到
-	A rule couldn't move mail into {folder}: not between these accounts yet	规则无法将邮件移到 {folder}: 这些帐户之间暂不支持
 	a rule on the server can't move mail into another account	服务器上的规则无法将邮件移到其他帐户
 	Follow up · Due today	后续标志 · 今天到期
 	Follow up · Due {date}	后续标志 · {date} 到期
 	Flag it in Sent Items to follow up: a reply to it marks it complete	在“已发送邮件”中标记以便后续处理：收到回复后将其标记为已完成
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	无法读取需后续处理的已发送邮件：收到回复也不会将其标记为已完成
-	This rule's mail can't go into this account yet	此规则的邮件暂时还不能移到此帐户
-	This rule's mail can't go into that folder's account yet	此规则的邮件暂时还不能移到该文件夹所在的帐户
-	a rule can't move this account's mail into that account yet	规则暂时还不能将此帐户的邮件移到该帐户
 	Sign-in split by the proxy	代理拆分了登录
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	Exchange 前面的代理将登录的两个步骤发送到不同的服务器，导致正确的密码被拒绝；代理必须让每个连接保持在同一台服务器上。涉及的服务器: {error}
 	Certificate to check	需要核实的证书

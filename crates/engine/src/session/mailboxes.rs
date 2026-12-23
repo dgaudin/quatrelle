@@ -12,7 +12,7 @@ pub(crate) use contacts::Contacts;
 mod archive;
 pub use archive::ARCHIVE_READ_ONLY;
 pub use archive::MessagePolicy;
-pub(crate) use archive::{AgeState, Leaving, NOT_YET, PolicyState, Transfers, none_offered};
+pub(crate) use archive::{AgeState, Leaving, PolicyState, Transfers, none_offered};
 mod echo;
 pub(crate) use echo::{Echo, Echoes, change_message};
 mod directory;
@@ -302,6 +302,8 @@ impl Session {
         self.seen_uid.insert(k, max);
         // Moved here from another mailbox (its copy, under a new key): not new mail.
         let arrived = self.not_moved_across(account, arrived);
+        // Nor what came from another account.
+        let arrived = self.not_from_elsewhere(account, folder, arrived);
         // A message's copy with a subject changed here didn't arrive: no rules, nothing announced
         // (adapted from upstream 8b0e7fa).
         let arrived: Vec<Summary> = arrived.into_iter().filter(|m| !self.subjects.is_copy(m)).collect();

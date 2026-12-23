@@ -115,7 +115,6 @@ impl Session {
             rules_unsent: HashMap::new(),
             rule_changes: 0,
             dav_errors_said: HashMap::new(),
-            rules_across_told: HashSet::new(),
             outlook_rules_copy: HashSet::new(),
             refused_once: HashSet::new(),
             jobs: Vec::new(),

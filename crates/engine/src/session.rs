@@ -377,9 +377,6 @@ pub struct Session {
     /// the same error isn't noticed again on every sync. Bounded: past 32 per account, the oldest
     /// fall out.
     dav_errors_said: HashMap<String, std::collections::VecDeque<String>>,
-    /// The accounts (from, to) between which a rule couldn't move mail, told this session: a
-    /// rule that can't, on every message it matches, isn't told again each time.
-    rules_across_told: HashSet<(String, String)>,
     /// The Exchange accounts whose last read of the rules said Outlook keeps its own copy of
     /// them (issue #214): a change of them is asked about first.
     outlook_rules_copy: HashSet<String>,

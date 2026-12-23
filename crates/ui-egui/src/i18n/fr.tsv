@@ -3301,15 +3301,11 @@ kind	Home	Domicile
 	Other categories	Autres catégories
 	the message this task was made from isn't on this computer	le message d’où vient cette tâche n’est pas sur cet ordinateur
 	For mail to	Pour le courrier de
-	A rule couldn't move mail into {folder}: not between these accounts yet	Une règle n’a pas pu déplacer de courrier dans {folder} : pas encore entre ces comptes
 	a rule on the server can't move mail into another account	une règle sur le serveur ne peut pas déplacer de courrier dans un autre compte
 	Follow up · Due today	Assurer un suivi · Échéance aujourd’hui
 	Follow up · Due {date}	Assurer un suivi · Échéance : {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	L’indiquer dans Éléments envoyés pour en assurer le suivi : une réponse le marque comme terminé
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	Le courrier envoyé à suivre n’a pas pu être lu : une réponse ne le marquera pas comme terminé
-	This rule's mail can't go into this account yet	Le courrier de cette règle ne peut pas encore aller dans ce compte
-	This rule's mail can't go into that folder's account yet	Le courrier de cette règle ne peut pas encore aller dans le compte de ce dossier
-	a rule can't move this account's mail into that account yet	une règle ne peut pas encore déplacer le courrier de ce compte dans cet autre compte
 	Sign-in split by the proxy	Connexion scindée par le proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	le proxy placé devant Exchange envoie les deux moitiés d’une connexion à des serveurs différents, qui refusent alors le bon mot de passe ; il doit garder chaque connexion sur un seul serveur. Serveurs concernés : {error}
 	Certificate to check	Certificat à vérifier

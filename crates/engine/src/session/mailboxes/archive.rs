@@ -37,9 +37,6 @@ pub(crate) struct Leaving {
     pub by_rule: bool,
 }
 
-/// The reply to a move between accounts that isn't archiving or putting back.
-pub(crate) const NOT_YET: &str = "not between these accounts yet";
-
 /// How mail goes from one account into another's folder ([`Session::across`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Across {
@@ -167,6 +164,10 @@ impl Session {
     /// of an IMAP account is putting back, within one account is a move, and between any others a
     /// transfer. A selection may hold mail of several accounts.
     pub fn move_across(&mut self, account: &str, folder: &str) -> CmdResult {
+        self.move_into(account, folder, false)
+    }
+
+    fn move_into(&mut self, account: &str, folder: &str, named: bool) -> CmdResult {
         let sel = self.selected();
         if sel.is_empty() {
             return Err(CmdError::Disabled("no message selected".into()));
@@ -177,7 +178,7 @@ impl Session {
         if elsewhere.is_empty() {
             return self.move_selection(MoveTarget::Folder(folder.to_string()));
         }
-        self.send_across(here, elsewhere, &account, folder, false)
+        self.send_across(here, elsewhere, &account, folder, false, named)
     }
 
     /// The account a command names: `archives` is the Archives account, whatever its id is.
@@ -228,6 +229,7 @@ impl Session {
     /// messages marked as on their way (`by_rule` when a rule sends them).
     fn queue_put_back(&mut self, sel: &[Arc<Summary>], account: &str, folder: &str, by_rule: bool) {
         let keys: Vec<MessageKey> = sel.iter().map(|m| m.key.clone()).collect();
+        self.expect_brought(sel, account, folder);
         for m in sel {
             self.leaving.insert(m.key.clone(), Leaving { id: m.message_id.clone(), to: Some(folder.to_string()), by_rule });
         }
@@ -236,9 +238,9 @@ impl Session {
         }
     }
 
-    /// How mail of account `from` goes into a folder of account `to`, as *Move to* takes it
-    /// between accounts (`None`: not between these accounts yet).
-    pub(crate) fn across(&self, from: &str, to: &str) -> Option<Across> {
+    /// The way of its own mail of account `from` has into account `to`: into the Archives account
+    /// from an IMAP one, and back (`None`: it is transferred, as between any others).
+    fn across(&self, from: &str, to: &str) -> Option<Across> {
         let archives = self.archives_id()?;
         if to == archives && from != archives && self.is_imap(from) {
             Some(Across::Archive)
@@ -249,52 +251,13 @@ impl Session {
         }
     }
 
-    /// File `mail`, of other accounts, into `folder` of `account` (a folder it has), as *Move
-    /// to* does between accounts: IMAP mail archived into that folder of Archives, archived mail
-    /// put back there; each copied and checked before it's taken from where it was, and a copy
-    /// that fails leaves it there. What can't go between its account and that one stays, and is
-    /// handed back; nothing of it is touched. `by_rule` when a rule sends it: not the user's
-    /// doing, so not on Undo and not announced once done.
-    pub(crate) fn file_across(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str, by_rule: bool) -> Vec<Arc<Summary>> {
-        let (mut archive, mut back, mut stays) = (Vec::new(), Vec::new(), Vec::new());
-        for m in mail {
-            match self.across(&m.key.account, account) {
-                Some(Across::Archive) => archive.push(m.clone()),
-                Some(Across::PutBack) => back.push(m.clone()),
-                Some(Across::Transfer) | None => stays.push(m.clone()),
-            }
-        }
-        if !archive.is_empty() && self.queue_archive_into(&archive, Some(folder), by_rule).is_err() {
-            stays.append(&mut archive);
-        }
-        if !back.is_empty() {
-            self.queue_put_back(&back, account, folder, by_rule);
-        }
-        if !archive.is_empty() || !back.is_empty() {
-            self.refresh_list();
-        }
-        stays
-    }
-
     /// The selection into `folder` of `account` (a Quick Step's move into another account's
-    /// folder): the mail of that account moved there, the rest sent there as *Move to* sends it
-    /// between accounts ([`Session::file_across`]).
+    /// folder), which must be there: sent as *Move to* sends it ([`Session::move_across`]).
     pub(crate) fn move_selection_into(&mut self, account: &str, folder: &str) -> CmdResult {
-        let sel = self.selected();
-        if sel.is_empty() {
-            return Err(CmdError::Disabled("no message selected".into()));
-        }
-        self.refuse_archive_selection()?;
-        self.refuse_archive_folder(account, folder)?;
         if self.folder(account, folder).is_none_or(|f| !f.selectable) {
             return Err(CmdError::Params(format!("no folder `{folder}`")));
         }
-        let (here, elsewhere): (Vec<Arc<Summary>>, Vec<Arc<Summary>>) = sel.into_iter().partition(|m| m.key.account == account);
-        let next = self.successor(&self.selection.clone());
-        let moved = if here.is_empty() { 0 } else { self.move_messages(&here, &MoveTarget::Folder(folder.to_string()))? };
-        let stays = self.file_across(&elsewhere, account, folder, false);
-        self.after_removal(next);
-        Ok(serde_json::json!({ "moved": moved, "sending": elsewhere.len().saturating_sub(stays.len()), "stayed": stays.len() }))
+        self.move_into(account, folder, true)
     }
 
     /// Say that some messages stayed where they were, and why (the first reason, in the

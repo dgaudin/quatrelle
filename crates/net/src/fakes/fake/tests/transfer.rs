@@ -9,6 +9,7 @@ use crate::fakes::{fake_ews, fake_graph, fake_jmap};
 use quatrelle_model::Summary;
 use quatrelle_model::job::transfer;
 
+mod by_rule;
 mod copy_op;
 mod cuts;
 mod deposit;

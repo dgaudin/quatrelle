@@ -3306,15 +3306,11 @@ kind	Home	المنزل
 	Other categories	فئات أخرى
 	the message this task was made from isn't on this computer	الرسالة التي أُنشئت منها هذه المهمة ليست على هذا الكمبيوتر
 	For mail to	للبريد الوارد إلى
-	A rule couldn't move mail into {folder}: not between these accounts yet	تعذّر على قاعدة نقل البريد إلى {folder}: ليس بين هذين الحسابين بعد
 	a rule on the server can't move mail into another account	لا يمكن لقاعدة على الخادم نقل البريد إلى حساب آخر
 	Follow up · Due today	متابعة · مستحقة اليوم
 	Follow up · Due {date}	متابعة · مستحقة في {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	وضع علامة عليها في العناصر المرسلة للمتابعة: يؤدي الرد عليها إلى وضع علامة مكتملة عليها
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	تعذّرت قراءة البريد المرسل للمتابعة: لن يؤدي الرد عليه إلى وضع علامة مكتملة عليه
-	This rule's mail can't go into this account yet	لا يمكن بعد نقل بريد هذه القاعدة إلى هذا الحساب
-	This rule's mail can't go into that folder's account yet	لا يمكن بعد نقل بريد هذه القاعدة إلى حساب ذلك المجلد
-	a rule can't move this account's mail into that account yet	لا يمكن لقاعدة بعد نقل بريد هذا الحساب إلى ذلك الحساب
 	Sign-in split by the proxy	الوكيل يقسم تسجيل الدخول
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	يرسل الوكيل الموجود أمام Exchange نصفي تسجيل الدخول إلى خوادم مختلفة، فترفض كلمة المرور الصحيحة؛ يجب أن يُبقي كل اتصال على خادم واحد. الخوادم المعنية: {error}
 	Certificate to check	شهادة يجب التحقق منها

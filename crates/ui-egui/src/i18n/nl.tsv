@@ -3299,15 +3299,11 @@ kind	Home	Privé
 	Other categories	Overige categorieën
 	the message this task was made from isn't on this computer	het bericht waaruit deze taak is gemaakt, staat niet op deze computer
 	For mail to	Voor e-mail aan
-	A rule couldn't move mail into {folder}: not between these accounts yet	Een regel kon geen e-mail naar {folder} verplaatsen: nog niet tussen deze accounts
 	a rule on the server can't move mail into another account	een regel op de server kan geen e-mail naar een ander account verplaatsen
 	Follow up · Due today	Opvolgen · Vervalt vandaag
 	Follow up · Due {date}	Opvolgen · Vervalt {date}
 	Flag it in Sent Items to follow up: a reply to it marks it complete	Markeren in Verzonden items om op te volgen: een antwoord erop markeert het als voltooid
 	The mail sent to follow up couldn't be read: a reply to it won't mark it complete	De verzonden mail om op te volgen kon niet worden gelezen: een antwoord markeert die niet als voltooid
-	This rule's mail can't go into this account yet	De e-mail van deze regel kan nog niet naar dit account
-	This rule's mail can't go into that folder's account yet	De e-mail van deze regel kan nog niet naar het account van die map
-	a rule can't move this account's mail into that account yet	een regel kan de e-mail van dit account nog niet naar dat account verplaatsen
 	Sign-in split by the proxy	Aanmelding gesplitst door de proxy
 	the proxy in front of Exchange passes the two halves of a sign-in to different servers, which refuse the right password; it has to keep each connection on one server. Servers involved: {error}	de proxy vóór Exchange stuurt de twee helften van een aanmelding naar verschillende servers, die het juiste wachtwoord dan weigeren; hij moet elke verbinding bij één server houden. Betrokken servers: {error}
 	Certificate to check	Te controleren certificaat
