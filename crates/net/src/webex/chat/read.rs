@@ -14,6 +14,7 @@
 use std::collections::HashSet;
 
 use quatrelle_mime::rich::webex::{WebexBody, webex_text};
+use quatrelle_mime::sanitize_filename;
 use quatrelle_model::pim::teams::{
     Attachment, CLOCK_TOLERANCE_MS, ChatKind, ChatMessage, MAX_ATTACHMENTS, MAX_BLOCKS, MAX_MENTIONS, Member, Mention, NAME_CHARS, Person, Quote,
     Sender, ThreadMark, one_line,
@@ -22,6 +23,7 @@ use quatrelle_model::pim::webex::assumed::{CONTENTS, EVERYONE, SEALED};
 use quatrelle_model::pim::webex::{AppLink, Space, app_link, app_link_ok, webex_id_ok};
 use serde_json::Value;
 
+use super::api::contents::named_by;
 use super::store::hashed;
 use crate::teams::graph::ms_of;
 use crate::webex::{API, next_page_of};
@@ -250,6 +252,9 @@ pub fn fuzz_answers(data: &[u8]) -> Result<(), String> {
                 let address = format!("{API}/{text}");
                 if webex_id_ok(text) && next_page_of(API, &address, &format!("<{address}>; rel=\"next\"")).as_deref() != Some(&address) {
                     return Err(format!("an id that isn't one step of an address: {text:?}"));
+                }
+                if let Some(name) = named_by(text).filter(|name| sanitize_filename(name) != *name || name.is_empty()) {
+                    return Err(format!("a file's name that isn't its own safe name: {name:?}"));
                 }
                 for to in [AppLink::Im, AppLink::Call] {
                     if let Some(link) = app_link(to, text).filter(|link| !app_link_ok(link) || link.matches(['&', '=', '?', '#', ' ']).count() != 2) {
