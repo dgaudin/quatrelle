@@ -258,6 +258,12 @@ answers `webex::NOT_YET`. It follows Talk's shape, with one worker, as there is 
 - **The copy** (`store.rs`) is a data file per person, `webex-<hash of their id>`; signing out, or in as
   someone else, deletes theirs. Every event says which start of the worker it is of, and the engine
   (`engine/src/session/pim/chats/webex/`) obeys the last one alone.
+- **What is written** (`webex/writing.rs`) is handed to the worker under a local id and shown at once;
+  what the worker's outbox lists then takes its place, and what it refuses at its door is kept in the
+  engine, to be handed over again. A message takes one file: several make as many messages. A new
+  conversation (`starting.rs`) is made online with its first message; one there already is written to. A
+  file (`files.rs`) is taken only where it was asked to be saved, and what an agent's command would do is
+  said by `asked.rs`, in the terms of Talk's (`AgentTalk`).
 - **Reading** (`sync.rs` and its pieces, `read.rs`, `people.rs`) is written: the list, the open space,
   what moved, names, what is gone. `docs/sync.md` says how often and by what rules.
 

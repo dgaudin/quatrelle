@@ -95,14 +95,15 @@ things are now, and says it changed. For Talk, the question names the account, t
 each person with their id, and what it can't name can't be allowed. **Always allow every command** lets agents run almost every
 command without asking — but these are *always* asked about, and can never be put in "always
 allow" on their own either: sending mail or invitations to other people (a message, automatic
-replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams message or
-call, a vote); adding or changing an account, its servers, password, addresses or signatures (a
+replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams or Webex
+message or call, a vote); adding or changing an account, its servers, password, addresses or signatures (a
 password could go to another server, mail be copied out, every message carry another text),
 checking an account's settings with its servers, or the apps Teams and Webex sign in to, or a Nextcloud server (its sign-in with a typed password is never open to agents); where
 mail goes or what runs later (the assistant's server, which reads what it summarises or checks,
 and the program Teams meetings open in); the web (a calendar subscribed to, web pictures shown or
 a sender trusted, which tell the sender, a picture loaded from a web address, a certificate's
-revocation checked, a Teams, Webex or Nextcloud sign-in, meeting, Webex room or other change online);
+revocation checked, a Teams, Webex or Nextcloud sign-in, meeting, Webex room or other change online,
+and signing out of Webex, which deletes the copy of its messages and those not sent yet);
 lowering a protection or trusting a sender (mail taken out of Junk, a sender or domain never
 blocked, the safe senders, a sender saved in Contacts with their address, a message said not to be
 a scam or the scam check's settings, deleting without confirming, links left as they came, the
