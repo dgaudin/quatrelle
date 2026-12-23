@@ -220,8 +220,7 @@ fn a_message_of_the_same_id_is_new_beside_the_copy_brought() {
             arrives(&mut s, to, uid, &copy);
             assert!(s.new_mail.iter().all(|m| m.key.uid == own), "{to}, own first {own_first}: {uid}");
         }
-        // Behind a web API, the first waits for the copy's number to be seen.
-        s.tick();
+        // Behind a web API, the first waits for the copy's number to be seen, and no longer.
         assert_eq!(s.new_mail.iter().filter(|m| m.key.uid == own).count(), 1, "{to}, own first {own_first}");
         done(s);
     }

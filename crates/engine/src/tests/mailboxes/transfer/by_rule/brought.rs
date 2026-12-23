@@ -123,8 +123,7 @@ fn what_comes_in_before_the_number_is_seen_is_new_once_it_is() {
     s.tick();
     assert_eq!(taken(&mut s, "a4"), (vec![], vec![]));
     arrives(&mut s, "a4", 7, &copy);
-    s.tick();
-    assert_eq!(taken(&mut s, "a4"), (vec![6], vec![6]));
+    assert_eq!(taken(&mut s, "a4"), (vec![6], vec![6]), "at once");
     done(s);
 }
 

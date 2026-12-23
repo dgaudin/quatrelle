@@ -305,6 +305,8 @@ impl Session {
         // Nor what came from another account.
         let arrived = self.not_from_elsewhere(account, folder, arrived);
         self.mail_arrived(account, folder, arrived, true);
+        // A copy just seen among them says that what waited for it is other mail.
+        self.take_in_held();
     }
 
     /// New mail of `folder`, one looked at for it: the calendar, the rules (`ruled`: not for what
