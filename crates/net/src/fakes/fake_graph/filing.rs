@@ -157,6 +157,12 @@ fn source_of(input: &Value, short: bool, plain_smime: bool) -> Vec<u8> {
 }
 
 impl Data {
+    /// What the message `id` was made of.
+    #[cfg(test)]
+    pub fn made_of(&self, id: &str) -> Option<&Value> {
+        self.filing.made.iter().find(|(i, _)| i == id).map(|(_, v)| v)
+    }
+
     /// The requests that make messages from their fields and put files in them.
     pub(super) fn filing_route(&mut self, method: &str, parts: &[&str], query: &str, input: &Value, size: usize, base: &str) -> Option<Answer> {
         match (method, parts) {

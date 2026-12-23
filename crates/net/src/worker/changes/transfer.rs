@@ -5,6 +5,8 @@
 //! each message is in the carnet before what it announces is done; the events only say what the
 //! carnet has already.
 
+use std::collections::BTreeMap;
+
 use quatrelle_model::job::transfer::{self, TransferState};
 
 use super::*;
@@ -137,6 +139,13 @@ impl Worker {
             transfer::Job::File { from, lot, .. } => self.store.transfer_lot(from, *lot).ok().flatten().map(|l| l.to_folder),
             _ => None,
         };
+        // Their categories, which a mailbox of Microsoft 365 is given by name and its listing
+        // doesn't say: kept here on the copies, as those put on its other messages are.
+        let named = match &job {
+            transfer::Job::File { from, lot, .. } if self.acc.graph.is_some() => self.keywords_to_keep(from, *lot),
+            _ => Vec::new(),
+        };
+        let mut filed: Vec<(MessageKey, String)> = Vec::new();
         let mut look = false;
         let sink = self.sink.clone();
         answered(&sink, job, |job| match job {
@@ -144,6 +153,9 @@ impl Worker {
             transfer::Job::File { from, lot, .. } => {
                 let event = self.file_transfer(from, *lot);
                 look = event.as_ref().is_some_and(gained);
+                if let Some(transfer::Event::Filed { filed: those, .. }) = &event {
+                    filed.clone_from(those);
+                }
                 event
             }
             transfer::Job::Settle { account, lot, keys } => Some(settle(&self.store, account, *lot, keys)),
@@ -151,6 +163,38 @@ impl Worker {
         });
         if let Some(folder) = folder.filter(|_| look && self.conn.is_some() && self.acc.pop.is_none()) {
             self.sync_one(&folder);
+            self.keep_keywords(&folder, &filed, &named);
         }
+    }
+
+    /// The keywords of each message of a lot on its way to a mailbox whose listing says none.
+    fn keywords_to_keep(&self, from: &str, lot: u64) -> Vec<(MessageKey, Vec<(String, String)>)> {
+        let own = |k: &str| [quatrelle_model::FOLLOW_UP_COMPLETE, quatrelle_model::REPLIED_ALL].iter().any(|o| k.eq_ignore_ascii_case(o));
+        let entries = self.store.transfer_lot(from, lot).ok().flatten().map(|l| l.entries).unwrap_or_default();
+        let kept = |marks: transfer::TransferMarks| marks.categories.into_iter().filter(|(k, _)| !k.is_empty() && !own(k)).collect::<Vec<_>>();
+        entries.into_iter().map(|e| (e.key, kept(e.marks))).filter(|(_, k)| !k.is_empty()).collect()
+    }
+
+    /// Those of the messages just `filed` in `folder`, put on their copies in its list.
+    fn keep_keywords(&self, folder: &str, filed: &[(MessageKey, String)], named: &[(MessageKey, Vec<(String, String)>)]) {
+        let mut on: BTreeMap<(&str, &str), Vec<MessageKey>> = BTreeMap::new();
+        for (key, id) in filed {
+            let Some((_, keywords)) = named.iter().find(|(k, _)| k == key) else { continue };
+            let Some(uid) = self.jstate.known(id) else { continue };
+            let copy = MessageKey { account: self.acc.id.clone(), folder: folder.to_string(), validity: crate::jmap::VALIDITY, uid };
+            for (keyword, name) in keywords {
+                on.entry((keyword, name)).or_default().push(copy.clone());
+            }
+        }
+        if on.is_empty() {
+            return;
+        }
+        for ((keyword, name), keys) in on {
+            let name = Some(name).filter(|n| !n.is_empty()).map(str::to_string);
+            if let Err(e) = self.store.apply_op(&self.acc.id, &Op::SetKeyword { keys, keyword: keyword.into(), on: true, name }) {
+                log::warn!("{}: the categories of mail brought from another account weren't kept: {e}", self.acc.id);
+            }
+        }
+        self.sink.emit(Event::FolderChanged { account: self.acc.id.clone(), folder: folder.to_string() });
     }
 }

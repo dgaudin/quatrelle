@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Graph: a message brought from another account, made from its fields with the marks it had and
-//! its conversation: never as a draft, which is all Graph makes of a source.
+//! Graph: a message brought from another account, made from its fields with the marks it had, its
+//! conversation and its categories: never as a draft, which is all Graph makes of a source.
 //!
 //! One request takes 4 MB. A message that fits is made in its folder at once. A larger one is
 //! made among the deleted messages, its files put in it one by one ([`super::uploading`]), and
@@ -34,6 +34,9 @@ const FILE_TRIES: u32 = 3;
 const REFERENCES_MAX: usize = 32 << 10;
 /// The longest Message-ID, and value of a header field, taken along.
 const FIELD_MAX: usize = 998;
+/// The most categories of a message, and the longest name of one, in characters.
+const CATEGORIES_MAX: usize = 100;
+const CATEGORY_CHARS: usize = 255;
 
 /// The conversation, as Exchange keeps it: `PidTagInReplyToId`, `PidTagInternetReferences`,
 /// `PidTagConversationIndex`.
@@ -140,6 +143,16 @@ fn mark(v: &mut Value, marks: &TransferMarks) {
     }
     if marks.flagged || marks.complete() {
         v["flag"] = flag_json(marks);
+    }
+    let mut names: Vec<&str> = Vec::new();
+    for (_, name) in &marks.categories {
+        let sane = !name.trim().is_empty() && name.chars().count() <= CATEGORY_CHARS && !name.chars().any(char::is_control);
+        if sane && !names.contains(&name.as_str()) && names.len() < CATEGORIES_MAX {
+            names.push(name);
+        }
+    }
+    if !names.is_empty() {
+        v["categories"] = json!(names);
     }
 }
 

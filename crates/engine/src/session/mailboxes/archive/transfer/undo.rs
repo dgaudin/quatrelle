@@ -202,7 +202,7 @@ impl Session {
     }
 
     /// The copy as it goes back, with the categories its original had when the account it is in
-    /// keeps none (Microsoft 365: they stayed behind).
+    /// doesn't say them (Microsoft 365: they may no longer be known here).
     fn with_categories(&self, copy: &Arc<Summary>, was: &Summary) -> Arc<Summary> {
         if self.account(&copy.key.account).is_none_or(|a| a.config.graph.is_none()) {
             return copy.clone();

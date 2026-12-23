@@ -124,7 +124,15 @@ fn each_target_files_with_its_marks() {
                 s.data.lock().unwrap().items.iter().find(|i| i.categories.len() == 1).map(|i| i.categories[0].clone()),
                 Some("work by name".into())
             ),
-            Server::Graph(_) => {}
+            Server::Graph(s) => {
+                let d = s.data.lock().unwrap();
+                let made = d.messages.iter().find_map(|m| d.made_of(&m.id)).unwrap();
+                assert_eq!(made["categories"], serde_json::json!(["work by name"]));
+                drop(d);
+                eventually("its category here", || {
+                    r.store.load_folder("a2", "Work").is_ok_and(|f| f.messages.iter().any(|m| m.flags.keywords == ["work"]))
+                });
+            }
             _ => assert_eq!(m.flags.keywords, ["work"], "{kind:?}"),
         }
         r.end();
