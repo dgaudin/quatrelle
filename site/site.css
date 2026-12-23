@@ -98,6 +98,7 @@ p { margin: 0 0 1em; }
 @media (prefers-color-scheme: dark) { .connects { background: #0b5a62; } }
 .connects h2 { max-width: 26ch; }
 .connects dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1.5rem 2.5rem; margin: 2rem 0 0; }
+.connects .whole { grid-column: 1 / -1; }
 .connects dt { font-weight: 700; font-size: 1.05rem; }
 .connects dd { margin: .25rem 0 0; opacity: .92; }
 .connects a { color: inherit; }

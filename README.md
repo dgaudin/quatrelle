@@ -23,7 +23,7 @@
 <p align="center">
   <a href="https://github.com/dgaudin/quatrelle/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/dgaudin/quatrelle/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-0e7c86?style=flat-square&logo=rust&logoColor=white">
-  <img alt="Runs on Windows, macOS and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-1f9aa6?style=flat-square">
+  <img alt="Runs on Windows, Linux and FreeBSD" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux%20%C2%B7%20FreeBSD-1f9aa6?style=flat-square">
   <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-0e7c86?style=flat-square">
   <img alt="Agent-drivable: commands and CLI" src="https://img.shields.io/badge/agents-commands%20%C2%B7%20CLI-1f9aa6?style=flat-square">
 </p>
@@ -97,22 +97,23 @@ the point: Rust is the language underneath, and the rust is what keeps it from f
 | **Assistant** | Optional, through any OpenAI-compatible server (OpenAI, Mistral, Ollama, LM Studio…): summarize a message or a conversation, propose a reply, suggest a folder and a category, rephrase what you write; its key stays in the keychain, and nothing is sent until you ask |
 | **Calendar and people** | Day, week and month views; events with recurrences and time zones; meeting invitations by mail (accept, tentative, decline, inviting guests); an address book; synced with CalDAV / CardDAV |
 | **Mailbox** | The File page: account settings, automatic replies (Sieve, JMAP or Exchange), the space used, emptying Deleted Items and Junk Email, rules, Options; Work offline; each account in one `.quatrelle` data file in Documents\Quatrelle Files, movable as Outlook's are |
+| **Chats** | Nextcloud Talk: conversations, threads, voice messages, polls, several files at once, messages sent later or silently, who has read ([docs/talk.md](docs/talk.md)); Microsoft Teams chats, once an administrator has registered the app: writing, replies, reactions, files, meetings ([docs/teams.md](docs/teams.md)); one page of notification settings for all of it. **Coming soon: Webex messaging** |
 | **Search** | Offline, all folders or this folder; bare words match word prefixes; `"phrases"`, `from:`, `to:`, `subject:`, `body:`, `attachment:` (a file's name), `has:attachment`, `is:unread`, `is:flagged`, `-negation` |
 | **Keyboard** | Outlook's shortcuts; keys of your own, one key or two one after the other, from a `keymap.json` ([docs/keyboard.md](docs/keyboard.md)) |
 | **Languages** | English, Español, Français, Deutsch, Português (Brasil), Italiano, Русский, 日本語, 한국어, 简体中文, 繁體中文, العربية, עברית: following the system or chosen in Options; right-to-left mail reads right to left |
-| **Platforms** | Windows, macOS, Linux (egui on the GPU), and the browser (WebAssembly; JMAP accounts) |
+| **Platforms** | Windows, Linux and FreeBSD (egui on the GPU), and the browser (WebAssembly; JMAP accounts). It builds and is tested on macOS too, but there is no package for it yet |
 
 The full list of what's missing, ranked, is in [docs/gaps.md](docs/gaps.md).
 
 ## Quick start
 
 Installers come from the [Releases](https://github.com/dgaudin/quatrelle/releases) page: `.msi`
-and a portable zip for Windows (x64, x86, ARM64), a `.dmg` for macOS (universal), AppImage,
-`.deb`, `.rpm`, Flatpak and `.tar.gz` for Linux (x86_64, aarch64, riscv64), and a FreeBSD
-tarball. The Windows and macOS installers aren't signed yet: Windows SmartScreen asks you to
-confirm (*More info › Run anyway*), and macOS to allow the app in *System Settings › Privacy &
-Security*. Versions: `1.0.x` are the stable releases and their fixes; `1.1.x` test builds come
-first as pre-releases. To run from source:
+and a portable zip for Windows (x64, ARM64); AppImage, `.deb`, `.rpm`, Flatpak, an Arch package and
+`.tar.gz` for Linux (x86_64, aarch64; riscv64 as `.deb`, `.rpm` and `.tar.gz`); a package and a tarball
+for FreeBSD (x86_64, aarch64). There is nothing for macOS yet. The Windows installers are signed with
+Quatrelle's own certificate, not one a certification authority gave: Windows SmartScreen asks you to
+confirm (*More info › Run anyway*). The checksums of every release are signed (minisign). To run from
+source:
 
 ```bash
 cargo run --release -p quatrelle -- --sample

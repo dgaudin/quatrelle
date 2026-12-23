@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quatrelle — alternative libre à Outlook pour Linux, Windows et macOS</title>
-  <meta name="description" content="Quatrelle est un client de messagerie libre et gratuit, alternative à Outlook écrite en Rust : courrier, calendrier, contacts et tâches sur IMAP, JMAP, Exchange et Microsoft 365, sous Linux, Windows et macOS. Votre courrier reste sur votre ordinateur.">
+  <title>Quatrelle — alternative libre à Outlook pour Linux, Windows et FreeBSD</title>
+  <meta name="description" content="Quatrelle est un client de messagerie libre et gratuit, alternative à Outlook écrite en Rust : courrier, calendrier, contacts et tâches sur IMAP, JMAP, Exchange et Microsoft 365, sous Linux, Windows et FreeBSD. Votre courrier reste sur votre ordinateur.">
   <meta name="google-site-verification" content="29LgHyUKfVCPoNXVBmZ9b6ateOns75mymB4S5TNJdEk" />
   <link rel="canonical" href="https://dgaudin.github.io/quatrelle/fr/">
   <link rel="alternate" hreflang="en" href="https://dgaudin.github.io/quatrelle/">
@@ -16,7 +16,7 @@
   <meta name="theme-color" content="#0e7c86">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Quatrelle">
-  <meta property="og:title" content="Quatrelle — alternative libre à Outlook pour Linux, Windows et macOS">
+  <meta property="og:title" content="Quatrelle — alternative libre à Outlook pour Linux, Windows et FreeBSD">
   <meta property="og:description" content="Courrier, calendrier, contacts et tâches sur IMAP, JMAP, Exchange et Microsoft 365. Local, respectueux de la vie privée, écrit en Rust. Essayez-le dans votre navigateur.">
   <meta property="og:url" content="https://dgaudin.github.io/quatrelle/fr/">
   <meta property="og:image" content="https://dgaudin.github.io/quatrelle/images/reading.png">
@@ -26,7 +26,7 @@
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_GB">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Quatrelle — alternative libre à Outlook pour Linux, Windows et macOS">
+  <meta name="twitter:title" content="Quatrelle — alternative libre à Outlook pour Linux, Windows et FreeBSD">
   <meta name="twitter:description" content="Courrier, calendrier, contacts et tâches sur IMAP, JMAP, Exchange et Microsoft 365. Local, respectueux de la vie privée, écrit en Rust.">
   <meta name="twitter:image" content="https://dgaudin.github.io/quatrelle/images/reading.png">
   <link rel="stylesheet" href="../site.css">
@@ -44,7 +44,7 @@
     "image": "https://dgaudin.github.io/quatrelle/images/quatrelle-256.png",
     "applicationCategory": "CommunicationApplication",
     "applicationSubCategory": "Client de messagerie",
-    "operatingSystem": "Linux, Windows, macOS",
+    "operatingSystem": "Linux, Windows, FreeBSD",
     "license": ["https://opensource.org/license/mit", "https://www.apache.org/licenses/LICENSE-2.0"],
     "isAccessibleForFree": true,
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
@@ -71,7 +71,7 @@
   <main id="main">
     <section class="hero">
       <div class="wrap">
-        <h1>L’alternative libre à Outlook pour Linux, Windows et macOS</h1>
+        <h1>L’alternative libre à Outlook pour Linux, Windows et FreeBSD</h1>
         <p class="lead">Quatrelle est un client de messagerie gratuit, avec un calendrier, des contacts et des
           tâches à côté, écrit en Rust. Les dossiers, la liste des messages classée par date, le volet de
           lecture, le ruban et les raccourcis que vous connaissez déjà — sur IMAP et SMTP, JMAP, le serveur
@@ -109,6 +109,10 @@
           <div>
             <dt>JMAP, CalDAV et CardDAV</dt>
             <dd>Les serveurs de messagerie modernes, et des calendriers et carnets d’adresses synchronisés. Les fichiers de données Outlook (<code>.pst</code>) s’ouvrent aussi.</dd>
+          </div>
+          <div class="whole">
+            <dt>Nextcloud Talk et Microsoft Teams</dt>
+            <dd>Vos discussions à côté de votre courrier : fils, messages vocaux, sondages et fichiers dans Talk ; discussions, réponses, réactions et fichiers dans Teams, si un administrateur l’autorise. <strong>Bientôt : la messagerie Webex.</strong></dd>
           </div>
         </dl>
       </div>
@@ -201,7 +205,7 @@
           </div>
           <div>
             <h3>Les mots de passe dans le trousseau du système</h3>
-            <p>Gestionnaire d’identification de Windows, trousseau de macOS ou Secret Service, jamais dans les fichiers de Quatrelle.</p>
+            <p>Gestionnaire d’identification de Windows ou Secret Service, jamais dans les fichiers de Quatrelle.</p>
           </div>
           <div>
             <h3>Pas de pisteurs dans vos messages</h3>
@@ -226,22 +230,21 @@
 
     <section class="get" id="telecharger" aria-labelledby="download-title">
       <div class="wrap">
-        <h2 id="download-title">Télécharger Quatrelle pour Linux, Windows ou macOS</h2>
+        <h2 id="download-title">Télécharger Quatrelle pour Linux, Windows ou FreeBSD</h2>
         <div class="columns">
           <div>
             <table>
-              <tr><th scope="row">Linux</th><td>AppImage, <code>.deb</code>, <code>.rpm</code>, Flatpak et <code>.tar.gz</code> (x86_64, aarch64, riscv64)</td></tr>
-              <tr><th scope="row">Windows</th><td>Installeur <code>.msi</code> et zip portable (x64, x86, ARM64)</td></tr>
-              <tr><th scope="row">macOS</th><td><code>.dmg</code> (universel)</td></tr>
-              <tr><th scope="row">FreeBSD</th><td>archive tar</td></tr>
+              <tr><th scope="row">Linux</th><td>AppImage, <code>.deb</code>, <code>.rpm</code>, Flatpak, paquet Arch et <code>.tar.gz</code> (x86_64, aarch64, riscv64)</td></tr>
+              <tr><th scope="row">Windows</th><td>Installeur <code>.msi</code> et zip portable (x64, ARM64)</td></tr>
+              <tr><th scope="row">FreeBSD</th><td><code>.pkg</code> et archive tar (x86_64, aarch64)</td></tr>
             </table>
             <div class="actions">
               <a class="button primary" href="https://github.com/dgaudin/quatrelle/releases/latest">Télécharger la dernière version</a>
               <a class="button secondary" href="https://github.com/dgaudin/quatrelle">Code source sur GitHub</a>
             </div>
-            <p class="fine">Les installeurs Windows et macOS ne sont pas encore signés : Windows SmartScreen demande
-              de confirmer (Informations complémentaires, puis Exécuter quand même), et macOS d’autoriser l’app
-              dans Réglages Système, Confidentialité et sécurité.</p>
+            <p class="fine">Les installeurs Windows sont signés avec le certificat propre à Quatrelle : Windows SmartScreen
+              demande de confirmer (Informations complémentaires, puis Exécuter quand même). Il n’y a pas encore de
+              paquet pour macOS.</p>
           </div>
           <aside aria-labelledby="try-title">
             <h3 id="try-title">Ou essayez-le d’abord dans votre navigateur</h3>
