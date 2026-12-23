@@ -7,7 +7,8 @@
 //! made among the deleted messages, its files put in it one by one ([`super::uploading`]), and
 //! moved to its folder once it has them all: the folder never shows it unfinished, and one left
 //! there by a connection cut is where nobody misses it. It carries a mark by which the next try
-//! finds it and takes it away.
+//! finds it and takes it away, and loses it once it is whole: a copy the user throws away later is
+//! theirs.
 //!
 //! Signed and encrypted mail is made as Exchange keeps it ([`crate::exchange::protected`]), the
 //! same way, and read back before it is moved: only one whose signature still holds goes on.
@@ -48,8 +49,9 @@ const THREAD_INDEX: &str = "Binary 0x0071";
 /// (MS-OXOSMIME 2.1.3.2).
 const CLASS: &str = "String 0x001A";
 const CONTENT_TYPE: &str = "String {00020386-0000-0000-C000-000000000046} Name Content-Type";
-/// What an unfinished message carries: which one it is.
+/// What an unfinished message carries: which one it is; [`WHOLE`] in its place once it's done.
 const FILING: &str = "String {00020329-0000-0000-C000-000000000046} Name QuatrelleFiling";
+const WHOLE: &str = "whole";
 
 /// A file of a message to make.
 pub(super) struct File {
@@ -320,8 +322,11 @@ impl Client {
             r => r.map_err(said)?,
         };
         let item = format!("{me}/messages/{}", seg(&id));
-        let whole =
-            self.put_files(&item, &made).and_then(|()| self.has_them_all(&item, &made)).and_then(|()| self.still_protected(raw, &id, owner, &made));
+        let whole = self
+            .put_files(&item, &made)
+            .and_then(|()| self.has_them_all(&item, &made))
+            .and_then(|()| self.still_protected(raw, &id, owner, &made))
+            .and_then(|()| self.unmark(&item));
         if let Err(e) = whole {
             return Err(self.take_away(&item, said(e)));
         }
@@ -404,6 +409,13 @@ impl Client {
         let copy = self.download(id, owner)?;
         let same = crate::worker::fenced(|| smime::same_protection(raw, &copy)) == Some(true);
         if same { Ok(()) } else { Err(refused(TRANSFER_GRAPH_PROTECTED)) }
+    }
+
+    /// The message is whole: from here on it is as any other, and never looked for to be deleted.
+    /// Before it is in its folder, where the user may do as they like with it.
+    fn unmark(&self, item: &str) -> Result<()> {
+        let done = json!({"singleValueExtendedProperties": [{"id": FILING, "value": WHOLE}]});
+        self.patch_item(item, serde_json::to_vec(&done).map_err(|e| NetError::Protocol(e.to_string()))?).map(drop)
     }
 
     /// The unfinished message deleted, for `why`: what the transfer is told. One that can't be

@@ -37,8 +37,13 @@ impl Rig {
                 l.entries.iter_mut().flat_map(|e| &mut e.marks.categories).for_each(|(k, n)| *n = format!("{k} by name"));
             })
             .unwrap();
-        let said = step(&mut pool, transfer::Job::Read { account: "a1".into(), lot: 1 });
-        assert!(matches!(&said, transfer::Event::Staged { staged, .. } if staged.len() == raws.len()), "{said:?}");
+        let mut set_aside = 0;
+        while set_aside < raws.len() {
+            let said = step(&mut pool, transfer::Job::Read { account: "a1".into(), lot: 1 });
+            let transfer::Event::Staged { staged, .. } = &said else { panic!("{said:?}") };
+            assert!(!staged.is_empty(), "{said:?}");
+            set_aside += staged.len();
+        }
         Rig { store, pool, to, keys }
     }
 

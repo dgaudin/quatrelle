@@ -12,12 +12,12 @@ use quatrelle_model::job::transfer::{
 };
 
 /// `len` bytes no two stretches of which are alike.
-fn bytes(len: usize, seed: usize) -> Vec<u8> {
+pub(super) fn bytes(len: usize, seed: usize) -> Vec<u8> {
     (0..len).map(|i| (i.wrapping_mul(31).wrapping_add(i / 977).wrapping_add(seed) % 251) as u8).collect()
 }
 
 /// A message with these files.
-fn with_files(id: &str, files: &[Vec<u8>]) -> Vec<u8> {
+pub(super) fn with_files(id: &str, files: &[Vec<u8>]) -> Vec<u8> {
     let mut raw = format!(
         "From: zoe@studio.example\r\nTo: me@studio.example\r\nMessage-ID: <{id}@studio.example>\r\nSubject: {id}\r\nMIME-Version: 1.0\r\n\
          Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSee.\r\n"
@@ -33,17 +33,17 @@ fn with_files(id: &str, files: &[Vec<u8>]) -> Vec<u8> {
     raw.into_bytes()
 }
 
-fn files_of(raw: &[u8]) -> Vec<Vec<u8>> {
+pub(super) fn files_of(raw: &[u8]) -> Vec<Vec<u8>> {
     let p = quatrelle_mime::parse(raw).unwrap();
     p.attachments.iter().map(|a| quatrelle_mime::attachment_data(raw, a.index).unwrap()).collect()
 }
 
-fn server(p: &Peer) -> Arc<Mutex<fake_graph::Data>> {
+pub(super) fn server(p: &Peer) -> Arc<Mutex<fake_graph::Data>> {
     let Server::Graph(s) = &p.server else { panic!("Graph") };
     s.data.clone()
 }
 
-fn rig(name: &str, raws: &[Vec<u8>]) -> (Rig, Arc<Mutex<fake_graph::Data>>) {
+pub(super) fn rig(name: &str, raws: &[Vec<u8>]) -> (Rig, Arc<Mutex<fake_graph::Data>>) {
     let r = Rig::new(name, Peer::new(Kind::Graph, "a2"), raws);
     let data = server(&r.to);
     (r, data)
@@ -59,7 +59,7 @@ fn arrived(r: &Rig, name: &str, files: &[Vec<u8>]) {
     assert!(nothing_left(r), "{name}: left behind");
 }
 
-fn nothing_left(r: &Rig) -> bool {
+pub(super) fn nothing_left(r: &Rig) -> bool {
     r.to.held(&r.store, "Deleted Items").is_empty()
 }
 

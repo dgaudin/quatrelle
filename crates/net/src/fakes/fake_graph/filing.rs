@@ -90,6 +90,8 @@ pub struct Filing {
     pub posts: VecDeque<Post>,
     /// Those late, each with its message.
     late: Vec<(String, Value)>,
+    /// The next messages made from their fields are, and answered 503, this many.
+    pub made_503: usize,
     /// Each file of a message is kept twice.
     pub twice: bool,
 }
@@ -265,7 +267,21 @@ impl Data {
             m.class = said("String 0x001A");
         }
         self.filing.made.push((new.clone(), input.clone()));
+        if self.filing.made_503 > 0 {
+            self.filing.made_503 -= 1;
+            return refused(503, "ServiceUnavailable", "The service is unavailable.");
+        }
         ok(&json!({ "id": new, "parentFolderId": folder }))
+    }
+
+    /// The extended properties `input` has, set on the message `id`.
+    pub(super) fn set_props(&mut self, id: &str, input: &Value) {
+        let Some((_, made)) = self.filing.made.iter_mut().find(|(i, _)| i == id) else { return };
+        let Some(all) = made["singleValueExtendedProperties"].as_array_mut() else { return };
+        for p in input["singleValueExtendedProperties"].as_array().into_iter().flatten() {
+            all.retain(|had| had["id"] != p["id"]);
+            all.push(p.clone());
+        }
     }
 
     /// A file put in the message `id`, its source written again.

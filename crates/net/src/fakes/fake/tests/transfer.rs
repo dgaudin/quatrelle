@@ -15,6 +15,7 @@ mod cuts;
 mod deposit;
 mod followed;
 mod graph_large;
+mod graph_left;
 mod graph_protected;
 mod hostile;
 mod kept;

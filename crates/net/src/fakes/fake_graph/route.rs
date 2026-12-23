@@ -351,6 +351,7 @@ impl Data {
                             _ => {}
                         }
                     }
+                    self.set_props(plain_id(id), &input);
                     ok(json!({ "id": id }))
                 }
                 None => not_found(),
