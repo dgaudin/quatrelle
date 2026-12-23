@@ -10,9 +10,9 @@ mod text_menu;
 
 use keymap::Bound;
 
-pub(crate) use text_menu::take_plain_pasted;
 pub(crate) use text_menu::{own_menu, text_box_menu};
 pub use text_menu::{picked_input, plain_paste_input};
+pub(crate) use text_menu::{take_menu_pasted, take_plain_pasted};
 
 impl MailApp {
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {

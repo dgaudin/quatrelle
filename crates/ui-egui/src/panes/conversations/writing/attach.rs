@@ -4,7 +4,8 @@
 //! the window asks for: `app/actions/teams.rs`) and pictures pasted, as chips above the box
 //! ([`chips`]: an icon, the name, the size, and a cross that takes it away). They go with the
 //! text, by their paths (`teams.send`'s `files` and `pictures`, each in the order added:
-//! [`paths`]). A file is taken when it's a regular file of 1 byte to [`FILE_MAX`], not there
+//! [`paths`]; Talk's `talk.sendFiles` takes them all in that order). A file is taken when it's a
+//! regular file of 1 byte to [`FILE_MAX`], not there
 //! already, while the message has fewer than [`PARTS_MAX`] parts ([`add_files`]); a picture
 //! pasted is written to a new file of the user's own folder (`scratch_dir("teams")`, readable by
 //! the user only), and goes inside the message when it's at most [`PICTURE_INLINE_MAX`], else as
@@ -29,10 +30,13 @@
 use std::path::{Path, PathBuf};
 
 use egui::{Rect, Sense, pos2, vec2};
+use quatrelle_engine::mime::mime_from_name;
 use quatrelle_engine::model::pim::teams::{FILE_MAX, PARTS_MAX, PATH_MAX, PICTURE_INLINE_MAX, is_bidi, one_line};
+use quatrelle_engine::{CmdError, TalkParcelLeft};
 
 use super::*;
 use crate::icons;
+use crate::panes::talk::file_why_text;
 
 /// The most sentences said of what wasn't taken.
 const SAID_MAX: usize = 3;
@@ -57,28 +61,42 @@ pub(crate) struct BoxPart {
     pub(crate) picture: bool,
 }
 
-/// The paperclip beside the emoji button of `chat`'s box, whose draft has that `key`: a click asks
-/// the window for files. In a Talk conversation that can have polls it opens a short menu instead,
-/// the files first.
-pub(super) fn clip(s: &Session, view: &ChatView, ui: &mut Ui, t: &Tokens, (chat, key): (&str, &str), acts: &mut Vec<Action>) {
+/// Whether the paperclip is in the box: it takes files, or a poll can be made there.
+pub(super) fn has_clip(foot: &Foot, d: &ChatDraft) -> bool {
+    foot.takes_files(d) || (polls(foot) && d.editing.is_none())
+}
+
+fn polls(foot: &Foot) -> bool {
+    foot.rooms && foot.private.is_none() && foot.s.talk_can_poll(foot.chat)
+}
+
+/// The paperclip beside the emoji button of the box: a click asks the window for files. In a Talk
+/// conversation that can have polls it opens a short menu instead, the files first. With a time
+/// chosen, no file is asked for: why is said under the box.
+pub(super) fn clip(foot: &Foot, ui: &mut Ui, d: &mut ChatDraft, acts: &mut Vec<Action>) {
+    let (t, chat) = (foot.t, foot.chat);
     let r = widgets::bar_icon_button(ui, Icon::Attach, "Attach a file", t);
-    let files = || Action::Teams(TeamsAct::Attach { chat: key.to_string() });
-    if view.service != Service::Talk || !s.talk_can_poll(chat) {
-        if r.clicked() {
-            acts.push(files());
-        }
-        return;
-    }
-    egui::Popup::menu(&r).show(|ui| {
-        if ui.button((widgets::menu_icon(Some(Icon::Attach)), tl!("Attach a file"))).clicked() {
-            acts.push(files());
+    let takes = foot.takes_files(d);
+    let mut asked = !polls(foot) && r.clicked();
+    let menu = polls(foot).then(|| egui::Popup::menu(&r));
+    let items = |ui: &mut Ui| {
+        if takes && ui.button((widgets::menu_icon(Some(Icon::Attach)), tl!("Attach files"))).clicked() {
+            asked = true;
             ui.close();
         }
         if ui.button((widgets::menu_icon(Some(Icon::Poll)), tl!("Create a poll…"))).clicked() {
             acts.push(crate::panes::talk::poll::open(chat));
             ui.close();
         }
-    });
+    };
+    if let Some(menu) = menu {
+        menu.show(items);
+    }
+    if asked && d.go.is_some() {
+        say_not_later(d);
+    } else if asked {
+        acts.push(Action::Teams(TeamsAct::Attach { chat: foot.key.to_string() }));
+    }
 }
 
 /// Why a file wasn't taken.
@@ -99,16 +117,22 @@ fn said_name(name: &str) -> String {
 
 /// What the parts' change says from now on: what was said of the last ones, and of the message,
 /// goes.
-fn changing(d: &mut ChatDraft) {
+pub(super) fn changing(d: &mut ChatDraft) {
     d.not_taken.clear();
     d.said = None;
 }
 
 /// `sentence` said under the box (once, at most [`SAID_MAX`]).
-fn say(d: &mut ChatDraft, sentence: String) {
+pub(super) fn say(d: &mut ChatDraft, sentence: String) {
     if d.not_taken.len() < SAID_MAX && !d.not_taken.contains(&sentence) {
         d.not_taken.push(sentence);
     }
+}
+
+/// Files and a time don't go together (the server sends no file later), said.
+pub(super) fn say_not_later(d: &mut ChatDraft) {
+    changing(d);
+    say(d, tl!("Files can't be sent later").to_string());
 }
 
 /// Why `path` wasn't taken, said.
@@ -116,6 +140,7 @@ fn say_why(d: &mut ChatDraft, why: NotTaken, path: &Path) {
     let name = said_name(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
     let sentence = match why {
         NotTaken::Full => tl!("At most 10 files and pictures go with a message").to_string(),
+        NotTaken::TooBig if d.talk => tf!("{name} is bigger than a conversation takes (100 MB)", name = name),
         NotTaken::TooBig => tf!("{name} is bigger than Teams takes here (100 MB)", name = name),
         NotTaken::Empty => tf!("{name} is empty", name = name),
         NotTaken::Unreadable => tf!("{name} can't be read", name = name),
@@ -163,14 +188,32 @@ fn take(d: &mut ChatDraft, path: PathBuf, picture: bool) -> Result<(), NotTaken>
     Ok(())
 }
 
-/// Files picked in the dialog, added to the message in their order: each a regular file of 1 byte
-/// to [`FILE_MAX`], not there already, while there are fewer than [`PARTS_MAX`]; why one isn't
-/// taken is said. Nothing while a message is edited.
+/// Whether the message takes a file or a picture more: not while one is edited, nor, which is said,
+/// once a time is chosen for it.
+fn open_to_files(d: &mut ChatDraft) -> bool {
+    if d.editing.is_none() && d.go.is_some() {
+        say_not_later(d);
+    }
+    d.editing.is_none() && d.go.is_none()
+}
+
+/// In a Talk conversation, the keyboard goes back to the box, where it was, once something was done
+/// around it: the words that go with the files are written there, and Enter sends them.
+pub(super) fn back_to_the_box(d: &mut ChatDraft) {
+    if d.talk && d.caret_to.is_none() {
+        d.caret_to = Some(d.sel.clone());
+    }
+}
+
+/// Files picked in the dialog, dropped or pasted, added to the message in their order: each a regular
+/// file of 1 byte to [`FILE_MAX`], not there already, while there are fewer than [`PARTS_MAX`]; why
+/// one isn't taken is said. Nothing while a message is edited, or once a time is chosen for it.
 pub(crate) fn add_files(d: &mut ChatDraft, paths: Vec<PathBuf>) {
-    if d.editing.is_some() {
+    if !open_to_files(d) {
         return;
     }
     changing(d);
+    back_to_the_box(d);
     for path in paths {
         if let Err(why) = take(d, path.clone(), false) {
             say_why(d, why, &path);
@@ -180,9 +223,10 @@ pub(crate) fn add_files(d: &mut ChatDraft, paths: Vec<PathBuf>) {
 
 /// A screenshot pasted (`png`, encoded), added to the message: written to a new file of the
 /// user's own folder, a picture inside the message when it's at most [`PICTURE_INLINE_MAX`] bytes,
-/// else a file. Nothing while a message is edited.
+/// else a file (Talk's are all files). Nothing while a message is edited, or once a time is chosen
+/// for it.
 pub(crate) fn add_picture(d: &mut ChatDraft, png: &[u8]) {
-    if d.editing.is_some() || png.is_empty() {
+    if png.is_empty() || !open_to_files(d) {
         return;
     }
     changing(d);
@@ -295,6 +339,31 @@ pub(super) fn put_back(d: &mut ChatDraft, params: &Value) {
     }
 }
 
+/// What wasn't shared of the files sent together (`left`), back in the box of its conversation with
+/// the words when they didn't go either (as a command refused: [`refused`]), and why, said: for each
+/// file by its name, or once when it is the same for several. `open`: the conversation on screen.
+pub(crate) fn give_back(c: &mut ConversationsUi, open: Option<&str>, left: &TalkParcelLeft) {
+    let files = left.params.get("paths").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    // Its words alone: a message that wasn't sent.
+    let verb = if files.is_empty() { "talk.send" } else { "talk.sendFiles" };
+    refused(c, open, verb, &left.params, &CmdError::Failed(String::new()));
+    let d = draft(c, &left.chat);
+    let same = left.why.windows(2).all(|w| matches!(w, [a, b] if a.why == b.why));
+    if let (true, Some(first)) = (same && files.len() > 1, left.why.first()) {
+        say(d, file_why_text(&first.why));
+        return;
+    }
+    for l in &left.why {
+        let Some(path) = usize::try_from(l.file).ok().and_then(|i| files.get(i)).and_then(Value::as_str) else { continue };
+        let name = said_name(&Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        say(d, format!("{}. {}", tf!("Not shared: {name}", name = name), file_why_text(&l.why)));
+    }
+    // Said of the one file by its name.
+    if files.len() == 1 && !d.not_taken.is_empty() {
+        d.said = None;
+    }
+}
+
 /// The parts' paths as `teams.send` takes them: the files', then the pictures', each in the order
 /// added.
 pub(super) fn paths(parts: &[BoxPart]) -> (Vec<String>, Vec<String>) {
@@ -345,7 +414,8 @@ pub(super) fn chips(ui: &mut Ui, t: &Tokens, d: &mut ChatDraft) {
         }
         icons::paint(painter, icons::centered(x_rect, 11.0), Icon::Close, if x.hovered() { t.text } else { t.dim });
         let icon = Rect::from_center_size(pos2(rect.left() + 15.0, rect.center().y), vec2(14.0, 14.0));
-        icons::paint(painter, icon, if p.picture { Icon::Image } else { Icon::File }, t.dim);
+        let image = p.picture || (d.talk && mime_from_name(&p.name).starts_with("image/"));
+        icons::paint(painter, icon, if image { Icon::Image } else { Icon::File }, t.dim);
         let size = painter.layout_no_wrap(widgets::size_text(p.size), theme::regular(11.5), t.dim);
         let size_at = x_rect.left() - 4.0 - size.size().x;
         let g = widgets::one_line(ui, &name, theme::regular(12.0), t.text, size_at - 8.0 - (icon.right() + 6.0));
@@ -359,6 +429,7 @@ pub(super) fn chips(ui: &mut Ui, t: &Tokens, d: &mut ChatDraft) {
     if let Some(i) = remove.filter(|&i| i < d.parts.len()) {
         let_go(&d.parts.remove(i).path);
         changing(d);
+        back_to_the_box(d);
     }
     ui.add_space(4.0);
 }

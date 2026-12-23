@@ -64,7 +64,7 @@ pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_ne
 pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, TeamsPictures, pixels};
 pub use reading::Reading;
 pub use writing::SoundAct;
-pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, refused};
+pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, give_back, pasted, refused};
 pub(crate) use writing::{Sendings, SoundUi};
 #[cfg(test)]
 pub(crate) use writing::{paste_into, pasted_dir};
@@ -87,6 +87,11 @@ pub enum TeamsAct {
     Files {
         chat: String,
         paths: Vec<std::path::PathBuf>,
+    },
+    /// Ctrl+V in the box: the files the clipboard holds go with the message; without any, the text
+    /// pasted goes in.
+    Clipboard {
+        chat: String,
     },
     /// A file shared in a Talk conversation, to be saved where the user says: the system's Save
     /// dialog, then `talk.download`.

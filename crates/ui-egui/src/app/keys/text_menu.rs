@@ -100,6 +100,19 @@ pub(crate) fn take_plain_pasted(ctx: &egui::Context) -> bool {
     })
 }
 
+/// Where "Paste" picked in a text box's menu is kept, for a box that takes files.
+fn menu_pasted_id(viewport: egui::ViewportId) -> egui::Id {
+    egui::Id::unique("pasted from the text box menu").with(viewport)
+}
+
+/// Whether "Paste" was picked in a text box's menu in this frame or the last: said once. The window
+/// tells nothing of a paste when the clipboard has files and no text: a box that takes files asks.
+pub(crate) fn take_menu_pasted(ctx: &egui::Context) -> bool {
+    let (id, now) = (menu_pasted_id(ctx.viewport_id()), ctx.cumulative_frame_nr());
+    let picked = ctx.data_mut(|d| d.get_temp::<u64>(id).inspect(|_| d.remove::<u64>(id)));
+    picked.is_some_and(|at| now.saturating_sub(at) <= 1)
+}
+
 /// Says the text box `id` has a right-click menu of its own (the message's text, whose menu has
 /// these items and more): [`text_box_menu`] leaves it alone.
 pub(crate) fn own_menu(ctx: &egui::Context, id: egui::Id) {
@@ -158,6 +171,10 @@ pub(crate) fn text_box_menu(ctx: &egui::Context) {
                 if let Some(cmd) = cmd {
                     // Asked of the window, as the key is: the clipboard is read then, files,
                     // text or a picture as Ctrl+V reads them.
+                    if label == "Paste" {
+                        let (id, frame) = (menu_pasted_id(ctx.viewport_id()), ctx.cumulative_frame_nr());
+                        ctx.data_mut(|d| d.insert_temp(id, frame));
+                    }
                     ctx.send_viewport_cmd(cmd);
                 } else if let Some(picked) = picked_item {
                     // No command for it: its key in the window's next input ([`picked_input`]).

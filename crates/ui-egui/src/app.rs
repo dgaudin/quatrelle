@@ -50,10 +50,10 @@ pub use keys::browser_claims_key;
 pub(crate) use keys::delete_from_window;
 pub(crate) use keys::keymap;
 pub(crate) use keys::own_menu;
-pub(crate) use keys::take_plain_pasted;
 #[cfg(test)]
 pub(crate) use keys::text_box_menu;
 pub use keys::{picked_input, plain_paste_input};
+pub(crate) use keys::{take_menu_pasted, take_plain_pasted};
 #[cfg(test)]
 pub(crate) use meetings::{PageOutcome, ProfileKind, page_line};
 pub(crate) use meetings::{meeting_browser, meeting_profile};

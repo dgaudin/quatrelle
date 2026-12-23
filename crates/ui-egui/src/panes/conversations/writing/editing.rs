@@ -66,8 +66,12 @@ impl Words {
 
     /// A message that wasn't taken (`text`, its `styles` and `mentions`) put back before these
     /// words, on a line of its own; the caret where it was in them (at the message's end when
-    /// they were empty). Mentions past [`MAX_MENTIONS`] are text.
+    /// they were empty). Mentions past [`MAX_MENTIONS`] are text. Without a word (files alone), these
+    /// stay as they are.
     pub(super) fn put_back(&mut self, text: &str, styles: Styles, mentions: Vec<BoxMention>) {
+        if text.is_empty() {
+            return;
+        }
         let n = text.chars().count();
         if self.text.is_empty() {
             *self = Words { text: text.to_string(), styles, mentions, sel: n..n };

@@ -6,9 +6,11 @@
 //! and italic runs, and of the people @mentioned when there are); Shift+Enter makes a new line.
 //! "@" offers the chat's people, mentioned by name (`mentions.rs`); ↑ in an empty box edits the
 //! user's last message, Esc lets an edit go (`editing.rs`). The paperclip beside the emoji button
-//! asks the window for files to attach, a screenshot pasted asks it to add the picture: they go
-//! with the message as chips over the box, sent with the text or alone (`attach.rs`). In a Talk
-//! room that takes voice messages, the microphone's button is beside it (`voice.rs`).
+//! asks the window for files to attach, a screenshot pasted asks it to add the picture, files are
+//! dropped on the conversation or pasted (`dropping.rs`): they go with the message as chips over the
+//! box, sent with the text or alone (`attach.rs`). In a Talk room, the clock's button says how it
+//! goes, without notifying anyone or later (`sending.rs`), and where voice messages are taken the
+//! microphone's is beside it (`voice.rs`).
 //! The new conversation's box is one too (`new_chat.rs`, its draft under [`NEW`]): there's no chat
 //! yet, so no "@" offer nor ↑, and Enter hands what's written to the pane, which asks for the
 //! conversation with it and keeps it until the chat is made ([`Who::send`]); while one is
@@ -66,9 +68,10 @@ mod sending;
 mod text;
 pub(crate) mod voice;
 
-pub(crate) use attach::{add_files, add_picture};
+pub(crate) use attach::{add_files, add_picture, give_back};
 #[cfg(test)]
 pub(crate) use attach::{paste_into, pasted_dir};
+pub(crate) use dropping::pasted;
 
 use editing::{Editing, Words};
 use keys::{BoxKey, Mode, keys};
@@ -77,7 +80,7 @@ use mentions::Offer;
 pub(crate) use params::refused;
 use params::{Refusal, mention_pairs, mentions_of, pairs, ranges_of, styled};
 pub(crate) use reply::{PRIVATE, prepare};
-pub(crate) use sending::Sendings;
+pub(crate) use sending::{LaterLeft, Sendings, give_back_later};
 use sending::{create, message, send};
 use text::{Chars, byte_at, edit, runs, toggle};
 pub use voice::SoundAct;
@@ -130,6 +133,14 @@ pub(crate) struct ChatDraft {
     /// When what is written is to be sent, by the server (Talk; seconds since 1970): as it is sent,
     /// without one.
     pub(crate) go: Option<i64>,
+    /// The message that what came back from a refusal answered, to be quoted again.
+    answered: Option<String>,
+    /// It is a Talk conversation's (as it was last drawn): what is said of its files is said of one.
+    talk: bool,
+    /// A text pasted, then what came after it for the box, while the window looks at the clipboard
+    /// (`dropping.rs`); and the next one pasted is the text alone, asked for with Ctrl+Shift+V.
+    held: Vec<egui::Event>,
+    plain: bool,
 }
 
 impl ChatDraft {
@@ -258,10 +269,14 @@ struct Foot<'a> {
     full: bool,
     /// What is sent here notifies no one.
     quiet: bool,
+    /// Files can go with what is written here (but not with an edit: [`Foot::takes_files`]).
+    files: bool,
 }
 
 /// What was clicked over the box, to act once the text box has taken the frame's typing.
 struct Over {
+    /// Whether anyone is notified of what is sent here is to change.
+    turned: bool,
     /// Someone offered after the "@": their id and their name.
     picked: Option<(String, String)>,
     /// The edit's Cancel, and the private reply's cross.
@@ -277,6 +292,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // box's place, and what the box holds waits as it is.
     let rooms = !new && view.service == Service::Talk && !view.read_only;
     if rooms && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable) && voice::bars::in_place(view, c, ui, t, chat, acts) {
+        sending::over_a_recording(c, ui, t, chat);
         return;
     }
     // A private reply being written is what the open room's box holds, under its own key.
@@ -292,14 +308,31 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let full = all || (!new && view.outgoing.len() >= OUTBOX_CHAT_MAX);
     // The quote of a message answered (Talk), put back with the box's state.
     let mut reply = reply::take(c, chat, new);
-    // So are the voice messages.
+    // So are the voice messages, and how what is sent goes.
     let mut sound = std::mem::take(&mut c.sound);
+    let mut sendings = std::mem::take(&mut c.sendings);
     let key = if private.is_some() { PRIVATE.to_string() } else { c.reading.key(chat) };
-    let mic = rooms && private.is_none() && voice::offered(s, &sound, chat);
-    let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full, quiet: rooms && c.sendings.quiet(chat) };
+    let quiet = rooms && private.is_none() && sendings.quiet(chat);
+    // A server that would notify of a file all the same is given none, no more than a voice message,
+    // while nobody is to be notified.
+    let kept_quiet = !quiet || voice::engine::can_silence(s, chat, true);
+    let mic = rooms && private.is_none() && kept_quiet && voice::offered(s, &sound, chat);
+    // The browser has no files, and Talk's first message none either (they're shared in a
+    // conversation there is).
+    let files = view.can.attach && private.is_none() && !cfg!(target_arch = "wasm32");
+    let files = files && (view.service == Service::Teams || (rooms && kept_quiet && voice::engine::can_send_files(s, chat)));
+    let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full, quiet, files };
     let panel = at_foot(&c.reading.place, t);
     let d = draft(c, &key);
     d.handed = None;
+    d.talk = view.service == Service::Talk;
+    if let Some(message) = d.answered.take()
+        && rooms
+        && reply.is_none()
+    {
+        reply = Some((chat.to_string(), message));
+    }
+    dropping::dropped(&foot, ui, d, acts);
     if rooms && std::mem::take(&mut sound.to_box) && d.caret_to.is_none() {
         let end = d.text.chars().count();
         d.caret_to = Some(end..end);
@@ -307,7 +340,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     if let Some(message) = edit_asked {
         editing::asked(s, view, d, &message);
     }
-    let mut dropped = false;
+    let (mut dropped, mut turn) = (false, false);
     panel.show(ui, |ui| {
         let id = foot.id;
         if let Some(r) = d.caret_to.take() {
@@ -317,8 +350,10 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             // gave it the keyboard: that frame is drawn at once, so an Esc right after is the box's.
             ui.ctx().request_repaint();
         }
+        let typing = ui.is_enabled() && ui.memory(|m| m.has_focus(id));
+        dropping::hold(&foot, ui, d, typing, acts);
         // A box that waits takes no key.
-        let key = if ui.is_enabled() && ui.memory(|m| m.has_focus(id)) {
+        let key = if typing {
             let mode = Mode::of(s, d, new || foot.private.is_some() || !view.can.edit || view.service != Service::Teams);
             keys(ui, d, id, &mode)
         } else {
@@ -327,8 +362,9 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             None
         };
         let focused = ui.is_enabled() && ui.memory(|m| m.has_focus(id));
+        dropping::watch(&foot, ui, d, focused, &mut sendings);
         // A screenshot pasted goes with the message (an edit takes none): the window writes it.
-        if focused && d.editing.is_none() && view.can.attach && view.service == Service::Teams {
+        if focused && foot.takes_files(d) {
             for png in ui.input(|i| attach::pasted(&i.events)) {
                 acts.push(Action::Teams(TeamsAct::Paste { chat: foot.key.to_string(), png }));
             }
@@ -336,7 +372,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         // The offer and the edit's banner over the box, as the frame found them; what's clicked
         // in them acts once the text box has taken this frame's typing.
         let over = foot.over(ui, d, &mut reply, &sound, focused, acts);
-        foot.line(ui, d, &mut sound, focused, acts);
+        foot.line(ui, d, &mut sound, &mut turn, focused, acts);
         // The key acts on the text as it stood when it was pressed: what came before it in the
         // frame was given to the text box just now.
         foot.pressed(ui, d, key, who.as_mut(), &mut reply, acts);
@@ -347,6 +383,10 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             editing::cancel(d);
         }
         dropped = over.dropped;
+        if turn || over.turned {
+            sendings.turn(chat);
+            ui.ctx().request_repaint();
+        }
         foot.offer(ui, d, acts);
         if key.is_some() || !d.pending.is_empty() || d.caret_to.is_some() {
             ui.ctx().request_repaint();
@@ -360,6 +400,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let held = foot.private.is_some();
     c.reading.replying = reply;
     c.sound = sound;
+    c.sendings = sendings;
     c.reading.private_cancel |= dropped;
     if let (Some(p), Some(d)) = (c.reading.private_draft.as_mut().filter(|_| held), c.drafts.get(PRIVATE)) {
         p.text.clone_from(&d.text);
@@ -370,9 +411,15 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
 }
 
 impl Foot<'_> {
-    /// Over the box: the quote of the message answered or whom the private reply is for, the people
-    /// offered, the edit's banner, the files and pictures going with the message (set aside with
-    /// its words while one's own is edited), and the voice messages on their way or not sent.
+    /// Whether a file or a picture can be added to what is written: an edit takes none.
+    fn takes_files(&self, d: &ChatDraft) -> bool {
+        self.files && d.editing.is_none()
+    }
+
+    /// Over the box: the quote of the message answered or whom the private reply is for, how what is
+    /// written goes when that isn't as usual, the people offered, the edit's banner, the files and
+    /// pictures going with the message (set aside with its words while one's own is edited), and the
+    /// voice messages and files on their way or not sent.
     fn over(
         &self,
         ui: &mut Ui,
@@ -383,27 +430,30 @@ impl Foot<'_> {
         acts: &mut Vec<Action>,
     ) -> Over {
         let t = self.t;
+        let own = self.rooms && self.private.is_none();
         let mut dropped = false;
         if let Some((_, name)) = &self.private {
             dropped = reply::private_banner(ui, t, name);
         } else {
             reply::banner(ui, t, self.view, reply);
         }
+        let turned = own && sending::lines(self, ui, d);
         let picked = if focused { mentions::rows(ui, t, d) } else { None };
         let cancelled = d.editing.is_some() && editing::banner(ui, t);
         if d.editing.is_none() {
             attach::chips(ui, t, d);
         }
-        if self.rooms && self.private.is_none() {
+        if own {
             voice::bars::waiting(ui, t, sound, self.chat, acts);
+            sending::going(self, ui);
         }
-        Over { picked, cancelled, dropped }
+        Over { turned, picked, cancelled, dropped }
     }
 
-    /// The box itself: its text, and its buttons at the end of it (an emoji, the files, the
-    /// microphone).
-    fn line(&self, ui: &mut Ui, d: &mut ChatDraft, sound: &mut SoundUi, focused: bool, acts: &mut Vec<Action>) {
-        let (t, view, chat) = (self.t, self.view, self.chat);
+    /// The box itself: its text, and its buttons at the end of it (an emoji, how it goes, which is to
+    /// `turn` when that is clicked, the files, the microphone).
+    fn line(&self, ui: &mut Ui, d: &mut ChatDraft, sound: &mut SoundUi, turn: &mut bool, focused: bool, acts: &mut Vec<Action>) {
+        let (t, chat) = (self.t, self.chat);
         let border = egui::Frame::new()
             .fill(if t.dark { t.surface } else { egui::Color32::WHITE })
             .stroke(egui::Stroke::new(1.0, if focused { t.accent } else { t.border }))
@@ -411,9 +461,7 @@ impl Foot<'_> {
             .inner_margin(egui::Margin::symmetric(10, 6));
         border.show(ui, |ui| {
             ui.horizontal_top(|ui| {
-                // Files go with a message, not with an edit nor Talk's first (its files are shared in a
-                // conversation there is); the browser has none.
-                let clip = d.editing.is_none() && self.private.is_none() && chat != NEW_TALK && view.can.attach && !cfg!(target_arch = "wasm32");
+                let clip = attach::has_clip(self, d);
                 let mic = self.mic && d.editing.is_none();
                 let clock = self.rooms && self.private.is_none() && d.editing.is_none() && sending::has_clock(self.s, chat);
                 // Each button and the gap before it.
@@ -433,10 +481,10 @@ impl Foot<'_> {
                     });
                 emoji(ui, t, d, self.id, &self.s.prefs.recent_emoji, acts);
                 if clock {
-                    sending::clock(self.s, ui, t, d, chat);
+                    sending::clock(self, ui, d, turn);
                 }
                 if clip {
-                    attach::clip(self.s, view, ui, t, (chat, self.key), acts);
+                    attach::clip(self, ui, d, acts);
                 }
                 if mic {
                     voice::bars::button(ui, t, chat, acts);
@@ -461,7 +509,7 @@ impl Foot<'_> {
             Some(BoxKey::Send) if self.new => create(d, who, full, acts),
             Some(BoxKey::Send) if self.private.is_some() => reply::send_private(self.s, d, self.private.as_ref().map(|(o, _)| o), acts),
             Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, service, chat, full, acts),
-            Some(BoxKey::Send) => send(ui, d, self.id, (service, chat, self.quiet), full, reply, acts),
+            Some(BoxKey::Send) => send(self, ui, d, reply, acts),
             // What Talk takes is the words alone: no bold or italic is offered there.
             Some(BoxKey::Bold | BoxKey::Italic) if service == Service::Talk => {}
             Some(BoxKey::Bold) => toggle(d, |s| s.bold, |s, on| s.bold = on),

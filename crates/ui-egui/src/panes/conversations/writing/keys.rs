@@ -71,7 +71,7 @@ impl Mode {
 }
 
 /// An event for the text box: what's typed, pasted, cut or copied, and keys.
-fn for_the_box(e: &egui::Event) -> bool {
+pub(super) fn for_the_box(e: &egui::Event) -> bool {
     matches!(e, egui::Event::Text(_) | egui::Event::Paste(_) | egui::Event::Key { .. } | egui::Event::Ime(_) | egui::Event::Copy | egui::Event::Cut)
 }
 

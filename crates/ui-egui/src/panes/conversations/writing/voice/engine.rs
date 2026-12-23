@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What the window asks the engine of a conversation's sounds, all of it here, so that the window's
-//! tests can answer in its place ([`pretend`]) and try the screen alone.
+//! What the window asks the engine of a conversation's sounds, and of what its box can send (files,
+//! a text later, without notifying anyone), all of it here, so that the window's tests can answer in
+//! its place ([`pretend`]) and try the screen alone.
 
-use quatrelle_engine::{CmdError, Session, TalkHeard, TalkVoiceSent};
+use quatrelle_engine::{CmdError, Session, TalkHeard, TalkParcelLeft, TalkVoiceSent};
 use serde_json::Value;
+
+use crate::conversations::writing::LaterLeft;
 
 /// Whether a voice message can be sent to `chat`.
 pub(crate) fn can_voice(s: &Session, chat: &str) -> bool {
@@ -13,6 +16,58 @@ pub(crate) fn can_voice(s: &Session, chat: &str) -> bool {
         return true;
     }
     s.talk_can_voice(chat)
+}
+
+/// Whether files can be sent to `chat`.
+pub(crate) fn can_send_files(s: &Session, chat: &str) -> bool {
+    #[cfg(test)]
+    if let Some(can) = pretend::with(|p| p.files).flatten() {
+        return can;
+    }
+    s.talk_can_send_files(chat)
+}
+
+/// Whether a text can be sent to `chat` later.
+pub(crate) fn can_schedule(s: &Session, chat: &str) -> bool {
+    #[cfg(test)]
+    if let Some(can) = pretend::with(|p| p.later).flatten() {
+        return can;
+    }
+    s.talk_can_schedule(chat)
+}
+
+/// Whether what is sent to `chat` can notify no one: a text, or, `with_files`, files and voice
+/// messages.
+pub(crate) fn can_silence(s: &Session, chat: &str, with_files: bool) -> bool {
+    s.talk_can_silence(chat, with_files)
+}
+
+/// The files on their way to `chat`: how many are there, and how many go.
+pub(crate) fn parcel(s: &Session, chat: &str) -> Option<(u32, u32)> {
+    #[cfg(test)]
+    if let Some(p) = pretend::with(|p| p.parcel).flatten() {
+        return Some(p);
+    }
+    s.talk_parcel(chat).map(|p| (p.done, p.of))
+}
+
+/// What the next files sent together couldn't share, once each.
+pub(crate) fn parcel_left(s: &mut Session) -> Option<TalkParcelLeft> {
+    #[cfg(test)]
+    if let Some(left) = pretend::with(|p| p.left.pop_front()).flatten() {
+        return Some(left);
+    }
+    s.take_talk_parcel_left()
+}
+
+/// The next message that was to go later and that the server didn't take after all, once each. The
+/// engine keeps none so far: it takes no message for later either ([`can_schedule`]).
+pub(crate) fn later_left(_: &mut Session) -> Option<LaterLeft> {
+    #[cfg(test)]
+    if let Some(left) = pretend::with(|p| p.late.pop_front()).flatten() {
+        return Some(left);
+    }
+    None
 }
 
 /// Whether this sound of the open conversation can be fetched to be listened to.
@@ -95,6 +150,14 @@ pub(crate) mod pretend {
         pub(crate) fetching: HashSet<(String, String)>,
         pub(crate) heard: VecDeque<TalkHeard>,
         pub(crate) sent: VecDeque<TalkVoiceSent>,
+        /// Whether files can be sent, and a text later: as the engine says when it isn't said here.
+        pub(crate) files: Option<bool>,
+        pub(crate) later: Option<bool>,
+        /// The files on their way to the open conversation, and what of others wasn't shared.
+        pub(crate) parcel: Option<(u32, u32)>,
+        pub(crate) left: VecDeque<TalkParcelLeft>,
+        /// What was to go later and wasn't taken.
+        pub(crate) late: VecDeque<LaterLeft>,
         /// The voice messages on their way, by their asks.
         pub(super) going: HashSet<u64>,
         /// The next command is refused.

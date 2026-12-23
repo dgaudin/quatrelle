@@ -3,8 +3,10 @@
 //! What a Teams conversation asks of the window. A file shared in it, once the engine has saved
 //! it: opened with the system's app, or, when its name could run a program or its kind is
 //! unknown, its folder shown instead. What its box asks for ([`TeamsAct`]): files picked in the
-//! system's file dialog, dropped on it, or a screenshot pasted, to go with the message being
-//! written.
+//! system's file dialog, dropped on it, or copied in the system's file manager and pasted, or a
+//! screenshot pasted, to go with the message being written: the box holds them, and nothing is sent
+//! before Enter. What of the files sent together to a Talk conversation wasn't shared goes back in
+//! its box.
 //!
 //! What is hostile here: the file and its name are a stranger's. A program is never started from
 //! here (the engine says which files could run: `teams_could_run`); the path is the engine's,
@@ -21,9 +23,9 @@ use quatrelle_engine::{TeamsOpen, TeamsSaved, teams_open};
 
 use super::*;
 use crate::conversations::TeamsAct;
+use crate::conversations::writing::give_back_later;
+use crate::conversations::writing::voice::engine;
 
-/// The most files picked for a Talk conversation that are sent at once.
-const TALK_FILES_AT_ONCE: usize = 8;
 /// The most characters of a name said in a notice.
 const NAME_MAX: usize = 80;
 
@@ -50,18 +52,9 @@ impl MailApp {
         match a {
             TeamsAct::Attach { chat } => {
                 let again = Action::Teams(TeamsAct::Attach { chat: chat.clone() });
+                // They wait in the box they were picked for, whatever conversation is open by now.
                 if let Some(paths) = self.file_answer(FileAsk::Attach, again) {
-                    if self.session.talk_chats.row(&chat).is_some() {
-                        // Another conversation opened while the system's dialog was up: its
-                        // people aren't those the files were picked for.
-                        if self.session.talk_chats.open.as_deref() == Some(chat.as_str()) {
-                            self.talk_attach(&chat, &paths);
-                        } else {
-                            self.session.notice(tl!("Another conversation was opened while the files were being picked: they weren't shared."), true);
-                        }
-                    } else {
-                        conversations::add_files(conversations::draft(&mut self.ui.conversations, &chat), paths);
-                    }
+                    conversations::add_files(conversations::draft(&mut self.ui.conversations, &chat), paths);
                 }
             }
             TeamsAct::SaveShared { message, attachment, name } => {
@@ -75,26 +68,47 @@ impl MailApp {
                 }
             }
             TeamsAct::Files { chat, paths } => conversations::add_files(conversations::draft(&mut self.ui.conversations, &chat), paths),
+            TeamsAct::Clipboard { chat } => {
+                let files = self.services.clipboard_files();
+                conversations::pasted(conversations::draft(&mut self.ui.conversations, &chat), files);
+            }
             TeamsAct::Paste { chat, png } => conversations::add_picture(conversations::draft(&mut self.ui.conversations, &chat), &png),
         }
     }
 
-    /// The files picked for Talk conversation `chat`, the open one, each put on the user's
-    /// Nextcloud and shared there (`talk.attach`), at most [`TALK_FILES_AT_ONCE`] at a time; what
-    /// can't be is said.
-    fn talk_attach(&mut self, chat: &str, paths: &[std::path::PathBuf]) {
-        for path in paths.iter().take(TALK_FILES_AT_ONCE) {
-            if let Err(e) = self.session.run("talk.attach", &json!({"chat": chat, "path": path.to_string_lossy()})) {
-                self.session.notice(e.to_string(), true);
-            }
-        }
-    }
-
-    /// The files the engine saved for the window since the last frame, each handed on once.
+    /// The files the engine saved for the window since the last frame, each handed on once; and those
+    /// that go the other way: pasted in the box that has the keyboard without egui knowing, and what
+    /// wasn't shared of those sent together, or not taken for later, back in its box.
     pub(crate) fn teams_files(&mut self) {
         while let Some(saved) = self.session.take_teams_saved() {
             self.teams_saved(saved);
         }
+        // Asked every frame: it tells what was pressed since the last, and the box says every time it
+        // is drawn that it has the keyboard.
+        let pressed = self.services.pasted_unseen();
+        if let Some(chat) = self.ui.conversations.sendings.pasting.take().filter(|_| pressed) {
+            self.teams_act(TeamsAct::Clipboard { chat });
+        }
+        while let Some(left) = engine::parcel_left(&mut self.session) {
+            let open = self.session.talk_chats.open.clone();
+            conversations::give_back(&mut self.ui.conversations, open.as_deref(), &left);
+            self.say_if_away(&left.chat, tl!("These files couldn't be shared"));
+        }
+        while let Some(left) = engine::later_left(&mut self.session) {
+            let open = self.session.talk_chats.open.clone();
+            give_back_later(&mut self.ui.conversations, open.as_deref(), &left);
+            self.say_if_away(&left.chat, tl!("This message couldn't be scheduled"));
+        }
+    }
+
+    /// `what`, back in the box of conversation `chat`: said in a notice too, with the conversation's
+    /// name, when that isn't the one on screen.
+    fn say_if_away(&mut self, chat: &str, what: &str) {
+        if self.session.module == Module::Talk && self.session.talk_chats.open.as_deref() == Some(chat) {
+            return;
+        }
+        let room = self.session.talk_chats.row(chat).map(|r| plain(&r.name)).unwrap_or_default();
+        self.session.notice(format!("{room}: {what}"), true);
     }
 
     /// One saved file: opened by the system's app, or, when it could run a program, its folder

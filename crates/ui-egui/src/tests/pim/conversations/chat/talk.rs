@@ -510,53 +510,6 @@ fn a_download_that_failed_is_said_in_fixed_words() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// The paperclip is in a Talk room's box; the files picked are shared with `talk.attach`, each
-/// put on the user's server by the worker, and none goes with the next message as a chip.
-#[test]
-fn the_paperclip_shares_the_files_picked_in_a_talk_room() {
-    let (mut a, dir, jobs, desk) = files_app("talk-paperclip", vec![]);
-    let ctx = egui::Context::default();
-    let shown = texts(&ctx, &mut a);
-    assert!(rect_of(&shown, "Write a message").is_some(), "{shown:?}");
-    let file = dir.join("notes.txt");
-    std::fs::write(&file, "notes").unwrap();
-    jobs.borrow_mut().clear();
-    a.act(crate::Action::Teams(crate::conversations::TeamsAct::Attach { chat: row_id("sample", "r1") }));
-    assert_eq!(desk.borrow().asked, [crate::FileAsk::Attach], "the system's dialog opened");
-    desk.borrow_mut().answer = Some(vec![file.clone()]);
-    frame(&ctx, &mut a, vec![]);
-    let attached = jobs.borrow().iter().any(
-        |j| matches!(j, Job::Talk { job: talk::Job::Attach { room, file: f, .. } } if room == "r1" && std::path::Path::new(f) == file.as_path()),
-    );
-    assert!(attached, "{:?}", jobs.borrow());
-    assert!(a.ui.conversations.drafts.values().all(|d| d.parts.is_empty()), "nothing waits as a chip");
-    let _ = std::fs::remove_dir_all(dir);
-}
-
-/// Another conversation opened while the system's dialog was up (a click on another row, a
-/// notification): the files picked for the first one aren't shared in the one open now, whose
-/// people aren't those they were picked for; the user is told.
-#[test]
-fn files_picked_for_a_room_never_go_to_another_opened_meanwhile() {
-    let (mut a, dir, jobs, desk) = files_app("talk-paperclip-moved", vec![]);
-    rooms(&mut a, "sample", vec![room("r1", "Agenda", 300), room("r2", "Board", 200)], vec![]);
-    let ctx = egui::Context::default();
-    frame(&ctx, &mut a, vec![]);
-    let file = dir.join("notes.txt");
-    std::fs::write(&file, "notes").unwrap();
-    jobs.borrow_mut().clear();
-    a.act(crate::Action::Teams(crate::conversations::TeamsAct::Attach { chat: row_id("sample", "r1") }));
-    assert_eq!(desk.borrow().asked, [crate::FileAsk::Attach], "the system's dialog opened");
-    open(&mut a, "r2");
-    let notices = a.session.notices.len();
-    desk.borrow_mut().answer = Some(vec![file.clone()]);
-    frame(&ctx, &mut a, vec![]);
-    let attached = jobs.borrow().iter().any(|j| matches!(j, Job::Talk { job: talk::Job::Attach { .. } }));
-    assert!(!attached, "shared in the conversation opened meanwhile: {:?}", jobs.borrow());
-    assert!(a.session.notices.len() > notices, "nothing said");
-    let _ = std::fs::remove_dir_all(dir);
-}
-
 /// A message that is only a file, read as Talk's text is, shows the name once: on the card, not on
 /// a line of text above it.
 #[test]
