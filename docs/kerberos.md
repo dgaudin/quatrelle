@@ -93,7 +93,11 @@ How it goes, where it differs from the above:
   (`crates/shield/src/logon.rs`).
 - **For the account's own server only:** the ticket is asked for `HTTP/<host>` of its EWS address,
   or of an Autodiscover address Quatrelle already allows for its domain. No delegation is asked
-  for, so the server can't act as the user elsewhere.
+  for, so the server can't act as the user elsewhere. The host is taken as it's named: under Linux
+  the library would follow its aliases in the DNS (its default on Debian and Ubuntu), and whoever
+  holds a name could be given a ticket for another server. The Exchange server needs a Kerberos name
+  (an SPN) for the address people use, as it does for Windows; the domain's controllers say its
+  realm, and `[domain_realm]` in `krb5.conf` isn't read for it.
 - **The server's proof is checked by the system:** one that doesn't verify is a refusal, and the
   connection isn't kept; a success that carries none is taken, as with a password. At most three
   tokens go on one connection.
@@ -106,10 +110,14 @@ How it goes, where it differs from the above:
 What the account says when it can't sign in: no ticket (sign in to Windows with the domain
 account, or `kinit`), no domain controller answering, the clocks apart: these are tried again by
 themselves, less and less often (from 5 seconds to 5 minutes). The library missing, a server the
-domain doesn't know, a ticket the server refused: these wait for Send / Receive.
+domain doesn't know, a ticket the server refused, a session the domain refuses (its password changed
+elsewhere, the account locked): these wait for Send / Receive.
 
-Tested against the fake Exchange with a stand-in for the system's part, and that part by itself
-(`crates/shield`). Not yet confirmed on a real Windows domain (gaps.md #27).
+Tested against the fake Exchange with a stand-in for the system's part. Under Linux, against the real
+thing too: MIT Kerberos (no ticket, one that ran out, a controller off, an alias of the DNS, a false
+answer, an NTLM mechanism beside it), and an Active Directory of Samba with a grommunio server. Under
+Windows, only that a computer outside a domain gives nothing: a real Windows domain must confirm the
+rest (gaps.md #27).
 
 ## krb5.conf caveat
 
