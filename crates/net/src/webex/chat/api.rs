@@ -5,7 +5,9 @@
 //! own file: what is read ([`reading`]), what is written ([`writing`]), what is in a file
 //! ([`contents`]).
 
-use crate::webex::access::{Shared, SharedAccess};
+use quatrelle_model::pim::webex::webex_id_ok;
+
+use crate::webex::access::{Shared, SharedAccess, locked};
 use crate::webex::{CallError, Client};
 
 mod contents;
@@ -104,9 +106,11 @@ impl Api {
         Shared::of(&self.person, self.access.clone())
     }
 
-    /// Whether whoever is signed in is the person this asks for.
-    pub(super) fn is_theirs(&mut self) -> Result<bool, ApiError> {
+    /// Whose sign-in it is, by their id: from now on, nobody else's threads ask with it.
+    pub(super) fn whose(&mut self) -> Result<String, ApiError> {
         let me = self.client.get("people/me")?.body;
-        Ok(me.get("id").and_then(serde_json::Value::as_str) == Some(&self.person))
+        let id = me.get("id").and_then(serde_json::Value::as_str).filter(|id| webex_id_ok(id)).ok_or(ApiError::Damaged)?;
+        locked(&self.access).owned_by(id);
+        Ok(id.to_string())
     }
 }

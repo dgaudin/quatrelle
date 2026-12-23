@@ -246,8 +246,9 @@ impl Worker {
     /// Whose sign-in it is asked, before anything else: someone else's is waited out until a new start.
     fn know_whose(&mut self) -> Duration {
         let before = self.delay;
-        match self.ask(Api::is_theirs) {
-            Ok(theirs) => {
+        match self.ask(Api::whose) {
+            Ok(id) => {
+                let theirs = id == self.me.id;
                 self.theirs = Some(theirs);
                 if !theirs {
                     log::warn!("webex: signed in as someone else than the copy is kept for: nothing is asked");

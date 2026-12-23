@@ -245,16 +245,20 @@ fn every_event_says_the_start_it_is_of() {
 }
 
 /// Hostile, or a crash at the wrong moment: with someone else's sign-in, nothing is asked but whose it is,
-/// and it is said; a new start asks again.
+/// and it is said: not even what is asked for without looking goes. A sign-in of theirs has it start again.
 #[test]
 fn someone_elses_sign_in_reads_and_sends_nothing() {
     let mut h = harness(Chat::new(json!({"id": id("PEOPLE", "karim")})));
     h.during(3_600);
+    assert_eq!((asks(&mut h), h.w.api.sign_in().bearer().is_err()), (Err(ApiError::SignIn), true));
     assert_eq!((h.calls(), status(&h.told())), (whose(), vec![(Status::SignInAgain, None)]));
     h.server.data.lock().unwrap().chat.as_mut().unwrap().me = json!({"id": me().id});
+    let access = h.w.api.access.clone();
+    locked(&access).signed_in("s1").unwrap();
+    locked(&access).owned_by(&me().id);
     h.job(Job::Start { run: 2, client_id: "C1".into(), me: me() });
     h.settle();
-    assert!(h.w.blocked().is_none() && h.calls().len() == 3, "{:?}", h.calls());
+    assert!(asks(&mut h).is_ok(), "{:?}", h.calls());
 }
 
 /// What asking whose sign-in it is takes: the token, then who.
