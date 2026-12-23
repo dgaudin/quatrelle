@@ -269,3 +269,25 @@ fn no_test_reaches_the_real_webex() {
         assert_eq!(r, Err(CallError::NoAnswer), "{method}");
     }
 }
+
+/// Hostile, or a line that dies slowly: what is posted and answered a byte at a time, without end, holds
+/// the thread no longer than any request, and is said to have gone perhaps.
+#[test]
+fn a_post_answered_a_byte_at_a_time_ends() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let api = format!("http://127.0.0.1:{}/v1", l.local_addr().unwrap().port());
+    std::thread::spawn(move || {
+        let Ok((mut s, _)) = l.accept() else { return };
+        let _ = std::io::Read::read(&mut s, &mut [0u8; 4096]);
+        let _ = std::io::Write::write_all(&mut s, b"HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n");
+        while std::io::Write::write_all(&mut s, b" ").is_ok() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    });
+    let (done, came) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut c = Client { within: Duration::from_secs(1), ..Client::new(&api, Tokens(vec![TOKEN])) };
+        let _ = done.send(c.post("messages", &json!({"text": "ok"})).map(|a| a.body));
+    });
+    assert_eq!(came.recv_timeout(Duration::from_secs(20)).expect("the post still waits on the trickle"), Err(CallError::Unconfirmed));
+}

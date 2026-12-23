@@ -32,7 +32,7 @@ pub use challenge::{Challenge, challenges};
 pub use events::{BodyStream, EventStream, Opening, Sse, Streamed, open_events};
 use redirect::Chain;
 pub use streamed::{exchange_from, exchange_into, get_into};
-pub use within::{get_public_within, send_within, send_within_unfollowed};
+pub use within::{get_public_within, send_once_within, send_within, send_within_unfollowed};
 
 /// Longest header block accepted.
 const MAX_HEAD: usize = 64 << 10;
@@ -279,8 +279,13 @@ pub fn send_once(req: &Request) -> Result<Response> {
     not_the_real_webex(&url)?;
     let sock = stream::tcp(&url.host, url.port)?;
     let mut s = if url.https { stream::tls(sock, &url.host)? } else { Stream::Plain(sock) };
-    write_request(&mut s, req, &url, false).map_err(timed_out)?;
-    let resp = read_response(&mut s, req.max, req.method == "HEAD").map_err(|e| NetError::Unconfirmed(timed_out(e).to_string()))?;
+    exchange_once(&mut s, req, &url)
+}
+
+/// The one exchange of [`send_once`], on its connection.
+fn exchange_once<S: Read + Write>(s: &mut S, req: &Request, url: &Url) -> Result<Response> {
+    write_request(s, req, url, false).map_err(timed_out)?;
+    let resp = read_response(s, req.max, req.method == "HEAD").map_err(|e| NetError::Unconfirmed(timed_out(e).to_string()))?;
     if gateway_lost(resp.status) {
         return Err(NetError::Unconfirmed(format!("a gateway answered HTTP {}", resp.status)));
     }

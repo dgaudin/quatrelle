@@ -24,6 +24,19 @@ pub fn send_within_unfollowed(req: &Request, within: Duration) -> Result<Respons
     Ok(Response { url: Some(format!("{}{}", url.origin(), url.path)), ..r })
 }
 
+/// [`send_once`] within `within`: a message to send, answered a byte at a time, holds its thread no
+/// longer. Past it the answer is lost ([`NetError::Unconfirmed`]) once the request went out whole;
+/// before, nothing was sent.
+pub fn send_once_within(req: &Request, within: Duration) -> Result<Response> {
+    let url = Url::parse(&req.url)?;
+    #[cfg(test)]
+    not_the_real_webex(&url)?;
+    let until = Instant::now().checked_add(within).ok_or_else(|| NetError::Protocol("no time for the request".into()))?;
+    let sock = stream::tcp_within(&url.host, url.port, until)?;
+    let mut s = if url.https { stream::tls_within(sock, &url.host, until)? } else { Stream::PlainWithin(stream::Timed::new(sock, until)) };
+    exchange_once(&mut s, req, &url)
+}
+
 /// [`get_public`] within `within`, its redirects included.
 pub fn get_public_within(url: &str, max: usize, within: Duration) -> Result<Response> {
     send_to(&Request::get(url, max), Bounds::Internet, Instant::now().checked_add(within))
@@ -94,6 +107,30 @@ mod tests {
         let e = got.unwrap_err();
         assert!(matches!(&e, NetError::Io(io) if io.kind() == std::io::ErrorKind::TimedOut), "{e}");
         assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
+    }
+
+    /// A message posted and answered a byte at a time, without end: given up at the deadline, and said
+    /// to have gone perhaps, never to have failed.
+    #[test]
+    fn a_post_answered_without_end_is_lost_at_its_deadline() {
+        let url = trickling(Duration::from_millis(50));
+        let (done, came) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let req = Request::post(&url, "application/json", b"{}".to_vec(), 8 << 20);
+            drop(done.send(send_once_within(&req, Duration::from_secs(1))));
+        });
+        let got = came.recv_timeout(Duration::from_secs(30)).expect("the post still waits on the trickle");
+        assert!(matches!(got, Err(NetError::Unconfirmed(_))), "{got:?}");
+    }
+
+    /// Nobody listens there: it never went.
+    #[test]
+    fn a_post_that_reaches_nobody_never_went() {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://127.0.0.1:{}/", l.local_addr().unwrap().port());
+        drop(l);
+        let got = send_once_within(&Request::post(&url, "application/json", b"{}".to_vec(), 1 << 10), Duration::from_secs(30));
+        assert!(matches!(&got, Err(e) if !matches!(e, NetError::Unconfirmed(_))), "{got:?}");
     }
 
     /// A server that takes the connection and says nothing: a TLS handshake waits no longer than

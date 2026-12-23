@@ -195,12 +195,14 @@ pub struct Client<S> {
     seen: Seen,
     /// When Webex last answered, by its own clock.
     date: Option<i64>,
+    /// How long a request may take in all: [`WITHIN`], or a test's.
+    pub(super) within: Duration,
 }
 
 impl<S: SignIn> Client<S> {
     /// A client of the API at `api` ([`super::API`], or a test's).
     pub fn new(api: &str, sign_in: S) -> Client<S> {
-        Client { api: api.trim_end_matches('/').to_string(), sign_in, left: None, seen: Seen::default(), date: None }
+        Client { api: api.trim_end_matches('/').to_string(), sign_in, left: None, seen: Seen::default(), date: None, within: WITHIN }
     }
 
     /// This client, making this many requests at most.
@@ -308,7 +310,7 @@ impl<S: SignIn> Client<S> {
             None => Request::get(&address, MAX_ANSWER),
         };
         req.method = method.into();
-        let (left, seen) = (&mut self.left, &mut self.seen);
+        let (left, seen, within) = (&mut self.left, &mut self.seen, self.within);
         let r = signed(&mut self.sign_in, |bearer| {
             if let Some(left) = left {
                 *left = left.checked_sub(1).ok_or(CallError::Spent)?;
@@ -316,7 +318,7 @@ impl<S: SignIn> Client<S> {
             seen.requests = seen.requests.saturating_add(1);
             let req = req.clone().header("Authorization", bearer);
             // What makes something goes once; the rest can be asked again.
-            let r = if method == "POST" { http::send_once(&req) } else { http::send_within_unfollowed(&req, WITHIN) }?;
+            let r = if method == "POST" { http::send_once_within(&req, within) } else { http::send_within_unfollowed(&req, within) }?;
             seen.note(&r);
             Ok::<_, CallError>(r)
         })?;
