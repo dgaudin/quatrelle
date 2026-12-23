@@ -14,6 +14,7 @@
 
 use quatrelle_engine::model::pim::talk::{FILES_FEDERATED, PARCEL_SAID};
 use quatrelle_engine::model::pim::teams::{is_bidi, one_line};
+use quatrelle_engine::sample::SAMPLE_NO_SERVER;
 use quatrelle_engine::{Session, TalkSaved, TalkSavedHow, TeamsOpen};
 
 use crate::Services;
@@ -76,6 +77,7 @@ pub(crate) fn file_why_text(why: &str) -> String {
     let said = match why {
         "This file is bigger than Quatrelle takes" => tl!("This file is bigger than Quatrelle takes"),
         FILES_FEDERATED => tl!("Files can't be shared in a conversation on another server: this server's Talk doesn't allow it"),
+        SAMPLE_NO_SERVER => tl!("Not available: the sample mailbox has no server."),
         "Sign in to Nextcloud again" => tl!("Sign in to Nextcloud again"),
         "Nextcloud can't be reached right now" => tl!("Nextcloud can't be reached right now"),
         "The Nextcloud server is busy; try again in a moment" => tl!("The Nextcloud server is busy; try again in a moment"),

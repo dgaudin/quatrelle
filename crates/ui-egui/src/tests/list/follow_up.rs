@@ -17,7 +17,7 @@ use super::*;
 pub(in crate::tests) struct Textures(HashMap<TextureId, ([usize; 2], Vec<egui::Color32>)>);
 
 impl Textures {
-    fn take(&mut self, delta: &egui::TexturesDelta) {
+    pub(in crate::tests) fn take(&mut self, delta: &egui::TexturesDelta) {
         for (id, sets) in &delta.set {
             for d in sets {
                 let ImageData::Color(img) = &d.image;

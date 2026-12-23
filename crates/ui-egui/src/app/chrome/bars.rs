@@ -348,10 +348,15 @@ pub(crate) fn account_status(s: &Session, t: &Tokens, a: &quatrelle_engine::Acco
 pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<Action>) {
     ui.spacing_mut().item_spacing.y = 4.0;
     let module = s.module;
-    // The web app doesn't offer Teams (signing in needs a browser on this computer).
-    let teams = (s.prefs.teams.on && !cfg!(target_arch = "wasm32")).then_some((Module::Conversations, Icon::Teams, "Conversations", "conversations"));
+    // The web app doesn't offer Teams (signing in needs a browser on this computer), but the sample's.
+    let teams = (s.prefs.teams.on && (s.sample_teams() || !cfg!(target_arch = "wasm32"))).then_some((
+        Module::Conversations,
+        Icon::Teams,
+        "Conversations",
+        "conversations",
+    ));
     // Talk with an account signed in to a Nextcloud server that chats.
-    let talk = (s.talk_available() && !cfg!(target_arch = "wasm32")).then_some((Module::Talk, Icon::Talk, "Talk", "talk"));
+    let talk = (s.talk_available() && (s.sample_talks() || !cfg!(target_arch = "wasm32"))).then_some((Module::Talk, Icon::Talk, "Talk", "talk"));
     for (m, icon, label, code) in [
         (Module::Mail, Icon::Unread, "Mail", "mail"),
         (Module::Calendar, Icon::Calendar, "Calendar", "calendar"),

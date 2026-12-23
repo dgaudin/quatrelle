@@ -123,8 +123,10 @@ pub(crate) struct Decoder {
     from: Option<Receiver<Done>>,
     /// Pictures with the thread, not answered yet.
     out: usize,
-    /// The thread couldn't start (the browser has none): every picture is a placeholder.
+    /// The thread couldn't start: every picture is a placeholder, but in the browser, which has none.
     no_thread: bool,
+    /// The picture made without it, in the browser.
+    here: Option<Done>,
 }
 
 impl Default for Decoder {
@@ -135,7 +137,7 @@ impl Default for Decoder {
 
 impl Decoder {
     pub(crate) fn new(decode: Decode) -> Decoder {
-        Decoder { decode, to: None, from: None, out: 0, no_thread: false }
+        Decoder { decode, to: None, from: None, out: 0, no_thread: false, here: None }
     }
 
     /// The thread, started now if it isn't yet; whether there is one.
@@ -166,7 +168,9 @@ impl Decoder {
                 true
             }
             Err(e) => {
-                log::warn!("teams: the pictures' thread didn't start ({e}); pictures aren't shown");
+                if !cfg!(target_arch = "wasm32") {
+                    log::warn!("teams: the pictures' thread didn't start ({e}); pictures aren't shown");
+                }
                 self.no_thread = true;
                 false
             }
@@ -176,7 +180,17 @@ impl Decoder {
     /// `work` handed to the thread; given back when its queue is full.
     fn send(&mut self, ctx: &egui::Context, work: Work) -> Result<(), Option<Work>> {
         if !self.started(ctx) {
-            return Err(None);
+            // The browser has none: made here, one a frame. Only the sample's own pictures get there
+            // (neither Teams nor Talk is signed in to from the browser), so none is a stranger's.
+            if !cfg!(target_arch = "wasm32") {
+                return Err(None);
+            }
+            if self.here.is_some() {
+                return Err(Some(work));
+            }
+            let pixels = made(self.decode, &work, ctx.pixels_per_point());
+            self.here = Some((work.picture, work.whole, pixels));
+            return Ok(());
         }
         let Some(to) = &self.to else { return Err(Some(work)) };
         match to.try_send(work) {
@@ -195,6 +209,9 @@ impl Decoder {
 
     /// An answer of the thread, if one is in.
     fn answer(&mut self) -> Option<Done> {
+        if let Some(done) = self.here.take() {
+            return Some(done);
+        }
         let from = self.from.as_ref()?;
         match from.try_recv() {
             Ok(done) => {

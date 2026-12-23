@@ -104,6 +104,7 @@ pub fn start() {
                     session.jmap_only = true;
                     if sample {
                         quatrelle_engine::sample::give_photos(&mut session);
+                        quatrelle_engine::sample::give_chats(&mut session);
                     }
                     // The browser's randomness for its Message-IDs (Rust's own has none here); none
                     // given, the clock's alone, as before (never a panic).

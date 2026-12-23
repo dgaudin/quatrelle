@@ -117,9 +117,17 @@ impl MailApp {
         }
         self.send_body_work(ctx);
         self.flush_jobs();
+        self.sample_answered(ctx);
         // Woken by the workers when they have news; this is for the clock (reminders, snoozed
         // mail coming back) when nothing else happens.
         ctx.request_repaint_after(std::time::Duration::from_secs(15));
+    }
+
+    /// What the sample's chats answered is drawn at once: no worker wakes the window for it.
+    fn sample_answered(&mut self, ctx: &egui::Context) {
+        if self.session.take_sample_answered() {
+            ctx.request_repaint();
+        }
     }
 
     /// Where the platform has a quit of its own (macOS: `terminate:`, `quit` returning true), a
@@ -752,6 +760,7 @@ impl MailApp {
         }
         self.send_body_work(&ctx);
         self.flush_jobs();
+        self.sample_answered(&ctx);
         // Looking through an account for old mail goes on a few folders a frame.
         if self.session.archive_scanning() {
             ctx.request_repaint();

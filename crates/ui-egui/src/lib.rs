@@ -681,7 +681,7 @@ impl MailApp {
 
     /// Preferences and theme for the app to save.
     pub fn saved_state(&self) -> Value {
-        json!({ "prefs": self.session.prefs.to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.ui.list_columns, "envelope": self.session.envelope_keys() })
+        json!({ "prefs": self.session.settings_to_save().to_saved(), "dark": self.ui.dark, "systemAccent": self.ui.system_accent, "ribbonCollapsed": self.ui.ribbon_collapsed, "language": self.ui.language, "windows": self.ui.places, "peopleView": self.session.prefs.people_view, "peopleList": self.session.prefs.people_list, "listColumns": self.ui.list_columns, "envelope": self.session.envelope_keys() })
     }
 
     /// What [`MailApp::saved_state`] kept, taken back; `Value::Null` when nothing was yet.

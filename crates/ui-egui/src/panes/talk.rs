@@ -30,6 +30,7 @@ use quatrelle_engine::model::pim::talk::{
     ENTER_SAID, LATER_SAID, MEMBERS_HIDDEN, PARCEL_SAID, POLL_SAID, ROOM_PASSWORD, RULE_PASSWORD_REFUSED, RULE_SAID, RuleError, THREAD_SAID,
     VOICE_KEPT,
 };
+use quatrelle_engine::sample::SAMPLE_NO_SERVER;
 use quatrelle_engine::{Announced, ChatActionId, ChatMembers, ChatService, Session, TeamsAnnouncement};
 
 use super::conversations::{self, ChatView, Pick, Reader};
@@ -210,6 +211,7 @@ pub(crate) fn body_of(a: &TeamsAnnouncement) -> String {
 pub(crate) fn why_text(why: &str) -> String {
     let said = match why {
         quatrelle_engine::TALK_NO_CHAT => tl!("This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk"),
+        SAMPLE_NO_SERVER => tl!("Not available: the sample mailbox has no server."),
         "Sign in to Nextcloud again" => tl!("Sign in to Nextcloud again"),
         "This Nextcloud server doesn't have Talk" | "Talk isn't installed on this Nextcloud server" => {
             tl!("Talk isn't installed on this Nextcloud server")

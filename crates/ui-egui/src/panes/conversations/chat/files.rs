@@ -119,10 +119,13 @@ pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &m
                     ui.horizontal_wrapped(|ui| {
                         // Not while it downloads (it would be asked twice); nothing to ask for
                         // without an address to a file.
-                        if !url.is_empty() && !matches!(state, Some(TeamsFileState::Asked)) && ui.button(tl!("Open")).clicked() {
+                        // (Nor in the browser, which has no folder to put it in: the sample's there.)
+                        let asks = !url.is_empty() && !matches!(state, Some(TeamsFileState::Asked)) && !cfg!(target_arch = "wasm32");
+                        if asks && ui.button(tl!("Open")).clicked() {
                             acts.extend(p.view.service.act("openFile", json!({"chat": m.chat, "message": m.id, "attachment": id})));
                         }
-                        if openable(url, clean) && ui.button(tl!("Open in browser")).on_hover_text(shown(&goes)).clicked() {
+                        // The sample's files are on no server.
+                        if openable(url, clean) && !p.s.sample_teams() && ui.button(tl!("Open in browser")).on_hover_text(shown(&goes)).clicked() {
                             acts.push(Action::OpenUrl(url.clone()));
                         }
                     });

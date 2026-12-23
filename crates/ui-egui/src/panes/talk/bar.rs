@@ -49,8 +49,11 @@ fn people(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Acti
 /// which has the rest.
 fn others(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action>) {
     people(s, p, ui, row, acts);
-    // The menu has it for a public one.
-    if row.kind != ChatKind::Public && ui.button((widgets::menu_icon(Some(Icon::NewMail)), tl!("Send the link by mail"))).clicked() {
+    // The menu has it for a public one; without a link (the sample's), there is nothing to send.
+    if row.kind != ChatKind::Public
+        && s.talk_link().is_some()
+        && ui.button((widgets::menu_icon(Some(Icon::NewMail)), tl!("Send the link by mail"))).clicked()
+    {
         mail_link(acts);
         ui.close();
     }
@@ -112,7 +115,9 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
                     widgets::bar_icon_button(ui, icon, said, t)
                 }
             };
-            if button(ui, Icon::Phone, "Join the call").clicked() {
+            // The sample's conversations have no address: no call, nothing to send or to copy.
+            let link = s.talk_link();
+            if link.is_some() && button(ui, Icon::Phone, "Join the call").clicked() {
                 acts.push(Action::Run("talk.joinCall", json!({})));
             }
             if few {
@@ -121,15 +126,14 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
                 super::threads::button(s, p, ui, &row.id, acts);
                 return;
             }
-            let mail = button(ui, Icon::NewMail, "Send the link by mail");
-            if mail.on_hover_text(tl!("Opens a new message with the link; nothing is sent")).clicked() {
-                mail_link(acts);
-            }
-            let link = s.talk_link();
-            if ui.add_enabled_ui(link.is_some(), |ui| button(ui, Icon::Link, "Copy the link")).inner.clicked()
-                && let Some(link) = link
-            {
-                ui.ctx().copy_text(link);
+            if let Some(link) = link {
+                let mail = button(ui, Icon::NewMail, "Send the link by mail");
+                if mail.on_hover_text(tl!("Opens a new message with the link; nothing is sent")).clicked() {
+                    mail_link(acts);
+                }
+                if button(ui, Icon::Link, "Copy the link").clicked() {
+                    ui.ctx().copy_text(link);
+                }
             }
             bell(ui, s, t, ChatService::Talk, row, acts);
             super::shared::button(s, p, ui, &row.id, acts);

@@ -442,6 +442,7 @@ fn main() -> eframe::Result {
     session.follow_transfers();
     if sample {
         quatrelle_engine::sample::give_photos(&mut session);
+        quatrelle_engine::sample::give_chats(&mut session);
     }
     let desktop_data = store.as_ref().and_then(Store::data_files_dir);
     session.oauth_available = quatrelle_net::oauth::available();
