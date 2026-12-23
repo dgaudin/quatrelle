@@ -213,7 +213,8 @@ first moves it into Deleted Items, like mail.
 ## Mail from one account to another (`crates/net/src/worker/changes/transfer.rs`)
 
 A message moved or copied to another account is read where it is, set aside on this computer,
-filed in the target account, checked there, and only then, for a move, deleted where it was.
+filed in the target account, checked there, and only then, for a move, deleted where it was. A
+rule's and a Quick Step's mail takes the same way as the user's, whatever the two accounts are.
 Archiving onto this computer and putting back keep their own path (`changes/archive.rs`).
 
 What was asked is written first, in carnets (`transfers/<lot>.json` of the source account, 500
@@ -256,6 +257,26 @@ what it announces is done:
   (its account may never be connected again; the day is counted across restarts): its original is
   then back in the list, said to be perhaps in the target too. Cancel all gives it back at once. The app takes the carnets up again when it
   opens; the CLI leaves them to it.
+- **Ctrl+Z** (`transfer/undo.rs`). What isn't handed over yet stays; what is there is looked for
+  (`Job::Find`, by Message-ID, 500 at a time) and, for a move, sent back by the same way to the folder
+  it was in; for a copy, put in its account's Deleted Items. A copy that was moved, deleted or changed
+  since is left alone, and said. Nothing of it is left to undo after a restart.
+- **Rules.** A rule's move isn't on Undo and is said only when something stays; a message already on
+  its way isn't sent again. What a move or a copy brings into another account's Inbox isn't new mail
+  there (`transfer/brought.rs`, `brought.json`, 60 days): no rule takes it and it isn't announced, so
+  two rules can't pass a message round, a restart or not.
+- **Follow-ups** (`transfer/followed.rs`). A flag's days, title and reminder go along in the carnet.
+  Exchange is given them all (in another person's mailbox, never the reminder: it would ring for
+  them). Microsoft 365 is given the days; the title and the reminder are then kept on this computer,
+  under the Message-ID, and that is said. The other servers have no place for any: all of it is kept
+  here. A reminder dismissed in one account doesn't ring again in the other.
+- **The largest message** (`transfer/limits.rs`, `limits.json` of the account). An IMAP server says it
+  with `APPENDLIMIT` (RFC 7889): for all its folders at the connection, or folder by folder, asked
+  with `STATUS` at the full sync (200 at a time) and again before mail is filed in one; a JMAP server
+  with `maxSizeUpload`; into Microsoft 365, a source over 5 MB never fits its 3 MB of files. Mail over
+  it is refused at the gesture, with the size allowed, and read from nowhere; when the list doesn't
+  say a message's size, once it is read, before it is set aside. What another server said (the
+  account's settings changed) counts for nothing.
 - **Limits.** 50,000 messages at once, 64 MB each. Nothing is filed once the target account's server
   is another than the one asked for, and nothing is read nor deleted once the source's is (the carnet
   has both): the originals stay, those already filed too. A full mailbox stops everything going to that account, once.

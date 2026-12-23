@@ -329,7 +329,8 @@ written (`Compose`), preferences and status-bar notices.
   receive it encrypted, worked out again only when the recipients, the scheme or the keys
   known change; with File › Options › Safety's option it turns encryption on and off to match.
 - Mail moved or copied to another account is a transfer (`session/mailboxes/archive/transfer.rs`,
-  and `transfer/resume.rs` for what a stop left): the session follows each lot's carnet through
+  `transfer/resume.rs` for what a stop left, `undo.rs` for Ctrl+Z, `brought.rs` against rules that
+  go round, `followed.rs` for follow-ups): the session follows each lot's carnet through
   `Event::Transfer` and queues the next step, a `Job::Transfer`, to the source account or to the
   target's; `net/src/worker/changes/transfer.rs` reads, files and checks (`docs/sync.md`).
   Archiving from an IMAP account and putting back keep the archive's own path.
