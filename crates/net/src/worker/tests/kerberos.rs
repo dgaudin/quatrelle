@@ -67,14 +67,15 @@ fn a_worker_of_a_kerberos_account_signs_in_with_kerberos() {
 
 /// A password the realm refused once is asked for again (an `Auth` status) and never sent again
 /// on its own (a reconnection takes it from the keychain); typed again, it is sent once more;
-/// a new password — another fingerprint — signs in.
+/// a new password — another fingerprint — signs in. A name of its own: the guard is the whole
+/// process's, and another test's password typed for the same name lifted it.
 #[test]
 fn a_new_password_lifts_the_refusal() {
     let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
     let server = kerberos_server(&kdc);
     let store = crate::fake::tests_store("worker-kerberos-refused");
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
-    let acc = account("k2", &server.url, &kdc, LogonSecurity::Kerberos);
+    let acc = AccountConfig { username: "guard-refused".into(), ..account("k2", &server.url, &kdc, LogonSecurity::Kerberos) };
     pool.submit(Job::Start { account: acc.clone(), password: Some(Secret::from("a wrong password")) });
     until(&pool, "needs the password", |e| matches!(e, Event::Status { status: SyncStatus::NeedsPassword { .. }, .. }));
     let refused = kdc.as_requests();
