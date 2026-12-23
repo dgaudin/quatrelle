@@ -87,7 +87,7 @@ fn a_reply_goes_in_its_thread_and_nowhere_else() {
 
 /// A thread is begun once its first message is sent: what answered meanwhile was in the conversation.
 #[test]
-fn a_conversation_left_empty_is_read_again() {
+fn a_conversation_left_empty_is_said_again() {
     let mut s = looked_at("talk-news-empty");
     open(&mut s, "r1");
     s.apply(event(talk::Event::Messages {
@@ -100,8 +100,7 @@ fn a_conversation_left_empty_is_read_again() {
     s.take_jobs();
     say(&mut s, vec![summary(9, "Doors", 2)]);
     assert!(s.talk_chats.window.is_empty());
-    let asked: Vec<talk::Job> = talk_jobs(&mut s).into_iter().filter(|j| matches!(j, talk::Job::Open { .. })).collect();
-    assert_eq!(asked, [talk::Job::Open { account: "sample".into(), room: Some("r1".into()), focused: true }]);
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Retell { account: "sample".into(), room: "r1".into(), from: None }]);
     say(&mut s, vec![summary(9, "Doors", 2)]);
     assert!(talk_jobs(&mut s).is_empty(), "once");
     done(s);

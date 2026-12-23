@@ -50,6 +50,12 @@ pub struct Threads {
     /// The last open thread was drawn in the conversation's place: the next one begins so, until the
     /// window says.
     alone: bool,
+    /// The worker is asked to say the open conversation again ([`talk::Job::Retell`]): until it has, not
+    /// all of it may be shown, and nothing more of it is marked read.
+    pub(in super::super) retelling: bool,
+    /// The messages around the one shown are asked for again, and not by the user: nothing but the window
+    /// changes for it.
+    pub(in super::super) quietly: bool,
 }
 
 impl Default for Threads {
@@ -62,6 +68,8 @@ impl Default for Threads {
             going: None,
             refused: None,
             alone: false,
+            retelling: false,
+            quietly: false,
         }
     }
 }
@@ -84,6 +92,7 @@ impl Threads {
     /// Another conversation is open: what is said of the last one no longer holds.
     pub(in super::super) fn room_opened(&mut self) {
         self.refused = None;
+        self.retelling = false;
     }
 
     /// Whether the worker of `account` is to be told again, `on` being whether its threads are kept
@@ -179,6 +188,20 @@ impl TalkChats {
     fn apart(&self, chat: &str, root: &str) -> bool {
         let open = self.thread.as_ref().filter(|_| self.open.as_deref() == Some(chat)).map(|t| &t.summary);
         open.into_iter().chain(self.threads_of(chat)).any(|t| t.root == root)
+    }
+
+    /// Whether `threads` leave out one of those known of conversation `row`, whose replies its list
+    /// didn't show. The open one's are where it shows them, until it is closed.
+    fn lets_go(&self, row: &str, threads: &[ThreadSummary]) -> bool {
+        let open = self.thread.as_ref().filter(|_| self.open.as_deref() == Some(row)).map(|t| t.root.to_string());
+        self.threads_of(row).iter().any(|k| open.as_ref() != Some(&k.root) && !threads.iter().any(|t| t.root == k.root))
+    }
+
+    /// Whether the open thread alone keeps its replies from the conversation, which doesn't list it.
+    fn unlisted(&self) -> bool {
+        let Some((row, t)) = self.open.as_deref().zip(self.thread.as_ref()) else { return false };
+        let root = t.root.to_string();
+        t.summary.root == root && !self.threads_of(row).iter().any(|k| k.root == root)
     }
 
     /// The thread kept apart from conversation `chat` that `m` answers in.
@@ -353,11 +376,13 @@ impl Session {
         let t = &mut self.talk_chats;
         t.note = None;
         t.around_ask = None;
+        let mut gives_back = false;
         match t.thread.as_mut().filter(|open| open.root == thread) {
             Some(open) => open.loading = true,
             None => {
                 let summary = t.thread_known(chat, thread).cloned().unwrap_or_default();
                 let head = t.held(&thread.to_string()).cloned();
+                gives_back = t.unlisted();
                 t.drop_thread();
                 let alone = t.threads.alone;
                 t.thread = Some(OpenThread { root: thread, summary, head, loading: true, alone, ..OpenThread::default() });
@@ -365,6 +390,9 @@ impl Session {
             }
         }
         self.push_job(Job::Talk { job: talk::Job::OpenThread { account, room, thread: Some(thread), at } });
+        if gives_back {
+            self.talk_say_again();
+        }
         Ok(())
     }
 
@@ -378,9 +406,13 @@ impl Session {
     /// The open thread put away, its worker told.
     pub(in super::super) fn talk_put_thread_away(&mut self) {
         let Ok((account, room)) = self.talk_open_room() else { return };
+        let gives_back = self.talk_chats.unlisted();
         if self.talk_chats.drop_thread() {
             self.talk_chats.remake_outgoing();
             self.push_job(Job::Talk { job: talk::Job::OpenThread { account, room, thread: None, at: None } });
+        }
+        if gives_back {
+            self.talk_say_again();
         }
     }
 
@@ -495,20 +527,65 @@ impl Session {
             open.summary.clone_from(said);
         }
         t.followed.say_again(&row, &threads);
+        let lets_go = t.open.as_deref() == Some(row.as_str()) && t.lets_go(&row, &threads);
         t.threads.rooms.insert(row.clone(), threads);
-        self.talk_sort_window(&row);
+        self.talk_sort_window(&row, lets_go);
     }
 
-    /// The open conversation without the replies of its threads; read again when nothing else was
-    /// shown, since what comes before is asked for from its first message.
-    fn talk_sort_window(&mut self, row: &str) {
-        if !self.talk_chats.sort_window(row) {
+    /// The open conversation without the replies of its threads; said again when nothing else was
+    /// shown, since what comes before is asked for from its first message, or when a thread
+    /// `gives_back` its own: they are messages of the conversation again.
+    fn talk_sort_window(&mut self, row: &str, gives_back: bool) {
+        if self.talk_chats.sort_window(row) || gives_back {
+            self.talk_say_again();
+        }
+    }
+
+    /// The open conversation asked again of its worker, where the user is in it: what its window shows
+    /// was said while its threads were others, and some of its messages may be nowhere.
+    pub(in super::super) fn talk_say_again(&mut self) {
+        let Ok((account, room)) = self.talk_open_room() else { return };
+        let t = &mut self.talk_chats;
+        if t.newer_left_out {
+            // Stopped at an old message: around it. Another asked for takes the window's place anyway.
+            let middle = || t.window.get(t.window.len() / 2).map(|m| m.id.clone());
+            let at = t.focus.clone().or_else(middle).filter(|_| t.around_ask.is_none());
+            if let Some((row, at)) = t.open.clone().zip(at) {
+                let note = t.note.take();
+                if let Err(e) = self.talk_open_at(&row, &at) {
+                    log::warn!("talk: the messages around the one shown weren't asked for again: {e}");
+                }
+                (self.talk_chats.note, self.talk_chats.threads.quietly) = (note, true);
+            }
             return;
         }
-        if let Ok((account, room)) = self.talk_open_room() {
-            let focused = !self.talk_chats.background;
-            self.push_job(Job::Talk { job: talk::Job::Open { account, room: Some(room), focused } });
+        t.threads.retelling = true;
+        let from = t.window.front().and_then(|m| m.id.parse().ok());
+        self.push_job(Job::Talk { job: talk::Job::Retell { account, room, from } });
+    }
+
+    /// [`talk::Event::Retold`]: the messages of the open conversation, in the place of those its window
+    /// shows. Stopped at an old message, it stays there, and what is around that one is asked for again;
+    /// what the worker kept nothing of stays too.
+    pub(in super::super) fn talk_retold(&mut self, account: &str, room: &str, messages: Vec<ChatMessage>, more_before: bool) {
+        let t = &mut self.talk_chats;
+        if t.open.as_deref() != Some(talk::row_id(account, room).as_str()) {
+            return;
         }
+        t.threads.retelling = false;
+        if t.newer_left_out {
+            return self.talk_say_again();
+        }
+        if more_before || !messages.is_empty() {
+            t.window.clear();
+            t.asked_before = None;
+            t.take_messages(room, messages, false);
+            t.more_before = more_before;
+            t.focus.take_if(|f| !t.window.iter().any(|m| m.id == *f));
+            t.remake_outgoing();
+        }
+        self.talk_came_on_screen();
+        self.talk_mark_window_read();
     }
 
     /// [`talk::Event::Thread`]: what the open thread shows, or the page before it; for another than
@@ -517,8 +594,10 @@ impl Session {
     pub(in super::super) fn talk_thread_came(&mut self, account: &str, room: &str, thread: i64, page: Result<ThreadPage, String>) {
         let (row, now) = (talk::row_id(account, room), self.talk_chats.server_now(account, self.clock.now));
         let t = &mut self.talk_chats;
+        let unlisted = t.unlisted();
         let Some(open) = t.thread.as_mut().filter(|x| t.open.as_deref() == Some(row.as_str()) && x.root == thread) else { return };
         open.loading = false;
+        let mut gives_back = false;
         match page {
             Ok(page) => {
                 let root = thread.to_string();
@@ -550,6 +629,7 @@ impl Session {
             Err(why) if why == THREAD_GONE => {
                 t.drop_thread();
                 t.note = Some(why);
+                gives_back = unlisted || t.threads_of(&row).iter().any(|x| x.root == thread.to_string());
                 if let Some(known) = t.threads.rooms.get_mut(&row) {
                     known.retain(|x| x.root != thread.to_string());
                 }
@@ -558,7 +638,7 @@ impl Session {
             Err(why) => open.note = Some(bounded_name(&why)),
         }
         t.remake_outgoing();
-        self.talk_sort_window(&row);
+        self.talk_sort_window(&row, gives_back);
     }
 
     /// [`talk::Event::ThreadDone`]: how the change waited for went.

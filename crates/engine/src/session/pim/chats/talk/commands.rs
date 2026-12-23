@@ -43,12 +43,14 @@ impl Session {
     }
 
     /// `room` (a listed room's row id, or none) on screen: its window filled again by the worker,
-    /// and the room left told to stop watching.
+    /// and the room left told to stop watching. Open already, it is left first: its worker says nothing
+    /// of a room it has open.
     pub(crate) fn talk_show(&mut self, room: Option<String>) {
         let focused = !self.talk_chats.background;
+        let again = room.is_some() && self.talk_chats.open == room;
         let before = self.talk_chats.open.as_deref().and_then(talk::split_row_id).map(|(a, _)| a.to_string());
         let now = room.as_deref().and_then(talk::split_row_id).map(|(a, t)| (a.to_string(), t.to_string()));
-        if let Some(account) = before.filter(|b| now.as_ref().is_none_or(|(a, _)| a != b)) {
+        if let Some(account) = before.filter(|b| again || now.as_ref().is_none_or(|(a, _)| a != b)) {
             self.push_job(Job::Talk { job: talk::Job::Open { account, room: None, focused } });
         }
         self.talk_chats.open_room(room);

@@ -645,7 +645,12 @@ impl Session {
                     if !threads {
                         self.talk_threads_lost(&account);
                     }
+                    let open = self.talk_chats.open.as_deref().and_then(talk::split_row_id).is_some_and(|(a, _)| a == account);
                     self.push_job(Job::Talk { job: talk::Job::Start { account, base, user, threads } });
+                    // Its messages are said as they are now: whole, or without its threads' replies.
+                    if open {
+                        self.talk_say_again();
+                    }
                 }
                 continue;
             }
@@ -722,10 +727,11 @@ impl Session {
     /// the newest (opened at a quote or a search's result, or gone far back) marks nothing: its end
     /// can be under the mark, which Talk would take and so make the newer messages unread again.
     /// Nor does the room the user marked unread, until it is opened again, nor one that its thread
-    /// hides.
+    /// hides, nor one being said again, some of whose messages may not be shown yet.
     pub(crate) fn talk_mark_window_read(&mut self) {
         let Some(room) = self.talk_chats.open.clone().filter(|o| self.talk_seen(o)) else { return };
-        if self.talk_chats.newer_left_out || self.talk_chats.unread_kept.as_deref() == Some(room.as_str()) {
+        let partly = self.talk_chats.newer_left_out || self.talk_chats.threads.retelling;
+        if partly || self.talk_chats.unread_kept.as_deref() == Some(room.as_str()) {
             return;
         }
         let Some(last) = self.talk_chats.window.back().and_then(|m| m.id.parse::<i64>().ok()) else { return };

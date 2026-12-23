@@ -16,6 +16,9 @@ use super::super::worker_tests::{ACCOUNT, Harness, connecting, harness, harness_
 use super::super::{Page, ThreadSaid, threads_of};
 use crate::fake_nextcloud::{Chat, ChatRoom, FakeNote, FakeThread, LOGIN, Message};
 
+/// What the window holds in the end.
+mod window;
+
 const RECENT: &str = "/chat/abc123/threads/recent";
 const FOLLOWED: &str = "/chat/subscribed-threads";
 /// The harness's clock at its start.
@@ -76,6 +79,11 @@ fn after(h: &mut Harness, secs: u64) -> Vec<Event> {
     h.advance(secs);
     h.settle();
     h.take()
+}
+
+/// The messages told in the place of those before.
+fn retold(events: &[Event]) -> Vec<Vec<i64>> {
+    events.iter().filter_map(|e| if let Event::Retold { messages, .. } = e { Some(ids(messages)) } else { None }).collect()
 }
 
 /// Each list of messages told of a room: which, and whether they are earlier ones.
@@ -315,10 +323,11 @@ fn a_renamed_thread_is_read_again_and_one_that_left_the_list_is_forgotten() {
     // `Tiles` is no longer there though it was the more recent: its messages are the room's again.
     with_chat(&h, |c| c.rooms[0].threads.retain(|t| t.id == 5));
     assert_eq!(roots(&read_again(&mut h)), ["5"]);
+    assert_eq!(listed(&h), [1, 2, 3, 4, 5, 8]);
+    assert_eq!(h.w.copy.threads()["abc123"].len(), 1);
+    // A list that has none says nothing of it.
     with_chat(&h, |c| c.rooms[0].threads.clear());
-    assert_eq!(threads(&read_again(&mut h)), [vec![]]);
-    assert!(h.w.copy.threads().is_empty());
-    assert_eq!(listed(&h).len(), 8);
+    assert_eq!(roots(&read_again(&mut h)), ["5"]);
 }
 
 /// More threads than the server lists: those past the end of the list stay.
@@ -621,7 +630,7 @@ fn a_copy_of_before_the_threads_is_read_again_once() {
     assert_eq!(told(&h.take()).pop(), Some(((1..=7).collect(), false)), "flat, as it was");
     let events = after(&mut h, 0);
     assert_eq!(news_in(&events, "abc123"), ["8"], "{events:?}");
-    assert_eq!(told(&events), [(vec![1, 2, 3, 4, 5, 8], false)]);
+    assert_eq!((told(&events), retold(&events)), (vec![], vec![vec![1, 2, 3, 4, 5, 8]]), "in the place of what was shown");
     let rec = h.w.copy.room("abc123").unwrap();
     assert!(rec.threaded && rec.kept() == 8);
     let asked = whole(&h);

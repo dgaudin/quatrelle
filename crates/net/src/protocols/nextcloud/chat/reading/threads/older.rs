@@ -12,11 +12,11 @@ use std::collections::BTreeMap;
 
 use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::Event;
-use quatrelle_model::pim::teams::ChatMessage;
+use quatrelle_model::pim::teams::{ChatMessage, WINDOW_MAX};
 
 use super::super::super::messages::merge_changes;
 use super::super::super::store::{PAGE, id_of};
-use super::super::super::worker::{Worker, short};
+use super::super::super::worker::{Worker, short, token_of};
 use super::super::super::{Ask, Page};
 
 /// The most pages of the server gone through in a turn.
@@ -47,13 +47,47 @@ impl Worker {
     /// The messages of the last page of room `token`, `raw`, told as the ones it opens with. When all
     /// of them are replies kept apart, the line before them is looked for.
     pub(in super::super::super) fn last_page_told(&mut self, token: &str, raw: Vec<ChatMessage>, more_before: bool) {
+        let messages = self.last_page_listed(token, raw, more_before);
+        self.emit(Event::Messages { account: self.account.clone(), room: token.to_string(), messages, older: false, more_before });
+    }
+
+    /// The same for the room open already, in the place of all that was told of it.
+    pub(super) fn page_retold(&mut self, token: &str, raw: Vec<ChatMessage>, more_before: bool) {
+        let messages = self.last_page_listed(token, raw, more_before);
+        self.emit(Event::Retold { account: self.account.clone(), room: token.to_string(), messages, more_before });
+    }
+
+    fn last_page_listed(&mut self, token: &str, raw: Vec<ChatMessage>, more_before: bool) -> Vec<ChatMessage> {
         let first = raw.first().map(id_of);
         let messages = self.listed_of_room(token, raw);
         if let Some(first) = first.filter(|_| messages.is_empty() && more_before) {
             self.older.retain(|(t, _)| t != token);
             self.older.push((token.to_string(), first));
         }
-        self.emit(Event::Messages { account: self.account.clone(), room: token.to_string(), messages, older: false, more_before });
+        messages
+    }
+
+    /// The open room said again in the place of what its window shows ([`Job::Retell`]): what it shows
+    /// was said while the threads known were others. As far back as the message `from` when the copy goes
+    /// there, at most [`WINDOW_MAX`] messages: who went up in it is left where they are.
+    ///
+    /// [`Job::Retell`]: quatrelle_model::pim::talk::Job::Retell
+    pub(in super::super::super) fn retell_job(&mut self, room: &str, from: Option<i64>) {
+        let Some(token) = token_of(room) else { return };
+        if self.open.as_ref().is_none_or(|o| o.token != token) {
+            return self.open_job(Some(token));
+        }
+        let (mut page, mut more_before) = self.last_page_kept(&token);
+        if let (Some(rec), Some(from), Some(first)) = (self.rooms.get(&token), from, page.first().map(id_of)) {
+            let mut before = self.copy.before(rec, first, WINDOW_MAX.saturating_sub(page.len()));
+            before.retain(|m| id_of(m) >= from);
+            if let Some(first) = before.first().map(id_of) {
+                more_before = rec.more_before || first > rec.oldest();
+                before.append(&mut page);
+                page = before;
+            }
+        }
+        self.page_retold(&token, page, more_before);
     }
 
     /// The last page of room `token` as the copy has it, for the room just opened: its raw messages,

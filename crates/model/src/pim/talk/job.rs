@@ -37,6 +37,10 @@ pub enum Job {
     /// The room's messages around the message `message` (one a quote names): answered by
     /// [`Event::Around`].
     OpenAt { account: String, room: String, message: i64 },
+    /// Say again what the open room shows, from its message `from` on when the copy goes back to it, else
+    /// its last page: its threads are others than when it was said. Answered by [`Event::Retold`]; a room
+    /// that wasn't open is opened, as by [`Job::Open`].
+    Retell { account: String, room: String, from: Option<i64> },
     /// Send `text` to `room`; `local` is its id until the server numbers it; `place`: what it
     /// answers, and whether anyone is notified.
     Send {
@@ -264,6 +268,16 @@ pub enum Event {
         room: String,
         messages: Vec<ChatMessage>,
         older: bool,
+        more_before: bool,
+    },
+    /// The messages of the open room said again, oldest first: they take the place of all its list
+    /// showed, unlike those of [`Event::Messages`], which come beside them. For [`Job::Retell`], and once
+    /// its copy was read again. Empty with `more_before`: nothing of its last page is for the list, and an
+    /// earlier line follows.
+    Retold {
+        account: String,
+        room: String,
+        messages: Vec<ChatMessage>,
         more_before: bool,
     },
     /// The messages around the message `at` of [`Job::OpenAt`], oldest first, shown and not kept

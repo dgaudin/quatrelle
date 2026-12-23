@@ -45,12 +45,15 @@ impl Session {
         let (account, room) = self.talk_open_room()?;
         self.talk_chats.around_ask = Some(number);
         self.talk_chats.note = None;
+        self.talk_chats.threads.quietly = false;
         self.push_job(Job::Talk { job: talk::Job::OpenAt { account, room, message: number } });
         Ok(true)
     }
 
     /// The answer to [`Self::talk_open_at`]: the window is replaced by the messages around the
-    /// one asked for, or, when they aren't there, the room says so and stays as it is.
+    /// one asked for, or, when they aren't there, the room says so and stays as it is. Asked for again
+    /// by the engine ([`Self::talk_say_again`]), the window alone changes: what the room says is of
+    /// something else, and the thread open is the user's.
     pub(super) fn talk_around(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>, at: &str, found: bool) {
         let now = self.talk_chats.server_now(account, self.clock.now);
         let t = &mut self.talk_chats;
@@ -60,20 +63,27 @@ impl Session {
             return;
         }
         t.around_ask = None;
+        let quietly = std::mem::take(&mut t.threads.quietly);
         let mut messages: Vec<ChatMessage> = messages.into_iter().filter(|m| m.chat == token && !m.expired(now)).take(AROUND_MAX).collect();
         if let Some(thread) = messages.iter().find(|m| found && m.id == at).and_then(|m| t.thread_answered(&row, m)) {
-            if self.talk_open_thread(&row, thread, asked.and_then(|n| n.parse().ok())).is_err() {
+            if !quietly && self.talk_open_thread(&row, thread, asked.and_then(|n| n.parse().ok())).is_err() {
                 self.talk_chats.note = Some(OLDER.into());
             }
             return;
         }
         messages.retain(|m| t.thread_answered(&row, m).is_none());
         if !found || !messages.iter().any(|m| m.id == at) {
-            t.note = Some(OLDER.into());
+            if !quietly {
+                t.note = Some(OLDER.into());
+            }
             return;
         }
         t.window.clear();
-        t.note = None;
+        // It stopped at an old message already: that no longer says what is taken.
+        t.newer_left_out = false;
+        if !quietly {
+            t.note = None;
+        }
         // Past the window's end the newest go, as when the user went back through the history.
         t.scrolled_back = true;
         t.asked_before = None;
@@ -82,7 +92,7 @@ impl Session {
         t.more_before = true;
         t.focus = Some(at.to_string());
         // The conversation is seen again when the thread had its place.
-        if t.thread.as_ref().is_some_and(|x| x.alone) {
+        if !quietly && t.thread.as_ref().is_some_and(|x| x.alone) {
             self.talk_put_thread_away();
         }
     }

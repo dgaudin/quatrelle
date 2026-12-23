@@ -29,7 +29,7 @@ use std::time::Duration;
 
 use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::{
-    Event, FOLLOWED_MAX, FOLLOWED_PAGE, NOT_YET, THREAD_OFFLINE, THREADS_BETWEEN, THREADS_KEPT, THREADS_OPENED, is_over,
+    Event, FOLLOWED_MAX, FOLLOWED_PAGE, NOT_YET, THREAD_OFFLINE, THREADS_ASKED, THREADS_BETWEEN, THREADS_KEPT, THREADS_OPENED, is_over,
 };
 use quatrelle_model::pim::teams::{ChatMessage, MessageKind, Sender, THREAD_NAME, ThreadMark, ThreadSummary, listed_threads, short_line};
 
@@ -360,16 +360,19 @@ impl Worker {
     }
 
     /// `list` is what the server says of the threads of room `token`. One it leaves out though
-    /// something came in it after what came in another it gives, or though it gives none, is no longer
-    /// there; an earlier one may only be past the end of the list.
+    /// something came in it after what came in another it gives is no longer there; an earlier one may
+    /// only be past the end of the list. A list that is full, whose order isn't written anywhere, says
+    /// nothing of those it leaves out, nor does one that has none: one of them that is gone is found to
+    /// be as it is opened.
     fn took_threads(&mut self, token: &str, list: &[ThreadSaid], always: bool) {
         let (me, read) = (self.me(), self.rooms.get(token).map_or(0, |r| r.room.last_read));
-        let oldest = list.iter().map(|t| t.summary.last_at).min().unwrap_or(-1);
+        let whole = !list.is_empty() && list.len() < THREADS_ASKED;
+        let oldest = list.iter().map(|t| t.summary.last_at).min().unwrap_or(0);
         let given: HashSet<&str> = list.iter().map(|t| t.summary.root.as_str()).collect();
         let before: HashMap<String, Option<String>> =
             self.threads.rooms.get(token).into_iter().flatten().map(|k| (k.summary.root.clone(), k.summary.title.clone())).collect();
         let changed = self.change_threads(token, |threads| {
-            threads.retain(|k| given.contains(k.summary.root.as_str()) || k.summary.last_at <= oldest);
+            threads.retain(|k| !whole || given.contains(k.summary.root.as_str()) || k.summary.last_at <= oldest);
             for said in list {
                 put(threads, said, &me, read, None);
             }
@@ -588,7 +591,8 @@ impl Worker {
         }
         let kept = self.keep(token, page);
         let more_before = self.rooms.get(token).is_some_and(|r| r.more_before);
-        self.last_page_told(token, kept, more_before);
+        // In the place of what was told of it, which said no thread.
+        self.page_retold(token, kept, more_before);
     }
 
     /// Room `token` is gone, or its history cleared: its threads went with it.

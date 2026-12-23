@@ -38,6 +38,7 @@ impl Worker {
                 }
             }
             Job::OpenAt { room, message, .. } => self.open_at_job(&room, message),
+            Job::Retell { room, from, .. } => self.retell_job(&room, from),
             Job::Send { room, local, text, place, .. } => self.send_job(&room, local, text, place),
             Job::Change { room, local, what, text, .. } => self.change_job(&room, local, what, text),
             Job::Revise { local, text, .. } => self.revise_job(&local, text),
