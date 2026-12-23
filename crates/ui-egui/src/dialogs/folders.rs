@@ -9,6 +9,7 @@ use super::*;
 
 mod move_across;
 mod permissions;
+pub use move_across::NewFolder;
 pub use permissions::{PermissionsForm, ShareForm};
 pub(crate) use permissions::{draw_permissions, draw_share, open_permissions};
 
@@ -54,7 +55,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
-        Dialog::MoveTo { filter, chosen, copy } => move_across::draw(ui, s, t, acts, filter, chosen, *copy),
+        Dialog::MoveTo { filter, chosen, copy, new_folder } => move_across::draw(ui, s, t, acts, filter, chosen, new_folder, *copy),
         Dialog::FolderName { account, parent, rename, name, error } => {
             ui.set_width(360.0);
             title(ui, t, if rename.is_some() { "Rename folder" } else { "New folder" });
@@ -213,12 +214,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
 // The folder dialogs as they open.
 impl Dialog {
     pub fn move_to() -> Dialog {
-        Dialog::MoveTo { filter: String::new(), chosen: None, copy: false }
+        Dialog::MoveTo { filter: String::new(), chosen: None, copy: false, new_folder: None }
     }
 
     /// The same window, which copies.
     pub fn copy_to() -> Dialog {
-        Dialog::MoveTo { filter: String::new(), chosen: None, copy: true }
+        Dialog::MoveTo { filter: String::new(), chosen: None, copy: true, new_folder: None }
     }
 
     /// A folder's Properties, from what this computer keeps of it.

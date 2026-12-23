@@ -16,6 +16,7 @@ mod across;
 mod all_inboxes;
 mod folder_pane;
 mod lists_back;
+mod new_folder;
 mod row_buttons;
 mod rules_across;
 mod rules_undo;

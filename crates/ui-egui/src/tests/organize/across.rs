@@ -10,7 +10,7 @@ const LOST: &str = "In Microsoft 365, messages from another account lose their c
 
 /// The sample mailbox, a message of its Inbox selected, and a second account on Microsoft 365 or
 /// (`graph` off) as the first one is.
-fn beside(name: &str, graph: bool) -> (MailApp, std::path::PathBuf, egui::Context) {
+pub(super) fn beside(name: &str, graph: bool) -> (MailApp, std::path::PathBuf, egui::Context) {
     let (mut a, dir) = with_second_account(name);
     a.session.accounts[1].config.graph = graph.then(|| "https://graph.example.com/v1.0".to_string());
     let k = a.session.list[1].key.to_id();
@@ -38,7 +38,7 @@ fn the_folder_window_says_what_microsoft_365_doesnt_keep() {
         let (mut a, dir, ctx) = beside(&format!("across-window-{graph}-{to}"), graph);
         for (copy, picked) in [(false, false), (false, true), (true, true)] {
             let chosen = picked.then(|| (to.to_string(), "Projects".to_string()));
-            a.ui.dialog = Some(Dialog::MoveTo { filter: String::new(), chosen, copy });
+            a.ui.dialog = Some(Dialog::MoveTo { filter: String::new(), chosen, copy, new_folder: None });
             assert_eq!(
                 settled_text_at(&ctx, &mut a, LOST, SIZE).is_some(),
                 said && picked,

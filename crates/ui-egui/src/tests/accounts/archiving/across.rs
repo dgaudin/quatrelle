@@ -59,7 +59,7 @@ fn the_move_window_lists_every_account() {
         assert!(shown.iter().filter(|t| t.trim() == name).count() >= 2, "{name}: {shown:?}");
     }
     // The search looks in all of them; Enter moves to the only one left.
-    a.ui.dialog = Some(Dialog::MoveTo { filter: "recip".into(), chosen: None, copy: false });
+    a.ui.dialog = Some(Dialog::MoveTo { filter: "recip".into(), chosen: None, copy: false, new_folder: None });
     frame(&ctx, &mut a, vec![]);
     frame(&ctx, &mut a, vec![key_press(egui::Key::Enter)]);
     assert_eq!(sent(&a), into_recipes(false));
@@ -78,7 +78,7 @@ fn the_copy_window_renders_and_runs_mail_copy() {
     select(&mut a, "Plans");
     a.ui.dialog = Some(Dialog::copy_to());
     assert!(all_texts(&ctx, &mut a).iter().any(|t| t == "Copy to folder"));
-    a.ui.dialog = Some(Dialog::MoveTo { filter: "recip".into(), chosen: None, copy: true });
+    a.ui.dialog = Some(Dialog::MoveTo { filter: "recip".into(), chosen: None, copy: true, new_folder: None });
     frame(&ctx, &mut a, vec![]);
     frame(&ctx, &mut a, vec![key_press(egui::Key::Enter)]);
     assert_eq!(sent(&a), into_recipes(true));
@@ -146,4 +146,22 @@ fn the_progress_line_reads_for_a_transfer() {
     assert!(!shown.iter().any(|t| t.starts_with("Moving to")), "{shown:?}");
     assert!(shown.iter().any(|t| t == "1 messages stay where they were: the target mailbox is full"), "{shown:?}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Archiving picks the folder in Archives itself: one made there would stay empty. Copied there,
+/// mail goes to the folder picked.
+#[test]
+fn no_folder_is_made_where_archiving_picks_it() {
+    for copy in [false, true] {
+        let (mut a, dir, _handed) = two_servers(&format!("new-folder-archives-{copy}"));
+        let ctx = egui::Context::default();
+        select(&mut a, "Plans");
+        let archives = a.session.archives_id().expect("made already");
+        let chosen = Some((archives, "-".to_string()));
+        a.ui.dialog = Some(Dialog::MoveTo { filter: String::new(), chosen, copy, new_folder: None });
+        let at = settled_text_at(&ctx, &mut a, "New folder…", SIZE).expect("the button");
+        click_at(&ctx, &mut a, at, 1, SIZE);
+        assert_eq!(all_texts(&ctx, &mut a).iter().any(|t| t == "At the top of Archives"), copy);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

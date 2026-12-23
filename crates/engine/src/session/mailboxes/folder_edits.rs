@@ -48,6 +48,13 @@ impl Session {
 
     /// Create a folder called `name` inside `parent` (`None`: at the top).
     pub fn create_folder(&mut self, account: &str, parent: Option<&str>, name: &str) -> CmdResult {
+        let path = self.new_folder_path(account, parent, name)?;
+        self.apply_op(account, Op::CreateFolder { path: path.clone() });
+        Ok(serde_json::json!({ "created": path }))
+    }
+
+    /// The path a folder made so would have, or why it can't be made.
+    pub fn new_folder_path(&self, account: &str, parent: Option<&str>, name: &str) -> Result<String, CmdError> {
         if self.account(account).is_none() {
             return Err(CmdError::Params(format!("no account `{account}`")));
         }
@@ -64,8 +71,7 @@ impl Session {
         if self.folder(account, &path).is_some() {
             return Err(CmdError::Params(format!("there is already a folder called {}", name.trim())));
         }
-        self.apply_op(account, Op::CreateFolder { path: path.clone() });
-        Ok(serde_json::json!({ "created": path }))
+        Ok(path)
     }
 
     /// Rename a folder (it stays where it is).

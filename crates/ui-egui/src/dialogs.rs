@@ -188,6 +188,8 @@ pub enum Dialog {
         chosen: Option<(String, String)>,
         /// Copy to folder: the mail stays where it is too.
         copy: bool,
+        /// A folder being named, to be made where one is picked.
+        new_folder: Option<folders::NewFolder>,
     },
     EmptySubject,
     /// Talk: a conversation made for a customer, its link then written in a new mail.

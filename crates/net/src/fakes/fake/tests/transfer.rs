@@ -16,6 +16,7 @@ mod deposit;
 mod hostile;
 mod kept;
 mod limits;
+mod new_folder;
 mod pairs;
 mod read;
 mod session;
