@@ -103,6 +103,13 @@ impl Session {
         }
     }
 
+    /// Those of `mail` that `folder` of `account` has already, or is about to (the same marks).
+    pub(super) fn already_there(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str) -> HashSet<MessageKey> {
+        let mut has: HashSet<String> = self.folder_state(account, folder).messages.iter().map(|m| mark(&m.message_id, m)).collect();
+        has.extend(self.brought().keys().filter(|(a, f, _)| a == account && f == folder).map(|(_, _, m)| m.clone()));
+        mail.iter().filter(|m| has.contains(&mark(&m.message_id, m))).map(|m| m.key.clone()).collect()
+    }
+
     /// Messages that stayed where they were aren't expected any more.
     pub(in crate::session::mailboxes) fn not_brought(&mut self, stayed: &[MessageKey], account: &str, folder: &str) {
         if self.brought().is_empty() {

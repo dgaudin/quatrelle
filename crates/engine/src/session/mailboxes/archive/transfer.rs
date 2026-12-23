@@ -203,7 +203,8 @@ impl Session {
 
     /// A rule's mail to `folder` of `account`, which it has: sent as the user's is, but not on
     /// Undo, and said only when something stays. What is on its way already isn't sent again.
-    /// The messages that stay are handed back.
+    /// The messages that stay are handed back, with those a Gmail account keeps though they were
+    /// sent before.
     pub(crate) fn rule_sends(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str) -> Vec<Arc<Summary>> {
         let (mut archive, mut back, mut going, mut stay) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let there = self.taker(account, folder);
@@ -215,6 +216,10 @@ impl Session {
                 (None, Across::Transfer) => going.push(m.clone()),
             }
         }
+        // Gmail without a Trash folder here keeps what was sent on: sent once, not at every run.
+        let both: Vec<Arc<Summary>> = going.iter().filter(|m| self.keeps_all_mail(&m.key.account)).cloned().collect();
+        let had = if both.is_empty() { HashSet::new() } else { self.already_there(&both, account, folder) };
+        let (there_already, mut going): (Vec<_>, Vec<_>) = going.into_iter().partition(|m| had.contains(&m.key));
         let most = usize::try_from(COPY_MAX_MESSAGES).unwrap_or(usize::MAX);
         let why = if self.store.is_none() { BROWSER_TRANSFER } else { TRANSFER_TOO_MANY };
         let most = if self.store.is_none() { 0 } else { most };
@@ -228,7 +233,7 @@ impl Session {
         self.queue_transfer(&going, account, folder, Way::Rule);
         self.say_stayed(stay.iter().map(|(_, why)| why.as_str()));
         self.refresh_list();
-        stay.into_iter().map(|(m, _)| m).collect()
+        stay.into_iter().map(|(m, _)| m).chain(there_already).collect()
     }
 
     /// The account and folder mail is to go to, and what its server said it takes.

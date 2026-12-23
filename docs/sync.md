@@ -292,7 +292,8 @@ what it announces is done:
   known, Undo is offered again: at the top once, then, its account being connected, after the changes
   made before it. A folder its server no longer lists has nothing left to take back. Nothing of it is left to undo after a restart.
 - **Rules.** A rule's move isn't on Undo and is said only when something stays; a message already on
-  its way isn't sent again. What a move or a copy brings into another account's Inbox isn't new mail
+  its way isn't sent again, nor one a Gmail account without a Trash folder here keeps, when the
+  target folder has it. What a move or a copy brings into another account's Inbox isn't new mail
   there (`transfer/brought.rs`, `brought.json`, 60 days): no rule takes it and it isn't announced, so
   two rules can't pass a message round, a restart or not. Once filed on an IMAP server, the copy is
   expected by its number: another message of the same Message-ID (the same mail written to both

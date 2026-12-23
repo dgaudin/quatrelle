@@ -222,3 +222,29 @@ fn a_message_of_the_same_id_is_new_beside_the_copy_brought() {
         done(s);
     }
 }
+
+/// A Gmail account whose Trash isn't shown keeps the original: the rule run again sends no other
+/// copy of a message the folder has.
+#[test]
+fn a_rule_run_again_sends_nothing_the_folder_has() {
+    let mut s = ruled("by-rule-gmail", &[rule("a1", "Plans", "a2", "Work")]);
+    s.accounts.iter_mut().filter(|a| a.config.id == "a1").for_each(|a| a.config.imap.host = "imap.gmail.com".into());
+    let copy = plans(&s);
+    let jobs = run_now(&mut s);
+    assert_eq!(steps(&jobs), ["read 1"]);
+    play(&mut s, jobs);
+    assert!(s.list.iter().any(|m| m.subject == "Plans"), "it stays in Gmail too");
+    let store = s.store.clone().unwrap();
+    let mut work = store.load_folder("a2", "Work").unwrap();
+    work.messages.push(Summary { key: MessageKey { account: "a2".into(), folder: "Work".into(), validity: 1, uid: 7 }, ..copy });
+    store.save_folder("a2", "Work", &work).unwrap();
+    s.apply(Event::FolderChanged { account: "a2".into(), folder: "Work".into() });
+    assert!(steps(&run_now(&mut s)).is_empty(), "sent again");
+    assert!(s.list.iter().any(|m| m.subject == "Plans"));
+    // Gone from there since, it goes again.
+    work.messages.clear();
+    store.save_folder("a2", "Work", &work).unwrap();
+    s.apply(Event::FolderChanged { account: "a2".into(), folder: "Work".into() });
+    assert_eq!(steps(&run_now(&mut s)).len(), 1);
+    done(s);
+}
