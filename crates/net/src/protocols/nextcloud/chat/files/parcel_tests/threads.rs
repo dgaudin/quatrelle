@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::super::Nextcloud;
 use super::super::parcel::sharing::{Item, Places, Unshared};
+use super::turns::{job, one_after_the_other, until};
 use super::super::tries::{Given, Going, Sending, Spot, Tries};
 use super::*;
 use crate::fake_nextcloud::{FakeThread, LOGIN, Message};
@@ -192,4 +193,73 @@ fn a_file_lost_in_a_thread_isnt_said_to_be_in_the_conversation() {
     assert_eq!(places(&h), [3, 0], "in both, as asked");
     assert_eq!(attach(&mut h, 3, file, inside(3)), None);
     assert_eq!(places(&h), [3, 0], "that one is there already");
+}
+
+/// Two workers of the account, the second after the first, over a room with the thread `Roof` (3).
+fn roofed_twice(flat: bool) -> (Harness, Harness) {
+    let (first, second) = one_after_the_other();
+    with(&first, |d| {
+        d.chat.no_subfolders = flat;
+        d.chat.rooms[0].messages[2].thread = 3;
+        d.chat.rooms[0].threads.push(FakeThread::new(3, "Roof"));
+    });
+    (first, second)
+}
+
+fn stopped(mut h: Harness) -> std::sync::Arc<std::sync::Mutex<Vec<Event>>> {
+    assert!(!h.w.job(Job::Stop { account: ACCOUNT.into(), forget: false }));
+    h.events.clone()
+}
+
+/// Shared in a thread as their account stopped, and given back: sent again there, hours later too, each
+/// is in the thread once, and the words with it. Sent in the conversation, they are shared there; the thread
+/// gone since, with what it had, they go nowhere.
+#[test]
+fn files_given_back_and_sent_again_in_their_thread_are_there_once() {
+    let dir = Dir::new("thread-again", &["a.txt", "b.txt"]);
+    let both = dir.all(&["a.txt", "b.txt"]);
+    let again = |place: Place| NewParcel { again: both.clone(), ..at(place, &both, "The plan") };
+    for flat in [false, true] {
+        let (mut first, mut second) = roofed_twice(flat);
+        first.job(job("abc123", 1, at(inside(3), &both, "The plan")));
+        until(|| first.w.transfers.load(std::sync::atomic::Ordering::SeqCst) == 0);
+        stopped(first);
+        second.advance(4 * 3_600);
+        let went = pairs(&[("a.txt", ""), ("b.txt", "The plan")]);
+        for ask in [2, 3] {
+            assert_eq!((said(&second), places(&second)), (went.clone(), vec![3, 3]), "{flat}");
+            assert_eq!(shared(&mut second, ask, again(inside(3))), all_gone());
+            second.settle();
+        }
+        assert_eq!((said(&second), places(&second), puts(&second)), (went, vec![3, 3], 2));
+        assert_eq!(shared(&mut second, 4, again(Place::default())), all_gone());
+        assert_eq!((places(&second), puts(&second)), (vec![3, 3, 0, 0], 4));
+        with(&second, forget_the_thread);
+        let gone = [(0, THREAD_GONE.to_string()), (1, THREAD_GONE.to_string())];
+        assert_eq!(shared(&mut second, 5, again(inside(3))), (gone.to_vec(), true));
+        second.settle();
+        assert_eq!((places(&second), puts(&second)), (vec![0, 0], 4), "nor put for nothing");
+    }
+}
+
+/// What began a thread as its account stopped is it when asked for again, however long after and under
+/// whatever title: another would begin a second thread. Known to have gone, it is asked for on purpose.
+#[test]
+fn a_file_that_began_a_thread_unheard_begins_no_other() {
+    let dir = Dir::new("begins-unheard", &["a.txt"]);
+    let file = &dir.all(&["a.txt"])[0];
+    let threads = |h: &Harness| with(h, |d| d.chat.rooms[0].threads.len());
+    let (mut first, mut second) = roofed_twice(false);
+    let hold: std::sync::Arc<_> = std::sync::Arc::default();
+    with(&first, |d| d.dav.hold_put = Some(std::sync::Arc::clone(&hold)));
+    first.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 1, file: file.clone(), place: begins("Tiles") });
+    hold.come();
+    let events = stopped(first);
+    hold.let_go();
+    until(|| events.lock().unwrap().iter().any(|e| matches!(e, Event::Attached { ask: 1, error: None, .. })));
+    second.advance(4 * 3_600);
+    assert_eq!(attach(&mut second, 2, file, begins("The tiles")), None);
+    assert_eq!((threads(&second), published(&second)), (2, 1));
+    assert_eq!(attach(&mut second, 3, file, begins("The tiles")), None);
+    assert_eq!((threads(&second), published(&second)), (3, 2));
 }

@@ -10,7 +10,7 @@ use super::super::super::worker_tests::{Moved, harness_after};
 use super::super::{MAX_TRANSFERS, Tries};
 use super::*;
 
-fn job(room: &str, ask: u64, parcel: NewParcel) -> Job {
+pub(super) fn job(room: &str, ask: u64, parcel: NewParcel) -> Job {
     Job::Parcel { account: ACCOUNT.into(), room: room.into(), ask, parcel }
 }
 
@@ -89,7 +89,7 @@ fn without_the_network_no_parcel_waits() {
 }
 
 /// Two workers of the same account on the same server: the second comes after the first.
-fn one_after_the_other() -> (Harness, Harness) {
+pub(super) fn one_after_the_other() -> (Harness, Harness) {
     let server = serving(vec![room("abc123", 1..=3)]);
     let tries = Tries::default();
     let ready = || {
@@ -103,7 +103,7 @@ fn one_after_the_other() -> (Harness, Harness) {
 }
 
 /// Waits for `there`, a minute at most.
-fn until(there: impl Fn() -> bool) {
+pub(super) fn until(there: impl Fn() -> bool) {
     let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while !there() {
         assert!(std::time::Instant::now() < end, "it never came");

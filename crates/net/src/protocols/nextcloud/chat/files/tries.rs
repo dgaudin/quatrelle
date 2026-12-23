@@ -13,7 +13,8 @@
 //!   carried: found in the room later, it says whether they are there too.
 //! * A thread is another place than its conversation: what may have gone in one is no answer to what
 //!   is asked for in the other. What begins a thread is one try whatever its title, and isn't shared
-//!   again while it can't be known whether it went: it would begin a second one.
+//!   again while it can't be known whether it went, nor, went unheard, however long after: it would
+//!   begin a second one.
 //! * The account's worker may stop meanwhile (its sign-in lost, a server that no longer says what it
 //!   can): the user is told it didn't go, while its thread goes on. So the tries are the pool's
 //!   ([`Tries`]), not the worker's: sent again by the next worker, what is still going isn't sent a
@@ -226,7 +227,8 @@ impl Going {
             let it = t.went.is_none_or(|w| match given {
                 Given::Back => true,
                 Given::Kept => !w.heard,
-                Given::Anew => !w.heard && w.at.abs_diff(s.clock.unix()) <= UNHEARD_FOR,
+                // What began a thread is it too, however long ago: again, it would begin a second one.
+                Given::Anew => !w.heard && (s.spot.begins || w.at.abs_diff(s.clock.unix()) <= UNHEARD_FOR),
             });
             if !it {
                 *t = Try::new(s, content);
