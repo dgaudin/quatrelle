@@ -59,6 +59,9 @@ pub(crate) struct BoxPart {
     pub(crate) size: u64,
     /// A picture pasted, going inside the message (else a file, shared from OneDrive).
     pub(crate) picture: bool,
+    /// It was given back without anyone knowing whether it went (its account stopped): sent again, one
+    /// that is in the conversation isn't shared twice. Taken away and added anew, it is another.
+    pub(crate) again: bool,
 }
 
 /// Whether the paperclip is in the box: it takes files, or a poll can be made there.
@@ -184,7 +187,7 @@ fn take(d: &mut ChatDraft, path: PathBuf, picture: bool) -> Result<(), NotTaken>
         n => n,
     };
     let name = one_line(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
-    d.parts.push(BoxPart { path, name, size, picture: picture && size <= PICTURE_INLINE_MAX });
+    d.parts.push(BoxPart { path, name, size, picture: picture && size <= PICTURE_INLINE_MAX, again: false });
     Ok(())
 }
 
@@ -325,6 +328,9 @@ pub(super) fn put_back(d: &mut ChatDraft, params: &Value) {
             say_why(d, why, &path);
             let_go(&path);
         }
+    }
+    for p in &mut d.parts {
+        p.again = list("again").iter().any(|a| a.as_str().is_some_and(|a| Path::new(a) == p.path));
     }
     for p in since {
         if d.parts.iter().any(|q| q.path == p.path) {

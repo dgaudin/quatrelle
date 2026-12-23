@@ -19,7 +19,11 @@ impl Worker {
             }
             Job::Stop { forget, .. } => {
                 self.push_stop();
+                let who = self.copy.account();
+                self.d.tries.worker_ends(who, self.d.clock.unix());
                 if forget {
+                    // The words waiting to be said beside files go with the outbox: they aren't said.
+                    self.outbox.iter().for_each(|r| self.d.tries.words_lost(who, &r.token, &r.text));
                     let _ = Copy::delete_in(&self.d.store, self.copy.account());
                 }
                 return false;

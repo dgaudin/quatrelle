@@ -146,7 +146,8 @@ impl<'a> Asked<'a> {
     pub(super) fn of_files(&mut self, verb: &str) {
         let chat = self.open_room();
         if verb == "sendFiles" {
-            self.params.push("paths");
+            // Sent again, a file goes no further than it was: nothing more to say of it.
+            self.params.extend(["paths", "again"]);
             let given = self.v.get("paths").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
             for path in given.iter().take(LISTED) {
                 match path.as_str().filter(|p| !p.is_empty()) {

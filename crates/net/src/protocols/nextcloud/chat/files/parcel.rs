@@ -12,6 +12,8 @@
 //!   the number of each.
 //! * Each is shared once, whatever becomes of the answers and of the worker (`tries.rs`,
 //!   `parcel/sharing.rs`): sent again by the user, what is in the room already is said to have gone.
+//!   Those that went are known to have been heard of only once the worker has told how the whole
+//!   parcel did: stopped before it, it leaves them all to be given back.
 //! * The words are never let go: with the last file, or as a message of their own when no file can
 //!   carry them (a server without `media-caption`, files that went before without them), or said not
 //!   to have gone. That message goes by the outbox, so from the worker's thread.
@@ -39,7 +41,7 @@ use sha2::{Digest, Sha256};
 
 use super::super::outbox::MAX_OUTBOX;
 use super::super::talk_reference;
-use super::tries::{Going, Sending};
+use super::tries::{Given, Going, Sending};
 use super::*;
 use crate::protocols::nextcloud::webdav::{MAX_UPLOAD, ShareMeta};
 use sharing::{Item, Places, Unshared};
@@ -93,6 +95,8 @@ pub(crate) struct ParcelNews {
     caption_left: bool,
     /// The words to send as a message of their own, and how.
     message: Option<(String, Place)>,
+    /// The files that are there: their user hears of them once this is told.
+    there: Vec<Going>,
 }
 
 impl Worker {
@@ -146,7 +150,13 @@ impl Worker {
         let known = self.rooms.get(token).map(|r| (r.room.federated, r.newest));
         let (federated, since) = known.ok_or_else(|| NextcloudError::Gone.to_string())?;
         let n = self.asking()?;
-        let by = Sending { who: self.copy.account().to_string(), token: token.into(), since, worker: Arc::downgrade(&self.alive) };
+        let by = Sending {
+            who: self.copy.account().to_string(),
+            token: token.into(),
+            since,
+            worker: Arc::downgrade(&self.alive),
+            clock: self.d.clock.clone(),
+        };
         Ok(Leaving { n, by, federated, parcel, tries: self.d.tries.clone() })
     }
 
@@ -178,7 +188,7 @@ impl Worker {
     pub(in super::super) fn attach_job(&mut self, room: &str, ask: u64, file: String, place: Place) {
         let account = self.account.clone();
         let said = move |error: Option<String>| Event::Attached { account: account.clone(), ask, error };
-        let parcel = NewParcel { files: vec![file], caption: String::new(), place };
+        let parcel = NewParcel { files: vec![file], place, ..NewParcel::default() };
         let leaving = match (parcel.check(), token_of(room)) {
             (Err(why), _) => Err(why.to_string()),
             (_, None) => Err("That conversation can't be used".to_string()),
@@ -189,19 +199,30 @@ impl Worker {
             Err(why) => return self.emit(said(Some(why))),
         };
         let refused = said.clone();
-        self.transfer("attach", move || said(leaving.go(&|_, _| {}).why.into_iter().flatten().next()), move |why| refused(Some(why)));
+        let work = move || {
+            let mut told = leaving.go(&|_, _| {});
+            heard(&mut told.there);
+            said(told.why.into_iter().flatten().next())
+        };
+        self.transfer("attach", work, move |why| refused(Some(why)));
     }
 
     /// A parcel ended: how it went is told, and its words sent when no file carried them.
     pub(in super::super) fn parcel_news(&mut self, mut news: ParcelNews) {
         self.parcels.going.retain(|(a, _)| *a != news.ask);
+        let mut there = std::mem::take(&mut news.there);
         // The outbox takes the words, or the window has them back.
         if self.outbox.len() < MAX_OUTBOX
             && let Some((text, place)) = news.message.take()
         {
+            // They are said beside the files: whoever sends these again has said them too.
+            if let Some(last) = there.last_mut() {
+                last.made.carried = Some(text.clone());
+            }
             self.send_job(&news.token, format!("parcel-{}", talk_reference()), text, place);
         }
         self.emit(news.told(&self.account));
+        heard(&mut there);
     }
 }
 
@@ -212,6 +233,11 @@ impl ParcelNews {
     }
 }
 
+/// The user hears that these went, as long as their worker is there to tell.
+fn heard(there: &mut [Going]) {
+    there.iter_mut().for_each(|g| g.unheard = false);
+}
+
 /// How a parcel's files went, as far as it is known.
 struct Told {
     /// Why each wasn't shared; none: it was.
@@ -220,11 +246,20 @@ struct Told {
     carried: bool,
     /// The server lets words go with a file.
     captions: bool,
+    /// Those that are there.
+    there: Vec<Going>,
 }
 
 impl Told {
     fn nothing(parcel: &NewParcel, why: &str) -> Told {
-        Told { why: vec![Some(why.to_string()); parcel.files.len()], carried: false, captions: true }
+        Told { why: vec![Some(why.to_string()); parcel.files.len()], carried: false, captions: true, there: Vec::new() }
+    }
+
+    /// `file` is there. Its user hears of it with the others, not before.
+    fn went(&mut self, file: usize, mut going: Going) {
+        self.set(file, None);
+        going.unheard = true;
+        self.there.push(going);
     }
 
     fn set(&mut self, file: usize, why: Option<String>) {
@@ -245,7 +280,7 @@ impl Told {
         let alone = gone > 0 && (!self.captions || gone == self.why.len());
         let message = words.filter(|_| alone).map(|w| (w.to_string(), parcel.place.clone()));
         let left = (0u32..).zip(self.why).filter_map(|(file, why)| Some(ParcelLeft { file, why: why? })).collect();
-        ParcelNews { ask, token, left, caption_left: words.is_some() && !alone, message }
+        ParcelNews { ask, token, left, caption_left: words.is_some() && !alone, message, there: self.there }
     }
 }
 
@@ -353,15 +388,15 @@ fn stops(e: &NextcloudError) -> bool {
 fn share_all(leaving: &Leaving, step: &dyn Fn(u32, u32), told: &mut Told) {
     let Leaving { n, by, federated, parcel, tries } = leaving;
     let words = parcel.words();
-    let there = |told: &mut Told, file: usize, going: &Going| {
-        told.set(file, None);
+    let there = |told: &mut Told, file: usize, going: Going| {
         told.carried |= going.made.carried.as_deref() == Some(words.unwrap_or_default());
+        told.went(file, going);
     };
     // Read here first: what can't be is known before the server is asked anything.
     let mut opened: Vec<(usize, Opened, Going)> = Vec::new();
     for (i, path) in parcel.files.iter().enumerate() {
-        match Opened::of(path).and_then(|f| Ok((Going::begin(tries, by, f.content, PARCEL_TWICE).map_err(|e| e.to_string())?, f))) {
-            Ok((going, _)) if going.sent => there(told, i, &going),
+        let given = if parcel.again.contains(path) { Given::Back } else { Given::Anew };
+        match Opened::of(path).and_then(|f| Ok((Going::begin(tries, by, f.content, given, PARCEL_TWICE).map_err(|e| e.to_string())?, f))) {
             Ok((going, file)) => opened.push((i, file, going)),
             Err(why) => told.set(i, Some(why)),
         }
@@ -396,7 +431,7 @@ fn share_all(leaving: &Leaving, step: &dyn Fn(u32, u32), told: &mut Told) {
         let mut item = Item { name: &file.name, put: &mut put };
         let went = going.went_before(n).and_then(|went| if went { Ok(true) } else { places.put(&mut going, &mut item).map(|()| false) });
         match went {
-            Ok(true) => there(told, i, &going),
+            Ok(true) => there(told, i, going),
             Ok(false) => ready.push((i, file, going)),
             Err(_) if unread => told.set(i, Some(PARCEL_UNREAD.into())),
             Err(e) => {
@@ -440,7 +475,7 @@ fn share_all(leaving: &Leaving, step: &dyn Fn(u32, u32), told: &mut Told) {
         let mut put = |n: &Nextcloud, to: &str| file.put(n, to, &mut unread);
         match places.share(&mut going, &mut Item { name: &file.name, put: &mut put }, &meta) {
             Ok(()) => {
-                told.set(i, None);
+                told.went(i, going);
                 told.carried |= answers;
             }
             Err(e) => {

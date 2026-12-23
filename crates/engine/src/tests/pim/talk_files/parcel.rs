@@ -73,6 +73,8 @@ fn the_files_the_words_and_where_they_go_are_checked_before_anything_is_asked() 
         ("an answer to a message that isn't there", with("replyTo", json!("99"))),
         ("`silent` that says nothing", with("silent", json!("yes"))),
         ("a mention outside the text", with("mentions", json!([[0, 900, "bob"]]))),
+        ("a file sent again that isn't one of them", with("again", json!(["/home/ana/other.pdf"]))),
+        ("files sent again that aren't a list", with("again", json!("/home/ana/plan.pdf"))),
     ] {
         let said = s.run("talk.sendFiles", &bad);
         assert!(matches!(said, Err(CmdError::Params(_))), "{what}: {said:?}");
@@ -113,7 +115,12 @@ fn files_are_asked_together_and_followed() {
     captions(&mut s);
     let paths = written("files-goes", &["plan.pdf", "roof.jpg"]);
     let ask = sent(&mut s, &paths, json!({"text": "The @Bob plan", "mentions": [[4, 8, "bob"]], "replyTo": "7", "silent": true}));
-    let parcel = NewParcel { files: paths.clone(), caption: "The @\"bob\" plan".into(), place: Place { silent: true, ..Place::answering(Some(7)) } };
+    let parcel = NewParcel {
+        files: paths.clone(),
+        caption: "The @\"bob\" plan".into(),
+        place: Place { silent: true, ..Place::answering(Some(7)) },
+        ..NewParcel::default()
+    };
     assert_eq!(talk_jobs(&mut s), [talk::Job::Parcel { account: "sample".into(), room: "r2".into(), ask, parcel }]);
     let far = |s: &Session| s.talk_parcel(&r2()).map(|p| (p.done, p.of));
     assert_eq!((far(&s), s.talk_parcels_sending()), (Some((0, 2)), 1));
@@ -186,12 +193,32 @@ fn files_of_an_account_that_stops_come_back() {
         assert_eq!(back.as_ref().map(|(p, why)| (p["paths"].as_array().unwrap().len(), why.len())), left.map(|n| (n, n)));
         if let Some((params, why)) = &back {
             assert_eq!((&params["text"], why[0].1.as_str()), (&json!("The plan"), if left == Some(2) { TALK_AWAY } else { PARCEL_NOT_SHARED }));
+            // Nobody knows how those of a stopped account went: sent again, they say so.
+            assert_eq!(params.get("again"), (left == Some(2)).then_some(&params["paths"]));
         }
         // Heard once the window has them: nothing more comes.
         went(&mut s, "sample", ask, &[(0, PARCEL_NOT_SHARED)], true);
         assert_eq!(given_back(&mut s), None);
         done(s);
     }
+}
+
+/// Given back as nobody knew how they went, and sent again as they were given: the worker is told
+/// which, and one left once more says so still.
+#[test]
+fn files_sent_again_say_that_nobody_knows_how_they_went() {
+    let mut s = with_files("talk-parcel-again", vec![]);
+    captions(&mut s);
+    let paths = written("files-again", &["a.txt", "b.txt"]);
+    let ask = sent(&mut s, &paths, json!({"again": [paths[1]]}));
+    let jobs = talk_jobs(&mut s);
+    assert!(matches!(&jobs[..], [talk::Job::Parcel { parcel, .. }] if parcel.files == paths && parcel.again == paths[1..]), "{jobs:?}");
+    went(&mut s, "sample", ask, &[(0, TALK_AWAY), (1, TALK_AWAY)], false);
+    assert_eq!(given_back(&mut s).unwrap().0, json!({"chat": r2(), "paths": paths, "again": [paths[1]]}));
+    let ask = sent(&mut s, &paths, json!({"again": [paths[1]]}));
+    went(&mut s, "sample", ask, &[(0, PARCEL_NOT_SHARED)], false);
+    assert_eq!(given_back(&mut s).unwrap().0, json!({"chat": r2(), "paths": [paths[0]]}));
+    done(s);
 }
 
 /// A file attached alone, or one fetched, as its account stops: said, and not waited for, so that

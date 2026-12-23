@@ -6,13 +6,13 @@
 
 use std::sync::{Arc, Weak};
 
-use super::super::worker_tests::{connecting, room, serving};
-use super::tries::{Going, Put, Sending, Tries};
+use super::super::worker_tests::{Moved, connecting, room, serving};
+use super::tries::{Given, Going, Put, Sending, Tries};
 use crate::fake_nextcloud::Message;
 use quatrelle_model::NextcloudError;
 
 fn sending(token: &str, worker: &Weak<()>) -> Sending {
-    Sending { who: "talk-0f".into(), token: token.into(), since: 3, worker: worker.clone() }
+    Sending { who: "talk-0f".into(), token: token.into(), since: 3, worker: worker.clone(), clock: Moved::new() }
 }
 
 fn put(path: &str) -> Option<Put> {
@@ -25,44 +25,74 @@ fn put(path: &str) -> Option<Put> {
 fn a_content_has_one_try_at_a_time_in_a_room() {
     let (tries, worker) = (Tries::default(), Arc::new(()));
     let s = sending("abc123", &Arc::downgrade(&worker));
-    let mut first = Going::begin(&tries, &s, [1; 32], "already going").unwrap();
-    assert!(Going::begin(&tries, &s, [1; 32], "already going").is_err_and(|e| e.to_string() == "already going"));
-    let other = Going::begin(&tries, &sending("def456", &s.worker), [1; 32], "").unwrap();
+    let mut first = Going::begin(&tries, &s, [1; 32], Given::Anew, "already going").unwrap();
+    assert!(Going::begin(&tries, &s, [1; 32], Given::Anew, "already going").is_err_and(|e| e.to_string() == "already going"));
+    let other = Going::begin(&tries, &sending("def456", &s.worker), [1; 32], Given::Anew, "").unwrap();
     assert_ne!(other.made.reference, first.made.reference);
-    assert!(!Going::begin(&tries, &s, [2; 32], "").unwrap().sent);
+    assert!(!Going::begin(&tries, &s, [2; 32], Given::Anew, "").unwrap().sent);
     (first.made.at, first.made.shared, first.made.reference) = (put("/Talk/a.wav"), true, "0f-001".into());
     first.made.carried = Some("The plan".into());
     drop(first);
-    let again = Going::begin(&tries, &s, [1; 32], "").unwrap();
+    let again = Going::begin(&tries, &s, [1; 32], Given::Anew, "").unwrap();
     assert_eq!((again.made.reference.as_str(), &again.made.at, again.made.shared), ("0f-001", &put("/Talk/a.wav"), true));
     assert_eq!((again.made.carried.as_deref(), again.sent), (Some("The plan"), false));
 }
 
-/// One that went is forgotten once told; when its worker had stopped, the user was told it didn't
-/// go: the next try says it did, once, and with what words.
+/// What went is known to have gone for as long as it is remembered. Asked for again, it is the same when
+/// it was given back as not known to have gone, or when its user never heard of it: a while ago at
+/// most, but for what is kept until it goes.
 #[test]
-fn one_that_went_unheard_is_said_the_next_time() {
+fn what_went_is_the_same_as_far_as_its_user_knows() {
+    let clock = Moved::new();
+    let worker = Arc::new(());
+    let s = Sending { clock: clock.clone(), ..sending("abc123", &Arc::downgrade(&worker)) };
+    let same = |tries: &Tries, given: Given, first: &str| {
+        let going = Going::begin(tries, &s, [1; 32], given, "").unwrap();
+        assert!(!going.sent, "looked for first");
+        going.made.reference == first && going.made.shared
+    };
+    // Heard by its user, or not: its parcel wasn't told; or its worker ended soon after.
+    for (heard, how) in [(true, "told"), (false, "untold"), (false, "ending"), (true, "ended later")] {
+        for (given, minutes) in [(Given::Anew, 1), (Given::Anew, 60), (Given::Kept, 60), (Given::Back, 60)] {
+            let tries = Tries::default();
+            let mut going = Going::begin(&tries, &s, [1; 32], Given::Anew, "").unwrap();
+            (going.sent, going.made.shared, going.unheard) = (true, true, how == "untold");
+            let first = going.made.reference.clone();
+            drop(going);
+            match how {
+                "ending" => tries.worker_ends(&s.who, s.clock.unix() + 20),
+                "ended later" => tries.worker_ends(&s.who, s.clock.unix() + 3_600),
+                _ => tries.worker_ends("talk-of-another", s.clock.unix()),
+            }
+            clock.advance(minutes * 60);
+            let wanted = given == Given::Back || (!heard && (given == Given::Kept || minutes == 1));
+            assert_eq!(same(&tries, given, &first), wanted, "{how}, {given:?} after {minutes} min");
+        }
+    }
+    // Its worker had ended by the time it went.
+    let tries = Tries::default();
+    let mut going = Going::begin(&tries, &s, [1; 32], Given::Anew, "").unwrap();
+    (going.sent, going.made.shared) = (true, true);
+    let first = going.made.reference.clone();
+    drop(worker);
+    drop(going);
+    assert!(same(&tries, Given::Anew, &first));
+}
+
+/// Only so many are remembered: the first to go are those whose user knows they went.
+#[test]
+fn what_may_not_have_gone_is_remembered_the_longest() {
     let (tries, worker) = (Tries::default(), Arc::new(()));
     let s = sending("abc123", &Arc::downgrade(&worker));
-    let went = |tries: &Tries| {
-        let mut going = Going::begin(tries, &s, [1; 32], "").unwrap();
-        assert!(!going.sent);
-        (going.sent, going.made.shared) = (true, true);
-        going.made.reference.clone()
+    let one = |n: u8, sent: bool| {
+        let mut going = Going::begin(&tries, &s, [n; 32], Given::Back, "").unwrap();
+        let known = going.made.shared;
+        (going.sent, going.made.shared) = (sent, true);
+        known
     };
-    let first = went(&tries);
-    assert_ne!(went(&tries), first, "told: asked again on purpose, it goes again");
-    let mut going = Going::begin(&tries, &s, [1; 32], "").unwrap();
-    drop(worker);
-    (going.sent, going.made.shared, going.made.carried) = (true, true, Some("The plan".into()));
-    drop(going);
-    // The next worker's.
-    let worker = Arc::new(());
-    let s = sending("abc123", &Arc::downgrade(&worker));
-    let told = Going::begin(&tries, &s, [1; 32], "").unwrap();
-    assert!(told.sent && told.made.carried.as_deref() == Some("The plan"), "said to be there");
-    drop(told);
-    assert!(!Going::begin(&tries, &s, [1; 32], "").unwrap().sent, "once");
+    assert!(!one(0, false));
+    (1..=200).for_each(|n| assert!(!one(n, true)));
+    assert!(one(0, false) && one(200, true) && !one(1, true));
 }
 
 /// A room where much was written since is looked through as far as the first try, no further; one
@@ -72,7 +102,7 @@ fn a_share_is_looked_for_as_far_back_as_its_first_try() {
     let server = serving(vec![room("abc123", 1..=350)]);
     let n = connecting(&server)().unwrap();
     let worker = Arc::new(());
-    let mut going = Going::begin(&Tries::default(), &sending("abc123", &Arc::downgrade(&worker)), [1; 32], "").unwrap();
+    let mut going = Going::begin(&Tries::default(), &sending("abc123", &Arc::downgrade(&worker)), [1; 32], Given::Anew, "").unwrap();
     let name = |id: usize| server.data.lock().unwrap().chat.rooms[0].messages[id - 1].reference = going.made.reference.clone();
     assert_eq!(going.is_there(&n), Ok(false));
     assert_eq!(server.calls().len(), 4, "to the start of the room, then no more");
@@ -92,7 +122,7 @@ fn a_share_is_looked_for_as_far_back_as_its_first_try() {
 fn a_share_is_not_looked_for_without_end() {
     let long = (1..=1_500).map(|id| Message::said(id, "bob", "m")).collect();
     let server = serving(vec![crate::fake_nextcloud::ChatRoom { messages: long, ..room("abc123", 1..=1) }]);
-    let going = Going::begin(&Tries::default(), &sending("abc123", &Weak::new()), [1; 32], "").unwrap();
+    let going = Going::begin(&Tries::default(), &sending("abc123", &Weak::new()), [1; 32], Given::Anew, "").unwrap();
     assert_eq!(going.is_there(&connecting(&server)().unwrap()), Ok(false));
     assert_eq!(server.calls().len(), 10);
 }

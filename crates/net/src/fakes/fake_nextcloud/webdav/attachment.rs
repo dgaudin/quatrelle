@@ -21,6 +21,8 @@ pub struct Attachments {
     pub lose_next: bool,
     /// The next file is moved, no message is written and no answer comes.
     pub stuck_next: bool,
+    /// The first asked to be published once so many were waits here, until the test lets it go.
+    pub hold_publish: Option<(usize, Arc<Hold>)>,
     /// Where the files are said to wait, in place of where they do.
     pub folder: Option<String>,
     /// The files published: their conversation, where they are now, their reference.
@@ -46,6 +48,10 @@ impl Data {
             let renames: Vec<Value> = names.map(|n| json!({n: self.numbered_in(&own, n)})).collect();
             let said = self.dav.attachments.folder.clone().unwrap_or_else(|| format!("{}/Draft", own.trim_start_matches('/')));
             return ocs(200, json!({"folder": said, "renames": renames}));
+        }
+        let many = self.dav.attachments.published.len();
+        if let Some((_, hold)) = self.dav.attachments.hold_publish.take_if(|(after, _)| *after <= many) {
+            hold.wait();
         }
         match self.dav.attachments.refuse_publish.pop_front() {
             Some(0) => return (0, Value::Null),

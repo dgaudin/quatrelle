@@ -227,8 +227,12 @@ fn way(d: &mut ChatDraft, mut params: Map<String, Value>, now: i64, quiet: bool)
         if d.text.trim().is_empty() {
             params.clear();
         }
-        let paths: Vec<_> = d.parts.iter().map(|p| p.path.to_string_lossy().into_owned()).collect();
-        params.insert("paths".into(), json!(paths));
+        let named = |again: bool| -> Vec<_> { d.parts.iter().filter(|p| p.again || !again).map(|p| p.path.to_string_lossy().into_owned()).collect() };
+        params.insert("paths".into(), json!(named(false)));
+        // Those nobody knows about say so.
+        if d.parts.iter().any(|p| p.again) {
+            params.insert("again".into(), json!(named(true)));
+        }
         return Some(("sendFiles", params));
     };
     if !d.parts.is_empty() {

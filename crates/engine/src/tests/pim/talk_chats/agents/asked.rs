@@ -225,7 +225,7 @@ fn every_param_they_read_is_said() {
         ("talk.send", &["text", "mentions", "replyTo", "silent", "chat"][..]),
         ("talk.attach", &["chat", "path", "silent"]),
         ("talk.sendVoice", &["chat", "path", "replyTo", "silent"]),
-        ("talk.sendFiles", &["chat", "paths", "text", "mentions", "replyTo", "silent"]),
+        ("talk.sendFiles", &["chat", "paths", "text", "mentions", "replyTo", "silent", "again"]),
         ("talk.shared", &["chat", "kind", "more"]),
         ("talk.scheduled", &["chat"]),
         ("talk.schedule", &["chat", "text", "mentions", "at", "replyTo", "silent"]),

@@ -102,6 +102,20 @@ fn one_after_the_other() -> (Harness, Harness) {
     (ready(), ready())
 }
 
+/// Waits for `there`, a minute at most.
+fn until(there: impl Fn() -> bool) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while !there() {
+        assert!(std::time::Instant::now() < end, "it never came");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// The parcel 1 told to have gone whole.
+fn all_went(e: &Event) -> bool {
+    matches!(e, Event::ParcelDone { ask: 1, left, caption_left: false, .. } if left.is_empty())
+}
+
 /// The answer lost, then the worker stopped: the next one looks for it first, as the same worker
 /// would have.
 #[test]
@@ -140,12 +154,7 @@ fn sent_again_while_the_last_worker_still_sends_them_each_goes_once() {
     assert_eq!(done(&mut second, 2), (vec![(0, PARCEL_TWICE.to_string())], true));
     hold.let_go();
     // Told by what sends them: no worker hears it any more.
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
-    let late = |e: &Event| matches!(e, Event::ParcelDone { ask: 1, left, caption_left: false, .. } if left.is_empty());
-    while !events.lock().unwrap().iter().any(late) {
-        assert!(std::time::Instant::now() < until, "the files never went");
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    until(|| events.lock().unwrap().iter().any(all_went));
     let went = pairs(&[("a.txt", ""), ("b.txt", "The plan")]);
     assert_eq!(said(&second), went);
     assert_eq!(shared(&mut second, 3, both()), all_gone());
@@ -153,4 +162,114 @@ fn sent_again_while_the_last_worker_still_sends_them_each_goes_once() {
     assert_eq!(said(&second), went, "said to be there, the words too");
     assert_eq!(shared(&mut second, 4, both()), all_gone());
     assert_eq!(said(&second).len(), 4);
+}
+
+/// The worker stopped while the files are shared one after the other: those shared before it did
+/// are given back with the others, as the words are, so they are known to be there too.
+#[test]
+fn stopped_between_two_files_none_goes_twice() {
+    let dir = Dir::new("between", &["a.txt", "b.txt", "c.txt"]);
+    let (mut first, mut second) = one_after_the_other();
+    let all = || parcel(&dir.all(&["a.txt", "b.txt", "c.txt"]), "The plan");
+    let hold: Arc<_> = Arc::default();
+    with(&first, |d| d.dav.attachments.hold_publish = Some((1, Arc::clone(&hold))));
+    first.job(job("abc123", 1, all()));
+    hold.come();
+    assert!(!first.w.job(Job::Stop { account: ACCOUNT.into(), forget: false }));
+    let events = Arc::clone(&first.events);
+    drop(first);
+    hold.let_go();
+    until(|| events.lock().unwrap().iter().any(all_went));
+    let went = pairs(&[("a.txt", ""), ("b.txt", ""), ("c.txt", "The plan")]);
+    assert_eq!(said(&second), went);
+    assert_eq!(shared(&mut second, 2, all()), all_gone());
+    second.settle();
+    assert_eq!(said(&second), went);
+}
+
+/// All of them went, and the worker was told to stop before it heard so: nobody is told, and they
+/// are known to be there all the same.
+#[test]
+fn what_a_worker_had_no_time_to_tell_does_not_go_twice() {
+    let dir = Dir::new("untold", &["a.txt", "b.txt"]);
+    let (mut first, mut second) = one_after_the_other();
+    let both = || parcel(&dir.all(&["a.txt", "b.txt"]), "The plan");
+    first.job(job("abc123", 1, both()));
+    until(|| first.w.transfers.load(std::sync::atomic::Ordering::SeqCst) == 0);
+    assert!(!first.w.job(Job::Stop { account: ACCOUNT.into(), forget: false }));
+    let events = Arc::clone(&first.events);
+    drop(first);
+    assert!(!events.lock().unwrap().iter().any(|e| matches!(e, Event::ParcelDone { .. })));
+    let went = pairs(&[("a.txt", ""), ("b.txt", "The plan")]);
+    assert_eq!(said(&second), went);
+    assert_eq!(shared(&mut second, 2, both()), all_gone());
+    second.settle();
+    assert_eq!(said(&second), went);
+}
+
+/// What went unheard is what is asked for again a moment later; hours after, by who doesn't say it
+/// was given back, it is another share.
+#[test]
+fn asked_for_hours_later_a_file_that_went_unheard_goes_again() {
+    let dir = Dir::new("hours", &["a.txt"]);
+    let (mut first, mut second) = one_after_the_other();
+    let one = || parcel(&dir.all(&["a.txt"]), "The plan");
+    let hold: Arc<_> = Arc::default();
+    with(&first, |d| d.dav.hold_put = Some(Arc::clone(&hold)));
+    first.job(job("abc123", 1, one()));
+    hold.come();
+    let events = Arc::clone(&first.events);
+    drop(first);
+    hold.let_go();
+    until(|| events.lock().unwrap().iter().any(all_went));
+    second.advance(4 * 3_600);
+    assert_eq!(shared(&mut second, 2, one()), all_gone());
+    assert_eq!(said(&second), pairs(&[("a.txt", "The plan"), ("a (1).txt", "The plan")]));
+}
+
+/// Told to have gone as the account was stopping, and given back all the same: sent again as nobody
+/// knew about, hours later too, each is there once. Asked for anew, they are others.
+#[test]
+fn given_back_as_nobody_knew_they_are_there_whatever_was_told() {
+    let dir = Dir::new("given-back", &["a.txt", "b.txt"]);
+    let mut h = budget(|_| {});
+    let both = || parcel(&dir.all(&["a.txt", "b.txt"]), "The plan");
+    let again = || NewParcel { again: both().files, ..both() };
+    let went = pairs(&[("a.txt", ""), ("b.txt", "The plan")]);
+    assert_eq!(shared(&mut h, 1, both()), all_gone());
+    for ask in [2, 3] {
+        h.advance(4 * 3_600);
+        assert_eq!(shared(&mut h, ask, again()), all_gone());
+        h.settle();
+        assert_eq!(said(&h), went);
+    }
+    // Deleted from the conversation meanwhile, they are shared again.
+    with(&h, |d| d.chat.rooms[0].messages.retain(|m| m.id < 1_000));
+    assert_eq!(shared(&mut h, 4, again()), all_gone());
+    assert_eq!(said(&h), pairs(&[("a (1).txt", ""), ("b (1).txt", "The plan")]));
+    assert_eq!(shared(&mut h, 5, both()), all_gone());
+    assert_eq!(said(&h).len(), 4);
+}
+
+/// Without `media-caption` the words are the outbox's once the files went: these sent again, the
+/// words aren't said twice. Gone with the outbox (the user signed out), they are said again.
+#[test]
+fn words_said_beside_the_files_are_said_once() {
+    let dir = Dir::new("beside", &["a.txt", "b.txt"]);
+    for forget in [false, true] {
+        let (mut first, mut second) = one_after_the_other();
+        with(&first, |d| d.chat.features_off = vec!["media-caption"]);
+        let both = || parcel(&dir.all(&["a.txt", "b.txt"]), "The plan");
+        let again = || NewParcel { again: both().files, ..both() };
+        assert_eq!(shared(&mut first, 1, both()), all_gone());
+        // Told to stop before the words went, though the files and they were said to have.
+        if !forget {
+            first.settle();
+        }
+        assert!(!first.w.job(Job::Stop { account: ACCOUNT.into(), forget }));
+        drop(first);
+        assert_eq!(shared(&mut second, 2, again()), all_gone());
+        second.settle();
+        assert_eq!(said(&second), pairs(&[("a.txt", ""), ("b.txt", ""), ("", "The plan")]), "{forget}");
+    }
 }

@@ -9,7 +9,8 @@
 //!   didn't go, or alone.
 //! * An account whose worker stops has its files given back at once. They may arrive all the same:
 //!   what is heard of it since corrects what the window hasn't taken yet, and sent again, what
-//!   is there is found rather than shared twice (the pool remembers it).
+//!   is there is found rather than shared twice (the pool remembers it): the params given back say
+//!   which nobody knows about (`again`), however long the window keeps them.
 //!
 //! What is hostile here: the paths are the command's, an agent's too (each is an ordinary file of 1
 //! byte to [`FILE_MAX_UPLOAD`] or nothing is sent, and a recording of the user's voice is refused to
@@ -85,6 +86,13 @@ impl Going {
             if self.spoken() {
                 fields.remove("replyTo");
             }
+        }
+        // What nobody knew about before is no better known for having been asked for once more.
+        let before = fields.remove("again").unwrap_or_default();
+        let before: Vec<&str> = before.as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let again: Vec<&str> = paths.iter().copied().filter(|p| before.contains(p)).collect();
+        if !again.is_empty() {
+            fields.insert("again".into(), Value::from(again));
         }
         fields.insert("paths".into(), Value::from(paths));
         Some(TalkParcelLeft { chat: self.shown.chat.clone(), params, why })
@@ -230,7 +238,12 @@ impl Session {
         for ask in asks {
             let Some(g) = p.going.remove(&ask) else { continue };
             let all: Vec<ParcelLeft> = (0..g.shown.of).map(|file| ParcelLeft { file, why: TALK_AWAY.into() }).collect();
-            if let Some(left) = g.left(&all, g.spoken()) {
+            if let Some(mut left) = g.left(&all, g.spoken()) {
+                if let Some(fields) = left.params.as_object_mut()
+                    && let Some(paths) = fields.get("paths").cloned()
+                {
+                    fields.insert("again".into(), paths);
+                }
                 p.give_back(ask, left);
             }
             p.late.insert(ask, g);

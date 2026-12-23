@@ -43,6 +43,10 @@ pub struct NewParcel {
     pub caption: String,
     #[serde(default)]
     pub place: Place,
+    /// Those of [`files`](NewParcel::files) that were given back before without anyone knowing whether
+    /// they went (their account stopped): one found in the conversation is there, not shared again.
+    #[serde(default)]
+    pub again: Vec<String>,
 }
 
 impl NewParcel {
@@ -60,6 +64,9 @@ impl NewParcel {
         }
         if self.files.iter().enumerate().any(|(i, f)| self.files.iter().take(i).any(|g| g == f)) {
             return Err("each file is shared once");
+        }
+        if self.again.len() > PARCEL_MAX || self.again.iter().any(|f| !self.files.contains(f)) {
+            return Err("the files sent again are among those shared");
         }
         if self.caption.chars().count() > MAX_TEXT {
             return Err("the text is at most 32,000 characters");
@@ -105,6 +112,9 @@ mod tests {
         assert!(one("x".repeat(PARCEL_PATH)).is_ok() && one("x".repeat(PARCEL_PATH + 1)).is_err());
         let twice = NewParcel { files: vec!["/a".into(), "/b".into(), "/a".into()], ..NewParcel::default() };
         assert!(twice.check().is_err(), "a file is never shared twice");
+        let again = |files: &[&str]| NewParcel { again: files.iter().map(ToString::to_string).collect(), ..parcel(2) }.check();
+        assert!(again(&["/home/ana/plan-1.pdf"]).is_ok() && again(&["/home/ana/other.pdf"]).is_err());
+        assert!(again(&["/home/ana/plan-1.pdf"; PARCEL_MAX + 1]).is_err());
         assert!(NewParcel { caption: "é".repeat(MAX_TEXT), ..parcel(2) }.check().is_ok());
         assert!(NewParcel { caption: "é".repeat(MAX_TEXT + 1), ..parcel(2) }.check().is_err());
         assert!(NewParcel { place: Place::answering(Some(-1)), ..parcel(2) }.check().is_err());

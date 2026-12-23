@@ -31,7 +31,7 @@ use quatrelle_model::zone::Zone;
 use sha2::{Digest, Sha256};
 
 use super::parcel::sharing::{Item, Places, Unshared};
-use super::tries::{Going, Sending, held};
+use super::tries::{Given, Going, Sending, held};
 use super::*;
 use crate::protocols::nextcloud::webdav::ShareMeta;
 
@@ -88,7 +88,8 @@ impl Worker {
             Err(why) => return self.emit(said(Some(why))),
         };
         let name = voice_name(self.d.clock.unix(), crate::system_zone());
-        let by = Sending { who: self.copy.account().to_string(), token, since, worker: Arc::downgrade(&self.alive) };
+        let (worker, clock) = (Arc::downgrade(&self.alive), self.d.clock.clone());
+        let by = Sending { who: self.copy.account().to_string(), token, since, worker, clock };
         let spoken = Spoken { by, federated, file, name, place };
         let (tries, account, refused) = (self.d.tries.clone(), self.account.clone(), said.clone());
         let work = move || {
@@ -213,7 +214,7 @@ fn sound_of(path: &Path) -> Result<Vec<u8>, NextcloudError> {
 /// `s` put on the server and shared in its room, unless a try before did.
 fn send(n: &Nextcloud, s: &Spoken, tries: &Tries) -> Result<(), NextcloudError> {
     let sound = sound_of(Path::new(&s.file))?;
-    let mut going = Going::begin(tries, &s.by, Sha256::digest(&sound).into(), BUSY)?;
+    let mut going = Going::begin(tries, &s.by, Sha256::digest(&sound).into(), Given::Kept, BUSY)?;
     if going.went_before(n)? {
         return Ok(());
     }

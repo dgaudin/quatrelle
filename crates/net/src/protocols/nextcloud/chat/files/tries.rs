@@ -1,38 +1,47 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What was shared in a room and isn't known to have gone, remembered by its content, so that
-//! nothing is shared twice: a voice message (`voice.rs`), the files of a parcel (`parcel.rs`).
+//! What was shared in a room, or may have been, remembered by its content, so that nothing is shared
+//! twice: a voice message (`voice.rs`), the files of a parcel (`parcel.rs`).
 //!
-//! * When the answer to a share is lost, the room is looked through for the share's reference; not
-//!   found, it is said not to have gone and nothing is shared again by itself. The try is
-//!   remembered ([`Try`], by the server and its user, the room and what is in the file): sent again by
-//!   the user, the same content is looked for first, and what is on the server already is shared
-//!   rather than put a second time.
+//! * When the answer to a share is lost, the room is looked through for a message with the
+//!   share's reference; not found, it is said not to have gone and nothing is shared again by itself. The try is remembered ([`Try`], by the server and its user, the room and what is in
+//!   the file): sent again by the user, the same content is looked for first, and what is on the
+//!   server already is shared rather than put a second time.
 //! * The words that go with several files go with the last of them. The try keeps the words it
 //!   carried: found in the room later, it says whether they are there too.
 //! * The account's worker may stop meanwhile (its sign-in lost, a server that no longer says what it
 //!   can): the user is told it didn't go, while its thread goes on. So the tries are the pool's
 //!   ([`Tries`]), not the worker's: sent again by the next worker, what is still going isn't sent a
-//!   second time, and what went after its worker had stopped is said to be there.
+//!   second time, and what went is said to be there.
+//! * What went stays remembered, with whether its user heard of it ([`Went`]): the files of a parcel
+//!   are heard of together, once it ends, whichever were shared before its worker stopped. Asked
+//!   for again, whether it is the same share or another one is told by who asks ([`Given`]).
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use quatrelle_model::NextcloudError;
 
+use super::super::worker::Clock;
 use super::super::{Nextcloud, WITHIN, chat_path, int, ocs_data, talk_reference, text};
 
-/// The most shares not known to have been made that are remembered: a few parcels.
+/// The most shares remembered: a few parcels.
 const TRIES_MAX: usize = 128;
+/// How long what went unheard is taken for what is asked for now, in seconds, when who asks doesn't
+/// know that it was given back: later, it is another share.
+const UNHEARD_FOR: u64 = 600;
+/// How long before its worker ends, in seconds, what was told may not have been listened to any more:
+/// a worker hears that it is to end after what it is doing.
+const ENDING: u64 = 60;
 /// The messages asked for at once to find a share again, and how many times: a room where a
 /// thousand were written since is taken not to have it.
 const LOOK_BACK: usize = 100;
 const LOOKS: usize = 10;
 
-/// What isn't known to have gone, or whose user wasn't told it had, whichever worker sent it.
+/// What was shared, or may have been, whichever worker sent it.
 #[derive(Clone, Default)]
 pub(crate) struct Tries(Arc<Mutex<Vec<Try>>>);
 
-/// Something on its way, or that may not have gone.
+/// Something on its way, that may not have gone, or that went.
 #[derive(Clone)]
 pub(super) struct Try {
     /// The server and its user, as the copy names them.
@@ -53,8 +62,30 @@ pub(super) struct Try {
     /// The words the share asked for carries, and the answer it is, when it is the one of its
     /// parcel that does (`""`: it is, and there are none).
     pub(super) carried: Option<String>,
-    /// It went, its worker stopped by then: the user was told it didn't.
-    untold: bool,
+    /// It is known to have gone.
+    went: Option<Went>,
+}
+
+/// Something that went.
+#[derive(Clone, Copy)]
+struct Went {
+    /// When that was known, in seconds since 1970.
+    at: i64,
+    /// Its user was told; else they were told it didn't go.
+    heard: bool,
+}
+
+/// Why something is asked for, as far as who asks knows: what tells the same share asked for again
+/// from another one of the same thing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Given {
+    /// By itself: what went unheard not long ago is it, what was heard isn't.
+    Anew,
+    /// What is kept until it is known to have gone, and then no more (a recording): what went unheard
+    /// is it, however long ago.
+    Kept,
+    /// It was given back to its user as not known to have gone: whatever went is it.
+    Back,
 }
 
 /// Where something is on the server.
@@ -75,8 +106,9 @@ pub(super) struct Sending {
     pub(super) token: String,
     /// The newest message the copy has of the room.
     pub(super) since: i64,
-    /// The worker it is sent for ([`Worker::alive`](super::super::worker::Worker)).
+    /// The worker it is sent for ([`Worker::alive`](super::super::worker::Worker)), and its clock.
     pub(super) worker: Weak<()>,
+    pub(super) clock: Arc<dyn Clock>,
 }
 
 /// A mutex whose holder panicked keeps what it had.
@@ -85,42 +117,40 @@ pub(super) fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// A try being made: said not to be any more when this goes, whatever ended it, and forgotten
-/// once what it sends is known to be there.
+/// when nothing of it is on the server.
 pub(super) struct Going {
     tries: Tries,
     pub(super) made: Try,
     /// It is in the room.
     pub(super) sent: bool,
+    /// It is told with others, which didn't come to an end yet: until then its user hears nothing.
+    pub(super) unheard: bool,
     worker: Weak<()>,
+    clock: Arc<dyn Clock>,
 }
 
-impl Try {
-    /// Whether it is that of `content` by who sends `s`, in its room.
-    fn is(&self, s: &Sending, content: &[u8; 32]) -> bool {
-        self.who == s.who && self.token == s.token && self.content == *content
+impl Tries {
+    /// The worker that sent for `who` ends: what it told last may not have been listened to.
+    pub(in super::super) fn worker_ends(&self, who: &str, now: i64) {
+        for w in held(&self.0).iter_mut().filter(|t| t.who == who).filter_map(|t| t.went.as_mut()) {
+            w.heard &= w.at.abs_diff(now) > ENDING;
+        }
     }
 }
 
-impl Going {
-    /// The try of `content` by `s`: the one before it gone on with, or a new one; refused (`busy`)
-    /// while the same is being sent. One that went already and whose user wasn't told is `sent`:
-    /// said this time, so that it goes again if they ask once more.
-    pub(super) fn begin(tries: &Tries, s: &Sending, content: [u8; 32], busy: &str) -> Result<Going, NextcloudError> {
-        let mut all = held(&tries.0);
-        let going = |made: Try| Going { tries: tries.clone(), sent: made.untold, made, worker: s.worker.clone() };
-        if let Some(t) = all.iter_mut().find(|t| t.is(s, &content)) {
-            if t.going {
-                return Err(NextcloudError::Failed(busy.into()));
-            }
-            t.going = true;
-            return Ok(going(t.clone()));
+impl Tries {
+    /// `words`, to be said in room `token` beside files `who` shared there, never will be.
+    pub(in super::super) fn words_lost(&self, who: &str, token: &str, words: &str) {
+        for t in held(&self.0).iter_mut().filter(|t| t.who == who && t.token == token) {
+            t.carried.take_if(|c| c == words);
         }
-        if all.len() >= TRIES_MAX
-            && let Some(oldest) = all.iter().position(|t| !t.going)
-        {
-            all.remove(oldest);
-        }
-        let made = Try {
+    }
+}
+
+impl Try {
+    /// The first try of `content` by `s`.
+    fn new(s: &Sending, content: [u8; 32]) -> Try {
+        Try {
             who: s.who.clone(),
             token: s.token.clone(),
             content,
@@ -130,17 +160,60 @@ impl Going {
             at: None,
             shared: false,
             carried: None,
-            untold: false,
-        };
+            went: None,
+        }
+    }
+
+    /// Whether it is that of `content` by who sends `s`, in its room.
+    fn is(&self, s: &Sending, content: &[u8; 32]) -> bool {
+        self.who == s.who && self.token == s.token && self.content == *content
+    }
+}
+
+impl Going {
+    /// The try of `content` by `s`, asked for as `given` says: the one before it gone on with, or a
+    /// new one; refused (`busy`) while the same is being sent. What went before is gone on with too
+    /// when it is what is asked for: [`went_before`](Self::went_before) then finds it.
+    pub(super) fn begin(tries: &Tries, s: &Sending, content: [u8; 32], given: Given, busy: &str) -> Result<Going, NextcloudError> {
+        let mut all = held(&tries.0);
+        let going = |made: Try| Going { tries: tries.clone(), made, sent: false, unheard: false, worker: s.worker.clone(), clock: s.clock.clone() };
+        if let Some(t) = all.iter_mut().find(|t| t.is(s, &content)) {
+            if t.going {
+                return Err(NextcloudError::Failed(busy.into()));
+            }
+            let it = t.went.is_none_or(|w| match given {
+                Given::Back => true,
+                Given::Kept => !w.heard,
+                Given::Anew => !w.heard && w.at.abs_diff(s.clock.unix()) <= UNHEARD_FOR,
+            });
+            if !it {
+                *t = Try::new(s, content);
+            }
+            t.going = true;
+            return Ok(going(t.clone()));
+        }
+        // The first to go is what its user knows has gone.
+        let known = |t: &Try| t.went.is_some_and(|w| w.heard);
+        if all.len() >= TRIES_MAX
+            && let Some(oldest) = all.iter().position(|t| !t.going && known(t)).or_else(|| all.iter().position(|t| !t.going))
+        {
+            all.remove(oldest);
+        }
+        let made = Try::new(s, content);
         all.push(made.clone());
         Ok(going(made))
     }
 
-    /// Whether a try before this one put it in the room, known already or looked for now when its
-    /// answer was lost. An error: it can't be known, and nothing is to be shared before it is.
+    /// Whether a try before this one put it in the room: looked for now, when a share was asked for.
+    /// What went and is no longer there (it was deleted) is shared anew. An error: it can't be known,
+    /// and nothing is to be shared before it is.
     pub(super) fn went_before(&mut self, n: &Nextcloud) -> Result<bool, NextcloudError> {
         if !self.sent && self.made.shared {
             self.sent = self.is_there(n)?;
+            if !self.sent && self.made.went.is_some() {
+                let made = &mut self.made;
+                (made.reference, made.at, made.shared, made.carried, made.went) = (talk_reference(), None, false, None, None);
+            }
         }
         Ok(self.sent)
     }
@@ -181,7 +254,8 @@ impl Going {
                 _ => return Ok(false),
             }
         }
-        Ok(false)
+        // Too far back to be seen: what is known to have gone is there.
+        Ok(self.made.went.is_some())
     }
 }
 
@@ -190,12 +264,13 @@ impl Drop for Going {
         let mut all = held(&self.tries.0);
         let made = &self.made;
         let Some(i) = all.iter().position(|t| t.who == made.who && t.token == made.token && t.content == made.content) else { return };
-        let untold = self.sent && self.worker.strong_count() == 0;
-        // It went and is told; or nothing of it is on the server: the next try is as the first.
-        if (self.sent && !untold) || (!self.sent && made.at.is_none() && !made.shared) {
+        // Nothing of it is on the server: the next try is as the first.
+        if !self.sent && made.at.is_none() && !made.shared {
             all.remove(i);
         } else if let Some(t) = all.get_mut(i) {
-            *t = Try { going: false, untold, ..made.clone() };
+            let heard = !self.unheard && self.worker.strong_count() > 0;
+            let went = if self.sent { Some(Went { at: self.clock.unix(), heard }) } else { made.went };
+            *t = Try { going: false, went, ..made.clone() };
         }
     }
 }

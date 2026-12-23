@@ -484,7 +484,7 @@ fn the_second_delivery_goes_through_the_common_enums() {
     let (account, room) = ("a".to_string(), "k9z".to_string());
     let silent = Place { reply_to: Some(5), silent: true, ..Place::default() };
     let later = NewLater { text: "Hello".into(), at: 1_800_000_000, place: silent.clone() };
-    let parcel = NewParcel { files: vec!["/home/ana/plan.pdf".into()], caption: "The plan".into(), place: silent.clone() };
+    let parcel = NewParcel { files: vec!["/home/ana/plan.pdf".into()], caption: "The plan".into(), place: silent.clone(), ..NewParcel::default() };
     for job in [
         Job::Attach { account: account.clone(), room: room.clone(), ask: 1, file: "/a".into(), place: silent },
         Job::Parcel { account: account.clone(), room: room.clone(), ask: 2, parcel },

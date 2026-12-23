@@ -406,6 +406,27 @@ fn what_was_not_shared_comes_back_with_why() {
     assert!(r.a.session.notices.iter().any(|n| n.text == "Agenda: These files couldn't be shared"));
 }
 
+/// Files given back without anyone knowing whether they went say so when they are sent again; one taken
+/// away and added anew is another.
+#[test]
+fn files_nobody_knows_about_say_so_when_they_are_sent_again() {
+    let mut r = Rig::new("talk-files-again");
+    let paths = files(&r.dir, &["plan.pdf", "roof.jpg"]);
+    let give = |r: &mut Rig| {
+        r.a.ui.conversations.drafts.clear();
+        let mut what = left(&paths, None, &[PARCEL_NO_ROOM, PARCEL_NO_ROOM]);
+        what.params["again"] = json!(named(&paths));
+        pretend::with(|p| p.left.push_back(what));
+        r.texts();
+    };
+    give(&mut r);
+    assert_eq!(r.enter(), [("talk.sendFiles", json!({"chat": r1(), "paths": named(&paths), "again": named(&paths)}))]);
+    give(&mut r);
+    r.a.ui.conversations.drafts.get_mut(&r1()).unwrap().parts.remove(1);
+    r.a.act(Action::Teams(TeamsAct::Files { chat: r1(), paths: paths.clone() }));
+    assert_eq!(r.enter(), [("talk.sendFiles", json!({"chat": r1(), "paths": named(&paths), "again": named(&paths[..1])}))]);
+}
+
 /// A conversation where nobody is notified stays so, and the one beside it isn't: each text says how
 /// it goes.
 #[test]
