@@ -18,7 +18,7 @@ use super::worker::{Clock, Deps, Emit, Msg, Timing, Worker, delete_copy};
 use crate::fake_webex::chat::id;
 use crate::fake_webex::{self, Chat, Data, SECRET, Server};
 use crate::webex::access::{Access, SharedAccess, locked};
-use crate::webex::{REFRESH_KEY, SECRET_KEY, keyring};
+use crate::webex::{REFRESH_KEY, SECRET_KEY, SignIn as _, keyring};
 use crate::worker::{Credentials, MemoryCredentials};
 
 mod files;
@@ -242,6 +242,53 @@ fn every_event_says_the_start_it_is_of() {
     let runs: Vec<(u64, u64)> =
         h.events.lock().unwrap().iter().filter_map(|(run, e)| if let Event::People { ask, .. } = e { Some((*run, *ask)) } else { None }).collect();
     assert_eq!(runs, [(1, 7), (9, 8)]);
+}
+
+/// Hostile, or a crash at the wrong moment: with someone else's sign-in, nothing is asked but whose it is,
+/// and it is said; a new start asks again.
+#[test]
+fn someone_elses_sign_in_reads_and_sends_nothing() {
+    let mut h = harness(Chat::new(json!({"id": id("PEOPLE", "karim")})));
+    h.during(3_600);
+    assert_eq!((h.calls(), status(&h.told())), (whose(), vec![(Status::SignInAgain, None)]));
+    h.server.data.lock().unwrap().chat.as_mut().unwrap().me = json!({"id": me().id});
+    h.job(Job::Start { run: 2, client_id: "C1".into(), me: me() });
+    h.settle();
+    assert!(h.w.blocked().is_none() && h.calls().len() == 3, "{:?}", h.calls());
+}
+
+/// What asking whose sign-in it is takes: the token, then who.
+fn whose() -> Vec<String> {
+    ["POST /v1/access_token", "GET /v1/people/me"].map(str::to_string).to_vec()
+}
+
+/// Someone signs in while it works: their token never goes with what is this person's, from the moment it
+/// is kept, before Webex even says who they are.
+#[test]
+fn a_token_of_someone_who_signed_in_since_isnt_used() {
+    let mut h = harness(empty());
+    h.settle();
+    let (access, mut file) = (h.w.api.access.clone(), h.w.api.sign_in());
+    assert!(asks(&mut h).is_ok() && file.bearer().is_ok());
+    let before = h.calls().len();
+    locked(&access).signed_in("s1").unwrap();
+    assert_eq!((asks(&mut h), file.bearer().is_err()), (Err(ApiError::SignIn), true));
+    locked(&access).owned_by(&id("PEOPLE", "karim"));
+    assert_eq!(asks(&mut h), Err(ApiError::SignIn));
+    assert_eq!(h.calls().len(), before, "nothing was asked");
+    // The meetings go on with it, and so does the chat once it is this person's.
+    assert!(crate::webex::access::Shared::new(access.clone()).bearer().is_ok());
+    locked(&access).owned_by(&me().id);
+    assert!(asks(&mut h).is_ok() && file.bearer().is_ok());
+}
+
+/// An answer that isn't one, to the first question of all, is waited out: it isn't asked without end.
+#[test]
+fn whose_it_is_isnt_asked_without_end() {
+    let mut h = harness(Chat { instead: vec![("GET /v1/people/me", 403, json!({}))], ..empty() });
+    h.during(600);
+    let asked = h.calls().iter().filter(|c| *c == "GET /v1/people/me").count();
+    assert!((4..=6).contains(&asked), "{asked}: 30 s, 1, 2, 4, 5 minutes");
 }
 
 /// Whoever waits for an answer has one, though nothing of it is written yet.

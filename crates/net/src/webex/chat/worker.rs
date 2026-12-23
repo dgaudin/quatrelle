@@ -12,6 +12,8 @@
 //! * Time is a deadline the loop looks at, never a sleep, and comes from an injected [`Clock`] with
 //!   the cadences in [`Timing`], so that a test never waits. A clock that jumped (the computer slept)
 //!   asks again at once.
+//! * Whose sign-in it is is asked first, once a start: with someone else's (a crash between the two, a
+//!   keychain put back), nothing of the copy goes anywhere and nothing comes in it.
 //! * A file goes up or down on a thread of its own, which reports by [`Msg::File`].
 //! * Every event says the start it is of ([`Job::Start`]'s `run`).
 //! * The log says counts, statuses and hashes, never a name, a title, a text or an id.
@@ -128,7 +130,7 @@ pub(super) enum Turn {
 
 /// What each turn of the loop looks at, the most pressing first.
 const TURNS: [fn(&mut Worker) -> Turn; 7] =
-    [outbox::turn, files::turn, people::turn, sync::open_turn, sync::turn, people::names_turn, sync::first_turn];
+    [outbox::turn, people::turn, sync::open_turn, sync::turn, files::turn, people::names_turn, sync::first_turn];
 
 pub(crate) struct Worker {
     pub(super) d: Deps,
@@ -144,6 +146,8 @@ pub(crate) struct Worker {
     /// The space open, and whether the window has the focus.
     pub(super) open: Option<String>,
     pub(super) focused: bool,
+    /// Whether the sign-in is `me`'s; none: not asked yet.
+    theirs: Option<bool>,
     /// Where the connection was last said to stand.
     status: Option<(Status, Option<i64>)>,
     blocked_until: Duration,
@@ -160,7 +164,7 @@ impl Worker {
     pub(crate) fn new(d: Deps, run: u64, me: &WebexMe, tx: Sender<Msg>) -> Result<(Worker, Opened), String> {
         let (copy, opened) =
             Copy::open(d.store.clone(), me).map_err(|e| format!("The copy of the conversations couldn't be opened: {}", short(&e)))?;
-        let api = Api::new(&d.api, d.access.clone());
+        let api = Api::new(&d.api, d.access.clone(), &me.id);
         let w = Worker {
             d,
             run,
@@ -172,6 +176,7 @@ impl Worker {
             offline: false,
             open: None,
             focused: false,
+            theirs: None,
             status: None,
             blocked_until: Duration::ZERO,
             delay: Duration::ZERO,
@@ -215,8 +220,14 @@ impl Worker {
     pub(crate) fn work(&mut self) -> Duration {
         self.woke();
         let idle = self.d.timing.idle;
-        if self.offline {
+        if self.offline || self.theirs == Some(false) {
             return idle;
+        }
+        if self.theirs.is_none() {
+            return match self.blocked() {
+                Some(blocked) => blocked.clamp(MIN_WAKE, idle),
+                None => self.know_whose(),
+            };
         }
         let mut wait = idle;
         for turn in TURNS {
@@ -230,6 +241,27 @@ impl Worker {
             }
         }
         wait.max(MIN_WAKE)
+    }
+
+    /// Whose sign-in it is asked, before anything else: someone else's is waited out until a new start.
+    fn know_whose(&mut self) -> Duration {
+        let before = self.delay;
+        match self.ask(Api::is_theirs) {
+            Ok(theirs) => {
+                self.theirs = Some(theirs);
+                if !theirs {
+                    log::warn!("webex: signed in as someone else than the copy is kept for: nothing is asked");
+                    self.set_status(Status::SignInAgain, None);
+                }
+            }
+            // Nothing else is asked meanwhile, whatever it failed by: waited out as a connection cut is.
+            Err(_) if self.blocked().is_none() => {
+                self.delay = before;
+                self.back_off();
+            }
+            Err(_) => {}
+        }
+        Duration::ZERO
     }
 
     /// How long nothing is asked, whatever is due; none: ask.
@@ -355,7 +387,7 @@ impl Worker {
             // Signed in again, or the settings read anew: the same person's (the pool sees to it).
             Job::Start { run, client_id, me } => {
                 locked(&self.api.access).integration(&client_id);
-                (self.run, self.me, self.status) = (run, me, None);
+                (self.run, self.me, self.status, self.theirs) = (run, me, None, None);
                 self.ask_at_once();
                 self.begin();
             }

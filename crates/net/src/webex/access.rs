@@ -9,6 +9,9 @@
 //! token it refuses waits in memory, as the old one no longer works). The access token lives in
 //! memory alone, sealed. None of them is ever logged.
 //!
+//! The chat's threads work for one person: what they kept of theirs, and what waits to be sent, never
+//! goes with the token of someone who signed in since ([`Shared::of`]).
+//!
 //! The lock is held for a renewal and for nothing else that waits: a request is made without it, with a
 //! copy of the token. Signing in and out take it too, so that a renewal under way never puts back what
 //! they replaced.
@@ -38,6 +41,9 @@ pub struct Access {
     pub(super) unsaved: Option<(Sealed, Sealed)>,
     /// How many tokens were held before this one: which one a request went with.
     renewals: u64,
+    /// Whose sign-in it is, by their id: none while nothing said it since Quatrelle started, empty from
+    /// a new sign-in until Webex says who it is.
+    owner: Option<String>,
     /// When Webex may be asked again, in Unix seconds, once it said to wait (0: it didn't).
     paused_until: i64,
 }
@@ -58,6 +64,7 @@ impl Access {
             held: None,
             unsaved: None,
             renewals: 0,
+            owner: None,
             paused_until: 0,
         }))
     }
@@ -71,17 +78,23 @@ impl Access {
         }
     }
 
-    /// Someone signed in: `refresh` is kept in place of the one before.
+    /// Someone signed in: `refresh` is kept in place of the one before. Nobody's until
+    /// [`Access::owned_by`] says whose.
     pub(crate) fn signed_in(&mut self, refresh: &str) -> Result<(), String> {
         self.creds.set_secret(&keyring(), REFRESH_KEY, refresh)?;
-        (self.held, self.unsaved) = (None, None);
+        (self.held, self.unsaved, self.owner) = (None, None, Some(String::new()));
         Ok(())
+    }
+
+    /// Webex says that the sign-in is the person's of this id.
+    pub(crate) fn owned_by(&mut self, id: &str) {
+        self.owner = Some(id.to_string());
     }
 
     /// Signed out: the refresh token is forgotten, and the access token.
     pub(crate) fn sign_out(&mut self) {
         self.creds.delete_secret(&keyring(), REFRESH_KEY);
-        (self.held, self.unsaved) = (None, None);
+        (self.held, self.unsaved, self.owner) = (None, None, Some(String::new()));
     }
 
     /// Webex says to ask nothing for `seconds` from `now` (Unix seconds), as far as it is believed: what
@@ -147,21 +160,36 @@ impl Access {
     }
 }
 
-/// One thread's hold on the sign-in: it knows which token its request went with.
+/// One thread's hold on the sign-in: it knows which token its request went with, and whom it works for.
 pub struct Shared {
     pub(super) access: SharedAccess,
     used: u64,
+    person: Option<String>,
 }
 
 impl Shared {
+    /// For whoever is signed in.
     pub fn new(access: SharedAccess) -> Shared {
-        Shared { access, used: 0 }
+        Shared { access, used: 0, person: None }
+    }
+
+    /// For the person of this id alone: once someone else is known to have signed in, it says to sign in
+    /// again.
+    pub(crate) fn of(person: &str, access: SharedAccess) -> Shared {
+        Shared { access, used: 0, person: Some(person.to_string()) }
     }
 }
 
 impl SignIn for Shared {
     fn bearer(&mut self) -> Result<Zeroizing<String>, WebexError> {
-        let (bearer, which) = locked(&self.access).bearer()?;
+        let mut access = locked(&self.access);
+        if let (Some(person), Some(owner)) = (&self.person, &access.owner)
+            && person != owner
+        {
+            return Err(WebexError::SignIn);
+        }
+        let (bearer, which) = access.bearer()?;
+        drop(access);
         self.used = which;
         Ok(bearer)
     }

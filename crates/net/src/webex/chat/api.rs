@@ -19,9 +19,10 @@ pub(super) enum ApiError {
     SignIn,
     /// Too many requests: how many seconds Webex says to wait, when it does.
     Busy { retry_after: Option<u64> },
-    /// Webex couldn't be reached: nothing was done.
+    /// Webex couldn't be reached. Nothing was posted; what can be asked again (a reading, a change, a
+    /// deletion) may have been done.
     Network,
-    /// What was sent may have been done: the answer didn't come.
+    /// What was posted may have been done: the answer didn't come.
     Unconfirmed,
     /// Not allowed (403): a permission is missing, or the space is closed to the integration.
     Forbidden,
@@ -80,18 +81,32 @@ impl From<CallError> for ApiError {
     }
 }
 
-/// Webex's API, as the chat asks it. Its worker asks through [`super::worker::Worker::ask`], which
-/// counts.
+/// Webex's API, as the chat asks it for one person. Its worker asks through
+/// [`super::worker::Worker::ask`], which counts.
 pub(crate) struct Api {
     pub(super) client: Client<Shared>,
     /// The API's address, for a thread that asks on its own (a file).
     pub(super) base: String,
     pub(super) access: SharedAccess,
+    person: String,
 }
 
 impl Api {
-    /// The API at `base` ([`crate::webex::API`], or a test's), with the sign-in `access`.
-    pub(crate) fn new(base: &str, access: SharedAccess) -> Api {
-        Api { client: Client::new(base, Shared::new(access.clone())), base: base.to_string(), access }
+    /// The API at `base` ([`crate::webex::API`], or a test's), with the sign-in `access`, for the person
+    /// of this id: nothing is asked with anyone else's.
+    pub(crate) fn new(base: &str, access: SharedAccess, person: &str) -> Api {
+        let client = Client::new(base, Shared::of(person, access.clone()));
+        Api { client, base: base.to_string(), access, person: person.to_string() }
+    }
+
+    /// The same sign-in, for a thread that asks on its own (a file).
+    pub(super) fn sign_in(&self) -> Shared {
+        Shared::of(&self.person, self.access.clone())
+    }
+
+    /// Whether whoever is signed in is the person this asks for.
+    pub(super) fn is_theirs(&mut self) -> Result<bool, ApiError> {
+        let me = self.client.get("people/me")?.body;
+        Ok(me.get("id").and_then(serde_json::Value::as_str) == Some(&self.person))
     }
 }
