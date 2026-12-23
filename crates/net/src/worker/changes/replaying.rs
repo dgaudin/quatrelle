@@ -210,6 +210,9 @@ impl Worker {
                     self.broken = None;
                     retried = false;
                     self.told_of_called_off(&called_off);
+                    if let (Some(Conn::Graph(_)), Op::Move { keys, to }) = (&self.conn, &op) {
+                        self.jstate.moved(keys, to);
+                    }
                     match &op {
                         Op::Move { to, .. } | Op::Copy { to, .. } => destinations.push(to.clone()),
                         Op::RenameFolder { to, .. } => {

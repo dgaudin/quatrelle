@@ -71,6 +71,10 @@ pub struct State {
     /// [`State::absorb`] to take as it left them.
     #[serde(skip)]
     delta_touched: std::collections::BTreeSet<String>,
+    /// The messages moved out of each folder (by its id) since its delta link was kept
+    /// ([`State::moved`]).
+    #[serde(skip)]
+    left: HashMap<String, std::collections::HashSet<u32>>,
     /// Where each folder was when last read in full (Exchange): a folder found as it was is
     /// left alone — one look at it rather than a listing of up to its whole window, folder after
     /// folder, every pass.
@@ -338,6 +342,7 @@ impl State {
             rounds: self.rounds.clone(),
             delta_refused: self.delta_refused,
             delta_touched: std::collections::BTreeSet::new(),
+            left: HashMap::new(),
             marks: self.marks.clone(),
             ticks: self.ticks.clone(),
             replies: self.replies.clone(),
@@ -416,6 +421,7 @@ impl State {
     /// Keep folder `id`'s delta link, with the age of mail kept then and what it says the changes
     /// of (`None`: its newest window).
     pub fn keep_delta(&mut self, id: &str, link: String, since_days: u32, of: Option<LinkOf>) {
+        self.left.remove(id);
         self.deltas.insert(id.to_string(), link);
         self.delta_since.insert(id.to_string(), since_days);
         match of {
@@ -427,10 +433,25 @@ impl State {
 
     /// Let go of folder `id`'s delta link: it's listed whole next.
     pub fn drop_delta(&mut self, id: &str) {
+        self.left.remove(id);
         self.deltas.remove(id);
         self.delta_since.remove(id);
         self.delta_of.remove(id);
         self.touch_delta(id);
+    }
+
+    /// The server moved `keys` to the folder `to`. One back in a folder it left since that folder's
+    /// link was kept (deleted, then undone at once) may not be among what the link says: the folder
+    /// is as it was, but the list here let the message go. The folder is listed whole next.
+    pub fn moved(&mut self, keys: &[MessageKey], to: &str) {
+        for k in keys.iter().filter(|k| k.folder != to) {
+            let Some(from) = self.mailboxes.get(&k.folder).filter(|id| self.deltas.contains_key(*id)) else { continue };
+            self.left.entry(from.clone()).or_default().insert(k.uid);
+        }
+        let Some(id) = self.mailboxes.get(to).cloned() else { return };
+        if self.left.get(&id).is_some_and(|gone| keys.iter().any(|k| gone.contains(&k.uid))) {
+            self.drop_delta(&id);
+        }
     }
 
     /// Keep folder `id`'s round, stopped on the way, to go on with.

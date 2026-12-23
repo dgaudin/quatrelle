@@ -90,6 +90,31 @@ fn copied_and_undone(to: Kind) {
     let _ = std::fs::remove_dir_all(store.root());
 }
 
+/// Deleted, and undone as soon as it can be: back in the folder it was in, on the server too, whatever
+/// the server is, and nothing left in Deleted Items.
+#[test]
+fn a_message_deleted_and_undone_is_back_where_it_was() {
+    for kind in SERVERS {
+        let store = store(&format!("undo-delete-{kind:?}"));
+        let at = with_trash(Peer::new(kind, "a1"));
+        at.deliver(&store, "INBOX", &mail("one", "one"), true);
+        at.deliver(&store, "INBOX", &mail("two", "two"), false);
+        let mut p = Played::open(&store, &[&at]);
+        p.session.run("folder.open", &serde_json::json!({"account": "a1", "folder": "INBOX"})).unwrap();
+        let one = p.session.list.iter().find(|m| m.subject == "one").expect("listed").key.to_id();
+        p.session.run("mail.delete", &serde_json::json!({"keys": [one]})).unwrap();
+        p.until(&format!("{kind:?}: undone"), |p, _| p.session.run("edit.undo", &serde_json::json!({})).is_ok());
+        p.until(&format!("{kind:?}: back"), |p, _| {
+            subjects(&at.held(&store, "INBOX")) == ["one", "two"]
+                && at.held(&store, trash(&at)).is_empty()
+                && p.session.list.iter().filter(|m| m.subject == "one").count() == 1
+        });
+        assert!(p.session.undo.is_empty() && p.session.notices.iter().all(|n| !n.error), "{kind:?}: {:?}", p.session.notices);
+        drop(p);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}
+
 #[test]
 fn a_move_from_imap_undone_is_back_where_it_was() {
     for to in ALL {
