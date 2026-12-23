@@ -68,7 +68,7 @@ mod sending;
 mod text;
 pub(crate) mod voice;
 
-pub(crate) use attach::{add_files, add_picture, give_back};
+pub(crate) use attach::{add_files, add_picture, give_back, unshared};
 #[cfg(test)]
 pub(crate) use attach::{paste_into, pasted_dir};
 pub(crate) use dropping::pasted;

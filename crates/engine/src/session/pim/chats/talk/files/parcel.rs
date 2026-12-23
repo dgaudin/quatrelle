@@ -11,6 +11,8 @@
 //!   what is heard of it since corrects what the window hasn't taken yet, and sent again, what
 //!   is there is found rather than shared twice (the pool remembers it): the params given back say
 //!   which nobody knows about (`again`), however long the window keeps them.
+//! * What an agent sent is never given back in the user's box, where its words would go with theirs at
+//!   the next Enter: what of it wasn't shared is told apart ([`Session::take_talk_parcel_unshared`]).
 //!
 //! What is hostile here: the paths are the command's, an agent's too (each is an ordinary file of 1
 //! byte to [`FILE_MAX_UPLOAD`] or nothing is sent, and a recording of the user's voice is refused to
@@ -57,6 +59,7 @@ struct Going {
     /// The command's params.
     given: Value,
     shown: TalkParcel,
+    by_agent: bool,
 }
 
 impl Going {
@@ -104,18 +107,25 @@ impl Going {
 pub(in super::super) struct Parcels {
     /// By ask.
     going: BTreeMap<u64, Going>,
-    /// What wasn't shared, for the window, each with its ask.
+    /// What wasn't shared, for the window, each with its ask: the user's, to go back in its box.
     left: VecDeque<(u64, TalkParcelLeft)>,
+    /// An agent's, to be said.
+    unshared: VecDeque<(u64, TalkParcelLeft)>,
     /// Given back as their account's worker stopped, and going on without it: the last
     /// [`LEFT_MAX`] of them.
     late: BTreeMap<u64, Going>,
 }
 
 impl Parcels {
-    fn give_back(&mut self, ask: u64, left: TalkParcelLeft) {
-        self.left.push_back((ask, left));
-        while self.left.len() > LEFT_MAX {
-            self.left.pop_front();
+    fn told(&mut self, by_agent: bool) -> &mut VecDeque<(u64, TalkParcelLeft)> {
+        if by_agent { &mut self.unshared } else { &mut self.left }
+    }
+
+    fn give_back(&mut self, ask: u64, left: TalkParcelLeft, by_agent: bool) {
+        let told = self.told(by_agent);
+        told.push_back((ask, left));
+        while told.len() > LEFT_MAX {
+            told.pop_front();
             log::warn!("talk: files that weren't shared were never taken back by the window: the oldest are let go");
         }
     }
@@ -172,7 +182,8 @@ impl Session {
         let ask = self.fresh_id();
         let of = u32::try_from(parcel.files.len()).unwrap_or(u32::MAX);
         let shown = TalkParcel { chat: chat.into(), done: 0, of };
-        let going = Going { account: account.clone(), files: parcel.files.clone(), given: given.clone(), shown };
+        let going =
+            Going { account: account.clone(), files: parcel.files.clone(), given: given.clone(), shown, by_agent: self.talk_chats.groups.by_agent };
         self.talk_chats.parcels.going.insert(ask, going);
         self.push_job(Job::Talk { job: talk::Job::Parcel { account, room, ask, parcel } });
         Ok(ask)
@@ -189,10 +200,16 @@ impl Session {
         self.talk_chats.parcels.going.len()
     }
 
-    /// What the next lot of files couldn't share, once each, the oldest first. Its files may be
+    /// What the next lot of files of the user's couldn't share, once each, the oldest first. Its files may be
     /// none, when its words alone didn't go.
     pub fn take_talk_parcel_left(&mut self) -> Option<TalkParcelLeft> {
         self.talk_chats.parcels.left.pop_front().map(|(_, left)| left)
+    }
+
+    /// What the next lot of files an agent sent couldn't share, once each, the oldest first: said by
+    /// the window as a notice, never put in the user's box.
+    pub fn take_talk_parcel_unshared(&mut self) -> Option<TalkParcelLeft> {
+        self.talk_chats.parcels.unshared.pop_front().map(|(_, left)| left)
     }
 
     /// [`talk::Event::ParcelStep`]. Taken only for one asked, of that account; it never goes back.
@@ -209,16 +226,19 @@ impl Session {
         let p = &mut self.talk_chats.parcels;
         let of = |g: &Going| g.account == account;
         if p.going.get(&ask).is_some_and(of) {
-            if let Some(left) = p.going.remove(&ask).and_then(|g| g.left(&left, caption_left)) {
-                p.give_back(ask, left);
+            if let Some(g) = p.going.remove(&ask)
+                && let Some(left) = g.left(&left, caption_left)
+            {
+                p.give_back(ask, left, g.by_agent);
             }
         } else if p.late.get(&ask).is_some_and(of)
             && let Some(g) = p.late.remove(&ask)
-            && let Some(at) = p.left.iter().position(|(a, _)| *a == ask)
+            && let told = p.told(g.by_agent)
+            && let Some(at) = told.iter().position(|(a, _)| *a == ask)
         {
-            match (g.left(&left, caption_left), p.left.get_mut(at)) {
+            match (g.left(&left, caption_left), told.get_mut(at)) {
                 (Some(left), Some(kept)) => kept.1 = left,
-                _ => drop(p.left.remove(at)),
+                _ => drop(told.remove(at)),
             }
         }
     }
@@ -244,7 +264,7 @@ impl Session {
                 {
                     fields.insert("again".into(), paths);
                 }
-                p.give_back(ask, left);
+                p.give_back(ask, left, g.by_agent);
             }
             p.late.insert(ask, g);
         }

@@ -548,6 +548,37 @@ fn files_go_to_the_worker_and_what_it_left_comes_back() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// What an agent's files couldn't do is said by a notice, the conversation and the files named: what
+/// the user is writing isn't mixed with an agent's words, even in the conversation on screen.
+#[test]
+fn what_an_agent_could_not_share_is_a_notice() {
+    let (mut a, dir, _) = capable("talk-send-agent");
+    let ctx = egui::Context::default();
+    let paths = files(&dir, &["plan.pdf", "roof.jpg"]);
+    typed_in_the_window(&ctx, &mut a, "Mine");
+    let params = json!({"chat": r1(), "paths": named(&paths), "text": "The agent's"});
+    for (left, words, said) in [
+        (vec![(1, PARCEL_NO_ROOM)], false, "Agenda: Not shared: roof.jpg. Your Nextcloud has no room left for this file"),
+        (
+            vec![(0, PARCEL_NO_ROOM), (1, PARCEL_NO_ROOM)],
+            true,
+            "Agenda: Not shared: plan.pdf, roof.jpg. Your Nextcloud has no room left for this file",
+        ),
+        (vec![(0, PARCEL_UNREAD), (1, PARCEL_NO_ROOM)], true, "Agenda: Not shared: plan.pdf, roof.jpg"),
+        (vec![], true, "Agenda: This message couldn't be sent"),
+    ] {
+        a.session.notices.clear();
+        let ask = a.session.run_for_agent("talk.sendFiles", &params).unwrap()["ask"].as_u64().unwrap();
+        let left = left.into_iter().map(|(file, why)| ParcelLeft { file, why: why.into() }).collect();
+        a.session.apply(talk_event(talk::Event::ParcelDone { account: "sample".into(), ask, left, caption_left: words }));
+        texts(&ctx, &mut a);
+        assert_eq!(held(&a), ("Mine".to_string(), vec![]));
+        let notices: Vec<&str> = a.session.notices.iter().map(|n| n.text.as_str()).collect();
+        assert_eq!(notices, [said]);
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// One bad file among them (gone since it was picked) and none goes: all are back but that one, with
 /// the words, and it is said.
 #[test]

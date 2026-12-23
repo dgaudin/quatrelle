@@ -6,7 +6,7 @@
 //! system's file dialog, dropped on it, or copied in the system's file manager and pasted, or a
 //! screenshot pasted, to go with the message being written: the box holds them, and nothing is sent
 //! before Enter. What of the files sent together to a Talk conversation wasn't shared goes back in
-//! its box.
+//! its box; an agent's is said by a notice instead.
 //!
 //! What is hostile here: the file and its name are a stranger's. A program is never started from
 //! here (the engine says which files could run: `teams_could_run`); the path is the engine's,
@@ -93,6 +93,9 @@ impl MailApp {
             conversations::give_back(&mut self.ui.conversations, open.as_deref(), &left);
             self.say_if_away(&left.chat, tl!("These files couldn't be shared"));
         }
+        while let Some(left) = self.session.take_talk_parcel_unshared() {
+            self.say_of(&left.chat, &conversations::unshared(&left));
+        }
     }
 
     /// `what`, back in the box of conversation `chat`: said in a notice too, with the conversation's
@@ -101,6 +104,11 @@ impl MailApp {
         if self.session.module == Module::Talk && self.session.talk_chats.open.as_deref() == Some(chat) {
             return;
         }
+        self.say_of(chat, what);
+    }
+
+    /// `what`, said in a notice with the name of conversation `chat`.
+    fn say_of(&mut self, chat: &str, what: &str) {
         let room = self.session.talk_chats.row(chat).map(|r| plain(&r.name)).unwrap_or_default();
         self.session.notice(format!("{room}: {what}"), true);
     }

@@ -112,6 +112,11 @@ enum NotTaken {
     Unreadable,
 }
 
+/// The name of the file at `path`.
+fn file_name(path: &Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
 /// `name` as a sentence says it: on one line, without bidi characters, cut at [`NAME_SAID`].
 fn said_name(name: &str) -> String {
     let line: String = one_line(name).chars().filter(|&c| !is_bidi(c)).collect();
@@ -140,7 +145,7 @@ pub(super) fn say_not_later(d: &mut ChatDraft) {
 
 /// Why `path` wasn't taken, said.
 fn say_why(d: &mut ChatDraft, why: NotTaken, path: &Path) {
-    let name = said_name(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+    let name = said_name(&file_name(path));
     let sentence = match why {
         NotTaken::Full => tl!("At most 10 files and pictures go with a message").to_string(),
         NotTaken::TooBig if d.talk => tf!("{name} is bigger than a conversation takes (100 MB)", name = name),
@@ -186,7 +191,7 @@ fn take(d: &mut ChatDraft, path: PathBuf, picture: bool) -> Result<(), NotTaken>
         n if n > FILE_MAX => return Err(NotTaken::TooBig),
         n => n,
     };
-    let name = one_line(&path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+    let name = one_line(&file_name(&path));
     d.parts.push(BoxPart { path, name, size, picture: picture && size <= PICTURE_INLINE_MAX, again: false });
     Ok(())
 }
@@ -361,12 +366,27 @@ pub(crate) fn give_back(c: &mut ConversationsUi, open: Option<&str>, left: &Talk
     }
     for l in &left.why {
         let Some(path) = usize::try_from(l.file).ok().and_then(|i| files.get(i)).and_then(Value::as_str) else { continue };
-        let name = said_name(&Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+        let name = said_name(&file_name(Path::new(path)));
         say(d, format!("{}. {}", tf!("Not shared: {name}", name = name), file_why_text(&l.why)));
     }
     // Said of the one file by its name.
     if files.len() == 1 && !d.not_taken.is_empty() {
         d.said = None;
+    }
+}
+
+/// What wasn't shared of the files an agent sent together (`left`), as a notice says it: their names,
+/// and why when it is the same for all; its words alone, a message that wasn't sent.
+pub(crate) fn unshared(left: &TalkParcelLeft) -> String {
+    let files = left.params.get("paths").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    let names: Vec<String> = files.iter().filter_map(Value::as_str).map(|p| said_name(&file_name(Path::new(p)))).collect();
+    if names.is_empty() {
+        return Refusal::NotSent.sentence().to_string();
+    }
+    let said = tf!("Not shared: {name}", name = names.join(", "));
+    match left.why.split_first() {
+        Some((first, others)) if others.iter().all(|w| w.why == first.why) => format!("{said}. {}", file_why_text(&first.why)),
+        _ => said,
     }
 }
 

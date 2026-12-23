@@ -221,6 +221,34 @@ fn files_sent_again_say_that_nobody_knows_how_they_went() {
     done(s);
 }
 
+/// What an agent's files couldn't do is for a notice: the user's box isn't written in by it, whether
+/// some are refused or the account stops, and what the user sent themself still comes back in it.
+#[test]
+fn what_an_agent_could_not_share_never_comes_back_in_the_users_box() {
+    let mut s = with_files("talk-parcel-agent", vec![]);
+    captions(&mut s);
+    let paths = written("files-agent", &["a.txt", "b.txt", "c.txt"]);
+    let params = json!({"chat": r2(), "paths": paths, "text": "The agent's words"});
+    let by_agent = |s: &mut Session| s.run_for_agent("talk.sendFiles", &params).unwrap()["ask"].as_u64().unwrap();
+    let told = |s: &mut Session| s.take_talk_parcel_unshared().map(|l| (l.chat, l.params["paths"].clone(), l.why.len()));
+    let ask = by_agent(&mut s);
+    went(&mut s, "sample", ask, &[(1, PARCEL_NOT_SHARED), (2, PARCEL_NOT_SHARED)], true);
+    assert_eq!(given_back(&mut s), None, "not in the user's box");
+    assert_eq!(told(&mut s), Some((r2(), json!([paths[1], paths[2]]), 2)));
+    assert_eq!(told(&mut s), None, "said once");
+    let ask = by_agent(&mut s);
+    went(&mut s, "sample", ask, &[], false);
+    assert_eq!((given_back(&mut s), told(&mut s)), (None, None), "all went");
+    // The account stops while the user's and an agent's go: each its way. Heard to have gone since,
+    // the agent's aren't said.
+    let (gone, _, _) = (by_agent(&mut s), by_agent(&mut s), sent(&mut s, &paths[..1], json!({})));
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(Default::default()), error: None, token_user: None });
+    went(&mut s, "sample", gone, &[], false);
+    assert_eq!(given_back(&mut s).map(|(p, _)| p["paths"].clone()), Some(json!([paths[0]])));
+    assert_eq!((given_back(&mut s), told(&mut s).map(|(_, _, n)| n), told(&mut s)), (None, Some(3), None));
+    done(s);
+}
+
 /// A file attached alone, or one fetched, as its account stops: said, and not waited for, so that
 /// others can go once it is back.
 #[test]
