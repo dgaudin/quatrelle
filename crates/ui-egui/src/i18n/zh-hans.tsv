@@ -2382,7 +2382,6 @@ folder	Online Archive	在线存档
 	The application or directory ID in the Options can't be one	选项中的应用程序 ID 或目录 ID 不可能是有效的 ID
 	The sign-in stopped unexpectedly; try again	登录意外停止；请重试
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams 没有提供此帐户的会话 (403)：请用你在 Teams 中使用的帐户登录
-module	Conversations	对话
 	Teams: sign in again to go on	Teams：请重新登录以继续
 	Delete that copy	删除那份副本
 	{module}, unread: {n}	{module}，未读：{n}

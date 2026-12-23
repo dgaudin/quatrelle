@@ -2381,7 +2381,6 @@ folder	Online Archive	オンライン アーカイブ
 	The application or directory ID in the Options can't be one	オプションのアプリケーション ID またはディレクトリ ID は ID として使えません
 	The sign-in stopped unexpectedly; try again	サインインが予期せず停止しました。もう一度お試しください
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams はこのアカウントの会話を渡しませんでした (403): Teams で使っているアカウントでサインインしてください
-module	Conversations	会話
 	Teams: sign in again to go on	Teams: 続けるにはサインインし直してください
 	Delete that copy	そのコピーを削除
 	{module}, unread: {n}	{module}、未読: {n}

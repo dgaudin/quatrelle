@@ -2383,7 +2383,6 @@ folder	Online Archive	온라인 보관함
 	The application or directory ID in the Options can't be one	옵션의 애플리케이션 ID 또는 디렉터리 ID는 ID가 될 수 없습니다
 	The sign-in stopped unexpectedly; try again	로그인이 예기치 않게 중지되었습니다. 다시 시도하세요
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams가 이 계정의 대화를 주지 않았습니다(403): Teams에서 쓰는 계정으로 로그인하세요
-module	Conversations	대화
 	Teams: sign in again to go on	Teams: 계속하려면 다시 로그인하세요
 	Delete that copy	그 사본 삭제
 	{module}, unread: {n}	{module}, 읽지 않음: {n}

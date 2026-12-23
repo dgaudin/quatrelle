@@ -2384,7 +2384,6 @@ folder	Online Archive	Онлайн-архив
 	The application or directory ID in the Options can't be one	Идентификатор приложения или каталога в параметрах не может быть идентификатором
 	The sign-in stopped unexpectedly; try again	Вход неожиданно прервался; попробуйте снова
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams не выдал беседы этой учётной записи (403): войдите с той учётной записью, с которой вы работаете в Teams
-module	Conversations	Беседы
 	Teams: sign in again to go on	Teams: войдите снова, чтобы продолжить
 	Delete that copy	Удалить эту копию
 	{module}, unread: {n}	{module}, непрочитанных: {n}

@@ -2384,7 +2384,6 @@ folder	Online Archive	Archive en ligne
 	The application or directory ID in the Options can't be one	L’ID d’application ou d’annuaire indiqué dans les Options ne peut pas en être un
 	The sign-in stopped unexpectedly; try again	La connexion s’est arrêtée de façon inattendue ; réessayez
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams n’a pas donné les conversations de ce compte (403) : connectez-vous avec le compte que vous utilisez pour Teams
-module	Conversations	Conversations
 	Teams: sign in again to go on	Teams : reconnectez-vous pour continuer
 	Delete that copy	Supprimer cette copie
 	{module}, unread: {n}	{module}, non lus : {n}

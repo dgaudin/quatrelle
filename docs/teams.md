@@ -314,11 +314,12 @@ Signing in needs a browser on the same computer: the web app does not offer Team
 
 ### The Conversations module
 
-With Teams on and signed in, **Conversations** appears in the module rail. If you sign out or
+With Teams on and signed in, **Conversations** appears in the module rail, with **Teams** written
+under its icon. If you sign out or
 switch Teams off while it is open, Quatrelle returns to Mail.
 
 - **The list** shows your chats, the most recently active first; a chat with unread messages is
-  in bold (only the rail's **Conversations** shows a count). Chats with someone outside your
+  in bold (only the rail's **Teams** shows a count). Chats with someone outside your
   organization carry an **External** tag, as does a chat whose members Teams hasn't given yet;
   group chats show how many members they have. At most 20,000 conversations are kept; the search box finds a chat by its
   name and, once the copy is indexed, by the words of its messages. A chat found by its words

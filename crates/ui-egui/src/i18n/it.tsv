@@ -2383,7 +2383,6 @@ folder	Online Archive	Archivio online
 	The application or directory ID in the Options can't be one	L'ID applicazione o l'ID directory nelle Opzioni non può essere un ID
 	The sign-in stopped unexpectedly; try again	L'accesso si è interrotto in modo imprevisto; riprova
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams non ha fornito le conversazioni di questo account (403): accedi con l'account che usi per Teams
-module	Conversations	Conversazioni
 	Teams: sign in again to go on	Teams: accedi di nuovo per continuare
 	Delete that copy	Elimina quella copia
 	{module}, unread: {n}	{module}, da leggere: {n}

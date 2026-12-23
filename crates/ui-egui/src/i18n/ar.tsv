@@ -2381,7 +2381,6 @@ folder	Online Archive	الأرشيف عبر الإنترنت
 	The application or directory ID in the Options can't be one	لا يمكن أن يكون معرّف التطبيق أو معرّف الدليل في الخيارات معرّفاً صالحاً
 	The sign-in stopped unexpectedly; try again	توقف تسجيل الدخول على نحو غير متوقع؛ حاول مجدداً
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	لم يقدّم Teams محادثات هذا الحساب (403): سجّل الدخول بالحساب الذي تستخدمه في Teams
-module	Conversations	المحادثات
 	Teams: sign in again to go on	Teams: سجّل الدخول مجدداً للمتابعة
 	Delete that copy	حذف تلك النسخة
 	{module}, unread: {n}	{module}، غير مقروءة: {n}

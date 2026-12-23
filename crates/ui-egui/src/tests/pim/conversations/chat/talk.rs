@@ -101,13 +101,37 @@ fn the_talk_button_shows_only_with_a_nextcloud_account() {
         frame(&ctx, &mut a, vec![]);
     }
     let seen = labelled(&ctx, &mut a);
-    assert!(in_rail(&seen, "Mail") && !in_rail(&seen, "Talk"), "no Nextcloud account: {seen:?}");
+    assert!(in_rail(&seen, "Mail") && !in_rail(&seen, "Nextcloud Talk"), "no Nextcloud account: {seen:?}");
     signed_in(&mut a, "sample");
     frame(&ctx, &mut a, vec![]);
     let seen = labelled(&ctx, &mut a);
-    assert!(in_rail(&seen, "Talk"), "signed in to Nextcloud: {seen:?}");
+    assert!(in_rail(&seen, "Nextcloud Talk"), "signed in to Nextcloud: {seen:?}");
     // Teams' entry doesn't depend on it.
-    assert!(!in_rail(&seen, "Conversations"), "Teams is off: {seen:?}");
+    assert!(!in_rail(&seen, "Teams"), "Teams is off: {seen:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Teams and Talk are both speech: each has its name written under its icon, inside its button and
+/// the rail, in both themes, with its unread count over the icon.
+#[test]
+fn the_rail_writes_the_names_of_teams_and_talk() {
+    let (mut a, dir, _) = talk_app("talk-rail-names");
+    a.session.prefs.teams.on = true;
+    a.session.prefs.teams.signed_in = true;
+    rooms(&mut a, "sample", vec![TalkRoom { unread: 12, ..room("r1", "Agenda", 300) }], vec![]);
+    let (ctx, mut tex) = (egui::Context::default(), Textures::default());
+    drawn(&ctx, &mut a, &mut tex, "talk-rail-names");
+    ctx.enable_accesskit();
+    frame(&ctx, &mut a, vec![]);
+    let said = labelled(&ctx, &mut a);
+    assert!(["Teams", "Nextcloud Talk, unread: 12"].iter().all(|n| said.iter().any(|(l, x)| l == n && *x < 48.0)), "said whole: {said:?}");
+    let seen = texts(&ctx, &mut a);
+    let (teams, talk) = (rect_of(&seen, "Teams").expect("Teams written"), rect_of(&seen, "NC Talk").expect("NC Talk written"));
+    let count = seen.iter().find(|(t, r)| t == "12" && r.left() < 48.0).map(|(_, r)| *r).expect("the unread count");
+    for name in [teams, talk] {
+        assert!(name.left() >= 2.0 && name.right() <= 46.0, "inside the rail: {name:?}");
+    }
+    assert!(teams.bottom() < talk.top() && count.top() > teams.bottom() && count.bottom() < talk.top(), "{teams:?} {count:?} {talk:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

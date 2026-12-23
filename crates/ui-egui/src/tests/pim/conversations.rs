@@ -163,11 +163,11 @@ fn the_rail_shows_conversations_only_when_teams_is_on() {
     }
     let seen = labelled(&ctx, &mut a);
     assert!(in_rail(&seen, "Mail") && in_rail(&seen, "Notes"), "{seen:?}");
-    assert!(!in_rail(&seen, "Conversations"), "Teams is off: {seen:?}");
+    assert!(!in_rail(&seen, "Teams"), "Teams is off: {seen:?}");
     a.session.prefs.teams.on = true;
     frame(&ctx, &mut a, vec![]);
     let seen = labelled(&ctx, &mut a);
-    assert!(in_rail(&seen, "Conversations"), "Teams is on: {seen:?}");
+    assert!(in_rail(&seen, "Teams"), "Teams is on: {seen:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -346,9 +346,9 @@ fn signing_out_asks_whether_to_delete_the_copy() {
     }
 }
 
-/// In Japanese the rail says 会話 (conversations), not the mail's grouping by thread (スレッド).
+/// Teams is a proper name: the rail says it as it is written there, in Japanese too.
 #[test]
-fn the_rail_names_conversations_as_the_module_in_japanese() {
+fn the_rail_names_teams_the_same_in_every_language() {
     let (mut a, dir, _, _) = teams_app("teams-rail-ja", true);
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
@@ -358,7 +358,7 @@ fn the_rail_names_conversations_as_the_module_in_japanese() {
     }
     let seen = labelled(&ctx, &mut a);
     crate::i18n::set_current(crate::i18n::Lang::EN);
-    assert!(seen.iter().any(|(l, x)| l == "会話" && *x < 48.0), "{seen:?}");
+    assert!(seen.iter().any(|(l, x)| l == "Teams" && *x < 48.0) && seen.iter().any(|(l, x)| l == "メール" && *x < 48.0), "{seen:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -656,8 +656,7 @@ fn signed_out_the_rail_leads_to_the_options() {
     let mut out = ctx.run_ui(input, |ui| a.ui(ui));
     out.textures_delta.clear();
     let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
-    let cell =
-        nodes.iter().find_map(|(_, n)| n.bounds().filter(|b| n.label() == Some("Conversations") && b.x0 < 48.0)).expect("Conversations in the rail");
+    let cell = nodes.iter().find_map(|(_, n)| n.bounds().filter(|b| n.label() == Some("Teams") && b.x0 < 48.0)).expect("Teams in the rail");
     let at = egui::pos2(((cell.x0 + cell.x1) / 2.0) as f32, ((cell.y0 + cell.y1) / 2.0) as f32);
     click_at(&ctx, &mut a, at, 1, egui::vec2(1280.0, 800.0));
     assert_eq!(a.session.module, quatrelle_engine::Module::Mail, "the module isn't shown signed out");

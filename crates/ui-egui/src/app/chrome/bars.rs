@@ -341,8 +341,8 @@ pub(crate) fn account_status(s: &Session, t: &Tokens, a: &quatrelle_engine::Acco
 }
 
 /// Mail, Calendar, People, Tasks and Notes down the window's edge, as Outlook's: the module shown
-/// lit, with a bar at its edge. Conversations too with Teams on, its unread messages in a badge
-/// over its icon.
+/// lit, with a bar at its edge. Conversations too with Teams on, and Talk, their unread messages in a
+/// badge over their icon and the service's name under it: both are speech, told apart by it.
 pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<Action>) {
     ui.spacing_mut().item_spacing.y = 4.0;
     let module = s.module;
@@ -361,10 +361,15 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
     .chain(teams)
     .chain(talk)
     {
-        let (r, resp) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::click());
+        let under = service_name(m);
+        let (r, resp) = ui.allocate_exact_size(if under.is_some() { vec2(40.0, 46.0) } else { vec2(38.0, 38.0) }, Sense::click());
         let on = m == module;
-        // Conversations is the module here, not the mail's grouping by thread.
-        let shown = if m == Module::Conversations { i18n::tc("module", label) } else { tl!(label) };
+        // The services by their whole name: what is written under the icon is part of it.
+        let shown = match m {
+            Module::Conversations => "Teams",
+            Module::Talk => "Nextcloud Talk",
+            _ => tl!(label),
+        };
         let count = match m {
             Module::Conversations => s.teams.unread_badge(s.prefs.teams.show_unreadable),
             Module::Talk => s.talk_chats.unread_badge(),
@@ -383,9 +388,18 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
             let edge = if i18n::current().rtl() { r.right() - 3.0 } else { r.left() };
             ui.painter().rect_filled(egui::Rect::from_min_size(egui::pos2(edge, r.top() + 8.0), vec2(3.0, r.height() - 16.0)), 1.5, t.accent);
         }
-        icons::paint(ui.painter(), icons::centered(r, 22.0), icon, if on { t.accent } else { t.dim });
+        let ink = if on { t.accent } else { t.dim };
+        let above = under.map_or(r, |_| r.with_max_y(r.bottom() - 13.0));
+        icons::paint(ui.painter(), icons::centered(above, 22.0), icon, ink);
+        if let Some(name) = under {
+            // Never wider than its button, whatever the font.
+            let galley = ui.painter().layout_no_wrap(name.to_string(), theme::regular(10.0), ink);
+            let fits = (r.width() / galley.size().x.max(1.0)).min(1.0);
+            let galley = if fits < 1.0 { ui.painter().layout_no_wrap(name.to_string(), theme::regular(10.0 * fits), ink) } else { galley };
+            ui.painter().galley(egui::pos2(r.center().x - galley.size().x / 2.0, r.bottom() - 2.0 - galley.size().y), galley, ink);
+        }
         if let Some(n) = &count {
-            badge(ui, t, r, n);
+            badge(ui, t, above, n);
         }
         if resp.on_hover_text(shown).clicked() {
             // Signed out, Conversations can't be shown: File › Options, where Teams is signed in.
@@ -397,6 +411,15 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
         }
     }
     silenced(ui, t, s, acts);
+}
+
+/// The name written under a service's icon in the rail: a proper name, the same in every language.
+fn service_name(m: Module) -> Option<&'static str> {
+    match m {
+        Module::Conversations => Some("Teams"),
+        Module::Talk => Some("NC Talk"),
+        _ => None,
+    }
 }
 
 /// While Do not disturb holds: a bell struck through under the modules, which says until when; a

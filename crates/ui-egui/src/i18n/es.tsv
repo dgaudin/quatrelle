@@ -2384,7 +2384,6 @@ folder	Online Archive	Archivo en línea
 	The application or directory ID in the Options can't be one	El Id. de aplicación o de directorio de las Opciones no puede ser uno
 	The sign-in stopped unexpectedly; try again	El inicio de sesión se detuvo de forma inesperada; vuelva a intentarlo
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams no dio las conversaciones de esta cuenta (403): inicie sesión con la cuenta que usa en Teams
-module	Conversations	Conversaciones
 	Teams: sign in again to go on	Teams: vuelva a iniciar sesión para continuar
 	Delete that copy	Eliminar esa copia
 	{module}, unread: {n}	{module}, sin leer: {n}

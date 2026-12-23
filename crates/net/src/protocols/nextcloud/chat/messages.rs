@@ -130,13 +130,7 @@ impl Nextcloud {
 
     /// [`talk_send`](Self::talk_send), with how far everyone had read as the server answered
     /// (`X-Chat-Last-Common-Read`), when it says it.
-    pub(super) fn talk_post(
-        &self,
-        token: &str,
-        text: &str,
-        reference: &str,
-        place: &Place,
-    ) -> Result<(Option<i64>, Option<i64>), NextcloudError> {
+    pub(super) fn talk_post(&self, token: &str, text: &str, reference: &str, place: &Place) -> Result<(Option<i64>, Option<i64>), NextcloudError> {
         let path = chat_path(token)?;
         if text.trim().is_empty() {
             return Err(NextcloudError::Failed("There is nothing to send".into()));

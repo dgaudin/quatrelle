@@ -2385,7 +2385,6 @@ folder	Online Archive	線上封存
 	The application or directory ID in the Options can't be one	選項中的應用程式識別碼或目錄 ID 不可能是有效的識別碼
 	The sign-in stopped unexpectedly; try again	登入意外停止；請再試一次
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams 沒有提供此帳戶的對話 (403)：請用您在 Teams 中使用的帳戶登入
-module	Conversations	交談
 	Teams: sign in again to go on	Teams：請重新登入以繼續
 	Delete that copy	刪除那份副本
 	{module}, unread: {n}	{module}，未讀：{n}

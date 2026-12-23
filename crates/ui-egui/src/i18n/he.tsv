@@ -2381,7 +2381,6 @@ folder	Online Archive	ארכיון מקוון
 	The application or directory ID in the Options can't be one	מזהה האפליקציה או מזהה הספרייה באפשרויות אינו יכול להיות מזהה
 	The sign-in stopped unexpectedly; try again	הכניסה נעצרה באופן בלתי צפוי; נסו שוב
 	Teams didn't give this account's chats (403): sign in with the account you use Teams with	Teams לא מסר את השיחות של החשבון הזה (403): היכנסו עם החשבון שבו אתם משתמשים ב-Teams
-module	Conversations	שיחות
 	Teams: sign in again to go on	Teams: היכנסו שוב כדי להמשיך
 	Delete that copy	מחיקת העותק הזה
 	{module}, unread: {n}	{module}, לא נקראו: {n}

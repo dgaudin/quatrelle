@@ -191,6 +191,8 @@ Talk, confirm once:
    appointment and read back after a sync.
 8. A server on a sub-path (`https://example.org/nextcloud`) and one without address rewriting
    build working links.
+9. **Who has read:** the picture, or "Read by everyone", comes under the right message as the other
+   people read, and nothing does once either side stops sharing their reading in Talk's settings.
 
 ## 8. Conversations: the Talk module
 
@@ -415,6 +417,21 @@ user sends is theirs, not news.
 One of the user's own messages has a tick, and two once everyone has read it. Talk lets each person
 keep to themselves how far they have read, and that goes both ways: a user who has chosen so sees no
 ticks.
+
+Under the last of the user's messages that has been read, and under that one only, the conversation
+says who has:
+
+- **With one other person**, their small round picture, as the list's; its tooltip, and what a screen
+  reader says, is "Read by" and their name. It goes down as they read on.
+- **In a group**, "Read by everyone", discreetly.
+
+Talk says one thing only: the last message read by all those who share how far they read. It names
+nobody and gives no time, so Quatrelle shows neither, nor who of a group has read and who hasn't.
+Someone who keeps their reading to themselves isn't counted, and Talk doesn't say who they are: the
+tooltip of "Read by everyone" says so. When nobody but the user is counted, Talk's mark is the
+user's own reading, and proves nothing. So nothing is shown until Talk's answers have shown that
+someone else is counted, and what they show against it (a message read by all as it is sent) takes
+the mark and the second tick away. Teams' chats have no such mark: Graph gives none.
 
 ### Messages that expire
 
