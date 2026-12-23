@@ -181,8 +181,10 @@ fn say_why(d: &mut ChatDraft, why: NotTaken, path: &Path) {
     let name = said_name(&file_name(path));
     let sentence = match why {
         NotTaken::Full => tl!("At most 10 files and pictures go with a message").to_string(),
-        NotTaken::TooBig if d.talk => tf!("{name} is bigger than a conversation takes (100 MB)", name = name),
-        NotTaken::TooBig => tf!("{name} is bigger than Teams takes here (100 MB)", name = name),
+        NotTaken::TooBig => match d.service {
+            Some(Service::Talk) => tf!("{name} is bigger than a conversation takes (100 MB)", name = name),
+            None | Some(Service::Teams) => tf!("{name} is bigger than Teams takes here (100 MB)", name = name),
+        },
         NotTaken::Empty => tf!("{name} is empty", name = name),
         NotTaken::Unreadable => tf!("{name} can't be read", name = name),
     };
@@ -266,7 +268,7 @@ fn open_to_files(d: &mut ChatDraft) -> bool {
 /// In a Talk conversation, the keyboard goes back to the box, where it was, once something was done
 /// around it: the words that go with the files are written there, and Enter sends them.
 pub(super) fn back_to_the_box(d: &mut ChatDraft) {
-    if d.talk && d.caret_to.is_none() {
+    if d.in_talk() && d.caret_to.is_none() {
         d.caret_to = Some(d.sel.clone());
     }
 }
@@ -484,7 +486,7 @@ pub(super) fn chips(ui: &mut Ui, t: &Tokens, d: &mut ChatDraft) {
         }
         icons::paint(painter, icons::centered(x_rect, 11.0), Icon::Close, if x.hovered() { t.text } else { t.dim });
         let icon = Rect::from_center_size(pos2(rect.left() + 15.0, rect.center().y), vec2(14.0, 14.0));
-        let image = p.picture || (d.talk && mime_from_name(&p.name).starts_with("image/"));
+        let image = p.picture || (d.in_talk() && mime_from_name(&p.name).starts_with("image/"));
         icons::paint(painter, icon, if image { Icon::Image } else { Icon::File }, t.dim);
         let size = painter.layout_no_wrap(widgets::size_text(p.size), theme::regular(11.5), t.dim);
         let size_at = x_rect.left() - 4.0 - size.size().x;

@@ -28,12 +28,16 @@ pub(crate) fn thread_tools(p: &Pane, ui: &mut Ui, thread: &ThreadSummary, acts: 
     let (s, t, service) = (p.session(), &p.t, p.view.service);
     let Some(chat) = p.view.open else { return };
     ui.spacing_mut().item_spacing.x = 4.0;
-    // Talk alone names what is going, and who may rename.
-    let talk = service == Service::Talk;
-    // One change at a time, whichever the thread: the engine takes no other meanwhile.
-    let going = talk && s.talk_chats.threads.going.is_some();
-    let link = if talk { s.talk_message_link(chat, &thread.root) } else { None };
-    let renames = talk && !p.view.read_only && (thread.own || s.talk_chats.room(chat).is_some_and(|r| r.moderates()));
+    // One change at a time, whichever the thread (the engine takes no other meanwhile), the link of its
+    // first message, and whether it can be renamed: Talk alone says them.
+    let (going, link, renames) = match service {
+        Service::Talk => {
+            let moderates = || s.talk_chats.room(chat).is_some_and(|r| r.moderates());
+            let renames = !p.view.read_only && (thread.own || moderates());
+            (s.talk_chats.threads.going.is_some(), s.talk_message_link(chat, &thread.root), renames)
+        }
+        Service::Teams => (false, None, false),
+    };
     if link.is_some() || renames {
         let more = more_button(ui, t);
         egui::Popup::menu(&more).show(|ui| {
@@ -81,10 +85,11 @@ pub(crate) fn thread_tools(p: &Pane, ui: &mut Ui, thread: &ThreadSummary, acts: 
 
 /// Why the last change asked of `thread` wasn't made, under its head, until another is asked.
 pub(crate) fn thread_refused(p: &Pane, ui: &mut Ui, thread: &ThreadSummary) {
-    if p.view.service != Service::Talk {
-        return;
-    }
-    let Some((row, root, why)) = p.session().talk_chats.threads.refused.as_ref() else { return };
+    let refused = match p.view.service {
+        Service::Talk => p.session().talk_chats.threads.refused.as_ref(),
+        Service::Teams => None,
+    };
+    let Some((row, root, why)) = refused else { return };
     if p.view.open == Some(row.as_str()) && root.to_string() == thread.root {
         ui.add(egui::Label::new(RichText::new(crate::panes::talk::why_text(why)).size(12.5).color(p.t.danger)).wrap());
     }

@@ -25,10 +25,7 @@ impl MailApp {
     pub(crate) fn chat_notices(&mut self, ctx: &egui::Context) {
         for (spot, what) in self.services.take_chat_answers() {
             ctx.request_repaint();
-            let listed = match spot.service {
-                ChatService::Talk => self.session.talk_chats.row(&spot.chat).is_some(),
-                ChatService::Teams => self.session.teams.has_chat(&spot.chat),
-            };
+            let listed = self.session.chat_row(spot.service, &spot.chat).is_some();
             if what == ChatNoteAction::Read {
                 if listed {
                     self.mark_chat_read(&spot);
@@ -66,12 +63,8 @@ impl MailApp {
     pub(crate) fn show_chat(&mut self, ctx: &egui::Context, spot: &ChatSpot, listed: bool) {
         self.bring_forward(ctx);
         self.ui.backstage = None;
-        let module = match spot.service {
-            ChatService::Talk => "talk",
-            ChatService::Teams => "conversations",
-        };
         let at_message = spot.names_message();
-        self.act(Action::Run("view.module", json!({"name": module})));
+        self.act(Action::Run("view.module", json!({"name": spot.service.module()})));
         if !listed {
             return;
         }
@@ -104,11 +97,7 @@ impl MailApp {
     pub(super) fn keyboard_to_box(&mut self, ctx: &egui::Context) {
         // The box is named by its draft: the conversation's, or that of the thread beside it.
         let Some(key) = self.ui.write_in.as_deref() else { return };
-        let open = match self.session.module {
-            Module::Talk => self.session.talk_chats.open.as_deref(),
-            Module::Conversations => self.session.teams.open.as_deref(),
-            _ => None,
-        };
+        let open = ChatService::of_module(self.session.module).and_then(|service| self.session.chat_open(service));
         let thread = self.session.talk_chats.thread.as_ref().filter(|_| self.session.module == Module::Talk).map(|t| t.root.to_string());
         let here = |chat: &str| {
             self.ui.conversations.reading.key(chat) == key || thread.as_ref().is_some_and(|root| conversations::thread_draft(chat, root) == key)

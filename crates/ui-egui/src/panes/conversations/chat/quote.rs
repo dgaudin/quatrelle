@@ -28,17 +28,18 @@ const LINE_CHARS: usize = 200;
 /// without a name is "Guest", a user of another server has theirs after the name ("name
 /// (server)"), and a user whose account is gone is "Deleted user".
 pub(in crate::panes::conversations) fn name_of(service: Service, members: &ChatMembers, sender: &Sender) -> String {
-    let talk = service == Service::Talk;
+    // A guest, a user of another server, an account that is gone: said where the service has them.
+    let guests = service.has_guests();
     match sender {
         Sender::User { id, name, .. } => {
             let member = members.get(id).map(|m| one_line(&m.name)).filter(|n| !n.is_empty());
             member.unwrap_or_else(|| one_line(name))
         }
-        Sender::Guest { name, .. } if talk => {
+        Sender::Guest { name, .. } if guests => {
             let name = one_line(name);
             if name.is_empty() { tl!("Guest").to_string() } else { name }
         }
-        Sender::Federated { name, server, .. } if talk => {
+        Sender::Federated { name, server, .. } if guests => {
             let (name, server) = (one_line(name), one_line(server));
             match (name.is_empty(), server.is_empty()) {
                 (_, true) => name,
@@ -46,7 +47,7 @@ pub(in crate::panes::conversations) fn name_of(service: Service, members: &ChatM
                 (false, false) => tf!("{name} ({server})", name = name, server = server),
             }
         }
-        Sender::Deleted if talk => tl!("Deleted user").to_string(),
+        Sender::Deleted if guests => tl!("Deleted user").to_string(),
         Sender::App { name, .. } | Sender::Guest { name, .. } | Sender::Federated { name, .. } => one_line(name),
         Sender::Nobody | Sender::Deleted => String::new(),
     }
@@ -57,7 +58,11 @@ pub(in crate::panes::conversations) fn name_of(service: Service, members: &ChatM
 pub(super) fn target(p: &Pane, c: &mut ConversationsUi) -> (Option<String>, u64) {
     let opened_at = || match &p.view.thread {
         Some(t) => t.focus.map(str::to_string),
-        None => p.s.talk_chats.focus.clone(),
+        None => match p.view.service {
+            Service::Talk => p.s.talk_chats.focus.clone(),
+            // Its hits are gone to by the messages themselves (`scroll.rs`).
+            Service::Teams => None,
+        },
     };
     let go = c.reading.quote_target.clone().or_else(opened_at);
     if c.reading.opening_for != go {
@@ -81,7 +86,7 @@ pub(super) fn quote(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMess
     let lead = if image.is_some() { previews::SMALL + 6.0 } else { 0.0 };
     let room = (width - 14.0 - lead).max(40.0);
     let name_g = widgets::one_line(ui, &name, theme::bold(11.5), t.text, room);
-    let guest = matches!(q.sender, Sender::Guest { .. }) && p.view.service == Service::Talk;
+    let guest = matches!(q.sender, Sender::Guest { .. }) && p.view.service.has_guests();
     let mark = guest.then(|| widgets::one_line(ui, tl!("Guest"), theme::regular(11.0), t.dim, 80.0));
     let line_g = widgets::one_line(ui, &line, theme::regular(12.5), t.dim, room);
     let head = name_g.size().x + mark.as_ref().map_or(0.0, |g| g.size().x + 6.0);

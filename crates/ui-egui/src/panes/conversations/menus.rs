@@ -202,22 +202,14 @@ pub(crate) fn row_menu(ui: &Ui, resp: &Response, open_at: Option<Pos2>, add: imp
     popup.show(add);
 }
 
-/// The row of `chat` as its service has it.
+/// The name of `chat`, on one line, as its service has it.
 fn name_of(s: &Session, service: ChatService, chat: &str) -> Option<String> {
-    let row = match service {
-        ChatService::Talk => s.talk_chats.row(chat),
-        ChatService::Teams => s.teams.row(chat),
-    }?;
-    Some(one_line(&row.name))
+    Some(one_line(&s.chat_row(service, chat)?.name))
 }
 
 /// Whether the conversation is a public one (its link lets anyone in).
 pub(super) fn is_public(s: &Session, service: ChatService, chat: &str) -> bool {
-    let row = match service {
-        ChatService::Talk => s.talk_chats.row(chat),
-        ChatService::Teams => s.teams.row(chat),
-    };
-    row.is_some_and(|r| r.kind == ChatKind::Public)
+    s.chat_row(service, chat).is_some_and(|r| r.kind == ChatKind::Public)
 }
 
 /// What an entry picked asks of the window: a question first for what is removed or needs a

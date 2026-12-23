@@ -23,7 +23,7 @@ use quatrelle_engine::{Session, TeamsState};
 use serde_json::json;
 
 use super::pictures::TeamsPictures;
-use super::view::ChatView;
+use super::view::{ChatView, Service};
 use super::{ConversationsUi, RowPicture};
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
@@ -222,7 +222,7 @@ fn filter_line(s: &Session, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new(tl!(super::filter_label(quatrelle_engine::ChatService::Teams, filter))).color(t.dim).size(12.5));
         if ui.link(tl!("Show all conversations")).clicked() {
-            acts.extend(super::view::Service::Teams.act("filter", json!({"filter": ChatFilter::All.code()})));
+            acts.extend(Service::Teams.act("filter", json!({"filter": ChatFilter::All.code()})));
         }
     });
     ui.add_space(4.0);
@@ -257,11 +257,11 @@ fn hits<'a>(s: &'a Session, ui: &mut Ui, t: &Tokens) -> Vec<&'a ChatRow> {
     rows
 }
 
-/// The rows (the search's hits while searching), only those on screen drawn; the people on them
-/// told to the worker (presence) and their photos asked once.
+/// The rows of `view` (the search's hits while searching), only those on screen drawn; where its
+/// service has them, the people on them told to its worker (presence) and their photos asked once.
 fn rows_pane(s: &Session, view: &ChatView, c: &mut ConversationsUi, pics: &TeamsPictures, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
     let rows = &view.rows;
-    let searching = !c.query.trim().is_empty();
+    let searching = view.can.search && !c.query.trim().is_empty();
     let open_at = view.open.and_then(|o| rows.iter().position(|r| r.id == o));
     crate::widgets::solid_scroll_bars(ui);
     let mut area = egui::ScrollArea::vertical().id_salt("conversations-list").auto_shrink([false, false]);
@@ -283,20 +283,23 @@ fn rows_pane(s: &Session, view: &ChatView, c: &mut ConversationsUi, pics: &Teams
     let out = area.show_rows(ui, ROW_H, rows.len(), |ui, range| {
         for i in range {
             let Some(r) = rows.get(i) else { continue };
-            if let Some(p) = r.person.as_ref().filter(|_| view.can.presence && r.kind == ChatKind::OneOnOne) {
+            if let Some(p) = r.person.as_ref().filter(|_| r.kind == ChatKind::OneOnOne) {
                 people.push(p.clone());
             }
-            if row(s, pics, ui, t, r, (open_at == Some(i), menu_now && open_at == Some(i)), acts).clicked() {
+            if row(s, view, pics, ui, t, r, (open_at == Some(i), menu_now && open_at == Some(i)), acts).clicked() {
                 acts.extend(view.service.act("open", open_params(s, &r.id, searching)));
                 // Opened from behind a new conversation: it takes the pane's place.
-                super::new_chat::leave(c);
+                match view.service {
+                    Service::Teams => super::new_chat::leave(c),
+                    Service::Talk => super::new_chat::leave_talk(c),
+                }
             }
         }
     });
     c.view = (out.state.clamped_offset().y, out.inner_rect.height());
     people.sort();
     people.dedup();
-    for user in &people {
+    for user in people.iter().filter(|_| view.can.pictures) {
         if c.photos_asked.len() >= PHOTOS_ASKED_MAX {
             c.photos_asked.clear();
         }
@@ -304,8 +307,8 @@ fn rows_pane(s: &Session, view: &ChatView, c: &mut ConversationsUi, pics: &Teams
             acts.extend(view.service.act("picture", json!({"kind": "photo", "user": user})));
         }
     }
-    if people != c.seen_users {
-        acts.push(Action::Run("teams.visible", json!({"users": people})));
+    if view.can.presence && people != c.seen_users {
+        acts.extend(view.service.act("visible", json!({"users": people})));
         c.seen_users = people;
     }
 }
@@ -331,9 +334,11 @@ pub(crate) fn presence_color(p: Presence, t: &Tokens) -> Option<Color32> {
     }
 }
 
-/// One row.
+/// One row of `view`'s service: the photo and the presence of a person where the service has them.
+#[allow(clippy::too_many_arguments)]
 fn row(
     s: &Session,
+    view: &ChatView,
     pics: &TeamsPictures,
     ui: &mut Ui,
     t: &Tokens,
@@ -359,11 +364,11 @@ fn row(
     let c = pos2(rect.left() + 24.0, rect.center().y);
     match picture_of(r) {
         RowPicture::Person { user, initials } => {
-            match pics.photo(&user) {
+            match pics.photo(&user).filter(|_| view.can.pictures) {
                 Some(photo) => photo.round(ui, c, 18.0),
                 None => widgets::avatar(ui, c, 18.0, &initials, theme::avatar_color(&user, t.dark)),
             }
-            let presence = s.teams.presence.get(&user).copied().unwrap_or_default();
+            let presence = view.presence.and_then(|p| p.get(&user)).copied().unwrap_or_default();
             if let Some(color) = presence_color(presence, t) {
                 let dot = c + vec2(13.0, 13.0);
                 p.circle_filled(dot, 6.0, t.surface);
@@ -398,7 +403,8 @@ fn row(
         end -= 8.0;
         said.push(time);
     }
-    if r.kind == ChatKind::Group {
+    // None: how many there are isn't known.
+    if r.kind == ChatKind::Group && r.members > 0 {
         let g = p.layout_no_wrap(r.members.to_string(), theme::regular(12.0), dim);
         end -= g.size().x;
         p.galley(pos2(end, line1 + 1.0), g, dim);
@@ -462,6 +468,69 @@ fn row(
     }
     widgets::named(ui, &resp, &said.join(", "), true, Some(open));
     let (id, at) = (r.id.clone(), menu_now.then(|| rect.left_top() + vec2(56.0, ROW_H - 8.0)));
-    super::row_menu(ui, &resp, at, |ui| super::chat_menu(ui, s, quatrelle_engine::ChatService::Teams, &id, acts));
+    super::row_menu(ui, &resp, at, |ui| super::chat_menu(ui, s, view.service.chat_service(), &id, acts));
     if r.left { resp.on_hover_text(tl!("You're no longer in this conversation")) } else { resp }
+}
+
+#[cfg(test)]
+mod tests {
+    use quatrelle_engine::model::dates::Clock;
+
+    use super::*;
+
+    /// The rows of `view` drawn, and what they ask for.
+    fn drawn(s: &Session, view: &ChatView) -> (Vec<String>, Vec<Action>) {
+        let (mut c, pics, t, mut acts) = (ConversationsUi::default(), TeamsPictures::default(), Tokens::light(), Vec::new());
+        let mut out = egui::Context::default().run_ui(egui::RawInput::default(), |ui| {
+            rows_pane(s, view, &mut c, &pics, ui, &t, &mut acts);
+        });
+        out.textures_delta.clear();
+        let texts = out.shapes.iter().filter_map(|s| if let egui::Shape::Text(t) = &s.shape { Some(t.galley.text().to_string()) } else { None });
+        (texts.collect(), acts)
+    }
+
+    fn asked(acts: &[Action]) -> Vec<&'static str> {
+        acts.iter().filter_map(|a| if let Action::Run(id, _) = a { Some(*id) } else { None }).collect()
+    }
+
+    /// The rows are of the view's service: Teams asks who is there and for their photos, one that has
+    /// neither asks for nothing; and a group whose size isn't known says none.
+    #[test]
+    fn a_row_asks_only_what_its_service_has() {
+        let mut s = Session::open(None, Clock::new(1_791_979_200, 0));
+        let row = |id: &str, name: &str, kind, members| ChatRow {
+            id: id.into(),
+            name: name.into(),
+            kind,
+            last_line: String::new(),
+            last_external: false,
+            at: None,
+            unread: 0,
+            hidden: false,
+            left: false,
+            unreadable: false,
+            external: false,
+            members,
+            person: None,
+            call: false,
+            federated: false,
+            source: None,
+            favorite: false,
+            archived: false,
+            muted: false,
+            link: None,
+        };
+        let person = Some("u-ana".to_string());
+        s.teams.rows = vec![
+            ChatRow { person, ..row("19:a", "Ana Exemple", ChatKind::OneOnOne, 2) },
+            row("19:b", "Roof", ChatKind::Group, 5),
+            row("19:c", "Garden", ChatKind::Group, 0),
+        ];
+        let (texts, acts) = drawn(&s, &ChatView::of_teams(&s));
+        assert_eq!(asked(&acts), ["teams.picture", "teams.visible"]);
+        assert!(texts.iter().any(|t| t == "5") && !texts.iter().any(|t| t == "0"), "{texts:?}");
+        let can = super::super::view::Abilities::default();
+        let (same, acts) = drawn(&s, &ChatView { can, presence: None, ..ChatView::of_teams(&s) });
+        assert_eq!((asked(&acts), same), (vec![], texts));
+    }
 }

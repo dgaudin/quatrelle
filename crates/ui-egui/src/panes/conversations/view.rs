@@ -2,16 +2,17 @@
 // Copyright (c) 2026 Didier Gaudin
 //! What the chat screen reads of a service: [`ChatView`]. The list, the open chat's messages and
 //! the box to write in are drawn from this view and ask for their changes by the service's own
-//! commands ([`Service::cmd`]), so that Teams and, later, Talk use the same screen. What only
-//! one service has (Graph's members, photos, presence, teams and channels, meetings, the
-//! sign-in, the search, a new conversation from the address book) keeps reading that service's
-//! state, behind the matching [`Abilities`] flag or `service == Service::Teams`.
+//! commands ([`Service::cmd`]), so that every service uses the same screen. What only one has
+//! (Graph's members, photos, presence, teams and channels, meetings, the sign-in, the search, a new
+//! conversation from the address book; Talk's rooms, threads and polls) keeps reading that service's
+//! state, behind the matching [`Abilities`] flag or a `match` that names every service.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
-use quatrelle_engine::Session;
+use quatrelle_engine::mime::Typed;
 use quatrelle_engine::model::NextcloudCaps;
-use quatrelle_engine::model::pim::teams::{ChatKind, ChatMessage, ChatRow, OutKind, Outgoing, Status, ThreadSummary};
+use quatrelle_engine::model::pim::teams::{ChatKind, ChatMessage, ChatRow, Outgoing, Presence, Status, ThreadSummary};
+use quatrelle_engine::{ChatService, Session, chat_change_in};
 use serde_json::{Value, json};
 
 use crate::Action;
@@ -107,23 +108,29 @@ const TEAMS_COMMANDS: &[&str] = &[
     "teams.openFile",
     "teams.discard",
     "teams.retry",
+    "teams.visible",
 ];
 
 impl Service {
     /// The id of this service's command for `verb` ("send" is "teams.send" or "talk.send").
     pub(crate) fn cmd(self, verb: &str) -> String {
-        let prefix = match self {
-            Service::Teams => "teams",
-            Service::Talk => "talk",
-        };
-        format!("{prefix}.{verb}")
+        format!("{}.{verb}", self.chat_service().code())
     }
 
     /// The engine's name of the service.
-    pub(crate) fn chat_service(self) -> quatrelle_engine::ChatService {
+    pub(crate) fn chat_service(self) -> ChatService {
         match self {
-            Service::Teams => quatrelle_engine::ChatService::Teams,
-            Service::Talk => quatrelle_engine::ChatService::Talk,
+            Service::Teams => ChatService::Teams,
+            Service::Talk => ChatService::Talk,
+        }
+    }
+
+    /// Whether people without an account write in its conversations, under a name of their own
+    /// choosing: they are then marked as guests wherever they are named.
+    pub(crate) fn has_guests(self) -> bool {
+        match self {
+            Service::Teams => false,
+            Service::Talk => true,
         }
     }
 
@@ -160,6 +167,21 @@ pub(crate) struct Abilities {
     pub meetings: bool,
     /// Threads are apart from the conversation: the first message of one leads to it.
     pub threads: bool,
+    /// What is written can be in bold and in italic.
+    pub rich: bool,
+    /// How what is written goes is chosen at the box (the clock's menu: later, notifying no one), and
+    /// voice messages are recorded there; files and what goes later have commands of their own.
+    pub rooms: bool,
+    /// What goes out is named by its local id alone, not by its number in the outbox.
+    pub local_ids: bool,
+    /// The words of a message still going out can be edited.
+    pub edit_waiting: bool,
+    /// The images shared have previews, which come without a click.
+    pub previews: bool,
+    /// A reaction can be any emoji, not only the quick ones.
+    pub more_reactions: bool,
+    /// The words of a message that wasn't sent can be copied from under it.
+    pub copy_unsent: bool,
 }
 
 impl Abilities {
@@ -179,6 +201,13 @@ impl Abilities {
         open_in_web: true,
         meetings: true,
         threads: false,
+        rich: true,
+        rooms: false,
+        local_ids: false,
+        edit_waiting: false,
+        previews: false,
+        more_reactions: false,
+        copy_unsent: false,
     };
 
     /// What Talk offers: reading and writing words, the server's suggestions of who to mention, files shared both ways (`talk.attach`,
@@ -198,6 +227,13 @@ impl Abilities {
         open_in_web: false,
         meetings: false,
         threads: false,
+        rich: false,
+        rooms: true,
+        local_ids: true,
+        edit_waiting: true,
+        previews: true,
+        more_reactions: true,
+        copy_unsent: true,
     };
 }
 
@@ -225,6 +261,8 @@ pub(crate) struct ChatView<'a> {
     pub unsent: u32,
     pub read_only: bool,
     pub can: Abilities,
+    /// The people's presence, by user id, where the list shows it.
+    pub presence: Option<&'a HashMap<String, Presence>>,
     /// How far the others have read the open room, when its server says it (Talk's
     /// `chat-read-status`): the user's own messages carry a tick, two once read. None: no ticks.
     pub read_mark: Option<i64>,
@@ -288,6 +326,7 @@ impl<'a> ChatView<'a> {
             unsent: s.teams.unsent,
             read_only: false,
             can: Abilities::TEAMS,
+            presence: Some(&s.teams.presence),
             read_mark: None,
             read_by: None,
             read_by_to: 0,
@@ -315,6 +354,7 @@ impl<'a> ChatView<'a> {
             unsent: t.unsent,
             read_only: t.read_only,
             can: Abilities { threads: t.open.as_deref().is_some_and(|o| s.talk_can_threads(o)), ..Abilities::talk(caps) },
+            presence: None,
             read_mark,
             read_by: read_mark.filter(|_| read_by_to > 0).and(t.open.as_deref()).and_then(|o| t.row(o)).and_then(ReadBy::of),
             read_by_to,
@@ -361,16 +401,20 @@ impl<'a> ChatView<'a> {
 
     /// The row of chat `id` as its service has it (a Teams chat the list leaves out too).
     pub(crate) fn row_of(&self, s: &'a Session, id: &str) -> Option<&'a ChatRow> {
-        match self.service {
-            Service::Teams => s.teams.row(id),
-            Service::Talk => s.talk_chats.row(id),
-        }
+        s.chat_row(self.service.chat_service(), id)
     }
 
     /// The last edit, else the deletion, of message `id` going out; the deletion first.
     pub(crate) fn change_of(&self, id: &str) -> Option<&'a Outgoing> {
-        let last = |of: fn(&OutKind) -> bool| self.outgoing.iter().rev().find(|o| of(&o.what) && o.what.message() == Some(id));
-        last(|k| matches!(k, OutKind::Delete { .. })).or_else(|| last(|k| matches!(k, OutKind::Edit { .. })))
+        chat_change_in(self.outgoing, id)
+    }
+
+    /// What the box loads to edit message `id` of those shown: none when it can't be edited now.
+    pub(crate) fn typed(&self, s: &Session, id: &str) -> Option<Typed> {
+        match (self.service, &self.thread) {
+            (Service::Talk, Some(_)) => s.talk_thread_typed(id),
+            (Service::Talk, None) | (Service::Teams, _) => s.chat_typed(self.service.chat_service(), id),
+        }
     }
 
     /// The same view with other rows (the search's hits).
@@ -390,6 +434,17 @@ mod tests {
     fn a_service_names_its_commands() {
         assert_eq!(Service::Teams.cmd("send"), "teams.send");
         assert_eq!(Service::Talk.cmd("markRead"), "talk.markRead");
+    }
+
+    /// What was Talk's alone, and Teams' alone, is still.
+    #[test]
+    fn each_service_can_what_it_could() {
+        let own = |a: Abilities| [a.rooms, a.local_ids, a.edit_waiting, a.previews, a.more_reactions, a.copy_unsent];
+        assert_eq!((own(Abilities::TEAMS), own(Abilities::TALK)), ([false; 6], [true; 6]));
+        assert_eq!((Abilities::TEAMS.rich, Abilities::TALK.rich), (true, false));
+        // Whatever the server can, nothing of these changes.
+        assert_eq!(own(Abilities::talk(Some(&NextcloudCaps::default()))), [true; 6]);
+        assert_eq!((Service::Teams.has_guests(), Service::Talk.has_guests()), (false, true));
     }
 
     #[test]

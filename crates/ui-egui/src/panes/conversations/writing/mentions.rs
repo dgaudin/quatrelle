@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The people @mentioned in the box. An "@" typed at the text's start or after a space offers the
-//! open chat's members who can be mentioned ([`offered`], decision 11: of the user's organisation,
-//! guests included, never the user), at most [`OFFER_MAX`], in rows above the box ([`rows`]);
+//! open chat's members who can be mentioned ([`offered`], by the service's own rule; in Teams,
+//! decision 11: those of the user's organisation, guests included; never the user), at most [`OFFER_MAX`], in rows above the box ([`rows`]);
 //! ↑ and ↓ choose, Enter, Tab or a click picks ([`pick`]): the "@" and what follows it give way to
 //! the member's name on one line ([`one_line`], the form the engine and the writer take a
 //! mention's name in) and a space. The name is then a [`BoxMention`]: drawn as a bubble draws a
@@ -17,14 +17,14 @@
 //!
 //! What is hostile here: the members' names and addresses (Graph's): offered and drawn on one
 //! line, a name with nothing left on one line never offered, looked at no further than the query's
-//! [`QUERY_CHARS`] characters when matched; a guest (not proven of the organisation:
-//! [`is_internal`]) offered with "External" before their name, so they don't pass for the
+//! [`QUERY_CHARS`] characters when matched; an outsider (in Teams, not proven of the organisation:
+//! `is_internal`) offered with "External" before their name, so they don't pass for the
 //! colleague they're named like. What it costs is bounded: the offer worked out again
 //! only when its "@" or its query changes, the mentions at [`MAX_MENTIONS`].
 
 use egui::{Sense, pos2, vec2};
 use quatrelle_engine::model::pim::talk::{TalkSuggestion, mention_id_ok};
-use quatrelle_engine::model::pim::teams::{is_internal, mentionable, one_line};
+use quatrelle_engine::model::pim::teams::{Member, one_line};
 use quatrelle_engine::{ChatMembers, Session};
 
 use super::*;
@@ -131,24 +131,24 @@ pub(super) struct Offered {
     external: bool,
 }
 
-/// The open chat's `members` offered for `query`: those who can be @mentioned (of the
-/// organisation `tenant`, guests included: [`mentionable`]), never the user `me`, with a name left
-/// on one line and a usable id, whose name, a word of it, or address starts with the query
-/// (whatever the capitals); in the members' order, at most [`OFFER_MAX`].
-pub(super) fn offered(members: &ChatMembers, me: &str, tenant: &str, query: &str) -> Vec<Offered> {
+/// The open chat's `members` offered for `query`: those the service lets be @mentioned (`who`), never
+/// the user `me`, with a name left on one line and a usable id, whose name, a word of it, or address
+/// starts with the query (whatever the capitals); in the members' order, at most [`OFFER_MAX`].
+/// Those `outside` picks are marked "External".
+fn offered(members: &ChatMembers, who: impl Fn(&Member) -> bool, outside: impl Fn(&Member) -> bool, me: &str, query: &str) -> Vec<Offered> {
     let mut out = Vec::new();
     for m in members.as_slice() {
         if out.len() >= OFFER_MAX {
             break;
         }
         let id = &m.user_id;
-        if !mentionable(m, tenant) || id.is_empty() || id.len() > MAX_ID || id.chars().any(char::is_control) || id.eq_ignore_ascii_case(me) {
+        if !who(m) || id.is_empty() || id.len() > MAX_ID || id.chars().any(char::is_control) || id.eq_ignore_ascii_case(me) {
             continue;
         }
         let name = one_line(&m.name);
         let address = one_line(&m.address);
         if !name.is_empty() && (starts(&name, query) || name.split(' ').any(|w| starts(w, query)) || starts(&address, query)) {
-            out.push(Offered { user: id.clone(), name, address, external: !is_internal(m, tenant) });
+            out.push(Offered { user: id.clone(), name, address, external: outside(m) });
         }
     }
     out
@@ -160,10 +160,17 @@ fn starts(text: &str, query: &str) -> bool {
     query.chars().flat_map(char::to_lowercase).all(|q| text.next() == Some(q))
 }
 
-/// The offer as the text and the caret stand now (`focused`: the box has the keyboard, else none
-/// is): worked out again when its "@" or its query changed, the first member chosen; one Esc
+/// The offer as the text and the caret stand now, of those of `members` that `who` and `outside` say
+/// ([`offered`]; `focused`: the box has the keyboard, else none is): worked out again when its "@" or its query changed, the first member chosen; one Esc
 /// closed stays closed while its "@" is there. None past [`MAX_MENTIONS`].
-pub(super) fn refresh(d: &mut ChatDraft, members: &ChatMembers, me: &str, tenant: &str, focused: bool) {
+pub(super) fn refresh(
+    d: &mut ChatDraft,
+    members: &ChatMembers,
+    who: impl Fn(&Member) -> bool,
+    outside: impl Fn(&Member) -> bool,
+    me: &str,
+    focused: bool,
+) {
     let looked_up = focused && d.sel.is_empty() && d.mentions.len() < MAX_MENTIONS;
     let Some((at, query)) = looked_up.then(|| query_at(&d.text, d.sel.end)).flatten() else {
         d.offer = None;
@@ -171,7 +178,7 @@ pub(super) fn refresh(d: &mut ChatDraft, members: &ChatMembers, me: &str, tenant
     };
     match d.offer.as_mut() {
         Some(o) if o.at == at && (o.query == query || o.closed) => o.query = query,
-        _ => d.offer = Some(Offer { at, people: offered(members, me, tenant, &query), query, ..Offer::default() }),
+        _ => d.offer = Some(Offer { at, people: offered(members, who, outside, me, &query), query, ..Offer::default() }),
     }
 }
 

@@ -138,15 +138,16 @@ impl Chats {
 /// Conversation (read, favourite, notifications, archive), Manage, Share, Call and Filter.
 pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widgets::Groups, acts: &mut Vec<Action>) {
     let t = st.tokens;
-    let service = if s.module == Module::Talk { ChatService::Talk } else { ChatService::Teams };
-    let open = match service {
-        ChatService::Talk => s.talk_chats.open.clone(),
-        ChatService::Teams => s.teams.open.clone(),
-    };
-    let chats = Chats { service, open: open.clone(), list: s.chat_actions(service, open.as_deref()) };
+    let Some(service) = ChatService::of_module(s.module) else { return };
+    let open = s.chat_open(service);
+    let chats = Chats { service, open: open.map(str::to_string), list: s.chat_actions(service, open) };
     let mut new_chat = false;
     groups.fold(ui, &t, "New", Icon::NewMail, |ui| {
-        let can = chats.entry(&[A::NewChat]).is_some_and(|a| a.possible) && (service != ChatService::Talk || s.talk_can_chat());
+        let can = chats.entry(&[A::NewChat]).is_some_and(|a| a.possible)
+            && match service {
+                ChatService::Talk => s.talk_can_chat(),
+                ChatService::Teams => true,
+            };
         if widgets::big_accent(ui, conversations::icon_of(A::NewChat), A::NewChat.label(), &t, can).clicked() {
             new_chat = true;
         }

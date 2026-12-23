@@ -127,16 +127,16 @@ impl<'a> Pane<'a> {
 
     /// The edit or deletion of message `id` going out.
     fn change_of(&self, id: &str) -> Option<&'a Outgoing> {
-        match self.view.service {
-            Service::Teams => self.s.teams.change_of(id),
-            Service::Talk => self.view.change_of(id),
-        }
+        self.view.change_of(id)
     }
 
     /// The chat the commands on `m` name: the open room's id in Talk (its messages carry the
     /// server's token), the message's own in Teams.
     fn chat_of(&self, m: &'a ChatMessage) -> &'a str {
-        self.view.open.filter(|_| self.view.service == Service::Talk).unwrap_or(&m.chat)
+        match self.view.service {
+            Service::Talk => self.view.open.unwrap_or(&m.chat),
+            Service::Teams => &m.chat,
+        }
     }
 
     pub(super) fn is_own(&self, m: &ChatMessage) -> bool {
@@ -214,7 +214,7 @@ pub(crate) fn show(
         unreadable(&pane, ui, row, acts);
     } else {
         // Before a recording is let go: asked by the window, once, however many boxes it has.
-        if pane.view.service == Service::Talk && pane.writable && !pane.view.read_only {
+        if pane.view.can.rooms && pane.writable && !pane.view.read_only {
             super::writing::voice::question(&c.sound, ui.ctx(), &pane.t, acts);
         }
         // The box first: it takes the foot of the pane, the messages the rest.
@@ -359,9 +359,13 @@ fn time_width(p: &Pane, ui: &Ui, m: &ChatMessage, external: bool) -> f32 {
 }
 
 /// Whether `m`'s sender is a person not proven of the organisation: one the chat's members don't
-/// have, or who isn't of it ([`quatrelle_engine::ChatMembers::sender_internal`]).
+/// have, or who isn't of it ([`quatrelle_engine::ChatMembers::sender_internal`]). Talk's server says
+/// nothing of an organisation: whoever has no account there is a guest.
 fn outsider(p: &Pane, m: &ChatMessage) -> bool {
-    p.view.service == Service::Teams && matches!(m.sender, Sender::User { .. }) && !p.members.sender_internal(&m.sender, p.tenant)
+    match p.view.service {
+        Service::Teams => matches!(m.sender, Sender::User { .. }) && !p.members.sender_internal(&m.sender, p.tenant),
+        Service::Talk => false,
+    }
 }
 
 /// "External", whole, and what it means on hover.
@@ -462,8 +466,8 @@ fn name_line(p: &Pane, ui: &mut Ui, m: &ChatMessage) {
         if matches!(m.sender, Sender::App { .. }) {
             tag(ui, t, tl!("App"));
         }
-        // In Talk a guest is always marked as one, whatever name they gave (even a contact's).
-        if p.view.service == Service::Talk && matches!(m.sender, Sender::Guest { .. }) {
+        // A guest is always marked as one, whatever name they gave (even a contact's).
+        if p.view.service.has_guests() && matches!(m.sender, Sender::Guest { .. }) {
             tag(ui, t, tl!("Guest")).on_hover_text(tl!("This person has no account on the server"));
         }
     });

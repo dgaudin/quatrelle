@@ -46,14 +46,13 @@ fn offers(p: &Pane, m: &ChatMessage) -> Option<Offers> {
         return None;
     }
     let own = p.writable && p.is_own(m);
-    let can = p.view.can;
-    let (edit, delete) = match p.view.service {
-        Service::Teams => (can.edit && p.s.teams.editable(m, p.me), can.delete),
-        Service::Talk => {
-            (can.edit && p.s.talk_chats.editable(m, p.me, p.s.clock.now), can.delete && p.s.talk_chats.deletable(m, p.me, p.s.clock.now))
-        }
-    };
-    Some(Offers { reply: p.writable && can.reply && m.replyable, react: p.writable && can.react, edit: own && edit, delete: own && delete })
+    let (can, service) = (p.view.can, p.view.service.chat_service());
+    Some(Offers {
+        reply: p.writable && can.reply && m.replyable,
+        react: p.writable && can.react,
+        edit: own && can.edit && p.s.chat_editable(service, m),
+        delete: own && can.delete && p.s.chat_deletable(service, m),
+    })
 }
 
 /// The bar's id: one at a time where the conversation is drawn (one stays while its ⋯ menu is open,
@@ -110,7 +109,7 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                             acts.extend(p.view.service.act("react", json!({"chat": p.chat_of(m), "message": m.id, "emoji": emoji})));
                         }
                     }
-                    if p.view.service == Service::Talk && widgets::bar_icon_button(ui, Icon::Emoji, "More reactions", &t).clicked() {
+                    if p.view.can.more_reactions && widgets::bar_icon_button(ui, Icon::Emoji, "More reactions", &t).clicked() {
                         c.reading.reacting = Some((m.id.clone(), Default::default()));
                     }
                     ui.add_space(2.0);
@@ -202,9 +201,12 @@ pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Con
             ui.label(RichText::new(tl!("Delete this message?")).font(theme::bold(18.0)).color(t.text));
             ui.add_space(4.0);
             ui.label(RichText::new(tl!("It will be deleted for everyone in this conversation.")).color(t.text));
-            // Teams keeps it, to be put back; Talk's server doesn't.
-            if p.view.service == Service::Talk {
-                ui.label(RichText::new(tl!("This can't be undone.")).color(t.text));
+            match p.view.service {
+                // Teams keeps it, to be put back.
+                Service::Teams => {}
+                Service::Talk => {
+                    ui.label(RichText::new(tl!("This can't be undone.")).color(t.text));
+                }
             }
             ui.add_space(12.0);
             ui.horizontal(|ui| {

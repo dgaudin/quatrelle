@@ -83,11 +83,7 @@ fn signature(s: &Session) -> u64 {
 /// subject; for a conversation's message, whose it is and in which conversation.
 pub(crate) fn headline(r: &DueReminder) -> String {
     let Some(c) = &r.chat else { return r.summary.clone() };
-    let service = match c.service {
-        ChatService::Talk => tl!("Talk"),
-        ChatService::Teams => tl!("Teams"),
-    };
-    let conversation = if c.conversation.is_empty() { service.to_string() } else { c.conversation.clone() };
+    let conversation = if c.conversation.is_empty() { tl!(c.service.name()).to_string() } else { c.conversation.clone() };
     match c.sender.as_str() {
         "" => tf!("Reminder: message in {conversation}", conversation = conversation),
         name => {
@@ -265,12 +261,12 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
             if let Some(c) = &r.chat {
                 // At its message, in its service's module, by that service's own command (a
                 // search's hit opens the same way); not when the conversation is no longer listed.
-                let (listed, module, open) = match c.service {
-                    ChatService::Talk => (s.talk_chats.row(&c.chat).is_some(), "talk", "talk.openHit"),
-                    ChatService::Teams => (s.teams.has_chat(&c.chat), "conversations", "teams.open"),
+                let open = match c.service {
+                    ChatService::Talk => "talk.openHit",
+                    ChatService::Teams => "teams.open",
                 };
-                if ui.add_enabled(listed, egui::Button::new(tl!("Open Item"))).clicked() {
-                    acts.push(Action::Run("view.module", json!({"name": module})));
+                if ui.add_enabled(s.chat_row(c.service, &c.chat).is_some(), egui::Button::new(tl!("Open Item"))).clicked() {
+                    acts.push(Action::Run("view.module", json!({"name": c.service.module()})));
                     acts.push(Action::Run(open, json!({"chat": c.chat, "message": c.message})));
                     acts.push(Action::FocusMain);
                 }

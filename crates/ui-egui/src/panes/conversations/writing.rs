@@ -26,7 +26,7 @@
 //! the window's keys never send the mail being written (`app/keys.rs`), so neither does a key
 //! pressed in the box.
 //!
-//! The text is never lost. A message too long for Teams (its HTML past [`SEND_MAX`] bytes), or
+//! The text is never lost. A message too long for its service (for Teams, its HTML past [`SEND_MAX`] bytes), or
 //! with too many waiting already (the command's own caps, checked first), stays in the box, and
 //! the box says why. One the engine refuses all the same goes back in it with its styles and
 //! mentions, an edit as an edit of its message again ([`refused`]), the caret where it was; why
@@ -45,8 +45,8 @@ use std::ops::Range;
 use egui::{RichText, Ui};
 use quatrelle_engine::Session;
 use quatrelle_engine::mime::rich::{self, Style, Styles};
-use quatrelle_engine::mime::{Typed, teams_compose_typed, teams_typed, teams_write_mentions};
-use quatrelle_engine::model::pim::teams::{MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX, OUTBOX_MAX, OutKind};
+use quatrelle_engine::mime::{Typed, teams_compose_typed, teams_write_mentions};
+use quatrelle_engine::model::pim::teams::{MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX, OUTBOX_MAX, is_internal, mentionable};
 use serde_json::{Map, Value, json};
 
 use super::new_chat::{NEW, NEW_TALK, Who, is_new};
@@ -100,7 +100,7 @@ pub(crate) struct ChatDraft {
     pub(crate) text: String,
     /// Its bold and italic, by character.
     pub(crate) styles: Styles,
-    /// Its HTML would be longer than Teams takes: Enter does nothing, and the box says so.
+    /// It would be longer than its service takes ([`too_long`]): Enter does nothing, and the box says so.
     pub(crate) too_long: bool,
     /// The emoji picker's search and tab, once it was opened.
     pub(crate) emoji: Option<Picker>,
@@ -142,8 +142,9 @@ pub(crate) struct ChatDraft {
     pub(crate) go: Option<i64>,
     /// The message that what came back from a refusal answered, to be quoted again.
     answered: Option<String>,
-    /// It is a Talk conversation's (as it was last drawn): what is said of its files is said of one.
-    talk: bool,
+    /// The service of its conversation (as it was last drawn): what it holds is weighed as that one
+    /// counts, and what is said of its files is said of it. None before it is first drawn.
+    service: Option<Service>,
     /// A text pasted, then what came after it for the box, while the window looks at the clipboard
     /// (`dropping.rs`); and the next one pasted is the text alone, asked for with Ctrl+Shift+V.
     held: Vec<egui::Event>,
@@ -167,10 +168,22 @@ impl ChatDraft {
         Typed { text: self.text.clone(), bold, italic, mentions }
     }
 
-    /// Whether its HTML is too long for Teams, worked out again (after each change).
+    /// Whether it is too long for its service, worked out again (after each change).
     fn weigh(&mut self) {
-        let (body, mentions) = teams_compose_typed(&self.typed());
-        self.too_long = teams_write_mentions(&body, &mentions).is_err();
+        self.too_long = too_long(self.service, &self.typed());
+    }
+
+    /// It is drawn in a conversation of `service`: one that counts otherwise weighs it again.
+    fn drawn_in(&mut self, service: Service) {
+        if self.service != Some(service) {
+            self.service = Some(service);
+            self.weigh();
+        }
+    }
+
+    /// It is a Talk conversation's.
+    fn in_talk(&self) -> bool {
+        self.service == Some(Service::Talk)
     }
 
     /// `text` put in place of the selection, in the look typing has there; the cursor after it.
@@ -231,6 +244,18 @@ impl ChatDraft {
         self.entered = None;
         self.not_taken.clear();
         self.weigh();
+    }
+}
+
+/// Whether `typed` is longer than `service` takes in a message, as that one counts. Teams counts the
+/// HTML sent. Talk's box is weighed the same way: its server's own limit, in characters, is the
+/// engine's to say. A draft not drawn yet is weighed as Teams' until it is.
+fn too_long(service: Option<Service>, typed: &Typed) -> bool {
+    match service {
+        None | Some(Service::Teams | Service::Talk) => {
+            let (body, mentions) = teams_compose_typed(typed);
+            teams_write_mentions(&body, &mentions).is_err()
+        }
     }
 }
 
@@ -351,7 +376,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let new = is_new(chat);
     // The room's voice messages: one being recorded, or listened to before it goes, takes the
     // box's place, and what the box holds waits as it is.
-    let rooms = !new && view.service == Service::Talk && !view.read_only;
+    let rooms = !new && view.can.rooms && !view.read_only;
     let own = rooms && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable);
     if own && voice::bars::in_place(view, c, ui, t, chat, acts) {
         sending::over_a_recording(c, ui, t, chat);
@@ -380,15 +405,15 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let kept_quiet = !quiet || voice::engine::can_silence(s, chat, true);
     let thread = view.thread.as_ref().map(|t| t.root.as_str());
     let mic = rooms && private.is_none() && kept_quiet && voice::offered(s, &sound, chat, thread);
-    // The browser has no files, and Talk's first message none either (they're shared in a
+    // The browser has no files, and a room's first message none either (they're shared in a
     // conversation there is).
     let files = view.can.attach && private.is_none() && !cfg!(target_arch = "wasm32");
-    let files = files && (view.service == Service::Teams || (rooms && kept_quiet && voice::engine::can_send_files(s, chat)));
+    let files = files && (!view.can.rooms || (rooms && kept_quiet && voice::engine::can_send_files(s, chat)));
     let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full, quiet, files };
     let panel = at_foot(&c.reading.place, t);
     let d = draft(c, &key);
     d.handed = None;
-    d.talk = view.service == Service::Talk;
+    d.drawn_in(view.service);
     if let Some(message) = d.answered.take()
         && rooms
         && reply.is_none()
@@ -584,7 +609,7 @@ impl Foot<'_> {
         reply: &mut Option<(String, String)>,
         acts: &mut Vec<Action>,
     ) {
-        let (service, chat, full) = (self.view.service, self.chat, self.full);
+        let (chat, full) = (self.chat, self.full);
         match key {
             // What goes with it isn't all there: done once it is.
             Some(BoxKey::Send) if !d.looked.is_empty() && self.private.is_none() && d.editing.is_none() => {
@@ -592,10 +617,10 @@ impl Foot<'_> {
             }
             Some(BoxKey::Send) if self.new => create(d, who, full, acts),
             Some(BoxKey::Send) if self.private.is_some() => reply::send_private(self.s, d, self.private.as_ref().map(|(o, _)| o), acts),
-            Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, service, chat, full, acts),
+            Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, self.view, chat, full, acts),
             Some(BoxKey::Send) => send(self, ui, d, reply, acts),
-            // What Talk takes is the words alone: no bold or italic is offered there.
-            Some(BoxKey::Bold | BoxKey::Italic) if service == Service::Talk => {}
+            // Where the words alone are taken, no bold or italic is offered.
+            Some(BoxKey::Bold | BoxKey::Italic) if !self.view.can.rich => {}
             Some(BoxKey::Bold) => toggle(d, |s| s.bold, |s, on| s.bold = on),
             Some(BoxKey::Italic) => toggle(d, |s| s.italic, |s, on| s.italic = on),
             Some(BoxKey::Pick) => mentions::pick_chosen(d),
@@ -617,7 +642,10 @@ impl Foot<'_> {
         if !self.new && self.private.is_none() && self.view.can.mention {
             match self.view.service {
                 Service::Talk => mentions::refresh_talk(ui.ctx(), d, s, focused, acts),
-                Service::Teams => mentions::refresh(d, s.teams.members(), &s.prefs.teams.object_id, &s.prefs.teams.tenant_id, focused),
+                Service::Teams => {
+                    let (me, tenant) = (&s.prefs.teams.object_id, &s.prefs.teams.tenant_id);
+                    mentions::refresh(d, s.teams.members(), |m| mentionable(m, tenant), |m| !is_internal(m, tenant), me, focused);
+                }
             }
         }
         // While people are offered or a message is edited, Tab and Esc are the box's (picking,
@@ -630,10 +658,11 @@ impl Foot<'_> {
     /// What is said under the box: why what it holds can't go or wasn't taken, then what of the
     /// files wasn't (a sentence said already isn't said twice), then why there's no microphone.
     fn under(&self, ui: &mut Ui, d: &ChatDraft, sound: &SoundUi) {
-        let said = if d.too_long && self.view.service == Service::Talk {
-            Some(tl!("This message is too long for Talk"))
-        } else if d.too_long {
-            Some(tl!("This message is too long for Teams"))
+        let said = if d.too_long {
+            Some(match self.view.service {
+                Service::Talk => tl!("This message is too long for Talk"),
+                Service::Teams => tl!("This message is too long for Teams"),
+            })
         } else if self.full {
             Some(tl!("Too many messages are waiting"))
         } else {
@@ -663,5 +692,46 @@ fn emoji(ui: &mut Ui, t: &Tokens, d: &mut ChatDraft, id: egui::Id, recent: &[Str
         rich_edit::set_caret(ui.ctx(), id, d.sel.start, d.sel.end);
         ui.memory_mut(|m| m.request_focus(id));
         acts.push(Action::Run("emoji.used", json!({ "emoji": e })));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use quatrelle_engine::model::pim::teams::SEND_MAX;
+
+    use super::*;
+
+    /// A draft of `text`, all of it bold when `bold`, as it is once drawn in a conversation of `service`.
+    fn drafted(service: Option<Service>, text: &str, bold: bool) -> ChatDraft {
+        let mut d = ChatDraft::default();
+        d.insert(text);
+        if bold {
+            d.styles = styled(text, std::slice::from_ref(&(0..text.len())), &[]);
+            d.changed();
+        }
+        if let Some(service) = service {
+            d.drawn_in(service);
+        }
+        d
+    }
+
+    /// Teams' and Talk's boxes hold as much as before: the HTML Teams is sent, whichever the service, and
+    /// a draft put back in a box not drawn yet weighs the same once it is.
+    #[test]
+    fn a_draft_weighs_as_its_service_counts() {
+        for (text, bold) in [("", false), ("Shall we meet at ten?", false), ("Shall we meet at ten?", true)] {
+            for service in [None, Some(Service::Teams), Some(Service::Talk)] {
+                assert!(!drafted(service, text, bold).too_long, "{service:?}: {text:?}");
+            }
+        }
+        // The longest text whose HTML goes: the paragraph's marks around it, and the bold's.
+        let longest = (0..=64).map(|marks| "a".repeat(SEND_MAX - marks)).find(|t| !drafted(None, t, false).too_long).expect("one that goes");
+        let escaped = "&".repeat(SEND_MAX / 4);
+        for service in [None, Some(Service::Teams), Some(Service::Talk)] {
+            assert!(!drafted(service, &longest, false).too_long, "{service:?}");
+            assert!(drafted(service, &longest, true).too_long, "{service:?}: the bold's marks are counted");
+            assert!(drafted(service, &format!("{longest}a"), false).too_long, "{service:?}");
+            assert!(drafted(service, &escaped, false).too_long, "{service:?}: as it is written, not as it is typed");
+        }
     }
 }

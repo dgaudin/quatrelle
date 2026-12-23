@@ -22,7 +22,6 @@ use quatrelle_engine::{ChatAction, ChatActionId, ChatService, Session};
 use serde_json::{Value, json};
 
 use super::{ConversationsUi, Pick, forward, icon_of};
-use crate::panes::conversations::view::ChatView;
 use crate::panes::conversations::{Reading, keyboard_to, thread_draft};
 use crate::{Action, theme, widgets};
 
@@ -207,20 +206,12 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
 
 /// The words of message `message` of the open conversation, an edit going out's when there is one.
 fn words_of(s: &Session, service: ChatService, message: &str) -> Option<String> {
-    match service {
-        ChatService::Talk => {
-            let m = s.talk_chats.held(message)?;
-            match ChatView::of_talk(s).change_of(message) {
-                Some(o) if matches!(o.what, OutKind::Edit { .. }) => Some(o.body.plain()),
-                _ => Some(m.body.plain()),
-            }
-        }
-        ChatService::Teams => {
-            let m = s.teams.window.iter().find(|m| m.id == message)?;
-            match s.teams.change_of(message) {
-                Some(o) if matches!(o.what, OutKind::Edit { .. }) => Some(o.body.plain()),
-                _ => Some(m.body.plain()),
-            }
-        }
+    let m = match service {
+        ChatService::Talk => s.talk_chats.held(message),
+        ChatService::Teams => s.teams.window.iter().find(|m| m.id == message),
+    }?;
+    match s.chat_change_of(service, message) {
+        Some(o) if matches!(o.what, OutKind::Edit { .. }) => Some(o.body.plain()),
+        _ => Some(m.body.plain()),
     }
 }

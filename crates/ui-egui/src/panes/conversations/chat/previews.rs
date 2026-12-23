@@ -20,7 +20,7 @@ use quatrelle_engine::model::pim::teams::{Picture, SharedPreview};
 use serde_json::json;
 
 use super::parts::{HELD, PICTURE_MIN, THUMB};
-use super::{ConversationsUi, Pane, Service, Shown};
+use super::{ConversationsUi, Pane, Shown};
 use crate::Action;
 use crate::icons::{self, Icon};
 use crate::look::portraits::Portrait;
@@ -30,7 +30,7 @@ pub(super) const SMALL: f32 = 38.0;
 
 /// The preview's picture for the open Talk room's file `file`.
 fn picture(p: &Pane, file: &str) -> Option<Picture> {
-    if p.view.service != Service::Talk {
+    if !p.view.can.previews {
         return None;
     }
     Some(Picture::Shared { room: p.view.open?.to_string(), file: file.to_string() })

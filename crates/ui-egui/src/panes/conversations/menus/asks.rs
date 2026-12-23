@@ -10,7 +10,7 @@
 use egui::{RichText, Ui};
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::check_ahead;
-use quatrelle_engine::{ChatActionId, ChatService, Module, Session};
+use quatrelle_engine::{ChatActionId, Session};
 use serde_json::Value;
 
 use super::{Pick, is_public};
@@ -59,12 +59,8 @@ pub(crate) fn draw_asks(ui: &mut Ui, c: &mut ConversationsUi, s: &Session, t: &T
     }
     let Some(ask) = c.asking.take() else { return };
     let (service, chat) = (ask.pick().service, ask.pick().chat.clone());
-    let (module, row) = match service {
-        ChatService::Talk => (Module::Talk, s.talk_chats.row(&chat)),
-        ChatService::Teams => (Module::Conversations, s.teams.row(&chat)),
-    };
     // The module drawn is the one it was asked in, and its conversation is still there.
-    if s.module != module || row.is_none() {
+    if s.module != service.module() || s.chat_row(service, &chat).is_none() {
         return;
     }
     c.asking = match ask {

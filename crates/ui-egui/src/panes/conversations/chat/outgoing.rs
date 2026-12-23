@@ -30,6 +30,7 @@ use serde_json::json;
 use super::super::view::LOCAL;
 use super::{ConversationsUi, DIMMED, Pane, Service, text};
 use crate::icons::{self, Icon};
+use crate::panes::conversations::view::ChatView;
 use crate::panes::talk::threads::within;
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
@@ -46,7 +47,7 @@ pub(super) fn outgoing(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
             if let Some(root) = o.thread.as_deref().and_then(|t| t.parse().ok()).filter(|_| p.view.thread.is_none()) {
                 ui.add(egui::Label::new(RichText::new(within(p.s, chat, root)).size(11.5).color(t.dim)).wrap());
             }
-            state(ui, t, p.view.service, o, acts);
+            state(ui, t, &p.view, o, acts);
             edit_waiting(p, c, ui, o);
         });
     }
@@ -64,11 +65,12 @@ pub(super) fn outgoing(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
     }
 }
 
-/// Edit under a Talk message still going out (its words, without files, wait for the user's
-/// change): the box takes them as the edit of that message going out (`talk.edit` with `local`).
+/// Edit under a message still going out, where the service takes it (its words, without files, wait for
+/// the user's change): the box takes them as the edit of that message going out (`talk.edit` with
+/// `local`).
 fn edit_waiting(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, o: &Outgoing) {
     let waiting = !matches!(o.state, OutState::Uploading);
-    if p.view.service != Service::Talk || !p.view.can.edit || !p.writable || o.local.is_empty() || !o.parts.is_empty() || !waiting {
+    if !p.view.can.edit_waiting || !p.view.can.edit || !p.writable || o.local.is_empty() || !o.parts.is_empty() || !waiting {
         return;
     }
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
@@ -116,14 +118,15 @@ fn parts(ui: &mut Ui, t: &Tokens, parts: &[OutPart], width: f32) {
 
 /// Why a message wasn't sent, in the window's words.
 fn why(service: Service, reason: Unsent) -> &'static str {
-    match (service, reason) {
-        (Service::Talk, Unsent::Refused) => return tl!("The server refused this message"),
-        (Service::Talk, Unsent::TooLong) => return tl!("Too long for this server"),
-        _ => {}
-    }
     match reason {
-        Unsent::Refused => tl!("Teams refused this message"),
-        Unsent::TooLong => tl!("Too long for Teams"),
+        Unsent::Refused => match service {
+            Service::Teams => tl!("Teams refused this message"),
+            Service::Talk => tl!("The server refused this message"),
+        },
+        Unsent::TooLong => match service {
+            Service::Teams => tl!("Too long for Teams"),
+            Service::Talk => tl!("Too long for this server"),
+        },
         Unsent::TooMany => tl!("Too many messages are waiting"),
         Unsent::Left => tl!("You're no longer in this conversation"),
         Unsent::Unconfirmed => tl!("Quatrelle couldn't confirm it was sent"),
@@ -144,10 +147,9 @@ fn change_why(service: Service, reason: Unsent) -> &'static str {
 }
 
 /// How Retry and Delete (or Cancel) name it: by its number, or by its local id for one the outbox
-/// didn't take (numbered 0), or any of Talk's.
-fn which(service: Service, o: &Outgoing) -> serde_json::Value {
-    // Talk's outbox is told by the message's local id alone.
-    if service == Service::Talk || o.seq == 0 { json!({"seq": 0, "local": o.local}) } else { json!({"seq": o.seq}) }
+/// didn't take (numbered 0), or any where the service has that one alone.
+fn which(view: &ChatView, o: &Outgoing) -> serde_json::Value {
+    if view.can.local_ids || o.seq == 0 { json!({"seq": 0, "local": o.local}) } else { json!({"seq": o.seq}) }
 }
 
 /// How far a message's files have gone up: the bytes sent over their sizes (its pictures go
@@ -165,13 +167,13 @@ fn uploading(parts: &[OutPart]) -> String {
 
 /// Under the message: "Sending…", and Delete while the outbox holds it waiting its turn;
 /// "Uploading… 42 %" and Cancel while its files go up; or "Not sent", why, and Retry and Delete.
-fn state(ui: &mut Ui, t: &Tokens, service: Service, o: &Outgoing, acts: &mut Vec<Action>) {
+fn state(ui: &mut Ui, t: &Tokens, view: &ChatView, o: &Outgoing, acts: &mut Vec<Action>) {
     match &o.state {
         OutState::NotSent { reason, code } => {
-            not_made(ui, t, service, o, (tl!("Not sent"), why(service, *reason), code.as_deref()), tl!("Delete"), acts)
+            not_made(ui, t, view, o, (tl!("Not sent"), why(view.service, *reason), code.as_deref()), tl!("Delete"), acts)
         }
-        OutState::Uploading => going(ui, t, service, o, &uploading(&o.parts), tl!("Cancel"), acts),
-        OutState::Waiting | OutState::Sending => going(ui, t, service, o, tl!("Sending…"), tl!("Delete"), acts),
+        OutState::Uploading => going(ui, t, view, o, &uploading(&o.parts), tl!("Cancel"), acts),
+        OutState::Waiting | OutState::Sending => going(ui, t, view, o, tl!("Sending…"), tl!("Delete"), acts),
     }
 }
 
@@ -180,34 +182,34 @@ fn state(ui: &mut Ui, t: &Tokens, service: Service, o: &Outgoing, acts: &mut Vec
 pub(super) fn change_state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<Action>) {
     let edit = matches!(o.what, OutKind::Edit { .. });
     let OutState::NotSent { reason, code } = &o.state else {
-        going(ui, &p.t, p.view.service, o, if edit { tl!("Editing…") } else { tl!("Deleting…") }, tl!("Cancel"), acts);
+        going(ui, &p.t, &p.view, o, if edit { tl!("Editing…") } else { tl!("Deleting…") }, tl!("Cancel"), acts);
         return;
     };
     let headline = if edit { tl!("Not edited") } else { tl!("Not deleted") };
-    not_made(ui, &p.t, p.view.service, o, (headline, change_why(p.view.service, *reason), code.as_deref()), tl!("Cancel"), acts);
+    not_made(ui, &p.t, &p.view, o, (headline, change_why(p.view.service, *reason), code.as_deref()), tl!("Cancel"), acts);
 }
 
 /// `said` ("Sending…"), and `let_go` (Delete, Cancel) while the outbox holds it waiting its turn
 /// or its files go up: not yet taken (numbered 0), or being sent, it may be in Teams already.
-fn going(ui: &mut Ui, t: &Tokens, service: Service, o: &Outgoing, said: &str, let_go: &str, acts: &mut Vec<Action>) {
+fn going(ui: &mut Ui, t: &Tokens, view: &ChatView, o: &Outgoing, said: &str, let_go: &str, acts: &mut Vec<Action>) {
     ui.label(RichText::new(said).size(11.0).color(t.dim));
     if o.seq != 0 && matches!(o.state, OutState::Waiting | OutState::Uploading) {
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
             if ui.button(let_go).clicked() {
-                acts.extend(service.act("discard", which(service, o)));
+                acts.extend(view.service.act("discard", which(view, o)));
             }
         });
     }
 }
 
 /// What wasn't made: its headline ("Not sent") in the danger colour, why with Teams' code after
-/// it, then `let_go` (Delete, Cancel) and Retry, and Copy for the words of a Talk message. A message the
-/// outbox refused with its files (numbered 0) isn't sent again as it is: it says to attach them again,
-/// and has no Retry.
+/// it, then `let_go` (Delete, Cancel) and Retry, and Copy for the words of a message where the service
+/// has it (`Abilities::copy_unsent`). A message the outbox refused with its files (numbered 0) isn't
+/// sent again as it is: it says to attach them again, and has no Retry.
 fn not_made(
     ui: &mut Ui,
     t: &Tokens,
-    service: Service,
+    view: &ChatView,
     o: &Outgoing,
     (headline, why, code): (&str, &str, Option<&str>),
     let_go: &str,
@@ -225,15 +227,15 @@ fn not_made(
     if attach_again {
         ui.label(RichText::new(tl!("Attach the files again to send it")).size(11.5).color(t.dim));
     }
-    let which = which(service, o);
+    let which = which(view, o);
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
         if ui.button(let_go).clicked() {
-            acts.extend(service.act("discard", which.clone()));
+            acts.extend(view.service.act("discard", which.clone()));
         }
         if !attach_again && ui.button(tl!("Retry")).clicked() {
-            acts.extend(service.act("retry", which));
+            acts.extend(view.service.act("retry", which));
         }
-        let words = (service == Service::Talk && o.what == OutKind::Send).then(|| o.body.plain()).filter(|w| !w.trim().is_empty());
+        let words = (view.can.copy_unsent && o.what == OutKind::Send).then(|| o.body.plain()).filter(|w| !w.trim().is_empty());
         if words.is_some() && ui.button(tl!("Copy")).clicked() {
             ui.ctx().copy_text(words.unwrap_or_default());
         }
