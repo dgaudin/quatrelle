@@ -269,7 +269,8 @@ what it announces is done:
   Exchange is given them all (in another person's mailbox, never the reminder: it would ring for
   them). Microsoft 365 is given the days; the title and the reminder are then kept on this computer,
   under the Message-ID, and that is said. The other servers have no place for any: all of it is kept
-  here. A reminder dismissed in one account doesn't ring again in the other.
+  here. Without a Message-ID, what the server has no place for is lost, and that is said. A reminder
+  dismissed in one account doesn't ring again in the other.
 - **The largest message** (`transfer/limits.rs`, `limits.json` of the account). An IMAP server says it
   with `APPENDLIMIT` (RFC 7889): for all its folders at the connection, or folder by folder, asked
   with `STATUS` at the full sync (200 at a time) and again before mail is filed in one; a JMAP server
