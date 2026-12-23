@@ -109,7 +109,7 @@ pub mod written {
     pub const TOLD: bool = false;
 
     /// The window draws them: the thread, its line, the band, the list.
-    pub const DRAWN: bool = false;
+    pub const DRAWN: bool = true;
 
     /// The window offers them in Talk: the bar, the menus, those followed.
     pub const OFFERED: bool = false;
