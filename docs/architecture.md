@@ -368,6 +368,9 @@ written (`Compose`), preferences and status-bar notices.
   Archiving from an IMAP account and putting back keep the archive's own path.
 - Local-only accounts (the sample mailbox) apply changes to the cache directly, including moves
   (new UIDs in the destination) and, for the sample mailbox alone, sending (filed in Sent).
+- The sample's Talk and Teams chats (`engine/src/sample/chats.rs`) stand where their workers do: the
+  session hands them the sample account's chat jobs as they are taken, and applies the events they
+  answer with. A job for another account goes on to the network layer; nothing of them is saved.
 - Mail is sent only from an account that can send it (`session/writing/sending.rs`):
   `Session::send_block` says why not (no account, a data file, a mailbox kept only here, no
   outgoing server), `compose.send` is off with that reason, and `Session::deliver`, which every

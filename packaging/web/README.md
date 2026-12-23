@@ -43,7 +43,7 @@ kept with the account, and every language.
   Outlook data files, CalDAV/CardDAV sync, desktop notifications, dragging attachments out.
 - **Files are downloads.** Save attachment, Save as and Save as PDF download the file; Print
   downloads the PDF to print from the browser's viewer.
-- `?sample` opens the sample mailbox (nothing is kept); `?webgl` forces the WebGL2 renderer.
+- `?sample` opens the sample mailbox, with Talk and Teams chats made up for it (nothing is kept); `?webgl` forces the WebGL2 renderer.
 
 ## Any path works
 
