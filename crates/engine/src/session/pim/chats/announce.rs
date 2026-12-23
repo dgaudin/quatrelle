@@ -13,8 +13,8 @@
 //! the chat opened) is marked read when it has messages unread, once each time, and its news
 //! waiting their turn aren't announced: the user has seen them.
 //!
-//! One chat's announcements are at least [`GROUP_SECS`] apart, its news meanwhile given as one
-//! ("N new messages"); in all at most [`SHOWN_PER_SPAN`] go per [`GROUP_SECS`], the rest summed
+//! One chat's announcements (a thread's, apart from its chat's) are at least [`GROUP_SECS`] apart,
+//! its news meanwhile given as one ("N new messages"); in all at most [`SHOWN_PER_SPAN`] go per [`GROUP_SECS`], the rest summed
 //! up in one at the start of the next span, among its own.
 //!
 //! What is hostile here: what the worker says of a message came from Graph (a stranger's name and
@@ -24,6 +24,7 @@
 
 use std::collections::VecDeque;
 
+use quatrelle_model::pim::talk::place_key;
 use quatrelle_model::pim::teams::{NEWS_CHARS, News, first_line, one_line};
 
 use super::*;
@@ -110,6 +111,13 @@ impl TeamsAnnouncement {
             chat: n.chat,
             thread: None,
         }
+    }
+
+    /// The name of the place it is announced for, whose others it is grouped with: its thread's, else
+    /// its chat's.
+    fn place(&self) -> String {
+        let thread = self.thread.as_ref().and_then(|(root, _)| root.parse().ok());
+        thread.map_or_else(|| self.chat.clone(), |root| place_key(&self.chat, root))
     }
 
     /// A later message of its chat, given with it: counted, and shown in its place unless this one
@@ -225,11 +233,12 @@ impl Announcer {
     pub(super) fn add(&mut self, a: TeamsAnnouncement, now: i64) {
         let order = self.taken;
         self.taken = self.taken.wrapping_add(1);
-        if !self.held.contains_key(&a.chat) {
+        let place = a.place();
+        if !self.held.contains_key(&place) {
             self.make_room();
-            self.held.insert(a.chat.clone(), Held { last: None, waiting: None, since: order });
+            self.held.insert(place.clone(), Held { last: None, waiting: None, since: order });
         }
-        let Some(h) = self.held.get_mut(&a.chat) else { return };
+        let Some(h) = self.held.get_mut(&place) else { return };
         if let Some((_, w)) = &mut h.waiting {
             w.join(a);
         } else if !h.due(now) {
@@ -250,8 +259,9 @@ impl Announcer {
         if message.is_empty() {
             return true;
         }
-        let held = self.held.get_mut(chat).and_then(|h| h.waiting.as_mut()).map(|(_, a)| a);
-        for a in held.into_iter().chain(self.queue.iter_mut()) {
+        // One of the two may not say the thread it is in: it is looked for wherever it is held.
+        let held = self.held.values_mut().filter_map(|h| h.waiting.as_mut()).map(|(_, a)| a);
+        for a in held.chain(self.queue.iter_mut()) {
             if a.chat == chat && a.message == message {
                 a.kind = upgrade;
                 a.mentioned |= mentioned;
@@ -273,6 +283,13 @@ impl Announcer {
     pub(super) fn forget(&mut self, chat: &str) {
         if let Some(h) = self.held.get_mut(chat) {
             h.waiting = None;
+        }
+    }
+
+    /// The news waiting of the threads of `chat` aren't announced, but those `kept`.
+    pub(super) fn forget_threads(&mut self, chat: &str, kept: impl Fn(&TeamsAnnouncement) -> bool) {
+        for h in self.held.values_mut() {
+            h.waiting.take_if(|(_, a)| a.chat == chat && a.thread.is_some() && !kept(a));
         }
     }
 

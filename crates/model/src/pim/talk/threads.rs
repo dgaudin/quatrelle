@@ -106,7 +106,7 @@ pub mod written {
     pub const OPENED: bool = true;
 
     /// The engine sorts their news, says what is new in them, and announces it.
-    pub const TOLD: bool = false;
+    pub const TOLD: bool = true;
 
     /// The window draws them: the thread, its line, the band, the list.
     pub const DRAWN: bool = true;

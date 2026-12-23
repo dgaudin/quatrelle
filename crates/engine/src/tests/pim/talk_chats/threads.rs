@@ -13,6 +13,9 @@ use quatrelle_model::pim::teams::{NotifyLevel, OutKind, ThreadMark, ThreadSummar
 use super::*;
 use crate::OpenThread;
 
+/// What comes in the threads: sorted, new, read, announced.
+mod news;
+
 fn caps(threads: bool) -> NextcloudCaps {
     NextcloudCaps {
         threads,

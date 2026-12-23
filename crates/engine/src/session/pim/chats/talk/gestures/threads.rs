@@ -36,9 +36,9 @@ pub struct Threads {
     pub apart: bool,
     /// By conversation (a row id): those its worker said, the most recently active first.
     rooms: HashMap<String, Vec<ThreadSummary>>,
-    /// The last message the open conversation has, as its worker said: a thread's reply, or one
-    /// that isn't shown, may be it. 0: not said.
-    pub(in super::super) up_to: i64,
+    /// The last message each of those conversations has, by row id, as its worker said: a thread's
+    /// reply, or one that isn't shown, may be it.
+    ends: HashMap<String, i64>,
     /// What each running account's worker was told of [`apart`](Self::apart) as it started.
     told: HashMap<String, bool>,
     /// The change of a thread on its way (its title, how it tells of its replies): the ask, the
@@ -54,7 +54,15 @@ pub struct Threads {
 
 impl Default for Threads {
     fn default() -> Threads {
-        Threads { apart: threads_written(), rooms: HashMap::new(), up_to: 0, told: HashMap::new(), going: None, refused: None, alone: false }
+        Threads {
+            apart: threads_written(),
+            rooms: HashMap::new(),
+            ends: HashMap::new(),
+            told: HashMap::new(),
+            going: None,
+            refused: None,
+            alone: false,
+        }
     }
 }
 
@@ -62,6 +70,7 @@ impl Threads {
     pub(in super::super) fn forget_account(&mut self, account: &str) {
         let of = |row: &str| talk::split_row_id(row).is_none_or(|(a, _)| a == account);
         self.rooms.retain(|row, _| !of(row));
+        self.ends.retain(|row, _| !of(row));
         self.told.remove(account);
         self.going.take_if(|(_, row, _)| of(row));
         self.refused.take_if(|(row, ..)| of(row));
@@ -69,11 +78,11 @@ impl Threads {
 
     pub(in super::super) fn forget_room(&mut self, row: &str) {
         self.rooms.remove(row);
+        self.ends.remove(row);
     }
 
     /// Another conversation is open: what is said of the last one no longer holds.
     pub(in super::super) fn room_opened(&mut self) {
-        self.up_to = 0;
         self.refused = None;
     }
 
@@ -112,6 +121,8 @@ pub struct OpenThread {
     /// The page last asked for (its `before`): asked once.
     asked_before: Option<i64>,
     scrolled_back: bool,
+    /// The last reply its worker was told was seen.
+    seen: i64,
 }
 
 impl OpenThread {
@@ -447,6 +458,7 @@ impl Session {
     pub(in super::super) fn talk_threads_lost(&mut self, account: &str) {
         let t = &mut self.talk_chats;
         t.threads.rooms.retain(|row, _| talk::split_row_id(row).is_some_and(|(a, _)| a != account));
+        t.threads.ends.retain(|row, _| talk::split_row_id(row).is_some_and(|(a, _)| a != account));
         t.threads.going.take_if(|(_, row, _)| talk::split_row_id(row).is_some_and(|(a, _)| a == account));
         t.followed.forget_account(account);
         if t.open.as_deref().and_then(talk::split_row_id).is_some_and(|(a, _)| a == account) {
@@ -475,9 +487,7 @@ impl Session {
         }
         let threads: Vec<ThreadSummary> =
             threads.into_iter().take(THREADS_KEPT.saturating_mul(2)).filter(|x| message_number(&x.root).is_ok()).collect();
-        if t.open.as_deref() == Some(row.as_str()) {
-            t.threads.up_to = t.threads.up_to.max(up_to);
-        }
+        t.threads.reaches(&row, up_to);
         let threads = listed_threads(threads, THREADS_KEPT);
         if let Some(open) = t.thread.as_mut().filter(|_| t.open.as_deref() == Some(row.as_str()))
             && let Some(said) = threads.iter().find(|x| x.root == open.root.to_string())
@@ -485,7 +495,20 @@ impl Session {
             open.summary.clone_from(said);
         }
         t.followed.say_again(&row, &threads);
-        t.threads.rooms.insert(row, threads);
+        t.threads.rooms.insert(row.clone(), threads);
+        self.talk_sort_window(&row);
+    }
+
+    /// The open conversation without the replies of its threads; read again when nothing else was
+    /// shown, since what comes before is asked for from its first message.
+    fn talk_sort_window(&mut self, row: &str) {
+        if !self.talk_chats.sort_window(row) {
+            return;
+        }
+        if let Ok((account, room)) = self.talk_open_room() {
+            let focused = !self.talk_chats.background;
+            self.push_job(Job::Talk { job: talk::Job::Open { account, room: Some(room), focused } });
+        }
     }
 
     /// [`talk::Event::Thread`]: what the open thread shows, or the page before it; for another than
@@ -535,6 +558,7 @@ impl Session {
             Err(why) => open.note = Some(bounded_name(&why)),
         }
         t.remake_outgoing();
+        self.talk_sort_window(&row);
     }
 
     /// [`talk::Event::ThreadDone`]: how the change waited for went.

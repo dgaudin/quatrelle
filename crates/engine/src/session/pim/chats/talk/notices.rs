@@ -43,7 +43,14 @@ impl Session {
         let mut given: Vec<TeamsAnnouncement> = Vec::new();
         for n in notices.iter().filter(|n| n.fresh && n.note.should_notify) {
             let row = talk::row_id(account, &n.note.token);
-            if self.talk_on_screen(&row) {
+            // What a thread kept apart has of it is told as the thread says (`gestures/threads/news.rs`).
+            let within = match &n.note.kind {
+                NoteKind::Chat { message, thread: Some(root) } if root != message => self.talk_chats.told_of(&row, *root),
+                _ => None,
+            };
+            let mentions = matches!(n.what, Noticed::Mention { .. });
+            let hidden = matches!(&n.note.kind, NoteKind::Chat { message, .. } if mentions && self.talk_hidden_reply(&row, *message));
+            if !hidden && self.talk_shown_already(&row, within.as_ref(), mentions) {
                 continue;
             }
             // A call that rang here (answered, ignored, or said already) or was held back says
@@ -66,6 +73,11 @@ impl Session {
             // A message in a conversation left at the default, when none of those is asked for.
             let of_message = matches!(n.what, Noticed::Mention { .. } | Noticed::Reply { .. } | Noticed::Unreadable);
             let level = self.talk_chats.room(&row).map_or(NotifyLevel::Default, |r| r.level());
+            let level = within.as_ref().map_or(level, |t| t.level_in(level));
+            let muted = self.talk_chats.room(&row).is_some_and(|r| r.muted_until > now);
+            if within.is_some() && (muted || level == NotifyLevel::Never) {
+                continue;
+            }
             if of_message && own.of == NotifyOf::None && level == NotifyLevel::Default {
                 continue;
             }
@@ -91,6 +103,7 @@ impl Session {
                 chats: 1,
                 kind,
                 message: key,
+                thread: within.map(|t| t.named()),
                 ..TeamsAnnouncement::default()
             });
         }
@@ -108,7 +121,7 @@ impl Session {
     /// A call that rang without being answered, said as a missed call (once: the notification's
     /// key), unless notifications are off, the server doesn't ask to tell, or its room is looked at.
     pub(super) fn talk_missed_call(&mut self, ring: &TalkRing, should_notify: bool) {
-        if !self.prefs.chat_notify(ChatService::Talk).show || !should_notify || self.talk_on_screen(&ring.chat) {
+        if !self.prefs.chat_notify(ChatService::Talk).show || !should_notify || self.talk_seen(&ring.chat) {
             return;
         }
         let key = note_key(ring.note);

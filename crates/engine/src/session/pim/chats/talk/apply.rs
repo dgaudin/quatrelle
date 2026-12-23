@@ -10,7 +10,9 @@
 //! with notifications off or for a room whose level is "Nothing" (3), a mention only for one of
 //! "Mentions only" (2), everything for one of "All messages" (1), even when only what is said
 //! to the user is asked for, and, by default, that account's rule (a conversation of two or a
-//! mention is said to the user). Client Push only brings the news sooner: the rule is the same.
+//! mention is said to the user). A thread's level comes before its room's (`gestures/threads/news.rs`,
+//! which says what of a thread is on screen). Client Push only brings the news sooner: the rule is
+//! the same.
 
 use quatrelle_model::pim::talk::{TalkCreated, valid_token};
 use quatrelle_model::pim::teams::{Announce, EVENT_ITEMS, MessageKind, NEWS_CHARS, Sender, first_line, should_announce};
@@ -268,17 +270,24 @@ impl Session {
         let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| !m.expired(server_now)).take(EVENT_ITEMS).collect();
         let was_open = self.talk_chats.open.as_deref() == Some(row.as_str());
         let announcable: Vec<ChatMessage> = if own.show && ready { messages.clone() } else { Vec::new() };
+        // Where each is read, before the window takes them.
+        let within: Vec<_> = announcable.iter().map(|m| self.talk_chats.told_in(&row, m)).collect();
+        if room.is_some()
+            && self.talk_chats.threads_on(account)
+            && let Some(last) = messages.iter().filter(|m| m.chat == token).filter_map(|m| m.id.parse::<i64>().ok()).max()
+        {
+            self.talk_chats.threads.reaches(&row, last);
+        }
         if was_open {
             let messages = self.talk_chats.sort_news(token, messages);
             self.talk_chats.take_messages(token, messages, false);
         }
         self.talk_came_on_screen();
         self.talk_chats.announcer.release(now, self.talk_chats.looked.as_deref());
-        let on_screen = self.talk_on_screen(&row);
-        if !on_screen && let Some(room) = room {
+        if let Some(room) = room {
             let direct = matches!(room.kind, ChatKind::OneOnOne | ChatKind::NoteToSelf);
             let (level, muted) = (room.level(), room.muted_until > now);
-            for m in announcable {
+            for (m, within) in announcable.into_iter().zip(within) {
                 if m.kind == MessageKind::System || m.silent || m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID
                 {
                     continue;
@@ -291,6 +300,10 @@ impl Session {
                     Sender::Deleted | Sender::Nobody => continue,
                 };
                 let mentioned = m.mentions.iter().any(|x| !user.is_empty() && x.user_id.as_deref() == Some(user.as_str()));
+                if self.talk_shown_already(&row, within.as_ref(), mentioned) {
+                    continue;
+                }
+                let level = within.as_ref().map_or(level, |t| t.level_in(level));
                 if !should_announce(&Announce { notify: own.show, level, muted, of: own.of, direct: direct || mentioned, mentioned }) {
                     continue;
                 }
@@ -310,7 +323,7 @@ impl Session {
                     chats: 1,
                     kind: Announced::Message,
                     message: m.id.clone(),
-                    thread: None,
+                    thread: within.map(|t| t.named()),
                 };
                 self.talk_chats.announcer.add(a, now);
             }

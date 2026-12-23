@@ -704,28 +704,32 @@ impl Session {
     /// The room on screen noted: one come on screen since it was last noted has its news waiting
     /// forgotten and is marked read, once for its coming.
     pub(crate) fn talk_came_on_screen(&mut self) {
-        let on = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o));
+        let on = self.talk_chats.open.clone().filter(|o| self.talk_seen(o));
         if on == self.talk_chats.looked {
             return;
         }
         self.talk_chats.looked.clone_from(&on);
         if let Some(room) = on {
             self.talk_chats.announcer.forget(&room);
+            self.talk_forget_seen();
             self.talk_mark_window_read();
         }
     }
 
-    /// The open room marked read up to its window's last message, when it's on screen and that
-    /// message is past the room's mark (once for each last message). A window that stops short of
+    /// The open room marked read up to its window's last message, or the last one known when that is a
+    /// thread's reply (the server counts those too), when it's on screen and that message is past the
+    /// room's mark (once for each last message). A window that stops short of
     /// the newest (opened at a quote or a search's result, or gone far back) marks nothing: its end
     /// can be under the mark, which Talk would take and so make the newer messages unread again.
-    /// Nor does the room the user marked unread, until it is opened again.
+    /// Nor does the room the user marked unread, until it is opened again, nor one that its thread
+    /// hides.
     pub(crate) fn talk_mark_window_read(&mut self) {
-        let Some(room) = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o)) else { return };
+        let Some(room) = self.talk_chats.open.clone().filter(|o| self.talk_seen(o)) else { return };
         if self.talk_chats.newer_left_out || self.talk_chats.unread_kept.as_deref() == Some(room.as_str()) {
             return;
         }
         let Some(last) = self.talk_chats.window.back().and_then(|m| m.id.parse::<i64>().ok()) else { return };
+        let last = last.max(self.talk_chats.threads.up_to(&room));
         let unread = self.talk_chats.room(&room).is_some_and(|r| r.last_read < last);
         if unread && self.talk_chats.marked != Some((room.clone(), last)) {
             self.talk_chats.marked = Some((room.clone(), last));
@@ -760,7 +764,8 @@ impl Session {
             self.talk_chats.announcer.hush();
             return Vec::new();
         }
-        let looked_at = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o));
+        self.talk_forget_seen();
+        let looked_at = self.talk_chats.open.clone().filter(|o| self.talk_seen(o));
         self.talk_chats.announcer.release(self.clock.now, looked_at.as_deref());
         self.talk_chats.announcer.queue.drain(..).collect()
     }

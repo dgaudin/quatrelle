@@ -201,6 +201,9 @@ impl Session {
             _ => {}
         }
         t.remake_rows();
+        if s == ChatSetting::Read {
+            self.talk_threads_read(chat);
+        }
         self.push_job(Job::Talk { job: talk::Job::Setting { account, room: token, setting: s } });
         Ok(())
     }
