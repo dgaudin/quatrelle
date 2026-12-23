@@ -350,6 +350,11 @@ pub fn error(s: &str) -> String {
     let mut around: Vec<&str> = Vec::new();
     let mut rest = s;
     let inner = loop {
+        // This computer's session that couldn't sign an account in: named by the network side,
+        // said here with what to do.
+        if let Some(line) = crate::dialogs::session_note(rest) {
+            break line;
+        }
         if let Some(whole) = catalog.get(rest) {
             break whole.as_str();
         }

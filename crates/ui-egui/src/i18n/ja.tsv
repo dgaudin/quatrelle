@@ -3646,6 +3646,22 @@ kind	Home	自宅
 	The realm's answer couldn't be read.	レルムの応答を読み取れませんでした。
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	サーバーに自身の Kerberos 名がありません: 管理者に尋ねるか、NTLM を使ってください。
 	The server refused the Kerberos ticket.	サーバーが Kerberos チケットを拒否しました。
+	This computer's session, without a password (Kerberos)	このコンピューターのセッション、パスワードなし (Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	このコンピューターのセッションを開いた人としてサインインします。コンピューターが組織のドメインに参加しているか、Linux では kinit で取得したチケットが必要です。Quatrelle はパスワードを尋ねず、保存もしません。
+	Signs in with this computer's session	このコンピューターのセッションでサインイン
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	このコンピューターのセッションに Kerberos チケットがありません。ドメイン アカウントで Windows にサインインするか、組織のネットワークに接続してください。その後 Quatrelle は自動的に接続します。
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	このコンピューターのセッションに Kerberos チケットがありません。kinit コマンドで取得してください。その後 Quatrelle は自動的に接続します。
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	組織のドメインから応答がありませんでした。このコンピューターが組織のネットワークにあるか確認してください。Quatrelle は自動的に再試行します。
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	このコンピューターとドメインの時計がずれすぎています。このコンピューターの時計を合わせてください。Quatrelle は自動的に再試行します。
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	このコンピューターはセッションでサインインできません。Linux では Kerberos ライブラリ (krb5-libs または libgssapi-krb5-2) をインストールしてください。
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	組織のドメインにこの Exchange サーバーが登録されていません。アドレスを確認するか、管理者に問い合わせてください。
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	Exchange サーバーがこのコンピューターのセッションを拒否しました。管理者に問い合わせるか、別のログオン セキュリティを選んでください。
+	Signing in with this computer's session didn't work. Send / Receive tries again.	このコンピューターのセッションでサインインできませんでした。送受信で再試行します。
+	No Kerberos ticket: sign in to your domain	Kerberos チケットなし: ドメインにサインインしてください
+	No Kerberos ticket: run kinit	Kerberos チケットなし: kinit を実行してください
+	Your organisation's domain doesn't answer	組織のドメインが応答しません
+	This computer's clock is wrong	このコンピューターの時計が合っていません
+	This computer's session didn't sign in	このコンピューターのセッションでサインインできませんでした
 	signing in with this computer's session needs an https address	このコンピューターのセッションでのサインインには https アドレスが必要です
 	this account signs in with this computer's session: it takes no password	このアカウントはこのコンピューターのセッションでサインインします。パスワードは使いません
 	The user name isn't of this realm: use REALM\\user or user@REALM.	ユーザー名がこのレルムのものではありません: REALM\\user または user@REALM を使ってください。

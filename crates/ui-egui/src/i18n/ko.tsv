@@ -3648,6 +3648,22 @@ kind	Home	집
 	The realm's answer couldn't be read.	realm의 응답을 읽을 수 없습니다.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	서버에 자체 Kerberos 이름이 없습니다: 관리자에게 문의하거나 NTLM을 사용하세요.
 	The server refused the Kerberos ticket.	서버가 Kerberos 티켓을 거부했습니다.
+	This computer's session, without a password (Kerberos)	이 컴퓨터의 세션, 암호 없음(Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	이 컴퓨터의 세션을 연 사람으로 로그인합니다. 컴퓨터가 조직의 도메인에 가입되어 있거나, Linux에서는 kinit으로 받은 티켓이 있어야 합니다. 그러면 Quatrelle은 암호를 묻지도 저장하지도 않습니다.
+	Signs in with this computer's session	이 컴퓨터의 세션으로 로그인
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	이 컴퓨터의 세션에 Kerberos 티켓이 없습니다. 도메인 계정으로 Windows에 로그인하거나 조직의 네트워크에 연결하세요. 그러면 Quatrelle이 스스로 연결합니다.
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	이 컴퓨터의 세션에 Kerberos 티켓이 없습니다. kinit 명령으로 받으세요. 그러면 Quatrelle이 스스로 연결합니다.
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	조직의 도메인이 응답하지 않았습니다. 이 컴퓨터가 조직의 네트워크에 있는지 확인하세요. Quatrelle이 스스로 다시 시도합니다.
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	이 컴퓨터와 도메인의 시계 차이가 너무 큽니다. 이 컴퓨터의 시계를 맞추세요. Quatrelle이 스스로 다시 시도합니다.
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	이 컴퓨터는 세션으로 로그인할 수 없습니다. Linux에서는 Kerberos 라이브러리(krb5-libs 또는 libgssapi-krb5-2)를 설치하세요.
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	조직의 도메인이 이 Exchange 서버를 알지 못합니다. 주소를 확인하거나 관리자에게 문의하세요.
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	Exchange 서버가 이 컴퓨터의 세션을 거부했습니다. 관리자에게 문의하거나 다른 로그온 보안을 선택하세요.
+	Signing in with this computer's session didn't work. Send / Receive tries again.	이 컴퓨터의 세션으로 로그인하지 못했습니다. 보내기/받기로 다시 시도합니다.
+	No Kerberos ticket: sign in to your domain	Kerberos 티켓 없음: 도메인에 로그인하세요
+	No Kerberos ticket: run kinit	Kerberos 티켓 없음: kinit을 실행하세요
+	Your organisation's domain doesn't answer	조직의 도메인이 응답하지 않습니다
+	This computer's clock is wrong	이 컴퓨터의 시계가 맞지 않습니다
+	This computer's session didn't sign in	이 컴퓨터의 세션으로 로그인하지 못했습니다
 	signing in with this computer's session needs an https address	이 컴퓨터의 세션으로 로그인하려면 https 주소가 필요합니다
 	this account signs in with this computer's session: it takes no password	이 계정은 이 컴퓨터의 세션으로 로그인합니다. 암호를 받지 않습니다
 	The user name isn't of this realm: use REALM\\user or user@REALM.	사용자 이름이 이 realm에 속하지 않습니다: REALM\\user 또는 user@REALM를 사용하세요.

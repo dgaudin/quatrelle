@@ -3657,6 +3657,22 @@ kind	Home	住宅
 	The realm's answer couldn't be read.	无法读取 realm 的响应。
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	服务器没有自己的 Kerberos 名称：请询问其管理员，或使用 NTLM。
 	The server refused the Kerberos ticket.	服务器拒绝了 Kerberos 票据。
+	This computer's session, without a password (Kerberos)	此计算机的会话，无需密码 (Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	以打开此计算机会话的人的身份登录。计算机必须已加入贵组织的域；在 Linux 上，则须有用 kinit 取得的票据。这样 Quatrelle 不会询问密码，也不会保存密码。
+	Signs in with this computer's session	使用此计算机的会话登录
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	此计算机的会话没有 Kerberos 票据。请用域帐户登录 Windows，或接入贵组织的网络：之后 Quatrelle 会自行连接。
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	此计算机的会话没有 Kerberos 票据。请用 kinit 命令获取：之后 Quatrelle 会自行连接。
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	贵组织的域没有响应。请检查此计算机是否在其网络中：Quatrelle 会自行重试。
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	此计算机与域的时钟相差过大。请校准此计算机的时钟：Quatrelle 会自行重试。
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	此计算机无法用其会话登录。在 Linux 上，请安装 Kerberos 库（krb5-libs 或 libgssapi-krb5-2）。
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	贵组织的域不认识此 Exchange 服务器。请检查其地址，或询问其管理员。
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	Exchange 服务器拒绝了此计算机的会话。请询问其管理员，或选择其他登录安全性。
+	Signing in with this computer's session didn't work. Send / Receive tries again.	未能用此计算机的会话登录。“发送/接收”会重试。
+	No Kerberos ticket: sign in to your domain	没有 Kerberos 票据：请登录您的域
+	No Kerberos ticket: run kinit	没有 Kerberos 票据：请运行 kinit
+	Your organisation's domain doesn't answer	贵组织的域没有响应
+	This computer's clock is wrong	此计算机的时钟不准
+	This computer's session didn't sign in	此计算机的会话未能登录
 	signing in with this computer's session needs an https address	使用此计算机的会话登录需要 https 地址
 	this account signs in with this computer's session: it takes no password	此帐户使用此计算机的会话登录：不接受密码
 	The user name isn't of this realm: use REALM\\user or user@REALM.	用户名不属于此 realm：请使用 REALM\\user 或 user@REALM。

@@ -3660,6 +3660,22 @@ kind	Home	住家
 	The realm's answer couldn't be read.	無法讀取 realm 的回應。
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	伺服器沒有自己的 Kerberos 名稱：請詢問其管理員，或使用 NTLM。
 	The server refused the Kerberos ticket.	伺服器拒絕了 Kerberos 票據。
+	This computer's session, without a password (Kerberos)	此電腦的工作階段，無需密碼 (Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	以開啟此電腦工作階段的人的身分登入。電腦必須已加入貴組織的網域；在 Linux 上，則須有以 kinit 取得的票據。這樣 Quatrelle 不會詢問密碼，也不會保存密碼。
+	Signs in with this computer's session	使用此電腦的工作階段登入
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	此電腦的工作階段沒有 Kerberos 票據。請以網域帳戶登入 Windows，或連上貴組織的網路：之後 Quatrelle 會自行連線。
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	此電腦的工作階段沒有 Kerberos 票據。請以 kinit 命令取得：之後 Quatrelle 會自行連線。
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	貴組織的網域沒有回應。請檢查此電腦是否在其網路中：Quatrelle 會自行重試。
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	此電腦與網域的時鐘相差過大。請校準此電腦的時鐘：Quatrelle 會自行重試。
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	此電腦無法以其工作階段登入。在 Linux 上，請安裝 Kerberos 程式庫（krb5-libs 或 libgssapi-krb5-2）。
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	貴組織的網域不認識此 Exchange 伺服器。請檢查其位址，或詢問其系統管理員。
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	Exchange 伺服器拒絕了此電腦的工作階段。請詢問其系統管理員，或選擇其他登入安全性。
+	Signing in with this computer's session didn't work. Send / Receive tries again.	未能以此電腦的工作階段登入。「傳送/接收」會重試。
+	No Kerberos ticket: sign in to your domain	沒有 Kerberos 票據：請登入您的網域
+	No Kerberos ticket: run kinit	沒有 Kerberos 票據：請執行 kinit
+	Your organisation's domain doesn't answer	貴組織的網域沒有回應
+	This computer's clock is wrong	此電腦的時鐘不準
+	This computer's session didn't sign in	此電腦的工作階段未能登入
 	signing in with this computer's session needs an https address	使用此電腦的工作階段登入需要 https 位址
 	this account signs in with this computer's session: it takes no password	此帳戶使用此電腦的工作階段登入：不接受密碼
 	The user name isn't of this realm: use REALM\\user or user@REALM.	使用者名稱不屬於此 realm：請使用 REALM\\user 或 user@REALM。

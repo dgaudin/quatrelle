@@ -3648,6 +3648,22 @@ kind	Home	Casa
 	The realm's answer couldn't be read.	La risposta del realm non può essere letta.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	Il server non ha un nome Kerberos per sé: chiedi al suo amministratore o usa NTLM.
 	The server refused the Kerberos ticket.	Il server ha rifiutato il ticket Kerberos.
+	This computer's session, without a password (Kerberos)	Sessione di questo computer, senza password (Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	Accede come la persona che ha aperto la sessione di questo computer. Il computer deve far parte del dominio dell’organizzazione oppure, su Linux, avere un ticket ottenuto con kinit. Quatrelle non chiede allora alcuna password e non ne conserva.
+	Signs in with this computer's session	Accede con la sessione di questo computer
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	La sessione di questo computer non ha un ticket Kerberos. Accedi a Windows con il tuo account di dominio o collegati alla rete dell’organizzazione: Quatrelle poi si connette da solo.
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	La sessione di questo computer non ha un ticket Kerberos. Ottienine uno con il comando kinit: Quatrelle poi si connette da solo.
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	Il dominio dell’organizzazione non ha risposto. Controlla che questo computer sia nella sua rete: Quatrelle riprova da solo.
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	Gli orologi di questo computer e del dominio sono troppo distanti. Regola l’orologio di questo computer: Quatrelle riprova da solo.
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	Questo computer non può accedere con la sua sessione. Su Linux, installa la libreria Kerberos (krb5-libs o libgssapi-krb5-2).
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	Il dominio dell’organizzazione non conosce questo server Exchange. Controlla il suo indirizzo o chiedi al suo amministratore.
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	Il server Exchange ha rifiutato la sessione di questo computer. Chiedi al suo amministratore o scegli un’altra sicurezza di accesso.
+	Signing in with this computer's session didn't work. Send / Receive tries again.	L’accesso con la sessione di questo computer non è riuscito. Invia / Ricevi riprova.
+	No Kerberos ticket: sign in to your domain	Nessun ticket Kerberos: accedi al tuo dominio
+	No Kerberos ticket: run kinit	Nessun ticket Kerberos: esegui kinit
+	Your organisation's domain doesn't answer	Il dominio dell’organizzazione non risponde
+	This computer's clock is wrong	L’orologio di questo computer è sbagliato
+	This computer's session didn't sign in	La sessione di questo computer non ha permesso l’accesso
 	signing in with this computer's session needs an https address	L’accesso con la sessione di questo computer richiede un indirizzo https
 	this account signs in with this computer's session: it takes no password	Questo account accede con la sessione di questo computer: non accetta password
 	The user name isn't of this realm: use REALM\\user or user@REALM.	Il nome utente non è di questo realm: usa REALM\\utente o utente@REALM.

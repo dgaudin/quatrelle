@@ -297,7 +297,10 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                 // A Microsoft account with a password (refused there) switches to Microsoft sign-in.
                 let switch = quatrelle_engine::model::microsoft_password_account(&config)
                     && quatrelle_engine::model::microsoft_sign_in_possible(&config, &s.oauth_available);
-                if !a.is_local() && ui.button(if switch { tl!("Sign in with Microsoft…") } else { tl!("Sign in again…") }).clicked() {
+                if !a.is_local()
+                    && !config.signs_in_with_session()
+                    && ui.button(if switch { tl!("Sign in with Microsoft…") } else { tl!("Sign in again…") }).clicked()
+                {
                     acts.push(Action::SignInAgain(config.id.clone()));
                     ui.close();
                 }

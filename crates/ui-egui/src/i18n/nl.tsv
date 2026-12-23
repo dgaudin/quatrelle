@@ -3647,6 +3647,22 @@ kind	Home	Privé
 	The realm's answer couldn't be read.	Het antwoord van het realm kon niet worden gelezen.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	De server heeft geen Kerberos-naam voor zichzelf: vraag het zijn beheerder of gebruik NTLM.
 	The server refused the Kerberos ticket.	De server heeft het Kerberos-ticket geweigerd.
+	This computer's session, without a password (Kerberos)	Sessie van deze computer, zonder wachtwoord (Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	Meldt aan als degene die de sessie van deze computer heeft geopend. De computer moet lid zijn van het domein van uw organisatie of, onder Linux, een met kinit verkregen ticket hebben. Quatrelle vraagt dan geen wachtwoord en bewaart er geen.
+	Signs in with this computer's session	Meldt aan met de sessie van deze computer
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	De sessie van deze computer heeft geen Kerberos-ticket. Meld u bij Windows aan met uw domeinaccount of maak verbinding met het netwerk van uw organisatie: Quatrelle maakt daarna vanzelf verbinding.
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	De sessie van deze computer heeft geen Kerberos-ticket. Haal er een op met de opdracht kinit: Quatrelle maakt daarna vanzelf verbinding.
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	Het domein van uw organisatie gaf geen antwoord. Controleer of deze computer op het netwerk ervan zit: Quatrelle probeert het vanzelf opnieuw.
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	De klokken van deze computer en van het domein lopen te ver uiteen. Zet de klok van deze computer gelijk: Quatrelle probeert het vanzelf opnieuw.
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	Deze computer kan niet met zijn sessie aanmelden. Installeer onder Linux de Kerberos-bibliotheek (krb5-libs of libgssapi-krb5-2).
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	Het domein van uw organisatie kent deze Exchange-server niet. Controleer het adres of vraag het de beheerder.
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	De Exchange-server heeft de sessie van deze computer geweigerd. Vraag het de beheerder of kies een andere aanmeldbeveiliging.
+	Signing in with this computer's session didn't work. Send / Receive tries again.	Aanmelden met de sessie van deze computer is niet gelukt. Verzenden/ontvangen probeert het opnieuw.
+	No Kerberos ticket: sign in to your domain	Geen Kerberos-ticket: meld u aan bij uw domein
+	No Kerberos ticket: run kinit	Geen Kerberos-ticket: voer kinit uit
+	Your organisation's domain doesn't answer	Het domein van uw organisatie antwoordt niet
+	This computer's clock is wrong	De klok van deze computer loopt niet gelijk
+	This computer's session didn't sign in	De sessie van deze computer kon niet aanmelden
 	signing in with this computer's session needs an https address	Aanmelden met de sessie van deze computer vereist een https-adres
 	this account signs in with this computer's session: it takes no password	Dit account meldt aan met de sessie van deze computer: het neemt geen wachtwoord aan
 	The user name isn't of this realm: use REALM\\user or user@REALM.	De gebruikersnaam hoort niet bij dit realm: gebruik REALM\\gebruiker of gebruiker@REALM.

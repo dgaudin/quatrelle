@@ -3650,6 +3650,22 @@ kind	Home	Домашний
 	The realm's answer couldn't be read.	Не удалось прочитать ответ realm.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	У сервера нет Kerberos-имени для себя: обратитесь к его администратору или используйте NTLM.
 	The server refused the Kerberos ticket.	Сервер отклонил билет Kerberos.
+	This computer's session, without a password (Kerberos)	Сеанс этого компьютера, без пароля (Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	Вход выполняется от имени того, кто открыл сеанс этого компьютера. Компьютер должен входить в домен вашей организации или, в Linux, иметь билет, полученный командой kinit. Тогда Quatrelle не спрашивает пароль и не хранит его.
+	Signs in with this computer's session	Вход с сеансом этого компьютера
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	У сеанса этого компьютера нет билета Kerberos. Войдите в Windows с учётной записью домена или подключитесь к сети организации: затем Quatrelle подключится сам.
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	У сеанса этого компьютера нет билета Kerberos. Получите его командой kinit: затем Quatrelle подключится сам.
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	Домен вашей организации не ответил. Проверьте, что этот компьютер в её сети: Quatrelle повторит попытку сам.
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	Часы этого компьютера и домена слишком расходятся. Настройте часы этого компьютера: Quatrelle повторит попытку сам.
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	Этот компьютер не может выполнить вход со своим сеансом. В Linux установите библиотеку Kerberos (krb5-libs или libgssapi-krb5-2).
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	Домен вашей организации не знает этот сервер Exchange. Проверьте его адрес или обратитесь к его администратору.
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	Сервер Exchange отклонил сеанс этого компьютера. Обратитесь к его администратору или выберите другую безопасность входа.
+	Signing in with this computer's session didn't work. Send / Receive tries again.	Вход с сеансом этого компьютера не удался. «Отправить и получить» повторит попытку.
+	No Kerberos ticket: sign in to your domain	Нет билета Kerberos: войдите в свой домен
+	No Kerberos ticket: run kinit	Нет билета Kerberos: выполните kinit
+	Your organisation's domain doesn't answer	Домен вашей организации не отвечает
+	This computer's clock is wrong	Часы этого компьютера идут неверно
+	This computer's session didn't sign in	Сеанс этого компьютера не смог выполнить вход
 	signing in with this computer's session needs an https address	Для входа с сеансом этого компьютера нужен адрес https
 	this account signs in with this computer's session: it takes no password	Эта учётная запись входит с сеансом этого компьютера: пароль ей не нужен
 	The user name isn't of this realm: use REALM\\user or user@REALM.	Имя пользователя не из этого realm: используйте REALM\\user или user@REALM.

@@ -5,6 +5,8 @@
 //! with the account's params, hidden on the organisation's sign-in page, and the words for a
 //! Kerberos problem in the settings window.
 
+mod session;
+
 use super::*;
 use quatrelle_engine::model::Event as MailEvent;
 use quatrelle_engine::model::addr::kerberos::{KerberosProposal, LogonSecurity};

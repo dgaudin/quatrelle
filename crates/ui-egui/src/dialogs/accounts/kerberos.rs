@@ -5,7 +5,7 @@
 //! credential is sent to get them — and the words for each Kerberos problem a check can say.
 
 use super::*;
-use quatrelle_engine::model::addr::kerberos::{KDC_PORT, KerberosProblem, LogonSecurity, kdc_target, realm_of};
+use quatrelle_engine::model::addr::kerberos::{KDC_PORT, KerberosProblem, LogonSecurity, SESSION_SIGN_IN, kdc_target, realm_of};
 
 /// Whether a proposed controller looks off: outside the realm's own domain, or on a port other
 /// than 88. The proposal is shown in warning color when one does (a hostile DNS can name
@@ -26,25 +26,35 @@ pub struct KerberosForm {
     pub realm: String,
     /// The confirmed controllers, one per line (`host` or `host:port`).
     pub kdcs: String,
+    /// This computer's session signs in, whatever the three above say (they stay as they were).
+    pub session: bool,
 }
 
 impl Default for KerberosForm {
     fn default() -> Self {
-        KerberosForm { security: LogonSecurity::Negotiate, realm: String::new(), kdcs: String::new() }
+        KerberosForm { security: LogonSecurity::Negotiate, realm: String::new(), kdcs: String::new(), session: false }
     }
 }
 
 impl KerberosForm {
     pub fn of(c: &AccountConfig) -> Self {
         match &c.kerberos {
-            Some(k) => KerberosForm { security: k.security, realm: k.realm.clone(), kdcs: k.kdcs.join("\n") },
+            Some(k) => KerberosForm { security: k.security, realm: k.realm.clone(), kdcs: k.kdcs.join("\n"), session: k.session },
             None => KerberosForm::default(),
         }
     }
 
     /// The params `account.add` / `account.update` read: the security choice, and the realm and
-    /// controllers when it isn't NTLM.
+    /// controllers when it isn't NTLM. With this computer's session, no password goes either (one
+    /// typed before the choice was made is wiped), nor what isn't shown.
     pub fn params(&self, p: &mut serde_json::Value) {
+        if self.session {
+            if let Some(mut password) = p.as_object_mut().and_then(|o| o.remove("password")) {
+                crate::wipe_strings(&mut password);
+            }
+            p["logonSecurity"] = json!("session");
+            return;
+        }
         let code = match self.security {
             LogonSecurity::Negotiate => "negotiate",
             LogonSecurity::Ntlm => "ntlm",
@@ -67,11 +77,26 @@ impl KerberosForm {
     pub fn ui(&mut self, ui: &mut Ui, t: &Tokens, w: f32, s: &Session, acts: &mut Vec<Action>, email: &str, username: &str) {
         ui.add_space(6.0);
         ui.label(RichText::new(tl!("Logon security")).strong().small());
-        ui.horizontal(|ui| {
-            ui.radio_value(&mut self.security, LogonSecurity::Negotiate, tl!("Kerberos, then NTLM if it can't be used (Négocier)"));
-            ui.radio_value(&mut self.security, LogonSecurity::Ntlm, tl!("NTLM or Basic, as the server proposes"));
-            ui.radio_value(&mut self.security, LogonSecurity::Kerberos, tl!("Kerberos only"));
-        });
+        for (security, words) in [
+            (LogonSecurity::Negotiate, tl!("Kerberos, then NTLM if it can't be used (Négocier)")),
+            (LogonSecurity::Ntlm, tl!("NTLM or Basic, as the server proposes")),
+            (LogonSecurity::Kerberos, tl!("Kerberos only")),
+        ] {
+            if ui.radio(!self.session && self.security == security, words).clicked() {
+                (self.security, self.session) = (security, false);
+            }
+        }
+        // Where the system can lend its session's ticket; an account set so elsewhere (its files
+        // brought here) shows it all the same.
+        if SESSION_SIGN_IN || self.session {
+            if ui.radio(self.session, tl!("This computer's session, without a password (Kerberos)")).clicked() {
+                self.session = true;
+            }
+            if self.session {
+                super::session::needs(ui, t);
+                return;
+            }
+        }
         if self.security == LogonSecurity::Ntlm {
             return;
         }
@@ -153,7 +178,11 @@ pub(crate) fn problem_line(p: KerberosProblem) -> &'static str {
         KerberosProblem::Rc4Only => tl!("The realm offers only RC4, which is never used: use NTLM."),
         KerberosProblem::TicketRefused => tl!("The server refused the Kerberos ticket."),
         KerberosProblem::OtherRealm => tl!("The realm sent the account to another realm; this version doesn't follow it."),
-        KerberosProblem::BadAnswer | KerberosProblem::NoTicket | KerberosProblem::Unsupported => tl!("The realm's answer couldn't be read."),
+        KerberosProblem::BadAnswer => tl!("The realm's answer couldn't be read."),
+        // Of this computer's session only, which has its own words (`session.rs`).
+        KerberosProblem::NoTicket | KerberosProblem::Unsupported => {
+            tl!("Signing in with this computer's session didn't work. Send / Receive tries again.")
+        }
     }
 }
 

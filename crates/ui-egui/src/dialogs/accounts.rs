@@ -12,7 +12,9 @@ mod checking;
 mod editing;
 mod forms;
 pub(crate) mod kerberos;
+mod session;
 pub(crate) use kerberos::note_for_error;
+pub(crate) use session::{session_note, session_status};
 mod naming;
 mod nextcloud;
 

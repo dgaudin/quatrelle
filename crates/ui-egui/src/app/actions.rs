@@ -834,6 +834,10 @@ impl MailApp {
             self.ui.dialog = Some(Dialog::trust_domain(id, site));
             return;
         }
+        // Signed in with this computer's session: nothing to type, it's tried again.
+        if config.signs_in_with_session() {
+            return self.run("mail.sync", json!({}));
+        }
         // Microsoft took the sign-in but won't open the mailbox: say why, and what helps.
         if let SyncStatus::Error { error } = &status
             && error.starts_with(quatrelle_engine::model::MICROSOFT_IMAP_CLOSED)

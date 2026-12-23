@@ -3646,6 +3646,22 @@ kind	Home	בית
 	The realm's answer couldn't be read.	לא ניתן היה לקרוא את תשובת ה־realm.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	לשרת אין שם Kerberos לעצמו: שאלו את המנהל שלו, או השתמשו ב־NTLM.
 	The server refused the Kerberos ticket.	השרת דחה את כרטיס ה־Kerberos.
+	This computer's session, without a password (Kerberos)	ההפעלה של מחשב זה, ללא סיסמה (Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	הכניסה נעשית בשם מי שפתח את ההפעלה של מחשב זה. המחשב צריך להיות מצורף לתחום של הארגון או, ב־Linux, להחזיק כרטיס שהתקבל באמצעות kinit. במקרה זה Quatrelle אינו מבקש סיסמה ואינו שומר סיסמה.
+	Signs in with this computer's session	כניסה עם ההפעלה של מחשב זה
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	להפעלה של מחשב זה אין כרטיס Kerberos. היכנסו ל־Windows עם חשבון התחום שלכם, או התחברו לרשת הארגון: לאחר מכן Quatrelle יתחבר מעצמו.
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	להפעלה של מחשב זה אין כרטיס Kerberos. השיגו כרטיס באמצעות הפקודה kinit: לאחר מכן Quatrelle יתחבר מעצמו.
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	התחום של הארגון לא השיב. בדקו שמחשב זה נמצא ברשת הארגון: Quatrelle ינסה שוב מעצמו.
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	הפער בין השעון של מחשב זה לשעון התחום גדול מדי. כוונו את השעון של מחשב זה: Quatrelle ינסה שוב מעצמו.
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	מחשב זה אינו יכול להיכנס עם ההפעלה שלו. ב־Linux, התקינו את ספריית ה־Kerberos ‏(krb5-libs או libgssapi-krb5-2).
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	התחום של הארגון אינו מכיר את שרת ה־Exchange הזה. בדקו את הכתובת שלו, או פנו למנהל שלו.
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	שרת ה־Exchange דחה את ההפעלה של מחשב זה. פנו למנהל שלו, או בחרו אבטחת כניסה אחרת.
+	Signing in with this computer's session didn't work. Send / Receive tries again.	הכניסה עם ההפעלה של מחשב זה לא הצליחה. „שלח / קבל” ינסה שוב.
+	No Kerberos ticket: sign in to your domain	אין כרטיס Kerberos: היכנסו לתחום שלכם
+	No Kerberos ticket: run kinit	אין כרטיס Kerberos: הריצו kinit
+	Your organisation's domain doesn't answer	התחום של הארגון אינו משיב
+	This computer's clock is wrong	השעון של מחשב זה אינו מדויק
+	This computer's session didn't sign in	ההפעלה של מחשב זה לא הצליחה להיכנס
 	signing in with this computer's session needs an https address	כניסה עם ההפעלה של מחשב זה דורשת כתובת https
 	this account signs in with this computer's session: it takes no password	חשבון זה נכנס עם ההפעלה של מחשב זה: הוא אינו מקבל סיסמה
 	The user name isn't of this realm: use REALM\\user or user@REALM.	שם המשתמש אינו מה־realm הזה: השתמשו ב־REALM\\user או user@REALM.

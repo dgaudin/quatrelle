@@ -3654,6 +3654,22 @@ kind	Home	المنزل
 	The realm's answer couldn't be read.	تعذّرت قراءة رد النطاق.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	لا يوجد للخادم اسم Kerberos لنفسه: اسأل مسؤوله، أو استخدم NTLM.
 	The server refused the Kerberos ticket.	رفض الخادم تذكرة Kerberos.
+	This computer's session, without a password (Kerberos)	جلسة هذا الكمبيوتر، بلا كلمة مرور (Kerberos)
+	Signs in as whoever opened this computer's session. The computer must be joined to your organisation's domain or, on Linux, have a ticket obtained with kinit. Quatrelle then asks for no password and keeps none.	يسجّل الدخول باسم من فتح جلسة هذا الكمبيوتر. يجب أن يكون الكمبيوتر منضمًا إلى نطاق مؤسستك أو، في Linux، أن تكون لديه تذكرة تم الحصول عليها بالأمر kinit. عندئذ لا يطلب Quatrelle أي كلمة مرور ولا يحتفظ بأي منها.
+	Signs in with this computer's session	تسجيل الدخول بجلسة هذا الكمبيوتر
+	This computer's session has no Kerberos ticket. Sign in to Windows with your domain account, or join your organisation's network: Quatrelle then connects by itself.	ليست لدى جلسة هذا الكمبيوتر تذكرة Kerberos. سجّل الدخول إلى Windows بحسابك في النطاق، أو اتصل بشبكة مؤسستك: يتصل Quatrelle بعد ذلك من تلقاء نفسه.
+	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	ليست لدى جلسة هذا الكمبيوتر تذكرة Kerberos. احصل على واحدة بالأمر kinit: يتصل Quatrelle بعد ذلك من تلقاء نفسه.
+	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	لم يستجب نطاق مؤسستك. تحقق من أن هذا الكمبيوتر على شبكتها: يعيد Quatrelle المحاولة من تلقاء نفسه.
+	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	الفارق بين ساعة هذا الكمبيوتر وساعة النطاق كبير جدًا. اضبط ساعة هذا الكمبيوتر: يعيد Quatrelle المحاولة من تلقاء نفسه.
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	لا يستطيع هذا الكمبيوتر تسجيل الدخول بجلسته. في Linux، ثبّت مكتبة Kerberos (krb5-libs أو libgssapi-krb5-2).
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	لا يعرف نطاق مؤسستك خادم Exchange هذا. تحقق من عنوانه، أو اسأل مسؤوله.
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	رفض خادم Exchange جلسة هذا الكمبيوتر. اسأل مسؤوله، أو اختر أمان تسجيل دخول آخر.
+	Signing in with this computer's session didn't work. Send / Receive tries again.	لم ينجح تسجيل الدخول بجلسة هذا الكمبيوتر. يعيد «إرسال / استلام» المحاولة.
+	No Kerberos ticket: sign in to your domain	لا توجد تذكرة Kerberos: سجّل الدخول إلى نطاقك
+	No Kerberos ticket: run kinit	لا توجد تذكرة Kerberos: شغّل kinit
+	Your organisation's domain doesn't answer	نطاق مؤسستك لا يستجيب
+	This computer's clock is wrong	ساعة هذا الكمبيوتر غير صحيحة
+	This computer's session didn't sign in	لم تتمكن جلسة هذا الكمبيوتر من تسجيل الدخول
 	signing in with this computer's session needs an https address	يتطلب تسجيل الدخول بجلسة هذا الكمبيوتر عنوان https
 	this account signs in with this computer's session: it takes no password	يسجّل هذا الحساب الدخول بجلسة هذا الكمبيوتر: لا يقبل كلمة مرور
 	The user name isn't of this realm: use REALM\\user or user@REALM.	اسم المستخدم ليس من هذا النطاق: استخدم REALM\\user أو user@REALM.

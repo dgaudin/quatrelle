@@ -137,7 +137,11 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
     };
     card(ui, t, tl!("Account settings"), Some(tl!("Change this account's name, servers and sign-in, or its signature.")), |ui| {
         setting_row(ui, t, true, name(t, &a.config.email), Some(note(t, &servers)), |ui| {
-            if !a.is_local() && ui.button(tl!(if a.config.oauth.is_some() { "Sign in again…" } else { "Password…" })).clicked() {
+            // One that signs in with this computer's session has no password to change.
+            if !a.is_local()
+                && !a.config.signs_in_with_session()
+                && ui.button(tl!(if a.config.oauth.is_some() { "Sign in again…" } else { "Password…" })).clicked()
+            {
                 acts.push(Action::SignInAgain(id.clone()));
             }
             if !a.is_local() && a.config.graph.is_none() && ui.button(tl!("Server settings…")).clicked() {

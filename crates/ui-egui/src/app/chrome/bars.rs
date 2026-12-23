@@ -299,7 +299,7 @@ pub(crate) fn needs_you(a: &quatrelle_engine::AccountState) -> bool {
 pub(crate) fn why(a: &quatrelle_engine::AccountState) -> String {
     match &a.status {
         SyncStatus::Error { error } | SyncStatus::NeedsPassword { error } if !error.is_empty() => {
-            format!("{}\n{}", a.config.email, tl!(error))
+            format!("{}\n{}", a.config.email, i18n::error(error))
         }
         _ => a.config.email.clone(),
     }
@@ -318,6 +318,8 @@ pub(crate) fn account_status(s: &Session, t: &Tokens, a: &quatrelle_engine::Acco
         SyncStatus::Error { error } if error.starts_with(quatrelle_engine::model::PROXY_SPLIT) => {
             (t.warn, tl!("Sign-in split by the proxy").to_string())
         }
+        // Signed in with this computer's session, which has to be seen to: what, in a few words.
+        SyncStatus::Error { error } if let Some(what) = crate::dialogs::session_status(error) => (t.warn, what.to_string()),
         SyncStatus::Online { at } => (t.ok, tf!("Updated {time}", time = i18n::date(&quatrelle_engine::model::dates::list_time(*at, &s.clock)))),
         SyncStatus::Syncing { .. } if a.is_data_file() => (t.accent, tf!("Opening {file}…", file = a.config.email)),
         SyncStatus::Syncing { folder } => {

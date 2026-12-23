@@ -95,9 +95,11 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         ui.end_row();
         // Exchange signs in with Microsoft in the browser; so do Outlook.com, Hotmail and
         // Live, which take no passwords from mail apps (when this copy can sign in there); and
-        // an Exchange server whose organisation runs its own sign-in page takes none either.
+        // an Exchange server whose organisation runs its own sign-in page takes none either, nor
+        // does one signed in to with this computer's session.
         let browser_only = f.graph
             || f.oidc
+            || f.on_session()
             || (!f.jmap && !f.ews && quatrelle_engine::model::microsoft_consumer(&f.email) && s.oauth_available.iter().any(|p| p == "microsoft"));
         if !browser_only {
             ui.label(tl!("Password"));
@@ -158,13 +160,15 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
                 return;
             }
             if f.ews {
-                ui.label(
-                    RichText::new(tl!(
-                        "For Exchange servers run by your organisation, through Exchange Web Services. Signs in with your network user name and password."
-                    ))
-                    .color(t.dim)
-                    .small(),
-                );
+                if !f.on_session() {
+                    ui.label(
+                        RichText::new(tl!(
+                            "For Exchange servers run by your organisation, through Exchange Web Services. Signs in with your network user name and password."
+                        ))
+                        .color(t.dim)
+                        .small(),
+                    );
+                }
                 label(ui, "Exchange server");
                 ui.add_sized([w, 26.0], egui::TextEdit::singleline(&mut f.ews_url).hint_text(tl!("Found automatically when left empty")));
                 ui.add_space(4.0);
@@ -286,9 +290,13 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         }
     } else if f.ews && !f.ews_url.trim().is_empty() {
         ui.label(RichText::new(tf!("Server: {url} (EWS)", url = f.ews_url.trim())).color(t.faint).small());
-        if f.kerberos.security != quatrelle_engine::model::addr::kerberos::LogonSecurity::Ntlm && !f.oidc {
+        if f.on_session() {
+            ui.label(RichText::new(tl!("Signs in with this computer's session")).color(t.faint).small());
+        } else if f.kerberos.security != quatrelle_engine::model::addr::kerberos::LogonSecurity::Ntlm && !f.oidc {
             ui.label(RichText::new(tf!("Signs in with Kerberos, realm {realm}", realm = f.kerberos.realm.trim().to_string())).color(t.faint).small());
         }
+    } else if f.on_session() {
+        ui.label(RichText::new(tl!("Signs in with this computer's session")).color(t.faint).small());
     } else if f.jmap && !f.jmap_url.trim().is_empty() {
         ui.label(RichText::new(tf!("Server: {url} (JMAP)", url = f.jmap_url.trim())).color(t.faint).small());
     } else if f.pop && !f.pop_host.is_empty() {
@@ -418,8 +426,9 @@ pub(super) fn add_account(ui: &mut Ui, f: &mut AccountForm, s: &Session, t: &Tok
         && !f.graph
         && !consumer
         && !f.email.trim().is_empty()
-        // A password, or the organisation's sign-in page with both its fields checked.
-        && (!f.password.0.is_empty() || f.oidc_ready())
+        // A password, or the organisation's sign-in page with both its fields checked, or this
+        // computer's session, which needs nothing more.
+        && (!f.password.0.is_empty() || f.oidc_ready() || f.on_session())
         && (!f.jmap || !f.jmap_url.trim().is_empty())
         && confirmed;
     // Only while the form says what was checked: a field changed, Connect checks again.

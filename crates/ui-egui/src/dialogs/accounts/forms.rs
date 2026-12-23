@@ -250,6 +250,11 @@ impl AccountForm {
             && quatrelle_engine::model::valid_oidc_client_id(self.oidc_client_id.trim())
     }
 
+    /// Whether the account signs in with this computer's session: no password to type.
+    pub(crate) fn on_session(&self) -> bool {
+        self.ews && !self.oidc && self.kerberos.session
+    }
+
     /// Whether the account would sign in with Microsoft: Exchange Online, or an IMAP server of
     /// Microsoft's (so its own registration can be given).
     pub(crate) fn signs_in_with_microsoft(&self) -> bool {
@@ -408,7 +413,8 @@ impl EditForm {
 
     /// Whether Save has its servers or how they're signed in to to check: not when only its name,
     /// root folder or how long POP keeps mail changed. Leaving the organisation's page isn't
-    /// checked either — the form has no password field, the Start without one asks for it — but
+    /// checked either, nor is leaving this computer's session — the form has no password field,
+    /// the Start without one asks for it — but
     /// entering the page, changing it while on it, or changing another server setting (the
     /// Exchange address, the user name, the User-Agent) of a page account is.
     pub(crate) fn sign_in_changed(&self) -> bool {
@@ -435,6 +441,10 @@ impl EditForm {
         let set = |v: &Option<serde_json::Value>| v.as_ref().is_some_and(|v| !v.is_null());
         let cur = self.server_params();
         let (cur_pair, orig_pair) = (pair(&cur), pair(&self.original));
+        let on_session = |p: &serde_json::Value| p["logonSecurity"] == "session";
+        if self.oauth.is_none() && on_session(&self.original) && !on_session(&cur) && !self.oidc {
+            return false;
+        }
         if self.oauth.is_none() {
             return servers(&cur) != servers(&self.original);
         }
