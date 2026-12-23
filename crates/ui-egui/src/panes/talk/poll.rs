@@ -9,6 +9,9 @@
 //! its own: a poll whose answer was lost may be there. The server makes none without notifying: where
 //! nobody is to be notified of what is sent, that is said ([`notifies`]), here and in the box's menu.
 //!
+//! It is made where its window was asked from, the conversation or the thread open then: with another
+//! thread open since, the engine refuses it, and it isn't made in the conversation instead.
+//!
 //! What is hostile here: the question shown before a poll is ended is a stranger's: on one line,
 //! without bidi characters, cut to the window. What the server says of a refusal is never drawn,
 //! only the sentences `why_text` knows.
@@ -44,6 +47,8 @@ pub(crate) fn notifies() -> &'static str {
 pub struct PollForm {
     /// The conversation it is for (a row id): the one open as it was asked for, never another.
     pub(crate) chat: String,
+    /// The thread of it that it is for (its first message's id), when it was asked for from one.
+    pub(crate) thread: Option<String>,
     /// What is sent there notifies no one, but a poll.
     pub(crate) quiet: bool,
     pub(crate) poll: NewPoll,
@@ -54,11 +59,12 @@ pub struct PollForm {
     pub(crate) go_to: Option<usize>,
 }
 
-/// What opens the window for conversation `chat`, two answers to fill in; `quiet`: what is sent there
-/// notifies no one.
-pub(crate) fn open(chat: &str, quiet: bool) -> Action {
+/// What opens the window for conversation `chat`, or for its `thread`, two answers to fill in; `quiet`:
+/// what is sent there notifies no one.
+pub(crate) fn open(chat: &str, thread: Option<&str>, quiet: bool) -> Action {
     let poll = NewPoll { options: vec![String::new(); POLL_OPTIONS_MIN], ..NewPoll::default() };
-    Action::Dialog(Dialog::TalkPoll(Box::new(PollForm { chat: chat.to_string(), quiet, poll, ..PollForm::default() })))
+    let thread = thread.map(str::to_string);
+    Action::Dialog(Dialog::TalkPoll(Box::new(PollForm { chat: chat.to_string(), thread, quiet, poll, ..PollForm::default() })))
 }
 
 /// How the poll asked for goes: whether the window is done with. The engine forgets how the last
@@ -109,12 +115,17 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut PollForm, s: &Session, t: &Tokens, acts:
         // What isn't filled in yet shows by itself; the rest is said.
         ui.label(RichText::new(tl!(p.said())).color(t.dim).small());
     }
-    let ready = problem.is_none() && !f.making && s.talk_can_poll(&f.chat);
+    // Another thread was opened under the window, or its own is gone: it goes nowhere else.
+    let away = f.thread.is_some() && s.talk_chats.thread.as_ref().map(|t| t.root.to_string()) != f.thread;
+    let ready = problem.is_none() && !f.making && s.talk_can_poll(&f.chat) && !away;
     let (ok, cancel) = buttons(ui, t, "Create", ready);
     if ok {
         (f.error, f.making) = (None, true);
-        let params =
+        let mut params =
             json!({"chat": f.chat, "question": asked.question, "options": asked.options, "anonymous": asked.anonymous, "multiple": asked.multiple});
+        if let Some(thread) = &f.thread {
+            params["thread"] = json!(thread);
+        }
         acts.push(Action::Run("talk.createPoll", params));
     }
     !cancel

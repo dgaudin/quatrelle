@@ -515,7 +515,7 @@ impl Making {
     }
 
     fn over(s: Seen) -> Making {
-        let Action::Dialog(Dialog::TalkPoll(form)) = poll::open(&row_id("sample", "r1"), false) else { panic!("the window") };
+        let Action::Dialog(Dialog::TalkPoll(form)) = poll::open(&row_id("sample", "r1"), None, false) else { panic!("the window") };
         Making { s, ctx: egui::Context::default(), form: *form, acts: vec![] }
     }
 

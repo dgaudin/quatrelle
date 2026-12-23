@@ -35,6 +35,7 @@ use quatrelle_engine::mime::mime_from_name;
 use quatrelle_engine::model::pim::teams::{FILE_MAX, PARTS_MAX, PATH_MAX, PICTURE_INLINE_MAX, is_bidi, one_line};
 use quatrelle_engine::{CmdError, TalkParcelLeft};
 
+use super::super::threads::title;
 use super::*;
 use crate::icons;
 use crate::panes::talk::{file_why_text, poll};
@@ -74,40 +75,57 @@ pub(super) struct Given {
     pub(super) again: bool,
 }
 
-/// Whether the paperclip is in the box: it takes files, or a poll can be made there.
+/// Whether the paperclip is in the box: it takes files, or a poll or a thread can be begun there.
 pub(super) fn has_clip(foot: &Foot, d: &ChatDraft) -> bool {
-    foot.takes_files(d) || (polls(foot) && d.editing.is_none())
+    foot.takes_files(d) || ((polls(foot) || begins(foot)) && d.editing.is_none())
 }
 
 fn polls(foot: &Foot) -> bool {
     foot.rooms && foot.private.is_none() && foot.s.talk_can_poll(foot.chat)
 }
 
+/// Whether what is written in the box can begin a thread: in a Talk conversation that has some, not
+/// in one of them.
+fn begins(foot: &Foot) -> bool {
+    foot.rooms && foot.private.is_none() && foot.view.can.threads && foot.thread().is_none()
+}
+
 /// The paperclip beside the emoji button of the box: a click asks the window for files. In a Talk
-/// conversation that can have polls it opens a short menu instead, the files first. With a time
-/// chosen, no file is asked for: why is said under the box. Where what is sent notifies no one, the
+/// conversation that can have polls or threads it opens a short menu instead, the files first. With a
+/// time chosen, no file is asked for: why is said under the box. Where what is sent notifies no one, the
 /// menu says that a poll does.
 pub(super) fn clip(foot: &Foot, ui: &mut Ui, d: &mut ChatDraft, acts: &mut Vec<Action>) {
     let (t, chat) = (foot.t, foot.chat);
     let r = widgets::bar_icon_button(ui, Icon::Attach, "Attach a file", t);
     let takes = foot.takes_files(d);
-    let mut asked = !polls(foot) && r.clicked();
-    let menu = polls(foot).then(|| egui::Popup::menu(&r));
+    // While a thread is begun, what can't begin it isn't there.
+    let (menu, untitled) = (polls(foot) || begins(foot), d.title.is_none());
+    let (polled, thread) = (polls(foot) && untitled, begins(foot) && untitled);
+    let mut asked = !menu && r.clicked();
+    let menu = menu.then(|| egui::Popup::menu(&r));
+    let mut begun = false;
     let items = |ui: &mut Ui| {
         if takes && ui.button((widgets::menu_icon(Some(Icon::Attach)), tl!("Attach files"))).clicked() {
             asked = true;
             ui.close();
         }
-        if ui.button((widgets::menu_icon(Some(Icon::Poll)), tl!("Create a poll…"))).clicked() {
-            acts.push(poll::open(chat, foot.quiet));
+        if polled && ui.button((widgets::menu_icon(Some(Icon::Poll)), tl!("Create a poll…"))).clicked() {
+            acts.push(poll::open(chat, foot.thread(), foot.quiet));
             ui.close();
         }
-        if foot.quiet {
+        if polled && foot.quiet {
             ui.label(RichText::new(poll::notifies()).size(12.5).color(t.dim));
+        }
+        if thread && ui.button((widgets::menu_icon(Some(Icon::Threads)), tl!("Start a thread…"))).clicked() {
+            begun = true;
+            ui.close();
         }
     };
     if let Some(menu) = menu {
         menu.show(items);
+    }
+    if begun {
+        title::ask(d);
     }
     if asked && d.go.is_some() {
         say_not_later(d);

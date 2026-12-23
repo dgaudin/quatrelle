@@ -239,9 +239,7 @@ impl MailApp {
                     continue;
                 }
                 // In Talk, a recording in the box's place takes it: let go, or asked about first.
-                if self.session.module == Module::Talk
-                    && conversations::writing::voice::takes_escape(&self.ui.conversations.sound)
-                {
+                if self.session.module == Module::Talk && conversations::writing::voice::takes_escape(&self.ui.conversations.sound) {
                     continue;
                 }
                 // In Talk, a new conversation's, the same way.

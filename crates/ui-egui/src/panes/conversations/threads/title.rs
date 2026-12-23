@@ -23,7 +23,11 @@ use crate::{i18n, widgets};
 /// threads, which may have the messages' place, is put away.
 pub(crate) fn begin(c: &mut ConversationsUi, chat: &str) {
     c.threads.listed = None;
-    let d = draft(c, chat);
+    ask(draft(c, chat));
+}
+
+/// The box of `d` asks for the title of a thread, with the keyboard.
+pub(in super::super) fn ask(d: &mut ChatDraft) {
     d.title.get_or_insert_default();
     d.titling = false;
 }
