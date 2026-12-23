@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: Ctrl+Z after mail moved or copied to another account.
 
-use quatrelle_model::job::transfer::{TRANSFER_CANCELLED, TRANSFER_UNDO_CHANGED};
+use quatrelle_model::job::transfer::{TRANSFER_CANCELLED, TRANSFER_UNDO_CHANGED, TRANSFER_UNDO_LAST};
 
 use super::*;
 use crate::session::Undo;
@@ -312,5 +312,31 @@ fn a_copy_in_one_account_is_undone_too() {
     });
     assert_eq!(moved, Some((vec![2], "Trash".into())));
     assert!(s.undo.is_empty());
+    done(s);
+}
+
+/// A copy with no Deleted Items to go to: its account can't say whether the original is still
+/// there, so it stays, and Undo is offered again; then only those whose original is there go.
+#[test]
+fn a_copy_is_deleted_for_good_only_once_its_original_is_seen() {
+    let mut s = three_accounts("undo-for-good", &["Plans", "Budget"]);
+    s.accounts.iter_mut().filter(|a| a.config.id == "a2").for_each(|a| a.config.imap.host.clear());
+    let jobs = send_all(&mut s, "mail.copy");
+    net(&mut s, &jobs[0], 20, None, None);
+    let jobs = s.take_jobs();
+    file_all(&mut s, &jobs[0]);
+    s.take_jobs();
+    let copies = |s: &Session| s.store.as_ref().unwrap().load_folder("a2", "Work").unwrap().messages.len();
+    for (read, left, again) in [(false, 2, true), (true, 1, false)] {
+        s.run("edit.undo", &json!({})).unwrap();
+        let jobs = answer(&mut s, &[], true);
+        let [Job::Transfer { job: transfer::Job::Check { account, folder, undo, keys } }] = jobs.as_slice() else { panic!("{jobs:?}") };
+        assert_eq!((account.as_str(), folder.as_str(), keys.len(), copies(&s)), ("a1", "INBOX", 2, 2), "asked before anything goes");
+        let there = if read { keys[..1].to_vec() } else { Vec::new() };
+        let event = transfer::Event::Checked { account: "a1".into(), folder: "INBOX".into(), undo: *undo, asked: keys.clone(), there, read };
+        s.apply(Event::Transfer { event });
+        assert_eq!((copies(&s), !s.undo.is_empty()), (left, again), "read: {read}");
+    }
+    assert!(s.notices.iter().any(|n| n.error && n.text.starts_with('1') && n.text.ends_with(TRANSFER_UNDO_LAST)), "{:?}", s.notices);
     done(s);
 }

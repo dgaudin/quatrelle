@@ -466,6 +466,9 @@ impl Session {
                 self.recount_lot(&id);
             }
             transfer::Event::Settled { .. } => return,
+            transfer::Event::Checked { account, folder, undo, asked, there, read } => {
+                self.originals_checked(undo, (&account, &folder), &asked, &there, read)
+            }
             transfer::Event::Found { folder, undo, asked, found, read, .. } => self.copies_found(undo, &folder, &asked, found, read),
         }
         self.transfers_on();

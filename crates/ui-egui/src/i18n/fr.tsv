@@ -4201,6 +4201,7 @@ tick	Read	Lu
 	they were moved, deleted or changed since	ils ont été déplacés, supprimés ou modifiés depuis
 	their account can't be asked where they are now; undo again once it is connected	leur compte ne peut pas dire où ils sont maintenant ; annulez de nouveau une fois qu’il est connecté
 	the folder they would go to is no longer there	le dossier où ils iraient n’existe plus
+	their originals are no longer where they were, so these copies stay	leurs originaux ne sont plus où ils étaient, donc ces copies restent
 	their account's server changed in the meantime	le serveur de leur compte a changé entre-temps
 	cancelled	annulé
 	the server didn't say whether it kept it	le serveur n’a pas dit s’il l’a gardé

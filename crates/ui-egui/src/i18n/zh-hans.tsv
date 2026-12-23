@@ -4210,6 +4210,7 @@ tick	Read	已读
 	they were moved, deleted or changed since	此后它们已被移动、删除或更改
 	their account can't be asked where they are now; undo again once it is connected	目前无法向其帐户查询它们的位置；连接后请再次撤消
 	the folder they would go to is no longer there	它们要去的文件夹已不存在
+	their originals are no longer where they were, so these copies stay	它们的原件已不在原处，因此保留这些副本
 	cancelled	已取消
 	the server didn't say whether it kept it	服务器没有说明是否已保留它
 	the online archive can only be read here	在线存档在此处只能读取

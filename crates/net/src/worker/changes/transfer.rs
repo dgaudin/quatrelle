@@ -68,6 +68,8 @@ pub(crate) fn transfer_here(store: &Store, sink: &Sink, job: transfer::Job) {
         }
         transfer::Job::Settle { account, lot, keys } => Some(settle(store, account, *lot, keys)),
         transfer::Job::Find { account, folder, undo, ids, .. } => Some(find::in_the_cache(store, account, folder, *undo, ids)),
+        // Of an account with a server: its list here may be old.
+        transfer::Job::Check { account, folder, undo, keys } => Some(find::originals(store, account, folder, *undo, keys, false)),
     });
 }
 
@@ -160,6 +162,7 @@ impl Worker {
             }
             transfer::Job::Settle { account, lot, keys } => Some(settle(&self.store, account, *lot, keys)),
             transfer::Job::Find { folder, undo, ids, .. } => Some(self.find_copies(folder, *undo, ids)),
+            transfer::Job::Check { folder, undo, keys, .. } => Some(self.check_originals(folder, *undo, keys)),
         });
         if let Some(folder) = folder.filter(|_| look && self.conn.is_some() && self.acc.pop.is_none()) {
             self.sync_one(&folder);

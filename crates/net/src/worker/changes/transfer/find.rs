@@ -36,19 +36,37 @@ pub(super) fn in_the_cache(store: &Store, account: &str, folder: &str, undo: u64
     Event::Found { account: account.into(), folder: folder.into(), undo, asked: ids.to_vec(), found, read }
 }
 
+/// The originals `keys` as this computer's list of `folder` has them, `read` or not.
+pub(super) fn originals(store: &Store, account: &str, folder: &str, undo: u64, keys: &[MessageKey], read: bool) -> Event {
+    let list = store.load_folder(account, folder).inspect_err(|e| log::warn!("{account}: a folder's list wasn't read: {e}"));
+    let there = list.map(|l| keys.iter().filter(|k| l.find(k.uid).is_some_and(|m| m.key == **k)).cloned().collect()).unwrap_or_default();
+    Event::Checked { account: account.into(), folder: folder.into(), undo, asked: keys.to_vec(), there, read }
+}
+
 impl Worker {
-    pub(super) fn find_copies(&mut self, folder: &str, undo: u64, ids: &[String]) -> Event {
-        let (store, account) = (self.store.clone(), self.id());
-        if self.acc.pop.is_some() {
-            return in_the_cache(&store, &account, folder, undo, ids);
-        }
+    /// Whether the originals `keys` are still on the server, `folder` read again now.
+    pub(super) fn check_originals(&mut self, folder: &str, undo: u64, keys: &[MessageKey]) -> Event {
+        let read = self.acc.pop.is_some() || self.read_again(folder);
+        originals(&self.store, &self.acc.id, folder, undo, keys, read)
+    }
+
+    /// `folder` read again now, the account connected first when it isn't.
+    fn read_again(&mut self, folder: &str) -> bool {
         if self.conn.is_none()
             && !self.auth_failed
             && let Err(e) = self.connect()
         {
             self.connect_failed(e);
         }
-        let mut read = self.conn.is_some() && self.sync_one_read(folder);
+        self.conn.is_some() && self.sync_one_read(folder)
+    }
+
+    pub(super) fn find_copies(&mut self, folder: &str, undo: u64, ids: &[String]) -> Event {
+        let (store, account) = (self.store.clone(), self.id());
+        if self.acc.pop.is_some() {
+            return in_the_cache(&store, &account, folder, undo, ids);
+        }
+        let mut read = self.read_again(folder);
         if read && let Err(e) = self.bring_copies(folder, ids) {
             log::info!("{account}: copies made here can't be looked for: {e}");
             read = false;

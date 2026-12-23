@@ -8,7 +8,7 @@
 //! Undone on its way, what isn't handed over stays where it is, and what is on its way is seen
 //! to its end, then taken back: its original isn't deleted.
 
-use quatrelle_model::job::transfer::{TRANSFER_UNDO_CHANGED, TRANSFER_UNDO_LATER, TRANSFER_UNDO_NO_PLACE, plain_message_id};
+use quatrelle_model::job::transfer::{TRANSFER_UNDO_CHANGED, TRANSFER_UNDO_LAST, TRANSFER_UNDO_LATER, TRANSFER_UNDO_NO_PLACE, plain_message_id};
 
 use super::*;
 
@@ -24,6 +24,9 @@ pub(super) struct Sent {
     left: bool,
     /// The target account was asked where its copy is.
     asked: bool,
+    /// Its copy, found: to be deleted for good once the account of its original says that one is
+    /// still there.
+    alone: Option<Arc<Summary>>,
 }
 
 /// What one gesture sent to another account, for Undo.
@@ -59,7 +62,7 @@ impl Gone {
 
     pub(super) fn add(&mut self, m: &Arc<Summary>, folder: &str, source_server: &str) {
         self.sources.entry(m.key.account.clone()).or_insert_with(|| source_server.to_string());
-        self.sent.insert(m.key.clone(), Sent { was: m.clone(), folder: folder.into(), copy: None, left: false, asked: false });
+        self.sent.insert(m.key.clone(), Sent { was: m.clone(), folder: folder.into(), copy: None, left: false, asked: false, alone: None });
     }
 
     pub(super) fn is_empty(&self) -> bool {
@@ -79,7 +82,7 @@ impl Gone {
     }
 
     fn asking(&self) -> bool {
-        self.sent.values().any(|s| s.asked)
+        self.sent.values().any(|s| s.asked || s.alone.is_some())
     }
 }
 
@@ -125,7 +128,7 @@ impl Session {
     pub(super) fn find_copies(&mut self, n: u64) -> usize {
         let Some(g) = self.work.transfers.gone.get_mut(&n).filter(|g| g.undone) else { return 0 };
         let mut by_folder: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for s in g.sent.values_mut().filter(|s| !s.asked) {
+        for s in g.sent.values_mut().filter(|s| !s.asked && s.alone.is_none()) {
             if let Some(id) = &s.copy {
                 s.asked = true;
                 by_folder.entry(s.folder.clone()).or_default().push(id.clone());
@@ -174,6 +177,10 @@ impl Session {
             let state = self.folder_state(&to, folder);
             there.iter().filter_map(|(_, k)| state.messages.iter().find(|m| m.key == *k)).map(|m| (m.key.clone(), m.clone())).collect()
         };
+        // Deleted for good, where there are no Deleted Items: only once the server of the original
+        // says it still has it (its list here may be old).
+        let for_good = self.account(&to).is_some_and(|a| a.is_local() && a.folder_beside(folder, FolderRole::Trash).is_none());
+        let mut ask: BTreeMap<(String, String), Vec<MessageKey>> = BTreeMap::new();
         let (mut back, mut drop_copies) = (BTreeMap::<(String, String), Vec<Arc<Summary>>>::new(), Vec::new());
         for (s, key) in there {
             match list.get(&key).filter(|copy| is_still(&s.was, copy)) {
@@ -182,8 +189,19 @@ impl Session {
                     let from = &s.was.key;
                     back.entry((from.account.clone(), from.folder.clone())).or_default().push(self.with_categories(copy, &s.was));
                 }
+                Some(copy) if for_good && self.has_server(&s.was.key.account) => {
+                    let (was, copy) = (s.was.key.clone(), copy.clone());
+                    ask.entry((was.account.clone(), was.folder.clone())).or_default().push(was.clone());
+                    if let Some(g) = self.work.transfers.gone.get_mut(&n) {
+                        g.sent.insert(was, Sent { asked: false, alone: Some(copy), ..s });
+                    }
+                }
                 Some(copy) => drop_copies.push((copy.clone(), s.was.key.clone())),
             }
+        }
+        for ((account, folder), mut keys) in ask {
+            keys.sort();
+            self.jobs.push(Job::Transfer { job: transfer::Job::Check { account, folder, undo: n, keys } });
         }
         self.not_taken_back(gone, TRANSFER_UNDO_CHANGED);
         for ((account, folder), mail) in back {
@@ -195,12 +213,57 @@ impl Session {
             }
         }
         self.drop_copies(&to, folder, drop_copies);
-        if unknown > 0 {
-            self.not_taken_back(unknown, TRANSFER_UNDO_LATER);
-            if !self.undo.iter().any(|u| matches!(u, Undo::Transfer { gesture, .. } if *gesture == n)) {
-                self.remember(Undo::Transfer { gesture: n, also: Vec::new() });
+        self.offer_again(n, unknown);
+        self.forget_gone();
+        self.refresh_list();
+    }
+
+    /// `unknown` copies of gesture `n` aren't known to be where they were: they stay, and Undo is
+    /// offered again.
+    fn offer_again(&mut self, n: u64, unknown: usize) {
+        if unknown == 0 {
+            return;
+        }
+        self.not_taken_back(unknown, TRANSFER_UNDO_LATER);
+        if !self.undo.iter().any(|u| matches!(u, Undo::Transfer { gesture, .. } if *gesture == n)) {
+            self.remember(Undo::Transfer { gesture: n, also: Vec::new() });
+        }
+    }
+
+    /// Whether an account's mail is on a server, which another device may have changed since.
+    fn has_server(&self, account: &str) -> bool {
+        self.account(account).is_some_and(|a| !a.is_local() && a.config.pop.is_none())
+    }
+
+    /// Which of the originals `asked` about, in `from` (their account and folder), are still there
+    /// ([`transfer::Event::Checked`]): their copies are deleted for good. The copy of one that is
+    /// gone may be the last there is: it stays.
+    pub(super) fn originals_checked(&mut self, n: u64, from: (&str, &str), asked: &[MessageKey], there: &[MessageKey], read: bool) {
+        let there: HashSet<&MessageKey> = there.iter().collect();
+        let listed: HashSet<MessageKey> = self.folder_state(from.0, from.1).messages.iter().map(|m| m.key.clone()).collect();
+        let Some(g) = self.work.transfers.gone.get_mut(&n) else { return };
+        let same = self.accounts.iter().find(|a| a.config.id == from.0).map(|a| target_server(&a.config)) == g.sources.get(from.0).cloned();
+        let to = g.to.clone();
+        let (mut keys, mut last, mut unknown) = (Vec::new(), 0usize, 0usize);
+        for k in asked {
+            let Some(s) = g.sent.get_mut(k) else { continue };
+            let Some(copy) = s.alone.take() else { continue };
+            if !read {
+                unknown = unknown.saturating_add(1);
+                continue;
+            }
+            g.sent.remove(k);
+            if same && there.contains(k) && listed.contains(k) {
+                keys.push(copy.key.clone());
+            } else {
+                last = last.saturating_add(1);
             }
         }
+        if !keys.is_empty() {
+            self.apply_op(&to, Op::Expunge { keys, tidy: false });
+        }
+        self.not_taken_back(last, TRANSFER_UNDO_LAST);
+        self.offer_again(n, unknown);
         self.forget_gone();
         self.refresh_list();
     }
@@ -238,7 +301,7 @@ impl Session {
             if !keys.is_empty() {
                 self.apply_op(account, Op::Expunge { keys, tidy: false });
             }
-            return self.not_taken_back(alone, TRANSFER_UNDO_NO_PLACE);
+            return self.not_taken_back(alone, TRANSFER_UNDO_LAST);
         }
         let mail: Vec<Arc<Summary>> = copies.into_iter().map(|(m, _)| m).collect();
         let r = self.apart(|s| s.move_messages(&mail, &MoveTarget::Role(FolderRole::Trash))).0;

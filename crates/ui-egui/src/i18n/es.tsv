@@ -4202,6 +4202,7 @@ tick	Read	Leído
 	they were moved, deleted or changed since	se han movido, eliminado o modificado desde entonces
 	their account can't be asked where they are now; undo again once it is connected	no se puede preguntar a su cuenta dónde están ahora; vuelva a deshacer cuando esté conectada
 	the folder they would go to is no longer there	la carpeta a la que irían ya no existe
+	their originals are no longer where they were, so these copies stay	sus originales ya no están donde estaban, así que estas copias se quedan
 	cancelled	cancelado
 	the server didn't say whether it kept it	el servidor no dijo si lo conservó
 	the online archive can only be read here	el archivo en línea aquí solo se puede leer

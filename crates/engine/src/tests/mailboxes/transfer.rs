@@ -114,7 +114,7 @@ fn net(s: &mut Session, job: &Job, take: usize, keep: Option<(usize, &str)>, hal
             let filed = filed.into_iter().map(|k| (k, "7".to_string())).collect();
             transfer::Event::Filed { account, from, lot, filed, kept, more: false, halt }
         }
-        transfer::Job::Find { .. } => return,
+        transfer::Job::Find { .. } | transfer::Job::Check { .. } => return,
     };
     s.apply(Event::Transfer { event });
 }

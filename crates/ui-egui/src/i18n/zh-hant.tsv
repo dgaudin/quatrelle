@@ -4213,6 +4213,7 @@ tick	Read	已讀
 	they were moved, deleted or changed since	此後它們已被移動、刪除或變更
 	their account can't be asked where they are now; undo again once it is connected	目前無法向其帳戶查詢它們的位置；連線後請再次復原
 	the folder they would go to is no longer there	它們要去的資料夾已不存在
+	their originals are no longer where they were, so these copies stay	它們的原件已不在原處，因此保留這些複本
 	cancelled	已取消
 	the server didn't say whether it kept it	伺服器沒有說明是否已保留它
 	the online archive can only be read here	線上封存在這裡只能讀取

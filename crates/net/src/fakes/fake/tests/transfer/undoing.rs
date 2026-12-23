@@ -160,3 +160,36 @@ fn one_older_than_the_mail_kept_here_goes_back_too() {
         let _ = std::fs::remove_dir_all(store.root());
     }
 }
+
+/// Copied into an account on this computer that has no Deleted Items, and its original deleted from
+/// another device since, which the list here doesn't know yet: the copy is the only one left, and
+/// stays.
+#[test]
+fn the_last_copy_of_a_message_deleted_elsewhere_stays() {
+    for kind in SERVERS {
+        let store = store(&format!("undo-last-copy-{kind:?}"));
+        let (from, to) = (Peer::new(kind, "a1"), Peer::new(Kind::Local, "a2"));
+        from.deliver(&store, "INBOX", &mail("one", "one"), true);
+        let mut p = Played::open(&store, &[&from, &to]);
+        p.send_all("a1", "mail.copy");
+        settled(&mut p, &store, 1);
+        match &from.server {
+            Server::Imap(st, _) => {
+                let mut st = st.lock().unwrap();
+                let m = st.mailbox("INBOX").unwrap().msgs.remove(0);
+                st.mailbox("INBOX").unwrap().expunged.push((m.uid, 1_000));
+                st.modseq = 1_000;
+            }
+            Server::Jmap(s) => s.data.lock().unwrap().emails.clear(),
+            Server::Ews(s) => s.data.lock().unwrap().items.clear(),
+            Server::Graph(s) => s.data.lock().unwrap().messages.clear(),
+            Server::Local => {}
+        }
+        assert!(from.held(&store, "INBOX").is_empty(), "{kind:?}: deleted elsewhere");
+        undo(&mut p);
+        p.until(&format!("{kind:?}: said"), |p, _| p.session.notices.iter().any(|n| n.error && n.text.contains("weren't taken back")));
+        assert_eq!(to.held(&store, "Work").len(), 1, "{kind:?}: the only copy left was deleted");
+        drop(p);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}

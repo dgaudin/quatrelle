@@ -4203,6 +4203,7 @@ tick	Read	Прочитано
 	they were moved, deleted or changed since	с тех пор они были перемещены, удалены или изменены
 	their account can't be asked where they are now; undo again once it is connected	их учётную запись сейчас нельзя спросить, где они; отмените ещё раз, когда она подключится
 	the folder they would go to is no longer there	папки, куда они должны попасть, больше нет
+	their originals are no longer where they were, so these copies stay	их оригиналов больше нет на прежнем месте, поэтому эти копии остаются
 	cancelled	отменено
 	the server didn't say whether it kept it	сервер не сообщил, сохранил ли он его
 	the online archive can only be read here	онлайн-архив здесь можно только читать

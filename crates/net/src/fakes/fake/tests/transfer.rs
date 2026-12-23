@@ -333,7 +333,8 @@ fn step(pool: &mut crate::worker::Pool, job: transfer::Job) -> transfer::Event {
         transfer::Event::Staged { account, .. }
         | transfer::Event::Filed { account, .. }
         | transfer::Event::Settled { account, .. }
-        | transfer::Event::Found { account, .. } => account,
+        | transfer::Event::Found { account, .. }
+        | transfer::Event::Checked { account, .. } => account,
     };
     assert_eq!(*from, account, "the step asked for");
     event

@@ -4207,6 +4207,7 @@ tick	Read	تمت القراءة
 	they were moved, deleted or changed since	نُقلت أو حُذفت أو تغيّرت منذ ذلك الحين
 	their account can't be asked where they are now; undo again once it is connected	لا يمكن سؤال حسابها عن مكانها الآن؛ تراجع مرة أخرى بعد اتصاله
 	the folder they would go to is no longer there	المجلد الذي ستنتقل إليه لم يعد موجودًا
+	their originals are no longer where they were, so these copies stay	لم تعد أصولها في مكانها، لذا تبقى هذه النسخ
 	cancelled	أُلغي
 	the server didn't say whether it kept it	لم يذكر الخادم ما إذا كان قد احتفظ بها
 	the online archive can only be read here	لا يمكن هنا سوى قراءة الأرشيف عبر الإنترنت

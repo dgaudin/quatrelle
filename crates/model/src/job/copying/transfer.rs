@@ -72,6 +72,7 @@ pub const TRANSFER_NOT_LISTED: &str = "the message read isn't the one in the lis
 pub const TRANSFER_LOST: &str = "its transfer is no longer on this computer";
 pub const TRANSFER_UNDO_CHANGED: &str = "they were moved, deleted or changed since";
 pub const TRANSFER_UNDO_LATER: &str = "their account can't be asked where they are now; undo again once it is connected";
+pub const TRANSFER_UNDO_LAST: &str = "their originals are no longer where they were, so these copies stay";
 pub const TRANSFER_UNDO_NO_PLACE: &str = "the folder they would go to is no longer there";
 pub const TRANSFER_TOO_MANY: &str = "more than 50,000 messages at once";
 pub const JMAP_ONE_PER_MESSAGE_ID: &str = "this server keeps one message for each Message-ID";
@@ -103,6 +104,7 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_TOO_MANY,
     TRANSFER_UNDO_CHANGED,
     TRANSFER_UNDO_LATER,
+    TRANSFER_UNDO_LAST,
     TRANSFER_UNDO_NO_PLACE,
     JMAP_ONE_PER_MESSAGE_ID,
 ];
@@ -478,12 +480,19 @@ pub enum Job {
         #[serde(default)]
         local: bool,
     },
+    /// Whether the messages `keys` are still in `folder` of the source `account`, for `undo` to
+    /// delete for good the copies made of them: read again as for [`Job::Find`].
+    Check { account: String, folder: String, undo: u64, keys: Vec<MessageKey> },
 }
 
 impl Job {
     pub fn account(&self) -> &str {
         match self {
-            Job::Read { account, .. } | Job::File { account, .. } | Job::Settle { account, .. } | Job::Find { account, .. } => account,
+            Job::Read { account, .. }
+            | Job::File { account, .. }
+            | Job::Settle { account, .. }
+            | Job::Find { account, .. }
+            | Job::Check { account, .. } => account,
         }
     }
 
@@ -505,6 +514,7 @@ impl Job {
             Job::File { account, from, lot, .. } => Some(Event::Filed { account, from, lot, filed: Vec::new(), kept: Vec::new(), more: false, halt }),
             Job::Settle { .. } => None,
             Job::Find { account, folder, undo, ids, .. } => Some(Event::Found { account, folder, undo, asked: ids, found: Vec::new(), read: false }),
+            Job::Check { account, folder, undo, keys } => Some(Event::Checked { account, folder, undo, asked: keys, there: Vec::new(), read: false }),
         }
     }
 }
@@ -549,6 +559,8 @@ pub enum Event {
         found: Vec<(String, MessageKey)>,
         read: bool,
     },
+    /// Those of the messages `asked` about still in the folder. `read`: as for [`Event::Found`].
+    Checked { account: String, folder: String, undo: u64, asked: Vec<MessageKey>, there: Vec<MessageKey>, read: bool },
 }
 
 #[cfg(test)]

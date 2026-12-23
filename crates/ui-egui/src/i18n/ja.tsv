@@ -4199,6 +4199,7 @@ tick	Read	既読
 	they were moved, deleted or changed since	その後、移動、削除、または変更されています
 	their account can't be asked where they are now; undo again once it is connected	今どこにあるかをアカウントに確認できません。接続後にもう一度元に戻してください
 	the folder they would go to is no longer there	戻し先のフォルダーがもうありません
+	their originals are no longer where they were, so these copies stay	元のメッセージが元の場所にないため、これらのコピーは残ります
 	cancelled	キャンセルされました
 	the server didn't say whether it kept it	サーバーは保存したかどうかを答えませんでした
 	the online archive can only be read here	オンライン アーカイブはここでは読み取り専用です
