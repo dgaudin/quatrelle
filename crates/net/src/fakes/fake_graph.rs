@@ -799,7 +799,7 @@ mod teams;
 mod work_hours;
 
 #[cfg(test)]
-pub(crate) use filing::{Pace, Post, Put};
+pub(crate) use filing::{Pace, Post, Put, Written};
 #[cfg(test)]
 pub(crate) use teams::ChannelRules;
 #[cfg(test)]

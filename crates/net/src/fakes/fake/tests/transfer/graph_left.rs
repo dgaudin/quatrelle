@@ -3,8 +3,8 @@
 //! What an unfinished message leaves in Microsoft 365: nothing, whenever it can be taken away; it
 //! is said when it can't; and what the user put among the deleted messages is never taken for it.
 
-use super::deposit::kept;
-use super::graph_large::{bytes, nothing_left, rig, with_files};
+use super::deposit::{Rig, kept};
+use super::graph_large::{bytes, nothing_left, rig, server, with_files};
 use super::*;
 use crate::fakes::fake_graph::Put;
 use quatrelle_model::job::transfer::{TRANSFER_GRAPH_LEFT, TRANSFER_UNCONFIRMED, TransferState};
@@ -29,6 +29,33 @@ fn a_copy_thrown_away_is_the_users() {
     assert!(r.all_filed(), "{:?}", r.states());
     assert_eq!((r.there().len(), r.to.held(&r.store, "Deleted Items").len()), (1, 1));
     assert!(data.lock().unwrap().messages.iter().any(|m| m.id == first), "the user's own was deleted");
+    r.end();
+}
+
+/// A server that answers the search for what was begun with everything there: the user's own, one
+/// begun for another message, are left alone.
+#[test]
+fn a_search_that_answers_too_much_deletes_nothing_else() {
+    let (raw, other) = (with_files("loose", &[bytes(4_000_000, 1)]), with_files("other", &[bytes(4_000_000, 2)]));
+    let to = Peer::new(Kind::Graph, "a2");
+    to.deliver(&Store::memory(), "Deleted Items", &raw, true);
+    let mut r = Rig::new("loose", to, &[other, raw]);
+    let data = server(&r.to);
+    {
+        let mut d = data.lock().unwrap();
+        // The first one is begun, its answer lost, and never taken away.
+        d.filing.search_loose = true;
+        d.forbid.push("DELETE /me/messages".into());
+        d.files_cut = 1;
+    }
+    let transfer::Event::Filed { more: true, .. } = r.file() else { panic!("begun") };
+    assert_eq!(r.to.held(&r.store, "Deleted Items").len(), 2, "the user's own, and what was begun");
+    r.store.update_transfer_lot("a1", 1, |l| l.entries[0].keep("cancelled")).unwrap();
+    data.lock().unwrap().forbid.clear();
+    until(&r.pool, "online again", |e| matches!(e, Event::Status { account, status: SyncStatus::Online { .. } } if account == "a2"));
+    r.file_all();
+    assert_eq!(subjects(&r.there()), ["loose"]);
+    assert_eq!(r.to.held(&r.store, "Deleted Items").len(), 2, "both are there still");
     r.end();
 }
 

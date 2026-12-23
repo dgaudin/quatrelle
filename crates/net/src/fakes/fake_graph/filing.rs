@@ -89,6 +89,50 @@ pub enum Post {
     Late,
 }
 
+/// How the server writes the source it gives of a message, which no RFC settles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))]
+pub enum Written {
+    #[default]
+    AsGiven,
+    /// Each field of its header on as many lines as it has parameters.
+    Folded,
+    /// Its `Content-Type` with one more parameter, and fields of its own.
+    Completed,
+    /// Its lines end with a line feed alone.
+    LineFeeds,
+    /// The header of what is signed folded otherwise too: the signature is broken.
+    FoldedWithin,
+}
+
+impl Written {
+    fn write(self, raw: Vec<u8>) -> Vec<u8> {
+        let text = String::from_utf8_lossy(&raw).into_owned();
+        let Some((head, body)) = text.split_once("\r\n\r\n") else { return raw };
+        let fold = |head: &str| head.replace("\r\n ", " ").replace("\r\n\t", " ").split(';').map(str::trim).collect::<Vec<_>>().join(";\r\n\t");
+        match self {
+            Written::AsGiven => raw,
+            Written::Folded => format!("{}\r\n\r\n{body}", fold(head)).into_bytes(),
+            Written::Completed => {
+                let mut fields = fold(head);
+                if let Some(at) = fields.find("Content-Type:").and_then(|at| fields.get(at..)?.find(';').map(|n| at + n)) {
+                    fields.insert_str(at, ";\r\n\tcharset=\"utf-8\"");
+                }
+                format!(
+                    "Received: from example.com by example.org; Wed, 14 Oct 2026 09:30:00 +0000\r\n{fields}\r\nX-MS-Has-Attach: yes\r\n\r\n{body}"
+                )
+                .into_bytes()
+            }
+            Written::LineFeeds => text.replace("\r\n", "\n").into_bytes(),
+            Written::FoldedWithin => {
+                let Some((boundary, part)) = body.split_once("\r\n") else { return raw };
+                let Some((within, rest)) = part.split_once("\r\n\r\n") else { return raw };
+                format!("{head}\r\n\r\n{boundary}\r\n{}\r\n\r\n{rest}", fold(within)).into_bytes()
+            }
+        }
+    }
+}
+
 struct Session {
     token: String,
     message: String,
@@ -123,6 +167,10 @@ pub struct Filing {
     pub session_min: Option<u64>,
     /// Signed and encrypted mail is written as any mail with a file.
     pub plain_smime: bool,
+    /// How it writes the sources of messages.
+    pub written: Written,
+    /// Asked for the messages with a property, it answers with all the folder has.
+    pub search_loose: bool,
     /// The properties of a conversation are refused (HTTP 400).
     pub thread_refused: bool,
     /// The next messages moved are, and the next files put in one request, then the connection is
@@ -246,9 +294,13 @@ impl Data {
                 let (name, value) = (quoted.get(1)?.to_string(), quoted.get(3)?.to_string());
                 let here = self.messages.iter().filter(|m| m.folder == folder);
                 let made = |id: &str| self.filing.made.iter().find(|(i, _)| i == id).map(|(_, v)| v);
+                let of = |m: &super::Msg| made(&m.id).and_then(|v| prop(v, &name));
                 let found: Vec<Value> = here
-                    .filter(|m| made(&m.id).and_then(|v| prop(v, &name)) == Some(value.as_str()))
-                    .map(|m| json!({"id": m.id, "singleValueExtendedProperties": [{"id": name, "value": value}]}))
+                    .filter(|m| self.filing.search_loose || of(m) == Some(value.as_str()))
+                    .map(|m| match of(m) {
+                        Some(v) => json!({"id": m.id, "singleValueExtendedProperties": [{"id": name, "value": v}]}),
+                        None => json!({"id": m.id}),
+                    })
                     .collect();
                 Some(ok(&json!({ "value": found })))
             }
@@ -299,8 +351,8 @@ impl Data {
         if let Some(files) = input["attachments"].as_array_mut().filter(|_| self.filing.twice) {
             files.extend(files.clone());
         }
-        let input = &input;
-        let raw = source_of(input, self.files_dropped, self.filing.plain_smime);
+        let (input, written) = (&input, self.filing.written);
+        let raw = written.write(source_of(input, self.files_dropped, self.filing.plain_smime));
         let said = |name: &str| prop(input, name).map(str::to_string);
         let flags = said("Integer 0x0E07").and_then(|v| v.parse::<u32>().ok());
         let received = said("SystemTime 0x0E06").unwrap_or_else(|| "2030-01-01T00:00:00Z".into());
@@ -334,12 +386,13 @@ impl Data {
 
     /// A file put in the message `id`, its source written again.
     fn attach(&mut self, id: &str, file: Value) -> bool {
+        let written = self.filing.written;
         let Some((_, input)) = self.filing.made.iter_mut().find(|(i, _)| i == id) else { return false };
         match input["attachments"].as_array_mut() {
             Some(files) => files.push(file),
             None => input["attachments"] = json!([file]),
         }
-        let raw = source_of(input, self.files_dropped, self.filing.plain_smime);
+        let raw = written.write(source_of(input, self.files_dropped, self.filing.plain_smime));
         self.messages.iter_mut().find(|m| m.id == id).map(|m| m.raw = raw).is_some()
     }
 

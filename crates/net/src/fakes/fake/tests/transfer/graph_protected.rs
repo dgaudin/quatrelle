@@ -6,6 +6,7 @@
 
 use super::deposit::{Rig, kept};
 use super::*;
+use crate::fakes::fake_graph::Written;
 use quatrelle_mime::{pgp, smime};
 use quatrelle_model::job::transfer::TRANSFER_GRAPH_PROTECTED;
 
@@ -181,6 +182,38 @@ fn a_signature_that_wouldnt_hold_stays() {
     assert_eq!(subjects(&r.there()), ["one"]);
     assert!(nothing_left(&r));
     r.end();
+}
+
+/// The source a server gives of a signed message is its own writing: its header folded otherwise,
+/// completed, or its lines ended otherwise, the signature holds and the message goes. What is
+/// signed written otherwise, by as little, it doesn't, and the message stays.
+#[test]
+fn a_signed_message_written_otherwise_goes_while_its_signature_holds() {
+    for written in [Written::Folded, Written::Completed, Written::LineFeeds, Written::FoldedWithin] {
+        let raws = [signed("signed", 10), signed("large", 4_000_000)];
+        let mut r = Rig::new(&format!("{written:?}"), Peer::new(Kind::Graph, "a2"), &raws);
+        if let Server::Graph(s) = &r.to.server {
+            s.data.lock().unwrap().filing.written = written;
+        }
+        r.file_all();
+        assert!(nothing_left(&r), "{written:?}");
+        if written == Written::FoldedWithin {
+            assert_eq!(r.states(), [(); 2].map(|()| kept(TRANSFER_GRAPH_PROTECTED)));
+            assert!(r.there().is_empty());
+            r.end();
+            continue;
+        }
+        assert!(r.all_filed(), "{written:?}: {:?}", r.states());
+        let there = read_back(&mut r, 2);
+        for (subject, sent) in [("signed", &raws[0]), ("large", &raws[1])] {
+            assert!(of(&there, subject) != sent.as_slice(), "{written:?}: written as it was sent");
+            let smime::Protection::Signed { content, signature } = smime::protection(of(&there, subject)) else {
+                panic!("{written:?}, {subject}: not signed there")
+            };
+            assert!(quatrelle_smime::verify(&signature, Some(&content)).is_ok(), "{written:?}, {subject}: the signature isn't good");
+        }
+        r.end();
+    }
 }
 
 /// What it answers and its conversation go with a message, as Exchange keeps them; a server that
