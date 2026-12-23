@@ -15,8 +15,8 @@
 //! the bar, and the participants' menu; one's own ([`status`]) is a button at the top of the list
 //! with a menu and a window for a message; the search of the messages ([`search`]) is a box under it.
 //! A conversation's settings ([`rules`]), its messages to be sent later ([`later`]) and the open
-//! conversations to join ([`entering`]) have a window each; what was shared in it ([`shared`]) is a
-//! column beside its messages.
+//! conversations to join ([`entering`]) have a window each; what was shared in it ([`shared`]) and its
+//! threads ([`threads`]) are a column beside its messages, one of the two at a time.
 //!
 //! What is hostile here: every name, line and server came from the Nextcloud server or from
 //! people on other servers: drawn on one line, cut to the pane, never able to push a mark off its

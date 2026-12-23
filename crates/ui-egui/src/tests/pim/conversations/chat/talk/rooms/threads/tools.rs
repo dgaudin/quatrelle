@@ -372,6 +372,23 @@ fn the_list_opened_from_the_keyboard_has_it() {
         focused(&ctx, &mut a).as_deref() != Some(name)
     });
     assert!(tabs.count() < 200, "{at:?}");
+    // One open gives its place to their list; closed by its cross, the list it was opened from comes back.
+    beside(&mut a);
+    panes(&ctx, &mut a, WIDE);
+    let list = crate::panes::talk::threads::toggle(&a.session, &mut a.ui.conversations, &r1());
+    assert!(matches!(list, Some(Action::Run("talk.closeThread", _))) && a.ui.conversations.threads.listed.is_some());
+    a.ui.conversations.threads.reading.deleting = Some("6".into());
+    a.session.talk_chats.thread = None;
+    ran(&a.session, &mut a.ui.conversations, "talk.closeThread", &json!({"chat": r1()}));
+    assert_eq!(where_is(&panes(&ctx, &mut a, WIDE), "Delivery").len(), 3, "in the list again");
+    assert!(a.ui.conversations.threads.reading.deleting.is_none());
+    a.ui.conversations.threads.listed = None;
+    frame_shapes(&ctx, &mut a, vec![], size);
+    let tabs = (0..200).take_while(|_| {
+        frame_shapes(&ctx, &mut a, vec![key(Key::Tab, Modifiers::NONE)], size);
+        focused(&ctx, &mut a).as_deref() != Some(name)
+    });
+    assert!(tabs.count() < 200);
     frame_shapes(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)], size);
     frame_shapes(&ctx, &mut a, vec![], size);
     assert_eq!(focused(&ctx, &mut a).as_deref(), Some("Close"));

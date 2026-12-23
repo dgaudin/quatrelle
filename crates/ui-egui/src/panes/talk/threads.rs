@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 
 use super::Beside;
 use crate::icons::Icon;
-use crate::panes::conversations::{self, ChatView, ConversationsUi, Pane, Reader, keyboard_to, thread_draft};
+use crate::panes::conversations::{self, ChatView, ConversationsUi, Pane, Reader, Reading, keyboard_to, thread_draft};
 use crate::{Action, UiState, i18n, theme, widgets};
 
 pub(crate) mod followed;
@@ -64,14 +64,20 @@ pub(super) fn shown(s: &Session, c: &ConversationsUi) -> bool {
     s.talk_chats.thread.is_some() || c.threads.listed.as_deref() == Some(open)
 }
 
-/// "Threads" picked for conversation `chat`: their list shown beside it, or put away.
+/// "Threads" picked for conversation `chat`: their list shown beside it, in the place of one open, or
+/// put away when it is what is seen.
 pub(crate) fn toggle(s: &Session, c: &mut ConversationsUi, chat: &str) -> Option<Action> {
     let here = s.talk_chats.open.as_deref() == Some(chat);
-    let shown = here && c.threads.listed.as_deref() == Some(chat);
+    let one = here && s.talk_chats.thread.is_some();
+    let shown = here && !one && c.threads.listed.as_deref() == Some(chat);
     c.threads.listed = (!shown && s.talk_can_threads(chat)).then(|| chat.to_string());
     c.column.to_first = c.threads.listed.is_some();
     // From the menu of another row: that conversation first. Its threads are read again as it opens.
-    let id = if here { "talk.threads" } else { "talk.open" };
+    let id = match (here, one) {
+        (false, _) => "talk.open",
+        (true, true) => "talk.closeThread",
+        (true, false) => "talk.threads",
+    };
     c.threads.listed.is_some().then(|| Action::Run(id, json!({"chat": chat})))
 }
 
@@ -85,7 +91,7 @@ pub(super) fn close(s: &Session, c: &mut ConversationsUi, acts: &mut Vec<Action>
 
 /// What follows the command `id` the user asked for, given `params`: the keyboard in the box of the
 /// thread it opened (not at a message of it, which is read), or back in the conversation's once it is
-/// closed, unless what was shared takes its place.
+/// closed, unless what was shared takes its place, or their list, which it was opened from.
 pub(crate) fn ran(s: &Session, c: &mut ConversationsUi, id: &str, params: &Value) {
     let of = |k: &str| params.get(k).and_then(Value::as_str);
     let Some(chat) = of("chat").filter(|chat| s.talk_chats.open.as_deref() == Some(*chat)) else { return };
@@ -94,6 +100,7 @@ pub(crate) fn ran(s: &Session, c: &mut ConversationsUi, id: &str, params: &Value
         ("talk.openThread", Some(root)) if of("thread") == Some(root.as_str()) && of("message").is_none() => {
             keyboard_to(c, &thread_draft(chat, &root));
         }
+        ("talk.closeThread", None) if c.threads.listed.is_some() => c.column.to_first = true,
         ("talk.closeThread", None) if c.beside != Beside::Shared => keyboard_to(c, chat),
         _ => {}
     }
@@ -154,6 +161,10 @@ pub(super) fn column(s: &Session, st: &mut UiState, ui: &mut Ui, row: &ChatRow, 
     let alone = room < BOTH;
     st.conversations.column.alone = alone && !heard;
     st.conversations.column.writing = false;
+    // One closed, whichever way, leaves nothing asked of its messages (a question holds Esc).
+    if s.talk_chats.thread.is_none() && !st.conversations.threads.reading.place.is_empty() {
+        st.conversations.threads.reading = Reading::default();
+    }
     if !shown(s, &st.conversations) {
         st.conversations.threads.listed = None;
         return false;
