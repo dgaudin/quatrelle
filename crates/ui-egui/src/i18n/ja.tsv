@@ -4271,6 +4271,7 @@ tick	Read	既読
 	Rename the thread…	スレッドの名前を変更…
 	Close the thread	スレッドを閉じる
 	In a thread	スレッド内
+	In the thread “{title}”	スレッド「{title}」内
 	The recording stopped; it is kept in its thread	録音が止まりました。スレッドに保存されています
 	The thread this poll is for is no longer open	このアンケートの宛先のスレッドはもう開いていません
 	No thread in this conversation	この会話にスレッドはありません

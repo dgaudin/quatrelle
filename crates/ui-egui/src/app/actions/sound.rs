@@ -15,7 +15,7 @@ use quatrelle_engine::{TalkHeard, TalkVoiceSent};
 
 use super::*;
 use crate::conversations::writing::voice::{
-    ASKED_PAST, Kept, LEFT_MAX, LONGEST, SoundUi, Stage, Taking, UNSEEN_MAX, Voice, Waited, engine, kept_id, sound_id,
+    ASKED_PAST, Kept, LEFT_MAX, LONGEST, SoundUi, Stage, Taking, UNSEEN_MAX, Voice, Waited, engine, is_left, kept_id, sound_id,
 };
 use crate::conversations::{ConversationsUi, SoundAct, thread_place};
 use crate::panes::talk::file_why_text;
@@ -141,6 +141,9 @@ impl MailApp {
         while let Some(sent) = engine::voice_sent(s) {
             went(audio, now, s, sent);
         }
+        if let Some(chat) = now.room.clone() {
+            now.come_back(s, &chat);
+        }
         now.playing = audio.playing();
         now.escaped = now.escapes();
         if now.taking.is_some() || now.playing.as_ref().is_some_and(|p| !p.paused && !p.ended) {
@@ -229,7 +232,7 @@ fn microphone(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, trouble
         // It may have stopped since the trouble was asked for.
         None => *trouble = trouble.take().or_else(|| audio.take_trouble()),
     }
-    let kept = if take.thread.is_some() {
+    let kept = if take.thread.is_some() && !is_left(s, &take.chat, take.thread.as_deref()) {
         tl!("The recording stopped; it is kept in its thread")
     } else {
         tl!("The recording stopped; it is kept in its conversation")

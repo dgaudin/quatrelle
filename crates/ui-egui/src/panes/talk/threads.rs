@@ -13,6 +13,9 @@
 //! agent's), since what they are typing for everyone would go in the thread. Esc in the thread's box
 //! while it holds something leaves the box; the next closes the column.
 //!
+//! What was being written in the box of a thread that is no longer there goes in its conversation's, which
+//! says so, as soon as that one is empty ([`each_wake`]): no other box would show it.
+//!
 //! Those the user follows are at the head of the list of conversations (`threads/followed.rs`), and
 //! one is renamed in a window (`threads/renaming.rs`); the bell of one and its menu are in
 //! `conversations/menus/thread.rs`.
@@ -108,10 +111,14 @@ pub(crate) fn ran(s: &Session, c: &mut ConversationsUi, id: &str, params: &Value
     }
 }
 
-/// The engine told, at every wake, whether the open thread hides its conversation.
-pub(crate) fn each_wake(s: &mut Session, c: &ConversationsUi) {
+/// The engine told, at every wake, whether the open thread hides its conversation; and what
+/// was written for a thread that is no longer there put where it can be read.
+pub(crate) fn each_wake(s: &mut Session, c: &mut ConversationsUi) {
     if let Some(t) = s.talk_chats.thread.as_mut() {
         t.alone = c.column.alone;
+    }
+    if let Some(chat) = s.talk_chats.open.as_deref() {
+        conversations::from_threads_left(s, c, chat);
     }
 }
 
@@ -155,6 +162,16 @@ pub(crate) fn place_name(s: &Session, chat: &str, thread: Option<&str>) -> Optio
         Some(title) => tf!("{conversation} › {thread}", conversation = room, thread = title),
         None => room,
     })
+}
+
+/// Where something of conversation `chat` is when that is its thread `root`: by its title, when it is
+/// known here.
+pub(crate) fn within(s: &Session, chat: &str, root: i64) -> String {
+    let title = s.talk_chats.thread_known(chat, root).and_then(|t| t.title.as_deref()).map(|t| short_line(t, NAMED));
+    match title.filter(|t| !t.is_empty()) {
+        Some(title) => tf!("In the thread “{title}”", title = title),
+        None => tl!("In a thread").to_string(),
+    }
 }
 
 /// Whether one of the threads of `chat` has replies the user hasn't seen.

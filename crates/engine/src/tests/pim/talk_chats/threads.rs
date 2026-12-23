@@ -13,7 +13,7 @@ use quatrelle_model::pim::teams::{NotifyLevel, OutKind, ThreadMark, ThreadSummar
 use super::*;
 use crate::OpenThread;
 
-/// Nothing is lost between the two: said again.
+/// Nothing is lost between the two: said again, not sent.
 mod kept;
 /// What comes in the threads: sorted, new, read, announced.
 mod news;

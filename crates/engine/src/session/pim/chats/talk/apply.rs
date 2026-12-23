@@ -15,11 +15,22 @@
 //! the same.
 
 use quatrelle_model::pim::talk::{TalkCreated, valid_token};
-use quatrelle_model::pim::teams::{Announce, EVENT_ITEMS, MessageKind, NEWS_CHARS, Sender, first_line, should_announce};
+use quatrelle_model::pim::teams::{Announce, EVENT_ITEMS, MessageKind, NEWS_CHARS, OutKind, OutState, Sender, first_line, should_announce};
 
 use super::*;
 
 mod expiring;
+
+/// The most places told of at once where a message wasn't sent.
+const UNSENT_TOLD: usize = 16;
+
+/// A message that isn't sent, though it was on its way: where the user finds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TalkUnsent {
+    /// The conversation (a row id), and the thread of it when it was written for one.
+    pub chat: String,
+    pub thread: Option<String>,
+}
 
 impl Session {
     /// What the Talk worker reports. An account the worker isn't run for isn't obeyed (what was
@@ -120,14 +131,7 @@ impl Session {
             E::News { room, messages, .. } => self.talk_news(&account, &room, messages),
             E::Changed { room, messages, .. } => self.talk_changed(&account, &room, messages),
             E::Gone { room, .. } => self.talk_room_gone(&account, &room),
-            E::Outbox { outgoing, .. } => {
-                let t = &mut self.talk_chats;
-                let outgoing: Vec<Outgoing> =
-                    outgoing.into_iter().filter(|o| talk::split_row_id(&o.chat).is_some_and(|(a, _)| a == account)).take(OUTBOX_MAX).collect();
-                t.drawn.retain(|d| !outgoing.iter().any(|o| o.local == d.local));
-                t.accounts.entry(account).or_default().outbox = outgoing;
-                t.remake_outgoing();
-            }
+            E::Outbox { outgoing, .. } => self.talk_outbox(account, outgoing),
             E::Created { ask, created, .. } => self.talk_made(&account, ask, created),
             E::Answered { id, error, .. } => self.talk_answered(&account, id, error),
             E::Downloaded { ask, result, .. } => self.talk_downloaded(&account, ask, result),
@@ -178,6 +182,36 @@ impl Session {
                 *n = n.saturating_add(1);
             }
         }
+    }
+
+    /// The messages of `account` going out, as its worker says them. One that isn't sent after all is told
+    /// to the window ([`Session::take_talk_unsent`]): the user takes it for gone, wherever they are by
+    /// now. One that already wasn't when the worker started was told then.
+    fn talk_outbox(&mut self, account: String, outgoing: Vec<Outgoing>) {
+        let t = &mut self.talk_chats;
+        let outgoing: Vec<Outgoing> =
+            outgoing.into_iter().filter(|o| talk::split_row_id(&o.chat).is_some_and(|(a, _)| a == account)).take(OUTBOX_MAX).collect();
+        t.drawn.retain(|d| !outgoing.iter().any(|o| o.local == d.local));
+        let known = t.accounts.entry(account).or_default();
+        let not_sent = |o: &Outgoing| matches!(o.state, OutState::NotSent { .. });
+        // One that was never on its way is numbered 0: refused as it came.
+        let late = |o: &&Outgoing| known.outbox.iter().find(|k| k.local == o.local).map_or(o.seq == 0, |k| !not_sent(k));
+        for o in outgoing.iter().filter(|o| o.what == OutKind::Send && not_sent(o)).filter(late) {
+            let unsent = TalkUnsent { chat: o.chat.clone(), thread: o.thread.clone() };
+            if !t.unsent_late.contains(&unsent) {
+                t.unsent_late.push_back(unsent);
+            }
+        }
+        while t.unsent_late.len() > UNSENT_TOLD {
+            t.unsent_late.pop_front();
+        }
+        known.outbox = outgoing;
+        t.remake_outgoing();
+    }
+
+    /// Where a message is that wasn't sent after all, once each.
+    pub fn take_talk_unsent(&mut self) -> Option<TalkUnsent> {
+        self.talk_chats.unsent_late.pop_front()
     }
 
     fn talk_status(&mut self, account: &str, status: Status) {

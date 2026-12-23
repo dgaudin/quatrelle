@@ -10,7 +10,9 @@
 //! What it protects: the user's voice.
 //! * A recording is said in one place, a conversation or one of its threads ([`Taking::thread`]), and
 //!   goes there or nowhere, whatever is open since: another thread opened, or its own closed, stops the
-//!   microphone as another conversation does, and what was recorded waits in its own.
+//!   microphone as another conversation does, and what was recorded waits in its own. Only once that
+//!   thread is no longer there does it wait in the conversation, which says why ([`SoundUi::come_back`]):
+//!   nothing else would show it, and it goes from there by the user's click, to the same people.
 //! * The microphone opens on the button alone ([`SoundAct::Record`]): no command, key of the
 //!   window's own or option asks for it.
 //! * It is never open unseen, as far as the window can tell: the recording's bar says at each frame
@@ -227,6 +229,11 @@ pub(crate) struct SoundUi {
     pub(crate) to_box: bool,
 }
 
+/// Whether `thread` of conversation `chat` can no longer be opened.
+pub(crate) fn is_left(s: &Session, chat: &str, thread: Option<&str>) -> bool {
+    thread.and_then(|root| root.parse().ok()).is_some_and(|root| s.talk_chats.thread_left(chat, root))
+}
+
 /// The id a message's sound is played under.
 pub(crate) fn sound_id(chat: &str, message: &str, attachment: &str) -> String {
     format!("{chat}\n{message}\n{attachment}")
@@ -238,6 +245,20 @@ pub(crate) fn kept_id(n: u64) -> String {
 }
 
 impl SoundUi {
+    /// What was said to a thread of `chat` that is no longer there is the conversation's to show; it
+    /// answers nothing there. Not one on its way: how it went is known first.
+    pub(crate) fn come_back(&mut self, s: &Session, chat: &str) {
+        for k in self.kept.iter_mut().filter(|k| k.chat == chat && k.stage != Stage::Sending) {
+            if is_left(s, chat, k.thread.as_deref()) {
+                (k.thread, k.reply_to) = (None, None);
+                k.why = Some(tl!("This thread is no longer there").to_string());
+                if let Stage::Failed(why) = &mut k.stage {
+                    *why = None;
+                }
+            }
+        }
+    }
+
     /// The recording kept under number `n`.
     pub(crate) fn of(&mut self, n: u64) -> Option<&mut Kept> {
         self.kept.iter_mut().find(|k| k.n == n)

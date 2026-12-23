@@ -17,6 +17,8 @@ use crate::panes::talk::{Beside, threads, title_of};
 mod bar;
 /// Those the user follows, and the rows of the list.
 mod followed;
+/// What was written for one, whatever becomes of it.
+mod kept;
 /// All of it painted, to be looked at.
 mod looks;
 /// What is done with one and in it.

@@ -16,7 +16,7 @@
 //! refused. A message is in the open thread, or in the conversation, never lost between the two.
 
 use quatrelle_model::pim::talk::{NOT_YET, THREAD_GONE, THREAD_NOT_YOURS, THREAD_OFFLINE, THREADS_KEPT, ThreadPage, thread_title, threads_written};
-use quatrelle_model::pim::teams::{NotifyLevel, OutKind, ThreadSummary, listed_threads};
+use quatrelle_model::pim::teams::{NotifyLevel, OutKind, OutState, ThreadSummary, listed_threads};
 
 use super::super::*;
 
@@ -204,6 +204,14 @@ impl TalkChats {
         t.summary.root == root && !self.threads_of(row).iter().any(|k| k.root == root)
     }
 
+    /// Whether thread `root` of conversation `chat` can no longer be opened from it: its worker said
+    /// which threads there are and this isn't one, or its server has none any more. What was kept for it
+    /// here is then the conversation's to show.
+    pub fn thread_left(&self, chat: &str, root: i64) -> bool {
+        let said = self.threads.rooms.contains_key(chat) || !self.account_of(chat).is_some_and(|a| self.threads_on(a));
+        said && self.thread_known(chat, root).is_none() && !self.thread.as_ref().is_some_and(|t| t.root == root && self.open.as_deref() == Some(chat))
+    }
+
     /// The thread kept apart from conversation `chat` that `m` answers in.
     pub(in super::super) fn thread_answered(&self, chat: &str, m: &ChatMessage) -> Option<i64> {
         m.in_thread(|root| self.apart(chat, root))?.parse().ok()
@@ -243,8 +251,9 @@ impl TalkChats {
     }
 
     /// The open conversation's messages going out, each to where it is shown: a reply written in a
-    /// thread there alone, a change where its message is. Without threads, all of them in the
-    /// conversation.
+    /// thread there alone, unless it wasn't sent and that thread isn't open: then in the conversation,
+    /// which is where it can be found; a change where its message is. Without threads, all of them in
+    /// the conversation.
     pub(in super::super) fn share_outgoing(&mut self) {
         let on = self.open.as_deref().and_then(|o| self.account_of(o)).is_some_and(|a| self.threads_on(a));
         if !on {
@@ -269,6 +278,8 @@ impl TalkChats {
             return match (&o.thread, &self.thread) {
                 (None, _) => Shown::Conversation,
                 (Some(root), Some(t)) if *root == t.root.to_string() => Shown::Thread,
+                // It waits for the user's word, and its thread may never be opened again: it may be gone.
+                _ if matches!(o.state, OutState::NotSent { .. }) => Shown::Conversation,
                 _ => Shown::Nowhere,
             };
         };

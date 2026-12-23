@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: nothing is lost between a conversation and its threads. What the server says of them
-//! changes what the open conversation shows, which its worker is then asked to say again.
+//! changes what the open conversation shows, which its worker is then asked to say again; a message that
+//! wasn't sent is always somewhere the user can reach.
+
+use quatrelle_model::pim::teams::Unsent;
 
 use super::*;
+use crate::TalkUnsent;
 
 fn retell(from: Option<i64>) -> talk::Job {
     talk::Job::Retell { account: "sample".into(), room: "r1".into(), from }
@@ -157,5 +161,102 @@ fn the_open_conversation_opened_again_is_read_again() {
     assert_eq!(talk_jobs(&mut s), [job(None), job(Some("r1"))]);
     s.run("talk.open", &json!({"chat": row_id("sample", "r2")})).unwrap();
     assert_eq!(talk_jobs(&mut s), [job(Some("r2"))], "another of the same account takes its place by itself");
+    done(s);
+}
+
+fn going(seq: u64, local: &str, thread: Option<&str>, state: OutState) -> Outgoing {
+    Outgoing { seq, local: local.into(), chat: r1(), thread: thread.map(Into::into), state, ..Outgoing::default() }
+}
+
+fn not_sent(reason: Unsent) -> OutState {
+    OutState::NotSent { reason, code: None }
+}
+
+fn outbox(s: &mut Session, outgoing: Vec<Outgoing>) {
+    s.apply(event(talk::Event::Outbox { account: "sample".into(), outgoing }));
+}
+
+fn told(s: &mut Session) -> Vec<Option<String>> {
+    std::iter::from_fn(|| s.take_talk_unsent()).map(|TalkUnsent { thread, .. }| thread).collect()
+}
+
+/// A message that wasn't sent is in its thread while that is open, else in the conversation: whether its
+/// thread is closed, gone, or of a server that has none any more, it can be sent again or deleted.
+#[test]
+fn a_message_that_wasnt_sent_is_always_within_reach() {
+    let mut s = beside("talk-kept-unsent");
+    let of = |s: &Session| {
+        let locals = |l: &[Outgoing]| l.iter().map(|o| o.local.clone()).collect::<Vec<_>>();
+        (locals(&s.talk_chats.outgoing), s.talk_chats.thread.as_ref().map(|t| locals(&t.outgoing)).unwrap_or_default())
+    };
+    let all = || {
+        vec![
+            going(1, "waits", Some("5"), OutState::Waiting),
+            going(2, "here", Some("5"), not_sent(Unsent::Refused)),
+            going(3, "gone", Some("4"), not_sent(Unsent::ThreadGone)),
+            Outgoing { what: OutKind::Edit { message: "local:gone".into(), created: 0 }, ..going(4, "of-gone", None, OutState::Waiting) },
+        ]
+    };
+    outbox(&mut s, all());
+    assert_eq!(of(&s), (vec!["gone".to_string(), "of-gone".into()], vec!["waits".to_string(), "here".into()]));
+    s.run("talk.closeThread", &json!({"chat": r1()})).unwrap();
+    assert_eq!(of(&s).0, ["here", "gone", "of-gone"]);
+    say(&mut s, vec![]);
+    assert_eq!(of(&s).0, ["here", "gone", "of-gone"]);
+    s.take_jobs();
+    s.run("talk.retry", &json!({"local": "gone"})).unwrap();
+    s.run("talk.discard", &json!({"local": "here"})).unwrap();
+    assert_eq!(talk_jobs(&mut s).len(), 2);
+    done(s);
+}
+
+/// It is told when it was thought to be on its way, once each time, and by its place; not what the last
+/// start had told already, nor a gesture.
+#[test]
+fn a_message_refused_later_is_told_once_with_its_place() {
+    let mut s = beside("talk-kept-late");
+    outbox(&mut s, vec![going(1, "old", Some("4"), not_sent(Unsent::ThreadGone))]);
+    assert_eq!(told(&mut s), Vec::<Option<String>>::new(), "it wasn't sent before this start either");
+    let old = || going(1, "old", Some("4"), not_sent(Unsent::ThreadGone));
+    let edit = |state| Outgoing { what: OutKind::Edit { message: "1".into(), created: 0 }, ..going(4, "edit", None, state) };
+    let waits = |l: &str, seq, t: Option<&str>| going(seq, l, t, OutState::Waiting);
+    outbox(&mut s, vec![old(), waits("a", 2, Some("5")), waits("b", 3, None), edit(OutState::Waiting)]);
+    assert_eq!(told(&mut s), Vec::<Option<String>>::new());
+    let refused = |l: &str, seq, t: Option<&str>| going(seq, l, t, not_sent(Unsent::Refused));
+    let after = || vec![old(), refused("a", 2, Some("5")), refused("b", 3, None), edit(not_sent(Unsent::Refused))];
+    outbox(&mut s, after());
+    assert_eq!(told(&mut s), [Some("5".to_string()), None]);
+    outbox(&mut s, after());
+    assert_eq!(told(&mut s), Vec::<Option<String>>::new(), "once");
+    // Refused as it came (the outbox had no room for it), and sent again in vain.
+    let mut more = after();
+    more.push(refused("c", 0, Some("9")));
+    outbox(&mut s, more);
+    assert_eq!(told(&mut s), [Some("9".to_string())]);
+    outbox(&mut s, vec![waits("b", 3, None)]);
+    outbox(&mut s, vec![refused("b", 3, None)]);
+    assert_eq!(told(&mut s), [None]);
+    // A conversation left with a hundred of them is told of once.
+    outbox(&mut s, (1..=100).map(|n| waits(&format!("n{n}"), n, None)).collect());
+    outbox(&mut s, (1..=100).map(|n| refused(&format!("n{n}"), n, None)).collect());
+    assert_eq!(told(&mut s), [None]);
+    done(s);
+}
+
+/// What was kept here for a thread is the conversation's once that one can't be opened any more: when
+/// its worker said so, not before it said anything.
+#[test]
+fn a_thread_is_left_once_its_worker_said_it_isnt_there() {
+    let mut s = beside("talk-kept-left");
+    let left = |s: &Session, chat: &str, root| s.talk_chats.thread_left(chat, root);
+    assert!(!left(&s, &r1(), 5) && left(&s, &r1(), 4));
+    say(&mut s, vec![]);
+    assert!(!left(&s, &r1(), 5), "it is open");
+    s.run("talk.closeThread", &json!({"chat": r1()})).unwrap();
+    assert!(left(&s, &r1(), 5));
+    let r2 = row_id("sample", "r2");
+    assert!(!left(&s, &r2, 5), "nobody said which it has");
+    checked(&mut s, false);
+    assert!(left(&s, &r2, 5));
     done(s);
 }

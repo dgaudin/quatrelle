@@ -4273,6 +4273,7 @@ tick	Read	읽음
 	Rename the thread…	스레드 이름 바꾸기…
 	Close the thread	스레드 닫기
 	In a thread	스레드에서
+	In the thread “{title}”	스레드 “{title}”에서
 	The recording stopped; it is kept in its thread	녹음이 멈췄습니다. 해당 스레드에 보관됩니다
 	The thread this poll is for is no longer open	이 설문을 올릴 스레드가 더 이상 열려 있지 않습니다
 	No thread in this conversation	이 대화에 스레드가 없습니다

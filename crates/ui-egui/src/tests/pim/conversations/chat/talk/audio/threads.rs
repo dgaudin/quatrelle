@@ -235,3 +235,48 @@ fn the_microphone_is_never_hidden_by_the_other_column() {
     r.frames(2);
     assert!(r.sees("in Agenda"), "then the thread has its place");
 }
+
+/// The threads of `r1` as its worker says them: none.
+fn no_thread_left(r: &mut Rig) {
+    r.a.session.apply(talk_event(talk::Event::Threads { account: "sample".into(), room: "r1".into(), threads: vec![], up_to: 6 }));
+    r.frames(2);
+}
+
+/// Its thread gone, a voice message is in the conversation, which says why: listened to, sent there by
+/// the user's click, or let go. While it is on its way it stays what it is.
+#[test]
+fn a_voice_message_of_a_thread_that_is_gone_is_its_conversations() {
+    let mut r = threaded("talk-voice-thread-gone");
+    let gone = "This thread is no longer there";
+    beside(&mut r, Some(5));
+    r.a.ui.conversations.threads.reading.replying = Some((r1(), "6".into()));
+    say(&mut r, 2_000, true);
+    click_in(&mut r, "Stop", true);
+    click_in(&mut r, "Send", true);
+    assert_eq!(r.ran()[0].1["replyTo"], json!("6"));
+    beside(&mut r, None);
+    no_thread_left(&mut r);
+    assert_eq!(places(&r), [(Some("5".into()), Stage::Sending)], "how it went isn't known");
+    r.went(1, Some("This thread is no longer there"));
+    r.frames(2);
+    assert!(matches!(&places(&r)[..], [(None, Stage::Failed(_))]), "{:?}", places(&r));
+    assert!(r.sees(gone) && r.named("Discard").len() == 1);
+    click_in(&mut r, "Send again", false);
+    let path = r.file.to_string_lossy().into_owned();
+    assert_eq!(r.ran(), [("talk.sendVoice".to_string(), json!({"chat": r1(), "path": path}))], "it answers nothing there");
+    r.went(2, None);
+    // The thread goes while one speaks in it: what was said is in the conversation, and nothing says
+    // that it is in the thread.
+    beside(&mut r, Some(5));
+    say(&mut r, 3_000, true);
+    r.a.session.notices.clear();
+    let refusal = talk::Event::Thread { account: "sample".into(), room: "r1".into(), thread: 5, page: Err(gone.into()) };
+    r.a.session.apply(talk_event(refusal));
+    no_thread_left(&mut r);
+    assert!(!r.sound.listening() && !r.said(KEPT_THERE), "{:?}", r.a.session.notices);
+    assert!(r.said("The recording stopped; it is kept in its conversation"));
+    assert_eq!(places(&r), [(None, Stage::Ready)]);
+    assert!(r.sees(gone));
+    click_in(&mut r, "Discard", false);
+    assert!(places(&r).is_empty());
+}

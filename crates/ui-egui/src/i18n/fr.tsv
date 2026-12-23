@@ -4274,6 +4274,7 @@ tick	Read	Lu
 	Rename the thread…	Renommer le fil…
 	Close the thread	Fermer le fil
 	In a thread	Dans un fil
+	In the thread “{title}”	Dans le fil « {title} »
 	The recording stopped; it is kept in its thread	L’enregistrement s’est arrêté ; il est gardé dans son fil
 	The thread this poll is for is no longer open	Le fil prévu pour ce sondage n’est plus ouvert
 	No thread in this conversation	Aucun fil dans cette conversation

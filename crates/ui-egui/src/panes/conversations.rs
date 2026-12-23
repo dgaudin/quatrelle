@@ -73,7 +73,7 @@ pub(crate) use pictures::TeamsPictures;
 pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, pixels};
 pub use reading::Reading;
 pub use writing::SoundAct;
-pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, give_back, keyboard_to, pasted, refused, unshared};
+pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, from_threads_left, give_back, keyboard_to, pasted, refused, unshared};
 pub(crate) use writing::{Sendings, SoundUi};
 #[cfg(test)]
 pub(crate) use writing::{paste_into, pasted_dir};

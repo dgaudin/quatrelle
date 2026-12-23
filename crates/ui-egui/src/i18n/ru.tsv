@@ -4275,6 +4275,7 @@ tick	Read	Прочитано
 	Rename the thread…	Переименовать ветку…
 	Close the thread	Закрыть ветку
 	In a thread	В ветке
+	In the thread “{title}”	В ветке «{title}»
 	The recording stopped; it is kept in its thread	Запись остановлена; она сохранена в своей ветке
 	The thread this poll is for is no longer open	Ветка, для которой предназначен этот опрос, больше не открыта
 	No thread in this conversation	В этой беседе нет веток

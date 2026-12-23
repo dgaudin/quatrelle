@@ -4273,6 +4273,7 @@ tick	Read	Letto
 	Rename the thread…	Rinomina la discussione…
 	Close the thread	Chiudi la discussione
 	In a thread	In una discussione
+	In the thread “{title}”	Nella discussione «{title}»
 	The recording stopped; it is kept in its thread	La registrazione si è interrotta; è conservata nella sua discussione
 	The thread this poll is for is no longer open	La discussione a cui è destinato questo sondaggio non è più aperta
 	No thread in this conversation	Nessuna discussione in questa conversazione

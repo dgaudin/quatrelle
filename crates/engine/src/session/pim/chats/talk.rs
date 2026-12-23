@@ -45,6 +45,7 @@ mod settings;
 mod sharing;
 mod suggest;
 
+pub use apply::TalkUnsent;
 pub use commands::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid, TalkLaterLeft, TalkLaters};
 pub use files::{Sounds, TalkHeard, TalkParcel, TalkParcelLeft, TalkSaved, TalkSavedHow, TalkShared, TalkSharedList, TalkVoiceSent};
 pub use finding::{TalkSearch, TalkSearchGroup};
@@ -120,6 +121,8 @@ pub struct TalkChats {
     pub outgoing: Vec<Outgoing>,
     /// How many messages the outboxes hold in all.
     pub unsent: u32,
+    /// Where those are that weren't sent after all, for the window to say.
+    unsent_late: VecDeque<TalkUnsent>,
     /// What was typed (a mention as its name) of the messages sent from here, by local id, the
     /// last [`SHOWN_MAX`]: the outbox keeps Talk's own form (`@"id"`), which isn't what is shown.
     shown: Vec<(String, String)>,

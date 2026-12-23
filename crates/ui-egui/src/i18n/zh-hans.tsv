@@ -4282,6 +4282,7 @@ tick	Read	已读
 	Rename the thread…	重命名话题…
 	Close the thread	关闭话题
 	In a thread	在话题中
+	In the thread “{title}”	在话题“{title}”中
 	The recording stopped; it is kept in its thread	录音已停止；已保留在其话题中
 	The thread this poll is for is no longer open	此投票所属的话题已不再打开
 	No thread in this conversation	此对话中没有话题

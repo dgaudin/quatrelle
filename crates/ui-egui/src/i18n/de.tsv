@@ -4270,6 +4270,7 @@ tick	Read	Gelesen
 	Rename the thread…	Thread umbenennen…
 	Close the thread	Thread schließen
 	In a thread	In einem Thread
+	In the thread “{title}”	Im Thread „{title}“
 	The recording stopped; it is kept in its thread	Die Aufnahme wurde beendet; sie bleibt in ihrem Thread erhalten
 	The thread this poll is for is no longer open	Der Thread, für den diese Umfrage gedacht ist, ist nicht mehr geöffnet
 	No thread in this conversation	Kein Thread in dieser Unterhaltung

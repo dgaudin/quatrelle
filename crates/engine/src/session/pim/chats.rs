@@ -18,7 +18,7 @@ pub use talk::{
     Settling, TALK_INVITATIONS_MAX, TALK_KNOWN_MAX, TALK_NEEDS_NETWORK, TALK_NO_CHAT, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TalkBegun,
     TalkChats, TalkEntering, TalkFollowed, TalkFoundPeople, TalkHeard, TalkLaterLeft, TalkLaters, TalkListed, TalkMembers, TalkNoted, TalkParcel,
     TalkParcelLeft, TalkRing, TalkSaved, TalkSavedHow, TalkSearch, TalkSearchGroup, TalkShared, TalkSharedList, TalkStarted, TalkStarting,
-    TalkVoiceSent, bounded_status,
+    TalkUnsent, TalkVoiceSent, bounded_status,
 };
 pub(crate) use teams::Created;
 pub(crate) use teams::TeamsPrivately;

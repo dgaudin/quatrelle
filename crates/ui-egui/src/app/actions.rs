@@ -86,7 +86,7 @@ impl MailApp {
         conversations::prepared_each_frame(&mut self.session, &mut self.ui.conversations);
         let away = self.ui.put_away || self.ui.backstage.is_some() || ctx.input(|i| i.viewport().minimized == Some(true));
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
-        crate::panes::talk::threads::each_wake(&mut self.session, &self.ui.conversations);
+        crate::panes::talk::threads::each_wake(&mut self.session, &mut self.ui.conversations);
         crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_talk.is_some());
         crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
         crate::panes::talk::members::each_wake(&mut self.session, &self.ui, ctx);

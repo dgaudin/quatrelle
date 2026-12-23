@@ -191,6 +191,11 @@ impl ChatDraft {
         self.changed();
     }
 
+    /// Whether the user put something in the box: words, files, the title of a thread, or an edit.
+    fn written(&self) -> bool {
+        !self.text.is_empty() || self.editing.is_some() || !self.parts.is_empty() || !self.looked.is_empty() || self.title.is_some()
+    }
+
     /// `why` said under the box, which keeps what it holds.
     pub(super) fn refuse(&mut self, why: &str) {
         attach::changing(self);
@@ -257,9 +262,8 @@ pub(crate) fn written_in(ctx: &egui::Context, c: &ConversationsUi, key: &str) ->
 pub(crate) fn draft<'a>(c: &'a mut ConversationsUi, chat: &str) -> &'a mut ChatDraft {
     c.drafted = c.drafted.saturating_add(1);
     if !c.drafts.contains_key(chat) && c.drafts.len() >= DRAFTS_MAX {
-        let written = |d: &ChatDraft| !d.text.is_empty() || d.editing.is_some() || !d.parts.is_empty() || !d.looked.is_empty() || d.title.is_some();
         let oldest =
-            c.drafts.iter().filter(|(k, _)| !is_new(k) && k.as_str() != PRIVATE).min_by_key(|(_, d)| (written(d), d.used)).map(|(k, _)| k.clone());
+            c.drafts.iter().filter(|(k, _)| !is_new(k) && k.as_str() != PRIVATE).min_by_key(|(_, d)| (d.written(), d.used)).map(|(k, _)| k.clone());
         // Its pasted pictures' files go with it.
         if let Some(gone) = oldest.and_then(|k| c.drafts.remove(&k)) {
             attach::all_let_go(&gone);
@@ -268,6 +272,26 @@ pub(crate) fn draft<'a>(c: &'a mut ConversationsUi, chat: &str) -> &'a mut ChatD
     let d = c.drafts.entry(chat.to_string()).or_default();
     d.used = c.drafted;
     d
+}
+
+/// What the box of a thread of `chat` holds that is no longer there, put in the conversation's own, which
+/// says why: the thread's is never drawn again. Not over what is written in that one, nor in with it: it
+/// waits until that box is empty.
+pub(crate) fn from_threads_left(s: &Session, c: &mut ConversationsUi, chat: &str) {
+    if c.drafts.get(chat).is_some_and(ChatDraft::written) {
+        return;
+    }
+    let left = |key: &str| {
+        let root = super::threads::root_of(chat, key).and_then(|root| root.parse().ok());
+        root.is_some_and(|root| s.talk_chats.thread_left(chat, root))
+    };
+    let key = c.drafts.iter().filter(|(k, d)| d.written() && left(k)).max_by_key(|(_, d)| d.used).map(|(k, _)| k.clone());
+    if let Some(mut d) = key.and_then(|k| c.drafts.remove(&k)) {
+        // An Enter that waited was for the thread.
+        d.entered = None;
+        d.refuse(tl!("This thread is no longer there"));
+        c.drafts.insert(chat.to_string(), d);
+    }
 }
 
 /// `chat`'s draft let go, the files of its pasted pictures with it unless they go out (`sent`).

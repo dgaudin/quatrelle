@@ -60,6 +60,11 @@ pub(crate) fn draft_key(chat: &str, root: &str) -> String {
     Reading { place: place(root), ..Reading::default() }.key(chat)
 }
 
+/// The thread of `chat` whose draft's key is `key`; none for the conversation's own, or another's.
+pub(super) fn root_of<'a>(chat: &str, key: &'a str) -> Option<&'a str> {
+    key.strip_prefix(&draft_key(chat, ""))
+}
+
 /// How many replies: "4 replies".
 pub(super) fn replies(n: u32) -> String {
     if n == 1 { tl!("1 reply").to_string() } else { tf!("{n} replies", n = n) }

@@ -4279,6 +4279,7 @@ tick	Read	تمت القراءة
 	Rename the thread…	إعادة تسمية السلسلة…
 	Close the thread	إغلاق السلسلة
 	In a thread	في سلسلة
+	In the thread “{title}”	في السلسلة «{title}»
 	The recording stopped; it is kept in its thread	توقف التسجيل؛ وهو محفوظ في سلسلته
 	The thread this poll is for is no longer open	لم تعد السلسلة التي أُعدّ لها هذا الاستطلاع مفتوحة
 	No thread in this conversation	لا توجد سلاسل في هذه المحادثة

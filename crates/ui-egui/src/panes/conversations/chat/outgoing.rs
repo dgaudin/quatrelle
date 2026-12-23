@@ -8,7 +8,9 @@
 //! offered while it's being sent, or before the outbox has taken it: it may be in Teams already
 //! (the engine refuses Delete then, and Retry acts only on a message not sent). One the outbox
 //! refused with its files can't be sent again as it is (the engine kept only their names): it
-//! says to attach them again, and offers Delete alone.
+//! says to attach them again, and offers Delete alone. In a Talk conversation, one written in a thread
+//! that isn't open is drawn here too once it isn't sent, under the name of its thread: that one may be
+//! gone. Its words can be copied.
 //!
 //! An edit or a deletion going out is drawn under its message the same way ([`change_state`]):
 //! "Editing…" or "Deleting…", with Cancel while it waits its turn; "Not edited" or "Not deleted",
@@ -28,6 +30,7 @@ use serde_json::json;
 use super::super::view::LOCAL;
 use super::{ConversationsUi, DIMMED, Pane, Service, text};
 use crate::icons::{self, Icon};
+use crate::panes::talk::threads::within;
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
@@ -40,6 +43,9 @@ pub(super) fn outgoing(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
         ui.add_space(10.0);
         ui.with_layout(Layout::top_down(Align::Max), |ui| {
             going_out(p, ui, o, acts);
+            if let Some(root) = o.thread.as_deref().and_then(|t| t.parse().ok()).filter(|_| p.view.thread.is_none()) {
+                ui.add(egui::Label::new(RichText::new(within(p.s, chat, root)).size(11.5).color(t.dim)).wrap());
+            }
             state(ui, t, p.view.service, o, acts);
             edit_waiting(p, c, ui, o);
         });
@@ -195,8 +201,9 @@ fn going(ui: &mut Ui, t: &Tokens, service: Service, o: &Outgoing, said: &str, le
 }
 
 /// What wasn't made: its headline ("Not sent") in the danger colour, why with Teams' code after
-/// it, then `let_go` (Delete, Cancel) and Retry. A message the outbox refused with its files
-/// (numbered 0) isn't sent again as it is: it says to attach them again, and has no Retry.
+/// it, then `let_go` (Delete, Cancel) and Retry, and Copy for the words of a Talk message. A message the
+/// outbox refused with its files (numbered 0) isn't sent again as it is: it says to attach them again,
+/// and has no Retry.
 fn not_made(
     ui: &mut Ui,
     t: &Tokens,
@@ -225,6 +232,10 @@ fn not_made(
         }
         if !attach_again && ui.button(tl!("Retry")).clicked() {
             acts.extend(service.act("retry", which));
+        }
+        let words = (service == Service::Talk && o.what == OutKind::Send).then(|| o.body.plain()).filter(|w| !w.trim().is_empty());
+        if words.is_some() && ui.button(tl!("Copy")).clicked() {
+            ui.ctx().copy_text(words.unwrap_or_default());
         }
     });
 }
