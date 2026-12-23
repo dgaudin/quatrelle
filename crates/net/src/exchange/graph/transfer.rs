@@ -187,13 +187,12 @@ fn made_of(raw: &[u8], marks: &TransferMarks) -> Result<Made> {
         let file = File { name: P7M.into(), mime: kept.mime.into(), inline: false, content_id: None, bytes: kept.data };
         return pack(v, vec![file], true);
     }
-    // One encrypted with OpenPGP is two files Exchange has no form for: they would be no more
-    // than that there.
-    let inline = match guarded.then(|| mime::pgp::protection(raw)) {
-        Some(mime::pgp::Protection::Encrypted(_)) => return Err(refused(TRANSFER_GRAPH_PROTECTED)),
-        Some(mime::pgp::Protection::Inline { .. }) => true,
-        _ => false,
-    };
+    // Encrypted with OpenPGP, which Exchange has no form for, or said to be protected and not read
+    // so: it would be no more than its files there.
+    if smime::says_protected(raw) {
+        return Err(refused(TRANSFER_GRAPH_PROTECTED));
+    }
+    let inline = guarded && matches!(mime::pgp::protection(raw), mime::pgp::Protection::Inline { .. });
     if p.attachments.len() > FILES_MAX {
         return Err(refused(TRANSFER_GRAPH_FILES));
     }

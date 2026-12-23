@@ -137,6 +137,37 @@ fn openpgp_signatures_go_and_pgp_mime_encryption_stays() {
     r.end();
 }
 
+/// Mail whose header says it is signed or encrypted and that isn't read so (a part typed
+/// otherwise, another protocol): made from its fields it would be no more than its files, so it
+/// stays. A key it carries isn't that: such mail goes.
+#[test]
+fn what_says_it_is_protected_and_cant_be_kept_so_stays() {
+    let other = |raw: &[u8], from: &str, to: &str| {
+        let text = String::from_utf8(raw.to_vec()).unwrap();
+        assert!(text.contains(from), "{text}");
+        text.replacen(from, to, 1).into_bytes()
+    };
+    let armored = b"-----BEGIN PGP MESSAGE-----\r\n\r\nhQEMA7zq\r\n=aBcD\r\n-----END PGP MESSAGE-----\r\n";
+    let sealed = pgp::encrypted_message(&smime::outer_headers(&mail("sealed", "sealed")), armored, "=_e");
+    let keyed = [b"Autocrypt: addr=zoe@studio.example; keydata=bWFkZSB1cA==\r\n".as_slice(), &mail("autocrypt", "autocrypt")].concat();
+    let with_key = b"From: zoe@studio.example\r\nTo: me@studio.example\r\nMessage-ID: <key@studio.example>\r\nSubject: key\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nMy key.\r\n--b\r\n\
+        Content-Type: application/pgp-keys; name=\"key.asc\"\r\n\r\nmade up\r\n--b--\r\n";
+    let raws = [
+        other(&sealed, "Content-Type: application/octet-stream", "Content-Type: application/x-message"),
+        other(&signed("typed", 10), "Content-Type: application/pkcs7-signature", "Content-Type: application/octet-stream"),
+        other(&signed("protocol", 10), "protocol=\"application/pkcs7-signature\"", "protocol=\"application/x-seal\""),
+        keyed,
+        with_key.to_vec(),
+    ];
+    let mut r = Rig::new("says", Peer::new(Kind::Graph, "a2"), &raws);
+    r.file_all();
+    assert_eq!(r.states()[..3], [(); 3].map(|()| kept(TRANSFER_GRAPH_PROTECTED)));
+    assert_eq!(subjects(&r.there()), ["autocrypt", "key"]);
+    assert!(nothing_left(&r));
+    r.end();
+}
+
 /// A server that writes a signed message as any other with a file: the signature wouldn't hold,
 /// so the message stays where it is, and none is left in Microsoft 365.
 #[test]

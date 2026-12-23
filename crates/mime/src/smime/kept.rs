@@ -4,7 +4,7 @@
 //! bytes signed with the same signature, the same encrypted content. A signature holds only then.
 
 use super::pgp::{self, Protection as Pgp};
-use super::{Protection, RAW_MAX, crlf, fields, protection, split};
+use super::{Kind, Protection, RAW_MAX, crlf, fields, head_kind, protection, split};
 
 /// Whether `copy` is signed or encrypted as `raw` is, down to the bytes; true when neither is.
 /// A text that holds a PGP block is compared as sent, its line ends and its last ones aside.
@@ -22,6 +22,21 @@ pub fn same_protection(raw: &[u8], copy: &[u8]) -> bool {
     }
 }
 
+/// Whether a message's own header says it is signed or encrypted as a whole, whatever the protocol
+/// and whether or not [`protection`] and [`pgp::protection`] can read it: a server that makes it
+/// again from its text and files loses that. Any of its `Content-Type` fields counts, as another
+/// program may go by another one.
+pub fn says_protected(raw: &[u8]) -> bool {
+    if head_kind(raw) != Kind::None {
+        return true;
+    }
+    fields(split(raw).0).into_iter().filter(|(n, _)| n == "content-type").any(|(_, field)| {
+        let text = String::from_utf8_lossy(&field).to_ascii_lowercase();
+        let kind: String = text.split_once(':').map_or("", |(_, v)| v).split(';').next().unwrap_or_default().split_whitespace().collect();
+        matches!(kind.as_str(), "multipart/signed" | "multipart/encrypted" | "application/pkcs7-mime" | "application/x-pkcs7-mime")
+    })
+}
+
 /// The value of the first header field `name` of a message's own header, its folded lines as one;
 /// `None` past `max` bytes.
 pub fn header_field(raw: &[u8], name: &str, max: usize) -> Option<String> {
@@ -35,6 +50,24 @@ pub fn header_field(raw: &[u8], name: &str, max: usize) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_header_says_it_whatever_the_rest_is() {
+        let says = |ct: &str| says_protected(format!("Subject: Hi\r\n{ct}\r\n\r\nContent-Type: multipart/signed\r\n").as_bytes());
+        for ct in [
+            "Content-Type: multipart/signed; boundary=b",
+            "content-type:\r\n Multipart/Encrypted;\r\n protocol=\"application/x-other\"",
+            "Content-Type: application/pkcs7-mime",
+            "Content-Type: application/octet-stream; name=smime.p7m",
+            "Content-Type: text/plain\r\nContent-Type: multipart/signed; boundary=b",
+        ] {
+            assert!(says(ct), "{ct}");
+        }
+        for ct in ["X-Any: 1", "Content-Type: multipart/mixed; boundary=\"multipart/signed\"", "Autocrypt: addr=zoe@studio.example", "Content-Type"] {
+            assert!(!says(ct), "{ct}");
+        }
+        assert!(!says_protected(b""));
+    }
 
     fn signed(text: &str, signature: &str) -> Vec<u8> {
         format!(

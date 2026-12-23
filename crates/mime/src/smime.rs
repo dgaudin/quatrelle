@@ -16,7 +16,7 @@ use crate::attachments::contents;
 mod kept;
 pub mod pgp;
 
-pub use kept::{header_field, same_protection};
+pub use kept::{header_field, same_protection, says_protected};
 
 /// What protects a whole message.
 #[derive(Clone, Debug, PartialEq, Eq)]
