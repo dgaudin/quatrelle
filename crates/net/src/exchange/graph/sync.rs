@@ -653,6 +653,11 @@ pub(crate) fn filed_there(c: &Client, st: &State, folder: &str, id: &str, mid: O
     c.is_there(st.mailbox(folder)?, st.owner(folder), id, mid, draft)
 }
 
+/// How many files the message `id` of `folder` has.
+pub(crate) fn files_there(c: &Client, st: &State, folder: &str, id: &str) -> Result<usize> {
+    c.files_in(&format!("{}/messages/{}", who(st.owner(folder)), seg(id)))
+}
+
 /// The source of the message `id` of `folder`, as the server writes it.
 pub(crate) fn source_there(c: &Client, st: &State, folder: &str, id: &str) -> Result<Vec<u8>> {
     c.download(id, st.owner(folder))

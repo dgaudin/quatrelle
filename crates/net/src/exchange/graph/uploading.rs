@@ -51,8 +51,12 @@ pub fn upload_address(base: &str, answer: &Value) -> Option<Url> {
 
 /// Why a session goes no further.
 enum Stop {
-    /// It isn't known any more, or doesn't say where it is: the file may be in, or starts again.
-    Forgotten(NetError),
+    /// It isn't known any more, or doesn't say where it is. `whole`: the end of the file went out,
+    /// so it may be in; else it isn't, and starts again.
+    Forgotten {
+        why: NetError,
+        whole: bool,
+    },
     Failed(NetError),
 }
 
@@ -100,14 +104,14 @@ impl Session {
             201 if sent == total => Ok(Answer::Done),
             200 | 202 => match next() {
                 Some(n) if n < total => Ok(Answer::Next(n)),
-                _ => Err(Stop::Forgotten(NetError::Closed(status))),
+                _ => Err(Stop::Forgotten { why: NetError::Closed(status), whole: sent == total }),
             },
             429 | 503 => Ok(Answer::Unsure(NetError::Later(status), resp.header("Retry-After").map(str::to_string))),
             507 => Err(Stop::Failed(NetError::No(format!("{status} (ErrorQuotaExceeded)")))),
             413 => Err(Stop::Failed(NetError::Refused(TRANSFER_GRAPH_TOO_BIG.into()))),
             // Not where the server is.
             409 | 416 | 500..=599 => Ok(Answer::Unsure(NetError::Closed(status), None)),
-            401 | 403 | 404 | 405 | 410 => Err(Stop::Forgotten(NetError::Closed(status))),
+            401 | 403 | 404 | 405 | 410 => Err(Stop::Forgotten { why: NetError::Closed(status), whole: sent == total }),
             _ => Err(Stop::Failed(NetError::No(status))),
         }
     }
@@ -170,9 +174,9 @@ impl Client {
                     session.cancel();
                     return Err(e);
                 }
-                Err(Stop::Forgotten(e)) => {
-                    if self.files_in(item)? > there {
-                        return Ok(());
+                Err(Stop::Forgotten { why: e, whole }) => {
+                    if whole {
+                        return self.came_in(item, there)?.ok_or(e);
                     }
                     session.cancel();
                     log::info!("graph: an upload starts again ({e})");

@@ -52,7 +52,7 @@ pub use attachments::{
     known_code_page, parse_text_first, part_name, quoted_pictures, quoted_pictures_given, read_tnef, rtf_body, rtf_wraps_html, text_first,
     text_preview_kind, unsupported_code_page, utf16_code_page,
 };
-pub use attachments::{FileSizes, file_sizes};
+pub use attachments::{FileSizes, Files, file_sizes, files_by};
 #[doc(hidden)]
 pub use attachments::{IndexStats, index_doc_stats};
 pub use attachments::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};

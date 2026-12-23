@@ -785,7 +785,7 @@ mod teams;
 mod work_hours;
 
 #[cfg(test)]
-pub(crate) use filing::Put;
+pub(crate) use filing::{Post, Put};
 #[cfg(test)]
 pub(crate) use teams::ChannelRules;
 #[cfg(test)]

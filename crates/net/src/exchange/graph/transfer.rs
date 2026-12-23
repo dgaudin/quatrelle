@@ -28,7 +28,8 @@ const REQUEST_MAX: usize = 4_000_000;
 pub(super) const SESSION_MIN: usize = 3_000_000;
 /// The most files an Exchange message has.
 const FILES_MAX: usize = 250;
-/// How many times a file is put in a message whose answer doesn't come.
+/// How many times a file is sent when it didn't go out whole, and looked for in the message when
+/// its answer doesn't come.
 const FILE_TRIES: u32 = 3;
 /// The most of a message's references, in bytes; its last ones are kept.
 const REFERENCES_MAX: usize = 32 << 10;
@@ -205,6 +206,13 @@ fn made_of(raw: &[u8], marks: &TransferMarks) -> Result<Made> {
     pack(v, files, inline)
 }
 
+/// How many files the message made of the source `raw` is given; `None` when none is made of it.
+pub(crate) fn files_given(raw: &[u8]) -> Option<usize> {
+    let p = mime::parse(raw)?;
+    let one = smime::is_protected(raw) && protected::protected(raw, &p).or_else(|| protected::pgp_signed(raw, &p)).is_some();
+    Some(if one { 1 } else { p.attachments.len() })
+}
+
 /// The message, with the first of its files that fit in the request that makes it.
 fn pack(mut fields: Value, files: Vec<File>, protected: bool) -> Result<Made> {
     let mut size = size_of(&fields);
@@ -312,7 +320,8 @@ impl Client {
             r => r.map_err(said)?,
         };
         let item = format!("{me}/messages/{}", seg(&id));
-        let whole = self.put_files(&item, &made).and_then(|()| self.still_protected(raw, &id, owner, &made));
+        let whole =
+            self.put_files(&item, &made).and_then(|()| self.has_them_all(&item, &made)).and_then(|()| self.still_protected(raw, &id, owner, &made));
         if let Err(e) = whole {
             return Err(self.take_away(&item, said(e)));
         }
@@ -338,6 +347,27 @@ impl Client {
         Ok(())
     }
 
+    /// The message has the files it was given, not one less nor one more.
+    fn has_them_all(&self, item: &str, made: &Made) -> Result<()> {
+        let (there, given) = (self.files_in(item)?, made.with.saturating_add(made.files.len()));
+        if there == given { Ok(()) } else { Err(NetError::Closed(format!("the message made has {there} files, for {given} given"))) }
+    }
+
+    /// Whether the file whose answer was lost is in the message, which had `there` before: looked
+    /// for a few times, as it may come in late. `None` when it isn't seen: it still may come, so it
+    /// is never put in that message again, where it could be twice and stand for another one lost.
+    pub(super) fn came_in(&self, item: &str, there: usize) -> Result<Option<()>> {
+        for round in 1..=FILE_TRIES {
+            pause(None, round);
+            match self.files_in(item)? {
+                n if n == there => {}
+                n if n == there.saturating_add(1) => return Ok(Some(())),
+                n => return Err(NetError::Closed(format!("the message being made has {n} files, for {there} given"))),
+            }
+        }
+        Ok(None)
+    }
+
     /// A file put in the message in one request; `there`: how many it has already, which tells
     /// whether one whose answer is lost is in.
     pub(super) fn put_file(&self, item: &str, f: &File, there: usize) -> Result<()> {
@@ -347,17 +377,17 @@ impl Client {
             round += 1;
             let e = match self.post_item_once(&format!("{item}/attachments"), body.clone()) {
                 Ok(_) => return Ok(()),
-                Err(NetError::Unconfirmed(why)) => NetError::Closed(why),
+                Err(NetError::Unconfirmed(why)) => return self.came_in(item, there)?.ok_or(NetError::Closed(why)),
+                // A server's error doesn't say whether it took it.
+                Err(NetError::Closed(why)) if why.starts_with("HTTP 5") => return self.came_in(item, there)?.ok_or(NetError::Closed(why)),
+                // It didn't go out whole, or was refused for now.
                 Err(e @ (NetError::Closed(_) | NetError::Io(_))) => e,
                 Err(e) => return Err(e),
             };
-            pause(None, round);
-            if self.files_in(item)? > there {
-                return Ok(());
-            }
             if round >= FILE_TRIES {
                 return Err(e);
             }
+            pause(None, round);
         }
     }
 

@@ -25,7 +25,7 @@ pub(crate) mod uuencode;
 pub use index_text::{INDEX_RULE, IndexDoc, MAX_INDEX_CHARS, index_doc};
 #[doc(hidden)]
 pub use index_text::{IndexStats, index_doc_stats};
-pub use kept::{FileSizes, file_sizes};
+pub use kept::{FileSizes, Files, file_sizes, files_by};
 pub use kind::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};
 pub(crate) use kind::{from_header, is_report};
 #[cfg(test)]

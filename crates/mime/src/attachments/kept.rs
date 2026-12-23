@@ -4,24 +4,33 @@
 //! of the original: as many of them, and as big. The source itself is never the same there.
 
 use std::collections::HashMap;
+use std::hash::Hash;
 
 use mail_parser::MessageParser;
 
 use super::{attached, sent_bytes};
 
-/// How big a message's files are ([`file_sizes`]).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FileSizes {
-    /// Each file's bytes; and without its line ends when it's a text, which may be sent with others.
-    files: Vec<(usize, Option<usize>)>,
+/// A message's files, each by what tells it from another: how big it is ([`file_sizes`]), or what
+/// its bytes come to ([`files_by`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Files<K> {
+    /// Each file; and without its line ends when it's a text, which may be sent with others.
+    files: Vec<(K, Option<K>)>,
     /// The messages attached: written anew by the server, their size says nothing.
     messages: usize,
 }
 
-/// The size of each file of a message. A text without a name shown in the message, or a meeting's
-/// calendar part, isn't one: a server puts it in the body, or in the meeting.
+pub type FileSizes = Files<usize>;
+
+/// The size of each file of a message ([`files_by`]).
 pub fn file_sizes(raw: &[u8]) -> FileSizes {
-    let mut out = FileSizes::default();
+    files_by(raw, <[u8]>::len)
+}
+
+/// Each file of a message, by what `of` makes of its bytes. A text without a name shown in the message, or a meeting's
+/// calendar part, isn't one: a server puts it in the body, or in the meeting.
+pub fn files_by<K>(raw: &[u8], of: impl Fn(&[u8]) -> K) -> Files<K> {
+    let mut out = Files { files: Vec::new(), messages: 0 };
     let Some(m) = MessageParser::default().parse(raw) else { return out };
     for a in attached(&m).0 {
         if a.info.mime == "message/rfc822" {
@@ -37,28 +46,28 @@ pub fn file_sizes(raw: &[u8]) -> FileSizes {
             continue;
         }
         let bytes = a.part.and_then(sent_bytes).map_or(a.data, std::borrow::Cow::Owned);
-        let bare = text.then(|| bytes.iter().filter(|b| !matches!(b, b'\r' | b'\n')).count());
-        out.files.push((bytes.len(), bare));
+        let bare = text.then(|| of(&bytes.iter().copied().filter(|b| !matches!(b, b'\r' | b'\n')).collect::<Vec<u8>>()));
+        out.files.push((of(&bytes), bare));
     }
     out
 }
 
-impl FileSizes {
+impl<K: Copy + Eq + Hash> Files<K> {
     pub fn is_empty(&self) -> bool {
         self.files.is_empty() && self.messages == 0
     }
 
     /// Whether `copy` has every one of these files. One more there (a text of the message made a
     /// file) loses nothing.
-    pub fn all_in(&self, copy: &FileSizes) -> bool {
-        let mut left: HashMap<usize, Vec<Option<usize>>> = HashMap::new();
+    pub fn all_in(&self, copy: &Files<K>) -> bool {
+        let mut left: HashMap<K, Vec<Option<K>>> = HashMap::new();
         for (bytes, bare) in &copy.files {
             left.entry(*bytes).or_default().push(*bare);
         }
-        let missing: Vec<Option<usize>> =
+        let missing: Vec<Option<K>> =
             self.files.iter().filter(|(bytes, _)| left.get_mut(bytes).and_then(Vec::pop).is_none()).map(|(_, bare)| *bare).collect();
         // Texts, their line ends aside.
-        let mut texts: HashMap<usize, usize> = HashMap::new();
+        let mut texts: HashMap<K, usize> = HashMap::new();
         for bare in left.values().flatten().flatten() {
             let n = texts.entry(*bare).or_default();
             *n = n.saturating_add(1);
@@ -106,6 +115,20 @@ mod tests {
         assert!(!sizes(&[], 2).all_in(&sizes(&[(10, None)], 1)));
         assert!(sizes(&[], 1).all_in(&sizes(&[], 1)));
         assert!(sizes(&[(10, None)], 0).all_in(&sizes(&[], 1)), "given as a file, kept as a message");
+    }
+
+    /// By what they hold, two files as big aren't the same one.
+    #[test]
+    fn files_as_big_are_told_apart_by_their_bytes() {
+        let with = |files: [&str; 2]| {
+            let part = |f: &str| format!("--b\r\nContent-Type: application/pdf; name=\"a.pdf\"\r\n\r\n{f}\r\n");
+            let parts = files.map(part).concat();
+            format!("MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n{parts}--b--\r\n").into_bytes()
+        };
+        let (sent, wrong) = (with(["one", "two"]), with(["one", "one"]));
+        assert!(file_sizes(&sent).all_in(&file_sizes(&wrong)));
+        let by = |raw: &[u8]| files_by(raw, |b| b.first().copied());
+        assert!(!by(&sent).all_in(&by(&wrong)) && by(&sent).all_in(&by(&with(["two", "one"]))));
     }
 
     #[test]

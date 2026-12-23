@@ -31,26 +31,32 @@ fn as_big(size: u64, e: &TransferEntry, raw: Option<&[u8]>) -> bool {
     Some(size) == e.size || (raw.is_some() && (least..=least.saturating_add(count(b'\n'))).contains(&size))
 }
 
-/// Whether the copy a server made again of the source `raw` has all its files, as big: read back
-/// (`copy`) when the message has any.
-fn files_kept(raw: &[u8], copy: impl FnOnce() -> Result<Vec<u8>>) -> Result<bool> {
+/// Whether the copy a server made again of the source `raw` has all its files, by what `read`
+/// says of them: read back (`copy`) when the message has any.
+fn files_kept<K: Copy + Eq + std::hash::Hash>(
+    raw: &[u8],
+    read: impl Fn(&[u8]) -> quatrelle_mime::Files<K>,
+    copy: impl FnOnce() -> Result<Vec<u8>>,
+) -> Result<bool> {
     // The source is a stranger's: one that breaks its reading leaves the original alone.
-    let Some(ours) = connect::fenced(|| quatrelle_mime::file_sizes(raw)) else { return Ok(false) };
+    let Some(ours) = connect::fenced(|| read(raw)) else { return Ok(false) };
     if ours.is_empty() {
         return Ok(true);
     }
     match copy() {
-        Ok(theirs) => Ok(connect::fenced(|| ours.all_in(&quatrelle_mime::file_sizes(&theirs))) == Some(true)),
+        Ok(theirs) => Ok(connect::fenced(|| ours.all_in(&read(&theirs))) == Some(true)),
         // An answer without a source: nothing says the files are there.
         Err(NetError::Protocol(_)) => Ok(false),
         Err(e) => Err(e),
     }
 }
 
-/// [`files_kept`], and what is signed or encrypted is as it was, to the byte.
+/// [`files_kept`] to the byte, and what is signed or encrypted is as it was.
 fn kept_whole(raw: &[u8], copy: impl FnOnce() -> Result<Vec<u8>>) -> Result<bool> {
+    let sha = |b: &[u8]| <[u8; 32]>::try_from(ring::digest::digest(&ring::digest::SHA256, b).as_ref()).unwrap_or_default();
+    let read = |raw: &[u8]| quatrelle_mime::files_by(raw, sha);
     if connect::fenced(|| quatrelle_mime::smime::is_protected(raw)) == Some(false) {
-        return files_kept(raw, copy);
+        return files_kept(raw, read, copy);
     }
     let theirs = match copy() {
         Ok(theirs) => theirs,
@@ -58,7 +64,17 @@ fn kept_whole(raw: &[u8], copy: impl FnOnce() -> Result<Vec<u8>>) -> Result<bool
         Err(e) => return Err(e),
     };
     let same = connect::fenced(|| quatrelle_mime::smime::same_protection(raw, &theirs)) == Some(true);
-    Ok(same && files_kept(raw, || Ok(theirs))?)
+    Ok(same && files_kept(raw, read, || Ok(theirs))?)
+}
+
+/// Whether the copy Microsoft 365 made of `raw` has as many files as it was given (`there`: how
+/// many it has): one more isn't the message either.
+fn as_many_files(raw: &[u8], there: impl FnOnce() -> Result<usize>) -> Result<bool> {
+    match connect::fenced(|| crate::graph::files_given(raw)).flatten() {
+        Some(0) => Ok(true),
+        Some(given) => Ok(there()? == given),
+        None => Ok(false),
+    }
 }
 
 /// A message's marks as the cache keeps them, and IMAP writes them.
@@ -194,8 +210,9 @@ impl Target for Worker {
             }
             Some(Conn::Jmap(c)) => Ok(jmap::filed_there(c, &self.jstate, folder, id)? == e.size),
             Some(Conn::Ews(c)) => Ok(crate::ews::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.seen)?
-                && files_kept(raw, || crate::ews::source_there(c, &self.jstate, folder, id))?),
+                && files_kept(raw, quatrelle_mime::file_sizes, || crate::ews::source_there(c, &self.jstate, folder, id))?),
             Some(Conn::Graph(c)) => Ok(crate::graph::filed_there(c, &self.jstate, folder, id, asked(e), e.marks.draft)?
+                && as_many_files(raw, || crate::graph::files_there(c, &self.jstate, folder, id))?
                 && kept_whole(raw, || crate::graph::source_there(c, &self.jstate, folder, id))?),
             Some(Conn::Pop) | None => Err(NetError::Closed("not connected".into())),
         }

@@ -6,8 +6,10 @@
 
 use super::deposit::{Rig, kept};
 use super::*;
-use crate::fakes::fake_graph::Put;
-use quatrelle_model::job::transfer::{Halt, TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG, TransferState};
+use crate::fakes::fake_graph::{Post, Put};
+use quatrelle_model::job::transfer::{
+    Halt, TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG, TRANSFER_MAYBE_TWICE, TransferState,
+};
 
 /// `len` bytes no two stretches of which are alike.
 fn bytes(len: usize, seed: usize) -> Vec<u8> {
@@ -146,6 +148,31 @@ fn a_small_file_whose_answer_is_lost_is_not_put_twice() {
     data.lock().unwrap().filing.posts_cut = 1;
     r.file_all();
     arrived(&r, "post-cut", &files);
+    r.end();
+}
+
+/// A file whose answer is lost and that comes in late, once it was sent again: a message that may
+/// have it twice isn't counted on, or the next file lost would pass for there. As big as the
+/// others, it wouldn't show.
+#[test]
+fn a_file_that_comes_in_late_never_stands_for_another() {
+    let files = [bytes(2_000_000, 1), bytes(2_000_000, 2), bytes(2_000_000, 3), bytes(2_000_000, 4)];
+    for posts in [vec![Post::Late], vec![Post::Late, Post::Taken, Post::Lost], vec![Post::Taken, Post::Late, Post::Taken]] {
+        let (mut r, data) = rig("late", &[with_files("late", &files)]);
+        data.lock().unwrap().filing.posts = posts.iter().copied().collect();
+        r.file_all();
+        arrived(&r, &format!("{posts:?}"), &files);
+        r.end();
+    }
+}
+
+/// A server that keeps each file twice: the copy isn't the message, and the original stays.
+#[test]
+fn a_copy_with_a_file_more_isnt_the_message() {
+    let (mut r, data) = rig("twice", &[with_files("twice", &[bytes(10, 1), bytes(20, 2)])]);
+    data.lock().unwrap().filing.twice = true;
+    r.file_all();
+    assert_eq!(r.states(), [kept(TRANSFER_MAYBE_TWICE)]);
     r.end();
 }
 

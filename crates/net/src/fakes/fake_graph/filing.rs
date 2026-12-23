@@ -35,6 +35,17 @@ pub enum Put {
     Expired,
 }
 
+/// What becomes of a file put in a message in one request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))]
+pub enum Post {
+    Taken,
+    /// The connection closes before the answer; the file isn't taken.
+    Lost,
+    /// The same, and the file goes in all the same: only as the next one comes.
+    Late,
+}
+
 struct Session {
     token: String,
     message: String,
@@ -75,6 +86,12 @@ pub struct Filing {
     /// closed before the answer.
     pub moves_cut: usize,
     pub posts_cut: usize,
+    /// What becomes of the next files put in one request, in order; those after are taken.
+    pub posts: VecDeque<Post>,
+    /// Those late, each with its message.
+    late: Vec<(String, Value)>,
+    /// Each file of a message is kept twice.
+    pub twice: bool,
 }
 
 /// The value of an extended property of a message made from `input`.
@@ -192,6 +209,20 @@ impl Data {
             }
             ("POST", ["me", "messages", id, "attachments"]) => {
                 self.message(id)?;
+                match self.filing.posts.pop_front().unwrap_or(Post::Taken) {
+                    Post::Taken => {}
+                    // Closed on: 201 is what is cut.
+                    fate => {
+                        self.filing.posts_cut += 1;
+                        if fate == Post::Late {
+                            self.filing.late.push((id.to_string(), input.clone()));
+                        }
+                        return Some((201, b"{}".to_vec(), "application/json"));
+                    }
+                }
+                for (of, file) in std::mem::take(&mut self.filing.late) {
+                    self.attach(&of, file);
+                }
                 Some(if self.attach(id, input.clone()) { (201, b"{}".to_vec(), "application/json") } else { not_found() })
             }
             ("POST", ["me", "messages", id, "attachments", "createUploadSession"]) => {
@@ -214,6 +245,11 @@ impl Data {
         if input["flag"]["dueDateTime"].is_object() && !input["flag"]["startDateTime"].is_object() {
             return refused(400, "BadRequest", "To set the due date, you must also specify the startDateTime.");
         }
+        let mut input = input.clone();
+        if let Some(files) = input["attachments"].as_array_mut().filter(|_| self.filing.twice) {
+            files.extend(files.clone());
+        }
+        let input = &input;
         let raw = source_of(input, self.files_dropped, self.filing.plain_smime);
         let said = |name: &str| prop(input, name).map(str::to_string);
         let flags = said("Integer 0x0E07").and_then(|v| v.parse::<u32>().ok());
