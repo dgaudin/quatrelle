@@ -251,6 +251,10 @@ answers `webex::NOT_YET`. It follows Talk's shape, with one worker, as there is 
   any minute, nothing before the end of a `Retry-After`, slower for an hour after) and draws from a
   failure what it says of the connection. The two threads that carry a file share the sign-in and its
   pause.
+- **A message's text** (`mime/src/rich/webex.rs`) is read from its HTML, else its Markdown, else its plain
+  text, by the reader of Teams' HTML in another dialect: a mention is known by the id of someone the
+  message says it mentions, not by its element's name, and no picture is offered. What is typed goes as
+  plain text, or as Markdown in which everything is escaped but the looks and the mentions that were picked.
 - **The copy** (`store.rs`) is a data file per person, `webex-<hash of their id>`; signing out, or in as
   someone else, deletes theirs. Every event says which start of the worker it is of, and the engine
   (`engine/src/session/pim/chats/webex/`) obeys the last one alone.

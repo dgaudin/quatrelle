@@ -5,13 +5,17 @@
 //! What a message says comes from strangers, in up to three forms (HTML, Markdown, plain text): each is
 //! cut at [`MAX_WRITTEN`] bytes before it is read, and nothing in it is ever fetched.
 //!
-//! For now the plain text alone is read, and written: neither styles nor mentions.
+//! What the user types is only ever text: it goes as plain text (`text`), or, once something of it has a
+//! look or mentions someone, as Markdown in which every character that could mean something is escaped.
+//! Only a mention that was picked is written as one.
 
-use quatrelle_model::pim::teams::{ChatText, Mention};
+use quatrelle_model::pim::teams::{ChatText, Mention, one_line};
 use quatrelle_model::pim::webex::MAX_WRITTEN;
-use quatrelle_model::pim::webex::assumed::LONGEST;
 
-use crate::html::teams_text;
+mod reading;
+mod writing;
+pub use reading::webex_text;
+pub use writing::webex_write;
 
 /// What a message says, as Webex gives it.
 #[derive(Clone, Copy, Debug, Default)]
@@ -27,6 +31,9 @@ pub struct WebexBody<'a> {
 }
 
 /// A message read: its text, and the mentions in it (each run's `mention` is one's `id`).
+///
+/// A mention's `text` is what its sender wrote over it: what is shown is the member's own name, by `user_id`
+/// ([`EVERYONE`](quatrelle_model::pim::webex::assumed::EVERYONE) for everyone).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WebexText {
     pub body: ChatText,
@@ -45,20 +52,15 @@ pub struct WebexOut {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TooLong;
 
-/// `body` read as a chat text.
-pub fn webex_text(body: &WebexBody) -> WebexText {
-    WebexText { body: teams_text(cut(body.text.unwrap_or_default())), mentions: Vec::new() }
-}
-
-/// `body` and its `mentions` as they are sent.
-pub fn webex_write(body: &ChatText, _mentions: &[Mention]) -> Result<WebexOut, TooLong> {
-    let words = body.plain();
-    if words.len() > LONGEST { Err(TooLong) } else { Ok(WebexOut { markdown: false, words }) }
-}
-
 /// The start of `text`, at most [`MAX_WRITTEN`] bytes of it, on a character.
 fn cut(text: &str) -> &str {
     text.get(..text.floor_char_boundary(MAX_WRITTEN)).unwrap_or(text)
+}
+
+/// A name as it stands in a mention written in Markdown: on one line, without what would end the mention or
+/// what Markdown would read.
+fn name_of(name: &str) -> String {
+    one_line(&name.replace(|c: char| c.is_control() || "<>|\\`*_[]~&".contains(c), " "))
 }
 
 #[cfg(test)]

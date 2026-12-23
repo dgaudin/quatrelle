@@ -11,6 +11,9 @@
 //! exactly Graph's for this chat and this message; any other picture on the web is an outside
 //! one, which waits for a click. Nothing here fetches anything.
 //!
+//! Webex's HTML is read by the same reader, within a smaller cap ([`webex_html`]): what tells the two
+//! apart is the [`Dialect`].
+//!
 //! [`teams_write`] does the reverse for sending: what the user types, as escaped HTML, with its
 //! mentions as `<at id>` ([`teams_write_mentions`]); [`teams_typed`] reads a message back into the box.
 
@@ -22,8 +25,11 @@ use html5ever::tokenizer::states::RawKind;
 use html5ever::tokenizer::{BufferQueue, Tag, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts};
 use quatrelle_model::pim::teams::{Block, BlockKind, ChatText, MAX_BLOCKS, MAX_BODY, MAX_ID, Run, is_bidi};
 
+mod dialect;
 mod typed;
 mod write;
+use dialect::Dialect;
+pub(crate) use dialect::webex_html;
 pub use typed::*;
 pub use write::*;
 
@@ -46,7 +52,7 @@ const HOSTED: &str = "https://graph.microsoft.com/v1.0/chats/";
 /// behind `catch_unwind` at the message's boundary (the network layer reading a message or a
 /// chat's preview), which stores a message that panics as one that can't be shown.
 pub fn teams_html(html: &str, chat: &str, message: &str) -> ChatText {
-    read(cut(html, TEAMS_HTML_MAX), chat, message)
+    read(html, Dialect::Teams { chat, message }, TEAMS_HTML_MAX).0
 }
 
 /// A message's plain-text body (`contentType: text`): one paragraph, its lines as they came,
@@ -68,10 +74,12 @@ fn cut(s: &str, max: usize) -> &str {
     s.get(..end).unwrap_or_default()
 }
 
-fn read(html: &str, chat: &str, message: &str) -> ChatText {
+/// The first `max` bytes of `html` as their text, at most `max` bytes of it, and whose each mention is
+/// that the dialect finds by itself (a run's `mention` is its place there).
+fn read(html: &str, dialect: Dialect, max: usize) -> (ChatText, Vec<String>) {
     let reader = Reader {
-        chat,
-        message,
+        dialect,
+        mentioned: Vec::new(),
         base: Context::default(),
         stack: Vec::new(),
         raw: None,
@@ -79,18 +87,18 @@ fn read(html: &str, chat: &str, message: &str) -> ChatText {
         block: None,
         space: None,
         line_start: true,
-        budget: TEAMS_HTML_MAX,
+        budget: max,
         runs: 0,
         full: false,
     };
     let tok = Tokenizer::new(Sink(RefCell::new(reader)), TokenizerOpts::default());
     let queue = BufferQueue::default();
-    queue.push_back(StrTendril::from(html));
+    queue.push_back(StrTendril::from(cut(html, max)));
     while let TokenizerResult::Script(()) = tok.feed(&queue) {}
     tok.end();
     let mut reader = tok.sink.0.into_inner();
     reader.flush();
-    ChatText { blocks: reader.blocks }
+    (ChatText { blocks: reader.blocks }, reader.mentioned)
 }
 
 /// What the text inside an element is: its style, and the block it goes in.
@@ -166,8 +174,9 @@ enum Object {
 }
 
 struct Reader<'a> {
-    chat: &'a str,
-    message: &'a str,
+    dialect: Dialect<'a>,
+    /// Whose the mentions found by the dialect are.
+    mentioned: Vec<String>,
     /// The context outside every element.
     base: Context,
     stack: Vec<Open>,
@@ -367,17 +376,19 @@ impl Reader<'_> {
                 return TokenSinkResult::RawData(RawKind::Rawtext);
             }
             "br" => self.line_break(),
+            // No picture is ever offered: what it says it shows is all that's left of it.
+            "img" if !self.dialect.is_teams() => self.text(attr(tag, "alt").unwrap_or_default()),
             "img" => {
                 if let Some(object) = attr(tag, "src").and_then(|src| self.picture(src)) {
                     self.object(object);
                 }
             }
-            "attachment" => {
+            "attachment" if self.dialect.is_teams() => {
                 if let Some(id) = attr(tag, "id").map(str::trim).filter(|id| !id.is_empty() && id.len() <= MAX_ID && !id.contains(char::is_control)) {
                     self.object(Object::Attachment(id.to_string()));
                 }
             }
-            "emoji" => {
+            "emoji" if self.dialect.is_teams() => {
                 let alt: String =
                     attr(tag, "alt").unwrap_or_default().chars().filter(|&c| !c.is_control() && !is_bidi(c)).take(EMOJI_CHARS).collect();
                 self.text(&alt);
@@ -415,7 +426,7 @@ impl Reader<'_> {
                 inside.link = attr(tag, "href").and_then(web_address);
                 inside.vouched = true;
             }
-            "at" => {
+            "at" if self.dialect.is_teams() => {
                 inside.mention = attr(tag, "id").and_then(|id| id.trim().parse().ok());
                 inside.vouched = true;
             }
@@ -427,8 +438,14 @@ impl Reader<'_> {
             "li" => inside.item = true,
             "blockquote" => inside.quote = true,
             "pre" | "codeblock" => inside.code_block = true,
-            "emoji" | "attachment" => inside.hidden = true,
-            _ => {}
+            "emoji" | "attachment" if self.dialect.is_teams() => inside.hidden = true,
+            _ => {
+                if let Some(who) = self.dialect.mentioned(tag, self.mentioned.len()) {
+                    inside.mention = u32::try_from(self.mentioned.len()).ok();
+                    inside.vouched = true;
+                    self.mentioned.push(who.to_string());
+                }
+            }
         }
         self.stack.push(Open { name: name.to_string(), inside });
         TokenSinkResult::Continue
@@ -454,7 +471,8 @@ impl Reader<'_> {
 
     /// What a picture's address is: this message's hosted image, a picture on the web, or nothing.
     fn picture(&self, src: &str) -> Option<Object> {
-        match hosted_id(src, self.chat, self.message) {
+        let Dialect::Teams { chat, message } = self.dialect else { return None };
+        match hosted_id(src, chat, message) {
             Some(id) => Some(Object::Hosted(id)),
             None => web_address(src).map(Object::Outside),
         }
@@ -489,7 +507,7 @@ fn percent_decoded(s: &str) -> Option<String> {
 /// A link or picture address on the web: `http` or `https` (the scheme written in lower case),
 /// with no space, control or bidi character (one would turn round what the address shows), at
 /// most [`ADDRESS_MAX`] bytes.
-fn web_address(v: &str) -> Option<String> {
+pub(crate) fn web_address(v: &str) -> Option<String> {
     let v = v.trim_matches(|c: char| c.is_ascii_whitespace());
     if v.len() > ADDRESS_MAX || v.contains(|c: char| c.is_whitespace() || c.is_control() || is_bidi(c)) {
         return None;

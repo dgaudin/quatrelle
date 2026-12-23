@@ -273,7 +273,7 @@ fn emphasis(style: &Style) -> (String, String) {
 
 /// Code as a code span, in enough backticks for its own, with breathing space when it starts or
 /// ends with a backtick or a space.
-fn write_code(text: &str, out: &mut String) {
+pub(super) fn write_code(text: &str, out: &mut String) {
     let mut longest = 0usize;
     let mut now = 0usize;
     for c in text.chars() {

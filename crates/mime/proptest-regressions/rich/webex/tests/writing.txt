@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e5f546acbc136a71a23e19eeb62e83d53aaf11b4990a4687c36d7ec53c58f9b1 # shrinks to typed = Typed { text: "!http://b/a_b", bold: [0..13], italic: [], mentions: [] }
+cc d809b2a91816686f03abecebb0edacb13a6d8eb7e15deaeed0188e6c83fafbc0 # shrinks to t = ChatText { blocks: [Block { kind: Item { ordered: false, depth: 1 }, runs: [] }, Block { kind: Item { ordered: true, depth: 2 }, runs: [Run { text: "<@all>", bold: false, italic: false, underline: false, strike: false, code: false, link: None, mention: None, hosted: None, outside: None, attachment: None }] }] }
+cc 3eccc353269ee46cd907737911ff116382dd734f672cd46ec394d7c1c747905b # shrinks to t = ChatText { blocks: [Block { kind: Paragraph, runs: [Run { text: "<", bold: false, italic: false, underline: false, strike: false, code: true, link: None, mention: None, hosted: None, outside: None, attachment: None }, Run { text: "@", bold: false, italic: false, underline: false, strike: false, code: true, link: None, mention: None, hosted: None, outside: None, attachment: None }] }] }

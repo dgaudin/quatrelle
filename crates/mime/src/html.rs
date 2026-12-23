@@ -39,6 +39,7 @@ pub use teams::{
     TEAMS_DEPTH, TEAMS_HTML_MAX, TEAMS_RUNS, TooLong, Typed, html_escape, teams_compose, teams_compose_typed, teams_foreign_markup, teams_html,
     teams_text, teams_typed, teams_write, teams_write_mentions, teams_write_parts,
 };
+pub(crate) use teams::{web_address, webex_html};
 pub use to_markdown::{MARKDOWN_WRITTEN_MAX, html_markdown, rich_markdown};
 
 /// Most lines kept of a rich rendering (the rest is shown as text).

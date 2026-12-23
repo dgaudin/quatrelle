@@ -37,6 +37,24 @@ pub const EDITS: u32 = 10;
 /// Who a mention of everyone is for, in place of a person's id (`<@all>`). To be tried.
 pub const EVERYONE: &str = "all";
 
+/// Whose mention an element of a message's HTML is, by the value of one of its attributes: a person's
+/// the message says it mentions (`people`), or, when it says it mentions `everyone`, [`EVERYONE`]. The
+/// element's name isn't supposed. The check: `tags of the html of those that mention someone`.
+pub fn mentioned<'a>(value: &str, people: &'a [String], everyone: bool) -> Option<&'a str> {
+    if everyone && value == EVERYONE {
+        return Some(EVERYONE);
+    }
+    people.iter().map(String::as_str).find(|id| !id.is_empty() && *id == value)
+}
+
+/// How a mention is written in Markdown: `<@`, then [`EVERYONE`], or [`PERSON`] and the person's id with,
+/// after a `|`, the name shown; then `>`. To be tried, and with it that the characters a person types are
+/// text once each has a `\` before it (`\<\@all\>` tells nobody), and that `text` is never Markdown.
+pub const PERSON: &str = "personId:";
+
+/// A line break inside a paragraph, in Markdown. To be tried.
+pub const BREAK: &str = "  \n";
+
 /// Where the files of messages are, under the API's address. The check: `files`, their hosts.
 pub const CONTENTS: &str = "contents/";
 
