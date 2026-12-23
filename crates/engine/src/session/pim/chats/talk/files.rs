@@ -128,8 +128,8 @@ impl Session {
     /// The open room's message `message` file `attachment` asked of the worker: to be saved at
     /// `to` (a full path the user chose), or, without it, in the folder for other apps, to be
     /// opened. Only a file of a message that is here (in the window, or among what was shared) and
-    /// that is on the user's own server (it has a path); its ask's number, or `None` when that one
-    /// is being downloaded already.
+    /// that is on the user's own server (it has a path), and saved only if its share doesn't ask
+    /// otherwise; its ask's number, or `None` when that one is being downloaded already.
     pub(crate) fn talk_download(&mut self, message: &str, attachment: &str, to: Option<&str>) -> Result<Option<u64>, CmdError> {
         let (account, room, federated) = self.talk_files_room()?;
         if to.is_some_and(|t| !place_ok(t)) {
@@ -138,10 +138,13 @@ impl Session {
         let m = self.talk_chats.message_here(message).filter(|m| m.deleted.is_none());
         let m = m.ok_or_else(|| CmdError::Disabled("that message isn't in the open conversation".into()))?;
         let found = m.attachments.iter().find_map(|a| match a {
-            Attachment::Shared { id, name, path, size, .. } if id == attachment => Some((name.clone(), path.clone(), *size)),
+            Attachment::Shared { id, name, path, size, no_save, .. } if id == attachment => Some((name.clone(), path.clone(), *size, *no_save)),
             _ => None,
         });
-        let (name, path, size) = found.ok_or_else(|| CmdError::Disabled("that isn't a file of the message".into()))?;
+        let (name, path, size, no_save) = found.ok_or_else(|| CmdError::Disabled("that isn't a file of the message".into()))?;
+        if no_save && to.is_some() {
+            return Err(CmdError::Disabled("whoever shared this file asks that it not be saved".into()));
+        }
         let path = path.filter(|p| !p.is_empty()).ok_or_else(|| CmdError::Disabled("this file can only be opened through its link".into()))?;
         if federated && !self.talk_federated_files(&account) {
             return Err(CmdError::Disabled(FILES_FEDERATED.into()));

@@ -79,6 +79,7 @@ fn new_senders_and_attachments_round_trip() {
         preview: None,
         audio: false,
         voice: true,
+        no_save: false,
     };
     assert_eq!(serde_json::from_str::<Attachment>(&serde_json::to_string(&a).unwrap()).unwrap(), a);
     // One written before previews existed reads back without one, and one with a preview round trips.
@@ -94,6 +95,7 @@ fn new_senders_and_attachments_round_trip() {
         preview: Some(SharedPreview { width: 640, height: 480 }),
         audio: false,
         voice: false,
+        no_save: false,
     };
     assert_eq!(serde_json::from_str::<Attachment>(&serde_json::to_string(&b).unwrap()).unwrap(), b);
 }
@@ -416,7 +418,7 @@ fn polls_and_sounds_go_through_the_common_enums() {
 #[test]
 fn a_shared_sound_and_a_poll_are_kept_and_an_old_copy_reads_back_without_them() {
     let old = r#"{"type":"shared","id":"1","name":"a.mp3","path":null,"link":null,"size":null,"mime":"audio/mpeg"}"#;
-    assert!(matches!(serde_json::from_str::<Attachment>(old), Ok(Attachment::Shared { audio: false, voice: false, .. })));
+    assert!(matches!(serde_json::from_str::<Attachment>(old), Ok(Attachment::Shared { audio: false, voice: false, no_save: false, .. })));
     let file = Attachment::Shared {
         id: "1".into(),
         name: "a.odt".into(),
@@ -427,10 +429,11 @@ fn a_shared_sound_and_a_poll_are_kept_and_an_old_copy_reads_back_without_them() 
         preview: None,
         audio: false,
         voice: false,
+        no_save: false,
     };
     // One that is neither is written as it always was: an older Quatrelle reads the same copy.
     let written = serde_json::to_string(&file).unwrap();
-    assert!(!written.contains("audio") && !written.contains("voice"), "{written}");
+    assert!(!written.contains("audio") && !written.contains("voice") && !written.contains("no_save"), "{written}");
     let poll = Attachment::Poll { id: "7".into(), question: "Which day?".into() };
     assert_eq!(serde_json::from_str::<Attachment>(&serde_json::to_string(&poll).unwrap()).unwrap(), poll);
     let m = ChatMessage { attachments: vec![poll], ..ChatMessage::default() };

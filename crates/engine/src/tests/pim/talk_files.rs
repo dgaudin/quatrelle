@@ -33,6 +33,7 @@ fn shared(id: &str, name: &str, path: Option<&str>) -> Attachment {
         preview: None,
         audio: false,
         voice: false,
+        no_save: false,
     }
 }
 

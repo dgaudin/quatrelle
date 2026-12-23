@@ -395,6 +395,7 @@ fn shared(id: &str, name: &str, path: Option<&str>, link: Option<&str>) -> Attac
         preview: None,
         audio: false,
         voice: false,
+        no_save: false,
     }
 }
 

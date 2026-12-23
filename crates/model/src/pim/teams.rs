@@ -381,6 +381,10 @@ pub enum Attachment {
         /// Sent as a voice message (Talk's `voice-message`), when the server says so.
         #[serde(default, skip_serializing_if = "is_false")]
         voice: bool,
+        /// Whoever shared it asks that it not be saved (Nextcloud's `hide-download`): it opens, but
+        /// nothing here offers to save it elsewhere.
+        #[serde(default, skip_serializing_if = "is_false")]
+        no_save: bool,
     },
     /// A poll of a Talk conversation: its number on the server
     /// ([`super::talk::poll_number`]) and its question on one line, all a message says of it; the

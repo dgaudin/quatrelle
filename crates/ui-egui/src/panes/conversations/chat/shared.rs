@@ -10,7 +10,8 @@
 //! conversation of another server, a file not shared with the user) offers its link alone, opened
 //! only on a click and only if a browser may be handed it (`parts::openable`); nothing is
 //! downloaded without a click. A file that could run a program says so on its card: it is shown in
-//! its folder, not opened; one whose kind Quatrelle doesn't know says that instead.
+//! its folder, not opened; one whose kind Quatrelle doesn't know says that instead. A share that asks
+//! that its file not be saved has no "Save as…".
 
 use egui::{RichText, Sense, Ui, vec2};
 use quatrelle_engine::mime::{self, AttachmentKind};
@@ -48,7 +49,7 @@ pub(super) fn opening_note(ui: &mut Ui, t: &Tokens, name: &str) {
 pub(crate) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
     let t = &p.t;
     for a in m.attachments.iter().filter(|a| matches!(a, Attachment::Shared { .. })).take(MOST) {
-        let Attachment::Shared { id, name, path, link, size, preview, .. } = a else { continue };
+        let Attachment::Shared { id, name, path, link, size, preview, no_save, .. } = a else { continue };
         if audio::player(p, c, ui, m, a, width, acts) {
             continue;
         }
@@ -90,7 +91,7 @@ pub(crate) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage,
                             if ui.button(tl!("Open")).clicked() {
                                 acts.extend(p.view.service.act("download", json!({"message": m.id, "attachment": id})));
                             }
-                            if ui.button(tl!("Save as…")).clicked() {
+                            if !no_save && ui.button(tl!("Save as…")).clicked() {
                                 acts.push(Action::Teams(TeamsAct::SaveShared { message: m.id.clone(), attachment: id.clone(), name: name.clone() }));
                             }
                         }

@@ -65,6 +65,7 @@ fn opened(name: &str) -> Session {
         preview: None,
         audio: false,
         voice: false,
+        no_save: false,
     }];
     let mut unshowable = said("r1", 18, user("carl", "Carl Diaz"), "");
     unshowable.unshowable = true;

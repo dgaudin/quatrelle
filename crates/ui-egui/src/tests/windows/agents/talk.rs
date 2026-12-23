@@ -142,6 +142,7 @@ fn talking(name: &str) -> (MailApp, egui::Context) {
         preview: None,
         audio: false,
         voice: false,
+        no_save: false,
     };
     let messages = vec![
         message(10, user(BRUNO, "Bruno Mod\u{202E}\nele"), "Lunch at noon?"),

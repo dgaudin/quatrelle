@@ -56,8 +56,8 @@ fn answered(s: &mut Session, account: &str, ask: u64, error: Option<&str>) {
 fn sound(id: &str, size: Option<u64>) -> Attachment {
     let path = format!("/Talk/{id}.mp3");
     match shared(id, "a.mp3", Some(&path)) {
-        Attachment::Shared { id, name, path, link, mime, preview, voice, .. } => {
-            Attachment::Shared { id, name, path, link, size, mime, preview, audio: true, voice }
+        Attachment::Shared { id, name, path, link, mime, preview, voice, no_save, .. } => {
+            Attachment::Shared { id, name, path, link, size, mime, preview, audio: true, voice, no_save }
         }
         other => other,
     }

@@ -220,6 +220,7 @@ impl<'a> Reader<'a> {
             audio: object.mime.as_deref().is_some_and(is_sound),
             // Said by the message's own type (`chat/messages.rs`).
             voice: false,
+            no_save: object.no_save,
         });
         true
     }

@@ -415,6 +415,7 @@ fn a_shared_file_without_path_only_links() {
         preview: None,
         audio: false,
         voice: false,
+        no_save: false,
     };
     let Attachment::Shared { path, link, .. } = &a else { panic!("shared") };
     assert!(path.is_none() && link.is_some());

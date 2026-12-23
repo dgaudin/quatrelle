@@ -66,6 +66,7 @@ fn a_message_shared_long_ago_is_acted_on_as_one_of_the_window_is() {
         preview: None,
         audio: true,
         voice: true,
+        no_save: false,
     };
     let picture = Attachment::Shared {
         id: "32".into(),
@@ -77,6 +78,7 @@ fn a_message_shared_long_ago_is_acted_on_as_one_of_the_window_is() {
         preview: Some(SharedPreview::default()),
         audio: false,
         voice: false,
+        no_save: false,
     };
     let mut s = sharing("talk-shared-act", vec![old("3", sound), old("4", picture)]);
     let chat = row_id("sample", "r2");

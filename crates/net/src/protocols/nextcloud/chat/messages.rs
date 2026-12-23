@@ -433,6 +433,8 @@ pub(super) fn objects_of(v: Option<&Value>) -> Vec<RichObject> {
                 preview: text(o.get("preview-available")) == "yes",
                 width: side(o.get("width")),
                 height: side(o.get("height")),
+                // Asked for in any of the ways a server writes a yes: it only takes an offer away.
+                no_save: text(o.get("hide-download")) == "yes" || flag(o.get("hide-download")),
             }
         })
         .collect()

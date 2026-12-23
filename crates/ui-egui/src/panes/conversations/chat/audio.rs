@@ -143,17 +143,17 @@ fn more(p: &Pane, ui: &mut Ui, file: (&ChatMessage, &Attachment), acts: &mut Vec
     resp.on_hover_text(tl!("More actions"));
 }
 
-/// The buttons that take the file elsewhere: Open, Save as…, Open in browser; whether one was
-/// clicked.
-fn elsewhere(p: &Pane, ui: &mut Ui, (m, a): (&ChatMessage, &Attachment), acts: &mut Vec<Action>) -> bool {
-    let Attachment::Shared { id, name, path, link, .. } = a else { return false };
+/// The buttons that take the file elsewhere: Open, Save as… (unless its share asks that it not be
+/// saved), Open in browser; whether one was clicked.
+pub(crate) fn elsewhere(p: &Pane, ui: &mut Ui, (m, a): (&ChatMessage, &Attachment), acts: &mut Vec<Action>) -> bool {
+    let Attachment::Shared { id, name, path, link, no_save, .. } = a else { return false };
     let before = acts.len();
     if path.as_deref().is_some_and(|p| !p.is_empty()) {
         ui.add_enabled_ui(!p.s.talk_downloading(&m.id, id), |ui| {
             if ui.button(tl!("Open")).clicked() {
                 acts.extend(p.view.service.act("download", json!({"message": m.id, "attachment": id})));
             }
-            if ui.button(tl!("Save as…")).clicked() {
+            if !no_save && ui.button(tl!("Save as…")).clicked() {
                 acts.push(Action::Teams(TeamsAct::SaveShared { message: m.id.clone(), attachment: id.clone(), name: name.clone() }));
             }
         });

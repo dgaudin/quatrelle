@@ -355,6 +355,9 @@ pub struct RichObject {
     pub width: Option<u32>,
     #[serde(default)]
     pub height: Option<u32>,
+    /// The share asks that the file not be saved (`hide-download`).
+    #[serde(default)]
+    pub no_save: bool,
 }
 
 /// The longest side of an image's shape taken from a message: a bigger number, or none, is not

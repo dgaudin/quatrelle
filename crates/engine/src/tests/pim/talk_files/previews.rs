@@ -22,6 +22,7 @@ fn image(id: &str, previewed: bool) -> Attachment {
         preview: previewed.then_some(SharedPreview { width: 640, height: 480 }),
         audio: false,
         voice: false,
+        no_save: false,
     }
 }
 

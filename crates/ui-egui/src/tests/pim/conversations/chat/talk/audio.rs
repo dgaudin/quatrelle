@@ -85,6 +85,7 @@ fn sound(id: &str, name: &str, voice: bool) -> Attachment {
         preview: None,
         audio: true,
         voice,
+        no_save: false,
     }
 }
 

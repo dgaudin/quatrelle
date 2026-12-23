@@ -23,6 +23,7 @@ fn image(id: &str, name: &str, shape: Option<(u32, u32)>) -> Attachment {
         preview: shape.map(|(width, height)| SharedPreview { width, height }),
         audio: false,
         voice: false,
+        no_save: false,
     }
 }
 

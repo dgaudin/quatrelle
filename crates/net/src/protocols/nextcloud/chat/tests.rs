@@ -692,6 +692,25 @@ fn preview_of(object: &str) -> Option<(u32, u32)> {
     }
 }
 
+/// A share that asks that its file not be saved says `hide-download`: any yes counts, for it only
+/// takes an offer away.
+#[test]
+fn a_file_that_is_not_to_be_saved_is_read_as_such() {
+    use quatrelle_model::pim::teams::Attachment;
+    let asks = |extra: &str| {
+        let files = shared_of(&format!(r#"{{"type":"file","id":"42","name":"a.pdf","path":"Talk/a.pdf"{extra}}}"#));
+        matches!(files[..], [Attachment::Shared { no_save: true, .. }])
+    };
+    for yes in [r#","hide-download":"yes""#, r#","hide-download":true"#, r#","hide-download":1"#] {
+        assert!(asks(yes), "{yes}");
+    }
+    for no in
+        ["", r#","hide-download":"no""#, r#","hide-download":false"#, r#","hide-download":0"#, r#","hide-download":null"#, r#","hide-download":[]"#]
+    {
+        assert!(!asks(no), "{no}");
+    }
+}
+
 #[test]
 fn a_files_preview_is_read_only_when_the_server_says_yes_for_an_image_of_its_own() {
     let file = |extra: &str| format!(r#"{{"type":"file","id":"42","name":"cat.png","mimetype":"image/png","path":"Talk/cat.png"{extra}}}"#);
