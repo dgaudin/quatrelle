@@ -5,7 +5,7 @@
 use serde_json::{Value, json};
 
 use super::super::Reply;
-use super::{Ask, Chat, Space, gone, not_yet};
+use super::{Ask, Chat, Space, gone};
 
 impl Chat {
     /// The answer to a request that reads; `None`: it's another one.
@@ -15,8 +15,17 @@ impl Chat {
         }
         Some(match (ask.what, ask.one) {
             ("people", Some("me")) => (200, self.me.clone()).into(),
-            // By a name (the directory searched).
-            ("people", None) if ask.get("id").is_none() => not_yet(),
+            // By a name's beginning, or an address: the directory searched.
+            ("people", None) if ask.get("id").is_none() => {
+                let begins = |p: &Value, name: &str| p["displayName"].as_str().is_some_and(|n| n.to_lowercase().starts_with(&name.to_lowercase()));
+                let found = self.people.iter().filter(|p| match (ask.get("displayName"), ask.get("email")) {
+                    (Some(name), _) => begins(p, &name),
+                    (_, Some(address)) => p["emails"].as_array().is_some_and(|all| all.iter().any(|a| *a == address)),
+                    _ => false,
+                });
+                let rows = found.cloned().collect();
+                self.page(ask, rows, ask.number("max").unwrap_or(100))
+            }
             ("people", None) => {
                 let ids = ask.get("id").unwrap_or_default();
                 let found: Vec<Value> = self.people.iter().filter(|p| ids.split(',').any(|i| p["id"] == i)).cloned().collect();
@@ -38,7 +47,11 @@ impl Chat {
             ("messages", None) => match self.spaces.iter().position(|s| Some(&s.id) == ask.get("roomId").as_ref()) {
                 None => gone(),
                 Some(i) => {
-                    let rows = self.spaces.get(i).map(|s| s.messages.clone()).unwrap_or_default();
+                    let mut rows = self.spaces.get(i).map(|s| s.messages.clone()).unwrap_or_default();
+                    // Times are all written alike: they sort as text.
+                    if let Some(before) = ask.get("before") {
+                        rows.retain(|m| m["created"].as_str().is_some_and(|at| at < before.as_str()));
+                    }
                     self.spaces.iter_mut().for_each(|s| s.messages.retain(|m| m["deleted"].is_null()));
                     self.page(ask, rows, ask.number("max").unwrap_or(50).min(self.messages_cap))
                 }
