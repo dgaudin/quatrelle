@@ -6,7 +6,8 @@
 //!
 //! Dropped ([`dropped`]; Teams' and Talk's): while they are held over the window, the conversation's
 //! edge and a card say what letting go does. The system doesn't say where over the window they are,
-//! so the open conversation takes them wherever they fall, unless something is open over it.
+//! so the open conversation takes them wherever they fall, unless something is open over it; with a
+//! thread beside it, the box that has the keyboard does, which the edge says before they are let go.
 //!
 //! Pasted (Talk's): a file manager puts the files' names on the clipboard as text beside the files
 //! themselves, so a text pasted is held, with what came after it, until the window has looked at the
@@ -36,7 +37,7 @@ const HELD_MAX: usize = 1_000;
 /// the box doesn't take.
 pub(super) fn dropped(foot: &Foot, ui: &Ui, d: &ChatDraft, acts: &mut Vec<Action>) {
     let reached = ui.is_enabled() && ui.memory(|m| m.allows_interaction(ui.layer_id()));
-    if !foot.takes_files(d) || !reached {
+    if !foot.takes_files(d) || !reached || !falls_here(foot, ui) {
         return;
     }
     if ui.input(|i| !i.raw.hovered_files.is_empty()) {
@@ -48,6 +49,17 @@ pub(super) fn dropped(foot: &Foot, ui: &Ui, d: &ChatDraft, acts: &mut Vec<Action
     let paths: Vec<PathBuf> = let_go.iter().map(|f| f.path()).filter(|p| p.is_absolute()).take(DROPPED_MAX).map(|p| p.to_path_buf()).collect();
     if !paths.is_empty() {
         acts.push(Action::Teams(TeamsAct::Files { chat: foot.key.to_string(), paths }));
+    }
+}
+
+/// Whether files let go of over the window are this box's, a thread being open beside its conversation:
+/// the thread's when it has the keyboard, or is alone on screen; the conversation's otherwise.
+fn falls_here(foot: &Foot, ui: &Ui) -> bool {
+    let Some(open) = foot.s.talk_chats.thread.as_ref().filter(|_| foot.rooms) else { return true };
+    let has = |id| ui.memory(|m| m.has_focus(id));
+    match foot.thread() {
+        Some(_) => open.alone || has(foot.id),
+        None => !has(box_id(&crate::conversations::thread_draft(foot.chat, &open.root.to_string()))),
     }
 }
 
