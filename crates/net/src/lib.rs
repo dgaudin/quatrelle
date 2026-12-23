@@ -85,7 +85,7 @@ pub use exchange::kerberos::{
 pub use exchange::mapi;
 pub use exchange::{ews, ews_sharing, graph, graph_pim, ntlm, work_time};
 #[cfg(feature = "fakes")]
-pub use fakes::{EwsSample, OutsideSample, TeamsSample, ews_sample, outside_sample, teams_sample};
+pub use fakes::{EwsSample, OutsideSample, TeamsSample, WebexSample, ews_sample, outside_sample, teams_sample, webex_sample};
 #[cfg(test)]
 use fakes::{fake, fake_graph, fake_nextcloud, fake_webex};
 pub use protocols::{dav, imap, jmap, nextcloud, pop, sieve, smtp, web_calendar};

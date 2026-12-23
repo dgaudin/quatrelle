@@ -274,6 +274,8 @@ pub fn send(req: &Request) -> Result<Response> {
 /// it may have been taken, and is never sent again unasked. Failing before, it never was.
 pub fn send_once(req: &Request) -> Result<Response> {
     let url = Url::parse(&req.url)?;
+    #[cfg(test)]
+    not_the_real_webex(&url)?;
     let sock = stream::tcp(&url.host, url.port)?;
     let mut s = if url.https { stream::tls(sock, &url.host)? } else { Stream::Plain(sock) };
     write_request(&mut s, req, &url, false).map_err(timed_out)?;
@@ -314,6 +316,11 @@ fn is_real_webex(host: &str) -> bool {
     host == "webexapis.com" || host.ends_with(".webexapis.com")
 }
 
+#[cfg(test)]
+fn not_the_real_webex(url: &Url) -> Result<()> {
+    if is_real_webex(&url.host) { Err(NetError::Protocol(REAL_WEBEX.into())) } else { Ok(()) }
+}
+
 /// `req` sent, its redirects followed, every connection by `until` when there is one
 /// ([`within`]) and where `bounds` lets it go (each redirect's judged as the first).
 fn send_to(req: &Request, bounds: Bounds, until: Option<Instant>) -> Result<Response> {
@@ -321,9 +328,7 @@ fn send_to(req: &Request, bounds: Bounds, until: Option<Instant>) -> Result<Resp
     let mut chain = Chain::new(req, &url);
     for _ in 0..=MAX_REDIRECTS {
         #[cfg(test)]
-        if is_real_webex(&url.host) {
-            return Err(NetError::Protocol(REAL_WEBEX.into()));
-        }
+        not_the_real_webex(&url)?;
         let resp = match until {
             Some(until) => within::once(chain.current(), &url, bounds.reach(&url), until)?,
             None => once(chain.current(), &url, bounds.reach(&url))?,

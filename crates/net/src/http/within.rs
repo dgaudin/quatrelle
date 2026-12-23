@@ -17,6 +17,8 @@ pub fn send_within(req: &Request, within: Duration) -> Result<Response> {
 /// goes to the address it was made for and nowhere else, a redirect coming back as its answer.
 pub fn send_within_unfollowed(req: &Request, within: Duration) -> Result<Response> {
     let url = Url::parse(&req.url)?;
+    #[cfg(test)]
+    not_the_real_webex(&url)?;
     let until = Instant::now().checked_add(within).ok_or_else(|| NetError::Protocol("no time for the request".into()))?;
     let r = once(req, &url, stream::Reach::Anywhere, until)?;
     Ok(Response { url: Some(format!("{}{}", url.origin(), url.path)), ..r })

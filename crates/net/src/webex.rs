@@ -17,8 +17,8 @@ use crate::oauth::Provider;
 mod client;
 mod meetings;
 
-pub use client::SignIn;
 use client::signed;
+pub use client::{Answer, CallError, Client, FileHead, OddLink, Page, Pages, Seen, SignIn, valid_id};
 pub use meetings::{Webex, meeting_of, refusal_of};
 
 /// Webex's API, its sign-in page and token form, and the permissions the meetings ask for.

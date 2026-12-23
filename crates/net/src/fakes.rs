@@ -5,9 +5,10 @@
 //! Webex; a proxy that pools its connections to one (`pooling`); and the log as the tests read it
 //! (`logs`).
 //!
-//! The fake Graph and EWS servers are also built for other crates' tests with the `fakes`
+//! The fake Graph, EWS and Webex servers are also built for other crates' tests with the `fakes`
 //! feature (a dev-dependency only, never in a build that ships): [`teams_sample`] starts the
-//! first with a Teams account, [`ews_sample`] the second with an on-premises Exchange mailbox.
+//! first with a Teams account, [`ews_sample`] the second with an on-premises Exchange mailbox;
+//! [`webex_sample`] a Webex account with spaces.
 
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,7 +28,6 @@ pub(crate) mod fake_llm;
 #[cfg(test)]
 pub(crate) mod fake_nextcloud;
 pub(crate) mod fake_oidc;
-#[cfg(test)]
 pub(crate) mod fake_webex;
 #[cfg(test)]
 pub(crate) mod french_mail;
@@ -78,6 +78,8 @@ impl Drop for Stop {
 #[cfg_attr(test, allow(unused_imports))]
 pub use fake_graph::outside::{OutsideSample, outside_sample};
 use fake_graph::{Data, FakeChannel, FakeChat, FakeMember, FakeMessage, FakeTeam, FakeTeams, FakeThread, FakeUser, rfc3339};
+#[cfg_attr(test, allow(unused_imports))]
+pub use fake_webex::sample::{WebexSample, webex_sample};
 
 /// A fake Graph server holding a Teams account, for other crates' tests.
 // Used by tests on main; on this base none does yet, and a test build calls nothing `pub` dead.

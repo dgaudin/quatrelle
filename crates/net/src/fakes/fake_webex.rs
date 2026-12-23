@@ -2,7 +2,8 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! An in-memory Webex on localhost, for tests: meetings (made, changed, deleted), who is signed
-//! in, and the sign-in service's token form, with a bearer token.
+//! in, and the sign-in service's token form, with a bearer token; and, with a [`Chat`], spaces,
+//! their messages and members, and files.
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -15,6 +16,13 @@ use super::Stop;
 use serde_json::{Value, json};
 
 use crate::oauth::unpct;
+
+/// Spaces, messages, members, people and files.
+pub mod chat;
+/// An account with spaces, for other crates' tests too.
+pub mod sample;
+
+pub use chat::Chat;
 
 pub const TOKEN: &str = "test-token";
 /// The integration's client secret: the token form takes no other.
@@ -40,10 +48,42 @@ pub struct Data {
     /// The only refresh token the form still takes: under `rotate`, the last it gave, or what a
     /// test sets (a sign-in of its own). `None`: any.
     pub latest: Option<String>,
+    /// The permissions the token form says it gave.
+    pub scope: Option<String>,
+    /// The spaces of the account; none: only meetings.
+    pub chat: Option<Chat>,
+}
+
+/// An answer: its status, the headers it has besides the usual ones, and its body (`null`: none;
+/// a string: as it is).
+pub struct Reply {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Value,
+    /// What was asked is done, and the connection closed without a word.
+    pub lost: bool,
+}
+
+impl From<(u16, Value)> for Reply {
+    fn from((status, body): (u16, Value)) -> Reply {
+        Reply { status, headers: Vec::new(), body, lost: false }
+    }
 }
 
 impl Data {
-    /// The answer to a request: its status and body (`null`: none).
+    /// The answer to a request.
+    fn reply(&mut self, base: &str, method: &str, target: &str, authorized: bool, body: &[u8]) -> Reply {
+        let asks_chat = authorized && self.refuse.is_empty() && target != "/v1/access_token";
+        if let Some(chat) = self.chat.as_mut().filter(|_| asks_chat)
+            && let Some(reply) = chat.answer(base, method, target, body)
+        {
+            self.calls.push(format!("{method} {target}"));
+            return reply;
+        }
+        self.answer(method, target, authorized, body).into()
+    }
+
+    /// The answer to a request about anything but the spaces: its status and body.
     fn answer(&mut self, method: &str, target: &str, authorized: bool, body: &[u8]) -> (u16, Value) {
         self.calls.push(format!("{method} {target}"));
         if (method, target) == ("POST", "/v1/access_token") {
@@ -77,11 +117,18 @@ impl Data {
             return (400, json!({"message": "The refresh token provided is expired, revoked, malformed, or invalid."}));
         }
         self.refreshes += 1;
+        // A sign-in by the browser (its code) is given its first refresh token.
+        let asked = if get("grant_type").as_deref() == Some("authorization_code") { "first".into() } else { asked };
         let refresh = if self.rotate { format!("rotated-{}", self.refreshes) } else { asked };
         if self.rotate {
             self.latest = Some(refresh.clone());
         }
-        (200, json!({"access_token": TOKEN, "expires_in": 1_209_600, "refresh_token": refresh, "token_type": "Bearer"}))
+        let mut given = json!({"access_token": TOKEN, "expires_in": 1_209_600, "refresh_token": refresh, "token_type": "Bearer"});
+        given["refresh_token_expires_in"] = json!(7_775_999);
+        if let Some(scope) = &self.scope {
+            given["scope"] = json!(scope);
+        }
+        (200, given)
     }
 
     fn make(&mut self, body: &[u8]) -> (u16, Value) {
@@ -129,6 +176,7 @@ pub struct Server {
 pub fn serve(data: Data) -> Server {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://127.0.0.1:{}/v1", l.local_addr().unwrap().port());
+    let api = base.clone();
     let data = Arc::new(Mutex::new(data));
     let shared = data.clone();
     let stop = Stop::new(&l);
@@ -160,15 +208,28 @@ pub fn serve(data: Data) -> Server {
             let _ = reader.read_exact(&mut body);
             let mut words = first.split(' ');
             let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
-            let (status, out) = shared.lock().unwrap().answer(method, target, authorized, &body);
-            let out = match out {
+            let reply = shared.lock().unwrap().reply(&api, method, target, authorized, &body);
+            if reply.lost {
+                continue;
+            }
+            let out = match reply.body {
                 Value::Null => Vec::new(),
                 Value::String(raw) => raw.into_bytes(),
                 json => json.to_string().into_bytes(),
             };
-            let head = format!("HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", out.len());
+            let mut head = format!("HTTP/1.1 {} X\r\nConnection: close\r\n", reply.status);
+            for (name, value) in &reply.headers {
+                head.push_str(&format!("{name}: {value}\r\n"));
+            }
+            // An answer to `HEAD` says the length of what it doesn't send.
+            if method != "HEAD" {
+                head.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", out.len()));
+            }
+            head.push_str("\r\n");
             let _ = s.write_all(head.as_bytes());
-            let _ = s.write_all(&out);
+            if method != "HEAD" {
+                let _ = s.write_all(&out);
+            }
         }
     });
     Server { base, data, _stop: stop }
