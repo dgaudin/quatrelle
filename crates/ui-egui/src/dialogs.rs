@@ -473,6 +473,8 @@ pub enum Dialog {
     TalkLater(Box<crate::panes::talk::later::LaterForm>),
     /// Talk: the conversations a server opens to its users, to join one.
     TalkEntering(Box<crate::panes::talk::entering::EnteringForm>),
+    /// Talk: a thread's new title, for everyone.
+    TalkThread(Box<crate::panes::talk::threads::renaming::ThreadTitle>),
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
@@ -700,6 +702,7 @@ fn body(
         Dialog::TalkPoll(f) => crate::panes::talk::poll::draw(ui, f, s, t, acts),
         Dialog::TalkMembers(f) => crate::panes::talk::members::draw(ui, f, s, t, acts),
         Dialog::TalkEndPoll(f) => crate::panes::talk::poll::draw_end(ui, f, s, t, acts),
+        Dialog::TalkThread(f) => crate::panes::talk::threads::renaming::draw(ui, f, s, t, acts),
         Dialog::TalkVoters(f) => crate::conversations::poll_voters::draw(ui, f, s, t),
         Dialog::TalkRules(f) => crate::panes::talk::rules::draw(ui, f, s, t, acts),
         Dialog::TalkLater(f) => crate::panes::talk::later::draw(ui, f, s, t, acts),

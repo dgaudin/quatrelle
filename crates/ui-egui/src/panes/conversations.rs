@@ -50,12 +50,15 @@ pub(crate) use menus::{
     begin_private_chat, bell, chat_menu, draw_asks, each_frame as prepared_each_frame, icon_of, notifications_items, pick_of, picked, row_menu,
 };
 pub(crate) use threads::draft_key as thread_draft;
-pub(crate) use threads::{begin as begin_thread, list as thread_list, pane as thread_pane, place as thread_place, widths as thread_widths};
+pub(crate) use threads::{
+    ROW as THREAD_ROW, begin as begin_thread, dot as thread_dot, list as thread_list, pane as thread_pane, place as thread_place, row as thread_row,
+    widths as thread_widths,
+};
 #[cfg(test)]
 pub(crate) use view::ThreadView;
 pub(crate) use view::{ChatView, Service};
 
-pub(crate) use chat::{Pane, Reader, chat, poll_voters, show as show_chat, tag as chat_tag};
+pub(crate) use chat::{Pane, Reader, chat, more_button, poll_voters, show as show_chat, tag as chat_tag};
 pub(crate) use chat::{shared_cards, shared_name, shared_note, shared_thumbnail, shared_ways, shared_words};
 #[cfg(test)]
 pub(crate) use events::title_of;
@@ -161,6 +164,8 @@ pub struct ConversationsUi {
     /// the two at a time.
     pub(crate) threads: threads::ThreadsUi,
     pub(crate) beside: crate::panes::talk::Beside,
+    /// How the column of the threads was last drawn, and where the keyboard goes in it.
+    pub(crate) column: crate::panes::talk::threads::ColumnUi,
 }
 
 /// Whether Esc is Conversations' own: the delete question's (a no), a new conversation's (a popup

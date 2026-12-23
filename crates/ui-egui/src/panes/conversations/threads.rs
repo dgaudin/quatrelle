@@ -36,7 +36,7 @@ pub(super) mod title;
 
 pub(super) use band::band;
 pub(super) use line::{line, titled};
-pub(crate) use list::list;
+pub(crate) use list::{ROW, list, row};
 pub(super) use pane::beginning;
 pub(crate) use pane::{pane, widths};
 pub(crate) use title::begin;
@@ -108,8 +108,8 @@ fn said(thread: &ThreadSummary, more: &[&str]) -> String {
 const DOT: f32 = 12.0;
 const ICON: f32 = 20.0;
 
-/// The dot of new replies, in the [`DOT`] points of `room` that start at its left, `y` its middle.
-fn dot(painter: &egui::Painter, t: &Tokens, left: f32, y: f32) {
+/// The dot of new replies, in the [`DOT`] points that start at `left`, `y` its middle.
+pub(crate) fn dot(painter: &egui::Painter, t: &Tokens, left: f32, y: f32) {
     painter.circle_filled(egui::pos2(left + 4.0, y), 4.0, t.accent);
 }
 

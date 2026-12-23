@@ -6,7 +6,9 @@
 //! newest activity first, drawn only for the rows on screen, whose avatars alone are asked for
 //! (`talk.avatar`). A row: the picture (`list/picture.rs`), the name, the
 //! time, and under them the marks (a call going on, public, from another server, a guest's last
-//! words, the account when there are several) before the last line.
+//! words, the account when there are several) before the last line, which follows the threads' icon
+//! when it was written in one. The threads followed lead there from over the rooms, and take their
+//! place (`threads/followed.rs`).
 //!
 //! What is hostile here: every name, line and server came from Nextcloud servers or from people
 //! on them: drawn on one line, cut to the pane, the marks drawn first and whole.
@@ -59,6 +61,12 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
         super::search::results(s, ui_state, ui, acts);
         return;
     }
+    // So do the threads followed, once asked for: the way to them is over the rooms.
+    if super::threads::followed::on(s) {
+        super::threads::followed::list(s, ui_state, ui, several_accounts(s), acts);
+        return;
+    }
+    super::threads::followed::entry(s, ui_state, ui, acts);
     let chats = &s.talk_chats;
     filter_box(s, ui, &t, acts);
     let listed = s.talk_listed();
@@ -259,7 +267,21 @@ fn row(
     if several && let Some(account) = s.talk_chats.account_of(&r.id).and_then(|a| s.account(a)) {
         mark(&widgets::shorten(&one_line(&account.config.email), 24), &mut said);
     }
+    // Written in a thread: its icon before the last line. Replies the user hasn't seen, with no count to
+    // say it: a dot at the end of the line.
+    let threads = s.talk_can_threads(&r.id);
     let last = one_line(&r.last_line);
+    if threads && !last.is_empty() && s.talk_chats.room(&r.id).and_then(|room| room.preview.as_ref()).is_some_and(|pv| pv.thread) {
+        icons::paint(&p, Rect::from_min_size(pos2(x, line2 + 2.0), vec2(14.0, 14.0)), Icon::Threads, t.dim);
+        x += 19.0;
+        said.push(tl!("In a thread").to_string());
+    }
+    let mut right = right;
+    if threads && !unread && super::threads::fresh(s, &r.id) {
+        conversations::thread_dot(&p, t, right - 9.0, line2 + 9.0);
+        right -= 16.0;
+        said.push(tl!("New replies").to_string());
+    }
     if !last.is_empty() {
         let g = widgets::one_line(ui, &last, theme::regular(12.5), t.dim, right - x);
         p.galley(pos2(x, line2 + 1.0), g, t.dim);

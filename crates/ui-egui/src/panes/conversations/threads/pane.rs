@@ -5,14 +5,14 @@
 //! and the box are the conversation's own parts (`chat.rs`, `writing.rs`), drawn on the thread's
 //! window: reactions, edits, files, polls and sounds need nothing of their own here.
 //!
-//! To come, beside its cross: the bell (as the conversation, all messages, mentions, nothing), ⋯
-//! (rename it, copy the link of its first message).
+//! Its bell and ⋯ are `menus/thread.rs`'.
 
 use egui::{Align, Layout, RichText, Sense, Ui, pos2, vec2};
 use quatrelle_engine::Session;
 use quatrelle_engine::model::pim::teams::{ChatRow, one_line};
 use serde_json::json;
 
+use super::super::menus::{thread_refused, thread_tools};
 use super::super::view::{ChatView, ThreadView};
 use super::super::{ConversationsUi, Pane, Reader, Reading, show_chat};
 use super::{heading, place, replies, start};
@@ -57,6 +57,7 @@ fn head(p: &Pane, ui: &mut Ui, thread: &ThreadView, row: &ChatRow, alone: bool, 
         if !alone {
             close |= widgets::tiny_icon_button(ui, Icon::Close, "Close the thread", &p.t).clicked();
         }
+        thread_tools(p, ui, thread.summary, acts);
         ui.with_layout(toward, |ui| {
             if alone {
                 close |= widgets::tiny_icon_button(ui, Icon::Back, "Back", &p.t).clicked();
@@ -66,6 +67,7 @@ fn head(p: &Pane, ui: &mut Ui, thread: &ThreadView, row: &ChatRow, alone: bool, 
     });
     let of = widgets::shorten(&one_line(&row.name), 60);
     ui.label(RichText::new(tf!("in {conversation}", conversation = of)).size(12.5).color(p.t.dim));
+    thread_refused(p, ui, thread.summary);
     for said in thread.note.as_deref().into_iter().chain(thread.loading.then_some(tl!("Loading…"))) {
         ui.label(RichText::new(said).size(12.5).color(p.t.dim));
     }

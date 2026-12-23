@@ -27,6 +27,7 @@ mod bell;
 mod forward;
 mod local;
 mod message;
+mod thread;
 
 pub(crate) use asks::{Ask, draw_asks};
 pub(crate) use bell::bell;
@@ -35,6 +36,7 @@ pub(crate) use forward::{PrivateDraft, begin_private_chat, each_frame};
 pub(crate) use local::{HEADING, HOVER, NOTE, local_texts};
 pub(crate) use local::{STAR, filter_label, first_local_note, label_of, local_section, mark, notifications_items as local_notifications_items};
 pub(crate) use message::{answer, message_menu};
+pub(crate) use thread::{thread_refused, thread_tools};
 
 /// What the user picked in a conversation's menu: the service, the conversation (a row's id),
 /// for a message's menu the message, the entry and the params it runs with.

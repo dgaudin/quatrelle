@@ -257,6 +257,14 @@ impl MailApp {
                     acts.into_iter().for_each(|a| self.act(a));
                     continue;
                 }
+                // Or the threads followed, which have the conversations' place in the list.
+                if self.session.module == Module::Talk
+                    && !typing
+                    && let Some(back) = crate::panes::talk::threads::followed::escape(&self.session)
+                {
+                    self.act(back);
+                    continue;
+                }
                 // In Conversations, it empties its search: the list comes back.
                 if self.session.module == Module::Conversations && !self.ui.conversations.query.is_empty() {
                     self.ui.conversations.query.clear();

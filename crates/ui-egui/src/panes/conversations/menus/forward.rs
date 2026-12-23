@@ -85,6 +85,11 @@ pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
             });
             writing::drop_draft(c, PRIVATE, true);
             writing::prepare(c, PRIVATE, &r.text);
+            // It is written in the conversation's box: a thread in its place would hide it.
+            if c.column.alone && s.talk_chats.thread.is_some() {
+                let chat = r.chat.clone();
+                let _ = s.run("talk.closeThread", &json!({"chat": chat}));
+            }
         }
         Some(_) => {}
         None => {

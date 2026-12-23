@@ -5,7 +5,8 @@
 //! (the call opens on the server's own page, in the browser: `talk.joinCall`). Under it, a line when
 //! the room can't be written in (read-only) or is in a waiting room (only moderators can write until
 //! the meeting starts), and one when messages wait there to be sent later. Where the name would be
-//! cut short, the buttons keep their icon alone.
+//! cut short, the buttons keep their icon alone; beside a thread, where even that leaves it no room,
+//! the call, the threads and ⋯ stay, which has the others and all of the conversation's menu.
 
 use egui::{Align, Layout, RichText, Ui};
 use quatrelle_engine::model::pim::talk::TalkRoom;
@@ -14,7 +15,7 @@ use quatrelle_engine::{ChatService, Session};
 use serde_json::json;
 
 use crate::icons::Icon;
-use crate::panes::conversations::{Pane, bell, chat_tag as tag};
+use crate::panes::conversations::{Pane, bell, chat_menu, chat_tag as tag, more_button};
 use crate::theme;
 use crate::{Action, widgets};
 
@@ -23,15 +24,82 @@ const WORDS: f32 = 696.0;
 const ICONS: f32 = 380.0;
 /// The name's width under which the buttons lose their words: it comes before them.
 const NAME: f32 = 200.0;
+/// What an icon's button takes, its gap included; and, where there are threads, the name's width under
+/// which the call's, theirs and ⋯ are left alone.
+const BUTTON: f32 = 36.0;
+const SHORT: f32 = 120.0;
+
+fn mail_link(acts: &mut Vec<Action>) {
+    acts.push(Action::Run("talk.mailLink", json!({"intro": super::link_intro()})));
+}
+
+/// The participants and their menu, once the server has said how many they are.
+fn people(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action>) {
+    let (people, count) = (s.talk_chats.people_of_open(), s.talk_chats.people_count);
+    if !matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) || count == 0 {
+        return;
+    }
+    let foot = super::members::foot(s, row);
+    if let Some(foot) = super::presence::participants(ui, &p.t, people, count, s.clock.now, foot) {
+        acts.extend(super::members::picked(s, row, foot));
+    }
+}
+
+/// What the bar has no room for: its participants, the link by mail, then the conversation's own menu,
+/// which has the rest.
+fn others(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action>) {
+    people(s, p, ui, row, acts);
+    // The menu has it for a public one.
+    if row.kind != ChatKind::Public && ui.button((widgets::menu_icon(Some(Icon::NewMail)), tl!("Send the link by mail"))).clicked() {
+        mail_link(acts);
+        ui.close();
+    }
+    ui.separator();
+    chat_menu(ui, s, ChatService::Talk, &row.id, acts);
+}
+
+/// How wide the participants' button is, its gap included.
+fn people_w(s: &Session, ui: &Ui) -> f32 {
+    let text = egui::WidgetText::from(tf!("Participants: {n}", n = s.talk_chats.people_count));
+    let g = text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button);
+    g.size().x + 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x
+}
+
+/// How wide the marks after the name are.
+fn marks_w(ui: &Ui, row: &ChatRow) -> f32 {
+    let marks = [(row.call, tl!("Call in progress")), (row.kind == ChatKind::Public, tl!("Public")), (row.federated, tl!("From another server"))];
+    let wide = |text: &str| ui.painter().layout_no_wrap(text.to_string(), theme::regular(11.0), egui::Color32::BLACK).size().x;
+    marks.iter().filter(|(on, _)| *on).map(|(_, text)| wide(text) + 12.0 + ui.spacing().item_spacing.x).sum()
+}
 
 /// The bar: `row` is the open room, `room` what the server says of it (none while it's unknown).
 pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Option<&TalkRoom>, acts: &mut Vec<Action>) {
     let t = &p.t;
     ui.horizontal(|ui| {
         // Room for the buttons on the right, and the marks after the name.
-        let words = ui.available_width() - WORDS >= NAME;
-        let room_for = ui.available_width() - if words { WORDS } else { ICONS };
-        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, room_for.max(60.0));
+        let room_all = ui.available_width();
+        let (words, few, taken) = if s.talk_can_threads(&row.id) {
+            // One button more, beside a conversation their column narrows: counted as they are.
+            let marks = marks_w(ui, row);
+            let icons = 6.0 * BUTTON + people_w(s, ui) + marks;
+            let words = room_all - WORDS - BUTTON - marks >= NAME;
+            let few = !words && room_all - icons < SHORT;
+            (
+                words,
+                few,
+                if words {
+                    WORDS + BUTTON + marks
+                } else if few {
+                    3.0 * BUTTON + marks
+                } else {
+                    icons
+                },
+            )
+        } else {
+            let words = room_all - WORDS >= NAME;
+            (words, false, if words { WORDS } else { ICONS })
+        };
+        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (room_all - taken).max(60.0));
         ui.label(g);
         if row.call {
             tag(ui, t, tl!("Call in progress"));
@@ -53,9 +121,15 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
             if button(ui, Icon::Phone, "Join the call").clicked() {
                 acts.push(Action::Run("talk.joinCall", json!({})));
             }
+            if few {
+                let more = more_button(ui, t);
+                egui::Popup::menu(&more).show(|ui| others(s, p, ui, row, acts));
+                super::threads::button(s, p, ui, &row.id, acts);
+                return;
+            }
             let mail = button(ui, Icon::NewMail, "Send the link by mail");
             if mail.on_hover_text(tl!("Opens a new message with the link; nothing is sent")).clicked() {
-                acts.push(Action::Run("talk.mailLink", json!({"intro": super::link_intro()})));
+                mail_link(acts);
             }
             let link = s.talk_link();
             if ui.add_enabled_ui(link.is_some(), |ui| button(ui, Icon::Link, "Copy the link")).inner.clicked()
@@ -66,14 +140,7 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
             bell(ui, s, t, ChatService::Talk, row, acts);
             super::shared::button(s, p, ui, &row.id, acts);
             super::threads::button(s, p, ui, &row.id, acts);
-            let (people, count) = (s.talk_chats.people_of_open(), s.talk_chats.people_count);
-            let listed = matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) && count > 0;
-            if listed {
-                let foot = super::members::foot(s, row);
-                if let Some(foot) = super::presence::participants(ui, t, people, count, s.clock.now, foot) {
-                    acts.extend(super::members::picked(s, row, foot));
-                }
-            }
+            people(s, p, ui, row, acts);
         });
     });
     if let Some(status) = s.talk_chats.status_of(&row.id) {

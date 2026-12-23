@@ -246,6 +246,11 @@ pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Optio
     })
 }
 
+/// Whether the box whose draft is `key` has the keyboard and holds something.
+pub(crate) fn written_in(ctx: &egui::Context, c: &ConversationsUi, key: &str) -> bool {
+    ctx.memory(|m| m.has_focus(box_id(key))) && c.drafts.get(key).is_some_and(|d| !d.text.is_empty() || !d.parts.is_empty())
+}
+
 /// The draft of key `chat` (`Reading::key`), made when there is none: past [`DRAFTS_MAX`], the one
 /// drawn longest ago goes, an empty one first (one with an edit under way, or files, isn't empty);
 /// never the new conversation's (it goes with its pane, perhaps set aside).

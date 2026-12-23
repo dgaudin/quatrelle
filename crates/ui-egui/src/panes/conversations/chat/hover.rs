@@ -160,7 +160,7 @@ pub(super) fn context(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessag
 }
 
 /// The ⋯ button at a bar's end: three dots, tinted under the pointer.
-fn more_button(ui: &mut Ui, t: &Tokens) -> egui::Response {
+pub(crate) fn more_button(ui: &mut Ui, t: &Tokens) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(BUTTON, BUTTON), Sense::click());
     widgets::named(ui, &resp, tl!("More actions"), true, None);
     if resp.hovered() {

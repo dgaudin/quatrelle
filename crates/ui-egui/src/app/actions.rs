@@ -86,6 +86,7 @@ impl MailApp {
         conversations::prepared_each_frame(&mut self.session, &mut self.ui.conversations);
         let away = self.ui.put_away || self.ui.backstage.is_some() || ctx.input(|i| i.viewport().minimized == Some(true));
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
+        crate::panes::talk::threads::each_wake(&mut self.session, &self.ui.conversations);
         crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_talk.is_some());
         crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
         crate::panes::talk::members::each_wake(&mut self.session, &self.ui, ctx);
@@ -319,7 +320,7 @@ impl MailApp {
             // now, which other buttons only log).
             Action::Run(
                 id @ ("talk.createPoll" | "talk.vote" | "talk.closePoll" | "talk.configure" | "talk.reschedule" | "talk.unschedule"
-                | "talk.openRooms" | "talk.joinRoom" | "talk.note"),
+                | "talk.openRooms" | "talk.joinRoom" | "talk.note" | "talk.renameThread" | "talk.notifyThread"),
                 mut p,
             ) => {
                 let ran = self.session.run(id, &p);
@@ -362,10 +363,14 @@ impl MailApp {
                 if matches!(id, "event.delete" | "event.removeCancelled") {
                     self.ui.cal_pick = None;
                 }
+                let thread = matches!(id, "talk.openThread" | "talk.closeThread").then(|| p.clone());
                 self.run(id, p);
+                if let Some(p) = thread {
+                    crate::panes::talk::threads::ran(&self.session, &mut self.ui.conversations, id, &p);
+                }
                 // Opened from behind a new conversation (the list, a search, a reminder, a
                 // notification): it takes the pane's place.
-                if matches!(id, "talk.open" | "talk.openAt" | "talk.openHit") {
+                if matches!(id, "talk.open" | "talk.openAt" | "talk.openHit" | "talk.openThread") {
                     conversations::new_chat::leave_talk(&mut self.ui.conversations);
                 }
                 if super::keys::moves_focus(id) {

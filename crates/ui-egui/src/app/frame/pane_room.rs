@@ -20,7 +20,7 @@ use super::*;
 pub(crate) struct PaneSizes(std::collections::BTreeMap<&'static str, f32>);
 
 /// A pane about to be drawn ([`PaneSizes::give`]).
-pub(super) struct Given {
+pub(crate) struct Given {
     name: &'static str,
     /// Its axis in a size: 0 across, 1 down.
     axis: usize,
@@ -37,7 +37,7 @@ fn panel_id(ui: &Ui, name: &str) -> egui::Id {
 impl PaneSizes {
     /// Before panel `name` is drawn in `ui`: it's given the size the user has it at (`default` at
     /// first). egui draws it as large of that as `range` and the room left allow.
-    pub(super) fn give(&self, ui: &Ui, name: &'static str, axis: usize, default: f32, range: RangeInclusive<f32>) -> Given {
+    pub(crate) fn give(&self, ui: &Ui, name: &'static str, axis: usize, default: f32, range: RangeInclusive<f32>) -> Given {
         let id = panel_id(ui, name);
         let was = PanelState::load(ui, id);
         let chosen = self.0.get(name).copied().or_else(|| was.map(|p| p.size()[axis])).filter(|s| s.is_finite()).unwrap_or(default);
@@ -50,7 +50,7 @@ impl PaneSizes {
 
     /// Once it's drawn in `ui`: another size than what there was room for is the user's (its edge
     /// dragged; egui keeps the size as it's let go), else the one it had stays.
-    pub(super) fn drawn(&mut self, ui: &Ui, pane: Given) {
+    pub(crate) fn drawn(&mut self, ui: &Ui, pane: Given) {
         let shown = PanelState::load(ui, panel_id(ui, pane.name)).map(|p| p.size()[pane.axis]);
         let moved = shown.filter(|s| s.is_finite() && (s - pane.fits).abs() > 1.0);
         self.0.insert(pane.name, moved.unwrap_or(pane.chosen));

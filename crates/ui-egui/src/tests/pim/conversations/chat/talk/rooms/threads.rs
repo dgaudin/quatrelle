@@ -13,6 +13,15 @@ use crate::conversations::{draft, refused};
 use crate::panes::conversations::{ChatView, takes_escape};
 use crate::panes::talk::{Beside, threads, title_of};
 
+/// The conversation's bar and the width of the column.
+mod bar;
+/// Those the user follows, and the rows of the list.
+mod followed;
+/// All of it painted, to be looked at.
+mod looks;
+/// What is done with one and in it.
+mod tools;
+
 const HEAD: &str = "Where is the March delivery?";
 
 fn bob() -> Sender {
@@ -73,6 +82,11 @@ fn seen(ctx: &egui::Context, a: &mut MailApp, wide: f32) -> Vec<(String, egui::R
         frame_shapes(ctx, a, vec![], size);
     }
     texts_of(&frame_shapes(ctx, a, vec![], size))
+}
+
+/// The same under the ribbon, which has some of the words too.
+fn panes(ctx: &egui::Context, a: &mut MailApp, wide: f32) -> Vec<(String, egui::Rect)> {
+    seen(ctx, a, wide).into_iter().filter(|(_, r)| r.top() > 170.0).collect()
 }
 
 fn where_is<'a>(texts: &'a [(String, egui::Rect)], text: &'a str) -> Vec<egui::Rect> {
@@ -196,7 +210,8 @@ fn what_is_written_in_the_thread_stays_there() {
 fn escape_puts_the_threads_away() {
     let (mut a, dir, _) = threaded("talk-threads-escape", true, true);
     let ctx = egui::Context::default();
-    assert!(threads::toggle(&a.session, &mut a.ui.conversations, &r1()).is_none());
+    let asked = threads::toggle(&a.session, &mut a.ui.conversations, &r1());
+    assert!(matches!(asked, Some(Action::Run("talk.threads", p)) if p["chat"] == json!(r1())), "read again as it is shown");
     assert_eq!(a.ui.conversations.threads.listed.as_deref(), Some(r1().as_str()));
     let listed = seen(&ctx, &mut a, 1600.0);
     assert!(where_is(&listed, "Threads").len() == 2 && where_is(&listed, "Delivery").len() == 3, "in the ribbon and over their list: {listed:?}");

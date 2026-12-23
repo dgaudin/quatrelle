@@ -121,6 +121,7 @@ impl Dialog {
             | Dialog::NewCategory { error, .. } => *error = Some(e),
             Dialog::TalkStatus(b) => b.error = Some(e),
             Dialog::TalkPoll(f) => f.error = Some(e),
+            Dialog::TalkThread(f) => f.error = Some(e),
             Dialog::TalkMembers(f) => f.error = Some(e),
             Dialog::TalkRules(f) => f.error = Some(e),
             Dialog::TalkLater(f) => f.error = Some(e),
