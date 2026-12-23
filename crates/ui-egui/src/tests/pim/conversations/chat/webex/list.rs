@@ -404,11 +404,10 @@ fn the_engine_knows_whether_the_window_is_looked_at() {
         jobs.borrow_mut().clear();
         a.run("webex.open", json!({"chat": ROOF}));
         a.flush_jobs();
-        let asked = jobs.borrow().iter().find_map(|j| match j {
+        jobs.borrow().iter().find_map(|j| match j {
             Job::WebexChat { job: webex::Job::Open { focused, .. } } => Some(*focused),
             _ => None,
-        });
-        asked
+        })
     };
     assert_eq!(wake(&mut a, true), Some(true));
     assert_eq!(wake(&mut a, false), Some(false));
