@@ -444,7 +444,7 @@ fn only_the_messages_in_view_are_drawn() {
     let texts = settled_at(&ctx, &mut a, (1280, 800));
     // The messages in view (twice when the frame is laid out again) and 2,000 blocks' worth more,
     // the last message measured past them; a message costs its 300 blocks and a block a 8 runs.
-    let (laid, each) = (a.ui.conversations.heights.laid_out, 300 + 300 / 8);
+    let (laid, each) = (a.ui.conversations.reading.heights.laid_out, 300 + 300 / 8);
     assert!(laid <= 2_000 + each + 2 * 2 * each, "{laid} blocks laid out");
     let last = rect_of(&texts, |t| t == "m199 p299").expect("the newest's last paragraph");
     assert!(last.top() > 0.0 && last.bottom() < 800.0, "at the newest: {last:?}");
@@ -514,7 +514,7 @@ fn a_heavy_window_keeps_its_place_as_heights_become_known() {
         // The messages in view (twice when the frame is laid out again) and 2,000 blocks' worth
         // more, the last message measured past them; a message costs its 300 blocks and a block a
         // 8 runs.
-        let (laid, each) = (a.ui.conversations.heights.laid_out, 300 + 300 / 8);
+        let (laid, each) = (a.ui.conversations.reading.heights.laid_out, 300 + 300 / 8);
         assert!(laid <= 2_000 + each + 2 * 2 * each, "frame {round}: {laid} blocks laid out");
     }
     assert_eq!(a.session.teams.window.len(), 200);
@@ -541,7 +541,7 @@ fn a_window_of_many_runs_is_measured_a_part_a_frame() {
     let ctx = egui::Context::default();
     for frame in 0..6 {
         frame_sized(&ctx, &mut a, vec![], egui::vec2(1280.0, 800.0));
-        let laid = a.ui.conversations.heights.laid_out;
+        let laid = a.ui.conversations.reading.heights.laid_out;
         assert!(laid <= 5_000, "frame {frame}: {laid} blocks' worth laid out");
     }
     let _ = std::fs::remove_dir_all(dir);

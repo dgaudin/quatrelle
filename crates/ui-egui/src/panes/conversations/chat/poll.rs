@@ -114,7 +114,7 @@ fn ask(p: &Pane, c: &ConversationsUi, ui: &Ui, poll: (&str, &str, i64), top: f32
     if !p.s.talk_reads_polls(chat) {
         return false;
     }
-    let settled = c.chat_view.as_ref().is_some_and(|v| v.0 == chat);
+    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.0 == chat);
     let place = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.min_rect().bottom());
     if !ui.is_rect_visible(place) || *p.view.status == Status::Offline {
         return true;

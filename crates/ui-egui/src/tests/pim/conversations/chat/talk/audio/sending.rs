@@ -117,7 +117,7 @@ fn a_recording_is_sent_with_the_message_it_answers() {
     let mut r = Rig::new("talk-voice-send", vec![]);
     let chat = row_id("sample", "r1");
     crate::conversations::draft(&mut r.a.ui.conversations, &chat).text = "Half a sentence".into();
-    r.a.ui.conversations.replying = Some((chat.clone(), "5".into()));
+    r.a.ui.conversations.reading.replying = Some((chat.clone(), "5".into()));
     r.record(2_000);
     assert!(r.sees("Replying to Bo Exemple"));
     r.click("Stop");
@@ -125,7 +125,7 @@ fn a_recording_is_sent_with_the_message_it_answers() {
     let path = r.file.to_string_lossy().into_owned();
     assert_eq!(r.ran(), [("talk.sendVoice".to_string(), json!({"chat": chat, "path": path, "replyTo": "5"}))]);
     assert_eq!(r.kept(), [(chat, Stage::Sending)]);
-    assert!(r.a.ui.conversations.replying.is_none(), "the quote went with it");
+    assert!(r.a.ui.conversations.reading.replying.is_none(), "the quote went with it");
     assert!(r.sees("Sending…") && r.sees("Half a sentence") && !r.sees("Replying to Bo Exemple"));
     // The next one can be recorded meanwhile.
     assert_eq!(r.named(RECORD).len(), 1);
@@ -140,7 +140,7 @@ fn a_recording_is_sent_with_the_message_it_answers() {
 fn a_recording_that_isnt_sent_stays_to_be_sent_again() {
     let mut r = recorded("talk-voice-failed", 2_000);
     let chat = row_id("sample", "r1");
-    r.a.ui.conversations.replying = Some((chat.clone(), "5".into()));
+    r.a.ui.conversations.reading.replying = Some((chat.clone(), "5".into()));
     r.click("Send");
     let first = r.ran();
     r.went(1, Some("Nextcloud can't be reached right now"));
@@ -153,7 +153,7 @@ fn a_recording_that_isnt_sent_stays_to_be_sent_again() {
     open(&mut r.a, "r2");
     assert!(!r.sees("Send again"));
     open(&mut r.a, "r1");
-    r.a.ui.conversations.replying = None;
+    r.a.ui.conversations.reading.replying = None;
     r.click("Send again");
     assert_eq!(r.ran(), first, "the same one, answering the same message");
     assert!(r.sees("Sending…"));

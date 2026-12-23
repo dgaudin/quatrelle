@@ -124,7 +124,7 @@ pub(crate) fn open(s: &Session, c: &mut ConversationsUi) {
         return;
     }
     let Some(account) = first_account(s) else { return };
-    (c.deleting, c.viewing) = (None, None);
+    (c.reading.deleting, c.viewing) = (None, None);
     let n = c.new_talk.get_or_insert_with(|| c.new_talk_aside.take().unwrap_or_default());
     if !s.talk_writers().contains(&n.account.as_str()) {
         n.write_from(&account);

@@ -67,7 +67,7 @@ fn edit_waiting(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, o: &Outgoing) {
     }
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
         if ui.button(tl!("Edit")).clicked() {
-            c.edit_asked = Some(format!("{LOCAL}{}", o.local));
+            c.reading.edit_asked = Some(format!("{LOCAL}{}", o.local));
         }
     });
 }

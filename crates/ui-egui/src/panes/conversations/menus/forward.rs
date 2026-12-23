@@ -68,15 +68,15 @@ pub(super) fn items(ui: &mut Ui, s: &Session, service: ChatService, chat: &str, 
 /// Each frame: the text prepared for a room's box is put there, and the private reply the engine
 /// holds is the draft the box shows (gone when the engine's is: sent, or another room opened).
 pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
-    if std::mem::take(&mut c.private_cancel) {
+    if std::mem::take(&mut c.reading.private_cancel) {
         s.talk_drop_private_reply();
     }
     if let Some((row, text)) = s.take_talk_prepared().or_else(|| s.take_teams_prepared()) {
         writing::prepare(c, &row, &text);
     }
     match s.talk_chats.private_reply.as_ref() {
-        Some(r) if c.private_draft.as_ref().is_none_or(|d| d.origin.0 != r.chat || d.origin.1 != r.message) => {
-            c.private_draft = Some(PrivateDraft {
+        Some(r) if c.reading.private_draft.as_ref().is_none_or(|d| d.origin.0 != r.chat || d.origin.1 != r.message) => {
+            c.reading.private_draft = Some(PrivateDraft {
                 account: r.account.clone(),
                 user: r.user.clone(),
                 name: r.name.clone(),
@@ -88,7 +88,7 @@ pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
         }
         Some(_) => {}
         None => {
-            if c.private_draft.take().is_some() {
+            if c.reading.private_draft.take().is_some() {
                 writing::drop_draft(c, PRIVATE, true);
             }
         }

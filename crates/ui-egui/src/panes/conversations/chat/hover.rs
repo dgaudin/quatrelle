@@ -62,21 +62,22 @@ fn bar_id() -> egui::Id {
 }
 
 /// The bar over `m`, whose bubble and time are `row`, while the pointer is on the row or on the
-/// bar ([`ConversationsUi::hovered`]: where it was at the last frame).
+/// bar (`Reading::hovered`: where it was at the last frame).
 pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, row: egui::Rect, acts: &mut Vec<Action>) {
-    let was = c.hovered.as_ref().filter(|(id, _)| *id == m.id).map(|(_, r)| *r);
+    let was = c.reading.hovered.as_ref().filter(|(id, _)| *id == m.id).map(|(_, r)| *r);
     let ctx = ui.ctx().clone();
     let layer = egui::LayerId::new(egui::Order::Foreground, bar_id());
     let on_bar = was.zip(ctx.pointer_hover_pos()).is_some_and(|(r, at)| r.contains(at) && ctx.layer_id_at(at) == Some(layer));
     // The bar stays while the menu of its ⋯ is open (the pointer is on the menu then).
-    let menu_here = c.more_open.as_ref().is_some_and(|(id, popup)| *id == m.id && egui::Popup::is_id_open(&ctx, *popup));
+    let menu_here = c.reading.more_open.as_ref().is_some_and(|(id, popup)| *id == m.id && egui::Popup::is_id_open(&ctx, *popup));
     // Worked out for the message under the pointer only (whether the box can hold it is a parse).
-    let hovered = (on_bar || menu_here || ui.rect_contains_pointer(row)) && c.deleting.is_none() && c.reacting.is_none() && c.viewing.is_none();
+    let hovered =
+        (on_bar || menu_here || ui.rect_contains_pointer(row)) && c.reading.deleting.is_none() && c.reading.reacting.is_none() && c.viewing.is_none();
     let Some(offered) = hovered.then(|| offers(p, m)).flatten() else {
         if was.is_some() {
-            c.hovered = None;
+            c.reading.hovered = None;
         }
-        c.more_open = None;
+        c.reading.more_open = None;
         return;
     };
     let t = p.t;
@@ -103,14 +104,14 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                         }
                     }
                     if p.view.service == Service::Talk && widgets::bar_icon_button(ui, Icon::Emoji, "More reactions", &t).clicked() {
-                        c.reacting = Some((m.id.clone(), Default::default()));
+                        c.reading.reacting = Some((m.id.clone(), Default::default()));
                     }
                     ui.add_space(2.0);
                     ui.separator();
                     ui.add_space(2.0);
                 }
                 if offered.reply && widgets::bar_icon_button(ui, Icon::Reply, "Reply", &t).clicked() {
-                    c.replying = Some((p.chat_of(m).to_string(), m.id.clone()));
+                    c.reading.replying = Some((p.chat_of(m).to_string(), m.id.clone()));
                 }
                 if widgets::bar_icon_button(ui, Icon::Copy, "Copy", &t).clicked() {
                     let words = match p.change_of(&m.id) {
@@ -120,10 +121,10 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                     ui.ctx().copy_text(words);
                 }
                 if offered.edit && widgets::bar_icon_button(ui, Icon::Edit, "Edit", &t).clicked() {
-                    c.edit_asked = Some(m.id.clone());
+                    c.reading.edit_asked = Some(m.id.clone());
                 }
                 if offered.delete && widgets::bar_icon_button(ui, Icon::Delete, "Delete", &t).clicked() {
-                    c.deleting = Some(m.id.clone());
+                    c.reading.deleting = Some(m.id.clone());
                 }
                 // ⋯ opens the menu of the secondary click, for the pointer that has none.
                 let more = more_button(ui, &t);
@@ -132,8 +133,8 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
             });
         });
     });
-    c.hovered = Some((m.id.clone(), shown.response.rect));
-    c.more_open = more_popup.map(|popup| (m.id.clone(), popup));
+    c.reading.hovered = Some((m.id.clone(), shown.response.rect));
+    c.reading.more_open = more_popup.map(|popup| (m.id.clone(), popup));
 }
 
 /// The secondary click on a message's bubble (Talk's or Teams') opens its menu where the pointer is, as the ⋯ of its
@@ -141,7 +142,7 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
 /// (the menu is the engine's list, and closes at once when it has nothing for the message).
 pub(super) fn context(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, row: egui::Rect, acts: &mut Vec<Action>) {
     let resp = ui.interact(row, egui::Id::unique(("message-menu", &m.id)), Sense::hover());
-    let free = c.deleting.is_none() && c.reacting.is_none() && c.viewing.is_none() && c.asking.is_none();
+    let free = c.reading.deleting.is_none() && c.reading.reacting.is_none() && c.viewing.is_none() && c.asking.is_none();
     let at = (free && ui.rect_contains_pointer(row))
         .then(|| ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Secondary).then(|| i.pointer.interact_pos()).flatten()))
         .flatten();
@@ -173,14 +174,14 @@ fn reaction(ui: &mut Ui, t: &Tokens, emoji: &str) -> egui::Response {
     resp
 }
 
-/// The question before the user's message is deleted ([`ConversationsUi::deleting`]): Delete
+/// The question before the user's message is deleted (`Reading::deleting`): Delete
 /// asks the engine to; Cancel, Esc or a click outside let it be. Not asked of a message the window
 /// no longer holds, or that can no longer be deleted here.
 pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: &mut Vec<Action>) {
-    let Some(message) = c.deleting.clone() else { return };
+    let Some(message) = c.reading.deleting.clone() else { return };
     let deletable = p.view.window.iter().find(|m| m.id == message).and_then(|m| offers(p, m)).is_some_and(|o| o.delete);
     let Some(chat) = p.view.open.filter(|_| deletable) else {
-        c.deleting = None;
+        c.reading.deleting = None;
         return;
     };
     let t = &p.t;
@@ -204,7 +205,7 @@ pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Con
         answer = Some(false);
     }
     let Some(delete) = answer else { return };
-    c.deleting = None;
+    c.reading.deleting = None;
     if delete {
         acts.extend(p.view.service.act("delete", json!({"chat": chat, "message": message})));
     }
@@ -217,11 +218,11 @@ pub(super) fn questions(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, 
     emoji_question(p, c, ctx, acts);
 }
 
-/// The picker over the window for "More reactions" ([`ConversationsUi::reacting`]): the emoji
+/// The picker over the window for "More reactions" (`Reading::reacting`): the emoji
 /// clicked is the user's reaction to that message (`react`), Esc or a click outside lets it be.
 /// Not asked for a message the window no longer holds or that takes no reaction now.
 fn emoji_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: &mut Vec<Action>) {
-    let Some((message, mut picker)) = c.reacting.take() else { return };
+    let Some((message, mut picker)) = c.reading.reacting.take() else { return };
     let takes = p.view.window.iter().find(|m| m.id == message).and_then(|m| offers(p, m)).is_some_and(|o| o.react);
     let Some(chat) = p.view.open.filter(|_| takes) else { return };
     let t = &p.t;
@@ -231,7 +232,7 @@ fn emoji_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: 
     });
     match chosen {
         Some(emoji) => acts.extend(p.view.service.act("react", json!({"chat": chat, "message": message, "emoji": emoji}))),
-        None if !modal.should_close() => c.reacting = Some((message, picker)),
+        None if !modal.should_close() => c.reading.reacting = Some((message, picker)),
         None => {}
     }
 }

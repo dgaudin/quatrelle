@@ -153,7 +153,7 @@ fn a_private_draft_sends_only_on_send() {
     right_click(&ctx, &mut a, "Lunch at noon", "Reply privately");
     let at = settled_text_at(&ctx, &mut a, "Reply privately", size()).expect("the entry");
     click(&ctx, &mut a, at);
-    let draft = a.ui.conversations.private_draft.clone().expect("a draft");
+    let draft = a.ui.conversations.reading.private_draft.clone().expect("a draft");
     assert_eq!((draft.name.as_str(), draft.user.as_str()), ("Bob", "bob"));
     assert_eq!(draft.origin, (row_id("sample", "r1"), "2".to_string()));
     assert!(here(&ctx, &mut a, "Private reply to Bob"), "the box says whom it is for");

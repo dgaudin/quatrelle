@@ -163,31 +163,11 @@ pub(crate) fn show(
 ) {
     let Some(open) = view.open else { return };
     let UiState { conversations: c, teams_queue, tokens, .. } = ui_state;
-    // Another chat: what was asked for the last one doesn't hold.
-    if c.hosted_for.as_deref() != Some(open) {
-        c.hosted_for = Some(open.to_string());
-        c.hosted_asked.clear();
-        c.older_asked = None;
-        c.chat_view = None;
-        c.chat_scroll_to = None;
+    if c.reading.turn_to(open) {
         c.viewing = None;
-        c.went_to = None;
-        c.hovered = None;
-        c.deleting = None;
-        c.forget_gestures();
-        c.heights = Heights::default();
     }
-    // Pictures let go for room: their messages ask for them again once on screen (all of them,
-    // when some let go were too many to remember).
     let (let_go, lost) = teams_queue.pictures.take_let_go();
-    if lost {
-        c.hosted_asked.clear();
-    }
-    for gone in let_go {
-        if let Picture::Hosted { message, .. } = gone {
-            c.hosted_asked.remove(&message);
-        }
-    }
+    c.reading.let_go(&let_go, lost);
     // The picture opened big, decoded whole; its file let go, it's asked for again.
     if teams_queue.pictures.view(c.viewing.as_ref())
         && let Some(picture) = &c.viewing
@@ -337,10 +317,10 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
     let (go_to, opening) = if teams { (p.s.teams.go_to.clone(), p.s.teams.go_to_opening) } else { quote::target(p, c) };
     let go_to = go_to.as_deref();
     if go_to.is_none() {
-        c.went_to = None;
+        c.reading.went_to = None;
     }
     // When this opening was gone to, if it was.
-    let gone = c.went_to.filter(|(n, _)| *n == opening).map(|(_, at)| at);
+    let gone = c.reading.went_to.filter(|(n, _)| *n == opening).map(|(_, at)| at);
     // The hit's message to scroll to now: once for each opening at it, as soon as the window that
     // opening loaded holds it (a click draws the window it leaves first).
     let scroll = go_to.filter(|g| gone.is_none() && window.iter().any(|m| m.id == *g));
@@ -348,19 +328,19 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
     let front = window.front().map(|m| m.id.clone());
     // Older messages came in above what was on screen (the view isn't going to the hit).
     let above = scroll.is_none()
-        && match (&c.chat_view, &front) {
+        && match (&c.reading.chat_view, &front) {
             (Some((was_chat, was_front, ..)), Some(now)) => was_chat == chat && was_front != now && window.iter().any(|m| m.id == *was_front),
             _ => false,
         };
     let mut area = egui::ScrollArea::vertical().id_salt(("teams-chat", chat)).stick_to_bottom(true).auto_shrink([false, false]);
-    if let Some(y) = c.chat_scroll_to.take().filter(|_| scroll.is_none()) {
+    if let Some(y) = c.reading.chat_scroll_to.take().filter(|_| scroll.is_none()) {
         area = area.vertical_scroll_offset(y);
     }
     let first_pass = ui.ctx().current_pass_index() == 0;
     let out = area.show(ui, |ui| {
         egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 8)).show(ui, |ui| {
             ui.set_width(ui.available_width());
-            c.heights.begin(ui.available_width(), first_pass);
+            c.reading.heights.begin(ui.available_width(), first_pass);
             let view_top = ui.clip_rect().top();
             let mut day = None;
             let mut group: Option<Option<String>> = None;
@@ -381,7 +361,7 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
                     group = None;
                 } else {
                     // The message gone to is laid out wherever it is: it's scrolled to.
-                    match c.heights.plan(ui, m, first, tint == Some(m.id.as_str())) {
+                    match c.reading.heights.plan(ui, m, first, tint == Some(m.id.as_str())) {
                         Plan::Skip(h) => {
                             ui.add_space(h);
                             // The ids after it stay those they have when it's drawn.
@@ -395,7 +375,7 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
                                 }
                                 message(p, c, ui, m, first, acts);
                             });
-                            c.heights.laid(m, first, top, ui.cursor().top() - top, view_top);
+                            c.reading.heights.laid(m, first, top, ui.cursor().top() - top, view_top);
                         }
                     }
                 }
@@ -416,16 +396,16 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
     });
     // Gone to once the heights around it are known: until then it's scrolled to again.
     if scroll.is_some() {
-        if c.heights.settled() {
-            c.went_to = Some((opening, now));
+        if c.reading.heights.settled() {
+            c.reading.went_to = Some((opening, now));
         } else {
             ui.ctx().request_repaint();
         }
     } else {
-        c.heights.idle();
+        c.reading.heights.idle();
     }
     // The tint goes once its time is up.
-    if let Some((_, at)) = &c.went_to {
+    if let Some((_, at)) = &c.reading.went_to {
         let left = FOUND_TINT - (now - *at);
         if left > 0.0
             && let Ok(wait) = std::time::Duration::try_from_secs_f64(left)
@@ -434,31 +414,31 @@ fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &m
         }
     }
     let (height, offset, view) = (out.content_size.y, out.state.clamped_offset().y, out.inner_rect.height());
-    let grew = c.heights.above();
-    c.heights.end(window.iter());
-    if above && let Some((_, _, was_height, was_offset)) = c.chat_view.clone() {
-        c.chat_scroll_to = Some(was_offset + (height - was_height).max(0.0));
+    let grew = c.reading.heights.above();
+    c.reading.heights.end(window.iter());
+    if above && let Some((_, _, was_height, was_offset)) = c.reading.chat_view.clone() {
+        c.reading.chat_scroll_to = Some(was_offset + (height - was_height).max(0.0));
         ui.ctx().request_discard("older messages came in above");
     } else if grew != 0.0 && scroll.is_none() {
         // Heights above the view became known: what's on screen stays where it is (at the
         // newest, the scroll stays there by itself), and the frame is laid out again before it's
         // drawn.
         if height - view - offset > 1.0 {
-            c.chat_scroll_to = Some(offset + grew);
+            c.reading.chat_scroll_to = Some(offset + grew);
         }
         ui.ctx().request_discard("heights above the view became known");
-    } else if c.chat_view.as_ref().is_some_and(|v| v.0 == chat)
+    } else if c.reading.chat_view.as_ref().is_some_and(|v| v.0 == chat)
         && height > view + 1.0
         && offset <= TOP
         && let Some(first) = window.front()
-        && c.older_asked != Some(first.created)
+        && c.reading.older_asked != Some(first.created)
     {
-        c.older_asked = Some(first.created);
+        c.reading.older_asked = Some(first.created);
         acts.extend(p.view.service.act("older", json!({"chat": chat})));
     }
-    c.chat_view = front.map(|f| (chat.to_string(), f, height, offset));
+    c.reading.chat_view = front.map(|f| (chat.to_string(), f, height, offset));
     // Messages out of view still guessed at: a next frame measures more of them.
-    if c.heights.guessed() {
+    if c.reading.heights.guessed() {
         ui.ctx().request_repaint();
     }
 }

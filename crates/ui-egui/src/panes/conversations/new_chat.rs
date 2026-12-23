@@ -132,7 +132,7 @@ fn to_id() -> egui::Id {
 /// the picture shown big go.
 pub(crate) fn open(s: &Session, c: &mut ConversationsUi) {
     if s.prefs.teams.on && s.prefs.teams.signed_in {
-        (c.deleting, c.viewing) = (None, None);
+        (c.reading.deleting, c.viewing) = (None, None);
         let n = c.new_chat.get_or_insert_with(|| c.new_chat_aside.take().unwrap_or_default());
         (n.focus, n.leaving) = (true, false);
     }
@@ -161,7 +161,7 @@ pub(crate) fn leave(c: &mut ConversationsUi) {
 /// it is (nothing typed is lost by a key: only Cancel lets it go), New conversation bringing it
 /// back.
 pub(crate) fn escape(ctx: &egui::Context, s: &Session, c: &mut ConversationsUi) {
-    if c.deleting.is_some() || egui::Popup::is_any_open(ctx) {
+    if c.reading.deleting.is_some() || egui::Popup::is_any_open(ctx) {
         return;
     }
     let Some(n) = c.new_chat.as_mut() else { return };

@@ -51,7 +51,7 @@ pub(super) enum Plan {
     Skip(f32),
 }
 
-/// The open chat's messages' heights (`ConversationsUi::heights`), and what the frame being laid
+/// The open chat's messages' heights (`Reading::heights`), and what the frame being laid
 /// out learnt of them.
 #[derive(Clone, Debug, Default)]
 pub struct Heights {

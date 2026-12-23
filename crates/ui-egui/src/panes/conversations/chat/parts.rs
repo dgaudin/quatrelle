@@ -123,12 +123,12 @@ pub(super) fn pictures(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatM
     });
     // Asked for once some of them are on screen (not at the chat's first frame: it isn't
     // scrolled to its newest yet); those still kept aren't asked again.
-    let settled = c.chat_view.as_ref().is_some_and(|v| v.0 == m.chat);
-    if !hosted.is_empty() && settled && ui.is_rect_visible(drawn.response.rect) && !c.hosted_asked.contains(&m.id) {
-        if c.hosted_asked.len() >= ASKED_MAX {
-            c.hosted_asked.clear();
+    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.0 == m.chat);
+    if !hosted.is_empty() && settled && ui.is_rect_visible(drawn.response.rect) && !c.reading.hosted_asked.contains(&m.id) {
+        if c.reading.hosted_asked.len() >= ASKED_MAX {
+            c.reading.hosted_asked.clear();
         }
-        c.hosted_asked.insert(m.id.clone());
+        c.reading.hosted_asked.insert(m.id.clone());
         for id in hosted.iter().filter(|id| p.pics.image(&picture(id)).is_none()) {
             acts.extend(p.view.service.act("picture", json!({"kind": "hosted", "chat": m.chat, "message": m.id, "hosted": id})));
         }

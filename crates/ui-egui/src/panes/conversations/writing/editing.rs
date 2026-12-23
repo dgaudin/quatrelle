@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The edit of one of the user's own messages in the box. ↑ in an empty box takes the window's
 //! last message of the user ([`edit_last`]), the message's own Edit any of them
-//! (`ConversationsUi::edit_asked`, [`asked`]), when the box can hold it (`TeamsState::editable`).
+//! (`Reading::edit_asked`, [`asked`]), when the box can hold it (`TeamsState::editable`).
 //! Its words are loaded in the box ([`begin`]), bold, italic and mentions kept, under "Editing
 //! message" and Cancel ([`banner`]); what the box held is set aside ([`Words`]: a message the
 //! engine refuses meanwhile goes back in there), and comes back once the edit is sent or let go

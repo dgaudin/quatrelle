@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The quote over the box when a Talk message is answered ([`ConversationsUi::replying`]): "Replying
+//! The quote over the box when a Talk message is answered (`Reading::replying`): "Replying
 //! to {name}", the message's first line, and a cross, "Remove the quote". Enter sends the words
 //! with `replyTo` and the quote is forgotten; so is it when the user takes it away, changes
 //! conversation, or the message is no longer in the window (the engine answers only a message it
@@ -15,7 +15,7 @@ use quatrelle_engine::model::pim::teams::{ChatMessage, short_line};
 use super::super::chat::name_of;
 use super::*;
 
-/// The key of the box of a private reply being written ([`ConversationsUi::private_draft`]): not a
+/// The key of the box of a private reply being written (`Reading::private_draft`): not a
 /// chat's id.
 pub(crate) const PRIVATE: &str = "\u{1}private";
 
@@ -25,7 +25,7 @@ const LINE_CHARS: usize = 120;
 /// The quote of the open chat, taken out of the screen's state for the frame (put back with the
 /// box's other state): none for the new conversation or another chat's.
 pub(super) fn take(c: &mut ConversationsUi, chat: &str, new: bool) -> Option<(String, String)> {
-    c.replying.take().filter(|(of, _)| of == chat && !new)
+    c.reading.replying.take().filter(|(of, _)| of == chat && !new)
 }
 
 /// The message the quote is of, when the window still holds it.

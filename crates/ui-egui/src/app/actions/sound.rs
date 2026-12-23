@@ -365,7 +365,7 @@ fn send(audio: &mut dyn Audio, c: &mut ConversationsUi, s: &mut Session, n: u64)
         audio.pause();
     }
     if k.stage == Stage::Ready {
-        k.reply_to = c.replying.take_if(|(chat, _)| *chat == k.chat).map(|(_, message)| message);
+        k.reply_to = c.reading.replying.take_if(|(chat, _)| *chat == k.chat).map(|(_, message)| message);
         now.to_box = true;
     }
     let mut params = json!({"chat": k.chat, "path": k.path.to_string_lossy()});

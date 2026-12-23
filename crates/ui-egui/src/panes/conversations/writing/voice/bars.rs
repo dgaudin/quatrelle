@@ -77,7 +77,7 @@ pub(in super::super) fn in_place(view: &ChatView, c: &mut ConversationsUi, ui: &
             acts.push(Action::Sound(SoundAct::Discard { what, sure: false }));
         }
     });
-    c.replying = reply;
+    c.reading.replying = reply;
     true
 }
 

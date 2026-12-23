@@ -130,7 +130,7 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
     let has = |key: &str| p.params.get(key).is_some();
     match p.id {
         ChatActionId::Reply => {
-            c.replying = Some((p.chat, message));
+            c.reading.replying = Some((p.chat, message));
             None
         }
         ChatActionId::CopyText => {
@@ -145,7 +145,7 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
             None
         }
         ChatActionId::React if !has("emoji") => {
-            c.reacting = Some((message, Default::default()));
+            c.reading.reacting = Some((message, Default::default()));
             None
         }
         ChatActionId::Forward if !p.params.get("to").is_some_and(Value::is_string) => None,
@@ -156,11 +156,11 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
             None
         }
         ChatActionId::Edit => {
-            c.edit_asked = Some(message);
+            c.reading.edit_asked = Some(message);
             None
         }
         ChatActionId::Delete => {
-            c.deleting = Some(message);
+            c.reading.deleting = Some(message);
             None
         }
         _ => a.command.map(|cmd| Action::Run(cmd, p.params)),

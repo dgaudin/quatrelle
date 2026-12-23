@@ -360,9 +360,9 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         }
     }
     // A private reply being written is what the open room's box holds, under its own key.
-    let private = c.private_draft.as_ref().filter(|p| p.origin.0 == chat && !new).map(|p| (p.origin.clone(), p.name.clone()));
+    let private = c.reading.private_draft.as_ref().filter(|p| p.origin.0 == chat && !new).map(|p| (p.origin.clone(), p.name.clone()));
     let (key_of, mut dropped) = (if private.is_some() { PRIVATE } else { chat }, false);
-    let edit_asked = if new || private.is_some() { None } else { c.edit_asked.take() };
+    let edit_asked = if new || private.is_some() { None } else { c.reading.edit_asked.take() };
     // The pane's people and name, for Enter: put back once the box is drawn.
     let mut who = if new { Who::take(c, chat) } else { None };
     if (view.read_only && !new) || (new && who.is_none()) || (!new && view.row_of(s, chat).is_none_or(|r| r.left || r.unreadable)) {
@@ -526,10 +526,10 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
             ui.label(RichText::new(line).size(12.5).color(t.danger));
         }
     });
-    c.replying = reply;
+    c.reading.replying = reply;
     c.sound = sound;
-    c.private_cancel |= dropped;
-    if let (Some(p), Some(d)) = (c.private_draft.as_mut().filter(|_| private.is_some()), c.drafts.get(PRIVATE)) {
+    c.reading.private_cancel |= dropped;
+    if let (Some(p), Some(d)) = (c.reading.private_draft.as_mut().filter(|_| private.is_some()), c.drafts.get(PRIVATE)) {
         p.text.clone_from(&d.text);
     }
     if let Some(who) = who {

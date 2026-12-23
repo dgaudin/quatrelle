@@ -3,7 +3,7 @@
 //! A reply's quote, above its words (Talk): the author's name (a guest marked as one), then the
 //! quoted message's first line, on one line each, cut to the bubble, "This message was deleted"
 //! when it was. A click goes to the quoted message: scrolled to when the window holds it
-//! ([`ConversationsUi::quote_target`], tinted a moment as a search's hit is), else asked of the
+//! (`Reading::quote_target`, tinted a moment as a search's hit is), else asked of the
 //! engine (`talk.openAt`), which reads the messages around it, when the server can
 //! (`chat-get-context`); without that the quote is only read.
 //!
@@ -55,12 +55,12 @@ pub(in crate::panes::conversations) fn name_of(service: Service, members: &ChatM
 /// The message to go to: the quote clicked while the window held it, else the one the engine
 /// opened the room at; and which going-to it is (each is scrolled to once).
 pub(super) fn target(p: &Pane, c: &mut ConversationsUi) -> (Option<String>, u64) {
-    let go = c.quote_target.clone().or_else(|| p.s.talk_chats.focus.clone());
-    if c.opening_for != go {
-        c.opening_for = go.clone();
-        c.opening = c.opening.saturating_add(1);
+    let go = c.reading.quote_target.clone().or_else(|| p.s.talk_chats.focus.clone());
+    if c.reading.opening_for != go {
+        c.reading.opening_for = go.clone();
+        c.reading.opening = c.reading.opening.saturating_add(1);
     }
-    (go, c.opening)
+    (go, c.reading.opening)
 }
 
 /// `m`'s quote, above its words, when it has one. A quote of an image shows a small preview of it
@@ -115,13 +115,13 @@ fn go_to(p: &Pane, c: &mut ConversationsUi, q: &Quote, acts: &mut Vec<Action>) {
         return;
     }
     if p.view.window.iter().any(|m| m.id == q.id) {
-        c.quote_target = Some(q.id.clone());
+        c.reading.quote_target = Some(q.id.clone());
         // Again, when it's the same one.
-        c.opening_for = None;
+        c.reading.opening_for = None;
     } else if p.view.can.context
         && let Some(chat) = p.view.open
     {
-        c.quote_target = None;
+        c.reading.quote_target = None;
         acts.extend(p.view.service.act("openAt", json!({"chat": chat, "message": q.id})));
     }
 }

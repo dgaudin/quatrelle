@@ -109,23 +109,23 @@ fn the_draft_comes_back_after_an_edit() {
     let ctx = egui::Context::default();
     focus_box(&ctx, &mut a);
     typed(&ctx, &mut a, vec![text("unsent words")]);
-    a.ui.conversations.edit_asked = Some("m2".into());
+    a.ui.conversations.reading.edit_asked = Some("m2".into());
     typed(&ctx, &mut a, vec![]);
     assert_eq!(in_box(&a), "hello");
     assert_eq!(editing(&a).as_deref(), Some("m2"));
-    assert_eq!(a.ui.conversations.edit_asked, None, "taken");
+    assert_eq!(a.ui.conversations.reading.edit_asked, None, "taken");
     typed(&ctx, &mut a, vec![esc()]);
     assert_eq!(in_box(&a), "unsent words");
     assert_eq!(editing(&a), None);
     // Sent, the draft comes back too, and typing goes on at its end.
-    a.ui.conversations.edit_asked = Some("m2".into());
+    a.ui.conversations.reading.edit_asked = Some("m2".into());
     typed(&ctx, &mut a, vec![]);
     let acts = typed(&ctx, &mut a, vec![text("!"), enter()]);
     assert_eq!(edits(&acts).len(), 1);
     typed(&ctx, &mut a, vec![text(" more")]);
     assert_eq!(in_box(&a), "unsent words more");
     // A message that can't be edited here, asked for: nothing changes.
-    a.ui.conversations.edit_asked = Some("m1".into());
+    a.ui.conversations.reading.edit_asked = Some("m1".into());
     typed(&ctx, &mut a, vec![]);
     assert_eq!((in_box(&a).as_str(), editing(&a)), ("unsent words more", None));
     let _ = std::fs::remove_dir_all(dir);
@@ -141,16 +141,16 @@ fn edit_on_the_message_being_edited_keeps_what_was_typed() {
     let ctx = egui::Context::default();
     focus_box(&ctx, &mut a);
     typed(&ctx, &mut a, vec![text("draft")]);
-    a.ui.conversations.edit_asked = Some("m2".into());
+    a.ui.conversations.reading.edit_asked = Some("m2".into());
     typed(&ctx, &mut a, vec![]);
     typed(&ctx, &mut a, vec![text(" there")]);
     assert_eq!(in_box(&a), "hello there");
-    a.ui.conversations.edit_asked = Some("m2".into());
+    a.ui.conversations.reading.edit_asked = Some("m2".into());
     typed(&ctx, &mut a, vec![]);
     assert_eq!((in_box(&a).as_str(), editing(&a).as_deref()), ("hello there", Some("m2")), "what was typed is kept");
     typed(&ctx, &mut a, vec![text("!")]);
     assert_eq!(in_box(&a), "hello there!", "typing goes on at its end");
-    a.ui.conversations.edit_asked = Some("m3".into());
+    a.ui.conversations.reading.edit_asked = Some("m3".into());
     typed(&ctx, &mut a, vec![]);
     assert_eq!((in_box(&a).as_str(), editing(&a).as_deref()), ("see you", Some("m3")), "the other one edited");
     typed(&ctx, &mut a, vec![esc()]);
@@ -202,7 +202,7 @@ fn a_refused_edit_comes_back_in_the_box() {
     typed(&ctx, &mut a, vec![]);
     typed(&ctx, &mut a, vec![esc()]);
     assert_eq!((in_box(&a).as_str(), editing(&a)), ("draft", None));
-    a.ui.conversations.edit_asked = Some("m2".into());
+    a.ui.conversations.reading.edit_asked = Some("m2".into());
     typed(&ctx, &mut a, vec![text(" there")]);
     assert_eq!(in_box(&a), "hello there");
     // Deleted meanwhile (from the message): the engine no longer takes an edit of it. The window

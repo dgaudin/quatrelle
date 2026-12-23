@@ -130,7 +130,7 @@ pub(super) fn small(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, slot
 /// yet: not shown, not being decoded, not asked, not answered.
 fn ask(p: &Pane, c: &ConversationsUi, picture: &Picture, file: &str, visible: bool, acts: &mut Vec<Action>) {
     let Picture::Shared { room, .. } = picture else { return };
-    let settled = c.chat_view.as_ref().is_some_and(|v| v.0 == *room);
+    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.0 == *room);
     if !visible || !settled || p.pics.image(picture).is_some() || p.pics.decoding(picture) || p.s.talk_chats.preview_asked(picture) {
         return;
     }

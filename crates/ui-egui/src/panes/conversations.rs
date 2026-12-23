@@ -13,7 +13,9 @@
 //! deletion is asked first. A new conversation is
 //! written in the open chat's place (`new_chat.rs`: people from the directory, picked in
 //! `people_row.rs`, its first message in the same box). Pictures are decoded on a thread of their
-//! own (`pictures.rs`).
+//! own (`pictures.rs`). What the messages and the box keep between frames of the conversation they
+//! are drawn for is one [`Reading`] (`reading.rs`): with another put in its place, they are drawn
+//! again beside it in the same frame.
 
 use std::collections::{HashMap, HashSet};
 
@@ -23,7 +25,6 @@ use quatrelle_engine::model::pim::teams::{Picture, Status};
 use serde_json::json;
 
 use crate::Action;
-use crate::rich_edit::Picker;
 use crate::theme::Tokens;
 
 mod chat;
@@ -33,6 +34,7 @@ pub(crate) mod menus;
 pub(crate) mod new_chat;
 pub(crate) mod people_row;
 mod pictures;
+mod reading;
 mod view;
 pub(crate) mod writing;
 
@@ -41,11 +43,10 @@ pub use menus::Pick;
 pub(crate) use menus::entries as menu_entries;
 #[cfg(test)]
 pub(crate) use menus::local_texts;
-pub(crate) use menus::{
-    PrivateDraft, begin_private_chat, chat_menu, draw_asks, each_frame as prepared_each_frame, icon_of, notifications_items, pick_of, picked,
-    row_menu,
-};
 pub(crate) use menus::{STAR, filter_label, first_local_note, label_of, local_notifications_items, mark};
+pub(crate) use menus::{
+    begin_private_chat, chat_menu, draw_asks, each_frame as prepared_each_frame, icon_of, notifications_items, pick_of, picked, row_menu,
+};
 pub(crate) use view::ChatView;
 
 pub(crate) use chat::{Pane, Reader, chat, show as show_chat, tag as chat_tag};
@@ -60,6 +61,7 @@ pub(crate) use new_chat::{NewChat, NewTalk, open_talk as open_new_talk};
 pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_new_chat, leave as leave_new_chat, open as open_new_chat};
 #[cfg(test)]
 pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, TeamsPictures, pixels};
+pub use reading::Reading;
 pub use writing::SoundAct;
 pub(crate) use writing::SoundUi;
 pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, refused};
@@ -108,47 +110,15 @@ pub struct ConversationsUi {
     pub view: (f32, f32),
     /// The list was drawn this frame (else the people it showed aren't shown any more).
     pub list_drawn: bool,
-    /// The chat the following are for: its messages whose pictures were asked for (each once),
-    /// and the page before last asked for (by its first message's time).
-    pub hosted_for: Option<String>,
-    pub hosted_asked: HashSet<String>,
-    pub older_asked: Option<i64>,
-    /// The chat's scroll at the last frame: (chat, its first message, how tall, where scrolled).
-    pub chat_view: Option<(String, String, f32, f32)>,
-    /// Where the chat is to be scrolled to (older messages came in above).
-    pub chat_scroll_to: Option<f32>,
-    /// The opening at a message (a search's hit, numbered by the engine) the chat was scrolled to,
-    /// and when (the window's clock, in seconds): each opening scrolled to once, then its message
-    /// tinted a moment.
-    pub went_to: Option<(u64, f64)>,
-    /// The picture shown big.
+    /// What the conversation being drawn keeps of its own (its scroll, what is being done with its
+    /// messages): the open one's.
+    pub reading: Reading,
+    /// The picture shown big, over the window: one, wherever it was clicked.
     pub viewing: Option<Picture>,
-    /// The open chat's messages' heights, so only those in view are laid out (`chat/heights.rs`).
-    pub(crate) heights: chat::Heights,
     /// What each chat's box holds, by chat id (at most 20 chats, in memory), and how many times
     /// a box was drawn (the one drawn longest ago goes first).
     pub(crate) drafts: HashMap<String, ChatDraft>,
     pub(crate) drafted: u64,
-    /// The open chat's message to edit in the box (its id), asked for from the message itself:
-    /// loaded at the next frame when it can be edited here.
-    pub edit_asked: Option<String>,
-    /// The message whose bar is shown (its id) and where the bar was at the last frame: the bar
-    /// stays while the pointer goes from the message onto it.
-    pub hovered: Option<(String, egui::Rect)>,
-    /// The user's own message asked to be deleted (its id): the question is asked over the window.
-    pub deleting: Option<String>,
-    /// The message the user answers (Talk): its chat and its id; the quote over the box, sent as
-    /// `replyTo` and forgotten.
-    pub replying: Option<(String, String)>,
-    /// The message of the window a quote was clicked for, scrolled to (Talk), and the going-to it
-    /// numbers: the target last told and how many were (`chat/quote.rs`).
-    pub quote_target: Option<String>,
-    pub opening: u64,
-    pub opening_for: Option<String>,
-    /// The message another emoji is chosen for (Talk's "More reactions"), and the picker's state.
-    pub(crate) reacting: Option<(String, Picker)>,
-    /// The message whose "who reacted" was last asked for (Talk): asked once each.
-    pub reactors_asked: Option<String>,
     /// The new conversation written in the open chat's place (`new_chat.rs`), while there is one;
     /// and the one set aside for a chat opened meanwhile, which New conversation brings back.
     pub(crate) new_chat: Option<NewChat>,
@@ -162,32 +132,15 @@ pub struct ConversationsUi {
     pub(crate) to_copy: Option<String>,
     /// Shift+F10 was pressed: the open conversation's menu opens at its row.
     pub menu_on_open: bool,
-    /// The message whose ⋯ menu is open (its id) and the menu's id: the bar stays while it is.
-    pub(crate) more_open: Option<(String, egui::Id)>,
-    /// A private reply being written in the open room's box, and the user dropped it: the engine
-    /// is told at the next frame.
-    pub private_draft: Option<PrivateDraft>,
-    pub private_cancel: bool,
     /// The computer's sound as looked at this frame: what is recorded, what is played.
     pub(crate) sound: SoundUi,
-}
-
-impl ConversationsUi {
-    /// What was for the chat that was open: its quote, its going-to, its emoji picker.
-    pub(crate) fn forget_gestures(&mut self) {
-        self.replying = None;
-        self.quote_target = None;
-        self.opening_for = None;
-        self.reacting = None;
-        self.reactors_asked = None;
-    }
 }
 
 /// Whether Esc is Conversations' own: the delete question's (a no), a new conversation's (a popup
 /// over it closes, the people listed go, else it closes: `app/keys.rs`), or the box's (it closes
 /// the offer, or lets the edit go). The window's own Esc (emptying the search) waits then.
 pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Option<&str>) -> bool {
-    c.deleting.is_some() || c.asking.is_some() || c.reacting.is_some() || c.new_chat.is_some() || writing::takes_escape(ctx, c, open)
+    c.reading.deleting.is_some() || c.asking.is_some() || c.reading.reacting.is_some() || c.new_chat.is_some() || writing::takes_escape(ctx, c, open)
 }
 
 /// What a row's picture is: a person's (their photo once it came, else their initials), a

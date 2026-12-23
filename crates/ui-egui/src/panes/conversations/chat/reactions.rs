@@ -113,8 +113,8 @@ fn talk_names(p: &Pane, c: &mut ConversationsUi, m: &ChatMessage, emoji: &str, a
     let chat = p.chat_of(m);
     let known = p.s.talk_chats.reactors.as_ref().filter(|(row, message, _)| row == chat && *message == m.id);
     let Some((_, _, list)) = known else {
-        if c.reactors_asked.as_deref() != Some(m.id.as_str()) {
-            c.reactors_asked = Some(m.id.clone());
+        if c.reading.reactors_asked.as_deref() != Some(m.id.as_str()) {
+            c.reading.reactors_asked = Some(m.id.clone());
             acts.extend(p.view.service.act("reactors", json!({"chat": chat, "message": m.id})));
         }
         return Vec::new();

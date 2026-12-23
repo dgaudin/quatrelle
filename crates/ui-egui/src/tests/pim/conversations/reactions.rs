@@ -223,7 +223,7 @@ fn ones_own_message_offers_edit_and_delete() {
     let s = hover(&ctx, &mut a, "hello");
     let edit = s.label("Edit").expect("Edit").center();
     click(&ctx, &mut a, edit);
-    assert_eq!(a.ui.conversations.edit_asked.as_deref(), Some("m2"));
+    assert_eq!(a.ui.conversations.reading.edit_asked.as_deref(), Some("m2"));
     let s = seen(&ctx, &mut a, vec![]);
     assert!(has_text(&s.texts, "Editing message"), "{:?}", s.texts);
     assert_eq!(in_box(&a), "hello");
@@ -240,7 +240,7 @@ fn delete_asks_first() {
         let s = hover(&ctx, a, "hello");
         let c = click(&ctx, a, s.label("Delete").expect("Delete").center());
         assert!(asked(&c.acts, "teams.delete").is_empty(), "nothing before the answer");
-        assert_eq!(a.ui.conversations.deleting.as_deref(), Some("m2"));
+        assert_eq!(a.ui.conversations.reading.deleting.as_deref(), Some("m2"));
         let s = seen(&ctx, a, vec![]);
         assert!(has_text(&s.texts, "Delete this message?"), "{:?}", s.texts);
         assert!(has_text(&s.texts, "It will be deleted for everyone in this conversation."), "{:?}", s.texts);
@@ -250,16 +250,16 @@ fn delete_asks_first() {
     let s = ask(&mut a);
     let c = click(&ctx, &mut a, s.text("Cancel").expect("Cancel").center());
     assert!(c.acts.is_empty(), "{:?}", ids(&c.acts));
-    assert_eq!(a.ui.conversations.deleting, None);
+    assert_eq!(a.ui.conversations.reading.deleting, None);
     assert!(!has_text(&seen(&ctx, &mut a, vec![]).texts, "Delete this message?"));
     let s = ask(&mut a);
     let c = click(&ctx, &mut a, s.text("Delete").expect("the question's Delete").center());
     assert_eq!(asked(&c.acts, "teams.delete"), vec![json!({"chat": CHAT, "message": "m2"})]);
-    assert_eq!(a.ui.conversations.deleting, None);
+    assert_eq!(a.ui.conversations.reading.deleting, None);
     ask(&mut a);
     let s = seen(&ctx, &mut a, vec![esc()]);
     assert!(s.acts.is_empty(), "{:?}", ids(&s.acts));
-    assert_eq!(a.ui.conversations.deleting, None);
+    assert_eq!(a.ui.conversations.reading.deleting, None);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -273,11 +273,11 @@ fn esc_on_the_delete_question_keeps_the_search() {
     let size = egui::vec2(SIZE.0 as f32, SIZE.1 as f32);
     assert!(settled_text_at(&ctx, &mut a, "hello", size).is_some());
     // As the bar's Delete asks.
-    a.ui.conversations.deleting = Some("m2".into());
+    a.ui.conversations.reading.deleting = Some("m2".into());
     assert!(settled_text_at(&ctx, &mut a, "Delete this message?", size).is_some());
     frame_sized(&ctx, &mut a, vec![esc()], size);
     frame_sized(&ctx, &mut a, vec![], size);
-    assert_eq!(a.ui.conversations.deleting, None);
+    assert_eq!(a.ui.conversations.reading.deleting, None);
     assert_eq!(a.ui.conversations.query, "agenda", "the search kept");
     assert!(!a.session.teams.outgoing.iter().any(|o| matches!(o.what, OutKind::Delete { .. })), "nothing deleted");
     let _ = std::fs::remove_dir_all(dir);
@@ -414,7 +414,7 @@ fn esc_right_after_edit_cancels_the_edit_and_keeps_the_search() {
         run(&mut a, vec![]);
     }
     // As the bar's Edit asks.
-    a.ui.conversations.edit_asked = Some("m2".into());
+    a.ui.conversations.reading.edit_asked = Some("m2".into());
     let mut again = run(&mut a, vec![]);
     assert_eq!(editing(&a).as_deref(), Some("m2"));
     // The frames eframe draws at once when asked.
@@ -470,7 +470,7 @@ fn the_bar_the_chips_and_the_question_in_light_and_dark() {
         assert_eq!(mine, Some((t.accent, t.accent_soft)), "{theme}: the user's");
         assert_eq!(theirs.map(|f| f.0), Some(t.border), "{theme}: not the user's");
     }
-    a.ui.conversations.deleting = Some("m2".into());
+    a.ui.conversations.reading.deleting = Some("m2".into());
     for (dark, theme) in [(false, "light"), (true, "dark")] {
         a.ui.dark = Some(dark);
         for _ in 0..8 {
