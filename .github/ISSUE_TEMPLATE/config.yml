@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: What is known to be missing
+    url: https://github.com/dgaudin/quatrelle/blob/main/docs/gaps.md
+    about: The ranked list. It may already be there.
+  - name: Try it without installing anything
+    url: https://dgaudin.github.io/quatrelle/demo/?sample
+    about: The sample mailbox, in your browser.

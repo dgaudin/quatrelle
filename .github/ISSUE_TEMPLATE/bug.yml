@@ -1,0 +1,66 @@
+name: Something doesn't work
+description: A problem in Quatrelle. English or French, as you like (en français si vous préférez).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time. What you write here is public: please leave out passwords, mail
+        addresses, server names and the content of your messages. If it is a security problem, say only that
+        there is one, without how to use it: we will find a private way to talk about it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      placeholder: "I press Delete on a message: it goes, but comes back a minute later. I expected it to stay deleted."
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it again
+      description: What you click or type, from the start. If it only happens now and then, say so.
+      placeholder: |
+        1. Open the Inbox
+        2. …
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version of Quatrelle
+      description: File › About.
+      placeholder: 1.13.0
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Linux, Windows, FreeBSD, The browser version]
+    validations: { required: true }
+  - type: input
+    id: details
+    attributes:
+      label: Which one, and how you installed Quatrelle
+      placeholder: "Fedora 45, GNOME on Wayland, the .rpm"
+  - type: dropdown
+    id: account
+    attributes:
+      label: Kind of account it happens with
+      multiple: true
+      options:
+        - Exchange server (EWS)
+        - Microsoft 365 or Outlook.com
+        - IMAP (Gmail, your provider…)
+        - JMAP
+        - POP
+        - CalDAV or CardDAV
+        - Nextcloud Talk
+        - Microsoft Teams
+        - None, or I don't know
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: |
+        A picture of the window, or the lines of the log around the moment it happened (`quatrelle.log`, in
+        `~/.local/share/quatrelle` on Linux and `%APPDATA%\Quatrelle` on Windows). Take names, addresses and
+        servers out first.

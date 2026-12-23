@@ -1,0 +1,36 @@
+name: Something is missing
+description: An idea, or something you miss from another mail program. English or French (en français si vous préférez).
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        What is known to be missing is listed, ranked, in
+        [docs/gaps.md](https://github.com/dgaudin/quatrelle/blob/main/docs/gaps.md). If yours is there, tell us
+        that you need it: it counts.
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: The need, rather than the button. What do you do today without it?
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes:
+      label: How does it work elsewhere, if you know?
+      description: Outlook, Thunderbird, Evolution, your phone… Please don't paste another program's code.
+  - type: dropdown
+    id: account
+    attributes:
+      label: Kind of account it is for
+      multiple: true
+      options:
+        - Any
+        - Exchange server (EWS)
+        - Microsoft 365 or Outlook.com
+        - IMAP
+        - JMAP
+        - CalDAV or CardDAV
+        - Nextcloud Talk
+        - Microsoft Teams
+        - Webex
