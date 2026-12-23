@@ -310,8 +310,8 @@ fn every_question(voice: &str) -> Vec<(&'static str, serde_json::Value, Vec<&'st
         ),
         (
             "talk.sendVoice",
-            json!({"chat": r1, "path": voice, "replyTo": "10"}),
-            vec![ROOF, "File: ", "Size: ", "In answer to “Bruno Mod ele” (6f1c2a90-bruno): “Lunch at noon?”"],
+            json!({"chat": r1, "path": voice, "replyTo": "11"}),
+            vec![ROOF, "File: ", "Size: ", "In answer to “Ana Exemple” (ana): “The quote is ready”"],
         ),
         ("talk.setRead", json!({"chat": chat("pub"), "read": false}), vec!["Conversation: “Customers” (pub)", OPEN, "Mark as unread"]),
         ("talk.setFavorite", json!({"chat": chat("two"), "on": false}), vec!["Conversation: “Carl Exemple” (carl-7)", "Remove from Favorites"]),
@@ -412,6 +412,9 @@ fn every_talk_question_says_who_what_and_where() {
         }
         assert!(!said.iter().any(|l| l.contains('\u{202E}') || l.contains("rain-9471")), "{command}: {said:?}");
     }
+    // An answer to the first message of a thread goes in it: which one is said, and it isn't the one open.
+    let (said, can) = question(&mut a, "talk.sendVoice", &json!({"chat": chat("r1"), "path": voice.to_str().unwrap(), "replyTo": "10"}));
+    assert!(!can && said.contains(&"In the thread “The tiles” (no. 10)".to_string()), "{said:?}");
     let _ = std::fs::remove_file(voice);
 }
 

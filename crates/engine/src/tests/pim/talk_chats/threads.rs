@@ -13,7 +13,7 @@ use quatrelle_model::pim::teams::{NotifyLevel, OutKind, ThreadMark, ThreadSummar
 use super::*;
 use crate::OpenThread;
 
-/// Nothing is lost between the two: said again, not sent.
+/// Nothing is lost between the two: said again, not sent, answered.
 mod kept;
 /// What comes in the threads: sorted, new, read, announced.
 mod news;
@@ -320,7 +320,8 @@ fn what_is_written_in_a_thread_goes_in_that_one_alone() {
     let answer = Place { reply_to: Some(6), ..there.clone() };
     assert_eq!(sent(&mut s, "talk.send", &json!({"text": "Yes", "replyTo": "6"})), answer);
     assert_eq!(sent(&mut s, "talk.send", &json!({"text": "Yes", "replyTo": "6", "thread": "5"})), answer);
-    assert_eq!(sent(&mut s, "talk.send", &json!({"text": "Yes", "replyTo": "5"})), Place::answering(Some(5)), "the conversation shows it too");
+    let first = Place { reply_to: Some(5), ..there.clone() };
+    assert_eq!(sent(&mut s, "talk.send", &json!({"text": "Yes", "replyTo": "5"})), first, "the conversation shows it too");
     assert!(s.run("talk.send", &json!({"text": "Yes", "replyTo": "3", "thread": "5"})).is_err());
     // A file can begin one, with its title; nothing else goes with a title, nor both.
     let begins = |title: &str| json!({"chat": c, "path": path, "title": title});

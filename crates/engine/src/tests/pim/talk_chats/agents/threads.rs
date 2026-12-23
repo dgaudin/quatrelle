@@ -128,6 +128,26 @@ fn what_is_written_in_a_thread_says_which() {
     done(s);
 }
 
+/// So does an answer to its first message, which the conversation shows too: the thread is named, and what
+/// was answered asks again once it changed; it can't be allowed while that thread isn't the one open.
+#[test]
+fn an_answer_to_a_threads_first_message_says_which() {
+    let mut s = beside("talk-asked-head");
+    let first = ChatMessage { replyable: true, ..message("r1", 812, user("bob", "Bob")) };
+    let messages = vec![ChatMessage { replyable: true, ..message("r1", 5, user("bob", "Bob")) }, first];
+    s.apply(event(talk::Event::Messages { account: ACCOUNT.into(), room: "r1".into(), messages, older: false, more_before: false }));
+    let v = json!({"text": "Yes", "replyTo": "812"});
+    let a = asked(&s, "talk.send", &v);
+    assert!(a.named() && says(&a, &DELIVERY()), "{a:?}");
+    told(&mut s, "Delivery", 9);
+    assert!(asked(&s, "talk.send", &v).stamp != a.stamp);
+    let other = asked(&s, "talk.send", &json!({"text": "Yes", "replyTo": "5"}));
+    assert!(other.named() && !says(&other, &DELIVERY()));
+    s.run("talk.closeThread", &json!({"chat": r("r1")})).unwrap();
+    assert!(!asked(&s, "talk.send", &v).named(), "closed, it takes nothing");
+    done(s);
+}
+
 /// Every param these commands read is one they say they take, and the account is seen before anything
 /// is asked.
 #[test]

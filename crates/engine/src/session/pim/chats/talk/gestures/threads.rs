@@ -212,6 +212,16 @@ impl TalkChats {
         said && self.thread_known(chat, root).is_none() && !self.thread.as_ref().is_some_and(|t| t.root == root && self.open.as_deref() == Some(chat))
     }
 
+    /// The thread of conversation `chat` that what answers message `id` goes in, wherever it is written:
+    /// the one `id` begins, or the open one when it alone shows `id`.
+    pub(in super::super) fn thread_of_answer(&self, chat: &str, id: &str) -> Option<i64> {
+        let begins = || self.apart(chat, id) || self.held(id).is_some_and(|m| m.begins_thread().is_some());
+        if self.in_thread_alone(id) {
+            return self.thread.as_ref().map(|t| t.root);
+        }
+        self.account_of(chat).filter(|a| self.threads_on(a) && begins()).and_then(|_| id.parse().ok())
+    }
+
     /// The thread kept apart from conversation `chat` that `m` answers in.
     pub(in super::super) fn thread_answered(&self, chat: &str, m: &ChatMessage) -> Option<i64> {
         m.in_thread(|root| self.apart(chat, root))?.parse().ok()
@@ -335,10 +345,12 @@ impl Session {
 
     /// `place` in the thread the params of a command name: the reply of `thread`, which must be the
     /// one open, or the beginning of the thread `title`, which answers nothing. An answer to a
-    /// message the open thread alone shows is in it, named or not.
+    /// message the open thread alone shows, or to the first message of one, is in that thread, named or
+    /// not: the server puts it with what it answers.
     pub(crate) fn talk_in_thread(&self, chat: &str, place: talk::Place, thread: Option<i64>, title: Option<&str>) -> Result<talk::Place, CmdError> {
-        let answered = place.reply_to.is_some_and(|id| self.talk_chats.in_thread_alone(&id.to_string()));
-        if thread.is_none() && title.is_none() && !answered {
+        let answered = place.reply_to.and_then(|id| self.talk_chats.thread_of_answer(chat, &id.to_string()));
+        let thread = thread.or(answered);
+        if thread.is_none() && title.is_none() {
             return Ok(place);
         }
         if let Some(why) = self.talk_threads_refused(chat) {

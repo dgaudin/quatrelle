@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: nothing is lost between a conversation and its threads. What the server says of them
 //! changes what the open conversation shows, which its worker is then asked to say again; a message that
-//! wasn't sent is always somewhere the user can reach.
+//! wasn't sent is always somewhere the user can reach; an answer to a thread's first message is in that
+//! thread.
 
 use quatrelle_model::pim::teams::Unsent;
 
@@ -240,6 +241,27 @@ fn a_message_refused_later_is_told_once_with_its_place() {
     outbox(&mut s, (1..=100).map(|n| waits(&format!("n{n}"), n, None)).collect());
     outbox(&mut s, (1..=100).map(|n| refused(&format!("n{n}"), n, None)).collect());
     assert_eq!(told(&mut s), [None]);
+    done(s);
+}
+
+/// The server puts an answer to a thread's first message in that thread: so it is said, shown there, and
+/// refused while another thread, or none, is open.
+#[test]
+fn an_answer_to_the_first_message_of_a_thread_is_in_it() {
+    let mut s = beside("talk-kept-head");
+    say(&mut s, vec![summary(5, "Roof", 2), summary(2, "Walls", 1)]);
+    let answer = |m: &str| json!({"text": "Yes", "replyTo": m});
+    assert_eq!(sent(&mut s, "talk.send", &answer("5")), Place { thread: Some(5), ..Place::answering(Some(5)) });
+    assert!(matches!(s.run("talk.send", &answer("2")), Err(CmdError::Disabled(_))), "its thread isn't the one open");
+    assert_eq!(sent(&mut s, "talk.send", &answer("3")), Place::answering(Some(3)), "it begins none");
+    // Known by the message alone.
+    let mark = Some(ThreadMark { root: "4".into(), title: Some("Doors".into()), replies: Some(0) });
+    s.talk_chats.window.iter_mut().filter(|m| m.id == "4").for_each(|m| m.thread.clone_from(&mark));
+    assert!(matches!(s.run("talk.send", &answer("4")), Err(CmdError::Disabled(_))));
+    s.run("talk.closeThread", &json!({"chat": r1()})).unwrap();
+    s.take_jobs();
+    assert!(matches!(s.run("talk.send", &answer("5")), Err(CmdError::Disabled(_))));
+    assert!(talk_jobs(&mut s).is_empty(), "nothing went");
     done(s);
 }
 

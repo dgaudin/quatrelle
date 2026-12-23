@@ -51,29 +51,31 @@ impl<'a> Asked<'a> {
     }
 
     /// Where what is written in `chat` goes, when that is a thread: the one the param `thread` names,
-    /// the one of the message it answers, or, with `title`, the one it begins.
+    /// the one of the message it answers or that this one begins, or, with `title`, the one it begins.
     pub(super) fn in_thread(&mut self, chat: Option<&str>, begins: bool) {
         self.params.push("thread");
-        let open = self.s.talk_chats.thread.as_ref().filter(|_| chat.is_some() && self.s.talk_chats.open.as_deref() == chat);
+        let is_open = chat.is_some() && self.s.talk_chats.open.as_deref() == chat;
         match self.v.get("thread") {
             None | Some(Value::Null) => {
-                // An answer to what the open thread alone shows goes there, named or not.
-                let answered = self.text("replyTo").is_some_and(|id| self.s.talk_chats.in_thread_alone(id));
-                if let Some(t) = open.filter(|_| answered) {
-                    self.thread(chat, &t.root.to_string());
+                // An answer goes in the thread of what it answers, named or not.
+                let answered = self.text("replyTo").and_then(|id| self.s.talk_chats.thread_of_answer(chat.filter(|_| is_open)?, id));
+                if let Some(root) = answered {
+                    self.in_the_open_one(chat, &root.to_string(), is_open);
                 }
                 if begins && self.v.get("title").is_some_and(|t| !t.is_null()) {
                     self.begins();
                 }
             }
-            Some(Value::String(given)) => {
-                self.thread(chat, given);
-                // Only the one open takes what is written.
-                if open.is_none_or(|t| t.root.to_string() != *given) {
-                    self.unknown(given);
-                }
-            }
+            Some(Value::String(given)) => self.in_the_open_one(chat, given, is_open),
             Some(_) => self.unknown("`thread`"),
+        }
+    }
+
+    /// In the thread `given` of `chat`: only the one open takes what is written.
+    fn in_the_open_one(&mut self, chat: Option<&str>, given: &str, is_open: bool) {
+        self.thread(chat, given);
+        if self.s.talk_chats.thread.as_ref().filter(|_| is_open).is_none_or(|t| t.root.to_string() != given) {
+            self.unknown(given);
         }
     }
 
