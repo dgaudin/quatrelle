@@ -3651,6 +3651,7 @@ kind	Home	Домашний
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	У сервера нет Kerberos-имени для себя: обратитесь к его администратору или используйте NTLM.
 	The server refused the Kerberos ticket.	Сервер отклонил билет Kerberos.
 	signing in with this computer's session needs an https address	Для входа с сеансом этого компьютера нужен адрес https
+	this account signs in with this computer's session: it takes no password	Эта учётная запись входит с сеансом этого компьютера: пароль ей не нужен
 	The user name isn't of this realm: use REALM\\user or user@REALM.	Имя пользователя не из этого realm: используйте REALM\\user или user@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	Часы этого компьютера и realm различаются более чем на пять минут.
 	Use these	Использовать эти

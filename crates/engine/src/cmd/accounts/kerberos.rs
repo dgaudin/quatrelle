@@ -7,7 +7,7 @@
 //! Kerberos params (it signs in on its organisation's page).
 
 use super::*;
-use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, kdc_target, kerberos_name, realm_of};
+use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity, SESSION_SIGN_IN, kdc_target, kerberos_name, realm_of};
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![CommandSpec::new("account.findKdcs", "Find the domain controllers", "File › Accounts", find_kdcs).params(
@@ -41,19 +41,31 @@ fn find_kdcs(s: &mut Session, v: &Value) -> CmdResult {
 /// The Kerberos settings of `account.add` / `account.update`'s params, for an EWS account whose
 /// sign-in isn't an organisation's page. `Ok(None)` when none of the three params is given (the
 /// setting stays as `existing`); `Ok(Some(None))` to clear it (a null); `Ok(Some(Some(_)))` the
-/// settings, checked — `logonSecurity: "ntlm"` keeps the realm and controllers as they are. Refused: a `logonSecurity` that isn't one
-/// of the three, a realm that isn't one, a controller that doesn't parse, and — when the
+/// settings, checked — `logonSecurity: "ntlm"` keeps the realm and controllers as they are, and so
+/// does `"session"` (the ticket of this computer's own session: neither is needed). Refused: a `logonSecurity` that isn't one
+/// of the four, a realm that isn't one, a controller that doesn't parse, and — when the
 /// security is Négocier or Kerberos and a realm is given — a login name that isn't of the realm
 /// (saved now, not at the first sign-in).
 pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<KerberosConfig>) -> Result<Option<Option<KerberosConfig>>, CmdError> {
+    let mut session = None;
     let security = match v.get("logonSecurity") {
         None => None,
         Some(Value::Null) => return Ok(Some(None)),
         Some(Value::String(s)) => match s.trim().to_ascii_lowercase().as_str() {
+            "session" => {
+                // An account already so (its folder brought from another computer) keeps it.
+                if !SESSION_SIGN_IN && !existing.as_ref().is_some_and(|k| k.session) {
+                    return Err(CmdError::Params(
+                        "`logonSecurity`: signing in with this computer's session works on Windows, Linux and FreeBSD only".into(),
+                    ));
+                }
+                session = Some(true);
+                Some(LogonSecurity::Kerberos)
+            }
             "negotiate" => Some(LogonSecurity::Negotiate),
             "ntlm" => Some(LogonSecurity::Ntlm),
             "kerberos" => Some(LogonSecurity::Kerberos),
-            other => return Err(CmdError::Params(format!("`logonSecurity`: `{other}` isn't one of negotiate, ntlm, kerberos"))),
+            other => return Err(CmdError::Params(format!("`logonSecurity`: `{other}` isn't one of negotiate, ntlm, kerberos, session"))),
         },
         Some(_) => return Err(CmdError::Params("`logonSecurity`: a string is expected".into())),
     };
@@ -73,6 +85,7 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
     let mut k = existing.unwrap_or_default();
     if let Some(s) = security {
         k.security = s;
+        k.session = session.unwrap_or(false);
     }
     match v.get("kerberosRealm") {
         None => {}
@@ -116,6 +129,7 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
         return Ok(Some(None));
     }
     if matches!(k.security, LogonSecurity::Negotiate | LogonSecurity::Kerberos)
+        && !k.session
         && !k.realm.is_empty()
         && let Err(problem) = kerberos_name(username, &k.realm)
     {
@@ -123,3 +137,24 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
     }
     Ok(Some(Some(k)))
 }
+
+/// An account that signs in with this computer's session, as it's about to be saved or checked:
+/// a password given with it is refused rather than left unused, and so is an address in plain
+/// `http://` (the ticket goes over a secure connection only).
+pub(super) fn session_checked(config: &AccountConfig, password: Option<&quatrelle_model::Secret>) -> Result<(), CmdError> {
+    if !config.signs_in_with_session() {
+        return Ok(());
+    }
+    if password.is_some_and(|p| !p.0.is_empty()) {
+        return Err(CmdError::Params(NO_PASSWORD.into()));
+    }
+    let ews = config.ews.as_deref().unwrap_or_default();
+    let secure = ews.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://"));
+    if ews != quatrelle_model::EWS_AUTODISCOVER && !secure {
+        return Err(CmdError::Params("signing in with this computer's session needs an https address".into()));
+    }
+    Ok(())
+}
+
+/// Said when a password is given for such an account.
+pub(super) const NO_PASSWORD: &str = "this account signs in with this computer's session: it takes no password";

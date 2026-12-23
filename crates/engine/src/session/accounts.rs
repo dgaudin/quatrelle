@@ -527,12 +527,17 @@ impl Session {
             || a.config.oauth != config.oauth
             || a.config.oidc_issuer != config.oidc_issuer
             || a.config.oidc_client_id != config.oidc_client_id
+            || a.config.signs_in_with_session() != config.signs_in_with_session()
             || password.is_some();
-        // The sign-in mode changed (password ↔ the organisation's page) or the page/client id did:
+        let session_changed = a.config.signs_in_with_session() != config.signs_in_with_session();
+        // The sign-in mode changed (password ↔ the organisation's page ↔ this computer's session)
+        // or the page/client id did:
         // the sign-in kept for the old one is forgotten (the keychain's entry goes), and the
         // account starts again without one, so it's asked for anew.
-        let oidc_changed =
-            a.config.oauth != config.oauth || a.config.oidc_issuer != config.oidc_issuer || a.config.oidc_client_id != config.oidc_client_id;
+        let sign_in_changed = session_changed
+            || a.config.oauth != config.oauth
+            || a.config.oidc_issuer != config.oidc_issuer
+            || a.config.oidc_client_id != config.oidc_client_id;
         if config.online_only && !config.can_be_online_only() {
             return Err(CmdError::Params("a POP account keeps its mail on this computer: it can't be online only".into()));
         }
@@ -566,7 +571,9 @@ impl Session {
         self.save_accounts()?;
         // Mail being moved out of it: nothing is read nor deleted on another server than its own.
         self.source_moved(&id, &was);
-        if oidc_changed && !local {
+        if sign_in_changed && !local {
+            // Back to a password: it's asked for, even if it was once already.
+            self.asked_password.remove(&id);
             self.jobs.push(Job::ForgetSignIn { account: config.clone() });
         }
         if reconnect && !local {

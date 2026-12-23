@@ -87,7 +87,10 @@ impl Session {
                         (false, true) => self.notice_with("{who} needs its password", &values, true),
                         (false, false) => self.notice_with("{who} needs its password: {error}", &values, true),
                     }
-                    if !browser && self.asked_password.insert(account.clone()) {
+                    if !browser
+                        && !self.account(&account).is_some_and(|a| a.config.signs_in_with_session())
+                        && self.asked_password.insert(account.clone())
+                    {
                         self.ask_password.push(account.clone());
                     }
                 }

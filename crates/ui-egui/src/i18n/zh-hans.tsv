@@ -3658,6 +3658,7 @@ kind	Home	住宅
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	服务器没有自己的 Kerberos 名称：请询问其管理员，或使用 NTLM。
 	The server refused the Kerberos ticket.	服务器拒绝了 Kerberos 票据。
 	signing in with this computer's session needs an https address	使用此计算机的会话登录需要 https 地址
+	this account signs in with this computer's session: it takes no password	此帐户使用此计算机的会话登录：不接受密码
 	The user name isn't of this realm: use REALM\\user or user@REALM.	用户名不属于此 realm：请使用 REALM\\user 或 user@REALM。
 	This computer's clock and the realm's differ by more than five minutes.	此计算机的时钟与 realm 的时钟相差超过五分钟。
 	Use these	使用这些

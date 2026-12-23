@@ -3649,6 +3649,7 @@ kind	Home	Residencial
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	O servidor não tem um nome Kerberos para si mesmo: pergunte ao administrador dele ou use NTLM.
 	The server refused the Kerberos ticket.	O servidor recusou o ticket Kerberos.
 	signing in with this computer's session needs an https address	Entrar com a sessão deste computador exige um endereço https
+	this account signs in with this computer's session: it takes no password	Esta conta entra com a sessão deste computador: ela não aceita senha
 	The user name isn't of this realm: use REALM\\user or user@REALM.	O nome de usuário não é deste realm: use REALM\\usuário ou usuário@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	O relógio deste computador e o do realm diferem em mais de cinco minutos.
 	Use these	Usar estes

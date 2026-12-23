@@ -3647,6 +3647,7 @@ kind	Home	בית
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	לשרת אין שם Kerberos לעצמו: שאלו את המנהל שלו, או השתמשו ב־NTLM.
 	The server refused the Kerberos ticket.	השרת דחה את כרטיס ה־Kerberos.
 	signing in with this computer's session needs an https address	כניסה עם ההפעלה של מחשב זה דורשת כתובת https
+	this account signs in with this computer's session: it takes no password	חשבון זה נכנס עם ההפעלה של מחשב זה: הוא אינו מקבל סיסמה
 	The user name isn't of this realm: use REALM\\user or user@REALM.	שם המשתמש אינו מה־realm הזה: השתמשו ב־REALM\\user או user@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	השעון של מחשב זה與 של ה־realm נבדלים ביותר מחמש דקות.
 	Use these	השתמש באלה

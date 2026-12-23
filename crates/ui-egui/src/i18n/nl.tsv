@@ -3648,6 +3648,7 @@ kind	Home	Privé
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	De server heeft geen Kerberos-naam voor zichzelf: vraag het zijn beheerder of gebruik NTLM.
 	The server refused the Kerberos ticket.	De server heeft het Kerberos-ticket geweigerd.
 	signing in with this computer's session needs an https address	Aanmelden met de sessie van deze computer vereist een https-adres
+	this account signs in with this computer's session: it takes no password	Dit account meldt aan met de sessie van deze computer: het neemt geen wachtwoord aan
 	The user name isn't of this realm: use REALM\\user or user@REALM.	De gebruikersnaam hoort niet bij dit realm: gebruik REALM\\gebruiker of gebruiker@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	De klok van deze computer en die van het realm lopen meer dan vijf minuten uiteen.
 	Use these	Deze gebruiken

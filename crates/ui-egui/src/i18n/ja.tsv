@@ -3647,6 +3647,7 @@ kind	Home	自宅
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	サーバーに自身の Kerberos 名がありません: 管理者に尋ねるか、NTLM を使ってください。
 	The server refused the Kerberos ticket.	サーバーが Kerberos チケットを拒否しました。
 	signing in with this computer's session needs an https address	このコンピューターのセッションでのサインインには https アドレスが必要です
+	this account signs in with this computer's session: it takes no password	このアカウントはこのコンピューターのセッションでサインインします。パスワードは使いません
 	The user name isn't of this realm: use REALM\\user or user@REALM.	ユーザー名がこのレルムのものではありません: REALM\\user または user@REALM を使ってください。
 	This computer's clock and the realm's differ by more than five minutes.	このコンピューターの時計とレルムの時計が 5 分以上ずれています。
 	Use these	これを使用
