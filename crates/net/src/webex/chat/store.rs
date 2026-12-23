@@ -5,7 +5,13 @@
 //! [`account_name`]). Its keys:
 //!
 //! * `identity.json`: whose copy it is ([`Identity`]). A file of someone else, or one that can't be
-//!   read, is set aside (`webex-<..>-<short hash>.quatrelle.old`), none of its records read.
+//!   read, is set aside (`webex-<..>-<short hash>.quatrelle.old`), none of its records read;
+//! * `list.json`: how far the list was read ([`spaces::ListRecord`]);
+//! * `names.json`: the people met, at most `MAX_NAMES`;
+//! * `spaces/<hash>.json`: a space, how far its copy has come, how far it is read, its settings
+//!   ([`spaces::SpaceRecord`]); at most `MAX_SPACES`;
+//! * `members/<hash>.json`: its members, at most `MAX_SPACE_MEMBERS`;
+//! * `messages/<hash>/<n>.json`: its messages ([`pages`]), at most `MAX_KEPT`.
 //!
 //! The file is as hostile as a server: every record carries what it is for (one under another's key is
 //! passed over), is read within a size cap, and a record that can't be read is left out, never fatal.
@@ -16,6 +22,9 @@ use quatrelle_model::pim::webex::WebexMe;
 use quatrelle_store::{DATA_FILE_EXTENSION, Result, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+pub(super) mod pages;
+pub(super) mod spaces;
 
 /// The most bytes of a record read back: more is a damaged or hostile file.
 const MAX_RECORD: usize = 16 << 20;
@@ -180,6 +189,41 @@ pub fn fuzz_copy(data: &[u8]) -> std::result::Result<(), String> {
         if copy.read(&format!("{SPACES}/{name}")).is_some_and(|b| b.len() > MAX_RECORD) {
             return Err("a record past its cap".into());
         }
+    }
+    copy_holds(&copy, &me.id)
+}
+
+/// What is read back of a hostile copy, then written to: each space under its own record, its messages in
+/// order, its own, within their counts.
+fn copy_holds(copy: &Copy, me: &str) -> std::result::Result<(), String> {
+    use pages::key_of;
+    use quatrelle_model::pim::teams::ChatMessage;
+    use quatrelle_model::pim::webex::{MAX_KEPT, MAX_NAMES, MAX_SPACE_MEMBERS, MAX_SPACES};
+    let check = |ok: bool, what: &str| if ok { Ok(()) } else { Err(what.to_string()) };
+    let _ = copy.list();
+    check(copy.people().len() <= MAX_NAMES, "too many names")?;
+    let spaces = copy.spaces();
+    check(spaces.len() <= MAX_SPACES, "too many spaces")?;
+    for mut r in spaces.into_iter().take(20) {
+        let id = r.space.id.clone();
+        check(copy.members(&id).len() <= MAX_SPACE_MEMBERS, "too many members")?;
+        let sound = |all: &[ChatMessage]| {
+            all.iter().all(|m| m.chat == id && m.created > 0) && all.len() <= MAX_KEPT && all.is_sorted_by(|a, b| key_of(a) < key_of(b))
+        };
+        check(sound(&copy.last_pages(&r, MAX_KEPT)), "messages of another space, too many, or out of their order")?;
+        check(copy.before(&r, r.mark.at, 50).len() <= 50, "more messages than asked for")?;
+        let _ = copy.unread(&r, me);
+        let at = r.space.activity.clamp(1, 253_402_300_799_999);
+        let new = ChatMessage { id: "TkVX".into(), chat: id.clone(), created: at, ..ChatMessage::default() };
+        copy.upsert(&mut r, vec![new], at).map_err(|e| format!("a message not put: {}", short(&e)))?;
+        let found = copy.message(&r, "TkVX").is_some_and(|m| m.chat == id);
+        // Before a copy that is full, it isn't kept.
+        check(found || r.more_before, "a message put and not found")?;
+        copy.delete_messages(&mut r, &["TkVX".to_string()], at).map_err(|e| format!("a message not deleted: {}", short(&e)))?;
+        check(copy.message(&r, "TkVX").is_none_or(|m| m.deleted.is_some()), "a message deleted and still there")?;
+        let from = copy.last_pages(&r, 3).first().map(key_of).unwrap_or_default();
+        copy.cut_before(&mut r, &from).map_err(|e| format!("not cut: {}", short(&e)))?;
+        check(copy.last_pages(&r, MAX_KEPT).iter().all(|m| key_of(m) >= from), "messages kept before the cut")?;
     }
     Ok(())
 }

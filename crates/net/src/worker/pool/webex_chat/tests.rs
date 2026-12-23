@@ -35,6 +35,16 @@ fn next(pool: &Pool) -> (u64, Said) {
     }
 }
 
+/// The next answer to a search, whatever else is said before it.
+fn answer(pool: &Pool) -> (u64, Said) {
+    loop {
+        let (run, event) = next(pool);
+        if matches!(event, Said::People { .. }) {
+            return (run, event);
+        }
+    }
+}
+
 /// Whether the copy kept for `me` is there, once what is under way has let go of it.
 fn kept(pool: &mut Pool, me: &WebexMe) -> bool {
     let lock = pool.webex_chat.lock(me);
@@ -65,7 +75,7 @@ fn a_worker_goes_on_for_the_same_person_and_says_each_start() {
     for (run, n) in [(1, 7), (2, 8)] {
         pool.submit(start(run, me()));
         pool.submit(ask(n));
-        assert_eq!(next(&pool), (run, Said::People { ask: n, people: vec![], failed: true }));
+        assert_eq!(answer(&pool), (run, Said::People { ask: n, people: vec![], failed: false }));
     }
     pool.submit(stop(me(), false));
     assert!(kept(&mut pool, &me()), "switched off, the copy stays");
@@ -87,7 +97,7 @@ fn a_copy_is_deleted_whether_its_worker_runs_or_not() {
     let ready = |pool: &mut Pool, run, who: WebexMe| {
         pool.submit(start(run, who));
         pool.submit(Job::WebexChat { job: Asked::People { ask: run, query: String::new() } });
-        assert_eq!(next(pool).0, run);
+        assert_eq!(answer(pool).0, run);
     };
     ready(&mut pool, 1, me());
     pool.submit(stop(me(), true));
@@ -106,7 +116,7 @@ fn a_copy_is_deleted_whether_its_worker_runs_or_not() {
     assert!(gone(&mut pool, &me()));
     // The other's stays, and goes on.
     pool.submit(Job::WebexChat { job: Asked::People { ask: 5, query: String::new() } });
-    assert_eq!(next(&pool).0, 4);
+    assert_eq!(answer(&pool).0, 4);
     assert!(pool.store.data_file(&store_name(&other())).is_some_and(|f| f.exists()));
 }
 

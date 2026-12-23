@@ -193,12 +193,14 @@ pub struct Client<S> {
     sign_in: S,
     left: Option<u32>,
     seen: Seen,
+    /// When Webex last answered, by its own clock.
+    date: Option<i64>,
 }
 
 impl<S: SignIn> Client<S> {
     /// A client of the API at `api` ([`super::API`], or a test's).
     pub fn new(api: &str, sign_in: S) -> Client<S> {
-        Client { api: api.trim_end_matches('/').to_string(), sign_in, left: None, seen: Seen::default() }
+        Client { api: api.trim_end_matches('/').to_string(), sign_in, left: None, seen: Seen::default(), date: None }
     }
 
     /// This client, making this many requests at most.
@@ -214,6 +216,11 @@ impl<S: SignIn> Client<S> {
 
     pub fn seen(&self) -> &Seen {
         &self.seen
+    }
+
+    /// When Webex last answered, by its own clock, in seconds since 1970; none: it didn't say.
+    pub fn date(&self) -> Option<i64> {
+        self.date
     }
 
     /// Whether this address, as a message gives it, is a file's at Webex's API: no other gets the
@@ -313,6 +320,7 @@ impl<S: SignIn> Client<S> {
             seen.note(&r);
             Ok::<_, CallError>(r)
         })?;
+        self.date = r.date().or(self.date);
         if r.status == 429 {
             return Err(CallError::Limited(r.header("Retry-After").and_then(number)));
         }

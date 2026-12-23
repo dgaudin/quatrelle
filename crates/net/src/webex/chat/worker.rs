@@ -147,7 +147,7 @@ pub(crate) struct Worker {
     pub(super) open: Option<String>,
     pub(super) focused: bool,
     /// Whether the sign-in is `me`'s; none: not asked yet.
-    theirs: Option<bool>,
+    pub(super) theirs: Option<bool>,
     /// Where the connection was last said to stand.
     status: Option<(Status, Option<i64>)>,
     blocked_until: Duration,

@@ -14,6 +14,19 @@ pub const PAGE: usize = 50;
 pub const LIST: usize = 100;
 pub const WHOLE: usize = 1_000;
 
+/// The people asked for by their ids at once (`people?id=`). To be tried.
+pub const PEOPLE_AT_ONCE: usize = 85;
+
+/// Whether a space's `lastActivity` moves with each of its messages: the list then says which spaces to
+/// read. Whatever this says, a space left behind its own messages is noticed, and every space is read
+/// again in turn; `false` has them all read so from the start, and more often. The check:
+/// `lastActivity`, and with `--say` whether a message moved it.
+pub const ACTIVITY_FOLLOWS: bool = true;
+
+/// How long a listing of Webex's, or a `lastActivity`, may be behind what was just done, in
+/// milliseconds: until then what isn't in it isn't gone. To be tried: a message listed as it is sent.
+pub const LAG_MS: i64 = 60_000;
+
 /// The longest message, in bytes of what is sent (the Markdown, when it is written so). To be tried: one
 /// of 7,439 bytes, one of 7,440.
 pub const LONGEST: usize = 7_439;

@@ -216,6 +216,9 @@ fn a_computer_that_slept_asks_at_once() {
     let mut h = harness(Chat { instead: vec![("GET /v1/rooms", 503, json!({}))], ..empty() });
     h.settle();
     assert!(asks(&mut h).is_err() && h.w.blocked().is_some());
+    h.server.data.lock().unwrap().chat.as_mut().unwrap().instead.clear();
+    h.settle();
+    assert!(h.w.blocked().is_some(), "still waited for");
     h.clock.sleep(8 * 3_600);
     h.settle();
     assert_eq!(h.w.blocked(), None);
@@ -237,8 +240,10 @@ fn working_offline_is_said_and_ends() {
 fn every_event_says_the_start_it_is_of() {
     let mut h = harness(empty());
     h.job(Job::People { ask: 7, query: "an".into() });
+    h.settle();
     h.job(Job::Start { run: 9, client_id: "C1".into(), me: me() });
     h.job(Job::People { ask: 8, query: "an".into() });
+    h.settle();
     let runs: Vec<(u64, u64)> =
         h.events.lock().unwrap().iter().filter_map(|(run, e)| if let Event::People { ask, .. } = e { Some((*run, *ask)) } else { None }).collect();
     assert_eq!(runs, [(1, 7), (9, 8)]);

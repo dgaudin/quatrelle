@@ -11,7 +11,7 @@ use crate::webex::access::{Shared, SharedAccess, locked};
 use crate::webex::{CallError, Client};
 
 mod contents;
-mod reading;
+pub(super) mod reading;
 mod writing;
 
 /// Why a request came to nothing. Never with Webex's own words.
