@@ -219,6 +219,73 @@ pub enum Job {
     ThreadLevel { account: String, room: String, ask: u64, thread: i64, level: NotifyLevel },
 }
 
+impl Job {
+    /// The account a job is for.
+    pub fn account(&self) -> &str {
+        use Job::*;
+        match self {
+            Start { account, .. }
+            | Stop { account, .. }
+            | Open { account, .. }
+            | Older { account, .. }
+            | OpenAt { account, .. }
+            | Retell { account, .. }
+            | Send { account, .. }
+            | Retry { account, .. }
+            | Discard { account, .. }
+            | MarkRead { account, .. }
+            | Create { account, .. }
+            | Invitation { account, .. }
+            | Download { account, .. }
+            | Attach { account, .. }
+            | Preview { account, .. }
+            | Change { account, .. }
+            | Revise { account, .. }
+            | Reactors { account, .. }
+            | Mentions { account, .. }
+            | Own { account, .. }
+            | SetStatus { account, .. }
+            | Predefined { account, .. }
+            | Idle { account, .. }
+            | Search { account, .. }
+            | Setting { account, .. }
+            | Remove { account, .. }
+            | Pinned { account, .. }
+            | SendPrivately { account, .. }
+            | Poll { account, .. }
+            | MakePoll { account, .. }
+            | Vote { account, .. }
+            | ClosePoll { account, .. }
+            | Voice { account, .. }
+            | Listen { account, .. }
+            | Find { account, .. }
+            | StartRoom { account, .. }
+            | Members { account, .. }
+            | AddPeople { account, .. }
+            | RemoveMember { account, .. }
+            | SetModerator { account, .. }
+            | Parcel { account, .. }
+            | Laters { account, .. }
+            | MakeLater { account, .. }
+            | ChangeLater { account, .. }
+            | DropLater { account, .. }
+            | Shared { account, .. }
+            | Rule { account, .. }
+            | Listed { account, .. }
+            | Enter { account, .. }
+            | Note { account, .. }
+            | Avatar { account, .. }
+            | Threads { account, .. }
+            | OpenThread { account, .. }
+            | ThreadOlder { account, .. }
+            | ThreadSeen { account, .. }
+            | Followed { account }
+            | RenameThread { account, .. }
+            | ThreadLevel { account, .. } => account,
+        }
+    }
+}
+
 /// Where an account's Client Push (the server's instant notifications) stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

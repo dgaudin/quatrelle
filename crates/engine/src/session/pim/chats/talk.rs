@@ -546,7 +546,7 @@ impl Session {
     /// Whether some account has a Nextcloud server it is signed in to: the Talk module is shown
     /// (it says why when that server can't chat).
     pub fn talk_available(&self) -> bool {
-        self.accounts.iter().any(|a| a.config.nextcloud.is_some() && self.nextcloud_signed_in(&a.config.id))
+        self.accounts.iter().any(|a| a.config.nextcloud.is_some() && self.nextcloud_signed_in(&a.config.id)) || self.sample_talk().is_some()
     }
 
     /// At start, and once the settings are read: a worker for each account signed in to a
@@ -594,6 +594,7 @@ impl Session {
                 None => {}
             }
         }
+        wanted.extend(self.sample_talk());
         // Its copy is forgotten for a server left (another one, none, the account gone) or a
         // sign-out the user asked for; a sign-in lost (a token turned down, an app password
         // revoked) keeps it, as an expired connection does.

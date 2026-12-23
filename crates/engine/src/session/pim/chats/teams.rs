@@ -442,6 +442,7 @@ impl Session {
     /// Teams at start (and once the settings are read): on and signed in, the worker goes on with
     /// the sign-in kept. Off or signed out, the Conversations module isn't shown: Mail is.
     pub fn teams_start(&mut self) {
+        self.sample_teams_on();
         if self.prefs.teams.on && self.prefs.teams.signed_in {
             self.jobs.push(Job::Teams { job: teams::Job::Start { settings: self.prefs.teams.clone() } });
         } else {

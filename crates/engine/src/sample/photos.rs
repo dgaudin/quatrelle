@@ -30,6 +30,11 @@ pub fn give_photos(s: &mut Session) {
     }
 }
 
+/// The picture of the colleague at `email`, for those who have one.
+pub(super) fn photo_of(email: &str) -> Option<Vec<u8>> {
+    PEOPLE.iter().find(|(e, _)| *e == email).map(|(_, colours)| portrait(colours))
+}
+
 /// One of the sample's pictures of people, as a PNG of 240 pixels.
 pub fn sample_photo_png() -> Vec<u8> {
     portrait(&PEOPLE[0].1)

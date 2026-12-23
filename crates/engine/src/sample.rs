@@ -10,9 +10,11 @@ use quatrelle_model::{AccountConfig, EmailAddress, Flags, Folder, FolderRole, Me
 use quatrelle_store::{FolderState, Store, StoreError};
 
 pub mod big;
+pub(crate) mod chats;
 mod kinds;
 mod photos;
 mod pim;
+pub use chats::{SAMPLE_NO_SERVER, give_chats};
 pub use photos::{give_photos, sample_photo_png};
 pub use pim::sample_pim;
 

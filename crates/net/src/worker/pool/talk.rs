@@ -23,7 +23,7 @@ impl Pool {
             talk::Job::Start { account, base, user, threads } => self.talk_start(account, &base, &user, threads),
             talk::Job::Stop { account, forget } => self.talk_stop(&account, forget),
             job => {
-                let account = account_of(&job).to_string();
+                let account = job.account().to_string();
                 let handed = self.talk.get(&account).map(|h| h.submit(job.clone()));
                 match handed {
                     Some(true) => {}
@@ -103,71 +103,6 @@ impl Pool {
         if let Ok(_free) = lock.try_lock() {
             worker::forget(&self.store, &base, &user);
         }
-    }
-}
-
-/// The account a job is for.
-fn account_of(job: &talk::Job) -> &str {
-    use talk::Job::*;
-    match job {
-        Start { account, .. }
-        | Stop { account, .. }
-        | Open { account, .. }
-        | Older { account, .. }
-        | OpenAt { account, .. }
-        | Retell { account, .. }
-        | Send { account, .. }
-        | Retry { account, .. }
-        | Discard { account, .. }
-        | MarkRead { account, .. }
-        | Create { account, .. }
-        | Invitation { account, .. }
-        | Download { account, .. }
-        | Attach { account, .. }
-        | Preview { account, .. }
-        | Change { account, .. }
-        | Revise { account, .. }
-        | Reactors { account, .. }
-        | Mentions { account, .. }
-        | Own { account, .. }
-        | SetStatus { account, .. }
-        | Predefined { account, .. }
-        | Idle { account, .. }
-        | Search { account, .. }
-        | Setting { account, .. }
-        | Remove { account, .. }
-        | Pinned { account, .. }
-        | SendPrivately { account, .. }
-        | Poll { account, .. }
-        | MakePoll { account, .. }
-        | Vote { account, .. }
-        | ClosePoll { account, .. }
-        | Voice { account, .. }
-        | Listen { account, .. }
-        | Find { account, .. }
-        | StartRoom { account, .. }
-        | Members { account, .. }
-        | AddPeople { account, .. }
-        | RemoveMember { account, .. }
-        | SetModerator { account, .. }
-        | Parcel { account, .. }
-        | Laters { account, .. }
-        | MakeLater { account, .. }
-        | ChangeLater { account, .. }
-        | DropLater { account, .. }
-        | Shared { account, .. }
-        | Rule { account, .. }
-        | Listed { account, .. }
-        | Enter { account, .. }
-        | Note { account, .. }
-        | Avatar { account, .. }
-        | Threads { account, .. }
-        | OpenThread { account, .. }
-        | ThreadOlder { account, .. }
-        | ThreadSeen { account, .. }
-        | Followed { account }
-        | RenameThread { account, .. }
-        | ThreadLevel { account, .. } => account,
     }
 }
 

@@ -627,6 +627,8 @@ pub struct Session {
     /// Talk's conversations (the Talk module).
     pub talk_chats: pim::TalkChats,
     pub teams_meetings: pim::TeamsMeetingsState,
+    /// The sample's made-up Talk and Teams, which answer their jobs here ([`crate::sample::give_chats`]).
+    pub(crate) sample_chats: Option<Box<crate::sample::chats::SampleChats>>,
     /// The rooms each account offers for meetings, once asked for (Outlook's Room Finder).
     pub rooms: HashMap<String, scheduling::Fetched<scheduling::RoomFinder>>,
     /// When people and rooms are busy, by (account, address, from, to), once asked for (the
@@ -785,6 +787,12 @@ impl Session {
                 || self.composes.iter().any(|c| c.id == *id)
                 || self.set_aside.iter().any(|c| c.id == *id)
         });
+        let jobs = std::mem::take(&mut self.jobs);
+        self.sample_answers(jobs)
+    }
+
+    /// The jobs asked for since they were last taken.
+    pub(crate) fn jobs_asked(&mut self) -> Vec<Job> {
         std::mem::take(&mut self.jobs)
     }
 
