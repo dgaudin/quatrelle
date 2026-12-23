@@ -47,7 +47,15 @@ impl Worker {
     /// Whether the originals `keys` are still on the server, `folder` read again now.
     pub(super) fn check_originals(&mut self, folder: &str, undo: u64, keys: &[MessageKey]) -> Event {
         let read = self.acc.pop.is_some() || self.read_again(folder);
+        if !read && self.is_gone(folder) {
+            return Event::Checked { account: self.id(), folder: folder.into(), undo, asked: keys.to_vec(), there: Vec::new(), read: true };
+        }
         originals(&self.store, &self.acc.id, folder, undo, keys, read)
+    }
+
+    /// Whether the server, asked again now, doesn't list `folder` any more.
+    fn is_gone(&mut self, folder: &str) -> bool {
+        self.conn.is_some() && self.relist() && self.conn.is_some() && !self.folders.iter().any(|f| f.path == folder)
     }
 
     /// `folder` read again now, the account connected first when it isn't.
@@ -67,6 +75,10 @@ impl Worker {
             return in_the_cache(&store, &account, folder, undo, ids);
         }
         let mut read = self.read_again(folder);
+        // Not there to be read: nothing is left in it, unless it can't be said.
+        if !read && self.is_gone(folder) {
+            return Event::Found { account, folder: folder.into(), undo, asked: ids.to_vec(), found: Vec::new(), read: true };
+        }
         if read && let Err(e) = self.bring_copies(folder, ids) {
             log::info!("{account}: copies made here can't be looked for: {e}");
             read = false;

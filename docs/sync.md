@@ -289,7 +289,8 @@ what it announces is done:
   copies it was asked about only: one filed since has an answer of its own. An account on this computer
   without Deleted Items loses the copy for good: only once the server its original is on has said it
   still has it (`Job::Check`, that folder read again); not there, the copy stays, and is said; not
-  known, Undo is offered again. Nothing of it is left to undo after a restart.
+  known, Undo is offered again: at the top once, then, its account being connected, after the changes
+  made before it. A folder its server no longer lists has nothing left to take back. Nothing of it is left to undo after a restart.
 - **Rules.** A rule's move isn't on Undo and is said only when something stays; a message already on
   its way isn't sent again. What a move or a copy brings into another account's Inbox isn't new mail
   there (`transfer/brought.rs`, `brought.json`, 60 days): no rule takes it and it isn't announced, so

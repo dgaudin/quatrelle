@@ -193,3 +193,43 @@ fn the_last_copy_of_a_message_deleted_elsewhere_stays() {
         let _ = std::fs::remove_dir_all(store.root());
     }
 }
+
+/// The folder the messages went to deleted since: nothing of them is left there to take back, which
+/// is said once, and Undo goes on to what was done before.
+#[test]
+fn a_target_folder_deleted_since_leaves_nothing_to_undo() {
+    for kind in SERVERS {
+        let store = store(&format!("undo-folder-gone-{kind:?}"));
+        let (from, to) = (Peer::new(Kind::Imap, "a1"), Peer::new(kind, "a2"));
+        from.deliver(&store, "INBOX", &mail("one", "one"), true);
+        let mut p = Played::open(&store, &[&from, &to]);
+        p.send_all("a1", "mail.move");
+        settled(&mut p, &store, 1);
+        match &to.server {
+            Server::Imap(st, _) => st.lock().unwrap().boxes.retain(|b| b.name != "Work"),
+            Server::Jmap(s) => {
+                let mut d = s.data.lock().unwrap();
+                d.mailboxes.retain(|m| m.name != "Work");
+                d.emails.clear();
+            }
+            Server::Ews(s) => {
+                let mut d = s.data.lock().unwrap();
+                d.folders.retain(|f| f.name != "Work");
+                d.items.clear();
+            }
+            Server::Graph(s) => {
+                let mut d = s.data.lock().unwrap();
+                d.folders.retain(|f| f.name != "Work");
+                d.messages.clear();
+            }
+            Server::Local => {}
+        }
+        undo(&mut p);
+        p.until(&format!("{kind:?}: said"), |p, _| p.session.notices.iter().any(|n| n.error && n.text.contains("weren't taken back")));
+        let changed = p.session.notices.iter().any(|n| n.text.ends_with(transfer::TRANSFER_UNDO_CHANGED));
+        assert!(changed, "{kind:?}: {:?}", p.session.notices);
+        assert!(p.session.undo.is_empty(), "{kind:?}: offered again");
+        drop(p);
+        let _ = std::fs::remove_dir_all(store.root());
+    }
+}

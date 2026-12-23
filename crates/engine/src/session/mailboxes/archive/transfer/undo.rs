@@ -39,6 +39,8 @@ pub(super) struct Gone {
     sent: HashMap<MessageKey, Sent>,
     /// Undone: nothing more of it goes, and no more originals are deleted.
     pub(super) undone: bool,
+    /// Offered again though its account was connected: the next time, after what came before it.
+    unread: bool,
 }
 
 /// How a message's subject reads, however its lines were folded.
@@ -213,21 +215,26 @@ impl Session {
             }
         }
         self.drop_copies(&to, folder, drop_copies);
-        self.offer_again(n, unknown);
+        self.offer_again(n, &to, unknown);
         self.forget_gone();
         self.refresh_list();
     }
 
-    /// `unknown` copies of gesture `n` aren't known to be where they were: they stay, and Undo is
-    /// offered again.
-    fn offer_again(&mut self, n: u64, unknown: usize) {
+    /// `unknown` copies of gesture `n` aren't known to be where they were, `account` not having
+    /// said: they stay, and Undo is offered again. Once only at the top while that account is
+    /// connected: past that, after the changes made before, which it would keep Undo from.
+    fn offer_again(&mut self, n: u64, account: &str, unknown: usize) {
         if unknown == 0 {
             return;
         }
         self.not_taken_back(unknown, TRANSFER_UNDO_LATER);
-        if !self.undo.iter().any(|u| matches!(u, Undo::Transfer { gesture, .. } if *gesture == n)) {
-            self.remember(Undo::Transfer { gesture: n, also: Vec::new() });
+        if self.undo.iter().any(|u| matches!(u, Undo::Transfer { gesture, .. } if *gesture == n)) {
+            return;
         }
+        let connected = self.account(account).is_some_and(|a| a.status.is_online());
+        let again = self.work.transfers.gone.get_mut(&n).is_some_and(|g| if connected { std::mem::replace(&mut g.unread, true) } else { g.unread });
+        let u = Undo::Transfer { gesture: n, also: Vec::new() };
+        if again && connected { self.undo.insert(0, u) } else { self.remember(u) }
     }
 
     /// Whether an account's mail is on a server, which another device may have changed since.
@@ -263,7 +270,7 @@ impl Session {
             self.apply_op(&to, Op::Expunge { keys, tidy: false });
         }
         self.not_taken_back(last, TRANSFER_UNDO_LAST);
-        self.offer_again(n, unknown);
+        self.offer_again(n, from.0, unknown);
         self.forget_gone();
         self.refresh_list();
     }

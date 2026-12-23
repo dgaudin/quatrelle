@@ -340,3 +340,24 @@ fn a_copy_is_deleted_for_good_only_once_its_original_is_seen() {
     assert!(s.notices.iter().any(|n| n.error && n.text.starts_with('1') && n.text.ends_with(TRANSFER_UNDO_LAST)), "{:?}", s.notices);
     done(s);
 }
+
+/// Its account is connected and its folder still can't be read: offered again once, then after the
+/// changes made before it, which Undo reaches.
+#[test]
+fn what_cant_be_asked_doesnt_bar_the_way_to_earlier_changes() {
+    let mut s = sent("undo-unread", &["Plans", "Budget"], "mail.move");
+    s.undo.insert(0, Undo::Ops { account: "a1".into(), ops: Vec::new() });
+    s.apply(Event::Status { account: "a2".into(), status: quatrelle_model::SyncStatus::Online { at: NOW } });
+    for left in [2, 2] {
+        assert!(matches!(s.undo.last(), Some(Undo::Transfer { .. })), "{:?}", s.undo);
+        s.run("edit.undo", &json!({})).unwrap();
+        answer(&mut s, &["1", "2"], false);
+        assert_eq!(s.undo.len(), left, "nothing forgotten: {:?}", s.undo);
+    }
+    assert!(matches!(s.undo.last(), Some(Undo::Ops { .. })), "{:?}", s.undo);
+    s.run("edit.undo", &json!({})).unwrap();
+    s.run("edit.undo", &json!({})).unwrap();
+    answer(&mut s, &[], true);
+    assert_eq!(back_lot(&s).map(|l| l.entries.len()), Some(2), "still taken back once it can be");
+    done(s);
+}
