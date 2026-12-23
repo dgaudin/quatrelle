@@ -32,6 +32,7 @@ fn file_all(s: &mut Session, job: &Job) {
         from: from.clone(),
         lot: *lot,
         filed: filed.unwrap().unwrap(),
+        numbers: Vec::new(),
         kept: Vec::new(),
         more: false,
         halt: None,

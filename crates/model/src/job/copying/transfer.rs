@@ -524,7 +524,9 @@ impl Job {
         let halt = Some(halt);
         match self {
             Job::Read { account, lot } => Some(Event::Staged { account, lot, staged: Vec::new(), kept: Vec::new(), more: false, halt }),
-            Job::File { account, from, lot, .. } => Some(Event::Filed { account, from, lot, filed: Vec::new(), kept: Vec::new(), more: false, halt }),
+            Job::File { account, from, lot, .. } => {
+                Some(Event::Filed { account, from, lot, filed: Vec::new(), numbers: Vec::new(), kept: Vec::new(), more: false, halt })
+            }
             Job::Settle { .. } => None,
             Job::Find { account, folder, undo, ids, .. } => Some(Event::Found { account, folder, undo, asked: ids, found: Vec::new(), read: false }),
             Job::Check { account, folder, undo, keys } => Some(Event::Checked { account, folder, undo, asked: keys, there: Vec::new(), read: false }),
@@ -549,11 +551,15 @@ pub enum Event {
     /// `more`: messages are left to read.
     Staged { account: String, lot: u64, staged: Vec<MessageKey>, kept: Vec<(MessageKey, String)>, more: bool, halt: Option<Halt> },
     /// Each message filed with its copy's id; `more`: messages set aside are left to file.
+    /// `numbers`: the number each of these ids has in the lists of an account whose ids aren't
+    /// numbers, given before anything lists it.
     Filed {
         account: String,
         from: String,
         lot: u64,
         filed: Vec<(MessageKey, String)>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        numbers: Vec<(String, u32)>,
         kept: Vec<(MessageKey, String)>,
         more: bool,
         halt: Option<Halt>,

@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! Engine tests: a message on its way into an Inbox, and the same one come in there by itself
+//! before anybody said which number the copy has. The copy is never announced nor taken by a
+//! rule, the other always is, once: on an IMAP server (`a2`) or behind a web API (`a4`).
+
+use super::*;
+
+/// Both rules that would pass it round, the copy of Plans being filed in `to`: the session, the
+/// message, and the step nobody has answered yet.
+fn being_filed(name: &str, to: &str) -> (Session, Summary, Vec<Job>) {
+    let mut s = ruled(name, &[rule("a1", "Plans", to, "INBOX"), rule(to, "Plans", "a1", "INBOX")]);
+    let copy = Summary { date: NOW, ..plans(&s) };
+    let read = run_now(&mut s);
+    net(&mut s, &read[0], 20, None, None);
+    let file: Vec<Job> = s.take_jobs().into_iter().filter(|j| !steps(std::slice::from_ref(j)).is_empty()).collect();
+    assert_eq!(steps(&file), ["file 1"], "{to}");
+    s.new_mail.clear();
+    (s, copy, file)
+}
+
+/// The numbers of what was announced since, and of what a rule of `to` sent on.
+fn taken(s: &mut Session, to: &str) -> (Vec<u32>, Vec<u32>) {
+    let new = s.take_new_mail().iter().map(|m| m.key.uid).collect();
+    let lots = s.store.as_ref().unwrap().transfer_lots(to).unwrap().0;
+    (new, lots.iter().flat_map(|l| l.entries.iter().map(|e| e.key.uid)).collect())
+}
+
+#[test]
+fn what_comes_in_before_the_answer_waits_for_it() {
+    for to in ["a2", "a4"] {
+        for order in [[6, 7], [7, 8]] {
+            let (mut s, copy, file) = being_filed("brought-before-answer", to);
+            for uid in order {
+                arrives(&mut s, to, uid, &copy);
+                assert_eq!(taken(&mut s, to), (vec![], vec![]), "{to}: {uid} may be the copy");
+            }
+            net(&mut s, &file[0], 20, None, None);
+            let own = if order[0] == 7 { 8 } else { 6 };
+            assert_eq!(taken(&mut s, to), (vec![own], vec![own]), "{to}: the answer says the other is the copy");
+            done(s);
+        }
+    }
+}
+
+/// A copy not handed over yet can't be what comes in: nothing waits.
+#[test]
+fn what_comes_in_before_the_copy_is_handed_over_is_new_at_once() {
+    for to in ["a2", "a4"] {
+        let mut s = ruled("brought-not-handed-over", &[rule("a1", "Plans", to, "INBOX")]);
+        let copy = Summary { date: NOW, ..plans(&s) };
+        let jobs = run_now(&mut s);
+        assert_eq!(steps(&jobs), ["read 1"]);
+        arrives(&mut s, to, 6, &copy);
+        assert_eq!(taken(&mut s, to).0, [6], "{to}");
+        play(&mut s, jobs);
+        arrives(&mut s, to, 7, &copy);
+        assert!(taken(&mut s, to).0.is_empty(), "{to}: the copy");
+        done(s);
+    }
+}
+
+/// The copy refused, what came in meanwhile was nobody's.
+#[test]
+fn what_waited_for_a_copy_never_made_is_new() {
+    for to in ["a2", "a4"] {
+        let (mut s, copy, file) = being_filed("brought-refused", to);
+        arrives(&mut s, to, 6, &copy);
+        net(&mut s, &file[0], 0, Some((1, TRANSFER_TOO_BIG)), None);
+        assert_eq!(taken(&mut s, to), (vec![6], vec![6]), "{to}");
+        done(s);
+    }
+}
+
+/// Quatrelle stopped between the two: what waited still does. Where the copy's number is not known
+/// any more (a web API), both are announced and no rule takes either; the only one is the copy.
+#[test]
+fn what_waits_for_an_answer_still_does_after_a_restart() {
+    for (to, uids, new, ruled) in [
+        ("a2", vec![6, 7], vec![6], vec![6]),
+        ("a4", vec![6, 7], vec![6, 7], vec![]),
+        ("a2", vec![7], vec![], vec![]),
+        ("a4", vec![7], vec![], vec![]),
+    ] {
+        let (mut s, copy, _) = being_filed("brought-restarted", to);
+        for uid in &uids {
+            arrives(&mut s, to, *uid, &copy);
+        }
+        let store = s.store.clone().unwrap();
+        store
+            .update_transfer_lot("a1", 1, |l| l.entries[0].state = TransferState::Filed { id: if to == "a2" { "7" } else { "AAMk7" }.into() })
+            .unwrap();
+        drop(s);
+        let mut s = open(store);
+        s.follow_transfers();
+        s.tick();
+        let mut said = taken(&mut s, to);
+        said.0.sort_unstable();
+        assert_eq!(said, (new, ruled), "{to} {uids:?}");
+        done(s);
+    }
+}
+
+/// The account it left removed meanwhile: nothing waits for its answer any more.
+#[test]
+fn what_waited_for_an_account_removed_is_new() {
+    let (mut s, copy, _) = being_filed("brought-source-removed", "a2");
+    arrives(&mut s, "a2", 6, &copy);
+    s.run("account.remove", &json!({"account": "a1"})).unwrap();
+    s.tick();
+    assert_eq!(taken(&mut s, "a2").0, [6]);
+    done(s);
+}
+
+/// Put back from Archives: the folder is read again before the answer comes.
+#[test]
+fn a_message_put_back_is_told_from_the_same_come_in_by_itself() {
+    let mut s = ruled("brought-put-back", &[rule("a2", "Budget", "a1", "INBOX")]);
+    let archives = s.archives_account().unwrap();
+    let store = s.store.clone().unwrap();
+    keep(&store, &archives, "INBOX", &["Budget"]);
+    drop(s);
+    let mut s = open(store.clone());
+    let old = store.load_folder(&archives, "INBOX").unwrap().messages[0].clone();
+    s.run("folder.open", &json!({"account": archives, "folder": "INBOX"})).unwrap();
+    s.run("mail.move", &json!({"account": "a2", "folder": "INBOX", "keys": [old.key.to_id()]})).unwrap();
+    assert!(s.take_jobs().iter().any(|j| matches!(j, Job::PutBack { .. })));
+    s.new_mail.clear();
+    let copy = Summary { date: NOW, ..old.clone() };
+    arrives(&mut s, "a2", 6, &copy);
+    arrives(&mut s, "a2", 7, &copy);
+    assert_eq!(taken(&mut s, "a2"), (vec![], vec![]));
+    s.apply(Event::PutBack { account: "a2".into(), back: vec![(old.key, Some(7))], kept: Vec::new() });
+    assert_eq!(taken(&mut s, "a2"), (vec![6], vec![6]));
+    done(s);
+}

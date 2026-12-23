@@ -18,6 +18,7 @@ pub use policy::MessagePolicy;
 pub(crate) use policy::{PolicyState, none_offered};
 pub use read_only::ARCHIVE_READ_ONLY;
 pub(crate) use transfer::Transfers;
+use transfer::brought::Copied;
 
 /// *Archive* on an IMAP account not set to archive here, whose server has no Archive folder.
 const NO_ARCHIVE_FOLDER: &str =
@@ -308,6 +309,9 @@ impl Session {
     /// The network layer put some archived messages on the server: `back` pairs each with its UID
     /// there, `kept` stayed in Archives. What a rule put back isn't on Undo nor announced.
     pub(crate) fn put_back_done(&mut self, account: &str, back: Vec<(MessageKey, Option<u32>)>, kept: Vec<(MessageKey, String)>) {
+        // One kept may be there all the same: the connection was lost as it went.
+        let said = back.iter().map(|(k, uid)| (k.clone(), uid.map_or(Copied::There, Copied::As)));
+        self.brought_as(said.chain(kept.iter().map(|(k, _)| (k.clone(), Copied::There))), account, None);
         let mut to: Option<String> = None;
         let mut ids = Vec::new();
         let mut by_user = 0usize;

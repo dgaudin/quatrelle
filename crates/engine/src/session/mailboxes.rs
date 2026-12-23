@@ -304,6 +304,13 @@ impl Session {
         let arrived = self.not_moved_across(account, arrived);
         // Nor what came from another account.
         let arrived = self.not_from_elsewhere(account, folder, arrived);
+        self.mail_arrived(account, folder, arrived, true);
+    }
+
+    /// New mail of `folder`, one looked at for it: the calendar, the rules (`ruled`: not for what
+    /// may be a copy another rule sent), what is announced.
+    pub(super) fn mail_arrived(&mut self, account: &str, folder: &str, arrived: Vec<Summary>, ruled: bool) {
+        let role = self.folder(account, folder).map(|f| f.role);
         // A message's copy with a subject changed here didn't arrive: no rules, nothing announced
         // (adapted from upstream 8b0e7fa).
         let arrived: Vec<Summary> = arrived.into_iter().filter(|m| !self.subjects.is_copy(m)).collect();
@@ -327,7 +334,9 @@ impl Session {
         let cutoff = self.clock.now.saturating_sub(86_400);
         let recent: Vec<Summary> = rest.iter().filter(|m| m.received_at() >= cutoff).cloned().collect();
         self.scam_arrived(account, &recent);
-        quiet.extend(self.run_rules(&rest));
+        if ruled {
+            quiet.extend(self.run_rules(&rest));
+        }
         // Mail older than a day (a resync after a long time away) isn't "new" any more.
         let cutoff = self.clock.now.saturating_sub(86_400);
         let fresh: Vec<Summary> = arrived.into_iter().filter(|m| !m.flags.seen && m.received_at() >= cutoff && !quiet.contains(&m.key)).collect();

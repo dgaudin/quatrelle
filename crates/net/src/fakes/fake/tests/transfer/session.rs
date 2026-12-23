@@ -13,8 +13,8 @@ use quatrelle_model::job::transfer::{Halt, TransferState};
 pub(super) struct Played {
     pub(super) session: Session,
     pool: crate::worker::Pool,
-    held: Vec<Job>,
-    hold: bool,
+    pub(super) held: Vec<Job>,
+    pub(super) hold: bool,
 }
 
 impl Played {

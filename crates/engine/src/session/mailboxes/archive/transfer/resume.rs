@@ -35,6 +35,7 @@ impl Session {
         for lot in &lots {
             self.follow_lot(lot, None);
         }
+        self.brought_unanswered();
         for lot in &lots {
             self.resume_lot(lot);
         }
@@ -56,7 +57,7 @@ impl Session {
                 _ => {}
             }
         }
-        self.settle_lot(&id, filed, kept);
+        self.settle_lot(&id, filed, &[], kept);
         let same = self.account(&lot.to_account).is_some_and(|a| target_server(&a.config) == lot.target_server);
         if !same {
             self.lose_target(&id);
@@ -104,7 +105,7 @@ impl Session {
             rest
         });
         match rest {
-            Ok(rest) => self.settle_lot(id, Vec::new(), rest.unwrap_or_default()),
+            Ok(rest) => self.settle_lot(id, Vec::new(), &[], rest.unwrap_or_default()),
             Err(e) => log::warn!("{}: transfer {} couldn't be stopped: {e}", id.1, id.0),
         }
         self.recount_lot(id);

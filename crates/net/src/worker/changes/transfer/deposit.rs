@@ -277,14 +277,15 @@ pub(super) fn target_gone(store: &Store, account: &str, from: &str, lot: u64) ->
     let open = |s: &TransferState| !matches!(s, TransferState::Filed { .. } | TransferState::Kept { .. });
     let kept = store.update_transfer_lot(from, lot, |l| keep_all(l, TRANSFER_TARGET_CHANGED, open)).ok().flatten().unwrap_or_default();
     let halt = Some(Halt::Refuse { why: TRANSFER_TARGET_CHANGED.into() });
-    Event::Filed { account: account.to_string(), from: from.to_string(), lot, filed: Vec::new(), kept, more: false, halt }
+    Event::Filed { account: account.to_string(), from: from.to_string(), lot, filed: Vec::new(), numbers: Vec::new(), kept, more: false, halt }
 }
 
 /// File the next messages of the lot `lot` of `from` in the account `to`: those whose answer was
 /// lost first. The event, and the error that stopped it, for the connection to be seen to.
 pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64, target: &mut dyn Target) -> (Event, Option<NetError>) {
     let (mut filed, mut kept) = (Vec::new(), Vec::new());
-    let said = |filed, kept, more, halt| Event::Filed { account: to.id.clone(), from: from.to_string(), lot, filed, kept, more, halt };
+    let said =
+        |filed, kept, more, halt| Event::Filed { account: to.id.clone(), from: from.to_string(), lot, filed, numbers: Vec::new(), kept, more, halt };
     let wait = |why: String| Some(Halt::Wait { why });
     let refuse = |why: &str| Some(Halt::Refuse { why: why.to_string() });
     let l = match store.transfer_lot(from, lot) {

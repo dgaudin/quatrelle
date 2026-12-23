@@ -115,7 +115,8 @@ impl Worker {
             }
         }
         self.going.begin(deposit::STEP_WITHIN, self.rest.stop_flag());
-        let (event, stopped) = deposit::file_step(&store, &to, from, lot, self);
+        let (mut event, stopped) = deposit::file_step(&store, &to, from, lot, self);
+        self.number_copies(from, lot, &mut event);
         // A step that had nothing to do with it, or the last one: cancelled, say.
         if self.going.is_forsaken() || matches!(event, transfer::Event::Filed { more: false, .. }) {
             self.give_up_begun();
@@ -124,6 +125,29 @@ impl Worker {
             self.stopped_by(e);
         }
         Some(event)
+    }
+
+    /// The numbers the copies just filed have in this account's lists from now on, said with them where
+    /// ids aren't numbers: the session knows them by it from other mail of the same Message-ID as they
+    /// come in. Kept before they are said where new mail is looked for: read back after a stop, the
+    /// numbering gives them no other. (Elsewhere the folder's sync, next, keeps them.)
+    fn number_copies(&mut self, from: &str, lot: u64, event: &mut transfer::Event) {
+        let transfer::Event::Filed { filed, numbers, .. } = event else { return };
+        if filed.is_empty() || !self.acc.is_api() {
+            return;
+        }
+        for (_, id) in filed.iter() {
+            match self.jstate.number(id) {
+                Ok(n) => numbers.push((id.clone(), n)),
+                // The session does without: the first to come in is taken for it.
+                Err(e) => log::warn!("{}: a copy has no number yet: {e}", self.acc.id),
+            }
+        }
+        let folder = self.store.transfer_lot(from, lot).ok().flatten().map(|l| l.to_folder);
+        let looked_at = |f: &quatrelle_model::Folder| Some(&f.path) == folder.as_ref() && matches!(f.role, FolderRole::Inbox | FolderRole::Junk);
+        if self.folders.iter().any(looked_at) {
+            self.save_jstate();
+        }
     }
 
     /// A step stopped by `e`: the connection is made again, at once or after the server's while,

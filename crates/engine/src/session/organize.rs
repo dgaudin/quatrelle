@@ -275,6 +275,7 @@ impl Session {
         self.nextcloud_checks_due();
         // Mail on its way to another account that nobody answers for.
         self.transfers_due();
+        self.take_in_held();
         // A task's message the lane found opens.
         self.task_message_found();
         // The open conversation's messages in other folders show once the lane has them.

@@ -86,8 +86,16 @@ fn a_staged_entry_without_its_source_is_read_again() {
     let mut s = left("resume-unread", false, &[TransferState::Staged]);
     assert_eq!(steps(&s.take_jobs()), ["file 4"]);
     s.store.as_ref().unwrap().update_transfer_lot("a1", 4, |l| l.entries[0].state = TransferState::Waiting).unwrap();
-    let nothing =
-        transfer::Event::Filed { account: "a2".into(), from: "a1".into(), lot: 4, filed: Vec::new(), kept: Vec::new(), more: false, halt: None };
+    let nothing = transfer::Event::Filed {
+        account: "a2".into(),
+        from: "a1".into(),
+        lot: 4,
+        filed: Vec::new(),
+        numbers: Vec::new(),
+        kept: Vec::new(),
+        more: false,
+        halt: None,
+    };
     s.apply(Event::Transfer { event: nothing });
     assert_eq!(steps(&s.take_jobs()), ["read 4"]);
     done(s);
@@ -227,7 +235,16 @@ fn an_unanswered_deposit_holds_back_the_other_lots() {
             l.entries[0].key.clone()
         });
         let filed = vec![(key.unwrap().unwrap(), "7".to_string())];
-        let event = transfer::Event::Filed { account: "a2".into(), from: from.into(), lot: theirs, filed, kept: Vec::new(), more: false, halt: None };
+        let event = transfer::Event::Filed {
+            account: "a2".into(),
+            from: from.into(),
+            lot: theirs,
+            filed,
+            numbers: Vec::new(),
+            kept: Vec::new(),
+            more: false,
+            halt: None,
+        };
         s.apply(Event::Transfer { event });
         assert!(steps(&s.take_jobs()).contains(&format!("file {other}")));
         done(s);

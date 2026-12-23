@@ -111,8 +111,11 @@ fn net(s: &mut Session, job: &Job, take: usize, keep: Option<(usize, &str)>, hal
         }
         transfer::Job::File { account, from, lot, .. } => {
             let (filed, kept) = advance(&store, &from, lot, take, keep, StepOf::Staged);
-            let filed = filed.into_iter().map(|k| (k, "7".to_string())).collect();
-            transfer::Event::Filed { account, from, lot, filed, kept, more: false, halt }
+            // A web API's ids aren't numbers: the network layer says which it gives.
+            let api = s.account(&account).is_some_and(|a| a.config.is_api());
+            let (id, numbers) = if api { ("AAMk7", vec![("AAMk7".to_string(), 7)]) } else { ("7", Vec::new()) };
+            let filed = filed.into_iter().map(|k| (k, id.to_string())).collect();
+            transfer::Event::Filed { account, from, lot, filed, numbers, kept, more: false, halt }
         }
         transfer::Job::Find { .. } | transfer::Job::Check { .. } => return,
     };
@@ -239,6 +242,7 @@ fn cancel_all_keeps_what_is_waiting_and_lets_sending_finish() {
         from: "a1".into(),
         lot: 1,
         filed: vec![(key, "7".into())],
+        numbers: Vec::new(),
         kept: Vec::new(),
         more: false,
         halt: None,

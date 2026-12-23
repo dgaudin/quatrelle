@@ -11,14 +11,15 @@ use std::collections::BTreeSet;
 use quatrelle_model::job::COPY_MAX_MESSAGES;
 use quatrelle_model::job::transfer::{
     self, BROWSER_TRANSFER, Halt, SIZE_LIMITS_DOC, SIZE_LIMITS_MAX_BYTES, SizeLimits, TRANSFER_ARCHIVE_TARGET, TRANSFER_CANCELLED, TRANSFER_LOST,
-    TRANSFER_NOT_MAIL, TRANSFER_OUTBOX, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_TOO_MANY, TransferEntry, TransferLot,
-    TransferState, target_server,
+    TRANSFER_MAYBE_TWICE, TRANSFER_NOT_MAIL, TRANSFER_OUTBOX, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_TOO_MANY,
+    TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, TransferState, target_server,
 };
 use quatrelle_model::{archive_folder, google_mailbox, utf7};
 
 use super::*;
+use brought::Copied;
 
-mod brought;
+pub(super) mod brought;
 mod copied;
 mod followed;
 mod resume;
@@ -112,6 +113,8 @@ pub(crate) struct Transfers {
     again_at: i64,
     /// What is on its way to where new mail is looked for (`brought.rs`), once read.
     brought: Option<brought::Expected>,
+    /// What was held back in case it was that, and isn't: to be taken in as new mail.
+    freed: Vec<brought::Freed>,
 }
 
 impl Transfers {
@@ -447,14 +450,14 @@ impl Session {
                 if m.read_waits {
                     self.again_if_local(&id.1);
                 }
-                self.settle_lot(&id, Vec::new(), kept);
+                self.settle_lot(&id, Vec::new(), &[], kept);
                 if let Some(Halt::Refuse { why }) = halt {
                     let source = id.1.clone();
                     self.refuse_lots(&id, &why, |i, _| i.1 == source);
                 }
                 self.recount_lot(&id);
             }
-            transfer::Event::Filed { account, from, lot, filed, kept, halt, .. } => {
+            transfer::Event::Filed { account, from, lot, filed, numbers, kept, halt, .. } => {
                 let id = (lot, from);
                 if self.work.transfers.filing.get(&account) == Some(&id) {
                     self.work.transfers.filing.remove(&account);
@@ -464,7 +467,7 @@ impl Session {
                 if m.file_waits {
                     self.again_if_local(&account);
                 }
-                self.settle_lot(&id, filed, kept);
+                self.settle_lot(&id, filed, &numbers, kept);
                 if let Some(Halt::Refuse { why }) = halt {
                     self.refuse_lots(&id, &why, |_, m| m.gesture.to == account);
                 }
@@ -482,7 +485,8 @@ impl Session {
     /// Messages of a lot whose fate is known: the originals of those filed (each with its copy's
     /// id) deleted if they move, those kept back in the list, and all of them out of the carnet,
     /// after the deletion. Undone meanwhile, those filed stay too, and their copies are taken back.
-    fn settle_lot(&mut self, id: &LotId, filed: Vec<(MessageKey, String)>, kept: Vec<(MessageKey, String)>) {
+    /// `numbers`: those these ids have in the target's lists, where an id isn't one itself.
+    fn settle_lot(&mut self, id: &LotId, filed: Vec<(MessageKey, String)>, numbers: &[(String, u32)], kept: Vec<(MessageKey, String)>) {
         let Some(m) = self.work.transfers.lots.get_mut(id) else { return };
         let filed: Vec<(MessageKey, String)> = filed.into_iter().filter(|(k, _)| m.keys.remove(k)).collect();
         let kept: Vec<(MessageKey, String)> = kept.into_iter().filter(|(k, _)| m.keys.remove(k)).collect();
@@ -517,9 +521,12 @@ impl Session {
             let n = tally.kept.entry(why.clone()).or_default();
             *n = n.saturating_add(1);
         }
-        let stayed: Vec<MessageKey> = kept.iter().map(|(k, _)| k.clone()).collect();
-        self.not_brought(&stayed, &gesture.to, &gesture.folder);
-        self.brought_as(&filed, &gesture.to, &gesture.folder);
+        let api = self.account(&gesture.to).is_some_and(|a| a.config.is_api());
+        let number = |id: &str| if api { numbers.iter().find(|(i, _)| i == id).map(|(_, n)| *n) } else { id.parse().ok() };
+        let copied = filed.iter().map(|(k, id)| (k.clone(), number(id).map_or(Copied::There, Copied::As)));
+        let perhaps = |why: &str| [TRANSFER_MAYBE_TWICE, TRANSFER_UNCONFIRMED].contains(&why);
+        let stayed = kept.iter().map(|(k, why)| (k.clone(), if perhaps(why) { Copied::Perhaps } else { Copied::Not }));
+        self.brought_as(copied.chain(stayed), &gesture.to, Some(&gesture.folder));
         let filed: Vec<MessageKey> = filed.into_iter().map(|(k, _)| k).collect();
         if leaves && !filed.is_empty() {
             self.apply_op(&id.1, Op::Expunge { keys: filed.clone(), tidy: false });
@@ -569,7 +576,7 @@ impl Session {
             .collect::<Vec<_>>()
         });
         match rest {
-            Ok(rest) => self.settle_lot(id, Vec::new(), rest.unwrap_or_default()),
+            Ok(rest) => self.settle_lot(id, Vec::new(), &[], rest.unwrap_or_default()),
             Err(e) => log::warn!("{}: transfer {} couldn't be stopped: {e}", id.1, id.0),
         }
         self.recount_lot(id);
@@ -588,7 +595,7 @@ impl Session {
             Ok(None) => {
                 (m.waiting, m.open, m.unanswered) = (0, 0, false);
                 let lost = m.keys.iter().map(|k| (k.clone(), TRANSFER_LOST.to_string())).collect();
-                self.settle_lot(id, Vec::new(), lost);
+                self.settle_lot(id, Vec::new(), &[], lost);
             }
             Err(e) => {
                 log::warn!("{}: transfer {} wasn't read back: {e}", id.1, id.0);
@@ -717,6 +724,7 @@ impl Session {
         for id in gone {
             if let Some(m) = self.work.transfers.lots.remove(&id) {
                 m.keys.iter().for_each(|k| drop(self.leaving.remove(k)));
+                self.brought_as(m.keys.iter().map(|k| (k.clone(), Copied::Not)), &m.gesture.to, Some(&m.gesture.folder));
                 self.work.transfers.filing.retain(|_, i| *i != id);
                 if !self.work.transfers.lots.values().any(|x| x.gesture == m.gesture) {
                     self.work.transfers.tallies.remove(&m.gesture);

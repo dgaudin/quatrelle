@@ -8,6 +8,8 @@ use quatrelle_model::job::transfer::TRANSFER_STEP_MESSAGES;
 
 use super::*;
 
+mod brought;
+
 /// `from`'s mail with that subject goes to `folder` of `to`.
 fn rule(from: &str, subject: &str, to: &str, folder: &str) -> Value {
     json!({"name": format!("{from} {subject}"), "enabled": true, "account": from, "conditions": [{"if": "subject", "value": subject}],
@@ -204,8 +206,8 @@ fn a_quick_step_moves_mail_into_any_account() {
 /// is new there, whichever comes first; the copy a rule brought is the one that isn't.
 #[test]
 fn a_message_of_the_same_id_is_new_beside_the_copy_brought() {
-    for own_first in [true, false] {
-        let mut s = ruled("by-rule-both-addresses", &[rule("a1", "Plans", "a2", "INBOX")]);
+    for (to, own_first) in [("a2", true), ("a2", false), ("a4", true), ("a4", false)] {
+        let mut s = ruled("by-rule-both-addresses", &[rule("a1", "Plans", to, "INBOX")]);
         let copy = Summary { date: NOW, ..plans(&s) };
         let jobs = run_now(&mut s);
         play(&mut s, jobs);
@@ -215,8 +217,8 @@ fn a_message_of_the_same_id_is_new_beside_the_copy_brought() {
         let mut order = [own, brought];
         order.sort_unstable();
         for uid in order {
-            arrives(&mut s, "a2", uid, &copy);
-            assert_eq!(s.new_mail.iter().filter(|m| m.key.uid == uid).count(), usize::from(uid == own), "own first {own_first}: {uid}");
+            arrives(&mut s, to, uid, &copy);
+            assert_eq!(s.new_mail.iter().filter(|m| m.key.uid == uid).count(), usize::from(uid == own), "{to}, own first {own_first}: {uid}");
             s.new_mail.clear();
         }
         done(s);

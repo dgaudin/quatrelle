@@ -51,7 +51,10 @@ impl Session {
             | Event::PgpDecrypted { .. }
             | Event::PgpBackedUp { .. }) => self.apply_smime(e),
             Event::Archived { account, moved, kept } => self.archived(&account, moved, kept),
-            Event::PutBack { account, back, kept } => self.put_back_done(&account, back, kept),
+            Event::PutBack { account, back, kept } => {
+                self.put_back_done(&account, back, kept);
+                self.take_in_held();
+            }
             Event::DirectoryPeople { account, query, people, more, error } => self.apply_directory(account, query, people, more, error),
             Event::ListExpanded { account, address, item_id, members, more, total, error } => {
                 self.list_expanded(&account, address, item_id, members, more, total, error)
@@ -306,7 +309,10 @@ impl Session {
             Event::Teams { event } => self.teams_apply(event),
             Event::Talk { event } => self.talk_apply(event),
             Event::Cloud { event } => self.cloud_apply(event),
-            Event::Transfer { event } => self.transfer_event(event),
+            Event::Transfer { event } => {
+                self.transfer_event(event);
+                self.take_in_held();
+            }
             Event::Exported { account, messages, skipped, already, occurrences, replaced, done, error } => {
                 self.exported(&account, messages, (skipped, already), (occurrences, replaced), done, error)
             }

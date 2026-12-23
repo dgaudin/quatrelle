@@ -54,3 +54,63 @@ fn a_rule_takes_mail_from_jmap_to_microsoft_365_once() {
 fn a_rule_takes_mail_from_microsoft_365_to_exchange_once() {
     sent_and_left_there(Kind::Graph, Kind::Ews);
 }
+
+/// The same message written to both of the user's addresses: the one the other account gets by itself is
+/// new mail there, come before the copy the rule brings (`first`) or after; the copy is not, whatever
+/// numbers its server gives.
+fn the_same_come_by_itself_is_new(to: Kind, first: bool) {
+    let what = format!("to {to:?}, first: {first}");
+    let store = store(&format!("by-rule-both-{to:?}-{first}"));
+    let (from, to) = (Peer::new(Kind::Imap, "a1"), Peer::new(to, "a2"));
+    from.deliver(&store, "INBOX", &mail("one", "same"), false);
+    let mut p = Played::open(&store, &[&from, &to]);
+    p.session.run("rules.set", &serde_json::json!({"rules": [rule("a1", "a2")]})).unwrap();
+    p.hold = true;
+    p.session.run("rules.run", &serde_json::json!({"account": "a1", "folder": "INBOX"})).unwrap();
+    p.until(&format!("{what}: about to be filed"), |p, _| !p.held.is_empty());
+    let by_itself = mail("by itself", "same");
+    if first {
+        to.deliver(&store, "INBOX", &by_itself, false);
+    }
+    p.hold = false;
+    let mut new = Vec::new();
+    p.until(&format!("{what}: gone from here"), |p, _| {
+        new.extend(p.session.take_new_mail());
+        from.held(&store, "INBOX").is_empty()
+    });
+    if !first {
+        to.deliver(&store, "INBOX", &by_itself, false);
+    }
+    p.session.run("mail.sync", &serde_json::json!({})).unwrap();
+    p.until(&format!("{what}: both there"), |p, _| {
+        new.extend(p.session.take_new_mail());
+        !new.is_empty() && keys(&store, "a2", "INBOX").len() == 2
+    });
+    assert_eq!(new.iter().map(|m| (m.key.account.as_str(), m.subject.as_str())).collect::<Vec<_>>(), [("a2", "by itself")], "{what}");
+    drop(p);
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
+#[test]
+fn the_same_message_come_by_itself_to_exchange_is_new() {
+    the_same_come_by_itself_is_new(Kind::Ews, true);
+    the_same_come_by_itself_is_new(Kind::Ews, false);
+}
+
+#[test]
+fn the_same_message_come_by_itself_to_microsoft_365_is_new() {
+    the_same_come_by_itself_is_new(Kind::Graph, true);
+    the_same_come_by_itself_is_new(Kind::Graph, false);
+}
+
+#[test]
+fn the_same_message_come_by_itself_to_jmap_is_new() {
+    the_same_come_by_itself_is_new(Kind::Jmap, true);
+    the_same_come_by_itself_is_new(Kind::Jmap, false);
+}
+
+#[test]
+fn the_same_message_come_by_itself_to_imap_is_new() {
+    the_same_come_by_itself_is_new(Kind::Imap, true);
+    the_same_come_by_itself_is_new(Kind::Imap, false);
+}

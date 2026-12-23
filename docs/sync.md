@@ -307,12 +307,15 @@ what it announces is done:
   made before it. A folder its server no longer lists has nothing left to take back. Nothing of it is left to undo after a restart.
 - **Rules.** A rule's move isn't on Undo and is said only when something stays; a message already on
   its way isn't sent again, nor one a Gmail account without a Trash folder here keeps, when the
-  target folder has it. What a move or a copy brings into another account's Inbox isn't new mail
-  there (`transfer/brought.rs`, `brought.json`, 60 days): no rule takes it and it isn't announced, so
-  two rules can't pass a message round, a restart or not. Once filed on an IMAP server, the copy is
-  expected by its number: another message of the same Message-ID (the same mail written to both
-  addresses) is new mail. The web APIs' ids aren't numbers here: there the first of that Message-ID to
-  arrive is taken for it.
+  target folder has it. What a move or a copy brings
+  into another account's Inbox isn't new mail there (`transfer/brought.rs`, `brought.json`, 60 days):
+  no rule takes it and it isn't announced, so two rules can't pass a message round, a restart or not.
+  Once filed, the copy is expected by its number (a web API's id is given its number as it is filed,
+  before any list has it): another message of the same Message-ID (the same mail written to both
+  addresses) is new mail. One that comes in once a copy was handed over and before its answer may be
+  that copy: it waits for the answer, a few seconds, then is announced and given to the rules, or left
+  alone. Only a stop between a web API's answer and its being noted leaves a copy without its number:
+  the one message waiting is then taken for it; of several, all are announced and no rule takes any.
 - **Follow-ups** (`transfer/followed.rs`). A flag's days, title and reminder go along in the carnet.
   Exchange is given them all (in another person's mailbox, never the reminder: it would ring for
   them). Microsoft 365 is given the days; the title and the reminder are then kept on this computer,
