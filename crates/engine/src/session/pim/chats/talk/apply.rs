@@ -64,7 +64,16 @@ impl Session {
             | E::RoomStarted { account, .. }
             | E::MembersRead { account, .. }
             | E::PeopleAdded { account, .. }
-            | E::MemberChanged { account, .. } => account.clone(),
+            | E::MemberChanged { account, .. }
+            | E::ParcelStep { account, .. }
+            | E::ParcelDone { account, .. }
+            | E::LatersRead { account, .. }
+            | E::LaterDone { account, .. }
+            | E::SharedCame { account, .. }
+            | E::RuleDone { account, .. }
+            | E::ListedFound { account, .. }
+            | E::Entered { account, .. }
+            | E::Avatar { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             // A voice message on its way as the account stopped may arrive all the same.
@@ -136,10 +145,20 @@ impl Session {
             }
             E::Heard { ask, result, .. } => self.talk_sound_came(&account, ask, result),
             E::FoundPeople { ask, people, failed, .. } => self.talk_directory_said(&account, ask, people, failed),
-            E::RoomStarted { ask, result, .. } => self.talk_room_started(&account, ask, result),
+            E::RoomStarted { ask, result, .. } => self.talk_room_started(&account, ask, result.map(|started| *started)),
             E::MembersRead { room, ask, result, .. } => self.talk_members_read(&account, &room, ask, result),
             E::PeopleAdded { room, ask, left, opened, .. } => self.talk_people_added(&account, &room, ask, left, opened),
             E::MemberChanged { room, ask, error, .. } => self.talk_member_changed(&account, &room, ask, error),
+            // Nothing asks for these yet: an answer to nothing says nothing.
+            E::ParcelStep { .. }
+            | E::ParcelDone { .. }
+            | E::LatersRead { .. }
+            | E::LaterDone { .. }
+            | E::SharedCame { .. }
+            | E::RuleDone { .. }
+            | E::ListedFound { .. }
+            | E::Entered { .. }
+            | E::Avatar { .. } => {}
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);

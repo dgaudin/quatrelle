@@ -7,14 +7,24 @@
 
 use super::*;
 
+mod avatars;
+mod entering;
 mod gestures;
+mod later;
 mod members;
 mod pins;
 mod polls;
 mod rooms;
+mod rules;
+mod shared;
 
+pub use avatars::Avatars;
+pub use entering::Doors;
+pub use later::{FakeLater, Scheduling};
 pub use members::Membership;
 pub use polls::{FakePoll, Polls};
+pub use rules::RuleBook;
+pub use shared::SharedLists;
 
 /// The path every chat call starts with.
 const SPREED: &str = "/ocs/v2.php/apps/spreed/api/";
@@ -161,6 +171,28 @@ pub struct ChatRoom {
     pub reminders: Vec<(i64, i64)>,
     /// Every write to this room (a setting, leaving, deleting, clearing) is answered with this status.
     pub refuse: Option<u16>,
+    /// The password asked of who comes by the link; empty: none.
+    pub password: String,
+    /// When the lobby ends (`lobbyTimer`), seconds since 1970; 0: when it is taken off.
+    pub lobby_until: i64,
+    /// `messageExpiration`, in seconds; 0: messages stay.
+    pub expire_after: i64,
+    /// `mentionPermissions`: 0 everyone writes to all, 1 moderators.
+    pub mention_permissions: i64,
+    /// `listable`: 0 its participants, 1 the server's users, 2 the guests' accounts too.
+    pub listable: i64,
+    /// `attributes`: 2 preserved, 4 classified, 8 channel, 16 announcement.
+    pub attributes: i64,
+    /// What it belongs to (`objectType`, `objectId`); empty: nothing.
+    pub object: (String, String),
+    /// `permissions`, what the user may do in it (128: write); 0: the room says nothing of it.
+    pub permissions: i64,
+    /// The user's messages to be sent later.
+    pub laters: Vec<FakeLater>,
+    /// `avatarVersion`; empty: the room says nothing of it.
+    pub avatar_version: String,
+    /// `isCustomAvatar`.
+    pub custom_avatar: bool,
 }
 
 impl Default for ChatRoom {
@@ -193,6 +225,17 @@ impl Default for ChatRoom {
             pinned: Vec::new(),
             reminders: Vec::new(),
             refuse: None,
+            password: String::new(),
+            lobby_until: 0,
+            expire_after: 0,
+            mention_permissions: 0,
+            listable: 0,
+            attributes: 0,
+            object: Default::default(),
+            permissions: 0,
+            laters: Vec::new(),
+            avatar_version: String::new(),
+            custom_avatar: false,
         }
     }
 }
@@ -242,6 +285,29 @@ impl ChatRoom {
         }
         if has("mute-conversations") {
             room["muteUntil"] = json!(self.muted_until);
+        }
+        room["hasPassword"] = json!(!self.password.is_empty());
+        (room["objectType"], room["objectId"], room["attributes"]) = (json!(self.object.0), json!(self.object.1), json!(self.attributes));
+        if self.permissions != 0 {
+            room["permissions"] = json!(self.permissions);
+        }
+        if has("webinary-lobby") {
+            room["lobbyTimer"] = json!(self.lobby_until);
+        }
+        if has("message-expiration") {
+            room["messageExpiration"] = json!(self.expire_after);
+        }
+        if has("mention-permissions") {
+            room["mentionPermissions"] = json!(self.mention_permissions);
+        }
+        if has("listable-rooms") {
+            room["listable"] = json!(self.listable);
+        }
+        if has("scheduled-messages") {
+            room["hasScheduledMessages"] = self.scheduled_said();
+        }
+        if has("avatar") && !self.avatar_version.is_empty() {
+            (room["avatarVersion"], room["isCustomAvatar"]) = (json!(self.avatar_version), json!(self.custom_avatar));
         }
         if let (Some(statuses), 1, false) = (statuses, self.kind, self.peer.is_empty()) {
             for (k, v) in statuses.fields(&self.peer) {
@@ -338,6 +404,20 @@ pub struct Chat {
     pub polls: Polls,
     /// How groups are made and people taken in.
     pub membership: Membership,
+    /// A room open to guests must have a password (`config.conversations.force-passwords`).
+    pub force_passwords: bool,
+    /// `config.conversations.description-length`; none: the server doesn't say.
+    pub description_max: Option<u64>,
+    /// How messages to be sent later are taken.
+    pub scheduling: Scheduling,
+    /// How what is shared is listed.
+    pub shared: SharedLists,
+    /// How a room's settings are changed.
+    pub rules: RuleBook,
+    /// How the user is let in open rooms.
+    pub doors: Doors,
+    /// The rooms' avatars.
+    pub avatars: Avatars,
 }
 
 impl Chat {
@@ -384,6 +464,13 @@ impl Default for Chat {
             rooms_made: 0,
             polls: Polls::default(),
             membership: Membership::default(),
+            force_passwords: false,
+            description_max: None,
+            scheduling: Scheduling::default(),
+            shared: SharedLists::default(),
+            rules: RuleBook::default(),
+            doors: Doors::default(),
+            avatars: Avatars::default(),
         }
     }
 }
@@ -418,7 +505,10 @@ impl Data {
                     !t.is_empty() && !t.contains('/')
                 }))
             || (method != "GET" && Data::is_room_write(method, path))
-            || path.strip_prefix(&format!("{SPREED}v4/room/")).is_some_and(|rest| Data::is_member_write(method, rest))
+            || path
+                .strip_prefix(&format!("{SPREED}v4/room/"))
+                .is_some_and(|rest| Data::is_member_write(method, rest) || Data::is_rule_write(method, rest))
+            || path.strip_prefix(SPREED).is_some_and(|rest| Data::is_entering(method, rest))
     }
 
     /// A call to Talk's chat.
@@ -436,6 +526,8 @@ impl Data {
         let sent = params(target, body);
         let get = |name: &str| field(&sent, name);
         match (method, parts.as_slice()) {
+            (_, ["v4", which @ ..]) if Data::is_entering(method, rest) => self.entering_call(method, which, &sent),
+            ("GET", ["v1", "room", token, "avatar"]) => self.avatar_call(token),
             ("GET", ["v4", "room"]) => self.rooms_list(get("modifiedSince"), get("includeStatus") == Some("1")),
             ("GET", ["v4", "room", token]) => match self.chat.rooms.iter().find(|r| r.token == *token && !r.gone) {
                 Some(room) => ocs(200, room.json((get("includeStatus") == Some("1")).then_some(&self.statuses), &self.chat.absent())),
@@ -454,6 +546,9 @@ impl Data {
                 ocs(200, json!(all))
             }
             (_, ["v1", "federation", "invitation", id]) => self.answer_invitation(method, id),
+            (_, ["v4", "room", token, what @ ..]) if rest.strip_prefix("v4/room/").is_some_and(|r| Data::is_rule_write(method, r)) => {
+                self.rule_call(method, token, what, &sent, body)
+            }
             (_, ["v4", "room", token, rest @ ..]) => self.room_write(method, token, rest, &sent),
             (_, ["v1", "poll", token, rest @ ..]) => self.poll_call(method, token, rest, body),
             (_, ["v1", "reaction", token, id]) => self.reaction_call(method, token, id, &sent),
@@ -465,7 +560,13 @@ impl Data {
                     ("GET", [id, "context"]) => self.context(at, id, &sent),
                     ("POST" | "DELETE", [id, "pin"]) => self.pin_call(at, method, id, &sent),
                     ("DELETE", [id, "pin", "self"]) => self.hide_pin(at, id),
-                    ("GET", ["share"]) => self.shared(at, &sent),
+                    ("GET", ["share"]) if get("objectType") == Some("pinned") => self.shared(at, &sent),
+                    ("GET", ["share"]) => self.share_items(at, &sent),
+                    ("GET", ["share", "overview"]) => self.share_overview(at, &sent),
+                    ("POST", ["attachment"]) => self.attachment_call(at, false, body),
+                    ("POST", ["attachment", "folder"]) => self.attachment_call(at, true, body),
+                    (_, ["schedule"]) => self.schedule_call(at, method, None, &sent, body),
+                    (_, ["schedule", id]) => self.schedule_call(at, method, Some(id), &sent, body),
                     ("POST" | "GET" | "DELETE", [id, "reminder"]) => self.reminder_call(at, method, id, &sent),
                     ("PUT", [id]) => self.edit_mine(at, id, &sent),
                     ("DELETE", []) => self.clear_history(at),

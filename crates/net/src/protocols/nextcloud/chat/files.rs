@@ -17,18 +17,34 @@ use std::path::{Path, PathBuf};
 use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::{Event, Place};
 
+mod avatars;
+#[cfg(test)]
+mod avatars_tests;
+mod parcel;
+#[cfg(test)]
+mod parcel_tests;
 mod previews;
+mod shared;
+#[cfg(test)]
+mod shared_tests;
 mod tries;
+#[cfg(test)]
+mod tries_tests;
 mod voice;
 #[cfg(test)]
 mod voice_tests;
 
+pub(super) use avatars::Avatars;
+pub use avatars::avatar_emoji_of;
+pub(crate) use parcel::ParcelNews;
+pub(super) use parcel::Parcels;
 pub(super) use previews::Previews;
 pub use previews::preview_kind;
+pub use shared::{overview_of, shared_of};
 pub(crate) use tries::Tries;
 pub(super) use voice::Listening;
 
-use super::worker::{Worker, token_of};
+use super::worker::{Msg, Worker, token_of};
 use super::{FEDERATED_FILES, MAX_DOWNLOAD, Nextcloud};
 use crate::worker::connect::fenced;
 
@@ -53,7 +69,7 @@ impl Worker {
         if self.transfers.load(std::sync::atomic::Ordering::SeqCst) >= MAX_TRANSFERS {
             return self.emit(refuse("Too many files are going up or down: wait for one to end".into()));
         }
-        let (emit, transfers) = (self.d.emit.clone(), self.transfers.clone());
+        let (emit, transfers, tx) = (self.d.emit.clone(), self.transfers.clone(), self.tx.clone());
         transfers.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let done = transfers.clone();
         let started = std::thread::Builder::new().name(format!("talk-{what}")).spawn(move || {
@@ -64,6 +80,8 @@ impl Worker {
                 Some(event) => emit(event),
                 None => log::warn!("talk: a file transfer stopped unexpectedly"),
             }
+            // Its place is free: what waits for one goes at once.
+            let _ = tx.send(Msg::Transferred);
         });
         if let Err(e) = started {
             transfers.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);

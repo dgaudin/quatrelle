@@ -39,7 +39,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::{Event, Job, TalkInvitation, split_row_id, valid_token};
+use quatrelle_model::pim::talk::{AvatarLook, Event, Job, TalkInvitation, split_row_id, valid_token};
 use quatrelle_model::pim::teams::Status;
 use quatrelle_store::Store;
 
@@ -181,6 +181,17 @@ pub(crate) enum Msg {
     Job(Job),
     /// Working offline: nothing is asked while it is on.
     Offline(bool),
+    /// A transfer ended: its place is free.
+    Transferred,
+    /// Files shared together went, or didn't (`files/parcel.rs`).
+    Parcel(super::files::ParcelNews),
+    /// An avatar's fetch ended (`files/avatars.rs`).
+    Avatar {
+        room: String,
+        version: String,
+        /// What it is, and its bytes when it is an image.
+        result: Result<(AvatarLook, Vec<u8>), NextcloudError>,
+    },
     /// A preview's fetch ended (`files/previews.rs`).
     Previewed {
         room: String,
@@ -302,6 +313,12 @@ pub(crate) struct Worker {
     pub(super) ballots: super::gestures::Ballots,
     /// The sounds being fetched (`files/voice.rs`).
     pub(super) listening: super::files::Listening,
+    /// The files shared together that wait for their turn (`files/parcel.rs`).
+    pub(super) parcels: super::files::Parcels,
+    /// The avatars being fetched (`files/avatars.rs`).
+    pub(super) avatars: super::files::Avatars,
+    /// When the messages to be sent later are read again (`outbox/later.rs`).
+    pub(super) laters: super::outbox::Laters,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -371,6 +388,9 @@ impl Worker {
             joining: Default::default(),
             ballots: Default::default(),
             listening: Default::default(),
+            parcels: Default::default(),
+            avatars: Default::default(),
+            laters: Default::default(),
         };
         Ok((w, opened))
     }
@@ -420,6 +440,7 @@ impl Worker {
         self.again = false;
         self.expiring();
         self.adding_stalled();
+        self.parcels_turn();
         if !self.offline && now >= self.blocked_until {
             self.pass();
         }
@@ -479,6 +500,9 @@ impl Worker {
             self.ballots();
         }
         if !self.blocked() {
+            self.laters_turn();
+        }
+        if !self.blocked() {
             self.open_room();
         }
         if !self.blocked() {
@@ -536,6 +560,9 @@ impl Worker {
         }
         if let Some(poll) = self.ballots_due() {
             due = due.min(poll);
+        }
+        if let Some(later) = self.laters_due() {
+            due = due.min(later);
         }
         if let Some(settle) = self.settle_due() {
             due = due.min(settle);
@@ -661,6 +688,20 @@ impl Worker {
             Msg::Job(job) => fenced(|| self.job(job)).unwrap_or(true),
             Msg::Offline(on) => {
                 self.set_offline(on);
+                true
+            }
+            // What waited for its place goes at the turn that follows.
+            Msg::Transferred => true,
+            Msg::Parcel(news) => {
+                if fenced(|| self.parcel_news(news)).is_none() {
+                    self.back_off(None);
+                }
+                true
+            }
+            Msg::Avatar { room, version, result } => {
+                if fenced(|| self.avatar_came(room, version, result)).is_none() {
+                    self.back_off(None);
+                }
                 true
             }
             Msg::Previewed { room, file, result } => {

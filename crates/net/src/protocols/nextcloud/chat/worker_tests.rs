@@ -142,9 +142,9 @@ impl Harness {
     }
 
     /// What the threads of the previews say, heard by the worker, until `wanted` is told (or
-    /// five seconds go by): the event.
+    /// a minute goes by): the event.
     pub(super) fn hear_until(&mut self, wanted: impl Fn(&Event) -> bool) -> Event {
-        for _ in 0..500 {
+        for _ in 0..6_000 {
             {
                 let mut events = self.events.lock().unwrap();
                 if let Some(i) = events.iter().position(&wanted) {

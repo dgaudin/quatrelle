@@ -17,6 +17,12 @@ use super::talk_reference;
 use super::worker::{Worker, token_of};
 
 mod changes;
+mod later;
+#[cfg(test)]
+mod later_tests;
+
+pub(super) use later::Laters;
+pub use later::laters_of;
 
 /// The most messages waiting to go out.
 pub(super) const MAX_OUTBOX: usize = 100;

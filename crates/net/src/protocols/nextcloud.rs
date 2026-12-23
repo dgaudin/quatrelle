@@ -18,6 +18,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use quatrelle_model::job::Secret;
+use quatrelle_model::pim::talk::DESCRIPTION_DEFAULT;
+use quatrelle_model::pim::teams::MAX_DESCRIPTION;
 use quatrelle_model::{NextcloudCaps, NextcloudError, TALK_MAX_LENGTH, attachments_folder_or_default, same_origin, valid_nextcloud_base};
 use quatrelle_shield::{Sealed, Zeroizing};
 use serde_json::Value;
@@ -37,9 +39,9 @@ use clock::ServerClock;
 
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{
-    Ask, NoteMessage, NotesAnswer, Page, Rooms, changes_of, found_of, hits_of, invitations_of, members_begun, members_of, messages_of,
-    note_message_of, notes_of, own_of, people_of, pinned_of, poll_begun, poll_of, predefined_of, preview_kind, reactors_of, rooms_of, suggestions_of,
-    talk_reference,
+    Ask, NoteMessage, NotesAnswer, Page, Rooms, avatar_emoji_of, changes_of, found_of, hits_of, invitations_of, laters_of, listed_of, members_begun,
+    members_of, messages_of, note_message_of, notes_of, overview_of, own_of, people_of, pinned_of, poll_begun, poll_of, predefined_of, preview_kind,
+    reactors_of, rooms_of, shared_of, suggestions_of, talk_reference,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub(crate) use push::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
@@ -226,6 +228,11 @@ impl Nextcloud {
             .and_then(Value::as_u64)
             .map(|n| u32::try_from(n).unwrap_or(TALK_MAX_LENGTH).clamp(1, TALK_MAX_LENGTH))
             .unwrap_or(TALK_MAX_LENGTH);
+        let description_max = config
+            .and_then(|c| c.pointer("/conversations/description-length"))
+            .and_then(Value::as_u64)
+            .filter(|n| *n > 0)
+            .map_or(DESCRIPTION_DEFAULT, |n| u32::try_from(n.min(u64::try_from(MAX_DESCRIPTION).unwrap_or(2_000))).unwrap_or(DESCRIPTION_DEFAULT));
         let folder = config.and_then(|c| c.pointer("/attachments/folder")).and_then(Value::as_str).unwrap_or_default();
         Ok(NextcloudCaps {
             talk,
@@ -262,6 +269,21 @@ impl Nextcloud {
             invite_groups: talk && has("invite-groups-and-mails"),
             teams: talk && has("circles-support"),
             invite_servers: talk && setting("/federation/enabled") == Some(true) && setting("/federation/outgoing-enabled") == Some(true),
+            captions: talk && has("media-caption"),
+            silent: talk && has("silent-send"),
+            later: talk && has("scheduled-messages"),
+            shared_items: talk && has("rich-object-list-media"),
+            note: talk && has("note-to-self"),
+            avatars: talk && has("avatar"),
+            read_only_rooms: talk && has("read-only-rooms"),
+            lobby: talk && has("webinary-lobby"),
+            expiration: talk && has("message-expiration"),
+            mention_rules: talk && has("mention-permissions"),
+            open_rooms: talk && has("listable-rooms"),
+            room_password: talk && has("conversation-creation-password"),
+            force_passwords: talk && setting("/conversations/force-passwords") == Some(true),
+            description_max,
+            chat_permission: talk && has("chat-permission"),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),

@@ -13,6 +13,10 @@ use std::sync::Condvar;
 
 use super::*;
 
+mod attachment;
+
+pub use attachment::Attachments;
+
 /// The user's files.
 #[derive(Debug, Default)]
 pub struct Files {
@@ -46,6 +50,8 @@ pub struct Files {
     pub wait_ms: u64,
     /// What `/index.php/core/preview` answers, by file number: a file with none is a 404.
     pub previews: BTreeMap<String, FakePreview>,
+    /// The files put in a conversation's own folder.
+    pub attachments: Attachments,
 }
 
 /// Where a request waits for the test: it says it has come, and goes on once let go. The server

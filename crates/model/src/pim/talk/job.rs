@@ -6,9 +6,11 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Left, MemberError, NewPoll, NewRoom, NotStarted, Place, Predefined, StartedRoom, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkMember,
-    TalkNotice, TalkOwn, TalkPerson, TalkPick, TalkPoll, TalkReactors, TalkRoom, TalkSuggestion,
+    AvatarLook, LaterError, Left, ListedRoom, MemberError, NewLater, NewParcel, NewPoll, NewRoom, NotEntered, NotStarted, ParcelLeft, Place,
+    Predefined, RoomRule, RuleError, SharedAnswer, SharedKind, StartedRoom, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkLater,
+    TalkMember, TalkNotice, TalkOwn, TalkPerson, TalkPick, TalkPoll, TalkReactors, TalkRoom, TalkSuggestion,
 };
+use crate::job::Secret;
 use crate::pim::teams::{ChatMessage, ChatSetting, OutKind, Outcome, Outgoing, PinnedMessage, Removal, SetReminder, Status};
 
 /// A job for the Talk worker.
@@ -146,6 +148,37 @@ pub enum Job {
     /// Make the participant `attendee` of `room` a moderator (`on`), or no longer one. Answered as
     /// [`Job::RemoveMember`] is.
     SetModerator { account: String, room: String, ask: u64, attendee: i64, on: bool },
+    /// Share the files of `parcel` in `room`, one message each, its words with the last of them.
+    /// Online only, each asked once. Told by [`Event::ParcelStep`] as they go, answered by
+    /// [`Event::ParcelDone`].
+    Parcel { account: String, room: String, ask: u64, parcel: NewParcel },
+    /// Read the user's messages that wait to be sent later in `room`; answered by
+    /// [`Event::LatersRead`].
+    Laters { account: String, room: String, ask: u64 },
+    /// Have the server send `later` in `room` at its time. Online only, asked once. Answered by
+    /// [`Event::LaterDone`], then by [`Event::LatersRead`].
+    MakeLater { account: String, room: String, ask: u64, later: NewLater },
+    /// The scheduled message `id` of `room` is now `later` (its text, its time, whether anyone is
+    /// notified). Answered as [`Job::MakeLater`] is.
+    ChangeLater { account: String, room: String, ask: u64, id: String, later: NewLater },
+    /// The scheduled message `id` of `room` isn't sent. Answered as [`Job::MakeLater`] is.
+    DropLater { account: String, room: String, ask: u64, id: String },
+    /// Read what was shared in `room`: the newest of each kind, or, with `kind`, a page of that one,
+    /// those before the message `before` when it is given. Answered by [`Event::SharedCame`].
+    Shared { account: String, room: String, ask: u64, kind: Option<SharedKind>, before: Option<i64> },
+    /// Change a setting of `room`, now or never: nothing waits for the network. Answered by
+    /// [`Event::RuleDone`].
+    Rule { account: String, room: String, ask: u64, rule: RoomRule },
+    /// Look for `term` (empty: all) among the conversations the server opens to the user; answered
+    /// by [`Event::ListedFound`].
+    Listed { account: String, ask: u64, term: String },
+    /// Join the open conversation `token`, for good. Answered by [`Event::Entered`].
+    Enter { account: String, ask: u64, token: String, password: Option<Secret> },
+    /// The user's conversation with themself, found or made. Answered by [`Event::Entered`].
+    Note { account: String, ask: u64 },
+    /// The avatar of `room` at its version `version`, fetched from the user's own server; answered by
+    /// [`Event::Avatar`].
+    Avatar { account: String, room: String, version: String },
 }
 
 /// Where an account's Client Push (the server's instant notifications) stands.
@@ -411,7 +444,7 @@ pub enum Event {
     RoomStarted {
         account: String,
         ask: u64,
-        result: Result<StartedRoom, NotStarted>,
+        result: Result<Box<StartedRoom>, NotStarted>,
     },
     /// Who is in `room`, at most [`super::MEMBERS_MAX`], and whether there are more; or why it
     /// can't be read ([`super::MEMBERS_HIDDEN`], or what the server's refusal reads as). `ask`: that
@@ -437,6 +470,75 @@ pub enum Event {
         room: String,
         ask: u64,
         error: Option<MemberError>,
+    },
+    /// `done` of the `of` files of [`Job::Parcel`] `ask` are on their way: put on the server, then
+    /// shared.
+    ParcelStep {
+        account: String,
+        ask: u64,
+        done: u32,
+        of: u32,
+    },
+    /// How [`Job::Parcel`] `ask` went: the files that weren't shared, in their order, and whether its
+    /// words didn't go either (they go with the last file shared).
+    ParcelDone {
+        account: String,
+        ask: u64,
+        left: Vec<ParcelLeft>,
+        caption_left: bool,
+    },
+    /// The user's messages that wait to be sent later in `room`, the soonest first, at most
+    /// [`super::LATERS_MAX`], or why they can't be read. `ask`: that of the job it answers or
+    /// follows; 0: read again by the worker itself.
+    LatersRead {
+        account: String,
+        room: String,
+        ask: u64,
+        result: Result<Vec<TalkLater>, LaterError>,
+    },
+    /// How [`Job::MakeLater`], [`Job::ChangeLater`] or [`Job::DropLater`] `ask` went.
+    LaterDone {
+        account: String,
+        room: String,
+        ask: u64,
+        error: Option<LaterError>,
+    },
+    /// What [`Job::Shared`] `ask` found, or why it couldn't.
+    SharedCame {
+        account: String,
+        room: String,
+        ask: u64,
+        kind: Option<SharedKind>,
+        result: Result<SharedAnswer, String>,
+    },
+    /// How [`Job::Rule`] `ask` went: the conversation as it is now, or why it is as it was.
+    RuleDone {
+        account: String,
+        room: String,
+        ask: u64,
+        result: Result<Box<TalkRoom>, RuleError>,
+    },
+    /// The open conversations [`Job::Listed`] `ask` found, at most [`super::LISTED_MAX`].
+    ListedFound {
+        account: String,
+        ask: u64,
+        result: Result<Vec<ListedRoom>, String>,
+    },
+    /// The conversation [`Job::Enter`] or [`Job::Note`] `ask` let the user in, or why it didn't.
+    Entered {
+        account: String,
+        ask: u64,
+        result: Result<Box<TalkRoom>, NotEntered>,
+    },
+    /// The avatar of `room` at `version`, `bytes` those of an image (a PNG, JPEG, GIF or WebP of at
+    /// most [`super::AVATAR_MAX`]) and empty for anything else. No `look`: it couldn't be asked for,
+    /// it may be again.
+    Avatar {
+        account: String,
+        room: String,
+        version: String,
+        look: Option<AvatarLook>,
+        bytes: Vec<u8>,
     },
 }
 

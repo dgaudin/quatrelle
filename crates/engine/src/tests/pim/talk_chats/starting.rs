@@ -59,7 +59,7 @@ fn asked(s: &mut Session, people: &[(&str, &str)], text: &str) -> (u64, NewRoom,
 }
 
 fn ended(s: &mut Session, account: &str, ask: u64, result: Result<StartedRoom, NotStarted>) {
-    s.apply(event(talk::Event::RoomStarted { account: account.into(), ask, result }));
+    s.apply(event(talk::Event::RoomStarted { account: account.into(), ask, result: result.map(Box::new) }));
 }
 
 fn made(room: TalkRoom) -> StartedRoom {

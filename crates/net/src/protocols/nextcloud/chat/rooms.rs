@@ -2,10 +2,11 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Talk's rooms: the list, read as hostile JSON, and a public room made.
 
-use quatrelle_model::pim::talk::{MAX_NAME, MAX_ROOMS, TalkCreated, TalkRoom, call_link, kind_of};
+use quatrelle_model::pim::talk::{Bound, Event, MAX_NAME, MAX_ROOMS, OpenTo, TalkCreated, TalkRoom, avatar_version_ok, call_link, kind_of};
 use quatrelle_model::pim::teams::{ChatKind, Preview, clean_description};
 
 use super::messages::message_of;
+use super::worker::{Worker, short};
 use super::*;
 
 mod making;
@@ -30,7 +31,7 @@ mod settings_tests;
 #[cfg(test)]
 mod tests;
 
-pub use making::found_of;
+pub use making::{found_of, listed_of};
 pub(super) use members::Joining;
 pub use members::{members_begun, members_of};
 pub use own::{own_of, predefined_of};
@@ -40,6 +41,9 @@ pub use pins::pinned_of;
 pub(super) use presence::Watch;
 pub use presence::people_of;
 use presence::status_of;
+
+/// Talk's number (`type`) of a conversation of two whose other person is no longer there.
+const FORMER: i64 = 5;
 
 /// The rooms of an answer, and what the server said beside them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -108,12 +112,25 @@ pub(super) fn common_read_of(v: Option<&Value>) -> i64 {
     }
 }
 
+/// How many messages of the user's wait in a room to be sent later: a count, or (what a server says
+/// isn't sure) whether there are any.
+fn scheduled_of(v: Option<&Value>) -> u32 {
+    match v {
+        Some(Value::Bool(any)) => u32::from(*any),
+        other => count(other),
+    }
+}
+
+/// A room as the server says it, within the model's bounds; none without a plain token or of a kind
+/// not shown. What isn't as it should be is what says the least: a number out of a choice leaves
+/// the room closed, a bit field that isn't a number says nothing.
 pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
     let token = text(v.get("token"));
     if !valid_token(token) {
         return None;
     }
-    let kind = kind_of(int(v.get("type")))?;
+    let number = int(v.get("type"));
+    let kind = kind_of(number)?;
     let one_to_one = kind == ChatKind::OneOnOne;
     let shown = [text(v.get("displayName")), text(v.get("name"))].into_iter().map(one_line).find(|n| !n.is_empty()).unwrap_or_default();
     let preview = v.get("lastMessage").and_then(|m| message_of(token, m)).map(|m| Preview {
@@ -150,6 +167,36 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         // A conversation of two is named by the other person's id.
         peer: one_to_one.then(|| word(text(v.get("name")), MAX_WORD)).filter(|p| !p.is_empty()),
         last_pinned: int(v.get("lastPinnedId")).max(0),
+        has_password: flag(v.get("hasPassword")),
+        lobby_until: secs(v.get("lobbyTimer")),
+        expire_after: count(v.get("messageExpiration")),
+        mentions_moderators: int(v.get("mentionPermissions")) == 1,
+        open_to: OpenTo::of_scope(int(v.get("listable"))),
+        attributes: count(v.get("attributes")),
+        former: number == FORMER,
+        bound: Bound::of(text(v.get("objectType"))),
+        permissions: count(v.get("permissions")),
+        scheduled: scheduled_of(v.get("hasScheduledMessages")),
+        avatar: Some(text(v.get("avatarVersion"))).filter(|a| avatar_version_ok(a)).unwrap_or_default().into(),
+        custom_avatar: flag(v.get("isCustomAvatar")),
         ..Default::default()
     })
+}
+
+impl Worker {
+    /// Room `room`, just said by the server, in place of the one kept: with what waits to be changed
+    /// of it, kept and told. A room that isn't listed is left to the list.
+    pub(super) fn room_said(&mut self, mut room: TalkRoom) {
+        self.pending.overlay(std::slice::from_mut(&mut room));
+        let Some(rec) = self.rooms.get_mut(&room.token) else { return };
+        // Read alone, a room doesn't say the other person's status: the list's stays.
+        if room.status.is_none() {
+            room.status = rec.room.status.clone();
+        }
+        rec.room = room.clone();
+        if let Err(e) = self.copy.put_rooms(std::slice::from_ref(rec)) {
+            log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
+        }
+        self.emit(Event::Rooms { account: self.account.clone(), rooms: vec![room], invitations: self.invites.clone(), full: false });
+    }
 }

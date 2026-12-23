@@ -459,7 +459,7 @@ fn the_people_of_a_conversation_go_through_the_common_enums() {
     let refused = Left::Refused { status: 403 };
     for event in [
         Event::FoundPeople { account: account.clone(), ask: 1, people: vec![ana.clone()], failed: false },
-        Event::RoomStarted { account: account.clone(), ask: 2, result: Ok(started) },
+        Event::RoomStarted { account: account.clone(), ask: 2, result: Ok(Box::new(started)) },
         Event::RoomStarted { account: account.clone(), ask: 2, result: Err(NotStarted::Refused { status: 403 }) },
         Event::MembersRead { account: account.clone(), room: room.clone(), ask: 3, result: Ok((vec![member], true)) },
         Event::MembersRead { account: account.clone(), room: room.clone(), ask: 3, result: Err(MEMBERS_HIDDEN.into()) },
@@ -472,4 +472,82 @@ fn the_people_of_a_conversation_go_through_the_common_enums() {
     // A server's capabilities kept before these existed: groups can be made until it says not.
     let old: NextcloudCaps = serde_json::from_str(r#"{"talk":true}"#).unwrap();
     assert!(old.create_groups && !old.create_all && !old.invite_groups && !old.teams && !old.invite_servers);
+}
+
+/// What is asked and answered of the files, the scheduled messages, what is shared, the settings,
+/// the open conversations and the avatars goes through the common enums.
+#[test]
+fn the_second_delivery_goes_through_the_common_enums() {
+    let (account, room) = ("a".to_string(), "k9z".to_string());
+    let silent = Place { reply_to: Some(5), silent: true, ..Place::default() };
+    let later = NewLater { text: "Hello".into(), at: 1_800_000_000, place: silent.clone() };
+    let parcel = NewParcel { files: vec!["/home/ana/plan.pdf".into()], caption: "The plan".into(), place: silent.clone() };
+    for job in [
+        Job::Attach { account: account.clone(), room: room.clone(), ask: 1, file: "/a".into(), place: silent },
+        Job::Parcel { account: account.clone(), room: room.clone(), ask: 2, parcel },
+        Job::Laters { account: account.clone(), room: room.clone(), ask: 3 },
+        Job::MakeLater { account: account.clone(), room: room.clone(), ask: 4, later: later.clone() },
+        Job::ChangeLater { account: account.clone(), room: room.clone(), ask: 5, id: "18446744073709551615".into(), later },
+        Job::DropLater { account: account.clone(), room: room.clone(), ask: 6, id: "7".into() },
+        Job::Shared { account: account.clone(), room: room.clone(), ask: 7, kind: Some(SharedKind::Voice), before: Some(9) },
+        Job::Rule { account: account.clone(), room: room.clone(), ask: 8, rule: RoomRule::Lobby { on: true, until: 0 } },
+        Job::Rule { account: account.clone(), room: room.clone(), ask: 9, rule: RoomRule::Password(None) },
+        Job::Listed { account: account.clone(), ask: 10, term: "lunch".into() },
+        Job::Enter { account: account.clone(), ask: 11, token: "lunch123".into(), password: None },
+        Job::Note { account: account.clone(), ask: 12 },
+        Job::Avatar { account: account.clone(), room: room.clone(), version: "d1f0a2".into() },
+    ] {
+        let job = AnyJob::Talk { job };
+        assert_eq!(serde_json::from_str::<AnyJob>(&serde_json::to_string(&job).unwrap()).unwrap(), job);
+    }
+    let waiting = TalkLater { id: "7".into(), text: "Hello".into(), at: 1_800_000_000, silent: true, ..TalkLater::default() };
+    let boxed = || Box::new(TalkRoom { token: room.clone(), scheduled: 2, bound: Some(Bound::Event), ..TalkRoom::default() });
+    let shared = SharedAnswer { kinds: vec![(SharedKind::File, vec![ChatMessage::default()])], next: Some(4) };
+    let words = RuleError::PasswordRefused { words: "Too short".into() };
+    let left = vec![ParcelLeft { file: 1, why: PARCEL_NO_ROOM.into() }];
+    for event in [
+        Event::ParcelStep { account: account.clone(), ask: 2, done: 1, of: 2 },
+        Event::ParcelDone { account: account.clone(), ask: 2, left, caption_left: true },
+        Event::LatersRead { account: account.clone(), room: room.clone(), ask: 3, result: Ok(vec![waiting]) },
+        Event::LaterDone { account: account.clone(), room: room.clone(), ask: 4, error: Some(LaterError::MaybeMade) },
+        Event::SharedCame { account: account.clone(), room: room.clone(), ask: 7, kind: None, result: Ok(shared) },
+        Event::RuleDone { account: account.clone(), room: room.clone(), ask: 8, result: Ok(boxed()) },
+        Event::RuleDone { account: account.clone(), room: room.clone(), ask: 9, result: Err(words) },
+        Event::ListedFound { account: account.clone(), ask: 10, result: Ok(vec![ListedRoom { token: "lunch123".into(), ..Default::default() }]) },
+        Event::Entered { account: account.clone(), ask: 11, result: Err(NotEntered::NotKept) },
+        Event::Entered { account: account.clone(), ask: 12, result: Ok(boxed()) },
+        Event::Avatar { account, room: room.clone(), version: "d1f0a2".into(), look: Some(AvatarLook::None), bytes: vec![] },
+    ] {
+        let event = AnyEvent::Talk { event };
+        assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&event).unwrap()).unwrap(), event);
+    }
+}
+
+/// A password on its way is in neither what a job shows of itself nor what it is written as.
+#[test]
+fn a_conversations_password_is_never_written_with_its_job() {
+    let enter = Job::Enter { account: "a".into(), ask: 1, token: "lunch123".into(), password: Some("s3same!".into()) };
+    let rule = Job::Rule { account: "a".into(), room: "k9z".into(), ask: 2, rule: RoomRule::Guests { on: true, password: Some("s3same!".into()) } };
+    for job in [enter, rule] {
+        let written = format!("{job:?} {}", serde_json::to_string(&job).unwrap());
+        assert!(!written.contains("s3same!"), "{written}");
+    }
+}
+
+/// A room and a server's capabilities kept before all this read back, and say nothing more than
+/// they did: nothing is refused that wasn't, nothing is offered.
+#[test]
+fn what_was_kept_before_the_second_delivery_reads_back() {
+    let old: TalkRoom = serde_json::from_str(
+        r#"{"token":"k9z","name":"N","kind":{"kind":"group"},"readOnly":false,"call":false,"federated":false,"lobby":true,"notificationLevel":1,"lastRead":0,"unread":0,"mentioned":false,"lastActivity":0,"preview":null,"participantType":1}"#,
+    )
+    .unwrap();
+    let new = TalkRoom { token: "k9z".into(), name: "N".into(), kind: ChatKind::Group, lobby: true, notification_level: 1, ..Default::default() };
+    assert_eq!(old, TalkRoom { participant_type: 1, ..new });
+    assert!(old.can_write(true) && !old.pictured(true) && !old.preserved());
+    let caps: NextcloudCaps = serde_json::from_str(r#"{"talk":true}"#).unwrap();
+    assert!(!caps.captions && !caps.later && !caps.chat_permission && !caps.force_passwords);
+    assert_eq!(caps.description_max, DESCRIPTION_DEFAULT);
+    let rules = rules_of(&old, &caps);
+    assert_eq!((rules.guests, rules.lobby, rules.expire), (RuleState::Possible, RuleState::Absent, RuleState::Absent));
 }

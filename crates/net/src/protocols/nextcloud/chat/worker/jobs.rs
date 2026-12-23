@@ -72,6 +72,17 @@ impl Worker {
             Job::AddPeople { room, ask, people, .. } => self.add_people_job(&room, ask, people),
             Job::RemoveMember { room, ask, attendee, .. } => self.remove_member_job(&room, ask, attendee),
             Job::SetModerator { room, ask, attendee, on, .. } => self.set_moderator_job(&room, ask, attendee, on),
+            Job::Parcel { room, ask, parcel, .. } => self.parcel_job(&room, ask, parcel),
+            Job::Laters { room, ask, .. } => self.laters_job(&room, ask),
+            Job::MakeLater { room, ask, later, .. } => self.make_later_job(&room, ask, &later),
+            Job::ChangeLater { room, ask, id, later, .. } => self.change_later_job(&room, ask, &id, &later),
+            Job::DropLater { room, ask, id, .. } => self.drop_later_job(&room, ask, &id),
+            Job::Shared { room, ask, kind, before, .. } => self.shared_job(&room, ask, kind, before),
+            Job::Rule { room, ask, rule, .. } => self.rule_job(&room, ask, &rule),
+            Job::Listed { ask, term, .. } => self.listed_job(ask, &term),
+            Job::Enter { ask, token, password, .. } => self.enter_job(ask, &token, password),
+            Job::Note { ask, .. } => self.note_job(ask),
+            Job::Avatar { room, version, .. } => self.avatar_job(&room, version),
         }
         true
     }

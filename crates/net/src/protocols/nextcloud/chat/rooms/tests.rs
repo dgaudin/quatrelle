@@ -13,6 +13,9 @@ use super::super::worker_tests::{ACCOUNT, Harness, harness, room, serving};
 use super::*;
 use crate::fake_nextcloud::{APP_PASSWORD, ChatRoom, LOGIN, Server};
 
+/// A room's settings, the user's rights in it and its avatar.
+mod fields;
+
 fn signed_in(server: &Server) -> Nextcloud {
     Nextcloud::on(&server.base).with_app_password(LOGIN, Secret::from(APP_PASSWORD))
 }

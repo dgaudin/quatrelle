@@ -5,6 +5,7 @@
 
 use super::cloud::LinkPolicy;
 use crate::ical::CalEvent;
+use crate::pim::talk::DESCRIPTION_DEFAULT;
 use serde::{Deserialize, Serialize};
 
 /// What the keychain's name of a Nextcloud app password starts with ([`nextcloud_secret`]).
@@ -220,6 +221,40 @@ pub struct NextcloudCaps {
     /// People of other servers can be added to a conversation (`config.federation`: `enabled`
     /// and `outgoing-enabled`).
     pub invite_servers: bool,
+    /// Words can go with a file shared (`media-caption`), and it can be shared without anyone being
+    /// notified.
+    pub captions: bool,
+    /// A text can be sent without anyone being notified (`silent-send`).
+    pub silent: bool,
+    /// The server sends messages later (`scheduled-messages`).
+    pub later: bool,
+    /// What was shared in a room can be listed by kind (`rich-object-list-media`).
+    pub shared_items: bool,
+    /// The user has a conversation with themself, for notes (`note-to-self`).
+    pub note: bool,
+    /// Rooms have an avatar (`avatar`).
+    pub avatars: bool,
+    /// A room can be made read-only (`read-only-rooms`).
+    pub read_only_rooms: bool,
+    /// A room can have a waiting room (`webinary-lobby`).
+    pub lobby: bool,
+    /// Messages can be made to expire (`message-expiration`).
+    pub expiration: bool,
+    /// Writing to everyone can be kept for moderators (`mention-permissions`).
+    pub mention_rules: bool,
+    /// A room can be opened to the server's users, who find it and join it (`listable-rooms`).
+    pub open_rooms: bool,
+    /// A room is opened to guests and given its password in one call
+    /// (`conversation-creation-password`).
+    pub room_password: bool,
+    /// A room open to guests must have a password (`config.conversations.force-passwords`).
+    pub force_passwords: bool,
+    /// The longest description of a room, in characters (`config.conversations.description-length`,
+    /// else [`DESCRIPTION_DEFAULT`]), never above
+    /// [`MAX_DESCRIPTION`](crate::pim::teams::MAX_DESCRIPTION).
+    pub description_max: u32,
+    /// Who may write in a room is a right of its own (`chat-permission`).
+    pub chat_permission: bool,
     /// The longest message, in characters (the server's `chat.max-length`, never above
     /// [`TALK_MAX_LENGTH`]).
     pub max_length: u32,
@@ -272,6 +307,21 @@ impl Default for NextcloudCaps {
             invite_groups: false,
             teams: false,
             invite_servers: false,
+            captions: false,
+            silent: false,
+            later: false,
+            shared_items: false,
+            note: false,
+            avatars: false,
+            read_only_rooms: false,
+            lobby: false,
+            expiration: false,
+            mention_rules: false,
+            open_rooms: false,
+            room_password: false,
+            force_passwords: false,
+            description_max: DESCRIPTION_DEFAULT,
+            chat_permission: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),
             links: LinkPolicy::default(),

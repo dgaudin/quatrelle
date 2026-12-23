@@ -79,42 +79,50 @@ impl Nextcloud {
         if !file_number_ok(file) {
             return Err(NextcloudError::Failed("This file can't be previewed".into()));
         }
-        let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
         let address = format!("{}/index.php/core/preview?fileId={file}&x={PREVIEW_SIDE}&y={PREVIEW_SIDE}&a=1", self.base);
-        let url = Url::parse(&address).map_err(failed)?;
-        let until = Instant::now().checked_add(WITHIN).ok_or_else(|| NextcloudError::Failed("No time for a preview".into()))?;
+        let images = [("Accept", "image/png, image/jpeg, image/gif, image/webp")];
+        let bytes = self.picture_at(&address, &images, PREVIEW_MAX, WHAT)?;
+        if preview_kind(&bytes).is_none() {
+            return Err(NextcloudError::Failed("This file's preview isn't an image".into()));
+        }
+        Ok(bytes)
+    }
+
+    /// The bytes at `address`, one of this server's own ([`Nextcloud::base`]), with this account's
+    /// sign-in and `headers` more: at most `max` of them ([`NextcloudError::TooBig`]), within
+    /// [`WITHIN`] for the whole of it, no redirect followed. What they are is the caller's to look at.
+    /// The log calls it `what`, and names neither the address nor what is in it.
+    pub(super) fn picture_at(&self, address: &str, headers: &[(&str, &str)], max: usize, what: &str) -> Result<Vec<u8>, NextcloudError> {
+        let authorization = self.authorization().ok_or(NextcloudError::SignIn)?;
+        let url = Url::parse(address).map_err(failed)?;
+        let until = Instant::now().checked_add(WITHIN).ok_or_else(|| NextcloudError::Failed("No time for a picture".into()))?;
         let sock = stream::tcp_within(&url.host, url.port, until).map_err(failed)?;
         let mut s = if url.https {
             stream::tls_within(sock, &url.host, until).map_err(failed)?
         } else {
             Stream::PlainWithin(stream::Timed::new(sock, until))
         };
-        let req = Request::get(&address, PREVIEW_MAX)
-            .header("Authorization", &authorization)
-            .header("Accept", "image/png, image/jpeg, image/gif, image/webp");
+        let req = headers.iter().fold(Request::get(address, max).header("Authorization", &authorization), |req, (k, v)| req.header(k, v));
         let mut bytes: Vec<u8> = Vec::new();
         let got = http::exchange_into(&mut s, &req, &url, |head| Ok((head.status == 200).then_some(&mut bytes)));
         match got {
             Ok(head) if head.status == 200 => {
-                log::info!("nextcloud: {WHAT}: HTTP 200, {} bytes", bytes.len());
-                if preview_kind(&bytes).is_none() {
-                    return Err(NextcloudError::Failed("This file's preview isn't an image".into()));
-                }
+                log::info!("nextcloud: {what}: HTTP 200, {} bytes", bytes.len());
                 Ok(bytes)
             }
             Ok(head) => {
-                log::info!("nextcloud: {WHAT}: HTTP {}", head.status);
+                log::info!("nextcloud: {what}: HTTP {}", head.status);
                 Err(match head.status {
                     401 => NextcloudError::SignIn,
                     429 | 503 => NextcloudError::Busy {
                         retry_after: head.header("Retry-After").and_then(|v| v.trim().parse::<u64>().ok()).map(|n| n.min(3600)),
                     },
-                    301 | 302 | 303 | 307 | 308 => NextcloudError::Failed("Nextcloud sent the preview elsewhere; it wasn't followed".into()),
+                    301 | 302 | 303 | 307 | 308 => NextcloudError::Failed("Nextcloud sent the picture elsewhere; it wasn't followed".into()),
                     status => NextcloudError::Refused { status, message: status.to_string() },
                 })
             }
             Err(e) => {
-                log::info!("nextcloud: {WHAT} failed");
+                log::info!("nextcloud: {what} failed");
                 Err(match &e {
                     NetError::Protocol(m) if m.starts_with("the download is larger") => NextcloudError::TooBig,
                     NetError::Io(_) | NetError::Closed(_) | NetError::Tls(_) => NextcloudError::Network(e.to_string()),

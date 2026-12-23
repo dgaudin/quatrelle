@@ -148,7 +148,18 @@ fn account_of(job: &talk::Job) -> &str {
         | Members { account, .. }
         | AddPeople { account, .. }
         | RemoveMember { account, .. }
-        | SetModerator { account, .. } => account,
+        | SetModerator { account, .. }
+        | Parcel { account, .. }
+        | Laters { account, .. }
+        | MakeLater { account, .. }
+        | ChangeLater { account, .. }
+        | DropLater { account, .. }
+        | Shared { account, .. }
+        | Rule { account, .. }
+        | Listed { account, .. }
+        | Enter { account, .. }
+        | Note { account, .. }
+        | Avatar { account, .. } => account,
     }
 }
 
@@ -207,6 +218,32 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
         }
         talk::Job::RemoveMember { account, room, ask, .. } | talk::Job::SetModerator { account, room, ask, .. } => {
             Some(talk::Event::MemberChanged { account: account.clone(), room: room.clone(), ask: *ask, error: Some(talk::MemberError::Offline) })
+        }
+        // Nothing was shared: the files and their words stay with who gave them.
+        talk::Job::Parcel { account, ask, parcel, .. } => {
+            let left = (0u32..).zip(&parcel.files).map(|(file, _)| talk::ParcelLeft { file, why: why() }).collect();
+            Some(talk::Event::ParcelDone { account: account.clone(), ask: *ask, left, caption_left: parcel.words().is_some() })
+        }
+        talk::Job::Laters { account, room, ask } => {
+            Some(talk::Event::LatersRead { account: account.clone(), room: room.clone(), ask: *ask, result: Err(talk::LaterError::Offline) })
+        }
+        talk::Job::MakeLater { account, room, ask, .. }
+        | talk::Job::ChangeLater { account, room, ask, .. }
+        | talk::Job::DropLater { account, room, ask, .. } => {
+            Some(talk::Event::LaterDone { account: account.clone(), room: room.clone(), ask: *ask, error: Some(talk::LaterError::Offline) })
+        }
+        talk::Job::Shared { account, room, ask, kind, .. } => {
+            Some(talk::Event::SharedCame { account: account.clone(), room: room.clone(), ask: *ask, kind: *kind, result: Err(why()) })
+        }
+        talk::Job::Rule { account, room, ask, .. } => {
+            Some(talk::Event::RuleDone { account: account.clone(), room: room.clone(), ask: *ask, result: Err(talk::RuleError::Offline) })
+        }
+        talk::Job::Listed { account, ask, .. } => Some(talk::Event::ListedFound { account: account.clone(), ask: *ask, result: Err(why()) }),
+        talk::Job::Enter { account, ask, .. } | talk::Job::Note { account, ask } => {
+            Some(talk::Event::Entered { account: account.clone(), ask: *ask, result: Err(talk::NotEntered::Offline) })
+        }
+        talk::Job::Avatar { account, room, version } => {
+            Some(talk::Event::Avatar { account: account.clone(), room: room.clone(), version: version.clone(), look: None, bytes: Vec::new() })
         }
         _ => None,
     }

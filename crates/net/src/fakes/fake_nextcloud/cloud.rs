@@ -319,6 +319,19 @@ impl Data {
             "voice-message-sharing",
             "conversation-creation-all",
             "circles-support",
+            "media-caption",
+            "silent-send",
+            "scheduled-messages",
+            "rich-object-list-media",
+            "note-to-self",
+            "avatar",
+            "read-only-rooms",
+            "webinary-lobby",
+            "message-expiration",
+            "mention-permissions",
+            "listable-rooms",
+            "conversation-creation-password",
+            "chat-permission",
         ];
         let mut features: Vec<&'static str> = all.into_iter().filter(|f| !self.chat.features_off.contains(f)).collect();
         if self.chat.mute && !self.chat.features_off.contains(&"mute-conversations") {

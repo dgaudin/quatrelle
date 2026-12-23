@@ -9,6 +9,7 @@ use serde_json::json;
 
 use super::*;
 
+mod offers;
 #[cfg(target_os = "linux")]
 mod secrets;
 use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, Data, FLOW_TOKEN, LOGIN, LoginServer, PASSWORD, POLL_TOKEN, Room, Server};

@@ -304,23 +304,13 @@ impl Worker {
     /// Room `token` as the server has it, after a refusal: with what else waits for it, kept and
     /// told. A room the server no longer has is gone.
     fn read_again(&mut self, n: &Nextcloud, token: &str) {
-        let mut room = match n.talk_room(token) {
+        let room = match n.talk_room(token) {
             Ok(Some(room)) => room,
             Ok(None) => return self.gone(token),
             Err(e) => return self.trouble(&e),
         };
         self.succeeded();
-        self.pending.overlay(std::slice::from_mut(&mut room));
-        let Some(rec) = self.rooms.get_mut(token) else { return };
-        // Read alone, a room doesn't say the other person's status: the list's stays.
-        if room.status.is_none() {
-            room.status = rec.room.status.clone();
-        }
-        rec.room = room.clone();
-        if let Err(e) = self.copy.put_rooms(std::slice::from_ref(rec)) {
-            log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
-        }
-        self.emit(Event::Rooms { account: self.account.clone(), rooms: vec![room], invitations: self.invites.clone(), full: false });
+        self.room_said(room);
     }
 
     /// Room `token`'s history cleared: the copy's messages go, and the room open is read again.

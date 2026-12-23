@@ -698,7 +698,7 @@ fn a_group_is_begun_through_the_engine() {
         } else {
             Ok(StartedRoom { room: room("r9", "Bruno Exemple, Carl Exemple", 400), left: vec![(carl(), Left::Banned)], sent: true })
         };
-        a.session.apply(talk_event(talk::Event::RoomStarted { account: "sample".into(), ask: started[0].0, result }));
+        a.session.apply(talk_event(talk::Event::RoomStarted { account: "sample".into(), ask: started[0].0, result: result.map(Box::new) }));
         let shown = texts(&ctx, &mut a);
         if fail {
             assert!(rect_of(&shown, "Talk didn't create the conversation").is_some());

@@ -9,31 +9,57 @@ use serde::{Deserialize, Serialize};
 
 use super::teams::{ChatKind, ChatSetting, NotifyLevel, Preview, Sender, clean_description};
 
+mod avatar;
+mod entering;
 mod expiry;
 mod groups;
 mod job;
+mod later;
 mod notes;
+mod parcel;
 mod place;
 mod polls;
+mod rules;
 mod search;
+mod shared;
 mod status;
 
+pub use avatar::{
+    AVATAR_FOR, AVATAR_MAX, AVATAR_SIDE, AVATAR_SVG, AVATAR_VERSION, AVATARS_AT_ONCE, AVATARS_BYTES, AVATARS_KEPT, AvatarLook, avatar_hash_ok,
+    avatar_version_ok, emoji_alone,
+};
+pub use entering::{
+    ENTER_BANNED, ENTER_NOT_KEPT, ENTER_PASSWORD, ENTER_REFUSED, ENTER_SAID, LISTED_BODY, LISTED_MAX, LISTED_TERM, LISTED_TEXT, ListedRoom,
+    NotEntered,
+};
 pub use expiry::is_over;
 pub use groups::{
     FOUND_BODY, FOUND_MAX, Left, MAX_PICKS, MEMBERS_BODY, MEMBERS_HIDDEN, MEMBERS_MAX, MemberError, NewRoom, NotStarted, StartedRoom, TalkMember,
     TalkPick, TalkRole, TalkSource, pick_of, pick_ok, picks_ok, sort_members,
 };
 pub use job::{Event, Job, PreviewAnswer, PushState};
+pub use later::{
+    LATER_BODY, LATER_FAILED, LATER_GONE, LATER_MAYBE, LATER_SAID, LATER_TOO_LONG, LATERS_MAX, LaterError, NewLater, TalkLater, later_id_ok,
+};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
+pub use parcel::{
+    NewParcel, PARCEL_BODY, PARCEL_MAX, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_PATH, PARCEL_SAID, PARCEL_UNREAD, PARCELS_WAITING, ParcelLeft,
+};
 pub use place::{PLACE_TITLE, Place};
 pub use polls::{
     NewPoll, POLL_ANSWER, POLL_BODY, POLL_CLOSED_ROOM, POLL_CUT, POLL_ENDED, POLL_GONE, POLL_MAYBE, POLL_NAMES, POLL_NO_VOTE, POLL_NOT_HERE,
     POLL_NOT_YOURS, POLL_OFFLINE, POLL_OPTIONS_MAX, POLL_OPTIONS_MIN, POLL_OPTIONS_READ, POLL_QUESTION, POLL_REFUSED, POLL_SAID, POLLS_KEPT,
     PollProblem, TalkPoll, poll_number, share_of,
 };
+pub use rules::{
+    Bound, DESCRIPTION_DEFAULT, EXPIRE_CHOICES, EXPIRE_MAX, FixedBy, MentionAll, OpenTo, PASSWORD_WORDS, ROOM_GONE, ROOM_PASSWORD, RULE_FORCED,
+    RULE_MODERATOR, RULE_NAME_FOLLOWS, RULE_NOT_TAKEN, RULE_PASSWORD, RULE_PASSWORD_REFUSED, RULE_PROTECTED, RULE_SAID, RULE_TEXT_FOLLOWS, RoomRule,
+    RuleError, RuleKey, RuleState, Rules, TALK_AWAY, TIME_AHEAD, refused_words, rules_of,
+};
 pub use search::{
     CURSOR_MAX, HIT_TEXT, HITS_KEPT, MAX_HITS, SEARCH_MAX, SEARCH_MIN, SEARCH_MISSING, SEARCH_NO_ANSWER, TalkFound, TalkHit, cursor_ok, term_ok,
 };
+pub use shared::{SHARED_BODY, SHARED_FIRST, SHARED_FIRST_BODY, SHARED_KEPT, SHARED_PAGE, SHARED_READ, SharedAnswer, SharedKind};
 pub use status::{
     CLEAR_MAX_SECS, ClearAfter, MAX_PEOPLE, MAX_PREDEFINED, Predefined, SET_TEXT, STATUS_ICON, STATUS_TEXT, StatusChange, StatusKind, TalkOwn,
     TalkPerson, TalkStatus,
@@ -51,6 +77,9 @@ pub struct TalkReactors {
     /// The user is one of them.
     pub mine: bool,
 }
+
+/// What answers something asked of a part of Talk that isn't written yet: nothing is done.
+pub const NOT_YET: &str = "this can't be done yet";
 
 /// The most rooms kept of an account.
 pub const MAX_ROOMS: usize = 500;
@@ -174,6 +203,45 @@ pub struct TalkRoom {
     /// has no pinning.
     #[serde(default)]
     pub last_pinned: i64,
+    /// It asks who comes by the link for a password.
+    #[serde(default)]
+    pub has_password: bool,
+    /// When the waiting room ends (seconds since 1970); 0: when it is taken off.
+    #[serde(default)]
+    pub lobby_until: i64,
+    /// How long after it was written a message goes, in seconds; 0: never.
+    #[serde(default)]
+    pub expire_after: u32,
+    /// Only moderators write to everyone at once ([`MentionAll::of_room`]).
+    #[serde(default)]
+    pub mentions_moderators: bool,
+    /// Who finds it and joins it without being added.
+    #[serde(default)]
+    pub open_to: OpenTo,
+    /// What its server makes of it, as bits ([`TalkRoom::preserved`], [`TalkRoom::classified`],
+    /// [`TalkRoom::announcement`]).
+    #[serde(default)]
+    pub attributes: u32,
+    /// It was a conversation of two, whose other person is no longer there (type 5).
+    #[serde(default)]
+    pub former: bool,
+    /// What it belongs to, when it is another thing's.
+    #[serde(default)]
+    pub bound: Option<Bound>,
+    /// What the user may do in it, as bits; 0: what everyone may, or the server doesn't say
+    /// ([`TalkRoom::can_write`]).
+    #[serde(default)]
+    pub permissions: u32,
+    /// Messages of the user's wait there to be sent later; above 0, their number isn't sure.
+    #[serde(default)]
+    pub scheduled: u32,
+    /// The version of its avatar, which changes with it; empty: the server doesn't say
+    /// ([`TalkRoom::pictured`]).
+    #[serde(default)]
+    pub avatar: String,
+    /// Its avatar was chosen, and isn't the drawing of its kind.
+    #[serde(default)]
+    pub custom_avatar: bool,
 }
 
 impl TalkRoom {

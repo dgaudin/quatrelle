@@ -18,6 +18,8 @@
 //!   it (`rooms/pending.rs`).
 //! * `clock.json`: how far ahead the server's clock is, in seconds (`reading/expiring.rs`).
 //! * `reminders.json`: the reminders set from here, at most 500 (`rooms/pins.rs`).
+//! * `avatars.json`, `avatars/<sha256>.bin`: the rooms' avatars, by what is in them
+//!   (`files/avatars.rs`).
 //!
 //! The file is as hostile as a server: every record carries what it is for (one under another's
 //! key is passed over), is read within a size cap, and a record that can't be read is left out,

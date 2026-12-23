@@ -38,6 +38,12 @@ use super::members::{Batch, Said, Then};
 use super::pending::passing;
 use super::*;
 
+mod entering;
+#[cfg(test)]
+mod entering_tests;
+
+pub use entering::listed_of;
+
 /// The longest search asked of the directory, in characters.
 const QUERY: usize = 64;
 /// How long what the server offers is believed between two searches: one is made at each pause in
@@ -301,7 +307,7 @@ impl Worker {
         // The outbox may have filled up while the people were added.
         let sent = someone && self.outbox.iter().any(|r| r.local == local);
         log::info!("{}: talk: a conversation begins, {} not in it, message {}", self.account, left.len(), if sent { "going" } else { "kept" });
-        self.emit(Event::RoomStarted { account: self.account.clone(), ask, result: Ok(StartedRoom { room, left, sent }) });
+        self.emit(Event::RoomStarted { account: self.account.clone(), ask, result: Ok(Box::new(StartedRoom { room, left, sent })) });
     }
 
     /// It may have been made: the whole list is read at once, which also tells whether the server

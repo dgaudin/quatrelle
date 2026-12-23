@@ -40,6 +40,51 @@ fn a_setting_or_a_removal_with_no_worker_is_refused() {
     );
 }
 
+/// The same of files, messages sent later, what is shared, a room's settings, open rooms and avatars:
+/// each is told at once that nothing was asked, and its password goes no further.
+#[test]
+fn what_is_asked_of_no_worker_is_told_nothing_was_done() {
+    use talk::{Event as E, Job as J, LaterError, NewLater, NewParcel, NotEntered, ParcelLeft, RoomRule, RuleError};
+    let mut p = Pool::new(Store::memory(), Arc::new(MemoryCredentials::default()));
+    let (account, room) = ("n1".to_string(), "abc".to_string());
+    let parcel = NewParcel { files: vec!["/a".into(), "/b".into()], caption: "The plan".into(), ..NewParcel::default() };
+    for job in [
+        J::Parcel { account: account.clone(), room: room.clone(), ask: 1, parcel },
+        J::Laters { account: account.clone(), room: room.clone(), ask: 2 },
+        J::MakeLater { account: account.clone(), room: room.clone(), ask: 3, later: NewLater::default() },
+        J::ChangeLater { account: account.clone(), room: room.clone(), ask: 4, id: "7".into(), later: NewLater::default() },
+        J::DropLater { account: account.clone(), room: room.clone(), ask: 5, id: "7".into() },
+        J::Shared { account: account.clone(), room: room.clone(), ask: 6, kind: None, before: None },
+        J::Rule { account: account.clone(), room: room.clone(), ask: 7, rule: RoomRule::Password(Some("s3same!".into())) },
+        J::Listed { account: account.clone(), ask: 8, term: String::new() },
+        J::Enter { account: account.clone(), ask: 9, token: "lunch123".into(), password: Some("s3same!".into()) },
+        J::Note { account: account.clone(), ask: 10 },
+        J::Avatar { account: account.clone(), room: room.clone(), version: "v1".into() },
+    ] {
+        p.submit(Job::Talk { job });
+    }
+    let said = talk_said(&mut p);
+    let why = || "Conversations aren't running for this account".to_string();
+    let left = |file| ParcelLeft { file, why: why() };
+    let late = |ask| E::LaterDone { account: account.clone(), room: room.clone(), ask, error: Some(LaterError::Offline) };
+    assert_eq!(
+        said,
+        [
+            E::ParcelDone { account: account.clone(), ask: 1, left: vec![left(0), left(1)], caption_left: true },
+            E::LatersRead { account: account.clone(), room: room.clone(), ask: 2, result: Err(LaterError::Offline) },
+            late(3),
+            late(4),
+            late(5),
+            E::SharedCame { account: account.clone(), room: room.clone(), ask: 6, kind: None, result: Err(why()) },
+            E::RuleDone { account: account.clone(), room: room.clone(), ask: 7, result: Err(RuleError::Offline) },
+            E::ListedFound { account: account.clone(), ask: 8, result: Err(why()) },
+            E::Entered { account: account.clone(), ask: 9, result: Err(NotEntered::Offline) },
+            E::Entered { account: account.clone(), ask: 10, result: Err(NotEntered::Offline) },
+            E::Avatar { account: account.clone(), room: room.clone(), version: "v1".into(), look: None, bytes: vec![] },
+        ]
+    );
+}
+
 /// A voice message not known to have gone is remembered by the pool, not by the account's worker:
 /// sent again once that one stopped and another started, what is on the server already serves,
 /// rather than being put, or said, a second time.

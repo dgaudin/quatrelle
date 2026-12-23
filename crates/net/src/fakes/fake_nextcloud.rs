@@ -37,8 +37,8 @@ pub use people::{Directory, FakeEntry};
 pub use push::{FakePush, Said};
 pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
-pub use talk::{Chat, ChatRoom, FakePoll, Invitation, Membership, Message, Polls};
-pub use webdav::{FakePreview, Files};
+pub use talk::{Avatars, Chat, ChatRoom, Doors, FakeLater, FakePoll, Invitation, Membership, Message, Polls, RuleBook, Scheduling, SharedLists};
+pub use webdav::{Attachments, FakePreview, Files};
 
 /// The login the server knows the user by.
 pub const LOGIN: &str = "ana";
@@ -421,7 +421,10 @@ impl Data {
                     config["chat"]["read-privacy"] = self.chat.read_privacy.clone();
                 }
                 let m = &self.chat.membership;
-                config["conversations"] = json!({"can-create": !m.no_groups});
+                config["conversations"] = json!({"can-create": !m.no_groups, "force-passwords": self.chat.force_passwords});
+                if let Some(most) = self.chat.description_max {
+                    config["conversations"]["description-length"] = json!(most);
+                }
                 config["federation"] = json!({"enabled": !m.no_federation, "outgoing-enabled": !m.no_federation, "incoming-enabled": true});
                 config["attachments"] = json!({"folder": "/Talk", "conversation-subfolders": !self.chat.no_subfolders});
             }

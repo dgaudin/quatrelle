@@ -118,7 +118,7 @@ impl Said {
     }
 
     /// The word of its refusal, to look up: never shown.
-    fn why(&self) -> &str {
+    pub(super) fn why(&self) -> &str {
         text(self.data.get("error"))
     }
 

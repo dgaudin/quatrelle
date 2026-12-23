@@ -11,6 +11,10 @@ use quatrelle_model::pim::teams::{ChatSetting, NotifyLevel, Outcome, Removal, ch
 
 use super::super::*;
 
+mod rules;
+#[cfg(test)]
+mod rules_tests;
+
 /// The path of a room (API v4) for a token of Talk's pattern only.
 fn room_path(token: &str) -> Result<String, NextcloudError> {
     if !valid_token(token) {

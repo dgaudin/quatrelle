@@ -62,7 +62,7 @@ fn start(h: &mut Harness, ask: u64, people: Vec<TalkPick>, name: &str) -> Result
     h.job(Job::StartRoom { account: ACCOUNT.into(), ask, room, local: format!("l{ask}"), text: "Good morning".into() });
     let told = turns_until(h, |e| matches!(e, Event::RoomStarted { .. }));
     let mut answers = told.into_iter().filter_map(|e| match e {
-        Event::RoomStarted { ask: of, result, .. } if of == ask => Some(result),
+        Event::RoomStarted { ask: of, result, .. } if of == ask => Some(result.map(|started| *started)),
         _ => None,
     });
     let first = answers.next().expect("its own answer");
@@ -405,7 +405,7 @@ fn an_older_server_gets_the_people_one_by_one() {
     assert!(h.take().iter().any(|e| matches!(e, Event::RoomStarted { ask: 2, result: Err(NotStarted::Refused { status: 0 }), .. })));
     let told = turns_until(&mut h, |e| matches!(e, Event::RoomStarted { ask: 1, .. }));
     let started = told.into_iter().find_map(|e| match e {
-        Event::RoomStarted { ask: 1, result, .. } => result.ok(),
+        Event::RoomStarted { ask: 1, result, .. } => result.ok().map(|started| *started),
         _ => None,
     });
     let started = started.unwrap();
