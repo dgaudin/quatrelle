@@ -167,7 +167,8 @@ mod tests {
     fn the_form_for_a_problem_says_the_version_and_the_system() {
         let form = include_str!("../../../../../.github/ISSUE_TEMPLATE/bug.yml");
         for id in ["version", "system"] {
-            assert!(form.contains(&format!("id: {id}\n")), "{id}");
+            // By lines: a copy of the repository on Windows ends them its own way.
+            assert!(form.lines().any(|l| l.trim() == format!("id: {id}")), "{id}");
         }
         let url = report_address("1.14.0", Some("3d3a44a37"));
         assert!(
