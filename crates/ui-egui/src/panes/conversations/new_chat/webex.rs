@@ -152,7 +152,6 @@ pub(crate) fn leave(c: &mut ConversationsUi) {
 
 /// Esc in Webex while the pane is open (`app/keys.rs`); whether it was the pane's. As Talk's: a popup over it or a
 /// question closes by itself, then the people listed go, then the pane is set aside.
-#[allow(dead_code)]
 pub(crate) fn escape(ctx: &egui::Context, s: &Session, c: &mut ConversationsUi) -> bool {
     let Some(n) = c.new_webex.as_mut() else { return false };
     let over = c.asking.is_some() || egui::Popup::is_any_open(ctx);

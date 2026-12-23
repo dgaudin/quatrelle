@@ -74,10 +74,10 @@ fn entries(ui: &mut Ui, s: &Session, service: ChatService, chat: &str, message: 
             }
             ChatActionId::Remind => {
                 let r = ui.menu_button(label, |ui| remind_items(ui, s, service, chat, message, a, acts));
-                super::mark(r.response, a);
+                super::mark(service, r.response, a);
             }
             _ => {
-                if super::mark(ui.button(label), a).clicked() {
+                if super::mark(service, ui.button(label), a).clicked() {
                     acts.push(pick_of(service, chat, message, a, a.params.clone()));
                     ui.close();
                 }

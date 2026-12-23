@@ -13,12 +13,12 @@
 
 use egui::{Color32, RichText, Ui};
 use quatrelle_engine::model::dates;
-use quatrelle_engine::model::pim::teams::{ChatFilter, ChatRow, Status, one_line};
+use quatrelle_engine::model::pim::teams::{ChatFilter, ChatRow, Status};
 use quatrelle_engine::{ChatService, Session};
 use serde_json::json;
 
 use crate::icons::Icon;
-use crate::panes::conversations::{self, ChatView, ConversationsUi, rows_pane};
+use crate::panes::conversations::{self, ChatView, rows_pane};
 use crate::theme::Tokens;
 use crate::{Action, UiState, widgets};
 
@@ -35,7 +35,7 @@ const NOTE: &str = "This setting stays on this computer: the Webex app and your 
 pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = ui_state.tokens;
     if widgets::accent_button(ui, Icon::NewMail, "New conversation", &t, true).clicked() {
-        new_conversation(s, &mut ui_state.conversations);
+        conversations::open_new_webex(s, &mut ui_state.conversations);
     }
     ui.add_space(2.0);
     states(s, ui, &t, acts);
@@ -55,23 +55,8 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
         empty(ui, &t, tl!("No conversation found"));
         return;
     }
-    // Those without a title, as they are drawn; in the order of the rows.
-    let untitled: Vec<ChatRow> =
-        view.rows.iter().filter(|r| one_line(&r.name).is_empty()).map(|r| ChatRow { name: title(r), ..(*r).clone() }).collect();
-    let mut next = untitled.iter().peekable();
-    let rows = view.rows.iter().map(|r| next.next_if(|u| u.id == r.id).unwrap_or(r)).collect();
-    rows_pane(s, &view.with_rows(rows), &mut ui_state.conversations, &ui_state.teams_queue.pictures, ui, &t, acts);
+    rows_pane(s, &view, &mut ui_state.conversations, &ui_state.teams_queue.pictures, ui, &t, acts);
 }
-
-/// The name of a space, on one line; or that it has none, when Webex couldn't say it.
-pub(super) fn title(r: &ChatRow) -> String {
-    let name = one_line(&r.name);
-    if name.is_empty() { tl!("Title unavailable").to_string() } else { name }
-}
-
-/// A new conversation, to be written in the open space's place ([`new`](super::new)): asked for here and
-/// by Ctrl+N. Nothing yet: its pane isn't written.
-pub(crate) fn new_conversation(_s: &Session, _c: &mut ConversationsUi) {}
 
 fn empty(ui: &mut Ui, t: &Tokens, text: &str) {
     ui.add_space(24.0);

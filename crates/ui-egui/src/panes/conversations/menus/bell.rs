@@ -50,7 +50,7 @@ pub(crate) fn bell(ui: &mut Ui, s: &Session, t: &Tokens, service: ChatService, r
     }
     let icon = if silent { Icon::ReminderOff } else { Icon::Reminder };
     icons::paint(ui.painter(), icons::centered(rect, 18.0), icon, if silent { t.dim } else { t.text });
-    let resp = mark(resp.on_hover_text(said), a);
+    let resp = mark(service, resp.on_hover_text(said), a);
     egui::Popup::menu(&resp).show(|ui| {
         if a.local {
             let mute = list.iter().find(|c| matches!(c.id, A::Mute | A::Unmute) && c.possible);

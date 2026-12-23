@@ -4,8 +4,6 @@
 //! the note on what stays on this computer, once; unread, external and untitled rows; the filter; what a
 //! notification says, and where a click on it leads; the keys. With `QUATRELLE_FRAME_PNG` set to a folder,
 //! the list is painted there, light, dark and right to left.
-//!
-//! The new conversation's pane is looked at once it is written ([`webex::WRITTEN`]).
 
 use quatrelle_engine::model::pim::teams::{LocalChat, News, NotifyLevel};
 use quatrelle_engine::{ChatService, Module, TeamsAnnouncement};
@@ -533,8 +531,7 @@ fn the_keys_are_the_module_s() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// "New conversation", at the head of the list, on the ribbon and by Ctrl+N, opens its pane once there is
-/// one: `panes::webex::new_conversation` is where the three meet.
+/// "New conversation", at the head of the list and by Ctrl+N, opens its pane.
 #[test]
 fn new_conversation_opens_its_pane() {
     for way in ["list", "key"] {
@@ -548,7 +545,11 @@ fn new_conversation_opens_its_pane() {
             }
             _ => frame(&ctx, &mut a, vec![key(Key::N, Modifiers::COMMAND)]),
         }
-        assert_eq!(!texts_with(&seen(&ctx, &mut a), "To:").is_empty(), webex::WRITTEN, "{way}");
+        assert!(!texts_with(&seen(&ctx, &mut a), "To:").is_empty(), "{way}");
+        // Escape puts it aside.
+        frame(&ctx, &mut a, vec![key(Key::Escape, Modifiers::NONE)]);
+        settle(&ctx, &mut a);
+        assert!(texts_with(&seen(&ctx, &mut a), "To:").is_empty() && a.ui.conversations.new_webex_aside.is_some(), "{way}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

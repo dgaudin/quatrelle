@@ -23,8 +23,6 @@ use ChatActionId as A;
 
 /// Why a button is greyed while no conversation is open.
 const OPEN_ONE: &str = "Open a conversation first";
-/// What a button for something Webex doesn't know of says on hover.
-const KEPT_HERE: &str = "Webex doesn't know this setting: it only holds in Quatrelle, on this computer.";
 
 /// A place of the ribbon: the entry that stands there, one of these.
 type Slot = &'static [ChatActionId];
@@ -85,11 +83,7 @@ impl Chats {
     /// `r` with what it says on hover: that a conversation is to be opened first, or that what `a` sets
     /// only holds here, when it does.
     fn hover(&self, r: egui::Response, a: &ChatAction) -> egui::Response {
-        match self.service {
-            _ if self.open.is_none() => r.on_disabled_hover_text(tl!(OPEN_ONE)),
-            ChatService::Webex if a.local => r.on_hover_text(tl!(KEPT_HERE)),
-            _ => conversations::mark(r, a),
-        }
+        if self.open.is_none() { r.on_disabled_hover_text(tl!(OPEN_ONE)) } else { conversations::mark(self.service, r, a) }
     }
 
     fn picked(&self, r: egui::Response, a: &ChatAction, acts: &mut Vec<Action>) {

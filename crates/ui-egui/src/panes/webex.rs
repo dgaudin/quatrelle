@@ -16,4 +16,4 @@ mod list;
 pub(crate) use chat::chat;
 #[cfg(test)]
 pub(crate) use list::tell;
-pub(crate) use list::{announce, go_to, list, new_conversation, sign_in_word, standing};
+pub(crate) use list::{announce, go_to, list, sign_in_word, standing};

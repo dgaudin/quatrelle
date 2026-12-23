@@ -88,7 +88,8 @@ impl MailApp {
         conversations::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_chat.is_some());
         crate::panes::talk::threads::each_wake(&mut self.session, &mut self.ui.conversations);
         crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_talk.is_some());
-        crate::panes::webex::announce(&mut self.session, &mut self.ui.conversations, &mut *self.services, ctx, away);
+        let hidden = away || self.ui.conversations.new_webex.is_some();
+        crate::panes::webex::announce(&mut self.session, &mut self.ui.conversations, &mut *self.services, ctx, hidden);
         crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
         crate::panes::talk::members::each_wake(&mut self.session, &self.ui, ctx);
         crate::panes::talk::rules::each_wake(&mut self.session, &self.ui, ctx);

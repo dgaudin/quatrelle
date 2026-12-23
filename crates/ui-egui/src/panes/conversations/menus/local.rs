@@ -27,6 +27,8 @@ use crate::{Action, widgets};
 pub(crate) const HEADING: &str = "Only in Quatrelle";
 /// What an entry under it says on hover.
 pub(crate) const HOVER: &str = "Teams doesn't know this setting: it only holds in Quatrelle, on this computer.";
+/// The same for Webex.
+const WEBEX_HOVER: &str = "Webex doesn't know this setting: it only holds in Quatrelle, on this computer.";
 /// The note shown in the list when the first one is made.
 pub(crate) const NOTE: &str = "This setting stays on this computer: the Teams app and your other devices don't see it.";
 const GOT_IT: &str = "Got it";
@@ -42,7 +44,7 @@ const MUTE_MORNING: &str = "Until tomorrow at 8:00";
 /// Every text of this section, for the tests that read them and the catalogs' check.
 #[cfg(test)]
 pub(crate) fn local_texts() -> Vec<&'static str> {
-    vec![HEADING, HOVER, NOTE, GOT_IT, NOTIFICATIONS, ARCHIVED_VIEW, FAVORITES_VIEW, STAR, MUTE_HOUR, MUTE_DAY, MUTE_MORNING]
+    vec![HEADING, HOVER, WEBEX_HOVER, NOTE, GOT_IT, NOTIFICATIONS, ARCHIVED_VIEW, FAVORITES_VIEW, STAR, MUTE_HOUR, MUTE_DAY, MUTE_MORNING]
 }
 
 /// The English label of an entry as the menu and the ribbon show it: Quatrelle's own notifications
@@ -61,9 +63,17 @@ pub(crate) fn filter_label(service: ChatService, f: ChatFilter) -> &'static str 
     }
 }
 
-/// `r` with the hover text that says the entry only holds here, when it does.
-pub(crate) fn mark(r: Response, a: &ChatAction) -> Response {
-    if a.local { r.on_hover_text(tl!(HOVER)) } else { r }
+/// What says that an entry of `service`'s only holds here. Talk's server keeps its settings itself.
+fn hover_of(service: ChatService) -> &'static str {
+    match service {
+        ChatService::Webex => WEBEX_HOVER,
+        ChatService::Teams | ChatService::Talk => HOVER,
+    }
+}
+
+/// `r` with the hover text that says the entry of `service`'s only holds here, when it does.
+pub(crate) fn mark(service: ChatService, r: Response, a: &ChatAction) -> Response {
+    if a.local { r.on_hover_text(tl!(hover_of(service))) } else { r }
 }
 
 /// The entries kept here, under their heading: a line, the heading, then each entry. Notifications
@@ -73,7 +83,7 @@ pub(crate) fn local_section(ui: &mut Ui, service: ChatService, chat: &str, actio
         return;
     }
     ui.separator();
-    ui.label(RichText::new(tl!(HEADING)).small().weak()).on_hover_text(tl!(HOVER));
+    ui.label(RichText::new(tl!(HEADING)).small().weak()).on_hover_text(tl!(hover_of(service)));
     let mute = actions.iter().find(|a| matches!(a.id, ChatActionId::Mute | ChatActionId::Unmute));
     for a in actions {
         match a.id {
@@ -82,11 +92,11 @@ pub(crate) fn local_section(ui: &mut Ui, service: ChatService, chat: &str, actio
                 let r = ui.menu_button((widgets::menu_icon(Some(icon_of(a.id))), tl!(label_of(a))), |ui| {
                     notifications_items(ui, service, chat, a, mute, acts)
                 });
-                mark(r.response, a);
+                mark(service, r.response, a);
             }
             _ => {
                 let r = ui.button((widgets::menu_icon(Some(icon_of(a.id))), tl!(a.id.label())));
-                if mark(r, a).clicked() {
+                if mark(service, r, a).clicked() {
                     acts.push(pick_of(service, chat, a, a.params.clone()));
                     ui.close();
                 }
@@ -155,4 +165,16 @@ pub(crate) fn first_local_note(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut 
         }
     });
     ui.add_space(4.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is kept here is said not to be known of the service whose menu it is in.
+    #[test]
+    fn what_is_kept_here_names_its_service() {
+        assert!(hover_of(ChatService::Webex).starts_with("Webex doesn't know") && !hover_of(ChatService::Webex).contains("Teams"));
+        assert!(hover_of(ChatService::Teams).starts_with("Teams doesn't know"));
+    }
 }

@@ -42,7 +42,6 @@ pub(crate) use webex::{NewWebex, found_there as webex_found_there, leave as leav
 // The window's keys (`app/keys.rs`) are to ask it, as they do Talk's.
 #[cfg(test)]
 pub(crate) use talk::{ended as talk_ended, left_out};
-#[allow(unused_imports)]
 pub(crate) use webex::escape as escape_webex;
 
 /// The new conversation's draft's key: no chat has an empty id.

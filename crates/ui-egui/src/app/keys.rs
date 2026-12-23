@@ -241,7 +241,10 @@ impl MailApp {
                     conversations::escape_new_chat(ctx, &self.session, &mut self.ui.conversations);
                     continue;
                 }
-                // In Webex, the same questions' and its box's.
+                // In Webex, a new conversation's, then the same questions' and its box's.
+                if self.session.module == Module::Webex && conversations::new_chat::escape_webex(ctx, &self.session, &mut self.ui.conversations) {
+                    continue;
+                }
                 if self.session.module == Module::Webex
                     && conversations::takes_escape(ctx, &self.ui.conversations, self.session.webex_chats.open.as_deref())
                 {
@@ -462,7 +465,7 @@ impl MailApp {
             Module::Tasks => self.ui.tasks.new_task(),
             Module::Conversations => conversations::open_new_chat(&self.session, &mut self.ui.conversations),
             Module::Talk => conversations::open_new_talk(&self.session, &mut self.ui.conversations),
-            Module::Webex => crate::panes::webex::new_conversation(&self.session, &mut self.ui.conversations),
+            Module::Webex => conversations::open_new_webex(&self.session, &mut self.ui.conversations),
             Module::Notes => {
                 let mut acts = Vec::new();
                 notes::new_note(&mut acts);
