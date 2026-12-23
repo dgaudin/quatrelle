@@ -120,7 +120,9 @@ impl Place {
     /// Whether `path` is this thread's to ask for, from now on: not while another is held by it.
     fn asks(&self, path: &Path) -> bool {
         let mut all = asking();
-        if all.values().any(|a| a.path == path && a.is_held()) {
+        if all.iter().any(|(n, a)| *n != self.0 && a.path == path && a.is_held()) {
+            // It asks for nothing meanwhile: the file it had before isn't one that doesn't answer.
+            all.insert(self.0, Asking::of(PathBuf::new()));
             return false;
         }
         all.insert(self.0, Asking::of(path.to_path_buf()));
