@@ -4,7 +4,7 @@
 //! the header of a chat answer (`X-Chat-Last-Common-Read`); the room told again when it moves
 //! forward, never backward, and the value bounded. And the user's own mark: never sent backward.
 
-use quatrelle_model::pim::talk::{Event, Job, TalkRoom};
+use quatrelle_model::pim::talk::{Event, Job, Place, TalkRoom};
 
 use super::super::rooms::{common_read_of, rooms_of};
 use super::super::worker_tests::{ACCOUNT, harness, room};
@@ -122,7 +122,8 @@ fn a_message_read_by_all_as_it_is_made_says_nobody_else_is_counted() {
     let mut h = harness(vec![read]);
     h.settle();
     assert_eq!(counted(&h.take()), Some(Some(true)));
-    let send = |local: &str| Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: local.into(), text: "Hi".into(), reply_to: None };
+    let send =
+        |local: &str| Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: local.into(), text: "Hi".into(), place: Place::default() };
     h.job(send("a"));
     h.settle();
     assert_eq!(h.w.rooms["abc123"].room.others_counted, Some(true), "the other hasn't read it: counted");

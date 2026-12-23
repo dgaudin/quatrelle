@@ -84,8 +84,8 @@ pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKe
 pub(crate) enum Target {
     /// A message (or nothing in particular).
     Message(Option<MessageKey>),
-    /// A conversation, and the words of its buttons.
-    Chat(ChatSpot, Option<ChatButtons>),
+    /// A conversation, and the words of its buttons (Linux and the BSDs alone have some).
+    Chat(ChatSpot, #[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))] Option<ChatButtons>),
 }
 
 impl Clicks {
