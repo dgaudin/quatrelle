@@ -696,6 +696,10 @@ impl Data {
         }
         let off = self.chat.absent();
         let room = &self.chat.rooms[at];
+        // Whoever waits outside writes nothing.
+        if room.lobby && !room.moderated() {
+            return ocs(412, json!({}));
+        }
         if let Some(m) = room.messages.iter().find(|m| !reference.is_empty() && m.reference == reference) {
             return ocs(200, room.said(m, &off));
         }

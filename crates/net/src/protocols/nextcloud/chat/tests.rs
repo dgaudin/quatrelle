@@ -310,6 +310,8 @@ fn a_gone_room_a_lobby_and_a_busy_server_are_told() {
     let server = serving(vec![closed, removed, room_of("abc123", Vec::new())]);
     let n = signed_in(&server);
     assert!(n.talk_messages("lobby1", &history()).unwrap().lobby);
+    // Nothing to read is an answer; nothing written is a refusal: the message didn't go.
+    assert!(matches!(n.talk_send("lobby1", "hi", "r", &Place::default()), Err(NextcloudError::Refused { status: 412, .. })));
     assert_eq!(n.talk_messages("gone1", &history()), Err(NextcloudError::Gone));
     assert_eq!(n.talk_send("gone1", "hi", "r", &Place::default()), Err(NextcloudError::Gone));
     server.data.lock().unwrap().chat.busy = 1;

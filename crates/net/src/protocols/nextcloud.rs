@@ -429,8 +429,8 @@ impl Nextcloud {
     }
 
     /// An OCS call signed in with the app password, its `fields` in the address (GET) or the
-    /// body, as a form. 2xx, 304 (nothing new) and 412 (a precondition: a room's lobby) are
-    /// answers; 429 and 503 are [`NextcloudError::Busy`]; the rest is what [`refusal`] makes of
+    /// body, as a form. 2xx, 304 (nothing new) and, to what is read, 412 (a precondition: a room's
+    /// lobby) are answers; 429 and 503 are [`NextcloudError::Busy`]; the rest is what [`refusal`] makes of
     /// it. The log names neither the path nor the fields (they carry a room's token).
     pub(crate) fn ocs(&self, method: &str, path: &str, fields: &[(&str, &str)], within: Duration) -> Result<Answer, NextcloudError> {
         self.ocs_named(method, path, fields, within, "talk chat")
@@ -510,6 +510,8 @@ impl Nextcloud {
         let req = req.header("Authorization", &authorization);
         let r = self.send_in(&req, what, within)?;
         match r.status {
+            // A lobby closed to the user: nothing to read is an answer, nothing written is a refusal.
+            412 if method != "GET" => Err(refusal(&r)),
             200..=299 | 304 | 412 => Ok(Answer { status: r.status, body: r.body, headers: r.headers }),
             429 | 503 => {
                 let retry_after = r.header("Retry-After").and_then(|v| v.trim().parse::<u64>().ok()).map(|n| n.min(3600));
