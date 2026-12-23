@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The open room's bar: its name with its marks (a call going on, public, from another server),
-//! and on the right Copy the link and Join the call (the call opens on the server's own page, in
+//! and on the right the notifications' bell, Copy the link and Join the call (the call opens on the server's own page, in
 //! the browser: `talk.joinCall`). Under it, a line when the room can't be written in (read-only)
 //! or is in a waiting room (only moderators can write until the meeting starts).
 
 use egui::{Align, Layout, RichText, Ui};
-use quatrelle_engine::Session;
 use quatrelle_engine::model::pim::talk::TalkRoom;
 use quatrelle_engine::model::pim::teams::{ChatKind, ChatRow, one_line};
+use quatrelle_engine::{ChatService, Session};
 use serde_json::json;
 
 use crate::icons::Icon;
-use crate::panes::conversations::{Pane, chat_tag as tag};
+use crate::panes::conversations::{Pane, bell, chat_tag as tag};
 use crate::theme;
 use crate::{Action, widgets};
 
@@ -21,7 +21,7 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
     let t = &p.t;
     ui.horizontal(|ui| {
         // Room for the buttons on the right, and the marks after the name.
-        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (ui.available_width() - 660.0).max(60.0));
+        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (ui.available_width() - 696.0).max(60.0));
         ui.label(g);
         if row.call {
             tag(ui, t, tl!("Call in progress"));
@@ -46,6 +46,7 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
             {
                 ui.ctx().copy_text(link);
             }
+            bell(ui, s, t, ChatService::Talk, row, acts);
             let (people, count) = (s.talk_chats.people_of_open(), s.talk_chats.people_count);
             let listed = matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) && count > 0;
             if listed {

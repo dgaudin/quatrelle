@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The conversation's header: "External" first when someone is from outside, the name, a
-//! one-to-one chat's other person's presence, then, on the right, the members' button, "Open in
+//! one-to-one chat's other person's presence, then, on the right, the members' button, the notifications' bell, "Open in
 //! Teams" when the chat's link is one and "Call" (audio or video) when the chat can be called
 //! (`TeamsState::callable`). A call is asked of the engine (`teams.call`), which hands the window
 //! Teams' call link; the window opens it in the meetings browser's window.
@@ -11,6 +11,7 @@ use quatrelle_engine::model::pim::teams::{ChatKind, ChatRow, is_internal, one_li
 use serde_json::json;
 
 use super::{Pane, presence, tag};
+use crate::conversations::bell;
 use crate::icons::Icon;
 use crate::theme;
 use crate::{Action, widgets};
@@ -26,12 +27,13 @@ pub(super) fn header(p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action
         }
         // Room for the members' button, and for "Open in Teams" and "Call" beside it.
         let callable = p.view.can.meetings && p.s.teams.callable(p.me).is_some();
-        let buttons = 140.0 + if p.teams_link.is_some() { 120.0 } else { 0.0 } + if callable { 100.0 } else { 0.0 };
+        let buttons = 176.0 + if p.teams_link.is_some() { 120.0 } else { 0.0 } + if callable { 100.0 } else { 0.0 };
         let room = (ui.available_width() - buttons).max(60.0);
         let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, room);
         ui.label(g);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             members(p, ui, row);
+            bell(ui, p.s, t, p.view.service.chat_service(), row, acts);
             p.open_in_teams(ui, acts);
             if callable {
                 call(ui, acts);

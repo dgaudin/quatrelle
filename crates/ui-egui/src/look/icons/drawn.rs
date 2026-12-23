@@ -450,13 +450,16 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(8.0, 6.0), (8.0, 9.8)]);
             pen.filled(&[(7.3, 11.4), (8.7, 11.4), (8.7, 12.6), (7.3, 12.6)], color);
         }
-        Icon::Reminder => {
-            // A bell, its clapper under it.
+        Icon::Reminder | Icon::ReminderOff => {
+            // A bell, its clapper under it; struck through when silenced.
             pen.line(&[(3.0, 11.5), (4.0, 10.5), (4.0, 6.5), (4.6, 4.6), (6.0, 3.4), (8.0, 3.0)]);
             pen.line(&[(13.0, 11.5), (12.0, 10.5), (12.0, 6.5), (11.4, 4.6), (10.0, 3.4), (8.0, 3.0)]);
             pen.line(&[(3.0, 11.5), (13.0, 11.5)]);
             pen.line(&[(8.0, 2.0), (8.0, 3.0)]);
             pen.line(&[(6.6, 13.5), (7.4, 14.4), (8.6, 14.4), (9.4, 13.5)]);
+            if icon == Icon::ReminderOff {
+                pen.line(&[(2.0, 2.0), (14.0, 14.0)]);
+            }
         }
         Icon::SpellCheck => {
             // Lines of text, and a tick in a circle beside the last one.

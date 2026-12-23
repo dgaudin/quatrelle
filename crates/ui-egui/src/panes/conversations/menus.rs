@@ -23,11 +23,13 @@ use crate::icons::Icon;
 use crate::{Action, widgets};
 
 mod asks;
+mod bell;
 mod forward;
 mod local;
 mod message;
 
 pub(crate) use asks::{Ask, draw_asks};
+pub(crate) use bell::bell;
 pub(crate) use forward::{PrivateDraft, begin_private_chat, each_frame};
 #[cfg(test)]
 pub(crate) use local::{HEADING, HOVER, NOTE, local_texts};
