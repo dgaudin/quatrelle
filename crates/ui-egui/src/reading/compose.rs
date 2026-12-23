@@ -31,9 +31,9 @@ pub(crate) use follow_up::{follow_up_about, follow_up_label, follow_up_menu};
 pub(crate) use quote::QuoteEditors;
 #[cfg(test)]
 pub(crate) use quote::cell_box;
-pub(crate) use sending::{delay_menu, send_block_text, when_menu};
 #[cfg(test)]
-pub(crate) use sending::{parse_local, send_block_lines};
+pub(crate) use sending::send_block_lines;
+pub(crate) use sending::{delay_menu, parse_local, send_block_text, when_menu};
 use sending::{send_block_bar, send_button, send_col};
 
 /// The fields a choice dialog may ask about: the message's own, and From's other address (whose

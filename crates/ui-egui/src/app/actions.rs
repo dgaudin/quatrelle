@@ -88,6 +88,7 @@ impl MailApp {
         crate::panes::talk::announce(&mut self.session, &mut *self.services, ctx, away || self.ui.conversations.new_talk.is_some());
         crate::panes::talk::status::idle(&mut self.session, &mut self.ui, ctx);
         crate::panes::talk::members::each_wake(&mut self.session, &self.ui, ctx);
+        crate::panes::talk::rules::each_wake(&mut self.session, &self.ui, ctx);
         self.teams_pages();
         self.teams_files();
         self.sound_each_frame(ctx);
@@ -309,16 +310,21 @@ impl MailApp {
             Action::Run(
                 id @ ("talk.createPoll" | "talk.vote" | "talk.closePoll" | "talk.configure" | "talk.reschedule" | "talk.unschedule"
                 | "talk.openRooms" | "talk.joinRoom" | "talk.note"),
-                p,
-            ) => match self.session.run(id, &p) {
-                Err(
-                    quatrelle_engine::CmdError::Disabled(why) | quatrelle_engine::CmdError::Params(why) | quatrelle_engine::CmdError::Failed(why),
-                ) => {
-                    self.refused(&why);
+                mut p,
+            ) => {
+                let ran = self.session.run(id, &p);
+                // A conversation's password may be among them: wiped once read.
+                crate::wipe_strings(&mut p);
+                match ran {
+                    Err(
+                        quatrelle_engine::CmdError::Disabled(why) | quatrelle_engine::CmdError::Params(why) | quatrelle_engine::CmdError::Failed(why),
+                    ) => {
+                        self.refused(&why);
+                    }
+                    Err(e) => self.refused(&e.to_string()),
+                    Ok(_) => {}
                 }
-                Err(e) => self.refused(&e.to_string()),
-                Ok(_) => {}
-            },
+            }
             // A Teams page asked for opens at once (no frame may follow before the next input).
             Action::Run(id @ ("teams.openInTeams" | "teams.reopenSignIn" | "teams.call"), p) => {
                 self.run(id, p);
