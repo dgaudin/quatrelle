@@ -129,14 +129,16 @@ pub(super) fn quote(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMess
 
 /// A quote's name and its line, each on one line.
 fn words(p: &Pane, q: &Quote) -> (String, String) {
+    let name = p.sender_name(&q.sender);
     let line = if q.deleted { tl!("This message was deleted").to_string() } else { short_line(&q.line, LINE_CHARS) };
     let line = match p.view.service {
         Service::Teams | Service::Talk => line,
-        // Neither the copy nor Webex has it any more.
-        Service::Webex if line.is_empty() => tl!("An older message").to_string(),
+        // Neither the copy nor Webex has it any more; else someone's that has no words: a file.
+        Service::Webex if line.is_empty() && name.is_empty() => tl!("An older message").to_string(),
+        Service::Webex if line.is_empty() => tl!("File").to_string(),
         Service::Webex => line,
     };
-    (p.sender_name(&q.sender), line)
+    (name, line)
 }
 
 /// Whether who wrote the message quoted is known to be outside the user's organisation, where a service's

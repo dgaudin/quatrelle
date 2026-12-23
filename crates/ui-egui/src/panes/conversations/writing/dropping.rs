@@ -82,7 +82,7 @@ pub(super) fn hold(foot: &Foot, ui: &Ui, d: &mut ChatDraft, focused: bool, acts:
     if !d.held.is_empty() {
         pasted(d, Vec::new());
     }
-    if !focused || !foot.rooms {
+    if !focused || !foot.files_apart() {
         return;
     }
     if crate::app::take_plain_pasted(ui.ctx()) {
@@ -117,7 +117,7 @@ pub(super) fn hold(foot: &Foot, ui: &Ui, d: &mut ChatDraft, focused: bool, acts:
 /// The box of draft `key` has the keyboard and takes files: Ctrl+V, when egui says nothing of it, is
 /// for it.
 pub(super) fn watch(foot: &Foot, ui: &Ui, d: &ChatDraft, focused: bool, sendings: &mut Sendings) {
-    let here = focused && foot.rooms && foot.takes_files(d) && ui.input(|i| i.focused);
+    let here = focused && foot.files_apart() && foot.takes_files(d) && ui.input(|i| i.focused);
     if here {
         sendings.pasting = Some(foot.key.to_string());
     } else {

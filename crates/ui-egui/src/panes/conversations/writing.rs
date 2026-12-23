@@ -531,6 +531,12 @@ impl Foot<'_> {
         self.view.thread.as_ref().map(|t| t.root.as_str())
     }
 
+    /// Whether the files copied in the system's files are pasted here as files: in a room of Talk's, and
+    /// in a space of Webex's.
+    fn files_apart(&self) -> bool {
+        self.rooms || (!self.new && self.view.service == Service::Webex)
+    }
+
     /// Whether a file or a picture can be added to what is written: an edit takes none.
     fn takes_files(&self, d: &ChatDraft) -> bool {
         self.files && d.editing.is_none()

@@ -11,7 +11,7 @@ use quatrelle_engine::model::pim::teams::{Attachment, OutKind, OutState, Outgoin
 use quatrelle_engine::model::pim::webex::assumed::{EVERYONE, LONGEST};
 
 use super::*;
-use crate::conversations::{ChatDraft, ChatView, add_files, draft, refused};
+use crate::conversations::{ChatDraft, ChatView, TeamsAct, add_files, draft, refused};
 
 fn command(k: Key) -> Event {
     key(k, Modifiers::COMMAND)
@@ -266,6 +266,11 @@ fn files_go_with_the_words() {
     let files = [&plan, &photo].map(|p| p.to_string_lossy().into_owned());
     assert_eq!(sent, [json!({"chat": ROOF, "text": "The plan", "bold": [], "italic": [], "files": files})]);
     assert!(boxed(&mut a).parts.is_empty());
+    // Pasted: the window looks at the clipboard for files before the text goes in.
+    let pasted = |acts: Vec<Action>| acts.iter().any(|x| matches!(x, Action::Teams(TeamsAct::Clipboard { chat }) if chat == ROOF));
+    assert!(pasted(pane_with(&ctx, &mut a, vec![Event::Paste("plan.pdf".into())], draw(true)).acts));
+    pane_with(&ctx, &mut a, vec![], draw(true));
+    assert!(!pasted(pane_with(&ctx, &mut a, vec![Event::Paste("plan.pdf".into())], draw(false)).acts), "words, where no file can go");
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -7,7 +7,7 @@
 //! Arabic.
 
 use quatrelle_engine::ChatService;
-use quatrelle_engine::model::pim::teams::{Attachment, Mention, OutKind, OutState, Outgoing, Quote, Run, ThreadMark, Unsent};
+use quatrelle_engine::model::pim::teams::{Attachment, Mention, OutKind, OutState, Outgoing, Quote, Reaction, Run, ThreadMark, Unsent};
 
 use super::*;
 use crate::conversations::TeamsAct;
@@ -161,6 +161,7 @@ fn a_quote_says_who_and_what_or_that_it_is_older() {
         quoting("TTM", 3, "What slope?", quote("TTE", KARIM, "Karim Exemple", "Here is the plan")),
         quoting("TTQ", 4, "And the gutters?", quote("OLD", "", "", "")),
         quoting("TTU", 5, "All right", deleted),
+        quoting("TTY", 6, "Which one?", quote("TTE", BRUNO, "Bruno Lemaire", "")),
     ];
     let (mut a, dir, ctx) = roof("webex-quotes", messages);
     let seen = pane(&ctx, &mut a, vec![]);
@@ -168,10 +169,17 @@ fn a_quote_says_who_and_what_or_that_it_is_older() {
     assert!(name.bottom() <= line.top() + 2.0, "{name:?} {line:?}");
     let marks = seen.texts.iter().filter(|(t, r)| t == "External" && (r.center().y - name.center().y).abs() < 6.0);
     assert!(marks.map(|(_, r)| r.right()).any(|right| right <= name.left()), "{:?}", seen.texts);
+    assert!(seen.has("File"), "a message without words: {:?}", seen.texts);
     assert!(seen.has("An older message") && seen.has("This message was deleted") && !seen.has("never shown"));
-    // Nothing is asked for on a click: the space isn't opened elsewhere.
+    // A click goes nowhere while its message isn't here, then to it.
     let at = seen.text("An older message").center();
-    assert!(asked(&click(&ctx, &mut a, at), "webex.openAt").is_empty());
+    click(&ctx, &mut a, at);
+    assert_eq!(a.ui.conversations.reading.quote_target, None);
+    a.session.webex_chats.window.push_front(from("OLD", KARIM, "Karim Exemple", 1, "Long ago"));
+    pane(&ctx, &mut a, vec![]);
+    let at = pane(&ctx, &mut a, vec![]).text("An older message").center();
+    click(&ctx, &mut a, at);
+    assert_eq!(a.ui.conversations.reading.quote_target.as_deref(), Some("OLD"));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -179,7 +187,9 @@ fn a_quote_says_who_and_what_or_that_it_is_older() {
 /// the message carries, nor how far anyone has read. Deleting is asked first, and can't be undone.
 #[test]
 fn a_message_offers_no_reaction_and_deleting_is_asked() {
-    let (mut a, dir, ctx) = roof("webex-bar", two());
+    let mut messages = two();
+    messages[0].reactions = vec![Reaction { emoji: "👍".into(), users: vec![BRUNO.into()], ..Default::default() }];
+    let (mut a, dir, ctx) = roof("webex-bar", messages);
     let seen = bar_over(&ctx, &mut a, "Here is the plan");
     assert!(seen.control("Reply").is_some() && seen.control("Copy").is_some());
     assert!(seen.control("Edit").is_none() && seen.control("Delete").is_none(), "another's");
