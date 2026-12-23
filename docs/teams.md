@@ -305,8 +305,8 @@ Open File › Options › Teams.
   be remembered: no keychain is available", and signing in is asked again at each start.
 - A copy made for another account is never read: it is set aside, and the page offers **Delete that
   copy**.
-- **Announce new messages** and **Only messages sent to me alone or naming me** are the two
-  switches of the announcements (see Announcements below).
+- The announcements of new messages are set in **File › Options › Notifications**, which the page
+  links to (see Announcements below).
 - **Show conversations that can't be read** lists the chats Graph won't serve (off at first; see
   The chats Graph won't serve below).
 
@@ -576,7 +576,7 @@ a second. A conversation you're no longer in, or one Graph won't serve, isn't ma
 
 ### Announcements
 
-With **Announce new messages** on, each new message from someone else is a desktop notification.
+With **Show a notification for new messages** on (File › Options › Notifications, Teams), each new message from someone else is a desktop notification.
 Its title says who sent it, as the conversation's members name them: "Ana Exemple", "Ana Exemple in
 Agenda" for a group or a meeting's chat, "Ana Exemple mentioned you in Agenda" when it names you;
 "(External)" follows a sender outside your organization (or not shown to be of it: anyone who isn't
@@ -584,8 +584,14 @@ among the conversation's members), "(App)" an
 application. Its text is the message's first line ("New message" when it has none), as plain
 text: what looks like markup in a message is shown as written.
 
-- **Only messages sent to me alone or naming me** keeps the one-to-one chats and the messages
-  that mention you.
+- **For which messages**: all of them; the direct messages and the mentions; or none, but in the
+  conversations given a level of their own. That level (the conversation's menu, or the bell in its
+  header, struck through when nothing is announced) comes before the page's.
+- **Play a sound** is off at first. With **Show what is written** off, the text is only "New
+  message".
+- Nothing is announced while Do not disturb holds, nor afterwards for what came meanwhile.
+- A click opens the conversation at the message. On Linux and BSD, where the desktop shows buttons,
+  **Reply** also gives the keyboard to the box, and **Mark as read** only marks the conversation.
 - The conversation on the screen isn't announced: it's marked read instead (when it can be). It is
   announced when the window isn't in front.
 - Hidden chats aren't announced, nor your own messages, edits, reactions, or what the first copy

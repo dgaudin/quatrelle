@@ -153,6 +153,15 @@ instead, the settings and hidden chats, one announcement a chat every 5 s, at mo
 then a summary), and the window shows them as desktop notifications, their text plain (markup
 escaped where the desktop reads it).
 
+What each source shows, and Do not disturb, are `prefs.notifying` (`session/prefs/notifying.rs`,
+`session/prefs/quiet.rs`), changed by the `notify.…` commands. The engine alone decides, with the
+clock it's given (`Session::silence`): the announcements, the reminders and the ring ask it before
+they reach the window, which only draws the page and the struck bell under the modules. A
+notification about a conversation carries its place (`ChatSpot`: service, conversation, message);
+what is done on it comes back through `Services::take_chat_answers`. The app asks the desktop
+whether it hides notifications as the page opens, on a thread of its own, for at most two seconds
+(`apps/quatrelle/src/desktop/tray/hiding.rs`), reads only, and says nothing when it can't tell.
+
 ## Talk
 
 Nextcloud Talk's conversations follow Teams' shape. `net/src/protocols/nextcloud/chat/` holds one

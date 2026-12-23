@@ -27,7 +27,7 @@ _Status: version 1.13.0, in development._
 | 12 | **Recurring tasks** | Tasks don't repeat here: a repeat rule read from Microsoft To Do or an Outlook data file is kept with the task but neither shown nor followed (marking it complete makes no next one), Exchange's isn't read, and no task can be made to repeat. |
 | 13 | **Keyboard: missing shortcuts and the ribbon's key tips** | Missing: Ctrl+Y (go to a folder), F6 (the next pane), Ctrl+Shift+A, C, K, Q and L (a new item from any module), Ctrl+Shift+G, Ctrl+Shift+F, Ctrl+Shift+I and O, F11, and the letters shown on the ribbon after Alt. Shortcuts of your own can be set in `keymap.json`. |
 | 14 | **Accessibility: names for screen readers, high contrast** | The window is exposed to screen readers (AccessKit), but a button drawn as an icon carries only a tooltip, not a name a screen reader says, and the system's high-contrast setting isn't followed. Still to be checked with NVDA and Orca. |
-| 15 | **Actions in the new-mail notification** | A notification opens the message; it offers no Flag, Delete or Mark as read. |
+| 15 | **Notifications: actions on mail, Windows and macOS** | A new mail notification opens the message; it offers no Flag, Delete or Mark as read, and which mail is told can't be chosen (all of it, or none). A conversation's has Reply and Mark as read on Linux and BSD, where the desktop says it shows buttons; not on Windows nor macOS. Whether the desktop hides the notifications is read on GNOME and KDE only: elsewhere File › Options › Notifications says nothing of it. |
 | 16 | **Searching inside attachments** | Search reads the messages, not the text inside attached PDFs and Office documents (Exchange's and Microsoft 365's server search partly does). `attachment:` is about a file's name everywhere: what Exchange finds by what a file holds is checked by the files' names, asked of the server without the files, and left out. An IMAP or JMAP server has no word for a name, so mail not downloaded there isn't found by one. |
 | 17 | **Columns of your choice and conditional formatting** | The message table's columns can be moved, and six of them left out, but no other field added (In Folder, To, Sent and the rest), and rows can't be coloured by sender, category or other conditions. |
 | 18 | **Default options: font, reminder, replies, quitting** | Of the defaults for writing, only the text size is set. Not settable: the font and colour of new messages, the default reminder of appointments (15 minutes), how the original is quoted in a reply, emptying Deleted Items on quitting, the folder shown at start, and a second time zone in the calendar. |
@@ -98,7 +98,10 @@ mailbox; packaging for every desktop.
 - **Folders:** create, rename, move (drag) and delete, favourites chosen by the user.
 - **Outbox:** mail that can't go out is kept and sent on reconnect; refusals stay with the error.
 - **Contacts autocomplete:** recipients suggested from mail already seen.
-- **Notifications:** desktop notifications for new mail, unread count in the window title.
+- **Notifications:** desktop notifications for new mail, unread count in the window title. One page,
+  File › Options › Notifications, for the mail, the reminders, Talk and Teams (shown or not, which
+  messages, the sound, the text or only who), Do not disturb (for a while, or quiet hours) and what
+  the desktop itself hides; a bell in each conversation's header for its own level.
 - **Organising:** colour categories (IMAP keywords), pinning, snooze, inbox rules, Focused/Other.
 - **HTML mail:** shown formatted (headings, lists, links, quotes), pictures from the web only on
   request, remembered per sender.

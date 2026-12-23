@@ -431,7 +431,23 @@ early. A difference of more than a day isn't believed.
 ### Notifications
 
 A new message in a conversation that isn't on screen is announced as a desktop notification, by
-the same rules as Teams' and the same settings. Not announced: one's own messages, system
+the same rules as Teams'. File › Options › Notifications has Talk's own settings: whether its
+messages are announced, which ones (all, direct messages and mentions, or none), the sound, whether
+what is written shows or only who wrote and where, and whether a call rings with a sound. Until one
+of them is changed they are what Teams' were. **What the conversation is set to on the server comes
+first**: while Talk's notifications are shown, a conversation set there to all messages is announced
+whichever messages the page asks for, and one set to nothing never is. The bell in the conversation's header shows its level, struck through when nothing
+is announced, and has the menu's choices.
+
+A click on the notification opens the conversation at the message. On Linux and BSD, where the
+desktop shows buttons, **Reply** opens it with the keyboard in the box to write in, and **Mark as
+read** marks the conversation, the window left as it is. Nothing is typed in the notification.
+
+While Do not disturb holds (the page's "Silence everything", or its quiet hours) nothing is
+announced, and what came meanwhile isn't told afterwards: the badges and counts have it. A call
+still rings, unless "Talk calls still ring" is off.
+
+Not announced: one's own messages, system
 messages, silent ones, those of a conversation whose notifications are off, those of a
 conversation that only tells of mentions unless the message names the user, and, when only direct
 messages and mentions are asked for, the others. Nothing is announced before an account's first
