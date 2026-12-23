@@ -191,6 +191,12 @@ impl Worker {
     pub(super) fn room_said(&mut self, mut room: TalkRoom) {
         self.pending.overlay(std::slice::from_mut(&mut room));
         self.who_counts(&mut room);
+        self.laters_counted(&mut room);
+        self.room_kept(room);
+    }
+
+    /// Room `room` in place of the one kept, and told.
+    pub(super) fn room_kept(&mut self, mut room: TalkRoom) {
         let Some(rec) = self.rooms.get_mut(&room.token) else { return };
         // Read alone, a room doesn't say the other person's status: the list's stays.
         if room.status.is_none() {

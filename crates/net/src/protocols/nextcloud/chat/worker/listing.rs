@@ -44,6 +44,7 @@ impl Worker {
         let mut repin = None;
         for mut room in rooms {
             self.who_counts(&mut room);
+            self.laters_counted(&mut room);
             match self.rooms.get_mut(&room.token) {
                 Some(rec) if rec.room == room => {}
                 Some(rec) => {

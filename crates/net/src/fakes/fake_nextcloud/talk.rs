@@ -198,6 +198,8 @@ pub struct ChatRoom {
     pub permissions: i64,
     /// The user's messages to be sent later.
     pub laters: Vec<FakeLater>,
+    /// What it says of them, in place of how many there are.
+    pub scheduled_says: Option<Value>,
     /// `avatarVersion`; empty: the room says nothing of it.
     pub avatar_version: String,
     /// `isCustomAvatar`.
@@ -247,6 +249,7 @@ impl Default for ChatRoom {
             object: Default::default(),
             permissions: 0,
             laters: Vec::new(),
+            scheduled_says: None,
             avatar_version: String::new(),
             custom_avatar: false,
             threads: Vec::new(),

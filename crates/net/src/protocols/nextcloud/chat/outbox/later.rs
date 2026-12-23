@@ -13,6 +13,10 @@
 //! before the user had that list before them. A change or a deletion can be asked twice: the list says
 //! whether it was made.
 //!
+//! The rooms say how many wait in each their own way (a flag, for all that is known): once a list was
+//! read, what it had stands for the room until the rooms say something else than they did then. So the
+//! list isn't read again and again to settle the two.
+//!
 //! What is hostile here: the list, read for at most [`LATER_BODY`] and brought within the model's
 //! bounds; an id goes back into an address only when it is digits ([`later_id_ok`]). The server's
 //! words are looked up, never shown. The times are compared with the server's clock: it is the one
@@ -26,7 +30,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-use quatrelle_model::pim::talk::{Event, LATER_BODY, LATERS_MAX, LaterError, MAX_TEXT, NewLater, TalkLater, later_id_ok};
+use quatrelle_model::pim::talk::{Event, LATER_BODY, LATERS_MAX, LaterError, MAX_TEXT, NewLater, TalkLater, TalkRoom, later_id_ok};
 use serde_json::{Value, json};
 
 use super::super::gestures::quote_of;
@@ -48,6 +52,8 @@ pub(in super::super) struct Laters {
     known: BTreeMap<String, Known>,
     /// The makings whose answer was lost and that the list didn't tell of, the latest last.
     lost: Vec<Lost>,
+    /// What the rooms say of how many wait in each, as they said it last.
+    said: BTreeMap<String, u32>,
 }
 
 /// What a room's list said.
@@ -58,6 +64,8 @@ struct Known {
     /// When the list is read again by the worker itself, by the server's clock: a while after the
     /// next one is to go.
     due: Option<i64>,
+    /// What the rooms said of how many wait there when it was read.
+    said: Option<u32>,
 }
 
 /// A making whose answer was lost.
@@ -353,15 +361,26 @@ impl Worker {
         self.succeeded();
         let now = self.server_clock.now();
         let due = list.iter().map(|l| l.at.saturating_add(AFTER)).filter(|at| *at > now).min();
-        let known = Known { at: list.iter().map(|l| (l.id.clone(), l.at)).collect(), due };
+        let said = self.laters.said.get(token).copied();
+        let known = Known { at: list.iter().map(|l| (l.id.clone(), l.at)).collect(), due, said };
         self.laters.known.insert(token.to_string(), known);
         let many = u32::try_from(list.len()).unwrap_or(u32::MAX);
         if let Some(room) = self.rooms.get(token).map(|r| &r.room).filter(|r| r.scheduled != many) {
             let mut room = room.clone();
             room.scheduled = many;
-            self.room_said(room);
+            self.room_kept(room);
         }
         Ok(list)
+    }
+
+    /// How many wait in `room`, which the server just said with the rooms or alone: what its list had,
+    /// once read, for as long as that says the same as it did then.
+    pub(in super::super) fn laters_counted(&mut self, room: &mut TalkRoom) {
+        let says = room.scheduled;
+        if let Some(k) = self.laters.known.get(&room.token).filter(|k| k.said == Some(says)) {
+            room.scheduled = u32::try_from(k.at.len()).unwrap_or(u32::MAX);
+        }
+        self.laters.said.insert(room.token.clone(), says);
     }
 
     /// Why the server said nothing of them; the connection waits if it is its trouble.
@@ -380,6 +399,7 @@ impl Worker {
     pub(in super::super) fn laters_turn(&mut self) {
         let rooms = &self.rooms;
         self.laters.known.retain(|token, _| rooms.contains_key(token));
+        self.laters.said.retain(|token, _| rooms.contains_key(token));
         let now = self.server_clock.now();
         let due: Vec<String> = self.laters.known.iter().filter(|(_, k)| k.due.is_some_and(|at| at <= now)).map(|(token, _)| token.clone()).collect();
         self.again |= due.len() > A_TURN;

@@ -90,8 +90,12 @@ impl Chat {
 }
 
 impl ChatRoom {
-    /// What the room says of them (`hasScheduledMessages`): how many there are.
+    /// What the room says of them (`hasScheduledMessages`): how many there are, or what the test has
+    /// it say.
     pub(super) fn scheduled_said(&self) -> Value {
+        if let Some(says) = &self.scheduled_says {
+            return says.clone();
+        }
         json!(self.laters.iter().filter(|l| !l.id.is_empty() && !l.text.is_empty() && l.at > 0).count())
     }
 }

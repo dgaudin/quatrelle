@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Messages sent later, on the fake server.
 
-use quatrelle_model::pim::talk::{Event, Job, LATERS_MAX, LaterError, NewLater, Place, TalkLater};
+use quatrelle_model::pim::talk::{Event, Job, LATERS_MAX, LaterError, NewLater, Place, RoomRule, TalkLater};
 use quatrelle_model::pim::teams::QUOTE_CHARS;
 use serde_json::{Value, json};
 
@@ -217,6 +217,40 @@ fn a_message_in_other_words_may_be_the_one_asked_for() {
     // Asked for once more all the same, it is.
     assert_eq!(make(&mut h, 3, later("Hello", AT)).0, None);
     assert_eq!((kept(&h).len(), writes(&h)), (3, 2));
+}
+
+/// The rooms' word on how many wait (a flag, or one that isn't in the list) and the list's own don't
+/// answer each other for ever: once read, the list's stands until the rooms say something else.
+#[test]
+fn what_the_rooms_say_and_what_the_list_has_do_not_answer_each_other() {
+    let told = |h: &Harness| -> Vec<u32> {
+        let rooms = h.take().into_iter().filter_map(|e| if let Event::Rooms { rooms, .. } = e { Some(rooms) } else { None }).flatten();
+        rooms.filter(|r| r.token == ROOM).map(|r| r.scheduled).collect()
+    };
+    for (says, then, next) in [(json!(5), json!(6), 6), (json!(true), json!(false), 0)] {
+        let laters = vec![FakeLater::new("7", "Hello", AT + 86_400), FakeLater::new("8", "Bye", AT + 86_400)];
+        let mut h = settled(vec![ChatRoom { laters, scheduled_says: Some(says.clone()), ..room(ROOM, 1..=3) }]);
+        assert_eq!(read(&mut h, 1).unwrap().len(), 2);
+        for _ in 0..4 {
+            h.pass_time(301);
+            h.settle();
+        }
+        let said = told(&h);
+        assert!(!said.is_empty() && said.iter().all(|n| *n == 2), "{says}: {said:?}");
+        // A room read alone says the same.
+        h.server().data.lock().unwrap().chat.rooms[0].participant_type = 1;
+        h.job(Job::Rule { account: ACCOUNT.into(), room: ROOM.into(), ask: 2, rule: RoomRule::Expire(3_600) });
+        h.pass_time(301);
+        h.settle();
+        h.job(Job::Rule { account: ACCOUNT.into(), room: ROOM.into(), ask: 3, rule: RoomRule::Expire(28_800) });
+        let said = told(&h);
+        assert!(!said.is_empty() && said.iter().all(|n| *n == 2), "{says}: {said:?}");
+        // They say something else: one was scheduled, or went, elsewhere.
+        h.server().data.lock().unwrap().chat.rooms[0].scheduled_says = Some(then);
+        h.pass_time(301);
+        h.settle();
+        assert_eq!(told(&h).last(), Some(&next));
+    }
 }
 
 /// Neither the answer nor the list comes: it may be there. Asked for again by the user, it is found
