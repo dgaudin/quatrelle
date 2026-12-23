@@ -45,6 +45,8 @@ pub(super) struct Can {
     pub(super) delete: bool,
     /// A deletion has no time limit.
     pub(super) delete_old: bool,
+    /// Who may write in a room is a right it says of the user (`chat-permission`).
+    pub(super) writing_is_a_right: bool,
 }
 
 /// A message's id as the server numbers it: digits, as `to_string` writes them.

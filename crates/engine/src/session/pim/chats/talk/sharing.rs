@@ -155,7 +155,7 @@ impl Session {
     pub fn talk_forward_targets(&self, chat: &str) -> Vec<&ChatRow> {
         let t = &self.talk_chats;
         let Some(account) = t.account_of(chat) else { return Vec::new() };
-        t.rows.iter().filter(|r| t.account_of(&r.id) == Some(account) && t.room(&r.id).is_some_and(|room| !room.read_only)).collect()
+        t.rows.iter().filter(|r| t.account_of(&r.id) == Some(account) && t.can_write(&r.id)).collect()
     }
 
     /// The open room `chat`'s message `message` forwarded to `to`, a listed room of the same

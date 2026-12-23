@@ -185,7 +185,7 @@ impl Session {
         let Some(room) = self.talk_chats.room(chat) else { return Some(GONE) };
         if !self.nextcloud.accounts.get(account).and_then(|n| n.caps.as_ref()).is_some_and(|c| c.voice) {
             Some("this Nextcloud server's Talk doesn't take voice messages")
-        } else if room.read_only {
+        } else if !self.talk_chats.can_write(chat) {
             Some("this conversation is read-only")
         } else if room.lobby && !room.moderates() {
             Some("only moderators can write in this conversation for now")

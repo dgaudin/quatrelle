@@ -121,7 +121,7 @@ impl Session {
     /// The conversation of two there already: open, and `text` (checked) sent to it. Read-only,
     /// nothing changes.
     fn talk_start_listed(&mut self, chat: String, text: &str) -> Result<TalkBegun, CmdError> {
-        if self.talk_chats.room(&chat).is_none_or(|r| r.read_only) {
+        if !self.talk_chats.can_write(&chat) {
             return Err(CmdError::Disabled("this conversation is read-only".into()));
         }
         self.talk_show(Some(chat.clone()));

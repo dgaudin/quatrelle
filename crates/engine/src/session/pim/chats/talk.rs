@@ -126,7 +126,8 @@ pub struct TalkChats {
     read_marks: HashMap<String, i64>,
     /// The invitations from other servers waiting for an answer: (account, invitation).
     pub invitations: Vec<(String, TalkInvitation)>,
-    /// The open room can't be written in.
+    /// The open room can't be written in: it is read-only, or the user has no right to write there
+    /// ([`TalkChats::can_write`]).
     pub read_only: bool,
     /// The rooms whose settings are on their way to the server, by row id: what a refusal puts
     /// back (`settings.rs`).
@@ -290,6 +291,20 @@ impl TalkChats {
         self.accounts.get(account)?.rooms.get(token)
     }
 
+    /// Whether the user can write in room `id` (a row id): one listed, not read-only and, where the
+    /// server says who may (`chat-permission`), one they may write in. A waiting room is another
+    /// matter: it says itself what it lets.
+    pub fn can_write(&self, id: &str) -> bool {
+        let Some((account, _)) = talk::split_row_id(id) else { return false };
+        let by_right = self.gestures.get(account).is_some_and(|c| c.writing_is_a_right);
+        self.room(id).is_some_and(|r| r.can_write(by_right))
+    }
+
+    /// Whether the open room is one the user can't write in.
+    fn shut(&self) -> bool {
+        self.open.as_deref().is_some_and(|o| self.room(o).is_some() && !self.can_write(o))
+    }
+
     /// The account a row is of.
     pub fn account_of<'a>(&self, id: &'a str) -> Option<&'a str> {
         talk::split_row_id(id).map(|(a, _)| a)
@@ -324,7 +339,7 @@ impl TalkChats {
         rows.sort_by(|a, b| order(a).cmp(&order(b)));
         self.rows = rows;
         // The open room's flags follow its row.
-        self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
+        self.read_only = self.shut();
     }
 
     /// The open room's messages going out, from the accounts' outboxes.
@@ -380,7 +395,7 @@ impl TalkChats {
         self.polls = Default::default();
         self.forget_previews();
         self.remake_outgoing();
-        self.read_only = self.open.as_deref().and_then(|o| self.room(o)).is_some_and(|r| r.read_only);
+        self.read_only = self.shut();
     }
 
     /// The page before the window to ask for, unless it was asked already: its `before`.
@@ -519,6 +534,7 @@ impl Session {
                     edit: c.edit_messages,
                     delete: c.delete_messages,
                     delete_old: c.delete_messages_unlimited,
+                    writing_is_a_right: c.chat_permission,
                 };
                 Some((a.config.id.clone(), can))
             })

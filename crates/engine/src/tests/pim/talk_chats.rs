@@ -28,6 +28,8 @@ mod push;
 /// A message's reminder in the Reminders window: due from its notification, opened at its
 /// message, dismissed here only, snoozed by the server.
 mod reminders;
+/// A conversation the user has no right to write in.
+mod rights;
 mod search;
 /// A room's settings and removals, put back on a refusal; the rule of an announcement.
 mod settings;

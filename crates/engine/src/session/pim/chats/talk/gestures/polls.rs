@@ -115,28 +115,31 @@ fn bounded(mut p: TalkPoll) -> TalkPoll {
     p
 }
 
-/// Whether the user can write in `room` now: not read-only, nor a waiting room to them.
-fn writable(room: &TalkRoom) -> bool {
-    !room.read_only && (!room.lobby || room.moderates())
-}
-
-/// Why no poll can be made in `room`; none when one can.
-fn no_poll_in(room: &TalkRoom) -> Option<&'static str> {
-    if matches!(room.kind, ChatKind::OneOnOne | ChatKind::NoteToSelf) {
-        Some(POLL_NOT_HERE)
-    } else if !writable(room) {
-        Some(POLL_CLOSED_ROOM)
-    } else {
-        None
-    }
-}
-
 /// A poll of the open room about to be changed.
 struct Aimed {
     account: String,
     token: String,
     room: TalkRoom,
     poll: TalkPoll,
+}
+
+impl TalkChats {
+    /// Whether the user can write in `chat` (a row id), the room `room`, now: they may, and it isn't
+    /// a waiting room to them.
+    fn writable(&self, chat: &str, room: &TalkRoom) -> bool {
+        self.can_write(chat) && (!room.lobby || room.moderates())
+    }
+
+    /// Why no poll can be made in `chat` (a row id), the room `room`; none when one can.
+    fn no_poll_in(&self, chat: &str, room: &TalkRoom) -> Option<&'static str> {
+        if matches!(room.kind, ChatKind::OneOnOne | ChatKind::NoteToSelf) {
+            Some(POLL_NOT_HERE)
+        } else if !self.writable(chat, room) {
+            Some(POLL_CLOSED_ROOM)
+        } else {
+            None
+        }
+    }
 }
 
 impl Session {
@@ -158,14 +161,14 @@ impl Session {
     /// Whether a poll can be made in `chat` (a row id): offered only where it is. Being offline
     /// doesn't take the offer away: the making says it.
     pub fn talk_can_poll(&self, chat: &str) -> bool {
-        self.talk_aimed(chat).is_ok_and(|(account, _, room)| self.talk_has_polls(&account) && no_poll_in(&room).is_none())
+        self.talk_aimed(chat).is_ok_and(|(account, _, room)| self.talk_has_polls(&account) && self.talk_chats.no_poll_in(chat, &room).is_none())
     }
 
     /// Whether the user can end `poll` of `chat`: its author, or a moderator, where the
     /// conversation can be written in.
     pub fn talk_can_end_poll(&self, chat: &str, poll: &TalkPoll) -> bool {
         self.talk_aimed(chat).is_ok_and(|(account, _, room)| {
-            !poll.closed && self.talk_has_polls(&account) && writable(&room) && self.talk_ends_poll(&account, &room, poll)
+            !poll.closed && self.talk_has_polls(&account) && self.talk_chats.writable(chat, &room) && self.talk_ends_poll(&account, &room, poll)
         })
     }
 
@@ -219,7 +222,7 @@ impl Session {
     pub(crate) fn talk_make_poll(&mut self, chat: &str, poll: NewPoll) -> Result<u64, CmdError> {
         self.talk_chats.polls.making = None;
         let (account, token, room) = self.talk_poll_room(chat)?;
-        if let Some(why) = no_poll_in(&room) {
+        if let Some(why) = self.talk_chats.no_poll_in(chat, &room) {
             return Err(CmdError::Disabled(why.into()));
         }
         poll.check().map_err(|e| CmdError::Params(e.said().into()))?;
@@ -246,7 +249,7 @@ impl Session {
         if poll.closed {
             return refused(POLL_ENDED);
         }
-        if !writable(&room) {
+        if !self.talk_chats.writable(chat, &room) {
             return refused(POLL_CLOSED_ROOM);
         }
         if p.changing.contains_key(&n) {
