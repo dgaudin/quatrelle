@@ -546,6 +546,11 @@ pub enum Picture {
         room: String,
         file: String,
     },
+    /// The avatar of Talk conversations, by its content
+    /// ([`avatar_hash_ok`](super::talk::avatar_hash_ok)): those with the same share it.
+    Avatar {
+        hash: String,
+    },
 }
 
 /// Where the connection to Teams stands.

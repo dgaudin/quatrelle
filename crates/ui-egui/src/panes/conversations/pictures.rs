@@ -437,11 +437,12 @@ impl TeamsPictures {
     }
 
     /// Whether a picture decoded is still wanted: a photo of this account's, an image of the open
-    /// chat or from elsewhere.
+    /// chat or from elsewhere, a Talk conversation's avatar.
     fn wanted(&self, p: &Picture) -> bool {
         match p {
             Picture::Hosted { chat, .. } => self.open.as_deref() == Some(chat.as_str()),
-            Picture::Photo { .. } | Picture::Outside { .. } => true,
+            // An avatar is of the list's, whatever conversation is open.
+            Picture::Photo { .. } | Picture::Outside { .. } | Picture::Avatar { .. } => true,
             Picture::Shared { room, .. } => self.talk_open.as_deref() == Some(room.as_str()),
         }
     }

@@ -213,8 +213,9 @@ fn picture_params(p: &Picture) -> serde_json::Value {
         Picture::Hosted { chat, message, hosted } => json!({"kind": "hosted", "chat": chat, "message": message, "hosted": hosted}),
         Picture::Photo { user } => json!({"kind": "photo", "user": user}),
         Picture::Outside { url } => json!({"kind": "outside", "url": url}),
-        // A Talk preview is never asked for as a Teams picture, nor opened big.
+        // A Talk preview or avatar is never asked for as a Teams picture, nor opened big.
         Picture::Shared { file, .. } => json!({"kind": "shared", "file": file}),
+        Picture::Avatar { hash } => json!({"kind": "avatar", "hash": hash}),
     }
 }
 

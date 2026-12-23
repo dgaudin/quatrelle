@@ -16,7 +16,7 @@ fn ask(s: &mut Session, p: &Picture) {
         Picture::Photo { user } => json!({"kind": "photo", "user": user}),
         Picture::Outside { url } => json!({"kind": "outside", "url": url}),
         // Never Teams': `teams.picture` takes none (see `a_talk_preview_is_not_asked_of_teams`).
-        Picture::Shared { .. } => json!({"kind": "shared"}),
+        Picture::Shared { .. } | Picture::Avatar { .. } => json!({"kind": "shared"}),
     };
     s.run("teams.picture", &params).unwrap();
 }
