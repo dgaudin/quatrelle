@@ -42,6 +42,6 @@ impl Session {
 
     /// The conversation just made, once, for the window to show.
     pub fn take_webex_started(&mut self) -> Option<String> {
-        None
+        self.webex_chats.reading.started.take()
     }
 }

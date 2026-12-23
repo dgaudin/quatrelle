@@ -51,6 +51,10 @@ impl Session {
                     let run = self.fresh_id();
                     (self.webex_chats.run, self.webex_chats.running) = (run, Some((client_id.clone(), me.clone())));
                     self.push_job(Job::WebexChat { job: webex::Job::Start { run, client_id, me } });
+                    // One that takes over from a worker that ended knows nothing of the space open.
+                    if self.webex_chats.open.is_some() {
+                        self.webex_tell_open();
+                    }
                 }
                 (None, None) => {}
             }

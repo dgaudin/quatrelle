@@ -84,7 +84,6 @@ pub struct WebexChats {
     background: bool,
     announcer: Announcer,
     // What each part keeps for itself: some keep nothing yet.
-    #[allow(dead_code)]
     reading: reading::Reading,
     keeping: keeping::Keeping,
     #[allow(dead_code)]

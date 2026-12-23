@@ -472,7 +472,14 @@ impl TalkChats {
 /// Messages into `window`, each in its place by creation (an edit replaces its message). Past
 /// [`WINDOW_MAX`] the far end goes: the newest when the user went back through the history
 /// (`scrolled_back`; it is then `newer_left_out`), else the oldest.
-fn put_in(window: &mut VecDeque<ChatMessage>, newer_left_out: &mut bool, scrolled_back: bool, token: &str, messages: Vec<ChatMessage>, older: bool) {
+pub(super) fn put_in(
+    window: &mut VecDeque<ChatMessage>,
+    newer_left_out: &mut bool,
+    scrolled_back: bool,
+    token: &str,
+    messages: Vec<ChatMessage>,
+    older: bool,
+) {
     for m in messages {
         if m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID {
             continue;

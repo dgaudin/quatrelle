@@ -4,8 +4,8 @@
 //! and what its commands take.
 
 use quatrelle_model::WebexError;
-use quatrelle_model::pim::teams::{ChatKind, Member, NotifyOf, Sender};
-use quatrelle_model::pim::webex::{Event as Said, Job as Asked, WebexChatSettings};
+use quatrelle_model::pim::teams::{ChatKind, ChatSetting, Member, NotifyLevel, NotifyOf, Sender};
+use quatrelle_model::pim::webex::{Event as Said, Job as Asked, Mark, WebexChatSettings};
 use serde_json::json;
 
 use super::*;
@@ -231,8 +231,8 @@ fn an_event_of_another_start_changes_nothing() {
     done(s);
 }
 
-/// Every param is checked before anything is asked: a wrong one is refused as such, a right one reaches
-/// the part that isn't written yet.
+/// Every param is checked before anything is asked: a wrong one is refused as such, a right one is asked
+/// of the worker, or reaches the part that isn't written yet.
 #[test]
 fn a_commands_params_are_checked_first() {
     let mut s = running("webex-chat-params");
@@ -281,13 +281,29 @@ fn a_commands_params_are_checked_first() {
     for (command, params) in wrong {
         assert!(matches!(s.run(command, &params), Err(CmdError::Params(_))), "{command} {params}");
     }
-    let right = [
+    let reading = [
         ("webex.older", json!({"chat": "Uk9PTTE"})),
         ("webex.setRead", json!({"chat": "Uk9PTTI", "read": true, "message": "TQ"})),
         ("webex.setFavorite", json!({"chat": "Uk9PTTI", "on": true})),
         ("webex.setNotify", json!({"chat": "Uk9PTTI", "level": "mentions"})),
         ("webex.mute", json!({"chat": "Uk9PTTI", "until": 0})),
         ("webex.mute", json!({"chat": "Uk9PTTI", "until": now + 60})),
+    ];
+    assert_eq!(asked(&mut s), [], "a wrong one asks nothing");
+    for (command, params) in reading {
+        assert!(s.run(command, &params).is_ok(), "{command} {params}");
+    }
+    let garden = || "Uk9PTTI".to_string();
+    let keep = |setting| Asked::Keep { chat: garden(), setting };
+    let asked_for = [
+        Asked::Mark { chat: garden(), mark: Mark::UpTo("TQ".into()) },
+        keep(ChatSetting::Favorite(true)),
+        keep(ChatSetting::Notify(NotifyLevel::Mentions)),
+        keep(ChatSetting::MuteUntil(0)),
+        keep(ChatSetting::MuteUntil(now + 60)),
+    ];
+    assert_eq!(asked(&mut s), asked_for, "nothing older is asked of an empty window");
+    let right = [
         ("webex.send", json!({"chat": "Uk9PTTE", "text": "x", "mentions": [[0, 1, "all"]]})),
         ("webex.send", json!({"chat": "Uk9PTTE", "text": "", "files": ["/tmp/plan.pdf"]})),
         ("webex.edit", json!({"chat": "Uk9PTTE", "message": "TQ", "text": "x"})),
