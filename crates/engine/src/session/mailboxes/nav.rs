@@ -321,6 +321,12 @@ impl Session {
         }
     }
 
+    /// How many messages the message row `p` counts.
+    pub(crate) fn row_holds(&self, p: usize) -> usize {
+        let row = self.nav.msg_rows.get(p).and_then(|r| self.nav.rows.get(usize::try_from(*r).ok()?));
+        if let Some(Row::Message { count, .. }) = row { *count } else { 0 }
+    }
+
     /// The message row a message is on: its own, or its conversation's (one read from the
     /// conversation shown above it in the reading pane has no row of its own).
     pub(crate) fn msg_row_of(&self, key: &MessageKey) -> Option<usize> {

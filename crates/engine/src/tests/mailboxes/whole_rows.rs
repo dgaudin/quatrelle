@@ -10,6 +10,7 @@ use quatrelle_model::{Folder, FolderRole};
 use super::archive::{imap, keep};
 use super::*;
 use crate::RowAction;
+use crate::session::Arrange;
 
 /// Two IMAP accounts. `a1`'s Inbox: a conversation of three (1, 2 and 4) and a message by itself
 /// (3); an answer to it filed in Work.
@@ -232,6 +233,32 @@ fn a_list_without_conversations_has_a_row_for_each() {
     s.run("mail.delete", &json!({})).unwrap();
     assert_eq!(asked(&mut s), [4]);
     done(s);
+}
+
+/// Conversations on, the list arranged otherwise than by date: it folds none, each row is a message
+/// and goes alone, whatever takes it. What the reading pane knows of the conversation is no reason
+/// to take the others, rows away.
+#[test]
+fn a_list_arranged_otherwise_has_a_row_for_each() {
+    for by in Arrange::ALL.into_iter().filter(|a| *a != Arrange::Date) {
+        let mut s = talked("rows-arranged");
+        s.run("view.arrange", &json!({"by": by.code()})).unwrap();
+        s.take_jobs();
+        assert_eq!(s.row_keys().len(), 4, "{by:?}: a row for each");
+        open(&mut s, 4);
+        s.take_jobs();
+        assert_eq!((s.acted_on(), s.row_acts_on(&at(4))), (vec![at(4)], vec![at(4)]), "{by:?}: deleted, moved, dragged");
+        assert_eq!(s.row_acts_on(&at(1)), [at(1)], "{by:?}: another's own button");
+        s.run("mail.delete", &json!({})).unwrap();
+        assert_eq!(asked(&mut s), [4], "{by:?}");
+        assert_eq!(shown(&s), [1, 2, 3], "{by:?}");
+        // All but one, as its row is unticked.
+        s.run("list.selectAll", &json!({})).unwrap();
+        s.run("list.select", &json!({"key": at(2).to_id(), "add": true})).unwrap();
+        s.run("mail.delete", &json!({})).unwrap();
+        assert_eq!(asked(&mut s), [1, 3], "{by:?}");
+        done(s);
+    }
 }
 
 /// Only what the row counts: with the unread shown alone, the read ones stay.

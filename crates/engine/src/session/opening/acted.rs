@@ -19,10 +19,14 @@ impl Session {
     }
 
     /// The messages the row of `key` stands for: its conversation's in the list, when `key` is
-    /// the row's own (a conversation's newest); else that message alone.
+    /// the row's own (a conversation's newest) and the row counts them; else that message alone.
+    /// Arranged otherwise than by date the list folds nothing: each of its rows is one message,
+    /// though the reading pane still knows the conversation.
     pub fn row_stands_for(&self, key: &MessageKey) -> Vec<MessageKey> {
         let alone = || vec![key.clone()];
-        if !self.prefs.conversations || self.msg_row_of(key).and_then(|p| self.row_key(p)) != Some(key) {
+        let folds = self.prefs.conversations && self.prefs.arrange == Arrange::Date;
+        let row = if folds { self.msg_row_of(key) } else { None };
+        if row.is_none_or(|p| self.row_key(p) != Some(key) || self.row_holds(p) < 2) {
             return alone();
         }
         let all = self.thread_in_list(key);
