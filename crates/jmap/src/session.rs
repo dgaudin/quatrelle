@@ -115,6 +115,7 @@ pub struct Client<H> {
     pub(super) quota: bool,
     pub(super) vacation: bool,
     pub(super) max_get: usize,
+    pub(super) max_upload: Option<u64>,
     /// The hosts the credentials may go to: each request's redirects keep them only there.
     pub(super) trusted: OwnHosts,
 }
@@ -218,6 +219,7 @@ impl<H: Http> Client<H> {
             Some(Err(_)) | None => None,
         };
         let max_get = caps.get(CORE).and_then(|c| c.get("maxObjectsInGet")).and_then(Value::as_u64).unwrap_or(500);
+        let max_upload = caps.get(CORE).and_then(|c| c.get("maxSizeUpload")).and_then(Value::as_u64).filter(|n| *n > 0);
         Ok(Client {
             api: resolve("apiUrl")?,
             // Templates keep their braces: resolve only the part before them.
@@ -229,10 +231,17 @@ impl<H: Http> Client<H> {
             quota: caps.get(QUOTA).is_some(),
             vacation: caps.get(VACATION).is_some(),
             max_get: usize::try_from(max_get).unwrap_or(500).clamp(1, 1000),
+            max_upload,
             auth: http.keep(auth),
             trusted,
             http,
         })
+    }
+
+    /// The largest file the server takes, a message's source among them (`maxSizeUpload`,
+    /// RFC 8620 §2), when it says one.
+    pub fn max_upload(&self) -> Option<u64> {
+        self.max_upload
     }
 
     /// The `Authorization` header value every request carries.

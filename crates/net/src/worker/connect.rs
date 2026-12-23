@@ -437,6 +437,9 @@ impl Worker {
                 // token never tried (the origin's 526d82a3). A token refused as it signs in still
                 // means signing in again; renewals made at once stay limited (`Renewals`).
                 self.token_retried = false;
+                if self.main.is_none() {
+                    self.note_limits();
+                }
                 if self.last_full.is_some() {
                     self.status(SyncStatus::Online { at: now() });
                 }

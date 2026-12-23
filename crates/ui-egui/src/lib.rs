@@ -505,7 +505,7 @@ impl MailApp {
             // The online archive's refusal is said: the user asked for a change that isn't made.
             Err(CmdError::Disabled(m)) if m == quatrelle_engine::ARCHIVE_READ_ONLY => self.session.notice(m, true),
             // Nor is mail that can't go to another account at all left without a word.
-            Err(CmdError::Disabled(m)) if quatrelle_engine::model::job::transfer::TRANSFER_REFUSALS.contains(&m.as_str()) => {
+            Err(CmdError::Disabled(m)) if quatrelle_engine::model::job::transfer::is_transfer_refusal(&m) => {
                 let count = self.session.selected_iter().count().to_string();
                 self.session.notice_with("{count} messages stay where they were: {error}", &[("count", &count), ("error", &m)], true);
             }

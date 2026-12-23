@@ -6,8 +6,8 @@
 //! message the list showed, by its Message-ID, wherever it comes from.
 
 use quatrelle_model::job::transfer::{
-    Event, Halt, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_MAX_BYTES, TRANSFER_NOT_LISTED, TRANSFER_NOT_MAIL, TRANSFER_SOURCE_CHANGED,
-    TRANSFER_STEP_BYTES, TRANSFER_STEP_MESSAGES, TRANSFER_TOO_BIG, TransferEntry, plain_message_id,
+    Event, Halt, SizeLimits, TRANSFER_DISK_FULL, TRANSFER_LOST, TRANSFER_NOT_LISTED, TRANSFER_NOT_MAIL, TRANSFER_SOURCE_CHANGED, TRANSFER_STEP_BYTES,
+    TRANSFER_STEP_MESSAGES, TransferEntry, plain_message_id,
 };
 
 use super::archive::room_for;
@@ -79,8 +79,17 @@ pub(super) fn read_step(
     let (mut staged, mut kept) = (Vec::new(), Vec::new());
     let mut later: Option<String> = None;
     let mut full = false;
+    // What the target takes, as it said: nothing is read that it wouldn't.
+    let mut target = (AccountConfig::default(), String::new(), SizeLimits::default());
     let waiting: Vec<TransferEntry> = match store.transfer_lot(account, lot) {
-        Ok(Some(l)) => l.entries.into_iter().filter(|e| e.state == TransferState::Waiting).collect(),
+        Ok(Some(l)) => {
+            let to = store.load_accounts().unwrap_or_default().into_iter().find(|a| a.id == l.to_account);
+            if let Some(to) = to {
+                let said = super::limits::kept(store, &to.id);
+                target = (to, l.to_folder, said);
+            }
+            l.entries.into_iter().filter(|e| e.state == TransferState::Waiting).collect()
+        }
         Ok(None) => {
             let halt = Some(Halt::Refuse { why: TRANSFER_LOST.into() });
             return Event::Staged { account: account.into(), lot, staged, kept, more: false, halt };
@@ -98,6 +107,7 @@ pub(super) fn read_step(
         }
         Ok(())
     };
+    let too_large = |size: u64| target.2.refuse(&target.0, &target.1, size);
     let (mut looked, mut bytes) = (0usize, 0u64);
     for e in &waiting {
         let (key, expected) = (&e.key, e.size.unwrap_or(0));
@@ -105,8 +115,8 @@ pub(super) fn read_step(
             break;
         }
         let done = (|| -> std::result::Result<(), quatrelle_store::StoreError> {
-            if expected > TRANSFER_MAX_BYTES {
-                return keep(key, TRANSFER_TOO_BIG, &mut kept);
+            if let Some(why) = too_large(expected) {
+                return keep(key, &why, &mut kept);
             }
             let raw = match read(e) {
                 Ok(raw) => raw,
@@ -122,8 +132,8 @@ pub(super) fn read_step(
             looked += 1;
             let n = u64::try_from(raw.len()).unwrap_or(u64::MAX);
             bytes = bytes.saturating_add(n);
-            if n > TRANSFER_MAX_BYTES {
-                return keep(key, TRANSFER_TOO_BIG, &mut kept);
+            if let Some(why) = too_large(n) {
+                return keep(key, &why, &mut kept);
             }
             // One hostile header costs its message, not the lot.
             let Some(message_id) = connect::fenced(|| (around.known)(&raw)).flatten() else {

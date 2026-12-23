@@ -280,13 +280,19 @@ pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64,
             ours.push((e.message_id.clone(), id.clone()));
         }
     }
+    let limits = super::limits::kept(store, &to.id);
     let (mut halt, mut stopped) = (None, None);
     for this in work.iter().filter_map(|i| l.entries.get(*i)) {
         let e = this;
         let open = |s: &TransferState| matches!(s, TransferState::Staged | TransferState::Sending { .. });
         let mut taken = target.given(step.folder, e);
         taken.extend(ours.iter().filter(|(mid, _)| *mid == e.message_id).map(|(_, id)| id.clone()));
-        let r = step.looked(e).and_then(|enough| if enough { Ok(Done::Kept(TRANSFER_MAYBE_TWICE.into())) } else { step.one(target, e, &taken) });
+        // Not one handed over already: it may be there.
+        let too_large = (e.state == TransferState::Staged).then(|| limits.refuse(to, step.folder, e.size.unwrap_or(0))).flatten();
+        let r = match too_large {
+            Some(why) => Ok(Done::Kept(why)),
+            None => step.looked(e).and_then(|enough| if enough { Ok(Done::Kept(TRANSFER_MAYBE_TWICE.into())) } else { step.one(target, e, &taken) }),
+        };
         let r = r.and_then(|done| {
             match &done {
                 Done::Filed(id) => {

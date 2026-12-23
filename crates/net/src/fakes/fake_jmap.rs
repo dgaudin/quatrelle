@@ -98,6 +98,10 @@ pub struct Data {
     pub unsaid: Vec<String>,
     /// The size every email is said to be (`size`), whatever its source's.
     pub size_said: Option<usize>,
+    /// The largest file it takes, as its session says (`maxSizeUpload`); a larger one is refused.
+    pub max_upload: Option<u64>,
+    /// How many files were uploaded, those refused too.
+    pub uploads: usize,
     next: u32,
 }
 
@@ -566,6 +570,9 @@ fn handle(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>, auth: &str) {
                     "eventSourceUrl": "/events/?types={types}&closeafter={closeafter}&ping={ping}",
                     "state": "1",
                 });
+                if let Some(most) = d.max_upload {
+                    session["capabilities"]["urn:ietf:params:jmap:core"]["maxSizeUpload"] = json!(most);
+                }
                 for key in elsewhere {
                     if let Some(u) = session.get(key).and_then(Value::as_str).map(|u| format!("http://localhost:{port}{u}")) {
                         session[key] = Value::String(u);
@@ -612,7 +619,11 @@ fn handle(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>, auth: &str) {
                     Some(raw) => respond(&mut s, 200, &raw.clone(), "message/rfc822"),
                     None => respond(&mut s, 404, b"", "text/plain"),
                 }
+            } else if path == format!("/upload/{ACCOUNT}/") && d.max_upload.is_some_and(|most| body.len() as u64 > most) {
+                d.uploads += 1;
+                respond(&mut s, 413, br#"{"type":"urn:ietf:params:jmap:error:limit","limit":"maxSizeUpload"}"#, "application/problem+json");
             } else if path == format!("/upload/{ACCOUNT}/") {
+                d.uploads += 1;
                 let blob = d.id("B");
                 d.blobs.insert(blob.clone(), body.clone());
                 let r = json!({"accountId": ACCOUNT, "blobId": blob, "type": "message/rfc822", "size": body.len()});

@@ -164,6 +164,11 @@ impl Fake {
         } else if upper.starts_with("STATUS ") {
             let name = quoted_arg(rest);
             match st.mailbox(&name) {
+                Some(_) if upper.contains("APPENDLIMIT") => {
+                    let most = st.append_limits.get(&name).map_or("NIL".to_string(), u64::to_string);
+                    self.say(&format!("* STATUS \"{name}\" (APPENDLIMIT {most})"));
+                    ok(self, "");
+                }
                 Some(b) => {
                     let (n, unseen) = (b.msgs.len(), b.msgs.iter().filter(|m| !m.flags.iter().any(|f| f == "\\Seen")).count());
                     if upper.contains("UIDNEXT") {
@@ -222,6 +227,11 @@ impl Fake {
         } else if upper.starts_with("APPEND ") && st.refuse_append > 0 {
             st.refuse_append -= 1;
             self.say(&format!("{tag} NO [OVERQUOTA] the mailbox won't take it"));
+        } else if upper.starts_with("APPEND ")
+            && st.append_limit(&quoted_arg(rest)).is_some_and(|most| literal.as_ref().is_some_and(|l| l.len() as u64 > most))
+        {
+            st.appends += 1;
+            self.say(&format!("{tag} NO [TOOBIG] the message is too large"));
         } else if upper.starts_with("APPEND ") {
             let name = quoted_arg(rest);
             let flags = paren_arg(rest);

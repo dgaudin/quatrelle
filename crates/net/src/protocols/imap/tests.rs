@@ -371,3 +371,33 @@ fn a_status_answer_names_its_folder() {
     assert!(!names("INBOX/Projects", "INBOX"));
     assert!(!names("", "INBOX"));
 }
+
+/// The largest message a server takes (RFC 7889): said for all its folders, or asked of each.
+#[test]
+fn append_limits() {
+    let all = |caps: &str| Client::from_stream(Script::new(format!("* OK [CAPABILITY IMAP4rev1 {caps}] hi\r\n").as_bytes())).unwrap().append_limit();
+    assert_eq!(all("APPENDLIMIT=26214400"), Some(26_214_400));
+    for none in ["APPENDLIMIT", "APPENDLIMIT=", "APPENDLIMIT=0", "APPENDLIMIT=-5", "APPENDLIMIT=99999999999999999999999", "IDLE"] {
+        assert_eq!(all(none), None, "{none}");
+    }
+    let of = |answer: &str| {
+        let said = format!("* OK [CAPABILITY IMAP4rev1 APPENDLIMIT] hi\r\n{answer}\r\nM1 OK done\r\n");
+        Client::from_stream(Script::new(said.as_bytes())).unwrap().append_limit_of("Work")
+    };
+    assert_eq!(of("* STATUS \"Work\" (APPENDLIMIT 3072)").unwrap(), Some(Some(3072)));
+    assert_eq!(of("* status Work (Messages 3 appendlimit 3072 UIDNEXT 9)").unwrap(), Some(Some(3072)));
+    assert_eq!(of("* STATUS {4}\r\nWork (APPENDLIMIT 12)").unwrap(), Some(Some(12)));
+    assert_eq!(of("* STATUS \"Work\" (APPENDLIMIT NIL)").unwrap(), Some(None));
+    for junk in [
+        "* STATUS \"Work\" (APPENDLIMIT",
+        "* STATUS \"APPENDLIMIT 3\"",
+        "* STATUS (APPENDLIMIT x)",
+        "* STATUS )(",
+        "* STATUS \"(APPENDLIMIT 7)\"",
+        "* 1 EXISTS",
+    ] {
+        assert_eq!(of(junk).unwrap(), None, "{junk}");
+    }
+    let refused = b"* OK [CAPABILITY IMAP4rev1 APPENDLIMIT] hi\r\nM1 NO no such mailbox\r\n";
+    assert!(matches!(Client::from_stream(Script::new(refused)).unwrap().append_limit_of("Work"), Err(NetError::No(_))));
+}

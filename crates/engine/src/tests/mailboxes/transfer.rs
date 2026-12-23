@@ -14,6 +14,7 @@ use crate::WorkKind;
 use crate::session::OUTBOX;
 
 mod by_rule;
+mod limits;
 mod resume;
 mod unanswered;
 mod undo;

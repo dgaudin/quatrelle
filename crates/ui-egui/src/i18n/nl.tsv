@@ -4181,6 +4181,7 @@ tick	Read	Gelezen
 	it isn't a message	het is geen bericht
 	mail goes between accounts in the desktop app	berichten gaan van account naar account in de desktop-app
 	it is larger than 64 MB	groter dan 64 MB
+	it is too large for its new folder, largest message allowed: {error}	te groot voor de nieuwe map, grootste toegestane bericht: {error}
 	Microsoft Graph takes messages of up to 3 MB this way	langs deze weg neemt Microsoft Graph alleen berichten tot 3 MB aan
 	a signed or encrypted message can't go through Microsoft Graph	een ondertekend of versleuteld bericht kan niet via Microsoft Graph
 	the target mailbox is full	het doelpostvak is vol

@@ -4180,6 +4180,7 @@ tick	Read	既読
 	it isn't a message	メッセージではありません
 	mail goes between accounts in the desktop app	アカウント間のメールの移動はデスクトップアプリで行えます
 	it is larger than 64 MB	64 MB を超えています
+	it is too large for its new folder, largest message allowed: {error}	移動先のフォルダーには大きすぎます。許可される最大サイズ: {error}
 	Microsoft Graph takes messages of up to 3 MB this way	この方法で Microsoft Graph が受け付けるメッセージは 3 MB までです
 	a signed or encrypted message can't go through Microsoft Graph	署名または暗号化されたメッセージは Microsoft Graph を通せません
 	the target mailbox is full	対象のメールボックスがいっぱいです

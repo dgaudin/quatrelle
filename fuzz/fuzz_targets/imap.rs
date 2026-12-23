@@ -54,6 +54,8 @@ fuzz_target!(|data: &[u8]| {
     let _ = c.select_qresync("Archive", 7, 9, "1:5");
     let _ = c.status("Sent");
     let _ = c.status_next("Archive");
+    let _ = c.append_limit();
+    let _ = c.append_limit_of("Archive");
     let _ = c.uid_search("ALL");
     let _ = c.uid_fetch("1:*", "(UID FLAGS RFC822.SIZE BODY.PEEK[HEADER])", "");
     let _ = c.quota();

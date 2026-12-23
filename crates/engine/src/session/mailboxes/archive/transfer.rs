@@ -10,8 +10,9 @@ use std::collections::BTreeSet;
 
 use quatrelle_model::job::COPY_MAX_MESSAGES;
 use quatrelle_model::job::transfer::{
-    self, BROWSER_TRANSFER, Halt, TRANSFER_ARCHIVE_TARGET, TRANSFER_CANCELLED, TRANSFER_LOST, TRANSFER_MAX_BYTES, TRANSFER_NOT_MAIL, TRANSFER_OUTBOX,
-    TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_TOO_BIG, TRANSFER_TOO_MANY, TransferEntry, TransferLot, TransferState, target_server,
+    self, BROWSER_TRANSFER, Halt, SIZE_LIMITS_DOC, SIZE_LIMITS_MAX_BYTES, SizeLimits, TRANSFER_ARCHIVE_TARGET, TRANSFER_CANCELLED, TRANSFER_LOST,
+    TRANSFER_NOT_MAIL, TRANSFER_OUTBOX, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_TOO_MANY, TransferEntry, TransferLot,
+    TransferState, target_server,
 };
 use quatrelle_model::{archive_folder, google_mailbox, utf7};
 
@@ -60,6 +61,13 @@ struct Tally {
     both: usize,
     /// Those that stay, by reason.
     kept: BTreeMap<String, usize>,
+}
+
+/// Where mail is to go ([`Session::taker`]).
+struct Taker {
+    to: quatrelle_model::AccountConfig,
+    folder: String,
+    said: SizeLimits,
 }
 
 /// A lot on its way.
@@ -180,9 +188,10 @@ impl Session {
     pub(crate) fn refuse_sending(&self, account: &str, folder: &str) -> Result<(), CmdError> {
         let elsewhere: Vec<&Summary> = self.selected_iter().filter(|m| m.key.account != account).collect();
         self.refuse_target(account, folder, !elsewhere.is_empty())?;
-        let whys: Vec<&str> = elsewhere.iter().filter_map(|m| self.stays_put(m)).collect();
+        let there = self.taker(account, folder);
+        let whys: Vec<String> = elsewhere.iter().filter_map(|m| self.stays_put(m, &there)).collect();
         match whys.first() {
-            Some(why) if whys.len() == self.selection.len() => Err(CmdError::Disabled((*why).into())),
+            Some(why) if whys.len() == self.selection.len() => Err(CmdError::Disabled(why.clone())),
             _ => Ok(()),
         }
     }
@@ -192,8 +201,9 @@ impl Session {
     /// The messages that stay are handed back.
     pub(crate) fn rule_sends(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str) -> Vec<Arc<Summary>> {
         let (mut archive, mut back, mut going, mut stay) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let there = self.taker(account, folder);
         for m in mail.iter().filter(|m| !self.leaving.contains_key(&m.key)) {
-            match (self.stays_put(m), self.route(&m.key.account, account, false)) {
+            match (self.stays_put(m, &there), self.route(&m.key.account, account, false)) {
                 (Some(why), _) => stay.push((m.clone(), why)),
                 (None, Across::Archive) => archive.push(m.clone()),
                 (None, Across::PutBack) => back.push(m.clone()),
@@ -203,29 +213,36 @@ impl Session {
         let most = usize::try_from(COPY_MAX_MESSAGES).unwrap_or(usize::MAX);
         let why = if self.store.is_none() { BROWSER_TRANSFER } else { TRANSFER_TOO_MANY };
         let most = if self.store.is_none() { 0 } else { most };
-        stay.extend(going.split_off(going.len().min(most)).into_iter().map(|m| (m, why)));
+        stay.extend(going.split_off(going.len().min(most)).into_iter().map(|m| (m, why.to_string())));
         if !archive.is_empty() && self.queue_archive_into(&archive, Some(folder), true).is_err() {
-            stay.extend(archive.drain(..).map(|m| (m, TRANSFER_LOST)));
+            stay.extend(archive.drain(..).map(|m| (m, TRANSFER_LOST.to_string())));
         }
         if !back.is_empty() {
             self.queue_put_back(&back, account, folder, true);
         }
         self.queue_transfer(&going, account, folder, Way::Rule);
-        self.say_stayed(stay.iter().map(|(_, why)| *why));
+        self.say_stayed(stay.iter().map(|(_, why)| why.as_str()));
         self.refresh_list();
         stay.into_iter().map(|(m, _)| m).collect()
     }
 
+    /// The account and folder mail is to go to, and what its server said it takes.
+    fn taker(&self, account: &str, folder: &str) -> Taker {
+        let to = self.account(account).map(|a| a.config.clone()).unwrap_or_default();
+        let said = self.store.as_ref().map(|s| s.load_account_doc_within(&to.id, SIZE_LIMITS_DOC, SIZE_LIMITS_MAX_BYTES));
+        // One that can't be read refuses nothing: the server has the last word.
+        let said = said.and_then(|r| r.inspect_err(|e| log::warn!("{account}: {SIZE_LIMITS_DOC} can't be read: {e}")).ok());
+        Taker { to, folder: folder.to_string(), said: said.unwrap_or_default() }
+    }
+
     /// Why a message doesn't leave its account, if it doesn't.
-    fn stays_put(&self, m: &Summary) -> Option<&'static str> {
+    fn stays_put(&self, m: &Summary, there: &Taker) -> Option<String> {
         if m.key.folder == OUTBOX {
-            Some(TRANSFER_OUTBOX)
+            Some(TRANSFER_OUTBOX.to_string())
         } else if self.folder(&m.key.account, &m.key.folder).is_some_and(|f| !f.selectable) {
-            Some(TRANSFER_NOT_MAIL)
-        } else if u64::from(m.size) > TRANSFER_MAX_BYTES {
-            Some(TRANSFER_TOO_BIG)
+            Some(TRANSFER_NOT_MAIL.to_string())
         } else {
-            None
+            there.said.refuse(&there.to, &there.folder, u64::from(m.size))
         }
     }
 
@@ -245,8 +262,9 @@ impl Session {
         self.refuse_target(account, folder, !elsewhere.is_empty())?;
         self.refuse_graph_crossing(here.iter().map(|m| &m.key), folder)?;
         let (mut archive, mut back, mut going, mut stay) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let there = self.taker(account, folder);
         for m in elsewhere {
-            match (self.stays_put(&m), self.route(&m.key.account, account, copy)) {
+            match (self.stays_put(&m, &there), self.route(&m.key.account, account, copy)) {
                 (Some(why), _) => stay.push((m.key.clone(), why)),
                 (None, Across::Archive) => archive.push(m),
                 (None, Across::PutBack) => back.push(m),
@@ -257,7 +275,7 @@ impl Session {
             return Err(CmdError::Disabled(TRANSFER_TOO_MANY.into()));
         }
         if let (Some((_, why)), true) = (stay.first(), here.is_empty() && archive.is_empty() && back.is_empty() && going.is_empty()) {
-            return Err(CmdError::Disabled((*why).into()));
+            return Err(CmdError::Disabled(why.clone()));
         }
         if !going.is_empty() && self.store.is_none() {
             return Err(CmdError::Failed(BROWSER_TRANSFER.into()));
@@ -293,7 +311,7 @@ impl Session {
             self.say_transferred(&gesture, &Tally { filed: moved, ..Default::default() });
             self.offer_undo();
         }
-        self.say_stayed(stay.iter().map(|(_, why)| *why));
+        self.say_stayed(stay.iter().map(|(_, why)| why.as_str()));
         if !copy {
             self.refresh_list();
             self.after_removal(next);

@@ -15,6 +15,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AccountConfig, MAX_ARCHIVE_BATCH, MessageKey, Summary, is_keyword};
 
+mod limits;
+pub use limits::{SIZE_LIMITS_DOC, SIZE_LIMITS_FOLDERS, SIZE_LIMITS_MAX_BYTES, SizeLimits};
+
 /// The most messages one step reads or files, so an opened message goes between two steps.
 pub const TRANSFER_STEP_MESSAGES: usize = 20;
 /// The most bytes one step reads or files (one message at least, whatever its size).
@@ -46,6 +49,8 @@ pub const TRANSFER_EVENT: &str = "an appointment doesn't go from one calendar to
 pub const TRANSFER_NOT_MAIL: &str = "it isn't a message";
 pub const BROWSER_TRANSFER: &str = "mail goes between accounts in the desktop app";
 pub const TRANSFER_TOO_BIG: &str = "it is larger than 64 MB";
+/// With the size its server allows, for `{error}`.
+pub const TRANSFER_TOO_LARGE: &str = "it is too large for its new folder, largest message allowed: {error}";
 pub const TRANSFER_GRAPH_TOO_BIG: &str = "Microsoft Graph takes messages of up to 3 MB this way";
 pub const TRANSFER_GRAPH_PROTECTED: &str = "a signed or encrypted message can't go through Microsoft Graph";
 pub const TRANSFER_QUOTA: &str = "the target mailbox is full";
@@ -71,6 +76,7 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_NOT_MAIL,
     BROWSER_TRANSFER,
     TRANSFER_TOO_BIG,
+    TRANSFER_TOO_LARGE,
     TRANSFER_GRAPH_TOO_BIG,
     TRANSFER_GRAPH_PROTECTED,
     TRANSFER_QUOTA,
@@ -89,6 +95,11 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_UNDO_NO_PLACE,
     JMAP_ONE_PER_MESSAGE_ID,
 ];
+
+/// Whether `why` is one of them, an amount in it or not.
+pub fn is_transfer_refusal(why: &str) -> bool {
+    TRANSFER_REFUSALS.iter().any(|r| r.strip_suffix("{error}").map_or(*r == why, |head| why.starts_with(head)))
+}
 
 /// A batch of messages on their way from `source` to a folder of another account.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

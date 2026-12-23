@@ -306,6 +306,7 @@ impl Worker {
                 self.save_jstate();
             }
         }
+        self.ask_folder_limits();
         if self.conn.is_some() {
             self.report_quota();
             self.prune_jmap_numbers();

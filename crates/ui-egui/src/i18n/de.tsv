@@ -4179,6 +4179,7 @@ tick	Read	Gelesen
 	it isn't a message	es ist keine Nachricht
 	mail goes between accounts in the desktop app	Nachrichten gehen nur in der Desktop-App von einem Konto zum anderen
 	it is larger than 64 MB	größer als 64 MB
+	it is too large for its new folder, largest message allowed: {error}	zu groß für den neuen Ordner, größte erlaubte Nachricht: {error}
 	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph nimmt auf diesem Weg Nachrichten bis 3 MB an
 	a signed or encrypted message can't go through Microsoft Graph	eine signierte oder verschlüsselte Nachricht kann nicht über Microsoft Graph gehen
 	the target mailbox is full	das Zielpostfach ist voll

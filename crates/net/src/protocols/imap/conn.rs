@@ -154,6 +154,10 @@ fn over_budget() -> NetError {
     NetError::Protocol("one command's responses went over Quatrelle's size budget".into())
 }
 
+/// How many answers not understood are kept for a command, and the longest one.
+const UNKNOWN_MAX: usize = 16;
+const UNKNOWN_BYTES: usize = 8 << 10;
+
 /// Buffered protocol connection.
 pub struct Conn<S> {
     s: S,
@@ -161,6 +165,9 @@ pub struct Conn<S> {
     pub(super) pos: usize,
     tag: u32,
     limits: Limits,
+    /// The answers of the current command that aren't understood, kept for it to read while it
+    /// asks for them ([`UNKNOWN_MAX`]).
+    pub(super) unknown: Option<Vec<Vec<u8>>>,
     /// Bytes and responses read since the current command began.
     used_bytes: usize,
     used_count: usize,
@@ -170,7 +177,17 @@ pub struct Conn<S> {
 
 impl<S: Read + Write> Conn<S> {
     pub fn new(s: S) -> Self {
-        Conn { s, buf: Vec::with_capacity(16 << 10), pos: 0, tag: 0, limits: Limits::default(), used_bytes: 0, used_count: 0, deadline: None }
+        Conn {
+            s,
+            buf: Vec::with_capacity(16 << 10),
+            pos: 0,
+            tag: 0,
+            limits: Limits::default(),
+            unknown: None,
+            used_bytes: 0,
+            used_count: 0,
+            deadline: None,
+        }
     }
 
     /// Replace the per-command budget (the hostile-server tests shrink it).
@@ -353,7 +370,12 @@ impl<S: Read + Write> Conn<S> {
                 }
                 Ok(Response::Data { status: Status::Bye, outcome }) => return Err(NetError::Closed(info(&outcome))),
                 Ok(other) => collected.push(other),
-                Err(raw) => check_unknown(tag, &raw)?,
+                Err(raw) => {
+                    check_unknown(tag, &raw)?;
+                    if let Some(kept) = self.unknown.as_mut().filter(|k| k.len() < UNKNOWN_MAX && raw.len() <= UNKNOWN_BYTES) {
+                        kept.push(raw);
+                    }
+                }
             }
         }
     }

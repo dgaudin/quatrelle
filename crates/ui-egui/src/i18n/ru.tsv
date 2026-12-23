@@ -4184,6 +4184,7 @@ tick	Read	Прочитано
 	it isn't a message	это не сообщение
 	mail goes between accounts in the desktop app	письма между учётными записями переносит приложение для компьютера
 	it is larger than 64 MB	больше 64 МБ
+	it is too large for its new folder, largest message allowed: {error}	слишком большое для новой папки, максимальный размер письма: {error}
 	Microsoft Graph takes messages of up to 3 MB this way	этим путём Microsoft Graph принимает только сообщения до 3 МБ
 	a signed or encrypted message can't go through Microsoft Graph	подписанное или зашифрованное сообщение не может пройти через Microsoft Graph
 	the target mailbox is full	целевой почтовый ящик переполнен

@@ -4188,6 +4188,7 @@ tick	Read	تمت القراءة
 	it isn't a message	ليست رسالة
 	mail goes between accounts in the desktop app	تنتقل الرسائل بين الحسابات في تطبيق سطح المكتب
 	it is larger than 64 MB	حجمها أكبر من 64 ميغابايت
+	it is too large for its new folder, largest message allowed: {error}	حجمها أكبر مما يقبله مجلدها الجديد، أكبر رسالة مسموح بها: {error}
 	Microsoft Graph takes messages of up to 3 MB this way	يقبل Microsoft Graph بهذه الطريقة رسائل حتى 3 ميغابايت
 	a signed or encrypted message can't go through Microsoft Graph	لا يمكن أن تمر رسالة موقّعة أو مشفّرة عبر Microsoft Graph
 	the target mailbox is full	علبة البريد الهدف ممتلئة

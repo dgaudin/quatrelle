@@ -143,3 +143,23 @@ fn mail_that_cant_go_at_all_says_why() {
     assert!(a.session.list.iter().any(|m| m.key == key), "and it stays");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Its refusal names the size its new server allows: no less said than the others.
+#[test]
+fn a_message_over_its_new_servers_limit_says_the_size_allowed() {
+    let (mut a, dir, _) = beside("across-limit", false);
+    let key = a.session.selection[0].clone();
+    for m in &mut a.session.list {
+        if m.key == key {
+            std::sync::Arc::make_mut(m).size = 30 << 20;
+        }
+    }
+    let to = a.session.accounts.iter().find(|x| x.config.id == "b2").unwrap().config.clone();
+    let said = json!({"server": quatrelle_engine::model::job::transfer::target_server(&to), "all": 25 << 20});
+    a.session.store.as_ref().unwrap().save_account_doc("b2", "limits.json", &said).unwrap();
+    a.run("mail.move", json!({"account": "b2", "folder": "Projects"}));
+    let why = "too large for its new folder, largest message allowed: 25 MB";
+    assert!(a.session.notices.iter().any(|n| n.error && n.text.contains(why)), "{:?}", a.session.notices);
+    assert!(a.session.list.iter().any(|m| m.key == key), "and it stays");
+    let _ = std::fs::remove_dir_all(dir);
+}

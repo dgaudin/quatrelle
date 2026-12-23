@@ -4180,6 +4180,7 @@ tick	Read	נקרא
 	it isn't a message	זו אינה הודעה
 	mail goes between accounts in the desktop app	דואר עובר בין חשבונות ביישום לשולחן העבודה
 	it is larger than 64 MB	יותר מ-64 MB
+	it is too large for its new folder, largest message allowed: {error}	ההודעה גדולה מדי לתיקייה החדשה, הגודל המרבי המותר: {error}
 	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph מקבל בדרך זו הודעות של עד 3 MB
 	a signed or encrypted message can't go through Microsoft Graph	הודעה חתומה או מוצפנת אינה יכולה לעבור דרך Microsoft Graph
 	the target mailbox is full	תיבת הדואר של היעד מלאה

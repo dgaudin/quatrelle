@@ -4183,6 +4183,7 @@ tick	Read	Lu
 	it isn't a message	ce n’est pas un message
 	mail goes between accounts in the desktop app	le courrier passe d’un compte à l’autre dans l’application de bureau
 	it is larger than 64 MB	plus de 64 Mo
+	it is too large for its new folder, largest message allowed: {error}	trop volumineux pour son nouveau dossier, taille maximale d’un message : {error}
 	Microsoft Graph takes messages of up to 3 MB this way	par ce moyen, Microsoft Graph n’accepte que des messages de 3 Mo au plus
 	a signed or encrypted message can't go through Microsoft Graph	un message signé ou chiffré ne peut pas passer par Microsoft Graph
 	the target mailbox is full	la boîte de destination est pleine

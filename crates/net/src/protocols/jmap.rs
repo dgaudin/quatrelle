@@ -111,6 +111,11 @@ impl Client {
         http::open_events(&url, &[("Authorization", authorization.as_str())]).map(Some)
     }
 
+    /// The largest message's source the server takes, when it says so.
+    pub fn max_upload(&self) -> Option<u64> {
+        self.0.max_upload()
+    }
+
     /// Space used and the limit in bytes for the whole account (RFC 9425); `None` without quotas.
     pub fn quota(&self) -> Result<Option<(u64, u64)>> {
         Ok(block_on(self.0.quota())?)

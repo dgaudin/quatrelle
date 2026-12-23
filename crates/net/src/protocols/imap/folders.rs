@@ -6,7 +6,39 @@
 
 use super::*;
 
+/// What a `STATUS` answer says of `APPENDLIMIT`. Only one folder is asked at a time, so its name
+/// isn't looked at: the attributes are the line's last parenthesis.
+fn said_append_limit(line: &[u8]) -> Option<Option<u64>> {
+    let line = String::from_utf8_lossy(line);
+    let mut words = line.split_whitespace();
+    if words.next() != Some("*") || !words.next().is_some_and(|w| w.eq_ignore_ascii_case("STATUS")) {
+        return None;
+    }
+    let (_, inside) = line.trim_end().strip_suffix(')')?.rsplit_once('(')?;
+    let mut words = inside.split_whitespace();
+    words.find(|w| w.eq_ignore_ascii_case("APPENDLIMIT"))?;
+    let most = words.next()?;
+    if most.eq_ignore_ascii_case("NIL") { Some(None) } else { most.parse().ok().filter(|n| *n > 0).map(Some) }
+}
+
 impl<S: Read + Write> Client<S> {
+    /// The largest message the server takes in every folder (`APPENDLIMIT=n`, RFC 7889 §3);
+    /// `None` when it says none, or one for each folder ([`Client::append_limit_of`]).
+    pub fn append_limit(&self) -> Option<u64> {
+        self.caps.iter().find_map(|c| c.strip_prefix("APPENDLIMIT=")?.parse().ok()).filter(|n| *n > 0)
+    }
+
+    /// The largest message `folder` takes, asked of the server (RFC 7889 §4): `None` when its
+    /// answer said nothing of it, `Some(None)` when it has no limit.
+    pub fn append_limit_of(&mut self, folder: &str) -> Result<Option<Option<u64>>> {
+        let cmd = format!("STATUS {} (APPENDLIMIT)", mailbox_arg(folder));
+        // imap-proto doesn't know this attribute: the line is read here.
+        self.conn.unknown = Some(Vec::new());
+        let done = self.cmd(&[Part::Text(&cmd)]);
+        let lines = self.conn.unknown.take().unwrap_or_default();
+        done.map(|_| lines.iter().find_map(|l| said_append_limit(l)))
+    }
+
     /// All folders, with special-use roles.
     pub fn list(&mut self, account: &str) -> Result<Vec<Folder>> {
         let cmd = if self.has("SPECIAL-USE") && self.has("LIST-EXTENDED") { "LIST \"\" \"*\" RETURN (SPECIAL-USE)" } else { "LIST \"\" \"*\"" };

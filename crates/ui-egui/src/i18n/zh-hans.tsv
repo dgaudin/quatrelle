@@ -4191,6 +4191,7 @@ tick	Read	已读
 	it isn't a message	这不是邮件
 	mail goes between accounts in the desktop app	请在桌面应用中在帐户之间移动邮件
 	it is larger than 64 MB	超过 64 MB
+	it is too large for its new folder, largest message allowed: {error}	对新文件夹来说太大，允许的最大邮件：{error}
 	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph 以这种方式最多接受 3 MB 的邮件
 	a signed or encrypted message can't go through Microsoft Graph	已签名或加密的邮件无法通过 Microsoft Graph
 	the target mailbox is full	目标邮箱已满

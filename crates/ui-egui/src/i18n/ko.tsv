@@ -4182,6 +4182,7 @@ tick	Read	읽음
 	it isn't a message	메시지가 아닙니다
 	mail goes between accounts in the desktop app	계정 간 메일 이동은 데스크톱 앱에서 할 수 있습니다
 	it is larger than 64 MB	64MB보다 큽니다
+	it is too large for its new folder, largest message allowed: {error}	새 폴더에 넣기에는 너무 큽니다. 허용되는 최대 크기: {error}
 	Microsoft Graph takes messages of up to 3 MB this way	이 방법으로 Microsoft Graph는 3MB 이하의 메시지만 받습니다
 	a signed or encrypted message can't go through Microsoft Graph	서명되거나 암호화된 메시지는 Microsoft Graph를 거칠 수 없습니다
 	the target mailbox is full	대상 사서함이 가득 찼습니다

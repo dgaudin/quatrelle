@@ -142,6 +142,9 @@ pub struct State {
     pub append_lies: Option<u32>,
     /// Once this many more `APPEND` are done, the others are answered `NO [OVERQUOTA]`.
     pub quota_after: Option<usize>,
+    /// The largest message a folder takes (`STATUS (APPENDLIMIT)`, RFC 7889), by its name; the one
+    /// for them all is in `caps`. A larger one is answered `NO [TOOBIG]`.
+    pub append_limits: std::collections::BTreeMap<String, u64>,
     /// How many `APPEND` were sent.
     pub appends: usize,
     /// What a `STORE` naming a keyword does.
@@ -149,6 +152,12 @@ pub struct State {
 }
 
 impl State {
+    /// The largest message `folder` takes: its own limit, else the one the capabilities say.
+    fn append_limit(&self, folder: &str) -> Option<u64> {
+        let all = self.caps.split(' ').find_map(|c| c.strip_prefix("APPENDLIMIT=")?.parse().ok());
+        self.append_limits.get(folder).copied().or(all)
+    }
+
     pub fn new() -> Arc<Mutex<State>> {
         Arc::new(Mutex::new(State {
             boxes: vec![
@@ -192,6 +201,7 @@ impl State {
             drop_appends: 0,
             append_lies: None,
             quota_after: None,
+            append_limits: std::collections::BTreeMap::new(),
             appends: 0,
             keywords: Keywords::Kept,
         }))

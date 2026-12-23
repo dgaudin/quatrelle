@@ -11,6 +11,7 @@ use super::*;
 
 mod deposit;
 mod find;
+mod limits;
 mod read;
 mod targets;
 mod verify;
@@ -100,6 +101,13 @@ impl Worker {
                 let why = e.to_string();
                 self.connect_failed(e);
                 return waits(&why);
+            }
+        }
+        // Asked again now, for what was read before the folder's limit was known.
+        if let Some(l) = store.transfer_lot(from, lot).ok().flatten() {
+            self.ask_folder_limit(&l.to_folder);
+            if self.conn.is_none() {
+                return waits(OFFLINE);
             }
         }
         let (event, stopped) = deposit::file_step(&store, &to, from, lot, self);

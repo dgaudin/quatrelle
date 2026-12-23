@@ -4182,6 +4182,7 @@ tick	Read	Lida
 	it isn't a message	não é uma mensagem
 	mail goes between accounts in the desktop app	as mensagens passam de uma conta para outra no aplicativo para computador
 	it is larger than 64 MB	mais de 64 MB
+	it is too large for its new folder, largest message allowed: {error}	é grande demais para a nova pasta, tamanho máximo permitido: {error}
 	Microsoft Graph takes messages of up to 3 MB this way	por este meio, o Microsoft Graph só aceita mensagens de até 3 MB
 	a signed or encrypted message can't go through Microsoft Graph	uma mensagem assinada ou criptografada não pode passar pelo Microsoft Graph
 	the target mailbox is full	a caixa de correio de destino está cheia
