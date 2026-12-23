@@ -177,7 +177,7 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut LaterForm, s: &Session, t: &Tokens, acts
         Some([]) => note(ui, tl!("No message is scheduled here"), t.dim),
         Some(list) => {
             let area = egui::ScrollArea::vertical().id_salt("talk-laters").max_height(TALLEST).auto_shrink([false, true]);
-            let did = area.show(ui, |ui| list.iter().filter_map(|l| row(ui, l, s.talk_chats.later_going(&f.chat, &l.id), s, t)).last()).inner;
+            let did = area.show(ui, |ui| list.iter().filter_map(|l| row(ui, &f.chat, l, s, t)).last()).inner;
             match did {
                 Some(Did::Change(id)) => f.editing = s.talk_chats.later(&f.chat, &id).map(|l| Editing::of(l, &s.clock)),
                 Some(Did::Delete(id)) => f.deleting = Some((id, None)),
@@ -252,9 +252,19 @@ fn when(l: &TalkLater, s: &Session) -> String {
     crate::i18n::date(&dates::full_time(l.at, &s.clock))
 }
 
-/// A message as the list and the question show it: when it goes, whether anyone is notified, what it
-/// answers, its words, and what the server says of one it didn't send.
-fn message(ui: &mut Ui, l: &TalkLater, s: &Session, t: &Tokens) {
+/// Where a message goes, when that is a thread of `chat`; what it answers.
+fn whereto(ui: &mut Ui, chat: &str, l: &TalkLater, s: &Session, t: &Tokens) {
+    if let Some(root) = l.thread {
+        note(ui, &super::threads::within(s, chat, root), t.dim);
+    }
+    if let Some(answers) = &l.answers {
+        note(ui, &tf!("In answer to “{text}”", text = widgets::shorten(&one_line(answers), ANSWERED)), t.dim);
+    }
+}
+
+/// A message as the list and the question show it: when it goes, whether anyone is notified, the thread
+/// of `chat` it goes in, what it answers, its words, and what the server says of one it didn't send.
+fn message(ui: &mut Ui, chat: &str, l: &TalkLater, s: &Session, t: &Tokens) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(when(l, s)).size(12.5).color(t.dim));
         if l.silent {
@@ -263,9 +273,7 @@ fn message(ui: &mut Ui, l: &TalkLater, s: &Session, t: &Tokens) {
             ui.label(RichText::new(tl!("Silent")).size(12.5).color(t.dim));
         }
     });
-    if let Some(answers) = &l.answers {
-        note(ui, &tf!("In answer to “{text}”", text = widgets::shorten(&one_line(answers), ANSWERED)), t.dim);
-    }
+    whereto(ui, chat, l, s, t);
     ui.add(egui::Label::new(RichText::new(widgets::shorten(l.text.trim(), SHOWN)).color(t.text)).wrap().selectable(false));
     if l.failed {
         failed(ui, t);
@@ -281,14 +289,15 @@ fn failed(ui: &mut Ui, t: &Tokens) {
     });
 }
 
-/// A message's row and its ⋯, which a right-click opens too; a spinner there while it is being
-/// changed or deleted.
-fn row(ui: &mut Ui, l: &TalkLater, going: bool, s: &Session, t: &Tokens) -> Option<Did> {
+/// The row of a message of `chat` and its ⋯, which a right-click opens too; a spinner there while it is
+/// being changed or deleted.
+fn row(ui: &mut Ui, chat: &str, l: &TalkLater, s: &Session, t: &Tokens) -> Option<Did> {
+    let going = s.talk_chats.later_going(chat, &l.id);
     ui.push_id(("talk-later", l.id.as_str()), |ui| {
         let wide = ui.available_width();
         let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 6)).show(ui, |ui| {
             ui.set_width((wide - 16.0 - MORE_W).max(100.0));
-            message(ui, l, s, t);
+            message(ui, chat, l, s, t);
         });
         let rect = Rect::from_min_size(frame.response.rect.min, vec2(wide, frame.response.rect.height()));
         ui.painter().hline(rect.x_range(), rect.bottom(), egui::Stroke::new(1.0, t.border));
@@ -340,9 +349,7 @@ fn change(ui: &mut Ui, f: &mut LaterForm, mut e: Editing, s: &Session, t: &Token
         if l.silent {
             note(ui, tl!("No one is notified"), t.dim);
         }
-        if let Some(answers) = &l.answers {
-            note(ui, &tf!("In answer to “{text}”", text = widgets::shorten(&one_line(answers), ANSWERED)), t.dim);
-        }
+        whereto(ui, &f.chat, l, s, t);
         if l.failed {
             failed(ui, t);
         }
@@ -412,7 +419,7 @@ fn question(
     title(ui, t, "Delete a scheduled message");
     note(ui, tl!("Delete this scheduled message? It won't be sent."), t.text);
     ui.add_space(4.0);
-    message(ui, l, s, t);
+    message(ui, &f.chat, l, s, t);
     let (yes, no) = danger_buttons(ui, t, "Delete", true);
     if yes && now - since >= TOO_SOON {
         acts.push(Action::Run("talk.unschedule", json!({"chat": f.chat, "scheduled": l.id})));

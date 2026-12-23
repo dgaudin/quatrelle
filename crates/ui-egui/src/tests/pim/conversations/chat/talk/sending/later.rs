@@ -377,6 +377,32 @@ fn the_window_waits_for_the_server() {
     assert_eq!(w.asked().len(), 1);
 }
 
+/// The thread a message goes in is named wherever the message is: in the list, as it is changed, before it
+/// is deleted. One whose title isn't known here is said to be in a thread all the same.
+#[test]
+fn the_thread_a_message_goes_in_is_named() {
+    let list = vec![
+        TalkLater { thread: Some(5), ..one("11", "The crane comes.") },
+        TalkLater { thread: Some(9), ..one("12", "It is late.") },
+        one("13", "See you."),
+    ];
+    let mut w = App::window("talk-later-thread", list);
+    let count = |w: &mut App, text: &str| w.texts().iter().filter(|(t, _)| t == text).count();
+    assert_eq!(count(&mut w, "In a thread"), 2, "nothing said which: {:?}", w.texts());
+    w.a.session.talk_chats.threads.apart = true;
+    let caps = NextcloudCaps { talk: true, chat: true, threads: true, later: true, ..Default::default() };
+    w.a.session.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    let delivery = quatrelle_engine::model::pim::teams::ThreadSummary { root: "5".into(), title: Some("Delivery".into()), ..Default::default() };
+    w.a.session.apply(talk_event(talk::Event::Threads { account: "sample".into(), room: "r1".into(), threads: vec![delivery], up_to: 9 }));
+    let named = "In the thread “Delivery”";
+    assert_eq!((count(&mut w, named), count(&mut w, "In a thread")), (1, 1), "{:?}", w.texts());
+    w.form().deleting = Some(("11".into(), None));
+    assert_eq!(count(&mut w, named), 1);
+    w.form().deleting = None;
+    w.form().editing = Some(later::Editing { id: "11".into(), text: "The crane comes.".into(), ..Default::default() });
+    assert_eq!(count(&mut w, named), 1);
+}
+
 /// The window painted, light, dark and in Arabic: the list, the form, the question; and the line.
 #[test]
 fn the_window_light_dark_and_arabic() {
@@ -389,7 +415,7 @@ fn the_window_light_dark_and_arabic() {
                 answers: Some("Is the quote ready?".into()),
                 ..one("12", "Yes, I'm sending it this afternoon.\nTell me if you need the plans too.")
             },
-            TalkLater { at: NOW + 90_000, ..one("13", &"The site stays closed on Friday, see you on Monday. ".repeat(12)) },
+            TalkLater { at: NOW + 90_000, thread: Some(5), ..one("13", &"The site stays closed on Friday, see you on Monday. ".repeat(12)) },
         ]
     };
     for (name, lang, dark) in [
