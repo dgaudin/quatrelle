@@ -429,6 +429,8 @@
 	Show mail without its formatting	顯示郵件但不帶格式
 	Show a line of each message in the list	在清單中顯示每封郵件的一行內容
 	Sort new mail as it arrives: move it, flag it, categorize it.	在新郵件抵達時整理: 移動、加上標幟、分類。
+	Report a problem…	回報問題…
+	A form opens in your browser, with this version and your system filled in. Nothing is sent before you send it there.	將在瀏覽器中開啟表單，其中已填入此版本和您的系統。在您於該頁面送出之前，不會傳送任何內容。
 	Source code and issues	原始程式碼和問題回報
 	Subject (optional)	主旨 (選填)
 	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	讓別人知道您不在: 開啟期間每位寄件者收到一次回覆，即使這台電腦關機也有效。

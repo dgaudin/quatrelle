@@ -55,6 +55,30 @@ fn updates(s: &Session, t: &Tokens, update: &crate::UpdateState, failed: Option<
     }
 }
 
+/// The form for a problem on Quatrelle's own page, `.github/ISSUE_TEMPLATE/bug.yml`: what it can say of
+/// this copy is filled in, its version (and the commit it was built from) and the system. Nothing of the
+/// accounts, nor of the computer.
+fn report_address(version: &str, sha: Option<&str>) -> String {
+    let system = if cfg!(target_arch = "wasm32") {
+        "The browser version"
+    } else if cfg!(windows) {
+        "Windows"
+    } else if cfg!(target_os = "freebsd") {
+        "FreeBSD"
+    } else if cfg!(target_os = "macos") {
+        "macOS"
+    } else {
+        "Linux"
+    };
+    let version = sha.map_or_else(|| version.to_string(), |sha| format!("{version} ({sha})"));
+    format!("{}/issues/new?template=bug.yml&version={}&system={}", super::REPOSITORY, in_query(&version), in_query(system))
+}
+
+/// `text` as the value of an address's query.
+fn in_query(text: &str) -> String {
+    text.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
 pub(super) fn about(
     s: &Session,
     t: &Tokens,
@@ -105,6 +129,16 @@ pub(super) fn about(
         ui.add_space(4.0);
     }
     ui.add_space(8.0);
+    let report = report_address(env!("CARGO_PKG_VERSION"), s.build_sha.as_deref());
+    if ui.button(tl!("Report a problem…")).on_hover_text(&report).clicked() {
+        acts.push(Action::OpenUrl(report));
+    }
+    ui.label(
+        RichText::new(tl!("A form opens in your browser, with this version and your system filled in. Nothing is sent before you send it there."))
+            .small()
+            .color(t.dim),
+    );
+    ui.add_space(8.0);
     if ui.link(tl!("Source code and issues")).clicked() {
         acts.push(Action::OpenUrl(super::REPOSITORY.into()));
     }
@@ -121,5 +155,28 @@ pub(super) fn about(
                     });
                 });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{in_query, report_address};
+
+    /// The fields it fills in are those of the form, by the ids it gives them.
+    #[test]
+    fn the_form_for_a_problem_says_the_version_and_the_system() {
+        let form = include_str!("../../../../../.github/ISSUE_TEMPLATE/bug.yml");
+        for id in ["version", "system"] {
+            assert!(form.contains(&format!("id: {id}\n")), "{id}");
+        }
+        let url = report_address("1.14.0", Some("3d3a44a37"));
+        assert!(
+            url.starts_with("https://github.com/dgaudin/quatrelle/issues/new?template=bug.yml&version=1.14.0%20%283d3a44a37%29&system="),
+            "{url}"
+        );
+        let system = url.rsplit('=').next().unwrap().replace("%20", " ");
+        assert!(form.contains(&system) || cfg!(target_os = "macos"), "{system}");
+        assert!(report_address("1.14.0", None).contains("&version=1.14.0&"));
+        assert_eq!(in_query("a&b=c #é"), "a%26b%3Dc%20%23%C3%A9");
     }
 }

@@ -429,6 +429,8 @@
 	Show mail without its formatting	メールを書式なしで表示
 	Show a line of each message in the list	一覧に各メッセージの 1 行目を表示
 	Sort new mail as it arrives: move it, flag it, categorize it.	新着メールを届いたときに整理: 移動、フラグ、分類。
+	Report a problem…	問題を報告…
+	A form opens in your browser, with this version and your system filled in. Nothing is sent before you send it there.	このバージョンとお使いのシステムが入力済みのフォームがブラウザーで開きます。そこで送信するまで、何も送信されません。
 	Source code and issues	ソース コードと問題報告
 	Subject (optional)	件名 (省略可)
 	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	不在を知らせます: オンの間は送信者ごとに 1 回返信し、このコンピューターの電源が切れていても動作します。

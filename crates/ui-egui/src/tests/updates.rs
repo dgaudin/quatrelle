@@ -276,6 +276,22 @@ fn about_with_a_newer_version(a: &mut MailApp) {
     a.act(Action::Backstage(crate::backstage::Page::About));
 }
 
+/// "Report a problem…" opens the form for one, in the browser, and nothing else.
+#[test]
+fn a_problem_is_reported_on_the_projects_own_form() {
+    let (mut a, dir) = app("report-problem");
+    let asked = updating(&mut a);
+    let ctx = egui::Context::default();
+    a.act(Action::Backstage(crate::backstage::Page::About));
+    let size = egui::vec2(1280.0, 800.0);
+    let at = settled_text_at(&ctx, &mut a, "Report a problem…", size).expect("the button");
+    click_at(&ctx, &mut a, at, 1, size);
+    let opened = asked.borrow().opened.clone();
+    assert_eq!(opened.len(), 1, "{opened:?}");
+    assert!(opened[0].starts_with("https://github.com/dgaudin/quatrelle/issues/new?template=bug.yml&version="), "{opened:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A copy that can update itself: Download asks the updater, whatever the setting says, and
 /// opens no page.
 #[test]

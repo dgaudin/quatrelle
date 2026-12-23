@@ -429,6 +429,8 @@
 	Show mail without its formatting	显示邮件但不带格式
 	Show a line of each message in the list	在列表中显示每封邮件的一行内容
 	Sort new mail as it arrives: move it, flag it, categorize it.	在新邮件到达时整理: 移动、标记、分类。
+	Report a problem…	报告问题…
+	A form opens in your browser, with this version and your system filled in. Nothing is sent before you send it there.	将在浏览器中打开一个表单，其中已填好此版本和您的系统。在您于该页面提交之前，不会发送任何内容。
 	Source code and issues	源代码和问题反馈
 	Subject (optional)	主题 (可选)
 	Tell people you're away: each sender gets one reply while they're on, even when this computer is off.	告知他人你不在: 开启期间每位发件人收到一次答复，即使这台电脑关机也有效。
