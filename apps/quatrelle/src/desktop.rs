@@ -20,6 +20,7 @@ pub(crate) mod agents;
 pub(crate) mod appearance;
 pub(crate) mod browsers;
 mod clipboard {
+    pub(crate) mod files;
     pub(crate) mod offered;
 }
 pub(crate) mod file_dialogs;
@@ -54,6 +55,9 @@ pub(crate) struct Desktop {
     pub(crate) moved: Option<Result<PathBuf, String>>,
     /// The desktop's light or dark style and accent colour, kept up to date.
     pub(crate) style: appearance::Watch,
+    /// Ctrl+V, which egui says nothing of when files alone were copied (`clipboard/files.rs`).
+    #[cfg(windows)]
+    pub(crate) paste_keys: clipboard::files::Watch,
     /// Portable mode (`portable.rs`): Quatrelle's name isn't written to Windows' registry.
     #[cfg(windows)]
     pub(crate) portable: bool,
@@ -475,6 +479,13 @@ impl Services for Desktop {
         let mut png = Vec::new();
         image::DynamicImage::ImageRgba8(rgba).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
         Some(png)
+    }
+    fn clipboard_files(&mut self) -> Vec<PathBuf> {
+        clipboard::files::copied()
+    }
+    #[cfg(windows)]
+    fn pasted_unseen(&mut self) -> bool {
+        self.paste_keys.pressed()
     }
     fn open_url(&mut self, url: &str) -> Result<(), String> {
         // A network share (`file://server/share/…`, as the reader keeps one): Windows opens it by

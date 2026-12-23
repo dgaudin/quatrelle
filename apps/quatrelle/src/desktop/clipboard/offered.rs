@@ -18,6 +18,9 @@ pub(crate) enum Kind {
     #[cfg_attr(windows, allow(dead_code))]
     Html,
     Picture,
+    /// Files copied in a file manager (`files.rs`).
+    #[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
+    Files,
 }
 
 /// How long a paste waits for the clipboard's owner to say what it offers.
@@ -31,11 +34,14 @@ const WAIT: Duration = Duration::from_millis(250);
 struct Offered {
     html: bool,
     picture: bool,
+    files: bool,
 }
 
 /// The names of the targets each kind is read as (arboard's, `platform/linux/x11.rs`).
 #[cfg(any(test, all(unix, not(target_os = "macos"))))]
 const HTML: &[&str] = &["text/html"];
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+const FILES: &[&str] = &["text/uri-list"];
 #[cfg(any(test, all(unix, not(target_os = "macos"))))]
 const PICTURE: &[&str] = &["image/png", "image/jpeg", "image/bmp", "image/gif", "image/tiff", "image/x-ms-bmp", "image/vnd.microsoft.icon"];
 
@@ -47,6 +53,7 @@ impl Offered {
         for name in names {
             o.html |= HTML.contains(&name);
             o.picture |= PICTURE.contains(&name);
+            o.files |= FILES.contains(&name);
         }
         o
     }
@@ -72,6 +79,7 @@ impl Offered {
         match kind {
             Kind::Html => self.html,
             Kind::Picture => self.picture,
+            Kind::Files => self.files,
         }
     }
 }
@@ -142,6 +150,8 @@ mod tests {
         assert!(!text.picture && !text.html);
         let page = Offered::of(["text/html", "text/plain;charset=utf-8"]);
         assert!(page.html && !page.picture);
+        let files = Offered::of(["text/uri-list", "UTF8_STRING", "text/plain;charset=utf-8"]);
+        assert!(files.files && !files.html && !files.picture && !text.files && !page.files);
     }
 
     /// What isn't offered isn't asked for; when what's offered can't be told, everything is.

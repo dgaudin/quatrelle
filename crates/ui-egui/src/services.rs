@@ -235,6 +235,12 @@ pub trait Services {
     fn clipboard_files(&mut self) -> Vec<PathBuf> {
         Vec::new()
     }
+    /// Whether Ctrl+V was pressed since this was last asked, where the window is told nothing of it
+    /// when the clipboard has neither text nor picture (Windows, where files copied are there
+    /// alone). Asked every frame. The default: never.
+    fn pasted_unseen(&mut self) -> bool {
+        false
+    }
     /// Open a file with the system's default app.
     fn open_path(&mut self, path: &std::path::Path) -> Result<(), String>;
     /// Print `pdf`, a PDF document called `title`, through the system's print window (printer,
