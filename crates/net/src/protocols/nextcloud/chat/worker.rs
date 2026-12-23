@@ -43,7 +43,7 @@ use quatrelle_model::pim::talk::{Event, Job, TalkInvitation, split_row_id, valid
 use quatrelle_model::pim::teams::Status;
 use quatrelle_store::Store;
 
-pub(crate) use super::files::Voices;
+pub(crate) use super::files::Tries;
 use super::noticing::Noting;
 use super::outbox::OutRecord;
 use super::rooms::{Joining, Pending, Reminders, Watch};
@@ -172,8 +172,8 @@ pub(crate) struct Deps {
     /// Where a file opened without a place chosen is saved, when it isn't the user's folder of
     /// files handed to other apps (the tests').
     pub(crate) files_dir: Option<std::path::PathBuf>,
-    /// The voice messages not known to have gone, whichever worker sent them (`files/voice.rs`).
-    pub(crate) voices: Voices,
+    /// What was shared and isn't known to have gone, whichever worker sent it (`files/tries.rs`).
+    pub(crate) tries: Tries,
 }
 
 /// What the loop is handed.
@@ -238,6 +238,8 @@ pub(super) struct Poll {
 pub(crate) struct Worker {
     pub(super) d: Deps,
     pub(super) account: String,
+    /// Goes with the worker: how a transfer knows that nobody hears how it went.
+    pub(super) alive: Arc<()>,
     pub(super) copy: Copy,
     pub(super) tx: Sender<Msg>,
     pub(super) rooms: BTreeMap<String, RoomRecord>,
@@ -326,6 +328,7 @@ impl Worker {
         let w = Worker {
             d,
             account: account.to_string(),
+            alive: Arc::default(),
             copy,
             tx,
             rooms: BTreeMap::new(),

@@ -10,7 +10,7 @@ use quatrelle_model::pim::talk::{Event, Job, LISTEN_MAX, Place, VOICE_MAX};
 use quatrelle_model::zone::Zone;
 
 use super::super::worker_tests::{ACCOUNT, Harness, Moved, connecting, harness, harness_after, room, serving};
-use super::Voices;
+use super::Tries;
 use super::voice::voice_name;
 use crate::fake_nextcloud::{ChatRoom, Data, Message};
 
@@ -191,10 +191,10 @@ fn sent_again_after_a_lost_answer_it_is_looked_for_first() {
 /// first, ready before the test begins.
 fn one_after_the_other() -> (Harness, Harness) {
     let server = serving(vec![room("abc123", 1..=3)]);
-    let voices = Voices::default();
+    let tries = Tries::default();
     let ready = || {
         let who = (server.base.as_str(), "ana");
-        let mut h = harness_after(quatrelle_store::Store::memory(), Some(server.clone()), connecting(&server), Moved::new(), who, voices.clone());
+        let mut h = harness_after(quatrelle_store::Store::memory(), Some(server.clone()), connecting(&server), Moved::new(), who, tries.clone());
         h.settle();
         h.take();
         h

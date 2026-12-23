@@ -18,14 +18,15 @@ use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::{Event, Place};
 
 mod previews;
+mod tries;
 mod voice;
 #[cfg(test)]
 mod voice_tests;
 
 pub(super) use previews::Previews;
 pub use previews::preview_kind;
+pub(crate) use tries::Tries;
 pub(super) use voice::Listening;
-pub(crate) use voice::Voices;
 
 use super::worker::{Worker, token_of};
 use super::{FEDERATED_FILES, MAX_DOWNLOAD, Nextcloud};

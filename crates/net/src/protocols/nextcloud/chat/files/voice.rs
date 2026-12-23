@@ -7,17 +7,7 @@
 //! * A voice message is a WAV by its first bytes and at most [`VOICE_MAX`]: what was checked is
 //!   what goes, held in memory (the file isn't read again). It is put in Talk's attachments
 //!   folder under the time it is sent, then shared; it is never deleted here.
-//! * It is shared once. When the answer to a share is lost, or the server failed while it made
-//!   it, the room is looked through for the share's reference; not found, or the room out of
-//!   reach, the message is said not to have gone and nothing is shared again by itself. The
-//!   try is remembered ([`Try`], by the server and its user, the room and the sound itself): sent
-//!   again by the user, the same sound is looked for first, and what is on the server already is
-//!   shared rather than put a second time.
-//! * The account's worker may stop meanwhile (its sign-in lost, a server that no longer says what
-//!   it can): the user is told the message didn't go, while its thread goes on. So the tries are
-//!   the pool's ([`Voices`]), not the worker's: sent again by the next worker, a message still
-//!   going isn't sent a second time, and one that went after its worker had stopped is said to be
-//!   there.
+//! * It is shared once, whatever becomes of the answer and of the worker (`tries.rs`).
 //! * A sound to listen to comes from the user's own server, on a click, into memory: at most
 //!   [`LISTEN_MAX`], counted as it comes. One at a time: another asked for ends the one coming
 //!   and takes its place, so a slow server holds one transfer, not one a click.
@@ -33,19 +23,19 @@
 use std::fs::File;
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex};
 
 use quatrelle_model::dates::{Civil, Clock, civil};
 use quatrelle_model::pim::talk::{LISTEN_MAX, VOICE_MAX};
 use quatrelle_model::zone::Zone;
 use sha2::{Digest, Sha256};
 
-use super::super::talk_reference;
+use super::tries::{Going, Sending, held};
 use super::*;
 use crate::protocols::nextcloud::webdav::ShareMeta;
 
-/// The most voice messages whose share isn't known to have been made that are remembered.
-const TRIES_MAX: usize = 32;
+/// What is said of a voice message sent again while it is still going.
+const BUSY: &str = "This voice message is being sent already";
 /// What is said of a sound left for another.
 const LEFT: &str = "Another sound was asked for";
 /// What is said when the work stopped by a fault of its own.
@@ -55,14 +45,7 @@ const STOPPED: &str = "The transfer stopped unexpectedly";
 #[derive(Default)]
 pub(in super::super) struct Listening {
     fetching: Arc<Mutex<Fetching>>,
-    /// Goes with the worker: how a transfer knows that nobody hears how it went.
-    worker: Arc<()>,
 }
-
-/// The voice messages not known to have gone, or whose user wasn't told they had, whichever worker
-/// sent them.
-#[derive(Clone, Default)]
-pub(crate) struct Voices(Arc<Mutex<Vec<Try>>>);
 
 /// The sound being fetched and the one that takes its place.
 #[derive(Default)]
@@ -80,43 +63,14 @@ struct Sound {
     path: String,
 }
 
-/// A voice message on its way, or that may not have gone.
-#[derive(Clone)]
-struct Try {
-    /// The server and its user, as the copy names them.
-    who: String,
-    token: String,
-    /// The SHA-256 of the sound.
-    sound: [u8; 32],
-    /// It is being sent now.
-    going: bool,
-    reference: String,
-    /// The newest message the copy had at the first try: the share's comes after it.
-    since: i64,
-    /// Where the sound is on the server, once put there.
-    at: Option<String>,
-    /// A share was asked for: its answer may have been lost.
-    shared: bool,
-    /// It went, its worker stopped by then: the user was told it didn't.
-    untold: bool,
-}
-
 /// A voice message to send.
 struct Spoken {
-    who: String,
-    token: String,
+    by: Sending,
     federated: bool,
-    since: i64,
     file: String,
     /// Its name on the server.
     name: String,
     place: Place,
-    /// The worker it is sent for.
-    worker: Weak<()>,
-}
-
-fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Worker {
@@ -133,9 +87,9 @@ impl Worker {
             Err(why) => return self.emit(said(Some(why))),
         };
         let name = voice_name(self.d.clock.unix(), crate::system_zone());
-        let (who, worker) = (self.copy.account().to_string(), Arc::downgrade(&self.listening.worker));
-        let spoken = Spoken { who, token, federated, since, file, name, place, worker };
-        let (Voices(tries), account, refused) = (self.d.voices.clone(), self.account.clone(), said.clone());
+        let by = Sending { who: self.copy.account().to_string(), token, since, worker: Arc::downgrade(&self.alive) };
+        let spoken = Spoken { by, federated, file, name, place };
+        let (tries, account, refused) = (self.d.tries.clone(), self.account.clone(), said.clone());
         let work = move || {
             let sent = fenced(|| send(&n, &spoken, &tries)).unwrap_or_else(|| Err(NextcloudError::Failed(STOPPED.into())));
             if let Err(e) = &sent {
@@ -255,77 +209,10 @@ fn sound_of(path: &Path) -> Result<Vec<u8>, NextcloudError> {
     Ok(bytes)
 }
 
-/// A try being made: said not to be any more when this goes, whatever ended it, and forgotten
-/// once the message is known to be there.
-struct Going<'a> {
-    tries: &'a Mutex<Vec<Try>>,
-    made: Try,
-    sent: bool,
-    worker: Weak<()>,
-}
-
-impl<'a> Going<'a> {
-    /// The try of `sound` in the room of `s`: the one before it gone on with, or a new one; refused
-    /// while the same is being sent. None when it went already and the user wasn't told: said this
-    /// time, so that it goes again if they ask once more.
-    fn begin(tries: &'a Mutex<Vec<Try>>, s: &Spoken, sound: [u8; 32]) -> Result<Option<Going<'a>>, NextcloudError> {
-        let mut all = held(tries);
-        let worker = s.worker.clone();
-        if let Some(i) = all.iter().position(|t| t.who == s.who && t.token == s.token && t.sound == sound) {
-            if all.get(i).is_some_and(|t| t.untold) {
-                all.remove(i);
-                return Ok(None);
-            }
-            let Some(t) = all.get_mut(i).filter(|t| !t.going) else {
-                return Err(NextcloudError::Failed("This voice message is being sent already".into()));
-            };
-            t.going = true;
-            return Ok(Some(Going { tries, made: t.clone(), sent: false, worker }));
-        }
-        if all.len() >= TRIES_MAX
-            && let Some(oldest) = all.iter().position(|t| !t.going)
-        {
-            all.remove(oldest);
-        }
-        let made = Try {
-            who: s.who.clone(),
-            token: s.token.clone(),
-            sound,
-            going: true,
-            reference: talk_reference(),
-            since: s.since,
-            at: None,
-            shared: false,
-            untold: false,
-        };
-        all.push(made.clone());
-        Ok(Some(Going { tries, made, sent: false, worker }))
-    }
-
-    /// Whether the message is in the room, looked for by its reference.
-    fn is_there(&self, n: &Nextcloud) -> Result<bool, NextcloudError> {
-        Ok(n.talk_sent(&self.made.token, &self.made.reference, self.made.since)?.is_some())
-    }
-}
-
-impl Drop for Going<'_> {
-    fn drop(&mut self) {
-        let mut all = held(self.tries);
-        let Some(i) = all.iter().position(|t| t.reference == self.made.reference) else { return };
-        let untold = self.sent && self.worker.strong_count() == 0;
-        // It went and is told; or nothing of it is on the server: the next try is as the first.
-        if (self.sent && !untold) || (self.made.at.is_none() && !self.made.shared) {
-            all.remove(i);
-        } else if let Some(t) = all.get_mut(i) {
-            *t = Try { going: false, untold, ..self.made.clone() };
-        }
-    }
-}
-
 /// `s` put on the server and shared in its room, unless a try before did.
-fn send(n: &Nextcloud, s: &Spoken, tries: &Mutex<Vec<Try>>) -> Result<(), NextcloudError> {
+fn send(n: &Nextcloud, s: &Spoken, tries: &Tries) -> Result<(), NextcloudError> {
     let sound = sound_of(Path::new(&s.file))?;
-    let Some(mut going) = Going::begin(tries, s, Sha256::digest(&sound).into())? else { return Ok(()) };
+    let Some(mut going) = Going::begin(tries, &s.by, Sha256::digest(&sound).into(), BUSY)? else { return Ok(()) };
     if going.made.shared && going.is_there(n)? {
         going.sent = true;
         return Ok(());
