@@ -74,9 +74,10 @@ fn answer_to(s: &mut Session, jobs: Vec<Job>, gone: &[&str], read: bool) -> Vec<
     });
     let (account, folder, undo, ids) = ask.unwrap_or_else(|| panic!("the copies are looked for: {jobs:?}"));
     let list = s.store.as_ref().unwrap().load_folder(&account, &folder).unwrap();
+    let asked = ids.clone();
     let found =
         ids.into_iter().filter(|id| !gone.contains(&id.as_str())).filter_map(|id| Some((id.clone(), list.find(id.parse().ok()?)?.key.clone())));
-    let event = transfer::Event::Found { account, folder, undo, found: found.collect(), read };
+    let event = transfer::Event::Found { account, folder, undo, asked, found: found.collect(), read };
     s.apply(Event::Transfer { event });
     s.take_jobs()
 }
@@ -181,6 +182,44 @@ fn undone_while_it_goes_stops_the_rest_and_takes_back_what_went() {
     );
     assert!(said(&s).iter().any(|t| t.starts_with('3') && t.ends_with(TRANSFER_CANCELLED)), "{:?}", said(&s));
     assert!(back_lot(&s).is_none() && s.undo.is_empty());
+    done(s);
+}
+
+/// Twenty filed, the next handed over: undone, then that one filed before the first answer comes.
+/// That answer says nothing of its copy, asked about after: it isn't taken for gone.
+#[test]
+fn an_answer_says_nothing_of_a_copy_it_wasnt_asked_about() {
+    let mut s = fill("undo-two-answers", 21);
+    let trash = trash();
+    s.accounts.iter_mut().filter(|a| a.config.id == "a2").for_each(|a| a.folders.push(trash.clone()));
+    let jobs = send_all(&mut s, "mail.move");
+    net(&mut s, &jobs[0], 20, None, None);
+    let jobs = s.take_jobs();
+    let file = |jobs: &[Job]| jobs.iter().find(|j| matches!(j, Job::Transfer { job: transfer::Job::File { .. } })).cloned();
+    let read = jobs.iter().find(|j| matches!(j, Job::Transfer { job: transfer::Job::Read { .. } })).cloned();
+    file_all(&mut s, &file(&jobs).unwrap());
+    s.take_jobs();
+    net(&mut s, &read.unwrap(), 20, None, None);
+    let last = file(&s.take_jobs()).unwrap();
+    let sending = |l: &mut TransferLot| {
+        let e = l.entries.iter_mut().find(|e| matches!(e.state, TransferState::Staged)).unwrap();
+        e.state = TransferState::Sending { before: Vec::new(), uid_next: Some(21), tries: 1 };
+    };
+    s.store.as_ref().unwrap().update_transfer_lot("a1", 1, sending).unwrap();
+    s.run("edit.undo", &json!({})).unwrap();
+    let first = s.take_jobs();
+    file_all(&mut s, &last);
+    let second = s.take_jobs();
+    let find = |jobs: &[Job]| jobs.iter().filter(|j| matches!(j, Job::Transfer { job: transfer::Job::Find { .. } })).cloned().collect::<Vec<_>>();
+    assert_eq!((find(&first).len(), find(&second).len()), (1, 1), "each asked about once");
+    answer_to(&mut s, first, &[], true);
+    assert!(!s.notices.iter().any(|n| n.text.ends_with(TRANSFER_UNDO_CHANGED)), "{:?}", s.notices);
+    let jobs = answer_to(&mut s, second, &[], true);
+    assert!(
+        jobs.iter().any(|j| matches!(j, Job::Apply { account, op: Op::Move { keys, to } } if account == "a2" && to == "Trash" && keys.len() == 1)),
+        "its copy goes to Deleted Items: {jobs:?}"
+    );
+    assert_eq!(back_lot(&s).map(|l| l.entries.len()), Some(20));
     done(s);
 }
 

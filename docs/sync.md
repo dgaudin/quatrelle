@@ -282,9 +282,12 @@ what it announces is done:
   then back in the list, said to be perhaps in the target too. Cancel all gives it back at once. The app takes the carnets up again when it
   opens; the CLI leaves them to it.
 - **Ctrl+Z** (`transfer/undo.rs`). What isn't handed over yet stays; what is there is looked for
-  (`Job::Find`, by Message-ID, 500 at a time) and, for a move, sent back by the same way to the folder
-  it was in; for a copy, put in its account's Deleted Items. A copy that was moved, deleted or changed
-  since is left alone, and said. Nothing of it is left to undo after a restart.
+  (`Job::Find`: by the id its server gave it when it was filed, never by its Message-ID; its folder is
+  read again first, and those its list leaves out are asked for, 500 at most) and, for a move, sent
+  back by the same way to the folder it was in; for a copy, put in its account's Deleted Items. A copy
+  that was moved, deleted or changed since is left alone, and said. An answer says something of the
+  copies it was asked about only: one filed since has an answer of its own. Nothing of it is left to
+  undo after a restart.
 - **Rules.** A rule's move isn't on Undo and is said only when something stays; a message already on
   its way isn't sent again. What a move or a copy brings into another account's Inbox isn't new mail
   there (`transfer/brought.rs`, `brought.json`, 60 days): no rule takes it and it isn't announced, so

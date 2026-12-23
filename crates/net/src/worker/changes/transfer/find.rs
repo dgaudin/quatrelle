@@ -32,7 +32,8 @@ pub(super) fn in_the_cache(store: &Store, account: &str, folder: &str, undo: u64
     let state = of.filter(|a| a.is_api()).and_then(|_| jmap::State::load(store, account).ok());
     let number = |id: &str| if of.is_some_and(AccountConfig::is_api) { state.as_ref()?.known(id) } else { id.parse().ok() };
     let read = of.is_some_and(|a| a.is_local() || a.pop.is_some());
-    Event::Found { account: account.into(), folder: folder.into(), undo, found: listed(store, account, folder, ids, &number), read }
+    let found = listed(store, account, folder, ids, &number);
+    Event::Found { account: account.into(), folder: folder.into(), undo, asked: ids.to_vec(), found, read }
 }
 
 impl Worker {
@@ -57,7 +58,8 @@ impl Worker {
         }
         let (api, jstate) = (self.acc.is_api(), &self.jstate);
         let number = |id: &str| if api { jstate.known(id) } else { id.parse().ok() };
-        Event::Found { account, folder: folder.into(), undo, found: listed(&store, &self.acc.id, folder, ids, &number), read }
+        let found = listed(&store, &account, folder, ids, &number);
+        Event::Found { account, folder: folder.into(), undo, asked: ids.to_vec(), found, read }
     }
 
     /// Those of `ids` still in `folder` that its list leaves out (received before the time kept

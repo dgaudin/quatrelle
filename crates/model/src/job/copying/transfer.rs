@@ -504,7 +504,7 @@ impl Job {
             Job::Read { account, lot } => Some(Event::Staged { account, lot, staged: Vec::new(), kept: Vec::new(), more: false, halt }),
             Job::File { account, from, lot, .. } => Some(Event::Filed { account, from, lot, filed: Vec::new(), kept: Vec::new(), more: false, halt }),
             Job::Settle { .. } => None,
-            Job::Find { account, folder, undo, .. } => Some(Event::Found { account, folder, undo, found: Vec::new(), read: false }),
+            Job::Find { account, folder, undo, ids, .. } => Some(Event::Found { account, folder, undo, asked: ids, found: Vec::new(), read: false }),
         }
     }
 }
@@ -538,8 +538,17 @@ pub enum Event {
     /// `done`: the lot has no entry left.
     Settled { account: String, lot: u64, done: bool },
     /// The copies still in the folder, each its id and its message there. `read`: the folder was
-    /// read again, so one that isn't named is no longer there; else that isn't known.
-    Found { account: String, folder: String, undo: u64, found: Vec<(String, MessageKey)>, read: bool },
+    /// read again, so one of those `asked` about that isn't named is no longer there; else that
+    /// isn't known. It says nothing of the others.
+    Found {
+        account: String,
+        folder: String,
+        undo: u64,
+        #[serde(default)]
+        asked: Vec<String>,
+        found: Vec<(String, MessageKey)>,
+        read: bool,
+    },
 }
 
 #[cfg(test)]

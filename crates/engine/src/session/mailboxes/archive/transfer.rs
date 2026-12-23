@@ -466,7 +466,7 @@ impl Session {
                 self.recount_lot(&id);
             }
             transfer::Event::Settled { .. } => return,
-            transfer::Event::Found { folder, undo, found, read, .. } => self.copies_found(undo, &folder, found, read),
+            transfer::Event::Found { folder, undo, asked, found, read, .. } => self.copies_found(undo, &folder, &asked, found, read),
         }
         self.transfers_on();
     }

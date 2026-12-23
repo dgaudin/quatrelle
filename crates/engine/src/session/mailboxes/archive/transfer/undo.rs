@@ -142,11 +142,15 @@ impl Session {
         asked
     }
 
-    /// Where the copies of gesture `n` in `folder` are now ([`transfer::Event::Found`]).
-    pub(super) fn copies_found(&mut self, n: u64, folder: &str, found: Vec<(String, MessageKey)>, read: bool) {
+    /// Where the copies `asked` about of gesture `n`, in `folder`, are now
+    /// ([`transfer::Event::Found`]). One filed since they were asked about waits for an answer of
+    /// its own.
+    pub(super) fn copies_found(&mut self, n: u64, folder: &str, asked: &[String], found: Vec<(String, MessageKey)>, read: bool) {
         let Some(g) = self.work.transfers.gone.get_mut(&n) else { return };
         let found: HashMap<String, MessageKey> = found.into_iter().collect();
-        let keys: Vec<MessageKey> = g.sent.iter().filter(|(_, s)| s.asked && s.folder == folder).map(|(k, _)| k.clone()).collect();
+        let asked: HashSet<&str> = asked.iter().map(String::as_str).collect();
+        let of_these = |s: &Sent| s.asked && s.folder == folder && s.copy.as_deref().is_some_and(|id| asked.contains(id));
+        let keys: Vec<MessageKey> = g.sent.iter().filter(|(_, s)| of_these(s)).map(|(k, _)| k.clone()).collect();
         let (mut there, mut gone, mut unknown) = (Vec::new(), 0usize, 0usize);
         for k in keys {
             let Some(s) = g.sent.get_mut(&k) else { continue };
