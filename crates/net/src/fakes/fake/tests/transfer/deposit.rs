@@ -21,7 +21,11 @@ impl Rig {
     }
 
     fn marked(name: &str, to: Peer, raws: &[Vec<u8>], flags: &Flags) -> Rig {
-        let store = store(&format!("transfer-file-{name}-{:?}", to.kind));
+        // Its own folder each time: one that a test makes again, in a loop, was still written in by the
+        // pool of the one before.
+        static MADE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let store = store(&format!("transfer-file-{name}-{:?}-{n}", to.kind));
         let from = Peer::new(Kind::Local, "a1");
         for raw in raws {
             from.deliver(&store, "INBOX", raw, false);
