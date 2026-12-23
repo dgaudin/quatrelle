@@ -7,7 +7,7 @@ deferred (calendar, contacts, Exchange, PST import, a web build) are now in, wit
 below. What each version brought is under [Done](#done); the milestones are in
 [ROADMAP.md](../ROADMAP.md).
 
-_Status: version 1.13.0, in development._
+_Status: version 1.14.0, in development._
 
 ## Open
 
