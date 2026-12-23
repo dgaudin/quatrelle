@@ -515,10 +515,10 @@ impl Services for Desktop {
                 return shell_open(std::ffi::OsStr::new(&format!("smb://{shown}")));
             }
         }
-        // Web addresses go to Windows' URL handler: ShellExec_RunDLL (right for files) started
-        // and quietly showed nothing, so sign-in pages never reached the browser.
+        // Addresses go to Windows' URL handler: ShellExec_RunDLL (right for files) started and
+        // quietly showed nothing, so sign-in pages never reached the browser.
         #[cfg(windows)]
-        if url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:") {
+        if for_the_url_handler(url) {
             return std::process::Command::new(crate::desktop::windows_programs::path("rundll32.exe"))
                 .arg("url.dll,FileProtocolHandler")
                 .arg(url)
@@ -700,6 +700,15 @@ fn off_thread(builder: std::thread::Builder, what: &str, f: impl FnOnce() + Send
             false
         }
     }
+}
+
+/// Whether Windows opens `url` as an address, with the program its scheme is of: a page, a mail to
+/// write, and a link to the Webex application, one of those made here ([`app_link_ok`]) and no other.
+///
+/// [`app_link_ok`]: quatrelle_engine::model::pim::webex::app_link_ok
+#[cfg(any(windows, test))]
+fn for_the_url_handler(url: &str) -> bool {
+    ["https://", "http://", "mailto:"].iter().any(|scheme| url.starts_with(scheme)) || quatrelle_engine::model::pim::webex::app_link_ok(url)
 }
 
 /// A notification's text as the desktop is to show it: as it was written. On Linux and the BSDs
@@ -914,6 +923,20 @@ mod tests {
     /// A file dialog is titled, and its kinds named, in the interface's language: Save as in
     /// French when the interface is in French, a kind of its own and one made of the extension
     /// included; in English again once the interface is.
+    /// A link to the Webex application is opened as a page is; one that isn't Quatrelle's own, nor a
+    /// file, never is.
+    #[test]
+    fn a_link_to_the_webex_application_is_opened_as_an_address() {
+        use quatrelle_engine::model::pim::webex::{AppLink, app_link};
+        for to in [AppLink::Im, AppLink::Call] {
+            assert!(super::for_the_url_handler(&app_link(to, "ana@studio.example").unwrap()));
+        }
+        assert!(["https://studio.example/a", "http://studio.example", "mailto:ana@studio.example"].iter().all(|u| super::for_the_url_handler(u)));
+        for not in ["webexteams://im?email=a@b.example&sip=c", "webexteams:", "webexteams://im?space=Uk9PTQ", "file:///etc/passwd", "C:\\x.exe", ""] {
+            assert!(!super::for_the_url_handler(not), "{not}");
+        }
+    }
+
     #[test]
     fn a_file_dialogs_title_is_in_the_interfaces_language() {
         use quatrelle_ui_egui::i18n::{Lang, set_current};
