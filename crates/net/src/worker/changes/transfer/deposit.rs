@@ -12,9 +12,9 @@
 use std::collections::VecDeque;
 
 use quatrelle_model::job::transfer::{
-    Event, Halt, JMAP_ONE_PER_MESSAGE_ID, StepOf, TRANSFER_BEFORE_MAX, TRANSFER_DISK_FULL, TRANSFER_LOOKS_MAX, TRANSFER_LOST, TRANSFER_MAYBE_TWICE,
-    TRANSFER_QUOTA, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, Verdict, sending_verdict,
-    target_server,
+    Event, Halt, JMAP_ONE_PER_MESSAGE_ID, StepOf, TRANSFER_BEFORE_MAX, TRANSFER_DISK_FULL, TRANSFER_GRAPH_LEFT, TRANSFER_LOOKS_MAX, TRANSFER_LOST,
+    TRANSFER_MAYBE_TWICE, TRANSFER_QUOTA, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, Verdict,
+    sending_verdict, target_server,
 };
 
 use super::*;
@@ -49,6 +49,11 @@ pub(super) trait Target {
     /// The copies of the message (its source `raw`, when it's still here) `folder` has now, from
     /// `uid_next` on: their ids; `None` when nothing tells this message from others.
     fn copies(&mut self, folder: &str, e: &TransferEntry, uid_next: Option<u32>, raw: Option<&[u8]>) -> Result<Option<Vec<String>>>;
+    /// Whether nothing is left elsewhere of a message given up, whose source is `raw` when it's
+    /// still here: what was begun of it is taken away.
+    fn tidied(&mut self, _folder: &str, _raw: Option<&[u8]>) -> bool {
+        true
+    }
     /// The message `id` of `folder` is this one's copy, and no other's from now on.
     fn give(&mut self, _folder: &str, _e: &TransferEntry, _id: &str) {}
     /// The copies in `folder` given so to messages with this one's Message-ID ([`Target::give`]):
@@ -294,6 +299,14 @@ pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64,
             None => step.looked(e).and_then(|enough| if enough { Ok(Done::Kept(TRANSFER_MAYBE_TWICE.into())) } else { step.one(target, e, &taken) }),
         };
         let r = r.and_then(|done| {
+            // Given up with no answer: nothing will look for what was begun of it.
+            let done = match done {
+                Done::Kept(why) if [TRANSFER_UNCONFIRMED, TRANSFER_MAYBE_TWICE].contains(&why.as_str()) => {
+                    let raw = e.sha256.as_deref().and_then(|sha| store.staged_source(from, lot, sha).ok().flatten());
+                    Done::Kept(if target.tidied(step.folder, raw.as_deref()) { why } else { TRANSFER_GRAPH_LEFT.into() })
+                }
+                done => done,
+            };
             match &done {
                 Done::Filed(id) => {
                     target.give(step.folder, e, id);

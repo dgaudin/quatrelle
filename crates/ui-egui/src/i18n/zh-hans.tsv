@@ -4213,6 +4213,7 @@ tick	Read	已读
 	their account's server changed in the meantime	其所在帐户的服务器在此期间已更改
 	the target account's server changed in the meantime	目标帐户的服务器在此期间已更改
 	a copy may also be in the target folder	目标文件夹中可能也有一份副本
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	目标文件夹中可能也有一份副本，或“已删除邮件”中有一份未完成的副本
 	they were moved, deleted or changed since	此后它们已被移动、删除或更改
 	their account can't be asked where they are now; undo again once it is connected	目前无法向其帐户查询它们的位置；连接后请再次撤消
 	the folder they would go to is no longer there	它们要去的文件夹已不存在

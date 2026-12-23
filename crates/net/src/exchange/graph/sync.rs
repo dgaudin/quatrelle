@@ -642,9 +642,14 @@ pub fn append_received(c: &Client, st: &State, folder: &str, raw: &[u8]) -> Resu
 }
 
 /// A message brought from another account filed in `folder` with its marks, as received when it
-/// was; its id. `again`: tried before, and what that began may be there still.
-pub(crate) fn file_transfer(c: &Client, st: &State, folder: &str, raw: &[u8], marks: &TransferMarks, again: bool) -> Result<String> {
-    c.import_transfer(raw, st.mailbox(folder)?, st.owner(folder), marks, again)
+/// was; its id.
+pub(crate) fn file_transfer(c: &Client, st: &State, folder: &str, raw: &[u8], marks: &TransferMarks) -> Result<String> {
+    c.import_transfer(raw, st.mailbox(folder)?, st.owner(folder), marks)
+}
+
+/// Whether nothing unfinished is left of the message `raw` brought to `folder`, now it's given up.
+pub(crate) fn tidied(c: &Client, st: &State, folder: &str, raw: &[u8]) -> bool {
+    st.mailbox(folder).is_ok_and(|to| c.tidied(raw, to, st.owner(folder)))
 }
 
 /// Whether `folder` has the message `id`, with this Message-ID when it has one, and not as a

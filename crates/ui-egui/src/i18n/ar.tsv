@@ -4210,6 +4210,7 @@ tick	Read	تمت القراءة
 	their account's server changed in the meantime	تغيّر خادم حسابها في هذه الأثناء
 	the target account's server changed in the meantime	تغيّر خادم الحساب الهدف في هذه الأثناء
 	a copy may also be in the target folder	قد توجد نسخة أيضًا في المجلد الهدف
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	قد توجد نسخة أيضًا في المجلد الهدف، أو نسخة غير مكتملة في العناصر المحذوفة
 	they were moved, deleted or changed since	نُقلت أو حُذفت أو تغيّرت منذ ذلك الحين
 	their account can't be asked where they are now; undo again once it is connected	لا يمكن سؤال حسابها عن مكانها الآن؛ تراجع مرة أخرى بعد اتصاله
 	the folder they would go to is no longer there	المجلد الذي ستنتقل إليه لم يعد موجودًا

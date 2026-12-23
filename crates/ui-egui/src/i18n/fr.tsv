@@ -4204,6 +4204,7 @@ tick	Read	Lu
 	this computer's disk is full	le disque de cet ordinateur est plein
 	the target account's server changed in the meantime	le serveur du compte de destination a changé entre-temps
 	a copy may also be in the target folder	une copie est peut-être aussi dans le dossier de destination
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	une copie est peut-être aussi dans le dossier de destination, ou une copie inachevée dans Éléments supprimés
 	they were moved, deleted or changed since	ils ont été déplacés, supprimés ou modifiés depuis
 	their account can't be asked where they are now; undo again once it is connected	leur compte ne peut pas dire où ils sont maintenant ; annulez de nouveau une fois qu’il est connecté
 	the folder they would go to is no longer there	le dossier où ils iraient n’existe plus

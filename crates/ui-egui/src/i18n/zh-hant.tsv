@@ -4216,6 +4216,7 @@ tick	Read	已讀
 	their account's server changed in the meantime	其所在帳戶的伺服器在此期間已變更
 	the target account's server changed in the meantime	目標帳戶的伺服器在此期間已變更
 	a copy may also be in the target folder	目標資料夾中可能也有一份副本
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	目標資料夾中可能也有一份副本，或「刪除的郵件」中有一份未完成的副本
 	they were moved, deleted or changed since	此後它們已被移動、刪除或變更
 	their account can't be asked where they are now; undo again once it is connected	目前無法向其帳戶查詢它們的位置；連線後請再次復原
 	the folder they would go to is no longer there	它們要去的資料夾已不存在

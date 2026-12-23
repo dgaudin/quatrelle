@@ -4202,6 +4202,7 @@ tick	Read	נקרא
 	their account's server changed in the meantime	השרת של החשבון שלהן השתנה בינתיים
 	the target account's server changed in the meantime	שרת חשבון היעד השתנה בינתיים
 	a copy may also be in the target folder	ייתכן שיש עותק גם בתיקיית היעד
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	ייתכן שיש עותק גם בתיקיית היעד, או עותק לא גמור בפריטים שנמחקו
 	they were moved, deleted or changed since	הן הועברו, נמחקו או שונו מאז
 	their account can't be asked where they are now; undo again once it is connected	אי אפשר לשאול את החשבון שלהן היכן הן כעת; בטל שוב כשיהיה מחובר
 	the folder they would go to is no longer there	התיקייה שאליה היו אמורות לעבור כבר אינה קיימת

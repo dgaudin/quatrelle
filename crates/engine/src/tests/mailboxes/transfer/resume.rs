@@ -3,7 +3,7 @@
 //! Engine tests: transfers taken up again from their carnets, one test for each state a stop can
 //! leave them in.
 
-use quatrelle_model::job::transfer::{TRANSFER_MAYBE_TWICE, TRANSFER_SOURCE_CHANGED, TransferEntry, target_server};
+use quatrelle_model::job::transfer::{TRANSFER_GRAPH_LEFT, TRANSFER_MAYBE_TWICE, TRANSFER_SOURCE_CHANGED, TransferEntry, target_server};
 
 use super::*;
 
@@ -145,6 +145,11 @@ fn a_changed_target_server_keeps_everything() {
     assert_eq!(s.list.len(), 3);
     let expected = [TRANSFER_MAYBE_TWICE, TRANSFER_TARGET_CHANGED].map(|w| s.notices.iter().any(|n| n.text.ends_with(w)));
     assert_eq!(expected, [true, true], "{:?}", s.notices);
+    done(s);
+    // In Microsoft 365, what was begun may be elsewhere than in its folder.
+    let mut s = left_with("resume-changed-365", false, &states, |_, l| l.target_server = "graph https://graph.example.com/v1.0 me".into());
+    assert_eq!(steps(&s.take_jobs()), ["settle 4 3"]);
+    assert!(s.notices.iter().any(|n| n.text.ends_with(TRANSFER_GRAPH_LEFT)), "{:?}", s.notices);
     done(s);
 }
 

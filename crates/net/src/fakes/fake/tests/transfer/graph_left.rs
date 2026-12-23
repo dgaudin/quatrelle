@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What an unfinished message leaves in Microsoft 365: what the user put among the deleted
-//! messages is never taken for it.
+//! What an unfinished message leaves in Microsoft 365: nothing, whenever it can be taken away; it
+//! is said when it can't; and what the user put among the deleted messages is never taken for it.
 
-use super::graph_large::{bytes, rig, with_files};
+use super::deposit::kept;
+use super::graph_large::{bytes, nothing_left, rig, with_files};
 use super::*;
-use quatrelle_model::job::transfer::TransferState;
+use crate::fakes::fake_graph::Put;
+use quatrelle_model::job::transfer::{TRANSFER_GRAPH_LEFT, TRANSFER_UNCONFIRMED, TransferState};
 
 /// The copy of a large message, thrown away by the user, then the same message copied again and
 /// cut: what that began is taken away, the user's isn't.
@@ -27,5 +29,47 @@ fn a_copy_thrown_away_is_the_users() {
     assert!(r.all_filed(), "{:?}", r.states());
     assert_eq!((r.there().len(), r.to.held(&r.store, "Deleted Items").len()), (1, 1));
     assert!(data.lock().unwrap().messages.iter().any(|m| m.id == first), "the user's own was deleted");
+    r.end();
+}
+
+/// A server that made the message and says it can't for now: it is there once, and nothing is
+/// left of it elsewhere.
+#[test]
+fn a_message_made_and_said_not_is_there_once() {
+    for raw in [with_files("busy", &[bytes(4_000_000, 1)]), mail("busy", "busy")] {
+        let (mut r, data) = rig("made-503", &[raw]);
+        data.lock().unwrap().filing.made_503 = 1;
+        r.file_all();
+        assert!(r.all_filed(), "{:?}", r.states());
+        assert!(nothing_left(&r), "left behind");
+        assert_eq!(r.there().len(), 1);
+        r.end();
+    }
+}
+
+/// The last try is cut too: what it began goes all the same.
+#[test]
+fn the_last_try_leaves_nothing_either() {
+    let (mut r, data) = rig("last", &[with_files("last", &[bytes(4_000_000, 1)])]);
+    data.lock().unwrap().files_cut = 3;
+    r.file_all();
+    assert_eq!(r.states(), [kept(TRANSFER_UNCONFIRMED)]);
+    assert!(nothing_left(&r), "left behind");
+    r.end();
+}
+
+/// A server that lets nothing be deleted: the original stays, and where to look is said.
+#[test]
+fn one_that_cant_be_taken_away_is_said() {
+    let (mut r, data) = rig("stuck", &[with_files("stuck", &[bytes(4_000_000, 1)]), mail("one", "one")]);
+    {
+        let mut d = data.lock().unwrap();
+        d.forbid.push("DELETE /me/messages".into());
+        d.filing.then = Some(Put::Status(400));
+    }
+    r.file_all();
+    assert_eq!(r.states()[0], kept(TRANSFER_GRAPH_LEFT));
+    assert_eq!(subjects(&r.there()), ["one"], "the next one goes");
+    assert_eq!(r.to.held(&r.store, "Deleted Items").len(), 1, "one, not one at each try");
     r.end();
 }

@@ -4,7 +4,7 @@
 //! app once its session is open, never by a session that only looks (the CLI beside the app would
 //! file the same mail a second time).
 
-use quatrelle_model::job::transfer::{TRANSFER_MAYBE_TWICE, TRANSFER_SOURCE_CHANGED};
+use quatrelle_model::job::transfer::TRANSFER_SOURCE_CHANGED;
 
 use super::*;
 
@@ -91,10 +91,10 @@ impl Session {
     pub(super) fn give_back(&mut self, id: &LotId, why: &str, which: impl Fn(&TransferState) -> bool) {
         let Some(store) = self.store.clone() else { return };
         let rest = store.update_transfer_lot(&id.1, id.0, |l| {
-            let mut rest = Vec::new();
+            let (mut rest, maybe_twice) = (Vec::new(), l.maybe_twice());
             for e in l.entries.iter_mut().filter(|e| which(&e.state)) {
                 let why = match &e.state {
-                    TransferState::Sending { .. } | TransferState::Filed { .. } => TRANSFER_MAYBE_TWICE.to_string(),
+                    TransferState::Sending { .. } | TransferState::Filed { .. } => maybe_twice.to_string(),
                     TransferState::Kept { why } => why.clone(),
                     TransferState::Waiting | TransferState::Staged => why.to_string(),
                 };

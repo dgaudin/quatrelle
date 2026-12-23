@@ -331,7 +331,7 @@ fn another_mailbox_takes_no_large_file() {
     d.shared_folder("team@contoso.example", "Deleted Items", None, Some("deleteditems"));
     let s = fake_graph::serve(d);
     let c = crate::graph::Client::connect(&s.base, fake_graph::TOKEN).unwrap();
-    let file = |raw: &[u8]| c.import_transfer(raw, &work, Some("team@contoso.example"), &transfer::TransferMarks::default(), false);
+    let file = |raw: &[u8]| c.import_transfer(raw, &work, Some("team@contoso.example"), &transfer::TransferMarks::default());
     let e = file(&with_files("large", &[bytes(4_000_000, 1)])).unwrap_err();
     assert_eq!(e.to_string(), TRANSFER_GRAPH_SHARED);
     assert!(s.data.lock().unwrap().messages.is_empty());

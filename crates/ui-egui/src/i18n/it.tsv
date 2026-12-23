@@ -4204,6 +4204,7 @@ tick	Read	Letto
 	their account's server changed in the meantime	il server del loro account è cambiato nel frattempo
 	the target account's server changed in the meantime	nel frattempo il server dell'account di destinazione è cambiato
 	a copy may also be in the target folder	una copia potrebbe essere anche nella cartella di destinazione
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	una copia potrebbe essere anche nella cartella di destinazione, o una incompleta in Posta eliminata
 	they were moved, deleted or changed since	nel frattempo sono stati spostati, eliminati o modificati
 	their account can't be asked where they are now; undo again once it is connected	non si può chiedere al loro account dove si trovano ora; annulla di nuovo quando sarà connesso
 	the folder they would go to is no longer there	la cartella in cui andrebbero non c'è più

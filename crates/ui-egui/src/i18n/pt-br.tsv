@@ -4204,6 +4204,7 @@ tick	Read	Lida
 	their account's server changed in the meantime	o servidor da conta delas mudou nesse meio-tempo
 	the target account's server changed in the meantime	o servidor da conta de destino mudou nesse meio-tempo
 	a copy may also be in the target folder	talvez também haja uma cópia na pasta de destino
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	talvez também haja uma cópia na pasta de destino, ou uma incompleta em Itens excluídos
 	they were moved, deleted or changed since	foram movidas, excluídas ou alteradas desde então
 	their account can't be asked where they are now; undo again once it is connected	não é possível perguntar à conta delas onde estão agora; desfaça de novo quando ela estiver conectada
 	the folder they would go to is no longer there	a pasta para onde iriam não existe mais

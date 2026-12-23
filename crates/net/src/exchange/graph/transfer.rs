@@ -14,8 +14,8 @@
 //! same way, and read back before it is moved: only one whose signature still holds goes on.
 
 use quatrelle_model::job::transfer::{
-    TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_PROTECTED, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG, TRANSFER_MAX_BYTES,
-    TRANSFER_NOT_MAIL, TransferMarks,
+    TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_LEFT, TRANSFER_GRAPH_PROTECTED, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG,
+    TRANSFER_MAX_BYTES, TRANSFER_NOT_MAIL, TransferMarks,
 };
 
 use super::filing::{fields_json, file_json, flag_json};
@@ -249,8 +249,8 @@ fn with_files(mut fields: Value, files: Vec<Value>) -> Value {
 /// An error of a request that makes a message, as a transfer is told it.
 fn said(e: NetError) -> NetError {
     match e {
-        // Not taken: too many requests, or none for now.
-        NetError::Closed(why) if matches!(why.as_str(), "HTTP 429" | "HTTP 503") => NetError::Later(why),
+        // Not taken: too many requests. A 503 doesn't say so: the message may be made.
+        NetError::Closed(why) if why == "HTTP 429" => NetError::Later(why),
         // No room left (RFC 4918).
         NetError::Closed(why) if why == "HTTP 507" => NetError::No(format!("{why} (ErrorQuotaExceeded)")),
         NetError::No(why) if why.starts_with("HTTP 413") || why.contains("maximum supported size") || why.contains("ErrorMessageSizeExceeded") => {
@@ -264,6 +264,15 @@ fn id_of(v: &Value) -> Option<String> {
     v.get("id").and_then(Value::as_str).filter(|id| !id.is_empty()).map(str::to_string)
 }
 
+/// What an unfinished message of the source `raw`, for `folder`, is marked with.
+fn mark_of(raw: &[u8], folder: &str) -> String {
+    let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
+    for part in [raw, b"\n", folder.as_bytes()] {
+        hash.update(part);
+    }
+    hash.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// Wait before asking again, a server's hint or longer each round; hardly at all in a test.
 pub(super) fn pause(hint: Option<&str>, round: u32) {
     let secs = backoff_secs(hint, round);
@@ -272,8 +281,8 @@ pub(super) fn pause(hint: Option<&str>, round: u32) {
 
 impl Client {
     /// A message brought from another account, made in `folder` with its marks and when it came
-    /// in; its id. `again`: tried before, and what that began may be there still.
-    pub(crate) fn import_transfer(&self, raw: &[u8], folder: &str, owner: Option<&str>, marks: &TransferMarks, again: bool) -> Result<String> {
+    /// in; its id.
+    pub(crate) fn import_transfer(&self, raw: &[u8], folder: &str, owner: Option<&str>, marks: &TransferMarks) -> Result<String> {
         // The source is a stranger's: one that breaks its reading is refused alone.
         let mut made = crate::worker::fenced(|| made_of(raw, marks)).unwrap_or_else(|| Err(refused(TRANSFER_NOT_MAIL)))?;
         if made.files.is_empty() && !made.protected {
@@ -283,7 +292,7 @@ impl Client {
         if owner.is_some() && made.files.iter().any(|f| f.bytes.len() >= SESSION_MIN) {
             return Err(refused(TRANSFER_GRAPH_SHARED));
         }
-        self.make_beside(raw, folder, owner, made, again)
+        self.make_beside(raw, folder, owner, made)
     }
 
     /// The message made in `folder`, once: its id. A server that refuses its conversation has it
@@ -302,19 +311,12 @@ impl Client {
     }
 
     /// The message made out of the way, whole, then moved to `folder`. Until then nothing is
-    /// there, whatever happens: a failure takes the unfinished one away.
-    fn make_beside(&self, raw: &[u8], folder: &str, owner: Option<&str>, mut made: Made, again: bool) -> Result<String> {
+    /// there, whatever happens: a failure takes the unfinished one away. What another try left is
+    /// looked for each time: one cut off may not have been counted.
+    fn make_beside(&self, raw: &[u8], folder: &str, owner: Option<&str>, mut made: Made) -> Result<String> {
         let me = who(owner);
-        let deleted = self.get(&format!("{me}/mailFolders/deleteditems?$select=id"))?;
-        let beside = id_of(&deleted).filter(|id| id != folder).unwrap_or_else(|| "drafts".into());
-        let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
-        for part in [raw, b"\n", folder.as_bytes()] {
-            hash.update(part);
-        }
-        let this: String = hash.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect();
-        if again {
-            self.take_away_begun(&me, &beside, &this)?;
-        }
+        let (beside, this) = (self.beside(&me, folder)?, mark_of(raw, folder));
+        self.take_away_begun(&me, &beside, &this)?;
         set(&mut made.fields, FILING, &this);
         let id = match self.make(&me, &beside, &mut made) {
             // It may be there, and not in its folder: the next try begins by taking it away.
@@ -418,18 +420,42 @@ impl Client {
         self.patch_item(item, serde_json::to_vec(&done).map_err(|e| NetError::Protocol(e.to_string()))?).map(drop)
     }
 
+    /// The folder a message for `folder` is made in: the deleted messages', which nobody looks for
+    /// new mail in.
+    fn beside(&self, me: &str, folder: &str) -> Result<String> {
+        let deleted = self.get(&format!("{me}/mailFolders/deleteditems?$select=id"))?;
+        Ok(id_of(&deleted).filter(|id| id != folder).unwrap_or_else(|| "drafts".into()))
+    }
+
+    /// Whether nothing unfinished is left of the message `raw` for `folder`, once what was begun is
+    /// deleted: it's given up, and nothing else will look for it.
+    pub(crate) fn tidied(&self, raw: &[u8], folder: &str, owner: Option<&str>) -> bool {
+        let me = who(owner);
+        let looked = self.beside(&me, folder).and_then(|beside| self.take_away_begun(&me, &beside, &mark_of(raw, folder)));
+        looked.unwrap_or_else(|e| {
+            log::info!("graph: an unfinished message may be left: {e}");
+            false
+        })
+    }
+
     /// The unfinished message deleted, for `why`: what the transfer is told. One that can't be
-    /// now is as an answer that didn't come, so that it's tried again, which begins by that.
+    /// now is as an answer that didn't come, so that it's tried again, which begins by that; one
+    /// the server won't delete is said, and nothing more is made: there would be one at each try.
     fn take_away(&self, item: &str, why: NetError) -> NetError {
         match self.delete_item(item) {
             Ok(_) | Err(NetError::Gone(_)) => why,
             Err(_) if why.is_fatal() || why.is_refused_sign_in() => why,
-            Err(e) => NetError::Closed(format!("an unfinished message couldn't be deleted ({e})")),
+            Err(e) if e.is_fatal() => NetError::Closed(format!("an unfinished message couldn't be deleted ({e})")),
+            Err(e) => {
+                log::warn!("graph: an unfinished message can't be deleted ({e}), after: {why}");
+                refused(TRANSFER_GRAPH_LEFT)
+            }
         }
     }
 
-    /// The unfinished messages an earlier try left in `beside`, marked `this`, deleted.
-    fn take_away_begun(&self, me: &str, beside: &str, this: &str) -> Result<()> {
+    /// The unfinished messages an earlier try left in `beside`, marked `this`, deleted; whether they
+    /// could be looked for.
+    fn take_away_begun(&self, me: &str, beside: &str, this: &str) -> Result<bool> {
         let filter = http::pct(&format!("singleValueExtendedProperties/Any(ep: ep/id eq '{FILING}' and ep/value eq '{this}')"));
         let expand = http::pct(&format!("id eq '{FILING}'"));
         let path = format!(
@@ -441,7 +467,7 @@ impl Client {
             // Not asked so: one left there is only among the deleted messages.
             Err(NetError::No(why)) => {
                 log::info!("graph: unfinished messages can't be looked for: {why}");
-                return Ok(());
+                return Ok(false);
             }
             Err(e) => return Err(e),
         };
@@ -455,10 +481,14 @@ impl Client {
             if let Some(id) = id_of(m).filter(|_| ours) {
                 match self.delete_item(&format!("{me}/messages/{}", seg(&id))) {
                     Ok(_) | Err(NetError::Gone(_)) => {}
-                    Err(e) => return Err(e),
+                    Err(e) if e.is_fatal() || e.is_refused_sign_in() => return Err(e),
+                    Err(e) => {
+                        log::warn!("graph: an unfinished message can't be deleted: {e}");
+                        return Err(refused(TRANSFER_GRAPH_LEFT));
+                    }
                 }
             }
         }
-        Ok(())
+        Ok(true)
     }
 }

@@ -4203,6 +4203,7 @@ tick	Read	Gelezen
 	their account's server changed in the meantime	de server van hun account is intussen gewijzigd
 	the target account's server changed in the meantime	de server van het doelaccount is intussen veranderd
 	a copy may also be in the target folder	er staat mogelijk ook een kopie in de doelmap
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	er staat mogelijk ook een kopie in de doelmap, of een onvolledige in Verwijderde items
 	they were moved, deleted or changed since	ze zijn intussen verplaatst, verwijderd of gewijzigd
 	their account can't be asked where they are now; undo again once it is connected	hun account kan nu niet zeggen waar ze zijn; maak het opnieuw ongedaan zodra het verbonden is
 	the folder they would go to is no longer there	de map waar ze heen zouden gaan is er niet meer

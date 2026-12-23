@@ -65,6 +65,8 @@ pub const TRANSFER_DISK_FULL: &str = "this computer's disk is full";
 pub const TRANSFER_TARGET_CHANGED: &str = "the target account's server changed in the meantime";
 pub const TRANSFER_SOURCE_CHANGED: &str = "their account's server changed in the meantime";
 pub const TRANSFER_MAYBE_TWICE: &str = "a copy may also be in the target folder";
+/// [`TRANSFER_MAYBE_TWICE`] in Microsoft 365, where a message is made among the deleted ones first.
+pub const TRANSFER_GRAPH_LEFT: &str = "a copy may also be in the target folder, or an unfinished one in Deleted Items";
 pub const TRANSFER_CANCELLED: &str = "cancelled";
 pub const TRANSFER_UNCONFIRMED: &str = "the server didn't say whether it kept it";
 pub const TRANSFER_ARCHIVE_TARGET: &str = "the online archive can only be read here";
@@ -96,6 +98,7 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_TARGET_CHANGED,
     TRANSFER_SOURCE_CHANGED,
     TRANSFER_MAYBE_TWICE,
+    TRANSFER_GRAPH_LEFT,
     TRANSFER_CANCELLED,
     TRANSFER_UNCONFIRMED,
     TRANSFER_ARCHIVE_TARGET,
@@ -379,6 +382,12 @@ impl TransferLot {
     /// Whether the account the messages are in is still on the server they were listed from.
     pub fn is_source(&self, account: &AccountConfig) -> bool {
         self.source_server.is_empty() || self.source_server == target_server(account)
+    }
+
+    /// Why a message whose answer never came stays: where a copy of it may be.
+    pub fn maybe_twice(&self) -> &'static str {
+        // As [`target_server`] writes it: the account may be gone.
+        if self.target_server.starts_with("graph ") { TRANSFER_GRAPH_LEFT } else { TRANSFER_MAYBE_TWICE }
     }
 
     pub fn entry_mut(&mut self, key: &MessageKey) -> Option<&mut TransferEntry> {

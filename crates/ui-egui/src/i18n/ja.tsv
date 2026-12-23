@@ -4202,6 +4202,7 @@ tick	Read	既読
 	their account's server changed in the meantime	その間に元のアカウントのサーバーが変わりました
 	the target account's server changed in the meantime	その間に対象アカウントのサーバーが変わりました
 	a copy may also be in the target folder	対象フォルダーにもコピーがあるかもしれません
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	対象フォルダーにもコピーがあるか、削除済みアイテムに未完成のコピーがあるかもしれません
 	they were moved, deleted or changed since	その後、移動、削除、または変更されています
 	their account can't be asked where they are now; undo again once it is connected	今どこにあるかをアカウントに確認できません。接続後にもう一度元に戻してください
 	the folder they would go to is no longer there	戻し先のフォルダーがもうありません

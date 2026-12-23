@@ -4201,6 +4201,7 @@ tick	Read	Gelesen
 	their account's server changed in the meantime	der Server ihres Kontos hat sich inzwischen geändert
 	the target account's server changed in the meantime	der Server des Zielkontos hat sich inzwischen geändert
 	a copy may also be in the target folder	eine Kopie liegt möglicherweise auch im Zielordner
+	a copy may also be in the target folder, or an unfinished one in Deleted Items	eine Kopie liegt möglicherweise auch im Zielordner, oder eine unvollständige in „Gelöschte Elemente“
 	they were moved, deleted or changed since	sie wurden inzwischen verschoben, gelöscht oder geändert
 	their account can't be asked where they are now; undo again once it is connected	ihr Konto kann gerade nicht sagen, wo sie jetzt sind; machen Sie es erneut rückgängig, sobald es verbunden ist
 	the folder they would go to is no longer there	der Ordner, in den sie kämen, ist nicht mehr da
