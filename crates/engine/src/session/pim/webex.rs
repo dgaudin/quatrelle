@@ -76,6 +76,16 @@ impl Session {
         e.webex_id.is_some() && self.webex_can_hold(e)
     }
 
+    /// The title and the start of the user's meeting `id`: as it was last sent, else as its appointment
+    /// says; none for one nothing here knows.
+    pub(super) fn webex_meeting_known(&self, id: &str) -> Option<(String, i64)> {
+        let sent = self.webex.sent.get(id).map(|f| (f.title.clone(), f.start));
+        sent.or_else(|| {
+            let mut all = self.pim.values().flat_map(|p| p.events.iter()).map(|e| &e.event);
+            all.find(|e| e.webex_id.as_deref() == Some(id) && self.webex_is_mine(e)).map(|e| (e.summary.clone(), e.start))
+        })
+    }
+
     /// An appointment of the user's changed from `before` to `after`: its Webex meeting is sent
     /// what differs from what it was last sent, or else from what `before` said.
     pub(crate) fn webex_follow(&mut self, before: Option<&CalEvent>, after: &CalEvent) {

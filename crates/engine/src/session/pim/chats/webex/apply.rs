@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use quatrelle_model::pim::teams::{LOCAL_MAX, Member, NotCreated, OUTBOX_MAX, OutKind, PEOPLE_FOUND, Person, one_line};
+use quatrelle_model::pim::teams::{LOCAL_MAX, Member, NotCreated, OUTBOX_MAX, PEOPLE_FOUND, Person, one_line};
 use quatrelle_model::pim::webex::{Event, MAX_SPACE_MEMBERS, MAX_SPACES, app_link_ok, webex_id_ok};
 
 use super::*;
@@ -46,8 +46,7 @@ impl Session {
             Event::News { news } => self.webex_news(news),
             Event::People { ask, people, failed } => self.webex_found(ask, people, failed),
             Event::Started { local, result } => self.webex_started(&local, result),
-            // Written with the files (`files.rs`): none is asked for until then.
-            Event::File { .. } => {}
+            Event::File { chat, message, attachment, outcome } => self.webex_file(&chat, &message, &attachment, outcome),
         }
     }
 
@@ -91,7 +90,9 @@ impl Session {
         for chat in &ids {
             c.keeping.forget(chat);
             c.announcer.forget(chat);
+            c.writing.forget(chat);
         }
+        c.outgoing_changed();
         if c.open.as_deref().is_some_and(|o| ids.contains(o)) {
             self.webex_show(None);
         }
@@ -109,19 +110,26 @@ impl Session {
 
     /// Everything going out: the open space's is shown, the messages of every space counted.
     fn webex_outbox(&mut self, outgoing: Vec<Outgoing>) {
-        let c = &mut self.webex_chats;
-        c.reading.outbox = outgoing.into_iter().filter(|o| (1..=LOCAL_MAX).contains(&o.local.len())).take(OUTBOX_MAX).collect();
-        c.unsent = u32::try_from(c.reading.outbox.iter().filter(|o| o.what == OutKind::Send).count()).unwrap_or(u32::MAX);
-        c.remake_outgoing();
+        let said = outgoing.into_iter().filter(|o| (1..=LOCAL_MAX).contains(&o.local.len())).take(OUTBOX_MAX).collect();
+        self.webex_outbox_said(said);
     }
 
-    /// What the directory found, for the ask still waited for.
+    /// What the directory found, for the ask still waited for: the window's, or an agent's, which isn't
+    /// shown.
     fn webex_found(&mut self, ask: u64, people: Vec<Person>, failed: bool) {
-        let me = self.prefs.webex_chat.me.id.clone();
-        let Some(f) = self.webex_chats.found.as_mut().filter(|f| f.waiting && f.ask == ask) else { return };
-        let others = people.into_iter().filter(|p| webex_id_ok(&p.id) && p.id != me).take(PEOPLE_FOUND);
-        f.people = others.map(|p| Person { name: one_line(&p.name), address: one_line(&p.address), ..p }).collect();
-        (f.failed, f.waiting) = (failed, false);
+        let me = &self.prefs.webex_chat.me.id;
+        let c = &mut self.webex_chats;
+        let agents = c.starts.agent_answered(ask);
+        let window = c.found.as_mut().filter(|f| f.waiting && f.ask == ask);
+        if window.is_none() && !agents {
+            return;
+        }
+        let others = people.into_iter().filter(|p| webex_id_ok(&p.id) && p.id != *me).take(PEOPLE_FOUND);
+        let people: Vec<Person> = others.map(|p| Person { name: one_line(&p.name), address: one_line(&p.address), ..p }).collect();
+        c.starts.remember(&people);
+        if let Some(f) = window {
+            (f.people, f.failed, f.waiting) = (people, failed, false);
+        }
     }
 
     /// The first message of a new conversation went, or didn't.

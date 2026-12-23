@@ -232,7 +232,7 @@ fn an_event_of_another_start_changes_nothing() {
 }
 
 /// Every param is checked before anything is asked: a wrong one is refused as such, a right one is asked
-/// of the worker, or reaches the part that isn't written yet.
+/// of the worker, or answered by what there is.
 #[test]
 fn a_commands_params_are_checked_first() {
     let mut s = running("webex-chat-params");
@@ -267,11 +267,14 @@ fn a_commands_params_are_checked_first() {
         ("webex.delete", json!({"chat": "Uk9PTTE", "message": ".."})),
         ("webex.retry", json!({"local": ""})),
         ("webex.discard", json!({"local": "x".repeat(65)})),
+        ("webex.retry", json!({"local": "webex-1"})),
+        ("webex.discard", json!({"local": "webex-1"})),
         ("webex.people", json!({"query": "x".repeat(65)})),
         ("webex.people", json!({"query": "a\nb"})),
         ("webex.startWith", json!({"text": "x"})),
         ("webex.startWith", json!({"person": "UA", "address": "a@studio.example", "text": "x"})),
         ("webex.startWith", json!({"address": "a@b&sip=c", "text": "x"})),
+        ("webex.startWith", json!({"person": "UEVPUExF", "text": "x"})),
         ("webex.startWith", json!({"address": "bruno@studio.example", "text": ""})),
         ("webex.download", json!({"message": "TQ", "attachment": "Rg", "to": "plan.pdf"})),
         ("webex.download", json!({"message": "TQ", "attachment": "../x"})),
@@ -308,19 +311,19 @@ fn a_commands_params_are_checked_first() {
         ("webex.send", json!({"chat": "Uk9PTTE", "text": "", "files": ["/tmp/plan.pdf"]})),
         ("webex.edit", json!({"chat": "Uk9PTTE", "message": "TQ", "text": "x"})),
         ("webex.delete", json!({"chat": "Uk9PTTE", "message": "TQ"})),
-        ("webex.retry", json!({"local": "webex-1"})),
-        ("webex.discard", json!({"local": "webex-1"})),
         ("webex.people", json!({"query": "an"})),
         ("webex.startWith", json!({"address": " bruno@studio.example ", "text": "x"})),
-        ("webex.startWith", json!({"person": "UEVPUExF", "text": "x"})),
         ("webex.download", json!({"message": "TQ", "attachment": "Rg", "to": "/tmp/plan.pdf", "unscanned": true})),
         ("webex.openInWebex", json!({"chat": "Uk9PTTE"})),
         ("webex.call", json!({"chat": "Uk9PTTE"})),
     ];
     for (command, params) in right {
-        assert_eq!(s.run(command, &params), Err(CmdError::Disabled(webex::NOT_YET.into())), "{command} {params}");
+        let said = s.run(command, &params);
+        assert!(!matches!(said, Err(CmdError::Params(_))) && said != Err(CmdError::Disabled(webex::NOT_YET.into())), "{command} {params}: {said:?}");
     }
-    assert_eq!(asked(&mut s), []);
+    // What there is nothing of (a message, a person's address) asks nothing all the same.
+    let kinds = asked(&mut s);
+    assert!(matches!(kinds[..], [Asked::Send { .. }, Asked::Send { .. }, Asked::People { .. }, Asked::StartDirect { .. }]), "{kinds:?}");
     done(s);
 }
 

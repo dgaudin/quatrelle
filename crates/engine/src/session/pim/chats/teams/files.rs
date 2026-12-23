@@ -193,7 +193,7 @@ pub fn teams_could_run(name: &str) -> bool {
 /// Whether the parts a message takes can be: at most [`PARTS_MAX`], each by a path that is
 /// absolute, at most [`PATH_MAX`] bytes, without a control character, ending in a file's name (not
 /// a root or a `..`: it would be shown without a name).
-pub(super) fn parts_ok(parts: &[Part]) -> Result<(), CmdError> {
+pub(in super::super) fn parts_ok(parts: &[Part]) -> Result<(), CmdError> {
     if parts.len() > PARTS_MAX {
         return Err(CmdError::Params(TEAMS_TOO_MANY_FILES.into()));
     }
@@ -223,7 +223,7 @@ pub(super) fn fits(body: &ChatText, mentions: &[Mention], parts: &[Part]) -> boo
 
 /// A part as the conversation shows it before the worker has it: by the last component of its
 /// path, on one line; nothing gone up.
-pub(super) fn shown_part(part: &Part) -> OutPart {
+pub(in super::super) fn shown_part(part: &Part) -> OutPart {
     let (Part::File { path } | Part::Picture { path }) = part;
     let name = Path::new(path).file_name().map(|n| one_line(&n.to_string_lossy())).unwrap_or_default();
     OutPart { name, size: 0, picture: matches!(part, Part::Picture { .. }), sent: 0 }
@@ -232,7 +232,7 @@ pub(super) fn shown_part(part: &Part) -> OutPart {
 /// Whether `code` is Teams' answer as the client says it: `HTTP`, a status of three digits, and
 /// the error's code (letters, digits, `_`, `.` and `-`) when there was one; at most
 /// [`CODE_MAX`] characters.
-fn code_ok(code: &str) -> bool {
+pub(in super::super) fn code_ok(code: &str) -> bool {
     let Some(rest) = code.strip_prefix("HTTP ") else { return false };
     let (status, word) = rest.split_once(' ').map_or((rest, None), |(s, w)| (s, Some(w)));
     code.len() <= CODE_MAX
@@ -244,7 +244,7 @@ fn code_ok(code: &str) -> bool {
 /// The worker's word on where a file was saved, taken when it's a file of the user's own folder of
 /// files handed to other apps (not deeper, not elsewhere) under a name that is its own
 /// `sanitize_filename`: its path, made again from that folder and the name.
-fn in_open_folder(path: &str) -> Option<String> {
+pub(in super::super) fn in_open_folder(path: &str) -> Option<String> {
     let dir = crate::store::scratch_dir("open")?;
     let given = Path::new(path);
     let name = given.file_name()?.to_str()?;

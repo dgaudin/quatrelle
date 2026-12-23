@@ -12,18 +12,11 @@
 use quatrelle_engine::model::pim::talk::{LATER_MAYBE, LATER_TOO_LONG, TALK_AWAY, TIME_AHEAD};
 use quatrelle_engine::{
     CmdError, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TEAMS_ATTACH_AGAIN, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS,
-    TEAMS_NEEDS_NETWORK, TEAMS_NOTHING_LEFT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_FILES,
+    TEAMS_NEEDS_NETWORK, TEAMS_NOTHING_LEFT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_FILES, WEBEX_MAY_BE_THERE,
+    WEBEX_MODERATORS, WEBEX_NEEDS_NETWORK, WEBEX_TEN_EDITS, WEBEX_TOO_LONG,
 };
 
 use super::*;
-
-/// What the engine is to say of Webex when it refuses what is written, in the words the window has: any
-/// other is said by what was asked ([`Refusal::of_webex`]).
-const WEBEX_TOO_LONG: &str = "This message is too long for Webex";
-const WEBEX_MAY_BE_THERE: &str = "Not confirmed: it may be in Webex";
-const WEBEX_AWAY: &str = "Webex can't be reached: a conversation is created online";
-const WEBEX_TEN_EDITS: &str = "Webex takes at most ten edits of a message";
-const WEBEX_MODERATORS: &str = "Only moderators write here";
 
 /// Why something the box asked for wasn't taken, as the window says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,7 +118,7 @@ impl Refusal {
             TEAMS_ATTACH_AGAIN => Refusal::AttachAgain,
             WEBEX_TOO_LONG => Refusal::WebexTooLong,
             WEBEX_MAY_BE_THERE => Refusal::MayBeInWebex,
-            WEBEX_AWAY => Refusal::WebexOffline,
+            WEBEX_NEEDS_NETWORK => Refusal::WebexOffline,
             WEBEX_TEN_EDITS => Refusal::TenEdits,
             WEBEX_MODERATORS => Refusal::Moderators,
             _ => match verb {

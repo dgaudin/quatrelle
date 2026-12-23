@@ -461,6 +461,6 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         "opens a Teams conversation with a message's text prepared in its box, forwarded or quoted for a private reply (or names whom to begin one with): nothing is sent nor made, the user sends it",
         &["teams.forward", "teams.replyPrivately"],
     ),
-    ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone", "webex.signOut"]),
+    ("signs out, or lets go of a copy of what Teams' servers keep", &["teams.signOut", "teams.deleteSetAside", "teams.fileGone"]),
     ("stops waiting for a sign-in in the browser: nothing is sent, nothing is kept", &["nextcloud.cancelSignIn"]),
 ];

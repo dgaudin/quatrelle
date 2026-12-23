@@ -44,7 +44,7 @@ pub struct ShownReaction<'a> {
 /// What a mention's params must be, said when they aren't.
 const MENTION_SHAPE: &str = "a mention is a name on one line of the text, apart from the others";
 /// A mention of someone who can't be mentioned here.
-const NOT_A_MEMBER: &str = "a mention names a member of the conversation";
+pub(in super::super) const NOT_A_MEMBER: &str = "a mention names a member of the conversation";
 
 /// `m`'s chips: its reactions, with the user's own going out (`outgoing`, `me` their id) drawn over
 /// them, the last asked of each kind (a reaction not made is none): one set counts the user in, one
@@ -99,6 +99,30 @@ fn own(m: &ChatMessage, me: &str) -> bool {
 /// Whether `o` is a change of the message `message` of the kind `of` picks.
 fn is_change(o: &Outgoing, message: &str, of: fn(&OutKind) -> bool) -> bool {
     of(&o.what) && o.what.message() == Some(message)
+}
+
+/// Whether `typed`'s mentions can be ones, whoever they name: at most [`MAX_MENTIONS`], each a range of
+/// its text that is a name on one line as it stands (as the box puts a member's name: [`one_line`]),
+/// apart from the others, and an id. Shared with Webex's.
+pub(in super::super) fn mention_shapes_ok(typed: &Typed) -> Result<(), CmdError> {
+    let shape = || CmdError::Params(MENTION_SHAPE.into());
+    if typed.mentions.len() > MAX_MENTIONS {
+        return Err(shape());
+    }
+    let mut ranges: Vec<&Range<usize>> = Vec::with_capacity(typed.mentions.len());
+    for (range, user) in &typed.mentions {
+        // A name is at most NAME_CHARS characters: a longer range isn't one (nor looked at).
+        let name = typed.text.get(range.clone()).filter(|t| !t.is_empty() && t.len() <= NAME_CHARS * 4 && one_line(t) == *t);
+        if name.is_none() || user.is_empty() || user.len() > MAX_ID || user.chars().any(char::is_control) {
+            return Err(shape());
+        }
+        ranges.push(range);
+    }
+    ranges.sort_by_key(|r| r.start);
+    if ranges.windows(2).any(|w| w.first().zip(w.get(1)).is_some_and(|(a, b)| b.start < a.end)) {
+        return Err(shape());
+    }
+    Ok(())
 }
 
 impl TeamsState {
@@ -189,36 +213,20 @@ impl TeamsState {
         self.window.iter().find(|m| open && m.id == message).ok_or_else(|| CmdError::Disabled("that message isn't in the open conversation".into()))
     }
 
-    /// `typed`'s mentions, checked: at most [`MAX_MENTIONS`], each a range of its text that is a
-    /// name on one line as it stands (as the box puts a member's name: [`one_line`]), apart from
-    /// the others, and a user id; each naming a member of the open chat `chat` of the
-    /// organisation `tenant` ([`mentionable`]), or one of `known` (an edit's: who the message
-    /// mentions already). A chat not open takes none: its members aren't known here. Each mention
-    /// that passes is sent as one ([`teams_compose_typed`] keeps it).
+    /// `typed`'s mentions, checked: their shape ([`mention_shapes_ok`]), and each naming a member
+    /// of the open chat `chat` of the organisation `tenant` ([`mentionable`]), or one of `known`
+    /// (an edit's: who the message mentions already). A chat not open takes none: its members
+    /// aren't known here. Each mention that passes is sent as one ([`teams_compose_typed`] keeps
+    /// it).
     pub(super) fn mentions_ok(&self, chat: &str, typed: &Typed, tenant: &str, known: &[&str]) -> Result<(), CmdError> {
-        let shape = || CmdError::Params(MENTION_SHAPE.into());
-        if typed.mentions.len() > MAX_MENTIONS {
-            return Err(shape());
-        }
+        mention_shapes_ok(typed)?;
         let open = self.open.as_deref() == Some(chat);
-        let mut ranges: Vec<&Range<usize>> = Vec::with_capacity(typed.mentions.len());
-        for (range, user) in &typed.mentions {
-            // A name is at most NAME_CHARS characters: a longer range isn't one (nor looked at).
-            let name = typed.text.get(range.clone()).filter(|t| !t.is_empty() && t.len() <= NAME_CHARS * 4 && one_line(t) == *t);
-            if name.is_none() || user.is_empty() || user.len() > MAX_ID || user.chars().any(char::is_control) {
-                return Err(shape());
-            }
-            let member = open && self.member(user).is_some_and(|m| mentionable(m, tenant));
-            if !member && !known.iter().any(|k| k.eq_ignore_ascii_case(user)) {
-                return Err(CmdError::Params(NOT_A_MEMBER.into()));
-            }
-            ranges.push(range);
+        let member = |user: &str| open && self.member(user).is_some_and(|m| mentionable(m, tenant));
+        if typed.mentions.iter().all(|(_, user)| member(user) || known.iter().any(|k| k.eq_ignore_ascii_case(user))) {
+            Ok(())
+        } else {
+            Err(CmdError::Params(NOT_A_MEMBER.into()))
         }
-        ranges.sort_by_key(|r| r.start);
-        if ranges.windows(2).any(|w| w.first().zip(w.get(1)).is_some_and(|(a, b)| b.start < a.end)) {
-            return Err(shape());
-        }
-        Ok(())
     }
 }
 

@@ -175,6 +175,7 @@ pub use files::is_message_file;
 pub(crate) use files::message_preview;
 pub use pim::CalStyle;
 pub(crate) use pim::{meeting_given, rule_given};
+pub(crate) use teams::{parts as message_parts, typed as message_typed};
 mod home;
 mod kept_files;
 mod navigation;

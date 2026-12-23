@@ -46,10 +46,19 @@ fn place(m: &ChatMessage) -> (i64, String) {
 }
 
 impl WebexChats {
-    /// The open space's messages going out, from everything that is.
+    /// The open space's messages going out, from everything that is: what the worker lists, then what it
+    /// was handed since.
     pub(super) fn remake_outgoing(&mut self) {
         let open = self.open.as_deref();
-        self.outgoing = self.reading.outbox.iter().filter(|o| Some(o.chat.as_str()) == open).take(OUTBOX_CHAT_MAX).cloned().collect();
+        self.outgoing = self
+            .reading
+            .outbox
+            .iter()
+            .chain(self.writing.handed())
+            .filter(|o| Some(o.chat.as_str()) == open)
+            .take(OUTBOX_CHAT_MAX)
+            .cloned()
+            .collect();
     }
 
     /// An edit or a deletion reaches the quotes of the message.

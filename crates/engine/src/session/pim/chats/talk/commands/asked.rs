@@ -102,6 +102,8 @@ pub enum AgentTalkSaid {
     /// How a scheduled message began before it is changed, and one that isn't sent any more.
     Was(String),
     NotSent(String),
+    /// Its news aren't announced until then (seconds since 1970).
+    MutedUntil(i64),
     /// Only moderators come in, until then (seconds since 1970).
     LobbyUntil(i64),
     /// A text that goes, whole (at most [`talk::MAX_TEXT`] characters).
@@ -194,6 +196,25 @@ pub enum AgentTalkDoes {
     RenamesThread,
     /// How a thread tells the user of its replies; by default, as its conversation does.
     NotifyThread(NotifyLevel),
+    /// Webex: everyone in the space is told of the message.
+    TellsEveryone,
+    /// Webex: the person is of another organisation; someone in the space is.
+    Outsider,
+    OutsidersHere,
+    /// Webex: what is sent again, or let go, may have arrived.
+    MayBeInWebex,
+    /// Webex: the organisation's antivirus couldn't check the file.
+    Unchecked,
+    /// Webex: the conversation, or a call, in the Webex application.
+    OpensInWebex,
+    CallsInWebex,
+    /// Webex: the messaging is switched on or off; signed out of it, and of the meetings.
+    UseWebex(bool),
+    SignsOut,
+    /// Webex: the copy kept on this computer goes, with this many messages that wait to be sent.
+    CopyDeleted,
+    Loses(u32),
+    Unmutes,
 }
 
 use AgentTalkDoes as Does;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A Talk command an agent asks for, in words: what the engine says it would do
+//! A Talk or Webex command an agent asks for, in words: what the engine says it would do
 //! ([`Session::agent_talk`]), each thing on a line in the interface's language, and the text that
 //! goes, whole, in a place of its own. Someone is always said with their id, a stranger's name
 //! being whatever they chose; and what can't be named is said, which leaves nothing to allow.
@@ -136,6 +136,18 @@ fn does(what: Does) -> String {
         Does::WithPassword => tl!("With a password (not shown here)"),
         Does::OpensNote => tl!("A conversation with yourself is opened, or made"),
         Does::RenamesThread => tl!("The thread is renamed for everyone in this conversation"),
+        Does::TellsEveryone => tl!("Everyone in this space is notified"),
+        Does::Outsider => tl!("This person is outside your organization"),
+        Does::OutsidersHere => tl!("Someone in this conversation is outside your organisation"),
+        Does::MayBeInWebex => tl!("Not confirmed: it may be in Webex"),
+        Does::Unchecked => tl!("Webex couldn't check this file. Open it anyway?"),
+        Does::OpensInWebex => tl!("Open in Webex"),
+        Does::CallsInWebex => tl!("Call in Webex"),
+        Does::UseWebex(on) => either(on, tl!("Use Webex messaging"), tl!("Stop using Webex messaging")),
+        Does::SignsOut => tl!("Sign out of Webex"),
+        Does::CopyDeleted => tl!("The copy of your messages kept on this computer is deleted too, with your favorites and what you have read."),
+        Does::Loses(n) => return tf!("{n} messages not sent yet will be lost", n = n),
+        Does::Unmutes => tl!("Unmute"),
     };
     said.to_string()
 }
@@ -176,6 +188,7 @@ pub(super) fn in_words(asked: &AgentTalk, held: Option<&Held>, when: impl Fn(i64
             Said::Field(f, value) => field(*f, value),
             Said::Remind(at) => labelled(tl!("Reminder"), &when(*at)),
             Said::SentAt(at) => tf!("Will be sent {when}", when = when(*at)),
+            Said::MutedUntil(at) => labelled(tl!("Mute"), &tf!("until {when}", when = when(*at))),
             Said::LobbyUntil(at) => tf!("Only moderators come in, until {when}", when = when(*at)),
             Said::InAnswer(text) => tf!("In answer to “{text}”", text = text),
             Said::Was(text) => tf!("In place of: “{text}”", text = text),

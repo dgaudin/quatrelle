@@ -43,8 +43,10 @@ mod sharing;
 mod window;
 
 pub use super::announce::TeamsAnnouncement;
+pub(super) use changes::{NOT_A_MEMBER, mention_shapes_ok};
 pub use changes::{ShownReaction, shown_reactions};
 pub use files::{TEAMS_FILES_KEPT, TEAMS_TOO_MANY_FILES, TeamsFileState, TeamsOpen, TeamsSaved, teams_could_run, teams_open};
+pub(super) use files::{code_ok, in_open_folder, parts_ok, shown_part};
 pub use local::TEAMS_LOCAL_REFUSALS;
 pub use meetings::{TEAMS_MEETING_ASKS_MAX, TeamsAuto, TeamsAutoAsk, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState};
 pub use members::ChatMembers;

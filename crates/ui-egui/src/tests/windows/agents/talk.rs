@@ -208,20 +208,20 @@ fn talking(name: &str) -> (MailApp, egui::Context) {
 }
 
 /// The question asked for `command` with `params`, still waiting.
-fn asks(a: &mut MailApp, command: &str, params: &serde_json::Value) -> u64 {
+pub(super) fn asks(a: &mut MailApp, command: &str, params: &serde_json::Value) -> u64 {
     match a.agent_request("engine.execute", &json!({"command": command, "params": params})) {
         AgentAnswer::Asking(t) => t,
         other => panic!("{command} with {params}: {other:?}"),
     }
 }
 
-fn waiting(a: &MailApp, t: u64) -> &crate::app::AgentAsk {
+pub(super) fn waiting(a: &MailApp, t: u64) -> &crate::app::AgentAsk {
     a.ui.agents.asks.iter().find(|x| x.ticket == t).expect("asked")
 }
 
 /// What the question about `command` says: its lines, then the texts that go; and whether it can
 /// be allowed.
-fn question(a: &mut MailApp, command: &str, params: &serde_json::Value) -> (Vec<String>, bool) {
+pub(super) fn question(a: &mut MailApp, command: &str, params: &serde_json::Value) -> (Vec<String>, bool) {
     let t = asks(a, command, params);
     let ask = waiting(a, t);
     let said = (ask.about.iter().chain(&ask.texts).cloned().collect(), !ask.unnamed && !ask.waits);

@@ -41,7 +41,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.webex_chat_signed_out();
             Ok(json!({}))
         })
-        .params("() (the copy kept of the Webex messages goes with it, and what waits to be sent)"),
+        .params("() (the copy kept of the Webex messages goes with it, and what waits to be sent)")
+        .asks(),
         CommandSpec::new("webex.createMeeting", "Webex meeting", "Appointment › Meeting", create)
             .params(r#"{"summary": string, "start": "YYYY-MM-DD[THH:MM]", "end"?: …, "allDay"?: bool, "repeat"?: "daily"|"weekly"|"monthly"|"yearly"|RRULE, "quiet"?: bool (Webex mails no one)} → {"ask": number}, answered later: see webex_take_answer"#).asks(),
         CommandSpec::new("webex.updateMeeting", "Update Webex meeting", "Appointment › Meeting", update)

@@ -123,6 +123,7 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("teams.openFile", json!({"chat": "c", "message": "m", "attachment": "a"})),
         ("teams.openInTeams", json!({})),
         ("webex.signIn", json!({})),
+        ("webex.signOut", json!({})),
         ("webex.createMeeting", json!({"summary": "m"})),
         ("webex.updateMeeting", json!({"id": "m"})),
         ("webex.deleteMeeting", json!({"id": "m"})),

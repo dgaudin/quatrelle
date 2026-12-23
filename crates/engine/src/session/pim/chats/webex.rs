@@ -38,8 +38,8 @@ mod starting;
 mod writing;
 
 pub(crate) use files::WantedFile;
-pub use starting::{WebexFound, WebexStarting};
-pub use writing::NewSend;
+pub use starting::{WEBEX_NEEDS_NETWORK, WebexFound, WebexStarting};
+pub use writing::{NewSend, WEBEX_MAY_BE_THERE, WEBEX_MODERATORS, WEBEX_TEN_EDITS, WEBEX_TOO_LONG};
 
 /// Webex's chat in the engine: bounded windows over the worker's copy.
 #[derive(Default)]
@@ -83,12 +83,11 @@ pub struct WebexChats {
     /// The window is in the background, as it last said.
     background: bool,
     announcer: Announcer,
-    // What each part keeps for itself: some keep nothing yet.
+    // What each part keeps for itself.
     reading: reading::Reading,
     keeping: keeping::Keeping,
-    #[allow(dead_code)]
     writing: writing::Writing,
-    #[allow(dead_code)]
+    starts: starting::Starts,
     files: files::Files,
 }
 
@@ -104,7 +103,7 @@ impl WebexChats {
     }
 }
 
-/// What answers a command of a part that isn't written yet.
+/// What answers something asked of a part that isn't written yet.
 fn not_yet() -> CmdError {
     CmdError::Disabled(webex::NOT_YET.into())
 }
