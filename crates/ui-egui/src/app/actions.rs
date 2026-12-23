@@ -356,6 +356,10 @@ impl MailApp {
                 self.session.module = quatrelle_engine::Module::Mail;
                 self.session.open_any(&k);
             }
+            Action::OpenAlone(k) => {
+                self.session.module = quatrelle_engine::Module::Mail;
+                self.session.open_alone(&k);
+            }
             // Opened here, it's the main window's (or the message in the reading pane's), whatever
             // window a dialog before it was for: a question for one message must never be
             // answered for another.

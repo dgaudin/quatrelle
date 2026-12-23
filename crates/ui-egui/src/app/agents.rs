@@ -340,7 +340,7 @@ impl MailApp {
         view || s.module != quatrelle_engine::Module::Mail
             || s.agent_search_reaches_kept()
             || s.list.iter().any(|m| !s.agent_sees(&m.key.account))
-            || s.selection.iter().any(|k| !s.agent_sees(&k.account))
+            || s.acted_on().iter().any(|k| !s.agent_sees(&k.account))
             || s.reading.as_ref().is_some_and(|r| !s.agent_sees(&r.key.account))
             || s.compose.as_ref().is_some_and(|c| !s.agent_sees(&c.account))
     }

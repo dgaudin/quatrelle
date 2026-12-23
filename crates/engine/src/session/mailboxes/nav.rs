@@ -261,7 +261,7 @@ impl Session {
     }
 
     /// [`Session::thread_of`], its messages in the list alone.
-    pub(super) fn thread_in_list(&self, key: &MessageKey) -> Vec<MessageKey> {
+    pub(crate) fn thread_in_list(&self, key: &MessageKey) -> Vec<MessageKey> {
         if !self.prefs.conversations {
             return Vec::new();
         }

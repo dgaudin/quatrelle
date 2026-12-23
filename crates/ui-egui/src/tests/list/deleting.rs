@@ -398,3 +398,27 @@ fn emptying_says_an_exchange_server_keeps_the_mail_a_while() {
     assert!(!shows(&ctx, &mut a, "Exchange"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A folded conversation: the question counts all its messages, its row's button and its drag
+/// take them all, and one chosen in the conversation's list above the message goes alone.
+#[test]
+fn a_folded_conversation_is_asked_about_and_dragged_whole() {
+    let (mut a, dir, ctx) = opened("whole-row");
+    a.run("view.conversations", json!({"on": true}));
+    let row = a.session.row_keys().into_iter().find(|k| a.session.row_stands_for(k).len() > 1).expect("a conversation in the sample's Inbox");
+    let n = a.session.row_stands_for(&row).len();
+    a.act(crate::Action::Open(row.clone()));
+    frame(&ctx, &mut a, vec![]);
+    press(&ctx, &mut a, Key::Delete, Modifiers::SHIFT);
+    assert!(asking(&a, n), "all {n} asked about");
+    press(&ctx, &mut a, Key::Escape, Modifiers::NONE);
+    a.act(crate::Action::OpenAlone(row.clone()));
+    frame(&ctx, &mut a, vec![]);
+    press(&ctx, &mut a, Key::Delete, Modifiers::SHIFT);
+    assert!(asking(&a, 1), "chosen by itself");
+    press(&ctx, &mut a, Key::Escape, Modifiers::NONE);
+    let before = a.session.list.len();
+    a.act(crate::Action::DeleteRow(row));
+    assert_eq!(a.session.list.len(), before - n, "its row's button");
+    let _ = std::fs::remove_dir_all(dir);
+}

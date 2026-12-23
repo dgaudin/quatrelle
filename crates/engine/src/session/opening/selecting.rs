@@ -77,8 +77,10 @@ impl Session {
     /// Ctrl+click: a message in or out of the selection; the focus and the anchor go to it.
     pub fn toggle_selected(&mut self, key: &MessageKey) {
         self.unselect_elsewhere();
-        if let Some(i) = self.selection.iter().position(|x| x == key) {
-            self.selection.remove(i);
+        if self.selection.contains(key) {
+            // A conversation's row: with its other messages, selected by Ctrl+A.
+            let out = self.row_stands_for(key);
+            self.selection.retain(|k| !out.contains(k));
         } else {
             self.selection.push(key.clone());
         }
@@ -127,6 +129,7 @@ impl Session {
     /// One message selected is read in the reading pane; several (or none) aren't, the pane says
     /// how many there are instead, as Outlook's does. Reply and the like wait for one.
     fn after_selecting(&mut self) {
+        self.chosen_alone = None;
         match self.selection.as_slice() {
             [one] => {
                 if self.reading.as_ref().is_none_or(|r| &r.key != one) {

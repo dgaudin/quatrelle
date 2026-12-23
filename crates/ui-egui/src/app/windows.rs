@@ -559,6 +559,7 @@ fn for_window(key: &MessageKey, a: Action) -> Action {
     let main = match &a {
         Action::Run(id, _) => *id == "message.closeWindow" || ["list.", "search.", "folder.", "view."].iter().any(|p| id.starts_with(p)),
         Action::Open(_)
+        | Action::OpenAlone(_)
         | Action::Search(_)
         | Action::Backstage(_)
         | Action::FocusMain

@@ -537,11 +537,11 @@ fn row_input(
         }
     }
     if resp.drag_started() {
-        let keys = if selected { s.selection.clone() } else { vec![m.key.clone()] };
-        resp.dnd_set_drag_payload(DragKeys(keys));
+        resp.dnd_set_drag_payload(DragKeys(s.row_acts_on(&m.key)));
     }
     if resp.dragged() {
-        let n = if selected { s.selection.len() } else { 1 };
+        // Those grabbed: a folded conversation's are all its messages.
+        let n = egui::DragAndDrop::payload::<DragKeys>(ui.ctx()).map_or(1, |p| p.0.len());
         let attaching = if n == 1 { tl!("Attach 1 message").to_string() } else { tf!("Attach {n} messages", n = n) };
         crate::reading::dragged::note_label(ui.ctx(), attaching.clone());
         // Out of the main window, the window under the pointer says it (upstream #438).
@@ -567,7 +567,8 @@ fn row_input(
     let flags = m.flags.clone();
     let (subject, sender) = (m.subject.clone(), m.from.email.clone());
     resp.context_menu(|ui| {
-        if !s.selection.contains(&key) {
+        // (Its message chosen by itself: the menu is the row's.)
+        if !s.selection.contains(&key) || s.is_chosen_alone() {
             acts.push(Action::Run("list.select", json!({"key": key.to_id()})));
         }
         // Each command with its icon before it, as Outlook's menu shows them.

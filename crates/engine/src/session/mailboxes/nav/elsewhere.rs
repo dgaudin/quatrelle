@@ -6,7 +6,7 @@
 //! folder's total and unread are its own messages'. Looked for on the window's lane
 //! ([`super::looking`]), in what's kept here alone: no server is asked.
 //!
-//! What's done to the conversation from the list (delete, move, mark, categorize) is done to the
+//! What's done to the conversation from the list (delete, move: `opening/acted.rs`) is done to the
 //! list's messages: those of other folders stay as they are, as in Outlook. One of them opened
 //! from the conversation is acted on itself, as any message chosen is.
 

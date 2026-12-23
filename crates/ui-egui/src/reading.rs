@@ -277,7 +277,7 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
                             ui.label(RichText::new(tf!("This message couldn't be downloaded: {error}", error = e)).color(t.dim));
                         });
                         if ui.button(tl!("Try again")).clicked() {
-                            acts.push(Action::Open(r.key.clone()));
+                            acts.push(open_again(s, &r.key));
                         }
                     }
                     None => {
@@ -350,7 +350,7 @@ fn message(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action
                     );
                 });
                 if ui.button(tl!("Try again")).clicked() {
-                    acts.push(Action::Open(r.key.clone()));
+                    acts.push(open_again(s, &r.key));
                 }
                 ui.add_space(6.0);
             }
@@ -504,6 +504,11 @@ fn empty(ui: &mut Ui, t: &Tokens, msg: &str) {
     });
 }
 
+/// The message read, asked for again: chosen by itself or by its row, as it was.
+fn open_again(s: &Session, key: &MessageKey) -> Action {
+    if s.is_chosen_alone() { Action::OpenAlone(key.clone()) } else { Action::Open(key.clone()) }
+}
+
 fn thread_list(s: &Session, t: &Tokens, ui: &mut Ui, thread: &[MessageKey], open: &MessageKey, acts: &mut Vec<Action>) {
     egui::Frame::new().fill(t.chrome).stroke(egui::Stroke::new(1.0, t.border)).corner_radius(8).inner_margin(Margin::symmetric(10, 8)).show(
         ui,
@@ -539,13 +544,13 @@ fn thread_list(s: &Session, t: &Tokens, ui: &mut Ui, thread: &[MessageKey], open
                     if ui.add_enabled(next.is_some(), egui::Button::new("›").small()).on_hover_text(tl!("Next in the conversation")).clicked()
                         && let Some(k) = next
                     {
-                        acts.push(Action::Open(k.clone()));
+                        acts.push(Action::OpenAlone(k.clone()));
                     }
                     let prev = at.and_then(|i| i.checked_sub(1)).and_then(|i| thread.get(i));
                     if ui.add_enabled(prev.is_some(), egui::Button::new("‹").small()).on_hover_text(tl!("Previous in the conversation")).clicked()
                         && let Some(k) = prev
                     {
-                        acts.push(Action::Open(k.clone()));
+                        acts.push(Action::OpenAlone(k.clone()));
                     }
                 });
             });
@@ -591,7 +596,7 @@ fn thread_list(s: &Session, t: &Tokens, ui: &mut Ui, thread: &[MessageKey], open
                     p.galley(at(x, &preview), preview, t.dim);
                 }
                 if resp.clicked() && !current {
-                    acts.push(Action::Open(k.clone()));
+                    acts.push(Action::OpenAlone(k.clone()));
                 }
             }
         },

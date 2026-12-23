@@ -277,7 +277,7 @@ fn body(ui: &mut Ui, st: &mut State, s: &Session, t: &Tokens, acts: &mut Vec<Act
             } else if r.message.is_some() {
                 if ui.button(tl!("Open Item")).clicked() {
                     if let Some(k) = &r.message {
-                        acts.push(Action::Open(k.clone()));
+                        acts.push(Action::OpenAlone(k.clone()));
                     }
                     acts.push(Action::FocusMain);
                 }

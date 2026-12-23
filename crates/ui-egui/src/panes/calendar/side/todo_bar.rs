@@ -354,7 +354,7 @@ fn todo_mini_row(s: &Session, t: &Tokens, ui: &mut Ui, row: &quatrelle_engine::T
     if resp.double_clicked() {
         match row {
             quatrelle_engine::TodoRef::Task(task) => acts.push(Action::OpenTask(task.task.uid.clone())),
-            quatrelle_engine::TodoRef::Mail(mail) => acts.push(Action::Open(mail.key.clone())),
+            quatrelle_engine::TodoRef::Mail(mail) => acts.push(Action::OpenAlone(mail.key.clone())),
         }
     }
     resp.context_menu(|ui| match row {
@@ -370,7 +370,7 @@ fn todo_mini_row(s: &Session, t: &Tokens, ui: &mut Ui, row: &quatrelle_engine::T
         }
         quatrelle_engine::TodoRef::Mail(mail) => {
             if ui.button(tl!("Open")).clicked() {
-                acts.push(Action::Open(mail.key.clone()));
+                acts.push(Action::OpenAlone(mail.key.clone()));
                 ui.close();
             }
             ui.menu_button(tl!("Follow up"), |ui| crate::organize::follow_up_menu(ui, s, t, acts, Some(&mail.key.to_id())));

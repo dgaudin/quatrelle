@@ -178,12 +178,18 @@ impl Session {
         if q.unset {
             return Err(CmdError::Params("set up this Quick Step first".into()));
         }
+        if q.write.is_some() && self.selection.len() > 1 {
+            return Err(CmdError::Disabled("a Quick Step that writes works on one message".into()));
+        }
+        // On whole conversations; the message answered is the row's own.
+        let first = self.selection.first().cloned();
+        self.on_rows(|s| s.do_quick_step(&q, first.as_ref()))
+    }
+
+    fn do_quick_step(&mut self, q: &QuickStep, first: Option<&MessageKey>) -> CmdResult {
         // Before any mark: a step that moves does nothing on the online archive's mail.
         if self.quick_step_refused(&q.actions) {
             return Err(CmdError::Disabled(crate::ARCHIVE_READ_ONLY.into()));
-        }
-        if q.write.is_some() && self.selection.len() > 1 {
-            return Err(CmdError::Disabled("a Quick Step that writes works on one message".into()));
         }
         // Into another account's folder: refused before any mark when some of the mail can't go
         // between its account and that one.
@@ -225,7 +231,10 @@ impl Session {
         }
         let n = self.selection.len();
         if let Some(w) = &q.write {
-            self.quick_step_writes(w)?;
+            // (Shown to be answered, the row's message would be left selected alone.)
+            let all = self.selection.clone();
+            self.quick_step_writes(w, first)?;
+            self.selection = all;
         }
         if let Some(t) = target {
             self.move_selection(t)?;
@@ -238,8 +247,8 @@ impl Session {
 
     /// The window a Quick Step opens, on the one selected message (opened first if it isn't
     /// the one being read), with whom it goes to when the step says.
-    fn quick_step_writes(&mut self, w: &StepWrite) -> Result<(), CmdError> {
-        let key = self.selection.first().cloned().ok_or_else(|| CmdError::Disabled("no message selected".into()))?;
+    fn quick_step_writes(&mut self, w: &StepWrite, first: Option<&MessageKey>) -> Result<(), CmdError> {
+        let key = first.cloned().ok_or_else(|| CmdError::Disabled("no message selected".into()))?;
         if self.reading.as_ref().map(|r| &r.key) != Some(&key) {
             // On a message named, the reading pane stays on its own.
             if self.acts_on_named() {

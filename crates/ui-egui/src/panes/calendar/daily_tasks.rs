@@ -95,7 +95,7 @@ fn task_row(ui: &mut Ui, t: &Tokens, r: Rect, row: &TodoRef, today: i64, acts: &
     if resp.double_clicked() {
         match row {
             TodoRef::Task(task) => acts.push(Action::OpenTask(task.task.uid.clone())),
-            TodoRef::Mail(mail) => acts.push(Action::Open(mail.key.clone())),
+            TodoRef::Mail(mail) => acts.push(Action::OpenAlone(mail.key.clone())),
         }
     }
     resp.on_hover_text(row.subject());

@@ -19,6 +19,7 @@ mod previews;
 mod readable_names;
 mod shared_deleting;
 mod transfer;
+mod whole_rows;
 mod work;
 
 #[test]

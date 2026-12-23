@@ -130,7 +130,7 @@ fn respond(s: &Session, t: &theme::Tokens, ui: &mut Ui, picked: Option<&TodoRef>
         if r.clicked()
             && let Some(m) = mail
         {
-            acts.push(Action::Open(m.key.clone()));
+            acts.push(Action::OpenAlone(m.key.clone()));
             acts.push(Action::Run(id, json!({})));
         }
     };

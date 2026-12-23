@@ -28,6 +28,9 @@ pub enum Action {
     /// later (false).
     UpdateOnClose(bool),
     Open(MessageKey),
+    /// Open a message chosen by itself, not by its row: what's done next is done to it alone,
+    /// even the newest of a folded conversation ([`Session::open_alone`]).
+    OpenAlone(MessageKey),
     /// Delete the mail selected (Delete; Shift+Delete, `for_good`), asked first where that's
     /// for good and the option says so: one answer for the keys, the ribbon, a row's button and
     /// menu, and the reading pane's buttons, taken once what's asked before it (a row selected)

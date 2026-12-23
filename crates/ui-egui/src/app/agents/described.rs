@@ -9,6 +9,13 @@
 use super::*;
 
 impl MailApp {
+    /// What a row's own button takes, for one that takes the whole row.
+    fn row_named(&self, command: &str, params: &Value) -> Vec<quatrelle_engine::model::MessageKey> {
+        let whole = command == "list.rowAction" && matches!(params.get("action").and_then(Value::as_str), Some("delete" | "archive"));
+        let key = params.get("key").and_then(Value::as_str).filter(|_| whole).and_then(quatrelle_engine::model::MessageKey::from_id);
+        key.map(|k| self.session.row_stands_for(&k)).unwrap_or_default()
+    }
+
     /// What a command acts on as things are, beyond what its params name: the messages selected
     /// (all of them) or the one open, when it names none; the Quick Step it does, as it is now
     /// (adapted from upstream 9d94ce4f, GHSA-j6hp-9m89-5m2c: a step changed or put in another's
@@ -21,11 +28,12 @@ impl MailApp {
         let registry = s.registry();
         let spec = registry.get(command);
         if !named && spec.is_some_and(|c| c.on_selection) {
-            out.extend(s.selection.iter().map(quatrelle_engine::model::MessageKey::to_id));
+            out.extend(s.acted_on().iter().map(quatrelle_engine::model::MessageKey::to_id));
         }
         if !named && spec.is_some_and(|c| c.asks.is_some()) {
             out.extend(s.reading.as_ref().map(|r| r.key.to_id()));
         }
+        out.extend(self.row_named(command, params).iter().map(quatrelle_engine::model::MessageKey::to_id));
         out.extend(s.agent_talk(command, params).map(|a| a.stamp).unwrap_or_default());
         if runs_quick_step(command) {
             out.push(serde_json::to_string(&self.quick_step_asked(command, params)).unwrap_or_default());
@@ -116,6 +124,11 @@ impl MailApp {
                 found += 1;
             }
         }
+        // A row deleted or archived by its button goes whole.
+        let row = self.row_named(command, params).len();
+        if row > 1 {
+            out.push(tf!("{n} messages in this conversation", n = row));
+        }
         // Each message named, said: none past the first five, none that isn't here.
         if found == named.len() && params.get("keys").is_none_or(|k| k.as_array().is_some_and(|a| a.len() == keys.len())) {
             said.extend(["key", "keys"]);
@@ -123,10 +136,12 @@ impl MailApp {
         // A command on the selected messages that names none: those selected now.
         let names = params.get("key").is_some() || params.get("keys").is_some();
         if !names && s.registry().get(command).is_some_and(|c| c.on_selection) {
-            if s.selection.len() > 1 {
-                out.push(tf!("{n} messages selected", n = s.selection.len()));
+            // Whole conversations, where the command takes their rows so.
+            let acted = if Session::takes_rows(command) { s.acted_on() } else { s.selection.clone() };
+            if acted.len() > 1 {
+                out.push(tf!("{n} messages selected", n = acted.len()));
             }
-            for m in s.selection.iter().take(5).filter_map(|k| s.summary(k)) {
+            for m in acted.iter().take(5).filter_map(|k| s.summary(k)) {
                 let from = if m.from.name.is_empty() { m.from.email.as_str() } else { m.from.name.as_str() };
                 out.push(tf!("Message: “{subject}”, from {from}", subject = m.subject, from = from));
             }

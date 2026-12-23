@@ -3,7 +3,9 @@
 //! UI tests: what's done on a row of the list is done to that row's message, while the message
 //! read is another of its conversation, picked in the reading pane: the user's answer in Sent
 //! Items, or an older one of the folder. The row is lit (its conversation is the one read), and
-//! its buttons, its flag, its checkbox and its drag took the message read instead.
+//! its buttons, its flag, its checkbox and its drag took the message read instead. Deleted,
+//! archived and dragged, the row is its whole conversation in the folder, an older one read
+//! included.
 
 use egui::accesskit::{Role, Toggled};
 use egui::{PointerButton, Rect, pos2};
@@ -124,11 +126,13 @@ fn a_cards_buttons_act_on_its_own_message() {
             let mut c = reading(button, read, "cards");
             c.a.run("options.rowActions", json!({"actions": ["delete", "archive"]}));
             let (row, other, before) = (c.row.clone(), c.read.clone(), c.count(role));
+            let all = c.a.session.row_stands_for(&row);
+            assert_eq!(all.contains(&other), read == Read::Older, "the folder's own messages");
             c.press_button(&row, button, Modifiers::NONE);
             assert!(c.a.ui.dialog.is_none(), "{button}, {read:?}: moved, unasked");
-            assert!(c.kept(&row).is_none(), "{button}, {read:?}: the row's message went");
-            assert!(c.kept(&other).is_some(), "{button}, {read:?}: the message read stays where it is");
-            assert_eq!(c.count(role), before + 1, "{button}, {read:?}: that one alone");
+            assert!(all.iter().all(|k| c.kept(k).is_none()), "{button}, {read:?}: the row's conversation went");
+            assert_eq!(c.kept(&other).is_some(), read == Read::Elsewhere, "{button}, {read:?}: another folder's stays where it is");
+            assert_eq!(c.count(role), before + all.len(), "{button}, {read:?}: those alone");
             // What's shown next is known to the list, or nothing is.
             let shown = c.a.session.reading.as_ref().map(|r| r.key.clone());
             assert!(shown.as_ref().is_none_or(|k| c.a.session.summary(k).is_some()), "{button}, {read:?}: {shown:?} open, and gone");
@@ -151,7 +155,7 @@ fn a_cards_buttons_act_on_its_own_message() {
     }
 }
 
-/// Shift held on a card's Delete: its message goes to Deleted Items as without it, unasked and
+/// Shift held on a card's Delete: its conversation goes to Deleted Items as without it, unasked and
 /// not for good, whatever the option about the question says.
 #[test]
 fn a_cards_delete_with_shift_is_for_its_own_message() {
@@ -161,10 +165,12 @@ fn a_cards_delete_with_shift_is_for_its_own_message() {
             let mut c = reading("shift", read, "cards");
             c.a.run("view.confirmDelete", json!({"on": asks}));
             let (row, other, trash) = (c.row.clone(), c.read.clone(), c.count(FolderRole::Trash));
+            let all = c.a.session.row_stands_for(&row);
             c.press_button(&row, "Delete", Modifiers::SHIFT);
             assert!(c.a.ui.dialog.is_none(), "{read:?}: nothing to ask");
-            assert!(c.kept(&row).is_none() && c.kept(&other).is_some(), "{read:?}: the row's message, not the one read");
-            assert_eq!(c.count(FolderRole::Trash), trash + 1, "{read:?}, asks {asks}: into Deleted Items");
+            assert!(c.kept(&row).is_none(), "{read:?}: the row's");
+            assert_eq!(c.kept(&other).is_some(), read == Read::Elsewhere, "{read:?}: not the one of another folder");
+            assert_eq!(c.count(FolderRole::Trash), trash + all.len(), "{read:?}, asks {asks}: into Deleted Items");
             c.done();
         }
     }
@@ -196,13 +202,14 @@ fn a_table_rows_flag_and_checkbox_are_its_own_messages() {
     }
 }
 
-/// The row dragged onto a folder: its message goes there, in cards and in the table.
+/// The row dragged onto a folder: its conversation goes there, in cards and in the table.
 #[test]
-fn a_row_dragged_takes_its_own_message() {
+fn a_row_dragged_takes_its_own_conversation() {
     for read in [Read::Elsewhere, Read::Older] {
         for layout in ["cards", "table"] {
             let mut c = reading("drag", read, layout);
             let (row, other) = (c.row.clone(), c.read.clone());
+            let all = c.a.session.row_stands_for(&row);
             let from = c.rect(&row).center();
             let onto = settled_text_at(&c.ctx, &mut c.a, "Archive", SIZE).expect("the Archive folder");
             let press = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
@@ -212,11 +219,11 @@ fn a_row_dragged_takes_its_own_message() {
                 frame(&c.ctx, &mut c.a, vec![Event::PointerMoved(from + (onto - from) * (step as f32 / 8.0))]);
             }
             let carried = egui::DragAndDrop::payload::<crate::list::DragKeys>(&c.ctx).map(|p| p.0.clone());
-            assert_eq!(carried, Some(vec![row.clone()]), "{read:?}, {layout}: what the drag carries");
+            assert_eq!(carried.as_ref(), Some(&all), "{read:?}, {layout}: what the drag carries");
             frame(&c.ctx, &mut c.a, vec![press(onto, false)]);
             frame(&c.ctx, &mut c.a, vec![]);
-            assert!(c.kept(&row).is_none(), "{read:?}, {layout}: the row's message went");
-            assert!(c.kept(&other).is_some(), "{read:?}, {layout}: the message read stays where it is");
+            assert!(all.iter().all(|k| c.kept(k).is_none()), "{read:?}, {layout}: the row's conversation went");
+            assert_eq!(c.kept(&other).is_some(), read == Read::Elsewhere, "{read:?}, {layout}: another folder's stays where it is");
             c.done();
         }
     }

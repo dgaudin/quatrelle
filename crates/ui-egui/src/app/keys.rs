@@ -442,37 +442,37 @@ impl MailApp {
 
     /// Deleting from Deleted Items is permanent: ask first.
     pub fn needs_delete_confirm(&self) -> bool {
-        question(&self.session, self.session.selected_iter().map(|m| &m.key), 0, false).is_some()
+        question(&self.session, &self.session.acted_on(), false).is_some()
     }
 
     /// Delete the mail selected ([`Action::DeleteMail`]): the question first where it's for good
     /// and the option says so, else at once.
     pub(crate) fn delete_mail(&mut self, for_good: bool) {
-        let n = self.session.selection.len();
-        match question(&self.session, self.session.selected_iter().map(|m| &m.key), n, for_good) {
+        match question(&self.session, &self.session.acted_on(), for_good) {
             Some(d) => self.ui.dialog = Some(d),
             None => self.run(if for_good { "mail.deleteForGood" } else { "mail.delete" }, json!({})),
         }
     }
 
-    /// Delete one message of the list, whatever is selected ([`Action::DeleteRow`]): the question
+    /// Delete one row of the list (a conversation's: all its messages there), whatever is selected ([`Action::DeleteRow`]): the question
     /// first as for the selection.
     pub(crate) fn delete_row(&mut self, key: &MessageKey) {
-        match question(&self.session, std::iter::once(key), 1, false) {
+        let row = self.session.row_stands_for(key);
+        match question(&self.session, &row, false) {
             Some(Dialog::ConfirmDelete { count, exchange, .. }) => {
-                self.ui.dialog = Some(Dialog::ConfirmDelete { count, exchange, keys: vec![key.to_id()], refused: false });
+                self.ui.dialog = Some(Dialog::ConfirmDelete { count, exchange, keys: row.iter().map(MessageKey::to_id).collect(), refused: false });
             }
             _ => self.run("list.rowAction", json!({"key": key.to_id(), "action": "delete"})),
         }
     }
 }
 
-/// What deleting these `count` messages asks first, as the option says (on unless turned off):
+/// What deleting these messages asks first, as the option says (on unless turned off):
 /// Delete for good (Shift+Delete) does, and Delete when all of them are in Deleted Items (their
 /// mailbox's own), or in another mailbox opened here that has none, where it's for good too. Not
 /// in the Outbox: deleting there only keeps a message from being sent. None: they go at once.
 /// The question says when Exchange keeps them all a while.
-fn question<'a>(s: &Session, keys: impl Iterator<Item = &'a MessageKey>, count: usize, for_good: bool) -> Option<Dialog> {
+fn question(s: &Session, keys: &[MessageKey], for_good: bool) -> Option<Dialog> {
     let in_trash = |k: &MessageKey| s.account(&k.account).is_some_and(|a| a.deletes_for_good(&k.folder));
     let exchange = |k: &MessageKey| s.account(&k.account).is_some_and(|a| a.config.ews.is_some() || a.config.graph.is_some());
     let mut any = false;
@@ -492,7 +492,7 @@ fn question<'a>(s: &Session, keys: impl Iterator<Item = &'a MessageKey>, count: 
         all_exchange &= !outbox && exchange(k);
     }
     let asks = s.prefs.confirm_permanent_delete && any && if for_good { !all_outbox } else { all_in_trash };
-    asks.then_some(Dialog::ConfirmDelete { count, exchange: all_exchange, keys: Vec::new(), refused: false })
+    asks.then_some(Dialog::ConfirmDelete { count: keys.len(), exchange: all_exchange, keys: Vec::new(), refused: false })
 }
 
 /// Delete (or, `for_good`, Shift+Delete) on the message of a window of its own, or of the

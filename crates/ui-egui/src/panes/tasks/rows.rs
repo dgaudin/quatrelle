@@ -77,7 +77,7 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
     }
     if resp.double_clicked() {
         match r {
-            TodoRef::Mail(mail) => acts.push(Action::Open(mail.key.clone())),
+            TodoRef::Mail(mail) => acts.push(Action::OpenAlone(mail.key.clone())),
             // A task opens in a window of its own, as Outlook's.
             TodoRef::Task(task) => acts.push(Action::TaskWindow(task.task.uid.clone())),
         }
@@ -103,7 +103,7 @@ pub(super) fn detail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui,
         }
         TodoRef::Mail(mail) => {
             if ui.button(tl!("Open")).clicked() {
-                acts.push(Action::Open(mail.key.clone()));
+                acts.push(Action::OpenAlone(mail.key.clone()));
                 ui.close();
             }
             ui.menu_button(tl!("Follow up"), |ui| crate::organize::follow_up_menu(ui, s, t, acts, Some(&mail.key.to_id())));
@@ -206,11 +206,11 @@ fn mail_row(s: &Session, tu: &mut TasksUi, t: &Tokens, ui: &mut Ui, mail: &quatr
         tu.selected = Some(id.clone());
     }
     if resp.double_clicked() {
-        acts.push(Action::Open(mail.key.clone()));
+        acts.push(Action::OpenAlone(mail.key.clone()));
     }
     resp.context_menu(|ui| {
         if ui.button((widgets::menu_icon(Some(Icon::Unread)), tl!("Open"))).clicked() {
-            acts.push(Action::Open(mail.key.clone()));
+            acts.push(Action::OpenAlone(mail.key.clone()));
             ui.close();
         }
         ui.menu_button((widgets::menu_icon(Some(Icon::Flag)), tl!("Follow up")), |ui| {

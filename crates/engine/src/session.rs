@@ -280,6 +280,8 @@ pub struct Session {
     /// What the user has chosen and reads, put aside while a command acts on messages it names
     /// ([`Session::on_named`]): what's taken off the list meanwhile shows no other.
     pub(crate) named: Vec<opening::Chosen>,
+    /// The message selected, when it was chosen by itself and not by its row ([`Session::acted_on`]).
+    pub(crate) chosen_alone: Option<MessageKey>,
     /// Messages' sources, each shown in a window of its own (issue #27), oldest first.
     pub sources: Vec<SourceView>,
     /// Messages read apart from the folders (an email attached, a message file), each in a window

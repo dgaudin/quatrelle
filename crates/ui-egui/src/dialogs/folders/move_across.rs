@@ -27,7 +27,8 @@ pub(super) fn draw(
     title(ui, t, if copy { tl!("Copy to folder") } else { tl!("Move to folder") });
     let r = ui.add(egui::TextEdit::singleline(filter).hint_text(tl!("Search folders")).desired_width(f32::INFINITY));
     r.request_focus();
-    let mut accounts: Vec<&str> = s.selected_iter().map(|m| m.key.account.as_str()).collect();
+    let going = s.acted_on();
+    let mut accounts: Vec<&str> = going.iter().map(|k| k.account.as_str()).collect();
     accounts.sort_unstable();
     accounts.dedup();
     let Some(own) = accounts.first().and_then(|a| s.account(a)).map(|a| a.config.id.clone()) else {
