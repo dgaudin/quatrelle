@@ -6,16 +6,13 @@
 //! from its fields instead, with the flags and the delivery and submit times as extended
 //! properties; one too big for that (files over 3 MB together) goes the old way, as a draft.
 
-use quatrelle_model::job::transfer::{TRANSFER_GRAPH_PROTECTED, TRANSFER_GRAPH_TOO_BIG, TRANSFER_NOT_MAIL, TransferMarks};
-
 use super::*;
 
 /// The most attachment bytes sent inline with the message (Graph takes a request up to 4 MB).
 const INLINE_MAX: usize = 3 * 1024 * 1024;
 
-/// The JSON of a message to make (`None` when it has too much to send in one request).
-pub(super) fn received_json(raw: &[u8]) -> Option<Value> {
-    let p = mime::parse(raw)?;
+/// The JSON of a message to make from `raw` (parsed as `p`), without its files.
+pub(super) fn fields_json(raw: &[u8], p: &mime::Parsed) -> Value {
     let addr = |a: &quatrelle_model::EmailAddress| json!({"emailAddress": {"name": a.name, "address": a.email}});
     let (kind, content) = match mime::html_body(raw) {
         Some(h) => ("html", h),
@@ -43,6 +40,21 @@ pub(super) fn received_json(raw: &[u8]) -> Option<Value> {
         props.push(json!({"id": "SystemTime 0x0039", "value": when}));
     }
     v["singleValueExtendedProperties"] = json!(props);
+    v
+}
+
+/// The JSON of a file of a message.
+pub(super) fn file_json(name: &str, mime: &str, inline: bool, content_id: Option<&str>, bytes: &[u8]) -> Value {
+    json!({
+        "@odata.type": "#microsoft.graph.fileAttachment", "name": name, "contentType": mime,
+        "contentBytes": crate::imap::base64(bytes), "isInline": inline, "contentId": content_id,
+    })
+}
+
+/// The JSON of a message to make (`None` when it has too much to send in one request).
+fn received_json(raw: &[u8]) -> Option<Value> {
+    let p = mime::parse(raw)?;
+    let mut v = fields_json(raw, &p);
     if !p.attachments.is_empty() {
         let wanted: Vec<usize> = p.attachments.iter().map(|a| a.index).collect();
         let data = mime::attachments_data(raw, &wanted, INLINE_MAX, INLINE_MAX);
@@ -52,55 +64,17 @@ pub(super) fn received_json(raw: &[u8]) -> Option<Value> {
         let mut files = Vec::new();
         for a in &p.attachments {
             let bytes = &data.iter().find(|(i, _)| *i == a.index)?.1;
-            files.push(json!({
-                "@odata.type": "#microsoft.graph.fileAttachment", "name": a.name, "contentType": a.mime,
-                "contentBytes": crate::imap::base64(bytes), "isInline": a.inline, "contentId": a.content_id,
-            }));
+            files.push(file_json(&a.name, &a.mime, a.inline, a.content_id.as_deref(), bytes));
         }
         v["attachments"] = json!(files);
     }
     Some(v)
 }
 
-/// The JSON of a message brought from another account, with the marks it had there; why it can't
-/// be carried by its fields otherwise.
-fn transfer_json(raw: &[u8], marks: &TransferMarks) -> Result<Value> {
-    let refused = |why: &str| NetError::Refused(why.to_string());
-    // Its signature wouldn't hold, nor its encrypted part open, made again from its fields.
-    if mime::smime::is_protected(raw) {
-        return Err(refused(TRANSFER_GRAPH_PROTECTED));
-    }
-    if mime::parse(raw).is_none() {
-        return Err(refused(TRANSFER_NOT_MAIL));
-    }
-    let mut v = received_json(raw).ok_or_else(|| refused(TRANSFER_GRAPH_TOO_BIG))?;
-    // `MSGFLAG_READ`, and `MSGFLAG_UNSENT` for a draft.
-    let state = i32::from(marks.seen) + if marks.draft { 8 } else { 0 };
-    let mut set = vec![("Integer 0x0E07", state.to_string())];
-    if let Some(at) = marks.received.filter(|t| *t > 0) {
-        set.push(("SystemTime 0x0E06", quatrelle_jmap::utc_date_string(at)));
-    }
-    if marks.answered || marks.forwarded {
-        let (verb, icon) = crate::ews::replied_verb(marks.forwarded, false);
-        set.push(("Integer 0x1081", verb.to_string()));
-        set.push(("Integer 0x1080", icon.to_string()));
-    }
-    if let Some(props) = v.get_mut("singleValueExtendedProperties").and_then(Value::as_array_mut) {
-        for (id, value) in set {
-            props.retain(|p| p.get("id").and_then(Value::as_str) != Some(id));
-            props.push(json!({"id": id, "value": value}));
-        }
-    }
-    if marks.flagged || marks.complete() {
-        v["flag"] = flag_json(marks);
-    }
-    Ok(v)
-}
-
 /// The flag of a message brought from another account: its days, each as its date at midnight UTC
 /// (as `flag_patch` writes it), a due one never without a start one, which Graph refuses. Its
 /// title and reminder have no place there: the session keeps them, and says so.
-fn flag_json(marks: &TransferMarks) -> Value {
+pub(super) fn flag_json(marks: &quatrelle_model::job::transfer::TransferMarks) -> Value {
     let day = |t: i64| {
         let at = quatrelle_jmap::utc_date_string(t.saturating_sub(t.rem_euclid(86_400)));
         json!({"dateTime": at.trim_end_matches('Z'), "timeZone": "UTC"})
@@ -118,28 +92,6 @@ fn flag_json(marks: &TransferMarks) -> Value {
 }
 
 impl Client {
-    /// A message brought from another account, made in `folder` with its marks and when it came
-    /// in; its id. Made once, from its fields: never as a draft, which is all Graph makes of a
-    /// source; what the fields can't carry is refused.
-    pub(super) fn import_transfer(&self, raw: &[u8], folder: &str, owner: Option<&str>, marks: &TransferMarks) -> Result<String> {
-        // The source is a stranger's: one that breaks its reading is refused alone.
-        let v = crate::worker::fenced(|| transfer_json(raw, marks)).unwrap_or_else(|| Err(NetError::Refused(TRANSFER_NOT_MAIL.into())))?;
-        let body = serde_json::to_vec(&v).map_err(|e| NetError::Protocol(e.to_string()))?;
-        match self.post_once(&format!("{}/mailFolders/{}/messages", who(owner), seg(folder)), "application/json", body) {
-            Ok(made) => made
-                .get("id")
-                .and_then(Value::as_str)
-                .map(str::to_string)
-                .ok_or_else(|| NetError::Unconfirmed("Graph: the message made has no id".into())),
-            // Not taken: too many requests, or none for now.
-            Err(NetError::Closed(why)) if matches!(why.as_str(), "HTTP 429" | "HTTP 503") => Err(NetError::Later(why)),
-            // No room left (RFC 4918).
-            Err(NetError::Closed(why)) if why == "HTTP 507" => Err(NetError::No(format!("{why} (ErrorQuotaExceeded)"))),
-            Err(NetError::No(why)) if why.starts_with("HTTP 413") => Err(NetError::Refused(TRANSFER_GRAPH_TOO_BIG.into())),
-            Err(e) => Err(e),
-        }
-    }
-
     /// Whether the message `id` is in `folder`, with the Message-ID `mid` (no angle brackets)
     /// when it has one, and not a draft unless `draft`.
     pub(super) fn is_there(&self, folder: &str, owner: Option<&str>, id: &str, mid: Option<&str>, draft: bool) -> Result<bool> {

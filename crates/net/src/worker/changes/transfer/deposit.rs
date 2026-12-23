@@ -41,7 +41,7 @@ pub(super) enum Handed {
 pub(super) trait Target {
     /// How `folder` stands for this message, before it is filed.
     fn stands(&mut self, folder: &str, e: &TransferEntry) -> Result<Stands>;
-    /// The message filed, once.
+    /// The message filed, once; its state says how many times it was before.
     fn file(&mut self, folder: &str, e: &TransferEntry, raw: &[u8]) -> Result<Handed>;
     /// Whether the message `id` is there, in `folder`, and is this one, whose source is `raw`:
     /// all of it that such a server keeps.
@@ -202,7 +202,7 @@ impl Deposit<'_> {
                 return Ok(Done::Passed);
             }
             let was = std::mem::replace(&mut state, sending);
-            let handed = target.file(self.folder, e, raw);
+            let handed = target.file(self.folder, &TransferEntry { state: state.clone(), ..e.clone() }, raw);
             let named = match &handed {
                 // The id of a copy that was there before isn't this one's, whatever the server says.
                 Ok(Handed::Made(id)) if !self.had(&state, id) => Some(id),

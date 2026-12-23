@@ -4185,8 +4185,12 @@ tick	Read	נקרא
 	mail goes between accounts in the desktop app	דואר עובר בין חשבונות ביישום לשולחן העבודה
 	it is larger than 64 MB	יותר מ-64 MB
 	it is too large for its new folder, largest message allowed: {error}	ההודעה גדולה מדי לתיקייה החדשה, הגודל המרבי המותר: {error}
-	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph מקבל בדרך זו הודעות של עד 3 MB
-	a signed or encrypted message can't go through Microsoft Graph	הודעה חתומה או מוצפנת אינה יכולה לעבור דרך Microsoft Graph
+	it is larger than its Microsoft 365 mailbox takes	היא גדולה ממה שתיבת הדואר שלה ב-Microsoft 365 מקבלת
+	its text alone is larger than Microsoft 365 takes	הטקסט שלה לבדו גדול ממה ש-Microsoft 365 מקבל
+	it has more attachments than Microsoft 365 takes	יש בה יותר קבצים מצורפים ממה ש-Microsoft 365 מקבל
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 מקבל קבצים מצורפים של 3 MB ומעלה רק בתיבת הדואר של החשבון עצמו
+	the address given for its attachments isn't one of Microsoft's	הכתובת שניתנה עבור הקבצים המצורפים שלה אינה של Microsoft
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 לא ישמור את ההודעה החתומה או המוצפנת הזו כפי שהיא
 	the target mailbox is full	תיבת הדואר של היעד מלאה
 	this computer's disk is full	הדיסק של מחשב זה מלא
 	their account's server changed in the meantime	השרת של החשבון שלהן השתנה בינתיים

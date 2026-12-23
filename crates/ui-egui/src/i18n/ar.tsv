@@ -4193,8 +4193,12 @@ tick	Read	تمت القراءة
 	mail goes between accounts in the desktop app	تنتقل الرسائل بين الحسابات في تطبيق سطح المكتب
 	it is larger than 64 MB	حجمها أكبر من 64 ميغابايت
 	it is too large for its new folder, largest message allowed: {error}	حجمها أكبر مما يقبله مجلدها الجديد، أكبر رسالة مسموح بها: {error}
-	Microsoft Graph takes messages of up to 3 MB this way	يقبل Microsoft Graph بهذه الطريقة رسائل حتى 3 ميغابايت
-	a signed or encrypted message can't go through Microsoft Graph	لا يمكن أن تمر رسالة موقّعة أو مشفّرة عبر Microsoft Graph
+	it is larger than its Microsoft 365 mailbox takes	حجمها أكبر مما يقبله صندوق بريدها في Microsoft 365
+	its text alone is larger than Microsoft 365 takes	نصها وحده أكبر مما يقبله Microsoft 365
+	it has more attachments than Microsoft 365 takes	عدد مرفقاتها أكبر مما يقبله Microsoft 365
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	لا يقبل Microsoft 365 المرفقات بحجم 3 ميغابايت أو أكثر إلا في صندوق بريد الحساب نفسه
+	the address given for its attachments isn't one of Microsoft's	العنوان المعطى لمرفقاتها ليس من عناوين Microsoft
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	لن يحتفظ Microsoft 365 بهذه الرسالة الموقّعة أو المشفّرة كما هي
 	the target mailbox is full	علبة البريد الهدف ممتلئة
 	this computer's disk is full	قرص هذا الكمبيوتر ممتلئ
 	their account's server changed in the meantime	تغيّر خادم حسابها في هذه الأثناء

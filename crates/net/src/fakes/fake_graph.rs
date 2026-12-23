@@ -77,6 +77,9 @@ pub struct Data {
     pub files_lost: usize,
     /// A message made in a folder from its fields is kept without its last file, and said made.
     pub files_dropped: bool,
+    /// The files put in messages after they were made, one request or one session each, and what
+    /// a test scripts on them (`filing.rs`).
+    pub filing: filing::Filing,
     /// Every request is closed on, unanswered and not done (the network gone), until put back.
     pub down: bool,
     /// That many of them are answered before those that are cut.
@@ -662,6 +665,15 @@ pub fn serve(data: Data) -> Server {
                 }
                 continue;
             }
+            // An upload session's address takes no token either.
+            let uploaded = shared.lock().unwrap().upload_request(&method, &target, &headers, &body);
+            if let Some(r) = uploaded {
+                if let Some((status, body)) = r {
+                    let at = (status == 201).then_some("https://outlook.office.com/api/gv1.0/attachment");
+                    respond(&mut s, status, &body, "application/json", at, None, None);
+                }
+                continue;
+            }
             if !authorized {
                 respond(&mut s, 401, br#"{"error": {"code": "InvalidAuthenticationToken"}}"#, "application/json", None, None, None);
                 continue;
@@ -708,6 +720,14 @@ pub fn serve(data: Data) -> Server {
                         d.cut_skips -= 1;
                     }
                     let filed = filed && !skipped;
+                    let moved = method == "POST" && target.ends_with("/move") && status == 200 && d.filing.moves_cut > 0;
+                    if moved {
+                        d.filing.moves_cut -= 1;
+                    }
+                    let attached = method == "POST" && target.ends_with("/attachments") && status == 201 && d.filing.posts_cut > 0;
+                    if attached {
+                        d.filing.posts_cut -= 1;
+                    }
                     let task_made =
                         method == "POST" && target.contains("/todo/lists/") && target.ends_with("/tasks") && status == 201 && d.tasks_post_cut > 0;
                     if sent {
@@ -724,7 +744,7 @@ pub fn serve(data: Data) -> Server {
                     if answered {
                         d.answers_cut -= 1;
                     }
-                    let cut = sent || filed || task_made || answered;
+                    let cut = sent || filed || moved || attached || task_made || answered;
                     (status, out, kind, cut, slow)
                 }
             };
@@ -764,6 +784,8 @@ mod series;
 mod teams;
 mod work_hours;
 
+#[cfg(test)]
+pub(crate) use filing::Put;
 #[cfg(test)]
 pub(crate) use teams::ChannelRules;
 #[cfg(test)]

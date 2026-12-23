@@ -4184,8 +4184,12 @@ tick	Read	Gelesen
 	mail goes between accounts in the desktop app	Nachrichten gehen nur in der Desktop-App von einem Konto zum anderen
 	it is larger than 64 MB	größer als 64 MB
 	it is too large for its new folder, largest message allowed: {error}	zu groß für den neuen Ordner, größte erlaubte Nachricht: {error}
-	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph nimmt auf diesem Weg Nachrichten bis 3 MB an
-	a signed or encrypted message can't go through Microsoft Graph	eine signierte oder verschlüsselte Nachricht kann nicht über Microsoft Graph gehen
+	it is larger than its Microsoft 365 mailbox takes	sie ist größer, als ihr Microsoft 365-Postfach annimmt
+	its text alone is larger than Microsoft 365 takes	schon ihr Text ist größer, als Microsoft 365 annimmt
+	it has more attachments than Microsoft 365 takes	sie hat mehr Anlagen, als Microsoft 365 annimmt
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 nimmt Anlagen ab 3 MB nur im eigenen Postfach des Kontos an
+	the address given for its attachments isn't one of Microsoft's	die für ihre Anlagen genannte Adresse gehört nicht zu Microsoft
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 würde diese signierte oder verschlüsselte Nachricht nicht unverändert behalten
 	the target mailbox is full	das Zielpostfach ist voll
 	this computer's disk is full	die Festplatte dieses Computers ist voll
 	their account's server changed in the meantime	der Server ihres Kontos hat sich inzwischen geändert

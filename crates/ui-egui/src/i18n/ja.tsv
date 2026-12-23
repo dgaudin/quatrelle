@@ -4185,8 +4185,12 @@ tick	Read	既読
 	mail goes between accounts in the desktop app	アカウント間のメールの移動はデスクトップアプリで行えます
 	it is larger than 64 MB	64 MB を超えています
 	it is too large for its new folder, largest message allowed: {error}	移動先のフォルダーには大きすぎます。許可される最大サイズ: {error}
-	Microsoft Graph takes messages of up to 3 MB this way	この方法で Microsoft Graph が受け付けるメッセージは 3 MB までです
-	a signed or encrypted message can't go through Microsoft Graph	署名または暗号化されたメッセージは Microsoft Graph を通せません
+	it is larger than its Microsoft 365 mailbox takes	Microsoft 365 のメールボックスが受け付けるサイズを超えています
+	its text alone is larger than Microsoft 365 takes	本文だけで Microsoft 365 が受け付けるサイズを超えています
+	it has more attachments than Microsoft 365 takes	添付ファイルの数が Microsoft 365 の受け付ける数を超えています
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 が 3 MB 以上の添付ファイルを受け付けるのは、アカウント自身のメールボックスだけです
+	the address given for its attachments isn't one of Microsoft's	添付ファイル用に示されたアドレスが Microsoft のものではありません
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	この署名または暗号化されたメッセージは、Microsoft 365 ではそのままの形で保存されません
 	the target mailbox is full	対象のメールボックスがいっぱいです
 	this computer's disk is full	このコンピューターのディスクがいっぱいです
 	their account's server changed in the meantime	その間に元のアカウントのサーバーが変わりました

@@ -4188,8 +4188,12 @@ tick	Read	Lu
 	mail goes between accounts in the desktop app	le courrier passe d’un compte à l’autre dans l’application de bureau
 	it is larger than 64 MB	plus de 64 Mo
 	it is too large for its new folder, largest message allowed: {error}	trop volumineux pour son nouveau dossier, taille maximale d’un message : {error}
-	Microsoft Graph takes messages of up to 3 MB this way	par ce moyen, Microsoft Graph n’accepte que des messages de 3 Mo au plus
-	a signed or encrypted message can't go through Microsoft Graph	un message signé ou chiffré ne peut pas passer par Microsoft Graph
+	it is larger than its Microsoft 365 mailbox takes	il est plus gros que ce que sa boîte aux lettres Microsoft 365 accepte
+	its text alone is larger than Microsoft 365 takes	son texte est à lui seul plus gros que ce que Microsoft 365 accepte
+	it has more attachments than Microsoft 365 takes	il a plus de pièces jointes que Microsoft 365 n’en accepte
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 n’accepte les pièces jointes de 3 Mo ou plus que dans la boîte aux lettres du compte lui-même
+	the address given for its attachments isn't one of Microsoft's	l’adresse donnée pour ses pièces jointes n’est pas une adresse de Microsoft
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 ne garderait pas ce message signé ou chiffré tel quel
 	the target mailbox is full	la boîte de destination est pleine
 	this computer's disk is full	le disque de cet ordinateur est plein
 	the target account's server changed in the meantime	le serveur du compte de destination a changé entre-temps

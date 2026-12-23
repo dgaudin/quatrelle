@@ -4196,8 +4196,12 @@ tick	Read	已读
 	mail goes between accounts in the desktop app	请在桌面应用中在帐户之间移动邮件
 	it is larger than 64 MB	超过 64 MB
 	it is too large for its new folder, largest message allowed: {error}	对新文件夹来说太大，允许的最大邮件：{error}
-	Microsoft Graph takes messages of up to 3 MB this way	Microsoft Graph 以这种方式最多接受 3 MB 的邮件
-	a signed or encrypted message can't go through Microsoft Graph	已签名或加密的邮件无法通过 Microsoft Graph
+	it is larger than its Microsoft 365 mailbox takes	它超过了其 Microsoft 365 邮箱可接受的大小
+	its text alone is larger than Microsoft 365 takes	仅其正文就超过了 Microsoft 365 可接受的大小
+	it has more attachments than Microsoft 365 takes	它的附件数量超过了 Microsoft 365 可接受的数量
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 仅在帐户自己的邮箱中接受 3 MB 或更大的附件
+	the address given for its attachments isn't one of Microsoft's	为其附件提供的地址不是 Microsoft 的地址
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 无法原样保留这封已签名或加密的邮件
 	the target mailbox is full	目标邮箱已满
 	this computer's disk is full	此计算机的磁盘已满
 	their account's server changed in the meantime	其所在帐户的服务器在此期间已更改

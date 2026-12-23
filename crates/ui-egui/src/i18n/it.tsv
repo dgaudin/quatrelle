@@ -4187,8 +4187,12 @@ tick	Read	Letto
 	mail goes between accounts in the desktop app	la posta passa da un account all'altro nell'app desktop
 	it is larger than 64 MB	più di 64 MB
 	it is too large for its new folder, largest message allowed: {error}	troppo grande per la nuova cartella, dimensione massima consentita: {error}
-	Microsoft Graph takes messages of up to 3 MB this way	per questa via Microsoft Graph accetta solo messaggi fino a 3 MB
-	a signed or encrypted message can't go through Microsoft Graph	un messaggio firmato o cifrato non può passare da Microsoft Graph
+	it is larger than its Microsoft 365 mailbox takes	è più grande di quanto accetta la sua cassetta postale di Microsoft 365
+	its text alone is larger than Microsoft 365 takes	già solo il testo è più grande di quanto accetta Microsoft 365
+	it has more attachments than Microsoft 365 takes	ha più allegati di quanti ne accetta Microsoft 365
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 accetta allegati da 3 MB in su solo nella cassetta postale dell’account stesso
+	the address given for its attachments isn't one of Microsoft's	l’indirizzo indicato per i suoi allegati non è di Microsoft
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 non conserverebbe così com’è questo messaggio firmato o cifrato
 	the target mailbox is full	la casella di destinazione è piena
 	this computer's disk is full	il disco di questo computer è pieno
 	their account's server changed in the meantime	il server del loro account è cambiato nel frattempo

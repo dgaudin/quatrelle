@@ -3,7 +3,7 @@
 //! Engine tests: a message larger than its new folder takes is refused at the gesture, with the
 //! size allowed, before anything is asked of a server.
 
-use quatrelle_model::job::transfer::{TRANSFER_GRAPH_TOO_BIG, target_server};
+use quatrelle_model::job::transfer::target_server;
 
 use super::*;
 
@@ -80,8 +80,9 @@ fn another_servers_limit_counts_for_nothing() {
     }
 }
 
+/// Microsoft 365 says no limit: what is larger than one of its requests goes too.
 #[test]
-fn microsoft_365_refuses_past_3_mb_at_once() {
+fn microsoft_365_is_asked_for_what_is_large() {
     let s = limited("limits-graph", &json!({}));
     let store = s.store.clone().unwrap();
     drop(s);
@@ -90,8 +91,8 @@ fn microsoft_365_refuses_past_3_mb_at_once() {
     store.save_accounts(&accounts).unwrap();
     let mut s = open(store);
     choose(&mut s, "Plans");
-    let e = s.run("mail.move", &json!({"account": "a2", "folder": "Work"})).unwrap_err();
-    assert!(e.to_string().ends_with(TRANSFER_GRAPH_TOO_BIG), "{e}");
+    s.run("mail.move", &json!({"account": "a2", "folder": "Work"})).unwrap();
+    assert_eq!(steps(&s.take_jobs()), ["read 1"]);
     done(s);
 }
 

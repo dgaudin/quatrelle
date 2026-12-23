@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{TRANSFER_GRAPH_TOO_BIG, TRANSFER_MAX_BYTES, TRANSFER_TOO_BIG, TRANSFER_TOO_LARGE, target_server};
+use super::{TRANSFER_MAX_BYTES, TRANSFER_TOO_BIG, TRANSFER_TOO_LARGE, target_server};
 use crate::AccountConfig;
 
 /// The document kept with an account ([`SizeLimits`]), and the most of it that is read back.
@@ -15,11 +15,6 @@ pub const SIZE_LIMITS_DOC: &str = "limits.json";
 pub const SIZE_LIMITS_MAX_BYTES: u64 = 4 << 20;
 /// The most folders whose own limit is kept.
 pub const SIZE_LIMITS_FOLDERS: usize = 5_000;
-
-/// The source past which a message can't go through Microsoft Graph: its 3 MB of files are a
-/// little over 4 MB there, and what is left is for the text, which a source may have twice. One
-/// under it may still be too large; that is told once it's read.
-const GRAPH_SOURCE_BYTES: u64 = 5 << 20;
 
 /// What a server said it takes: IMAP's `APPENDLIMIT` (RFC 7889), JMAP's `maxSizeUpload`
 /// (RFC 8620 §2).
@@ -46,9 +41,6 @@ impl SizeLimits {
     pub fn refuse(&self, to: &AccountConfig, folder: &str, size: u64) -> Option<String> {
         if size > TRANSFER_MAX_BYTES {
             return Some(TRANSFER_TOO_BIG.to_string());
-        }
-        if to.graph.is_some() {
-            return (size > GRAPH_SOURCE_BYTES).then(|| TRANSFER_GRAPH_TOO_BIG.to_string());
         }
         let most = self.of(folder).filter(|most| size > *most && self.server == target_server(to))?;
         Some(TRANSFER_TOO_LARGE.replace("{error}", &size_allowed(most)))

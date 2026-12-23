@@ -4186,8 +4186,12 @@ tick	Read	Gelezen
 	mail goes between accounts in the desktop app	berichten gaan van account naar account in de desktop-app
 	it is larger than 64 MB	groter dan 64 MB
 	it is too large for its new folder, largest message allowed: {error}	te groot voor de nieuwe map, grootste toegestane bericht: {error}
-	Microsoft Graph takes messages of up to 3 MB this way	langs deze weg neemt Microsoft Graph alleen berichten tot 3 MB aan
-	a signed or encrypted message can't go through Microsoft Graph	een ondertekend of versleuteld bericht kan niet via Microsoft Graph
+	it is larger than its Microsoft 365 mailbox takes	het is groter dan het Microsoft 365-postvak aanneemt
+	its text alone is larger than Microsoft 365 takes	alleen al de tekst is groter dan Microsoft 365 aanneemt
+	it has more attachments than Microsoft 365 takes	het heeft meer bijlagen dan Microsoft 365 aanneemt
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 neemt bijlagen van 3 MB of meer alleen aan in het eigen postvak van het account
+	the address given for its attachments isn't one of Microsoft's	het adres dat voor de bijlagen is opgegeven, is niet van Microsoft
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 zou dit ondertekende of versleutelde bericht niet ongewijzigd bewaren
 	the target mailbox is full	het doelpostvak is vol
 	this computer's disk is full	de schijf van deze computer is vol
 	their account's server changed in the meantime	de server van hun account is intussen gewijzigd

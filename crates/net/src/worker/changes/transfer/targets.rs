@@ -4,7 +4,7 @@
 //! Exchange, Microsoft Graph), on its thread; and one whose mail is on this computer only.
 
 use quatrelle_model::Flags;
-use quatrelle_model::job::transfer::{JMAP_ONE_PER_MESSAGE_ID, TransferEntry, TransferMarks};
+use quatrelle_model::job::transfer::{JMAP_ONE_PER_MESSAGE_ID, TransferEntry, TransferMarks, TransferState};
 
 use super::archive::{file_new, flag_list};
 use super::deposit::{Handed, Stands, Target};
@@ -149,7 +149,10 @@ impl Target for Worker {
                 Imported::Exists { .. } => Err(NetError::Refused(JMAP_ONE_PER_MESSAGE_ID.into())),
             },
             Some(Conn::Ews(c)) => crate::ews::file_transfer(c, &self.jstate, folder, raw, &e.marks).map(made),
-            Some(Conn::Graph(c)) => crate::graph::file_transfer(c, &self.jstate, folder, raw, &e.marks).map(Handed::Made),
+            Some(Conn::Graph(c)) => {
+                let again = matches!(e.state, TransferState::Sending { tries, .. } if tries > 1);
+                crate::graph::file_transfer(c, &self.jstate, folder, raw, &e.marks, again).map(Handed::Made)
+            }
             Some(Conn::Pop) | None => Err(NetError::Closed("not connected".into())),
         }
     }

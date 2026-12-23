@@ -43,6 +43,12 @@ fuzz_target!(|data: &[u8]| {
     assert!(graph::next_link(BASE, &json!({"@odata.nextLink": "https://evil.example/v1.0/me/messages"})).is_none());
     assert!(graph::next_link("not a url", &v).is_none());
 
+    // An upload session's address: Microsoft's, over https, whatever the answer says.
+    if let Some(to) = graph::upload_address(BASE, &v) {
+        assert!(to.https && to.port == 443 && to.host.contains(".o"), "{}", to.origin());
+        assert!(!to.path.contains(|c: char| c.is_whitespace() || c.is_control()));
+    }
+
     // A message's marks, its header block and its list entry.
     let _flags = graph::flags_of(&v);
     let headers = graph::header_block_of(&v);

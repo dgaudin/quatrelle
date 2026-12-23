@@ -4187,8 +4187,12 @@ tick	Read	읽음
 	mail goes between accounts in the desktop app	계정 간 메일 이동은 데스크톱 앱에서 할 수 있습니다
 	it is larger than 64 MB	64MB보다 큽니다
 	it is too large for its new folder, largest message allowed: {error}	새 폴더에 넣기에는 너무 큽니다. 허용되는 최대 크기: {error}
-	Microsoft Graph takes messages of up to 3 MB this way	이 방법으로 Microsoft Graph는 3MB 이하의 메시지만 받습니다
-	a signed or encrypted message can't go through Microsoft Graph	서명되거나 암호화된 메시지는 Microsoft Graph를 거칠 수 없습니다
+	it is larger than its Microsoft 365 mailbox takes	Microsoft 365 사서함이 받는 크기보다 큽니다
+	its text alone is larger than Microsoft 365 takes	본문만으로도 Microsoft 365가 받는 크기보다 큽니다
+	it has more attachments than Microsoft 365 takes	첨부 파일이 Microsoft 365가 받는 수보다 많습니다
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365는 계정 자체의 사서함에서만 3MB 이상의 첨부 파일을 받습니다
+	the address given for its attachments isn't one of Microsoft's	첨부 파일용으로 받은 주소가 Microsoft의 주소가 아닙니다
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365는 서명되거나 암호화된 이 메시지를 그대로 보관하지 않습니다
 	the target mailbox is full	대상 사서함이 가득 찼습니다
 	this computer's disk is full	이 컴퓨터의 디스크가 가득 찼습니다
 	their account's server changed in the meantime	그동안 해당 계정의 서버가 바뀌었습니다

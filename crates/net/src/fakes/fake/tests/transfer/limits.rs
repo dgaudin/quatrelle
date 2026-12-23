@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The largest message a server takes, known before one is read: for a whole IMAP server or a
-//! folder of it (`APPENDLIMIT`, RFC 7889), for a JMAP one (`maxSizeUpload`), for Microsoft 365.
+//! folder of it (`APPENDLIMIT`, RFC 7889), for a JMAP one (`maxSizeUpload`).
 
 use super::*;
-use quatrelle_model::job::transfer::{TRANSFER_GRAPH_TOO_BIG, TransferState};
+use quatrelle_model::job::transfer::TransferState;
 
 /// A message of a few kilobytes more than `mail`'s.
 fn large(id: &str) -> Vec<u8> {
@@ -93,17 +93,6 @@ fn a_jmap_server_says_the_largest_file_it_takes() {
     if let Server::Jmap(s) = &to.server {
         assert_eq!(s.data.lock().unwrap().uploads, 1, "the large one isn't tried");
     }
-}
-
-/// Files of 3 MB take more than 4 MB in a message's source: one well past that can't go.
-#[test]
-fn microsoft_365_is_not_read_for_what_it_cant_take() {
-    let (store, from, mut pool) = on_their_way("graph", &Peer::new(Kind::Graph, "a2"), &[mail("two", "two"), vec![b'x'; 6 << 20]].concat());
-    step(&mut pool, read());
-    assert_eq!(why(&store, 1), TRANSFER_GRAPH_TOO_BIG);
-    assert!(!was_read(&from, 2));
-    drop(pool);
-    let _ = std::fs::remove_dir_all(store.root());
 }
 
 /// A list that doesn't say the size, or says less than it is: told once read, before it is set

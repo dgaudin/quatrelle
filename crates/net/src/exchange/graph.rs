@@ -638,6 +638,8 @@ pub(crate) use requests::gone_on_404;
 mod rules;
 mod sync;
 mod text_first;
+mod transfer;
+mod uploading;
 
 pub use super::missed::{Listed, Missed, PublicMissed};
 pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, time_kept};
@@ -650,6 +652,8 @@ pub use sync::{
 pub(crate) use sync::{bring_still_in, copy_message, file_transfer, filed_there, like, source_there};
 pub(crate) use sync::{download_ahead, shared_refusal_granted};
 pub use text_first::{fetch_text, text_first};
+#[doc(hidden)]
+pub use uploading::upload_address;
 
 #[cfg(test)]
 mod tests {

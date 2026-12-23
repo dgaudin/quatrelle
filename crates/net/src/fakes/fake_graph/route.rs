@@ -74,6 +74,9 @@ impl Data {
         if let Some(answer) = self.rules_route(method, parts.as_slice(), &input) {
             return answer;
         }
+        if let Some(answer) = self.filing_route(method, parts.as_slice(), query, &input, body.len(), base) {
+            return answer;
+        }
         self.deferred_patch(method, parts.as_slice(), &input);
         match (method, parts.as_slice()) {
             ("POST", ["$batch"]) => {
@@ -257,39 +260,6 @@ impl Data {
                     v["@odata.nextLink"] = json!(format!("{base}{path}?{rest}&$skip={}", skip + size));
                 }
                 ok(v)
-            }
-            // A message made from its fields, in a folder: read and delivered when it carries
-            // `PidTagMessageFlags` without `MSGFLAG_UNSENT` (8) (and the delivery time), a draft otherwise.
-            ("POST", ["me", "mailFolders", _, "messages"]) if self.quota_after == Some(0) => {
-                (507, json!({"error": {"code": "ErrorQuotaExceeded"}}).to_string().into_bytes(), "application/json")
-            }
-            ("POST", ["me", "mailFolders", id, "messages"]) => {
-                let Some(folder) = self.resolve(id) else { return not_found() };
-                self.quota_after = self.quota_after.map(|n| n - 1);
-                let raw = filing::source_of(&input, self.files_dropped);
-                // Refused as a change is: a due date goes with a start one.
-                if input["flag"]["dueDateTime"].is_object() && !input["flag"]["startDateTime"].is_object() {
-                    let e = json!({"error": {"code": "BadRequest", "message": "To set the due date, you must also specify the startDateTime."}});
-                    return (400, e.to_string().into_bytes(), "application/json");
-                }
-                let prop = |name: &str| {
-                    input["singleValueExtendedProperties"]
-                        .as_array()
-                        .and_then(|a| a.iter().find(|p| p["id"].as_str().is_some_and(|i| i.eq_ignore_ascii_case(name))))
-                        .and_then(|p| p["value"].as_str().map(str::to_string))
-                };
-                let flags = prop("Integer 0x0E07").and_then(|v| v.parse::<u32>().ok());
-                let received = prop("SystemTime 0x0E06").unwrap_or_else(|| "2030-01-01T00:00:00Z".into());
-                let new = self.deliver(&folder, raw.as_bytes(), flags.is_some_and(|f| f & 1 != 0), &received);
-                if let Some(m) = self.messages.iter_mut().find(|m| m.id == new) {
-                    m.draft = flags.is_none_or(|f| f & 8 != 0);
-                    m.flagged = input["flag"]["flagStatus"] == "flagged";
-                    m.complete = (input["flag"]["flagStatus"] == "complete").then(|| "2026-11-05T10:00:00.0000000".to_string());
-                    let day = |key: &str| input["flag"][key]["dateTime"].as_str().map(str::to_string);
-                    (m.start, m.due) = (day("startDateTime"), day("dueDateTime"));
-                    (m.verb, m.icon) = (prop("Integer 0x1081"), prop("Integer 0x1080"));
-                }
-                ok(json!({ "id": new, "parentFolderId": folder }))
             }
             ("POST", ["me", "messages"]) => {
                 let raw = unbase64(body);

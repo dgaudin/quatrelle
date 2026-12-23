@@ -5,10 +5,7 @@
 
 use super::*;
 use quatrelle_model::Flags;
-use quatrelle_model::job::transfer::{
-    Halt, JMAP_ONE_PER_MESSAGE_ID, TRANSFER_GRAPH_PROTECTED, TRANSFER_GRAPH_TOO_BIG, TRANSFER_QUOTA, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED,
-    TransferState,
-};
+use quatrelle_model::job::transfer::{Halt, JMAP_ONE_PER_MESSAGE_ID, TRANSFER_QUOTA, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED, TransferState};
 
 /// Mail of the local account "a1", set aside for the folder Work of `to`, online.
 pub(super) struct Rig {
@@ -317,27 +314,6 @@ fn a_full_mailbox_stops_the_lot_once() {
         }
         r.end();
     }
-}
-
-/// What Graph can't carry whole stays, and the rest goes on.
-#[test]
-fn graph_refuses_over_3_mb_and_signed_mail() {
-    let line = "QUJD".repeat(18) + "\r\n";
-    let big = format!(
-        "From: zoe@studio.example\r\nMessage-ID: <big@studio.example>\r\nSubject: big\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n\
-         --b\r\nContent-Type: text/plain\r\n\r\nSee.\r\n--b\r\nContent-Type: application/pdf; name=\"a.pdf\"\r\nContent-Disposition: attachment; filename=\"a.pdf\"\r\n\
-         Content-Transfer-Encoding: base64\r\n\r\n{}--b--\r\n",
-        line.repeat(60_000)
-    );
-    let signed = "From: zoe@studio.example\r\nMessage-ID: <signed@studio.example>\r\nSubject: signed\r\nMIME-Version: 1.0\r\n\
-                  Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; micalg=sha-256; boundary=s\r\n\r\n\
-                  --s\r\nContent-Type: text/plain\r\n\r\nHello.\r\n--s\r\nContent-Type: application/pkcs7-signature; name=\"smime.p7s\"\r\n\
-                  Content-Transfer-Encoding: base64\r\n\r\nMIIB\r\n--s--\r\n";
-    let mut r = Rig::new("refuses", Peer::new(Kind::Graph, "a2"), &[big.into_bytes(), signed.into(), mail("one", "one")]);
-    r.file_all();
-    assert_eq!(r.states()[..2], [kept(TRANSFER_GRAPH_TOO_BIG), kept(TRANSFER_GRAPH_PROTECTED)]);
-    assert_eq!(subjects(&r.there()), ["one"], "never as a draft");
-    r.end();
 }
 
 /// The account's server is another one since the user asked, or the account is gone: nothing is

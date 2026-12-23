@@ -54,8 +54,12 @@ pub const BROWSER_TRANSFER: &str = "mail goes between accounts in the desktop ap
 pub const TRANSFER_TOO_BIG: &str = "it is larger than 64 MB";
 /// With the size its server allows, for `{error}`.
 pub const TRANSFER_TOO_LARGE: &str = "it is too large for its new folder, largest message allowed: {error}";
-pub const TRANSFER_GRAPH_TOO_BIG: &str = "Microsoft Graph takes messages of up to 3 MB this way";
-pub const TRANSFER_GRAPH_PROTECTED: &str = "a signed or encrypted message can't go through Microsoft Graph";
+pub const TRANSFER_GRAPH_TOO_BIG: &str = "it is larger than its Microsoft 365 mailbox takes";
+pub const TRANSFER_GRAPH_TEXT: &str = "its text alone is larger than Microsoft 365 takes";
+pub const TRANSFER_GRAPH_FILES: &str = "it has more attachments than Microsoft 365 takes";
+pub const TRANSFER_GRAPH_SHARED: &str = "Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox";
+pub const TRANSFER_GRAPH_ELSEWHERE: &str = "the address given for its attachments isn't one of Microsoft's";
+pub const TRANSFER_GRAPH_PROTECTED: &str = "Microsoft 365 wouldn't keep this signed or encrypted message as it is";
 pub const TRANSFER_QUOTA: &str = "the target mailbox is full";
 pub const TRANSFER_DISK_FULL: &str = "this computer's disk is full";
 pub const TRANSFER_TARGET_CHANGED: &str = "the target account's server changed in the meantime";
@@ -81,6 +85,10 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_TOO_BIG,
     TRANSFER_TOO_LARGE,
     TRANSFER_GRAPH_TOO_BIG,
+    TRANSFER_GRAPH_TEXT,
+    TRANSFER_GRAPH_FILES,
+    TRANSFER_GRAPH_SHARED,
+    TRANSFER_GRAPH_ELSEWHERE,
     TRANSFER_GRAPH_PROTECTED,
     TRANSFER_QUOTA,
     TRANSFER_DISK_FULL,

@@ -4187,8 +4187,12 @@ tick	Read	Lida
 	mail goes between accounts in the desktop app	as mensagens passam de uma conta para outra no aplicativo para computador
 	it is larger than 64 MB	mais de 64 MB
 	it is too large for its new folder, largest message allowed: {error}	é grande demais para a nova pasta, tamanho máximo permitido: {error}
-	Microsoft Graph takes messages of up to 3 MB this way	por este meio, o Microsoft Graph só aceita mensagens de até 3 MB
-	a signed or encrypted message can't go through Microsoft Graph	uma mensagem assinada ou criptografada não pode passar pelo Microsoft Graph
+	it is larger than its Microsoft 365 mailbox takes	ela é maior do que a caixa de correio do Microsoft 365 aceita
+	its text alone is larger than Microsoft 365 takes	só o texto dela já é maior do que o Microsoft 365 aceita
+	it has more attachments than Microsoft 365 takes	ela tem mais anexos do que o Microsoft 365 aceita
+	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	o Microsoft 365 só aceita anexos de 3 MB ou mais na caixa de correio da própria conta
+	the address given for its attachments isn't one of Microsoft's	o endereço informado para os anexos não é da Microsoft
+	Microsoft 365 wouldn't keep this signed or encrypted message as it is	o Microsoft 365 não manteria esta mensagem assinada ou criptografada como ela é
 	the target mailbox is full	a caixa de correio de destino está cheia
 	this computer's disk is full	o disco deste computador está cheio
 	their account's server changed in the meantime	o servidor da conta delas mudou nesse meio-tempo
