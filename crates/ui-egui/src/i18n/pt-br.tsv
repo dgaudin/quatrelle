@@ -4269,6 +4269,9 @@ tick	Read	Lida
 	Same as the conversation	Como a conversa
 	Rename the thread…	Renomear o tópico…
 	Close the thread	Fechar o tópico
+	In a thread	Em um tópico
+	The recording stopped; it is kept in its thread	A gravação parou; ela fica guardada no tópico
+	The thread this poll is for is no longer open	O tópico a que esta enquete se destina não está mais aberto
 	No thread in this conversation	Nenhum tópico nesta conversa
 	You don't follow any thread	Você não segue nenhum tópico
 	This thread is no longer there	Este tópico não está mais lá

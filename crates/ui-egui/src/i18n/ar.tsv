@@ -4275,6 +4275,9 @@ tick	Read	تمت القراءة
 	Same as the conversation	مثل المحادثة
 	Rename the thread…	إعادة تسمية السلسلة…
 	Close the thread	إغلاق السلسلة
+	In a thread	في سلسلة
+	The recording stopped; it is kept in its thread	توقف التسجيل؛ وهو محفوظ في سلسلته
+	The thread this poll is for is no longer open	لم تعد السلسلة التي أُعدّ لها هذا الاستطلاع مفتوحة
 	No thread in this conversation	لا توجد سلاسل في هذه المحادثة
 	You don't follow any thread	أنت لا تتابع أي سلسلة
 	This thread is no longer there	لم تعد هذه السلسلة موجودة

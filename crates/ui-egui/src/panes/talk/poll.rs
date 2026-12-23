@@ -106,17 +106,19 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut PollForm, s: &Session, t: &Tokens, acts:
     ui.add_enabled_ui(!f.making, |ui| fields(ui, f, t));
     let asked = f.poll.trimmed();
     let problem = asked.check().err();
+    // Another thread was opened under the window, or its own is gone: it goes nowhere else.
+    let away = f.thread.is_some() && s.talk_chats.thread.as_ref().map(|t| t.root.to_string()) != f.thread;
     ui.add_space(2.0);
     if let Some(e) = &f.error {
         ui.label(RichText::new(e.as_str()).color(t.danger).small());
     } else if f.making {
         ui.label(RichText::new(tl!("Sending…")).color(t.dim).small());
+    } else if away {
+        ui.label(RichText::new(tl!("The thread this poll is for is no longer open")).color(t.danger).small());
     } else if let Some(p) = problem.filter(|p| !matches!(p, PollProblem::NoQuestion | PollProblem::TooFewAnswers)) {
         // What isn't filled in yet shows by itself; the rest is said.
         ui.label(RichText::new(tl!(p.said())).color(t.dim).small());
     }
-    // Another thread was opened under the window, or its own is gone: it goes nowhere else.
-    let away = f.thread.is_some() && s.talk_chats.thread.as_ref().map(|t| t.root.to_string()) != f.thread;
     let ready = problem.is_none() && !f.making && s.talk_can_poll(&f.chat) && !away;
     let (ok, cancel) = buttons(ui, t, "Create", ready);
     if ok {

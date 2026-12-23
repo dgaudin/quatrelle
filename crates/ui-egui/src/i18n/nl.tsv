@@ -4268,6 +4268,9 @@ tick	Read	Gelezen
 	Same as the conversation	Zoals het gesprek
 	Rename the thread…	Naam van de thread wijzigen…
 	Close the thread	De thread sluiten
+	In a thread	In een thread
+	The recording stopped; it is kept in its thread	De opname is gestopt; ze blijft in de thread bewaard
+	The thread this poll is for is no longer open	De thread waarvoor deze peiling bedoeld is, is niet meer geopend
 	No thread in this conversation	Geen thread in dit gesprek
 	You don't follow any thread	U volgt geen enkele thread
 	This thread is no longer there	Deze thread is er niet meer

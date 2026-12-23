@@ -4270,6 +4270,9 @@ tick	Read	Lu
 	Same as the conversation	Comme la conversation
 	Rename the thread…	Renommer le fil…
 	Close the thread	Fermer le fil
+	In a thread	Dans un fil
+	The recording stopped; it is kept in its thread	L’enregistrement s’est arrêté ; il est gardé dans son fil
+	The thread this poll is for is no longer open	Le fil auquel ce sondage est destiné n’est plus ouvert
 	No thread in this conversation	Aucun fil dans cette conversation
 	You don't follow any thread	Vous ne suivez aucun fil
 	This thread is no longer there	Ce fil n’existe plus

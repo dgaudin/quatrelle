@@ -4270,6 +4270,9 @@ tick	Read	Leído
 	Same as the conversation	Como la conversación
 	Rename the thread…	Cambiar el nombre del hilo…
 	Close the thread	Cerrar el hilo
+	In a thread	En un hilo
+	The recording stopped; it is kept in its thread	La grabación se detuvo; se conserva en su hilo
+	The thread this poll is for is no longer open	El hilo al que va esta encuesta ya no está abierto
 	No thread in this conversation	No hay hilos en esta conversación
 	You don't follow any thread	No sigue ningún hilo
 	This thread is no longer there	Este hilo ya no está

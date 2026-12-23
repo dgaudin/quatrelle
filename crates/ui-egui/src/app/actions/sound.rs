@@ -228,7 +228,11 @@ fn microphone(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, trouble
         // It may have stopped since the trouble was asked for.
         None => *trouble = trouble.take().or_else(|| audio.take_trouble()),
     }
-    let kept = tl!("The recording stopped; it is kept in its conversation");
+    let kept = if take.thread.is_some() {
+        tl!("The recording stopped; it is kept in its thread")
+    } else {
+        tl!("The recording stopped; it is kept in its conversation")
+    };
     let on_screen = now.room.as_ref() == Some(&take.chat) && (take.thread.is_none() || now.thread == take.thread);
     if hide || !on_screen || take.unseen > UNSEEN_MAX {
         finish(audio, now, s, Some(kept));

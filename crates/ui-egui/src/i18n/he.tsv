@@ -4267,6 +4267,9 @@ tick	Read	נקרא
 	Same as the conversation	כמו השיחה
 	Rename the thread…	שינוי שם השרשור…
 	Close the thread	סגירת השרשור
+	In a thread	בשרשור
+	The recording stopped; it is kept in its thread	ההקלטה נעצרה; היא נשמרת בשרשור שלה
+	The thread this poll is for is no longer open	השרשור שאליו מיועד הסקר הזה כבר לא פתוח
 	No thread in this conversation	אין שרשורים בשיחה הזאת
 	You don't follow any thread	אין שרשורים במעקב שלך
 	This thread is no longer there	השרשור הזה כבר לא קיים
