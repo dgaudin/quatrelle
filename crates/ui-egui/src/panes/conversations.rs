@@ -61,8 +61,9 @@ pub(crate) use list::{list, list_not_drawn, picture_of, presence_color, tag};
 pub(crate) use new_chat::{NEW, NEW_TALK};
 pub(crate) use new_chat::{NewChat, NewTalk, open_talk as open_new_talk};
 pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_new_chat, leave as leave_new_chat, open as open_new_chat};
+pub(crate) use pictures::TeamsPictures;
 #[cfg(test)]
-pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, TeamsPictures, pixels};
+pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, pixels};
 pub use reading::Reading;
 pub use writing::SoundAct;
 pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, give_back, pasted, refused};

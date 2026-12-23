@@ -3,7 +3,8 @@
 //! Talk's list (the module's left pane): "New conversation" at its head, and beside it the one with a
 //! customer; where the copy stands, the invitations from other
 //! servers ("<who> invites you to <room> (<server>)", Accept and Decline), then one row per room,
-//! newest activity first, drawn only for the rows on screen. A row: the picture, the name, the
+//! newest activity first, drawn only for the rows on screen, whose avatars alone are asked for
+//! (`talk.avatar`). A row: the picture (`list/picture.rs`), the name, the
 //! time, and under them the marks (a call going on, public, from another server, a guest's last
 //! words, the account when there are several) before the last line.
 //!
@@ -24,11 +25,13 @@ use quatrelle_engine::{ChatService, Session};
 use serde_json::json;
 
 use crate::icons::{self, Icon};
-use crate::panes::conversations::{self, tag};
+use crate::panes::conversations::{self, TeamsPictures, tag};
 use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
 
 mod picture;
+
+pub(crate) use picture::picture;
 
 /// A row's height.
 const ROW_H: f32 = 60.0;
@@ -72,13 +75,14 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
         return;
     }
     let several = several_accounts(s);
+    let pics = &ui_state.teams_queue.pictures;
     let open_at = chats.open.as_deref().and_then(|o| listed.iter().position(|r| r.id == o));
     widgets::solid_scroll_bars(ui);
     ui.spacing_mut().item_spacing.y = 0.0;
     egui::ScrollArea::vertical().id_salt("talk-list").auto_shrink([false, false]).show_rows(ui, ROW_H, listed.len(), |ui, range| {
         for i in range {
             let Some(r) = listed.get(i) else { continue };
-            if row(s, ui, &t, r, open_at == Some(i), several, menu_now && open_at == Some(i), acts).clicked() {
+            if row(s, pics, ui, &t, r, open_at == Some(i), several, menu_now && open_at == Some(i), acts).clicked() {
                 acts.push(Action::Run("talk.open", json!({"chat": r.id})));
             }
         }
@@ -167,7 +171,17 @@ fn invitation(ui: &mut Ui, t: &Tokens, account: &str, i: &TalkInvitation, acts: 
 
 /// One row.
 #[allow(clippy::too_many_arguments)]
-fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: bool, menu_now: bool, acts: &mut Vec<Action>) -> egui::Response {
+fn row(
+    s: &Session,
+    pics: &TeamsPictures,
+    ui: &mut Ui,
+    t: &Tokens,
+    r: &ChatRow,
+    open: bool,
+    several: bool,
+    menu_now: bool,
+    acts: &mut Vec<Action>,
+) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_H), Sense::click());
     let p = ui.painter_at(rect);
     let fill = if open {
@@ -180,7 +194,10 @@ fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: b
     p.rect_filled(rect.shrink2(vec2(2.0, 1.0)), 6.0, fill);
     let unread = r.unread > 0;
     let c = pos2(rect.left() + 24.0, rect.center().y);
-    picture::picture(s, ui, &p, t, r, c, acts);
+    if s.talk_wants_avatar(&r.id) {
+        acts.push(Action::Run("talk.avatar", json!({"chat": r.id})));
+    }
+    picture(s, pics, ui, &p, t, r, (c, 18.0));
     if s.talk_ringing().is_some_and(|g| g.chat == r.id) {
         super::ringing::dot(&p, t, c);
     }

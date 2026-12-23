@@ -14,7 +14,8 @@
 //! placeholder ([`Shown::Failed`]) and the thread goes on. How much: at most [`WAITING_MAX`]
 //! wait, [`CHANNEL`] are with the thread, [`IMAGES_BYTES`] of images (each at most
 //! [`THUMB_SIDE`] on a side) and [`SOURCES_BYTES`] of their files are kept, [`PHOTOS_MAX`]
-//! photos and [`PHOTOS_BYTES`] of them, and one picture whole ([`WHOLE_SIDE`]) while the viewer shows it.
+//! photos and [`PHOTOS_BYTES`] of them, [`AVATARS_BYTES`] of Talk's avatars (each once
+//! by its content, the least recently shown let go), and one picture whole ([`WHOLE_SIDE`]) while the viewer shows it.
 
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -47,6 +48,10 @@ pub(crate) const IMAGES_BYTES: usize = 48 << 20;
 const SOURCES_BYTES: usize = 32 << 20;
 const PHOTOS_MAX: usize = 2_000;
 const PHOTOS_BYTES: usize = 64 << 20;
+/// The most avatars of Talk's conversations kept, those that can't be shown among them, and the
+/// most bytes of them.
+const AVATARS_MAX: usize = 2_000;
+const AVATARS_BYTES: usize = 32 << 20;
 /// The most pictures remembered as let go, until the pane asks for them again.
 const LET_GO_MAX: usize = 1_000;
 /// The most textures made in a frame.
@@ -102,7 +107,7 @@ fn made(decode: Decode, w: &Work, scale: f32) -> Option<Pixels> {
     std::panic::catch_unwind(|| {
         let image = decode(&w.bytes, w.side)?;
         let to = thumb_pixels(image.size, scale);
-        let thumb = !w.whole && !matches!(w.picture, Picture::Photo { .. });
+        let thumb = !w.whole && !matches!(w.picture, Picture::Photo { .. } | Picture::Avatar { .. });
         let first = (thumb && image.size.iter().zip(to).any(|(own, to)| *own > to as usize)).then(|| (to, portraits::shrunk_to(&image, to)));
         Some((image, first))
     })
@@ -224,6 +229,17 @@ struct Image {
     seen: Cell<u64>,
 }
 
+/// An avatar kept: its pixels (none: it can't be shown), and the frame it was last shown in.
+struct Face {
+    portrait: Option<Portrait>,
+    seen: Cell<u64>,
+}
+
+/// What a round picture takes: its pixels and as much of textures.
+fn round_bytes(p: &Portrait) -> usize {
+    (p.size().x * p.size().y) as usize * 8
+}
+
 /// The Teams pictures: those waiting, and those decoded, as textures.
 #[derive(Default)]
 pub(crate) struct TeamsPictures {
@@ -250,6 +266,11 @@ pub(crate) struct TeamsPictures {
     /// stay).
     photos: HashMap<String, Portrait>,
     photos_held: usize,
+    /// The avatars of Talk's conversations by the SHA-256 of their image, and their bytes together;
+    /// those let go for room, for the engine to be told.
+    faces: HashMap<String, Face>,
+    faces_held: usize,
+    faces_gone: Vec<String>,
     /// The frames made so far.
     frame: u64,
     /// The account and the chat they were for.
@@ -268,8 +289,9 @@ impl TeamsPictures {
     pub(crate) fn take(&mut self, s: &mut Session) {
         if self.account != s.prefs.teams.object_id {
             self.account.clone_from(&s.prefs.teams.object_id);
-            self.waiting.clear();
-            self.forget(|_| true);
+            // (Talk's avatars aren't that account's.)
+            self.waiting.retain(|w| matches!(w.picture, Picture::Avatar { .. }));
+            self.forget(|p| !matches!(p, Picture::Avatar { .. }));
             self.photos.clear();
             self.photos_held = 0;
         }
@@ -295,6 +317,13 @@ impl TeamsPictures {
                 self.waiting.push_back(Work { picture, bytes: bytes.into(), side: THUMB_SIDE, whole: false });
             }
         }
+        // Talk's avatars, each image once whatever shows it.
+        for (picture, bytes) in s.talk_chats.take_avatars() {
+            let here = matches!(&picture, Picture::Avatar { hash } if self.faces.contains_key(hash));
+            if !here && self.decoding.insert(picture.clone()) {
+                self.waiting.push_back(Work { picture, bytes: bytes.into(), side: PHOTO_SIDE, whole: false });
+            }
+        }
         for picture in s.talk_chats.take_no_previews() {
             if self.wanted(&picture) {
                 self.waiting.retain(|w| w.picture != picture);
@@ -318,6 +347,9 @@ impl TeamsPictures {
             }
         }
         self.bound_waiting();
+        for hash in self.faces_gone.drain(..) {
+            s.talk_chats.avatar_let_go(&hash);
+        }
     }
 
     /// Past [`WAITING_MAX`] waiting, the oldest thumbnails are given up (placeholders); the
@@ -326,7 +358,13 @@ impl TeamsPictures {
         while self.waiting.len() > WAITING_MAX {
             let Some(i) = self.waiting.iter().position(|w| !w.whole) else { break };
             if let Some(w) = self.waiting.remove(i) {
-                self.keep(w.picture, Shown::Failed, 0);
+                if let Picture::Avatar { hash } = &w.picture {
+                    // Never looked at: asked for again once on screen.
+                    self.faces_gone.push(hash.clone());
+                    self.decoding.remove(&w.picture);
+                } else {
+                    self.keep(w.picture, Shown::Failed, 0);
+                }
             }
         }
     }
@@ -393,6 +431,10 @@ impl TeamsPictures {
                 self.keep_photo(user, pixels.map(|(image, _)| image));
                 continue;
             }
+            if let Picture::Avatar { hash } = picture {
+                self.keep_face(hash, pixels.map(|(image, _)| image));
+                continue;
+            }
             if whole {
                 if let Some((p, tex)) = &mut self.whole
                     && *p == picture
@@ -456,10 +498,8 @@ impl TeamsPictures {
     /// size it's drawn at ([`Portrait`]).
     fn keep_photo(&mut self, user: String, pixels: Option<ColorImage>) {
         let Some(photo) = pixels.and_then(|image| Portrait::new("teams-photo", image)) else { return };
-        // Its pixels and as much of textures.
-        let bytes = |p: &Portrait| (p.size().x * p.size().y) as usize * 8;
-        let old = self.photos.get(&user).map(bytes);
-        let held = self.photos_held.saturating_sub(old.unwrap_or(0)).saturating_add(bytes(&photo));
+        let old = self.photos.get(&user).map(round_bytes);
+        let held = self.photos_held.saturating_sub(old.unwrap_or(0)).saturating_add(round_bytes(&photo));
         // Past the most kept, a new one's person keeps their initials.
         if held <= PHOTOS_BYTES && (self.photos.len() < PHOTOS_MAX || old.is_some()) {
             self.photos_held = held;
@@ -467,7 +507,31 @@ impl TeamsPictures {
         }
     }
 
+    /// An avatar decoded, or one that can't be shown (its conversations keep the drawing of their
+    /// kind). Past the most kept, the least recently shown go, never those on screen.
+    fn keep_face(&mut self, hash: String, pixels: Option<ColorImage>) {
+        self.decoding.remove(&Picture::Avatar { hash: hash.clone() });
+        let held = |f: &Face| f.portrait.as_ref().map_or(0, round_bytes);
+        let face = Face { portrait: pixels.and_then(|image| Portrait::new("talk-avatar", image)), seen: Cell::new(self.frame) };
+        self.faces_held = self.faces_held.saturating_add(held(&face));
+        if let Some(old) = self.faces.insert(hash, face) {
+            self.faces_held = self.faces_held.saturating_sub(held(&old));
+        }
+        while self.faces_held > AVATARS_BYTES || self.faces.len() > AVATARS_MAX {
+            let recent = self.frame.saturating_sub(2);
+            let oldest = self.faces.iter().filter(|(_, f)| f.seen.get() < recent).min_by_key(|(_, f)| f.seen.get()).map(|(h, _)| h.clone());
+            let Some(hash) = oldest else { break };
+            if let Some(gone) = self.faces.remove(&hash) {
+                self.faces_held = self.faces_held.saturating_sub(held(&gone));
+            }
+            self.faces_gone.push(hash);
+        }
+    }
+
     fn keep(&mut self, picture: Picture, shown: Shown, bytes: usize) {
+        if let Picture::Avatar { hash } = picture {
+            return self.keep_face(hash, None);
+        }
         // A photo given up leaves its person their initials.
         if matches!(picture, Picture::Photo { .. }) {
             return;
@@ -556,6 +620,13 @@ impl TeamsPictures {
     /// A person's photo, once it came.
     pub(crate) fn photo(&self, user: &str) -> Option<&Portrait> {
         self.photos.get(user)
+    }
+
+    /// The avatar whose image is `hash`, once decoded; it counts as shown in this frame.
+    pub(crate) fn avatar(&self, hash: &str) -> Option<&Portrait> {
+        let face = self.faces.get(hash)?;
+        face.seen.set(self.frame);
+        face.portrait.as_ref()
     }
 
     /// Whether some pictures wait for the thread or are with it.
