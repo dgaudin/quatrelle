@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The edit of one of the user's own messages in the box. ↑ in an empty box takes the window's
-//! last message of the user ([`edit_last`]), the message's own Edit any of them
+//! last message of the user ([`edit_last`], in Teams and in Webex), the message's own Edit any of them
 //! (`Reading::edit_asked`, [`asked`]), when the box can hold it (`TeamsState::editable`).
 //! Its words are loaded in the box ([`begin`]), bold, italic and mentions kept, under "Editing
 //! message" and Cancel ([`banner`]); what the box held is set aside ([`Words`]: a message the
@@ -19,6 +19,8 @@
 //! only what the box holds whole) are put in the box as text; the params of an edit refused (the
 //! box's own, or a script's) are read as a refused send's are, their ranges checked against the
 //! text, at the command's cap.
+
+use quatrelle_engine::model::pim::teams::{ChatMessage, MessageKind, OutKind, OutState, Sender};
 
 use super::*;
 
@@ -159,15 +161,33 @@ pub(super) fn send_edit(d: &mut ChatDraft, view: &ChatView, chat: &str, full: bo
     cancel(d);
 }
 
+/// The user's last message of the open conversation, the one ↑ edits; none in Talk. None while the last
+/// isn't known: newer messages left out of the window, or one of theirs going out (not "Not sent": it
+/// isn't in the window yet, and ↑ right after a send is meant for it, not for the one before).
+pub(super) fn last_own<'a>(s: &'a Session, view: &ChatView<'a>) -> Option<&'a ChatMessage> {
+    match view.service {
+        Service::Teams => s.teams.last_own(&s.prefs.teams.object_id),
+        Service::Talk => None,
+        Service::Webex => {
+            let sending = view.outgoing.iter().any(|o| o.what == OutKind::Send && !matches!(o.state, OutState::NotSent { .. }));
+            if view.newer_left_out || sending {
+                return None;
+            }
+            let me = s.prefs.webex_chat.me.id.as_str();
+            let own = |m: &&ChatMessage| matches!(&m.sender, Sender::User { id, .. } if !me.is_empty() && id == me);
+            view.window.iter().rev().filter(own).find(|m| m.kind == MessageKind::Message && m.deleted.is_none())
+        }
+    }
+}
+
 /// ↑ in an empty box: the window's last message of the user edited when the box can hold it;
 /// else that's said, and nothing older is edited.
-pub(super) fn edit_last(s: &Session, d: &mut ChatDraft) {
+pub(super) fn edit_last(s: &Session, view: &ChatView, d: &mut ChatDraft) {
     if !d.text.is_empty() || d.editing.is_some() {
         return;
     }
-    let me = s.prefs.teams.object_id.as_str();
-    let Some(m) = s.teams.last_own(me) else { return };
-    match s.teams.editable(m, me).then(|| s.teams.typed_for(m)).flatten() {
+    let Some(m) = last_own(s, view) else { return };
+    match view.typed(s, &m.id) {
         Some(typed) => begin(d, &m.id, typed),
         None => d.said = Some(Refusal::LastNotEditable),
     }

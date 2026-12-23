@@ -25,10 +25,12 @@ use crate::theme::{self, Tokens};
 /// The text's size.
 const SIZE: f32 = 14.0;
 
-/// What the body is drawn against: the user's own id, the chat's members, the bubble's colour
-/// for text, and whether links are cleaned (File › Options › Safety).
+/// What the body is drawn against: the user's own id (and, in Webex, that of a mention of everyone,
+/// which is for them too), the chat's members, the bubble's colour for text, and whether links are
+/// cleaned (File › Options › Safety).
 pub(super) struct Context<'a> {
     pub me: &'a str,
+    pub everyone: Option<&'a str>,
     pub members: &'a ChatMembers,
     pub color: Color32,
     pub clean_links: bool,
@@ -44,7 +46,7 @@ fn clean(text: &str) -> String {
 fn mention_of(run: &Run, mentions: &[Mention], cx: &Context) -> (String, bool) {
     let mention = run.mention.and_then(|id| mentions.iter().find(|x| x.id == id));
     let user = mention.and_then(|x| x.user_id.as_deref());
-    let mine = user.is_some_and(|u| !cx.me.is_empty() && u.eq_ignore_ascii_case(cx.me));
+    let mine = user.is_some_and(|u| (!cx.me.is_empty() && u.eq_ignore_ascii_case(cx.me)) || cx.everyone == Some(u));
     let member = user.and_then(|u| cx.members.get(u)).map(|x| one_line(&x.name)).filter(|n| !n.is_empty());
     (member.unwrap_or_else(|| one_line(&run.text)), mine)
 }
@@ -247,7 +249,7 @@ mod tests {
     fn a_link_too_long_to_hand_over_is_plain_text() {
         let t = Tokens::light();
         let none = ChatMembers::default();
-        let cx = Context { me: "", members: &none, color: t.text, clean_links: true };
+        let cx = Context { me: "", everyone: None, members: &none, color: t.text, clean_links: true };
         let link = |url: String| Run { text: "the plan".into(), link: Some(url), ..Default::default() };
         let short = message(vec![Run { text: "one\ntwo ".into(), ..Default::default() }, link("https://contoso.example/plan".into())]);
         let block = &short.body.blocks[0];
@@ -268,7 +270,7 @@ mod tests {
     fn a_mention_shows_the_members_own_name() {
         let t = Tokens::light();
         let members: ChatMembers = [Member { user_id: "U-Ana".into(), name: "Ana Exemple".into(), ..Default::default() }].into_iter().collect();
-        let cx = Context { me: "u-me", members: &members, color: t.text, clean_links: true };
+        let cx = Context { me: "u-me", everyone: None, members: &members, color: t.text, clean_links: true };
         let mut m = message(vec![Run { text: "The boss".into(), mention: Some(3), ..Default::default() }]);
         m.mentions = vec![quatrelle_engine::model::pim::teams::Mention { id: 3, text: "The boss".into(), user_id: Some("u-ana".into()) }];
         let (job, _) = layout(&t, &m.mentions, &cx, &m.body.blocks[0], 0, 400.0).unwrap();

@@ -17,6 +17,14 @@ use quatrelle_engine::{
 
 use super::*;
 
+/// What the engine is to say of Webex when it refuses what is written, in the words the window has: any
+/// other is said by what was asked ([`Refusal::of_webex`]).
+const WEBEX_TOO_LONG: &str = "This message is too long for Webex";
+const WEBEX_MAY_BE_THERE: &str = "Not confirmed: it may be in Webex";
+const WEBEX_AWAY: &str = "Webex can't be reached: a conversation is created online";
+const WEBEX_TEN_EDITS: &str = "Webex takes at most ten edits of a message";
+const WEBEX_MODERATORS: &str = "Only moderators write here";
+
 /// Why something the box asked for wasn't taken, as the window says it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Refusal {
@@ -50,6 +58,14 @@ pub(super) enum Refusal {
     /// many looked up since).
     SearchAgain,
     TalkTooLong,
+    /// The same of Webex's: too long, sent perhaps, its conversation not begun, or while Webex can't be
+    /// reached; a message edited as many times as Webex takes; a space the user can't write in.
+    WebexTooLong,
+    MayBeInWebex,
+    WebexNotCreated,
+    WebexOffline,
+    TenEdits,
+    Moderators,
     /// A message to be sent later (Talk): its time is past, its server can't be reached or may have
     /// it all the same (the answer was lost), or anything else; and files that weren't taken with
     /// their words.
@@ -68,6 +84,9 @@ impl Refusal {
             CmdError::Params(m) | CmdError::Disabled(m) | CmdError::Failed(m) => m.as_str(),
             CmdError::Unknown(_) => "",
         };
+        if id.starts_with("webex.") {
+            return Refusal::of_webex(verb_of(id), words);
+        }
         match words {
             TEAMS_TOO_LONG => Some(Refusal::TooLong),
             TEAMS_TOO_MANY => Some(Refusal::TooMany),
@@ -95,6 +114,31 @@ impl Refusal {
         }
     }
 
+    /// As [`Refusal::of`], of a command of Webex's (`verb`): what the engine says of any conversation is
+    /// said as it is, what it says of Webex in the window's own words for it.
+    fn of_webex(verb: &str, words: &str) -> Option<Refusal> {
+        let known = match words {
+            TEAMS_TOO_MANY => Refusal::TooMany,
+            TEAMS_LEFT => Refusal::Left,
+            TEAMS_NOTHING_LEFT => Refusal::NothingLeft,
+            TEAMS_TOO_MANY_FILES => Refusal::TooManyFiles,
+            TEAMS_ATTACH_AGAIN => Refusal::AttachAgain,
+            WEBEX_TOO_LONG => Refusal::WebexTooLong,
+            WEBEX_MAY_BE_THERE => Refusal::MayBeInWebex,
+            WEBEX_AWAY => Refusal::WebexOffline,
+            WEBEX_TEN_EDITS => Refusal::TenEdits,
+            WEBEX_MODERATORS => Refusal::Moderators,
+            _ => match verb {
+                "startWith" => Refusal::WebexNotCreated,
+                "send" => Refusal::NotSent,
+                "edit" => Refusal::NotEdited,
+                // A Retry or a Delete refused for a reason there's nothing to say of.
+                _ => return None,
+            },
+        };
+        Some(known)
+    }
+
     pub(super) fn sentence(self) -> &'static str {
         match self {
             Refusal::TooLong => tl!("This message is too long for Teams"),
@@ -115,6 +159,12 @@ impl Refusal {
             Refusal::TalkNotCreated => tl!("Talk didn't create the conversation"),
             Refusal::SearchAgain => tl!("Search for these people again"),
             Refusal::TalkTooLong => tl!("This message is too long for Talk"),
+            Refusal::WebexTooLong => tl!("This message is too long for Webex"),
+            Refusal::MayBeInWebex => tl!("Not confirmed: it may be in Webex"),
+            Refusal::WebexNotCreated => tl!("Webex didn't create the conversation"),
+            Refusal::WebexOffline => tl!("Webex can't be reached: a conversation is created online"),
+            Refusal::TenEdits => tl!("Webex takes at most ten edits of a message"),
+            Refusal::Moderators => tl!("Only moderators write here"),
             Refusal::TimePast => tl!("Pick a time in the future."),
             Refusal::LaterAway => tl!("Nextcloud can't be reached right now"),
             Refusal::MayBeScheduled => tl!("It may have been scheduled: look at the list before trying again"),
@@ -137,8 +187,8 @@ fn sends(verb: &str) -> bool {
     matches!(verb, "send" | "sendFiles" | "schedule" | "startThread" | "attach")
 }
 
-/// The verb of a service's command (`send` of `teams.send` and of `talk.send`): the box's
-/// refusals are the same for both.
+/// The verb of a service's command (`send` of `teams.send` and of `talk.send`): what a refusal gives
+/// back to the box is the same for all.
 fn verb_of(id: &str) -> &str {
     id.split_once('.').map_or(id, |(_, verb)| verb)
 }
@@ -203,7 +253,7 @@ pub(super) fn mentions_of(text: &str, params: &Value) -> Vec<(Range<usize>, Stri
 }
 
 /// What the engine refused of the box's (`teams.send`, `.edit`, `.retry`, `.discard` or `.create`,
-/// and Talk's, with `params`; `open` is the chat on screen, which Retry and Delete are of): a message
+/// Talk's and Webex's, with `params`; `open` is the chat on screen, which Retry and Delete are of): a message
 /// sent, now or later, goes back in its chat's box with its bold, italic and mentions, before what
 /// was typed since (into the words set aside, while an edit is under way), its files and pictures
 /// before those added since (`attach::put_back`), and how it was to go (`sending::put_back`); an edit
@@ -216,6 +266,12 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
                 n.asked = false;
             }
             Some(NEW)
+        }
+        "webex.startWith" => {
+            if let Some(n) = c.new_webex.as_mut() {
+                (n.asked, n.sending) = (false, false);
+            }
+            Some(NEW_WEBEX)
         }
         _ if verb_of(id) == "startWith" => {
             if let Some(n) = c.new_talk.as_mut() {

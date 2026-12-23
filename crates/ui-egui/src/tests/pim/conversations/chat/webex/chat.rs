@@ -1,3 +1,393 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: an open space of Webex's. Not written yet.
+//! UI tests: an open space of Webex's. Its head (who is outside, how many are in it), a message answered
+//! with its quote, what a message offers (no reaction), what stands in the box's place where the user
+//! can't write, what may be in Webex though its answer was lost, a card, the files. With
+//! `QUATRELLE_FRAME_PNG` set to a folder, spaces of both kinds are painted there, light, dark and in
+//! Arabic.
+
+use quatrelle_engine::ChatService;
+use quatrelle_engine::model::pim::teams::{Attachment, Mention, OutKind, OutState, Outgoing, Quote, Run, ThreadMark, Unsent};
+
+use super::*;
+use crate::conversations::TeamsAct;
+
+/// Karim's message, and the user's own.
+fn two() -> Vec<ChatMessage> {
+    vec![from("TTE", KARIM, "Karim Exemple", 1, "Here is the plan"), from("TTI", &me().id, "Ana Exemple", 2, "Thirty-five percent")]
+}
+
+/// `m`, an answer to `root`, quoting it as `quote` has it.
+fn answering(m: ChatMessage, root: &str, quote: Quote) -> ChatMessage {
+    ChatMessage { quoted: Some(quote), thread: Some(ThreadMark { root: root.into(), ..Default::default() }), ..m }
+}
+
+fn quote(id: &str, who: &str, name: &str, line: &str) -> Quote {
+    Quote { id: id.into(), sender: from("", who, name, 0, "").sender, line: line.into(), ..Default::default() }
+}
+
+fn file(id: &str, name: &str, link: Option<&str>) -> Attachment {
+    Attachment::Shared {
+        id: id.into(),
+        name: name.into(),
+        path: None,
+        link: link.map(str::to_string),
+        size: (!name.is_empty()).then_some(2_100_000),
+        mime: None,
+        preview: None,
+        audio: false,
+        voice: false,
+        no_save: false,
+    }
+}
+
+fn going(local: &str, words_of: &str, state: OutState) -> Outgoing {
+    Outgoing {
+        seq: 7,
+        local: local.into(),
+        chat: ROOF.into(),
+        body: para(vec![words(words_of)]),
+        mentions: Vec::new(),
+        what: OutKind::Send,
+        state,
+        parts: Vec::new(),
+        thread: None,
+        title: None,
+    }
+}
+
+/// The bar over the message that says `text`: the pointer goes on it.
+fn bar_over(ctx: &egui::Context, a: &mut MailApp, text: &str) -> Drawn {
+    let at = pane(ctx, a, vec![]).text(text).center();
+    pane(ctx, a, vec![Event::PointerMoved(at)]);
+    pane(ctx, a, vec![])
+}
+
+/// A click on a button of that bar.
+fn bar_button(ctx: &egui::Context, a: &mut MailApp, text: &str, button: &str) -> Vec<Action> {
+    let at = bar_over(ctx, a, text).control(button).unwrap_or_else(|| panic!("no {button} on {text:?}")).center();
+    click(ctx, a, at)
+}
+
+/// A group says how many are in it and who, "External" whole before each who is; a conversation of two
+/// doesn't count, and a space Webex can't name says so, in the list too.
+#[test]
+fn the_head_says_who_is_in_it() {
+    let (mut a, dir, ctx) = roof("webex-head", two());
+    let seen = pane(&ctx, &mut a, vec![]);
+    assert!(seen.text("External").right() <= seen.text("Roof").left(), "{:?}", seen.texts);
+    let at = seen.text("Members: 3").center();
+    click(&ctx, &mut a, at);
+    let seen = pane(&ctx, &mut a, vec![]);
+    let line_of = |name: &str| seen.texts.iter().filter(|(t, r)| t == name && r.right() > at.x - 200.0 && r.top() > at.y).map(|(_, r)| *r).next();
+    let karim = line_of("Karim Exemple").expect("in the list");
+    let marks: Vec<_> = seen.texts.iter().filter(|(t, r)| t == "External" && (r.center().y - karim.center().y).abs() < 6.0).collect();
+    assert!(marks.iter().any(|(_, r)| r.right() <= karim.left()), "{:?}", seen.texts);
+    let bruno = line_of("Bruno Lemaire").expect("in the list");
+    assert!(!seen.texts.iter().any(|(t, r)| t == "External" && (r.center().y - bruno.center().y).abs() < 6.0), "of the organisation");
+    let _ = std::fs::remove_dir_all(dir);
+
+    let (mut a, dir, ctx) = with_karim("webex-head-two", two());
+    assert!(!pane(&ctx, &mut a, vec![]).texts.iter().any(|(t, _)| t.starts_with("Members")));
+    a.session.webex_chats.rows[0].name.clear();
+    let named = texts(&ctx, &mut a);
+    assert_eq!(named.iter().filter(|(t, _)| t == "Title unavailable").count(), 2, "in the list and over the messages: {named:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Hostile: a name of another organisation, as long as it likes and turned around, neither pushes
+/// "External" away, nor ⋯ out of the pane, nor turns anything.
+#[test]
+fn no_name_pushes_a_mark_away() {
+    let long = format!("Bruno Lemaire\u{202E}\n{}", "x".repeat(400));
+    let (mut a, dir, ctx) = roof("webex-long-names", vec![from("TTE", KARIM, &long, 1, "Here is the plan")]);
+    a.session.webex_chats.rows[0].name = long.clone();
+    a.session.webex_chats.members = [member(&me().id, "Ana Exemple", Some(&me().org)), member(KARIM, &long, None)].into_iter().collect();
+    let quoting = answering(from("TTM", KARIM, &long, 3, "And another"), "TTE", quote("TTE", KARIM, &long, &long));
+    a.session.webex_chats.window.push_back(quoting);
+    for _ in 0..3 {
+        pane(&ctx, &mut a, vec![]);
+    }
+    let seen = pane(&ctx, &mut a, vec![]);
+    assert!(!seen.texts.iter().any(|(t, _)| t.contains('\u{202E}') || t.contains('\n')), "{:?}", seen.texts);
+    assert!(seen.texts.iter().all(|(_, r)| r.right() <= size().x), "{:?}", seen.texts);
+    let marks = seen.texts.iter().filter(|(t, _)| t == "External").count();
+    assert_eq!(marks, 4, "over the messages, on the sender, on the quote and on their next message: {:?}", seen.texts);
+    assert!(seen.control("More actions").is_some_and(|r| r.right() <= size().x));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// "Reply" quotes the message over the box, named as its member is, and Enter sends the words with
+/// `replyTo`. An answer to an answer goes to the first of its thread, while the window holds it.
+#[test]
+fn an_answer_goes_to_the_first_message_of_its_thread() {
+    let mut messages = two();
+    // Before the members were read, its author was known by their address.
+    messages[0].sender = from("", KARIM, "karim@fabrikam.example", 0, "").sender;
+    messages.push(answering(from("TTM", BRUNO, "Bruno Lemaire", 3, "What slope?"), "TTE", quote("TTE", KARIM, "Karim Exemple", "Here is the plan")));
+    messages.push(answering(from("TTQ", BRUNO, "Bruno Lemaire", 4, "And the gutters?"), "GONE", quote("GONE", "", "", "")));
+    let (mut a, dir, ctx) = roof("webex-reply", messages);
+    let mut answered = |to: &str| {
+        bar_button(&ctx, &mut a, to, "Reply");
+        let seen = pane(&ctx, &mut a, vec![]);
+        focus(&ctx, &mut a);
+        let sent = asked(&typed(&ctx, &mut a, vec![super::text("Yes"), enter()]), "webex.send");
+        assert_eq!(sent.len(), 1, "{to}");
+        (seen, sent[0].clone())
+    };
+    let (seen, sent) = answered("Thirty-five percent");
+    assert!(seen.has("Replying to Ana Exemple"));
+    assert_eq!(sent, json!({"chat": ROOF, "text": "Yes", "bold": [], "italic": [], "replyTo": "TTI"}));
+    // (Its bar is over the message, not over the quote of it.)
+    let (seen, sent) = answered("What slope?");
+    assert!(seen.has("Replying to Bruno Lemaire"), "the message answered is the one quoted: {:?}", seen.texts);
+    assert_eq!(sent["replyTo"], "TTE");
+    // The first isn't in the window: the engine finds it from the answer.
+    assert_eq!(answered("And the gutters?").1["replyTo"], "TTQ");
+    // The quote goes with the message.
+    focus(&ctx, &mut a);
+    let sent = asked(&typed(&ctx, &mut a, vec![super::text("More"), enter()]), "webex.send");
+    assert!(sent[0].get("replyTo").is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A quote names who wrote it, "External" before the name for someone outside, and says what it quotes;
+/// with nothing left of the message, that it was an older one, on one line.
+#[test]
+fn a_quote_says_who_and_what_or_that_it_is_older() {
+    let quoting = |id: &str, secs, text: &str, q| answering(from(id, BRUNO, "Bruno Lemaire", secs, text), "TTE", q);
+    let deleted = Quote { deleted: true, ..quote("TTE", BRUNO, "Bruno Lemaire", "never shown") };
+    let messages = vec![
+        quoting("TTM", 3, "What slope?", quote("TTE", KARIM, "Karim Exemple", "Here is the plan")),
+        quoting("TTQ", 4, "And the gutters?", quote("OLD", "", "", "")),
+        quoting("TTU", 5, "All right", deleted),
+    ];
+    let (mut a, dir, ctx) = roof("webex-quotes", messages);
+    let seen = pane(&ctx, &mut a, vec![]);
+    let (name, line) = (seen.text("Karim Exemple"), seen.text("Here is the plan"));
+    assert!(name.bottom() <= line.top() + 2.0, "{name:?} {line:?}");
+    let marks = seen.texts.iter().filter(|(t, r)| t == "External" && (r.center().y - name.center().y).abs() < 6.0);
+    assert!(marks.map(|(_, r)| r.right()).any(|right| right <= name.left()), "{:?}", seen.texts);
+    assert!(seen.has("An older message") && seen.has("This message was deleted") && !seen.has("never shown"));
+    // Nothing is asked for on a click: the space isn't opened elsewhere.
+    let at = seen.text("An older message").center();
+    assert!(asked(&click(&ctx, &mut a, at), "webex.openAt").is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// What a message offers: Reply and Copy, and on the user's own Edit and Delete; no reaction, whatever
+/// the message carries, nor how far anyone has read. Deleting is asked first, and can't be undone.
+#[test]
+fn a_message_offers_no_reaction_and_deleting_is_asked() {
+    let (mut a, dir, ctx) = roof("webex-bar", two());
+    let seen = bar_over(&ctx, &mut a, "Here is the plan");
+    assert!(seen.control("Reply").is_some() && seen.control("Copy").is_some());
+    assert!(seen.control("Edit").is_none() && seen.control("Delete").is_none(), "another's");
+    let seen = bar_over(&ctx, &mut a, "Thirty-five percent");
+    for own in ["Reply", "Copy", "Edit", "Delete"] {
+        assert!(seen.control(own).is_some(), "{own}");
+    }
+    for emoji in quatrelle_engine::model::pim::teams::QUICK_REACTIONS {
+        assert!(seen.control(emoji).is_none() && !seen.has(emoji), "{emoji}");
+    }
+    assert!(seen.control("More reactions").is_none());
+    assert!(asked(&bar_button(&ctx, &mut a, "Thirty-five percent", "Delete"), "webex.delete").is_empty(), "asked first");
+    let question = pane(&ctx, &mut a, vec![]);
+    assert!(question.has("Delete this message?") && question.has("This can't be undone."));
+    let at = question.text("Delete").center();
+    assert_eq!(asked(&click(&ctx, &mut a, at), "webex.delete"), [json!({"chat": ROOF, "message": "TTI"})]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Where the user can't write, why, in the box's place; nothing is answered there, and what the box held
+/// comes back with it.
+#[test]
+fn where_the_user_cant_write_why_is_in_the_boxs_place() {
+    let (mut a, dir, ctx) = roof("webex-closed", two());
+    focus(&ctx, &mut a);
+    typed(&ctx, &mut a, vec![super::text("A draft")]);
+    let foot = pane(&ctx, &mut a, vec![]).text("A draft");
+    let whys = [
+        (MayWrite::Moderators, "Only moderators write here"),
+        (MayWrite::ReadOnly, "This conversation is read-only"),
+        (MayWrite::Unreadable, "Webex doesn't let this space be read here"),
+    ];
+    for (may_write, why) in whys {
+        a.session.webex_chats.may_write = may_write;
+        for _ in 0..2 {
+            pane(&ctx, &mut a, vec![]);
+        }
+        let seen = pane(&ctx, &mut a, vec![]);
+        assert!((seen.text(why).center().y - foot.center().y).abs() < 24.0, "{why}: {:?}", seen.texts);
+        assert!(!seen.has("A draft") && seen.has("Here is the plan"), "{why}: the messages stay");
+        assert!(bar_over(&ctx, &mut a, "Here is the plan").control("Reply").is_none(), "{why}");
+        for (other, said) in whys {
+            assert_eq!(seen.has(said), other == may_write);
+        }
+    }
+    // Nothing was kept of it: said where the messages would be.
+    a.session.webex_chats.window.clear();
+    pane(&ctx, &mut a, vec![]);
+    let seen = pane(&ctx, &mut a, vec![]);
+    assert!(seen.text("Webex doesn't let this space be read here").bottom() < foot.top() - 200.0 && !seen.has("Open in Teams"));
+    a.session.webex_chats.may_write = MayWrite::Yes;
+    pane(&ctx, &mut a, vec![]);
+    assert!(pane(&ctx, &mut a, vec![]).has("A draft"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One whose answer was lost isn't said "Not sent": it may be in Webex, and the user decides. One that
+/// was refused is; both are named by their local id.
+#[test]
+fn what_isnt_confirmed_offers_retry_and_delete() {
+    let (mut a, dir, ctx) = roof("webex-unconfirmed", two());
+    let not = |reason, code: Option<&str>| OutState::NotSent { reason, code: code.map(str::to_string) };
+    for (reason, why, not_sent) in [
+        (Unsent::Unconfirmed, "Not confirmed: it may be in Webex", false),
+        (Unsent::Refused, "Webex refused it (400)", true),
+        (Unsent::TooLong, "This message is too long for Webex", true),
+        (Unsent::Left, "You're no longer in this conversation", true),
+    ] {
+        a.session.webex_chats.outgoing = vec![going("w-1", "On my way", not(reason, (reason == Unsent::Refused).then_some("400")))];
+        pane(&ctx, &mut a, vec![]);
+        let seen = pane(&ctx, &mut a, vec![]);
+        assert!(seen.has(why), "{why}: {:?}", seen.texts);
+        assert_eq!(seen.has("Not sent"), not_sent, "{why}");
+        assert!(!seen.texts.iter().any(|(t, _)| t.contains("Teams") || t.contains("Talk")), "{:?}", seen.texts);
+        for (button, id) in [("Retry", "webex.retry"), ("Delete", "webex.discard")] {
+            let at = seen.text(button).center();
+            assert_eq!(asked(&click(&ctx, &mut a, at), id)[0]["local"], "w-1", "{why}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A card shows the words its message has in its stead, and where it is used; there is no button to a
+/// page.
+#[test]
+fn a_card_shows_its_words_and_where_it_is_used() {
+    let card = ChatMessage { attachments: vec![Attachment::Card], ..from("TTE", KARIM, "Karim Exemple", 1, "Pick a slot: Monday or Tuesday") };
+    let (mut a, dir, ctx) = roof("webex-card", vec![card]);
+    let seen = pane(&ctx, &mut a, vec![]);
+    assert!(seen.text("Pick a slot: Monday or Tuesday").bottom() <= seen.text("This card is used in Webex").top());
+    assert!(!seen.texts.iter().any(|(t, _)| t.contains("Teams")), "{:?}", seen.texts);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A mention of the user, or of everyone, which is for them too, is lit as theirs; a colleague's isn't.
+#[test]
+fn a_mention_of_everyone_is_the_users_too() {
+    let to = |id: u32, text: &str| Run { text: text.into(), mention: Some(id), ..Default::default() };
+    let mention = |id: u32, text: &str, user: &str| Mention { id, text: text.into(), user_id: Some(user.into()) };
+    let m = ChatMessage {
+        mentions: vec![mention(0, "Ana", &me().id), mention(1, "Everyone", "all"), mention(2, "Bruno", BRUNO)],
+        ..of("TTE", KARIM, "Karim Exemple", 1, para(vec![to(0, "Ana"), words(" and "), to(1, "Everyone"), words(" and "), to(2, "Bruno")]))
+    };
+    let (mut a, dir, ctx) = roof("webex-mentions-lit", vec![m]);
+    let accent = a.ui.tokens.accent;
+    let shapes = frame_shapes(&ctx, &mut a, vec![], size());
+    let mut flat_shapes = Vec::new();
+    shapes.into_iter().for_each(|s| flat(s, &mut flat_shapes));
+    let galley = flat_shapes.iter().find_map(|s| match s {
+        egui::Shape::Text(t) if t.galley.text() == "Ana Exemple and Everyone and Bruno Lemaire" => Some(t.galley.clone()),
+        _ => None,
+    });
+    let galley = galley.expect("the message's words, each member by their own name");
+    let lit: Vec<&str> = galley
+        .job
+        .sections
+        .iter()
+        .filter(|x| x.format.background == accent)
+        .filter_map(|x| galley.job.text.get(x.byte_range.start.0..x.byte_range.end.0))
+        .collect();
+    assert_eq!(lit, ["Ana Exemple", "Everyone"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Hostile: a link to the Webex application in someone's message isn't a link here, whatever it asks.
+#[test]
+fn a_messages_link_to_the_application_is_only_words() {
+    let link = |text: &str, url: &str| Run { text: text.into(), link: Some(url.into()), ..Default::default() };
+    let own = app_link(webex::AppLink::Call, "karim@fabrikam.example").unwrap();
+    let runs = vec![link("call me", &own), words(" "), link("or here", "webexteams://im?email=a@b.example&sip=c")];
+    let (mut a, dir, ctx) = roof("webex-hostile-links", vec![of("TTE", KARIM, "Karim Exemple", 1, para(runs))]);
+    let at = pane(&ctx, &mut a, vec![]).text("call me or here");
+    for x in [at.left() + 12.0, at.right() - 12.0] {
+        let acts = click(&ctx, &mut a, egui::pos2(x, at.center().y));
+        assert!(!acts.iter().any(|x| matches!(x, Action::OpenUrl(_) | Action::OpenWebexApp(_))), "nothing opens");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A file: "Open" and "Save as…" ask Webex for it; until its name comes it is "File"; its address is
+/// never offered, nor asked for.
+#[test]
+fn a_file_is_opened_and_saved_from_its_card() {
+    let mut m = from("TTE", KARIM, "Karim Exemple", 1, "Here is the plan");
+    m.attachments = vec![file("Q09OVEVOVC8x", "plan.pdf", Some("https://api.studio.example/v1/contents/Q09OVEVOVC8x"))];
+    let (mut a, dir, ctx) = roof("webex-files", vec![m.clone()]);
+    let seen = pane(&ctx, &mut a, vec![]);
+    assert!(seen.has("plan.pdf") && !seen.texts.iter().any(|(t, _)| t.contains("browser") || t.contains("api.studio")), "{:?}", seen.texts);
+    let acts = click(&ctx, &mut a, seen.text("Open").center());
+    assert_eq!(asked(&acts, "webex.download"), [json!({"message": "TTE", "attachment": "Q09OVEVOVC8x"})]);
+    let saved = |acts: Vec<Action>| {
+        let of = |x| {
+            if let Action::Teams(TeamsAct::SaveShared { service, attachment, name, unscanned, .. }) = x {
+                Some((service, attachment, name, unscanned))
+            } else {
+                None
+            }
+        };
+        acts.into_iter().find_map(of).expect("asked of the window")
+    };
+    let acts = click(&ctx, &mut a, seen.text("Save as…").center());
+    assert_eq!(saved(acts), (ChatService::Webex, "Q09OVEVOVC8x".into(), "plan.pdf".into(), false));
+    m.attachments = vec![file("Q09OVEVOVC8x", "", None)];
+    a.session.webex_chats.window = [m].into();
+    pane(&ctx, &mut a, vec![]);
+    let seen = pane(&ctx, &mut a, vec![]);
+    assert!(seen.has("File") && !seen.texts.iter().any(|(t, _)| t.contains("this kind of file")), "nothing is known of it yet: {:?}", seen.texts);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Spaces of both kinds, one closed to all but its moderators, light, dark and in Arabic.
+#[test]
+fn the_space_in_light_dark_and_arabic() {
+    let mut plan = from("TTE", KARIM, "Karim Exemple", 1, "Here is the plan for the roof");
+    plan.attachments = vec![file("Q09OVEVOVC8x", "plan.pdf", None)];
+    let asks = vec![words("Can you confirm the slope, "), Run { text: "Ana".into(), mention: Some(0), ..Default::default() }, words("?")];
+    let mut asks = of("TTM", BRUNO, "Bruno Lemaire", 420, para(asks));
+    asks.mentions = vec![Mention { id: 0, text: "Ana".into(), user_id: Some(me().id) }];
+    let mine = ChatMessage { edited: Some(NOW * 1000), ..from("TTQ", &me().id, "Ana Exemple", 900, "Yes, thirty-five percent") };
+    let card = ChatMessage { attachments: vec![Attachment::Card], ..from("TTU", KARIM, "Karim Exemple", 1000, "Pick a slot: Monday or Tuesday") };
+    let older = answering(from("TTY", BRUNO, "Bruno Lemaire", 1100, "Tuesday for me"), "OLD", quote("OLD", "", "", ""));
+    let messages = vec![plan, answering(asks, "TTE", quote("TTE", KARIM, "Karim Exemple", "Here is the plan for the roof")), mine, card, older];
+    let (mut a, dir, ctx) = roof("webex-frames", messages);
+    let mut looks = Looks::default();
+    looks.all(&ctx, &mut a, "group", |seen| {
+        for text in ["Roof", "plan.pdf", "Can you confirm the slope, Ana Exemple?", "This card is used in Webex", "An older message"] {
+            assert!(shown(seen, text), "{text}: {seen:?}");
+        }
+    });
+    a.session.webex_chats.outgoing = vec![
+        going("w-1", "I'll bring the samples", OutState::NotSent { reason: Unsent::Unconfirmed, code: None }),
+        going("w-2", "See you there", OutState::NotSent { reason: Unsent::Refused, code: Some("400".into()) }),
+        going("w-3", "At nine", OutState::Waiting),
+    ];
+    a.ui.conversations.reading.replying = Some((ROOF.into(), "TTM".into()));
+    looks.all(&ctx, &mut a, "answering", |seen| {
+        for text in ["Replying to Bruno Lemaire", "Not confirmed: it may be in Webex", "Not sent", "Sending…"] {
+            assert!(shown(seen, text), "{text}: {seen:?}");
+        }
+    });
+    a.ui.conversations.reading.replying = None;
+    a.session.webex_chats.outgoing.clear();
+    a.session.webex_chats.may_write = MayWrite::Moderators;
+    looks.all(&ctx, &mut a, "moderators", |seen| assert!(shown(seen, "Only moderators write here"), "{seen:?}"));
+    let _ = std::fs::remove_dir_all(dir);
+
+    let (mut a, dir, ctx) = with_karim("webex-frames-two", two());
+    let mut looks = Looks::default();
+    looks.all(&ctx, &mut a, "direct", |seen| assert!(shown(seen, "Thirty-five percent"), "{seen:?}"));
+    let _ = std::fs::remove_dir_all(dir);
+}

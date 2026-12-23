@@ -21,8 +21,8 @@ use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, FileWhy, one_
 use quatrelle_engine::{TeamsFileState, TeamsOpen, teams_open};
 use serde_json::json;
 
-use super::Pane;
 use super::parts::{destination, openable, shown};
+use super::{Pane, Service};
 use crate::icons::{self, Icon};
 use crate::theme;
 use crate::{Action, widgets};
@@ -35,16 +35,23 @@ fn own_host(p: &Pane, host: &str) -> bool {
     host.eq_ignore_ascii_case(drive) || site.is_some_and(|s| host.eq_ignore_ascii_case(&s))
 }
 
-/// Why a file wasn't downloaded, in a sentence; Teams' own code in brackets after "Teams refused
+/// Why a file wasn't downloaded, in a sentence; its service's own code in brackets after "Teams refused
 /// it" (the engine kept it only in the client's shape).
-fn why_said(why: FileWhy, code: Option<&str>) -> String {
+pub(super) fn why_said(service: Service, why: FileWhy, code: Option<&str>) -> String {
+    let webex = match service {
+        Service::Teams | Service::Talk => false,
+        Service::Webex => true,
+    };
     match why {
+        // A browser isn't given a file of Webex's: it has no page of its own.
+        FileWhy::TooBig if webex => tl!("This file is bigger than Quatrelle takes").to_string(),
         FileWhy::TooBig => tl!("It is bigger than Quatrelle downloads (100 MB): open it in the browser").to_string(),
         FileWhy::NoRoom => tl!("There isn't enough room on the disk").to_string(),
-        FileWhy::Refused => match code {
-            Some(code) => format!("{} ({})", tl!("Teams refused it"), one_line(code)),
-            None => tl!("Teams refused it").to_string(),
-        },
+        FileWhy::Refused => {
+            let refused = if webex { tl!("Webex refused it") } else { tl!("Teams refused it") };
+            code.map_or_else(|| refused.to_string(), |code| format!("{refused} ({})", one_line(code)))
+        }
+        FileWhy::Offline if webex => tl!("Webex can't be reached").to_string(),
         FileWhy::Offline => tl!("Teams can't be reached").to_string(),
         FileWhy::Stalled => tl!("The download was too slow").to_string(),
         FileWhy::Busy => tl!("Too many files are being downloaded").to_string(),
@@ -115,7 +122,7 @@ pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &m
                         }
                         Some(TeamsFileState::Failed { why, code }) => {
                             ui.label(RichText::new(tl!("This file couldn't be downloaded")).size(11.5).color(t.danger));
-                            ui.label(RichText::new(why_said(*why, code.as_deref())).size(11.5).color(t.dim));
+                            ui.label(RichText::new(why_said(p.view.service, *why, code.as_deref())).size(11.5).color(t.dim));
                         }
                         _ => {}
                     }

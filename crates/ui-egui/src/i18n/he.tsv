@@ -1579,6 +1579,8 @@ month	May	מאי
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	הארגון שלכם לא מתיר את השילוב הזה ({code}). פנו למנהל ה-Webex שלכם: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex מבקש להמתין: הניסיון הבא בשעה {time}
 	Webex can't be reached: next try at {time}	אין גישה אל Webex: הניסיון הבא בשעה {time}
+	Webex can't be reached	אין גישה אל Webex
+	Webex can't be reached: a conversation is created online	אין גישה ל-Webex: שיחה נוצרת במצב מקוון
 	Webex: sign in again to go on	Webex: היכנסו שוב כדי להמשיך
 	Allow messaging again: Webex refuses to list your spaces	אשרו שוב את ההודעות: Webex מסרב למסור את המרחבים שלכם
 	Title unavailable	הכותרת אינה זמינה

@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The quote over the box when a Talk message is answered (`Reading::replying`): "Replying
+//! The quote over the box when a message is answered, of Talk's or of Webex's (`Reading::replying`): "Replying
 //! to {name}", the message's first line, and a cross, "Remove the quote". Enter sends the words
 //! with `replyTo` and the quote is forgotten; so is it when the user takes it away, changes
 //! conversation, or the message is no longer in the window (the engine answers only a message it
-//! shows).
+//! shows). An answer to an answer goes to the first message of its thread in Webex, which has one level of
+//! them ([`answered`]).
 //!
 //! What is hostile here: the name and the line are another person's: on one line, cut to the
 //! box ([`short_line`]).
 
 use quatrelle_engine::ChatMembers;
 use quatrelle_engine::model::pim::teams::{ChatMessage, short_line};
+use quatrelle_engine::model::pim::webex::assumed::reply_parent;
 
 use super::super::chat::name_of;
 use super::*;
@@ -36,12 +38,18 @@ fn quoted<'a>(view: &'a ChatView, reply: &(String, String)) -> Option<&'a ChatMe
 /// The quote over the box: its name, its line and a cross. Forgotten when its message left the
 /// window or the user clicked the cross.
 pub(super) fn banner(ui: &mut Ui, t: &Tokens, view: &ChatView, reply: &mut Option<(String, String)>) {
+    // Talk's messages say who they are of themselves.
+    banner_among(ui, t, view, &ChatMembers::default(), reply);
+}
+
+/// [`banner`] in a conversation of these `members`: named as over their messages.
+pub(super) fn banner_among(ui: &mut Ui, t: &Tokens, view: &ChatView, members: &ChatMembers, reply: &mut Option<(String, String)>) {
     let Some(r) = reply.as_ref() else { return };
     let Some(m) = quoted(view, r) else {
         *reply = None;
         return;
     };
-    let name = widgets::shorten(&name_of(view.service, &ChatMembers::default(), &m.sender), 60);
+    let name = widgets::shorten(&name_of(view.service, members, &m.sender), 60);
     let line = short_line(&m.plain_or_files(), LINE_CHARS);
     let mut removed = false;
     ui.horizontal(|ui| {
@@ -61,10 +69,24 @@ pub(super) fn banner(ui: &mut Ui, t: &Tokens, view: &ChatView, reply: &mut Optio
     }
 }
 
-/// `replyTo` in the params of a message sent: the quote's message, and the quote forgotten.
-pub(super) fn attach(params: &mut Map<String, Value>, reply: &mut Option<(String, String)>) {
+/// `replyTo` in the params of a message sent: the quote's message ([`answered`]), and the quote
+/// forgotten.
+pub(super) fn attach(params: &mut Map<String, Value>, view: &ChatView, reply: &mut Option<(String, String)>) {
     if let Some((_, message)) = reply.take() {
-        params.insert("replyTo".into(), json!(message));
+        params.insert("replyTo".into(), json!(answered(view, &message)));
+    }
+}
+
+/// The message that an answer to `message` is sent as an answer to: itself, but in Webex the first of its
+/// thread. While the window doesn't hold that one, itself again: the engine answers only a message it
+/// shows, and finds the first from it.
+fn answered<'a>(view: &'a ChatView, message: &'a str) -> &'a str {
+    match view.service {
+        Service::Teams | Service::Talk => message,
+        Service::Webex => {
+            let first = view.message(message).map(reply_parent).filter(|first| view.message(first).is_some());
+            first.unwrap_or(message)
+        }
     }
 }
 

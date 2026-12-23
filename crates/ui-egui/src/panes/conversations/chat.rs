@@ -27,6 +27,7 @@
 use egui::{Align, Color32, Layout, RichText, Sense, Ui, vec2};
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::{ChatMessage, ChatRow, MessageKind, OutKind, Outgoing, Picture, Presence, Sender, one_line};
+use quatrelle_engine::model::pim::webex::{self, MayWrite};
 use quatrelle_engine::{ChatMembers, Session};
 use serde_json::json;
 
@@ -139,6 +140,15 @@ impl<'a> Pane<'a> {
         }
     }
 
+    /// What the words of a message are drawn against.
+    fn words_of(&self) -> text::Context<'a> {
+        let everyone = match self.view.service {
+            Service::Teams | Service::Talk => None,
+            Service::Webex => Some(webex::assumed::EVERYONE),
+        };
+        text::Context { me: self.me, everyone, members: self.members, color: self.t.text, clean_links: self.s.prefs.clean_links }
+    }
+
     pub(super) fn is_own(&self, m: &ChatMessage) -> bool {
         matches!(&m.sender, Sender::User { id, .. } if !self.me.is_empty() && id.eq_ignore_ascii_case(self.me))
     }
@@ -210,7 +220,9 @@ pub(crate) fn show(
         pinned::pinned_band(ui, s, pane.view.service.chat_service(), &pane.t, acts);
         super::threads::band(&pane, ui, acts);
     }
-    if row.unreadable {
+    // What was kept of a space Webex no longer lets be read stays there to be read.
+    let closed = pane.view.service == Service::Webex && s.webex_chats.may_write == MayWrite::Unreadable && pane.view.window.is_empty();
+    if row.unreadable || closed {
         unreadable(&pane, ui, row, acts);
     } else {
         // Before a recording is let go: asked by the window, once, however many boxes it has.
@@ -266,7 +278,7 @@ fn presence(p: Presence, t: &Tokens) -> Option<(&'static str, Color32)> {
     Some((crate::i18n::tc("presence", word), color))
 }
 
-/// A chat Graph won't let be read: what the list gave of it, and "Open in Teams".
+/// A chat its service won't let be read: what the list gave of it, and "Open in Teams".
 fn unreadable(p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action>) {
     let t = &p.t;
     ui.add_space(48.0);
@@ -275,7 +287,11 @@ fn unreadable(p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action>) {
         let (r, _) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
         icons::paint(ui.painter(), r, Icon::Info, t.dim);
         ui.add_space(8.0);
-        ui.label(RichText::new(tl!("Teams doesn't let this conversation be read here")).size(15.0).color(t.text));
+        let said = match p.view.service {
+            Service::Teams | Service::Talk => tl!("Teams doesn't let this conversation be read here"),
+            Service::Webex => tl!("Webex doesn't let this space be read here"),
+        };
+        ui.label(RichText::new(said).size(15.0).color(t.text));
         let last = one_line(&row.last_line);
         if !last.is_empty() {
             ui.add_space(10.0);
@@ -512,7 +528,7 @@ fn bubble(
                     ui.label(RichText::new(said).italics().color(t.dim));
                     return;
                 }
-                let cx = text::Context { me: p.me, members: p.members, color: t.text, clean_links: p.s.prefs.clean_links };
+                let cx = p.words_of();
                 quote::quote(p, c, ui, m, width - 20.0, acts);
                 let (body, mentions) = edit.map_or((&m.body, &m.mentions), |o| (&o.body, &o.mentions));
                 // Files alone: no room is left for words over them.

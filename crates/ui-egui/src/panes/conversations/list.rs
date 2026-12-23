@@ -300,8 +300,7 @@ pub(crate) fn rows_pane(
                 match view.service {
                     Service::Teams => super::new_chat::leave(c),
                     Service::Talk => super::new_chat::leave_talk(c),
-                    // Its new conversation isn't written yet.
-                    Service::Webex => {}
+                    Service::Webex => super::new_chat::leave_webex(c),
                 }
             }
         }
@@ -341,6 +340,17 @@ pub(crate) fn presence_color(p: Presence, t: &Tokens) -> Option<Color32> {
         Presence::Away => Some(t.warn),
         Presence::Offline => Some(t.faint),
         Presence::Unknown => None,
+    }
+}
+
+/// The name of conversation `r` as it is drawn, on one line; that there is none where Webex, whose
+/// servers couldn't read it themselves, gave nothing.
+pub(crate) fn name_of(service: Service, r: &ChatRow) -> String {
+    let name = one_line(&r.name);
+    match service {
+        Service::Teams | Service::Talk => name,
+        Service::Webex if name.is_empty() => tl!("Title unavailable").to_string(),
+        Service::Webex => name,
     }
 }
 
@@ -432,7 +442,7 @@ fn row(
         x += w + 6.0;
         said.push(tl!("External").to_string());
     }
-    let name = one_line(&r.name);
+    let name = name_of(view.service, r);
     let font = if unread { theme::bold(14.0) } else { theme::regular(14.0) };
     let g = widgets::one_line(ui, &name, font, text, end - x);
     p.galley(pos2(x, line1), g, text);

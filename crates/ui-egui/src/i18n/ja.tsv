@@ -1579,6 +1579,8 @@ month	May	5月
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	組織でこの統合が許可されていません ({code})。Webex の管理者に確認してください: Management › Apps › Integrations
 	Webex asks to wait: next try at {time}	Webex から待つように求められています: 次の試行は {time}
 	Webex can't be reached: next try at {time}	Webex に接続できません: 次の試行は {time}
+	Webex can't be reached	Webex に接続できません
+	Webex can't be reached: a conversation is created online	Webex に接続できません。会話の作成にはオンライン接続が必要です
 	Webex: sign in again to go on	Webex: 続けるにはサインインし直してください
 	Allow messaging again: Webex refuses to list your spaces	メッセージをもう一度許可してください: Webex がスペースの一覧を拒否しています
 	Title unavailable	タイトルを取得できません

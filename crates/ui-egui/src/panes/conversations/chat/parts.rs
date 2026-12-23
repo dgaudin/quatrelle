@@ -12,7 +12,7 @@ use quatrelle_engine::model::ical::launchable_link;
 use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, HOSTED_PER_MESSAGE, Picture, is_bidi};
 use serde_json::json;
 
-use super::{ConversationsUi, Pane, Shown};
+use super::{ConversationsUi, Pane, Service, Shown};
 use crate::Action;
 use crate::icons::{self, Icon};
 use crate::look::portraits::Portrait;
@@ -193,7 +193,8 @@ fn elsewhere(p: &Pane, ui: &mut Ui, url: &str, acts: &mut Vec<Action>) {
     }
 }
 
-/// What Quatrelle doesn't draw (cards, polls): said so, with "Open in Teams".
+/// What Quatrelle doesn't draw (cards, polls): said so, with "Open in Teams". The words of a card of
+/// Webex's, which its message has for those who can't use it, are the message's own.
 pub(super) fn cards(p: &Pane, ui: &mut Ui, m: &ChatMessage, acts: &mut Vec<Action>) {
     if !m.attachments.iter().any(|a| matches!(a, Attachment::Card)) {
         return;
@@ -201,7 +202,11 @@ pub(super) fn cards(p: &Pane, ui: &mut Ui, m: &ChatMessage, acts: &mut Vec<Actio
     let t = &p.t;
     ui.add_space(4.0);
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6).inner_margin(8).show(ui, |ui| {
-        ui.label(RichText::new(tl!("This content can be seen in Teams")).size(12.5).color(t.dim));
+        let said = match p.view.service {
+            Service::Teams | Service::Talk => tl!("This content can be seen in Teams"),
+            Service::Webex => tl!("This card is used in Webex"),
+        };
+        ui.label(RichText::new(said).size(12.5).color(t.dim));
         p.open_in_teams(ui, acts);
     });
 }

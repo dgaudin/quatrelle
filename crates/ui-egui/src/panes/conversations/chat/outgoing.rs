@@ -18,6 +18,9 @@
 //! messages, a refusal kept for the chat) still counts in the chat's share: it is drawn here,
 //! after the messages, so it can be seen and let go. A reaction going out shows on its chip only.
 //!
+//! One that Webex may have, its answer lost, isn't said to be "Not sent": only that it isn't confirmed,
+//! and the user decides, Retry or Delete.
+//!
 //! What is hostile here: the code came from Teams' answer (the worker keeps at most 64 characters
 //! of it): drawn on one line, after the window's own sentence, never in its place. The parts'
 //! names (the user's files', as the worker keeps them) are drawn on one line, without bidi
@@ -89,8 +92,7 @@ fn going_out(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<Action>) {
         egui::Frame::new().fill(t.accent_soft).corner_radius(8).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
             ui.set_max_width(width);
             ui.with_layout(Layout::top_down(Align::Max), |ui| {
-                let cx = text::Context { me: p.me, members: p.members, color: t.text, clean_links: p.s.prefs.clean_links };
-                text::body(ui, t, &o.body, &o.mentions, &cx, width - 20.0, acts);
+                text::body(ui, t, &o.body, &o.mentions, &p.words_of(), width - 20.0, acts);
                 parts(ui, t, &o.parts, width - 20.0);
             });
         });
@@ -182,7 +184,8 @@ fn uploading(parts: &[OutPart]) -> String {
 fn state(ui: &mut Ui, t: &Tokens, view: &ChatView, o: &Outgoing, acts: &mut Vec<Action>) {
     match &o.state {
         OutState::NotSent { reason, code } => {
-            not_made(ui, t, view, o, (tl!("Not sent"), why(view.service, *reason), code.as_deref()), tl!("Delete"), acts)
+            let headline = if view.service == Service::Webex && *reason == Unsent::Unconfirmed { "" } else { tl!("Not sent") };
+            not_made(ui, t, view, o, (headline, why(view.service, *reason), code.as_deref()), tl!("Delete"), acts)
         }
         OutState::Uploading => going(ui, t, view, o, &uploading(&o.parts), tl!("Cancel"), acts),
         OutState::Waiting | OutState::Sending => going(ui, t, view, o, tl!("Sending…"), tl!("Delete"), acts),
@@ -214,8 +217,8 @@ fn going(ui: &mut Ui, t: &Tokens, view: &ChatView, o: &Outgoing, said: &str, let
     }
 }
 
-/// What wasn't made: its headline ("Not sent") in the danger colour, why with Teams' code after
-/// it, then `let_go` (Delete, Cancel) and Retry, and Copy for the words of a message where the service
+/// What wasn't made: its headline ("Not sent") in the danger colour (none: why is said in it), why with
+/// Teams' code after it, then `let_go` (Delete, Cancel) and Retry, and Copy for the words of a message where the service
 /// has it (`Abilities::copy_unsent`). A message the outbox refused with its files (numbered 0) isn't
 /// sent again as it is: it says to attach them again, and has no Retry.
 fn not_made(
@@ -232,8 +235,10 @@ fn not_made(
         None => why.to_string(),
     };
     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-        ui.label(RichText::new(why).size(11.5).color(t.dim));
-        ui.label(RichText::new(headline).size(11.5).strong().color(t.danger));
+        ui.label(RichText::new(why).size(11.5).color(if headline.is_empty() { t.danger } else { t.dim }));
+        if !headline.is_empty() {
+            ui.label(RichText::new(headline).size(11.5).strong().color(t.danger));
+        }
     });
     let attach_again = o.seq == 0 && !o.parts.is_empty();
     if attach_again {

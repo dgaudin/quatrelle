@@ -10,6 +10,9 @@
 //! changes is text again ([`follow`]), never a mention over other words. Esc closes the offer for
 //! its "@" (until that "@" goes).
 //!
+//! In a group of Webex's, "Everyone" comes last, whoever else is offered; in one of its conversations of
+//! two, no one is.
+//!
 //! In Talk the people come from the server instead ([`refresh_talk`]): asked ~[`WAIT`] seconds
 //! after the last key, one request in flight at a time, the answer to an older search never
 //! shown; everyone as "everyone", a guest with "(guest)" after the name, a user of another server
@@ -160,15 +163,31 @@ fn starts(text: &str, query: &str) -> bool {
     query.chars().flat_map(char::to_lowercase).all(|q| text.next() == Some(q))
 }
 
+/// Everyone in the conversation, as (the id a mention of them has, what they're called), offered after
+/// `people` when the query is the beginning of a word of that name, or of that id; the last of them give
+/// way to it when the offer is full.
+fn with_everyone(mut people: Vec<Offered>, everyone: Option<(&str, &str)>, query: &str) -> Vec<Offered> {
+    if let Some((id, name)) = everyone
+        && (starts(name, query) || name.split(' ').any(|w| starts(w, query)) || starts(id, query))
+    {
+        people.truncate(OFFER_MAX - 1);
+        people.push(Offered { user: id.to_string(), name: name.to_string(), address: String::new(), external: false });
+    }
+    people
+}
+
 /// The offer as the text and the caret stand now, of those of `members` that `who` and `outside` say
-/// ([`offered`]; `focused`: the box has the keyboard, else none is): worked out again when its "@" or its query changed, the first member chosen; one Esc
+/// ([`offered`]; `focused`: the box has the keyboard, else none is), then `everyone` where the service
+/// has it ([`with_everyone`]): worked out again when its "@" or its query changed, the first member chosen; one Esc
 /// closed stays closed while its "@" is there. None past [`MAX_MENTIONS`].
+#[allow(clippy::too_many_arguments)]
 pub(super) fn refresh(
     d: &mut ChatDraft,
     members: &ChatMembers,
     who: impl Fn(&Member) -> bool,
     outside: impl Fn(&Member) -> bool,
     me: &str,
+    everyone: Option<(&str, &str)>,
     focused: bool,
 ) {
     let looked_up = focused && d.sel.is_empty() && d.mentions.len() < MAX_MENTIONS;
@@ -178,7 +197,10 @@ pub(super) fn refresh(
     };
     match d.offer.as_mut() {
         Some(o) if o.at == at && (o.query == query || o.closed) => o.query = query,
-        _ => d.offer = Some(Offer { at, people: offered(members, who, outside, me, &query), query, ..Offer::default() }),
+        _ => {
+            let people = with_everyone(offered(members, who, outside, me, &query), everyone, &query);
+            d.offer = Some(Offer { at, people, query, ..Offer::default() });
+        }
     }
 }
 

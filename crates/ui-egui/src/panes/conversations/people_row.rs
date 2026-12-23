@@ -6,7 +6,8 @@
 //! one away, Backspace in the empty field the last one), then a field whose text is looked up
 //! [`SEARCH_WAIT`] after the last key, once for each text; the people found are listed under it
 //! ([`PeopleRow::list`], where the window wants them), those picked left out: ↑ and ↓ choose, Enter
-//! or a click picks. At most [`NEW_CHAT_PEOPLE`].
+//! or a click picks. At most [`NEW_CHAT_PEOPLE`], unless the window says otherwise ([`Takes`]): one alone,
+//! or someone named by what is typed itself, listed first.
 //!
 //! The row asks nothing itself: [`PeopleRow::line`] and [`PeopleRow::list`] return the text to look
 //! up, which the window asks its service for, and are given what the directory last answered
@@ -16,8 +17,10 @@
 //! (no control or bidi character) and as text, never as markup. A name may be, or look like,
 //! someone else's: an entry of Talk's always has its id beside it, which no name pushes out, and a
 //! chip has it in its tip. Only the people the directory gave
-//! are listed. What the row asks is bounded: [`PEOPLE_QUERY_CHARS`] characters, a look-up once for
+//! are listed, and whoever the window reads in what is typed. What the row asks is bounded: [`PEOPLE_QUERY_CHARS`] characters, a look-up once for
 //! each text and only after the pause; what it draws by [`PEOPLE_FOUND`] and [`NEW_CHAT_PEOPLE`].
+
+use std::borrow::Cow;
 
 use egui::{Color32, Id, Key, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use quatrelle_engine::model::pim::talk::{TalkPick, TalkSource};
@@ -81,12 +84,25 @@ pub(crate) struct Answer<'a, P> {
     pub(crate) failed: bool,
 }
 
+/// Whom a "To:" takes.
+#[derive(Clone, Debug)]
+pub(crate) struct Takes<P> {
+    /// The most people picked.
+    pub(crate) most: usize,
+    /// The longest text typed, in characters.
+    pub(crate) chars: usize,
+    /// Whoever a text names by itself, whatever the directory finds (a whole address), and what their
+    /// row says.
+    pub(crate) whole: fn(&str) -> Option<(P, String)>,
+}
+
 /// What "To:" holds between frames.
 #[derive(Clone, Debug)]
 pub(crate) struct PeopleRow<P> {
+    takes: Takes<P>,
     /// What's typed.
     pub(crate) to: String,
-    /// The people picked, in the order picked (at most [`NEW_CHAT_PEOPLE`]).
+    /// The people picked, in the order picked (at most [`Takes::most`]).
     pub(crate) picked: Vec<P>,
     /// The person chosen among those listed (↑ and ↓).
     pub(crate) chosen: usize,
@@ -102,7 +118,14 @@ pub(crate) struct PeopleRow<P> {
 
 impl<P> Default for PeopleRow<P> {
     fn default() -> Self {
-        PeopleRow { to: String::new(), picked: Vec::new(), chosen: 0, focus: false, search_due: None, moved: false, seen: false }
+        PeopleRow::taking(Takes { most: NEW_CHAT_PEOPLE, chars: PEOPLE_QUERY_CHARS, whole: |_| None })
+    }
+}
+
+impl<P> PeopleRow<P> {
+    /// An empty one, for those that `takes` says.
+    pub(crate) fn taking(takes: Takes<P>) -> PeopleRow<P> {
+        PeopleRow { takes, to: String::new(), picked: Vec::new(), chosen: 0, focus: false, search_due: None, moved: false, seen: false }
     }
 }
 
@@ -120,8 +143,8 @@ impl<P: Clone> PeopleRow<P>
 where
     for<'p> Found: From<&'p P>,
 {
-    /// The people picked as chips, then the field (`id`; none once [`NEW_CHAT_PEOPLE`] are: it says
-    /// so), its own keys taken first while it has the keyboard. The text to look up, once the pause
+    /// The people picked as chips, then the field (`id`; none once [`Takes::most`] are: it says so, of
+    /// several), its own keys taken first while it has the keyboard. The text to look up, once the pause
     /// is over; an empty one when the people found are to be forgotten.
     pub(crate) fn line(&mut self, id: Id, answer: Option<&Answer<'_, P>>, ui: &mut Ui, t: &Tokens) -> Option<String> {
         let mut forget = None;
@@ -153,8 +176,11 @@ where
                     self.picked.remove(i);
                     self.chosen = 0;
                 }
-                if self.picked.len() >= NEW_CHAT_PEOPLE {
-                    ui.label(RichText::new(tl!("At most 20 people")).size(13.0).color(t.dim));
+                if self.picked.len() >= self.takes.most {
+                    // Of one alone, the chip says it.
+                    if self.takes.most > 1 {
+                        ui.label(RichText::new(tl!("At most 20 people")).size(13.0).color(t.dim));
+                    }
                     return;
                 }
                 // (What the line has left: a wrapping layout's available width is a whole line's.)
@@ -166,7 +192,7 @@ where
                     .id(id)
                     .frame(egui::Frame::NONE)
                     .hint_text(tl!("A name or an address"))
-                    .char_limit(PEOPLE_QUERY_CHARS)
+                    .char_limit(self.takes.chars)
                     .return_key(None::<egui::KeyboardShortcut>)
                     .align(egui::Align2::LEFT_CENTER)
                     .desired_width((ui.available_size_before_wrap().x - 1.0).max(1.0));
@@ -195,30 +221,28 @@ where
         self.due(answer, ui).or(forget)
     }
 
-    /// The people found for what's typed: "Searching…" while the directory is asked, each person on
-    /// a row (their tag first, the name, the detail dim; the one chosen on the accent's soft tint),
+    /// The people found for what's typed, whoever it names by itself first: "Searching…" while the
+    /// directory is asked, each person on a row (their tag first, the name, the detail dim; the one chosen on the accent's soft tint),
     /// "No one found", or the directory not searched. A click picks: then the text to look up, as
     /// [`PeopleRow::line`] returns it (`id` is the field's).
     pub(crate) fn list(&mut self, id: Id, answer: Option<&Answer<'_, P>>, ui: &mut Ui, t: &Tokens) -> Option<String> {
         let note = |ui: &mut Ui, text: &str, color: Color32| {
             ui.label(RichText::new(text).size(12.5).color(color));
         };
-        let people = match self.listed(answer) {
+        let people = self.rows(answer);
+        let said = match self.listed(answer) {
             Listed::Nothing => return None,
-            Listed::Searching => {
-                note(ui, tl!("Searching…"), t.dim);
-                return None;
-            }
-            Listed::Failed => {
-                note(ui, tl!("The directory couldn't be searched"), t.danger);
-                return None;
-            }
-            Listed::People(p) if p.is_empty() => {
-                note(ui, tl!("No one found"), t.dim);
-                return None;
-            }
-            Listed::People(p) => p,
+            Listed::Searching => Some((tl!("Searching…"), t.dim)),
+            Listed::Failed => Some((tl!("The directory couldn't be searched"), t.danger)),
+            Listed::People(_) if people.is_empty() => Some((tl!("No one found"), t.dim)),
+            Listed::People(_) => None,
         };
+        if people.is_empty() {
+            if let Some((text, color)) = said {
+                note(ui, text, color);
+            }
+            return None;
+        }
         let chosen = self.chosen.min(people.len().saturating_sub(1));
         let mut clicked = None;
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -229,10 +253,32 @@ where
                 ui.scroll_to_rect_animation(resp.rect, None, egui::style::ScrollAnimation::none());
             }
             if resp.clicked() {
-                clicked = Some(*p);
+                clicked = Some(p);
             }
         }
+        // Under whoever is named by what is typed: where the directory is.
+        if let Some((text, color)) = said {
+            ui.add_space(4.0);
+            note(ui, text, color);
+        }
         clicked.and_then(|p| self.pick(id, p, ui))
+    }
+
+    /// Whoever can be picked for what's typed: the one it names by itself, unless the directory has them
+    /// (their detail is the text typed), then the people found.
+    fn rows<'a>(&self, answer: Option<&Answer<'a, P>>) -> Vec<(Cow<'a, P>, Found)> {
+        let found = match self.listed(answer) {
+            Listed::Nothing => return Vec::new(),
+            Listed::People(p) => p,
+            Listed::Searching | Listed::Failed => Vec::new(),
+        };
+        let query = self.to.trim();
+        let whole = (self.takes.whole)(query).filter(|_| !found.iter().any(|(_, f)| f.detail.eq_ignore_ascii_case(query)));
+        let whole = whole.map(|(p, name)| {
+            let found = Found { name, ..Found::from(&p) };
+            (Cow::Owned(p), found)
+        });
+        whole.into_iter().chain(found.into_iter().map(|(p, f)| (Cow::Borrowed(p), f))).collect()
     }
 
     /// Esc: with people listed (or looked for), the field is emptied, the keyboard staying there,
@@ -256,8 +302,12 @@ where
     /// What the directory gave for what's typed, those picked left out.
     fn listed<'a>(&self, answer: Option<&Answer<'a, P>>) -> Listed<'a, P> {
         let query = self.to.trim();
-        if query.is_empty() || self.picked.len() >= NEW_CHAT_PEOPLE {
+        if query.is_empty() || self.picked.len() >= self.takes.most {
             return Listed::Nothing;
+        }
+        // Longer than a name: the directory isn't asked.
+        if query.chars().count() > PEOPLE_QUERY_CHARS {
+            return Listed::People(Vec::new());
         }
         match answer.filter(|a| a.query == query) {
             None => Listed::Searching,
@@ -272,11 +322,10 @@ where
     }
 
     /// `p` picked: a chip, the field emptied with the keyboard kept there, and the people found to
-    /// be forgotten (an empty text to look up). None past [`NEW_CHAT_PEOPLE`], nor one picked
-    /// already.
+    /// be forgotten (an empty text to look up). None past [`Takes::most`], nor one picked already.
     fn pick(&mut self, id: Id, p: &P, ui: &Ui) -> Option<String> {
         let key = Found::from(p).key;
-        if self.picked.len() >= NEW_CHAT_PEOPLE || self.picked.iter().any(|q| Found::from(q).key == key) {
+        if self.picked.len() >= self.takes.most || self.picked.iter().any(|q| Found::from(q).key == key) {
             return None;
         }
         self.picked.push(p.clone());
@@ -290,10 +339,7 @@ where
     /// found, Enter picks the one chosen (the text to look up then), Backspace in the empty field
     /// (nothing typed in the frame) takes the last chip away.
     fn keys(&mut self, id: Id, answer: Option<&Answer<'_, P>>, ui: &Ui) -> Option<String> {
-        let people = match self.listed(answer) {
-            Listed::People(p) => p,
-            _ => Vec::new(),
-        };
+        let people = self.rows(answer);
         if !people.is_empty() {
             let (up, down) = ui.input_mut(|i| (i.consume_key(Modifiers::NONE, Key::ArrowUp), i.consume_key(Modifiers::NONE, Key::ArrowDown)));
             let last = people.len().saturating_sub(1);

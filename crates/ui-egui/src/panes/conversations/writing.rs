@@ -10,7 +10,8 @@
 //! dropped on the conversation or pasted (`dropping.rs`): they go with the message as chips over the
 //! box, sent with the text or alone (`attach.rs`), once they were looked at (`looking.rs`). In a Talk room, the clock's button says how it
 //! goes, without notifying anyone or later (`sending.rs`), and where voice messages are taken the
-//! microphone's is beside it (`voice.rs`).
+//! microphone's is beside it (`voice.rs`). Where the user can't write in a space of Webex's, why is said
+//! in the box's place (`closed.rs`).
 //! The new conversation's box is one too (`new_chat.rs`, its draft under [`NEW`]): there's no chat
 //! yet, so no "@" offer nor ↑, and Enter hands what's written to the pane, which asks for the
 //! conversation with it and keeps it until the chat is made ([`Who::send`]); while one is
@@ -47,11 +48,11 @@ use quatrelle_engine::Session;
 use quatrelle_engine::mime::rich::webex::webex_write;
 use quatrelle_engine::mime::rich::{self, Style, Styles};
 use quatrelle_engine::mime::{Typed, teams_compose_typed, teams_write_mentions};
-use quatrelle_engine::model::pim::teams::{MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX, OUTBOX_MAX, is_internal, mentionable};
+use quatrelle_engine::model::pim::teams::{ChatKind, MAX_ID, MAX_MENTIONS, OUTBOX_CHAT_MAX, OUTBOX_MAX, is_internal, mentionable};
 use quatrelle_engine::model::pim::webex;
 use serde_json::{Map, Value, json};
 
-use super::new_chat::{NEW, NEW_TALK, Who, is_new};
+use super::new_chat::{NEW, NEW_TALK, NEW_WEBEX, Who, is_new};
 use super::view::{ChatView, LOCAL, Service};
 use super::{ConversationsUi, TeamsAct};
 use crate::icons::Icon;
@@ -60,6 +61,7 @@ use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
 mod attach;
+mod closed;
 mod dropping;
 mod editing;
 mod keys;
@@ -183,9 +185,13 @@ impl ChatDraft {
         }
     }
 
-    /// It is a Talk conversation's.
-    fn in_talk(&self) -> bool {
-        self.service == Some(Service::Talk)
+    /// Whether each file going with it is a message of its own in its conversation, a picture pasted
+    /// too: what is written goes with them once Enter is pressed, and a picture is one by its name.
+    fn files_apart(&self) -> bool {
+        match self.service {
+            Some(Service::Talk | Service::Webex) => true,
+            None | Some(Service::Teams) => false,
+        }
     }
 
     /// `text` put in place of the selection, in the look typing has there; the cursor after it.
@@ -392,6 +398,12 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // A private reply being written is what the open room's box holds, under its own key.
     let private = c.reading.private_draft.as_ref().filter(|p| p.origin.0 == chat && !new).map(|p| (p.origin.clone(), p.name.clone()));
     let edit_asked = if new || private.is_some() { None } else { c.reading.edit_asked.take() };
+    // Where the user can't write, why, in its place.
+    let there = !new && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable);
+    if let Some(why) = closed::why(s, view).filter(|_| there) {
+        closed::line(ui, t, &c.reading.place, why);
+        return;
+    }
     // The pane's people and name, for Enter: put back once the box is drawn.
     let mut who = if new { Who::take(c, chat) } else { None };
     if (view.read_only && !new) || (new && who.is_none()) || (!new && view.row_of(s, chat).is_none_or(|r| r.left || r.unreadable)) {
@@ -400,7 +412,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // The command's caps, the open chat's share then all of it: past them nothing is taken.
     let all = usize::try_from(view.unsent).unwrap_or(usize::MAX) >= OUTBOX_MAX;
     let full = all || (!new && view.outgoing.len() >= OUTBOX_CHAT_MAX);
-    // The quote of a message answered (Talk), put back with the box's state.
+    // The quote of a message answered, put back with the box's state.
     let mut reply = reply::take(c, chat, new);
     // So are the voice messages, and how what is sent goes.
     let mut sound = std::mem::take(&mut c.sound);
@@ -416,13 +428,16 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // conversation there is).
     let files = view.can.attach && private.is_none() && !cfg!(target_arch = "wasm32");
     let files = files && (!view.can.rooms || (rooms && kept_quiet && voice::engine::can_send_files(s, chat)));
+    // Nor has the first message of a space of Webex's: it makes it.
+    let files = files && !(new && view.service == Service::Webex);
     let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full, quiet, files };
     let panel = at_foot(&c.reading.place, t);
     let d = draft(c, &key);
     d.handed = None;
     d.drawn_in(view.service);
     if let Some(message) = d.answered.take()
-        && rooms
+        && !new
+        && view.can.reply
         && reply.is_none()
     {
         reply = Some((chat.to_string(), message));
@@ -449,7 +464,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         dropping::hold(&foot, ui, d, typing, acts);
         // A box that waits takes no key.
         let key = if typing {
-            let mode = Mode::of(s, d, new || foot.private.is_some() || !view.can.edit || view.service != Service::Teams);
+            let mode = Mode::of(s, view, d, new || foot.private.is_some() || !view.can.edit);
             keys(ui, d, id, &mode)
         } else {
             // The keyboard went elsewhere: what was left for the box isn't given to another.
@@ -540,7 +555,10 @@ impl Foot<'_> {
         if let Some((_, name)) = &self.private {
             dropped = reply::private_banner(ui, t, name);
         } else {
-            reply::banner(ui, t, self.view, reply);
+            match self.view.service {
+                Service::Teams | Service::Talk => reply::banner(ui, t, self.view, reply),
+                Service::Webex => reply::banner_among(ui, t, self.view, &self.s.webex_chats.members, reply),
+            }
         }
         if own && self.view.thread.is_none() && d.editing.is_none() {
             super::threads::title::field(ui, t, d, self.key, reply);
@@ -635,7 +653,7 @@ impl Foot<'_> {
             Some(BoxKey::Next) => mentions::choose(d, false),
             Some(BoxKey::Close) => mentions::close(d),
             Some(BoxKey::Cancel) => editing::cancel(d),
-            Some(BoxKey::EditLast) => editing::edit_last(self.s, d),
+            Some(BoxKey::EditLast) => editing::edit_last(self.s, self.view, d),
             Some(BoxKey::LetGo) => ui.memory_mut(|m| m.surrender_focus(self.id)),
             None => {}
         }
@@ -651,11 +669,14 @@ impl Foot<'_> {
                 Service::Talk => mentions::refresh_talk(ui.ctx(), d, s, focused, acts),
                 Service::Teams => {
                     let (me, tenant) = (&s.prefs.teams.object_id, &s.prefs.teams.tenant_id);
-                    mentions::refresh(d, s.teams.members(), |m| mentionable(m, tenant), |m| !is_internal(m, tenant), me, focused);
+                    mentions::refresh(d, s.teams.members(), |m| mentionable(m, tenant), |m| !is_internal(m, tenant), me, None, focused);
                 }
                 Service::Webex => {
-                    let me = &s.prefs.webex_chat.me;
-                    mentions::refresh(d, &s.webex_chats.members, |_| true, |m| !webex::is_internal(m, &me.org), &me.id, focused);
+                    let (me, members) = (&s.prefs.webex_chat.me, &s.webex_chats.members);
+                    // With one other person, there is no one to call for.
+                    let group = self.view.row_of(s, self.chat).is_some_and(|r| r.kind != ChatKind::OneOnOne);
+                    let everyone = Some((webex::assumed::EVERYONE, tl!("Everyone")));
+                    mentions::refresh(d, members, |_| true, |m| !webex::is_internal(m, &me.org), &me.id, everyone, focused && group);
                 }
             }
         }

@@ -285,12 +285,11 @@ impl MailApp {
             },
             // What the conversation's box asked for and the engine refused: a message or an edit
             // goes back in the box, why said under it in the interface's language (not a notice).
-            Action::Run(id @ ("teams.send" | "teams.edit" | "teams.retry" | "teams.discard" | "teams.create"), p) => {
-                if let Err(e) = self.session.run(id, &p) {
-                    log::info!("{id}: {e}");
-                    conversations::refused(&mut self.ui.conversations, self.session.teams.open.as_deref(), id, &p, &e);
-                }
-            }
+            Action::Run(
+                id @ ("teams.send" | "teams.edit" | "teams.retry" | "teams.discard" | "teams.create" | "webex.send" | "webex.edit" | "webex.retry"
+                | "webex.discard" | "webex.startWith"),
+                p,
+            ) => self.box_asks(id, &p),
             // As Teams': what Talk's box asked for and the engine refused goes back in the box, the
             // files and the time it was to go with it.
             Action::Run(
@@ -384,6 +383,9 @@ impl MailApp {
                 // notification): it takes the pane's place.
                 if matches!(id, "talk.open" | "talk.openAt" | "talk.openHit" | "talk.openThread") {
                     conversations::new_chat::leave_talk(&mut self.ui.conversations);
+                }
+                if id == "webex.open" {
+                    conversations::new_chat::leave_webex(&mut self.ui.conversations);
                 }
                 if super::keys::moves_focus(id) {
                     self.ui.scroll_to_focus = true;

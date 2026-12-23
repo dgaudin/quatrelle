@@ -7,7 +7,9 @@
 //! screenshot pasted, to go with the message being written: the box holds them, and nothing is sent
 //! before Enter. What of the files sent together to a Talk conversation wasn't shared goes back in
 //! its box; an agent's is said by a notice instead. So is, by its conversation and its thread, a message
-//! that isn't sent after all while neither is on screen.
+//! that isn't sent after all while neither is on screen. Webex's conversations ask for the same things of
+//! the window, and, on the user's click, for its application to be opened at someone: the link is the
+//! engine's, made of an address, checked again where it is opened (`app/webex.rs`).
 //!
 //! What is hostile here: the file and its name are a stranger's. A program is never started from
 //! here (the engine says which files could run: `teams_could_run`); the path is the engine's,
@@ -20,7 +22,7 @@
 //! (`writing/attach.rs`).
 
 use quatrelle_engine::model::pim::teams::{is_bidi, one_line};
-use quatrelle_engine::{TeamsOpen, TeamsSaved, teams_open};
+use quatrelle_engine::{ChatService, TeamsOpen, TeamsSaved, teams_open};
 
 use super::*;
 use crate::conversations::TeamsAct;
@@ -59,12 +61,25 @@ impl MailApp {
                     conversations::add_files(conversations::draft(&mut self.ui.conversations, &chat), paths);
                 }
             }
-            TeamsAct::SaveShared { message, attachment, name } => {
-                let again = Action::Teams(TeamsAct::SaveShared { message: message.clone(), attachment: attachment.clone(), name: name.clone() });
+            TeamsAct::SaveShared { service, message, attachment, name, unscanned } => {
+                let again = Action::Teams(TeamsAct::SaveShared {
+                    service,
+                    message: message.clone(),
+                    attachment: attachment.clone(),
+                    name: name.clone(),
+                    unscanned,
+                });
                 let suggested = quatrelle_engine::mime::sanitize_filename(&name);
                 if let Some(to) = self.file_answer_one(FileAsk::Save(suggested), again) {
-                    let params = json!({"message": message, "attachment": attachment, "to": to.to_string_lossy()});
-                    if let Err(e) = self.session.run("talk.download", &params) {
+                    let mut params = json!({"message": message, "attachment": attachment, "to": to.to_string_lossy()});
+                    if let Some(o) = params.as_object_mut().filter(|_| unscanned) {
+                        o.insert("unscanned".into(), json!(true));
+                    }
+                    let command = match service {
+                        ChatService::Teams | ChatService::Talk => "talk.download",
+                        ChatService::Webex => "webex.download",
+                    };
+                    if let Err(e) = self.session.run(command, &params) {
                         self.session.notice(e.to_string(), true);
                     }
                 }
@@ -90,6 +105,12 @@ impl MailApp {
         while let Some(saved) = self.session.take_teams_saved() {
             self.teams_saved(saved);
         }
+        while let Some(saved) = self.session.take_webex_saved() {
+            crate::panes::talk::file_saved(&mut self.session, &mut *self.services, saved);
+        }
+        if let Some(link) = self.session.take_webex_app_link() {
+            self.open_webex_app(&link);
+        }
         // Asked every frame: it tells what was pressed since the last, and the box says every time it
         // is drawn that it has the keyboard.
         let pressed = self.services.pasted_unseen();
@@ -111,6 +132,25 @@ impl MailApp {
         }
     }
 
+    /// What the box of a conversation of Teams' or of Webex's asked for (`id`, a command of that service's),
+    /// run: refused, a message or an edit goes back in the box, why said under it in the interface's
+    /// language (not a notice). A conversation of Webex's that was there already takes the place of the new
+    /// one that asked for it.
+    pub(super) fn box_asks(&mut self, id: &'static str, p: &Value) {
+        match self.session.run(id, p) {
+            Ok(v) if id == "webex.startWith" && v.get("chat").is_some_and(Value::is_string) => {
+                conversations::new_chat::webex_found_there(&mut self.ui.conversations);
+            }
+            Ok(_) => {}
+            Err(e) => {
+                log::info!("{id}: {e}");
+                let service = id.split_once('.').and_then(|(code, _)| ChatService::from_code(code));
+                let open = service.and_then(|service| self.session.chat_open(service));
+                conversations::refused(&mut self.ui.conversations, open, id, p, &e);
+            }
+        }
+    }
+
     /// The conversation whose box is on screen, or the new one's; none behind the File page or another
     /// module.
     fn box_on_screen(&self) -> Option<String> {
@@ -119,6 +159,7 @@ impl MailApp {
             _ if self.ui.backstage.is_some() => return None,
             Module::Talk => (c.new_talk.as_ref().map(|_| conversations::NEW_TALK), &s.talk_chats.open),
             Module::Conversations => (c.new_chat.as_ref().map(|_| conversations::NEW), &s.teams.open),
+            Module::Webex => (c.new_webex.as_ref().map(|_| conversations::NEW_WEBEX), &s.webex_chats.open),
             _ => return None,
         };
         new.map(str::to_string).or_else(|| open.clone())
@@ -134,8 +175,9 @@ impl MailApp {
 
     /// `what`, said in a notice with the name of conversation `chat` and of its `thread`, when it has one.
     fn say_of(&mut self, chat: &str, thread: Option<&str>, what: &str) {
-        let teams = || self.session.teams.row(chat).map(|r| plain(&r.name)).filter(|n| !n.is_empty());
-        let said = match threads::place_name(&self.session, chat, thread).or_else(teams) {
+        let row = || self.session.teams.row(chat).or_else(|| self.session.webex_chats.row(chat));
+        let named = || row().map(|r| plain(&r.name)).filter(|n| !n.is_empty());
+        let said = match threads::place_name(&self.session, chat, thread).or_else(named) {
             Some(place) => format!("{place}: {what}"),
             None => what.to_string(),
         };

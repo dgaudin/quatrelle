@@ -265,10 +265,10 @@ fn open_to_files(d: &mut ChatDraft) -> bool {
     d.editing.is_none() && d.go.is_none()
 }
 
-/// In a Talk conversation, the keyboard goes back to the box, where it was, once something was done
-/// around it: the words that go with the files are written there, and Enter sends them.
+/// Where files are messages of their own (Talk, Webex), the keyboard goes back to the box, where it was,
+/// once something was done around it: the words that go with them are written there, and Enter sends them.
 pub(super) fn back_to_the_box(d: &mut ChatDraft) {
-    if d.in_talk() && d.caret_to.is_none() {
+    if d.files_apart() && d.caret_to.is_none() {
         d.caret_to = Some(d.sel.clone());
     }
 }
@@ -486,7 +486,7 @@ pub(super) fn chips(ui: &mut Ui, t: &Tokens, d: &mut ChatDraft) {
         }
         icons::paint(painter, icons::centered(x_rect, 11.0), Icon::Close, if x.hovered() { t.text } else { t.dim });
         let icon = Rect::from_center_size(pos2(rect.left() + 15.0, rect.center().y), vec2(14.0, 14.0));
-        let image = p.picture || (d.in_talk() && mime_from_name(&p.name).starts_with("image/"));
+        let image = p.picture || (d.files_apart() && mime_from_name(&p.name).starts_with("image/"));
         icons::paint(painter, icon, if image { Icon::Image } else { Icon::File }, t.dim);
         let size = painter.layout_no_wrap(widgets::size_text(p.size), theme::regular(11.5), t.dim);
         let size_at = x_rect.left() - 4.0 - size.size().x;

@@ -47,8 +47,13 @@ fn offers(p: &Pane, m: &ChatMessage) -> Option<Offers> {
     }
     let own = p.writable && p.is_own(m);
     let (can, service) = (p.view.can, p.view.service.chat_service());
+    let replyable = match p.view.service {
+        Service::Teams | Service::Talk => m.replyable,
+        // Any message can be, where the user can write.
+        Service::Webex => !p.view.read_only,
+    };
     Some(Offers {
-        reply: p.writable && can.reply && m.replyable,
+        reply: p.writable && can.reply && replyable,
         react: p.writable && can.react,
         edit: own && can.edit && p.s.chat_editable(service, m),
         delete: own && can.delete && p.s.chat_deletable(service, m),

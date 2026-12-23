@@ -4,9 +4,11 @@
 //! and its open space, and that nothing of it is offered while it isn't all written. The tests set the
 //! settings its switch would.
 
-use quatrelle_engine::model::pim::teams::{ChatMessage, Sender};
+use quatrelle_engine::model::pim::teams::{ChatMessage, ChatText, Member, Sender};
 use quatrelle_engine::model::pim::webex::{self, MayWrite, WebexMe, app_link};
 
+use super::super::super::super::pictures::raster::Screen;
+use super::super::writing::SIZE;
 use super::super::*;
 use super::talk::texts;
 use super::{para, said, words};
@@ -45,6 +47,208 @@ pub(super) fn space(id: &str, name: &str, unread: u32) -> ChatRow {
 pub(super) fn from(id: &str, who: &str, name: &str, secs: i64, text: &str) -> ChatMessage {
     let sender = Sender::User { id: who.into(), name: name.into(), identity_type: None, tenant_id: None };
     ChatMessage { chat: "Uk9PTTE".into(), ..said(id, sender, NOW - 3000 + secs, para(vec![words(text)])) }
+}
+
+/// The space open in most of these tests, and those in it besides the user: one of their organisation, one
+/// of another.
+pub(super) const ROOF: &str = "Uk9PTTE";
+pub(super) const BRUNO: &str = "UEVPUExFL2JydW5v";
+pub(super) const KARIM: &str = "UEVPUExFL2thcmlt";
+
+pub(super) fn member(id: &str, name: &str, org: Option<&str>) -> Member {
+    let of = if org == Some(me().org.as_str()) { "studio.example" } else { "fabrikam.example" };
+    let address = format!("{}@{of}", name.split(' ').next().unwrap_or_default().to_lowercase());
+    Member { user_id: id.into(), name: name.into(), address, tenant_id: org.map(str::to_string), ..Default::default() }
+}
+
+/// A message of the open space, of these words.
+pub(super) fn of(id: &str, who: &str, name: &str, secs: i64, body: ChatText) -> ChatMessage {
+    ChatMessage { body, ..from(id, who, name, secs, "") }
+}
+
+/// The group "Roof" open, its three members known, with `messages`; its fonts from frames of it whole.
+pub(super) fn roof(name: &str, messages: Vec<ChatMessage>) -> (MailApp, std::path::PathBuf, egui::Context) {
+    let (mut a, dir, _) = webex_app(name);
+    let w = &mut a.session.webex_chats;
+    let at = |ago: i64| Some((NOW - ago) * 1000);
+    w.rows = vec![
+        ChatRow { members: 3, external: true, at: at(600), ..space(ROOF, "Roof", 0) },
+        ChatRow { at: at(90_000), ..space("Uk9PTTI", "Garden", 0) },
+    ];
+    w.open = Some(ROOF.into());
+    w.members = [
+        member(&me().id, "Ana Exemple", Some(&me().org)),
+        member(BRUNO, "Bruno Lemaire", Some(&me().org)),
+        member(KARIM, "Karim Exemple", Some("T1JHL2ZhYnJpa2Ft")),
+    ]
+    .into_iter()
+    .collect();
+    w.window = messages.into();
+    let ctx = egui::Context::default();
+    texts(&ctx, &mut a);
+    (a, dir, ctx)
+}
+
+/// The same, a conversation of two with Karim.
+pub(super) fn with_karim(name: &str, messages: Vec<ChatMessage>) -> (MailApp, std::path::PathBuf, egui::Context) {
+    let (mut a, dir, ctx) = roof(name, messages);
+    let w = &mut a.session.webex_chats;
+    let at = Some((NOW - 600) * 1000);
+    w.rows[0] = ChatRow { kind: ChatKind::OneOnOne, person: Some(KARIM.into()), external: true, at, ..space(ROOF, "Karim Exemple", 0) };
+    (a, dir, ctx)
+}
+
+fn flat(s: egui::Shape, out: &mut Vec<egui::Shape>) {
+    match s {
+        egui::Shape::Vec(v) => v.into_iter().for_each(|s| flat(s, out)),
+        s => out.push(s),
+    }
+}
+
+pub(super) fn size() -> egui::Vec2 {
+    egui::vec2(SIZE.0 as f32, SIZE.1 as f32)
+}
+
+/// The module's right pane alone, given `events`: what it asked for, what it drew, and the names of its
+/// controls with where they are.
+pub(super) struct Drawn {
+    pub(super) acts: Vec<Action>,
+    pub(super) texts: Vec<(String, egui::Rect)>,
+    pub(super) named: Vec<(String, egui::Rect)>,
+}
+
+impl Drawn {
+    pub(super) fn text(&self, text: &str) -> egui::Rect {
+        rect_of(&self.texts, |t| t == text).unwrap_or_else(|| panic!("{text:?} isn't in {:?}", self.texts))
+    }
+
+    pub(super) fn has(&self, text: &str) -> bool {
+        shown(&self.texts, text)
+    }
+
+    pub(super) fn control(&self, name: &str) -> Option<egui::Rect> {
+        rect_of(&self.named, |t| t == name)
+    }
+}
+
+pub(super) fn pane(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) -> Drawn {
+    pane_with(ctx, a, events, crate::panes::webex::chat)
+}
+
+pub(super) fn pane_with(
+    ctx: &egui::Context,
+    a: &mut MailApp,
+    events: Vec<Event>,
+    draw: impl Fn(&quatrelle_engine::Session, &mut crate::UiState, &mut egui::Ui, &mut Vec<Action>),
+) -> Drawn {
+    ctx.enable_accesskit();
+    let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size())), events, ..Default::default() };
+    let mut acts = Vec::new();
+    let mut out = ctx.run_ui(input, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| draw(&a.session, &mut a.ui, ui, &mut acts));
+    });
+    out.textures_delta.clear();
+    let mut shapes = Vec::new();
+    out.shapes.into_iter().for_each(|s| flat(s.shape, &mut shapes));
+    let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+    let place = |n: &egui::accesskit::Node| {
+        let b = n.bounds()?;
+        Some(egui::Rect::from_min_max(egui::pos2(b.x0 as f32, b.y0 as f32), egui::pos2(b.x1 as f32, b.y1 as f32)))
+    };
+    let named = nodes.iter().filter_map(|(_, n)| Some((n.label()?.to_string(), place(n)?))).collect();
+    Drawn { acts, texts: texts_of(&shapes), named }
+}
+
+/// `events` given to the pane a frame each, then one more: what it asked for.
+pub(super) fn typed(ctx: &egui::Context, a: &mut MailApp, events: Vec<Event>) -> Vec<Action> {
+    events.into_iter().map(|e| vec![e]).chain([vec![]]).flat_map(|e| pane(ctx, a, e).acts).collect()
+}
+
+/// A click at `at` in the pane: what it asked for.
+pub(super) fn click(ctx: &egui::Context, a: &mut MailApp, at: egui::Pos2) -> Vec<Action> {
+    let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    typed(ctx, a, vec![Event::PointerMoved(at), press(true), press(false)])
+}
+
+/// The box of the open space given the keyboard: a click on its hint.
+pub(super) fn focus(ctx: &egui::Context, a: &mut MailApp) {
+    let at = pane(ctx, a, vec![]).text("Write a message").center();
+    click(ctx, a, at);
+}
+
+pub(super) fn text(s: &str) -> Event {
+    Event::Text(s.into())
+}
+
+pub(super) fn enter() -> Event {
+    key(Key::Enter, Modifiers::NONE)
+}
+
+/// The params of the commands `id` asked for.
+pub(super) fn asked(acts: &[Action], id: &str) -> Vec<serde_json::Value> {
+    acts.iter().filter_map(|x| if let Action::Run(i, p) = x { (*i == id).then(|| p.clone()) } else { None }).collect()
+}
+
+/// The window painted, for the pictures: `QUATRELLE_FRAME_PNG` set to a folder, each frame asked for is
+/// kept there; in Arabic with the font `QUATRELLE_FRAME_RTL_FONT` names, if any.
+pub(super) struct Looks {
+    screen: Screen,
+    /// How many times it was looked at: each has its fonts, so that a frame drawn elsewhere meanwhile
+    /// keeps none of their letters from it.
+    times: usize,
+}
+
+impl Default for Looks {
+    fn default() -> Looks {
+        Looks { screen: Screen::new(size(), 1.5), times: 0 }
+    }
+}
+
+impl Looks {
+    fn fonts(&mut self, ctx: &egui::Context) {
+        self.times += 1;
+        let mut defs = egui::FontDefinitions::default();
+        if let Some(font) = defs.font_data.values().next().cloned() {
+            defs.font_data.insert(format!("look-{}", self.times), font);
+        }
+        if let Some(font) = std::env::var_os("QUATRELLE_FRAME_RTL_FONT").and_then(|p| std::fs::read(p).ok()) {
+            defs.font_data.insert("rtl".into(), std::sync::Arc::new(egui::FontData::from_owned(font)));
+            defs.families.values_mut().for_each(|f| f.push("rtl".into()));
+        }
+        let bold = defs.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default();
+        defs.families.insert(egui::FontFamily::Name("bold".into()), bold);
+        ctx.set_fonts(defs);
+    }
+
+    /// The window once settled, kept as `webex-{name}.png`: its texts.
+    pub(super) fn paint(&mut self, ctx: &egui::Context, a: &mut MailApp, name: &str) -> Vec<(String, egui::Rect)> {
+        self.fonts(ctx);
+        for _ in 0..8 {
+            self.screen.frame(ctx, |ui| a.ui(ui));
+        }
+        let out = self.screen.frame(ctx, |ui| a.ui(ui));
+        let mut shapes = Vec::new();
+        out.shapes.iter().for_each(|s| flat(s.shape.clone(), &mut shapes));
+        if let Some(d) = std::env::var_os("QUATRELLE_FRAME_PNG").map(std::path::PathBuf::from) {
+            let whole = egui::Rect::from_min_size(egui::Pos2::ZERO, size());
+            self.screen.pixels(ctx, out, whole).save(d.join(format!("webex-{name}.png"))).unwrap();
+        }
+        texts_of(&shapes)
+    }
+
+    /// `name` in light, in dark, then in Arabic; each time what is on screen is checked by its texts.
+    pub(super) fn all(&mut self, ctx: &egui::Context, a: &mut MailApp, name: &str, check: impl Fn(&[(String, egui::Rect)])) {
+        for (dark, theme) in [(false, "light"), (true, "dark")] {
+            a.ui.dark = Some(dark);
+            check(&self.paint(ctx, a, &format!("{name}-{theme}")));
+        }
+        a.ui.dark = Some(false);
+        a.ui.language = "ar".into();
+        self.paint(ctx, a, &format!("{name}-arabic"));
+        a.ui.language = "en".into();
+        texts(ctx, a);
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+    }
 }
 
 fn shown(all: &[(String, egui::Rect)], text: &str) -> bool {

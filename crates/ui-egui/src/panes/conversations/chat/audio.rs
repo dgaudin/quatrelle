@@ -16,7 +16,6 @@ use serde_json::json;
 
 use super::parts::{openable, shown};
 use super::{ConversationsUi, Pane, shared};
-use crate::conversations::TeamsAct;
 use crate::conversations::writing::voice::deck::{self, Deck, GAP, ROW, SPEED_W};
 use crate::conversations::writing::voice::{SoundAct, SoundUi, engine, sound_id};
 use crate::icons::{self, Icon};
@@ -154,7 +153,7 @@ pub(crate) fn elsewhere(p: &Pane, ui: &mut Ui, (m, a): (&ChatMessage, &Attachmen
                 acts.extend(p.view.service.act("download", json!({"message": m.id, "attachment": id})));
             }
             if !no_save && ui.button(tl!("Save as…")).clicked() {
-                acts.push(Action::Teams(TeamsAct::SaveShared { message: m.id.clone(), attachment: id.clone(), name: name.clone() }));
+                acts.push(shared::save_as(p, m, id, name, false));
             }
         });
     }

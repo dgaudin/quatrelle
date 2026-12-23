@@ -38,15 +38,16 @@ pub(super) enum BoxKey {
 pub(super) struct Mode {
     offering: bool,
     editing: bool,
-    /// Empty, not editing, and the window has a last message of the user's: ↑ edits it.
+    /// Empty, not editing, and the window has a last message of the user's ([`editing::last_own`]): ↑
+    /// edits it.
     up_edits: bool,
 }
 
 impl Mode {
-    /// `new`: the new conversation's box, where ↑ edits nothing.
-    pub(super) fn of(s: &Session, d: &ChatDraft, new: bool) -> Mode {
+    /// `new`: the new conversation's box, or another where ↑ edits nothing.
+    pub(super) fn of(s: &Session, view: &ChatView, d: &ChatDraft, new: bool) -> Mode {
         let (offering, editing) = (d.offering(), d.editing.is_some());
-        let up_edits = !new && !offering && !editing && d.text.is_empty() && s.teams.last_own(&s.prefs.teams.object_id).is_some();
+        let up_edits = !new && !offering && !editing && d.text.is_empty() && editing::last_own(s, view).is_some();
         Mode { offering, editing, up_edits }
     }
 

@@ -261,7 +261,7 @@ pub(super) fn send(foot: &Foot, ui: &Ui, d: &mut ChatDraft, reply: &mut Option<(
     if foot.quiet {
         params.insert("silent".into(), json!(true));
     }
-    reply::attach(&mut params, reply);
+    reply::attach(&mut params, foot.view, reply);
     acts.extend(service.act(verb, Value::Object(params)));
     d.text.clear();
     d.styles = Styles::default();

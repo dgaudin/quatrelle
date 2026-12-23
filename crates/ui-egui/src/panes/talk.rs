@@ -53,7 +53,7 @@ pub(crate) mod status;
 pub(crate) mod threads;
 
 pub(crate) use list::{list, picture};
-pub(crate) use saved::file_why_text;
+pub(crate) use saved::{file_why_text, one as file_saved};
 
 /// The open room (the right pane of the module): its bar, its messages and the box to write in;
 /// asking to open a room when none is.

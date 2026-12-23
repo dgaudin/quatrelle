@@ -1579,6 +1579,8 @@ month	May	5月
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	您的组织不允许此集成（{code}）。请联系您的 Webex 管理员：Management › Apps › Integrations。
 	Webex asks to wait: next try at {time}	Webex 要求等待：下次尝试时间为 {time}
 	Webex can't be reached: next try at {time}	无法连接到 Webex：下次尝试时间为 {time}
+	Webex can't be reached	无法连接到 Webex
+	Webex can't be reached: a conversation is created online	无法连接到 Webex：需联网才能创建会话
 	Webex: sign in again to go on	Webex：请重新登录以继续
 	Allow messaging again: Webex refuses to list your spaces	请重新允许消息：Webex 拒绝列出您的空间
 	Title unavailable	标题不可用

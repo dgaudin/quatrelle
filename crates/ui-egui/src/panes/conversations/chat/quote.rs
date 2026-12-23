@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A reply's quote, above its words (Talk): the author's name (a guest marked as one), then the
-//! quoted message's first line, on one line each, cut to the bubble, "This message was deleted"
-//! when it was. A click goes to the quoted message: scrolled to when the window holds it
+//! A reply's quote, above its words (Talk, Webex): the author's name (a guest marked as one, someone
+//! outside the organisation too, before it), then the quoted message's first line, on one line each, cut
+//! to the bubble, "This message was deleted" when it was, "An older message" when Webex gives nothing of
+//! it. A click goes to the quoted message: scrolled to when the window holds it
 //! (`Reading::quote_target`, tinted a moment as a search's hit is), else asked of the
 //! engine (`talk.openAt`), which reads the messages around it, when the server can
 //! (`chat-get-context`); without that the quote is only read.
@@ -90,26 +91,35 @@ pub(super) fn quote(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMess
     let name_g = widgets::one_line(ui, &name, theme::bold(11.5), t.text, room);
     let guest = matches!(q.sender, Sender::Guest { .. }) && p.view.service.has_guests();
     let mark = guest.then(|| widgets::one_line(ui, tl!("Guest"), theme::regular(11.0), t.dim, 80.0));
+    // "External" is before the name, and never cut: the name gives way. Without one, of no one.
+    let outside = (!name.is_empty() && outsider(p, q)).then(|| ui.painter().layout_no_wrap(tl!("External").to_string(), theme::regular(11.0), t.dim));
+    let outside_w = outside.as_ref().map_or(0.0, |g| g.size().x + 6.0);
+    let name_g = if outside.is_some() { widgets::one_line(ui, &name, theme::bold(11.5), t.text, (room - outside_w).max(20.0)) } else { name_g };
     let line_g = widgets::one_line(ui, &line, theme::regular(12.5), t.dim, room);
-    let head = name_g.size().x + mark.as_ref().map_or(0.0, |g| g.size().x + 6.0);
-    let words_h = name_g.size().y + line_g.size().y + 6.0;
+    let head = outside_w + name_g.size().x + mark.as_ref().map_or(0.0, |g| g.size().x + 6.0);
+    // Webex may give neither who wrote it nor what: one line says so.
+    let name_h = if name.is_empty() && p.view.service == Service::Webex { 0.0 } else { name_g.size().y + 1.0 };
+    let words_h = name_h + line_g.size().y + 5.0;
     let size = vec2(lead + head.max(line_g.size().x) + 14.0, if image.is_some() { words_h.max(previews::SMALL + 6.0) } else { words_h });
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     widgets::named(ui, &resp, &line, true, None);
     let painter = ui.painter();
     painter.vline(rect.left() + 1.5, rect.y_range(), egui::Stroke::new(3.0, t.accent));
     let at = rect.left_top() + vec2(10.0 + lead, 2.0);
-    painter.galley(at, name_g.clone(), t.text);
+    if let Some(g) = outside {
+        painter.galley(at + vec2(0.0, 1.0), g, t.dim);
+    }
+    painter.galley(at + vec2(outside_w, 0.0), name_g.clone(), t.text);
     if let Some(g) = mark {
         painter.galley(at + vec2(name_g.size().x + 6.0, 1.0), g, t.dim);
     }
-    painter.galley(at + vec2(0.0, name_g.size().y + 1.0), line_g, t.dim);
+    painter.galley(at + vec2(0.0, name_h), line_g, t.dim);
     if let Some(file) = image {
         let slot = egui::Rect::from_min_size(rect.left_top() + vec2(10.0, 3.0), vec2(previews::SMALL, previews::SMALL));
         previews::small(p, c, ui, file, slot, acts);
     }
     ui.add_space(3.0);
-    if resp.hovered() {
+    if resp.hovered() && leads(p, q) {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     if resp.clicked() {
@@ -120,7 +130,30 @@ pub(super) fn quote(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMess
 /// A quote's name and its line, each on one line.
 fn words(p: &Pane, q: &Quote) -> (String, String) {
     let line = if q.deleted { tl!("This message was deleted").to_string() } else { short_line(&q.line, LINE_CHARS) };
+    let line = match p.view.service {
+        Service::Teams | Service::Talk => line,
+        // Neither the copy nor Webex has it any more.
+        Service::Webex if line.is_empty() => tl!("An older message").to_string(),
+        Service::Webex => line,
+    };
     (p.sender_name(&q.sender), line)
+}
+
+/// Whether who wrote the message quoted is known to be outside the user's organisation, where a service's
+/// quotes say it (Webex: `webex_outsider`, of whoever wrote a message).
+fn outsider(p: &Pane, q: &Quote) -> bool {
+    match p.view.service {
+        Service::Teams | Service::Talk => false,
+        Service::Webex => p.s.webex_outsider(&ChatMessage { sender: q.sender.clone(), ..Default::default() }) == Some(true),
+    }
+}
+
+/// Whether a click on a quote goes somewhere, as the pointer says over it.
+fn leads(p: &Pane, q: &Quote) -> bool {
+    match p.view.service {
+        Service::Teams | Service::Talk => true,
+        Service::Webex => p.view.message(&q.id).is_some(),
+    }
 }
 
 /// A click on a quote: the message in the window is scrolled to; else the engine is asked for the

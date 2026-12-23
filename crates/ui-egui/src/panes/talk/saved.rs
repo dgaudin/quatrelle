@@ -43,7 +43,8 @@ pub(crate) fn handle(s: &mut Session, services: &mut dyn Services) {
     }
 }
 
-fn one(s: &mut Session, services: &mut dyn Services, saved: TalkSaved) {
+/// One file the engine has, of Talk's or of Webex's: opened, or said.
+pub(crate) fn one(s: &mut Session, services: &mut dyn Services, saved: TalkSaved) {
     let name = plain(&saved.name);
     let path = std::path::PathBuf::from(&saved.path);
     #[cfg(not(target_arch = "wasm32"))]

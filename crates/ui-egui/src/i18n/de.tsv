@@ -1581,6 +1581,8 @@ month	May	Mai
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Ihre Organisation erlaubt diese Integration nicht ({code}). Wenden Sie sich an Ihren Webex-Administrator: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex bittet zu warten: nächster Versuch um {time}
 	Webex can't be reached: next try at {time}	Webex ist nicht erreichbar: nächster Versuch um {time}
+	Webex can't be reached	Webex ist nicht erreichbar
+	Webex can't be reached: a conversation is created online	Webex ist nicht erreichbar: Eine Unterhaltung wird online erstellt
 	Webex: sign in again to go on	Webex: Melden Sie sich erneut an, um fortzufahren
 	Allow messaging again: Webex refuses to list your spaces	Erlauben Sie die Nachrichten erneut: Webex gibt Ihre Bereiche nicht heraus
 	Title unavailable	Titel nicht verfügbar

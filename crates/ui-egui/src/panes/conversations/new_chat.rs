@@ -17,7 +17,8 @@
 //!
 //! Talk has a pane of its own (`new_chat/talk.rs`: [`NewTalk`]), its people from the account's
 //! Nextcloud server, its draft under [`NEW_TALK`], and its own place aside: going from one module to
-//! the other mixes neither the people nor the texts. The box is one for both ([`Who`]).
+//! the other mixes neither the people nor the texts. So has Webex (`new_chat/webex.rs`: [`NewWebex`],
+//! under [`NEW_WEBEX`]), for one person. The box is one for them all ([`Who`]).
 //!
 //! What is hostile here: the directory's names and addresses (Graph's), drawn and bounded by
 //! `people_row.rs`; Teams' code for a refusal, on one line. The engine takes only the people the
@@ -34,15 +35,22 @@ use crate::Action;
 use crate::theme::{self, Tokens};
 
 mod talk;
+mod webex;
 
 pub(crate) use talk::{NewTalk, escape as escape_talk, leave as leave_talk, open as open_talk, pane as talk_pane};
+pub(crate) use webex::{NewWebex, found_there as webex_found_there, leave as leave_webex, open as open_webex, pane as webex_pane};
+// The window's keys (`app/keys.rs`) are to ask it, as they do Talk's.
 #[cfg(test)]
 pub(crate) use talk::{ended as talk_ended, left_out};
+#[allow(unused_imports)]
+pub(crate) use webex::escape as escape_webex;
 
 /// The new conversation's draft's key: no chat has an empty id.
 pub(crate) const NEW: &str = "";
 /// The new Talk conversation's: no row's id begins so.
 pub(crate) const NEW_TALK: &str = "\u{1}new";
+/// The new Webex conversation's.
+pub(crate) const NEW_WEBEX: &str = "\u{1}webex";
 /// The widest the group name's field is.
 const TOPIC_W: f32 = 360.0;
 
@@ -73,27 +81,33 @@ impl std::ops::DerefMut for NewChat {
     }
 }
 
-/// Whether `chat` is a new conversation's draft, of either service.
+/// Whether `chat` is a new conversation's draft, of any service.
 pub(super) fn is_new(chat: &str) -> bool {
-    chat == NEW || chat == NEW_TALK
+    matches!(chat, NEW | NEW_TALK | NEW_WEBEX)
 }
 
 /// The new conversation the box is of, while the box is drawn.
 pub(super) enum Who {
     Teams(NewChat),
     Talk(NewTalk),
+    Webex(NewWebex),
 }
 
 impl Who {
     /// The pane whose draft is under `chat`, taken for the time of the box; none when it's closed.
     pub(super) fn take(c: &mut ConversationsUi, chat: &str) -> Option<Who> {
-        if chat == NEW_TALK { c.new_talk.take().map(Who::Talk) } else { c.new_chat.take().map(Who::Teams) }
+        match chat {
+            NEW_TALK => c.new_talk.take().map(Who::Talk),
+            NEW_WEBEX => c.new_webex.take().map(Who::Webex),
+            _ => c.new_chat.take().map(Who::Teams),
+        }
     }
 
     pub(super) fn put_back(self, c: &mut ConversationsUi) {
         match self {
             Who::Teams(n) => c.new_chat = Some(n),
             Who::Talk(n) => c.new_talk = Some(n),
+            Who::Webex(n) => c.new_webex = Some(n),
         }
     }
 
@@ -102,6 +116,7 @@ impl Who {
         match self {
             Who::Teams(n) => n.picked.is_empty(),
             Who::Talk(n) => n.picked.is_empty(),
+            Who::Webex(n) => n.picked.is_empty(),
         }
     }
 
@@ -110,6 +125,7 @@ impl Who {
         match self {
             Who::Teams(n) => send(n, message, acts),
             Who::Talk(n) => n.send(&message, acts),
+            Who::Webex(n) => n.send(message, acts),
         }
     }
 }
@@ -187,6 +203,7 @@ pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
         c.new_chat_aside = c.new_chat.take().map(|n| NewChat { leaving: false, ..n });
     }
     talk::each_frame(s, c);
+    webex::each_frame(s, c);
 }
 
 /// The pane's heading, and Cancel at its end (not while the conversation is created: the request is
@@ -301,6 +318,7 @@ fn why_not(why: NotCreated, code: Option<&str>) -> String {
             None => tl!("Teams refused it").to_string(),
         },
         NotCreated::TooMany => tl!("Another conversation is being created").to_string(),
-        NotCreated::Unconfirmed => tl!("Not confirmed: it may be in Webex").to_string(),
+        // Teams' is made or isn't: only Webex loses an answer.
+        NotCreated::Unconfirmed => tl!("Teams can't be reached: try again").to_string(),
     }
 }

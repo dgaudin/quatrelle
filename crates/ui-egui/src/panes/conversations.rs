@@ -20,8 +20,8 @@
 use std::collections::{HashMap, HashSet};
 
 use egui::{RichText, Ui};
-use quatrelle_engine::Session;
 use quatrelle_engine::model::pim::teams::{Picture, Status};
+use quatrelle_engine::{ChatService, Session};
 use serde_json::json;
 
 use crate::Action;
@@ -64,9 +64,9 @@ pub(crate) use chat::{shared_cards, shared_name, shared_note, shared_thumbnail, 
 pub(crate) use events::title_of;
 pub(crate) use events::{TEAMS_EVENTS_A_FRAME, TeamsQueue, announce};
 pub(crate) use events::{body_of, buttons, looked_at, repaint_in, without_words};
-pub(crate) use list::{list, list_not_drawn, picture_of, presence_color, rows_pane, tag};
-pub(crate) use new_chat::{NEW, NEW_TALK};
-pub(crate) use new_chat::{NewChat, NewTalk, open_talk as open_new_talk};
+pub(crate) use list::{list, list_not_drawn, name_of as name_of_row, picture_of, presence_color, rows_pane, tag};
+pub(crate) use new_chat::{NEW, NEW_TALK, NEW_WEBEX};
+pub(crate) use new_chat::{NewChat, NewTalk, NewWebex, open_talk as open_new_talk, open_webex as open_new_webex};
 pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_new_chat, leave as leave_new_chat, open as open_new_chat};
 pub(crate) use pictures::TeamsPictures;
 #[cfg(test)]
@@ -102,12 +102,15 @@ pub enum TeamsAct {
     Clipboard {
         chat: String,
     },
-    /// A file shared in a Talk conversation, to be saved where the user says: the system's Save
-    /// dialog, then `talk.download`.
+    /// A file shared in a conversation of Talk's or of Webex's (`service`), to be saved where the user
+    /// says: the system's Save dialog, then the service's download. `unscanned`: though it couldn't be
+    /// checked, which its card said (Webex).
     SaveShared {
+        service: ChatService,
         message: String,
         attachment: String,
         name: String,
+        unscanned: bool,
     },
 }
 
@@ -148,6 +151,9 @@ pub struct ConversationsUi {
     /// The same for Talk, apart: neither the people nor the texts of the two mix.
     pub(crate) new_talk: Option<NewTalk>,
     pub(crate) new_talk_aside: Option<NewTalk>,
+    /// And for Webex.
+    pub(crate) new_webex: Option<NewWebex>,
+    pub(crate) new_webex_aside: Option<NewWebex>,
     /// The question a conversation's menu asks before it acts (`menus/asks.rs`), and the text
     /// that menu copied, put on the clipboard at the next frame.
     pub(crate) asking: Option<menus::Ask>,
