@@ -263,7 +263,7 @@ fn password(ui: &mut Ui, f: &mut RulesForm, l: &Line<'_>, acts: &mut Vec<Action>
                 (ui.button(if set { tl!("Change…") } else { tl!("Set a password…") }).clicked(), off)
             });
             if change {
-                f.password = Some(Secret::field());
+                f.password = Some(crate::panes::talk::room_password());
                 ui.data_mut(|d| d.insert_temp(typing_id(), true));
             }
             if off {

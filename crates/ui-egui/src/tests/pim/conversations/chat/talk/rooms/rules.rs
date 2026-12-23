@@ -307,6 +307,30 @@ fn a_password_stays_nowhere() {
     assert!(w.form().password.is_none());
 }
 
+/// The longest a password can be, in letters of four bytes, is typed where it was from the first: a
+/// buffer that grew would leave what was typed behind it.
+#[test]
+fn the_longest_password_is_typed_without_being_moved() {
+    let longest = "\u{1D49C}".repeat(talk::ROOM_PASSWORD);
+    let mut w = Win::of("talk-rules-password-long", |_| {});
+    let typed = |w: &mut Win| {
+        let place = |w: &mut Win| w.form().password.as_ref().map(|p| (p.0.as_ptr(), p.0.capacity())).expect("asked");
+        let before = place(w);
+        w.frame_after(0.05, vec![Event::Text(longest.clone())]);
+        assert_eq!(w.form().password.as_ref().unwrap().0.len(), longest.len());
+        assert_eq!(place(w), before);
+    };
+    w.switch(GUESTS);
+    w.settle();
+    typed(&mut w);
+    w.press(Key::Escape);
+    let open = TalkRoom { kind: ChatKind::Public, has_password: true, ..w.room() };
+    rooms(&mut w.a, "sample", vec![open], vec![]);
+    w.click_on("Change…");
+    w.settle();
+    typed(&mut w);
+}
+
 #[test]
 fn a_password_is_taken_off_where_it_can_be() {
     let mut w = Win::of("talk-rules-off", |r| (r.kind, r.has_password) = (ChatKind::Public, true));

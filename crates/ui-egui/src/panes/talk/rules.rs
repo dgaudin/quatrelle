@@ -162,7 +162,7 @@ fn question(ui: &mut Ui, f: &mut RulesForm, rules: &Rules, t: &Tokens, acts: &mu
     note(ui, tl!("Anyone with the link will be able to join, with no account."), t.text);
     ui.add_space(6.0);
     let label = ui.label(tl!("Password")).id;
-    let typed = f.password.get_or_insert_with(Secret::field);
+    let typed = f.password.get_or_insert_with(super::room_password);
     let r = fields::password_box(ui, typed, f32::INFINITY).labelled_by(label);
     if first {
         r.request_focus();

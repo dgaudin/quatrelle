@@ -135,10 +135,9 @@ fn joined(f: &mut EnteringForm, s: &Session) -> bool {
     f.error.is_none() && s.talk_chats.row(&row_id(&f.account, &token)).is_some()
 }
 
-/// The password of `token` asked for, in an empty box with room for the longest: what is typed is
-/// never moved to a bigger one.
+/// The password of `token` asked for, in an empty box.
 fn ask_password(f: &mut EnteringForm, token: String) {
-    f.password = Secret::from(String::with_capacity(ROOM_PASSWORD * 4));
+    f.password = super::room_password();
     (f.asking, f.focus) = (Some(token), true);
 }
 

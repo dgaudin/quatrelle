@@ -25,8 +25,10 @@
 //! error are never drawn except the few [`why_text`] knows, and the status code.
 
 use egui::Ui;
+use quatrelle_engine::model::job::Secret;
 use quatrelle_engine::model::pim::talk::{
-    ENTER_SAID, LATER_SAID, MEMBERS_HIDDEN, PARCEL_SAID, POLL_SAID, RULE_PASSWORD_REFUSED, RULE_SAID, RuleError, THREAD_SAID, VOICE_KEPT,
+    ENTER_SAID, LATER_SAID, MEMBERS_HIDDEN, PARCEL_SAID, POLL_SAID, ROOM_PASSWORD, RULE_PASSWORD_REFUSED, RULE_SAID, RuleError, THREAD_SAID,
+    VOICE_KEPT,
 };
 use quatrelle_engine::{Announced, ChatActionId, ChatMembers, ChatService, Session, TeamsAnnouncement};
 
@@ -116,6 +118,12 @@ fn one_beside(s: &Session, c: &mut conversations::ConversationsUi, acts: &mut Ve
         Beside::Threads => c.shared.chat = None,
         _ => {}
     }
+}
+
+/// An empty box for a conversation's password, with room for the longest, in letters of four bytes:
+/// what is typed is never moved to a bigger one, which would leave a copy behind.
+fn room_password() -> Secret {
+    Secret::from(String::with_capacity(ROOM_PASSWORD * 4))
 }
 
 /// The entry `id` of conversation `chat`'s menu, picked from elsewhere than the menu.
