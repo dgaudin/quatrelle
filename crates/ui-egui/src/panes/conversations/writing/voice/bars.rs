@@ -45,8 +45,7 @@ pub(in super::super) fn in_place(view: &ChatView, c: &mut ConversationsUi, ui: &
     let Some(what) = c.sound.in_place(chat) else { return false };
     let mut reply = super::super::reply::take(c, chat, false);
     let to_bar = std::mem::take(&mut c.sound.to_bar);
-    let frame = egui::Frame::new().fill(t.surface).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 10 });
-    egui::Panel::bottom("teams-box").resizable(false).show_separator_line(false).frame(frame).show(ui, |ui| {
+    super::super::at_foot(t).show(ui, |ui| {
         super::super::reply::banner(ui, t, view, &mut reply);
         // Each recording's controls are its own: the keyboard on Stop isn't on Send once the
         // recording has stopped by itself.
