@@ -237,6 +237,7 @@ fn a_reminder_date_past_a_year_is_refused_in_the_box() {
         service: quatrelle_engine::ChatService::Talk,
         chat: chat.clone(),
         message: Some("2".into()),
+        place: String::new(),
         id: quatrelle_engine::ChatActionId::Remind,
         params: json!({"chat": chat, "message": "2"}),
     };

@@ -118,7 +118,8 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                     ui.add_space(2.0);
                 }
                 if offered.reply && widgets::bar_icon_button(ui, Icon::Reply, "Reply", &t).clicked() {
-                    c.reading.replying = Some((p.chat_of(m).to_string(), m.id.clone()));
+                    let place = c.reading.place.clone();
+                    acts.extend(menus::answer(p.s, c, &place, p.view.service.chat_service(), p.chat_of(m), &m.id));
                 }
                 if widgets::bar_icon_button(ui, Icon::Copy, "Copy", &t).clicked() {
                     let words = match p.change_of(&m.id) {
@@ -136,7 +137,8 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
                 // ⋯ opens the menu of the secondary click, for the pointer that has none.
                 let more = more_button(ui, &t);
                 more_popup = Some(egui::Popup::default_response_id(&more));
-                egui::Popup::menu(&more).show(|ui| menus::message_menu(ui, p.s, p.view.service.chat_service(), p.chat_of(m), &m.id, acts));
+                let (service, place) = (p.view.service.chat_service(), c.reading.place.as_str());
+                egui::Popup::menu(&more).show(|ui| menus::message_menu(ui, p.s, service, p.chat_of(m), &m.id, place, acts));
             });
         });
     });
@@ -153,10 +155,11 @@ pub(super) fn context(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessag
     let at = (free && ui.rect_contains_pointer(row))
         .then(|| ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Secondary).then(|| i.pointer.interact_pos()).flatten()))
         .flatten();
-    menus::row_menu(ui, &resp, at, |ui| menus::message_menu(ui, p.s, p.view.service.chat_service(), p.chat_of(m), &m.id, acts));
+    let (service, place) = (p.view.service.chat_service(), c.reading.place.as_str());
+    menus::row_menu(ui, &resp, at, |ui| menus::message_menu(ui, p.s, service, p.chat_of(m), &m.id, place, acts));
 }
 
-/// The ⋯ button at the bar's end: three dots, tinted under the pointer.
+/// The ⋯ button at a bar's end: three dots, tinted under the pointer.
 fn more_button(ui: &mut Ui, t: &Tokens) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(BUTTON, BUTTON), Sense::click());
     widgets::named(ui, &resp, tl!("More actions"), true, None);
@@ -186,7 +189,7 @@ fn reaction(ui: &mut Ui, t: &Tokens, emoji: &str) -> egui::Response {
 /// no longer holds, or that can no longer be deleted here.
 pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: &mut Vec<Action>) {
     let Some(message) = c.reading.deleting.clone() else { return };
-    let deletable = p.view.window.iter().find(|m| m.id == message).and_then(|m| offers(p, m)).is_some_and(|o| o.delete);
+    let deletable = p.view.message(&message).and_then(|m| offers(p, m)).is_some_and(|o| o.delete);
     let Some(chat) = p.view.open.filter(|_| deletable) else {
         c.reading.deleting = None;
         return;
@@ -231,7 +234,7 @@ pub(super) fn questions(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, 
 /// Not asked for a message the window no longer holds or that takes no reaction now.
 fn emoji_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: &mut Vec<Action>) {
     let Some((message, mut picker)) = c.reading.reacting.take() else { return };
-    let takes = p.view.window.iter().find(|m| m.id == message).and_then(|m| offers(p, m)).is_some_and(|o| o.react);
+    let takes = p.view.message(&message).and_then(|m| offers(p, m)).is_some_and(|o| o.react);
     let Some(chat) = p.view.open.filter(|_| takes) else { return };
     let t = &p.t;
     let mut chosen = None;

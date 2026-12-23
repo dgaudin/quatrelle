@@ -82,7 +82,7 @@ pub(crate) use mentions::BoxMention;
 use mentions::Offer;
 pub(crate) use params::refused;
 use params::{Refusal, mention_pairs, mentions_of, pairs, ranges_of, styled};
-pub(crate) use reply::{PRIVATE, prepare};
+pub(crate) use reply::{PRIVATE, keyboard_to, prepare};
 pub(crate) use sending::Sendings;
 use sending::{create, message, send};
 use text::{Chars, byte_at, edit, runs, toggle};

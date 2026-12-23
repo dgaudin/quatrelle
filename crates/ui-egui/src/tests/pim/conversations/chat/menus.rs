@@ -277,6 +277,7 @@ fn talk_confirmations_render() {
                 service: quatrelle_engine::ChatService::Talk,
                 chat: chat.clone(),
                 message: None,
+                place: String::new(),
                 id,
                 params: json!({"chat": chat}),
             };

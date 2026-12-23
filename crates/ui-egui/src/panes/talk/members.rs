@@ -19,12 +19,12 @@
 use egui::{Color32, Key, Modifiers, RichText, Ui, vec2};
 use quatrelle_engine::model::pim::talk::{Left, MAX_PICKS, MEMBERS_HIDDEN, MemberError, TalkMember, TalkPick, TalkSource, pick_of};
 use quatrelle_engine::model::pim::teams::{ChatKind, ChatRow, one_line};
-use quatrelle_engine::{ChatActionId, ChatService, Session, TalkMembers};
+use quatrelle_engine::{ChatActionId, Session, TalkMembers};
 use serde_json::{Value, json};
 
 use crate::dialogs::{button_row, danger_buttons, title};
 use crate::panes::conversations::people_row::{Answer, PeopleRow};
-use crate::panes::conversations::{self, ConversationsUi, Pick};
+use crate::panes::conversations::{self, ConversationsUi};
 use crate::theme::Tokens;
 use crate::{Action, Dialog, widgets};
 
@@ -105,10 +105,7 @@ pub(super) fn grows(s: &Session, row: &ChatRow) -> bool {
 pub(super) fn picked(s: &Session, row: &ChatRow, foot: Foot) -> Option<Action> {
     match foot {
         Foot::Manage => open(s, &row.id),
-        Foot::NewGroup => {
-            let pick = Pick { service: ChatService::Talk, chat: row.id.clone(), message: None, id: ChatActionId::NewChat, params: json!({}) };
-            Some(Action::ChatPick(pick))
-        }
+        Foot::NewGroup => Some(super::pick(&row.id, ChatActionId::NewChat)),
     }
 }
 

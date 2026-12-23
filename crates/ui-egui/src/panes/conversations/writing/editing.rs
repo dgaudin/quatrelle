@@ -204,7 +204,7 @@ fn talk_typed(s: &Session, view: &ChatView, message: &str) -> Option<Typed> {
         return teams_typed(&o.body, &o.mentions);
     }
     let me = t.open.as_deref().and_then(|o| t.account_of(o)).and_then(|a| s.talk_user(a))?;
-    let m = view.window.iter().find(|m| m.id == message)?;
+    let m = view.message(message)?;
     if !t.editable(m, me, s.clock.now) {
         return None;
     }

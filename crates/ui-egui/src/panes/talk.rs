@@ -128,7 +128,14 @@ fn room_password() -> Secret {
 
 /// The entry `id` of conversation `chat`'s menu, picked from elsewhere than the menu.
 fn pick(chat: &str, id: ChatActionId) -> Action {
-    Action::ChatPick(Pick { service: ChatService::Talk, chat: chat.to_string(), message: None, id, params: serde_json::json!({}) })
+    Action::ChatPick(Pick {
+        service: ChatService::Talk,
+        chat: chat.to_string(),
+        message: None,
+        place: String::new(),
+        id,
+        params: serde_json::json!({}),
+    })
 }
 
 /// Talk's new messages, as the engine decides, shown as desktop notifications; what went wrong

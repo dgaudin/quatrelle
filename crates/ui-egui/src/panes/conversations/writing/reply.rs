@@ -82,6 +82,16 @@ pub(crate) fn prepare(c: &mut ConversationsUi, chat: &str, text: &str) {
     d.changed();
 }
 
+/// The keyboard given to the box whose draft is `key` ([`Reading::key`](super::super::Reading::key)),
+/// where it was left in it, once it is drawn: on the user's own gesture alone, or what they type for one
+/// place would go in another.
+pub(crate) fn keyboard_to(c: &mut ConversationsUi, key: &str) {
+    let d = draft(c, key);
+    if d.caret_to.is_none() {
+        d.caret_to = Some(d.sel.clone());
+    }
+}
+
 /// The line over the box of a private reply: whom it is for, and a cross to drop it. True when
 /// the cross was clicked.
 pub(super) fn private_banner(ui: &mut Ui, t: &Tokens, name: &str) -> bool {

@@ -49,7 +49,6 @@ pub(crate) use menus::{STAR, filter_label, first_local_note, label_of, local_not
 pub(crate) use menus::{
     begin_private_chat, bell, chat_menu, draw_asks, each_frame as prepared_each_frame, icon_of, notifications_items, pick_of, picked, row_menu,
 };
-#[cfg(test)]
 pub(crate) use threads::draft_key as thread_draft;
 pub(crate) use threads::{begin as begin_thread, list as thread_list, pane as thread_pane, place as thread_place, widths as thread_widths};
 #[cfg(test)]
@@ -71,7 +70,7 @@ pub(crate) use pictures::TeamsPictures;
 pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, pixels};
 pub use reading::Reading;
 pub use writing::SoundAct;
-pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, give_back, pasted, refused, unshared};
+pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, give_back, keyboard_to, pasted, refused, unshared};
 pub(crate) use writing::{Sendings, SoundUi};
 #[cfg(test)]
 pub(crate) use writing::{paste_into, pasted_dir};

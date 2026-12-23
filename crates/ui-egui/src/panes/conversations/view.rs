@@ -338,6 +338,11 @@ impl<'a> ChatView<'a> {
         Some(ChatView { window, newer_left_out, outgoing, thread: Some(of), ..ChatView::of_talk(s) })
     }
 
+    /// The message `id`, one of those shown: of its window, or the first of the thread it is of.
+    pub(crate) fn message(&self, id: &str) -> Option<&'a ChatMessage> {
+        self.thread.as_ref().and_then(|t| t.head).into_iter().chain(self.window).find(|m| m.id == id)
+    }
+
     /// The messages before those shown, asked for.
     pub(crate) fn ask_older(&self, chat: &str) -> Option<Action> {
         match &self.thread {

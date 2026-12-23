@@ -169,7 +169,14 @@ fn a_ribbon_button_picks_what_the_menu_picks() {
     assert_eq!(a.session.talk_chats.row(&two).map(|r| r.favorite), Some(false), "and only it");
     // The menu's pick, on the other room, does the same.
     let entry = a.session.chat_actions(ChatService::Talk, Some(&two)).into_iter().find(|e| e.id == ChatActionId::Favorite).unwrap();
-    a.act(crate::Action::ChatPick(Pick { service: ChatService::Talk, chat: two.clone(), message: None, id: entry.id, params: entry.params }));
+    a.act(crate::Action::ChatPick(Pick {
+        service: ChatService::Talk,
+        chat: two.clone(),
+        message: None,
+        place: String::new(),
+        id: entry.id,
+        params: entry.params,
+    }));
     assert_eq!(a.session.talk_chats.row(&two).map(|r| r.favorite), Some(true), "the menu's pick marks it the same way");
     let _ = std::fs::remove_dir_all(dir);
 }

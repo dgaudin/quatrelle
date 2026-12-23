@@ -34,7 +34,7 @@ pub(crate) use forward::{PrivateDraft, begin_private_chat, each_frame};
 #[cfg(test)]
 pub(crate) use local::{HEADING, HOVER, NOTE, local_texts};
 pub(crate) use local::{STAR, filter_label, first_local_note, label_of, local_section, mark, notifications_items as local_notifications_items};
-pub(crate) use message::message_menu;
+pub(crate) use message::{answer, message_menu};
 
 /// What the user picked in a conversation's menu: the service, the conversation (a row's id),
 /// for a message's menu the message, the entry and the params it runs with.
@@ -43,6 +43,9 @@ pub struct Pick {
     pub service: ChatService,
     pub chat: String,
     pub message: Option<String>,
+    /// Where that message was drawn (`Reading::place`): what is done with it there, a quote, an edit, is
+    /// done in the box of that place.
+    pub place: String,
     pub id: ChatActionId,
     pub params: Value,
 }
@@ -114,7 +117,7 @@ pub(crate) fn entries(s: &Session, service: ChatService, chat: &str) -> Vec<Chat
 }
 
 pub(crate) fn pick_of(service: ChatService, chat: &str, a: &ChatAction, params: Value) -> Action {
-    Action::ChatPick(Pick { service, chat: chat.to_string(), message: None, id: a.id, params })
+    Action::ChatPick(Pick { service, chat: chat.to_string(), message: None, place: String::new(), id: a.id, params })
 }
 
 /// The menu of conversation `chat` of `service`: its possible entries, grouped. Nothing to offer

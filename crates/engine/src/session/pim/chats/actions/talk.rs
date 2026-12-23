@@ -18,7 +18,10 @@
 //! can't be shown or being deleted; replying and reacting in a room that can be written in;
 //! replying privately to another user of this server, from a group of this server; forwarding a
 //! text without files, to a room of the same account; pinning a moderator's; editing and
-//! deleting one's own message, as the server allows; unread from another's message.
+//! deleting one's own message, as the server allows; unread from another's message, of those the
+//! conversation shows: the server has one mark for it and all its threads, so not from a reply that its
+//! thread alone shows. "Mark as read" stands too for the new replies of its threads, which no count of
+//! the server says.
 
 use quatrelle_model::NextcloudCaps;
 use quatrelle_model::pim::talk::{call_link, split_row_id};
@@ -48,7 +51,8 @@ impl Session {
         let link = id.and_then(|c| self.talk_link_of(c));
 
         let mut out = vec![ChatAction::new(A::NewChat, None, json!({}), G::New, ready)];
-        out.push(if aimed.is_none() || row.is_some_and(|w| w.unread > 0) {
+        let replies = id.is_some_and(|c| self.talk_chats.threads_of(c).iter().any(|t| t.fresh.any()));
+        out.push(if aimed.is_none() || replies || row.is_some_and(|w| w.unread > 0) {
             ChatAction::new(A::MarkRead, Some("talk.setRead"), p(json!({"read": true})), G::Read, aimed.is_some())
         } else {
             ChatAction::new(A::MarkUnread, Some("talk.setRead"), p(json!({"read": false})), G::Read, has(|c| c.chat_unread))
@@ -145,7 +149,12 @@ impl Session {
             },
             entry(A::Remind, Some("talk.remind"), json!({}), reminds),
             entry(A::Unremind, Some("talk.remind"), json!({"at": 0}), reminds && reminded),
-            entry(A::UnreadFrom, Some("talk.unreadFrom"), json!({}), has(|c| c.chat_unread) && !self.talk_mine(chat, m)),
+            entry(
+                A::UnreadFrom,
+                Some("talk.unreadFrom"),
+                json!({}),
+                has(|c| c.chat_unread) && !self.talk_mine(chat, m) && t.window.iter().any(|w| w.id == message),
+            ),
             entry(A::Edit, Some("talk.edit"), json!({}), writable && t.editable(m, me, now)),
             entry(A::Delete, Some("talk.delete"), json!({}), writable && t.deletable(m, me, now)),
         ]
