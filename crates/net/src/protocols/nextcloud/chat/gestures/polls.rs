@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use quatrelle_model::pim::talk::{
     Event, NewPoll, POLL_ANSWER, POLL_BODY, POLL_CLOSED_ROOM, POLL_ENDED, POLL_GONE, POLL_MAYBE, POLL_NAMES, POLL_NO_VOTE, POLL_NOT_HERE,
-    POLL_NOT_YOURS, POLL_OFFLINE, POLL_OPTIONS_READ, POLL_QUESTION, POLL_REFUSED, POLLS_KEPT, TalkPoll,
+    POLL_NOT_YOURS, POLL_OFFLINE, POLL_OPTIONS_READ, POLL_QUESTION, POLL_REFUSED, POLLS_KEPT, Place, THREAD_GONE, TalkPoll,
 };
 use quatrelle_model::pim::teams::ChatKind;
 use serde_json::json;
@@ -170,12 +170,15 @@ impl Nextcloud {
     }
 
     /// `poll` made in room `token`. Whatever says it was taken is a yes: what the answer holds
-    /// isn't read, the room says the poll.
-    pub fn talk_poll_make(&self, token: &str, poll: &NewPoll) -> Result<(), NextcloudError> {
-        let body = json!({
+    /// isn't read, the room says the poll. In `thread`, when it is given.
+    pub fn talk_poll_make(&self, token: &str, poll: &NewPoll, thread: Option<i64>) -> Result<(), NextcloudError> {
+        let mut body = json!({
             "question": poll.question, "options": poll.options,
             "resultMode": i32::from(poll.anonymous), "maxVotes": i32::from(!poll.multiple),
         });
+        if let Some(thread) = thread {
+            body["threadId"] = json!(thread);
+        }
         self.poll_call("POST", &polls_path(token, None)?, Some(body)).map(|_| ())
     }
 
@@ -242,17 +245,17 @@ impl Worker {
     }
 
     /// `poll` made in `room`, once.
-    pub(in super::super) fn make_poll_job(&mut self, room: &str, ask: u64, poll: &NewPoll) {
-        let error = self.make_poll(room, poll).err();
+    pub(in super::super) fn make_poll_job(&mut self, room: &str, ask: u64, poll: &NewPoll, place: &Place) {
+        let error = self.make_poll(room, poll, place.thread_sent().filter(|t| *t > 0)).err();
         self.poll_done(ask, error);
     }
 
-    fn make_poll(&mut self, room: &str, poll: &NewPoll) -> Result<(), String> {
+    fn make_poll(&mut self, room: &str, poll: &NewPoll, thread: Option<i64>) -> Result<(), String> {
         let poll = poll.trimmed();
         poll.check().map_err(|p| p.said().to_string())?;
         let token = token_of(room).ok_or_else(|| NextcloudError::Gone.to_string())?;
         let n = self.poll_client()?;
-        match n.talk_poll_make(&token, &poll) {
+        match n.talk_poll_make(&token, &poll, thread) {
             Ok(()) => {
                 self.succeeded();
                 // Its message is read now, in a room not waited on too.
@@ -261,7 +264,9 @@ impl Worker {
             }
             Err(e) => {
                 self.trouble_unless_refused(&e);
-                Err(self.why_not_made(&token, &e))
+                // The room may well be there: only what the poll was for is said to be gone.
+                let of_thread = thread.is_some() && matches!(e, NextcloudError::Refused { status: 404, .. });
+                Err(if of_thread { THREAD_GONE.into() } else { self.why_not_made(&token, &e) })
             }
         }
     }

@@ -46,7 +46,9 @@ fn ops_are_kept_in_order_and_read_back() {
             mentions: Vec::new(),
             what: OutKind::Send,
             state: OutState::Sending,
-            parts: Vec::new()
+            parts: Vec::new(),
+            thread: None,
+            title: None
         }
     );
     // Written again as its state moves: the same record.

@@ -319,6 +319,8 @@ pub(crate) struct Worker {
     pub(super) avatars: super::files::Avatars,
     /// When the messages to be sent later are read again (`outbox/later.rs`).
     pub(super) laters: super::outbox::Laters,
+    /// The rooms' threads, kept apart from their messages or not (`reading/threads.rs`).
+    pub(super) threads: super::reading::Threads,
 }
 
 /// The token a job's room names: a token, or a row's id.
@@ -391,6 +393,7 @@ impl Worker {
             parcels: Default::default(),
             avatars: Default::default(),
             laters: Default::default(),
+            threads: Default::default(),
         };
         Ok((w, opened))
     }
@@ -415,7 +418,7 @@ impl Worker {
             let rooms = records.iter().map(|r| r.room.clone()).collect();
             self.emit(Event::Rooms { account: self.account.clone(), rooms, invitations: Vec::new(), full: true });
             for rec in records.iter().filter(|r| !r.pages.is_empty()).take(START_ROOMS) {
-                let messages = self.copy.newest_page(rec);
+                let messages = self.listed_of_room(&rec.room.token, self.copy.newest_page(rec));
                 self.emit(Event::Messages {
                     account: self.account.clone(),
                     room: rec.room.token.clone(),
@@ -503,6 +506,9 @@ impl Worker {
             self.laters_turn();
         }
         if !self.blocked() {
+            self.threads_turn();
+        }
+        if !self.blocked() {
             self.open_room();
         }
         if !self.blocked() {
@@ -563,6 +569,9 @@ impl Worker {
         }
         if let Some(later) = self.laters_due() {
             due = due.min(later);
+        }
+        if let Some(threads) = self.threads_due() {
+            due = due.min(threads);
         }
         if let Some(settle) = self.settle_due() {
             due = due.min(settle);
@@ -746,9 +755,15 @@ pub(super) fn kind(e: &NextcloudError) -> String {
 }
 
 /// A worker's thread and its hold: the work to run on a thread named `talk` (so that the pool
-/// starts it where it counts its threads), and the handle that feeds it. `lock` is held for the
-/// worker's life: another worker of the same copy waits for it to end.
-pub(crate) fn start(d: Deps, account: &str, base: &str, user: &str, lock: Arc<Mutex<()>>) -> (Handle, impl FnOnce() + Send + 'static) {
+/// starts it where it counts its threads), and the handle that feeds it. `threads`: they are kept
+/// apart ([`Job::Start`]). `lock` is held for the worker's life: another worker of the same copy waits for it to end.
+pub(crate) fn start(
+    d: Deps,
+    account: &str,
+    (base, user): (&str, &str),
+    threads: bool,
+    lock: Arc<Mutex<()>>,
+) -> (Handle, impl FnOnce() + Send + 'static) {
     let (tx, rx) = mpsc::channel();
     let handle = Handle { tx: tx.clone(), base: base.to_string(), user: user.to_string() };
     let (account, base, user) = (account.to_string(), base.to_string(), user.to_string());
@@ -756,7 +771,10 @@ pub(crate) fn start(d: Deps, account: &str, base: &str, user: &str, lock: Arc<Mu
         let _own = lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let emit = d.emit.clone();
         match Worker::new(d, &account, &base, &user, tx) {
-            Ok((w, _)) => w.run(&rx),
+            Ok((mut w, _)) => {
+                w.threads_apart(threads);
+                w.run(&rx);
+            }
             Err(why) => emit(Event::Status { account, status: Status::Failed { why } }),
         }
     };

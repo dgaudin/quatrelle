@@ -15,8 +15,10 @@ use super::{Ask, Nextcloud};
 mod search;
 #[cfg(test)]
 mod search_tests;
+mod threads;
 
 pub use search::hits_of;
+pub use threads::{ThreadSaid, threads_of};
 
 /// The most messages shown around a quoted one, whatever the server sends.
 const MAX_AROUND: usize = 100;
@@ -91,7 +93,11 @@ impl Worker {
     pub(super) fn trouble_unless_refused(&mut self, e: &NextcloudError) {
         if !matches!(
             e,
-            NextcloudError::Refused { status: 400..=499, .. } | NextcloudError::Failed(_) | NextcloudError::Gone | NextcloudError::TooLong
+            NextcloudError::Refused { status: 400..=499, .. }
+                | NextcloudError::Failed(_)
+                | NextcloudError::Gone
+                | NextcloudError::ThreadGone
+                | NextcloudError::TooLong
         ) {
             self.trouble(e);
         }
@@ -164,8 +170,8 @@ impl Worker {
         let from_copy = self.copy.before(&rec, before, PAGE);
         if let Some(first) = from_copy.first() {
             let more_before = id_of(first) > rec.oldest() || rec.more_before;
-            let account = self.account.clone();
-            return self.emit(Event::Messages { account, room: token.to_string(), messages: from_copy, older: true, more_before });
+            let (account, messages) = (self.account.clone(), self.listed_of_room(token, from_copy));
+            return self.emit(Event::Messages { account, room: token.to_string(), messages, older: true, more_before });
         }
         let Some(n) = self.client() else {
             self.older.push((token.to_string(), before));
@@ -191,6 +197,7 @@ impl Worker {
         match result {
             Ok(mut page) => {
                 self.succeeded();
+                self.without_thread_lines(token, &mut page);
                 page.messages = self.lasting(page.messages);
                 let more_before = page.given >= PAGE;
                 if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.pages.is_empty() || before <= r.oldest()) {
@@ -204,8 +211,8 @@ impl Worker {
                         Err(e) => log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e)),
                     }
                 }
-                let account = self.account.clone();
-                self.emit(Event::Messages { account, room: token.to_string(), messages: page.messages, older: true, more_before });
+                let (account, messages) = (self.account.clone(), self.listed_of_room(token, page.messages));
+                self.emit(Event::Messages { account, room: token.to_string(), messages, older: true, more_before });
                 merge_changes(&mut changes, page.changed);
                 let changes: Vec<ChatMessage> = changes.into_values().map(|(_, m)| m).collect();
                 self.keep_changes(token, &changes);
@@ -251,9 +258,10 @@ impl Worker {
         if !has {
             return self.emit(say(Vec::new(), false));
         }
-        match n.talk_context(&token, message) {
-            Ok(page) => {
+        match n.talk_context(&token, message, None) {
+            Ok(mut page) => {
                 self.succeeded();
+                self.without_thread_lines(&token, &mut page);
                 self.keep_changes(&token, &page.changed.iter().map(|(_, m)| m.clone()).collect::<Vec<_>>());
                 let mut messages = page.messages;
                 messages.truncate(MAX_AROUND);

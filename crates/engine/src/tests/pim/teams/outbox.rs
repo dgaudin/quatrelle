@@ -27,6 +27,8 @@ fn item(chat: &str, seq: u64, local: &str, state: OutState) -> Outgoing {
         what: OutKind::Send,
         state,
         parts: Vec::new(),
+        thread: None,
+        title: None,
     }
 }
 
@@ -68,7 +70,9 @@ fn a_message_shows_at_once_then_as_the_worker_keeps_it() {
             mentions: Vec::new(),
             what: OutKind::Send,
             state: OutState::Waiting,
-            parts: Vec::new()
+            parts: Vec::new(),
+            thread: None,
+            title: None
         }]
     );
     assert_eq!(
@@ -85,6 +89,8 @@ fn a_message_shows_at_once_then_as_the_worker_keeps_it() {
         what: OutKind::Send,
         state: OutState::Waiting,
         parts: Vec::new(),
+        thread: None,
+        title: None,
     };
     s.apply(outbox(CHAT, vec![kept.clone()], Some(&local)));
     assert_eq!(s.teams.outgoing, [kept]);
@@ -232,6 +238,8 @@ fn a_message_refused_by_the_outbox_stays_until_deleted_or_sent_again() {
         what: OutKind::Send,
         state: too_many.clone(),
         parts: Vec::new(),
+        thread: None,
+        title: None,
     };
     s.apply(outbox(CHAT, vec![item(CHAT, 3, "100-1", OutState::Waiting), refusal.clone()], Some(&local)));
     assert_eq!(s.teams.outgoing.last(), Some(&refusal));
@@ -258,7 +266,9 @@ fn a_message_refused_by_the_outbox_stays_until_deleted_or_sent_again() {
             mentions: Vec::new(),
             what: OutKind::Send,
             state: OutState::Waiting,
-            parts: Vec::new()
+            parts: Vec::new(),
+            thread: None,
+            title: None
         }]
     );
 }

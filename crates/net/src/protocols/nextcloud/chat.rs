@@ -39,7 +39,7 @@ pub use gestures::{poll_begun, poll_of, reactors_of};
 pub use messages::{Ask, Page, changes_of, messages_of};
 pub use notes::{NoteMessage, NotesAnswer, note_message_of, notes_of, suggestions_of};
 pub use outbox::laters_of;
-pub use requests::hits_of;
+pub use requests::{ThreadSaid, hits_of, threads_of};
 pub use rooms::{Rooms, found_of, listed_of, members_begun, members_of, own_of, people_of, pinned_of, predefined_of, rooms_of};
 
 /// The latest second kept of a date (the end of the year 9999): a stranger's date can't overflow

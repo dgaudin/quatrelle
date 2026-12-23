@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 use super::*;
 use crate::ical::is_meeting_link;
-use crate::pim::teams::{Attachment, ChatMessage, ChatRow, Quote, QuotedImage, Sender, SharedPreview};
+use crate::pim::teams::{Attachment, ChatMessage, ChatRow, Fresh, Outgoing, Quote, QuotedImage, Sender, SharedPreview, ThreadMark, ThreadSummary};
 use crate::{Event as AnyEvent, Job as AnyJob, NextcloudCaps, attachments_folder_or_default};
 
 #[test]
@@ -381,7 +381,7 @@ fn polls_and_sounds_go_through_the_common_enums() {
     let made = NewPoll { question: "Which day?".into(), options: vec!["Monday".into(), "Tuesday".into()], anonymous: true, multiple: false };
     for job in [
         Job::Poll { account: account.clone(), room: room.clone(), poll: 7 },
-        Job::MakePoll { account: account.clone(), room: room.clone(), ask: 1, poll: made },
+        Job::MakePoll { account: account.clone(), room: room.clone(), ask: 1, poll: made, place: Default::default() },
         Job::Vote { account: account.clone(), room: room.clone(), ask: 2, poll: 7, options: vec![0, 1] },
         Job::ClosePoll { account: account.clone(), room: room.clone(), ask: 3, poll: 7 },
         Job::Voice { account: account.clone(), room: room.clone(), ask: 4, file: "/tmp/a.wav".into(), place: Place::answering(Some(5)) },
@@ -524,6 +524,70 @@ fn the_second_delivery_goes_through_the_common_enums() {
         let event = AnyEvent::Talk { event };
         assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&event).unwrap()).unwrap(), event);
     }
+}
+
+/// What is asked and answered of the threads goes through the common enums, and a job of before says
+/// nothing of them.
+#[test]
+fn the_threads_go_through_the_common_enums() {
+    let (account, room) = ("a".to_string(), "k9z".to_string());
+    let place = Place { thread: Some(5), ..Place::default() };
+    let poll = NewPoll { question: "When?".into(), options: vec!["Monday".into(), "Friday".into()], ..NewPoll::default() };
+    for job in [
+        Job::Start { account: account.clone(), base: "https://cloud.example.org".into(), user: "ana".into(), threads: true },
+        Job::MakePoll { account: account.clone(), room: room.clone(), ask: 1, poll: poll.clone(), place },
+        Job::Threads { account: account.clone(), room: room.clone() },
+        Job::OpenThread { account: account.clone(), room: room.clone(), thread: Some(5), at: Some(9) },
+        Job::OpenThread { account: account.clone(), room: room.clone(), thread: None, at: None },
+        Job::ThreadOlder { account: account.clone(), room: room.clone(), thread: 5, before: 9 },
+        Job::ThreadSeen { account: account.clone(), room: room.clone(), thread: 5, last: 9 },
+        Job::Followed { account: account.clone() },
+        Job::RenameThread { account: account.clone(), room: room.clone(), ask: 2, thread: 5, title: "Roof".into() },
+        Job::ThreadLevel { account: account.clone(), room: room.clone(), ask: 3, thread: 5, level: NotifyLevel::All },
+    ] {
+        let job = AnyJob::Talk { job };
+        assert_eq!(serde_json::from_str::<AnyJob>(&serde_json::to_string(&job).unwrap()).unwrap(), job);
+    }
+    let summary =
+        ThreadSummary { root: "5".into(), title: Some("Roof".into()), replies: 2, fresh: Fresh::Some, followed: true, ..Default::default() };
+    let mark = ThreadMark { root: "5".into(), title: None, replies: Some(2) };
+    let reply = ChatMessage { id: "9".into(), thread: Some(mark), ..ChatMessage::default() };
+    let page = ThreadPage { summary: summary.clone(), messages: vec![reply], at: Some("9".into()), more_before: true, ..ThreadPage::default() };
+    for event in [
+        Event::Threads { account: account.clone(), room: room.clone(), threads: vec![summary.clone()], up_to: 9 },
+        Event::Thread { account: account.clone(), room: room.clone(), thread: 5, page: Ok(Box::new(page)) },
+        Event::Thread { account: account.clone(), room: room.clone(), thread: 5, page: Err(THREAD_GONE.into()) },
+        Event::Followed { account: account.clone(), threads: vec![(room.clone(), summary)], more: true, error: None },
+        Event::ThreadDone { account: account.clone(), room: room.clone(), ask: 2, error: Some(THREAD_NOT_YOURS.into()) },
+    ] {
+        let event = AnyEvent::Talk { event };
+        assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&event).unwrap()).unwrap(), event);
+    }
+    let old: Job = serde_json::from_str(r#"{"talk":"start","account":"a","base":"https://cloud.example.org","user":"ana"}"#).unwrap();
+    assert_eq!(old, Job::Start { account: account.clone(), base: "https://cloud.example.org".into(), user: "ana".into(), threads: false });
+    let old: Job = serde_json::from_str(
+        r#"{"talk":"makePoll","account":"a","room":"k9z","ask":1,"poll":{"question":"When?","options":[],"anonymous":false,"multiple":false}}"#,
+    )
+    .unwrap();
+    assert!(matches!(old, Job::MakePoll { place, .. } if place == Place::default()));
+}
+
+/// What was kept before there were threads reads back, and says nothing of them; and what says
+/// nothing of them is written as it was.
+#[test]
+fn what_was_kept_before_the_threads_reads_back() {
+    let m = ChatMessage { id: "9".into(), chat: "k9z".into(), ..ChatMessage::default() };
+    let p = Preview { sender: Sender::Nobody, text: "Hello".into(), at: 5, expires: None, thread: false };
+    let o = Outgoing { local: "l1".into(), ..Outgoing::default() };
+    for written in [serde_json::to_string(&m).unwrap(), serde_json::to_string(&p).unwrap(), serde_json::to_string(&o).unwrap()] {
+        assert!(!written.contains("thread") && !written.contains("title"), "{written}");
+    }
+    assert_eq!(serde_json::from_str::<ChatMessage>(&serde_json::to_string(&m).unwrap()).unwrap(), m);
+    assert_eq!(serde_json::from_str::<Preview>(&serde_json::to_string(&p).unwrap()).unwrap(), p);
+    let old: NoteKind = serde_json::from_str(r#"{"Chat":{"message":7}}"#).unwrap();
+    assert_eq!(old, NoteKind::Chat { message: 7, thread: None });
+    let caps: NextcloudCaps = serde_json::from_str(r#"{"talk":true,"chat":true}"#).unwrap();
+    assert!(!caps.threads);
 }
 
 /// A password on its way is in neither what a job shows of itself nor what it is written as.

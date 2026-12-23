@@ -10,9 +10,10 @@ impl Worker {
     /// A job of the engine; `false`: the worker is to end.
     pub(crate) fn job(&mut self, job: Job) -> bool {
         match job {
-            Job::Start { .. } => {
+            Job::Start { threads, .. } => {
                 // Gone on with: ask now.
                 let now = self.now();
+                self.threads_apart(threads);
                 (self.list_due, self.blocked_until, self.delay) = (now, Duration::ZERO, Duration::ZERO);
                 self.push_started(now);
             }
@@ -61,7 +62,7 @@ impl Worker {
             Job::Pinned { room, .. } => self.pinned_job(&room),
             Job::SendPrivately { user, local, text, .. } => self.send_privately_job(&user, local, text),
             Job::Poll { room, poll, .. } => self.poll_job(&room, poll),
-            Job::MakePoll { room, ask, poll, .. } => self.make_poll_job(&room, ask, &poll),
+            Job::MakePoll { room, ask, poll, place, .. } => self.make_poll_job(&room, ask, &poll, &place),
             Job::Vote { room, ask, poll, options, .. } => self.vote_job(&room, ask, poll, &options),
             Job::ClosePoll { room, ask, poll, .. } => self.close_poll_job(&room, ask, poll),
             Job::Voice { room, ask, file, place, .. } => self.voice_job(&room, ask, file, place),
@@ -83,6 +84,13 @@ impl Worker {
             Job::Enter { ask, token, password, .. } => self.enter_job(ask, &token, password),
             Job::Note { ask, .. } => self.note_job(ask),
             Job::Avatar { room, version, .. } => self.avatar_job(&room, version),
+            Job::Threads { room, .. } => self.threads_job(&room),
+            Job::OpenThread { room, thread, at, .. } => self.open_thread_job(&room, thread, at),
+            Job::ThreadOlder { room, thread, before, .. } => self.thread_older_job(&room, thread, before),
+            Job::ThreadSeen { room, thread, last, .. } => self.thread_seen_job(&room, thread, last),
+            Job::Followed { .. } => self.followed_job(),
+            Job::RenameThread { room, ask, thread, title, .. } => self.rename_thread_job(&room, ask, thread, &title),
+            Job::ThreadLevel { room, ask, thread, level, .. } => self.thread_level_job(&room, ask, thread, level),
         }
         true
     }
@@ -103,9 +111,10 @@ impl Worker {
         self.poll_next = self.now();
         // Another room's participants are read at once, and told again.
         (self.watch.people_due, self.watch.last, self.watch.crowd) = (self.now(), None, false);
-        // What the disk has, at once.
+        // What the disk has, at once: its threads first, so that its messages find their place.
+        self.threads_opened(&token);
         if let Some(rec) = self.rooms.get(&token) {
-            let messages = self.copy.newest_page(rec);
+            let messages = self.listed_of_room(&token, self.copy.newest_page(rec));
             if !messages.is_empty() {
                 self.emit(Event::Messages { account: self.account.clone(), room: token, messages, older: false, more_before: rec.more_before });
             }

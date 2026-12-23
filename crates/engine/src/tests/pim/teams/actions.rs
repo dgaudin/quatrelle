@@ -283,6 +283,8 @@ fn undelete_only_for_ones_own_deleted_message() {
         what: OutKind::Undelete { message: "m9".into(), created: 9 },
         state: OutState::NotSent { reason: Unsent::Refused, code: None },
         parts: Vec::new(),
+        thread: None,
+        title: None,
     };
     s.apply(teams_event(teams::Event::Outbox { chat: ONE.into(), items: vec![not_made], took: None }));
     assert_eq!(notices(&s, "Your restore in {chat} wasn't made"), ["Your restore in Bob Stone wasn't made"]);

@@ -24,8 +24,10 @@ use super::super::teams::shown_reactions;
 use super::*;
 
 mod polls;
+mod threads;
 
 pub use polls::{PollMaking, Polls};
+pub use threads::{OpenThread, TalkFollowed, Threads};
 
 /// How long after it was written the user's message can be edited, in seconds.
 pub const EDIT_SECS: i64 = 86_400;
@@ -35,7 +37,7 @@ pub const DELETE_SECS: i64 = 21_600;
 /// The most names kept of "who reacted", over every emoji of the message.
 const REACTORS_MAX: usize = 100;
 /// The prefix of the id of a message still going out, as the worker reads it.
-const LOCAL: &str = "local:";
+pub(super) const LOCAL: &str = "local:";
 
 /// What an account's server lets be done to a message.
 #[derive(Clone, Copy, Debug, Default)]
@@ -47,6 +49,8 @@ pub(super) struct Can {
     pub(super) delete_old: bool,
     /// Who may write in a room is a right it says of the user (`chat-permission`).
     pub(super) writing_is_a_right: bool,
+    /// It has threads.
+    pub(super) threads: bool,
 }
 
 /// A message's id as the server numbers it: digits, as `to_string` writes them.
@@ -62,7 +66,9 @@ impl TalkChats {
 
     /// `m`'s chips: its reactions with the user's own going out drawn over them.
     pub fn shown_reactions<'a>(&'a self, m: &'a ChatMessage) -> Vec<super::super::teams::ShownReaction<'a>> {
-        shown_reactions(&self.outgoing, m, "")
+        // The one of the two that shows the message has what goes out of it.
+        let of = self.thread.as_ref().filter(|t| t.outgoing.iter().any(|o| o.what.message() == Some(m.id.as_str())));
+        shown_reactions(of.map_or(&self.outgoing, |t| &t.outgoing), m, "")
     }
 
     /// Whether a reaction is offered on the open room's messages: the server has them.
@@ -72,7 +78,7 @@ impl TalkChats {
 
     /// Whether a deletion of the open room's message `id` is going out.
     fn deleting(&self, id: &str) -> bool {
-        self.outgoing.iter().any(|o| matches!(&o.what, OutKind::Delete { message, .. } if message == id))
+        self.going_out().any(|o| matches!(&o.what, OutKind::Delete { message, .. } if message == id))
     }
 
     /// Whether `m` (of the user `me`) may be edited now (`now`, seconds): their own message, not
@@ -134,7 +140,7 @@ impl Session {
             return Err(CmdError::Disabled("that isn't the open conversation".into()));
         }
         let number = numbered(message).ok_or_else(gone)?;
-        let m = self.talk_chats.window.iter().find(|m| m.id == message).ok_or_else(gone)?;
+        let m = self.talk_chats.held(message).ok_or_else(gone)?;
         Ok((m, number))
     }
 
@@ -143,7 +149,7 @@ impl Session {
         let Some(id) = reply_to else { return Ok(None) };
         let refused = || CmdError::Params("`replyTo` names a message of the open conversation that can be answered".into());
         let number = numbered(id).ok_or_else(refused)?;
-        let m = self.talk_chats.window.iter().find(|m| m.id == id).ok_or_else(refused)?;
+        let m = self.talk_chats.held(id).ok_or_else(refused)?;
         if !m.replyable || m.deleted.is_some() || m.kind != MessageKind::Message {
             return Err(refused());
         }
@@ -179,6 +185,8 @@ impl Session {
             what: what.clone(),
             parts: Vec::new(),
             state: OutState::Waiting,
+            thread: None,
+            title: None,
         };
         self.talk_chats.drawn.push(shown);
         let extra = self.talk_chats.drawn.len().saturating_sub(OUTBOX_MAX);
@@ -253,7 +261,7 @@ impl Session {
                 self.talk_queue(what, text, Some(typed))
             }
             Edited::Local(local) => {
-                let going = self.talk_chats.outgoing.iter().find(|o| o.local == local && o.what == OutKind::Send);
+                let going = self.talk_chats.going_out().find(|o| o.local == local && o.what == OutKind::Send);
                 let Some(going) = going else { return Err(CmdError::Params("no such message going out".into())) };
                 if matches!(going.state, OutState::Waiting | OutState::NotSent { .. }) {
                     self.talk_chats.keep_shown(local, typed);

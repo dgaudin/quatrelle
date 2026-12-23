@@ -7,9 +7,10 @@
 //! never one of the window's recordings but for the window itself.
 //! Every param is checked before anything is asked.
 
-use quatrelle_model::pim::talk::{NewPoll, POLL_OPTIONS_MAX, POLL_OPTIONS_READ};
+use quatrelle_model::pim::talk::{NewPoll, POLL_OPTIONS_MAX, POLL_OPTIONS_READ, Place};
 
 use super::talk_rooms::chat_param;
+use super::talk_threads::number;
 use super::*;
 
 const MODULE: &str = "Talk";
@@ -20,7 +21,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"chat": string (the open conversation), "poll": string (a poll's number, as one of its messages says it)} → {"asked": bool}; once read it is shown in the conversation (no command gives it back)"#)
             .when(polls),
         CommandSpec::new("talk.createPoll", "Create a poll", MODULE, create)
-            .params(r#"{"chat": string (the open conversation, a group's or a public one), "question": string (at most 1,000 characters), "options": [string] (2 to 20 different answers, at most 500 characters each), "anonymous"?: bool (nobody sees who voted for what), "multiple"?: bool (several answers can be chosen)} → {"ask": number} (online only, asked once; how it went is said in the window alone)"#)
+            .params(r#"{"chat": string (the open conversation, a group's or a public one), "question": string (at most 1,000 characters), "options": [string] (2 to 20 different answers, at most 500 characters each), "anonymous"?: bool (nobody sees who voted for what), "multiple"?: bool (several answers can be chosen), "thread"?: string (as talk.send's)} → {"ask": number} (online only, asked once; how it went is said in the window alone)"#)
             .when(polls)
             .asks(),
         CommandSpec::new("talk.vote", "Vote", MODULE, vote)
@@ -32,7 +33,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(polls)
             .asks(),
         CommandSpec::new("talk.sendVoice", "Send a voice message", MODULE, send_voice)
-            .params(r#"{"chat": string (the open conversation), "path": string (a WAV file's full path, at most 25 MB; not a recording of Quatrelle's window, which the user sends from there), "replyTo"?: string (a message of the conversation that can be answered), "silent"?: bool (nobody is notified, if the server has `media-caption`)} → {"ask": number} (nothing is recorded: the file is sent as it is; online only)"#)
+            .params(r#"{"chat": string (the open conversation), "path": string (a WAV file's full path, at most 25 MB; not a recording of Quatrelle's window, which the user sends from there), "replyTo"?: string (a message of the conversation that can be answered), "silent"?: bool (nobody is notified, if the server has `media-caption`), "thread"?: string (as talk.send's)} → {"ask": number} (nothing is recorded: the file is sent as it is; online only)"#)
             .when(|s| s.talk_voice_unavailable())
             .asks(),
         CommandSpec::new("talk.listen", "Listen", MODULE, listen)
@@ -85,7 +86,9 @@ fn create(s: &mut Session, v: &Value) -> CmdResult {
         multiple: switch(v, "multiple")?,
     };
     poll.check().map_err(|e| CmdError::Params(e.said().into()))?;
-    Ok(json!({"ask": s.talk_make_poll(chat_of(v)?, poll.trimmed())?}))
+    let chat = chat_of(v)?;
+    let place = s.talk_in_thread(chat, Place::default(), number(v, "thread")?, None)?;
+    Ok(json!({"ask": s.talk_make_poll(chat, poll.trimmed(), place)?}))
 }
 
 fn vote(s: &mut Session, v: &Value) -> CmdResult {

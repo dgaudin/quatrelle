@@ -121,6 +121,7 @@ impl Worker {
         self.dirty.remove(token);
         self.unsettled.retain(|u| !u.is_in(token));
         self.older.retain(|(t, _)| t != token);
+        self.threads_left(token);
         if self.open.as_ref().is_some_and(|o| o.token == token) {
             self.open = None;
             self.poll = None;

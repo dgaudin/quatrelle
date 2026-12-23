@@ -7,7 +7,7 @@ use quatrelle_model::pim::talk::{NoteActor, NoteKind, Place, TalkInvitation};
 use quatrelle_model::pim::teams::{ChatMessage, MessageKind};
 
 use super::*;
-use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, ChatRoom, Data, Invitation, LOGIN, Message, Server};
+use crate::fake_nextcloud::{self, APP_PASSWORD, Chat, ChatRoom, Data, FakeThread, Invitation, LOGIN, Message, Server};
 
 const CHAT: &str = "/ocs/v2.php/apps/spreed/api/v1/chat";
 const INVITATION: &str = "/ocs/v2.php/apps/spreed/api/v1/federation/invitation";
@@ -37,7 +37,8 @@ fn history() -> Ask {
 /// at the beginning of a new one; nothing it couldn't take is said.
 #[test]
 fn a_text_says_where_it_goes() {
-    let server = serving(vec![room_of("abc123", vec![Message::said(7, "bob", "Which day?")])]);
+    let threads = vec![FakeThread::new(3, "Walls")];
+    let server = serving(vec![ChatRoom { threads, ..room_of("abc123", vec![Message::said(7, "bob", "Which day?")]) }]);
     let n = signed_in(&server);
     let title = || Some("Roof".to_string());
     for (at, place) in [
@@ -119,7 +120,7 @@ fn a_system_message_is_a_system_message() {
 fn the_wait_answers_nothing_new_on_304() {
     let server = serving(vec![room_of("abc123", vec![Message::said(5, "bob", "Hello")])]);
     let n = signed_in(&server);
-    let ask = Ask { future: true, last_known: Some(5), timeout: 0, limit: 100, status_update: true, keep_notifications: true };
+    let ask = Ask { future: true, last_known: Some(5), timeout: 0, limit: 100, status_update: true, keep_notifications: true, thread: None };
     let page = n.talk_messages("abc123", &ask).unwrap();
     assert!(page.nothing_new && page.messages.is_empty() && !page.lobby);
     let target = server.calls()[0].target.clone();
@@ -426,7 +427,7 @@ fn notes_keep_talk_calls_chats_and_rooms() {
     assert_eq!(got[0].at, quatrelle_model::pim::talk::iso_seconds("2026-12-14T10:00:00Z").unwrap());
     assert_eq!(got[0].actor, Some(NoteActor { id: "bob".into(), name: "Bob".into(), guest: false, federated: None }));
     assert_eq!(got[0].room_name, "Budget");
-    assert_eq!(got[1].kind, NoteKind::Chat { message: 42 });
+    assert_eq!(got[1].kind, NoteKind::Chat { message: 42, thread: None });
     assert!(got[1].actor.as_ref().is_some_and(|a| a.guest && a.name == "Visitor"));
     assert_eq!((got[2].kind.clone(), got[2].actor.clone()), (NoteKind::Room, None));
 }
@@ -469,13 +470,16 @@ fn hostile_notifications_are_bounded() {
 }
 
 /// A server that has threads may name the thread after the message: the message is told of all the
-/// same, and what follows it is let go, whatever it holds.
+/// same, whatever follows it.
 #[test]
 fn a_notification_naming_its_thread_too_keeps_its_message() {
-    for (kind, read) in [("chat", NoteKind::Chat { message: 42 }), ("reminder", NoteKind::Reminder { message: 42 })] {
-        for object in ["abc123/42/7", "abc123/42/", "abc123/42/x/../1"] {
+    for (kind, read) in [
+        ("chat", (|thread| NoteKind::Chat { message: 42, thread }) as fn(Option<i64>) -> NoteKind),
+        ("reminder", |_| NoteKind::Reminder { message: 42 }),
+    ] {
+        for (object, thread) in [("abc123/42/7", Some(7)), ("abc123/42/", None), ("abc123/42/x/../1", None)] {
             let got = notes_of(notes_answer(&[note("spreed", kind, object, "")]).as_bytes()).unwrap();
-            assert_eq!(got.iter().map(|n| (n.token.as_str(), n.kind.clone())).collect::<Vec<_>>(), [("abc123", read.clone())], "{kind} {object}");
+            assert_eq!(got.iter().map(|n| (n.token.as_str(), n.kind.clone())).collect::<Vec<_>>(), [("abc123", read(thread))], "{kind} {object}");
         }
         for object in ["abc123/x/42", "abc123/0/42", "abc123//42", "../42/7"] {
             assert!(notes_of(notes_answer(&[note("spreed", kind, object, "")]).as_bytes()).unwrap().is_empty(), "{kind} {object}");

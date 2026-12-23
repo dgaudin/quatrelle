@@ -78,7 +78,7 @@ impl Session {
     pub(crate) fn talk_pin(&mut self, chat: &str, message: &str, on: bool) -> Result<(), CmdError> {
         self.talk_set(chat, ChatSetting::Pin { message: message.to_string(), on })?;
         let t = &self.talk_chats;
-        let shown = t.window.iter().find(|m| on && t.open.as_deref() == Some(chat) && m.id == message).map(|m| PinnedMessage {
+        let shown = t.held(message).filter(|_| on && t.open.as_deref() == Some(chat)).map(|m| PinnedMessage {
             id: m.id.clone(),
             author: sender_name(&m.sender),
             excerpt: short_line(&m.plain_or_files(), EXCERPT),

@@ -187,7 +187,7 @@ impl Worker {
             note.at = *self.notes.effective.entry(note.id).or_insert(note.at.min(unix));
             let what = match note.kind {
                 NoteKind::Call => self.call_note(n, &note, unix, &mut turn),
-                NoteKind::Chat { message } => self.chat_note(n, &note, message, &mut turn),
+                NoteKind::Chat { message, .. } => self.chat_note(n, &note, message, &mut turn),
                 NoteKind::Room => Noticed::Invitation,
                 NoteKind::Reminder { message } => Noticed::Reminder { message: if message > 0 { message.to_string() } else { String::new() } },
             };

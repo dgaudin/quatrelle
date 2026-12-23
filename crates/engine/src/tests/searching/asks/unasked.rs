@@ -429,6 +429,10 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         &["talk.shared", "talk.scheduled"],
     ),
     (
+        "asks the user's own Nextcloud server which threads one of the user's conversations has, or the user follows, and shows one in the window, beside its conversation, or puts it away (nothing is changed or said to anyone: how far one was seen is kept on this computer)",
+        &["talk.threads", "talk.followedThreads", "talk.openThread", "talk.closeThread", "talk.olderInThread"],
+    ),
+    (
         "asks the user's own Nextcloud server which conversations it opens to its users (the words looked for are sent; none is joined, nothing is changed or said to anyone)",
         &["talk.openRooms"],
     ),

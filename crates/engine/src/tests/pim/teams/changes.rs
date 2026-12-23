@@ -71,7 +71,18 @@ fn refused() -> OutState {
 
 /// A change going out of `chat`, numbered `seq`.
 fn change(chat: &str, seq: u64, local: &str, what: OutKind, state: OutState) -> Outgoing {
-    Outgoing { seq, local: local.into(), chat: chat.into(), body: ChatText::default(), mentions: Vec::new(), what, state, parts: Vec::new() }
+    Outgoing {
+        seq,
+        local: local.into(),
+        chat: chat.into(),
+        body: ChatText::default(),
+        mentions: Vec::new(),
+        what,
+        state,
+        parts: Vec::new(),
+        thread: None,
+        title: None,
+    }
 }
 
 fn reaction(message: &str, emoji: &str, on: bool) -> OutKind {
@@ -262,6 +273,8 @@ fn an_edit_shows_at_once_and_not_edited_when_refused() {
         what: OutKind::Edit { message: "m2".into(), created: 1_000_002 },
         state: OutState::Waiting,
         parts: Vec::new(),
+        thread: None,
+        title: None,
     };
     assert_eq!(s.teams.change_of("m2"), Some(&provisional), "shown at once");
     assert_eq!(s.teams.change_of("m1"), None);
@@ -402,6 +415,8 @@ fn no_last_own_message_while_one_is_going_out() {
         what: OutKind::Send,
         state,
         parts: Vec::new(),
+        thread: None,
+        title: None,
     };
     for state in [OutState::Waiting, OutState::Sending] {
         s.apply(outbox(CHAT, vec![send(state.clone())], Some(&local)));

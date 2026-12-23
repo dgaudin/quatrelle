@@ -760,12 +760,12 @@ fn the_pool_runs_a_talk_worker_for_each_account_until_it_is_stopped() {
         seen
     };
     // Not a server: refused, and no thread.
-    p.submit(job(talk::Job::Start { account: "a1".into(), base: "http://plain.example".into(), user: "ana".into() }));
+    p.submit(job(talk::Job::Start { account: "a1".into(), base: "http://plain.example".into(), user: "ana".into(), threads: false }));
     let seen = events_until(&p, &|e| matches!(e, talk::Event::Status { .. }));
     assert!(seen.iter().any(|e| matches!(e, Event::Talk { event: talk::Event::Status { status: Status::Failed { .. }, .. } })), "{seen:?}");
     assert!(p.talk.is_empty());
     // A server: its rooms, then up to date.
-    p.submit(job(talk::Job::Start { account: "a1".into(), base: "https://cloud.example".into(), user: "ana".into() }));
+    p.submit(job(talk::Job::Start { account: "a1".into(), base: "https://cloud.example".into(), user: "ana".into(), threads: false }));
     let seen = events_until(&p, &|e| matches!(e, talk::Event::Status { status: Status::UpToDate, .. }));
     assert!(seen.iter().any(|e| matches!(e, Event::Talk { event: talk::Event::Rooms { full: true, rooms, .. } } if rooms.len() == 1)), "{seen:?}");
     assert_eq!(p.talk.len(), 1);

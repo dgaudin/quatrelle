@@ -177,6 +177,8 @@ fn a_hit_opens_as_any_chat_does() {
         what: OutKind::Send,
         state: OutState::NotSent { reason: Unsent::TooMany, code: None },
         parts: Vec::new(),
+        thread: None,
+        title: None,
     };
     s.apply(teams_event(teams::Event::Outbox { chat: CHAT.into(), items: vec![refusal.clone()], took: Some("100-1".into()) }));
     assert_eq!(s.teams.outgoing, std::slice::from_ref(&refusal));

@@ -202,13 +202,18 @@ fn a_mention_already_announced_is_not_announced_twice() {
         ..Default::default()
     };
     s.apply(event(talk::Event::News { account: "sample".into(), room: "r1".into(), messages: vec![m] }));
-    notices(&mut s, "sample", vec![note(3, "r1", NoteKind::Chat { message: 7 }, Noticed::Mention { text: "Hello @ana".into() })], false);
+    notices(
+        &mut s,
+        "sample",
+        vec![note(3, "r1", NoteKind::Chat { message: 7, thread: None }, Noticed::Mention { text: "Hello @ana".into() })],
+        false,
+    );
     let a = announced(&mut s);
     assert_eq!(a.len(), 1, "{a:?}");
     assert!(a[0].mentioned);
     assert_eq!(a[0].kind, Announced::Message);
     // The other way round: the notification first, the news after.
-    notices(&mut s, "sample", vec![note(4, "r1", NoteKind::Chat { message: 8 }, Noticed::Reply { text: "Yes".into() })], false);
+    notices(&mut s, "sample", vec![note(4, "r1", NoteKind::Chat { message: 8, thread: None }, Noticed::Reply { text: "Yes".into() })], false);
     let m = ChatMessage { id: "8".into(), chat: "r1".into(), created: NOW * 1000 + 1, ..Default::default() };
     s.apply(event(talk::Event::News { account: "sample".into(), room: "r1".into(), messages: vec![m] }));
     at(&mut s, 10);
@@ -223,7 +228,7 @@ fn do_not_disturb_neither_sounds_nor_notifies() {
     let mut s = started("talk-notes-9");
     let mut call = ring(1, "r1");
     call.note.should_notify = false;
-    let mut mention = note(2, "r2", NoteKind::Chat { message: 5 }, Noticed::Mention { text: "hi".into() });
+    let mut mention = note(2, "r2", NoteKind::Chat { message: 5, thread: None }, Noticed::Mention { text: "hi".into() });
     mention.note.should_notify = false;
     let mut missed = note(3, "r2", NoteKind::Call, Noticed::MissedCall);
     missed.note.should_notify = false;
@@ -305,7 +310,7 @@ fn a_full_table_of_rings_forgets_the_oldest_not_all() {
 fn many_waiting_at_start_make_one_summary() {
     let mut s = started("talk-notes-10");
     let list: Vec<TalkNotice> =
-        (1..=5).map(|i| note(i, "r1", NoteKind::Chat { message: 10 + i }, Noticed::Mention { text: format!("m{i}") })).collect();
+        (1..=5).map(|i| note(i, "r1", NoteKind::Chat { message: 10 + i, thread: None }, Noticed::Mention { text: format!("m{i}") })).collect();
     notices(&mut s, "sample", list, true);
     let a = announced(&mut s);
     assert_eq!(a.len(), 1, "{a:?}");
@@ -319,7 +324,12 @@ fn the_open_room_announces_nothing_but_rings() {
     s.module = Module::Talk;
     s.run("talk.open", &json!({"chat": row_id("sample", "r1")})).unwrap();
     s.talk_focus(true);
-    notices(&mut s, "sample", vec![note(1, "r1", NoteKind::Chat { message: 5 }, Noticed::Mention { text: "hi".into() }), ring(2, "r1")], false);
+    notices(
+        &mut s,
+        "sample",
+        vec![note(1, "r1", NoteKind::Chat { message: 5, thread: None }, Noticed::Mention { text: "hi".into() }), ring(2, "r1")],
+        false,
+    );
     assert!(announced(&mut s).is_empty());
     assert!(s.talk_ringing().is_some());
     at(&mut s, 50);

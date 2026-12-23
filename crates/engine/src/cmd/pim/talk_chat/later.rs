@@ -15,7 +15,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"chat": string (a listed conversation's id)} → {"ask": number}; the user's messages that wait there to be sent later are read, for talk.reschedule and talk.unschedule to take one by its number (no command gives the list back), if the server has `scheduled-messages`"#)
             .when(ready),
         CommandSpec::new("talk.schedule", "Send later", MODULE, schedule)
-            .params(r#"{"chat": string (a listed conversation's id), "text": string (within the server's limit), "mentions"?: [[from, to, id]] (as talk.send's), "at": number (seconds since 1970, in the future, at most a year ahead), "replyTo"?: string (a message of that conversation, then the open one, that can be answered), "silent"?: bool (nobody is notified, if the server has `silent-send`)} → {"ask": number} (the server sends it, sometimes a few minutes late, Quatrelle open or not; online only, asked once)"#)
+            .params(r#"{"chat": string (a listed conversation's id), "text": string (within the server's limit), "mentions"?: [[from, to, id]] (as talk.send's), "at": number (seconds since 1970, in the future, at most a year ahead), "replyTo"?: string (a message of that conversation, then the open one, that can be answered), "silent"?: bool (nobody is notified, if the server has `silent-send`), "thread"?: string (as talk.send's, of the open conversation)} → {"ask": number} (the server sends it, sometimes a few minutes late, Quatrelle open or not; online only, asked once)"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.reschedule", "Change a scheduled message", MODULE, reschedule)

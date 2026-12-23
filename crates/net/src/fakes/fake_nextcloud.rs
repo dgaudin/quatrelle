@@ -38,7 +38,8 @@ pub use push::{FakePush, Said};
 pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
 pub use talk::{
-    Avatars, Chat, ChatRoom, Doors, FakeLater, FakePoll, Invitation, Membership, Message, Mishap, Polls, RuleBook, Scheduling, SharedLists,
+    Avatars, Chat, ChatRoom, Doors, FakeLater, FakePoll, FakeThread, Invitation, Membership, Message, Mishap, Polls, RuleBook, Scheduling,
+    SharedLists, ThreadBook,
 };
 pub use webdav::{Attachments, FakePreview, Files};
 

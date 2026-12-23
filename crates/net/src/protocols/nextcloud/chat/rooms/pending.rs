@@ -325,6 +325,7 @@ impl Worker {
         self.unsettled.retain(|u| !u.is_in(token));
         self.older.retain(|(t, _)| t != token);
         self.dirty.remove(token);
+        self.threads_left(token);
         if let Some(open) = self.open.as_mut().filter(|o| o.token == token) {
             (open.loaded, open.repaired) = (false, false);
             self.poll = None;

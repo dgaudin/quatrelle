@@ -15,8 +15,10 @@ use crate::worker::connect::fenced;
 
 mod expiring;
 mod settling;
+mod threads;
 
 pub(super) use settling::Unsettled;
+pub(super) use threads::Threads;
 
 impl Worker {
     // ---- the messages ----
@@ -43,7 +45,8 @@ impl Worker {
 
     /// The page's messages put at the copy's tail; those that were new, oldest first. The copy
     /// goes on from the highest id the server gave, the messages not shown (a reaction) included.
-    pub(super) fn keep(&mut self, token: &str, page: Page) -> Vec<ChatMessage> {
+    pub(super) fn keep(&mut self, token: &str, mut page: Page) -> Vec<ChatMessage> {
+        self.without_thread_lines(token, &mut page);
         let (reached, changed) = (page.reached, page.changed.into_iter().map(|(_, m)| m).collect::<Vec<_>>());
         self.note_unsettled(token, &page.unsettled);
         self.polls_said(token, &page.polls);
@@ -165,7 +168,8 @@ impl Worker {
                         o.repaired = true;
                     }
                     let more_before = self.rooms.get(&token).is_some_and(|r| r.more_before);
-                    self.emit(Event::Messages { account: self.account.clone(), room: token.clone(), messages: kept, older: false, more_before });
+                    let messages = self.listed_of_room(&token, kept);
+                    self.emit(Event::Messages { account: self.account.clone(), room: token.clone(), messages, older: false, more_before });
                     if let Some(o) = self.open.as_mut() {
                         o.loaded = true;
                     }
@@ -243,7 +247,7 @@ impl Worker {
             timeout: self.d.timing.wait,
             limit: u32::try_from(PAGE).unwrap_or(100),
             status_update: false,
-            keep_notifications: false,
+            ..Ask::default()
         };
         let (tx, polls, room) = (self.tx.clone(), self.polls.clone(), token);
         polls.fetch_add(1, Ordering::SeqCst);
@@ -295,3 +299,5 @@ mod expiring_tests;
 mod read_marks_tests;
 #[cfg(test)]
 mod settling_tests;
+#[cfg(test)]
+mod thread_marks_tests;

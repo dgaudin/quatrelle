@@ -571,6 +571,8 @@ fn a_message_that_cant_be_taken_is_answered_not_sent() {
             what: OutKind::Send,
             state: OutState::NotSent { reason, code: None },
             parts: Vec::new(),
+            thread: None,
+            title: None,
         };
         assert_eq!(items, [item]);
     }

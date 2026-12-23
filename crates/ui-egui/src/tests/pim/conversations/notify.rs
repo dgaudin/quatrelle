@@ -209,6 +209,8 @@ fn outgoing(chat: &str, seq: u64) -> Outgoing {
         what: OutKind::Send,
         state: OutState::Waiting,
         parts: Vec::new(),
+        thread: None,
+        title: None,
     }
 }
 

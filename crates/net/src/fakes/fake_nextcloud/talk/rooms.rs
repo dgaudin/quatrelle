@@ -188,6 +188,7 @@ impl Data {
         said.system = "history_cleared".into();
         let json = said.json(&room.token);
         room.messages = vec![said];
+        room.threads.clear();
         ocs(200, json)
     }
 

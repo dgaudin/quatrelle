@@ -13,6 +13,7 @@ mod meeting;
 mod op;
 mod settings;
 mod text;
+mod threads;
 
 pub use files::*;
 pub use job::{Event, Job};
@@ -20,6 +21,7 @@ pub use meeting::*;
 pub use op::*;
 pub use settings::*;
 pub use text::{Block, BlockKind, ChatText, Run};
+pub use threads::*;
 
 /// The store's pseudo-account the Teams copy is kept under: its file is `Teams.quatrelle`.
 pub const TEAMS_ACCOUNT: &str = "Teams";
@@ -222,6 +224,9 @@ pub struct Preview {
     /// When the message expires, as [`ChatMessage::expires`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires: Option<i64>,
+    /// It answers in a thread, which the service says.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub thread: bool,
 }
 
 /// A chat. Times are milliseconds since 1970.
@@ -432,12 +437,21 @@ pub struct ChatMessage {
     /// opened by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub web_url: Option<String>,
+    /// The thread it is in or begins, as far as it says ([`ChatMessage::in_thread`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread: Option<ThreadMark>,
 }
 
 /// The longest link to a message kept ([`ChatMessage::web_url`]), in bytes.
 pub const MAX_MESSAGE_LINK: usize = 2_048;
 
 impl ChatMessage {
+    /// This message, said again as it is now, in the place of `before`, the same one: what never
+    /// changes of a message and this doesn't say (when it expires, the thread it is in) stays.
+    pub fn in_place_of(self, before: &ChatMessage) -> ChatMessage {
+        ChatMessage { expires: self.expires.or(before.expires), thread: self.thread.or_else(|| before.thread.clone()), ..self }
+    }
+
     /// What a one-line summary of the message says: its words, or when it has none the names of
     /// the files it shares and the questions of its polls (a Talk message that is only one).
     pub fn plain_or_files(&self) -> String {

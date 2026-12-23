@@ -196,6 +196,7 @@ pub(crate) fn error_text(e: &NextcloudError) -> String {
         NextcloudError::Network(why) | NextcloudError::Failed(why) | NextcloudError::LinkLeftOpen { message: why, .. } => crate::i18n::error(why),
         // The chat's own cases, in the words the Talk screen says them in.
         NextcloudError::Gone => tl!("This conversation is no longer there").to_string(),
+        NextcloudError::ThreadGone => tl!("This thread is no longer there").to_string(),
         NextcloudError::TooLong => tl!("This message is longer than the server takes").to_string(),
         NextcloudError::TooBig => tl!("This file is bigger than Quatrelle takes").to_string(),
         NextcloudError::Busy { .. } => tl!("The Nextcloud server is busy; try again in a moment").to_string(),

@@ -88,6 +88,8 @@ pub struct TeamsAnnouncement {
     /// The message (or notification) it stands for, to put a later word of the same on it
     /// ([`Announcer::mark`]) and to open its chat at; empty for a summary.
     pub message: String,
+    /// The thread it is in, when it answers in one: its id (its first message's) and its title.
+    pub thread: Option<(String, String)>,
 }
 
 impl TeamsAnnouncement {
@@ -106,6 +108,7 @@ impl TeamsAnnouncement {
             kind: Announced::Message,
             message: n.message,
             chat: n.chat,
+            thread: None,
         }
     }
 

@@ -8,17 +8,26 @@ use serde::{Deserialize, Serialize};
 use super::{
     AvatarLook, LaterError, Left, ListedRoom, MemberError, NewLater, NewParcel, NewPoll, NewRoom, NotEntered, NotStarted, ParcelLeft, Place,
     Predefined, RoomRule, RuleError, SharedAnswer, SharedKind, StartedRoom, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkLater,
-    TalkMember, TalkNotice, TalkOwn, TalkPerson, TalkPick, TalkPoll, TalkReactors, TalkRoom, TalkSuggestion,
+    TalkMember, TalkNotice, TalkOwn, TalkPerson, TalkPick, TalkPoll, TalkReactors, TalkRoom, TalkSuggestion, ThreadPage,
 };
 use crate::job::Secret;
-use crate::pim::teams::{ChatMessage, ChatSetting, OutKind, Outcome, Outgoing, PinnedMessage, Removal, SetReminder, Status};
+use crate::pim::teams::{
+    ChatMessage, ChatSetting, NotifyLevel, OutKind, Outcome, Outgoing, PinnedMessage, Removal, SetReminder, Status, ThreadSummary,
+};
 
 /// A job for the Talk worker.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "talk", rename_all = "camelCase")]
 pub enum Job {
-    /// Start (or go on) with the account's server `base` and user.
-    Start { account: String, base: String, user: String },
+    /// Start (or go on) with the account's server `base` and user; `threads`: its threads are kept
+    /// apart (the server has them, and the window shows them). Nothing of them is asked otherwise.
+    Start {
+        account: String,
+        base: String,
+        user: String,
+        #[serde(default)]
+        threads: bool,
+    },
     /// Stop; `forget`: forget the account's copy too.
     Stop { account: String, forget: bool },
     /// The room now open (none: the list only); `focused`: the window has the focus.
@@ -108,7 +117,14 @@ pub enum Job {
     Poll { account: String, room: String, poll: i64 },
     /// Make `poll` in `room`, once: a lost answer is never asked again. Online only. Answered by
     /// [`Event::PollDone`] with the same `ask`.
-    MakePoll { account: String, room: String, ask: u64, poll: NewPoll },
+    MakePoll {
+        account: String,
+        room: String,
+        ask: u64,
+        poll: NewPoll,
+        #[serde(default)]
+        place: Place,
+    },
     /// The user's vote in poll `poll` is now `options` (numbers of its answers; none: taken back),
     /// in place of the one before. Online only. Answered by [`Event::PollDone`], and by the poll
     /// as it is then.
@@ -179,6 +195,24 @@ pub enum Job {
     /// The avatar of `room` at its version `version`, fetched from the user's own server; answered by
     /// [`Event::Avatar`].
     Avatar { account: String, room: String, version: String },
+    /// Read the threads of `room` again; answered by [`Event::Threads`]. [`Job::Open`] asks it too,
+    /// when they weren't read lately.
+    Threads { account: String, room: String },
+    /// The thread of `room` now open (none: closed), and the message of it to open it at; answered by
+    /// [`Event::Thread`].
+    OpenThread { account: String, room: String, thread: Option<i64>, at: Option<i64> },
+    /// The replies of `thread` before the message `before`; answered by [`Event::Thread`].
+    ThreadOlder { account: String, room: String, thread: i64, before: i64 },
+    /// The user has seen `thread` up to the message `last`: kept here, the server knows of the
+    /// conversation alone. Answered by [`Event::Threads`].
+    ThreadSeen { account: String, room: String, thread: i64, last: i64 },
+    /// Read the threads the user follows, in all conversations; answered by [`Event::Followed`].
+    Followed { account: String },
+    /// `thread` is now called `title`, for everyone. Online only. Answered by [`Event::ThreadDone`],
+    /// then by [`Event::Threads`].
+    RenameThread { account: String, room: String, ask: u64, thread: i64, title: String },
+    /// How `thread` tells the user of its replies. Answered as [`Job::RenameThread`] is.
+    ThreadLevel { account: String, room: String, ask: u64, thread: i64, level: NotifyLevel },
 }
 
 /// Where an account's Client Push (the server's instant notifications) stands.
@@ -539,6 +573,40 @@ pub enum Event {
         version: String,
         look: Option<AvatarLook>,
         bytes: Vec<u8>,
+    },
+    /// The threads of `room`, all those known, the most recently active first (at most
+    /// [`super::THREADS_KEPT`]): told before its messages when it opens, and each time one changes.
+    /// `up_to`: the last message the worker knows of in `room`, whether the list shows it or not.
+    Threads {
+        account: String,
+        room: String,
+        threads: Vec<ThreadSummary>,
+        up_to: i64,
+    },
+    /// What the thread `thread` of `room` shows, or why it can't be shown
+    /// ([`super::THREAD_GONE`], or what the server's refusal reads as).
+    Thread {
+        account: String,
+        room: String,
+        thread: i64,
+        page: Result<Box<ThreadPage>, String>,
+    },
+    /// The threads the user follows, each with the token of its conversation, at most
+    /// [`super::FOLLOWED_MAX`]; `more`: there are others. `error`: why they weren't read, those told
+    /// before standing.
+    Followed {
+        account: String,
+        threads: Vec<(String, ThreadSummary)>,
+        more: bool,
+        error: Option<String>,
+    },
+    /// How [`Job::RenameThread`] or [`Job::ThreadLevel`] `ask` went: `error` is why it didn't (one of
+    /// [`super::THREAD_SAID`], or what the server's refusal reads as).
+    ThreadDone {
+        account: String,
+        room: String,
+        ask: u64,
+        error: Option<String>,
     },
 }
 

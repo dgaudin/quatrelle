@@ -53,11 +53,11 @@ impl Session {
             }
             let (kind, text, mentioned, key) = match (&n.what, &n.note.kind) {
                 (Noticed::MissedCall, _) => (Announced::MissedCall, String::new(), false, note_key(n.note.id)),
-                (Noticed::Mention { text }, NoteKind::Chat { message }) => (Announced::Message, text.clone(), true, message.to_string()),
+                (Noticed::Mention { text }, NoteKind::Chat { message, .. }) => (Announced::Message, text.clone(), true, message.to_string()),
                 (Noticed::Mention { text }, _) => (Announced::Message, text.clone(), true, note_key(n.note.id)),
-                (Noticed::Reply { text }, NoteKind::Chat { message }) => (Announced::Reply, text.clone(), false, message.to_string()),
+                (Noticed::Reply { text }, NoteKind::Chat { message, .. }) => (Announced::Reply, text.clone(), false, message.to_string()),
                 (Noticed::Reply { text }, _) => (Announced::Reply, text.clone(), false, note_key(n.note.id)),
-                (Noticed::Unreadable, NoteKind::Chat { message }) => (Announced::Message, String::new(), false, message.to_string()),
+                (Noticed::Unreadable, NoteKind::Chat { message, .. }) => (Announced::Message, String::new(), false, message.to_string()),
                 (Noticed::Unreadable, _) => (Announced::Message, String::new(), false, note_key(n.note.id)),
                 (Noticed::Invitation, _) => (Announced::Invitation, String::new(), false, note_key(n.note.id)),
                 // A reminder that is due is told by the worker's list of reminders, not here.

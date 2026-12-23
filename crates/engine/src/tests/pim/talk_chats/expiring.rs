@@ -47,7 +47,7 @@ fn a_message_goes_from_the_window_when_its_time_comes_without_a_word() {
 #[test]
 fn the_lists_last_line_goes_with_its_message() {
     let mut s = started("talk-expire-list");
-    let preview = Preview { sender: user("bob", "Bob"), text: "a secret".into(), at: NOW * 1000, expires: Some((NOW + 60) * 1000) };
+    let preview = Preview { sender: user("bob", "Bob"), text: "a secret".into(), at: NOW * 1000, expires: Some((NOW + 60) * 1000), thread: false };
     let room = TalkRoom { preview: Some(preview), ..room("r1", "Agenda", 100) };
     rooms(&mut s, "sample", vec![room.clone()]);
     assert_eq!(s.talk_chats.rows[0].last_line, "a secret");
@@ -94,7 +94,7 @@ fn an_end_is_by_the_servers_clock() {
     let mut s = started("talk-expire-clock");
     server_time(&mut s, -3_600);
     let end = 60 - 3_600;
-    let preview = Preview { sender: user("bob", "Bob"), text: "a secret".into(), at: NOW * 1000, expires: Some((NOW + end) * 1000) };
+    let preview = Preview { sender: user("bob", "Bob"), text: "a secret".into(), at: NOW * 1000, expires: Some((NOW + end) * 1000), thread: false };
     rooms(&mut s, "sample", vec![TalkRoom { preview: Some(preview), ..room("r1", "Agenda", 100) }]);
     open(&mut s, "r1");
     let messages = vec![message("r1", 1, user("bob", "Bob")), lasting(2, end)];

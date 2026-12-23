@@ -20,7 +20,7 @@ use crate::nextcloud::chat_worker::{self as worker, Clock, Connect, Deps, System
 impl Pool {
     pub(super) fn talk_job(&mut self, job: talk::Job) {
         match job {
-            talk::Job::Start { account, base, user } => self.talk_start(account, &base, &user),
+            talk::Job::Start { account, base, user, threads } => self.talk_start(account, &base, &user, threads),
             talk::Job::Stop { account, forget } => self.talk_stop(&account, forget),
             job => {
                 let account = account_of(&job).to_string();
@@ -46,13 +46,13 @@ impl Pool {
         self.sink.emit(Event::Talk { event: talk::Event::Status { account, status } });
     }
 
-    fn talk_start(&mut self, account: String, base: &str, user: &str) {
+    fn talk_start(&mut self, account: String, base: &str, user: &str, threads: bool) {
         let Some(base) = valid_nextcloud_base(base).filter(|_| !user.is_empty()) else {
             return self.talk_status(account, "This account has no Nextcloud server to sign in to");
         };
         if let Some(h) = self.talk.get(&account) {
-            if h.base == base && h.user == user && h.submit(talk::Job::Start { account: account.clone(), base: base.clone(), user: user.to_string() })
-            {
+            let again = || talk::Job::Start { account: account.clone(), base: base.clone(), user: user.to_string(), threads };
+            if h.base == base && h.user == user && h.submit(again()) {
                 return;
             }
             // Another server or user, or a worker that ended: this one goes, the new one comes.
@@ -73,7 +73,7 @@ impl Pool {
         let deps =
             Deps { store: self.store.clone(), emit, connect, clock, timing: Timing::default(), files_dir: None, tries: self.talk_tries.clone() };
         let lock = self.talk_locks.entry(account.clone()).or_default().clone();
-        let (handle, work) = worker::start(deps, &account, &base, user, lock);
+        let (handle, work) = worker::start(deps, &account, (&base, user), threads, lock);
         if let Err(e) = self.own_thread("talk", work) {
             log::warn!("{account}: talk: the worker didn't start: {e}");
             return self.talk_status(account, "Conversations couldn't start; try again");
@@ -159,7 +159,14 @@ fn account_of(job: &talk::Job) -> &str {
         | Listed { account, .. }
         | Enter { account, .. }
         | Note { account, .. }
-        | Avatar { account, .. } => account,
+        | Avatar { account, .. }
+        | Threads { account, .. }
+        | OpenThread { account, .. }
+        | ThreadOlder { account, .. }
+        | ThreadSeen { account, .. }
+        | Followed { account }
+        | RenameThread { account, .. }
+        | ThreadLevel { account, .. } => account,
     }
 }
 
@@ -244,6 +251,15 @@ fn unanswered(job: &talk::Job) -> Option<talk::Event> {
         }
         talk::Job::Avatar { account, room, version } => {
             Some(talk::Event::Avatar { account: account.clone(), room: room.clone(), version: version.clone(), look: None, bytes: Vec::new() })
+        }
+        talk::Job::OpenThread { account, room, thread: Some(thread), .. } | talk::Job::ThreadOlder { account, room, thread, .. } => {
+            Some(talk::Event::Thread { account: account.clone(), room: room.clone(), thread: *thread, page: Err(why()) })
+        }
+        talk::Job::Followed { account } => {
+            Some(talk::Event::Followed { account: account.clone(), threads: Vec::new(), more: false, error: Some(why()) })
+        }
+        talk::Job::RenameThread { account, room, ask, .. } | talk::Job::ThreadLevel { account, room, ask, .. } => {
+            Some(talk::Event::ThreadDone { account: account.clone(), room: room.clone(), ask: *ask, error: Some(why()) })
         }
         _ => None,
     }

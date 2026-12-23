@@ -350,6 +350,8 @@ impl Session {
                 what: what.clone(),
                 parts: shown,
                 state: OutState::Waiting,
+                thread: None,
+                title: None,
             });
         }
         let l = local.clone();

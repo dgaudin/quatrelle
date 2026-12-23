@@ -5,7 +5,7 @@
 
 use super::cloud::LinkPolicy;
 use crate::ical::CalEvent;
-use crate::pim::talk::DESCRIPTION_DEFAULT;
+use crate::pim::talk::{DESCRIPTION_DEFAULT, THREAD_GONE};
 use serde::{Deserialize, Serialize};
 
 /// What the keychain's name of a Nextcloud app password starts with ([`nextcloud_secret`]).
@@ -254,6 +254,8 @@ pub struct NextcloudCaps {
     pub description_max: u32,
     /// Who may write in a room is a right of its own (`chat-permission`).
     pub chat_permission: bool,
+    /// Messages can be apart from the rest of a room, in threads (`threads`).
+    pub threads: bool,
     /// The longest message, in characters (the server's `chat.max-length`, never above
     /// [`TALK_MAX_LENGTH`]).
     pub max_length: u32,
@@ -321,6 +323,7 @@ impl Default for NextcloudCaps {
             force_passwords: false,
             description_max: DESCRIPTION_DEFAULT,
             chat_permission: false,
+            threads: false,
             max_length: TALK_MAX_LENGTH,
             attachments_folder: TALK_FOLDER.to_string(),
             links: LinkPolicy::default(),
@@ -357,6 +360,8 @@ pub enum NextcloudError {
     Failed(String),
     /// The conversation or invitation isn't there any more (404).
     Gone,
+    /// The thread isn't there any more (404 to what names one): its conversation may well be.
+    ThreadGone,
     /// The message is longer than the server takes (413).
     TooLong,
     /// A file is bigger than Quatrelle takes (or than the server does: 413).
@@ -383,6 +388,7 @@ impl std::fmt::Display for NextcloudError {
             NextcloudError::Network(text) | NextcloudError::Failed(text) => f.write_str(text),
             NextcloudError::LinkLeftOpen { message, .. } => f.write_str(message),
             NextcloudError::Gone => f.write_str("This conversation is no longer there"),
+            NextcloudError::ThreadGone => f.write_str(THREAD_GONE),
             NextcloudError::TooLong => f.write_str("This message is longer than the server takes"),
             NextcloudError::TooBig => f.write_str("This file is bigger than Quatrelle takes"),
             NextcloudError::Busy { .. } => f.write_str("The Nextcloud server is busy; try again in a moment"),

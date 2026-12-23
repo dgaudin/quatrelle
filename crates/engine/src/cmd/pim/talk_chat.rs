@@ -8,6 +8,7 @@
 use quatrelle_model::pim::talk::Place;
 
 use super::talk_rooms::chat_param;
+use super::talk_threads::number;
 use super::*;
 
 /// Messages the server sends later: listed, scheduled, changed, deleted.
@@ -48,7 +49,7 @@ fn of_the_open_one() -> Vec<CommandSpec> {
             .params(r#"{"chat": string (a listed conversation's id), "message": string (one of its messages' ids)} → {"asked": bool}; the conversation opens around the message (as talk.openAt)"#)
             .when(ready),
         CommandSpec::new("talk.send", "Send a message", MODULE, send)
-            .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id"), "replyTo"?: string (a message of the open conversation that can be answered: this one answers it), "silent"?: bool (nobody is notified, if the server has `silent-send`), "chat"?: string (the conversation it was written in: refused when another is open)} → {"local": string}"#)
+            .params(r#"{"text": string (to the open conversation, at most the server's limit), "mentions"?: [[from, to, id]] (byte ranges of `text` naming someone, the id the server suggested: each is sent as @"id"), "replyTo"?: string (a message of the open conversation that can be answered: this one answers it), "silent"?: bool (nobody is notified, if the server has `silent-send`), "thread"?: string (the open thread, by its first message's id: it goes there; refused when another is open), "chat"?: string (the conversation it was written in: refused when another is open)} → {"local": string}"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.react", "React to a message", MODULE, react)
@@ -103,7 +104,7 @@ fn of_the_open_one() -> Vec<CommandSpec> {
             .params(r#"{"file": string (the number of an image the open conversation shares, or quotes, whose preview the server has: one to nineteen digits)} → {"asked": bool}; the preview comes without a click, only from the user's own server, only for what the window shows"#)
             .when(ready),
         CommandSpec::new("talk.attach", "Share a file", MODULE, attach)
-            .params(r#"{"chat": string (the open conversation, the one the file is for: refused when another is open), "path": string (a local file's full path, at most 100 MB; put on the user's Nextcloud and shared in that conversation), "silent"?: bool (nobody is notified, if the server has `media-caption`)} → {"ask": number}; talk.sendFiles shares several, with words"#)
+            .params(r#"{"chat": string (the open conversation, the one the file is for: refused when another is open), "path": string (a local file's full path, at most 100 MB; put on the user's Nextcloud and shared in that conversation), "silent"?: bool (nobody is notified, if the server has `media-caption`), "thread"?: string (as talk.send's) | "title"?: string (it begins a thread of that title, for everyone)} → {"ask": number}; talk.sendFiles shares several, with words"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.accept", "Accept an invitation", MODULE, accept)
@@ -186,14 +187,16 @@ fn send(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"local": local}))
 }
 
-/// Where what is sent to `chat` goes, by the params `replyTo` and `silent` ([`Session::talk_place`]).
+/// Where what is sent to `chat` goes, by the params `replyTo`, `silent` ([`Session::talk_place`]) and
+/// `thread` ([`Session::talk_in_thread`]).
 pub(super) fn place(s: &Session, chat: &str, v: &Value, with_files: bool) -> Result<Place, CmdError> {
     let reply_to = match v.get("replyTo") {
         None | Some(Value::Null) => None,
         Some(Value::String(r)) => Some(r.as_str()),
         Some(_) => return Err(CmdError::Params("`replyTo` must be a message's id".into())),
     };
-    s.talk_place(chat, reply_to, switch(v, "silent")?, with_files)
+    let place = s.talk_place(chat, reply_to, switch(v, "silent")?, with_files)?;
+    s.talk_in_thread(chat, place, number(v, "thread")?, None)
 }
 
 /// The param `k`, true or false; false when it isn't given.
@@ -289,7 +292,15 @@ fn preview(s: &mut Session, v: &Value) -> CmdResult {
 
 fn attach(s: &mut Session, v: &Value) -> CmdResult {
     let chat = p::req_str(v, "chat")?;
-    let ask = s.talk_attach_file(chat, p::req_str(v, "path")?, s.talk_place(chat, None, switch(v, "silent")?, true)?)?;
+    let title = match v.get("title") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(t)) => Some(t.as_str()),
+        Some(_) => return Err(CmdError::Params("`title` must be a string".into())),
+    };
+    let path = p::req_str(v, "path")?;
+    let place = s.talk_place(chat, None, switch(v, "silent")?, true)?;
+    let place = s.talk_in_thread(chat, place, number(v, "thread")?, title)?;
+    let ask = s.talk_attach_file(chat, path, place)?;
     Ok(json!({"ask": ask}))
 }
 

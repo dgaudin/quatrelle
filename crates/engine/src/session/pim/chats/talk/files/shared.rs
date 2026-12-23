@@ -190,16 +190,16 @@ impl TalkShared {
 }
 
 impl TalkChats {
-    /// A message of the open conversation that is here: one its window shows, else one of what was
-    /// shared in it.
+    /// A message of the open conversation that is here: one its window or its open thread shows
+    /// ([`held`](Self::held)), else one of what was shared in it.
     pub fn message_here(&self, id: &str) -> Option<&ChatMessage> {
-        self.window.iter().chain(self.shared.messages()).find(|m| m.id == id)
+        self.messages_here().find(|m| m.id == id)
     }
 
-    /// The messages of the open conversation that are here, those of its window first; one that was
-    /// shared can come twice.
+    /// The messages of the open conversation that are here, those of its window first, then its open
+    /// thread's; one can come twice.
     pub(in super::super) fn messages_here(&self) -> impl Iterator<Item = &ChatMessage> {
-        self.window.iter().chain(self.shared.messages())
+        self.window.iter().chain(self.thread_messages()).chain(self.shared.messages())
     }
 }
 

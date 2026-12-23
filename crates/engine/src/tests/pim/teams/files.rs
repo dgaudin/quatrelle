@@ -204,6 +204,8 @@ fn a_message_refused_with_its_files_is_not_sent_again_without_them() {
         what: OutKind::Send,
         parts: Vec::new(),
         state: OutState::NotSent { reason: Unsent::FileGone, code: None },
+        thread: None,
+        title: None,
     };
     s.apply(outbox(CHAT, vec![refused(CHAT, &local)], Some(&local)));
     let [o] = &s.teams.outgoing[..] else { panic!("{:?}", s.teams.outgoing) };
@@ -249,6 +251,8 @@ fn an_upload_under_way_is_shown_as_the_worker_says() {
         what: OutKind::Send,
         parts: vec![OutPart { name: "report.pdf".into(), size: 200, picture: false, sent: 84 }],
         state: OutState::Uploading,
+        thread: None,
+        title: None,
     };
     s.apply(outbox(CHAT, vec![uploading.clone()], None));
     assert_eq!(s.teams.outgoing, [uploading]);
@@ -267,6 +271,8 @@ fn an_upload_under_way_can_be_cancelled() {
         what: OutKind::Send,
         parts: vec![OutPart { name: "report.pdf".into(), size: 200, picture: false, sent: 84 }],
         state: OutState::Uploading,
+        thread: None,
+        title: None,
     };
     s.apply(outbox(CHAT, vec![uploading.clone()], None));
     s.run("teams.discard", &json!({"seq": 4})).unwrap();

@@ -48,7 +48,7 @@ mod suggest;
 pub use commands::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid, TalkLaterLeft, TalkLaters};
 pub use files::{Sounds, TalkHeard, TalkParcel, TalkParcelLeft, TalkSaved, TalkSavedHow, TalkShared, TalkSharedList, TalkVoiceSent};
 pub use finding::{TalkSearch, TalkSearchGroup};
-pub use gestures::{PollMaking, Polls};
+pub use gestures::{OpenThread, PollMaking, Polls, TalkFollowed, Threads};
 pub(crate) use mail::After;
 use open_at::message_number;
 pub use own::IDLE_AWAY_SECS;
@@ -251,6 +251,12 @@ pub struct TalkChats {
     pub entering: Entering,
     /// The rooms' avatars.
     avatars: previews::Avatars,
+    /// The conversations' threads, where they are kept apart.
+    pub threads: Threads,
+    /// The thread open beside the open room's messages.
+    pub thread: Option<OpenThread>,
+    /// The threads the user follows.
+    pub followed: TalkFollowed,
 }
 
 /// How bad a status is, for the module to show the worst.
@@ -374,6 +380,7 @@ impl TalkChats {
                 };
             }
         }
+        self.share_outgoing();
         self.unsent = u32::try_from(self.accounts.values().map(|a| a.outbox.len()).sum::<usize>()).unwrap_or(u32::MAX);
     }
 
@@ -408,6 +415,8 @@ impl TalkChats {
         self.private_reply = None;
         self.polls = Default::default();
         self.shared = Default::default();
+        self.thread = None;
+        self.threads.room_opened();
         self.forget_previews();
         self.remake_outgoing();
         self.read_only = self.shut();
@@ -434,48 +443,59 @@ impl TalkChats {
             self.window.iter_mut().for_each(|w| {
                 requote.apply(w);
             });
+            self.thread_messages_mut().for_each(|w| {
+                requote.apply(w);
+            });
         }
         for m in messages {
             if m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID {
                 continue;
             }
+            if let Some(w) = self.thread_messages_mut().find(|w| w.id == m.id) {
+                *w = m.clone().in_place_of(w);
+            }
             if let Some(w) = self.window.iter_mut().find(|w| w.id == m.id) {
-                *w = m;
+                *w = m.in_place_of(w);
             }
         }
     }
 
-    /// Messages into the window, each in its place by creation (an edit replaces its message).
-    /// Past [`WINDOW_MAX`] the far end goes: the newest when the user went back through the
-    /// history, else the oldest.
+    /// Messages into the window ([`put_in`]).
     fn take_messages(&mut self, token: &str, messages: Vec<ChatMessage>, older: bool) {
-        for m in messages {
-            if m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID {
-                continue;
-            }
-            if let Some(i) = self.window.iter().position(|w| w.id == m.id) {
-                match self.window.get_mut(i) {
-                    Some(w) if w.created == m.created => {
-                        *w = m;
-                        continue;
-                    }
-                    _ => {
-                        self.window.remove(i);
-                    }
-                }
-            } else if self.newer_left_out && !older && self.window.back().is_some_and(|last| place(&m) > place(last)) {
-                continue;
-            }
-            let at = self.window.partition_point(|w| place(w) < place(&m));
-            self.window.insert(at, m);
+        put_in(&mut self.window, &mut self.newer_left_out, self.scrolled_back, token, messages, older);
+    }
+}
+
+/// Messages into `window`, each in its place by creation (an edit replaces its message). Past
+/// [`WINDOW_MAX`] the far end goes: the newest when the user went back through the history
+/// (`scrolled_back`; it is then `newer_left_out`), else the oldest.
+fn put_in(window: &mut VecDeque<ChatMessage>, newer_left_out: &mut bool, scrolled_back: bool, token: &str, messages: Vec<ChatMessage>, older: bool) {
+    for m in messages {
+        if m.chat != token || m.id.is_empty() || m.id.len() > quatrelle_model::pim::teams::MAX_ID {
+            continue;
         }
-        while self.window.len() > WINDOW_MAX {
-            if self.scrolled_back {
-                self.window.pop_back();
-                self.newer_left_out = true;
-            } else {
-                self.window.pop_front();
+        if let Some(i) = window.iter().position(|w| w.id == m.id) {
+            match window.get_mut(i) {
+                Some(w) if w.created == m.created => {
+                    *w = m;
+                    continue;
+                }
+                _ => {
+                    window.remove(i);
+                }
             }
+        } else if *newer_left_out && !older && window.back().is_some_and(|last| place(&m) > place(last)) {
+            continue;
+        }
+        let at = window.partition_point(|w| place(w) < place(&m));
+        window.insert(at, m);
+    }
+    while window.len() > WINDOW_MAX {
+        if scrolled_back {
+            window.pop_back();
+            *newer_left_out = true;
+        } else {
+            window.pop_front();
         }
     }
 }
@@ -551,6 +571,7 @@ impl Session {
                     delete: c.delete_messages,
                     delete_old: c.delete_messages_unlimited,
                     writing_is_a_right: c.chat_permission,
+                    threads: c.threads,
                 };
                 Some((a.config.id.clone(), can))
             })
@@ -599,6 +620,8 @@ impl Session {
             self.talk_chats.rulings.forget_account(&account);
             self.talk_chats.entering.forget_account(&account);
             self.talk_chats.avatars.forget_account(&account);
+            self.talk_chats.threads.forget_account(&account);
+            self.talk_chats.followed.forget_account(&account);
             if forget {
                 self.talk_chats.groups.left(&account);
             } else {
@@ -614,7 +637,13 @@ impl Session {
             self.push_job(Job::Talk { job: talk::Job::Stop { account, forget } });
         }
         for (account, base, user) in wanted {
+            let threads = self.talk_chats.threads_on(&account);
+            let changed = self.talk_chats.threads.changes(&account, threads);
             if self.talk_chats.running.get(&account) == Some(&(base.clone(), user.clone())) {
+                // Its server has threads now, or no longer: the worker goes on, and is told.
+                if changed {
+                    self.push_job(Job::Talk { job: talk::Job::Start { account, base, user, threads } });
+                }
                 continue;
             }
             self.talk_chats.signed_out.remove(&account);
@@ -623,7 +652,7 @@ impl Session {
             self.talk_chats.groups.begins(&account, &base, &user);
             // A worker starts knowing nothing of its push: it says when it does.
             self.talk_chats.accounts.entry(account.clone()).or_default().push = None;
-            self.push_job(Job::Talk { job: talk::Job::Start { account: account.clone(), base, user } });
+            self.push_job(Job::Talk { job: talk::Job::Start { account: account.clone(), base, user, threads } });
             // A worker starts knowing nothing of the window: told again if it is quiet.
             if self.talk_chats.away {
                 self.push_job(Job::Talk { job: talk::Job::Idle { account, away: true } });
@@ -666,6 +695,7 @@ impl Session {
             self.push_job(Job::Talk { job: talk::Job::Open { account, room: Some(token), focused } });
         }
         self.talk_came_on_screen();
+        self.talk_mark_thread_seen();
     }
 
     /// The room on screen noted: one come on screen since it was last noted has its news waiting

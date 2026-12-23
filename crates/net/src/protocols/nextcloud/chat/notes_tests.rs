@@ -156,7 +156,7 @@ fn every_kind_of_note_comes_through_and_none_is_deleted() {
     server.add_note(FakeNote { app: "files".into(), ..FakeNote::call("abc123", "bob") });
     let (_, notes) = listed(signed_in(&server).talk_notes(None).unwrap());
     let kinds: Vec<_> = notes.iter().map(|n| n.kind.clone()).collect();
-    assert_eq!(kinds, [NoteKind::Chat { message: 7 }, NoteKind::Room]);
+    assert_eq!(kinds, [NoteKind::Chat { message: 7, thread: None }, NoteKind::Room]);
     assert_eq!(server.notes_deleted(), 0);
 }
 

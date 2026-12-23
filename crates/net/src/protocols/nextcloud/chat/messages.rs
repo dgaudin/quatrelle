@@ -5,7 +5,7 @@
 
 use quatrelle_mime::rich::talk::{POLL, talk_text};
 use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_SIDE, MAX_TEXT, POLL_QUESTION, POLLS_KEPT, Place, RichObject, poll_number};
-use quatrelle_model::pim::teams::{Attachment, ChatMessage, MessageKind, short_line};
+use quatrelle_model::pim::teams::{Attachment, ChatMessage, MessageKind, THREAD_NAME, ThreadMark, short_line};
 
 use super::gestures::{changed_of, quote_of, reactions_of};
 use super::*;
@@ -32,6 +32,9 @@ pub struct Ask {
     pub status_update: bool,
     /// The server keeps a message's notification when it is read here (`chat-keep-notifications`).
     pub keep_notifications: bool,
+    /// The messages of this thread alone, its first one among them; one that is gone is
+    /// [`NextcloudError::ThreadGone`], never the room's end.
+    pub thread: Option<i64>,
 }
 
 /// What a room's chat answered.
@@ -58,6 +61,8 @@ pub struct Page {
     /// The polls the page says someone voted in, or that ended, by number: at most
     /// [`POLLS_KEPT`], each once. Read again only while the window shows them (`gestures/polls.rs`).
     pub polls: Vec<i64>,
+    /// The messages of the page, by number, that only say a thread was begun or renamed.
+    pub threads_moved: Vec<i64>,
     /// How far the others have read (`X-Chat-Last-Common-Read`), when the server says it.
     pub common_read: Option<i64>,
     /// The room's lobby is closed to the user (412): there is nothing to read.
@@ -76,6 +81,7 @@ impl Nextcloud {
         let path = chat_path(token)?;
         let (limit, timeout) = (ask.limit.clamp(1, MAX_LIMIT).to_string(), ask.timeout.min(MAX_WAIT));
         let (last, wait) = (ask.last_known.map(|n| n.max(0).to_string()), timeout.to_string());
+        let thread = ask.thread.map(|t| t.to_string());
         let mut fields = vec![
             ("lookIntoFuture", if ask.future { "1" } else { "0" }),
             ("limit", limit.as_str()),
@@ -87,6 +93,9 @@ impl Nextcloud {
         if let Some(last) = &last {
             fields.push(("lastKnownMessageId", last));
         }
+        if let Some(thread) = &thread {
+            fields.push(("threadId", thread));
+        }
         if ask.future {
             fields.push(("timeout", &wait));
         }
@@ -96,7 +105,7 @@ impl Nextcloud {
         // The wait is the server's to end; the request gets a little longer than it.
         let within = if ask.future { Duration::from_secs(u64::from(timeout) + 5) } else { WITHIN };
         let r = match self.ocs("GET", &path, &fields, within) {
-            Err(NextcloudError::Refused { status: 404, .. }) => return Err(NextcloudError::Gone),
+            Err(NextcloudError::Refused { status: 404, .. }) => return Err(gone_of(ask.thread)),
             r => r?,
         };
         match r.status {
@@ -110,6 +119,7 @@ impl Nextcloud {
                     changed: read.changed,
                     unsettled: read.unsettled,
                     polls: read.polls,
+                    threads_moved: read.threads_moved,
                     common_read: common_read_said(&r),
                     last_given,
                     reached: read.reached,
@@ -150,7 +160,7 @@ impl Nextcloud {
         }
         let r = match self.ocs("POST", &path, &fields, WITHIN) {
             Err(NextcloudError::Refused { status: 413, .. }) => return Err(NextcloudError::TooLong),
-            Err(NextcloudError::Refused { status: 404, .. }) => return Err(NextcloudError::Gone),
+            Err(NextcloudError::Refused { status: 404, .. }) => return Err(gone_of(place.thread_sent())),
             r => r?,
         };
         let id = ocs_data(&r.body).map(|data| int(data.get("id"))).unwrap_or(0);
@@ -190,6 +200,12 @@ impl Nextcloud {
             r => r.map(|_| ()),
         }
     }
+}
+
+/// What a 404 says isn't there: the thread the request named, when it named one (the room may well be:
+/// the list of rooms says when it is gone), else the room.
+fn gone_of(thread: Option<i64>) -> NextcloudError {
+    if thread.is_some() { NextcloudError::ThreadGone } else { NextcloudError::Gone }
 }
 
 /// The messages of a chat answer for room `token`, oldest first, at most [`MAX_READ`]; one that
@@ -235,16 +251,21 @@ const HIDDEN: [&str; 1] = ["poll_voted"];
 /// The system messages that say a poll changed (a vote, its end), told by their name: what type
 /// their `poll` has is not relied on.
 const POLL_CHANGES: [&str; 2] = ["poll_voted", "poll_closed"];
+/// The system messages that say a thread was begun, or renamed: only that they came is read, the
+/// threads are then asked for (`reading/threads.rs`).
+const THREAD_CHANGES: [&str; 2] = ["thread_created", "thread_renamed"];
 /// The system message that shares an object, and the kind of message a voice message is.
 const OBJECT_SHARED: &str = "object_shared";
 const VOICE_MESSAGE: &str = "voice-message";
 
 /// What a chat answer holds.
+#[derive(Default)]
 pub(super) struct Read {
     pub(super) messages: Vec<ChatMessage>,
     pub(super) changed: Vec<(i64, ChatMessage)>,
     pub(super) unsettled: Vec<i64>,
     pub(super) polls: Vec<i64>,
+    pub(super) threads_moved: Vec<i64>,
     pub(super) reached: i64,
     pub(super) given: usize,
 }
@@ -254,7 +275,7 @@ pub(super) struct Read {
 pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> {
     let data = ocs_data(body)?;
     if !valid_token(token) {
-        return Ok(Read { messages: Vec::new(), changed: Vec::new(), unsettled: Vec::new(), polls: Vec::new(), reached: 0, given: 0 });
+        return Ok(Read::default());
     }
     let mut read: Vec<(ChatMessage, Option<ChatMessage>, bool)> = data
         .as_array()
@@ -270,17 +291,15 @@ pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> 
         })
         .unwrap_or_default();
     read.sort_by_key(|(m, ..)| m.id.parse::<i64>().unwrap_or(0));
-    let mut unsettled: Vec<i64> = data
-        .as_array()
-        .into_iter()
-        .flatten()
-        .take(MAX_READ)
-        .filter(|m| worded_for_reader(m))
-        .map(|m| int(m.get("id")))
-        .filter(|id| *id > 0)
-        .collect();
-    unsettled.sort_unstable();
-    unsettled.dedup();
+    let numbers = |of: fn(&Value) -> bool| {
+        let said = data.as_array().into_iter().flatten().take(MAX_READ).filter(|m| of(m));
+        let mut ids: Vec<i64> = said.map(|m| int(m.get("id"))).filter(|id| *id > 0).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    };
+    let unsettled = numbers(worded_for_reader);
+    let threads_moved = numbers(|m| THREAD_CHANGES.contains(&text(m.get("systemMessage"))));
     let reached = read.last().and_then(|(m, ..)| m.id.parse::<i64>().ok()).unwrap_or(0);
     let given = read.len();
     let mut latest = std::collections::BTreeMap::new();
@@ -288,7 +307,7 @@ pub(super) fn read_of(body: &[u8], token: &str) -> Result<Read, NextcloudError> 
         merge_changes(&mut latest, vec![(at, change)]);
     }
     let messages = read.into_iter().filter(|(.., hidden)| !hidden).map(|(m, ..)| m).collect();
-    Ok(Read { messages, changed: latest.into_values().collect(), unsettled, polls: polls_said(&data), reached, given })
+    Ok(Read { messages, changed: latest.into_values().collect(), unsettled, polls: polls_said(&data), threads_moved, reached, given })
 }
 
 /// The polls the system messages of a chat answer speak of (a vote, an end), by number, each once,
@@ -376,7 +395,21 @@ pub(super) fn message_of(token: &str, v: &Value) -> Option<ChatMessage> {
         replyable: !system && flag(v.get("isReplyable")),
         // Talk's link to a message is built from the room's token, never taken from the server.
         web_url: None,
+        thread: thread_of(id, v),
     })
+}
+
+/// The thread message `id` says it is in, or begins: `threadId`, and, when the server says there is
+/// one (`isThread`), its title and how many replies it has. Who begins one may say it in `metaData`
+/// alone. A number the server can't have given is no thread, a title that shows nothing none.
+fn thread_of(id: i64, v: &Value) -> Option<ThreadMark> {
+    let begun = v.get("metaData");
+    let titled = |v: Option<&Value>| Some(short_line(text(v), THREAD_NAME)).filter(|t| !t.is_empty());
+    let title = titled(v.get("threadTitle")).or_else(|| titled(begun.and_then(|b| b.get("threadTitle"))));
+    let said = flag(v.get("isThread"));
+    let root = [int(v.get("threadId")), int(begun.and_then(|b| b.get("threadId")))].into_iter().find(|n| *n > 0);
+    let root = root.or_else(|| said.then_some(id))?;
+    Some(ThreadMark { root: root.to_string(), title, replies: said.then(|| count(v.get("threadReplies"))) })
 }
 
 /// When a message expires (`expirationTimestamp`, in seconds; 0: never), in milliseconds. What

@@ -35,8 +35,13 @@ pub struct TalkNote {
 pub enum NoteKind {
     /// A call has started in the room.
     Call,
-    /// A message of the room (a mention, a reply, a reaction): its id.
-    Chat { message: i64 },
+    /// A message of the room (a mention, a reply, a reaction): its id, and the thread it is in when
+    /// the server names it.
+    Chat {
+        message: i64,
+        #[serde(default)]
+        thread: Option<i64>,
+    },
     /// An invitation to a room, or a change of the user's place in one.
     Room,
     /// A reminder the user set on a message is due: the message's id, 0 when the server doesn't

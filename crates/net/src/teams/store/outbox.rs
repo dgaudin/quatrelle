@@ -89,6 +89,8 @@ impl OpRecord {
             what: self.what.clone(),
             parts: self.parts.iter().map(PartRecord::shown).collect(),
             state,
+            thread: None,
+            title: None,
         }
     }
 

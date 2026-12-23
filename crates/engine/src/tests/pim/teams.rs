@@ -616,6 +616,8 @@ fn teams_commands_survive_junk_params_while_on() {
             what: teams::OutKind::Send,
             state: not_sent,
             parts: Vec::new(),
+            thread: None,
+            title: None,
         }];
         s.apply(teams_event(teams::Event::Outbox { chat: "19:chat1@thread.v2".into(), items, took: None }));
     }

@@ -26,20 +26,20 @@ fn messages_are_silent_under_do_not_disturb_and_not_told_after() {
     let mut s = started("talk-quiet-1");
     s.run("notify.silence", &json!({"for": "1h"})).unwrap();
     news(&mut s, "r1", message("r1", 5, user("bob", "Bob")));
-    notices(&mut s, vec![notice(1, "r2", NoteKind::Chat { message: 7 }, Noticed::Mention { text: "hi".into() })]);
+    notices(&mut s, vec![notice(1, "r2", NoteKind::Chat { message: 7, thread: None }, Noticed::Mention { text: "hi".into() })]);
     assert!(announced(&mut s).is_empty());
     s.run("notify.silence", &json!({"for": "end"})).unwrap();
     s.set_clock(NOW + 60, 0);
     // The same said again by the server isn't new.
     news(&mut s, "r1", message("r1", 5, user("bob", "Bob")));
-    notices(&mut s, vec![notice(1, "r2", NoteKind::Chat { message: 7 }, Noticed::Mention { text: "hi".into() })]);
+    notices(&mut s, vec![notice(1, "r2", NoteKind::Chat { message: 7, thread: None }, Noticed::Mention { text: "hi".into() })]);
     assert!(announced(&mut s).is_empty());
     news(&mut s, "r1", message("r1", 6, user("bob", "Bob")));
     assert_eq!(announced(&mut s).len(), 1);
     // Ended before the window looked: what came in it isn't told either.
     s.run("notify.silence", &json!({"for": "1h"})).unwrap();
     news(&mut s, "r1", message("r1", 7, user("bob", "Bob")));
-    notices(&mut s, vec![notice(2, "r2", NoteKind::Chat { message: 8 }, Noticed::Mention { text: "hi".into() })]);
+    notices(&mut s, vec![notice(2, "r2", NoteKind::Chat { message: 8, thread: None }, Noticed::Mention { text: "hi".into() })]);
     s.run("notify.silence", &json!({"for": "end"})).unwrap();
     s.set_clock(NOW + 120, 0);
     assert!(announced(&mut s).is_empty());
@@ -89,7 +89,7 @@ fn none_is_none_but_where_the_conversation_says() {
     let mut s = started("talk-quiet-4");
     s.run("notify.source", &json!({"source": "talk", "of": "none"})).unwrap();
     rooms(&mut s, ACCOUNT, vec![room("dflt", "Default", 100), TalkRoom { notification_level: 2, ..room("ment", "Mentions", 100) }]);
-    let mention = |id, token: &str| notice(id, token, NoteKind::Chat { message: id }, Noticed::Mention { text: "hi".into() });
+    let mention = |id, token: &str| notice(id, token, NoteKind::Chat { message: id, thread: None }, Noticed::Mention { text: "hi".into() });
     notices(&mut s, vec![mention(1, "dflt"), mention(2, "ment")]);
     news(&mut s, "dflt", message("dflt", 9, user("bob", "Bob")));
     let a = announced(&mut s);

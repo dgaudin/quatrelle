@@ -95,6 +95,8 @@ fn a_reaction_is_shown_at_once_then_as_talk_has_it() {
         what: OutKind::React { message: "3".into(), created: 0, emoji: THUMB.into(), on: true },
         parts: vec![],
         state: OutState::Sending,
+        thread: None,
+        title: None,
     };
     outbox(&mut s, vec![going]);
     assert_eq!(chip(&s, "3"), [(THUMB.to_string(), 3, true)]);
@@ -314,6 +316,8 @@ fn an_edit_of_a_send_not_gone_revises_it_and_one_gone_waits_for_its_id() {
         what: OutKind::Send,
         parts: vec![],
         state,
+        thread: None,
+        title: None,
     };
     outbox(&mut s, vec![item(OutState::Waiting)]);
     s.run("talk.edit", &json!({"chat": chat(), "local": local, "text": "Second"})).unwrap();

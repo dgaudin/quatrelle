@@ -79,6 +79,8 @@ fn outgoing(seq: u64, local: &str, text: &str, state: OutState) -> Outgoing {
         what: OutKind::Send,
         state,
         parts: Vec::new(),
+        thread: None,
+        title: None,
     }
 }
 

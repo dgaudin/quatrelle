@@ -230,7 +230,7 @@ fn a_poll_is_made_once_and_how_it_went_is_said() {
     let mut s = ready("talk-polls-make");
     let ask = number(make(&mut s));
     let new = NewPoll { question: "Which day?".into(), options: vec!["Monday".into(), "Tuesday".into()], anonymous: true, multiple: false };
-    assert_eq!(talk_jobs(&mut s), [talk::Job::MakePoll { account: "sample".into(), room: "r1".into(), ask, poll: new }]);
+    assert_eq!(talk_jobs(&mut s), [talk::Job::MakePoll { account: "sample".into(), room: "r1".into(), ask, poll: new, place: Default::default() }]);
     assert_eq!(s.talk_chats.polls.making, Some(PollMaking::Waiting { ask }));
     answers(&mut s, ask + 1000, None);
     assert_eq!(s.talk_chats.polls.making, Some(PollMaking::Waiting { ask }), "another's answer");

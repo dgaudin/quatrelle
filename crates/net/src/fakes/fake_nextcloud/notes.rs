@@ -15,7 +15,7 @@ pub struct FakeNote {
     /// Set by [`Server::add_note`].
     pub id: i64,
     pub app: String,
-    /// `call`, `chat` (`object_id` is `<token>/<message>`) or `room`.
+    /// `call`, `chat` (`object_id` is `<token>/<message>`, or `<token>/<message>/<thread>`) or `room`.
     pub object_type: String,
     pub object_id: String,
     /// The user it comes from, empty for none.
@@ -65,6 +65,11 @@ impl FakeNote {
     /// A message `message` of `actor` in the room `token`.
     pub fn chat(token: &str, message: i64, actor: &str) -> FakeNote {
         FakeNote::of("chat", format!("{token}/{message}"), actor)
+    }
+
+    /// The same, of a message in the thread `thread`, which the server names after it.
+    pub fn in_thread(token: &str, message: i64, thread: i64, actor: &str) -> FakeNote {
+        FakeNote::of("chat", format!("{token}/{message}/{thread}"), actor)
     }
 
     /// An invitation of `actor` to the room `token`.

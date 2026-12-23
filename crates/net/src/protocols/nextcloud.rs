@@ -39,9 +39,9 @@ use clock::ServerClock;
 
 pub(crate) use chat::worker as chat_worker;
 pub use chat::{
-    Ask, NoteMessage, NotesAnswer, Page, Rooms, avatar_emoji_of, changes_of, found_of, hits_of, invitations_of, laters_of, listed_of, members_begun,
-    members_of, messages_of, note_message_of, notes_of, overview_of, own_of, people_of, pinned_of, poll_begun, poll_of, predefined_of, preview_kind,
-    reactors_of, rooms_of, shared_of, suggestions_of, talk_reference,
+    Ask, NoteMessage, NotesAnswer, Page, Rooms, ThreadSaid, avatar_emoji_of, changes_of, found_of, hits_of, invitations_of, laters_of, listed_of,
+    members_begun, members_of, messages_of, note_message_of, notes_of, overview_of, own_of, people_of, pinned_of, poll_begun, poll_of, predefined_of,
+    preview_kind, reactors_of, rooms_of, shared_of, suggestions_of, talk_reference, threads_of,
 };
 pub use cloud::{link_of, link_policy_of, listing_of};
 pub(crate) use push::{PushEnd, PushLimits, PushNews, PushRun, spawn_channel};
@@ -284,6 +284,7 @@ impl Nextcloud {
             force_passwords: talk && setting("/conversations/force-passwords") == Some(true),
             description_max,
             chat_permission: talk && has("chat-permission"),
+            threads: talk && has("threads"),
             max_length,
             attachments_folder: attachments_folder_or_default(folder),
             links: link_policy_of(&data),

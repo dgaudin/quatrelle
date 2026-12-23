@@ -9,6 +9,7 @@ use quatrelle_model::pim::plain_name;
 use quatrelle_model::pim::talk::{
     MAX_NOTES, MAX_SUGGESTIONS, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, TalkNote, TalkRoom, TalkSuggestion, iso_seconds, mention_id_ok,
 };
+use quatrelle_model::pim::teams::ThreadMark;
 
 use super::messages::message_of;
 use super::rooms::room_of;
@@ -45,6 +46,8 @@ pub struct NoteMessage {
     pub parent_actor: Option<String>,
     /// Its first line in plain text, at most [`NOTE_TEXT`] characters.
     pub text: String,
+    /// The thread it answers in, when the message says it is in one.
+    pub thread: Option<i64>,
 }
 
 impl Nextcloud {
@@ -177,9 +180,12 @@ pub fn note_message_of(body: &[u8], token: &str, id: i64) -> Option<NoteMessage>
     let parent = v.get("parent");
     let parent_actor =
         parent.filter(|p| text(p.get("actorType")) == "users").map(|p| word(text(p.get("actorId")), MAX_WORD)).filter(|a| !a.is_empty());
-    let said = message_of(token, v).map(|m| m.body.plain()).unwrap_or_default();
+    let message = message_of(token, v);
+    let said = message.as_ref().map(|m| m.body.plain()).unwrap_or_default();
     let first = said.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
-    Some(NoteMessage { mentioned, everyone, parent_actor, text: one_line(first).chars().take(NOTE_TEXT).collect() })
+    let mark = message.and_then(|m| m.thread).filter(ThreadMark::sure);
+    let thread = mark.and_then(|t| t.root.parse::<i64>().ok()).filter(|t| *t != id);
+    Some(NoteMessage { mentioned, everyone, parent_actor, text: one_line(first).chars().take(NOTE_TEXT).collect(), thread })
 }
 
 /// The Talk notifications of an answer: at most [`MAX_NOTES`], those of another app, of a kind not
@@ -203,13 +209,14 @@ fn note_of(v: &Value) -> Option<TalkNote> {
         "call" => (object, NoteKind::Call),
         "chat" => {
             let (token, rest) = object.split_once('/')?;
-            (token, NoteKind::Chat { message: named_message(rest)? })
+            let (message, thread) = named_message(rest)?;
+            (token, NoteKind::Chat { message, thread })
         }
         "room" => (object, NoteKind::Room),
         // A reminder due: the server names its message after the token, as for a message, unless
         // the user keeps the conversation private (the token alone).
         "reminder" => match object.split_once('/') {
-            Some((token, rest)) => (token, NoteKind::Reminder { message: named_message(rest)? }),
+            Some((token, rest)) => (token, NoteKind::Reminder { message: named_message(rest)?.0 }),
             None => (object, NoteKind::Reminder { message: 0 }),
         },
         _ => return None,
@@ -237,10 +244,13 @@ fn note_of(v: &Value) -> Option<TalkNote> {
     Some(TalkNote { id, token: token.into(), kind, at, actor, should_notify, room_name })
 }
 
-/// The message named after the token in an `object_id` (`token/message`), above 0. A server that has
-/// threads may name the thread after it (`token/message/thread`): that is let go, not the message.
-fn named_message(rest: &str) -> Option<i64> {
-    rest.split('/').next()?.parse::<i64>().ok().filter(|m| *m > 0)
+/// The message named after the token in an `object_id` (`token/message`), above 0, and the thread a
+/// server that has them names after it (`token/message/thread`): one that can't be a thread is let go,
+/// never the message.
+fn named_message(rest: &str) -> Option<(i64, Option<i64>)> {
+    let mut parts = rest.split('/');
+    let mut number = || parts.next()?.parse::<i64>().ok().filter(|m| *m > 0);
+    Some((number()?, number()))
 }
 
 /// A name on one line, without control or bidi characters, at most [`NOTE_NAME`] characters.

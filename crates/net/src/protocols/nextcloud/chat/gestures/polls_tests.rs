@@ -41,7 +41,7 @@ fn show(h: &mut Harness, poll: i64) {
 }
 
 fn make(h: &mut Harness, poll: NewPoll) -> Option<String> {
-    h.job(Job::MakePoll { account: ACCOUNT.into(), room: ROOM.into(), ask: 1, poll });
+    h.job(Job::MakePoll { account: ACCOUNT.into(), room: ROOM.into(), ask: 1, poll, place: Default::default() });
     done(h, 1)
 }
 
@@ -378,7 +378,7 @@ fn answers_too_long_together_are_refused_before_they_are_asked() {
     assert_eq!(make(&mut h, wide("\u{1F600}", 498)).as_deref(), Some(PollProblem::AnswersTooLong.said()));
     assert_eq!(asked(&h, "POST"), 0);
     let n = connecting(h.server.as_ref().unwrap())().unwrap();
-    let refused = n.talk_poll_make(ROOM, &wide("\u{1F600}", 498));
+    let refused = n.talk_poll_make(ROOM, &wide("\u{1F600}", 498), None);
     assert!(matches!(&refused, Err(NextcloudError::Refused { status: 400, message }) if message == "options"), "{refused:?}");
     // The widest that is let through is taken.
     assert_eq!(make(&mut h, wide("é", 498)), None);

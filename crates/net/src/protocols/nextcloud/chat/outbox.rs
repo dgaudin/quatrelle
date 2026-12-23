@@ -20,6 +20,7 @@ mod changes;
 mod later;
 #[cfg(test)]
 mod later_tests;
+mod threads;
 
 pub(super) use later::Laters;
 pub use later::laters_of;
@@ -149,6 +150,8 @@ impl Worker {
             what: r.what.clone(),
             parts: Vec::new(),
             state: r.state.clone(),
+            thread: r.place.thread.map(|t| t.to_string()),
+            title: r.place.title_sent().map(str::to_string),
         }
     }
 
@@ -333,7 +336,8 @@ impl Worker {
             Err(NextcloudError::Refused { status, .. }) if (400..500).contains(&status) => {
                 self.not_sent(r.seq, Unsent::Refused, Some(format!("HTTP {status}")));
             }
-            Err(NextcloudError::Failed(_)) => self.not_sent(r.seq, Unsent::Refused, None),
+            // Its thread is gone, not the room: kept there for the user, never sent elsewhere.
+            Err(NextcloudError::Failed(_) | NextcloudError::ThreadGone) => self.not_sent(r.seq, Unsent::Refused, None),
             Err(e) => {
                 self.trouble(&e);
                 return false;

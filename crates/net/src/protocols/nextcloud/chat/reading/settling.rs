@@ -79,7 +79,7 @@ impl Worker {
                 return;
             }
             let Some(n) = self.client() else { return };
-            let answer = n.talk_context(&token, id);
+            let answer = n.talk_context(&token, id, None);
             let done = match answer {
                 Err(NextcloudError::Gone) => {
                     self.gone(&token);

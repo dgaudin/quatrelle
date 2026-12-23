@@ -122,7 +122,9 @@ fn a_voice_message_is_remembered_by_the_next_worker() {
     };
     let mut said = Vec::new();
     for ask in 1..=2 {
-        p.submit(Job::Talk { job: talk::Job::Start { account: "a1".into(), base: "https://cloud.example".into(), user: "ana".into() } });
+        p.submit(Job::Talk {
+            job: talk::Job::Start { account: "a1".into(), base: "https://cloud.example".into(), user: "ana".into(), threads: false },
+        });
         wait_for(&p, &|e| matches!(e, talk::Event::Status { status: Status::UpToDate, .. }));
         let file = file.to_string_lossy().into_owned();
         p.submit(Job::Talk { job: talk::Job::Voice { account: "a1".into(), room: "abc123".into(), ask, file, place: talk::Place::default() } });

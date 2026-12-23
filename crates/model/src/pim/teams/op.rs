@@ -81,7 +81,7 @@ pub enum Op {
 }
 
 /// A message going out, as the conversation shows it until Teams has it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outgoing {
     /// Its place in the outbox; 0 for one the worker doesn't keep (not taken yet, or refused).
     pub seq: u64,
@@ -99,6 +99,11 @@ pub struct Outgoing {
     #[serde(default)]
     pub parts: Vec<OutPart>,
     pub state: OutState,
+    /// The thread it goes in (the id of its first message), or the title of the one it begins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 /// What an item of the outbox does.
@@ -131,10 +136,11 @@ impl OutKind {
 }
 
 /// Where a message going out stands.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum OutState {
     /// In the outbox, its turn to come.
+    #[default]
     Waiting,
     /// Being sent, or sent without an answer and being checked.
     Sending,

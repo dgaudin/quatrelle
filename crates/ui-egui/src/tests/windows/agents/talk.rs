@@ -56,7 +56,18 @@ fn message(id: i64, sender: Sender, words: &str) -> ChatMessage {
 
 fn going_out(local: &str, what: OutKind, words: &str) -> Outgoing {
     let body = if words.is_empty() { ChatText::default() } else { text(words) };
-    Outgoing { seq: 1, local: local.into(), chat: chat("r1"), body, mentions: vec![], what, parts: vec![], state: OutState::Waiting }
+    Outgoing {
+        seq: 1,
+        local: local.into(),
+        chat: chat("r1"),
+        body,
+        mentions: vec![],
+        what,
+        parts: vec![],
+        state: OutState::Waiting,
+        thread: None,
+        title: None,
+    }
 }
 
 fn pick(source: TalkSource, id: &str, name: &str) -> TalkPick {

@@ -98,18 +98,20 @@ impl Chat {
     fn change_poll(&mut self, token: &str, poll: i64, who: &str, system: &str, change: impl FnOnce(&mut FakePoll)) {
         let Some((_, p)) = self.polls.all.iter_mut().find(|(t, p)| t == token && p.id == poll) else { return };
         change(p);
-        let (text, object) = match system {
-            "" => ("{object}", "object"),
-            _ => ("{actor} … {poll}", "poll"),
-        };
-        let mut said = json!({"actor": {"type": "user", "id": who, "name": who}});
-        said[object] = json!({"type": "talk-poll", "id": poll.to_string(), "name": p.question});
+        let said = said_of(who, "poll", poll, &p.question);
         self.next_message += 1;
-        let message = Message { system: system.into(), parameters: said, ..Message::said(self.next_message, who, text) };
+        let message = Message { system: system.into(), parameters: said, ..Message::said(self.next_message, who, "{actor} … {poll}") };
         if let Some(room) = self.rooms.iter_mut().find(|r| r.token == token) {
             room.messages.push(message);
         }
     }
+}
+
+/// What a message about the poll `poll` names: `who`, and the poll as `object`.
+fn said_of(who: &str, object: &str, poll: i64, question: &str) -> Value {
+    let mut said = json!({"actor": {"type": "user", "id": who, "name": who}});
+    said[object] = json!({"type": "talk-poll", "id": poll.to_string(), "name": question});
+    said
 }
 
 /// A poll as the server writes it: who voted for what after all the rest, however long it is.
@@ -204,8 +206,15 @@ impl Data {
             max_votes: sent["maxVotes"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
             ..FakePoll::default()
         };
+        let aim = Aim { thread: sent["threadId"].as_i64().filter(|n| *n > 0), ..Aim::default() };
+        let at = self.chat.rooms.iter().position(|r| r.token == token).unwrap_or_default();
+        self.chat.next_message += 1;
+        let mut message = Message::said(self.chat.next_message, LOGIN, "{object}");
+        message.parameters = said_of(LOGIN, "object", id, &made.question);
+        if let Err(refused) = self.chat.put_message(at, message, &aim) {
+            return refused;
+        }
         self.chat.polls.all.push((token.to_string(), made));
-        self.chat.change_poll(token, id, LOGIN, "", |_| ());
         self.poll_answer(201, id, false)
     }
 

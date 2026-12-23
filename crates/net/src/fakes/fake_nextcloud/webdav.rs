@@ -250,12 +250,12 @@ impl Data {
     }
 
     /// The message a share makes in the room at `at`, with what its `talkMetaData` says. A voice
-    /// message stays one only for a name that ends in `.mp3` or `.wav`, as Talk has it.
+    /// message stays one only for a name that ends in `.mp3` or `.wav`, as Talk has it. It goes in the
+    /// thread named, or begins one.
     fn share_said(&mut self, at: usize, path: &str, reference: &str, meta: &str) {
         let meta: Value = serde_json::from_str(meta).unwrap_or_default();
         let name = path.rsplit('/').next().unwrap_or_default();
         self.chat.next_message += 1;
-        let room = &mut self.chat.rooms[at];
         let mut message = Message::said(self.chat.next_message, LOGIN, meta["caption"].as_str().unwrap_or("{file}"));
         message.reference = reference.into();
         message.parameters = json!({"file": {
@@ -265,10 +265,14 @@ impl Data {
         }});
         message.voice = meta["messageType"] == "voice-message" && (name.ends_with(".mp3") || name.ends_with(".wav"));
         message.silent = meta["silent"] == true;
-        message.thread = meta["threadId"].as_i64().unwrap_or(0);
-        if let Some(parent) = meta["replyTo"].as_i64().and_then(|id| room.messages.iter().find(|m| m.id == id)) {
-            message.parent = json!({"id": parent.id});
+        let number = |k: &str| meta[k].as_i64().filter(|n| *n > 0);
+        let mut aim = talk::Aim { reply_to: number("replyTo"), thread: number("threadId"), title: meta["threadTitle"].as_str().map(str::to_string) };
+        let room = &self.chat.rooms[at];
+        if let Some(parent) = aim.reply_to.filter(|id| room.messages.iter().any(|m| m.id == *id)) {
+            message.parent = json!({"id": parent});
         }
-        room.messages.push(message);
+        // A share says nothing of a thread that isn't there: the file is in the conversation.
+        aim.thread.take_if(|id| !room.threads.iter().any(|t| t.id == *id));
+        self.chat.put_message(at, message, &aim).expect("a thread of the room");
     }
 }

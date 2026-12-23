@@ -332,6 +332,7 @@ impl Data {
             "listable-rooms",
             "conversation-creation-password",
             "chat-permission",
+            "threads",
         ];
         let mut features: Vec<&'static str> = all.into_iter().filter(|f| !self.chat.features_off.contains(f)).collect();
         if self.chat.mute && !self.chat.features_off.contains(&"mute-conversations") {

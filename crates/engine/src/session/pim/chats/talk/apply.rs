@@ -73,7 +73,11 @@ impl Session {
             | E::RuleDone { account, .. }
             | E::ListedFound { account, .. }
             | E::Entered { account, .. }
-            | E::Avatar { account, .. } => account.clone(),
+            | E::Avatar { account, .. }
+            | E::Threads { account, .. }
+            | E::Thread { account, .. }
+            | E::Followed { account, .. }
+            | E::ThreadDone { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
             // A voice message or files on their way as the account stopped may arrive all the same.
@@ -161,6 +165,10 @@ impl Session {
             E::ListedFound { ask, result, .. } => self.talk_listed_found(&account, ask, result),
             E::Entered { ask, result, .. } => self.talk_entered(&account, ask, result),
             E::Avatar { room, version, look, bytes, .. } => self.talk_avatar_came(&account, &room, &version, look, bytes),
+            E::Threads { room, threads, up_to, .. } => self.talk_threads_said(&account, &room, threads, up_to),
+            E::Thread { room, thread, page, .. } => self.talk_thread_came(&account, &room, thread, page.map(|page| *page)),
+            E::Followed { threads, more, error, .. } => self.talk_followed_said(&account, threads, more, error),
+            E::ThreadDone { room, ask, error, .. } => self.talk_thread_done(&account, &room, ask, error),
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);
@@ -261,6 +269,7 @@ impl Session {
         let was_open = self.talk_chats.open.as_deref() == Some(row.as_str());
         let announcable: Vec<ChatMessage> = if own.show && ready { messages.clone() } else { Vec::new() };
         if was_open {
+            let messages = self.talk_chats.sort_news(token, messages);
             self.talk_chats.take_messages(token, messages, false);
         }
         self.talk_came_on_screen();
@@ -301,6 +310,7 @@ impl Session {
                     chats: 1,
                     kind: Announced::Message,
                     message: m.id.clone(),
+                    thread: None,
                 };
                 self.talk_chats.announcer.add(a, now);
             }
@@ -321,6 +331,8 @@ impl Session {
         t.laters.forget_room(&row);
         t.rulings.forget_room(&row);
         t.avatars.forget_room(&row);
+        t.threads.forget_room(&row);
+        t.followed.forget_room(&row);
         if t.open.as_deref() == Some(talk::row_id(account, token).as_str()) {
             t.open_room(None);
         }

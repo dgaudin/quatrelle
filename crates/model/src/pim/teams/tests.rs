@@ -316,6 +316,7 @@ fn every_payload_round_trips_through_json() {
         quoted: None,
         replyable: false,
         web_url: Some("https://teams.microsoft.com/l/message/19:a@thread.v2/1".into()),
+        thread: None,
     };
     let row = ChatRow {
         id: "19:a@thread.v2".into(),
@@ -379,7 +380,7 @@ fn every_payload_round_trips_through_json() {
         let e = Event::Teams { event };
         assert_eq!(serde_json::from_str::<Event>(&serde_json::to_string(&e).unwrap()).unwrap(), e);
     }
-    let preview = Preview { sender: Sender::Nobody, text: "hi".into(), at: 1, expires: None };
+    let preview = Preview { sender: Sender::Nobody, text: "hi".into(), at: 1, expires: None, thread: false };
     let mut c = chat(ChatKind::Meeting, Some("Weekly"), vec![member("u2", "Paul")]);
     c.preview = Some(preview);
     assert_eq!(serde_json::from_str::<Chat>(&serde_json::to_string(&c).unwrap()).unwrap(), c);
@@ -410,6 +411,8 @@ fn delivery_two_jobs_and_events_round_trip_through_json() {
         what: OutKind::Send,
         parts: Vec::new(),
         state: OutState::NotSent { reason: Unsent::Refused, code: Some("HTTP 403 Forbidden".into()) },
+        thread: None,
+        title: None,
     };
     let news = News {
         chat: "19:a@thread.v2".into(),
@@ -512,6 +515,8 @@ fn delivery_three_ops_and_outgoing_round_trip_through_json() {
         what: OutKind::React { message: "m".into(), created: 5, emoji: "\u{1F44D}".into(), on: true },
         state: OutState::Waiting,
         parts: Vec::new(),
+        thread: None,
+        title: None,
     };
     assert_eq!(serde_json::from_str::<Outgoing>(&serde_json::to_string(&o).unwrap()).unwrap(), o);
 }
@@ -597,6 +602,8 @@ fn delivery_four_ops_jobs_and_events_round_trip_through_json() {
         what: OutKind::Send,
         parts,
         state: OutState::Uploading,
+        thread: None,
+        title: None,
     };
     round(o.clone());
     for reason in [Unsent::FileGone, Unsent::FileTooBig, Unsent::NotShared] {

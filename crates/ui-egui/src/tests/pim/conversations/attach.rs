@@ -136,6 +136,8 @@ fn going(seq: u64, text: &str, state: OutState, parts: Vec<OutPart>) -> Outgoing
         what: OutKind::Send,
         state,
         parts,
+        thread: None,
+        title: None,
     }
 }
 

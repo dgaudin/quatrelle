@@ -38,6 +38,7 @@ impl TalkChats {
             });
             self.focus.take_if(|f| !self.window.iter().any(|m| m.id == *f));
         }
+        self.expire_thread(now);
         self.shared.expire(now);
         let now = here.saturating_add(self.row_ahead(self.pinned.as_ref().map(|(row, _)| row.as_str())));
         if let Some((_, pinned)) = self.pinned.as_mut() {
@@ -78,7 +79,7 @@ impl Session {
         let t = &self.talk_chats;
         // By the server's clock, brought to this one.
         let here = |ahead: i64| move |end: i64| (end / 1000).saturating_sub(ahead);
-        let window = t.window.iter().filter_map(ChatMessage::next_expiry).chain(t.shared.next_expiry());
+        let window = t.window.iter().chain(t.thread_messages()).filter_map(ChatMessage::next_expiry).chain(t.shared.next_expiry());
         let window = window.map(here(t.row_ahead(t.open.as_deref())));
         let pinned = t.pinned.iter().flat_map(|(row, l)| l.iter().filter_map(|p| p.expires).map(here(t.row_ahead(Some(row)))));
         let groups = t.search.iter().flat_map(|s| &s.groups);

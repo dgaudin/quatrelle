@@ -78,7 +78,7 @@ fn undoes(what: &OutKind) -> bool {
 /// read but not deleted: `None`.
 fn deleted_on(n: &Nextcloud, token: &str, id: i64) -> Option<ChatMessage> {
     let wanted = id.to_string();
-    n.talk_context(token, id).ok()?.messages.into_iter().find(|m| m.id == wanted && m.deleted.is_some())
+    n.talk_context(token, id, None).ok()?.messages.into_iter().find(|m| m.id == wanted && m.deleted.is_some())
 }
 
 impl Worker {

@@ -500,8 +500,8 @@ impl Copy {
             for kept in page.iter_mut() {
                 let mut now = false;
                 if let Some(new) = wanted.get(&id_of(kept)) {
-                    // An end never changes: a change that doesn't say it leaves the one known.
-                    *kept = ChatMessage { expires: new.expires.or(kept.expires), ..(*new).clone() };
+                    // An end and a thread never change: a change that doesn't say them leaves those known.
+                    *kept = (*new).clone().in_place_of(kept);
                     now = true;
                 }
                 now |= requote.apply(kept);

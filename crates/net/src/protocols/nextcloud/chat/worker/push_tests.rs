@@ -472,7 +472,7 @@ fn push_token_refused_leaves_the_account_signed_in() {
     h.settle();
     assert_eq!(pre_auths(&h), 2, "asked again after the hour");
     let base = h.server().base.clone();
-    h.job(Job::Start { account: ACCOUNT.into(), base, user: "ana".into() });
+    h.job(Job::Start { account: ACCOUNT.into(), base, user: "ana".into(), threads: false });
     h.settle();
     assert_eq!(pre_auths(&h), 3, "asked again once the account is started again");
 }

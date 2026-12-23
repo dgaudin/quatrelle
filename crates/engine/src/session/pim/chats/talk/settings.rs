@@ -131,10 +131,15 @@ impl TalkChats {
     /// Room `row`'s history was cleared: its window, if it is open, empties (the worker reads it
     /// again).
     fn emptied(&mut self, row: &str) {
+        // Its threads went with it.
+        self.threads.forget_room(row);
+        self.followed.forget_room(row);
         if self.open.as_deref() != Some(row) {
             return;
         }
         self.window.clear();
+        self.thread = None;
+        self.threads.room_opened();
         self.shared = Default::default();
         self.newer_left_out = false;
         self.more_before = false;

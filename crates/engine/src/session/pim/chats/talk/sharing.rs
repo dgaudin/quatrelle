@@ -123,21 +123,20 @@ impl Session {
     /// window doesn't hold, a system line, a message deleted, that can't be shown or that has
     /// files.
     pub fn forward_text(&self, service: ChatService, chat: &str, message: &str) -> Option<String> {
-        let (window, max) = match service {
+        let (m, max) = match service {
             ChatService::Talk => {
                 if self.talk_unavailable().is_some() || self.talk_chats.open.as_deref() != Some(chat) {
                     return None;
                 }
-                (&self.talk_chats.window, self.talk_longest(self.talk_chats.account_of(chat)?))
+                (self.talk_chats.held(message)?, self.talk_longest(self.talk_chats.account_of(chat)?))
             }
             ChatService::Teams => {
                 if self.teams.open.as_deref() != Some(chat) {
                     return None;
                 }
-                (&self.teams.window, MAX_TEXT)
+                (self.teams.window.iter().find(|m| m.id == message)?, MAX_TEXT)
             }
         };
-        let m = window.iter().find(|m| m.id == message)?;
         if !m.attachments.is_empty() {
             return None;
         }

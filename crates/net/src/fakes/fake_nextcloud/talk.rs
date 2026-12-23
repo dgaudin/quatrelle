@@ -17,6 +17,7 @@ mod polls;
 mod rooms;
 mod rules;
 mod shared;
+mod threads;
 
 pub use avatars::Avatars;
 pub use entering::Doors;
@@ -25,6 +26,8 @@ pub use members::Membership;
 pub use polls::{FakePoll, Polls};
 pub use rules::{Mishap, RuleBook};
 pub use shared::SharedLists;
+pub(super) use threads::Aim;
+pub use threads::{FakeThread, ThreadBook};
 
 /// The path every chat call starts with.
 const SPREED: &str = "/ocs/v2.php/apps/spreed/api/";
@@ -59,7 +62,8 @@ pub struct Message {
     pub voice: bool,
     /// Nobody was notified of it (`silent`).
     pub silent: bool,
-    /// The thread it was sent in, as the sending named it (`threadId`); 0: none.
+    /// The thread it is in, or begins (its own number); in none, the message it quotes, which it
+    /// names all the same (`threadId`); 0: neither.
     pub thread: i64,
 }
 
@@ -195,6 +199,8 @@ pub struct ChatRoom {
     pub avatar_version: String,
     /// `isCustomAvatar`.
     pub custom_avatar: bool,
+    /// Its threads.
+    pub threads: Vec<FakeThread>,
 }
 
 impl Default for ChatRoom {
@@ -239,6 +245,7 @@ impl Default for ChatRoom {
             laters: Vec::new(),
             avatar_version: String::new(),
             custom_avatar: false,
+            threads: Vec::new(),
         }
     }
 }
@@ -262,7 +269,7 @@ impl ChatRoom {
             "token": self.token, "name": self.name, "displayName": self.name, "type": self.kind, "readOnly": i32::from(self.read_only),
             "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": if self.level == 0 { 1 } else { self.level }, "lastReadMessage": self.last_read, "lastCommonReadMessage": self.common_read,
             "unreadMessages": unread, "unreadMention": false, "lastActivity": self.last_activity(),
-            "lastMessage": last.map_or(json!([]), |m| m.json(&self.token)),
+            "lastMessage": last.map_or(json!([]), |m| self.said(m, off)),
         });
         if !self.remote.is_empty() {
             room["remoteServer"] = json!(self.remote);
@@ -421,6 +428,8 @@ pub struct Chat {
     pub doors: Doors,
     /// The rooms' avatars.
     pub avatars: Avatars,
+    /// How threads are begun and changed.
+    pub threads: ThreadBook,
 }
 
 impl Chat {
@@ -474,6 +483,7 @@ impl Default for Chat {
             rules: RuleBook::default(),
             doors: Doors::default(),
             avatars: Avatars::default(),
+            threads: ThreadBook::default(),
         }
     }
 }
@@ -553,6 +563,7 @@ impl Data {
                 self.rule_call(method, token, what, &sent, body)
             }
             (_, ["v4", "room", token, rest @ ..]) => self.room_write(method, token, rest, &sent),
+            ("GET", ["v1", "chat", "subscribed-threads"]) => self.followed_threads(&sent),
             (_, ["v1", "poll", token, rest @ ..]) => self.poll_call(method, token, rest, body),
             (_, ["v1", "reaction", token, id]) => self.reaction_call(method, token, id, &sent),
             (_, ["v1", "chat", token, rest @ ..]) => {
@@ -566,6 +577,7 @@ impl Data {
                     ("GET", ["share"]) if get("objectType") == Some("pinned") => self.shared(at, &sent),
                     ("GET", ["share"]) => self.share_items(at, &sent),
                     ("GET", ["share", "overview"]) => self.share_overview(at, &sent),
+                    (_, ["threads", rest @ ..]) => self.thread_call(at, method, rest, &sent),
                     ("POST", ["attachment"]) => self.attachment_call(at, false, body),
                     ("POST", ["attachment", "folder"]) => self.attachment_call(at, true, body),
                     (_, ["schedule"]) => self.schedule_call(at, method, None, &sent, body),
@@ -612,10 +624,15 @@ impl Data {
 
     fn receive(&mut self, at: usize, sent: &[(String, String)]) -> (u16, Value) {
         let get = |name: &str| field(sent, name);
+        let off = self.chat.absent();
         let room = &self.chat.rooms[at];
         if room.lobby {
             return ocs(412, json!({}));
         }
+        let thread = match self.asked_thread(at, sent) {
+            Ok(thread) => thread,
+            Err(gone) => return gone,
+        };
         if room.common_read > 0 {
             self.headers_out.push(("X-Chat-Last-Common-Read".into(), room.common_read.to_string()));
         }
@@ -623,6 +640,7 @@ impl Data {
         let limit = usize::try_from(number("limit").unwrap_or(100).clamp(1, 200)).unwrap_or(100);
         let known = number("lastKnownMessageId").unwrap_or(0);
         let mut sorted: Vec<&Message> = room.messages.iter().collect();
+        Data::only_of(&mut sorted, thread);
         sorted.sort_by_key(|m| m.id);
         if get("lookIntoFuture") == Some("1") {
             let fresh: Vec<&Message> = sorted.into_iter().filter(|m| m.id > known).take(limit).collect();
@@ -631,26 +649,32 @@ impl Data {
                 return (304, Value::Null);
             };
             self.headers_out.push(("X-Chat-Last-Given".into(), last.to_string()));
-            return ocs(200, json!(fresh.iter().map(|m| m.json(&room.token)).collect::<Vec<_>>()));
+            return ocs(200, json!(fresh.iter().map(|m| room.said(m, &off)).collect::<Vec<_>>()));
         }
         // History: the newest first, those before `lastKnownMessageId` when it is given.
         let older: Vec<&Message> = sorted.into_iter().rev().filter(|m| known == 0 || m.id < known).take(limit).collect();
         if let Some(oldest) = older.last() {
             self.headers_out.push(("X-Chat-Last-Given".into(), oldest.id.to_string()));
         }
-        ocs(200, json!(older.iter().map(|m| m.json(&room.token)).collect::<Vec<_>>()))
+        ocs(200, json!(older.iter().map(|m| room.said(m, &off)).collect::<Vec<_>>()))
     }
 
     /// A message with the ones around it, as Talk's `…/chat/<token>/<id>/context`: `limit` of them
-    /// (half before it), 404 for one the room doesn't have.
+    /// (half before it), 404 for one the room, or the thread asked for, doesn't have.
     fn context(&mut self, at: usize, id: &str, sent: &[(String, String)]) -> (u16, Value) {
+        let off = self.chat.absent();
+        let thread = match self.asked_thread(at, sent) {
+            Ok(thread) => thread,
+            Err(gone) => return gone,
+        };
         let room = &self.chat.rooms[at];
         let limit = field(sent, "limit").and_then(|n| n.parse::<usize>().ok()).unwrap_or(50).clamp(1, 200);
         let mut sorted: Vec<&Message> = room.messages.iter().collect();
+        Data::only_of(&mut sorted, thread);
         sorted.sort_by_key(|m| m.id);
         let Some(i) = id.parse::<i64>().ok().and_then(|id| sorted.iter().position(|m| m.id == id)) else { return ocs(404, json!({})) };
         let from = i.saturating_sub(limit / 2);
-        let around: Vec<Value> = sorted.iter().skip(from).take(limit).map(|m| m.json(&room.token)).collect();
+        let around: Vec<Value> = sorted.iter().skip(from).take(limit).map(|m| room.said(m, &off)).collect();
         ocs(200, json!(around))
     }
 
@@ -661,34 +685,34 @@ impl Data {
         if text.chars().count() > self.chat.max_length {
             return ocs(413, json!({}));
         }
-        let token = self.chat.rooms[at].token.clone();
-        if let Some(m) = self.chat.rooms[at].messages.iter().find(|m| !reference.is_empty() && m.reference == reference) {
-            return ocs(200, m.json(&token));
+        let off = self.chat.absent();
+        let room = &self.chat.rooms[at];
+        if let Some(m) = room.messages.iter().find(|m| !reference.is_empty() && m.reference == reference) {
+            return ocs(200, room.said(m, &off));
         }
         self.chat.next_message += 1;
         let mut message = Message::said(self.chat.next_message, LOGIN, &text);
         message.reference = reference;
         message.silent = matches!(get("silent"), Some("true" | "1"));
-        message.thread = get("threadId").and_then(|n| n.parse().ok()).unwrap_or(0);
-        if let Some(parent) =
-            get("replyTo").and_then(|n| n.parse::<i64>().ok()).and_then(|id| self.chat.rooms[at].messages.iter().find(|m| m.id == id))
-        {
-            message.parent = parent.json(&token);
-        }
-        let json = message.json(&token);
+        let number = |name: &str| get(name).and_then(|n| n.parse::<i64>().ok()).filter(|n| *n > 0);
+        let aim = Aim { reply_to: number("replyTo"), thread: number("threadId"), title: get("threadTitle").map(str::to_string) };
+        let id = match self.chat.put_message(at, message, &aim) {
+            Ok(id) => id,
+            Err(refused) => return refused,
+        };
         let room = &mut self.chat.rooms[at];
-        room.last_read = message.id;
+        room.last_read = id;
         if room.read_alone {
-            room.common_read = message.id;
+            room.common_read = id;
         }
         if room.common_read > 0 {
             self.headers_out.push(("X-Chat-Last-Common-Read".into(), room.common_read.to_string()));
         }
-        room.messages.push(message);
         if std::mem::take(&mut self.chat.lose_next_send) {
             return (0, Value::Null);
         }
-        ocs(201, json)
+        let room = &self.chat.rooms[at];
+        ocs(201, room.messages.iter().find(|m| m.id == id).map_or(Value::Null, |m| room.said(m, &off)))
     }
 
     fn answer_invitation(&mut self, method: &str, id: &str) -> (u16, Value) {

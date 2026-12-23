@@ -38,6 +38,8 @@ mod search;
 mod settings;
 /// A conversation begun with people the directory gave.
 mod starting;
+/// A thread beside its conversation: a second window, and where what is written goes.
+mod threads;
 
 const SERVER: &str = "https://cloud.example.org";
 const NOW: i64 = 1_763_200_000;
@@ -120,7 +122,7 @@ fn rooms_of_two_accounts_make_one_list_newest_first() {
     let started: Vec<String> = talk_jobs(&mut s)
         .into_iter()
         .filter_map(|j| match j {
-            talk::Job::Start { account, base, user } => {
+            talk::Job::Start { account, base, user, .. } => {
                 assert_eq!((base.as_str(), user.as_str()), (SERVER, "ana"));
                 Some(account)
             }
@@ -452,6 +454,8 @@ fn sending_creating_and_answering() {
         what: Default::default(),
         parts: vec![],
         state: OutState::Waiting,
+        thread: None,
+        title: None,
     };
     s.apply(event(talk::Event::Outbox { account: "sample".into(), outgoing: vec![out.clone()] }));
     assert_eq!(s.talk_chats.outgoing.len(), 1);
@@ -533,7 +537,7 @@ fn junk_from_the_worker_and_the_params_is_survived() {
     rooms(&mut s, "sample", many);
     assert!(s.talk_chats.rows.len() <= talk::MAX_ROOMS);
     assert!(s.talk_chats.rows.iter().all(|r| r.name.chars().count() <= talk::MAX_NAME));
-    let _ = Preview { sender: Sender::Nobody, text: String::new(), at: 0, expires: None };
+    let _ = Preview { sender: Sender::Nobody, text: String::new(), at: 0, expires: None, thread: false };
     done(s);
 }
 

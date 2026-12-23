@@ -491,7 +491,7 @@ fn what_is_read_back_keeps_the_readers_rules() {
     let mut r = ChatRecord::new(chat(A));
     r.chat.topic = Some(topic.clone());
     r.chat.members = vec![member("", "Nobody"), member("u-ok", "Ana\u{202E}\nExemple"), member(&long, "Long")];
-    r.chat.preview = Some(Preview { sender: user("u-ok", "Ana\u{7}"), text: "hi\n\tthere".into(), at: T0, expires: None });
+    r.chat.preview = Some(Preview { sender: user("u-ok", "Ana\u{7}"), text: "hi\n\tthere".into(), at: T0, expires: None, thread: false });
     r.pages = vec![T0];
     r.page_keys = vec![0];
     let mut m = msg(A, 0);

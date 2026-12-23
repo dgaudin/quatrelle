@@ -105,8 +105,8 @@ impl Session {
         if self.talk_unavailable().is_some() || t.open.as_deref() != Some(chat) {
             return Vec::new();
         }
-        let Some(m) = t.window.iter().find(|m| m.id == message) else { return Vec::new() };
-        let deleting = t.outgoing.iter().any(|o| matches!(&o.what, OutKind::Delete { message: d, .. } if d == message));
+        let Some(m) = t.held(message) else { return Vec::new() };
+        let deleting = t.going_out().any(|o| matches!(&o.what, OutKind::Delete { message: d, .. } if d == message));
         if m.kind != MessageKind::Message || m.deleted.is_some() || m.unshowable || deleting {
             return Vec::new();
         }

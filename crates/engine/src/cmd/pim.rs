@@ -19,6 +19,7 @@ mod talk_people;
 mod talk_polls;
 mod talk_presence;
 mod talk_rooms;
+mod talk_threads;
 
 pub(super) use card::card_from;
 use card::picture_kept;
@@ -37,6 +38,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(talk_rooms::commands());
     all.extend(talk_messages::commands());
     all.extend(talk_polls::commands());
+    all.extend(talk_threads::commands());
     all.extend(talk_people::commands());
     all.extend(vec![
         // Accounts

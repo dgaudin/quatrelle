@@ -10,12 +10,12 @@ use quatrelle_model::pim::talk::{DESCRIPTION_DEFAULT, OpenTo};
 use quatrelle_model::pim::teams::MAX_DESCRIPTION;
 
 use super::*;
-use crate::fake_nextcloud::{Attachments, Avatars, ChatRoom, Doors, FakeLater, FakePreview, Files, RuleBook, Scheduling, SharedLists};
+use crate::fake_nextcloud::{Attachments, Avatars, ChatRoom, Doors, FakeLater, FakePreview, Files, RuleBook, Scheduling, SharedLists, ThreadBook};
 
 /// Each capability, its feature, and where it is read.
 type Offer = (&'static str, fn(&NextcloudCaps) -> bool);
 
-const OFFERS: [Offer; 13] = [
+const OFFERS: [Offer; 14] = [
     ("media-caption", |c| c.captions),
     ("silent-send", |c| c.silent),
     ("scheduled-messages", |c| c.later),
@@ -29,6 +29,7 @@ const OFFERS: [Offer; 13] = [
     ("listable-rooms", |c| c.open_rooms),
     ("conversation-creation-password", |c| c.room_password),
     ("chat-permission", |c| c.chat_permission),
+    ("threads", |c| c.threads),
 ];
 
 fn serving(chat: Chat) -> Server {
@@ -79,7 +80,7 @@ fn what_the_server_wants_of_a_conversation_is_bounded() {
 }
 
 /// A call of each new route of the fake, by the feature it needs (none: it is always there).
-const ROUTES: [(&str, &str, &str, &[(&str, &str)]); 12] = [
+const ROUTES: [(&str, &str, &str, &[(&str, &str)]); 14] = [
     ("scheduled-messages", "GET", "v1/chat/abc123/schedule", &[]),
     ("rich-object-list-media", "GET", "v1/chat/abc123/share/overview", &[("limit", "7")]),
     ("rich-object-list-media", "GET", "v1/chat/abc123/share", &[("objectType", "file")]),
@@ -90,6 +91,8 @@ const ROUTES: [(&str, &str, &str, &[(&str, &str)]); 12] = [
     ("listable-rooms", "PUT", "v4/room/abc123/listable", &[("scope", "1")]),
     ("listable-rooms", "GET", "v4/listed-room", &[("searchTerm", "")]),
     ("note-to-self", "GET", "v4/room/note-to-self", &[]),
+    ("threads", "GET", "v1/chat/abc123/threads/recent", &[("limit", "50")]),
+    ("threads", "GET", "v1/chat/subscribed-threads", &[("limit", "100"), ("offset", "0")]),
     ("", "POST", "v4/room/abc123/public", &[]),
     ("", "PUT", "v4/room/abc123/password", &[("password", "s3same!")]),
 ];
@@ -122,6 +125,7 @@ fn the_fake_has_a_route_for_each_offer() {
             shared: SharedLists { refuse_next: Some(418) },
             rules: RuleBook { refuse_next: Some((418, "forced")), ..RuleBook::default() },
             doors: Doors { refuse_next: Some(418), ..Doors::default() },
+            threads: ThreadBook { refuse_next: Some((418, "level")), ..ThreadBook::default() },
             ..Chat::default()
         });
         assert_eq!(status(&refusing, method, path, fields), 418, "{method} {path}");

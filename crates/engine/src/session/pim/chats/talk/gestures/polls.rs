@@ -190,7 +190,8 @@ impl Session {
 
     /// The numbers of the polls the window's messages show.
     fn talk_polls_shown(&self) -> HashSet<i64> {
-        let messages = self.talk_chats.window.iter().filter(|m| m.deleted.is_none());
+        let t = &self.talk_chats;
+        let messages = t.window.iter().chain(t.thread_messages()).filter(|m| m.deleted.is_none());
         messages.flat_map(|m| &m.attachments).filter_map(|a| if let Attachment::Poll { id, .. } = a { poll_number(id) } else { None }).collect()
     }
 
@@ -218,8 +219,9 @@ impl Session {
         Ok(true)
     }
 
-    /// `poll` made in the open room `chat`; its ask. Asked once, and never kept waiting.
-    pub(crate) fn talk_make_poll(&mut self, chat: &str, poll: NewPoll) -> Result<u64, CmdError> {
+    /// `poll` made in the open room `chat`, in the open thread when `place` says so; its ask. Asked
+    /// once, and never kept waiting.
+    pub(crate) fn talk_make_poll(&mut self, chat: &str, poll: NewPoll, place: talk::Place) -> Result<u64, CmdError> {
         self.talk_chats.polls.making = None;
         let (account, token, room) = self.talk_poll_room(chat)?;
         if let Some(why) = self.talk_chats.no_poll_in(chat, &room) {
@@ -231,7 +233,7 @@ impl Session {
         }
         let ask = self.fresh_id();
         self.talk_chats.polls.making = Some(PollMaking::Waiting { ask });
-        self.push_job(Job::Talk { job: talk::Job::MakePoll { account, room: token, ask, poll } });
+        self.push_job(Job::Talk { job: talk::Job::MakePoll { account, room: token, ask, poll, place } });
         Ok(ask)
     }
 

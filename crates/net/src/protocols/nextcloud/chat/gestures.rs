@@ -163,11 +163,14 @@ impl Nextcloud {
     /// Message `id` of room `token` with the ones around it (Talk's `…/chat/<token>/<id>/context`,
     /// `chat-get-context`), read as a page of messages. A message the room doesn't have is an empty
     /// page, a room that is gone is [`NextcloudError::Gone`] as for any read. The messages are not
-    /// the copy's to keep: they leave a hole between its pages.
-    pub fn talk_context(&self, token: &str, id: i64) -> Result<Page, NextcloudError> {
+    /// the copy's to keep: they leave a hole between its pages. In `thread` alone, when it is given:
+    /// a thread that is gone reads as a message that is.
+    pub fn talk_context(&self, token: &str, id: i64, thread: Option<i64>) -> Result<Page, NextcloudError> {
         let path = format!("{}/{}/context", chat_path(token)?, message_id(id)?);
-        let limit = CONTEXT.to_string();
-        let r = match self.ocs("GET", &path, &[("limit", limit.as_str()), ("setReadMarker", "0")], WITHIN) {
+        let (limit, thread) = (CONTEXT.to_string(), thread.map(|t| t.to_string()));
+        let mut fields = vec![("limit", limit.as_str()), ("setReadMarker", "0")];
+        fields.extend(thread.as_deref().map(|t| ("threadId", t)));
+        let r = match self.ocs("GET", &path, &fields, WITHIN) {
             Err(NextcloudError::Refused { status: 404, .. }) => return Ok(Page::default()),
             r => r?,
         };
@@ -180,6 +183,7 @@ impl Nextcloud {
             changed: read.changed,
             unsettled: read.unsettled,
             polls: read.polls,
+            threads_moved: read.threads_moved,
             reached: read.reached,
             given: read.given,
             ..Page::default()

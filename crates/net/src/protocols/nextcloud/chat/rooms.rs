@@ -137,6 +137,8 @@ pub(super) fn room_of(v: &Value) -> Option<TalkRoom> {
         text: one_line(&m.plain_or_files()),
         at: m.created,
         expires: m.expires,
+        // Not on a number alone, which an answer may carry in no thread.
+        thread: m.thread.as_ref().is_some_and(|t| t.sure() && t.root != m.id),
         sender: m.sender,
     });
     Some(TalkRoom {

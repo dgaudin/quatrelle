@@ -11,7 +11,7 @@ use super::*;
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("talk.sendFiles", "Share files", MODULE, send_files)
-            .params(r#"{"chat": string (the open conversation, the one the files are for: refused when another is open), "paths": [string] (1 to 10 local files' full paths, each once, at most 100 MB each; put on the user's Nextcloud and shared in that conversation, one message each), "text"?: string (the words that go with the last of them), "mentions"?: [[from, to, id]] (as talk.send's), "replyTo"?: string (as talk.send's), "silent"?: bool (nobody is notified, if the server has `media-caption`)} → {"ask": number} (online only, asked once; what wasn't shared is said in the window alone)"#)
+            .params(r#"{"chat": string (the open conversation, the one the files are for: refused when another is open), "paths": [string] (1 to 10 local files' full paths, each once, at most 100 MB each; put on the user's Nextcloud and shared in that conversation, one message each), "text"?: string (the words that go with the last of them), "mentions"?: [[from, to, id]] (as talk.send's), "replyTo"?: string (as talk.send's), "silent"?: bool (nobody is notified, if the server has `media-caption`), "thread"?: string (as talk.send's)} → {"ask": number} (online only, asked once; what wasn't shared is said in the window alone)"#)
             .when(ready)
             .asks(),
     ]
