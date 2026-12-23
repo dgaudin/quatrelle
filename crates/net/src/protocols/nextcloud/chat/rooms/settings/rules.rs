@@ -11,8 +11,9 @@
 //!   without the password that was wanted. When even that fails, the room is shown open, as the
 //!   server last said it.
 //! * After a refusal the room is read again, with the value its administrator imposes when the
-//!   refusal says it. After an answer that never came the whole list is, at the next occasion: the
-//!   change may have been made, and is never asked for twice.
+//!   refusal says it. After an answer that never came, or that can't be read (longer than what is read
+//!   of it, a page in the server's place), the whole list is, at the next occasion: the change may
+//!   have been made, and is never asked for twice.
 //!
 //! Hostile: the answers (read for [`RULE_BODY`] bytes, another room's left aside), the word of a
 //! refusal (looked up, never told) and what it says of a password: cleaned by the model, and left
@@ -87,14 +88,24 @@ impl Change {
         match answer {
             Ok(a) if a.ok() => Change { room: a.room(token), ..Change::default() },
             Ok(a) => Change { error: Some(a.error(rule)), imposed: a.imposed(rule), ..Change::default() },
-            Err(e) => Change { error: Some(error_of(&e)), failed: Some(e), ..Change::default() },
+            Err(e) => {
+                let error = if may_be_made(&e) { RuleError::Offline } else { error_of(&e) };
+                Change { error: Some(error), failed: Some(e), ..Change::default() }
+            }
         }
     }
 
     /// The server may have made it all the same.
     fn unsure(&self) -> bool {
-        matches!(self.failed, Some(NextcloudError::Network(_))) || matches!(self.error, Some(RuleError::Refused { status: 500.. }))
+        self.failed.as_ref().is_some_and(may_be_made) || matches!(self.error, Some(RuleError::Refused { status: 500.. }))
     }
+}
+
+/// Whether what was asked may be made though `e` came of it: no answer did, or what came isn't one that
+/// can be read. Only a refusal, or being asked to wait or to sign in, says that it isn't.
+fn may_be_made(e: &NextcloudError) -> bool {
+    use NextcloudError::{Busy, Gone, Refused, SignIn};
+    !matches!(e, SignIn | Busy { .. } | Gone | Refused { status: 400..=499, .. })
 }
 
 fn password_in(rule: &RoomRule) -> Option<&str> {
@@ -164,7 +175,11 @@ impl Nextcloud {
         if matches!(r.status, 429 | 503) {
             return Err(NextcloudError::Busy { retry_after: r.header("Retry-After").and_then(|v| v.trim().parse().ok()) });
         }
-        Ok(Answered { status: r.status, data: ocs_data(&r.body).unwrap_or_default() })
+        match ocs_data(&r.body) {
+            // A success that can't be read isn't one the server said.
+            Err(e) if r.ok() => Err(e),
+            data => Ok(Answered { status: r.status, data: data.unwrap_or_default() }),
+        }
     }
 
     /// Room `token` opened to guests, then given `password`, on a Talk that takes them apart; closed

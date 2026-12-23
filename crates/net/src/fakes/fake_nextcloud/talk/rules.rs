@@ -36,6 +36,10 @@ pub enum Mishap {
     Blank,
     /// It is done, and the answer is about another room.
     AnotherRoom,
+    /// It is done, and what answers in the server's place is a page.
+    Page,
+    /// It is done, and the answer is longer than what is read of one.
+    Endless,
 }
 
 /// The feature a setting needs, by the path after the room's token; none: not a setting.
@@ -87,6 +91,8 @@ impl Data {
             Some(Mishap::DoneThenLost) => (0, Value::Null),
             Some(Mishap::Blank) => ocs(200, json!([])),
             Some(Mishap::AnotherRoom) => ocs(200, ChatRoom::new("def456", "Another", 2).json(None, &self.chat.absent())),
+            Some(Mishap::Page) => (200, Value::String("<html>".into())),
+            Some(Mishap::Endless) => (200, Value::String(" ".repeat((1 << 20) + 1))),
             _ => answer,
         }
     }

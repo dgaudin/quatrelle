@@ -250,6 +250,9 @@ fn a_room_is_never_left_open_without_its_password() {
         ("PUT", "password", Some(Mishap::Lost)),
         ("PUT", "password", Some(Mishap::DoneThenLost)),
         ("POST", "public", Some(Mishap::DoneThenLost)),
+        ("POST", "public", Some(Mishap::Endless)),
+        ("POST", "public", Some(Mishap::Page)),
+        ("PUT", "password", Some(Mishap::Endless)),
     ];
     for (method, what, how) in cases {
         for cut in [false, true] {
@@ -318,6 +321,21 @@ fn a_change_whose_answer_was_lost_is_seen_later() {
     let kept = h.w.rooms.get("abc123").map(|r| r.room.expire_after);
     assert_eq!(kept, Some(3_600));
     assert_eq!(writes(&h).len(), 1);
+}
+
+/// An answer that can't be read (a page in the server's place, one past what is read) says nothing: the
+/// change may be made. It isn't said that the server refused it, and the list is read at once.
+#[test]
+fn an_answer_that_cannot_be_read_says_nothing_of_the_change() {
+    for how in [Mishap::Endless, Mishap::Page] {
+        let mut h = listed(moderated());
+        mishap(&h, "PUT", "read-only", how);
+        let (done, told) = ask(&mut h, RoomRule::ReadOnly(true));
+        assert_eq!((done, told), (Err(RuleError::Offline), Vec::new()), "{how:?}");
+        h.settle();
+        assert_eq!(h.w.rooms.get("abc123").map(|r| r.room.read_only), Some(true), "{how:?}");
+        assert_eq!(writes(&h).len(), 1, "{how:?}");
+    }
 }
 
 /// The password is in no event, no job written out, and nothing of the copy.
