@@ -4,6 +4,8 @@
 //! before anybody said which number the copy has. The copy is never announced nor taken by a
 //! rule, the other always is, once: on an IMAP server (`a2`) or behind a web API (`a4`).
 
+use quatrelle_model::job::transfer::{TRANSFER_GRAPH_LEFT, TRANSFER_MAYBE_TWICE, TRANSFER_UNCONFIRMED};
+
 use super::*;
 
 /// Both rules that would pass it round, the copy of Plans being filed in `to`: the session, the
@@ -68,6 +70,21 @@ fn what_waited_for_a_copy_never_made_is_new() {
         arrives(&mut s, to, 6, &copy);
         net(&mut s, &file[0], 0, Some((1, TRANSFER_TOO_BIG)), None);
         assert_eq!(taken(&mut s, to), (vec![6], vec![6]), "{to}");
+        done(s);
+    }
+}
+
+/// Given back as perhaps there all the same, whatever words say so: the only one that came in is taken
+/// for the copy, and isn't sent back.
+#[test]
+fn what_may_be_the_copy_given_back_as_perhaps_there_is_left_alone() {
+    for why in [TRANSFER_MAYBE_TWICE, TRANSFER_GRAPH_LEFT, TRANSFER_UNCONFIRMED] {
+        let (mut s, copy, file) = being_filed("brought-perhaps", "a4");
+        arrives(&mut s, "a4", 7, &copy);
+        net(&mut s, &file[0], 0, Some((1, why)), None);
+        assert_eq!(taken(&mut s, "a4"), (vec![], vec![]), "{why}");
+        arrives(&mut s, "a4", 8, &copy);
+        assert_eq!(taken(&mut s, "a4").0, [8], "{why}: nothing more is expected");
         done(s);
     }
 }

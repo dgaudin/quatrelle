@@ -10,12 +10,11 @@ use std::collections::BTreeSet;
 
 use quatrelle_model::job::COPY_MAX_MESSAGES;
 use quatrelle_model::job::transfer::{
-    self, BROWSER_TRANSFER, Halt, SIZE_LIMITS_DOC, SIZE_LIMITS_MAX_BYTES, SizeLimits, TRANSFER_ARCHIVE_TARGET, TRANSFER_CANCELLED, TRANSFER_LOST,
-    TRANSFER_MAYBE_TWICE, TRANSFER_NOT_MAIL, TRANSFER_OUTBOX, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_TOO_MANY,
-    TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, TransferState, target_server,
+    self, BROWSER_TRANSFER, Halt, SIZE_LIMITS_DOC, SIZE_LIMITS_MAX_BYTES, SizeLimits, TRANSFER_ARCHIVE_TARGET, TRANSFER_CANCELLED,
+    TRANSFER_GRAPH_LEFT, TRANSFER_LOST, TRANSFER_MAYBE_TWICE, TRANSFER_NOT_MAIL, TRANSFER_OUTBOX, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED,
+    TRANSFER_TOO_MANY, TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, TransferState, target_server,
 };
 use quatrelle_model::{archive_folder, google_mailbox, utf7};
-
 use serde::{Deserialize, Serialize};
 
 use super::*;
@@ -537,7 +536,7 @@ impl Session {
             self.note_sent_on(&sent, &gesture.to, &gesture.folder);
         }
         let copied = filed.iter().map(|(k, id)| (k.clone(), number(id).map_or(Copied::There, Copied::As)));
-        let perhaps = |why: &str| [TRANSFER_MAYBE_TWICE, TRANSFER_UNCONFIRMED].contains(&why);
+        let perhaps = |why: &str| [TRANSFER_MAYBE_TWICE, TRANSFER_GRAPH_LEFT, TRANSFER_UNCONFIRMED].contains(&why);
         let stayed = kept.iter().map(|(k, why)| (k.clone(), if perhaps(why) { Copied::Perhaps } else { Copied::Not }));
         self.brought_as(copied.chain(stayed), &gesture.to, Some(&gesture.folder));
         let filed: Vec<MessageKey> = filed.into_iter().map(|(k, _)| k).collect();
