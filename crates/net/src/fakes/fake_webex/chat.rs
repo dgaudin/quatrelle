@@ -86,6 +86,8 @@ pub struct Chat {
     pub moves: Vec<&'static str>,
     /// The next of these is done, and its answer lost.
     pub lost: Option<&'static str>,
+    /// This many of the next messages posted are cut off, nothing done of them.
+    pub cut: usize,
     /// A message deleted still shows the next time its space is read.
     pub lingers: bool,
     /// What `HEAD` on a file answers.
@@ -120,6 +122,7 @@ impl Chat {
             instead: Vec::new(),
             moves: vec!["send", "reply"],
             lost: None,
+            cut: 0,
             lingers: false,
             file: (200, vec![("Content-Type".into(), "text/plain".into()), ("Content-Length".into(), "9".into())]),
             gets: Vec::new(),
