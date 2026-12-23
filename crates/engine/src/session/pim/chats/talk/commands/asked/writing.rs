@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What the commands that write would do: a message sent, changed, answered or taken back; and a
-//! file taken out of a conversation. The words go whole.
+//! What the commands that write would do: a message sent, changed, answered or taken back, files and
+//! voice messages, one the server sends later; and a file taken out of a conversation. The words go
+//! whole, a file by its full path, and whoever isn't notified is said.
 
-use quatrelle_model::pim::talk::NewRoom;
+use quatrelle_model::pim::talk::{NewRoom, TalkLater};
 use quatrelle_model::pim::teams::{Attachment, MAX_REACTIONS, same_reaction};
 
 use super::*;
 
-impl Asked<'_> {
+impl<'a> Asked<'a> {
     pub(super) fn of_a_message(&mut self, verb: &str) {
         match verb {
             "send" => {
                 let chat = self.open_room();
-                if self.v.get("replyTo").is_some_and(|r| !r.is_null()) {
-                    self.message(chat, "replyTo", true);
-                }
+                self.answers(chat);
                 self.written();
+                self.silence(None);
             }
             "edit" => {
                 let chat = self.open_room();
@@ -121,7 +121,7 @@ impl Asked<'_> {
         self.message(chat, "message", false);
         self.params.push("attachment");
         if let Some(id) = self.needed("attachment") {
-            let of = self.text("message").and_then(|m| self.s.talk_chats.window.iter().find(|w| w.id == m));
+            let of = self.text("message").and_then(|m| self.s.talk_chats.message_here(m));
             let name = of.and_then(|m| {
                 m.attachments.iter().find_map(|a| match a {
                     Attachment::Shared { id: i, name, .. } if i == id => Some(name.as_str()),
@@ -140,5 +140,109 @@ impl Asked<'_> {
             }
             None => self.does(Does::OpensFile),
         }
+    }
+
+    /// `sendVoice`, `attach`, `sendFiles`.
+    pub(super) fn of_files(&mut self, verb: &str) {
+        let chat = self.open_room();
+        if verb == "sendFiles" {
+            self.params.push("paths");
+            let given = self.v.get("paths").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+            for path in given.iter().take(LISTED) {
+                match path.as_str().filter(|p| !p.is_empty()) {
+                    Some(path) => self.field(Field::File, path, talk::MAX_TEXT),
+                    None => self.unknown(&path.to_string()),
+                }
+            }
+            if given.is_empty() || given.len() > LISTED {
+                self.unknown("`paths`");
+            }
+        } else if let Some(path) = self.needed("path") {
+            self.field(Field::File, path, talk::MAX_TEXT);
+            self.params.push("path");
+        }
+        self.answers(chat);
+        if verb == "sendFiles" {
+            match self.v.get("text") {
+                None | Some(Value::Null) => {}
+                Some(Value::String(t)) if t.is_empty() => {}
+                Some(Value::String(_)) => self.written(),
+                Some(_) => self.unknown("`text`"),
+            }
+        }
+        self.silence(None);
+    }
+
+    /// The message what is sent answers, when it answers one.
+    fn answers(&mut self, chat: Option<&str>) {
+        if self.v.get("replyTo").is_some_and(|r| !r.is_null()) {
+            self.message(chat, "replyTo", true);
+        }
+    }
+
+    /// Whether anyone is notified: said when nobody is. Without the param, `as_it_is`.
+    fn silence(&mut self, as_it_is: Option<bool>) {
+        self.params.push("silent");
+        match self.v.get("silent") {
+            Some(Value::Bool(true)) => self.does(Does::Silent),
+            Some(Value::Bool(false)) => {}
+            None | Some(Value::Null) if as_it_is == Some(true) => self.does(Does::Silent),
+            None | Some(Value::Null) => {}
+            Some(_) => self.unknown("`silent`"),
+        }
+    }
+
+    /// When the server is to send it.
+    fn sent_at(&mut self) {
+        match p::i64(self.v, "at") {
+            Some(at) => {
+                self.say(Said::SentAt(at));
+                self.params.push("at");
+            }
+            None => self.unknown("`at`"),
+        }
+    }
+
+    /// `schedule`, `reschedule`, `unschedule`: the words that go and when, and, for one the server
+    /// has already, how it begins.
+    pub(super) fn of_a_later(&mut self, verb: &str) {
+        let chat = self.room(false);
+        if verb == "schedule" {
+            self.answers(chat);
+            self.sent_at();
+            self.written();
+            return self.silence(None);
+        }
+        let later = self.later(chat);
+        let begins = later.map(|l| short_line(&l.text, LINE)).unwrap_or_default();
+        if verb == "unschedule" {
+            if later.is_some() {
+                self.say(Said::NotSent(begins));
+            }
+            return;
+        }
+        if later.is_some() {
+            self.say(Said::Was(begins));
+        }
+        self.sent_at();
+        self.words("text");
+        self.silence(later.map(|l| l.silent));
+    }
+
+    /// The scheduled message the param `scheduled` names, of the list the server gave of `chat`'s.
+    fn later(&mut self, chat: Option<&str>) -> Option<&'a TalkLater> {
+        self.params.push("scheduled");
+        let id = self.needed("scheduled")?;
+        let later = chat.and_then(|c| self.s.talk_chats.later(c, id));
+        match later {
+            Some(l) => {
+                self.stamp.push(format!("{l:?}"));
+                if l.failed {
+                    self.does(Does::MayHaveGone);
+                }
+            }
+            None => self.unknown(id),
+        }
+        later
     }
 }

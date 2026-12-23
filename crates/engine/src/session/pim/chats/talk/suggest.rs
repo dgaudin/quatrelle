@@ -18,9 +18,11 @@ use quatrelle_model::pim::teams::{MAX_MENTIONS, one_line};
 use super::*;
 
 mod directory;
+mod entering;
 mod starting;
 
 pub use directory::{Groups, TALK_KNOWN_MAX, TALK_SEARCH_AGAIN, TalkFoundPeople};
+pub use entering::{Entering, TalkEntering, TalkListed, TalkNoted};
 pub(super) use starting::left_of;
 pub use starting::{TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_TOO_LONG, TalkBegun, TalkStarted, TalkStarting};
 

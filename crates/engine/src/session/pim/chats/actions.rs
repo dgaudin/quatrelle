@@ -57,8 +57,11 @@ pub enum ChatActionId {
     Rename,
     Describe,
     People,
+    Settings,
+    Scheduled,
     CopyLink,
     MailLink,
+    SharedItems,
     JoinCall,
     Call,
     OpenInTeams,
@@ -87,7 +90,7 @@ pub enum ChatActionId {
 }
 
 impl ChatActionId {
-    pub const ALL: [ChatActionId; 40] = [
+    pub const ALL: [ChatActionId; 43] = [
         ChatActionId::MarkRead,
         ChatActionId::MarkUnread,
         ChatActionId::Favorite,
@@ -101,8 +104,11 @@ impl ChatActionId {
         ChatActionId::Rename,
         ChatActionId::Describe,
         ChatActionId::People,
+        ChatActionId::Settings,
+        ChatActionId::Scheduled,
         ChatActionId::CopyLink,
         ChatActionId::MailLink,
+        ChatActionId::SharedItems,
         ChatActionId::JoinCall,
         ChatActionId::Call,
         ChatActionId::OpenInTeams,
@@ -146,8 +152,11 @@ impl ChatActionId {
             ChatActionId::Rename => "rename",
             ChatActionId::Describe => "describe",
             ChatActionId::People => "people",
+            ChatActionId::Settings => "settings",
+            ChatActionId::Scheduled => "scheduled",
             ChatActionId::CopyLink => "copyLink",
             ChatActionId::MailLink => "mailLink",
+            ChatActionId::SharedItems => "sharedItems",
             ChatActionId::JoinCall => "joinCall",
             ChatActionId::Call => "call",
             ChatActionId::OpenInTeams => "openInTeams",
@@ -193,8 +202,11 @@ impl ChatActionId {
             ChatActionId::Rename => "Rename…",
             ChatActionId::Describe => "Edit the description…",
             ChatActionId::People => "Manage people…",
+            ChatActionId::Settings => "Conversation settings…",
+            ChatActionId::Scheduled => "Scheduled messages",
             ChatActionId::CopyLink => "Copy the link",
             ChatActionId::MailLink => "Send the link by mail",
+            ChatActionId::SharedItems => "Files and links",
             ChatActionId::JoinCall => "Join the call",
             ChatActionId::Call => "Call",
             ChatActionId::OpenInTeams => "Open in Teams",
@@ -235,9 +247,9 @@ pub enum ActionGroup {
     Read,
     /// Favourite, notifications, archive: what the service keeps.
     Organize,
-    /// Rename, describe, hide.
+    /// Rename, describe, its people and settings, hide.
     Manage,
-    /// The link: copied, mailed, opened in Teams.
+    /// The link: copied, mailed, opened in Teams; what was shared in it.
     Share,
     Call,
     /// What takes the conversation away or empties it, asked first.

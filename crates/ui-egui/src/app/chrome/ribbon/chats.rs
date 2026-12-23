@@ -31,9 +31,20 @@ const READ: Slot = &[A::MarkRead, A::MarkUnread];
 const FAVORITE: Slot = &[A::Favorite, A::Unfavorite];
 const NOTIFICATIONS: Slot = &[A::Notifications];
 const ARCHIVE: Slot = &[A::Archive, A::Unarchive];
-const MANAGE: [Slot; 7] =
-    [&[A::Rename], &[A::Describe], &[A::People], &[A::Hide, A::Unhide], &[A::ClearHistory], &[A::Leave], &[A::DeleteConversation]];
-const SHARE: [Slot; 3] = [&[A::CopyLink], &[A::MailLink], &[A::OpenInTeams]];
+const MANAGE: [Slot; 9] = [
+    &[A::Rename],
+    &[A::Describe],
+    &[A::People],
+    &[A::Settings],
+    &[A::Scheduled],
+    &[A::Hide, A::Unhide],
+    &[A::ClearHistory],
+    &[A::Leave],
+    &[A::DeleteConversation],
+];
+/// Those of [`MANAGE`] that take a place only where the service, or a server, has them.
+const SOMETIMES: [ChatActionId; 3] = [A::People, A::Settings, A::Scheduled];
+const SHARE: [Slot; 4] = [&[A::CopyLink], &[A::MailLink], &[A::SharedItems], &[A::OpenInTeams]];
 const CALL: Slot = &[A::JoinCall, A::Call];
 
 /// What Home draws of one conversation service.
@@ -141,7 +152,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         }
         if service == ChatService::Talk && can {
             let more = widgets::big_more(ui, "New items", &t);
-            egui::Popup::menu(&more).show(|ui| crate::panes::talk::new::items(ui, acts));
+            egui::Popup::menu(&more).show(|ui| crate::panes::talk::new::items(s, ui, acts));
         }
         if service == ChatService::Teams && !s.prefs.teams.signed_in {
             let can = can_run(s, "teams.signIn");
@@ -159,8 +170,10 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     });
     groups.end(ui, &t, "Conversation");
     groups.fold(ui, &t, "Manage", Icon::Rename, |ui| {
-        // The people's only where the service and the window have it: the others keep their places.
-        let slots: Vec<Slot> = MANAGE.into_iter().filter(|s| s.first() != Some(&A::People) || chats.entry(s).is_some()).collect();
+        // The people's, the settings' and the scheduled messages' only where they are: the others keep
+        // their places.
+        let there = |s: &Slot| !s.first().is_some_and(|a| SOMETIMES.contains(a)) || chats.entry(s).is_some();
+        let slots: Vec<Slot> = MANAGE.into_iter().filter(there).collect();
         for column in slots.chunks(3) {
             widgets::small_stack(ui, |ui| {
                 for slot in column {

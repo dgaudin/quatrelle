@@ -37,9 +37,10 @@ impl MailApp {
                 if matches!(&self.ui.dialog, Some(Dialog::Recover(_))) {
                     self.run("folder.recoverClose", json!({}));
                 }
-                // The people of a conversation: Escape is first a menu's, the question's or the
-                // search's, which their window answers; else it closes there.
-                if matches!(&self.ui.dialog, Some(Dialog::TalkMembers(_))) {
+                // The people of a conversation, its settings, its messages to be sent later, the open
+                // ones: Escape is first a menu's, the question's or the search's, which their window
+                // answers; else it closes there.
+                if matches!(&self.ui.dialog, Some(Dialog::TalkMembers(_) | Dialog::TalkRules(_) | Dialog::TalkLater(_) | Dialog::TalkEntering(_))) {
                     return;
                 }
                 // A folder's permissions are forgotten with their window (never kept).
@@ -245,6 +246,10 @@ impl MailApp {
                 }
                 // In Talk, a new conversation's, the same way.
                 if self.session.module == Module::Talk && conversations::new_chat::escape_talk(ctx, &self.session, &mut self.ui.conversations) {
+                    continue;
+                }
+                // In Talk, the column of what was shared goes.
+                if self.session.module == Module::Talk && crate::panes::talk::shared::escape(ctx, &self.session, &mut self.ui.conversations) {
                     continue;
                 }
                 // In Conversations, it empties its search: the list comes back.

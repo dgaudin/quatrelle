@@ -8,13 +8,13 @@
 
 use std::collections::BTreeSet;
 
-use quatrelle_engine::TalkMembers;
 use quatrelle_engine::model::pim::talk::{
-    self, ClearAfter, NoteActor, NoteKind, Noticed, Predefined, TalkInvitation, TalkMember, TalkNote, TalkNotice, TalkPick, TalkPoll, TalkRole,
-    TalkRoom, TalkSource, row_id,
+    self, ClearAfter, ListedRoom, NoteActor, NoteKind, Noticed, Predefined, TalkInvitation, TalkLater, TalkMember, TalkNote, TalkNotice, TalkPick,
+    TalkPoll, TalkRole, TalkRoom, TalkSource, row_id,
 };
 use quatrelle_engine::model::pim::teams::{Attachment, Block, ChatKind, ChatMessage, ChatText, OutKind, OutState, Outgoing, Run, Sender, Status};
 use quatrelle_engine::model::{Job, NextcloudCaps, TalkFields};
+use quatrelle_engine::{TalkListed, TalkMembers};
 
 use super::sending::agents_in;
 use super::*;
@@ -124,6 +124,7 @@ fn talking(name: &str) -> (MailApp, egui::Context) {
         delete_messages: true,
         user_status: true,
         create_groups: true,
+        note: true,
         ..NextcloudCaps::default()
     };
     s.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
@@ -179,6 +180,10 @@ fn talking(name: &str) -> (MailApp, egui::Context) {
     s.apply(event(talk::Event::Notices { account: "sample".into(), notices: vec![notice], first: false }));
     let fields = TalkFields { title: "Roof review".into(), start: NOW, end: NOW + 3600, series: false };
     s.talk.sent.insert(LINK.into(), fields);
+    let later = TalkLater { id: "12".into(), text: "See you at nine".into(), at: NOW + 3_600, ..TalkLater::default() };
+    s.apply(event(talk::Event::LatersRead { account: "sample".into(), room: "pub".into(), ask: 0, result: Ok(vec![later]) }));
+    let lunch = ListedRoom { token: "lunch".into(), name: "Office\u{202E} life".into(), ..ListedRoom::default() };
+    s.talk_chats.entering.listed = Some(TalkListed { account: "sample".into(), rooms: vec![lunch], ..TalkListed::default() });
     members(&mut a, vec![member(118, TalkSource::User, BRUNO, "Bruno Modele"), member(5, TalkSource::Group, "gr-roofers", "Roofers")]);
     a.session.take_jobs();
     (a, ctx)
@@ -315,6 +320,33 @@ fn every_question(voice: &str) -> Vec<(&'static str, serde_json::Value, Vec<&'st
         ("talk.replyByTalk", json!({}), vec!["Name: ", OPEN]),
         ("talk.download", json!({"message": "12", "attachment": "9"}), vec![ROOF, "File: plan.pdf", "Open with the system's app"]),
         ("talk.attach", json!({"chat": r1, "path": "/home/ana/plan.pdf"}), vec![ROOF, "File: /home/ana/plan.pdf"]),
+        (
+            "talk.sendFiles",
+            json!({"chat": r1, "paths": ["/home/ana/plan.pdf", "/home/ana/roof.jpg"], "text": "The plan", "silent": true}),
+            vec![ROOF, "File: /home/ana/plan.pdf", "File: /home/ana/roof.jpg", "The plan", "No one is notified"],
+        ),
+        ("talk.schedule", json!({"chat": r1, "text": "See you", "at": NOW + 3600}), vec![ROOF, "See you", "Will be sent "]),
+        (
+            "talk.reschedule",
+            json!({"chat": chat("pub"), "scheduled": "12", "text": "See you at ten", "at": NOW + 7200}),
+            vec!["Conversation: “Customers” (pub)", "In place of: “See you at nine”", "See you at ten", "Will be sent "],
+        ),
+        (
+            "talk.unschedule",
+            json!({"chat": chat("pub"), "scheduled": "12"}),
+            vec!["Conversation: “Customers” (pub)", "This message will not be sent: “See you at nine”"],
+        ),
+        (
+            "talk.configure",
+            json!({"chat": r1, "guests": true, "password": "rain-9471"}),
+            vec![ROOF, "Guests can join with the link", "A password is set (not shown here)"],
+        ),
+        (
+            "talk.joinRoom",
+            json!({"account": "sample", "token": "lunch", "password": "rain-9471"}),
+            vec!["Conversation: “Office life” (lunch)", "You become a participant, and the others see it", "With a password (not shown here)"],
+        ),
+        ("talk.note", json!({}), vec!["A conversation with yourself is opened, or made"]),
         ("talk.accept", json!({"account": "sample", "id": 4}), vec!["Remy invites you to Site visit (other.example)"]),
         ("talk.decline", json!({"account": "sample", "id": 4}), vec!["Remy invites you to Site visit (other.example)"]),
         ("talk.joinCall", json!({}), vec![ROOF, "Address: https://cloud.example/call/r1", "Open in browser"]),
@@ -340,9 +372,44 @@ fn every_talk_question_says_who_what_and_where() {
             let ends = w.ends_with(' ') || w.ends_with(", ");
             assert!(said.iter().any(|l| l == w || (ends && l.starts_with(w))), "{command}: {w:?} in {said:?}");
         }
-        assert!(!said.iter().any(|l| l.contains('\u{202E}')), "{command}: {said:?}");
+        assert!(!said.iter().any(|l| l.contains('\u{202E}') || l.contains("rain-9471")), "{command}: {said:?}");
     }
     let _ = std::fs::remove_file(voice);
+}
+
+/// A conversation's settings are said by what they do, whatever they are, and a password is nowhere
+/// in the question, its details neither.
+#[test]
+fn every_setting_of_a_conversation_is_said_by_what_it_does() {
+    let (mut a, _ctx) = talking("agents-talk-settings");
+    for (k, v, wanted) in [
+        ("guests", json!(false), "Guests will no longer be able to join."),
+        ("password", json!("rain-9471"), "A password is set (not shown here)"),
+        ("password", json!(null), "The password is taken off"),
+        ("readOnly", json!(true), "No one can write or call"),
+        ("readOnly", json!(false), "Everyone can write and call again"),
+        ("lobby", json!(true), "Only moderators come in"),
+        ("lobby", json!(false), "Everyone can come in"),
+        ("expiration", json!(28_800), "Messages disappear after 8 hours"),
+        ("expiration", json!(259_200), "Messages disappear after 3 days"),
+        ("expiration", json!(0), "Messages no longer disappear"),
+        ("mentionAll", json!("moderators"), "Only moderators write @all"),
+        ("mentionAll", json!("all"), "Everyone can write @all"),
+        ("openTo", json!("participants"), "Only its participants can find it"),
+        ("openTo", json!("users"), "Any user of this server can find and join it"),
+        ("openTo", json!("everyone"), "Any user of this server can find and join it, guest accounts too"),
+    ] {
+        let mut params = json!({"chat": chat("r1")});
+        params[k] = v.clone();
+        let t = asks(&mut a, "talk.configure", &params);
+        let ask = waiting(&a, t);
+        assert!(ask.about.iter().any(|l| l == wanted), "{k} {v}: {:?}", ask.about);
+        assert!(!format!("{:?}{}", ask.about, ask.shown).contains("rain-9471") && !ask.unnamed && ask.all_said, "{k}: {}", ask.shown);
+        assert!(a.agent_withdraw(t));
+    }
+    let until = json!({"chat": chat("r1"), "lobby": true, "until": NOW + 3600});
+    let (said, can) = question(&mut a, "talk.configure", &until);
+    assert!(can && said.iter().any(|l| l.starts_with("Only moderators come in, until ")), "{said:?}");
 }
 
 /// What the params name isn't there: the question says it can't name it, and Allow does nothing,

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The open room's bar: its name with its marks (a call going on, public, from another server),
-//! and on the right the notifications' bell, Copy the link and Join the call (the call opens on the server's own page, in
-//! the browser: `talk.joinCall`). Under it, a line when the room can't be written in (read-only)
-//! or is in a waiting room (only moderators can write until the meeting starts).
+//! and on the right what was shared there, the notifications' bell, Copy the link and Join the call
+//! (the call opens on the server's own page, in the browser: `talk.joinCall`). Under it, a line when
+//! the room can't be written in (read-only) or is in a waiting room (only moderators can write until
+//! the meeting starts), and one when messages wait there to be sent later.
 
 use egui::{Align, Layout, RichText, Ui};
 use quatrelle_engine::model::pim::talk::TalkRoom;
@@ -47,6 +48,7 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
                 ui.ctx().copy_text(link);
             }
             bell(ui, s, t, ChatService::Talk, row, acts);
+            super::shared::button(s, p, ui, &row.id, acts);
             let (people, count) = (s.talk_chats.people_of_open(), s.talk_chats.people_count);
             let listed = matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) && count > 0;
             if listed {
@@ -73,4 +75,5 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
     if room.is_some_and(|r| r.lobby) {
         said(ui, tl!("This conversation is in a waiting room: only moderators can write until the meeting starts"));
     }
+    super::later::line(s, ui, t, &row.id, acts);
 }

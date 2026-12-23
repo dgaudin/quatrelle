@@ -12,7 +12,7 @@
 //! ([`AgentTalkSaid::Unknown`]): the window then lets nobody allow it. Nothing here asks a server or
 //! reads a file: a file is said by its path.
 
-use quatrelle_model::pim::talk::{ClearAfter, StatusKind, TalkSource};
+use quatrelle_model::pim::talk::{ClearAfter, MentionAll, OpenTo, StatusKind, TalkSource};
 use quatrelle_model::pim::teams::{NotifyLevel, Sender, short_line};
 use serde_json::Value;
 
@@ -38,7 +38,7 @@ pub struct AgentTalk {
     /// The accounts it acts for (their ids).
     pub accounts: Vec<String>,
     /// What isn't said but tells whether it is still what was asked about: a poll whole, a message
-    /// past what is shown of it.
+    /// past what is shown of it, a conversation's settings as they are, a scheduled message.
     pub stamp: Vec<String>,
 }
 
@@ -87,6 +87,13 @@ pub enum AgentTalkSaid {
     Field(AgentTalkField, String),
     /// A reminder's time (seconds since 1970).
     Remind(i64),
+    /// When the server sends it (seconds since 1970).
+    SentAt(i64),
+    /// How a scheduled message began before it is changed, and one that isn't sent any more.
+    Was(String),
+    NotSent(String),
+    /// Only moderators come in, until then (seconds since 1970).
+    LobbyUntil(i64),
     /// A text that goes, whole (at most [`talk::MAX_TEXT`] characters).
     Text(String),
     Does(AgentTalkDoes),
@@ -149,6 +156,27 @@ pub enum AgentTalkDoes {
     ClearAfter(ClearAfter),
     OpensBrowser,
     OpensFile,
+    /// Nobody is notified of it.
+    Silent,
+    /// The server said it couldn't send this scheduled message, which isn't always so.
+    MayHaveGone,
+    /// Guests join with the link, or no longer.
+    Guests(bool),
+    /// A password is set, or taken off; it is never said.
+    PasswordSet(bool),
+    ReadOnly(bool),
+    /// Only moderators come in, or everyone again.
+    Lobby(bool),
+    /// Messages go this many seconds after they were written; 0: never.
+    Expire(u32),
+    MentionAll(MentionAll),
+    OpenTo(OpenTo),
+    /// The user becomes one of the people of a conversation, who see it.
+    Joins,
+    /// A password goes with it; it is never said.
+    WithPassword,
+    /// The user's conversation with themself is opened, or made.
+    OpensNote,
 }
 
 use AgentTalkDoes as Does;
@@ -322,7 +350,7 @@ impl<'a> Asked<'a> {
         self.params.push(k);
         let Some(id) = self.needed(k) else { return };
         let here = chat.is_some_and(|c| self.s.talk_chats.open.as_deref() == Some(c));
-        match self.s.talk_chats.window.iter().find(|m| here && m.id == id) {
+        match self.s.talk_chats.message_here(id).filter(|_| here) {
             Some(m) => {
                 let words = m.plain_or_files();
                 let (source, name, id) = author(&m.sender);
@@ -423,16 +451,11 @@ impl<'a> Asked<'a> {
                 self.switch("on", Does::Moderator);
             }
             "createPoll" | "vote" | "closePoll" => self.of_a_poll(verb),
-            "sendVoice" | "attach" => {
-                let chat = self.open_room();
-                if let Some(path) = self.needed("path") {
-                    self.field(Field::File, path, talk::MAX_TEXT);
-                    self.params.push("path");
-                }
-                if self.v.get("replyTo").is_some_and(|r| !r.is_null()) {
-                    self.message(chat, "replyTo", true);
-                }
-            }
+            "sendVoice" | "attach" | "sendFiles" => self.of_files(verb),
+            "schedule" | "reschedule" | "unschedule" => self.of_a_later(verb),
+            "configure" => self.configure(),
+            "joinRoom" => self.join_room(),
+            "note" => self.note(),
             "download" => self.download(),
             "setRead" | "setFavorite" | "setNotify" | "setCalls" | "setArchived" | "rename" | "describe" | "clearHistory" | "leave"
             | "deleteConversation" => self.of_a_room(verb),

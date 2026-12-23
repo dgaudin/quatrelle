@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! A message that expires (Talk's `expirationTimestamp`) goes from all the engine shows once its
 //! time is past by its server's clock (the session's, and how far ahead the worker says the server
-//! is), without a word: the open room's window, the quotes of it,
+//! is), without a word: the open room's window and what was shared in it, the quotes of it,
 //! the pinned band, the list's last line, the results of a search. Looked at after each event of a
 //! worker and at each tick ([`Session::tick`]), so whether a server can be reached or not;
 //! [`Session::talk_next_expiry`] says when the window is to look again.
@@ -38,6 +38,7 @@ impl TalkChats {
             });
             self.focus.take_if(|f| !self.window.iter().any(|m| m.id == *f));
         }
+        self.shared.expire(now);
         let now = here.saturating_add(self.row_ahead(self.pinned.as_ref().map(|(row, _)| row.as_str())));
         if let Some((_, pinned)) = self.pinned.as_mut() {
             pinned.retain(|p| !is_over(p.expires, now));
@@ -77,7 +78,8 @@ impl Session {
         let t = &self.talk_chats;
         // By the server's clock, brought to this one.
         let here = |ahead: i64| move |end: i64| (end / 1000).saturating_sub(ahead);
-        let window = t.window.iter().filter_map(ChatMessage::next_expiry).map(here(t.row_ahead(t.open.as_deref())));
+        let window = t.window.iter().filter_map(ChatMessage::next_expiry).chain(t.shared.next_expiry());
+        let window = window.map(here(t.row_ahead(t.open.as_deref())));
         let pinned = t.pinned.iter().flat_map(|(row, l)| l.iter().filter_map(|p| p.expires).map(here(t.row_ahead(Some(row)))));
         let groups = t.search.iter().flat_map(|s| &s.groups);
         let hits = groups.flat_map(|g| g.hits.iter().filter_map(|h| h.expires).map(here(t.ahead_of(&g.account))));

@@ -14,6 +14,9 @@
 //! ([`presence`]) is a dot on the row of a conversation of two, a status line under its name in
 //! the bar, and the participants' menu; one's own ([`status`]) is a button at the top of the list
 //! with a menu and a window for a message; the search of the messages ([`search`]) is a box under it.
+//! A conversation's settings ([`rules`]), its messages to be sent later ([`later`]) and the open
+//! conversations to join ([`entering`]) have a window each; what was shared in it ([`shared`]) is a
+//! column beside its messages.
 //!
 //! What is hostile here: every name, line and server came from the Nextcloud server or from
 //! people on other servers: drawn on one line, cut to the pane, never able to push a mark off its
@@ -22,21 +25,27 @@
 //! error are never drawn except the few [`why_text`] knows, and the status code.
 
 use egui::Ui;
-use quatrelle_engine::model::pim::talk::{MEMBERS_HIDDEN, POLL_SAID, VOICE_KEPT};
-use quatrelle_engine::{Announced, ChatMembers, ChatService, Session, TeamsAnnouncement};
+use quatrelle_engine::model::pim::talk::{
+    ENTER_SAID, LATER_SAID, MEMBERS_HIDDEN, PARCEL_SAID, POLL_SAID, RULE_PASSWORD_REFUSED, RULE_SAID, RuleError, VOICE_KEPT,
+};
+use quatrelle_engine::{Announced, ChatActionId, ChatMembers, ChatService, Session, TeamsAnnouncement};
 
-use super::conversations::{self, ChatView, Reader};
+use super::conversations::{self, ChatView, Pick, Reader};
 use crate::{Action, ChatSpot, Services, UiState, widgets};
 
 mod bar;
+pub(crate) mod entering;
+pub(crate) mod later;
 mod list;
 pub(crate) mod members;
 pub(crate) mod new;
 pub(crate) mod poll;
 pub(crate) mod presence;
 pub(crate) mod ringing;
+pub(crate) mod rules;
 mod saved;
 pub(crate) mod search;
+pub(crate) mod shared;
 pub(crate) mod status;
 
 pub(crate) use list::list;
@@ -62,7 +71,16 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     let members = ChatMembers::default();
     let reader = Reader { me: user, tenant: "", members: &members, teams_link: None };
     let room = s.talk_chats.room(open);
+    // What was shared in it, at its right, or in its place.
+    if shared::column(s, ui_state, ui, &reader, acts) {
+        return;
+    }
     conversations::show_chat(s, ui_state, ui, view, row, &reader, |pane, ui, acts| bar::bar(s, pane, ui, row, room, acts), acts);
+}
+
+/// The entry `id` of conversation `chat`'s menu, picked from elsewhere than the menu.
+fn pick(chat: &str, id: ChatActionId) -> Action {
+    Action::ChatPick(Pick { service: ChatService::Talk, chat: chat.to_string(), message: None, id, params: serde_json::json!({}) })
 }
 
 /// Talk's new messages, as the engine decides, shown as desktop notifications; what went wrong
@@ -142,7 +160,7 @@ pub(crate) fn why_text(why: &str) -> String {
         "This message is longer than the server takes" => tl!("This message is longer than the server takes"),
         "The Nextcloud server is busy; try again in a moment" => tl!("The Nextcloud server is busy; try again in a moment"),
         "Talk answered with a conversation that can't be used" => tl!("Talk answered with a conversation that can't be used"),
-        w if POLL_SAID.contains(&w) || matches!(w, VOICE_KEPT | MEMBERS_HIDDEN) => tl!(w),
+        w if said_whole(w) => tl!(w),
         w if w.starts_with("Nextcloud refused this user name or password") => tl!(
             "Nextcloud refused this user name or password. If your account has two-step verification, use Sign in, or an app password from Nextcloud's security settings"
         ),
@@ -155,6 +173,21 @@ pub(crate) fn why_text(why: &str) -> String {
         }
     };
     said.to_string()
+}
+
+/// Whether `why` is one of the sentences the model has for what Talk refuses, said as it is.
+fn said_whole(why: &str) -> bool {
+    let known = [&POLL_SAID[..], &PARCEL_SAID, &LATER_SAID, &RULE_SAID, &ENTER_SAID];
+    matches!(why, VOICE_KEPT | MEMBERS_HIDDEN) || (why != RULE_PASSWORD_REFUSED && known.iter().any(|l| l.contains(&why)))
+}
+
+/// Why a setting of a conversation wasn't changed: a password refused with the server's own words, which
+/// the model made safe to show between quotes.
+pub(crate) fn rule_text(why: &RuleError) -> String {
+    match why {
+        RuleError::PasswordRefused { words } if !words.is_empty() => tf!("The server refused this password: “{words}”", words = words),
+        _ => tl!(why.said()).to_string(),
+    }
 }
 
 /// The sentence that goes before a Talk link in a mail, in the interface's language (given to

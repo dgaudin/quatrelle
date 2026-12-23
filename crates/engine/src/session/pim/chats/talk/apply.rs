@@ -76,9 +76,11 @@ impl Session {
             | E::Avatar { account, .. } => account.clone(),
         };
         if !self.talk_chats.running.contains_key(&account) {
-            // A voice message on its way as the account stopped may arrive all the same.
-            if let E::VoiceSent { ask, error, .. } = e {
-                self.talk_voice_sent(&account, ask, error);
+            // A voice message or files on their way as the account stopped may arrive all the same.
+            match e {
+                E::VoiceSent { ask, error, .. } => self.talk_voice_sent(&account, ask, error),
+                E::ParcelDone { ask, left, caption_left, .. } => self.talk_parcel_done(&account, ask, left, caption_left),
+                _ => {}
             }
             return;
         }
@@ -88,6 +90,7 @@ impl Session {
         self.talk_expire();
         if alive {
             self.talk_previews_again(&account);
+            self.talk_avatars_again(&account);
         }
     }
 
@@ -149,16 +152,15 @@ impl Session {
             E::MembersRead { room, ask, result, .. } => self.talk_members_read(&account, &room, ask, result),
             E::PeopleAdded { room, ask, left, opened, .. } => self.talk_people_added(&account, &room, ask, left, opened),
             E::MemberChanged { room, ask, error, .. } => self.talk_member_changed(&account, &room, ask, error),
-            // Nothing asks for these yet: an answer to nothing says nothing.
-            E::ParcelStep { .. }
-            | E::ParcelDone { .. }
-            | E::LatersRead { .. }
-            | E::LaterDone { .. }
-            | E::SharedCame { .. }
-            | E::RuleDone { .. }
-            | E::ListedFound { .. }
-            | E::Entered { .. }
-            | E::Avatar { .. } => {}
+            E::ParcelStep { ask, done, of, .. } => self.talk_parcel_step(&account, ask, done, of),
+            E::ParcelDone { ask, left, caption_left, .. } => self.talk_parcel_done(&account, ask, left, caption_left),
+            E::LatersRead { room, ask, result, .. } => self.talk_laters_read(&account, &room, ask, result),
+            E::LaterDone { room, ask, error, .. } => self.talk_later_done(&account, &room, ask, error),
+            E::SharedCame { room, ask, kind, result, .. } => self.talk_shared_came(&account, &room, ask, kind, result),
+            E::RuleDone { room, ask, result, .. } => self.talk_rule_done(&account, &room, ask, result),
+            E::ListedFound { ask, result, .. } => self.talk_listed_found(&account, ask, result),
+            E::Entered { ask, result, .. } => self.talk_entered(&account, ask, result),
+            E::Avatar { room, version, look, bytes, .. } => self.talk_avatar_came(&account, &room, &version, look, bytes),
             E::FilesChanged { .. } => {
                 let n = self.cloud.changes.entry(account).or_insert(0);
                 *n = n.saturating_add(1);
@@ -316,6 +318,9 @@ impl Session {
         let row = talk::row_id(account, token);
         t.drawn.retain(|d| d.chat != row);
         t.settling.remove(&row);
+        t.laters.forget_room(&row);
+        t.rulings.forget_room(&row);
+        t.avatars.forget_room(&row);
         if t.open.as_deref() == Some(talk::row_id(account, token).as_str()) {
             t.open_room(None);
         }

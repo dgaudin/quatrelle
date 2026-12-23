@@ -32,7 +32,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(polls)
             .asks(),
         CommandSpec::new("talk.sendVoice", "Send a voice message", MODULE, send_voice)
-            .params(r#"{"chat": string (the open conversation), "path": string (a WAV file's full path, at most 25 MB; not a recording of Quatrelle's window, which the user sends from there), "replyTo"?: string (a message of the conversation that can be answered)} → {"ask": number} (nothing is recorded: the file is sent as it is; online only)"#)
+            .params(r#"{"chat": string (the open conversation), "path": string (a WAV file's full path, at most 25 MB; not a recording of Quatrelle's window, which the user sends from there), "replyTo"?: string (a message of the conversation that can be answered), "silent"?: bool (nobody is notified, if the server has `media-caption`)} → {"ask": number} (nothing is recorded: the file is sent as it is; online only)"#)
             .when(|s| s.talk_voice_unavailable())
             .asks(),
         CommandSpec::new("talk.listen", "Listen", MODULE, listen)
@@ -98,11 +98,9 @@ fn end(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 fn send_voice(s: &mut Session, v: &Value) -> CmdResult {
-    let reply_to = match v.get("replyTo") {
-        None | Some(Value::Null) => None,
-        Some(_) => Some(id_of(v, "replyTo")?),
-    };
-    Ok(json!({"ask": s.talk_send_voice(chat_of(v)?, p::req_str(v, "path")?, reply_to)?}))
+    let chat = chat_of(v)?;
+    let place = super::talk_chat::place(s, chat, v, true)?;
+    Ok(json!({"ask": s.talk_send_voice(chat, p::req_str(v, "path")?, place)?}))
 }
 
 fn listen(s: &mut Session, v: &Value) -> CmdResult {

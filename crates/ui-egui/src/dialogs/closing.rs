@@ -30,6 +30,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     n = voices.sending
                 ));
             }
+            if voices.files > 0 {
+                said.push(tf!(
+                    "Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.",
+                    n = voices.files
+                ));
+            }
             if voices.kept > 0 {
                 said.push(tf!(
                     "Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.",

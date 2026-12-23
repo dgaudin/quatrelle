@@ -125,7 +125,7 @@ impl Session {
             return Err(CmdError::Disabled("this conversation is read-only".into()));
         }
         self.talk_show(Some(chat.clone()));
-        let local = self.talk_send_text(text, text, None)?;
+        let local = self.talk_send_text(text, text, talk::Place::default())?;
         let g = &mut self.talk_chats.groups;
         g.starting = None;
         g.started = Some(TalkStarted { chat: chat.clone(), left: Vec::new(), sent: true });

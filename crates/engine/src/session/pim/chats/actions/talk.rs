@@ -10,6 +10,9 @@
 //! deleting is offered when the server says the user may, never for a conversation of two nor a
 //! room of another server; the link by mail only for a public room of this server. Talk's mute
 //! (`mute-conversations`) is in no published version: it isn't listed, whatever the server says.
+//! Its settings, the messages it waits to send and what was shared in it are listed where some
+//! account's server has them, and possible as the engine says it for each
+//! (`Session::talk_rules`, `talk_can_scheduled`, `talk_can_shared`).
 //!
 //! A message's entries follow the bar over it: nothing on a system line, a message deleted, that
 //! can't be shown or being deleted; replying and reacting in a room that can be written in;
@@ -68,9 +71,22 @@ impl Session {
         // Its people: the window's own (it opens the list, `talk.members`).
         let people = id.is_some_and(|c| self.talk_has_people(c));
         out.push(ChatAction::new(A::People, None, p(json!({})), G::Manage, people));
+        // The window's own too (they open a window or a column), where some server has them.
+        if self.talk_has_settings() {
+            let settings = id.is_some_and(|c| self.talk_rules(c).any());
+            out.push(ChatAction::new(A::Settings, None, p(json!({})), G::Manage, settings));
+        }
+        if self.talk_has_laters() {
+            let scheduled = id.is_some_and(|c| self.talk_can_scheduled(c));
+            out.push(ChatAction::new(A::Scheduled, None, p(json!({})), G::Manage, scheduled));
+        }
         out.push(ChatAction::new(A::CopyLink, Some("talk.link"), p(json!({})), G::Share, link.is_some()));
         let public = on(&|r, _| r.kind == ChatKind::Public && !r.federated);
         out.push(ChatAction::new(A::MailLink, Some("talk.mailLink"), p(json!({})), G::Share, public && link.is_some()));
+        if self.talk_has_shared() {
+            let shared = id.is_some_and(|c| self.talk_can_shared(c));
+            out.push(ChatAction::new(A::SharedItems, None, p(json!({})), G::Share, shared));
+        }
         let joins = on(&|_, w| w.call) && link.as_deref().is_some_and(|l| l.starts_with("https://"));
         out.push(ChatAction::new(A::JoinCall, Some("talk.joinCall"), p(json!({})), G::Call, joins));
         let clears = has(|c| c.clear_history) && on(&|r, _| r.moderates() && !r.federated && !r.read_only);

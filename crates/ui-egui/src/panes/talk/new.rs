@@ -5,6 +5,7 @@
 //! the mail is only opened, never sent. The window asks, the command does.
 
 use egui::{RichText, Ui};
+use quatrelle_engine::Session;
 use serde_json::json;
 
 use crate::dialogs::{buttons, title};
@@ -19,10 +20,19 @@ pub(crate) fn open() -> Action {
     Action::Dialog(Dialog::TalkNew { name: String::new(), error: None })
 }
 
-/// The menu beside "New conversation" (the list's, the ribbon's): the one with a customer.
-pub(crate) fn items(ui: &mut Ui, acts: &mut Vec<Action>) {
+/// The menu beside "New conversation" (the list's, the ribbon's): the one with a customer, those a
+/// server opens to its users, and the user's own notes, where a server has them.
+pub(crate) fn items(s: &Session, ui: &mut Ui, acts: &mut Vec<Action>) {
     if ui.button(tl!("New conversation with a customer")).clicked() {
         acts.push(open());
+        ui.close();
+    }
+    if !s.talk_open_rooms_on().is_empty() && ui.button(tl!("Open conversations…")).clicked() {
+        acts.extend(super::entering::open(s));
+        ui.close();
+    }
+    if s.talk_can_note() && ui.button(tl!("Note to self")).clicked() {
+        acts.push(Action::Run("talk.note", json!({})));
         ui.close();
     }
 }

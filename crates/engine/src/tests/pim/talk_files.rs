@@ -12,7 +12,13 @@ use super::talk_chats::{event, started, talk_jobs};
 use super::*;
 use crate::{TalkSavedHow, TeamsOpen};
 
+/// The conversations' avatars.
+mod avatars;
+/// Several files shared together, with their words.
+mod parcel;
 mod previews;
+/// What was shared in the open conversation, by kind.
+mod shared;
 /// A voice message sent, a shared sound fetched to be listened to.
 mod voice;
 
@@ -235,5 +241,48 @@ fn what_the_worker_says_saved_is_taken_only_where_it_was_asked() {
         s.run("talk.download", &p).unwrap();
     }
     assert!(s.run("talk.download", &json!({"message": "7", "attachment": "9", "to": tmp.join("q-9.pdf").to_string_lossy()})).is_err());
+    done(s);
+}
+
+/// Whatever is sent without notifying anyone says so to the worker; where the server would notify
+/// them all the same, it is refused rather than sent aloud: a text by one capability, a file and a
+/// voice message by another.
+#[test]
+fn what_is_sent_silently_is_never_sent_aloud() {
+    let mut s = with_files("talk-files-silent", vec![]);
+    let dir = temp("sent-silently");
+    let (file, sound) = (dir.join("plan.pdf"), dir.join("note.wav"));
+    std::fs::write(&file, b"%PDF").unwrap();
+    std::fs::write(&sound, b"RIFF\x04\x00\x00\x00WAVE").unwrap();
+    let chat = row_id("sample", "r2");
+    let asked = [
+        ("talk.send", json!({"chat": chat, "text": "Hello"})),
+        ("talk.attach", json!({"chat": chat, "path": file.to_str().unwrap()})),
+        ("talk.sendVoice", json!({"chat": chat, "path": sound.to_str().unwrap()})),
+    ];
+    let on = |s: &mut Session, silent: bool, captions: bool| {
+        let caps = quatrelle_model::NextcloudCaps { talk: true, chat: true, max_length: 1_000, voice: true, silent, captions, ..Default::default() };
+        s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    };
+    let went = |s: &mut Session, silent: bool| -> Vec<Option<bool>> {
+        let mut run = |id: &str, v: &serde_json::Value| {
+            let mut v = v.clone();
+            v["silent"] = json!(silent);
+            let _ = s.run(id, &v);
+            talk_jobs(s).into_iter().find_map(|j| match j {
+                talk::Job::Send { place, .. } | talk::Job::Attach { place, .. } | talk::Job::Voice { place, .. } => Some(place.silent),
+                _ => None,
+            })
+        };
+        asked.iter().map(|(id, v)| run(id, v)).collect()
+    };
+    on(&mut s, true, true);
+    assert_eq!(went(&mut s, true), [Some(true); 3]);
+    on(&mut s, true, false);
+    assert_eq!(went(&mut s, true), [Some(true), None, None], "files and voice messages would be told of");
+    on(&mut s, false, true);
+    assert_eq!(went(&mut s, true)[0], None, "a text would be");
+    assert_eq!(went(&mut s, false)[0], Some(false), "and goes when it may");
+    let _ = std::fs::remove_dir_all(dir);
     done(s);
 }

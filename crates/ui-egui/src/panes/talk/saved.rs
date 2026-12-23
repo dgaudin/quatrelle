@@ -12,7 +12,7 @@
 //! handed over: it is said. Only fixed sentences are translated; any other word of a failure is
 //! never drawn (it could be a server's).
 
-use quatrelle_engine::model::pim::talk::FILES_FEDERATED;
+use quatrelle_engine::model::pim::talk::{FILES_FEDERATED, PARCEL_SAID};
 use quatrelle_engine::model::pim::teams::{is_bidi, one_line};
 use quatrelle_engine::{Session, TalkSaved, TalkSavedHow, TeamsOpen};
 
@@ -92,6 +92,7 @@ pub(crate) fn file_why_text(why: &str) -> String {
         "The file couldn't be read" | "This isn't a file" => tl!("The file couldn't be read"),
         "Nextcloud answered 404: This file isn't on the server" => tl!("This file isn't on the server any more"),
         "Nextcloud answered 507: There isn't enough room on the server" => tl!("There isn't enough room on the server"),
+        w if PARCEL_SAID.contains(&w) => tl!(w),
         w => {
             let code = w.strip_prefix("Nextcloud answered ").and_then(|r| r.split(':').next());
             return match code.filter(|c| c.len() == 3 && c.bytes().all(|b| b.is_ascii_digit())) {

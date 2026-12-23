@@ -8,7 +8,7 @@
 //! [`Session::agent_talk`]: quatrelle_engine::Session::agent_talk
 
 use quatrelle_engine::agents::NotHeld;
-use quatrelle_engine::model::pim::talk::{ClearAfter, TalkSource};
+use quatrelle_engine::model::pim::talk::{ClearAfter, LATER_FAILED, MentionAll, OpenTo, TalkSource};
 use quatrelle_engine::model::pim::teams::NotifyLevel;
 use quatrelle_engine::{AgentTalk, AgentTalkDoes as Does, AgentTalkField as Field, AgentTalkSaid as Said};
 
@@ -114,6 +114,22 @@ fn does(what: Does) -> String {
         }
         Does::OpensBrowser => tl!("Open in browser"),
         Does::OpensFile => tl!("Open with the system's app"),
+        Does::Silent => tl!("No one is notified"),
+        Does::MayHaveGone => tl!(LATER_FAILED),
+        Does::Guests(on) => either(on, tl!("Guests can join with the link"), tl!("Guests will no longer be able to join.")),
+        Does::PasswordSet(on) => either(on, tl!("A password is set (not shown here)"), tl!("The password is taken off")),
+        Does::ReadOnly(on) => either(on, tl!("No one can write or call"), tl!("Everyone can write and call again")),
+        Does::Lobby(on) => either(on, tl!("Only moderators come in"), tl!("Everyone can come in")),
+        Does::Expire(0) => tl!("Messages no longer disappear"),
+        Does::Expire(secs) => return tf!("Messages disappear after {time}", time = crate::panes::talk::rules::lasting(secs)),
+        Does::MentionAll(MentionAll::Moderators) => tl!("Only moderators write @all"),
+        Does::MentionAll(MentionAll::Everyone) => tl!("Everyone can write @all"),
+        Does::OpenTo(OpenTo::Participants) => tl!("Only its participants can find it"),
+        Does::OpenTo(OpenTo::Users) => tl!("Any user of this server can find and join it"),
+        Does::OpenTo(OpenTo::Everyone) => tl!("Any user of this server can find and join it, guest accounts too"),
+        Does::Joins => tl!("You become a participant, and the others see it"),
+        Does::WithPassword => tl!("With a password (not shown here)"),
+        Does::OpensNote => tl!("A conversation with yourself is opened, or made"),
     };
     said.to_string()
 }
@@ -151,6 +167,10 @@ pub(super) fn in_words(asked: &AgentTalk, held: Option<&Held>, when: impl Fn(i64
             Said::Caller { name, guest: true } => tf!("{name} (guest) is calling you", name = name),
             Said::Field(f, value) => field(*f, value),
             Said::Remind(at) => labelled(tl!("Reminder"), &when(*at)),
+            Said::SentAt(at) => tf!("Will be sent {when}", when = when(*at)),
+            Said::LobbyUntil(at) => tf!("Only moderators come in, until {when}", when = when(*at)),
+            Said::Was(text) => tf!("In place of: “{text}”", text = text),
+            Said::NotSent(text) => tf!("This message will not be sent: “{text}”", text = text),
             Said::Text(text) => {
                 about.texts.push(text_shown(text));
                 continue;

@@ -11,6 +11,9 @@ use super::*;
 use crate::agents::{NotHeld, hold_sound};
 use crate::{AgentTalkDoes as Does, AgentTalkField as Field, AgentTalkSaid as Said};
 
+/// The commands of files, scheduled messages, settings and open conversations, in words.
+mod asked;
+
 const ACCOUNT: &str = "sample";
 
 fn r(token: &str) -> String {

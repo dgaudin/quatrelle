@@ -12,9 +12,26 @@ use quatrelle_model::pim::teams::{ChatFilter, ChatSetting, NotifyLevel, Removal}
 use super::*;
 use crate::ChatService;
 
+/// The picture of a conversation.
+mod avatar;
+/// Conversations a server opens to its users, and one's own.
+mod entering;
+/// The settings of a conversation its moderators change.
+mod rules;
+
+pub(crate) use rules::rule_given;
+
 const MODULE: &str = "Talk";
 
 pub(super) fn commands() -> Vec<CommandSpec> {
+    let mut all = of_its_menu();
+    all.extend(rules::commands());
+    all.extend(entering::commands());
+    all.extend(avatar::commands());
+    all
+}
+
+fn of_its_menu() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("talk.actions", "Conversation actions", MODULE, actions)
             .params(r#"{"chat"?: string (a listed conversation's id; without it, the open one, if any), "message"?: string (one of the open conversation's messages: what it offers instead, empty for one that offers nothing)} → [{"id": string, "command": string | null (the command it runs; null: the window's own), "params": object, "group": string, "possible": bool, "local": bool}] (what its menu offers, in order; an entry not possible now keeps its place)"#),

@@ -11,8 +11,8 @@
 //! within bounds), and the preview's bytes (the image the other person chose). What it protects:
 //! the user's own privacy and the window.
 //!
-//! * A file is asked for only if the open room's window holds a message that shares it, or quotes
-//!   a message that does, as an image whose preview the server said it has and whose number is
+//! * A file is asked for only if a message of the open room that is here (in its window, or among
+//!   what was shared in it: `files/shared.rs`) shares it, or quotes a message that does, as an image whose preview the server said it has and whose number is
 //!   plain (`Attachment::Shared::preview`, `Quote::image`: never set for a file of another
 //!   server), in a room of the user's own server, and not while the account is offline.
 //! * Each (room, file) is asked once: at most [`FLIGHT_MAX`] at a time, one past it isn't asked
@@ -30,6 +30,10 @@ use quatrelle_model::pim::teams::{Attachment, Picture};
 
 use super::super::teams::{PICTURE_BYTES_MAX, PICTURES_MAX};
 use super::*;
+
+mod avatars;
+
+pub(super) use avatars::Avatars;
 
 /// The most previews asked of the worker and not answered, for the open room.
 const FLIGHT_MAX: usize = 16;
@@ -81,10 +85,10 @@ impl TalkChats {
         self.previews.refused.drain(..).collect()
     }
 
-    /// Whether the open room's window shares the image `file` (with a preview the server said it
-    /// has), or quotes a message that does.
-    fn window_shows_preview(&self, file: &str) -> bool {
-        self.window.iter().filter(|m| m.deleted.is_none()).any(|m| {
+    /// Whether a message of the open room that is here (in its window, or among what was shared in
+    /// it) shares the image `file` (with a preview the server said it has), or quotes one that does.
+    fn shows_preview(&self, file: &str) -> bool {
+        self.messages_here().filter(|m| m.deleted.is_none()).any(|m| {
             let shared = m.attachments.iter().any(|a| matches!(a, Attachment::Shared { id, preview: Some(_), .. } if id == file));
             shared || m.quoted.as_ref().and_then(|q| q.image.as_ref()).is_some_and(|i| i.file == file)
         })
@@ -94,8 +98,8 @@ impl TalkChats {
 impl Session {
     /// The preview of the image `file` of the open room asked of its account's worker, for what
     /// the window shows. Whether it was asked: not when it was asked before, when too many are
-    /// being asked, or when the account is offline (the window asks again later). A file the
-    /// window doesn't hold as a previewable image is an error: nothing is asked.
+    /// being asked, or when the account is offline (the window asks again later). A file no message
+    /// here holds as a previewable image is an error: nothing is asked.
     pub(crate) fn talk_preview(&mut self, file: &str) -> Result<bool, CmdError> {
         if !file_number_ok(file) {
             return Err(CmdError::Params("`file` is a file's number: one to nineteen digits".into()));
@@ -107,7 +111,7 @@ impl Session {
         if federated {
             return Err(CmdError::Disabled("a conversation of another server shows no previews".into()));
         }
-        if !self.talk_chats.window_shows_preview(file) {
+        if !self.talk_chats.shows_preview(file) {
             return Err(CmdError::Disabled("that isn't an image of the open conversation with a preview".into()));
         }
         if self.talk_chats.accounts.get(&account).is_some_and(|a| a.status == Status::Offline) {

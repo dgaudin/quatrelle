@@ -25,6 +25,7 @@ mod presence;
 mod previews;
 mod reminders;
 mod ringing;
+mod rooms;
 mod search;
 mod ticks;
 

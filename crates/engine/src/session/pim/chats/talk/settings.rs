@@ -24,9 +24,11 @@ use quatrelle_model::pim::teams::{
 use super::*;
 
 mod members;
+mod rules;
 
 pub use members::TalkMembers;
 pub(super) use members::{Changing, same_people};
+pub(super) use rules::Rulings;
 
 /// The longest message id a setting names (Talk's ids are numbers).
 const MAX_MESSAGE_ID: usize = 20;
@@ -68,7 +70,7 @@ fn copy_fields(to: &mut TalkRoom, from: &TalkRoom, s: &ChatSetting) {
 /// user's, a message's number, a reminder's time after `now` and at most a year ahead.
 fn checked(s: ChatSetting, room: &TalkRoom, caps: Option<&NextcloudCaps>, now: i64) -> Result<ChatSetting, CmdError> {
     let has = |f: fn(&NextcloudCaps) -> bool| caps.is_some_and(f);
-    let need = |ok: bool| if ok { Ok(()) } else { Err(CmdError::Disabled("this Nextcloud server's Talk can't do that".into())) };
+    let need = |ok: bool| if ok { Ok(()) } else { Err(CmdError::Disabled(NOT_THERE.into())) };
     let manages = || {
         if room.moderates() && room.kind != ChatKind::OneOnOne && !room.federated {
             Ok(())
@@ -133,6 +135,7 @@ impl TalkChats {
             return;
         }
         self.window.clear();
+        self.shared = Default::default();
         self.newer_left_out = false;
         self.more_before = false;
         self.focus = None;

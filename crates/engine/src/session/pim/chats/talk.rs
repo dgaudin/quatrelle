@@ -45,8 +45,8 @@ mod settings;
 mod sharing;
 mod suggest;
 
-pub use commands::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid};
-pub use files::{Sounds, TalkHeard, TalkSaved, TalkSavedHow, TalkVoiceSent};
+pub use commands::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid, TalkLaters};
+pub use files::{Sounds, TalkHeard, TalkParcel, TalkParcelLeft, TalkSaved, TalkSavedHow, TalkShared, TalkSharedList, TalkVoiceSent};
 pub use finding::{TalkSearch, TalkSearchGroup};
 pub use gestures::{PollMaking, Polls};
 pub(crate) use mail::After;
@@ -57,12 +57,14 @@ pub use ringing::{RingChange, TalkRing};
 pub use settings::{Settling, TalkMembers};
 pub use sharing::PrivateReply;
 pub use suggest::{
-    Groups, TALK_KNOWN_MAX, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TalkBegun, TalkFoundPeople, TalkStarted,
-    TalkStarting,
+    Entering, Groups, TALK_KNOWN_MAX, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TalkBegun, TalkEntering, TalkFoundPeople,
+    TalkListed, TalkNoted, TalkStarted, TalkStarting,
 };
 
 /// What the module says when no account's Nextcloud server can chat.
 pub const TALK_NO_CHAT: &str = "This Nextcloud server's Talk can't be used for conversations here: it needs a newer version of Talk";
+/// What a command says of what the account's server, or a conversation of another, can't do.
+const NOT_THERE: &str = "this Nextcloud server's Talk can't do that";
 /// The most invitations kept (all accounts together).
 pub const TALK_INVITATIONS_MAX: usize = 100;
 /// The most messages going out kept of an account.
@@ -237,6 +239,18 @@ pub struct TalkChats {
     /// A room opened with a text for its box (forwarded, a private reply's quote): its row id and
     /// the text, taken once by the screen ([`Session::take_talk_prepared`]).
     prepared: Option<(String, String)>,
+    /// The files going together, with their words.
+    parcels: files::Parcels,
+    /// The messages that wait to be sent later.
+    pub(crate) laters: commands::Laters,
+    /// What was shared in the open room.
+    pub shared: TalkShared,
+    /// The rooms' settings being changed.
+    rulings: settings::Rulings,
+    /// The open conversations found, and one being joined.
+    pub entering: Entering,
+    /// The rooms' avatars.
+    avatars: previews::Avatars,
 }
 
 /// How bad a status is, for the module to show the worst.
@@ -393,6 +407,7 @@ impl TalkChats {
         self.pinned = None;
         self.private_reply = None;
         self.polls = Default::default();
+        self.shared = Default::default();
         self.forget_previews();
         self.remake_outgoing();
         self.read_only = self.shut();
@@ -414,6 +429,7 @@ impl TalkChats {
     fn take_changes(&mut self, token: &str, messages: Vec<ChatMessage>) {
         // A deletion or an edit reaches the quotes of the message, wherever the message is.
         let requote = Requote::of(messages.iter().filter(|m| m.chat == token));
+        self.shared.take_changes(token, &messages, &requote);
         if !requote.is_empty() {
             self.window.iter_mut().for_each(|w| {
                 requote.apply(w);
@@ -578,6 +594,11 @@ impl Session {
             self.talk_search_forget(&account);
             self.talk_chats.forget_shared(&account);
             self.talk_chats.sounds.forget(&account);
+            self.talk_parcels_stopped(&account);
+            self.talk_chats.laters.forget_account(&account);
+            self.talk_chats.rulings.forget_account(&account);
+            self.talk_chats.entering.forget_account(&account);
+            self.talk_chats.avatars.forget_account(&account);
             if forget {
                 self.talk_chats.groups.left(&account);
             } else {

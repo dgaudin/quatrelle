@@ -48,7 +48,8 @@ pub use organize::*;
 pub use other::{FileHolds, PrintForm};
 pub use writing::*;
 
-/// What closing Quatrelle would lose of the user's voice messages.
+/// What closing Quatrelle would lose of the user's voice messages, and of the files they share in a
+/// Talk conversation.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VoicesLost {
     /// On their way: they may not arrive.
@@ -57,11 +58,13 @@ pub struct VoicesLost {
     pub kept: usize,
     /// The conversations those are in, by name, for the user to find them.
     pub rooms: String,
+    /// Lots of files on their way: they may not arrive.
+    pub files: usize,
 }
 
 impl VoicesLost {
     pub(crate) fn any(&self) -> bool {
-        self.sending + self.kept > 0
+        self.sending + self.kept + self.files > 0
     }
 }
 
@@ -460,6 +463,12 @@ pub enum Dialog {
     TalkEndPoll(crate::panes::talk::poll::EndPoll),
     /// Talk: who voted for what in a poll, to look at.
     TalkVoters(crate::conversations::poll_voters::VotersForm),
+    /// Talk: the settings of a conversation, for who moderates it.
+    TalkRules(Box<crate::panes::talk::rules::RulesForm>),
+    /// Talk: the messages of a conversation that wait to be sent later.
+    TalkLater(Box<crate::panes::talk::later::LaterForm>),
+    /// Talk: the conversations a server opens to its users, to join one.
+    TalkEntering(Box<crate::panes::talk::entering::EnteringForm>),
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
@@ -688,6 +697,9 @@ fn body(
         Dialog::TalkMembers(f) => crate::panes::talk::members::draw(ui, f, s, t, acts),
         Dialog::TalkEndPoll(f) => crate::panes::talk::poll::draw_end(ui, f, s, t, acts),
         Dialog::TalkVoters(f) => crate::conversations::poll_voters::draw(ui, f, s, t),
+        Dialog::TalkRules(f) => crate::panes::talk::rules::draw(ui, f, s, t, acts),
+        Dialog::TalkLater(f) => crate::panes::talk::later::draw(ui, f, s, t, acts),
+        Dialog::TalkEntering(f) => crate::panes::talk::entering::draw(ui, f, s, t, acts),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::FolderSize { .. } => folder_sizes::draw(ui, d, s, t, acts),
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),

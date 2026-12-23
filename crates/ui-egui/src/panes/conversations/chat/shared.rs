@@ -45,7 +45,7 @@ pub(super) fn opening_note(ui: &mut Ui, t: &Tokens, name: &str) {
 
 /// The message's shared files, each a card, or a player for a sound that can be listened to here
 /// (`audio.rs`).
-pub(super) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
+pub(crate) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
     let t = &p.t;
     for a in m.attachments.iter().filter(|a| matches!(a, Attachment::Shared { .. })).take(MOST) {
         let Attachment::Shared { id, name, path, link, size, preview, .. } = a else { continue };

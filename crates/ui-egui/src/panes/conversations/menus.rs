@@ -60,6 +60,9 @@ pub(crate) fn icon_of(id: ChatActionId) -> Icon {
         ChatActionId::Rename => Icon::Rename,
         ChatActionId::Describe | ChatActionId::Edit => Icon::Edit,
         ChatActionId::People => Icon::People,
+        ChatActionId::Settings => Icon::Gear,
+        ChatActionId::Scheduled => Icon::DelayDelivery,
+        ChatActionId::SharedItems => Icon::Image,
         ChatActionId::CopyLink | ChatActionId::CopyMessageLink => Icon::Link,
         ChatActionId::MailLink | ChatActionId::NewChat => Icon::NewMail,
         ChatActionId::JoinCall => Icon::Video,
@@ -232,6 +235,9 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
             None
         }
         ChatActionId::People => crate::panes::talk::members::open(s, &p.chat),
+        ChatActionId::Settings => crate::panes::talk::rules::open(s, &p.chat),
+        ChatActionId::Scheduled => crate::panes::talk::later::open(s, &p.chat),
+        ChatActionId::SharedItems => crate::panes::talk::shared::toggle(s, c, &p.chat),
         // From a conversation of two ("Add people…"): a new group with that person.
         ChatActionId::NewChat if p.service == ChatService::Talk => {
             crate::panes::talk::members::new_group(s, c, &p.chat);

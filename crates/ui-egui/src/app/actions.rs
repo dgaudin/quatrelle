@@ -282,8 +282,9 @@ impl MailApp {
                     conversations::refused(&mut self.ui.conversations, self.session.teams.open.as_deref(), id, &p, &e);
                 }
             }
-            // As Teams': what Talk's box asked for and the engine refused goes back in the box.
-            Action::Run(id @ ("talk.send" | "talk.retry" | "talk.discard" | "talk.startWith"), p) => {
+            // As Teams': what Talk's box asked for and the engine refused goes back in the box, the
+            // files and the time it was to go with it.
+            Action::Run(id @ ("talk.send" | "talk.sendFiles" | "talk.schedule" | "talk.retry" | "talk.discard" | "talk.startWith"), p) => {
                 if let Err(e) = self.session.run(id, &p) {
                     log::info!("{id}: {e}");
                     conversations::refused(&mut self.ui.conversations, self.session.talk_chats.open.as_deref(), id, &p, &e);
@@ -302,9 +303,14 @@ impl MailApp {
                     Ok(_) => {}
                 }
             }
-            // A poll made, voted in or ended, and refused: said in its window, else as a notice (also
-            // when it isn't possible now, which other buttons only log).
-            Action::Run(id @ ("talk.createPoll" | "talk.vote" | "talk.closePoll"), p) => match self.session.run(id, &p) {
+            // A poll made, voted in or ended, a setting, a scheduled message changed, a conversation
+            // joined, and refused: said in its window, else as a notice (also when it isn't possible
+            // now, which other buttons only log).
+            Action::Run(
+                id @ ("talk.createPoll" | "talk.vote" | "talk.closePoll" | "talk.configure" | "talk.reschedule" | "talk.unschedule"
+                | "talk.openRooms" | "talk.joinRoom" | "talk.note"),
+                p,
+            ) => match self.session.run(id, &p) {
                 Err(
                     quatrelle_engine::CmdError::Disabled(why) | quatrelle_engine::CmdError::Params(why) | quatrelle_engine::CmdError::Failed(why),
                 ) => {

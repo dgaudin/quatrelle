@@ -41,7 +41,9 @@ use crate::{Action, UiState, widgets};
 pub(crate) use heights::Heights;
 pub(super) use parts::THUMB;
 pub(crate) use poll::voters as poll_voters;
+pub(crate) use previews::small as shared_thumbnail;
 pub(super) use quote::name_of;
+pub(crate) use shared::cards as shared_cards;
 
 mod audio;
 mod files;
@@ -87,6 +89,17 @@ pub(crate) struct Pane<'a> {
 }
 
 impl<'a> Pane<'a> {
+    /// The pane of the conversation `view` has open, read by `reader`; `writable`: it takes changes.
+    pub(crate) fn of(s: &'a Session, view: ChatView<'a>, t: Tokens, pics: &'a TeamsPictures, reader: &Reader<'a>, writable: bool) -> Pane<'a> {
+        let Reader { me, tenant, members, teams_link } = *reader;
+        Pane { s, view, t, pics, me, tenant, teams_link, writable, members }
+    }
+
+    /// What it is drawn from.
+    pub(crate) fn session(&self) -> &'a Session {
+        self.s
+    }
+
     /// "Open in Teams", when the chat's link is one: asked of the engine, which hands the window
     /// the link to open in the meetings browser's window.
     fn open_in_teams(&self, ui: &mut Ui, acts: &mut Vec<Action>) {
@@ -172,17 +185,7 @@ pub(crate) fn show(
         acts.extend(view.service.act("picture", picture_params(picture)));
     }
     let writable = !row.left && !row.unreadable;
-    let pane = Pane {
-        s,
-        view,
-        t: *tokens,
-        pics: &teams_queue.pictures,
-        me: reader.me,
-        tenant: reader.tenant,
-        teams_link: reader.teams_link,
-        writable,
-        members: reader.members,
-    };
+    let pane = Pane::of(s, view, *tokens, &teams_queue.pictures, reader, writable);
     // A header too wide for the pane is cut: it doesn't push what is under it out of the pane (the
     // mark of a microphone open, in the box's place, least of all).
     let room = ui.available_rect_before_wrap();

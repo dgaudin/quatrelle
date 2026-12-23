@@ -24,9 +24,11 @@ use quatrelle_engine::{ChatService, Session};
 use serde_json::json;
 
 use crate::icons::{self, Icon};
-use crate::panes::conversations::{self, RowPicture, picture_of, tag};
+use crate::panes::conversations::{self, tag};
 use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
+
+mod picture;
 
 /// A row's height.
 const ROW_H: f32 = 60.0;
@@ -42,7 +44,7 @@ pub(crate) fn list(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
                 conversations::open_new_talk(s, &mut ui_state.conversations);
             }
             let more = widgets::bar_icon_button(ui, Icon::ChevronDown, "New items", &t);
-            egui::Popup::menu(&more).show(|ui| super::new::items(ui, acts));
+            egui::Popup::menu(&more).show(|ui| super::new::items(s, ui, acts));
         });
     }
     super::status::button(s, ui_state, ui, acts);
@@ -178,15 +180,7 @@ fn row(s: &Session, ui: &mut Ui, t: &Tokens, r: &ChatRow, open: bool, several: b
     p.rect_filled(rect.shrink2(vec2(2.0, 1.0)), 6.0, fill);
     let unread = r.unread > 0;
     let c = pos2(rect.left() + 24.0, rect.center().y);
-    match picture_of(r) {
-        RowPicture::Group | RowPicture::Meeting => {
-            p.circle_filled(c, 18.0, t.accent_soft);
-            icons::paint(&p, icons::centered(Rect::from_center_size(c, vec2(20.0, 20.0)), 20.0), Icon::People, t.accent);
-        }
-        RowPicture::Person { initials, .. } | RowPicture::Initials(initials) => {
-            widgets::avatar(ui, c, 18.0, &initials, theme::avatar_color(&r.id, t.dark))
-        }
-    }
+    picture::picture(s, ui, &p, t, r, c, acts);
     if s.talk_ringing().is_some_and(|g| g.chat == r.id) {
         super::ringing::dot(&p, t, c);
     }

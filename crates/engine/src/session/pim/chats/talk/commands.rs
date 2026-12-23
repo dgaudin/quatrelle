@@ -5,13 +5,16 @@
 //! Every param was checked by the command, and is checked again against what the engine knows
 //! (a room listed, an invitation waiting).
 
-use quatrelle_model::pim::talk::{MAX_TEXT, TalkInvitation};
+use quatrelle_model::pim::talk::TalkInvitation;
 
 use super::*;
 
 mod asked;
+mod later;
 
 pub use asked::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid};
+pub(crate) use later::Laters;
+pub use later::TalkLaters;
 
 /// The most creations waiting for an answer.
 const ASKS_MAX: usize = 16;
@@ -69,31 +72,50 @@ impl Session {
         Ok(true)
     }
 
-    /// `text` (as Talk writes it) sent to the open room, `typed` being what the user wrote: a
-    /// mention is shown by name while the message is going out. Its local id, until the server
-    /// numbers it.
-    pub(crate) fn talk_send_text(&mut self, text: &str, typed: &str, reply_to: Option<&str>) -> Result<String, CmdError> {
-        let (account, room) = self.talk_open_room()?;
+    /// Whether some account's server has what `of` says.
+    pub(super) fn talk_some_can(&self, of: fn(&quatrelle_model::NextcloudCaps) -> bool) -> bool {
+        self.talk_chats.running.keys().any(|a| self.talk_caps(a).is_some_and(of))
+    }
+
+    /// Whether what is sent to `chat` (a row id) can go without anyone being notified: a text, or,
+    /// `with_files`, files and voice messages.
+    pub fn talk_can_silence(&self, chat: &str, with_files: bool) -> bool {
+        let caps = talk::split_row_id(chat).and_then(|(account, _)| self.talk_caps(account));
+        caps.is_some_and(|c| if with_files { c.captions } else { c.silent })
+    }
+
+    /// Where what is written for `chat` goes: an answer to `reply_to`, a message the window shows
+    /// that can be answered (`chat` is then the open one); nobody notified when `silent`, refused
+    /// where the server would notify them all the same (`with_files`: what goes is a file or a
+    /// voice message).
+    pub(crate) fn talk_place(&self, chat: &str, reply_to: Option<&str>, silent: bool, with_files: bool) -> Result<talk::Place, CmdError> {
+        if reply_to.is_some() {
+            self.talk_still_open(chat)?;
+        }
         let reply_to = self.talk_reply_target(reply_to)?;
+        if silent && !self.talk_can_silence(chat, with_files) {
+            return Err(CmdError::Disabled(NOT_THERE.into()));
+        }
+        Ok(talk::Place { silent, ..talk::Place::answering(reply_to) })
+    }
+
+    /// `text` (as Talk writes it) sent to the open room at `place` ([`Session::talk_place`]), `typed`
+    /// being what the user wrote: a mention is shown by name while the message is going out. Its
+    /// local id, until the server numbers it.
+    pub(crate) fn talk_send_text(&mut self, text: &str, typed: &str, place: talk::Place) -> Result<String, CmdError> {
+        let (account, room) = self.talk_open_room()?;
         if self.talk_chats.read_only {
             return Err(CmdError::Disabled("this conversation is read-only".into()));
         }
         if text.trim().is_empty() {
             return Err(CmdError::Params("`text` is empty".into()));
         }
-        let longest = self
-            .nextcloud
-            .accounts
-            .get(&account)
-            .and_then(|n| n.caps.as_ref())
-            .map_or(MAX_TEXT, |c| usize::try_from(c.max_length).unwrap_or(MAX_TEXT).min(MAX_TEXT));
+        let longest = self.talk_longest(&account);
         if text.chars().count() > longest {
             return Err(CmdError::Params(format!("a message is at most {longest} characters")));
         }
         let local = format!("talk-{}", self.fresh_id());
-        self.push_job(Job::Talk {
-            job: talk::Job::Send { account, room, local: local.clone(), text: text.to_string(), place: talk::Place::answering(reply_to) },
-        });
+        self.push_job(Job::Talk { job: talk::Job::Send { account, room, local: local.clone(), text: text.to_string(), place } });
         self.talk_chats.keep_shown(&local, typed);
         Ok(local)
     }

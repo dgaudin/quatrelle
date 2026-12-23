@@ -118,7 +118,12 @@ impl MailApp {
             names.truncate(ROOMS_NAMED);
             names.push("…".into());
         }
-        VoicesLost { sending: engine::voices_sending(&self.session), kept: kept.len(), rooms: names.join(", ") }
+        VoicesLost {
+            sending: engine::voices_sending(&self.session),
+            kept: kept.len(),
+            rooms: names.join(", "),
+            files: self.session.talk_parcels_sending(),
+        }
     }
 
     /// A close confirmed (Save, Don't save, Close anyway) after which a draft came back unsaved

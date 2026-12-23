@@ -13,9 +13,14 @@ use super::actions::{checked, full_caps};
 use super::*;
 use crate::{ActionGroup, ChatActionId, ChatService};
 
+/// The conversations a server opens to its users, one joined, the note to oneself.
+mod entering;
+/// The settings its moderators change.
+mod rules;
+
 const ACCOUNT: &str = "sample";
 
-fn r(token: &str) -> String {
+pub(super) fn r(token: &str) -> String {
     row_id(ACCOUNT, token)
 }
 

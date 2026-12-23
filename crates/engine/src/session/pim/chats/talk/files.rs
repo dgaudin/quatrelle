@@ -26,8 +26,13 @@ use quatrelle_model::pim::teams::Attachment;
 use super::*;
 use crate::session::pim::chats::teams::{TeamsOpen, teams_open};
 
+mod parcel;
+mod shared;
 mod voice;
 
+pub(super) use parcel::Parcels;
+pub use parcel::{TalkParcel, TalkParcelLeft};
+pub use shared::{TalkShared, TalkSharedList};
 pub use voice::{Sounds, TalkHeard, TalkVoiceSent};
 
 /// The most downloads waiting for an answer.
@@ -122,14 +127,15 @@ impl Session {
 
     /// The open room's message `message` file `attachment` asked of the worker: to be saved at
     /// `to` (a full path the user chose), or, without it, in the folder for other apps, to be
-    /// opened. Only a file of the message in the window that is on the user's own server (it has
-    /// a path); its ask's number, or `None` when that one is being downloaded already.
+    /// opened. Only a file of a message that is here (in the window, or among what was shared) and
+    /// that is on the user's own server (it has a path); its ask's number, or `None` when that one
+    /// is being downloaded already.
     pub(crate) fn talk_download(&mut self, message: &str, attachment: &str, to: Option<&str>) -> Result<Option<u64>, CmdError> {
         let (account, room, federated) = self.talk_files_room()?;
         if to.is_some_and(|t| !place_ok(t)) {
             return Err(CmdError::Params(format!("`to` is a full path of at most {PLACE_MAX} bytes, without a control character")));
         }
-        let m = self.talk_chats.window.iter().find(|m| m.id == message && m.deleted.is_none());
+        let m = self.talk_chats.message_here(message).filter(|m| m.deleted.is_none());
         let m = m.ok_or_else(|| CmdError::Disabled("that message isn't in the open conversation".into()))?;
         let found = m.attachments.iter().find_map(|a| match a {
             Attachment::Shared { id, name, path, size, .. } if id == attachment => Some((name.clone(), path.clone(), *size)),
@@ -166,8 +172,8 @@ impl Session {
 
     /// The local file at `path` put on the user's server and shared in the open room, `chat`,
     /// the one it was picked for: never in another opened while the system's dialog was up, whose
-    /// people aren't those the file was meant for. Its ask.
-    pub(crate) fn talk_attach_file(&mut self, chat: &str, path: &str) -> Result<u64, CmdError> {
+    /// people aren't those the file was meant for. `place`: [`Session::talk_place`]. Its ask.
+    pub(crate) fn talk_attach_file(&mut self, chat: &str, path: &str, place: talk::Place) -> Result<u64, CmdError> {
         self.talk_still_open(chat)?;
         let (account, room, federated) = self.talk_files_room()?;
         if self.talk_chats.read_only {
@@ -191,7 +197,7 @@ impl Session {
         }
         let ask = self.fresh_id();
         self.talk_chats.files.attaches.insert(ask, account.clone());
-        self.push_job(Job::Talk { job: talk::Job::Attach { account, room, ask, file: path.to_string(), place: talk::Place::default() } });
+        self.push_job(Job::Talk { job: talk::Job::Attach { account, room, ask, file: path.to_string(), place } });
         Ok(ask)
     }
 

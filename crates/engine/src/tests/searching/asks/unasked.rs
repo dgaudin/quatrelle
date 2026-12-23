@@ -413,8 +413,8 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
         &["talk.reactors"],
     ),
     (
-        "asks the user's own Nextcloud server for the preview of an image the open conversation shows (only the file's number is sent, only for what the window shows; nothing is changed or said to anyone)",
-        &["talk.preview"],
+        "asks the user's own Nextcloud server for the preview of an image the open conversation shows, or for a listed conversation's picture (only its number or its name there is sent, only for what the window shows; nothing is changed or said to anyone)",
+        &["talk.preview", "talk.avatar"],
     ),
     (
         "asks the user's own Nextcloud server for a poll the open conversation shows, or for the bytes of a sound shared in it, which the window plays (nothing is saved, changed or said to anyone, no microphone is opened)",
@@ -423,6 +423,14 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
     (
         "asks the user's own Nextcloud server to search its directory (the name typed is sent), or who is in one of the user's conversations (nothing is changed or said to anyone)",
         &["talk.people", "talk.members"],
+    ),
+    (
+        "asks the user's own Nextcloud server what was shared in the open conversation, or which of the user's messages wait to be sent later in one of theirs (nothing is changed, fetched or said to anyone)",
+        &["talk.shared", "talk.scheduled"],
+    ),
+    (
+        "asks the user's own Nextcloud server which conversations it opens to its users (the words looked for are sent; none is joined, nothing is changed or said to anyone)",
+        &["talk.openRooms"],
     ),
     (
         "asks the user's own Nextcloud server for its ready-made status messages (the request is sent, nothing is changed or said to anyone)",

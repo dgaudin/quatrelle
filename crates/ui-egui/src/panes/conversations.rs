@@ -49,7 +49,7 @@ pub(crate) use menus::{
 };
 pub(crate) use view::ChatView;
 
-pub(crate) use chat::{Pane, Reader, chat, poll_voters, show as show_chat, tag as chat_tag};
+pub(crate) use chat::{Pane, Reader, chat, poll_voters, shared_cards, shared_thumbnail, show as show_chat, tag as chat_tag};
 #[cfg(test)]
 pub(crate) use events::title_of;
 pub(crate) use events::{TEAMS_EVENTS_A_FRAME, TeamsQueue, announce};
@@ -63,14 +63,14 @@ pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_ne
 pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, TeamsPictures, pixels};
 pub use reading::Reading;
 pub use writing::SoundAct;
-pub(crate) use writing::SoundUi;
 pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, refused};
+pub(crate) use writing::SoundUi;
 #[cfg(test)]
 pub(crate) use writing::{paste_into, pasted_dir};
 
 /// What a conversation's box asks of the window, which has the system's file dialog and writes
-/// files (`app/actions/teams.rs`): files to go with `chat`'s message, or a screenshot pasted in it
-/// (`png`, the picture egui handed over, encoded). `chat` is the key of the box's draft
+/// files (`app/actions/teams.rs`): files to go with `chat`'s message, or a screenshot pasted
+/// in it (`png`, the picture egui handed over, encoded). `chat` is the key of the box's draft
 /// ([`Reading::key`]): the conversation's id, for the box at its own place.
 #[derive(Clone, Debug)]
 pub enum TeamsAct {
@@ -135,6 +135,8 @@ pub struct ConversationsUi {
     pub menu_on_open: bool,
     /// The computer's sound as looked at this frame: what is recorded, what is played.
     pub(crate) sound: SoundUi,
+    /// The column of what was shared in the open Talk conversation.
+    pub(crate) shared: crate::panes::talk::shared::SharedUi,
 }
 
 /// Whether Esc is Conversations' own: the delete question's (a no), a new conversation's (a popup

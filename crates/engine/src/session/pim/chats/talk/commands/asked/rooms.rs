@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What the commands about a conversation itself would do: its settings, its people, one made, left
-//! or taken away.
+//! What the commands about a conversation itself would do: its settings, its people, one made or
+//! joined, one left or taken away. A setting is said by what it does to the people, never by its
+//! name.
+
+use quatrelle_model::pim::talk::{RoomRule, RuleKey};
 
 use super::*;
+
+/// The params of `talk.configure` that say a setting.
+const SETTINGS: [&str; 8] = ["guests", "password", "readOnly", "lobby", "until", "expiration", "mentionAll", "openTo"];
 
 impl Asked<'_> {
     /// Those the `people` param names, as `account`'s directory gave them.
@@ -150,6 +156,76 @@ impl Asked<'_> {
                 self.does(Does::OpensBrowser);
             }
             None => self.unknown(chat.unwrap_or("`chat`")),
+        }
+    }
+
+    /// What the one setting of `configure` does, and the settings as they are.
+    pub(super) fn configure(&mut self) {
+        let room = self.room(false).and_then(|c| self.s.talk_chats.room(c));
+        let Ok(rule) = crate::cmd::rule_given(self.v) else {
+            self.unknown("`guests`, `password`, `readOnly`, `lobby`, `expiration`, `mentionAll`, `openTo`");
+            return;
+        };
+        self.params.extend(SETTINGS);
+        if rule.key() == RuleKey::Guests {
+            // What it becomes is said, not what it is.
+            self.then.retain(|s| *s != Said::Does(Does::OpenByLink));
+        }
+        match &rule {
+            RoomRule::Guests { on, password } => {
+                self.does(Does::Guests(*on));
+                if password.is_some() {
+                    self.does(Does::PasswordSet(true));
+                }
+            }
+            RoomRule::Password(password) => self.does(Does::PasswordSet(password.is_some())),
+            RoomRule::ReadOnly(on) => self.does(Does::ReadOnly(*on)),
+            RoomRule::Lobby { on: true, until } if *until > 0 => self.say(Said::LobbyUntil(*until)),
+            RoomRule::Lobby { on, .. } => self.does(Does::Lobby(*on)),
+            RoomRule::Expire(secs) => self.does(Does::Expire(*secs)),
+            RoomRule::MentionAll(who) => self.does(Does::MentionAll(*who)),
+            RoomRule::OpenTo(who) => self.does(Does::OpenTo(*who)),
+        }
+        if let Some(r) = room {
+            let now = (&r.kind, r.has_password, r.read_only, r.lobby, r.lobby_until, r.expire_after, r.mentions_moderators, r.open_to, r.attributes);
+            self.stamp.push(format!("{now:?}"));
+        }
+    }
+
+    /// An open conversation joined: one of a list that was read.
+    pub(super) fn join_room(&mut self) {
+        self.params.extend(["account", "token", "password"]);
+        let (account, token) = (self.needed("account"), self.needed("token"));
+        match account.zip(token).and_then(|(a, t)| self.s.talk_chats.entering.listed_room(a, t)) {
+            Some(r) => {
+                self.say(Said::Room { name: bounded_name(&r.name), id: r.token.clone(), people: None });
+                if r.public {
+                    self.does(Does::OpenByLink);
+                }
+                self.stamp.push(format!("{r:?}"));
+            }
+            None => self.unknown(token.unwrap_or("`token`")),
+        }
+        if self.v.get("password").is_some_and(|x| !x.is_null()) {
+            self.does(Does::WithPassword);
+        }
+        self.does(Does::Joins);
+        if let Some(a) = account {
+            self.account(a);
+        }
+    }
+
+    /// The user's conversation with themself.
+    pub(super) fn note(&mut self) {
+        self.params.push("account");
+        self.does(Does::OpensNote);
+        let given = p::str(self.v, "account");
+        match self.s.talk_note_account(given) {
+            Ok(account) => {
+                self.stamp.extend(self.s.talk_note_row(&account).map(str::to_string));
+                self.account(&account);
+            }
+            Err(_) => self.unknown(given.unwrap_or("`account`")),
         }
     }
 }

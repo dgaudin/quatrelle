@@ -106,15 +106,15 @@ pub(super) fn has_slot(p: &Pane, file: &str) -> bool {
     picture(p, file).is_some_and(|pic| !matches!(state(p, &pic), State::Nothing))
 }
 
-/// The small preview of `file` drawn in `slot` (a quote's, [`SMALL`] on a side): the image, or its
-/// place held while it comes. Asked for once on screen.
-pub(super) fn small(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, slot: Rect, acts: &mut Vec<Action>) {
+/// The preview of `file` drawn whole in `slot` (a quote's, [`SMALL`] on a side; or another's), never
+/// enlarged: the image, or its place held while it comes. Asked for once on screen.
+pub(crate) fn small(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, slot: Rect, acts: &mut Vec<Action>) {
     let Some(picture) = picture(p, file) else { return };
     match state(p, &picture) {
         State::Nothing => {}
         State::Ready(image) => {
             let shape = image.size();
-            let scale = (SMALL / shape.x.max(1.0)).min(SMALL / shape.y.max(1.0)).min(1.0);
+            let scale = (slot.width() / shape.x.max(1.0)).min(slot.height() / shape.y.max(1.0)).min(1.0);
             if ui.is_rect_visible(slot) {
                 image.framed(ui, Rect::from_min_size(slot.min, shape * scale), 3.0);
             }

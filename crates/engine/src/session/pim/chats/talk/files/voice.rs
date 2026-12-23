@@ -201,7 +201,7 @@ impl Session {
     fn talk_sound(&self, message: &str, attachment: &str) -> Result<(String, Option<u64>), CmdError> {
         let refused = |why: &str| CmdError::Disabled(why.into());
         let (account, _, federated) = self.talk_files_room()?;
-        let m = self.talk_chats.window.iter().find(|m| m.id == message && m.deleted.is_none());
+        let m = self.talk_chats.message_here(message).filter(|m| m.deleted.is_none());
         let m = m.ok_or_else(|| refused("that message isn't in the open conversation"))?;
         let found = m.attachments.iter().find_map(|a| match a {
             Attachment::Shared { id, path, size, mime, audio, voice, .. } if id == attachment => {
@@ -227,15 +227,14 @@ impl Session {
         self.talk_listen_unavailable().is_none() && self.talk_sound(message, attachment).is_ok()
     }
 
-    /// The WAV at `path` sent to the open room `chat` as a voice message, answering `reply_to`
-    /// when given; its ask.
-    pub(crate) fn talk_send_voice(&mut self, chat: &str, path: &str, reply_to: Option<&str>) -> Result<u64, CmdError> {
+    /// The WAV at `path` sent to the open room `chat` as a voice message, at `place`
+    /// ([`Session::talk_place`]); its ask.
+    pub(crate) fn talk_send_voice(&mut self, chat: &str, path: &str, place: talk::Place) -> Result<u64, CmdError> {
         self.talk_still_open(chat)?;
         let (account, room, _) = self.talk_files_room()?;
         if let Some(why) = self.talk_voice_refused(chat) {
             return Err(CmdError::Disabled(why.into()));
         }
-        let reply_to = self.talk_reply_target(reply_to)?;
         if !place_ok(path) {
             return Err(CmdError::Params(format!("`path` is a full path of at most {PLACE_MAX} bytes, without a control character")));
         }
@@ -258,7 +257,7 @@ impl Session {
         }
         let ask = self.fresh_id();
         self.talk_chats.sounds.sending.insert(ask, Sending { account: account.clone(), chat: chat.into(), path: path.into(), was });
-        self.push_job(Job::Talk { job: talk::Job::Voice { account, room, ask, file: path.into(), place: talk::Place::answering(reply_to) } });
+        self.push_job(Job::Talk { job: talk::Job::Voice { account, room, ask, file: path.into(), place } });
         Ok(ask)
     }
 

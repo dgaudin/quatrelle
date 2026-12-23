@@ -73,6 +73,17 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.addPeople",
     "talk.removePerson",
     "talk.setModerator",
+    "talk.sendFiles",
+    "talk.shared",
+    "talk.scheduled",
+    "talk.schedule",
+    "talk.reschedule",
+    "talk.unschedule",
+    "talk.configure",
+    "talk.openRooms",
+    "talk.joinRoom",
+    "talk.note",
+    "talk.avatar",
 ];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the
