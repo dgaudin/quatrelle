@@ -90,12 +90,14 @@ fn the_same_image_twice_is_one_texture() {
     let same = png(64, BLUE, SAND);
     image(&mut a, "r1", 1, same.clone());
     decoded(&ctx, &mut a);
+    let before = faces(&ctx, &mut a);
     image(&mut a, "r2", 1, same);
     image(&mut a, "r3", 2, png(64, SAND, BLUE));
     decoded(&ctx, &mut a);
     let shown = faces(&ctx, &mut a);
     let [first, second, third] = shown[..] else { panic!("{shown:?}") };
     assert!(first.1 == second.1 && first.1 != third.1, "{shown:?}");
+    assert_eq!(before.first().map(|b| b.1), Some(first.1), "decoded once: the texture there was");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -185,9 +187,12 @@ fn the_avatars_are_not_the_teams_accounts() {
     drawn(&ctx, &mut a);
     image(&mut a, "r1", 1, png(64, BLUE, SAND));
     a.ui.teams_queue.pictures.take(&mut a.session);
-    a.session.prefs.teams.object_id = "someone-else".into();
-    decoded(&ctx, &mut a);
-    assert_eq!(faces(&ctx, &mut a).len(), 1);
+    // While it waits to be decoded, then once it is.
+    for other in ["someone-else", "a-third"] {
+        a.session.prefs.teams.object_id = other.into();
+        decoded(&ctx, &mut a);
+        assert_eq!(faces(&ctx, &mut a).len(), 1, "{other}");
+    }
     assert_eq!(a.session.talk_chats.avatar(&r1()), Some(&AvatarLook::Image { hash: hash(1) }));
     let _ = std::fs::remove_dir_all(dir);
 }
