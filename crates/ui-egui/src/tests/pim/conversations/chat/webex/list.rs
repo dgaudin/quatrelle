@@ -608,6 +608,13 @@ fn the_list_renders() {
             assert!(at.iter().all(|r| r.left() >= 0.0 && r.right() <= SIZE.0 as f32), "{name}: {wanted:?} at {at:?}");
         }
         assert!(!texts_with(&drawn, "10:46").is_empty(), "{name}: {drawn:?}");
+        // Its ribbon: what a space offers, and no group left empty.
+        for (wanted, there) in [("Quatrelle's notifications", true), ("Open in Webex", true), ("Call in Webex", true), ("Manage", false)] {
+            // A button's words may be on two lines.
+            let words = crate::i18n::t(wanted).split(' ').next().unwrap_or_default().to_string();
+            let ribbon = a.ui.ribbon_rect.unwrap_or(egui::Rect::NOTHING);
+            assert_eq!(drawn.iter().any(|(t, r)| ribbon.contains_rect(*r) && t.starts_with(&words)), there, "{name}: {wanted}");
+        }
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
     let _ = std::fs::remove_dir_all(dir);

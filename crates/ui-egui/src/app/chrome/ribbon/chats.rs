@@ -184,20 +184,23 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         chats.big(ui, &t, ARCHIVE, acts);
     });
     groups.end(ui, &t, "Conversation");
-    groups.fold(ui, &t, "Manage", Icon::Rename, |ui| {
-        // The people's, the settings' and the scheduled messages' only where they are: the others keep
-        // their places.
-        let there = |s: &Slot| !s.first().is_some_and(|a| SOMETIMES.contains(a)) || chats.entry(s).is_some();
-        let slots: Vec<Slot> = MANAGE.into_iter().filter(there).collect();
-        for column in slots.chunks(3) {
-            widgets::small_stack(ui, |ui| {
-                for slot in column {
-                    chats.small(ui, &t, slot, acts);
-                }
-            });
-        }
-    });
-    groups.end(ui, &t, "Manage");
+    // Webex's spaces are managed in its application: nothing to put there.
+    if MANAGE.iter().any(|slot| chats.entry(slot).is_some()) {
+        groups.fold(ui, &t, "Manage", Icon::Rename, |ui| {
+            // The people's, the settings' and the scheduled messages' only where they are: the others keep
+            // their places.
+            let there = |s: &Slot| !s.first().is_some_and(|a| SOMETIMES.contains(a)) || chats.entry(s).is_some();
+            let slots: Vec<Slot> = MANAGE.into_iter().filter(there).collect();
+            for column in slots.chunks(3) {
+                widgets::small_stack(ui, |ui| {
+                    for slot in column {
+                        chats.small(ui, &t, slot, acts);
+                    }
+                });
+            }
+        });
+        groups.end(ui, &t, "Manage");
+    }
     groups.fold(ui, &t, "Share", Icon::Link, |ui| {
         for slot in SHARE {
             chats.big(ui, &t, slot, acts);
