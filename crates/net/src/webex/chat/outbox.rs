@@ -540,6 +540,7 @@ fn answered(w: &mut Worker, seq: u64, result: Result<Value, ApiError>) {
             return direct::put_off(w, seq, &e);
         }
         ApiError::TooLong => (Unsent::TooLong, Some(413)),
+        ApiError::FileGone => (Unsent::FileGone, None),
         ApiError::Gone if r.to.is_none() => (Unsent::Left, Some(404)),
         ApiError::Gone => (Unsent::Refused, Some(404)),
         ApiError::Forbidden => (Unsent::Refused, Some(403)),
