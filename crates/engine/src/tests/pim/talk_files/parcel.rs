@@ -194,6 +194,31 @@ fn files_of_an_account_that_stops_come_back() {
     }
 }
 
+/// A file attached alone, or one fetched, as its account stops: said, and not waited for, so that
+/// others can go once it is back.
+#[test]
+fn a_file_alone_of_an_account_that_stops_is_not_waited_for() {
+    let mut s = with_files("talk-attach-stops", vec![shared("9", "plan.pdf", Some("/Talk/plan.pdf"))]);
+    let paths = written("stopping-file", &["a.txt"]);
+    for _ in 0..8 {
+        s.run("talk.attach", &json!({"chat": r2(), "path": paths[0]})).unwrap();
+    }
+    assert!(s.run("talk.attach", &json!({"chat": r2(), "path": paths[0]})).is_err(), "eight at once");
+    s.run("talk.download", &json!({"message": "7", "attachment": "9"})).unwrap();
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(Default::default()), error: None, token_user: None });
+    assert_eq!((s.take_talk_file_error().as_deref(), s.talk_downloading("7", "9")), (Some(TALK_AWAY), false));
+    captions(&mut s);
+    s.apply(event(talk::Event::Rooms {
+        account: "sample".into(),
+        rooms: vec![TalkRoom { token: "r2".into(), name: "Budget".into(), kind: ChatKind::Group, last_activity: 200, ..Default::default() }],
+        invitations: vec![],
+        full: true,
+    }));
+    s.run("talk.open", &json!({"chat": r2()})).unwrap();
+    assert!(s.run("talk.attach", &json!({"chat": r2(), "path": paths[0]})).is_ok());
+    done(s);
+}
+
 /// Lots on their way are counted, and one too many is refused before anything is asked.
 #[test]
 fn a_few_lots_go_at_once() {

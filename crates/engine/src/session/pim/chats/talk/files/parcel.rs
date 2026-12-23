@@ -216,8 +216,15 @@ impl Session {
     }
 
     /// `account`'s worker stopped: what was on its way for it is given back, as nobody knows how it
-    /// went.
+    /// went; a file attached alone or fetched is said not to have gone or come.
     pub(in super::super) fn talk_parcels_stopped(&mut self, account: &str) {
+        let f = &mut self.talk_chats.files;
+        let waited = f.attaches.len() + f.downloads.len();
+        f.attaches.retain(|_, a| a != account);
+        f.downloads.retain(|_, a| a.account != account);
+        if f.attaches.len() + f.downloads.len() < waited {
+            f.error = Some(TALK_AWAY.into());
+        }
         let p = &mut self.talk_chats.parcels;
         let asks: Vec<u64> = p.going.iter().filter(|(_, g)| g.account == account).map(|(ask, _)| *ask).collect();
         for ask in asks {
