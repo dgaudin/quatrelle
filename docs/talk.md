@@ -538,9 +538,13 @@ Talk says one thing only: the last message read by all those who share how far t
 nobody and gives no time, so Quatrelle shows neither, nor who of a group has read and who hasn't.
 Someone who keeps their reading to themselves isn't counted, and Talk doesn't say who they are: the
 tooltip of "Read by everyone" says so. When nobody but the user is counted, Talk's mark is the
-user's own reading, and proves nothing. So nothing is shown until Talk's answers have shown that
-someone else is counted, and what they show against it (a message read by all as it is sent) takes
-the mark and the second tick away. Teams' chats have no such mark: Graph gives none.
+user's own reading, and proves nothing. So who has read is said only as far as Talk's answers prove
+that it was someone else: up to the mark, while it is behind the user's own reading. When it reaches
+it, whoever was counted may have read, have left, or keep it to themselves by now. With one other
+person, their picture then comes down if they have had the conversation open since; otherwise, and
+in a group, the next message sent from Quatrelle says how far they had read, and until then only the
+two ticks show. What the answers show against it (a message read by all as it is sent) takes the mark
+and the second tick away. Teams' chats have no such mark: Graph gives none.
 
 ### Messages that expire
 

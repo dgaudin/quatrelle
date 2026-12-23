@@ -5,8 +5,8 @@
 use std::sync::atomic::Ordering;
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::Event;
-use quatrelle_model::pim::teams::ChatMessage;
+use quatrelle_model::pim::talk::{Event, TalkRoom};
+use quatrelle_model::pim::teams::{ChatKind, ChatMessage};
 
 use super::store::{PAGE, id_of};
 use super::worker::{CATCH_UP, MAX_POLLS, Msg, Poll, Worker, short};
@@ -70,26 +70,77 @@ impl Worker {
         let Some(rec) = self.rooms.get_mut(token).filter(|r| at > r.room.last_common_read) else { return };
         rec.room.last_common_read = at;
         let room = rec.room.clone();
-        if let Err(e) = self.copy.put_rooms(std::slice::from_ref(rec)) {
-            log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
+        self.ask_who(&room);
+        self.mark_kept(token);
+    }
+
+    /// What `room`, just said by the server, shows of who its mark counts. The user is one of those it is
+    /// the least of: under their own reading, it is someone else's, who has read as far. At their own, it
+    /// proves nothing (the others may have read as far, have left, or keep it to themselves by now):
+    /// what was known stays, and goes no further.
+    pub(super) fn who_counts(&mut self, room: &mut TalkRoom) {
+        let kept = self.rooms.get(&room.token).map(|r| &r.room);
+        let (counted, to, mark) = kept.map_or((None, 0, 0), |k| (k.others_counted, k.read_by_others, k.last_common_read));
+        if room.last_common_read > 0 && room.last_common_read < room.last_read {
+            (room.others_counted, room.read_by_others) = (Some(true), to.max(room.last_common_read));
+            self.watch.counted.insert(room.token.clone(), (room.last_read, self.server_clock.now()));
+            return;
         }
-        self.emit(Event::Rooms { account: self.account.clone(), rooms: vec![room], invitations: self.invites.clone(), full: false });
+        (room.others_counted, room.read_by_others) = (counted, to);
+        if room.last_common_read > mark {
+            self.ask_who(room);
+        }
+    }
+
+    /// The mark of `room` went on: when it is past what is known to be the other person's reading, in a
+    /// conversation of two that is open, whether they have it open too is asked at once.
+    fn ask_who(&mut self, room: &TalkRoom) {
+        let doubt = room.kind == ChatKind::OneOnOne && room.others_counted == Some(true) && room.last_common_read > room.read_by_others;
+        if doubt && self.open.as_ref().is_some_and(|o| o.token == room.token) {
+            self.watch.people_due = self.now();
+        }
     }
 
     /// The user's message `id` was just made in room `token`, and the server answered at once that
-    /// everyone has read up to `common`: when that is the message itself, nobody besides the user is
-    /// counted (the others keep to themselves how far they read). Kept and told as the room.
-    pub(super) fn counted_alone(&mut self, token: &str, id: Option<i64>, common: Option<i64>) {
-        if !id.zip(common).is_some_and(|(id, common)| common >= id) {
-            return;
+    /// everyone has read up to `common`: under the message, that is someone else's reading; when it is
+    /// the message itself, nobody besides the user is counted (the others keep to themselves how far
+    /// they read). Kept and told as the room.
+    pub(super) fn mark_answered(&mut self, token: &str, id: Option<i64>, common: Option<i64>) {
+        let Some((id, common)) = id.zip(common).filter(|(_, common)| *common > 0) else { return };
+        let Some(rec) = self.rooms.get_mut(token) else { return };
+        let to = rec.room.read_by_others;
+        let known = if common >= id { (Some(false), to) } else { (Some(true), to.max(common)) };
+        if common < id {
+            self.watch.counted.insert(token.to_string(), (id, self.server_clock.now()));
         }
-        let Some(rec) = self.rooms.get_mut(token).filter(|r| r.room.others_counted != Some(false)) else { return };
-        rec.room.others_counted = Some(false);
-        let room = rec.room.clone();
+        if known != (rec.room.others_counted, to) {
+            (rec.room.others_counted, rec.room.read_by_others) = known;
+            self.mark_kept(token);
+        }
+    }
+
+    /// Someone besides the user had room `token` open at `there` (by the server's clock; 0: nobody). In
+    /// a conversation of two, when its mark counted them since the user's last message was there and
+    /// they came after that was seen, the mark that went on to the user's own reading is theirs too.
+    pub(super) fn seen_there(&mut self, token: &str, there: i64) {
+        let Some((reading, seen)) = self.watch.counted.get(token).copied() else { return };
+        let Some(rec) = self.rooms.get_mut(token).filter(|r| r.room.kind == ChatKind::OneOnOne && r.room.others_counted == Some(true)) else {
+            return;
+        };
+        let mark = rec.room.last_common_read;
+        if mark > rec.room.read_by_others && mark <= reading && there > seen {
+            rec.room.read_by_others = mark;
+            self.mark_kept(token);
+        }
+    }
+
+    /// What is known of who has read room `token`, written in the copy and told.
+    fn mark_kept(&self, token: &str) {
+        let Some(rec) = self.rooms.get(token) else { return };
         if let Err(e) = self.copy.put_rooms(std::slice::from_ref(rec)) {
             log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
         }
-        self.emit(Event::Rooms { account: self.account.clone(), rooms: vec![room], invitations: self.invites.clone(), full: false });
+        self.emit(Event::Rooms { account: self.account.clone(), rooms: vec![rec.room.clone()], invitations: self.invites.clone(), full: false });
     }
 
     /// The messages that changed elsewhere (a reaction, an edit, a deletion), rewritten in the copy

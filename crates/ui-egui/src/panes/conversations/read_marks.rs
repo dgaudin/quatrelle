@@ -7,9 +7,10 @@
 //!
 //! What isn't known isn't said. Talk gives one mark for a whole room, the least of those who
 //! share how far they read, never who they are: someone who keeps it to themselves isn't counted,
-//! and with nobody else counted the mark is the user's own reading. So nobody is named before the
-//! server's answers prove that someone else is counted (`TalkRoom::others_counted`), and once they
-//! prove that nobody is, the ticks go too (`ChatView::read_mark`).
+//! and with nobody else counted the mark is the user's own reading. So nobody is named past what the
+//! server's answers prove to be someone else's reading (`TalkRoom::read_by_others`), and once they
+//! prove that nobody else is counted (`TalkRoom::others_counted`), the ticks go too
+//! (`ChatView::read_mark`).
 
 use egui::{RichText, Sense, Ui, vec2};
 use quatrelle_engine::model::pim::teams::{ChatMessage, MessageKind, one_line};
@@ -55,12 +56,12 @@ pub(super) fn ticks(ui: &mut Ui, t: &Tokens, read: bool) {
 /// falls inside the window.
 pub(super) fn read_up_to<'a>(p: &Pane<'a>) -> Option<&'a str> {
     p.view.read_by.as_ref()?;
-    let mark = p.view.read_mark?;
+    let mark = p.view.read_mark?.min(p.view.read_by_to);
     let window = p.view.window;
     if p.view.newer_left_out && window.iter().rev().find_map(number).is_none_or(|last| last <= mark) {
         return None;
     }
-    window.iter().rev().find(|m| tick_state(p, m) == Some(true)).map(|m| m.id.as_str())
+    window.iter().rev().find(|m| number(m).is_some_and(|id| id <= mark) && tick_state(p, m) == Some(true)).map(|m| m.id.as_str())
 }
 
 /// Who read the message above, under it: the other person's picture, or "Read by everyone".

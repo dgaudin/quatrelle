@@ -6,6 +6,7 @@
 //! Hostile: a stranger's text is brought to one line and capped, an unknown status word draws no
 //! dot, a guest never has a status, and at most [`MAX_PEOPLE`] participants are read.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use quatrelle_model::pim::talk::{Event, MAX_PEOPLE, STATUS_ICON, STATUS_TEXT, StatusKind, TalkOwn, TalkPerson, TalkStatus};
@@ -19,18 +20,35 @@ impl Nextcloud {
     /// many there are in all: only this list says it, a room listed doesn't. A conversation the
     /// user can't list (403) or that is gone (404) has none: it isn't left for that.
     pub fn talk_people(&self, token: &str) -> Result<(Vec<TalkPerson>, u32), NextcloudError> {
+        Ok(people_and_count(&self.talk_participants(token)?))
+    }
+
+    /// The list itself; nothing for a conversation that has none to give.
+    fn talk_participants(&self, token: &str) -> Result<Value, NextcloudError> {
         if !valid_token(token) {
             return Err(NextcloudError::Failed("not a Talk conversation".into()));
         }
         let path = format!("apps/spreed/api/v4/room/{token}/participants");
         let r = match self.ocs_small("GET", &path, &[("includeStatus", "1")], WITHIN, "talk participants", MAX_CAPABILITIES) {
-            Err(NextcloudError::Refused { status: 403 | 404, .. }) => return Ok((Vec::new(), 0)),
+            Err(NextcloudError::Refused { status: 403 | 404, .. }) => return Ok(Value::Null),
             r => r?,
         };
-        let data = ocs_data(&r.body)?;
-        let count = data.as_array().into_iter().flatten().filter(|v| person_of(v).is_some()).count();
-        Ok((people_in(&data), u32::try_from(count).unwrap_or(u32::MAX)))
+        ocs_data(&r.body)
     }
+}
+
+fn people_and_count(data: &Value) -> (Vec<TalkPerson>, u32) {
+    let count = data.as_array().into_iter().flatten().filter(|v| person_of(v).is_some()).count();
+    (people_in(data), u32::try_from(count).unwrap_or(u32::MAX))
+}
+
+/// When someone else than the user (`own`, their id on the server) last had the conversation open, of
+/// those who have it open still, as its list says it; 0: nobody.
+fn there_at(data: &Value, own: &str) -> i64 {
+    let others =
+        data.as_array().into_iter().flatten().take(MAX_PEOPLE).filter(|v| text(v.get("actorType")) != "users" || text(v.get("actorId")) != own);
+    let open = others.filter(|v| v.get("sessionIds").and_then(Value::as_array).is_some_and(|s| !s.is_empty()));
+    open.map(|v| secs(v.get("lastPing"))).max().unwrap_or(0)
 }
 
 /// The participants of a `…/participants` answer: at most [`MAX_PEOPLE`], of the first
@@ -101,6 +119,9 @@ pub(in super::super) struct Watch {
     /// The room open has more people than are kept, or a list too long to be read: it isn't read
     /// again until the room is opened again.
     pub(in super::super) crowd: bool,
+    /// For each room, how far the user had read when its mark was last seen to count someone besides
+    /// them, and when that was, by the server's clock.
+    pub(in super::super) counted: BTreeMap<String, (i64, i64)>,
     /// The user's own status as last told, none until it is or when the server has no such app.
     pub(in super::super) own: Option<TalkOwn>,
     /// The soonest it is read again.
@@ -134,12 +155,15 @@ impl Worker {
         }
         self.watch.people_due = now + self.d.timing.people;
         let Some(n) = self.client() else { return };
-        match n.talk_people(&token) {
-            Ok((mut people, count)) => {
+        match n.talk_participants(&token) {
+            Ok(data) => {
                 self.succeeded();
                 if self.open.as_ref().is_none_or(|o| o.token != token) {
                     return;
                 }
+                let (mut people, count) = people_and_count(&data);
+                // Who else is there can't be told before the user's own id is known.
+                self.seen_there(&token, self.user_id.as_deref().map_or(0, |own| there_at(&data, own)));
                 self.watch.crowd = usize::try_from(count).unwrap_or(usize::MAX) > MAX_PEOPLE;
                 if self.watch.crowd {
                     // Not read again, so no dot: it would grow old.

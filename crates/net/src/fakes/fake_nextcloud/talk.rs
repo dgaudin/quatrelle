@@ -142,6 +142,9 @@ pub struct ChatRoom {
     pub last_read: i64,
     /// How far the others have read (`lastCommonReadMessage`); 0: the server says nothing of it.
     pub common_read: i64,
+    /// Who of its members has it open, by their id, and when they last said so, in seconds since 1970
+    /// (`sessionIds`, `lastPing`).
+    pub open_at: Vec<(String, i64)>,
     /// Nobody but the user is counted in it: their own message is read by all as it is made.
     pub read_alone: bool,
     /// When the call in progress began, seconds since 1970; 0: no call.
@@ -215,6 +218,7 @@ impl Default for ChatRoom {
             gone: false,
             last_read: 0,
             common_read: 0,
+            open_at: Vec::new(),
             read_alone: false,
             call_started: 0,
             messages: Vec::new(),
@@ -336,6 +340,8 @@ impl ChatRoom {
             .map(|(i, (kind, id, name))| {
                 let (attendee, role) = self.attendee(i);
                 let mut p = json!({"actorType": kind, "actorId": id, "displayName": name, "attendeeId": attendee, "participantType": role});
+                let ping = self.open_at.iter().find(|(who, _)| who == id).map(|(_, at)| *at);
+                (p["sessionIds"], p["lastPing"]) = (ping.map_or(json!([]), |_| json!(["one"])), json!(ping.unwrap_or(0)));
                 if let (Some(statuses), "users") = (statuses, kind.as_str()) {
                     for (k, v) in statuses.fields(id) {
                         p[k] = v;

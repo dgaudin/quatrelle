@@ -11,7 +11,12 @@ const EVERYONE: &str = "Read by everyone";
 
 /// The room as the server lists it, the others having read up to `at`.
 fn listed(a: &mut MailApp, kind: ChatKind, at: i64, counted: Option<bool>) {
-    let room = TalkRoom { kind, last_common_read: at, others_counted: counted, ..room("r1", "Ana Exemple", 300) };
+    proved(a, kind, at, counted, if counted == Some(true) { at } else { 0 });
+}
+
+/// The same, what is proved to be their reading going up to `to` only.
+fn proved(a: &mut MailApp, kind: ChatKind, at: i64, counted: Option<bool>, to: i64) {
+    let room = TalkRoom { kind, last_common_read: at, others_counted: counted, read_by_others: to, ..room("r1", "Ana Exemple", 300) };
     rooms(a, "sample", vec![room], vec![]);
 }
 
@@ -82,6 +87,22 @@ fn a_group_says_read_by_everyone_once() {
     listed(&mut a, ChatKind::Group, 8, Some(true));
     stands(&ctx, &mut a, EVERYONE, 8, None);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The mark went on to the user's own reading: it may be theirs alone. Who read is said under the last
+/// message proved to be read, not under the last.
+#[test]
+fn nobody_is_named_past_what_is_proved() {
+    for (name, kind, said) in [("talk-read-to", ChatKind::OneOnOne, "Read by Ana Exemple"), ("talk-read-to-all", ChatKind::Group, EVERYONE)] {
+        let (mut a, dir, ctx) = opened(name, kind.clone());
+        proved(&mut a, kind.clone(), 8, Some(true), 7);
+        stands(&ctx, &mut a, said, 6, Some(7));
+        proved(&mut a, kind.clone(), 8, Some(true), 4);
+        assert!(at(&ctx, &mut a, said).is_empty(), "none of the user's is proved to be read");
+        proved(&mut a, kind, 8, Some(false), 7);
+        assert!(at(&ctx, &mut a, said).is_empty(), "nobody else is counted by now");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// Talk's mark counts only those who share how far they read, the user among them. Until its

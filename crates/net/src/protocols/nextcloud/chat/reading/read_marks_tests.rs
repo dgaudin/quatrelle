@@ -4,11 +4,12 @@
 //! the header of a chat answer (`X-Chat-Last-Common-Read`); the room told again when it moves
 //! forward, never backward, and the value bounded. And the user's own mark: never sent backward.
 
-use quatrelle_model::pim::talk::{Event, Job, Place, TalkRoom};
+use quatrelle_model::pim::talk::{Event, Job, Place, RoomRule, TalkRoom};
+use quatrelle_model::pim::teams::ChatSetting;
 
 use super::super::rooms::{common_read_of, rooms_of};
-use super::super::worker_tests::{ACCOUNT, harness, room};
-use crate::fake_nextcloud::Message;
+use super::super::worker_tests::{ACCOUNT, Harness, harness, room};
+use crate::fake_nextcloud::{ChatRoom, Message};
 
 fn told(events: &[Event]) -> Vec<i64> {
     events
@@ -132,4 +133,124 @@ fn a_message_read_by_all_as_it_is_made_says_nobody_else_is_counted() {
     h.settle();
     assert_eq!(h.w.rooms["abc123"].room.others_counted, Some(false));
     assert_eq!(counted(&h.take()), Some(Some(false)), "and told");
+}
+
+/// A setting changed, or refused and the room read again: the server says nothing there of who is
+/// counted, and what is known of it stays.
+#[test]
+fn a_room_said_again_keeps_who_is_counted() {
+    let mut alone = room("abc123", 1..=10);
+    (alone.last_read, alone.common_read, alone.read_alone, alone.participant_type) = (10, 10, true, 1);
+    let mut h = harness(vec![alone]);
+    h.settle();
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "a".into(), text: "Hi".into(), place: Place::default() });
+    h.settle();
+    h.take();
+    h.job(Job::Rule { account: ACCOUNT.into(), room: "abc123".into(), ask: 1, rule: RoomRule::Expire(3_600) });
+    assert_eq!(counted(&h.take()), Some(Some(false)), "nobody but the user, as before");
+    h.server().data.lock().unwrap().chat.rooms[0].refuse = Some(403);
+    h.job(Job::Setting { account: ACCOUNT.into(), room: "abc123".into(), setting: ChatSetting::Favorite(true) });
+    h.settle();
+    assert_eq!(counted(&h.take()), Some(Some(false)));
+    h.advance(301);
+    h.settle();
+    assert_eq!(h.w.rooms["abc123"].room.others_counted, Some(false));
+}
+
+/// How far the others are known to have read, as last told and as kept.
+fn read_by_others(h: &Harness) -> (Option<i64>, i64) {
+    let told = h
+        .take()
+        .into_iter()
+        .filter_map(|e| if let Event::Rooms { rooms, .. } = e { rooms.last().map(|r| r.read_by_others) } else { None })
+        .next_back();
+    (told, h.w.rooms["abc123"].room.read_by_others)
+}
+
+fn with(h: &Harness, change: impl FnOnce(&mut ChatRoom)) {
+    change(&mut h.server().data.lock().unwrap().chat.rooms[0]);
+}
+
+/// A conversation of the user (`ana`) and `bob`, or a group of the two, open: read up to 10 by the user
+/// and to 7 by the other.
+fn between(kind: i64) -> Harness {
+    let member = |id: &str| ("users".to_string(), id.to_string(), id.to_string());
+    let members = vec![member("ana"), member("bob")];
+    let mut h = harness(vec![ChatRoom { kind, members, last_read: 10, common_read: 7, ..room("abc123", 1..=10) }]);
+    h.open("abc123", true);
+    h.settle();
+    assert_eq!(read_by_others(&h), (Some(7), 7));
+    h
+}
+
+/// Someone who stops sharing how far they read, or leaves, takes the mark to the user's own reading:
+/// nobody is known to have read further than was proved, however long it lasts and wherever the user
+/// writes from.
+#[test]
+fn a_mark_left_to_the_users_own_reading_is_nobody_elses() {
+    for kind in [1, 2] {
+        let mut h = between(kind);
+        with(&h, |r| r.common_read = 10);
+        h.pass_time(301);
+        h.settle();
+        assert_eq!(read_by_others(&h).1, 7);
+        // Written from another device: the mark goes with it.
+        with(&h, |r| (r.last_read, r.common_read) = (12, 12));
+        h.pass_time(301);
+        h.settle();
+        assert_eq!(read_by_others(&h).1, 7);
+        // The next message from here says that nobody else is counted.
+        with(&h, |r| r.read_alone = true);
+        h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "a".into(), text: "Hi".into(), place: Place::default() });
+        h.settle();
+        assert_eq!(h.w.rooms["abc123"].room.others_counted, Some(false));
+    }
+}
+
+/// The next message proves how far the other had read; it is known after a restart too.
+#[test]
+fn the_next_message_proves_what_was_read() {
+    let mut h = between(2);
+    with(&h, |r| r.common_read = 10);
+    h.pass_time(301);
+    h.settle();
+    h.take();
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "a".into(), text: "Hi".into(), place: Place::default() });
+    h.settle();
+    assert_eq!(read_by_others(&h), (Some(10), 10));
+    let kept = h.w.copy.rooms();
+    assert_eq!((kept[0].room.others_counted, kept[0].room.read_by_others), (Some(true), 10));
+}
+
+/// In a conversation of two, the other person had it open after they were last seen not to have read
+/// all: the mark at the user's own reading is theirs. Not when they were counted before the user's last
+/// message only, nor when the one who has it open is the user, nor in a group.
+#[test]
+fn the_other_person_there_since_has_read() {
+    let now = |h: &Harness| h.w.server_clock.now();
+    let there = |h: &mut Harness, who: &str, at: i64| {
+        with(h, |r| r.open_at = vec![(who.into(), at)]);
+        h.pass_time(301);
+        h.settle();
+        read_by_others(h).1
+    };
+    let mut h = between(1);
+    let before = now(&h);
+    h.pass_time(40);
+    with(&h, |r| r.common_read = 10);
+    assert_eq!(there(&mut h, "bob", before), 7, "they had left when it was seen");
+    let since = now(&h);
+    assert_eq!(there(&mut h, "ana", since), 7, "on another device");
+    assert_eq!(there(&mut h, "bob", since), 10);
+    // The mark goes on with a message written elsewhere: they weren't seen counted since it is there.
+    with(&h, |r| (r.last_read, r.common_read) = (12, 12));
+    h.pass_time(301);
+    h.settle();
+    let since = now(&h);
+    assert_eq!(there(&mut h, "bob", since), 10);
+    assert_eq!(h.w.rooms["abc123"].room.last_common_read, 12);
+    let mut h = between(2);
+    with(&h, |r| r.common_read = 10);
+    let since = now(&h) + 1;
+    assert_eq!(there(&mut h, "bob", since), 7, "in a group, which of them is counted isn't known");
 }

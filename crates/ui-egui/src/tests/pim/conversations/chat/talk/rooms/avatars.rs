@@ -93,7 +93,13 @@ fn who_read_is_shown_by_the_same_picture() {
     let (mut a, dir, _) = capable("talk-avatar-read-by");
     let caps = NextcloudCaps { talk: true, chat: true, chat_read_status: true, avatars: true, ..Default::default() };
     a.session.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
-    let two = TalkRoom { kind: ChatKind::OneOnOne, last_common_read: 5, others_counted: Some(true), ..pictured("r1", "Ana Exemple", 300) };
+    let two = TalkRoom {
+        kind: ChatKind::OneOnOne,
+        last_common_read: 5,
+        others_counted: Some(true),
+        read_by_others: 5,
+        ..pictured("r1", "Ana Exemple", 300)
+    };
     rooms(&mut a, "sample", vec![two], vec![]);
     let own = Sender::User { id: "ana".into(), name: "Ana".into(), identity_type: None, tenant_id: None };
     messages(&mut a, "r1", vec![from("r1", 5, own, "On my way")]);

@@ -190,6 +190,7 @@ impl Worker {
     /// of it, kept and told. A room that isn't listed is left to the list.
     pub(super) fn room_said(&mut self, mut room: TalkRoom) {
         self.pending.overlay(std::slice::from_mut(&mut room));
+        self.who_counts(&mut room);
         let Some(rec) = self.rooms.get_mut(&room.token) else { return };
         // Read alone, a room doesn't say the other person's status: the list's stays.
         if room.status.is_none() {

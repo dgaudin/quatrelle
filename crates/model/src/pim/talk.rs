@@ -44,8 +44,8 @@ pub use later::{
 };
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
 pub use parcel::{
-    NewParcel, PARCEL_BODY, PARCEL_MAX, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_PATH, PARCEL_SAID, PARCEL_TWICE, PARCEL_UNREAD, PARCELS_WAITING,
-    ParcelLeft,
+    NewParcel, PARCEL_BODY, PARCEL_MAX, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_PATH, PARCEL_SAID, PARCEL_TWICE, PARCEL_UNREAD,
+    PARCELS_WAITING, ParcelLeft,
 };
 pub use place::{PLACE_TITLE, Place};
 pub use polls::{
@@ -176,6 +176,11 @@ pub struct TalkRoom {
     /// who they are); none: nothing proves it either way yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub others_counted: Option<bool>,
+    /// How far someone besides the user is known to have read: the furthest that
+    /// [`TalkRoom::last_common_read`] was proved to be theirs. Past it, it may be the user's own
+    /// reading alone (they left, or keep theirs to themselves by now). 0: nobody is known to.
+    #[serde(default)]
+    pub read_by_others: i64,
     pub unread: u32,
     /// The user is mentioned in what is unread.
     pub mentioned: bool,

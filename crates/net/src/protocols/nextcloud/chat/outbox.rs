@@ -328,7 +328,7 @@ impl Worker {
         match n.talk_post(&r.token, &r.text, &r.reference, &r.place) {
             Ok((id, common)) => {
                 self.succeeded();
-                self.counted_alone(&r.token, id, common);
+                self.mark_answered(&r.token, id, common);
                 self.delivered(r.seq, id);
             }
             Err(NextcloudError::TooLong) => self.not_sent(r.seq, Unsent::TooLong, None),

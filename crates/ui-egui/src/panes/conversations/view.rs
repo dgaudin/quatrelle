@@ -230,6 +230,9 @@ pub(crate) struct ChatView<'a> {
     pub read_mark: Option<i64>,
     /// Who that mark speaks of, when it can be said (`read_marks.rs`).
     pub read_by: Option<ReadBy<'a>>,
+    /// How far they are known to have read, which may be under that mark: past it, it may be the user's
+    /// own reading.
+    pub read_by_to: i64,
     /// The threads known of the open conversation, the most recently active first; none where they
     /// aren't apart from it ([`Abilities::threads`]).
     pub threads: &'a [ThreadSummary],
@@ -287,6 +290,7 @@ impl<'a> ChatView<'a> {
             can: Abilities::TEAMS,
             read_mark: None,
             read_by: None,
+            read_by_to: 0,
             threads: &[],
             thread: None,
         }
@@ -297,7 +301,7 @@ impl<'a> ChatView<'a> {
     pub(crate) fn of_talk(s: &'a Session) -> ChatView<'a> {
         let t = &s.talk_chats;
         let caps = t.open.as_deref().and_then(|o| t.account_of(o)).and_then(|a| s.nextcloud.accounts.get(a)).and_then(|n| n.caps.as_ref());
-        let counted = t.open.as_deref().and_then(|o| t.room(o)).and_then(|r| r.others_counted);
+        let (counted, read_by_to) = t.open.as_deref().and_then(|o| t.room(o)).map_or((None, 0), |r| (r.others_counted, r.read_by_others));
         // Nobody besides the user is counted: the mark would be the user's own reading.
         let read_mark = caps.filter(|c| c.chat_read_status && counted != Some(false)).and(t.open.as_deref()).map(|o| t.read_mark(o));
         ChatView {
@@ -312,7 +316,8 @@ impl<'a> ChatView<'a> {
             read_only: t.read_only,
             can: Abilities { threads: t.open.as_deref().is_some_and(|o| s.talk_can_threads(o)), ..Abilities::talk(caps) },
             read_mark,
-            read_by: read_mark.filter(|_| counted == Some(true)).and(t.open.as_deref()).and_then(|o| t.row(o)).and_then(ReadBy::of),
+            read_by: read_mark.filter(|_| read_by_to > 0).and(t.open.as_deref()).and_then(|o| t.row(o)).and_then(ReadBy::of),
+            read_by_to,
             threads: t.open.as_deref().map(|o| t.threads_of(o)).unwrap_or_default(),
             thread: None,
         }
