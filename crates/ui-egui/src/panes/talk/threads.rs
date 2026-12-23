@@ -3,10 +3,10 @@
 //! The threads of the open Talk conversation in a column at the right of its messages: one open, or
 //! their list (`conversations/threads.rs` draws them). In a pane too narrow for both, the column takes
 //! the messages' place, but not while a voice message is recorded there, and the engine is told: the
-//! conversation isn't seen then. It is as wide as the user made it, where the messages keep room to be
-//! read. It is closed by its cross, by its arrow when it is
-//! alone, by Esc, and with the conversation it is for; and by what was shared, opened after it
-//! (`one_beside` in `talk.rs`: one column at a time).
+//! conversation isn't seen then, or, while the microphone has the place, the thread. It is as wide as
+//! the user made it, where the messages keep room to be read. It is closed by its cross, by its arrow
+//! when it is alone, by Esc, and with the conversation it is for; and by what was shared, opened after
+//! it (`one_beside` in `talk.rs`: one column at a time).
 //!
 //! The keyboard goes to the box of a thread the user opens, wherever it was clicked, and back to the
 //! conversation's when the thread is closed ([`ran`]); never for a command that isn't theirs (an
@@ -48,6 +48,8 @@ const PANE: &str = "talk-threads";
 pub(crate) struct ColumnUi {
     /// The pane has no room for both, as it was last drawn: the column has the messages' place.
     pub(crate) alone: bool,
+    /// It has no room for both, and a voice message is recorded in the conversation: no thread is drawn.
+    hidden: bool,
     /// The box of the open thread had the keyboard as it was last drawn, and held something.
     writing: bool,
     /// What was just opened from the keyboard takes it at its first control ([`first`]).
@@ -111,11 +113,11 @@ pub(crate) fn ran(s: &Session, c: &mut ConversationsUi, id: &str, params: &Value
     }
 }
 
-/// The engine told, at every wake, whether the open thread hides its conversation; and what
-/// was written for a thread that is no longer there put where it can be read.
+/// The engine told, at every wake, whether the open thread hides its conversation, or isn't drawn; and
+/// what was written for a thread that is no longer there put where it can be read.
 pub(crate) fn each_wake(s: &mut Session, c: &mut ConversationsUi) {
     if let Some(t) = s.talk_chats.thread.as_mut() {
-        t.alone = c.column.alone;
+        (t.alone, t.hidden) = (c.column.alone, c.column.hidden);
     }
     if let Some(chat) = s.talk_chats.open.as_deref() {
         conversations::from_threads_left(s, c, chat);
@@ -145,7 +147,7 @@ pub(crate) fn escape(ctx: &egui::Context, s: &Session, c: &mut ConversationsUi) 
 pub(crate) fn away(s: &Session, chat: &str, thread: Option<&str>) -> bool {
     let t = &s.talk_chats;
     let there = match (thread, t.thread.as_ref()) {
-        (Some(root), open) => open.is_some_and(|o| o.root.to_string() == root),
+        (Some(root), open) => open.is_some_and(|o| o.root.to_string() == root && !o.hidden),
         // The conversation's own, unless a thread has its place.
         (None, open) => open.is_none_or(|o| !o.alone),
     };
@@ -202,7 +204,7 @@ pub(super) fn column(s: &Session, st: &mut UiState, ui: &mut Ui, row: &ChatRow, 
     // A microphone open says so in the box's place: that is never hidden.
     let heard = st.conversations.sound.taking.as_ref().is_some_and(|t| t.thread.is_none());
     let alone = room < BOTH;
-    st.conversations.column.alone = alone && !heard;
+    (st.conversations.column.alone, st.conversations.column.hidden) = (alone && !heard, alone && heard);
     st.conversations.column.writing = false;
     // One closed, whichever way, leaves nothing asked of its messages (a question holds Esc).
     if s.talk_chats.thread.is_none() && !st.conversations.threads.reading.place.is_empty() {

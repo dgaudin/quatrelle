@@ -6,9 +6,10 @@
 //! its conversation does.
 //!
 //! On screen, a conversation and its open thread are two places: drawn alone, the thread hides the
-//! conversation, which then is neither marked read nor silent. Seen, the conversation still doesn't
-//! show what comes in a thread that isn't open: of that, what mentions the user is announced, and all
-//! of a thread they asked to be told everything of; for the rest its "new replies" is enough.
+//! conversation, which then is neither marked read nor silent; open and not drawn, the thread isn't
+//! seen. Seen, the conversation still doesn't show what comes in a thread that isn't open: of that,
+//! what mentions the user is announced, and all of a thread they asked to be told everything of; for the
+//! rest its "new replies" is enough.
 //!
 //! What is hostile here: the replies are strangers', a server says which thread they are in. One of a
 //! thread that isn't known is the conversation's, and announced as such.
@@ -133,14 +134,14 @@ impl Session {
     }
 
     fn talk_thread_seen(&self, room: &str, root: i64) -> bool {
-        self.talk_on_screen(room) && self.talk_chats.thread.as_ref().is_some_and(|t| t.root == root)
+        self.talk_on_screen(room) && self.talk_chats.thread.as_ref().is_some_and(|t| t.root == root && !t.hidden)
     }
 
     /// The news waiting their turn that are looked at now, forgotten: the open thread's; and, the
     /// conversation seen, those of its threads that would no longer be announced.
     pub(in crate::session::pim::chats::talk) fn talk_forget_seen(&mut self) {
         let Some(room) = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o)) else { return };
-        let open = self.talk_chats.thread.as_ref().map(|t| t.root);
+        let open = self.talk_chats.thread.as_ref().filter(|t| !t.hidden).map(|t| t.root);
         if let Some(root) = open {
             self.talk_chats.announcer.forget(&talk::place_key(&room, root));
         }
@@ -157,7 +158,7 @@ impl Session {
     pub(in crate::session::pim::chats::talk) fn talk_mark_thread_seen(&mut self) {
         let Some(row) = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o)) else { return };
         let Ok((account, room)) = self.talk_open_room() else { return };
-        let Some(t) = self.talk_chats.thread.as_mut().filter(|t| !t.newer_left_out && !t.loading) else { return };
+        let Some(t) = self.talk_chats.thread.as_mut().filter(|t| !t.newer_left_out && !t.loading && !t.hidden) else { return };
         let Some(last) = t.window.back().and_then(|m| m.id.parse::<i64>().ok()).filter(|last| *last > t.seen) else { return };
         t.seen = last;
         let thread = t.root;

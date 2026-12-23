@@ -3,9 +3,9 @@
 //! Engine tests: nothing is lost between a conversation and its threads. What the server says of them
 //! changes what the open conversation shows, which its worker is then asked to say again; a message that
 //! wasn't sent is always somewhere the user can reach; an answer to a thread's first message is in that
-//! thread.
+//! thread; and what isn't drawn isn't seen.
 
-use quatrelle_model::pim::teams::Unsent;
+use quatrelle_model::pim::teams::{Fresh, Unsent};
 
 use super::*;
 use crate::TalkUnsent;
@@ -262,6 +262,38 @@ fn an_answer_to_the_first_message_of_a_thread_is_in_it() {
     s.take_jobs();
     assert!(matches!(s.run("talk.send", &answer("5")), Err(CmdError::Disabled(_))));
     assert!(talk_jobs(&mut s).is_empty(), "nothing went");
+    done(s);
+}
+
+/// Open and not drawn (the microphone of its conversation has the place), a thread isn't seen: what
+/// comes in it stays new, and a mention is announced.
+#[test]
+fn a_thread_that_isnt_drawn_isnt_seen() {
+    let mut s = beside("talk-kept-hidden");
+    s.module = Module::Talk;
+    s.run("notify.source", &json!({"source": "talk", "of": "all"})).unwrap();
+    s.talk_focus(true);
+    s.take_jobs();
+    s.talk_chats.thread.as_mut().unwrap().hidden = true;
+    let seen = |s: &mut Session| talk_jobs(s).iter().filter(|j| matches!(j, talk::Job::ThreadSeen { .. })).count();
+    let naming = |id: i64| ChatMessage { mentions: vec![Mention { user_id: Some("ana".into()), ..Mention::default() }], ..in_thread(id, 5, "bob") };
+    say(&mut s, vec![ThreadSummary { fresh: Fresh::Some, ..summary(5, "Roof", 3) }]);
+    news(&mut s, "r1", naming(10));
+    s.talk_focus(true);
+    assert_eq!((announced(&mut s).len(), seen(&mut s)), (1, 0));
+    assert!(s.talk_chats.threads_of(&r1())[0].fresh.any());
+    // The next one opened isn't either, until the window says.
+    s.run("talk.closeThread", &json!({"chat": r1()})).unwrap();
+    s.run("talk.openThread", &json!({"chat": r1(), "thread": "5"})).unwrap();
+    assert!(thread(&s).hidden);
+    s.set_clock(NOW + 60, 0);
+    let messages = vec![in_thread(6, 5, "bob"), naming(10)];
+    page(&mut s, ThreadPage { summary: summary(5, "Roof", 3), messages, ..Default::default() });
+    s.talk_chats.thread.as_mut().unwrap().hidden = false;
+    s.talk_focus(true);
+    news(&mut s, "r1", naming(11));
+    s.talk_focus(true);
+    assert_eq!((announced(&mut s).len(), seen(&mut s)), (0, 2), "drawn, it is");
     done(s);
 }
 

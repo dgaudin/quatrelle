@@ -231,9 +231,11 @@ fn the_microphone_is_never_hidden_by_the_other_column() {
     r.sound.pass(1_000);
     beside(&mut r, Some(9));
     assert!(r.sound.listening() && !r.sees("in Agenda") && !r.a.ui.conversations.column.alone, "{:?}", r.texts());
+    let hidden = |r: &Rig| r.a.session.talk_chats.thread.as_ref().is_some_and(|t| t.hidden);
+    assert!(hidden(&r), "the engine knows that it isn't seen");
     r.click("Stop");
     r.frames(2);
-    assert!(r.sees("in Agenda"), "then the thread has its place");
+    assert!(r.sees("in Agenda") && !hidden(&r), "then the thread has its place");
 }
 
 /// The threads of `r1` as its worker says them: none.

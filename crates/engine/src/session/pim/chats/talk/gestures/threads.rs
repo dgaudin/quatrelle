@@ -50,6 +50,8 @@ pub struct Threads {
     /// The last open thread was drawn in the conversation's place: the next one begins so, until the
     /// window says.
     alone: bool,
+    /// The same of one that wasn't drawn at all.
+    hidden: bool,
     /// The worker is asked to say the open conversation again ([`talk::Job::Retell`]): until it has, not
     /// all of it may be shown, and nothing more of it is marked read.
     pub(in super::super) retelling: bool,
@@ -68,6 +70,7 @@ impl Default for Threads {
             going: None,
             refused: None,
             alone: false,
+            hidden: false,
             retelling: false,
             quietly: false,
         }
@@ -125,6 +128,9 @@ pub struct OpenThread {
     pub note: Option<String>,
     /// It is drawn in the conversation's place, which isn't seen meanwhile (the window says so).
     pub alone: bool,
+    /// It isn't drawn, though open: something in the conversation has its place (the window says so).
+    /// None of it is seen then.
+    pub hidden: bool,
     /// The messages going out in it, and the changes going out of those it shows.
     pub outgoing: Vec<Outgoing>,
     /// The page last asked for (its `before`): asked once.
@@ -230,7 +236,7 @@ impl TalkChats {
     /// The open thread no longer is; whether there was one.
     pub(in super::super) fn drop_thread(&mut self) -> bool {
         let Some(t) = self.thread.take() else { return false };
-        self.threads.alone = t.alone;
+        (self.threads.alone, self.threads.hidden) = (t.alone, t.hidden);
         true
     }
 
@@ -407,8 +413,8 @@ impl Session {
                 let head = t.held(&thread.to_string()).cloned();
                 gives_back = t.unlisted();
                 t.drop_thread();
-                let alone = t.threads.alone;
-                t.thread = Some(OpenThread { root: thread, summary, head, loading: true, alone, ..OpenThread::default() });
+                let (alone, hidden) = (t.threads.alone, t.threads.hidden);
+                t.thread = Some(OpenThread { root: thread, summary, head, loading: true, alone, hidden, ..OpenThread::default() });
                 t.remake_outgoing();
             }
         }
