@@ -254,6 +254,8 @@ answers `webex::NOT_YET`. It follows Talk's shape, with one worker, as there is 
 - **The copy** (`store.rs`) is a data file per person, `webex-<hash of their id>`; signing out, or in as
   someone else, deletes theirs. Every event says which start of the worker it is of, and the engine
   (`engine/src/session/pim/chats/webex/`) obeys the last one alone.
+- **Reading** (`sync.rs` and its pieces, `read.rs`, `people.rs`) is written: the list, the open space,
+  what moved, names, what is gone. `docs/sync.md` says how often and by what rules.
 
 ## Transports
 

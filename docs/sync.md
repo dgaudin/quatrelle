@@ -1007,6 +1007,37 @@ before anything is asked.
 - Time is a deadline the loop looks at, never a sleep, so the tests move a clock instead of
   waiting.
 
+## Webex spaces (`crates/net/src/webex/chat/`)
+
+Not offered yet (`webex::WRITTEN`). One worker thread, as there is one sign-in, with a copy of the
+spaces and of their messages for each person; the rows and the open space's last page are told from it
+before anything is asked. Webex pushes nothing to a program without a public address, so all of it is
+asked for, within 60 requests in any minute, and 21 of those nobody asked for.
+
+- **The first reading**: whose sign-in it is, the whole list, then the last page and the members of the
+  30 most recently active spaces, one request every two seconds: 62 at most, in two minutes. Nothing of
+  it is unread, nor announced.
+- **The list** (`sync/listing.rs`) is read every 15 seconds, the hundred most recently active, on to
+  the next pages while they are newer than what the last reading had; and whole every 10 minutes. It
+  says that a space moved, never that something is unread: its messages do.
+- **Which space is read next** (`next_to_read` in `sync/catching_up.rs`, alone in trusting
+  `lastActivity`): the last that moved. Then, as Webex doesn't say what moves it, one that didn't every
+  30 seconds, the one left the longest, those active lately four times as often. A list found behind
+  a message it had a minute to follow isn't trusted for a day: one every 5 seconds.
+- **The open space** is read every 5 seconds while the window has the focus, and only then; its members
+  as it opens, once an hour at most, and when someone writes who isn't one.
+- **Pages** are 50 messages as asked, 100 as kept, 5,000 in all for a space. More than a page since the
+  last reading leaves a hole that is known: it is filled, 4 pages at most (10 in the open space), or
+  what is before it is let go, as Webex has it still. Nothing on screen skips over messages.
+- **What is gone** (`sync/vanished.rs`) is told by an absence, only where it can be nothing else: a
+  space, from a whole list read to its end, from two in a row when it came in pages or when half would
+  go; a message, from between the first and the last of a page, a minute after it was written. The
+  newest one, which no page is on both sides of, is asked for by its id.
+- **What can't be read** is its own trouble: a damaged row keeps the title it had, a space Webex
+  refuses is tried again the next day, one that fails is left alone from 30 seconds to an hour.
+- **Names** are the members' and the directory's, never a message's; an address until they are read.
+- **How far it is read**, favourites, levels and mutes are this computer's alone.
+
 ## Automatic replies on IMAP servers (`crates/net/src/protocols/sieve.rs`)
 
 On IMAP hosts, automatic replies are a Sieve script (RFC 5228) with a `vacation` action
