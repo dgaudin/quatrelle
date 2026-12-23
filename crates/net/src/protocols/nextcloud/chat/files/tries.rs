@@ -3,8 +3,10 @@
 //! What was shared in a room, or may have been, remembered by its content, so that nothing is shared
 //! twice: a voice message (`voice.rs`), the files of a parcel (`parcel.rs`).
 //!
-//! * When the answer to a share is lost, the room is looked through for a message with the
-//!   share's reference; not found, it is said not to have gone and nothing is shared again by itself. The try is remembered ([`Try`], by the server and its user, the room and what is in
+//! * When the answer to a share is lost, the room is looked through for a message of the user's own
+//!   with the share's reference (those of a parcel's files differ by a number only: whoever saw the
+//!   first could write the next); not found, it is said not to have gone and nothing is shared again
+//!   by itself. The try is remembered ([`Try`], by the server and its user, the room and what is in
 //!   the file): sent again by the user, the same content is looked for first, and what is on the
 //!   server already is shared rather than put a second time.
 //! * The words that go with several files go with the last of them. The try keeps the words it
@@ -20,6 +22,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use quatrelle_model::NextcloudError;
+use serde_json::Value;
 
 use super::super::worker::Clock;
 use super::super::{Nextcloud, WITHIN, chat_path, int, ocs_data, talk_reference, text};
@@ -222,6 +225,8 @@ impl Going {
     /// first try. A room that can't be read (its waiting room) is an error: it isn't known.
     pub(super) fn is_there(&self, n: &Nextcloud) -> Result<bool, NextcloudError> {
         let (path, limit) = (chat_path(&self.made.token)?, LOOK_BACK.to_string());
+        let own = n.own_id()?;
+        let ours = |m: &Value| int(m.get("id")) > self.made.since && text(m.get("referenceId")) == self.made.reference && of_user(m, &own, &n.base);
         let mut before: Option<i64> = None;
         for _ in 0..LOOKS {
             let mut fields = vec![
@@ -245,7 +250,7 @@ impl Going {
             let data = ocs_data(&r.body)?;
             let given = data.as_array().map(Vec::as_slice).unwrap_or_default();
             let ids = || given.iter().map(|m| int(m.get("id"))).filter(|id| *id > 0);
-            if given.iter().any(|m| int(m.get("id")) > self.made.since && text(m.get("referenceId")) == self.made.reference) {
+            if given.iter().any(ours) {
                 return Ok(true);
             }
             // Up to what was there before the first try, or to the start of the room.
@@ -256,6 +261,18 @@ impl Going {
         }
         // Too far back to be seen: what is known to have gone is there.
         Ok(self.made.went.is_some())
+    }
+}
+
+/// Whether the message `m` is of the user whose id is `own` on the server at `base`: by it, or, as another
+/// server may say it of its conversations, by both.
+fn of_user(m: &Value, own: &str, base: &str) -> bool {
+    let bare = |server: &str| server.trim_start_matches("https://").trim_end_matches('/').to_lowercase();
+    let id = text(m.get("actorId"));
+    match text(m.get("actorType")) {
+        "users" => id == own,
+        "federated_users" => id.rsplit_once('@').is_some_and(|(user, server)| user == own && bare(server) == bare(base)),
+        _ => false,
     }
 }
 

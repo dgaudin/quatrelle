@@ -12,7 +12,7 @@ use quatrelle_model::pim::talk::{
 
 use super::super::worker_tests::{ACCOUNT, Harness, connecting, harness, room, serving};
 use super::parcel::Opened;
-use crate::fake_nextcloud::{ChatRoom, Data};
+use crate::fake_nextcloud::{ChatRoom, Data, Message};
 use crate::protocols::nextcloud::webdav::ShareMeta;
 
 mod turns;
@@ -360,6 +360,34 @@ fn a_file_moved_without_a_message_has_one_when_sent_again() {
     assert_eq!(shared(&mut h, 1, one()), (vec![(0, PARCEL_NOT_SHARED.to_string())], true));
     assert_eq!(shared(&mut h, 2, one()), all_gone());
     assert_eq!(said(&h), pairs(&[("a (1).txt", "The plan")]));
+}
+
+/// Who saw the first file of a parcel come knows the references of the next: a message of theirs under
+/// one isn't the file, nor its words.
+#[test]
+fn a_message_of_someone_else_is_never_taken_for_the_file() {
+    let dir = Dir::new("guessed", &["a.txt", "b.txt"]);
+    for (kind, who) in [("users", "bob"), ("guests", "ana"), ("federated_users", "ana@studio.example")] {
+        let mut h = budget(|_| {});
+        with(&h, |d| d.dav.attachments.refuse_publish = [200, 0].into());
+        assert_eq!(shared(&mut h, 1, parcel(&dir.all(&["a.txt", "b.txt"]), "The plan")), (vec![(1, PARCEL_NOT_SHARED.to_string())], true));
+        let guessed = format!("{}-002", &references(&h)[0][..60]);
+        let theirs = Message { reference: guessed, actor_type: kind.into(), ..Message::said(5_000, who, "Mine") };
+        with(&h, |d| d.chat.rooms[0].messages.push(theirs));
+        assert_eq!(shared(&mut h, 2, parcel(&dir.all(&["b.txt"]), "The plan")), all_gone());
+        assert_eq!(said(&h), pairs(&[("a.txt", ""), ("", "Mine"), ("b.txt", "The plan")]), "{kind}");
+    }
+}
+
+/// Who the user is on the server may not be the name they sign in with: what was shared is theirs all
+/// the same, and nothing is shared again before that is known.
+#[test]
+fn a_share_is_found_whatever_the_user_signs_in_with() {
+    let dir = Dir::new("other-id", &["a.txt"]);
+    let mut h = budget(|d| d.user_id = Some("5f3a9c".into()));
+    with(&h, |d| d.dav.attachments.lose_next = true);
+    assert_eq!(shared(&mut h, 1, parcel(&dir.all(&["a.txt"]), "The plan")), all_gone());
+    assert_eq!(said(&h), pairs(&[("a.txt", "The plan")]));
 }
 
 /// The answer lost and the room out of reach: it isn't known, and it isn't shared again before it

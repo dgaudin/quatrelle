@@ -8,7 +8,7 @@ use std::sync::{Arc, Weak};
 
 use super::super::worker_tests::{Moved, connecting, room, serving};
 use super::tries::{Given, Going, Put, Sending, Tries};
-use crate::fake_nextcloud::Message;
+use crate::fake_nextcloud::{LOGIN, Message};
 use quatrelle_model::NextcloudError;
 
 fn sending(token: &str, worker: &Weak<()>) -> Sending {
@@ -100,7 +100,8 @@ fn what_may_not_have_gone_is_remembered_the_longest() {
 #[test]
 fn a_share_is_looked_for_as_far_back_as_its_first_try() {
     let server = serving(vec![room("abc123", 1..=350)]);
-    let n = connecting(&server)().unwrap();
+    let n = connecting(&server)().unwrap().with_user_id(LOGIN);
+    server.data.lock().unwrap().chat.rooms[0].messages.iter_mut().for_each(|m| m.actor_id = LOGIN.into());
     let worker = Arc::new(());
     let mut going = Going::begin(&Tries::default(), &sending("abc123", &Arc::downgrade(&worker)), [1; 32], Given::Anew, "").unwrap();
     let name = |id: usize| server.data.lock().unwrap().chat.rooms[0].messages[id - 1].reference = going.made.reference.clone();
@@ -117,12 +118,39 @@ fn a_share_is_looked_for_as_far_back_as_its_first_try() {
     assert_eq!(going.went_before(&n), Ok(true));
 }
 
+/// Only a message of the user's own is their share, by the id the server knows them by, or by that and
+/// the server's name in a conversation of another one. Who they are not being known, nothing is.
+#[test]
+fn a_share_is_the_users_own() {
+    let server = serving(vec![room("abc123", 1..=4)]);
+    let n = || connecting(&server)().unwrap();
+    let here = server.base.trim_start_matches("https://").to_string();
+    let going = Going::begin(&Tries::default(), &sending("abc123", &Weak::new()), [1; 32], Given::Anew, "").unwrap();
+    for (kind, who, ours) in [
+        ("users", LOGIN.to_string(), true),
+        ("users", "bob".into(), false),
+        ("users", LOGIN.to_uppercase(), false),
+        ("guests", LOGIN.into(), false),
+        ("bots", LOGIN.into(), false),
+        ("federated_users", format!("{LOGIN}@{here}/"), true),
+        ("federated_users", format!("{LOGIN}@studio.example"), false),
+        ("federated_users", format!("bob@{here}"), false),
+        ("", String::new(), false),
+    ] {
+        let theirs = Message { reference: going.made.reference.clone(), actor_type: kind.into(), ..Message::said(4, &who, "m") };
+        server.data.lock().unwrap().chat.rooms[0].messages[3] = theirs;
+        assert_eq!(going.is_there(&n()), Ok(ours), "{kind} {who}");
+    }
+    server.data.lock().unwrap().user_id = Some(String::new());
+    assert!(going.is_there(&n()).is_err());
+}
+
 /// A room that never ends isn't read for ever.
 #[test]
 fn a_share_is_not_looked_for_without_end() {
     let long = (1..=1_500).map(|id| Message::said(id, "bob", "m")).collect();
     let server = serving(vec![crate::fake_nextcloud::ChatRoom { messages: long, ..room("abc123", 1..=1) }]);
     let going = Going::begin(&Tries::default(), &sending("abc123", &Weak::new()), [1; 32], Given::Anew, "").unwrap();
-    assert_eq!(going.is_there(&connecting(&server)().unwrap()), Ok(false));
+    assert_eq!(going.is_there(&connecting(&server)().unwrap().with_user_id(LOGIN)), Ok(false));
     assert_eq!(server.calls().len(), 10);
 }

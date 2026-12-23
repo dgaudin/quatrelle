@@ -256,7 +256,8 @@ impl Data {
         let meta: Value = serde_json::from_str(meta).unwrap_or_default();
         let name = path.rsplit('/').next().unwrap_or_default();
         self.chat.next_message += 1;
-        let mut message = Message::said(self.chat.next_message, LOGIN, meta["caption"].as_str().unwrap_or("{file}"));
+        let author = self.user_id.as_deref().unwrap_or(LOGIN);
+        let mut message = Message::said(self.chat.next_message, author, meta["caption"].as_str().unwrap_or("{file}"));
         message.reference = reference.into();
         message.parameters = json!({"file": {
             "type": "file", "id": (9_000 + self.chat.next_message).to_string(), "name": name, "path": path.trim_start_matches('/'),

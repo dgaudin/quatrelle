@@ -8,8 +8,8 @@
 //!   others go, and the words with the last of those. A network cut, a sign-in lost or a server that
 //!   asks to wait stops there, with nothing shared of what waited; a server with no room left takes
 //!   no more, and what it took is shared.
-//! * Two files or more say that they go together by their references: the same sixty digits, then
-//!   the number of each.
+//! * Two files or more say that they go together by their references: the same sixty digits, drawn at
+//!   random for each parcel, then the number of each.
 //! * Each is shared once, whatever becomes of the answers and of the worker (`tries.rs`,
 //!   `parcel/sharing.rs`): sent again by the user, what is in the room already is said to have gone.
 //!   Those that went are known to have been heard of only once the worker has told how the whole

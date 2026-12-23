@@ -193,6 +193,11 @@ impl Nextcloud {
         usable_user_id(data.get("id")).ok_or_else(|| NextcloudError::Failed("Nextcloud didn't say who the user is".into()))
     }
 
+    /// The user's own id on the server, asked for when it isn't known: never the login in its place.
+    pub(super) fn own_id(&self) -> Result<String, NextcloudError> {
+        self.user_id.clone().map_or_else(|| self.user_id(), Ok)
+    }
+
     /// Whether the server is a Nextcloud ready for use: installed, not in maintenance.
     pub fn status(&self) -> Result<(), NextcloudError> {
         let r = self.send(&Request::get(&format!("{}/status.php", self.base), MAX_STATUS), "status")?;
