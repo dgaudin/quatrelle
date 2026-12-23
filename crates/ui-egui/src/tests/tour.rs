@@ -78,7 +78,7 @@ pub(crate) fn tour() {
                 unsent: 2,
                 changes: 1,
                 sending: 1,
-                voices: crate::dialogs::VoicesLost { sending: 1, kept: 2, rooms: "Budget".into(), files: 1 },
+                voices: crate::dialogs::VoicesLost { sending: 1, kept: 2, rooms: "Budget".into(), files: 1, laters: 1 },
             },
             Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() },
             Dialog::TalkRules(Default::default()),

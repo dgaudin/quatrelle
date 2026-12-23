@@ -4397,6 +4397,7 @@ tick	Read	تمت القراءة
 	{name} is bigger than a conversation takes (100 MB)	{name} أكبر مما تقبله المحادثة (100 ميغابايت)
 	These files couldn't be shared	تعذّرت مشاركة هذه الملفات
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	ملفات لا تزال قيد المشاركة: {n}. قد لا تصل إذا أُغلق Quatrelle الآن: انتظر لحظة، أو أغلقه على أي حال.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	رسائل قيد الجدولة: {n}. قد لا تتم جدولتها إذا أُغلق Quatrelle الآن: انتظر لحظة، أو أغلق على أي حال.
 	Send without notifying	إرسال دون إشعار
 	What you send here notifies no one	ما ترسله هنا لا يُشعر أحدًا
 	A poll notifies people all the same	الاستطلاع يُشعر الأشخاص رغم ذلك

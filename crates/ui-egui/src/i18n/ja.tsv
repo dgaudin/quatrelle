@@ -4389,6 +4389,7 @@ tick	Read	既読
 	{name} is bigger than a conversation takes (100 MB)	{name} は、会話が受け付ける大きさ (100 MB) を超えています
 	These files couldn't be shared	これらのファイルを共有できませんでした
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	まだ共有中のファイル: {n}。今 Quatrelle を閉じると送信されないことがあります。少し待つか、そのまま閉じてください。
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	予約中のメッセージ: {n}。今 Quatrelle を閉じると予約されない可能性があります。少し待つか、このまま閉じてください。
 	Send without notifying	通知せずに送信
 	What you send here notifies no one	ここで送信するものは誰にも通知されません
 	A poll notifies people all the same	アンケートは通知されます

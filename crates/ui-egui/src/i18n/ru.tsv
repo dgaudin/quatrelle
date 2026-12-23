@@ -4393,6 +4393,7 @@ tick	Read	Прочитано
 	{name} is bigger than a conversation takes (100 MB)	{name} больше, чем принимает беседа (100 МБ)
 	These files couldn't be shared	Не удалось отправить эти файлы
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Файлы, которые ещё отправляются: {n}. Они могут не уйти, если закрыть Quatrelle сейчас: подождите немного или всё равно закройте.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	Сообщения, отправка которых планируется: {n}. Они могут остаться незапланированными, если закрыть Quatrelle сейчас: подождите немного или закройте всё равно.
 	Send without notifying	Отправлять без уведомления
 	What you send here notifies no one	То, что вы отправляете здесь, никого не уведомляет
 	A poll notifies people all the same	Опрос всё равно отправляет уведомление

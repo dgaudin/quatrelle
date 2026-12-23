@@ -4389,6 +4389,7 @@ tick	Read	נקרא
 	{name} is bigger than a conversation takes (100 MB)	{name} גדול ממה ששיחה מקבלת (100 מ״ב)
 	These files couldn't be shared	לא ניתן היה לשתף את הקבצים האלה
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	קבצים שעדיין משותפים: {n}. ייתכן שלא יישלחו אם Quatrelle ייסגר עכשיו: המתינו רגע, או סגרו בכל זאת.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	הודעות שתזמונן בעיצומו: {n}. ייתכן שהן לא יתוזמנו אם Quatrelle ייסגר עכשיו: המתינו רגע, או סגרו בכל זאת.
 	Send without notifying	שליחה ללא התראה
 	What you send here notifies no one	מה שנשלח כאן לא מתריע לאיש
 	A poll notifies people all the same	סקר מתריע בכל זאת

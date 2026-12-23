@@ -36,6 +36,12 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                     n = voices.files
                 ));
             }
+            if voices.laters > 0 {
+                said.push(tf!(
+                    "Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.",
+                    n = voices.laters
+                ));
+            }
             if voices.kept > 0 {
                 said.push(tf!(
                     "Voice messages not sent: {n} ({where}). Closing Quatrelle deletes them: cancel and send them from their conversation, or close anyway.",

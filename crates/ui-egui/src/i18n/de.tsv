@@ -4388,6 +4388,7 @@ tick	Read	Gelesen
 	{name} is bigger than a conversation takes (100 MB)	{name} ist größer, als eine Unterhaltung annimmt (100 MB)
 	These files couldn't be shared	Diese Dateien konnten nicht geteilt werden
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Dateien, die noch geteilt werden: {n}. Sie kommen vielleicht nicht an, wenn Quatrelle jetzt geschlossen wird: Warten Sie einen Moment oder schließen Sie trotzdem.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	Nachrichten, die gerade geplant werden: {n}. Sie werden möglicherweise nicht geplant, wenn Quatrelle jetzt geschlossen wird: Warten Sie einen Moment oder schließen Sie trotzdem.
 	Send without notifying	Senden, ohne zu benachrichtigen
 	What you send here notifies no one	Was Sie hier senden, benachrichtigt niemanden
 	A poll notifies people all the same	Eine Umfrage benachrichtigt trotzdem

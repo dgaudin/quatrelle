@@ -211,6 +211,25 @@ fn a_conversation_left_meanwhile_is_said() {
     assert_eq!(held(&w.a).0, "See you");
 }
 
+/// Quatrelle closed before the server has answered: it is asked first, as for files on their way; an
+/// answer, whichever, and nothing is.
+#[test]
+fn a_message_being_scheduled_is_said_before_quatrelle_closes() {
+    const GOING: &str = "Messages being scheduled: 1. They may not be if Quatrelle closes now: wait a moment, or close anyway.";
+    let mut w = App::of("talk-later-close", vec![]);
+    assert!(!w.a.ask_about_lost(false));
+    for answer in [None, Some(LaterError::Refused { status: 403 })] {
+        w.a.act(Action::Run("talk.schedule", json!({"chat": r1(), "text": "See you", "at": NOW + 3_600})));
+        w.texts();
+        let ask = ask_of(&w.asked()[0]);
+        assert!(w.a.ask_about_lost(false) && w.sees(GOING), "{answer:?}");
+        w.a.ui.dialog = None;
+        w.done(ask, answer);
+        w.read(ask, Ok(vec![]));
+        assert!(!w.a.ask_about_lost(false), "{answer:?}");
+    }
+}
+
 /// Another conversation, or the mail, is on screen as the server refuses: the words are back in the
 /// box they were written in, and a notice says which.
 #[test]

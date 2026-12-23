@@ -204,6 +204,24 @@ fn an_agents_message_never_comes_back_in_the_users_box() {
     done(s);
 }
 
+/// The user's new messages the server hasn't answered are counted, for the window to say so as it
+/// closes: neither an agent's, nor a change of one that is there already.
+#[test]
+fn the_users_messages_being_scheduled_are_counted() {
+    let (mut s, chat) = sending("talk-later-writing");
+    let v = json!({"chat": chat, "text": "See you", "at": NOW + 60});
+    s.run_for_agent("talk.schedule", &v).unwrap();
+    ask(&mut s, "talk.unschedule", &json!({"chat": chat, "scheduled": "12"}));
+    assert_eq!(s.talk_laters_writing(), 0);
+    let (made, refused) = (ask(&mut s, "talk.schedule", &v), ask(&mut s, "talk.schedule", &v));
+    assert_eq!(s.talk_laters_writing(), 2);
+    answered(&mut s, refused, Some(LaterError::Gone), None);
+    assert_eq!(s.talk_laters_writing(), 1);
+    answered(&mut s, made, None, Some(vec![]));
+    assert_eq!(s.talk_laters_writing(), 0);
+    done(s);
+}
+
 /// Offline, everything is refused at once and nothing is kept to be asked later.
 #[test]
 fn nothing_is_scheduled_offline() {

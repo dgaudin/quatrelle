@@ -227,6 +227,12 @@ impl Session {
         })
     }
 
+    /// How many messages of the user's own (not an agent's) are being scheduled: not known to be if
+    /// Quatrelle closes now. A change or a deletion of one leaves it on the server, as it was.
+    pub fn talk_laters_writing(&self) -> usize {
+        self.talk_chats.laters.going.values().filter(|g| g.id.is_none() && !g.by_agent).count()
+    }
+
     /// The oldest write that wasn't made, once, for the window: a new message goes back in its box.
     pub fn take_talk_later_left(&mut self) -> Option<TalkLaterLeft> {
         self.talk_chats.laters.left.pop_front()

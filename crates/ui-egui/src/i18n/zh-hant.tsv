@@ -4403,6 +4403,7 @@ tick	Read	已讀
 	{name} is bigger than a conversation takes (100 MB)	{name} 超過對話接受的大小（100 MB）
 	These files couldn't be shared	無法共用這些檔案
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	仍在共用的檔案：{n}。如果現在關閉 Quatrelle，它們可能無法送出：請稍候，或仍然關閉。
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	正在排程的訊息：{n}。如果現在關閉 Quatrelle，它們可能不會被排程：請稍候，或仍然關閉。
 	Send without notifying	傳送但不通知
 	What you send here notifies no one	你在此傳送的內容不會通知任何人
 	A poll notifies people all the same	投票仍會通知他人

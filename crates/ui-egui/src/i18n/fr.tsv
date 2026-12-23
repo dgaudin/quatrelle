@@ -4392,6 +4392,7 @@ tick	Read	Lu
 	{name} is bigger than a conversation takes (100 MB)	{name} dépasse ce qu’une conversation accepte (100 Mo)
 	These files couldn't be shared	Ces fichiers n’ont pas pu être partagés
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Fichiers encore en cours de partage : {n}. Ils risquent de ne pas partir si Quatrelle se ferme maintenant : patientez un instant, ou fermez quand même.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	Messages en cours de programmation : {n}. Ils risquent de ne pas l’être si Quatrelle se ferme maintenant : patientez un instant, ou fermez quand même.
 	Send without notifying	Envoyer sans notifier
 	What you send here notifies no one	Ce que vous envoyez ici ne notifie personne
 	A poll notifies people all the same	Un sondage notifie quand même

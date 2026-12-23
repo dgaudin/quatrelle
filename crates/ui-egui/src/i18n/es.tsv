@@ -4392,6 +4392,7 @@ tick	Read	Leído
 	{name} is bigger than a conversation takes (100 MB)	{name} supera lo que admite una conversación (100 MB)
 	These files couldn't be shared	No se pudieron compartir estos archivos
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Archivos que aún se están compartiendo: {n}. Puede que no salgan si Quatrelle se cierra ahora: espere un momento o cierre de todos modos.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	Mensajes que se están programando: {n}. Es posible que no se programen si Quatrelle se cierra ahora: espere un momento o cierre de todos modos.
 	Send without notifying	Enviar sin notificar
 	What you send here notifies no one	Lo que envía aquí no notifica a nadie
 	A poll notifies people all the same	Una encuesta notifica de todos modos

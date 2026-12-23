@@ -4391,6 +4391,7 @@ tick	Read	읽음
 	{name} is bigger than a conversation takes (100 MB)	{name}이(가) 대화가 받는 크기(100MB)를 넘습니다
 	These files couldn't be shared	이 파일들을 공유하지 못했습니다
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	아직 공유 중인 파일: {n}. 지금 Quatrelle를 닫으면 보내지지 않을 수 있습니다. 잠시 기다리거나 그대로 닫으세요.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	예약 중인 메시지: {n}. 지금 Quatrelle를 닫으면 예약되지 않을 수 있습니다. 잠시 기다리거나 그래도 닫으세요.
 	Send without notifying	알림 없이 보내기
 	What you send here notifies no one	여기서 보내는 내용은 아무에게도 알리지 않습니다
 	A poll notifies people all the same	설문은 그래도 알림을 보냅니다

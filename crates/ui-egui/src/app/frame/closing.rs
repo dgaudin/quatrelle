@@ -100,7 +100,8 @@ impl MailApp {
 
     /// The voice messages closing would lose: those on their way, and those recorded and not sent,
     /// the one under way too (the microphone closes with the window). They are deleted as Quatrelle
-    /// closes: nothing would show them any more.
+    /// closes: nothing would show them any more. With them, what else of a conversation's is on its
+    /// way: files, and messages to be sent later.
     fn voices_lost(&self) -> VoicesLost {
         let now = &self.ui.conversations.sound;
         let taking = now.taking.iter().filter(|t| t.ms > 0).map(|t| t.chat.as_str());
@@ -123,6 +124,7 @@ impl MailApp {
             kept: kept.len(),
             rooms: names.join(", "),
             files: self.session.talk_parcels_sending(),
+            laters: self.session.talk_laters_writing(),
         }
     }
 

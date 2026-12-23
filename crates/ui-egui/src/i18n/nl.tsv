@@ -4390,6 +4390,7 @@ tick	Read	Gelezen
 	{name} is bigger than a conversation takes (100 MB)	{name} is groter dan een gesprek aanneemt (100 MB)
 	These files couldn't be shared	Deze bestanden konden niet worden gedeeld
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Bestanden die nog worden gedeeld: {n}. Ze gaan misschien niet weg als Quatrelle nu sluit: wacht even, of sluit toch.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	Berichten die worden ingepland: {n}. Ze worden mogelijk niet ingepland als Quatrelle nu sluit: wacht even, of sluit toch.
 	Send without notifying	Verzenden zonder melding
 	What you send here notifies no one	Wat je hier verzendt, geeft niemand een melding
 	A poll notifies people all the same	Een peiling geeft toch een melding

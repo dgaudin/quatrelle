@@ -48,8 +48,8 @@ pub use organize::*;
 pub use other::{FileHolds, PrintForm};
 pub use writing::*;
 
-/// What closing Quatrelle would lose of the user's voice messages, and of the files they share in a
-/// Talk conversation.
+/// What closing Quatrelle would lose of the user's voice messages, of the files they share in a Talk
+/// conversation, and of what they write there to be sent later.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct VoicesLost {
     /// On their way: they may not arrive.
@@ -60,11 +60,13 @@ pub struct VoicesLost {
     pub rooms: String,
     /// Lots of files on their way: they may not arrive.
     pub files: usize,
+    /// Messages the server is asked to send later, and hasn't agreed to yet.
+    pub laters: usize,
 }
 
 impl VoicesLost {
     pub(crate) fn any(&self) -> bool {
-        self.sending + self.kept + self.files > 0
+        self.sending + self.kept + self.files + self.laters > 0
     }
 }
 
