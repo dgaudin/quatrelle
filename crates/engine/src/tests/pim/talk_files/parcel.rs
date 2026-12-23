@@ -83,8 +83,10 @@ fn the_files_the_words_and_where_they_go_are_checked_before_anything_is_asked() 
     assert!(matches!(s.run("talk.sendFiles", &elsewhere), Err(CmdError::Disabled(_))), "another conversation is open");
     // The server says nothing of `media-caption`: they would be notified all the same.
     assert!(matches!(s.run("talk.sendFiles", &with("silent", json!(true))), Err(CmdError::Disabled(_))));
-    // Files that aren't there: nothing goes.
-    assert!(matches!(s.run("talk.sendFiles", &good), Err(CmdError::Failed(_))));
+    // Files that aren't there: nothing goes. (Full paths, as this system writes them.)
+    let gone: Vec<String> =
+        ["plan.pdf", "roof.jpg"].iter().map(|n| std::env::temp_dir().join("quatrelle-none").join(n).to_string_lossy().into()).collect();
+    assert!(matches!(s.run("talk.sendFiles", &with("paths", json!(gone))), Err(CmdError::Failed(_))));
     assert!(s.talk_can_send_files(&chat) && s.talk_parcel(&chat).is_none() && s.take_talk_parcel_left().is_none());
     assert_eq!((s.talk_parcels_sending(), talk_jobs(&mut s)), (0, vec![]));
     done(s);
