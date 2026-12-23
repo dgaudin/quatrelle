@@ -65,12 +65,16 @@ fn head(p: &Pane, ui: &mut Ui, thread: &ThreadView, row: &ChatRow, alone: bool, 
             heading(ui, &p.t, thread.summary, 15.0, ui.available_width());
         });
     });
-    let of = widgets::shorten(&one_line(&row.name), 60);
-    ui.label(RichText::new(tf!("in {conversation}", conversation = of)).size(12.5).color(p.t.dim));
-    thread_refused(p, ui, thread.summary);
-    for said in thread.note.as_deref().into_iter().chain(thread.loading.then_some(tl!("Loading…"))) {
-        ui.label(RichText::new(said).size(12.5).color(p.t.dim));
-    }
+    // Under the title, on its side.
+    let side = if i18n::current().rtl() { Align::Max } else { Align::Min };
+    ui.with_layout(Layout::top_down(side), |ui| {
+        let of = widgets::shorten(&one_line(&row.name), 60);
+        ui.label(RichText::new(tf!("in {conversation}", conversation = of)).size(12.5).color(p.t.dim));
+        thread_refused(p, ui, thread.summary);
+        for said in thread.note.as_deref().into_iter().chain(thread.loading.then_some(tl!("Loading…"))) {
+            ui.label(RichText::new(said).size(12.5).color(p.t.dim));
+        }
+    });
     if let Some(chat) = p.view.open.filter(|_| close) {
         acts.extend(p.view.service.act("closeThread", json!({"chat": chat})));
     }

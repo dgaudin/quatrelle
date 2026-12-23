@@ -139,7 +139,6 @@ fn a_talk_notification_opens_at_its_message() {
 /// conversation's as any other.
 #[test]
 fn a_notification_of_a_thread_opens_the_thread() {
-    use quatrelle_engine::model::pim::talk::written;
     let (mut a, dir, jobs, told) = talk_with_rooms("notices-talk-thread");
     a.session.module = quatrelle_engine::Module::Mail;
     let ctx = egui::Context::default();
@@ -161,24 +160,16 @@ fn a_notification_of_a_thread_opens_the_thread() {
         assert!(a.session.talk_chats.thread.is_none(), "{odd:?}");
     }
     jobs.borrow_mut().clear();
-    if written::OPENED {
-        // From another conversation, in another module.
-        a.run("talk.open", json!({"chat": row_id("sample", "r2")}));
-        a.session.module = quatrelle_engine::Module::Mail;
-    } else {
-        let mut t = quatrelle_engine::OpenThread::default();
-        t.root = 5;
-        a.session.talk_chats.thread = Some(t);
-    }
+    // From another conversation, in another module.
+    a.run("talk.open", json!({"chat": row_id("sample", "r2")}));
+    a.session.module = quatrelle_engine::Module::Mail;
     told.borrow_mut().answers.push((there("5"), ChatNoteAction::Reply));
     settle(&ctx, &mut a);
     assert_eq!((a.session.module, a.session.talk_chats.open.as_deref()), (quatrelle_engine::Module::Talk, Some(row.as_str())));
     assert_eq!(a.session.talk_chats.thread.as_ref().map(|t| t.root), Some(5));
     assert_eq!(opened_at(&jobs), 0, "not in the conversation: {:?}", jobs.borrow());
-    if written::OPENED {
-        let at = |j: &Job| matches!(j, Job::Talk { job: talk::Job::OpenThread { room, thread: Some(5), at: Some(7), .. } } if room == "r1");
-        assert_eq!(jobs.borrow().iter().filter(|j| at(j)).count(), 1, "{:?}", jobs.borrow());
-    }
+    let at = |j: &Job| matches!(j, Job::Talk { job: talk::Job::OpenThread { room, thread: Some(5), at: Some(7), .. } } if room == "r1");
+    assert_eq!(jobs.borrow().iter().filter(|j| at(j)).count(), 1, "{:?}", jobs.borrow());
     frame(&ctx, &mut a, vec![Event::Text("On my way".into())]);
     settle(&ctx, &mut a);
     let mut written_in = |key: &str| crate::conversations::draft(&mut a.ui.conversations, key).text.clone();

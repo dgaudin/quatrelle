@@ -22,14 +22,10 @@ use crate::{Action, UiState, i18n, widgets};
 /// The line that leads to them.
 const ENTRY_H: f32 = 32.0;
 
-/// The threads followed whose conversation is listed, as they were last said: the conversation's own
-/// word of one comes sooner than the list of those followed.
+/// The threads followed whose conversation is listed.
 fn shown(s: &Session) -> impl Iterator<Item = (&ChatRow, &ThreadSummary)> {
     let chats = &s.talk_chats;
-    chats.followed.list.iter().filter_map(|(row, t)| {
-        let known = chats.threads_of(row).iter().find(|x| x.root == t.root).unwrap_or(t);
-        Some((chats.row(row)?, known))
-    })
+    chats.followed.list.iter().filter_map(|(row, t)| Some((chats.row(row)?, t)))
 }
 
 /// Whether they have the conversations' place.

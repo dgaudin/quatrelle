@@ -155,20 +155,6 @@ fn a_thread_is_beside_its_conversation_or_in_its_place() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Both columns in both themes: the same texts in each.
-#[test]
-fn a_thread_is_drawn_in_both_themes() {
-    let (mut a, dir, _) = threaded("talk-threads-looks", true, true);
-    let (ctx, mut tex) = (egui::Context::default(), Textures::default());
-    a.ui.conversations.threads.listed = Some(r1());
-    let listed = drawn(&ctx, &mut a, &mut tex, "talk-threads-list");
-    assert!(listed.iter().any(|t| t.starts_with("2 replies · ")), "{listed:?}");
-    beside(&mut a);
-    let open = drawn(&ctx, &mut a, &mut tex, "talk-threads-open");
-    assert_eq!(open.iter().filter(|t| *t == HEAD).count(), 2, "{open:?}");
-    let _ = std::fs::remove_dir_all(dir);
-}
-
 /// What is written in the thread's box is sent in it, and comes back in it when it is refused; the
 /// conversation's box has its own words all along.
 #[test]

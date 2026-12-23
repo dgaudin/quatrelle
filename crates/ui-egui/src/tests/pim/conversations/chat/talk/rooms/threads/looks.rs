@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! UI tests: Talk with threads as it is seen: one beside its conversation, their list, in a narrow
-//! window, those followed, one renamed, light and dark. With `QUATRELLE_FRAME_PNG` set to a folder they
+//! UI tests: Talk with threads as it is seen in the whole window: one beside its conversation, in
+//! its bar's tightest room, in a narrow window, one renamed, those followed; light, dark and from right
+//! to left (one open and their list are in `chat/threads.rs`, whatever the service). With `QUATRELLE_FRAME_PNG` set to a folder they
 //! are painted there, to be looked at.
 
 use quatrelle_engine::model::pim::talk::TalkPerson;
@@ -147,10 +148,10 @@ fn threads_as_they_are_seen() {
     for wanted in ["Budget 2027", "dans Budget 2027", "4 réponses", "Purchases of the spring", "Fils suivis"] {
         assert!(!where_is(&wide, wanted).is_empty(), "{wanted:?} in {wide:?}");
     }
-    assert_eq!(where_is(&wide, "Écrivez un message").len(), 2, "{wide:?}");
+    assert_eq!((where_is(&wide, "Écrivez un message").len(), where_is(&wide, "Répondre dans le fil").len()), (1, 1), "{wide:?}");
     w.look(&mut a, "tight", (1120, 800));
     let narrow = w.look(&mut a, "narrow", (860, 800));
-    assert_eq!((where_is(&narrow, "Écrivez un message").len(), where_is(&narrow, "dans Budget 2027").len()), (1, 1), "{narrow:?}");
+    assert_eq!((where_is(&narrow, "Répondre dans le fil").len(), where_is(&narrow, "dans Budget 2027").len()), (1, 1), "{narrow:?}");
     let crate::Action::Dialog(d) = crate::panes::talk::threads::renaming::open(&r1(), &a.session.talk_chats.threads_of(&r1())[0]) else {
         panic!("its window")
     };
@@ -158,16 +159,11 @@ fn threads_as_they_are_seen() {
     assert_eq!(where_is(&w.look(&mut a, "rename", (1280, 800)), "Renommer le fil").len(), 1);
     a.ui.dialog = None;
     a.session.talk_chats.thread = None;
-    a.ui.conversations.threads.listed = Some(r1());
-    let listed = w.look(&mut a, "list", (1440, 860));
-    assert_eq!(where_is(&listed, "Ouvrir un fil…").len(), 1, "{listed:?}");
-    w.look(&mut a, "list-narrow", (860, 800));
-    a.ui.conversations.threads.listed = None;
     a.session.talk_chats.followed.shown = true;
     let followed = w.look(&mut a, "followed", (1280, 800));
-    assert!(
-        where_is(&followed, "Budget 2027 · 4 réponses").len() == 1 && where_is(&followed, "Site meetings · 1 réponse").len() == 1,
-        "{followed:?}"
-    );
+    // Under the arrow back, each with its conversation.
+    for wanted in ["Delivery", "Parking", "Site meetings", "4 réponses", "1 réponse"] {
+        assert!(!where_is(&followed, wanted).is_empty(), "{wanted:?} in {followed:?}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }

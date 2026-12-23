@@ -4,7 +4,7 @@
 //! and deleted where they are shown, its bell, its new title, the poll made in it; a notification that
 //! opens it; the keyboard, in its box and out of it.
 
-use quatrelle_engine::model::pim::talk::{THREAD_NO_RENAME, THREAD_UNTITLED, written};
+use quatrelle_engine::model::pim::talk::{THREAD_NO_RENAME, THREAD_UNTITLED};
 use quatrelle_engine::model::pim::teams::NotifyLevel;
 
 use super::*;
@@ -161,21 +161,21 @@ fn a_thread_has_its_bell_and_its_title() {
     assert_eq!(where_is(&panes(&ctx, &mut a, WIDE), THREAD_UNTITLED).len(), 1);
     form(&mut a, "March delivery");
     press(&ctx, &mut a, "Rename");
-    if written::OPENED {
-        assert_eq!(a.session.talk_chats.threads.going.as_ref().map(|(_, row, root)| (row.clone(), *root)), Some((r1(), 5)));
-        assert!(where_is(&panes(&ctx, &mut a, WIDE), "Sending…").len() == 1);
-        let ask = a.session.talk_chats.threads.going.as_ref().unwrap().0;
-        let done = |error: &str| talk::Event::ThreadDone { account: "sample".into(), room: "r1".into(), ask, error: Some(error.into()) };
-        a.session.apply(talk_event(done(THREAD_NO_RENAME)));
-    } else {
-        a.session.talk_chats.threads.refused = Some((r1(), 5, THREAD_NO_RENAME.into()));
-        let Some(Dialog::TalkThread(f)) = &mut a.ui.dialog else { panic!("its window") };
-        (f.error, f.asked) = (None, true);
-    }
+    let going = a.session.talk_chats.threads.going.clone().expect("asked");
+    assert_eq!((going.1.as_str(), going.2), (r1().as_str(), 5));
+    assert!(where_is(&panes(&ctx, &mut a, WIDE), "Sending…").len() == 1);
+    let done = |ask, error: Option<&str>| talk::Event::ThreadDone { account: "sample".into(), room: "r1".into(), ask, error: error.map(Into::into) };
+    a.session.apply(talk_event(done(going.0, Some(THREAD_NO_RENAME))));
     let shown = panes(&ctx, &mut a, WIDE);
     assert_eq!(where_is(&shown, THREAD_NO_RENAME).len(), 2, "in the window, which stays with what was typed, and in the thread: {shown:?}");
     let Some(Dialog::TalkThread(f)) = &a.ui.dialog else { panic!("it stays") };
     assert_eq!((f.title.as_str(), f.asked), ("March delivery", false));
+    // Asked again and taken, the window closes.
+    press(&ctx, &mut a, "Rename");
+    let ask = a.session.talk_chats.threads.going.as_ref().expect("again").0;
+    a.session.apply(talk_event(done(ask, None)));
+    panes(&ctx, &mut a, WIDE);
+    assert!(a.ui.dialog.is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -213,10 +213,6 @@ fn the_keyboard_follows_the_thread() {
     type_in(&ctx, &mut a, "nowhere");
     assert_eq!((text_of(&mut a, &r1()), text_of(&mut a, &there)), ("for everyone here.".into(), "in it".into()));
     esc(&mut a);
-    if !written::OPENED {
-        a.session.talk_chats.thread = None;
-        ran(&a.session, &mut a.ui.conversations, "talk.closeThread", &json!({"chat": r1()}));
-    }
     assert!(a.session.talk_chats.thread.is_none());
     type_in(&ctx, &mut a, " Bye");
     assert_eq!((text_of(&mut a, &r1()), text_of(&mut a, &there)), ("for everyone here. Bye".into(), "in it".into()));
@@ -271,35 +267,30 @@ fn a_poll_is_made_in_the_thread_it_was_asked_from() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A thread is begun from the paperclip and from their list, never while a message is answered; an
-/// answer chosen since lets the title go.
+/// A thread is begun from the paperclip, and from their list when there is none yet: its title is asked
+/// for over the conversation's box, with the keyboard, and the list makes way for it.
 #[test]
-fn a_thread_is_begun_from_the_box() {
+fn a_thread_is_begun_from_the_box_or_from_the_list() {
     let (mut a, dir, _) = threaded("talk-threads-begin", true, true);
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let size = egui::vec2(WIDE, SIZE.1 as f32);
-    let begin = |ctx: &egui::Context, a: &mut MailApp| {
-        press(ctx, a, "Attach a file");
-        let at = where_is(&seen(ctx, a, WIDE), "Start a thread…")[0].center();
-        click_at(ctx, a, at, 1, size);
-        let title = draft(&mut a.ui.conversations, &r1()).title.clone();
-        frame_shapes(ctx, a, vec![key(Key::Escape, Modifiers::NONE)], size);
-        title
-    };
-    assert_eq!(begin(&ctx, &mut a).as_deref(), Some(""));
-    a.ui.conversations.reading.replying = Some((r1(), "4".into()));
-    panes(&ctx, &mut a, WIDE);
-    assert_eq!(draft(&mut a.ui.conversations, &r1()).title, None, "an answer begins no thread");
-    assert_eq!(begin(&ctx, &mut a), None);
-    // From their list: the quote and the time go instead.
-    draft(&mut a.ui.conversations, &r1()).go = Some(NOW + 3600);
-    a.ui.conversations.threads.listed = Some(r1());
-    let at = where_is(&panes(&ctx, &mut a, WIDE), "Start a thread…")[0].center();
-    click_at(&ctx, &mut a, at, 1, size);
-    let d = draft(&mut a.ui.conversations, &r1());
-    assert_eq!((d.title.as_deref(), d.go), (Some(""), None));
-    assert!(a.ui.conversations.reading.replying.is_none());
+    for from_list in [false, true] {
+        if from_list {
+            a.session.apply(talk_event(talk::Event::Threads { account: "sample".into(), room: "r1".into(), threads: vec![], up_to: 7 }));
+            a.ui.conversations.threads.listed = Some(r1());
+        } else {
+            press(&ctx, &mut a, "Attach a file");
+        }
+        let at = where_is(&panes(&ctx, &mut a, WIDE), "Start a thread…")[0].center();
+        click_at(&ctx, &mut a, at, 1, size);
+        type_in(&ctx, &mut a, "Roof");
+        let c = &mut a.ui.conversations;
+        assert!(c.threads.listed.is_none());
+        let d = draft(c, &r1());
+        assert_eq!((d.title.take().as_deref(), d.text.as_str()), (Some("Roof"), ""), "from the list: {from_list}");
+        type_in(&ctx, &mut a, "");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -364,26 +355,7 @@ fn the_list_opened_from_the_keyboard_has_it() {
     assert!(a.ui.conversations.threads.listed.is_some() && focused(&ctx, &mut a).as_deref() != Some("Close"));
     press(&ctx, &mut a, name);
     assert!(a.ui.conversations.threads.listed.is_none(), "the same button puts it away");
-    let all = controls(&ctx, &mut a, WIDE);
-    let at = all.iter().find(|(n, ..)| n == name).expect("the button").2.center();
     // Tab to it, as many times as it takes.
-    let tabs = (0..200).take_while(|_| {
-        frame_shapes(&ctx, &mut a, vec![key(Key::Tab, Modifiers::NONE)], size);
-        focused(&ctx, &mut a).as_deref() != Some(name)
-    });
-    assert!(tabs.count() < 200, "{at:?}");
-    // One open gives its place to their list; closed by its cross, the list it was opened from comes back.
-    beside(&mut a);
-    panes(&ctx, &mut a, WIDE);
-    let list = crate::panes::talk::threads::toggle(&a.session, &mut a.ui.conversations, &r1());
-    assert!(matches!(list, Some(Action::Run("talk.closeThread", _))) && a.ui.conversations.threads.listed.is_some());
-    a.ui.conversations.threads.reading.deleting = Some("6".into());
-    a.session.talk_chats.thread = None;
-    ran(&a.session, &mut a.ui.conversations, "talk.closeThread", &json!({"chat": r1()}));
-    assert_eq!(where_is(&panes(&ctx, &mut a, WIDE), "Delivery").len(), 3, "in the list again");
-    assert!(a.ui.conversations.threads.reading.deleting.is_none());
-    a.ui.conversations.threads.listed = None;
-    frame_shapes(&ctx, &mut a, vec![], size);
     let tabs = (0..200).take_while(|_| {
         frame_shapes(&ctx, &mut a, vec![key(Key::Tab, Modifiers::NONE)], size);
         focused(&ctx, &mut a).as_deref() != Some(name)
@@ -393,6 +365,36 @@ fn the_list_opened_from_the_keyboard_has_it() {
     frame_shapes(&ctx, &mut a, vec![], size);
     assert_eq!(focused(&ctx, &mut a).as_deref(), Some("Close"));
     frame_shapes(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)], size);
+    assert!(a.ui.conversations.threads.listed.is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// "Threads" gives the place of the one open to their list; one opened from the list and closed by its
+/// cross gives it back. What was asked of its messages goes with it, or Esc would wait for it for ever.
+#[test]
+fn the_list_and_the_thread_take_each_others_place() {
+    let (mut a, dir, _) = threaded("talk-threads-list-back", true, true);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    // One open gives its place to their list; closed by its cross, the list it was opened from comes back.
+    beside(&mut a);
+    panes(&ctx, &mut a, WIDE);
+    a.ui.conversations.threads.reading.deleting = Some("6".into());
+    let open = |a: &mut MailApp| !where_is(&panes(&ctx, a, WIDE), "in Agenda").is_empty();
+    assert!(open(&mut a));
+    let there = crate::panes::talk::threads::toggle(&a.session, &mut a.ui.conversations, &r1()).expect("to be done");
+    a.act(there);
+    assert!(a.session.talk_chats.thread.is_none() && !open(&mut a) && a.ui.conversations.threads.listed.is_some());
+    assert!(a.ui.conversations.threads.reading.deleting.is_none());
+    // The row at the right of the window: the message has its own line.
+    let row =
+        controls(&ctx, &mut a, WIDE).into_iter().filter(|(n, ..)| n.starts_with("Thread: Delivery")).max_by(|x, y| x.2.left().total_cmp(&y.2.left()));
+    let at = row.expect("its row").2.center();
+    click_at(&ctx, &mut a, at, 1, egui::vec2(WIDE, SIZE.1 as f32));
+    assert_eq!(a.session.talk_chats.thread.as_ref().map(|t| t.root), Some(5));
+    press(&ctx, &mut a, "Close the thread");
+    assert!(a.session.talk_chats.thread.is_none() && a.ui.conversations.threads.listed.is_some());
+    press(&ctx, &mut a, "Close");
     assert!(a.ui.conversations.threads.listed.is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -408,10 +410,7 @@ fn a_private_reply_from_a_thread_is_seen() {
     a.session.run("talk.replyPrivately", &json!({"chat": r1(), "message": "6"})).expect("Bob isn't written to yet");
     assert!(a.session.talk_chats.private_reply.is_some());
     a.logic(&ctx);
-    if written::OPENED {
-        assert!(a.session.talk_chats.thread.is_none());
-    }
-    a.session.talk_chats.thread = None;
+    assert!(a.session.talk_chats.thread.is_none());
     let shown = panes(&ctx, &mut a, 900.0);
     assert_eq!(where_is(&shown, "Private reply to Bob").len(), 1, "{shown:?}");
     let _ = std::fs::remove_dir_all(dir);

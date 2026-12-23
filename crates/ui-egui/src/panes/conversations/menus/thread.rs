@@ -30,7 +30,8 @@ pub(crate) fn thread_tools(p: &Pane, ui: &mut Ui, thread: &ThreadSummary, acts: 
     ui.spacing_mut().item_spacing.x = 4.0;
     // Talk alone names what is going, and who may rename.
     let talk = service == Service::Talk;
-    let going = talk && s.talk_chats.threads.going.as_ref().is_some_and(|(_, row, root)| row == chat && root.to_string() == thread.root);
+    // One change at a time, whichever the thread: the engine takes no other meanwhile.
+    let going = talk && s.talk_chats.threads.going.is_some();
     let link = if talk { s.talk_message_link(chat, &thread.root) } else { None };
     let renames = talk && !p.view.read_only && (thread.own || s.talk_chats.room(chat).is_some_and(|r| r.moderates()));
     if link.is_some() || renames {
