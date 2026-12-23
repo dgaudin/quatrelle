@@ -4238,6 +4238,43 @@ tick	Read	Lu
 	The server refused this poll: the question or an answer may be too long	Le serveur a refusé ce sondage : la question ou une réponse est peut-être trop longue
 	Talk can't be reached: polls need the network	Talk est injoignable : il faut être en ligne pour les sondages
 	This poll is no longer there	Ce sondage n’existe plus
+# The threads of Talk's conversations.
+	Threads	Fils
+	Followed threads	Fils suivis
+	Thread: {title}	Fil : {title}
+	{n} replies · last at {time}	{n} réponses · dernière à {time}
+	1 reply · last at {time}	1 réponse · dernière à {time}
+	{n} replies	{n} réponses
+	1 reply	1 réponse
+	Reply in the thread	Répondre dans le fil
+	New replies	Nouvelles réponses
+	New replies:	Nouvelles réponses :
+	in {conversation}	dans {conversation}
+	Start a thread…	Ouvrir un fil…
+	Thread title	Titre du fil
+	Give the thread a title	Donnez un titre au fil
+	A thread title is at most 200 characters	Un titre de fil fait 200 caractères au plus
+	Follow this thread	Suivre ce fil
+	Same as the conversation	Comme la conversation
+	Rename the thread…	Renommer le fil…
+	Close the thread	Fermer le fil
+	No thread in this conversation	Aucun fil dans cette conversation
+	You don't follow any thread	Vous ne suivez aucun fil
+	This thread is no longer there	Ce fil n’existe plus
+	Only its author or a moderator can rename this thread	Seul son auteur ou un modérateur peut renommer ce fil
+	Threads can't be renamed in this conversation	Les fils ne peuvent pas être renommés dans cette conversation
+	Offline: only the replies kept on this computer are shown	Hors ligne : seules les réponses gardées sur cet ordinateur sont affichées
+	This needs the network	Il faut être en ligne
+	Threads of the conversation	Fils de la conversation
+	Open the thread	Afficher le fil
+	Older replies	Réponses plus anciennes
+	Start a thread	Ouvrir un fil
+	Rename the thread	Renommer le fil
+	Thread notifications	Notifications du fil
+	In the thread “{title}” (no. {number})	Dans le fil « {title} » (n° {number})
+	Starts a thread called “{title}”	Ouvre un fil intitulé « {title} »
+	New title of the thread	Nouveau titre du fil
+	The thread is renamed for everyone in this conversation	Le fil est renommé pour tout le monde dans cette conversation
 	This poll has ended	Ce sondage est terminé
 	Only its author or a moderator can end this poll	Seul son auteur ou un modérateur peut clore ce sondage
 	Talk didn't take this vote	Talk n’a pas enregistré ce vote

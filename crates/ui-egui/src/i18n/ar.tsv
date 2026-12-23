@@ -4243,6 +4243,43 @@ tick	Read	تمت القراءة
 	The server refused this poll: the question or an answer may be too long	رفض الخادم هذا الاستطلاع: قد يكون السؤال أو إحدى الإجابات طويلة جدًا
 	Talk can't be reached: polls need the network	تعذّر الوصول إلى Talk: تحتاج الاستطلاعات إلى الشبكة
 	This poll is no longer there	لم يعد هذا الاستطلاع موجودًا
+# The threads of Talk's conversations.
+	Threads	السلاسل
+	Followed threads	السلاسل المتابَعة
+	Thread: {title}	سلسلة: {title}
+	{n} replies · last at {time}	{n} ردود · آخرها في {time}
+	1 reply · last at {time}	رد واحد · آخره في {time}
+	{n} replies	{n} ردود
+	1 reply	رد واحد
+	Reply in the thread	الرد في السلسلة
+	New replies	ردود جديدة
+	New replies:	ردود جديدة:
+	in {conversation}	في {conversation}
+	Start a thread…	بدء سلسلة…
+	Thread title	عنوان السلسلة
+	Give the thread a title	أعطِ السلسلة عنوانًا
+	A thread title is at most 200 characters	عنوان السلسلة 200 حرف على الأكثر
+	Follow this thread	متابعة هذه السلسلة
+	Same as the conversation	مثل المحادثة
+	Rename the thread…	إعادة تسمية السلسلة…
+	Close the thread	إغلاق السلسلة
+	No thread in this conversation	لا توجد سلاسل في هذه المحادثة
+	You don't follow any thread	أنت لا تتابع أي سلسلة
+	This thread is no longer there	لم تعد هذه السلسلة موجودة
+	Only its author or a moderator can rename this thread	لا يمكن إلا لصاحبها أو لمشرف إعادة تسمية هذه السلسلة
+	Threads can't be renamed in this conversation	لا يمكن إعادة تسمية السلاسل في هذه المحادثة
+	Offline: only the replies kept on this computer are shown	غير متصل: لا تظهر إلا الردود المحفوظة على هذا الكمبيوتر
+	This needs the network	يتطلب هذا اتصالًا بالشبكة
+	Threads of the conversation	سلاسل المحادثة
+	Open the thread	فتح السلسلة
+	Older replies	ردود أقدم
+	Start a thread	بدء سلسلة
+	Rename the thread	إعادة تسمية السلسلة
+	Thread notifications	إشعارات السلسلة
+	In the thread “{title}” (no. {number})	في السلسلة «{title}» (رقم {number})
+	Starts a thread called “{title}”	يبدأ سلسلة بعنوان «{title}»
+	New title of the thread	العنوان الجديد للسلسلة
+	The thread is renamed for everyone in this conversation	تُعاد تسمية السلسلة للجميع في هذه المحادثة
 	This poll has ended	انتهى هذا الاستطلاع
 	Only its author or a moderator can end this poll	لا يمكن إلا لمن أنشأه أو لمشرف إنهاء هذا الاستطلاع
 	Talk didn't take this vote	لم يقبل Talk هذا الصوت

@@ -4237,6 +4237,43 @@ tick	Read	읽음
 	The server refused this poll: the question or an answer may be too long	서버가 이 설문을 거부했습니다. 질문이나 답변이 너무 길 수 있습니다
 	Talk can't be reached: polls need the network	Talk에 연결할 수 없습니다. 설문에는 네트워크가 필요합니다
 	This poll is no longer there	이 설문은 더 이상 없습니다
+# The threads of Talk's conversations.
+	Threads	스레드
+	Followed threads	팔로우한 스레드
+	Thread: {title}	스레드: {title}
+	{n} replies · last at {time}	답장 {n}개 · 마지막 {time}
+	1 reply · last at {time}	답장 1개 · 마지막 {time}
+	{n} replies	답장 {n}개
+	1 reply	답장 1개
+	Reply in the thread	스레드에 답장
+	New replies	새 답장
+	New replies:	새 답장:
+	in {conversation}	{conversation}에서
+	Start a thread…	스레드 시작…
+	Thread title	스레드 제목
+	Give the thread a title	스레드에 제목을 붙이세요
+	A thread title is at most 200 characters	스레드 제목은 최대 200자입니다
+	Follow this thread	이 스레드 팔로우
+	Same as the conversation	대화와 같게
+	Rename the thread…	스레드 이름 바꾸기…
+	Close the thread	스레드 닫기
+	No thread in this conversation	이 대화에 스레드가 없습니다
+	You don't follow any thread	팔로우하는 스레드가 없습니다
+	This thread is no longer there	이 스레드는 더 이상 없습니다
+	Only its author or a moderator can rename this thread	작성자나 진행자만 이 스레드의 이름을 바꿀 수 있습니다
+	Threads can't be renamed in this conversation	이 대화에서는 스레드 이름을 바꿀 수 없습니다
+	Offline: only the replies kept on this computer are shown	오프라인: 이 컴퓨터에 보관된 답장만 표시됩니다
+	This needs the network	네트워크 연결이 필요합니다
+	Threads of the conversation	대화의 스레드
+	Open the thread	스레드 열기
+	Older replies	이전 답장
+	Start a thread	스레드 시작
+	Rename the thread	스레드 이름 바꾸기
+	Thread notifications	스레드 알림
+	In the thread “{title}” (no. {number})	스레드 “{title}”({number}번)
+	Starts a thread called “{title}”	“{title}”(이)라는 스레드를 시작합니다
+	New title of the thread	스레드의 새 제목
+	The thread is renamed for everyone in this conversation	이 대화의 모든 사람에게 스레드 이름이 바뀝니다
 	This poll has ended	이 설문은 종료되었습니다
 	Only its author or a moderator can end this poll	만든 사람이나 진행자만 이 설문을 종료할 수 있습니다
 	Talk didn't take this vote	Talk에서 이 투표를 받지 않았습니다

@@ -4249,6 +4249,43 @@ tick	Read	已讀
 	The server refused this poll: the question or an answer may be too long	伺服器拒絕了此投票：問題或某個答案可能太長
 	Talk can't be reached: polls need the network	無法連線到 Talk：投票需要網路
 	This poll is no longer there	此投票已不存在
+# The threads of Talk's conversations.
+	Threads	討論串
+	Followed threads	追蹤的討論串
+	Thread: {title}	討論串：{title}
+	{n} replies · last at {time}	{n} 則回覆 · 最新 {time}
+	1 reply · last at {time}	1 則回覆 · 最新 {time}
+	{n} replies	{n} 則回覆
+	1 reply	1 則回覆
+	Reply in the thread	在討論串中回覆
+	New replies	新回覆
+	New replies:	新回覆：
+	in {conversation}	在 {conversation} 中
+	Start a thread…	開始討論串…
+	Thread title	討論串標題
+	Give the thread a title	請為討論串加上標題
+	A thread title is at most 200 characters	討論串標題最多 200 個字元
+	Follow this thread	追蹤此討論串
+	Same as the conversation	與對話相同
+	Rename the thread…	重新命名討論串…
+	Close the thread	關閉討論串
+	No thread in this conversation	此對話中沒有討論串
+	You don't follow any thread	您沒有追蹤任何討論串
+	This thread is no longer there	此討論串已不存在
+	Only its author or a moderator can rename this thread	只有發起者或主持人可以重新命名此討論串
+	Threads can't be renamed in this conversation	此對話中的討論串無法重新命名
+	Offline: only the replies kept on this computer are shown	離線：僅顯示保存在此電腦上的回覆
+	This needs the network	需要網路連線
+	Threads of the conversation	對話中的討論串
+	Open the thread	開啟討論串
+	Older replies	較早的回覆
+	Start a thread	開始討論串
+	Rename the thread	重新命名討論串
+	Thread notifications	討論串通知
+	In the thread “{title}” (no. {number})	在討論串「{title}」中（編號 {number}）
+	Starts a thread called “{title}”	開始名為「{title}」的討論串
+	New title of the thread	討論串的新標題
+	The thread is renamed for everyone in this conversation	此對話中所有人看到的討論串名稱都會變更
 	This poll has ended	此投票已結束
 	Only its author or a moderator can end this poll	只有建立者或主持人可以結束此投票
 	Talk didn't take this vote	Talk 未接受此次投票

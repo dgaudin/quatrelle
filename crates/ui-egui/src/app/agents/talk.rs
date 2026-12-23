@@ -60,8 +60,19 @@ fn field(f: Field, value: &str) -> String {
         Field::Reaction => tl!("React"),
         Field::ReactionBack => return tf!("Take back the reaction {emoji}", emoji = value),
         Field::Link => tl!("Address"),
+        Field::ThreadTitle => tl!("New title of the thread"),
     };
     labelled(what, value)
+}
+
+/// What a conversation or a thread tells the user of; `default`: as something else says.
+fn told(level: NotifyLevel, default: &'static str) -> &'static str {
+    match level {
+        NotifyLevel::Default => default,
+        NotifyLevel::All => tl!("All messages"),
+        NotifyLevel::Mentions => tl!("Mentions only"),
+        NotifyLevel::Never => tl!("Nothing"),
+    }
 }
 
 fn does(what: Does) -> String {
@@ -76,15 +87,8 @@ fn does(what: Does) -> String {
         Does::Elsewhere => tl!("This conversation is on another Nextcloud server"),
         Does::Read(on) => either(on, tl!("Mark as read"), tl!("Mark as unread")),
         Does::Favorite(on) => either(on, tl!("Add to Favorites"), tl!("Remove from Favorites")),
-        Does::Notify(level) => {
-            let level = match level {
-                NotifyLevel::Default => tl!("Default"),
-                NotifyLevel::All => tl!("All messages"),
-                NotifyLevel::Mentions => tl!("Mentions only"),
-                NotifyLevel::Never => tl!("Nothing"),
-            };
-            return labelled(tl!("Notifications"), level);
-        }
+        Does::Notify(level) => return labelled(tl!("Notifications"), told(level, tl!("Default"))),
+        Does::NotifyThread(level) => return labelled(tl!("Thread notifications"), told(level, tl!("Same as the conversation"))),
         Does::Calls(on) => return labelled(tl!("Notifications of calls"), either(on, tl!("On"), tl!("Off"))),
         Does::Archived(on) => either(on, tl!("Archive"), tl!("Unarchive")),
         Does::Pin(on) => either(on, tl!("Pin"), tl!("Unpin")),
@@ -130,6 +134,7 @@ fn does(what: Does) -> String {
         Does::Joins => tl!("You become a participant, and the others see it"),
         Does::WithPassword => tl!("With a password (not shown here)"),
         Does::OpensNote => tl!("A conversation with yourself is opened, or made"),
+        Does::RenamesThread => tl!("The thread is renamed for everyone in this conversation"),
     };
     said.to_string()
 }
@@ -159,6 +164,8 @@ pub(super) fn in_words(asked: &AgentTalk, held: Option<&Held>, when: impl Fn(i64
                     tf!("Message from {from}: “{text}”", from = from, text = line)
                 }
             }
+            Said::Thread { title, id } => tf!("In the thread “{title}” (no. {number})", title = title, number = id),
+            Said::NewThread(title) => tf!("Starts a thread called “{title}”", title = title),
             Said::Meeting { name, start } => tf!("Event: “{name}”, {when}", name = name, when = when(*start)),
             Said::Invitation { inviter, room, server } => {
                 tf!("{inviter} invites you to {room} ({server})", inviter = inviter, room = room, server = server)

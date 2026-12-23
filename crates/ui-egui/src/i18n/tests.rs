@@ -362,10 +362,10 @@ pub(crate) fn interface_strings() -> BTreeSet<String> {
     // Why a poll can't be made, voted in or ended, a voice message that didn't go, and what is said
     // of files, scheduled messages, a conversation's settings and one to join (Talk).
     use quatrelle_engine::model::pim::talk::{
-        ENTER_SAID, LATER_SAID, MEMBERS_HIDDEN, PARCEL_SAID, POLL_SAID, PollProblem, RULE_SAID, SharedKind, VOICE_KEPT,
+        ENTER_SAID, LATER_SAID, MEMBERS_HIDDEN, PARCEL_SAID, POLL_SAID, PollProblem, RULE_SAID, SharedKind, THREAD_SAID, VOICE_KEPT,
     };
     out.extend(POLL_SAID.into_iter().chain(PollProblem::ALL.map(PollProblem::said)).chain([VOICE_KEPT, MEMBERS_HIDDEN]).map(str::to_string));
-    out.extend(PARCEL_SAID.into_iter().chain(LATER_SAID).chain(RULE_SAID).chain(ENTER_SAID).map(str::to_string));
+    out.extend(PARCEL_SAID.into_iter().chain(LATER_SAID).chain(RULE_SAID).chain(ENTER_SAID).chain(THREAD_SAID).map(str::to_string));
     out.extend(SharedKind::ALL.map(|k| k.title().to_string()));
     // What Quatrelle keeps of a Teams conversation on this computer says so in its own words.
     out.extend(crate::panes::conversations::local_texts().into_iter().map(str::to_string));

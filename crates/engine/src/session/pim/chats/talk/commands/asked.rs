@@ -5,7 +5,7 @@
 //! says it in the user's language before they allow it; the params alone say a token, a number.
 //! Every `talk.*` command that asks has its place here: a test fails for one that hasn't. What each
 //! says is by topic: what is written (`asked/writing.rs`), a conversation itself (`asked/rooms.rs`),
-//! a poll (`asked/polls.rs`), a meeting and one's own status here.
+//! a poll (`asked/polls.rs`), a thread (`asked/threads.rs`), a meeting and one's own status here.
 //!
 //! What is hostile here: the params (an agent's: anything) and the names (a stranger's: each on one
 //! line, without direction characters, cut, its id beside it). What can't be named is said as such
@@ -21,6 +21,7 @@ use crate::p;
 
 mod polls;
 mod rooms;
+mod threads;
 mod writing;
 
 /// The most characters of a message said to tell which it is.
@@ -68,6 +69,13 @@ pub enum AgentTalkSaid {
         id: String,
         answered: bool,
     },
+    /// A thread of the conversation: its title and its number.
+    Thread {
+        title: String,
+        id: String,
+    },
+    /// The title of the thread that what goes begins.
+    NewThread(String),
     /// An appointment's title and start (seconds since 1970).
     Meeting {
         name: String,
@@ -118,6 +126,8 @@ pub enum AgentTalkField {
     Reaction,
     ReactionBack,
     Link,
+    /// A thread's new title.
+    ThreadTitle,
 }
 
 /// What a command does, or what comes with it.
@@ -177,6 +187,10 @@ pub enum AgentTalkDoes {
     WithPassword,
     /// The user's conversation with themself is opened, or made.
     OpensNote,
+    /// A thread is renamed, for everyone.
+    RenamesThread,
+    /// How a thread tells the user of its replies; by default, as its conversation does.
+    NotifyThread(NotifyLevel),
 }
 
 use AgentTalkDoes as Does;
@@ -451,6 +465,7 @@ impl<'a> Asked<'a> {
                 self.switch("on", Does::Moderator);
             }
             "createPoll" | "vote" | "closePoll" => self.of_a_poll(verb),
+            "startThread" | "renameThread" | "notifyThread" => self.of_a_thread(verb),
             "sendVoice" | "attach" | "sendFiles" => self.of_files(verb),
             "schedule" | "reschedule" | "unschedule" => self.of_a_later(verb),
             "configure" => self.configure(),

@@ -4235,6 +4235,43 @@ tick	Read	既読
 	The server refused this poll: the question or an answer may be too long	サーバーがこのアンケートを拒否しました。質問か回答が長すぎる可能性があります
 	Talk can't be reached: polls need the network	Talk に接続できません。アンケートにはネットワークが必要です
 	This poll is no longer there	このアンケートはもうありません
+# The threads of Talk's conversations.
+	Threads	スレッド
+	Followed threads	フォロー中のスレッド
+	Thread: {title}	スレッド: {title}
+	{n} replies · last at {time}	返信 {n} 件 · 最新 {time}
+	1 reply · last at {time}	返信 1 件 · 最新 {time}
+	{n} replies	返信 {n} 件
+	1 reply	返信 1 件
+	Reply in the thread	スレッドに返信
+	New replies	新しい返信
+	New replies:	新しい返信:
+	in {conversation}	{conversation} 内
+	Start a thread…	スレッドを開始…
+	Thread title	スレッドのタイトル
+	Give the thread a title	スレッドにタイトルを付けてください
+	A thread title is at most 200 characters	スレッドのタイトルは 200 文字までです
+	Follow this thread	このスレッドをフォロー
+	Same as the conversation	会話と同じ
+	Rename the thread…	スレッドの名前を変更…
+	Close the thread	スレッドを閉じる
+	No thread in this conversation	この会話にスレッドはありません
+	You don't follow any thread	フォロー中のスレッドはありません
+	This thread is no longer there	このスレッドはもうありません
+	Only its author or a moderator can rename this thread	このスレッドの名前を変更できるのは作成者かモデレーターだけです
+	Threads can't be renamed in this conversation	この会話ではスレッドの名前を変更できません
+	Offline: only the replies kept on this computer are shown	オフライン: このコンピューターに保存された返信だけを表示しています
+	This needs the network	ネットワーク接続が必要です
+	Threads of the conversation	会話のスレッド
+	Open the thread	スレッドを開く
+	Older replies	以前の返信
+	Start a thread	スレッドを開始
+	Rename the thread	スレッドの名前を変更
+	Thread notifications	スレッドの通知
+	In the thread “{title}” (no. {number})	スレッド「{title}」(番号 {number})
+	Starts a thread called “{title}”	「{title}」というスレッドを開始します
+	New title of the thread	スレッドの新しいタイトル
+	The thread is renamed for everyone in this conversation	この会話の全員に対してスレッドの名前が変更されます
 	This poll has ended	このアンケートは終了しています
 	Only its author or a moderator can end this poll	このアンケートを終了できるのは作成者かモデレーターだけです
 	Talk didn't take this vote	Talk はこの投票を受け付けませんでした

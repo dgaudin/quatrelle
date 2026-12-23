@@ -4239,6 +4239,43 @@ tick	Read	Прочитано
 	The server refused this poll: the question or an answer may be too long	Сервер отклонил этот опрос: возможно, вопрос или один из ответов слишком длинный
 	Talk can't be reached: polls need the network	Talk недоступен: для опросов нужна сеть
 	This poll is no longer there	Этого опроса больше нет
+# The threads of Talk's conversations.
+	Threads	Ветки
+	Followed threads	Отслеживаемые ветки
+	Thread: {title}	Ветка: {title}
+	{n} replies · last at {time}	Ответов: {n} · последний в {time}
+	1 reply · last at {time}	1 ответ · последний в {time}
+	{n} replies	Ответов: {n}
+	1 reply	1 ответ
+	Reply in the thread	Ответить в ветке
+	New replies	Новые ответы
+	New replies:	Новые ответы:
+	in {conversation}	в беседе {conversation}
+	Start a thread…	Начать ветку…
+	Thread title	Название ветки
+	Give the thread a title	Дайте ветке название
+	A thread title is at most 200 characters	Название ветки — не более 200 символов
+	Follow this thread	Следить за этой веткой
+	Same as the conversation	Как в беседе
+	Rename the thread…	Переименовать ветку…
+	Close the thread	Закрыть ветку
+	No thread in this conversation	В этой беседе нет веток
+	You don't follow any thread	Вы не следите ни за одной веткой
+	This thread is no longer there	Этой ветки больше нет
+	Only its author or a moderator can rename this thread	Переименовать эту ветку может только её автор или модератор
+	Threads can't be renamed in this conversation	В этой беседе ветки нельзя переименовать
+	Offline: only the replies kept on this computer are shown	Нет сети: показаны только ответы, сохранённые на этом компьютере
+	This needs the network	Для этого нужна сеть
+	Threads of the conversation	Ветки беседы
+	Open the thread	Открыть ветку
+	Older replies	Более ранние ответы
+	Start a thread	Начать ветку
+	Rename the thread	Переименовать ветку
+	Thread notifications	Уведомления ветки
+	In the thread “{title}” (no. {number})	В ветке «{title}» (№ {number})
+	Starts a thread called “{title}”	Начинает ветку с названием «{title}»
+	New title of the thread	Новое название ветки
+	The thread is renamed for everyone in this conversation	Ветка переименовывается для всех в этой беседе
 	This poll has ended	Этот опрос завершён
 	Only its author or a moderator can end this poll	Завершить этот опрос может только его автор или модератор
 	Talk didn't take this vote	Talk не принял этот голос

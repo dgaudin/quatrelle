@@ -4236,6 +4236,43 @@ tick	Read	Gelezen
 	The server refused this poll: the question or an answer may be too long	De server weigerde deze peiling: de vraag of een antwoord is misschien te lang
 	Talk can't be reached: polls need the network	Talk is niet bereikbaar: peilingen hebben het netwerk nodig
 	This poll is no longer there	Deze peiling is er niet meer
+# The threads of Talk's conversations.
+	Threads	Threads
+	Followed threads	Gevolgde threads
+	Thread: {title}	Thread: {title}
+	{n} replies · last at {time}	{n} antwoorden · laatste om {time}
+	1 reply · last at {time}	1 antwoord · laatste om {time}
+	{n} replies	{n} antwoorden
+	1 reply	1 antwoord
+	Reply in the thread	Antwoorden in de thread
+	New replies	Nieuwe antwoorden
+	New replies:	Nieuwe antwoorden:
+	in {conversation}	in {conversation}
+	Start a thread…	Een thread beginnen…
+	Thread title	Titel van de thread
+	Give the thread a title	Geef de thread een titel
+	A thread title is at most 200 characters	De titel van een thread is hoogstens 200 tekens lang
+	Follow this thread	Deze thread volgen
+	Same as the conversation	Zoals het gesprek
+	Rename the thread…	Naam van de thread wijzigen…
+	Close the thread	De thread sluiten
+	No thread in this conversation	Geen thread in dit gesprek
+	You don't follow any thread	U volgt geen enkele thread
+	This thread is no longer there	Deze thread is er niet meer
+	Only its author or a moderator can rename this thread	Alleen de auteur of een moderator kan de naam van deze thread wijzigen
+	Threads can't be renamed in this conversation	De naam van threads kan in dit gesprek niet worden gewijzigd
+	Offline: only the replies kept on this computer are shown	Offline: alleen de antwoorden die op deze computer zijn bewaard worden getoond
+	This needs the network	Hiervoor is een netwerkverbinding nodig
+	Threads of the conversation	Threads van het gesprek
+	Open the thread	De thread openen
+	Older replies	Oudere antwoorden
+	Start a thread	Een thread beginnen
+	Rename the thread	Naam van de thread wijzigen
+	Thread notifications	Meldingen van de thread
+	In the thread “{title}” (no. {number})	In de thread “{title}” (nr. {number})
+	Starts a thread called “{title}”	Begint een thread met de titel “{title}”
+	New title of the thread	Nieuwe titel van de thread
+	The thread is renamed for everyone in this conversation	De naam van de thread wordt voor iedereen in dit gesprek gewijzigd
 	This poll has ended	Deze peiling is gesloten
 	Only its author or a moderator can end this poll	Alleen de maker of een moderator kan deze peiling sluiten
 	Talk didn't take this vote	Talk heeft deze stem niet aangenomen

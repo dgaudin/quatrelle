@@ -4238,6 +4238,43 @@ tick	Read	Leído
 	The server refused this poll: the question or an answer may be too long	El servidor rechazó esta encuesta: puede que la pregunta o una respuesta sea demasiado larga
 	Talk can't be reached: polls need the network	No se puede acceder a Talk: las encuestas necesitan la red
 	This poll is no longer there	Esta encuesta ya no está
+# The threads of Talk's conversations.
+	Threads	Hilos
+	Followed threads	Hilos seguidos
+	Thread: {title}	Hilo: {title}
+	{n} replies · last at {time}	{n} respuestas · última a las {time}
+	1 reply · last at {time}	1 respuesta · última a las {time}
+	{n} replies	{n} respuestas
+	1 reply	1 respuesta
+	Reply in the thread	Responder en el hilo
+	New replies	Respuestas nuevas
+	New replies:	Respuestas nuevas:
+	in {conversation}	en {conversation}
+	Start a thread…	Abrir un hilo…
+	Thread title	Título del hilo
+	Give the thread a title	Ponga un título al hilo
+	A thread title is at most 200 characters	El título de un hilo tiene como máximo 200 caracteres
+	Follow this thread	Seguir este hilo
+	Same as the conversation	Como la conversación
+	Rename the thread…	Cambiar el nombre del hilo…
+	Close the thread	Cerrar el hilo
+	No thread in this conversation	No hay hilos en esta conversación
+	You don't follow any thread	No sigue ningún hilo
+	This thread is no longer there	Este hilo ya no está
+	Only its author or a moderator can rename this thread	Solo su autor o un moderador puede cambiar el nombre de este hilo
+	Threads can't be renamed in this conversation	No se puede cambiar el nombre de los hilos en esta conversación
+	Offline: only the replies kept on this computer are shown	Sin conexión: solo se muestran las respuestas guardadas en este equipo
+	This needs the network	Hace falta conexión
+	Threads of the conversation	Hilos de la conversación
+	Open the thread	Mostrar el hilo
+	Older replies	Respuestas anteriores
+	Start a thread	Abrir un hilo
+	Rename the thread	Cambiar el nombre del hilo
+	Thread notifications	Notificaciones del hilo
+	In the thread “{title}” (no. {number})	En el hilo «{title}» (n.º {number})
+	Starts a thread called “{title}”	Abre un hilo titulado «{title}»
+	New title of the thread	Nuevo título del hilo
+	The thread is renamed for everyone in this conversation	Se cambia el nombre del hilo para todos en esta conversación
 	This poll has ended	Esta encuesta está cerrada
 	Only its author or a moderator can end this poll	Solo su autor o un moderador puede cerrar esta encuesta
 	Talk didn't take this vote	Talk no aceptó este voto

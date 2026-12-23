@@ -4237,6 +4237,43 @@ tick	Read	Lida
 	The server refused this poll: the question or an answer may be too long	O servidor recusou esta enquete: a pergunta ou uma resposta pode ser longa demais
 	Talk can't be reached: polls need the network	Não é possível acessar o Talk: as enquetes precisam da rede
 	This poll is no longer there	Esta enquete não está mais lá
+# The threads of Talk's conversations.
+	Threads	Tópicos
+	Followed threads	Tópicos seguidos
+	Thread: {title}	Tópico: {title}
+	{n} replies · last at {time}	{n} respostas · última às {time}
+	1 reply · last at {time}	1 resposta · última às {time}
+	{n} replies	{n} respostas
+	1 reply	1 resposta
+	Reply in the thread	Responder no tópico
+	New replies	Novas respostas
+	New replies:	Novas respostas:
+	in {conversation}	em {conversation}
+	Start a thread…	Abrir um tópico…
+	Thread title	Título do tópico
+	Give the thread a title	Dê um título ao tópico
+	A thread title is at most 200 characters	O título de um tópico tem no máximo 200 caracteres
+	Follow this thread	Seguir este tópico
+	Same as the conversation	Como a conversa
+	Rename the thread…	Renomear o tópico…
+	Close the thread	Fechar o tópico
+	No thread in this conversation	Nenhum tópico nesta conversa
+	You don't follow any thread	Você não segue nenhum tópico
+	This thread is no longer there	Este tópico não está mais lá
+	Only its author or a moderator can rename this thread	Só o autor ou um moderador pode renomear este tópico
+	Threads can't be renamed in this conversation	Os tópicos não podem ser renomeados nesta conversa
+	Offline: only the replies kept on this computer are shown	Offline: só as respostas guardadas neste computador são mostradas
+	This needs the network	É preciso estar conectado
+	Threads of the conversation	Tópicos da conversa
+	Open the thread	Mostrar o tópico
+	Older replies	Respostas anteriores
+	Start a thread	Abrir um tópico
+	Rename the thread	Renomear o tópico
+	Thread notifications	Notificações do tópico
+	In the thread “{title}” (no. {number})	No tópico “{title}” (nº {number})
+	Starts a thread called “{title}”	Abre um tópico chamado “{title}”
+	New title of the thread	Novo título do tópico
+	The thread is renamed for everyone in this conversation	O tópico é renomeado para todos nesta conversa
 	This poll has ended	Esta enquete está encerrada
 	Only its author or a moderator can end this poll	Só quem a criou ou um moderador pode encerrar esta enquete
 	Talk didn't take this vote	O Talk não aceitou este voto

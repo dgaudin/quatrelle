@@ -4234,6 +4234,43 @@ tick	Read	Gelesen
 	The server refused this poll: the question or an answer may be too long	Der Server hat diese Umfrage abgelehnt: Die Frage oder eine Antwort ist möglicherweise zu lang
 	Talk can't be reached: polls need the network	Talk ist nicht erreichbar: Umfragen brauchen das Netzwerk
 	This poll is no longer there	Diese Umfrage gibt es nicht mehr
+# The threads of Talk's conversations.
+	Threads	Threads
+	Followed threads	Gefolgte Threads
+	Thread: {title}	Thread: {title}
+	{n} replies · last at {time}	{n} Antworten · zuletzt um {time}
+	1 reply · last at {time}	1 Antwort · zuletzt um {time}
+	{n} replies	{n} Antworten
+	1 reply	1 Antwort
+	Reply in the thread	Im Thread antworten
+	New replies	Neue Antworten
+	New replies:	Neue Antworten:
+	in {conversation}	in {conversation}
+	Start a thread…	Thread beginnen…
+	Thread title	Titel des Threads
+	Give the thread a title	Geben Sie dem Thread einen Titel
+	A thread title is at most 200 characters	Ein Threadtitel hat höchstens 200 Zeichen
+	Follow this thread	Diesem Thread folgen
+	Same as the conversation	Wie die Unterhaltung
+	Rename the thread…	Thread umbenennen…
+	Close the thread	Thread schließen
+	No thread in this conversation	Kein Thread in dieser Unterhaltung
+	You don't follow any thread	Sie folgen keinem Thread
+	This thread is no longer there	Diesen Thread gibt es nicht mehr
+	Only its author or a moderator can rename this thread	Nur wer ihn begonnen hat oder ein Moderator kann diesen Thread umbenennen
+	Threads can't be renamed in this conversation	Threads können in dieser Unterhaltung nicht umbenannt werden
+	Offline: only the replies kept on this computer are shown	Offline: Nur die auf diesem Computer aufbewahrten Antworten werden angezeigt
+	This needs the network	Dafür ist eine Verbindung nötig
+	Threads of the conversation	Threads der Unterhaltung
+	Open the thread	Thread öffnen
+	Older replies	Ältere Antworten
+	Start a thread	Thread beginnen
+	Rename the thread	Thread umbenennen
+	Thread notifications	Benachrichtigungen des Threads
+	In the thread “{title}” (no. {number})	Im Thread „{title}“ (Nr. {number})
+	Starts a thread called “{title}”	Beginnt einen Thread mit dem Titel „{title}“
+	New title of the thread	Neuer Titel des Threads
+	The thread is renamed for everyone in this conversation	Der Thread wird für alle in dieser Unterhaltung umbenannt
 	This poll has ended	Diese Umfrage ist beendet
 	Only its author or a moderator can end this poll	Nur die Person, die sie erstellt hat, oder ein Moderator kann diese Umfrage beenden
 	Talk didn't take this vote	Talk hat diese Stimme nicht angenommen

@@ -4235,6 +4235,43 @@ tick	Read	נקרא
 	The server refused this poll: the question or an answer may be too long	השרת דחה את הסקר: ייתכן שהשאלה או אחת התשובות ארוכה מדי
 	Talk can't be reached: polls need the network	אין גישה ל-Talk: סקרים זקוקים לרשת
 	This poll is no longer there	הסקר הזה כבר לא קיים
+# The threads of Talk's conversations.
+	Threads	שרשורים
+	Followed threads	שרשורים במעקב
+	Thread: {title}	שרשור: {title}
+	{n} replies · last at {time}	{n} תשובות · האחרונה ב-{time}
+	1 reply · last at {time}	תשובה אחת · האחרונה ב-{time}
+	{n} replies	{n} תשובות
+	1 reply	תשובה אחת
+	Reply in the thread	תשובה בשרשור
+	New replies	תשובות חדשות
+	New replies:	תשובות חדשות:
+	in {conversation}	בתוך {conversation}
+	Start a thread…	פתיחת שרשור…
+	Thread title	כותרת השרשור
+	Give the thread a title	יש לתת כותרת לשרשור
+	A thread title is at most 200 characters	כותרת של שרשור היא עד 200 תווים
+	Follow this thread	מעקב אחר השרשור הזה
+	Same as the conversation	כמו השיחה
+	Rename the thread…	שינוי שם השרשור…
+	Close the thread	סגירת השרשור
+	No thread in this conversation	אין שרשורים בשיחה הזאת
+	You don't follow any thread	אין שרשורים במעקב שלך
+	This thread is no longer there	השרשור הזה כבר לא קיים
+	Only its author or a moderator can rename this thread	רק מי שפתח אותו או מנחה יכולים לשנות את שם השרשור הזה
+	Threads can't be renamed in this conversation	אי אפשר לשנות שמות של שרשורים בשיחה הזאת
+	Offline: only the replies kept on this computer are shown	לא מחובר: מוצגות רק התשובות שנשמרו במחשב הזה
+	This needs the network	נדרש חיבור לרשת
+	Threads of the conversation	שרשורי השיחה
+	Open the thread	הצגת השרשור
+	Older replies	תשובות קודמות
+	Start a thread	פתיחת שרשור
+	Rename the thread	שינוי שם השרשור
+	Thread notifications	התראות על השרשור
+	In the thread “{title}” (no. {number})	בשרשור “{title}” (מס׳ {number})
+	Starts a thread called “{title}”	פותח שרשור בשם “{title}”
+	New title of the thread	הכותרת החדשה של השרשור
+	The thread is renamed for everyone in this conversation	שם השרשור ישתנה עבור כל מי שבשיחה הזאת
 	This poll has ended	הסקר הזה הסתיים
 	Only its author or a moderator can end this poll	רק מי שיצר את הסקר או מנחה יכולים לסיים אותו
 	Talk didn't take this vote	Talk לא קיבל את ההצבעה

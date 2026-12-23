@@ -12,7 +12,9 @@ use quatrelle_engine::model::pim::talk::{
     self, ClearAfter, ListedRoom, NoteActor, NoteKind, Noticed, Predefined, TalkInvitation, TalkLater, TalkMember, TalkNote, TalkNotice, TalkPick,
     TalkPoll, TalkRole, TalkRoom, TalkSource, row_id,
 };
-use quatrelle_engine::model::pim::teams::{Attachment, Block, ChatKind, ChatMessage, ChatText, OutKind, OutState, Outgoing, Run, Sender, Status};
+use quatrelle_engine::model::pim::teams::{
+    Attachment, Block, ChatKind, ChatMessage, ChatText, OutKind, OutState, Outgoing, Run, Sender, Status, ThreadSummary,
+};
 use quatrelle_engine::model::{Job, NextcloudCaps, TalkFields};
 use quatrelle_engine::{TalkListed, TalkMembers};
 
@@ -136,8 +138,10 @@ fn talking(name: &str) -> (MailApp, egui::Context) {
         user_status: true,
         create_groups: true,
         note: true,
+        threads: true,
         ..NextcloudCaps::default()
     };
+    s.talk_chats.threads.apart = true;
     s.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
     list(&mut a, listed());
     let s = &mut a.session;
@@ -162,6 +166,8 @@ fn talking(name: &str) -> (MailApp, egui::Context) {
     ];
     s.apply(event(talk::Event::Messages { account: "sample".into(), room: "r1".into(), messages, older: false, more_before: false }));
     s.apply(event(talk::Event::People { account: "sample".into(), room: "r1".into(), people: vec![], count: 12 }));
+    let tiles = ThreadSummary { root: "10".into(), title: Some("The\u{202E} tiles".into()), replies: 4, ..ThreadSummary::default() };
+    s.apply(event(talk::Event::Threads { account: "sample".into(), room: "r1".into(), threads: vec![tiles], up_to: 12 }));
     s.talk_chats.polls.known.insert(7, poll());
     let delete = OutKind::Delete { message: "11".into(), created: 0 };
     let outgoing = vec![going_out("talk-1", OutKind::Send, "On my way"), going_out("talk-2", delete, "")];
@@ -359,6 +365,26 @@ fn every_question(voice: &str) -> Vec<(&'static str, serde_json::Value, Vec<&'st
             vec!["Conversation: “Office life” (lunch)", "You become a participant, and the others see it", "With a password (not shown here)"],
         ),
         ("talk.note", json!({}), vec!["A conversation with yourself is opened, or made"]),
+        (
+            "talk.startThread",
+            json!({"chat": r1, "title": "Delivery", "text": "Where is it,\nBruno?"}),
+            vec![ROOF, "Starts a thread called “Delivery”", "Where is it,\nBruno?"],
+        ),
+        (
+            "talk.renameThread",
+            json!({"chat": r1, "thread": "10", "title": "Slates"}),
+            vec![
+                ROOF,
+                "In the thread “The tiles” (no. 10)",
+                "The thread is renamed for everyone in this conversation",
+                "New title of the thread: Slates",
+            ],
+        ),
+        (
+            "talk.notifyThread",
+            json!({"chat": r1, "thread": "10", "level": "default"}),
+            vec![ROOF, "In the thread “The tiles” (no. 10)", "Thread notifications: Same as the conversation"],
+        ),
         ("talk.accept", json!({"account": "sample", "id": 4}), vec!["Remy invites you to Site visit (other.example)"]),
         ("talk.decline", json!({"account": "sample", "id": 4}), vec!["Remy invites you to Site visit (other.example)"]),
         ("talk.joinCall", json!({}), vec![ROOF, "Address: https://cloud.example/call/r1", "Open in browser"]),

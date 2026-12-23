@@ -14,6 +14,7 @@ impl<'a> Asked<'a> {
         match verb {
             "send" => {
                 let chat = self.open_room();
+                self.in_thread(chat, false);
                 self.answers(chat);
                 self.written();
                 self.silence(None);
@@ -37,10 +38,9 @@ impl<'a> Asked<'a> {
                 let Some(emoji) = self.needed("emoji") else { return };
                 self.params.push("emoji");
                 let t = &self.s.talk_chats;
-                let mine = t
-                    .window
-                    .iter()
-                    .find(|m| self.text("message") == Some(m.id.as_str()))
+                let mine = self
+                    .text("message")
+                    .and_then(|id| t.held(id))
                     .is_some_and(|m| t.shown_reactions(m).iter().take(MAX_REACTIONS).any(|r| r.mine && same_reaction(r.emoji, emoji)));
                 self.field(if mine { Field::ReactionBack } else { Field::Reaction }, emoji, LINE);
             }
@@ -82,7 +82,7 @@ impl<'a> Asked<'a> {
         self.stamp.push(format!("{:?}", o.what));
         if !words.trim().is_empty() {
             self.say(Said::Text(words));
-        } else if let Some(m) = o.what.message().and_then(|m| self.s.talk_chats.window.iter().find(|w| w.id == m)) {
+        } else if let Some(m) = o.what.message().and_then(|m| self.s.talk_chats.held(m)) {
             let (source, name, id) = author(&m.sender);
             self.say(Said::Message { line: short_line(&m.plain_or_files(), LINE), source, name, id, answered: false });
         } else {
@@ -161,6 +161,7 @@ impl<'a> Asked<'a> {
             self.field(Field::File, path, talk::MAX_TEXT);
             self.params.push("path");
         }
+        self.in_thread(chat, verb == "attach");
         self.answers(chat);
         if verb == "sendFiles" {
             match self.v.get("text") {
@@ -208,6 +209,7 @@ impl<'a> Asked<'a> {
     pub(super) fn of_a_later(&mut self, verb: &str) {
         let chat = self.room(false);
         if verb == "schedule" {
+            self.in_thread(chat, false);
             self.answers(chat);
             self.sent_at();
             self.written();

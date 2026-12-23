@@ -4246,6 +4246,43 @@ tick	Read	已读
 	The server refused this poll: the question or an answer may be too long	服务器拒绝了此投票：问题或某个答案可能太长
 	Talk can't be reached: polls need the network	无法连接到 Talk：投票需要网络
 	This poll is no longer there	此投票已不存在
+# The threads of Talk's conversations.
+	Threads	话题
+	Followed threads	关注的话题
+	Thread: {title}	话题：{title}
+	{n} replies · last at {time}	{n} 条回复 · 最新 {time}
+	1 reply · last at {time}	1 条回复 · 最新 {time}
+	{n} replies	{n} 条回复
+	1 reply	1 条回复
+	Reply in the thread	在话题中回复
+	New replies	新回复
+	New replies:	新回复：
+	in {conversation}	在 {conversation} 中
+	Start a thread…	发起话题…
+	Thread title	话题标题
+	Give the thread a title	请为话题添加标题
+	A thread title is at most 200 characters	话题标题最多 200 个字符
+	Follow this thread	关注此话题
+	Same as the conversation	与对话相同
+	Rename the thread…	重命名话题…
+	Close the thread	关闭话题
+	No thread in this conversation	此对话中没有话题
+	You don't follow any thread	您没有关注任何话题
+	This thread is no longer there	此话题已不存在
+	Only its author or a moderator can rename this thread	只有发起者或主持人可以重命名此话题
+	Threads can't be renamed in this conversation	此对话中的话题无法重命名
+	Offline: only the replies kept on this computer are shown	离线：仅显示保存在此计算机上的回复
+	This needs the network	需要网络连接
+	Threads of the conversation	对话中的话题
+	Open the thread	打开话题
+	Older replies	更早的回复
+	Start a thread	发起话题
+	Rename the thread	重命名话题
+	Thread notifications	话题通知
+	In the thread “{title}” (no. {number})	在话题“{title}”中（编号 {number}）
+	Starts a thread called “{title}”	发起名为“{title}”的话题
+	New title of the thread	话题的新标题
+	The thread is renamed for everyone in this conversation	此对话中所有人看到的话题名称都会更改
 	This poll has ended	此投票已结束
 	Only its author or a moderator can end this poll	只有创建者或主持人可以结束此投票
 	Talk didn't take this vote	Talk 未接受此次投票

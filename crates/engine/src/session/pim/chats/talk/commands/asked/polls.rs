@@ -25,9 +25,10 @@ impl<'a> Asked<'a> {
     }
 
     pub(super) fn of_a_poll(&mut self, verb: &str) {
-        self.open_room();
+        let chat = self.open_room();
         match verb {
             "createPoll" => {
+                self.in_thread(chat, false);
                 let given = self.v.get("options").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
                 let options: Vec<String> = given.iter().take(LISTED).filter_map(Value::as_str).map(str::to_string).collect();
                 let all = options.len() == given.len();

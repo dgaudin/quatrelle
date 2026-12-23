@@ -26,7 +26,7 @@
 
 use egui::Ui;
 use quatrelle_engine::model::pim::talk::{
-    ENTER_SAID, LATER_SAID, MEMBERS_HIDDEN, PARCEL_SAID, POLL_SAID, RULE_PASSWORD_REFUSED, RULE_SAID, RuleError, VOICE_KEPT,
+    ENTER_SAID, LATER_SAID, MEMBERS_HIDDEN, PARCEL_SAID, POLL_SAID, RULE_PASSWORD_REFUSED, RULE_SAID, RuleError, THREAD_SAID, VOICE_KEPT,
 };
 use quatrelle_engine::{Announced, ChatActionId, ChatMembers, ChatService, Session, TeamsAnnouncement};
 
@@ -177,7 +177,7 @@ pub(crate) fn why_text(why: &str) -> String {
 
 /// Whether `why` is one of the sentences the model has for what Talk refuses, said as it is.
 fn said_whole(why: &str) -> bool {
-    let known = [&POLL_SAID[..], &PARCEL_SAID, &LATER_SAID, &RULE_SAID, &ENTER_SAID];
+    let known = [&POLL_SAID[..], &PARCEL_SAID, &LATER_SAID, &RULE_SAID, &ENTER_SAID, &THREAD_SAID];
     matches!(why, VOICE_KEPT | MEMBERS_HIDDEN) || (why != RULE_PASSWORD_REFUSED && known.iter().any(|l| l.contains(&why)))
 }
 

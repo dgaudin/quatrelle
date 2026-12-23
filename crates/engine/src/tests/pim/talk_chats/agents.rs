@@ -13,6 +13,8 @@ use crate::{AgentTalkDoes as Does, AgentTalkField as Field, AgentTalkSaid as Sai
 
 /// The commands of files, scheduled messages, settings and open conversations, in words.
 mod asked;
+/// Those of threads, and which one what is written goes in.
+mod threads;
 
 const ACCOUNT: &str = "sample";
 

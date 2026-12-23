@@ -4237,6 +4237,43 @@ tick	Read	Letto
 	The server refused this poll: the question or an answer may be too long	Il server ha rifiutato questo sondaggio: la domanda o una risposta è forse troppo lunga
 	Talk can't be reached: polls need the network	Talk non è raggiungibile: i sondaggi hanno bisogno della rete
 	This poll is no longer there	Questo sondaggio non c'è più
+# The threads of Talk's conversations.
+	Threads	Discussioni
+	Followed threads	Discussioni seguite
+	Thread: {title}	Discussione: {title}
+	{n} replies · last at {time}	{n} risposte · ultima alle {time}
+	1 reply · last at {time}	1 risposta · ultima alle {time}
+	{n} replies	{n} risposte
+	1 reply	1 risposta
+	Reply in the thread	Rispondi nella discussione
+	New replies	Nuove risposte
+	New replies:	Nuove risposte:
+	in {conversation}	in {conversation}
+	Start a thread…	Apri una discussione…
+	Thread title	Titolo della discussione
+	Give the thread a title	Dai un titolo alla discussione
+	A thread title is at most 200 characters	Il titolo di una discussione ha al massimo 200 caratteri
+	Follow this thread	Segui questa discussione
+	Same as the conversation	Come la conversazione
+	Rename the thread…	Rinomina la discussione…
+	Close the thread	Chiudi la discussione
+	No thread in this conversation	Nessuna discussione in questa conversazione
+	You don't follow any thread	Non segui nessuna discussione
+	This thread is no longer there	Questa discussione non c'è più
+	Only its author or a moderator can rename this thread	Solo il suo autore o un moderatore può rinominare questa discussione
+	Threads can't be renamed in this conversation	Le discussioni non possono essere rinominate in questa conversazione
+	Offline: only the replies kept on this computer are shown	Offline: sono mostrate solo le risposte conservate su questo computer
+	This needs the network	Serve la rete
+	Threads of the conversation	Discussioni della conversazione
+	Open the thread	Mostra la discussione
+	Older replies	Risposte precedenti
+	Start a thread	Apri una discussione
+	Rename the thread	Rinomina la discussione
+	Thread notifications	Notifiche della discussione
+	In the thread “{title}” (no. {number})	Nella discussione «{title}» (n. {number})
+	Starts a thread called “{title}”	Apre una discussione intitolata «{title}»
+	New title of the thread	Nuovo titolo della discussione
+	The thread is renamed for everyone in this conversation	La discussione viene rinominata per tutti in questa conversazione
 	This poll has ended	Questo sondaggio è chiuso
 	Only its author or a moderator can end this poll	Solo l'autore o un moderatore può chiudere questo sondaggio
 	Talk didn't take this vote	Talk non ha accettato questo voto
