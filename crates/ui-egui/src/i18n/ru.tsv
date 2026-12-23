@@ -4376,6 +4376,7 @@ tick	Read	Прочитано
 	Polls	Опросы
 	Go to the message	Перейти к сообщению
 	Nothing was shared here yet	Здесь пока ничего не отправляли
+	Only the {n} newest are listed here	Здесь показаны только последние: {n}
 	Conversation settings…	Настройки беседы…
 	Settings of “{name}”	Настройки «{name}»
 	Change a conversation's settings	Изменить настройки беседы

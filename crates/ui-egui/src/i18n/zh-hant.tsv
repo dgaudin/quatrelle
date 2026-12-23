@@ -4386,6 +4386,7 @@ tick	Read	已讀
 	Polls	投票
 	Go to the message	前往該訊息
 	Nothing was shared here yet	此處尚未共用任何內容
+	Only the {n} newest are listed here	此處僅列出最新的 {n} 項
 	Conversation settings…	對話設定…
 	Settings of “{name}”	「{name}」的設定
 	Change a conversation's settings	變更對話的設定

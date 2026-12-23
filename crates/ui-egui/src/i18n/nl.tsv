@@ -4373,6 +4373,7 @@ tick	Read	Gelezen
 	Polls	Peilingen
 	Go to the message	Naar het bericht gaan
 	Nothing was shared here yet	Hier is nog niets gedeeld
+	Only the {n} newest are listed here	Alleen de {n} nieuwste staan hier
 	Conversation settings…	Instellingen van het gesprek…
 	Settings of “{name}”	Instellingen van “{name}”
 	Change a conversation's settings	De instellingen van een gesprek wijzigen

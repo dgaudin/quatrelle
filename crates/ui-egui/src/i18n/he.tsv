@@ -4372,6 +4372,7 @@ tick	Read	נקרא
 	Polls	סקרים
 	Go to the message	מעבר להודעה
 	Nothing was shared here yet	עדיין לא שותף כאן דבר
+	Only the {n} newest are listed here	מוצגים כאן רק {n} החדשים ביותר
 	Conversation settings…	הגדרות השיחה…
 	Settings of “{name}”	ההגדרות של “{name}”
 	Change a conversation's settings	שינוי ההגדרות של שיחה

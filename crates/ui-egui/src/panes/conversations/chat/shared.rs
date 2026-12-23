@@ -15,12 +15,12 @@
 
 use egui::{RichText, Sense, Ui, vec2};
 use quatrelle_engine::mime::{self, AttachmentKind};
-use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, is_bidi, one_line};
+use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, ChatText, is_bidi, one_line};
 use quatrelle_engine::{TeamsOpen, teams_open};
 use serde_json::json;
 
 use super::parts::{openable, shown};
-use super::{ConversationsUi, Pane, audio, previews};
+use super::{ConversationsUi, Pane, audio, previews, text};
 use crate::conversations::TeamsAct;
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
@@ -30,12 +30,12 @@ use crate::{Action, widgets};
 const MOST: usize = 20;
 
 /// A file's name as it is drawn: on one line, without bidi characters.
-pub(super) fn plain_name(name: &str) -> String {
+pub(crate) fn plain_name(name: &str) -> String {
     one_line(name).chars().filter(|&c| !is_bidi(c)).collect()
 }
 
 /// What Open does with a file of that name when it isn't handed to another app; nothing when it is.
-pub(super) fn opening_note(ui: &mut Ui, t: &Tokens, name: &str) {
+pub(crate) fn opening_note(ui: &mut Ui, t: &Tokens, name: &str) {
     let note = match teams_open(name) {
         TeamsOpen::CouldRun => tl!("This file could run a program: it is shown in its folder, not opened."),
         TeamsOpen::Unknown => tl!("Quatrelle doesn't know this kind of file: it is shown in its folder, not opened."),
@@ -106,4 +106,10 @@ pub(crate) fn cards(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage,
             });
         });
     }
+}
+
+/// The words `body` of message `m` alone, `width` wide, their links opened on a click as in its bubble.
+pub(crate) fn words(p: &Pane, ui: &mut Ui, m: &ChatMessage, body: &ChatText, width: f32, acts: &mut Vec<Action>) {
+    let cx = text::Context { me: p.me, members: p.members, color: p.t.text, clean_links: p.s.prefs.clean_links };
+    text::body(ui, &p.t, body, &m.mentions, &cx, width, acts);
 }

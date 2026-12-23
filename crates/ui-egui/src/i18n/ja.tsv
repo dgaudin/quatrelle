@@ -4372,6 +4372,7 @@ tick	Read	既読
 	Polls	アンケート
 	Go to the message	メッセージへ移動
 	Nothing was shared here yet	ここではまだ何も共有されていません
+	Only the {n} newest are listed here	ここには新しい順に{n}件だけ表示されます
 	Conversation settings…	会話の設定…
 	Settings of “{name}”	「{name}」の設定
 	Change a conversation's settings	会話の設定を変更

@@ -4371,6 +4371,7 @@ tick	Read	Gelesen
 	Polls	Umfragen
 	Go to the message	Zur Nachricht gehen
 	Nothing was shared here yet	Hier wurde noch nichts geteilt
+	Only the {n} newest are listed here	Hier stehen nur die {n} neuesten
 	Conversation settings…	Einstellungen der Unterhaltung…
 	Settings of “{name}”	Einstellungen von „{name}“
 	Change a conversation's settings	Einstellungen einer Unterhaltung ändern

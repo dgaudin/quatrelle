@@ -4374,6 +4374,7 @@ tick	Read	Lida
 	Polls	Enquetes
 	Go to the message	Ir para a mensagem
 	Nothing was shared here yet	Nada foi compartilhado aqui ainda
+	Only the {n} newest are listed here	Só os {n} mais recentes aparecem aqui
 	Conversation settings…	Configurações da conversa…
 	Settings of “{name}”	Configurações de “{name}”
 	Change a conversation's settings	Alterar as configurações de uma conversa

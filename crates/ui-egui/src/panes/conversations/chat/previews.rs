@@ -106,17 +106,15 @@ pub(super) fn has_slot(p: &Pane, file: &str) -> bool {
     picture(p, file).is_some_and(|pic| !matches!(state(p, &pic), State::Nothing))
 }
 
-/// The preview of `file` drawn whole in `slot` (a quote's, [`SMALL`] on a side; or another's), never
-/// enlarged: the image, or its place held while it comes. Asked for once on screen.
-pub(crate) fn small(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, slot: Rect, acts: &mut Vec<Action>) {
+/// The preview of `file` drawn whole in `slot` (a quote's, [`SMALL`] on a side), never enlarged: the
+/// image, or its place held while it comes. Asked for once on screen.
+pub(super) fn small(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, slot: Rect, acts: &mut Vec<Action>) {
     let Some(picture) = picture(p, file) else { return };
     match state(p, &picture) {
         State::Nothing => {}
         State::Ready(image) => {
-            let shape = image.size();
-            let scale = (slot.width() / shape.x.max(1.0)).min(slot.height() / shape.y.max(1.0)).min(1.0);
             if ui.is_rect_visible(slot) {
-                image.framed(ui, Rect::from_min_size(slot.min, shape * scale), 3.0);
+                image.framed(ui, Rect::from_min_size(slot.min, within(image.size(), slot)), 3.0);
             }
         }
         State::Waiting => {
@@ -126,11 +124,29 @@ pub(crate) fn small(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, slot
     ask(p, c, &picture, file, ui.is_rect_visible(slot), acts);
 }
 
+/// `shape` whole in `slot`, never enlarged.
+fn within(shape: Vec2, slot: Rect) -> Vec2 {
+    shape * (slot.width() / shape.x.max(1.0)).min(slot.height() / shape.y.max(1.0)).min(1.0)
+}
+
+/// The preview of `file` whole in the middle of `slot`, asked for once on screen; whether it is here.
+pub(crate) fn thumbnail(p: &Pane, c: &ConversationsUi, ui: &mut Ui, file: &str, slot: Rect, acts: &mut Vec<Action>) -> bool {
+    let Some(picture) = picture(p, file) else { return false };
+    let visible = ui.is_rect_visible(slot);
+    ask(p, c, &picture, file, visible, acts);
+    let State::Ready(image) = state(p, &picture) else { return false };
+    if visible {
+        image.framed(ui, Rect::from_center_size(slot.center(), within(image.size(), slot)), 3.0);
+    }
+    true
+}
+
 /// The preview asked of the engine when it is on screen, the chat settled, and nothing has it
 /// yet: not shown, not being decoded, not asked, not answered.
 fn ask(p: &Pane, c: &ConversationsUi, picture: &Picture, file: &str, visible: bool, acts: &mut Vec<Action>) {
     let Picture::Shared { room, .. } = picture else { return };
-    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.0 == *room);
+    // What was shared, in the messages' place: there is no list to settle.
+    let settled = c.reading.chat_view.as_ref().is_some_and(|v| v.0 == *room) || c.shared.alone;
     if !visible || !settled || p.pics.image(picture).is_some() || p.pics.decoding(picture) || p.s.talk_chats.preview_asked(picture) {
         return;
     }

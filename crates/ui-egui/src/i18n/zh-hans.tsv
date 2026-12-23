@@ -4383,6 +4383,7 @@ tick	Read	已读
 	Polls	投票
 	Go to the message	转到该消息
 	Nothing was shared here yet	此处尚未共享任何内容
+	Only the {n} newest are listed here	此处仅列出最新的 {n} 项
 	Conversation settings…	会话设置…
 	Settings of “{name}”	“{name}”的设置
 	Change a conversation's settings	更改会话的设置

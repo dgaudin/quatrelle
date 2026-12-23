@@ -39,12 +39,13 @@ use crate::icons::{self, Icon};
 use crate::look::portraits;
 use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
+pub(crate) use audio::elsewhere as shared_ways;
 pub(crate) use heights::Heights;
 pub(super) use parts::THUMB;
 pub(crate) use poll::voters as poll_voters;
-pub(crate) use previews::small as shared_thumbnail;
+pub(crate) use previews::thumbnail as shared_thumbnail;
 pub(super) use quote::name_of;
-pub(crate) use shared::cards as shared_cards;
+pub(crate) use shared::{cards as shared_cards, opening_note as shared_note, plain_name as shared_name, words as shared_words};
 
 mod audio;
 mod files;
@@ -114,7 +115,7 @@ impl<'a> Pane<'a> {
     /// A message's sender's name, as the chat's members have it when they're one. In Talk a
     /// guest without a name is "Guest", a user of another server has theirs after the name
     /// ("name (server)"), and a user whose account is gone is "Deleted user".
-    fn sender_name(&self, sender: &Sender) -> String {
+    pub(crate) fn sender_name(&self, sender: &Sender) -> String {
         quote::name_of(self.view.service, self.members, sender)
     }
 
