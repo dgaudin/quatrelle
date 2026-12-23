@@ -14,14 +14,11 @@
 use std::collections::HashSet;
 
 use egui::{Align, Layout, Sense, Ui, vec2};
-use quatrelle_engine::CmdError;
 use quatrelle_engine::model::dates;
-use quatrelle_engine::model::pim::talk::LaterError;
 use quatrelle_engine::model::pim::teams::check_ahead;
 
 use super::*;
 use crate::icons;
-use crate::panes::talk::why_text;
 use crate::reading::when_menu;
 use voice::engine;
 
@@ -172,31 +169,6 @@ pub(super) fn put_back(d: &mut ChatDraft, params: &Value) {
     d.go = d.go.or(params.get("at").and_then(Value::as_i64));
     let answered = params.get("replyTo").and_then(Value::as_str).filter(|m| !m.is_empty() && m.len() <= MAX_ID);
     d.answered = answered.map(str::to_string).or(d.answered.take());
-}
-
-/// A message that was to go later and that the server didn't take: as it was asked (`talk.schedule`'s
-/// params), and why.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct LaterLeft {
-    pub(crate) chat: String,
-    pub(crate) params: Value,
-    pub(crate) why: LaterError,
-}
-
-/// `left` back in the box of its conversation, with its time, as a command refused ([`refused`]), and
-/// why, said. `open`: the conversation on screen.
-pub(crate) fn give_back_later(c: &mut ConversationsUi, open: Option<&str>, left: &LaterLeft) {
-    refused(c, open, "talk.schedule", &left.params, &CmdError::Failed(left.why.said().into()));
-    let d = draft(c, &left.chat);
-    match left.why {
-        // Not "it couldn't be": it may have been, and the list tells.
-        LaterError::MaybeMade => {
-            d.said = None;
-            attach::say(d, why_text(left.why.said()));
-        }
-        LaterError::Offline => attach::say(d, why_text(left.why.said())),
-        LaterError::Time | LaterError::TooLong | LaterError::Gone | LaterError::Refused { .. } => {}
-    }
 }
 
 /// What's written as a message's params, when there's something to send (judged on what would be

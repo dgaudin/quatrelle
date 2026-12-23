@@ -7,8 +7,6 @@
 use quatrelle_engine::{CmdError, Session, TalkHeard, TalkParcelLeft, TalkVoiceSent};
 use serde_json::Value;
 
-use crate::conversations::writing::LaterLeft;
-
 /// Whether a voice message can be sent to `chat`.
 pub(crate) fn can_voice(s: &Session, chat: &str) -> bool {
     #[cfg(test)]
@@ -58,16 +56,6 @@ pub(crate) fn parcel_left(s: &mut Session) -> Option<TalkParcelLeft> {
         return Some(left);
     }
     s.take_talk_parcel_left()
-}
-
-/// The next message that was to go later and that the server didn't take after all, once each. The
-/// engine keeps none so far: it takes no message for later either ([`can_schedule`]).
-pub(crate) fn later_left(_: &mut Session) -> Option<LaterLeft> {
-    #[cfg(test)]
-    if let Some(left) = pretend::with(|p| p.late.pop_front()).flatten() {
-        return Some(left);
-    }
-    None
 }
 
 /// Whether this sound of the open conversation can be fetched to be listened to.
@@ -156,8 +144,6 @@ pub(crate) mod pretend {
         /// The files on their way to the open conversation, and what of others wasn't shared.
         pub(crate) parcel: Option<(u32, u32)>,
         pub(crate) left: VecDeque<TalkParcelLeft>,
-        /// What was to go later and wasn't taken.
-        pub(crate) late: VecDeque<LaterLeft>,
         /// The voice messages on their way, by their asks.
         pub(super) going: HashSet<u64>,
         /// The next command is refused.

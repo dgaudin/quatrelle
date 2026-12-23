@@ -6,11 +6,9 @@
 
 use quatrelle_engine::model::NextcloudCaps;
 use quatrelle_engine::model::dates;
-use quatrelle_engine::model::pim::talk::LaterError;
 
 use super::*;
 use crate::conversations::TeamsAct;
-use crate::conversations::writing::LaterLeft;
 use crate::conversations::writing::voice::Taking;
 
 const QUIET: &str = "Send without notifying";
@@ -191,34 +189,4 @@ fn a_message_refused_comes_back_with_its_time() {
     r.a.ui.conversations.drafts.get_mut(&r1()).unwrap().go = Some(NOW + 120);
     back(&mut r, NOW + 60);
     assert_eq!(r.draft().go, Some(NOW + 120));
-}
-
-/// The server's refusal comes after the box was emptied: the message is back in it, with its time and
-/// why; that it may have been taken all the same is said instead. Elsewhere, a notice says where.
-#[test]
-fn a_message_the_server_did_not_take_comes_back() {
-    let mut r = Rig::new("talk-later-left");
-    let give = |r: &mut Rig, why| {
-        r.a.ui.conversations.drafts.clear();
-        r.frame(vec![]);
-        let params = json!({"chat": r1(), "text": "See you", "at": NOW + 60});
-        pretend::with(|p| p.late.push_back(LaterLeft { chat: r1(), params, why }));
-        r.texts().into_iter().map(|(t, _)| t).collect::<Vec<_>>()
-    };
-    let (failed, maybe) = ("This message couldn't be scheduled", "It may have been scheduled: look at the list before trying again");
-    for (why, said, not) in [
-        (LaterError::Refused { status: 403 }, failed, maybe),
-        (LaterError::Offline, "Nextcloud can't be reached right now", maybe),
-        (LaterError::MaybeMade, maybe, failed),
-        (LaterError::Time, PAST, failed),
-    ] {
-        let seen = give(&mut r, why);
-        assert_eq!((held(&r.a).0.as_str(), r.draft().go), ("See you", Some(NOW + 60)));
-        assert!(seen.iter().any(|t| t == said) && !seen.iter().any(|t| t == not), "{why:?}: {seen:?}");
-    }
-    assert!(r.a.session.notices.is_empty());
-    open(&mut r.a, "r2");
-    give(&mut r, LaterError::Refused { status: 403 });
-    assert_eq!((held(&r.a).0.as_str(), r.draft().go), ("See you", Some(NOW + 60)));
-    assert!(r.a.session.notices.iter().any(|n| n.text == format!("Agenda: {failed}")));
 }

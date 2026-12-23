@@ -23,7 +23,6 @@ use quatrelle_engine::{TeamsOpen, TeamsSaved, teams_open};
 
 use super::*;
 use crate::conversations::TeamsAct;
-use crate::conversations::writing::give_back_later;
 use crate::conversations::writing::voice::engine;
 
 /// The most characters of a name said in a notice.
@@ -78,7 +77,7 @@ impl MailApp {
 
     /// The files the engine saved for the window since the last frame, each handed on once; and those
     /// that go the other way: pasted in the box that has the keyboard without egui knowing, and what
-    /// wasn't shared of those sent together, or not taken for later, back in its box.
+    /// wasn't shared of those sent together, back in its box.
     pub(crate) fn teams_files(&mut self) {
         while let Some(saved) = self.session.take_teams_saved() {
             self.teams_saved(saved);
@@ -93,11 +92,6 @@ impl MailApp {
             let open = self.session.talk_chats.open.clone();
             conversations::give_back(&mut self.ui.conversations, open.as_deref(), &left);
             self.say_if_away(&left.chat, tl!("These files couldn't be shared"));
-        }
-        while let Some(left) = engine::later_left(&mut self.session) {
-            let open = self.session.talk_chats.open.clone();
-            give_back_later(&mut self.ui.conversations, open.as_deref(), &left);
-            self.say_if_away(&left.chat, tl!("This message couldn't be scheduled"));
         }
     }
 
