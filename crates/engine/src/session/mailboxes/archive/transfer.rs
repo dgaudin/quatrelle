@@ -347,7 +347,7 @@ impl Session {
     fn queue_transfer(&mut self, sel: &[Arc<Summary>], to: &str, folder: &str, way: Way) -> Option<u64> {
         let server = self.account(to).map(|a| target_server(&a.config))?;
         let copy = matches!(way, Way::User { copy: true });
-        let mut gone = matches!(way, Way::User { .. }).then(|| undo::Gone::new(to, &server));
+        let mut gone = matches!(way, Way::User { .. }).then(|| undo::Gone::new(to, &server, copy));
         let number = self.work.transfers.last_gone.saturating_add(1);
         let mut groups: BTreeMap<(String, String), Vec<&Arc<Summary>>> = BTreeMap::new();
         for m in sel {

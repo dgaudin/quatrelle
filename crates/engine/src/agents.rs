@@ -20,8 +20,11 @@ use crate::Session;
 
 mod mailing;
 mod params;
+mod undoing;
 mod voice;
 
+pub(crate) use undoing::went_back;
+pub use undoing::{AgentUndo, UndoPlace, UndoSaid};
 pub use voice::{HeldSound, NotHeld, hold_sound};
 
 /// The most messages one answer lists.

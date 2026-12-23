@@ -3399,6 +3399,12 @@ kind	Home	住宅
 	An AI agent asks	AI 代理请求
 	An AI agent wants to: {command}	AI 代理想要：{command}
 	This changed since it was asked: look it over again.	请求之后内容已更改：请再检查一遍。
+	Messages going back: {n}, from {from} to {to}	移回的邮件：{n} 封，从 {from} 到 {to}
+	Copies going to Deleted Items: {n}, in {account}	移到“已删除邮件”的副本：{n} 封，在 {account} 中
+	Copies deleted for good: {n}, in {account}	永久删除的副本：{n} 封，在 {account} 中
+	Messages getting back the marks they had: {n}	恢复原有标记的邮件：{n} 封
+	“{name}” goes back to {when}	“{name}”将恢复到 {when}
+	The subject goes back to “{subject}”	主题将恢复为“{subject}”
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	这台电脑上的 AI 助手（Claude Desktop、Claude Code…）通过 Quatrelle 的 MCP 服务器读取你的邮件、日历、任务和联系人，并在运行每个命令前先在这里询问。关闭后它无法访问任何内容。
 	Commands agents run without asking first	代理不经询问即运行的命令
 	Connect an assistant	连接助手

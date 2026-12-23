@@ -11,6 +11,7 @@
 use quatrelle_model::job::transfer::{TRANSFER_UNDO_CHANGED, TRANSFER_UNDO_LAST, TRANSFER_UNDO_LATER, TRANSFER_UNDO_NO_PLACE, plain_message_id};
 
 use super::*;
+use crate::agents::{UndoSaid, went_back};
 
 /// A message sent to another account, as the list showed it.
 #[derive(Debug)]
@@ -34,6 +35,8 @@ pub(super) struct Sent {
 pub(super) struct Gone {
     to: String,
     target_server: String,
+    /// The originals stay.
+    copy: bool,
     /// The accounts the messages were in, each with its server then.
     sources: BTreeMap<String, String>,
     sent: HashMap<MessageKey, Sent>,
@@ -58,8 +61,8 @@ fn is_still(was: &Summary, copy: &Summary) -> bool {
 }
 
 impl Gone {
-    pub(super) fn new(to: &str, target_server: &str) -> Gone {
-        Gone { to: to.into(), target_server: target_server.into(), ..Default::default() }
+    pub(super) fn new(to: &str, target_server: &str, copy: bool) -> Gone {
+        Gone { to: to.into(), target_server: target_server.into(), copy, ..Default::default() }
     }
 
     pub(super) fn add(&mut self, m: &Arc<Summary>, folder: &str, source_server: &str) {
@@ -350,6 +353,23 @@ impl Session {
         t.gone.retain(|_, g| g.to != account && !g.is_empty());
         let left: BTreeSet<u64> = t.gone.keys().copied().collect();
         self.undo.retain(|u| !matches!(u, Undo::Transfer { gesture, .. } if !left.contains(gesture)));
+    }
+
+    /// What undoing gesture `n` does, for the question asked when an agent wants it: a message whose
+    /// original is gone, or hidden until it is, comes back; the copy of another goes.
+    pub(crate) fn transfer_says(&self, n: u64) -> Vec<UndoSaid> {
+        let Some(g) = self.work.transfers.gone.get(&n) else { return Vec::new() };
+        let returns = |s: &&Sent| s.left || (s.copy.is_none() && !g.copy);
+        let mut out = Vec::new();
+        let place = |s: &Sent| ((g.to.clone(), s.folder.clone()), (s.was.key.account.clone(), s.was.key.folder.clone()));
+        went_back(g.sent.values().filter(returns).map(place), &mut out);
+        let mut copies: BTreeMap<&str, usize> = BTreeMap::new();
+        for s in g.sent.values().filter(|s| !returns(s)) {
+            let n = copies.entry(&s.folder).or_default();
+            *n = n.saturating_add(1);
+        }
+        out.extend(copies.into_iter().filter_map(|(folder, n)| self.copies_go(&g.to, folder, n)));
+        out
     }
 
     /// Whether the last change Undo takes back is mail sent as `g` was.

@@ -3388,6 +3388,12 @@ kind	Home	自宅
 	An AI agent asks	AI エージェントからの確認
 	An AI agent wants to: {command}	AI エージェントの依頼: {command}
 	This changed since it was asked: look it over again.	依頼の後に内容が変わりました。もう一度確認してください。
+	Messages going back: {n}, from {from} to {to}	元に戻るメッセージ: {n} 件、{from} から {to} へ
+	Copies going to Deleted Items: {n}, in {account}	削除済みアイテムに移動するコピー: {n} 件、{account}
+	Copies deleted for good: {n}, in {account}	完全に削除されるコピー: {n} 件、{account}
+	Messages getting back the marks they had: {n}	以前のマークに戻るメッセージ: {n} 件
+	“{name}” goes back to {when}	「{name}」は {when} に戻ります
+	The subject goes back to “{subject}”	件名は「{subject}」に戻ります
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	このコンピューターの AI アシスタント (Claude Desktop、Claude Code…) が Quatrelle の MCP サーバーを通じてメール、予定表、タスク、連絡先を読み取り、実行したいコマンドごとにここで確認します。オフにすると何にもアクセスできません。
 	Commands agents run without asking first	エージェントが確認なしで実行するコマンド
 	Connect an assistant	アシスタントを接続

@@ -35,6 +35,9 @@ impl MailApp {
         }
         out.extend(self.row_named(command, params).iter().map(quatrelle_engine::model::MessageKey::to_id));
         out.extend(s.agent_talk(command, params).map(|a| a.stamp).unwrap_or_default());
+        if command == "edit.undo" {
+            out.extend(s.agent_undo().map(|u| u.stamp));
+        }
         if runs_quick_step(command) {
             out.push(serde_json::to_string(&self.quick_step_asked(command, params)).unwrap_or_default());
         }
@@ -162,6 +165,9 @@ impl MailApp {
             // An account being added or checked, by its address.
             out.push(tf!("Account: {email}", email = email));
             said.push("email");
+        }
+        if command == "edit.undo" {
+            out.extend(undoing::in_words(s));
         }
         out.extend(servers(command, params, &mut said));
         out.extend(self.what_it_does(command, params, &mut said));

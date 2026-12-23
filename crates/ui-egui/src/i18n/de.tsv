@@ -3391,6 +3391,12 @@ kind	Home	Privat
 	An AI agent asks	Ein KI-Agent fragt
 	An AI agent wants to: {command}	Ein KI-Agent möchte: {command}
 	This changed since it was asked: look it over again.	Das hat sich seit der Anfrage geändert: Bitte noch einmal prüfen.
+	Messages going back: {n}, from {from} to {to}	Nachrichten, die zurückkommen: {n}, von {from} nach {to}
+	Copies going to Deleted Items: {n}, in {account}	Kopien, die nach „Gelöschte Elemente“ verschoben werden: {n}, in {account}
+	Copies deleted for good: {n}, in {account}	Kopien, die endgültig gelöscht werden: {n}, in {account}
+	Messages getting back the marks they had: {n}	Nachrichten, die ihre früheren Markierungen zurückbekommen: {n}
+	“{name}” goes back to {when}	„{name}“ geht zurück auf {when}
+	The subject goes back to “{subject}”	Der Betreff wird wieder „{subject}“
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Ein KI-Assistent auf diesem Computer (Claude Desktop, Claude Code…) liest Ihre E-Mails, Ihren Kalender, Ihre Aufgaben und Kontakte über den MCP-Server von Quatrelle und fragt hier vor jedem Befehl, den er ausführen möchte. Ausgeschaltet erreicht er nichts.
 	Commands agents run without asking first	Befehle, die Agenten ohne vorherige Nachfrage ausführen
 	Connect an assistant	Einen Assistenten verbinden

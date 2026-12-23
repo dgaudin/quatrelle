@@ -3392,6 +3392,12 @@ kind	Home	Домашний
 	An AI agent asks	ИИ-агент спрашивает
 	An AI agent wants to: {command}	ИИ-агент хочет: {command}
 	This changed since it was asked: look it over again.	С момента запроса это изменилось: проверьте ещё раз.
+	Messages going back: {n}, from {from} to {to}	Писем вернётся: {n}, из «{from}» в «{to}»
+	Copies going to Deleted Items: {n}, in {account}	Копий будет перемещено в «Удалённые»: {n}, в {account}
+	Copies deleted for good: {n}, in {account}	Копий будет удалено окончательно: {n}, в {account}
+	Messages getting back the marks they had: {n}	Писем, которым вернутся прежние отметки: {n}
+	“{name}” goes back to {when}	«{name}» вернётся на {when}
+	The subject goes back to “{subject}”	Тема снова станет «{subject}»
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	ИИ-помощник на этом компьютере (Claude Desktop, Claude Code…) читает вашу почту, календарь, задачи и контакты через MCP-сервер Quatrelle и спрашивает здесь перед каждой командой, которую хочет выполнить. Когда выключено, он ни к чему не имеет доступа.
 	Commands agents run without asking first	Команды, которые агенты выполняют без вопроса
 	Connect an assistant	Подключить помощника

@@ -361,3 +361,21 @@ fn what_cant_be_asked_doesnt_bar_the_way_to_earlier_changes() {
     assert_eq!(back_lot(&s).map(|l| l.entries.len()), Some(2), "still taken back once it can be");
     done(s);
 }
+
+/// What an agent's Undo would do is said: messages moved come back where they were, copies go to
+/// the Deleted Items of their account; the same change is told from another.
+#[test]
+fn what_an_undo_takes_back_is_said() {
+    use crate::agents::UndoSaid;
+    let place = |account: &str, folder: &str| (account.to_string(), folder.to_string());
+    let s = sent("undo-said-move", &["Plans", "Budget"], "mail.move");
+    let undo = s.agent_undo().unwrap();
+    assert_eq!(undo.does, [UndoSaid::Back { n: 2, from: place("a2", "Work"), to: place("a1", "INBOX") }]);
+    assert_eq!(s.agent_undo().unwrap().stamp, undo.stamp, "the same change");
+    let mut s = sent("undo-said-copy", &["Plans", "Budget"], "mail.copy");
+    let undo = s.agent_undo().unwrap();
+    assert_eq!(undo.does, [UndoSaid::Trash { n: 2, account: "a2".into() }]);
+    s.run("list.selectAll", &json!({})).unwrap();
+    s.run("mail.copy", &json!({"account": "a2", "folder": "Work"})).unwrap();
+    assert_ne!(s.agent_undo().unwrap().stamp, undo.stamp, "another change");
+}

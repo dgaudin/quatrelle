@@ -3390,6 +3390,12 @@ kind	Home	Residencial
 	An AI agent asks	Um agente de IA pergunta
 	An AI agent wants to: {command}	Um agente de IA quer: {command}
 	This changed since it was asked: look it over again.	Isto mudou desde o pedido: revise de novo.
+	Messages going back: {n}, from {from} to {to}	Mensagens que voltam: {n}, de {from} para {to}
+	Copies going to Deleted Items: {n}, in {account}	Cópias que vão para Itens excluídos: {n}, em {account}
+	Copies deleted for good: {n}, in {account}	Cópias excluídas permanentemente: {n}, em {account}
+	Messages getting back the marks they had: {n}	Mensagens que recuperam as marcas que tinham: {n}
+	“{name}” goes back to {when}	“{name}” volta para {when}
+	The subject goes back to “{subject}”	O assunto volta a ser “{subject}”
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Um assistente de IA neste computador (Claude Desktop, Claude Code…) lê seus e-mails, calendário, tarefas e contatos pelo servidor MCP do Quatrelle, e pergunta aqui antes de cada comando que quer executar. Desligado, não alcança nada.
 	Commands agents run without asking first	Comandos que os agentes executam sem perguntar antes
 	Connect an assistant	Conectar um assistente
