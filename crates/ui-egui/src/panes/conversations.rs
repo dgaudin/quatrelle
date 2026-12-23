@@ -63,7 +63,6 @@ pub(crate) use events::title_of;
 pub(crate) use events::{TEAMS_EVENTS_A_FRAME, TeamsQueue, announce};
 pub(crate) use events::{body_of, buttons, looked_at, repaint_in, without_words};
 pub(crate) use list::{list, list_not_drawn, picture_of, presence_color, tag};
-#[cfg(test)]
 pub(crate) use new_chat::{NEW, NEW_TALK};
 pub(crate) use new_chat::{NewChat, NewTalk, open_talk as open_new_talk};
 pub(crate) use new_chat::{each_frame as new_chat_each_frame, escape as escape_new_chat, leave as leave_new_chat, open as open_new_chat};

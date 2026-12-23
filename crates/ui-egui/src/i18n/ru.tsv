@@ -4384,6 +4384,7 @@ tick	Read	Прочитано
 	Not added to “{name}”: {names}	Не добавлены в «{name}»: {names}
 	Drop to add them to your message	Отпустите, чтобы добавить их к сообщению
 	Sending files: {done} of {of}	Отправка файлов: {done} из {of}
+	Looking at the files…	Проверка файлов…
 	Not shared: {name}	Не отправлен: {name}
 	Your Nextcloud has no room left for this file	В вашем Nextcloud не осталось места для этого файла
 	This file can't be read	Этот файл не читается

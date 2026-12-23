@@ -4382,6 +4382,7 @@ tick	Read	읽음
 	Not added to “{name}”: {names}	“{name}”에 추가되지 않음: {names}
 	Drop to add them to your message	놓으면 메시지에 추가됩니다
 	Sending files: {done} of {of}	파일 보내는 중: {done}/{of}
+	Looking at the files…	파일 확인 중…
 	Not shared: {name}	공유되지 않음: {name}
 	Your Nextcloud has no room left for this file	Nextcloud에 이 파일을 저장할 공간이 없습니다
 	This file can't be read	이 파일은 읽을 수 없습니다

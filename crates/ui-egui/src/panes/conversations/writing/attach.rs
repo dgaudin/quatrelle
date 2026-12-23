@@ -6,7 +6,8 @@
 //! text, by their paths (`teams.send`'s `files` and `pictures`, each in the order added:
 //! [`paths`]; Talk's `talk.sendFiles` takes them all in that order). A file is taken when it's a
 //! regular file of 1 byte to [`FILE_MAX`], not there
-//! already, while the message has fewer than [`PARTS_MAX`] parts ([`add_files`]); a picture
+//! already, while the message has fewer than [`PARTS_MAX`] parts ([`add_files`]), once it was looked at
+//! away from the window's thread (`looking.rs`); a picture
 //! pasted is written to a new file of the user's own folder (`scratch_dir("teams")`, readable by
 //! the user only), and goes inside the message when it's at most [`PICTURE_INLINE_MAX`], else as
 //! a file (decision 4: [`add_picture`]). What isn't taken is said under the box until the text or
@@ -62,6 +63,15 @@ pub(crate) struct BoxPart {
     /// It was given back without anyone knowing whether it went (its account stopped): sent again, one
     /// that is in the conversation isn't shared twice. Taken away and added anew, it is another.
     pub(crate) again: bool,
+}
+
+/// A file on its way to a message, not looked at yet.
+#[derive(Clone, Debug)]
+pub(super) struct Given {
+    pub(super) path: PathBuf,
+    /// As [`BoxPart::picture`] and [`BoxPart::again`].
+    pub(super) picture: bool,
+    pub(super) again: bool,
 }
 
 /// Whether the paperclip is in the box: it takes files, or a poll can be made there.
@@ -130,6 +140,7 @@ fn said_name(name: &str) -> String {
 /// What the parts' change says from now on: what was said of the last ones, and of the message,
 /// goes.
 pub(super) fn changing(d: &mut ChatDraft) {
+    d.entered = None;
     d.not_taken.clear();
     d.said = None;
 }
@@ -167,37 +178,62 @@ fn path_ok(path: &Path) -> bool {
 }
 
 /// The size of the regular file at `path` (a link followed, as the worker follows it); none for
-/// anything else. The browser has no files.
-#[cfg(not(target_arch = "wasm32"))]
-fn regular_size(path: &Path) -> Option<u64> {
-    std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file).map(|m| m.len())
+/// anything else, and for a path the engine wouldn't take. It may be long to answer: never asked on
+/// the window's thread.
+pub(super) fn size_of(path: &Path) -> Option<u64> {
+    #[cfg(test)]
+    slow::wait(path);
+    path_ok(path).then(|| std::fs::metadata(path).ok()).flatten().filter(std::fs::Metadata::is_file).map(|m| m.len())
 }
 
-#[cfg(target_arch = "wasm32")]
-fn regular_size(_: &Path) -> Option<u64> {
-    None
-}
-
-/// `path` taken as a part (a file, or a pasted `picture`) when it can be one; there already, it
-/// isn't taken twice (and nothing is said).
-fn take(d: &mut ChatDraft, path: PathBuf, picture: bool) -> Result<(), NotTaken> {
-    if d.parts.iter().any(|p| p.path == path) {
+/// What was given, of `size` bytes (none: it can't be read), taken as a part (a file, or a pasted `picture`)
+/// when it can be one, after the others, or at `back` among them, before those added since, which
+/// it may push past the cap. There already, it isn't taken twice (and nothing is said).
+fn take(d: &mut ChatDraft, Given { path, picture, again }: Given, size: Option<u64>, back: Option<usize>) -> Result<(), NotTaken> {
+    let there = d.parts.iter().position(|p| p.path == path);
+    if there.is_some() && back.is_none() {
         return Ok(());
     }
-    if d.parts.len() >= PARTS_MAX {
+    if back.unwrap_or(d.parts.len()) >= PARTS_MAX {
         return Err(NotTaken::Full);
     }
-    if !path_ok(&path) {
-        return Err(NotTaken::Unreadable);
-    }
-    let size = match regular_size(&path).ok_or(NotTaken::Unreadable)? {
+    let size = match size.ok_or(NotTaken::Unreadable)? {
         0 => return Err(NotTaken::Empty),
         n if n > FILE_MAX => return Err(NotTaken::TooBig),
         n => n,
     };
     let name = one_line(&file_name(&path));
-    d.parts.push(BoxPart { path, name, size, picture: picture && size <= PICTURE_INLINE_MAX, again: false });
+    let part = BoxPart { path, name, size, picture: picture && size <= PICTURE_INLINE_MAX, again };
+    if let Some(at) = there {
+        d.parts.remove(at);
+    }
+    let end = d.parts.len();
+    d.parts.insert(back.unwrap_or(end).min(end), part);
+    while d.parts.len() > PARTS_MAX {
+        let Some(last) = d.parts.pop() else { break };
+        d.entered = None;
+        say_why(d, NotTaken::Full, &last.path);
+        let_go(&last.path);
+    }
     Ok(())
+}
+
+/// `given` was looked at, `size` its answer: taken, or why not said, and an Enter that waited for it is
+/// let go. `back`: where it goes back to, the next after it. Whether those behind it are worth waiting
+/// for: not once the message is full.
+pub(super) fn looked_at(d: &mut ChatDraft, given: Given, size: Option<u64>, back: &mut Option<usize>) -> bool {
+    let path = given.path.clone();
+    let Err(why) = take(d, given, size, *back) else {
+        *back = back.map(|n| n.saturating_add(1));
+        return true;
+    };
+    d.entered = None;
+    let full = matches!(why, NotTaken::Full);
+    say_why(d, why, &path);
+    if back.is_some() {
+        let_go(&path);
+    }
+    !full || back.is_some()
 }
 
 /// Whether the message takes a file or a picture more: not while one is edited, nor, which is said,
@@ -219,18 +255,14 @@ pub(super) fn back_to_the_box(d: &mut ChatDraft) {
 
 /// Files picked in the dialog, dropped or pasted, added to the message in their order: each a regular
 /// file of 1 byte to [`FILE_MAX`], not there already, while there are fewer than [`PARTS_MAX`]; why
-/// one isn't taken is said. Nothing while a message is edited, or once a time is chosen for it.
+/// one isn't taken is said. They come once they were looked at (`looking.rs`). Nothing while a message is edited, or once a time is chosen for it.
 pub(crate) fn add_files(d: &mut ChatDraft, paths: Vec<PathBuf>) {
     if !open_to_files(d) {
         return;
     }
     changing(d);
     back_to_the_box(d);
-    for path in paths {
-        if let Err(why) = take(d, path.clone(), false) {
-            say_why(d, why, &path);
-        }
-    }
+    looking::look(d, paths.into_iter().map(|path| Given { path, picture: false, again: false }).collect(), false);
 }
 
 /// A screenshot pasted (`png`, encoded), added to the message: written to a new file of the
@@ -249,7 +281,7 @@ pub(crate) fn add_picture(d: &mut ChatDraft, png: &[u8]) {
     } else if size > FILE_MAX {
         say_why(d, NotTaken::TooBig, pasted);
     } else if let Some(path) = pasted_file(png) {
-        if let Err(why) = take(d, path.clone(), true) {
+        if let Err(why) = take(d, Given { path: path.clone(), picture: true, again: false }, Some(size), None) {
             say_why(d, why, &path);
             let _ = std::fs::remove_file(&path);
         }
@@ -322,36 +354,21 @@ fn pasted_file(_: &[u8]) -> Option<PathBuf> {
 
 /// The files and pictures of a `teams.send` refused (`params`), or the files (`paths`) of a
 /// `talk.sendFiles`, back in the box before those added
-/// since: each looked at again (one no longer there, or past its cap, left out and said), at most
+/// since: each looked at again, as those added are (one no longer there, or past its cap, left out and said), at most
 /// [`PARTS_MAX`] in all.
 pub(super) fn put_back(d: &mut ChatDraft, params: &Value) {
-    let since = std::mem::take(&mut d.parts);
     changing(d);
     let list = |k: &str| params.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
     let files = list("files").iter().chain(list("paths")).map(|p| (p, false));
     let pictures = list("pictures").iter().map(|p| (p, true));
     // One past the cap is enough to say so.
-    for (p, picture) in files.chain(pictures).take(PARTS_MAX.saturating_add(1)) {
-        let Some(path) = p.as_str().filter(|p| !p.is_empty() && p.len() <= PATH_MAX).map(PathBuf::from) else { continue };
-        if let Err(why) = take(d, path.clone(), picture) {
-            say_why(d, why, &path);
-            let_go(&path);
-        }
-    }
-    for p in &mut d.parts {
-        p.again = list("again").iter().any(|a| a.as_str().is_some_and(|a| Path::new(a) == p.path));
-    }
-    for p in since {
-        if d.parts.iter().any(|q| q.path == p.path) {
-            continue;
-        }
-        if d.parts.len() >= PARTS_MAX {
-            say_why(d, NotTaken::Full, &p.path);
-            let_go(&p.path);
-        } else {
-            d.parts.push(p);
-        }
-    }
+    let path = |p: &Value| p.as_str().filter(|p| !p.is_empty() && p.len() <= PATH_MAX).map(PathBuf::from);
+    let again: Vec<PathBuf> = list("again").iter().filter_map(path).collect();
+    let given = |(p, picture): (&Value, bool)| {
+        let path = path(p)?;
+        Some(Given { again: again.contains(&path), path, picture })
+    };
+    looking::look(d, files.chain(pictures).take(PARTS_MAX.saturating_add(1)).filter_map(given).collect(), true);
 }
 
 /// What wasn't shared of the files sent together (`left`), back in the box of its conversation with
@@ -419,6 +436,11 @@ pub(super) fn let_go(path: &Path) {
     if pasted_dir().is_some_and(|dir| path.parent() == Some(dir.as_path())) {
         let _ = std::fs::remove_file(path);
     }
+}
+
+/// All that went with `d`, which is let go: its parts, and what was still being looked at.
+pub(super) fn all_let_go(d: &ChatDraft) {
+    d.parts.iter().map(|p| &p.path).chain(d.looked.iter().flat_map(looking::Lot::left)).for_each(|p| let_go(p));
 }
 
 /// The parts as chips over the box, wrapped into rows (scrolling past two): each its icon (a

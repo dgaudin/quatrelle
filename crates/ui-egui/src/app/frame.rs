@@ -729,6 +729,10 @@ impl MailApp {
         for a in acts {
             self.act(a);
         }
+        // Files given to a conversation's box in this frame are being looked at.
+        if conversations::writing::looking::waits(&self.ui.conversations) {
+            ctx.request_repaint_after(conversations::writing::looking::AGAIN);
+        }
         self.list_back(&ctx);
         // A big mailbox's search index goes on a slice at a time: keep going while there's more,
         // one slice per frame, with the window drawing between them (as Outlook's search does).

@@ -76,7 +76,7 @@ pub(super) fn clock(foot: &Foot, ui: &mut Ui, d: &mut ChatDraft, turn: &mut bool
             }
         }
         if later {
-            let files = !d.parts.is_empty();
+            let files = !d.parts.is_empty() || !d.looked.is_empty();
             if files {
                 ui.label(RichText::new(tl!("Files can't be sent later")).size(12.5).color(t.text));
             }

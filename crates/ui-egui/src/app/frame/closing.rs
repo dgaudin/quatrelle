@@ -6,6 +6,7 @@
 
 use quatrelle_engine::model::pim::teams::one_line;
 
+use crate::conversations::writing::looking;
 use crate::conversations::writing::voice::{Stage, engine};
 use crate::dialogs::VoicesLost;
 use crate::*;
@@ -101,7 +102,8 @@ impl MailApp {
     /// The voice messages closing would lose: those on their way, and those recorded and not sent,
     /// the one under way too (the microphone closes with the window). They are deleted as Quatrelle
     /// closes: nothing would show them any more. With them, what else of a conversation's is on its
-    /// way: files, and messages to be sent later.
+    /// way: files (or their message, held until they were looked at), and
+    /// messages to be sent later.
     fn voices_lost(&self) -> VoicesLost {
         let now = &self.ui.conversations.sound;
         let taking = now.taking.iter().filter(|t| t.ms > 0).map(|t| t.chat.as_str());
@@ -123,7 +125,7 @@ impl MailApp {
             sending: engine::voices_sending(&self.session),
             kept: kept.len(),
             rooms: names.join(", "),
-            files: self.session.talk_parcels_sending(),
+            files: self.session.talk_parcels_sending() + looking::unsent(&self.ui.conversations),
             laters: self.session.talk_laters_writing(),
         }
     }

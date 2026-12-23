@@ -4380,6 +4380,7 @@ tick	Read	既読
 	Not added to “{name}”: {names}	「{name}」に追加されなかった人: {names}
 	Drop to add them to your message	ドロップするとメッセージに追加されます
 	Sending files: {done} of {of}	ファイルを送信中: {done}/{of}
+	Looking at the files…	ファイルを確認しています…
 	Not shared: {name}	共有されなかったファイル: {name}
 	Your Nextcloud has no room left for this file	Nextcloud にこのファイルを保存する空きがありません
 	This file can't be read	このファイルは読み取れません

@@ -4388,6 +4388,7 @@ tick	Read	تمت القراءة
 	Not added to “{name}”: {names}	لم تتم إضافتهم إلى «{name}»: {names}
 	Drop to add them to your message	أفلتها لإضافتها إلى رسالتك
 	Sending files: {done} of {of}	إرسال الملفات: {done} من {of}
+	Looking at the files…	جارٍ فحص الملفات…
 	Not shared: {name}	لم تتم مشاركته: {name}
 	Your Nextcloud has no room left for this file	لم تعد في Nextcloud لديك مساحة لهذا الملف
 	This file can't be read	لا يمكن قراءة هذا الملف

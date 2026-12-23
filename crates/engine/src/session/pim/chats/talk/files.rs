@@ -26,6 +26,7 @@ use quatrelle_model::pim::teams::Attachment;
 use super::*;
 use crate::session::pim::chats::teams::{TeamsOpen, teams_open};
 
+mod looked;
 mod parcel;
 mod shared;
 mod voice;
@@ -182,7 +183,7 @@ impl Session {
         if self.talk_chats.read_only {
             return Err(CmdError::Disabled("this conversation is read-only".into()));
         }
-        parcel::shareable("path", path)?;
+        looked::shareable("path", &[path.to_string()])?;
         if federated && !self.talk_federated_files(&account) {
             return Err(CmdError::Disabled(FILES_FEDERATED.into()));
         }

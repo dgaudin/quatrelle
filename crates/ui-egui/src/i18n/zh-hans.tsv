@@ -4391,6 +4391,7 @@ tick	Read	已读
 	Not added to “{name}”: {names}	未添加到“{name}”：{names}
 	Drop to add them to your message	松开即可添加到你的消息
 	Sending files: {done} of {of}	正在发送文件：{done}/{of}
+	Looking at the files…	正在检查文件…
 	Not shared: {name}	未共享：{name}
 	Your Nextcloud has no room left for this file	你的 Nextcloud 已没有空间存放此文件
 	This file can't be read	无法读取此文件

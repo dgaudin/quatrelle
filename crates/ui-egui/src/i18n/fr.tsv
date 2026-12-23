@@ -4383,6 +4383,7 @@ tick	Read	Lu
 	Not added to “{name}”: {names}	Ajout impossible dans « {name} » : {names}
 	Drop to add them to your message	Déposez-les pour les ajouter à votre message
 	Sending files: {done} of {of}	Envoi des fichiers : {done} sur {of}
+	Looking at the files…	Examen des fichiers…
 	Not shared: {name}	Non partagé : {name}
 	Your Nextcloud has no room left for this file	Votre Nextcloud n’a plus de place pour ce fichier
 	This file can't be read	Ce fichier ne peut pas être lu

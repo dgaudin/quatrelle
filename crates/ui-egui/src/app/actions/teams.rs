@@ -23,6 +23,7 @@ use quatrelle_engine::{TeamsOpen, TeamsSaved, teams_open};
 
 use super::*;
 use crate::conversations::TeamsAct;
+use crate::conversations::writing::looking;
 use crate::conversations::writing::voice::engine;
 
 /// The most characters of a name said in a notice.
@@ -77,8 +78,13 @@ impl MailApp {
 
     /// The files the engine saved for the window since the last frame, each handed on once; and those
     /// that go the other way: pasted in the box that has the keyboard without egui knowing, and what
-    /// wasn't shared of those sent together, back in its box.
+    /// wasn't shared of those sent together, back in its box. And the files looked at since, with their
+    /// message.
     pub(crate) fn teams_files(&mut self) {
+        let open = self.box_on_screen();
+        for chat in looking::settle(&mut self.ui.conversations, open.as_deref()) {
+            self.say_of(&chat, tl!("This message couldn't be sent"));
+        }
         while let Some(saved) = self.session.take_teams_saved() {
             self.teams_saved(saved);
         }
@@ -98,6 +104,19 @@ impl MailApp {
         }
     }
 
+    /// The conversation whose box is on screen, or the new one's; none behind the File page or another
+    /// module.
+    fn box_on_screen(&self) -> Option<String> {
+        let (s, c) = (&self.session, &self.ui.conversations);
+        let (new, open) = match s.module {
+            _ if self.ui.backstage.is_some() => return None,
+            Module::Talk => (c.new_talk.as_ref().map(|_| conversations::NEW_TALK), &s.talk_chats.open),
+            Module::Conversations => (c.new_chat.as_ref().map(|_| conversations::NEW), &s.teams.open),
+            _ => return None,
+        };
+        new.map(str::to_string).or_else(|| open.clone())
+    }
+
     /// `what`, back in the box of conversation `chat`: said in a notice too, with the conversation's
     /// name, when that isn't the one on screen.
     fn say_if_away(&mut self, chat: &str, what: &str) {
@@ -107,10 +126,14 @@ impl MailApp {
         self.say_of(chat, what);
     }
 
-    /// `what`, said in a notice with the name of conversation `chat`.
+    /// `what`, said in a notice with the name of conversation `chat`, when it has one.
     fn say_of(&mut self, chat: &str, what: &str) {
-        let room = self.session.talk_chats.row(chat).map(|r| plain(&r.name)).unwrap_or_default();
-        self.session.notice(format!("{room}: {what}"), true);
+        let row = self.session.talk_chats.row(chat).or_else(|| self.session.teams.row(chat));
+        let said = match row.map(|r| plain(&r.name)).filter(|n| !n.is_empty()) {
+            Some(room) => format!("{room}: {what}"),
+            None => what.to_string(),
+        };
+        self.session.notice(said, true);
     }
 
     /// One saved file: opened by the system's app, or, when it could run a program, its folder

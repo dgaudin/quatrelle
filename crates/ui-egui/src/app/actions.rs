@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! What the window was asked to do (`Action`), done; new mail announced.
 
+use crate::conversations::writing::looking;
 use crate::*;
 
 mod asking;
@@ -93,6 +94,9 @@ impl MailApp {
         crate::panes::talk::later::each_wake(&mut self.session, &mut self.ui);
         self.teams_pages();
         self.teams_files();
+        if looking::waits(&self.ui.conversations) {
+            ctx.request_repaint_after(looking::AGAIN);
+        }
         self.sound_each_frame(ctx);
         let unread = self.session.inbox_unread();
         let view = match self.session.module {

@@ -4380,6 +4380,7 @@ tick	Read	נקרא
 	Not added to “{name}”: {names}	לא נוספו אל „{name}”: {names}
 	Drop to add them to your message	שחררו כדי להוסיף אותם להודעה
 	Sending files: {done} of {of}	שליחת קבצים: {done} מתוך {of}
+	Looking at the files…	בודק את הקבצים…
 	Not shared: {name}	לא שותף: {name}
 	Your Nextcloud has no room left for this file	אין עוד מקום לקובץ הזה ב-Nextcloud שלך
 	This file can't be read	לא ניתן לקרוא את הקובץ הזה

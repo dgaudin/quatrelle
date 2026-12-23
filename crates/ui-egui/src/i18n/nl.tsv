@@ -4381,6 +4381,7 @@ tick	Read	Gelezen
 	Not added to “{name}”: {names}	Niet toegevoegd aan ‘{name}’: {names}
 	Drop to add them to your message	Laat ze los om ze aan je bericht toe te voegen
 	Sending files: {done} of {of}	Bestanden verzenden: {done} van {of}
+	Looking at the files…	Bestanden controleren…
 	Not shared: {name}	Niet gedeeld: {name}
 	Your Nextcloud has no room left for this file	Je Nextcloud heeft geen ruimte meer voor dit bestand
 	This file can't be read	Dit bestand kan niet worden gelezen

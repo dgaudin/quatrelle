@@ -17,6 +17,7 @@ use crate::conversations::TeamsAct;
 use crate::conversations::writing::voice::engine::pretend::{self, Pretence};
 use crate::tests::pim::conversations::chat::CHAT;
 
+mod looking;
 mod looks;
 mod pasting;
 mod ways;

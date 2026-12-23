@@ -107,6 +107,20 @@ fn nothing_goes_when_a_file_can_not() {
     done(s);
 }
 
+/// Files on a share that doesn't answer hold nobody, the window least of all: past a moment they are the
+/// worker's to look at, which says what it can't read as it says the rest.
+#[test]
+fn files_slow_to_answer_are_left_to_the_worker() {
+    let mut s = with_files("talk-parcel-slow", vec![]);
+    let paths = written("files-slow", &["slow-share-a.txt", "slow-share-b.txt"]);
+    let before = std::time::Instant::now();
+    sent(&mut s, &paths, json!({}));
+    s.run("talk.attach", &json!({"chat": r2(), "path": paths[0]})).unwrap();
+    assert!(before.elapsed() < std::time::Duration::from_secs(2), "{:?}", before.elapsed());
+    assert!(matches!(talk_jobs(&mut s)[..], [talk::Job::Parcel { .. }, talk::Job::Attach { .. }]));
+    done(s);
+}
+
 /// Asked of the worker whole, in order; how far they are is said while they go, and nothing is
 /// given back once they went.
 #[test]

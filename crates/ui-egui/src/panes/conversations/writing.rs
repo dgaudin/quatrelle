@@ -8,7 +8,7 @@
 //! user's last message, Esc lets an edit go (`editing.rs`). The paperclip beside the emoji button
 //! asks the window for files to attach, a screenshot pasted asks it to add the picture, files are
 //! dropped on the conversation or pasted (`dropping.rs`): they go with the message as chips over the
-//! box, sent with the text or alone (`attach.rs`). In a Talk room, the clock's button says how it
+//! box, sent with the text or alone (`attach.rs`), once they were looked at (`looking.rs`). In a Talk room, the clock's button says how it
 //! goes, without notifying anyone or later (`sending.rs`), and where voice messages are taken the
 //! microphone's is beside it (`voice.rs`).
 //! The new conversation's box is one too (`new_chat.rs`, its draft under [`NEW`]): there's no chat
@@ -61,10 +61,13 @@ mod attach;
 mod dropping;
 mod editing;
 mod keys;
+pub(crate) mod looking;
 mod mentions;
 mod params;
 mod reply;
 mod sending;
+#[cfg(test)]
+pub(crate) mod slow;
 mod text;
 pub(crate) mod voice;
 
@@ -127,6 +130,10 @@ pub(crate) struct ChatDraft {
     handed: Option<(String, Typed)>,
     /// The files and pictures going with the message, in the order added (`attach.rs`).
     pub(crate) parts: Vec<attach::BoxPart>,
+    /// Those that are still looked at, and the conversation Enter was pressed for meanwhile: it is
+    /// done once they are there (`looking.rs`).
+    looked: Vec<looking::Lot>,
+    entered: Option<String>,
     /// What of the files and pictures added wasn't taken, and why: said under the box until the
     /// text or the parts change.
     not_taken: Vec<String>,
@@ -216,6 +223,7 @@ impl ChatDraft {
     fn changed(&mut self) {
         self.typing = None;
         self.said = None;
+        self.entered = None;
         self.not_taken.clear();
         self.weigh();
     }
@@ -244,12 +252,12 @@ pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Optio
 pub(crate) fn draft<'a>(c: &'a mut ConversationsUi, chat: &str) -> &'a mut ChatDraft {
     c.drafted = c.drafted.saturating_add(1);
     if !c.drafts.contains_key(chat) && c.drafts.len() >= DRAFTS_MAX {
-        let written = |d: &ChatDraft| !d.text.is_empty() || d.editing.is_some() || !d.parts.is_empty() || d.title.is_some();
+        let written = |d: &ChatDraft| !d.text.is_empty() || d.editing.is_some() || !d.parts.is_empty() || !d.looked.is_empty() || d.title.is_some();
         let oldest =
             c.drafts.iter().filter(|(k, _)| !is_new(k) && k.as_str() != PRIVATE).min_by_key(|(_, d)| (written(d), d.used)).map(|(k, _)| k.clone());
         // Its pasted pictures' files go with it.
         if let Some(gone) = oldest.and_then(|k| c.drafts.remove(&k)) {
-            gone.parts.iter().for_each(|p| attach::let_go(&p.path));
+            attach::all_let_go(&gone);
         }
     }
     let d = c.drafts.entry(chat.to_string()).or_default();
@@ -260,7 +268,7 @@ pub(crate) fn draft<'a>(c: &'a mut ConversationsUi, chat: &str) -> &'a mut ChatD
 /// `chat`'s draft let go, the files of its pasted pictures with it unless they go out (`sent`).
 pub(super) fn drop_draft(c: &mut ConversationsUi, chat: &str, sent: bool) {
     if let Some(d) = c.drafts.remove(chat).filter(|_| !sent) {
-        d.parts.iter().for_each(|p| attach::let_go(&p.path));
+        attach::all_let_go(&d);
     }
 }
 
@@ -399,6 +407,8 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         // in them acts once the text box has taken this frame's typing.
         let over = foot.over(ui, d, &mut reply, &sound, focused, acts);
         foot.line(ui, d, &mut sound, &mut turn, focused, acts);
+        // An Enter that waited for the files, on what it was pressed for: nothing was typed since.
+        let key = key.or_else(|| looking::entered(d));
         // The key acts on the text as it stood when it was pressed: what came before it in the
         // frame was given to the text box just now.
         foot.pressed(ui, d, key, who.as_mut(), &mut reply, acts);
@@ -471,6 +481,7 @@ impl Foot<'_> {
         let cancelled = d.editing.is_some() && editing::banner(ui, t);
         if d.editing.is_none() {
             attach::chips(ui, t, d);
+            looking::line(ui, t, d);
         }
         if own {
             voice::bars::waiting(ui, t, sound, self.chat, acts);
@@ -537,6 +548,8 @@ impl Foot<'_> {
     ) {
         let (service, chat, full) = (self.view.service, self.chat, self.full);
         match key {
+            // What goes with it isn't all there: done once it is.
+            Some(BoxKey::Send) if !d.looked.is_empty() && self.private.is_none() && d.editing.is_none() => d.entered = Some(chat.to_string()),
             Some(BoxKey::Send) if self.new => create(d, who, full, acts),
             Some(BoxKey::Send) if self.private.is_some() => reply::send_private(self.s, d, self.private.as_ref().map(|(o, _)| o), acts),
             Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, service, chat, full, acts),

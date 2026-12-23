@@ -131,23 +131,6 @@ impl Parcels {
     }
 }
 
-/// Whether the file at `path` (`name`: the param that names it) can be shared in a conversation: a
-/// full path of an ordinary file, of 1 byte to [`FILE_MAX_UPLOAD`].
-pub(super) fn shareable(name: &str, path: &str) -> Result<(), CmdError> {
-    if !place_ok(path) {
-        return Err(CmdError::Params(format!("`{name}` is a full path of at most {PLACE_MAX} bytes, without a control character")));
-    }
-    let meta = std::fs::metadata(path).map_err(|_| CmdError::Failed("that file can't be read".into()))?;
-    if !meta.is_file() {
-        return Err(CmdError::Params(format!("`{name}` isn't a file")));
-    }
-    match meta.len() {
-        0 => Err(CmdError::Failed("an empty file can't be shared in a conversation".into())),
-        n if n > FILE_MAX_UPLOAD => Err(CmdError::Failed("files shared in a conversation are limited to 100 MB".into())),
-        _ => Ok(()),
-    }
-}
-
 impl Session {
     /// Whether files can be sent to `chat` (a row id): offered only where they can.
     pub fn talk_can_send_files(&self, chat: &str) -> bool {
@@ -175,7 +158,7 @@ impl Session {
         if let Some(why) = self.talk_parcel_refused(chat) {
             return Err(CmdError::Disabled(why.into()));
         }
-        parcel.files.iter().try_for_each(|path| shareable("paths", path))?;
+        looked::shareable("paths", &parcel.files)?;
         if self.talk_chats.parcels.going.len() >= GOING_MAX {
             return Err(CmdError::Disabled("too many files are being sent: wait for one to end".into()));
         }

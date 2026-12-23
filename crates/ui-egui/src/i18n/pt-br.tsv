@@ -4382,6 +4382,7 @@ tick	Read	Lida
 	Not added to “{name}”: {names}	Não adicionados a “{name}”: {names}
 	Drop to add them to your message	Solte para adicioná-los à sua mensagem
 	Sending files: {done} of {of}	Enviando arquivos: {done} de {of}
+	Looking at the files…	Verificando os arquivos…
 	Not shared: {name}	Não compartilhado: {name}
 	Your Nextcloud has no room left for this file	Seu Nextcloud não tem mais espaço para este arquivo
 	This file can't be read	Este arquivo não pode ser lido

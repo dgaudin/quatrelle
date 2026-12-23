@@ -7,6 +7,7 @@
 use super::super::super::super::super::super::list::follow_up::{Textures, frame_with_size};
 use super::*;
 use crate::conversations::TeamsAct;
+use crate::conversations::writing::slow;
 
 /// The window once settled, painted as `name` when pictures are asked for: its texts.
 fn look(r: &mut Rig, tex: &mut Textures, name: &str) -> Vec<(String, egui::Rect)> {
@@ -69,7 +70,7 @@ fn scenes(name: &str, size: (f32, f32), dark: bool, language: &str, caption: &st
     // With files there the times can't be chosen; and more of them held over the window.
     click_clock(&mut r, &mut tex);
     r.a.ui.conversations.drafts.get_mut(&r1()).unwrap().go = None;
-    r.a.act(Action::Teams(TeamsAct::Files { chat: r1(), paths }));
+    r.a.act(Action::Teams(TeamsAct::Files { chat: r1(), paths: paths.clone() }));
     click_clock(&mut r, &mut tex);
     look(&mut r, &mut tex, &format!("{name}-4-not-later"));
     click_clock(&mut r, &mut tex);
@@ -80,6 +81,13 @@ fn scenes(name: &str, size: (f32, f32), dark: bool, language: &str, caption: &st
     r.a.act(crate::panes::talk::poll::open(&r1(), true));
     look(&mut r, &mut tex, &format!("{name}-6-poll"));
     r.a.ui.dialog = None;
+    // Files on a share that is long to answer.
+    slow::hold(&paths[1]);
+    r.a.ui.conversations.drafts.clear();
+    r.a.act(Action::Teams(TeamsAct::Files { chat: r1(), paths: paths.clone() }));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    look(&mut r, &mut tex, &format!("{name}-7-looking"));
+    slow::answer(&paths[1]);
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 
