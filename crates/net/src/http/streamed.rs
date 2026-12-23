@@ -66,7 +66,8 @@ const SENT_PIECE: usize = 64 * 1024;
 /// time ([`SENT_PIECE`]), never held whole (a file put on a server), then read the answer
 /// (`req.max` bytes at most). A body that ends before `len`, or goes on past it (a file that
 /// changed while it was read), is an error before its last piece is written: the server never
-/// gets a whole request with the wrong bytes. Nothing is followed.
+/// gets a whole request with the wrong bytes. A refusal answered before the body was read whole is that
+/// answer. Nothing is followed.
 pub fn exchange_from<S: Read + Write, R: Read>(s: &mut S, req: &Request, url: &Url, mut body: R, len: u64) -> Result<Response> {
     let mut head = Some(request_head(req, url, false, Some(len))?);
     let mut piece = vec![0u8; SENT_PIECE];
@@ -84,7 +85,18 @@ pub fn exchange_from<S: Read + Write, R: Read>(s: &mut S, req: &Request, url: &U
         if let Some(head) = head.take() {
             s.write_all(head.as_bytes())?;
         }
-        s.write_all(piece.get(..n).unwrap_or_default())?;
+        if let Err(e) = s.write_all(piece.get(..n).unwrap_or_default()) {
+            // A server that refuses before it has read it all (too long, too many requests) answers and
+            // closes: what it said is worth more than the connection cut.
+            use std::io::ErrorKind::{BrokenPipe, ConnectionAborted, ConnectionReset};
+            if matches!(e.kind(), BrokenPipe | ConnectionAborted | ConnectionReset)
+                && let Ok(answer) = read_response(s, req.max, false)
+                && !answer.ok()
+            {
+                return Ok(answer);
+            }
+            return Err(e.into());
+        }
         if left == 0 {
             break;
         }
@@ -296,6 +308,24 @@ mod tests {
         assert!(r.is_ok(), "{r:?}");
         assert_eq!(got, b"012345678");
         h.join().unwrap();
+    }
+
+    /// A server that refuses a big body at once, reading none of it: its answer is heard.
+    #[test]
+    fn a_refusal_before_the_whole_body_is_heard() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let _ = s.read(&mut [0u8; 1024]).unwrap();
+            s.write_all(b"HTTP/1.1 413 Too Large\r\nContent-Length: 2\r\n\r\nno").unwrap();
+        });
+        let url = Url::parse(&base).unwrap();
+        let mut s = Stream::Plain(stream::tcp(&url.host, url.port).unwrap());
+        let len = 64 << 20;
+        let r = exchange_from(&mut s, &Request::post(&base, "text/plain", Vec::new(), 100), &url, std::io::repeat(b'x').take(len), len);
+        assert_eq!(r.unwrap().status, 413);
+        server.join().unwrap();
     }
 
     /// The connection's bytes, one piece per read.
