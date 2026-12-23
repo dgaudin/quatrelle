@@ -76,7 +76,9 @@ impl Laters {
         asks.sort_unstable();
         for ask in asks {
             if let Some(g) = self.going.remove(&ask) {
-                self.leave(g, LaterError::MaybeMade);
+                // A change or a deletion asked again does no harm: only a new one may be there twice.
+                let why = if g.id.is_some() { LaterError::Offline } else { LaterError::MaybeMade };
+                self.leave(g, why);
             }
         }
     }

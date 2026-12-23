@@ -185,6 +185,12 @@ fn a_change_refused_leaves_the_message_as_it_was() {
     let left = s.take_talk_later_left().unwrap();
     assert_eq!((left.id.as_deref(), left.why), (Some("12"), LaterError::Gone));
     assert!(!s.talk_chats.later_going(&chat, "12"));
+    // The account signed out meanwhile: it isn't said that the message may have been scheduled.
+    read(&mut s, "r1", Ok(vec![one("12")]));
+    ask(&mut s, "talk.unschedule", &json!({"chat": chat, "scheduled": "12"}));
+    s.run("nextcloud.signOut", &json!({"account": ACCOUNT})).unwrap();
+    s.apply(Event::NextcloudSignedOut { account: ACCOUNT.into(), error: None });
+    assert_eq!(s.take_talk_later_left().map(|l| (l.id, l.why)), Some((Some("12".into()), LaterError::Offline)));
     done(s);
 }
 
