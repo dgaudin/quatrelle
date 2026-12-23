@@ -97,7 +97,7 @@ pub struct ThreadPage {
 /// be read nowhere.
 pub mod written {
     /// The worker reads them: a conversation's, one, those followed; and keeps them apart.
-    pub const READ: bool = false;
+    pub const READ: bool = true;
 
     /// The worker sends in them, renames them, sets how they tell of their replies.
     pub const SENT: bool = false;
