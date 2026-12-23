@@ -27,6 +27,8 @@ mod client;
 mod meetings;
 
 #[doc(hidden)]
+pub use chat::{fuzz_answers as fuzz_webex_answers, fuzz_copy as fuzz_webex_copy};
+#[doc(hidden)]
 pub use client::next_page_of;
 use client::signed;
 pub use client::{Answer, CallError, Client, FileHead, OddLink, Page, Pages, Seen, SignIn, valid_id};

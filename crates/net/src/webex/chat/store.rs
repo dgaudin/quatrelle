@@ -156,3 +156,30 @@ pub(super) fn short(e: &StoreError) -> String {
         _ => "damaged".to_string(),
     }
 }
+
+/// A hostile copy (the `webex_store` fuzz target): a memory store filled from `data`, then opened for one
+/// person and read. `data` is pairs of a key and its bytes, split at NUL bytes; the keys are under their
+/// copy. `Err` says what doesn't hold.
+pub fn fuzz_copy(data: &[u8]) -> std::result::Result<(), String> {
+    let me = WebexMe { id: "UEVPUExFL2FuYQ".into(), ..WebexMe::default() };
+    let account = account_name(&me);
+    let parts: Vec<&[u8]> = data.split(|b| *b == 0).collect();
+    let files: Vec<(String, Vec<u8>)> =
+        parts.chunks(2).filter_map(|kv| Some((format!("{account}/{}", String::from_utf8_lossy(kv.first()?)), kv.get(1)?.to_vec()))).collect();
+    let named = |key: &str| files.iter().rev().find(|(k, _)| *k == format!("{account}/{key}")).map(|(_, bytes)| bytes.clone());
+    let mine = named(IDENTITY).is_some_and(|b| serde_json::from_slice::<Identity>(&b).is_ok_and(|who| who.id == me.id));
+    let store = Store::memory_from(files);
+    let Ok((copy, opened)) = Copy::open(store, &me) else { return Ok(()) };
+    if (opened == Opened::Same) != mine {
+        return Err(format!("{opened:?} for a copy that is theirs: {mine}"));
+    }
+    if opened != Opened::Same && !copy.names(SPACES).is_empty() {
+        return Err("someone else's spaces are read".into());
+    }
+    for name in copy.names(SPACES).iter().take(1_000) {
+        if copy.read(&format!("{SPACES}/{name}")).is_some_and(|b| b.len() > MAX_RECORD) {
+            return Err("a record past its cap".into());
+        }
+    }
+    Ok(())
+}

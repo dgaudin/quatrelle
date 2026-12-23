@@ -175,11 +175,12 @@ user's own id on the server (`cloud/user`) and tells it to the engine, which use
 user's messages from others'. The cadences and the copy are in `docs/sync.md`; the user's side is in
 `docs/talk.md`.
 
-The screen of a conversation is shared with Teams: `ChatView` (`ui-egui/src/panes/conversations/
+The screen of a conversation is shared with Teams and Webex: `ChatView` (`ui-egui/src/panes/conversations/
 view.rs`) is a service's chats as the screen reads them (the rows, the open chat and its window,
-what is going out, what the service allows), built by `ChatView::of_teams` or `ChatView::of_talk`.
-What is asked alike of either (a conversation's row, the one open, whether one's own message can be
-edited or deleted) is asked of the session by `ChatService` (`engine/src/session/pim/chats/common.rs`);
+what is going out, what the service allows), built by `ChatView::of_teams`,
+`ChatView::of_talk` or `ChatView::of_webex`. What is asked alike of each (a conversation's row, the one
+open, whether one's own message can be edited or deleted) is asked of the session by `ChatService`
+(`engine/src/session/pim/chats/common.rs`);
 what a service offers or not is a flag of the view's `Abilities`. Where they differ in words or in rules, a
 `match` names them all, so that another doesn't compile until it has its answer; `service == Service::Talk`
 is left to what only Talk has (its threads, its polls, its own windows).
@@ -228,6 +229,31 @@ on Windows; none on macOS nor in the browser), and `quatrelle-sound` reads and w
 through it. The engine only sends a WAV file (`talk.sendVoice`) and fetches a shared sound's bytes
 (`talk.listen`), so no command can open the microphone. The window's own recordings go by
 `Session::talk_send_recording` alone: a command that names one is refused.
+
+## Webex
+
+The base of a third chat, Webex's spaces, is in place and offers nothing yet: `webex::WRITTEN`
+(`model/src/job/webex/chat.rs`) is false, its switch isn't shown, and a part that isn't written
+answers `webex::NOT_YET`. It follows Talk's shape, with one worker, as there is one sign-in.
+
+- **What is supposed of Webex** and that no real account has confirmed is in
+  `model/src/job/webex/chat/assumed.rs`, and nowhere else: page sizes, the longest message, the
+  permissions, what an answer answers. `quatrelle-cli webex check` (`docs/webex.md`, section 7) says
+  most of it.
+- **The sign-in is shared** by the meetings and the chat (`net/src/webex/access.rs`). Webex may replace
+  the refresh token at each renewal: with a sign-in each, two threads would sign each other out. One
+  token serves both, renewed once whichever finds it refused; the lock is held for a renewal and for
+  nothing else that waits. Signing in asks for the chat's permissions only while its switch is on, and
+  replaces the sign-in there was only once it is done. The chat works for one person: nothing of theirs
+  goes with the token of someone who signed in since, and whose sign-in it is is asked at each start.
+- **The worker** (`net/src/webex/chat/worker.rs`) makes one request at a turn, the most pressing thing
+  first, and hears its jobs in between. All go through `Worker::ask`, which counts them (`pace.rs`: 60 in
+  any minute, nothing before the end of a `Retry-After`, slower for an hour after) and draws from a
+  failure what it says of the connection. The two threads that carry a file share the sign-in and its
+  pause.
+- **The copy** (`store.rs`) is a data file per person, `webex-<hash of their id>`; signing out, or in as
+  someone else, deletes theirs. Every event says which start of the worker it is of, and the engine
+  (`engine/src/session/pim/chats/webex/`) obeys the last one alone.
 
 ## Transports
 

@@ -24,6 +24,9 @@ mod store;
 mod sync;
 pub(crate) mod worker;
 
+pub use read::fuzz_answers;
+pub use store::fuzz_copy;
+
 #[cfg(test)]
 pub(crate) use store::account_name as store_name;
 #[cfg(test)]
