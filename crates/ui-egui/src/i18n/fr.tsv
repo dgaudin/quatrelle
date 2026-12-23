@@ -3978,6 +3978,9 @@ kind	Home	Domicile
 	Not in your list	Absente de votre liste
 tick	Sent	Envoyé
 tick	Read	Lu
+	Read by {name}	Lu par {name}
+	Read by everyone	Lu par tous
+	Those who keep to themselves how far they have read aren't counted	Les personnes qui gardent pour elles jusqu’où elles ont lu ne sont pas comptées
 	Instant notifications: connected	Notifications instantanées : connectées
 	Instant notifications: not offered by the server	Notifications instantanées : non proposées par le serveur
 	Instant notifications: reconnecting	Notifications instantanées : en reconnexion

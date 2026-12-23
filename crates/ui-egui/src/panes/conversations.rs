@@ -34,6 +34,7 @@ pub(crate) mod menus;
 pub(crate) mod new_chat;
 pub(crate) mod people_row;
 mod pictures;
+mod read_marks;
 mod reading;
 mod view;
 pub(crate) mod writing;

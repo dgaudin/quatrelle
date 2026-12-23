@@ -64,6 +64,11 @@ pub struct Page {
     pub lobby: bool,
 }
 
+/// How far everyone who shares it has read, by a chat answer's header.
+fn common_read_said(r: &Answer) -> Option<i64> {
+    r.header("X-Chat-Last-Common-Read").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n >= 0)
+}
+
 impl Nextcloud {
     /// A room's messages. A room that is gone is [`NextcloudError::Gone`]. The read marker and the
     /// message's notifications are left as they are, whatever `ask` says.
@@ -105,7 +110,7 @@ impl Nextcloud {
                     changed: read.changed,
                     unsettled: read.unsettled,
                     polls: read.polls,
-                    common_read: r.header("X-Chat-Last-Common-Read").and_then(|v| v.trim().parse::<i64>().ok()).filter(|n| *n >= 0),
+                    common_read: common_read_said(&r),
                     last_given,
                     reached: read.reached,
                     given: read.given,
@@ -120,6 +125,18 @@ impl Nextcloud {
     /// Longer than the server takes: [`NextcloudError::TooLong`]. `place`: what it answers, the
     /// thread it is in or begins, and whether anyone is notified.
     pub fn talk_send(&self, token: &str, text: &str, reference: &str, place: &Place) -> Result<Option<i64>, NextcloudError> {
+        self.talk_post(token, text, reference, place).map(|(id, _)| id)
+    }
+
+    /// [`talk_send`](Self::talk_send), with how far everyone had read as the server answered
+    /// (`X-Chat-Last-Common-Read`), when it says it.
+    pub(super) fn talk_post(
+        &self,
+        token: &str,
+        text: &str,
+        reference: &str,
+        place: &Place,
+    ) -> Result<(Option<i64>, Option<i64>), NextcloudError> {
         let path = chat_path(token)?;
         if text.trim().is_empty() {
             return Err(NextcloudError::Failed("There is nothing to send".into()));
@@ -143,7 +160,7 @@ impl Nextcloud {
             r => r?,
         };
         let id = ocs_data(&r.body).map(|data| int(data.get("id"))).unwrap_or(0);
-        Ok((id > 0).then_some(id))
+        Ok(((id > 0).then_some(id), common_read_said(&r)))
     }
 
     /// The id of the message sent with `reference`, if it got there: the last messages are read

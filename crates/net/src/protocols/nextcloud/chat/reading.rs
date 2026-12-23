@@ -73,6 +73,22 @@ impl Worker {
         self.emit(Event::Rooms { account: self.account.clone(), rooms: vec![room], invitations: self.invites.clone(), full: false });
     }
 
+    /// The user's message `id` was just made in room `token`, and the server answered at once that
+    /// everyone has read up to `common`: when that is the message itself, nobody besides the user is
+    /// counted (the others keep to themselves how far they read). Kept and told as the room.
+    pub(super) fn counted_alone(&mut self, token: &str, id: Option<i64>, common: Option<i64>) {
+        if !id.zip(common).is_some_and(|(id, common)| common >= id) {
+            return;
+        }
+        let Some(rec) = self.rooms.get_mut(token).filter(|r| r.room.others_counted != Some(false)) else { return };
+        rec.room.others_counted = Some(false);
+        let room = rec.room.clone();
+        if let Err(e) = self.copy.put_rooms(std::slice::from_ref(rec)) {
+            log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
+        }
+        self.emit(Event::Rooms { account: self.account.clone(), rooms: vec![room], invitations: self.invites.clone(), full: false });
+    }
+
     /// The messages that changed elsewhere (a reaction, an edit, a deletion), rewritten in the copy
     /// where it has them, and told as changes. One the copy doesn't have is dropped: a change is
     /// never a line. The copy's messages that quoted a deleted or edited one are told too (their

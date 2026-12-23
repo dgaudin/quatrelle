@@ -86,3 +86,49 @@ fn the_users_own_mark_is_never_sent_backward() {
     assert_eq!(h.routes_matching("/read").len(), 1);
     assert_eq!(h.server().data.lock().unwrap().chat.rooms[0].last_read, 10);
 }
+
+fn counted(events: &[Event]) -> Option<Option<bool>> {
+    let rooms = events.iter().filter_map(|e| if let Event::Rooms { rooms, .. } = e { Some(rooms) } else { None });
+    rooms.flatten().last().map(|r| r.others_counted)
+}
+
+/// Talk's mark counts only those who share how far they read, the user among them: one under the
+/// user's own reading is someone else's, one at it proves nothing.
+#[test]
+fn a_mark_under_the_users_own_reading_is_someone_elses() {
+    let mut read = room("abc123", 1..=10);
+    (read.last_read, read.common_read) = (10, 10);
+    let mut h = harness(vec![read]);
+    h.settle();
+    assert_eq!(counted(&h.take()), Some(None), "at the user's own: nothing proves it");
+    h.server().data.lock().unwrap().chat.rooms[0].common_read = 7;
+    h.advance(301);
+    h.settle();
+    assert_eq!(counted(&h.take()), Some(Some(true)));
+    // The other caught up: still known, and after a restart too.
+    h.server().data.lock().unwrap().chat.rooms[0].common_read = 10;
+    h.advance(301);
+    h.settle();
+    assert_eq!(counted(&h.take()), Some(Some(true)));
+    assert_eq!(h.w.rooms["abc123"].room.others_counted, Some(true));
+}
+
+/// A message everyone "has read" as it is made: nobody but the user is counted. The others keep
+/// it to themselves, and nothing may be said of them.
+#[test]
+fn a_message_read_by_all_as_it_is_made_says_nobody_else_is_counted() {
+    let mut read = room("abc123", 1..=10);
+    (read.last_read, read.common_read) = (10, 7);
+    let mut h = harness(vec![read]);
+    h.settle();
+    assert_eq!(counted(&h.take()), Some(Some(true)));
+    let send = |local: &str| Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: local.into(), text: "Hi".into(), reply_to: None };
+    h.job(send("a"));
+    h.settle();
+    assert_eq!(h.w.rooms["abc123"].room.others_counted, Some(true), "the other hasn't read it: counted");
+    h.server().data.lock().unwrap().chat.rooms[0].read_alone = true;
+    h.job(send("b"));
+    h.settle();
+    assert_eq!(h.w.rooms["abc123"].room.others_counted, Some(false));
+    assert_eq!(counted(&h.take()), Some(Some(false)), "and told");
+}

@@ -3976,6 +3976,9 @@ kind	Home	Privé
 	Not in your list	Niet in je lijst
 tick	Sent	Verzonden
 tick	Read	Gelezen
+	Read by {name}	Gelezen door {name}
+	Read by everyone	Door iedereen gelezen
+	Those who keep to themselves how far they have read aren't counted	Wie niet deelt tot waar er gelezen is, wordt niet meegeteld
 	Instant notifications: connected	Directe meldingen: verbonden
 	Instant notifications: not offered by the server	Directe meldingen: niet aangeboden door de server
 	Instant notifications: reconnecting	Directe meldingen: opnieuw verbinden

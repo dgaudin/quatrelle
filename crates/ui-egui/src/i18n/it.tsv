@@ -3977,6 +3977,9 @@ kind	Home	Casa
 	Not in your list	Non è nel tuo elenco
 tick	Sent	Inviato
 tick	Read	Letto
+	Read by {name}	Letto da {name}
+	Read by everyone	Letto da tutti
+	Those who keep to themselves how far they have read aren't counted	Chi non condivide fin dove ha letto non viene contato
 	Instant notifications: connected	Notifiche istantanee: connesse
 	Instant notifications: not offered by the server	Notifiche istantanee: non offerte dal server
 	Instant notifications: reconnecting	Notifiche istantanee: riconnessione in corso

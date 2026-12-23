@@ -164,6 +164,11 @@ pub struct TalkRoom {
     /// The id of the last message everyone has read (`lastCommonReadMessage`); 0: unknown.
     #[serde(default)]
     pub last_common_read: i64,
+    /// Whether [`TalkRoom::last_common_read`] counts someone besides the user, as far as the
+    /// server's answers prove it (it only counts those who share how far they read, and never says
+    /// who they are); none: nothing proves it either way yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub others_counted: Option<bool>,
     pub unread: u32,
     /// The user is mentioned in what is unread.
     pub mentioned: bool,

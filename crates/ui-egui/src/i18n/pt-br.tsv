@@ -3977,6 +3977,9 @@ kind	Home	Residencial
 	Not in your list	Não está na sua lista
 tick	Sent	Enviada
 tick	Read	Lida
+	Read by {name}	Lida por {name}
+	Read by everyone	Lida por todos
+	Those who keep to themselves how far they have read aren't counted	Quem não compartilha até onde leu não é contado
 	Instant notifications: connected	Notificações instantâneas: conectadas
 	Instant notifications: not offered by the server	Notificações instantâneas: não oferecidas pelo servidor
 	Instant notifications: reconnecting	Notificações instantâneas: reconectando

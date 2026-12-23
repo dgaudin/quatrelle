@@ -26,7 +26,7 @@ fn marked(a: &mut MailApp, at: i64) {
 }
 
 /// How many ticks are drawn: a tick is a line of three points, 1.5 wide.
-fn ticks(ctx: &egui::Context, a: &mut MailApp) -> usize {
+pub(super) fn ticks(ctx: &egui::Context, a: &mut MailApp) -> usize {
     for _ in 0..4 {
         frame(ctx, a, vec![]);
     }

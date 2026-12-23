@@ -32,6 +32,7 @@ use serde_json::json;
 
 use super::ConversationsUi;
 use super::pictures::{Shown, TeamsPictures};
+use super::read_marks;
 use super::view::ChatView;
 pub(super) use super::view::Service;
 use crate::icons::{self, Icon};
@@ -86,13 +87,15 @@ pub(crate) struct Pane<'a> {
     writable: bool,
     /// The open chat's members (Talk's are not kept: none).
     members: &'a ChatMembers,
+    /// The user's own message the others have read up to (`read_marks.rs`).
+    read_up_to: Option<&'a str>,
 }
 
 impl<'a> Pane<'a> {
     /// The pane of the conversation `view` has open, read by `reader`; `writable`: it takes changes.
     pub(crate) fn of(s: &'a Session, view: ChatView<'a>, t: Tokens, pics: &'a TeamsPictures, reader: &Reader<'a>, writable: bool) -> Pane<'a> {
         let Reader { me, tenant, members, teams_link } = *reader;
-        Pane { s, view, t, pics, me, tenant, teams_link, writable, members }
+        Pane { s, view, t, pics, me, tenant, teams_link, writable, members, read_up_to: None }
     }
 
     /// What it is drawn from.
@@ -129,7 +132,7 @@ impl<'a> Pane<'a> {
         self.view.open.filter(|_| self.view.service == Service::Talk).unwrap_or(&m.chat)
     }
 
-    fn is_own(&self, m: &ChatMessage) -> bool {
+    pub(super) fn is_own(&self, m: &ChatMessage) -> bool {
         matches!(&m.sender, Sender::User { id, .. } if !self.me.is_empty() && id.eq_ignore_ascii_case(self.me))
     }
 }
@@ -185,7 +188,8 @@ pub(crate) fn show(
         acts.extend(view.service.act("picture", picture_params(picture)));
     }
     let writable = !row.left && !row.unreadable;
-    let pane = Pane::of(s, view, *tokens, &teams_queue.pictures, reader, writable);
+    let mut pane = Pane::of(s, view, *tokens, &teams_queue.pictures, reader, writable);
+    pane.read_up_to = read_marks::read_up_to(&pane);
     // A header too wide for the pane is cut: it doesn't push what is under it out of the pane (the
     // mark of a microphone open, in the box's place, least of all).
     let room = ui.available_rect_before_wrap();
@@ -305,39 +309,14 @@ fn sender_key(m: &ChatMessage) -> Option<String> {
 /// A message's time, and "(edited)" after it when it was; "External" before it on the next
 /// messages of an outsider's row (`external`: the first has it before the name).
 fn time_line(p: &Pane, ui: &mut Ui, m: &ChatMessage, external: bool) {
-    if let Some(read) = tick_state(p, m) {
+    if let Some(read) = read_marks::tick_state(p, m) {
         ui.horizontal(|ui| {
-            ticks(ui, &p.t, read);
+            read_marks::ticks(ui, &p.t, read);
             time_label(p, ui, m, false);
         });
         return;
     }
     time_label(p, ui, m, external);
-}
-
-/// Whether the others have read the user's own Talk message `m`: none when the room says nothing of
-/// it (the server can't, the message isn't the user's own, or it isn't a message shown).
-fn tick_state(p: &Pane, m: &ChatMessage) -> Option<bool> {
-    let mark = p.view.read_mark?;
-    if p.view.service != Service::Talk || !p.is_own(m) || m.kind != MessageKind::Message || m.deleted.is_some() || m.unshowable {
-        return None;
-    }
-    let id = m.id.parse::<i64>().ok().filter(|id| *id > 0)?;
-    Some(id <= mark)
-}
-
-/// One tick (sent) or two (read), drawn as lines, with "Sent" or "Read" on hover.
-fn ticks(ui: &mut Ui, t: &Tokens, read: bool) {
-    let (rect, response) = ui.allocate_exact_size(vec2(if read { 17.0 } else { 11.0 }, 11.0), Sense::hover());
-    let stroke = egui::Stroke::new(1.5, if read { t.accent } else { t.dim });
-    let at = rect.left_center();
-    for dx in if read { vec![0.0, 6.0] } else { vec![0.0] } {
-        ui.painter().add(egui::Shape::line(
-            vec![egui::pos2(at.x + dx + 1.0, at.y), egui::pos2(at.x + dx + 4.0, at.y + 3.5), egui::pos2(at.x + dx + 10.0, at.y - 3.5)],
-            stroke,
-        ));
-    }
-    response.on_hover_text(crate::i18n::tc("tick", if read { "Read" } else { "Sent" }));
 }
 
 fn time_label(p: &Pane, ui: &mut Ui, m: &ChatMessage, external: bool) {
@@ -404,6 +383,9 @@ fn message(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, firs
                 ui.with_layout(Layout::top_down(Align::Max), |ui| time_line(p, ui, m, false));
             });
             under(c, ui, row.response.rect, acts);
+            if p.read_up_to == Some(m.id.as_str()) {
+                read_marks::read_by(p, ui);
+            }
         });
         return;
     }

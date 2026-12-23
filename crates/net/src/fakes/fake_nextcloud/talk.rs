@@ -138,6 +138,8 @@ pub struct ChatRoom {
     pub last_read: i64,
     /// How far the others have read (`lastCommonReadMessage`); 0: the server says nothing of it.
     pub common_read: i64,
+    /// Nobody but the user is counted in it: their own message is read by all as it is made.
+    pub read_alone: bool,
     /// When the call in progress began, seconds since 1970; 0: no call.
     pub call_started: i64,
     pub messages: Vec<Message>,
@@ -207,6 +209,7 @@ impl Default for ChatRoom {
             gone: false,
             last_read: 0,
             common_read: 0,
+            read_alone: false,
             call_started: 0,
             messages: Vec::new(),
             peer: String::new(),
@@ -673,7 +676,15 @@ impl Data {
             message.parent = parent.json(&token);
         }
         let json = message.json(&token);
-        self.chat.rooms[at].messages.push(message);
+        let room = &mut self.chat.rooms[at];
+        room.last_read = message.id;
+        if room.read_alone {
+            room.common_read = message.id;
+        }
+        if room.common_read > 0 {
+            self.headers_out.push(("X-Chat-Last-Common-Read".into(), room.common_read.to_string()));
+        }
+        room.messages.push(message);
         if std::mem::take(&mut self.chat.lose_next_send) {
             return (0, Value::Null);
         }

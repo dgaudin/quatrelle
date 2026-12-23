@@ -3974,6 +3974,9 @@ kind	Home	Privat
 	Not in your list	Nicht in Ihrer Liste
 tick	Sent	Gesendet
 tick	Read	Gelesen
+	Read by {name}	Gelesen von {name}
+	Read by everyone	Von allen gelesen
+	Those who keep to themselves how far they have read aren't counted	Personen, die für sich behalten, wie weit sie gelesen haben, werden nicht mitgezählt
 	Instant notifications: connected	Sofortbenachrichtigungen: verbunden
 	Instant notifications: not offered by the server	Sofortbenachrichtigungen: vom Server nicht angeboten
 	Instant notifications: reconnecting	Sofortbenachrichtigungen: Verbindung wird neu aufgebaut

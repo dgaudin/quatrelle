@@ -3978,6 +3978,9 @@ kind	Home	Particular
 	Not in your list	No está en tu lista
 tick	Sent	Enviado
 tick	Read	Leído
+	Read by {name}	Leído por {name}
+	Read by everyone	Leído por todos
+	Those who keep to themselves how far they have read aren't counted	No se cuenta a quienes no comparten hasta dónde han leído
 	Instant notifications: connected	Notificaciones instantáneas: conectadas
 	Instant notifications: not offered by the server	Notificaciones instantáneas: el servidor no las ofrece
 	Instant notifications: reconnecting	Notificaciones instantáneas: reconectando

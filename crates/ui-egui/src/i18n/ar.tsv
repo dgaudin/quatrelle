@@ -3983,6 +3983,9 @@ kind	Home	المنزل
 	Not in your list	ليست في قائمتك
 tick	Sent	تم الإرسال
 tick	Read	تمت القراءة
+	Read by {name}	قرأها {name}
+	Read by everyone	قرأها الجميع
+	Those who keep to themselves how far they have read aren't counted	لا يُحتسب من لا يشاركون إلى أين وصلوا في القراءة
 	Instant notifications: connected	الإشعارات الفورية: متصلة
 	Instant notifications: not offered by the server	الإشعارات الفورية: غير متاحة من الخادم
 	Instant notifications: reconnecting	الإشعارات الفورية: جارٍ إعادة الاتصال

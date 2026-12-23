@@ -3975,6 +3975,9 @@ kind	Home	בית
 	Not in your list	לא ברשימה שלך
 tick	Sent	נשלח
 tick	Read	נקרא
+	Read by {name}	נקרא על ידי {name}
+	Read by everyone	נקרא על ידי כולם
+	Those who keep to themselves how far they have read aren't counted	מי שאינו משתף עד היכן קרא אינו נספר
 	Instant notifications: connected	התראות מיידיות: מחובר
 	Instant notifications: not offered by the server	התראות מיידיות: השרת אינו מציע
 	Instant notifications: reconnecting	התראות מיידיות: מתחבר מחדש

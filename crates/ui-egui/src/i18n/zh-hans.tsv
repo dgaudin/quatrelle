@@ -3986,6 +3986,9 @@ kind	Home	住宅
 	Not in your list	不在您的列表中
 tick	Sent	已发送
 tick	Read	已读
+	Read by {name}	{name} 已读
+	Read by everyone	所有人已读
+	Those who keep to themselves how far they have read aren't counted	不共享阅读进度的人不计算在内
 	Instant notifications: connected	即时通知：已连接
 	Instant notifications: not offered by the server	即时通知：服务器未提供
 	Instant notifications: reconnecting	即时通知：正在重新连接

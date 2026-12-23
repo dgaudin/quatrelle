@@ -42,7 +42,8 @@ impl Worker {
         let cut = rooms.len() >= MAX_ROOMS;
         let (mut changed, mut records) = (Vec::new(), Vec::new());
         let mut repin = None;
-        for room in rooms {
+        for mut room in rooms {
+            room.others_counted = others_counted(&room).or_else(|| self.rooms.get(&room.token).and_then(|r| r.room.others_counted));
             match self.rooms.get_mut(&room.token) {
                 Some(rec) if rec.room == room => {}
                 Some(rec) => {
@@ -126,4 +127,11 @@ impl Worker {
         }
         self.emit(Event::Gone { account: self.account.clone(), room: token.to_string() });
     }
+}
+
+/// Whether the mark everyone has read up to counts someone besides the user, as a listing proves
+/// it: the user's own reading is one of those it is the least of, so one under it is someone
+/// else's. At the user's own, it says nothing (the others may have read as far, or not be counted).
+fn others_counted(room: &TalkRoom) -> Option<bool> {
+    (room.last_common_read > 0 && room.last_common_read < room.last_read).then_some(true)
 }

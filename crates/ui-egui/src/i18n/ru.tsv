@@ -3979,6 +3979,9 @@ kind	Home	Домашний
 	Not in your list	Нет в вашем списке
 tick	Sent	Отправлено
 tick	Read	Прочитано
+	Read by {name}	Прочитано: {name}
+	Read by everyone	Прочитано всеми
+	Those who keep to themselves how far they have read aren't counted	Те, кто не сообщает, докуда дочитал, не учитываются
 	Instant notifications: connected	Мгновенные уведомления: подключены
 	Instant notifications: not offered by the server	Мгновенные уведомления: сервер их не предоставляет
 	Instant notifications: reconnecting	Мгновенные уведомления: повторное подключение

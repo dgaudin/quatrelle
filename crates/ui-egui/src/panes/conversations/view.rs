@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 
 use quatrelle_engine::Session;
 use quatrelle_engine::model::NextcloudCaps;
-use quatrelle_engine::model::pim::teams::{ChatMessage, ChatRow, OutKind, Outgoing, Status};
+use quatrelle_engine::model::pim::teams::{ChatKind, ChatMessage, ChatRow, OutKind, Outgoing, Status};
 use serde_json::Value;
 
 use crate::Action;
@@ -216,6 +216,26 @@ pub(crate) struct ChatView<'a> {
     /// How far the others have read the open room, when its server says it (Talk's
     /// `chat-read-status`): the user's own messages carry a tick, two once read. None: no ticks.
     pub read_mark: Option<i64>,
+    /// Who that mark speaks of, when it can be said (`read_marks.rs`).
+    pub read_by: Option<ReadBy<'a>>,
+}
+
+/// Who has read as far as a room's mark says.
+pub(crate) enum ReadBy<'a> {
+    /// The other person of a conversation of two: its row.
+    Person(&'a ChatRow),
+    /// Everyone in a group.
+    Everyone,
+}
+
+impl<'a> ReadBy<'a> {
+    fn of(row: &'a ChatRow) -> Option<ReadBy<'a>> {
+        match row.kind {
+            ChatKind::OneOnOne => Some(ReadBy::Person(row)),
+            ChatKind::Group | ChatKind::Public | ChatKind::Meeting => Some(ReadBy::Everyone),
+            ChatKind::NoteToSelf | ChatKind::Other { .. } => None,
+        }
+    }
 }
 
 impl<'a> ChatView<'a> {
@@ -233,6 +253,7 @@ impl<'a> ChatView<'a> {
             read_only: false,
             can: Abilities::TEAMS,
             read_mark: None,
+            read_by: None,
         }
     }
 
@@ -241,6 +262,9 @@ impl<'a> ChatView<'a> {
     pub(crate) fn of_talk(s: &'a Session) -> ChatView<'a> {
         let t = &s.talk_chats;
         let caps = t.open.as_deref().and_then(|o| t.account_of(o)).and_then(|a| s.nextcloud.accounts.get(a)).and_then(|n| n.caps.as_ref());
+        let counted = t.open.as_deref().and_then(|o| t.room(o)).and_then(|r| r.others_counted);
+        // Nobody besides the user is counted: the mark would be the user's own reading.
+        let read_mark = caps.filter(|c| c.chat_read_status && counted != Some(false)).and(t.open.as_deref()).map(|o| t.read_mark(o));
         ChatView {
             service: Service::Talk,
             status: &t.status,
@@ -252,7 +276,8 @@ impl<'a> ChatView<'a> {
             unsent: t.unsent,
             read_only: t.read_only,
             can: Abilities::talk(caps),
-            read_mark: caps.filter(|c| c.chat_read_status).and(t.open.as_deref()).map(|o| t.read_mark(o)),
+            read_mark,
+            read_by: read_mark.filter(|_| counted == Some(true)).and(t.open.as_deref()).and_then(|o| t.row(o)).and_then(ReadBy::of),
         }
     }
 
