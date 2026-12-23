@@ -224,16 +224,23 @@ fn talk_avatars_light_dark() {
     decoded(&ctx, &mut a);
     let pictures = std::env::var_os("QUATRELLE_FRAME_PNG").map(std::path::PathBuf::from);
     let mut tex = Textures::default();
-    for (dark, theme) in [(false, "light"), (true, "dark")] {
+    for (dark, theme, language) in [(false, "light", "en"), (true, "dark", "en"), (false, "arabic", "ar")] {
         a.ui.dark = Some(dark);
+        a.ui.language = language.into();
         for _ in 0..8 {
             frame_with_size(&ctx, &mut a, &mut tex, vec![], None, SIZE);
         }
         let png = pictures.as_ref().map(|d| d.join(format!("talk-avatars-{theme}.png")));
         let (_, shapes) = frame_with_size(&ctx, &mut a, &mut tex, vec![], png, SIZE);
         assert!(rect_of(&texts_of(&shapes), "\u{1F3D7}\u{FE0F}").is_some(), "{theme}");
-        assert_eq!(faces(&ctx, &mut a).len(), 3, "{theme}");
+        let shown = faces(&ctx, &mut a);
+        assert_eq!(shown.len(), 3, "{theme}");
+        // The list stands on the side the language starts from.
+        let half = SIZE.0 as f32 / 2.0;
+        assert!(shown.iter().all(|(at, _)| (at.center().x > half) == (language == "ar")), "{theme}: {shown:?}");
     }
     a.ui.dark = Some(false);
+    a.ui.language = "en".into();
+    crate::i18n::set_current(crate::i18n::Lang::EN);
     let _ = std::fs::remove_dir_all(dir);
 }
