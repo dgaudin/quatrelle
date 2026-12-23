@@ -64,6 +64,23 @@ fn a_lost_one_is_found_with_the_right_person() {
     assert_eq!((h.directs().len(), h.posts()), (2, 1));
 }
 
+/// The same words said to someone else aren't it.
+#[test]
+fn one_said_to_someone_else_isnt_it() {
+    let mut h = ready();
+    let now = h.ms();
+    h.fake(|c| {
+        let mut other = Space::new("bruno", "direct", "Bruno Lemaire", now + 9_000);
+        other.members = [&c.people[0], &c.people[1]].map(member).to_vec();
+        other.messages = vec![message("same", "ana", now + 2_000, "Hello")];
+        c.spaces.push(other);
+        c.cut = 1;
+    });
+    h.start("webex-1", karim(), "Hello");
+    h.during(60);
+    assert_eq!((started(&h.told()), h.posts()), (vec![("webex-1".into(), Err(NotCreated::Unconfirmed))], 1));
+}
+
 /// Not found: never sent again unasked, and the window is told so.
 #[test]
 fn one_that_isnt_found_isnt_sent_again() {

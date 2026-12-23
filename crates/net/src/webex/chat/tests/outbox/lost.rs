@@ -186,6 +186,42 @@ fn past_two_pages_nobody_knows() {
     assert_eq!((h.posts(), stand(&h.told())), (1, vec![unconfirmed("webex-1")]));
 }
 
+/// Not confirmed, and there all the same: sent again by its writer, it is found, and not doubled.
+#[test]
+fn one_there_all_the_same_isnt_doubled_by_its_writer() {
+    let mut h = ready();
+    h.fake(|c| c.lost = Some("send"));
+    h.send("s0", "webex-1", "ok");
+    h.settle();
+    let m = h.fake(|c| c.spaces[0].messages.remove(0));
+    h.fake(|c| c.cut = 2);
+    h.during(300);
+    assert_eq!((h.posts(), stand(&h.told())), (3, vec![unconfirmed("webex-1")]));
+    h.fake(|c| c.spaces[0].messages.insert(0, m));
+    h.job(Job::Retry { local: "webex-1".into() });
+    h.during(10);
+    assert_eq!((h.posts(), h.posted("s0").len(), stand(&h.told())), (3, 1, vec![]));
+}
+
+/// Webex asking to wait is no try: one lost after three of those is sent again still.
+#[test]
+fn being_asked_to_wait_is_no_try() {
+    let mut h = ready();
+    h.fake(|c| c.instead = vec![("POST /v1/messages", 429, json!({}))]);
+    h.send("s0", "webex-1", "ok");
+    for _ in 0..200 {
+        if h.posts() < 3 {
+            h.during(10);
+        }
+    }
+    assert_eq!(h.posts(), 3);
+    h.fake(|c| c.instead.clear());
+    h.on_time();
+    h.fake(|c| c.cut = 1);
+    h.during(900);
+    assert_eq!((h.posts(), h.posted("s0").len(), stand(&h.told())), (5, 1, vec![]));
+}
+
 /// A page with a row that doesn't say which message it is wasn't read whole.
 #[test]
 fn a_damaged_row_proves_nothing() {
@@ -258,6 +294,30 @@ fn a_file_without_an_answer_isnt_sent_again() {
         h.during(120);
         assert_eq!((h.posts(), stand(&h.told())), (0, if there { vec![] } else { vec![unconfirmed("webex-1")] }));
     }
+}
+
+/// A file cut off on its way goes whole again: at first after 30 seconds, then twice as long, though the
+/// rest of Webex answers meanwhile.
+#[test]
+fn a_file_cut_off_waits_longer_each_time() {
+    let store = packed("webex-file-cut");
+    let path = store.root().join("plan.txt");
+    std::fs::create_dir_all(store.root()).unwrap();
+    std::fs::write(&path, b"The plan").unwrap();
+    let mut h = ready();
+    let file = Some(Part::File { path: path.to_string_lossy().into_owned() });
+    h.job(Job::Send { chat: space_id("s0"), local: "webex-1".into(), text: text("Here"), reply_to: None, file });
+    let seq = last(&h.told()).unwrap()[0].seq;
+    let mut waits = Vec::new();
+    for _ in 0..6 {
+        going_up(&mut h.w, seq);
+        uploaded(&mut h.w, seq, Err(ApiError::Network));
+        assert_eq!(stand(&h.told()), [("webex-1".to_string(), OutState::Waiting)]);
+        let Turn::Idle(Some(wait)) = turn(&mut h.w) else { panic!("it goes at once") };
+        waits.push(wait.as_secs());
+        h.clock.advance(wait);
+    }
+    assert_eq!(waits, [30, 60, 120, 240, 300, 300]);
 }
 
 /// This computer's clock is three days behind Webex's: when a message was sent is said by Webex's. One of

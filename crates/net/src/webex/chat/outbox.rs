@@ -69,6 +69,8 @@ struct Hold {
     after_others: bool,
     /// How many looks for it failed in a row.
     fails: u32,
+    /// What its file, cut off on its way, waited last.
+    waited: Duration,
 }
 
 /// A file that goes with a message, as it was when it was added.
@@ -360,6 +362,16 @@ fn hold(w: &mut Worker, seq: u64, wait: Duration) {
     w.outbox.holds.entry(seq).or_default().until = until;
 }
 
+/// The one at `seq`, whose file would go whole again, waits twice as long as the last time: what else
+/// Webex answers meanwhile says nothing of so long a request.
+fn longer(w: &mut Worker, seq: u64) {
+    let t = w.d.timing;
+    let last = w.outbox.holds.get(&seq).map_or(Duration::ZERO, |h| h.waited);
+    let wait = if last.is_zero() { t.back_off } else { last.saturating_mul(2).min(t.back_off_max) };
+    hold(w, seq, wait);
+    w.outbox.holds.entry(seq).or_default().waited = wait;
+}
+
 /// Everything else has its turn before the one at `seq` is tried again.
 fn after_others(w: &mut Worker, seq: u64) {
     w.outbox.holds.entry(seq).or_default().after_others = true;
@@ -521,6 +533,9 @@ fn answered(w: &mut Worker, seq: u64, result: Result<Value, ApiError>) {
                 r.state = OutState::Waiting;
             });
             after_others(w, seq);
+            if r.file.is_some() && e == ApiError::Network {
+                longer(w, seq);
+            }
             told(w);
             return direct::put_off(w, seq, &e);
         }

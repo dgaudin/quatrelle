@@ -159,3 +159,26 @@ fn a_new_start_says_again_what_waits() {
     h.during(20);
     assert_eq!((h.posts(), stand(&h.told())), (1, vec![]));
 }
+
+/// What the `webex_store` fuzz target starts from: a copy with things going out holds, whole or cut anywhere.
+#[test]
+fn a_hostile_outbox_holds() {
+    let mut h = ready();
+    h.fake(|c| c.cut = 1);
+    h.job(Job::StartDirect { local: "webex-1".into(), to: DirectTo::Person(id("PEOPLE", "karim")), text: text("Hello") });
+    h.settle();
+    h.w.hear(Msg::Offline(true));
+    h.send("s0", "webex-2", "ok");
+    let account = account_name(&me());
+    let mut data = Vec::new();
+    for key in ["identity.json".to_string()].into_iter().chain(keys(&h).into_iter().map(|k| format!("outbox/{k}"))) {
+        let bytes = h.store.account_file(&account, &key).unwrap().unwrap();
+        data.extend([key.as_bytes(), b"\0", &bytes, b"\0"].concat());
+    }
+    // The target's own person.
+    let data = String::from_utf8(data).unwrap().replace(&me().id, "UEVPUExFL2FuYQ").into_bytes();
+    assert_eq!(data.iter().filter(|b| **b == 0).count(), 6);
+    for end in (0..=data.len()).rev() {
+        assert_eq!(crate::webex::chat::fuzz_copy(&data[..end]), Ok(()), "{end}");
+    }
+}
