@@ -20,7 +20,7 @@ fuzz_target!(|data: &[u8]| {
             assert!(n.id > 0 && valid_token(&n.token), "{:?}", n.token);
             assert!((0..=253_402_300_799).contains(&n.at), "{}", n.at);
             match n.kind {
-                NoteKind::Chat { message } => assert!(message > 0),
+                NoteKind::Chat { message, thread } => assert!(message > 0 && thread.is_none_or(|t| t > 0)),
                 // A reminder names its message, or none (0) when the room is kept private.
                 NoteKind::Reminder { message } => assert!(message >= 0),
                 NoteKind::Call | NoteKind::Room => {}
@@ -37,6 +37,7 @@ fuzz_target!(|data: &[u8]| {
             assert!(m.text.chars().count() <= NOTE_TEXT, "{:?}", m.text);
             assert!(!m.text.chars().any(|c| c.is_control() || is_invisible(c) || c == '\n'), "{:?}", m.text);
             assert!(m.mentioned.len() <= 20, "{}", m.mentioned.len());
+            assert!(m.thread.is_none_or(|t| t > 0 && t != id), "{:?}", m.thread);
         }
     }
     if let Ok(list) = suggestions_of(data) {

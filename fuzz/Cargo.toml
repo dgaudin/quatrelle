@@ -85,6 +85,7 @@ bin = [
     { name = "talk_people", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk_people.rs" }, # Nextcloud's directory and the people of a Talk conversation as a server says them
     { name = "talk_shared", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk/shared.rs" }, # what a Talk conversation shares, by kind, as a server lists it
     { name = "talk_later", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk/later.rs" }, # the messages a Nextcloud server is to send later, as it says them
+    { name = "talk_threads", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk/threads.rs" }, # the threads of Talk's conversations as a server lists them, and what its messages say of theirs
     { name = "talk_avatar", bench = false, test = false, doc = false, path = "fuzz_targets/teams/talk/avatar.rs" }, # a Talk conversation's avatar: the emoji of a drawing chosen by a stranger
     { name = "teams_index", bench = false, test = false, doc = false, path = "fuzz_targets/teams/index.rs" }, # a chat's search tranche read back, changed, cut and written
     { name = "trust", bench = false, test = false, doc = false, path = "fuzz_targets/trust.rs" }, # the URLs and hosts servers hand out
