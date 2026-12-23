@@ -9,8 +9,8 @@ use quatrelle_model::pim::teams::{
 };
 
 use super::*;
-use crate::TEAMS_NOTHING_LEFT;
 use crate::mime::teams_compose;
+use crate::{ChatService, TEAMS_NOTHING_LEFT};
 
 const CHAT: &str = "19:chat1@thread.v2";
 const OTHER: &str = "19:chat2@thread.v2";
@@ -295,6 +295,25 @@ fn an_edit_shows_at_once_and_not_edited_when_refused() {
     s.run("teams.discard", &json!({"seq": 4})).unwrap();
     assert_eq!(teams_jobs(&mut s), [teams::Job::Discard { seq: 4 }]);
     assert_eq!(s.teams.change_of("m2"), None);
+}
+
+/// Asked of any service, the same answers as Teams' own.
+#[test]
+fn what_can_be_done_is_said_alike_of_every_service() {
+    let mut s = opened();
+    let of = ChatService::Teams;
+    let verdicts = |s: &Session, id: &str| {
+        let m = shown(s, id);
+        (s.chat_editable(of, m), s.chat_deletable(of, m), s.chat_typed(of, id))
+    };
+    assert_eq!(verdicts(&s, "m1"), (false, false, None), "another's");
+    assert_eq!(verdicts(&s, "m2"), (true, true, s.teams.typed_for(shown(&s, "m2"))));
+    assert_eq!(s.chat_typed(of, "m9"), None, "not in the window");
+    assert_eq!((s.chat_open(of), s.chat_row(of, CHAT), s.chat_row(of, "19:none")), (Some(CHAT), s.teams.row(CHAT), None));
+    let deletion = change(CHAT, 4, "l4", OutKind::Delete { message: "m2".into(), created: 1_000_002 }, refused());
+    s.apply(outbox(CHAT, vec![deletion.clone()], None));
+    assert_eq!((s.chat_change_of(of, "m2"), s.chat_change_of(of, "m1")), (Some(&deletion), None));
+    assert_eq!(verdicts(&s, "m2"), (false, false, None), "it is being deleted");
 }
 
 #[test]

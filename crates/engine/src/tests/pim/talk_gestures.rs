@@ -10,6 +10,7 @@ use quatrelle_model::{NextcloudCaps, TALK_MAX_LENGTH};
 
 use super::talk_chats::{event, started, talk_jobs};
 use super::*;
+use crate::ChatService;
 
 /// A poll read, made, voted in and ended.
 mod polls;
@@ -159,6 +160,28 @@ fn only_ones_own_recent_message_can_be_edited_or_deleted() {
     assert_eq!((a.as_str(), text.as_str(), b.as_str()), ("2", "better", "3"));
     // Deleted once only.
     assert!(delete(&mut s, "3").is_err());
+    done(s);
+}
+
+/// Asked of any service, the same answers: whose messages they are, and what the server lets be done,
+/// are the open room's account's.
+#[test]
+fn what_can_be_done_is_said_alike_of_every_service() {
+    let mut s = started("talk-gestures-common");
+    can(&mut s, true, true, true);
+    show(&mut s, vec![said(1, "ana", 25), said(2, "ana", 7), said(3, "ana", 1), said(4, "bob", 1)]);
+    let of = ChatService::Talk;
+    let verdicts = |s: &Session| -> Vec<(bool, bool, bool)> {
+        s.talk_chats.window.iter().map(|m| (s.chat_editable(of, m), s.chat_deletable(of, m), s.chat_typed(of, &m.id).is_some())).collect()
+    };
+    assert_eq!(verdicts(&s), [(false, false, false), (true, false, true), (true, true, true), (false, false, false)]);
+    assert_eq!((s.chat_open(of), s.chat_row(of, &chat()).map(|r| r.id.clone())), (Some(chat().as_str()), Some(chat())));
+    assert_eq!((s.chat_open(ChatService::Teams), s.chat_row(ChatService::Teams, &chat())), (None, None), "Teams has none of it");
+    s.run("talk.delete", &json!({"chat": chat(), "message": "3"})).unwrap();
+    assert!(matches!(s.chat_change_of(of, "3").map(|o| &o.what), Some(OutKind::Delete { .. })) && s.chat_change_of(of, "2").is_none());
+    assert_eq!(verdicts(&s).get(2), Some(&(false, false, false)), "it is being deleted");
+    s.talk_chats.open = None;
+    assert!(verdicts(&s).iter().all(|v| *v == (false, false, false)), "nothing without an open room");
     done(s);
 }
 

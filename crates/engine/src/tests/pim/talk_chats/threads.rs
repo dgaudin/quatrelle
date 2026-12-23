@@ -369,6 +369,34 @@ fn what_goes_out_is_shown_where_it_was_written() {
     done(s);
 }
 
+/// Each of the two boxes loads for an edit what is shown over it alone: its message, or the words that
+/// go out for it, or a message of its own still going out.
+#[test]
+fn an_edit_loads_what_is_shown_over_its_box() {
+    let mut s = beside("talk-threads-typed");
+    let here = |s: &Session, id: &str| s.chat_typed(crate::ChatService::Talk, id).map(|t| t.text);
+    let there = |s: &Session, id: &str| s.talk_thread_typed(id).map(|t| t.text);
+    let words = s.talk_chats.held("7").unwrap().body.plain();
+    assert_eq!((here(&s, "7"), there(&s, "7")), (None, Some(words)), "the thread alone holds it");
+    assert_eq!((there(&s, "6"), there(&s, "99")), (None, None), "another's, and none");
+    let body = |text: &str| crate::mime::teams_compose(text, &[], &[]);
+    let going = |local: &str, thread: Option<&str>| Outgoing {
+        local: local.into(),
+        chat: r1(),
+        thread: thread.map(Into::into),
+        body: body(local),
+        ..Outgoing::default()
+    };
+    let what = OutKind::Edit { message: "7".into(), created: 0 };
+    let outgoing = vec![going("in", Some("5")), going("out", None), Outgoing { what, body: body("Tiles"), ..going("of-7", None) }];
+    s.apply(event(talk::Event::Outbox { account: "sample".into(), outgoing }));
+    assert_eq!((here(&s, "7"), there(&s, "7").as_deref()), (None, Some("Tiles")));
+    assert_eq!((here(&s, "local:in"), there(&s, "local:in").as_deref()), (None, Some("in")));
+    assert_eq!((here(&s, "local:out").as_deref(), there(&s, "local:out")), (Some("out"), None));
+    assert!(s.chat_change_of(crate::ChatService::Talk, "7").is_none(), "nor is it a change of the conversation's");
+    done(s);
+}
+
 /// The commands of threads check what they are given, whatever is written of them.
 #[test]
 fn the_commands_of_threads_check_their_params() {

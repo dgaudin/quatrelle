@@ -18,8 +18,10 @@
 //! nothing is ever sent for a message the window doesn't show, and what the screen draws is what
 //! was handed over.
 
+use quatrelle_mime::{Typed, teams_typed};
 use quatrelle_model::pim::teams::{MAX_ID, MAX_REACTIONS, MessageKind, OutKind, OutState, Sender, reactable, same_reaction};
 
+use super::super::chat_change_in;
 use super::super::teams::shown_reactions;
 use super::*;
 
@@ -288,6 +290,39 @@ impl Session {
         }
         let what = OutKind::Delete { message: message.to_string(), created: m.created };
         self.talk_queue(what, "", None)
+    }
+
+    /// The user as the open room's account has them: their messages are the ones whose author it is.
+    pub(in super::super) fn talk_reader(&self) -> Option<&str> {
+        self.talk_user(self.talk_chats.account_of(self.talk_chats.open.as_deref()?)?)
+    }
+
+    /// What the box of the open room loads to edit message `message` of those shown there ([`Self::talk_words`]).
+    pub(in super::super) fn talk_typed(&self, message: &str) -> Option<Typed> {
+        self.talk_words(self.talk_chats.window.iter(), &self.talk_chats.outgoing, message)
+    }
+
+    /// The same for the box of the thread open beside it: its first message and its answers.
+    pub fn talk_thread_typed(&self, message: &str) -> Option<Typed> {
+        self.talk_words(self.talk_chats.thread_messages(), &self.talk_chats.thread.as_ref()?.outgoing, message)
+    }
+
+    /// The words of `message` for an edit: an id of `shown` that can be edited now, its edit going out
+    /// (in `outgoing`) before its own; or `local:` and the local id of a message of `outgoing`. None
+    /// when the box can't hold them whole.
+    fn talk_words<'a>(&self, mut shown: impl Iterator<Item = &'a ChatMessage>, outgoing: &[Outgoing], message: &str) -> Option<Typed> {
+        if let Some(local) = message.strip_prefix(LOCAL) {
+            let o = outgoing.iter().find(|o| o.local == local && o.what == OutKind::Send)?;
+            return teams_typed(&o.body, &o.mentions);
+        }
+        let m = shown.find(|m| m.id == message)?;
+        if !self.talk_chats.editable(m, self.talk_reader()?, self.clock.now) {
+            return None;
+        }
+        match chat_change_in(outgoing, &m.id).filter(|o| matches!(o.what, OutKind::Edit { .. })) {
+            Some(o) => teams_typed(&o.body, &o.mentions),
+            None => teams_typed(&m.body, &m.mentions),
+        }
     }
 
     /// Who reacted to the open room's message `message` asked of the worker: the ask's number.

@@ -111,8 +111,7 @@ impl TeamsState {
     /// it under the message ("Editing…", "Not deleted"…): the last of them, a deletion before any
     /// edit.
     pub fn change_of(&self, message: &str) -> Option<&Outgoing> {
-        let last = |of: fn(&OutKind) -> bool| self.outgoing.iter().rev().find(|o| is_change(o, message, of));
-        last(|k| matches!(k, OutKind::Delete { .. })).or_else(|| last(|k| matches!(k, OutKind::Edit { .. })))
+        super::super::chat_change_in(&self.outgoing, message)
     }
 
     /// Whether `m` may be edited here, `me` being the user's id: their own message (not a system

@@ -28,17 +28,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::super::*;
+use super::ChatService;
 
 mod talk;
 mod teams;
-
-/// The conversations of which service.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ChatService {
-    Talk,
-    Teams,
-}
 
 /// An entry of a conversation's or a message's menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

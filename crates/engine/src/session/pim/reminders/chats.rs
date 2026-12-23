@@ -46,21 +46,15 @@ pub struct ChatReminder {
 /// The key a conversation's reminder is answered under: `talk|<row>|<message>|<time>` (or
 /// `teams|<chat>|…`), the time it was due (a new reminder on the same message is another key).
 pub(crate) fn chat_reminder_key(service: ChatService, chat: &str, message: &str, at: i64) -> String {
-    let service = match service {
-        ChatService::Talk => "talk",
-        ChatService::Teams => "teams",
-    };
-    format!("{service}|{chat}|{message}|{at}")
+    format!("{}|{chat}|{message}|{at}", service.code())
 }
 
 /// What a conversation's reminder key names: its service, row, message and time; `None` for any
 /// other key (a calendar's, a task's or a message's of an account called `talk` has no row: no
 /// valid token followed by `@`; Teams' chat ids have a colon, an account's id never has).
 fn chat_key_parts(key: &str) -> Option<(ChatService, &str, &str, i64)> {
-    let (service, rest) = match key.strip_prefix("talk|") {
-        Some(rest) => (ChatService::Talk, rest),
-        None => (ChatService::Teams, key.strip_prefix("teams|")?),
-    };
+    let (code, rest) = key.split_once('|')?;
+    let service = ChatService::from_code(code)?;
     let mut parts = rest.rsplitn(3, '|');
     let at = parts.next()?.parse::<i64>().ok()?;
     let message = parts.next()?;
@@ -197,8 +191,9 @@ impl Session {
     pub(super) fn dismiss_chat_reminder(&mut self, key: &str) -> bool {
         let Some((service, chat, message, at)) = chat_key_parts(key) else { return false };
         self.prefs.reminders.insert(key.to_string(), 0);
-        if service == ChatService::Teams {
-            self.teams_reminder_answered(chat, message, at);
+        match service {
+            ChatService::Talk => {}
+            ChatService::Teams => self.teams_reminder_answered(chat, message, at),
         }
         true
     }

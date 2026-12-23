@@ -51,7 +51,7 @@ pub use chats::{
     TalkLaterLeft, TalkLaters, TalkListed, TalkMembers, TalkNoted, TalkParcel, TalkParcelLeft, TalkRing, TalkSaved, TalkSavedHow, TalkSearch,
     TalkSearchGroup, TalkShared, TalkSharedList, TalkStarted, TalkStarting, TalkUnsent, TalkVoiceSent, TeamsAnnouncement, TeamsAuto, TeamsAutoAsk,
     TeamsCreating, TeamsFileState, TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage, TeamsPeople, TeamsSaved,
-    TeamsSettling, TeamsState, bounded_status, teams_could_run, teams_open,
+    TeamsSettling, TeamsState, bounded_status, chat_change_in, teams_could_run, teams_open,
 };
 pub use conflicts::{CONFLICTS, ConflictWords, SYNC_ISSUES};
 pub(crate) use deleting::{hold_unsent, written_quietly};

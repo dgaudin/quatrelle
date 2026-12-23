@@ -70,7 +70,7 @@ pub use session::{
         TalkSharedList, TalkStarted, TalkStarting, TalkState, TalkUnsent, TalkVoiceSent, TaskAt, TaskChange, TaskHeading, TaskLine, TaskList,
         TaskListRefusal, TaskListServer, TaskRef, TeamsAnnouncement, TeamsAuto, TeamsAutoAsk, TeamsCreating, TeamsFileState, TeamsFound,
         TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage, TeamsPeople, TeamsSaved, TeamsSettling, TeamsState, TodoRef,
-        WebexAsk, WebexState, bounded_status, due_by_day, parse_local, side_by_side, teams_could_run, teams_open,
+        WebexAsk, WebexState, bounded_status, chat_change_in, due_by_day, parse_local, side_by_side, teams_could_run, teams_open,
     },
     quatrelle_views,
     quick_steps::{QuickStep, StepWrite},
