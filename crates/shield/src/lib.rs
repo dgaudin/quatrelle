@@ -22,10 +22,13 @@
 //!   app turns on): under native Wayland, Quatrelle's window exported by xdg-foreign for a
 //!   portal's dialog to belong to it, the handle revoked once it's answered.
 //!   winit's connection and surface are taken over by their raw handles, which takes `unsafe`.
+//! * `logon` (behind the `logon` feature, which the network crate turns on): signing in to a server
+//!   with the Kerberos ticket of the computer's own session, through the system's library.
 //!
 //! The one crate of the workspace allowed `unsafe` code (the owner's decision, 2026-12-15), for
-//! the system calls that close the process and keep the key out of a copy of its memory, and for
-//! winit's Wayland window taken over by its raw handles (the owner's decision, 2026-12-18). Its
+//! the system calls that close the process and keep the key out of a copy of its memory, for
+//! winit's Wayland window taken over by its raw handles (the owner's decision, 2026-12-18), and for
+//! the system's Kerberos library (the owner's decision, 2026-12-17). Its
 //! public interface is entirely safe (but for `wayland_export`'s one rule, which its types can't
 //! hold: the window's connection outlives what's taken from it), every `unsafe` block says why
 //! it's sound in a `// SAFETY:` comment, and `cargo xtask unsafe` keeps `unsafe` out of every
@@ -36,6 +39,8 @@ mod harden;
 #[cfg(windows)]
 mod kernel;
 mod keys;
+#[cfg(feature = "logon")]
+pub mod logon;
 mod sealed;
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;

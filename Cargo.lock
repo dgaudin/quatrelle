@@ -6308,6 +6308,7 @@ dependencies = [
  "aes-gcm",
  "getrandom 0.4.3",
  "libc",
+ "libloading",
  "log",
  "raw-window-handle",
  "rustix 1.1.6",

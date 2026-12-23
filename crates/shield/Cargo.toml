@@ -28,6 +28,11 @@ test-support = []
 # for its wiped buffers and don't pull Wayland in.
 wayland = ["dep:raw-window-handle", "dep:wayland-backend", "dep:wayland-client", "dep:wayland-protocols", "dep:rustix"]
 
+# The session's Kerberos ticket (`logon.rs`: SSPI under Windows, MIT Kerberos's GSS-API under Linux
+# and FreeBSD, loaded at run time so nothing is linked and Quatrelle starts without it). Only the
+# network crate turns it on.
+logon = ["dep:libloading", "windows-sys/Win32_Security_Authentication_Identity", "windows-sys/Win32_Security_Credentials"]
+
 [dependencies]
 # RustCrypto (MIT OR Apache-2.0). 0.11, not 0.10: its `zeroize` reaches the AES key schedule
 # (`aes` 0.9 is `ZeroizeOnDrop`), so a cipher wipes itself when it's dropped.
@@ -51,6 +56,8 @@ wayland-backend = { version = "0.3", features = ["client_system", "dlopen"], opt
 wayland-client = { version = "0.31", optional = true }
 wayland-protocols = { version = "0.32", features = ["client", "unstable"], optional = true }
 rustix = { version = "1", default-features = false, features = ["event", "std"], optional = true }
+# The system's Kerberos library opened by its name (`logon.rs`). ISC; wgpu and winit bring it too.
+libloading = { version = "0.8", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
