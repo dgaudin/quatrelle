@@ -198,7 +198,11 @@ impl<S: Timeouts> Timed<S> {
     /// (less than [`IO_TIMEOUT`]) that ran out is the deadline's even when the clock still says a
     /// few milliseconds are left: a system timer can end it a tick early (Windows' is 15.6 ms).
     fn judged(&self, e: io::Error, wait: Duration) -> io::Error {
-        if nothing_yet(&e) && self.until.is_some_and(|until| wait < IO_TIMEOUT || left_until(until).is_none()) { past_deadline() } else { e }
+        if (nothing_yet(&e) || still_pending(&e)) && self.until.is_some_and(|until| wait < IO_TIMEOUT || left_until(until).is_none()) {
+            past_deadline()
+        } else {
+            e
+        }
     }
 }
 
@@ -426,6 +430,13 @@ fn keep_alive(s: &TcpStream) {
 /// there `TimedOut` (`ETIMEDOUT`) is the keepalive finding the connection dead.
 pub fn nothing_yet(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::WouldBlock || (cfg!(windows) && e.kind() == io::ErrorKind::TimedOut)
+}
+
+/// Whether Windows ended a read as its timeout ran out by saying that it is still going on
+/// (`WSA_IO_PENDING`, 997), as it does now and then in place of `TimedOut`. Taken for a wait that ran
+/// out only where the connection is given up after it: what such a read may have taken is lost.
+fn still_pending(e: &io::Error) -> bool {
+    cfg!(windows) && e.raw_os_error() == Some(997)
 }
 
 /// Wrap a TCP connection in TLS, verifying the certificate against `host`.
@@ -782,6 +793,35 @@ mod deadline_tests {
         fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
             Err(io::ErrorKind::WouldBlock.into())
         }
+    }
+
+    /// One that says instead that the read is still going on, as Windows' does at times.
+    struct PendingTimer;
+
+    impl Read for PendingTimer {
+        fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::from_raw_os_error(997))
+        }
+    }
+
+    impl Timeouts for PendingTimer {
+        fn set_read_timeout(&mut self, _t: Option<Duration>) -> io::Result<()> {
+            Ok(())
+        }
+        fn set_write_timeout(&mut self, _t: Option<Duration>) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// The deadline's all the same, and only on Windows, where 997 means that.
+    #[test]
+    fn a_wait_windows_says_is_still_going_on_is_the_deadlines() {
+        let mut s = Timed::new(PendingTimer, Instant::now() + Duration::from_secs(30));
+        let e = s.read(&mut [0u8; 8]).unwrap_err();
+        assert_eq!(e.kind() == io::ErrorKind::TimedOut && e.to_string() == PAST_DEADLINE, cfg!(windows), "{e}");
+        // One that had the connection's own time, not the deadline's, is said as it came.
+        let mut s = Timed::new(PendingTimer, Instant::now() + IO_TIMEOUT * 10);
+        assert_eq!(s.read(&mut [0u8; 8]).unwrap_err().raw_os_error(), Some(997));
     }
 
     impl Timeouts for EarlyTimer {
