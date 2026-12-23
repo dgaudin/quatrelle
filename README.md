@@ -51,6 +51,17 @@
 </tr>
 </table>
 
+## A demonstration that became an application
+
+Quatrelle began with a question: can an AI build a complete application, one that people can use every
+day, and not only a demo? Didier Gaudin directs, decides and tries it out; the AI, Anthropic's Claude,
+writes the code, and the commits say so.
+
+The demonstration has become an application that is really usable: a stable release every few days since
+October, daily mail on real Exchange and IMAP servers, and some 9,700 automated tests behind each
+release. What it doesn't do yet is listed, ranked, in [docs/gaps.md](docs/gaps.md). The best way to judge
+is to [try it in your browser](https://dgaudin.github.io/quatrelle/demo/?sample).
+
 ## Why Quatrelle
 
 - **Familiar.** Three panes, the ribbon's everyday buttons and the shortcuts people already use:
