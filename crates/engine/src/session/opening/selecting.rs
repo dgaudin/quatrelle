@@ -83,6 +83,7 @@ impl Session {
             let out = self.row_stands_for(key);
             self.selection.retain(|k| !out.contains(k));
         } else {
+            self.rows_grown.remove(key);
             self.selection.push(key.clone());
         }
         self.focus = Some(key.clone());
@@ -94,6 +95,7 @@ impl Session {
     /// reading pane says how many and Reply waits for one (it read on, and Reply answered the
     /// message read before: found testing issue #26).
     pub fn select_every_message(&mut self) {
+        self.rows_grown.clear();
         self.selection = self.list.iter().map(|m| m.key.clone()).collect();
         if !self.selection.is_empty() {
             self.after_selecting();
@@ -120,6 +122,7 @@ impl Session {
             let have: HashSet<MessageKey> = self.selection.iter().cloned().collect();
             self.selection.extend(range.into_iter().filter(|k| !have.contains(k)));
         } else {
+            self.rows_grown.clear();
             self.selection = range;
         }
         self.anchor = anchor;
@@ -132,6 +135,7 @@ impl Session {
     /// how many there are instead, as Outlook's does. Reply and the like wait for one.
     fn after_selecting(&mut self) {
         (self.chosen_alone, self.row_grown) = (None, None);
+        self.forget_rows_grown();
         match self.selection.as_slice() {
             [one] => {
                 if self.reading.as_ref().is_none_or(|r| &r.key != one) {

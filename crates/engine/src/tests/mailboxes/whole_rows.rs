@@ -405,3 +405,73 @@ fn everything_selected_then_one_more_loses_none_of_its_rows() {
     assert_eq!(asked(&mut s), [1, 2, 3, 4, 5]);
     done(s);
 }
+
+/// Several rows selected, a newer message joining one, whichever way they came to be: the marks go to
+/// what was chosen, never to the one nobody has seen; what takes the row away takes it whole, still.
+#[test]
+fn a_message_come_since_is_marked_by_nothing_done_to_several_rows() {
+    let several = |s: &mut Session, how: &str| match how {
+        "ticked, then grown" => {
+            open(s, 4);
+            s.run("list.select", &json!({"key": at(3).to_id(), "add": true})).unwrap();
+            answered(s, 5);
+            answered(s, 6);
+        }
+        "grown, then ticked" => {
+            open(s, 4);
+            answered(s, 5);
+            answered(s, 6);
+            s.run("list.select", &json!({"key": at(3).to_id(), "add": true})).unwrap();
+        }
+        _ => {
+            s.run("list.selectAll", &json!({})).unwrap();
+            answered(s, 5);
+            answered(s, 6);
+        }
+    };
+    for how in ["ticked, then grown", "grown, then ticked", "everything"] {
+        let chosen: &[u32] = if how == "everything" { &[1, 2, 3, 4] } else { &[3, 4] };
+        let mut s = talked("rows-unseen");
+        several(&mut s, how);
+        let unread = |s: &mut Session| s.run("mail.markUnread", &json!({})).unwrap();
+        unread(&mut s);
+        s.take_jobs();
+        s.run("mail.markRead", &json!({})).unwrap();
+        s.run("mail.flag", &json!({})).unwrap();
+        s.run("mail.pin", &json!({"on": true})).unwrap();
+        let of = |s: &Session, is: &dyn Fn(&quatrelle_model::Summary) -> bool| {
+            let mut v: Vec<u32> = s.list.iter().filter(|m| is(m)).map(|m| m.key.uid).collect();
+            v.sort_unstable();
+            v
+        };
+        assert_eq!(of(&s, &|m| m.flags.flagged), chosen, "{how}: flagged");
+        assert!(of(&s, &|m| m.flags.seen).iter().all(|n| *n < 5), "{how}: read");
+        assert_eq!(of(&s, &|m| m.flags.pinned()), chosen, "{how}: pinned");
+        let mut own: Vec<u32> = s.selected().iter().map(|m| m.key.uid).collect();
+        own.sort_unstable();
+        assert_eq!(own, chosen, "{how}");
+        // A Quick Step that only marks, too.
+        s.run("quickStep.create", &json!({"name": "Read", "actions": [{"do": "markRead"}]})).unwrap();
+        unread(&mut s);
+        s.run("quickStep.run", &json!({"name": "Read"})).unwrap();
+        assert!(of(&s, &|m| !m.flags.seen).ends_with(&[5, 6]), "{how}: {:?}", of(&s, &|m| !m.flags.seen));
+        assert!(s.selection.contains(&at(6)) && s.selection.contains(&at(3)), "{how}: still selected, {:?}", s.selection);
+        s.take_jobs();
+        s.run("mail.delete", &json!({})).unwrap();
+        assert_eq!(asked(&mut s), [1, 2, 3, 4, 5, 6], "{how}");
+        done(s);
+    }
+    // Chosen anew, it is seen.
+    let mut s = talked("rows-seen");
+    several(&mut s, "ticked, then grown");
+    for _ in 0..2 {
+        s.run("list.select", &json!({"key": at(6).to_id(), "add": true})).unwrap();
+    }
+    assert_eq!(s.own_messages(), [at(3), at(6)]);
+    // Named by the command, it is that one.
+    let mut s = talked("rows-named");
+    several(&mut s, "ticked, then grown");
+    s.run("mail.flag", &json!({"key": at(6).to_id()})).unwrap();
+    assert_eq!(s.list.iter().filter(|m| m.flags.flagged).map(|m| m.key.uid).collect::<Vec<_>>(), [6]);
+    done(s);
+}

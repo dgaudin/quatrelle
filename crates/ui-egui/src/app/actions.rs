@@ -692,7 +692,7 @@ impl MailApp {
                 let keys = if self.session.selection.is_empty() {
                     self.session.reading.iter().map(|r| r.key.clone()).collect()
                 } else {
-                    self.session.selection.clone()
+                    self.session.own_messages()
                 };
                 self.save_messages(keys);
             }

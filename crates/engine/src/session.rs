@@ -285,6 +285,9 @@ pub struct Session {
     /// The message selected, when it was its row's own until a newer one joined its conversation:
     /// it still stands for the row ([`Session::acted_on`]).
     pub(crate) row_grown: Option<MessageKey>,
+    /// Those selected among several that a newer message joined since, each by the key its row has now
+    /// ([`Session::own_keys`]).
+    pub(crate) rows_grown: HashMap<MessageKey, opening::GrownRow>,
     /// Messages' sources, each shown in a window of its own (issue #27), oldest first.
     pub sources: Vec<SourceView>,
     /// Messages read apart from the folders (an email attached, a message file), each in a window

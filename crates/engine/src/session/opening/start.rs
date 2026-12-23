@@ -79,6 +79,7 @@ impl Session {
             named: Vec::new(),
             chosen_alone: None,
             row_grown: None,
+            rows_grown: HashMap::new(),
             sources: Vec::new(),
             loose: Vec::new(),
             loose_files: 0,

@@ -240,7 +240,7 @@ impl Session {
     /// Give the selected messages a policy tag of this kind, or take theirs off (`None`).
     pub fn policy_selection(&mut self, kind: PolicyKind, tag: Option<&str>) -> CmdResult {
         self.refuse_archive_selection()?;
-        let keys: Vec<MessageKey> = self.selection.iter().filter(|k| k.folder != OUTBOX).cloned().collect();
+        let keys: Vec<MessageKey> = self.own_keys().filter(|k| k.folder != OUTBOX).cloned().collect();
         if keys.is_empty() {
             return Err(CmdError::Disabled("no message selected".into()));
         }

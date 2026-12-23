@@ -276,7 +276,7 @@ pub(crate) fn message_headers(s: &mut Session, _: &Value) -> CmdResult {
 pub(crate) fn save_messages(s: &mut Session, v: &Value) -> CmdResult {
     let keys: Vec<MessageKey> = match v.get("keys").and_then(Value::as_array) {
         Some(list) => list.iter().filter_map(|k| k.as_str().and_then(MessageKey::from_id)).collect(),
-        None => s.selection.clone(),
+        None => s.own_messages(),
     };
     if keys.is_empty() {
         return Err(CmdError::Disabled("select messages first".into()));

@@ -140,7 +140,7 @@ impl MailApp {
         let names = params.get("key").is_some() || params.get("keys").is_some();
         if !names && s.registry().get(command).is_some_and(|c| c.on_selection) {
             // Whole conversations, where the command takes their rows so.
-            let acted = if Session::takes_rows(command) { s.acted_on() } else { s.selection.clone() };
+            let acted = if Session::takes_rows(command) { s.acted_on() } else { s.own_messages() };
             if acted.len() > 1 {
                 out.push(tf!("{n} messages selected", n = acted.len()));
             }

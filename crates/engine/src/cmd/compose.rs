@@ -385,7 +385,7 @@ pub(super) fn attach_messages(s: &mut Session, v: &Value) -> CmdResult {
                 .map(|k| k.as_str().and_then(MessageKey::from_id).ok_or_else(|| CmdError::Params(format!("not a message key: {k}"))))
                 .collect::<Result<_, _>>()?
         }
-        None => s.selection.clone(),
+        None => s.own_messages(),
     };
     if keys.is_empty() {
         return Err(CmdError::Disabled("select the messages to attach".into()));

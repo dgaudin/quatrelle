@@ -7,9 +7,20 @@
 //!
 //! A message chosen by itself goes alone: from the conversation's list in the reading pane, from
 //! a task or a reminder, in a window of its own, or named by a command. So do the marks (read,
-//! flag, pin, category): they are the message's own.
+//! flag, pin, category): they are the message's own. A row that a newer message joins is still
+//! selected, and still marked by the message it was chosen by: the newer one, which nobody has seen,
+//! is marked by none of it.
 
 use super::*;
+
+/// A row selected among several, once a newer message joined it.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct GrownRow {
+    /// Those it was chosen by (none: they are in the selection beside it).
+    seen: Vec<MessageKey>,
+    /// Those that came in since: nobody chose them.
+    since: Vec<MessageKey>,
+}
 
 impl Session {
     /// Whether command `id` takes whole rows of the selection: the others act on each row's own
@@ -50,6 +61,28 @@ impl Session {
         self.selection.iter().flat_map(|k| self.row_stands_for(k)).filter(|k| seen.insert(k.clone())).collect()
     }
 
+    /// The messages the selection's own marks go to: each row's, but for one that a newer message joined
+    /// since, those it was chosen by.
+    pub fn own_messages(&self) -> Vec<MessageKey> {
+        self.own_keys().cloned().collect()
+    }
+
+    pub(crate) fn own_keys(&self) -> impl Iterator<Item = &MessageKey> + '_ {
+        // Named by the command, or a window's: those, whatever the list's rows became.
+        let named = self.rows_grown.is_empty() || self.acts_on_named() || self.window_acting_key().is_some();
+        let grown = move |k: &MessageKey| if named { None } else { self.rows_grown.get(k) };
+        self.selection.iter().flat_map(move |k| grown(k).map_or(std::slice::from_ref(k), |g| g.seen.as_slice()))
+    }
+
+    /// What's done next is for rows as they are now: one that is no longer selected has grown for nothing.
+    pub(super) fn forget_rows_grown(&mut self) {
+        if !self.rows_grown.is_empty() {
+            let mut grown = std::mem::take(&mut self.rows_grown);
+            grown.retain(|k, _| self.selection.contains(k));
+            self.rows_grown = grown;
+        }
+    }
+
     /// The messages dragging the row of `key` takes, or what its menu does: the selection's
     /// ([`Session::acted_on`]) when it's in it, else its own.
     pub fn row_acts_on(&self, key: &MessageKey) -> Vec<MessageKey> {
@@ -79,7 +112,10 @@ impl Session {
     /// Before others are selected with it: a row that grew is selected by the key it has now.
     pub(super) fn select_grown_row(&mut self) {
         if let Some(row) = self.grown_row().cloned() {
-            self.selection = vec![row];
+            let seen = std::mem::replace(&mut self.selection, vec![row.clone()]);
+            let read = seen.first().and_then(|k| self.summary(k)).map_or(i64::MAX, |m| m.date);
+            let since = self.thread_in_list(&row).into_iter().filter(|k| self.summary(k).is_some_and(|m| m.date > read)).collect();
+            self.rows_grown.insert(row, GrownRow { seen, since });
         }
         self.row_grown = None;
     }
@@ -92,6 +128,12 @@ impl Session {
         let now = Showing { view: self.view.clone(), search: self.search.clone(), filter: self.filter, other: self.focus_other, folds };
         let same = self.nav.showing.as_ref() == Some(&now);
         self.nav.showing = Some(now);
+        self.forget_rows_grown();
+        if !folds && !self.rows_grown.is_empty() {
+            // Each row is a message from now on: those chosen.
+            self.selection = self.own_messages();
+            self.rows_grown.clear();
+        }
         if !folds || !same {
             self.row_grown = None;
             return Vec::new();
@@ -117,16 +159,31 @@ impl Session {
                 self.row_grown = Some(k);
                 continue;
             }
-            if self.selection.contains(&row) {
-                self.selection.retain(|x| *x != k);
+            if !self.selection.contains(&k) {
                 continue;
             }
             // Everything selected: each of its messages stays so, for what marks each.
-            let others = self.thread_in_list(&k).iter().any(|x| *x != k && self.selection.contains(x));
+            let others = self.thread_in_list(&k).iter().any(|x| *x != k && *x != row && self.selection.contains(x));
+            let GrownRow { seen, since } = match self.rows_grown.remove(&k) {
+                Some(grown) if !others => grown,
+                // Beside the others, one that came in since stays as it was: chosen by nobody.
+                Some(grown) => {
+                    self.rows_grown.insert(k.clone(), grown);
+                    GrownRow::default()
+                }
+                None if others => GrownRow::default(),
+                None => GrownRow { seen: vec![k.clone()], since: Vec::new() },
+            };
+            // Two conversations it made one: both were chosen.
+            let grown = self.rows_grown.entry(row.clone()).or_default();
+            grown.seen.extend(seen);
+            grown.since.extend(since);
+            grown.since.push(row.clone());
+            let joined = self.selection.contains(&row);
             match self.selection.iter_mut().find(|x| **x == k) {
-                Some(slot) if !others => *slot = row,
-                Some(_) => self.selection.push(row),
-                None => {}
+                Some(slot) if !others && !joined => *slot = row,
+                _ if joined => self.selection.retain(|x| *x != k),
+                _ => self.selection.push(row),
             }
         }
     }
@@ -135,15 +192,40 @@ impl Session {
     /// the rows are selected again after.
     pub(crate) fn on_rows(&mut self, act: impl FnOnce(&mut Self) -> CmdResult) -> CmdResult {
         let all = self.acted_on();
-        if all == self.selection {
-            return act(self);
+        self.on_all(all, act)
+    }
+
+    /// The same for what only marks: less the messages that came in since their row was chosen.
+    pub(crate) fn on_rows_seen(&mut self, act: impl FnOnce(&mut Self) -> CmdResult) -> CmdResult {
+        let mut all = self.acted_on();
+        if !self.acts_on_named() && self.window_acting_key().is_none() {
+            let since: HashSet<&MessageKey> = self.rows_grown.values().flat_map(|g| &g.since).collect();
+            all.retain(|k| !since.contains(k));
         }
+        self.on_all(all, act)
+    }
+
+    fn on_all(&mut self, all: Vec<MessageKey>, act: impl FnOnce(&mut Self) -> CmdResult) -> CmdResult {
+        // All of them, those that came in since included.
+        let mut grown = std::mem::take(&mut self.rows_grown);
+        if all == self.selection {
+            let done = act(self);
+            grown.retain(|k, _| self.selection.contains(k));
+            self.rows_grown = grown;
+            return done;
+        }
+        // Rows marked but for their newest: each is still selected if what it was chosen by is.
+        let spared: HashSet<MessageKey> = grown.keys().filter(|k| !all.contains(k)).cloned().collect();
         let rows = std::mem::replace(&mut self.selection, all);
         let done = act(self);
-        let kept: Vec<MessageKey> = rows.iter().filter(|k| self.selection.contains(k)).cloned().collect();
+        let chosen_kept = |k: &MessageKey| grown.get(k).is_some_and(|g| g.seen.is_empty() || g.seen.iter().any(|x| self.selection.contains(x)));
+        let row_kept = |k: &MessageKey| self.selection.contains(k) || (spared.contains(k) && self.summary(k).is_some() && chosen_kept(k));
+        let kept: Vec<MessageKey> = rows.iter().filter(|k| row_kept(k)).cloned().collect();
         if !kept.is_empty() {
             self.selection = kept;
         }
+        grown.retain(|k, _| self.selection.contains(k));
+        self.rows_grown = grown;
         done
     }
 }

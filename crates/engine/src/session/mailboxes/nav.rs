@@ -197,17 +197,18 @@ impl Session {
         self.index_of(key).and_then(|i| self.list.get(i)).map(Arc::as_ref).or_else(|| self.unlisted(key).map(Arc::as_ref))
     }
 
-    /// The selected messages (in list order), shared with the list but in a list of their own.
+    /// The selected messages (in list order), each row's own ([`Session::own_keys`]), shared with the
+    /// list but in a list of their own.
     /// What's drawn each frame uses [`Session::selected_iter`] or [`Session::first_selected`],
     /// which make none.
     pub fn selected(&self) -> Vec<Arc<Summary>> {
         let mut out: Vec<Arc<Summary>> = if self.selection.len() < 8 {
-            let mut at: Vec<usize> = self.selection.iter().filter_map(|k| self.index_of(k)).collect();
+            let mut at: Vec<usize> = self.own_keys().filter_map(|k| self.index_of(k)).collect();
             at.sort_unstable();
             at.dedup();
             at.into_iter().filter_map(|i| self.list.get(i)).cloned().collect()
         } else {
-            let chosen: HashSet<&MessageKey> = self.selection.iter().collect();
+            let chosen: HashSet<&MessageKey> = self.own_keys().collect();
             self.list.iter().filter(|m| chosen.contains(&m.key)).cloned().collect()
         };
         // A window acting: its message, which the list on screen may not hold. Or one of the open
@@ -223,13 +224,12 @@ impl Session {
 
     /// The selected messages in the list, in the order they were selected, without copying them.
     pub fn selected_iter(&self) -> impl Iterator<Item = &Summary> + '_ {
-        self.selection.iter().filter_map(|k| self.summary(k))
+        self.own_keys().filter_map(|k| self.summary(k))
     }
 
     /// The selected message highest in the list.
     pub fn first_selected(&self) -> Option<&Summary> {
-        self.selection
-            .iter()
+        self.own_keys()
             .filter_map(|k| self.index_of(k))
             .min()
             .and_then(|i| self.list.get(i))

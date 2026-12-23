@@ -19,6 +19,7 @@ mod source;
 mod start;
 mod stepping;
 mod windows;
+pub(crate) use acted::GrownRow;
 pub use held::{HELD_SOURCE_MAX, HeldSource, NOT_DOWNLOADED, STILL_DOWNLOADING};
 pub use loose::{Loose, MAX_LOOSE, attached_key};
 pub(crate) use named::Chosen;
@@ -182,6 +183,7 @@ impl Session {
         let kept_before = if self.is_elsewhere(key) { None } else { self.filter_keep.replace(key.clone()).filter(|k| k != key) };
         self.leave_reading(Some(key));
         (self.chosen_alone, self.row_grown) = (None, None);
+        self.rows_grown.clear();
         self.selection = vec![key.clone()];
         self.focus = Some(key.clone());
         self.anchor = Some(key.clone());

@@ -183,7 +183,16 @@ impl Session {
         }
         // On whole conversations; the message answered is the row's own.
         let first = self.selection.first().cloned();
-        self.on_rows(|s| s.do_quick_step(&q, first.as_ref()))
+        let goes = |a: &RuleAction| match a {
+            RuleAction::MoveTo(_) | RuleAction::MoveToRole(_) | RuleAction::MoveToAccount { .. } | RuleAction::Delete => true,
+            RuleAction::MarkRead | RuleAction::Flag | RuleAction::Pin | RuleAction::Categorize(_) => false,
+        };
+        // One that takes them away takes the row as it is; one that only marks, what was chosen.
+        if q.actions.iter().any(goes) {
+            self.on_rows(|s| s.do_quick_step(&q, first.as_ref()))
+        } else {
+            self.on_rows_seen(|s| s.do_quick_step(&q, first.as_ref()))
+        }
     }
 
     fn do_quick_step(&mut self, q: &QuickStep, first: Option<&MessageKey>) -> CmdResult {

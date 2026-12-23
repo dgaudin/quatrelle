@@ -452,6 +452,7 @@ pub(super) fn select(s: &mut Session, v: &Value) -> CmdResult {
         s.toggle_selected(&k);
     } else {
         (s.chosen_alone, s.row_grown) = (None, None);
+        s.rows_grown.clear();
         s.selection = vec![k.clone()];
         s.focus = Some(k.clone());
         s.anchor = Some(k);
