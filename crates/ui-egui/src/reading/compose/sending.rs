@@ -7,9 +7,15 @@
 
 use super::*;
 
-/// When to send a held-back message: in an hour, tomorrow or Monday morning, a time of one's
-/// own, or at once again.
+/// When to send a held-back message.
 pub(crate) fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Compose, clock: &dates::Clock) {
+    when_menu(ui, t, egui::Id::unique(("delay-custom", c.id)), &mut c.send_after, clock);
+}
+
+/// When something written is to go (`go`, in seconds since 1970; none: as it is sent): in an hour,
+/// tomorrow or Monday morning, a time of one's own, or at once again. `id`: what is written, for the
+/// time being typed to be kept while its menu is open.
+pub(crate) fn when_menu(ui: &mut Ui, t: &Tokens, id: egui::Id, go: &mut Option<i64>, clock: &dates::Clock) {
     let today = dates::today(clock);
     let at = |day: i64, minutes: i64| clock.utc(day.saturating_mul(86_400).saturating_add(minutes * 60));
     let weekday = (today + 3).rem_euclid(7);
@@ -21,23 +27,22 @@ pub(crate) fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Comp
     for (label, when) in presets {
         let clicked = ui
             .horizontal(|ui| {
-                let r = ui.selectable_label(c.send_after == Some(when), tl!(label));
+                let r = ui.selectable_label(*go == Some(when), tl!(label));
                 ui.label(RichText::new(crate::i18n::date(&dates::full_time(when, clock))).color(t.faint).small());
                 r.clicked()
             })
             .inner;
         if clicked {
-            c.send_after = Some(when);
+            *go = Some(when);
             ui.close();
         }
     }
     ui.separator();
     // A day and time of one's own (local), kept while the menu is open; opened again, the time set.
-    let id = egui::Id::unique(("delay-custom", c.id));
     let pass = ui.ctx().cumulative_pass_nr();
     let kept = ui.data(|d| d.get_temp::<(String, String, u64)>(id)).filter(|(_, _, last)| pass.saturating_sub(*last) <= 1);
     let (mut day, mut time, _) = kept.unwrap_or_else(|| {
-        let c0 = dates::civil(c.send_after.unwrap_or(clock.now + 3600), clock);
+        let c0 = dates::civil(go.unwrap_or(clock.now + 3600), clock);
         (format!("{:04}-{:02}-{:02}", c0.year, c0.month, c0.day), format!("{:02}:{:02}", c0.hour, c0.minute), pass)
     });
     ui.label(RichText::new(tl!("Don't send before")).color(t.dim).small());
@@ -54,7 +59,7 @@ pub(crate) fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Comp
             // What's typed counts at once: left to Set, a time typed and not set was left out
             // without a word, and the message went at another.
             if let Some(w) = ahead.filter(|_| done || d.changed() || h.changed()) {
-                c.send_after = Some(w);
+                *go = Some(w);
             }
             when
         })
@@ -66,10 +71,10 @@ pub(crate) fn delay_menu(ui: &mut Ui, t: &Tokens, c: &mut quatrelle_engine::Comp
     if done {
         ui.close();
     }
-    if c.send_after.is_some() {
+    if go.is_some() {
         ui.separator();
         if ui.button(tl!("Send right away")).clicked() {
-            c.send_after = None;
+            *go = None;
             ui.close();
         }
     }
