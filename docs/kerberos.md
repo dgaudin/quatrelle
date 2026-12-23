@@ -11,6 +11,9 @@ Basic. The account's « logon security » (File › Accounts, an EWS account) ch
 - **NTLM or Basic**: today's behaviour — the realm and the controllers are kept as they are,
   so going back to Négocier asks for nothing again. On a server that offers only `Negotiate`
   and refuses NTLM, the account is told the server may want Kerberos (§4.5's advice).
+- **This computer's session**: the Kerberos ticket the computer already holds, and no password at
+  all ([below](#with-this-computers-session-without-a-password)). Everything in between is about
+  the three others.
 
 The realm and the domain controllers are set beside the choice. « Find the domain controllers »
 (`account.findKdcs`) asks the Autodiscover candidates — reading only their 401 — and the realm's
@@ -63,9 +66,54 @@ alone for ten minutes: NTLM in Négocier, `NoKdc` in Kerberos only.
 - Nothing is logged: neither the password, nor the tokens (the fakes count them, the tests
   assert none reaches a log), nor the KDC's error texts — only the error codes.
 
+## With this computer's session, without a password
+
+The session here is the one opened on the computer: whoever signed in to Windows with a domain
+account, or got a ticket with `kinit`. The system makes the token for the Exchange server from
+its own ticket; Quatrelle never sees the ticket or its keys, asks for no password and keeps none.
+
+What the computer needs:
+
+| System | What it takes |
+|---|---|
+| Windows | Joined to the organisation's domain, the session opened with a domain account. Nothing to install (SSPI). |
+| Linux, FreeBSD | MIT Kerberos's library, loaded only when it's wanted: `krb5-libs` (Fedora, RHEL), `libgssapi-krb5-2` (Debian, Ubuntu); `kinit` to get a ticket, unless the session's sign-in already does (`krb5-workstation`, `krb5-user`). `klist` shows it. |
+| Flatpak | Not possible: the sandbox doesn't reach the ticket. Take the `.deb` or the `.rpm`. |
+| macOS, browser | Not in this version: the choice isn't shown, and the command says so. |
+
+In the app: File › Accounts, an *Exchange server (EWS)*, « This computer's session, without a
+password ». From a command: `account.add` with `"logonSecurity": "session"`; it takes no
+`password`. The realm and the controllers aren't asked for: the system knows them (its domain, or
+`krb5.conf`).
+
+How it goes, where it differs from the above:
+
+- **Kerberos only, over https only.** An `http` address is refused when it's saved and again at
+  the connection. The system's own fallback to NTLM is never sent: the token is looked at first
+  (`crates/shield/src/logon.rs`).
+- **For the account's own server only:** the ticket is asked for `HTTP/<host>` of its EWS address,
+  or of an Autodiscover address Quatrelle already allows for its domain. No delegation is asked
+  for, so the server can't act as the user elsewhere.
+- **The server's proof is checked by the system:** one that doesn't verify is a refusal, and the
+  connection isn't kept; a success that carries none is taken, as with a password. At most three
+  tokens go on one connection.
+- **The system may be slow** (a controller far away): it's asked on a thread of its own, left
+  behind after 30 seconds. While one is, for a host, no other is started: the account says that the
+  domain doesn't answer.
+- **A password kept from before is neither read nor sent,** and such an account never asks for one.
+  To go back to a password, choose another logon security: it's asked for at the next connection.
+
+What the account says when it can't sign in: no ticket (sign in to Windows with the domain
+account, or `kinit`), no domain controller answering, the clocks apart: these are tried again by
+themselves, less and less often (from 5 seconds to 5 minutes). The library missing, a server the
+domain doesn't know, a ticket the server refused: these wait for Send / Receive.
+
+Tested against the fake Exchange with a stand-in for the system's part, and that part by itself
+(`crates/shield`). Not yet confirmed on a real Windows domain (gaps.md #27).
+
 ## krb5.conf caveat
 
-Quatrelle does not read `krb5.conf` (or the Windows registry's equivalent): the realm comes
+With a password, Quatrelle does not read `krb5.conf` (or the Windows registry's equivalent): the realm comes
 from the account, the controllers from the saved list or the realm's SRV records. A site whose
 KDCs are named only in `krb5.conf` (or whose realm differs from the address's domain) needs its
 controllers entered by hand after « Find the domain controllers » proposes the realm's. DNS
