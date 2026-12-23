@@ -5,7 +5,7 @@
 //! opens it; the keyboard, in its box and out of it.
 
 use quatrelle_engine::model::pim::talk::{THREAD_NO_RENAME, THREAD_UNTITLED};
-use quatrelle_engine::model::pim::teams::NotifyLevel;
+use quatrelle_engine::model::pim::teams::{NotifyLevel, OutKind, Outgoing};
 
 use super::*;
 use crate::Dialog;
@@ -115,6 +115,34 @@ fn what_is_done_to_a_message_is_done_where_it_is_shown() {
     let shown = panes(&ctx, &mut a, WIDE);
     assert_eq!((where_is(&shown, "Editing message").len(), where_is(&shown, "Delete this message?").len()), (1, 1), "{shown:?}");
     assert_eq!((text_of(&mut a, &r1()), text_of(&mut a, &key)), (String::new(), HEAD.into()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// "Copy the text" of a reply whose edit is on its way copies the new words, as the bar over it does.
+#[test]
+fn a_replys_text_is_copied_as_it_is_edited() {
+    let (mut a, dir, _) = threaded("talk-threads-copy", true, true);
+    beside(&mut a);
+    let copied = |a: &mut MailApp, place: &str, message: &str| {
+        let (s, c) = (&mut a.session, &mut a.ui.conversations);
+        assert!(picked(c, s, at_place(place, message, ChatActionId::CopyText)).is_none());
+        c.to_copy.take()
+    };
+    assert_eq!(copied(&mut a, "thread 5", "7").as_deref(), Some("Thanks"));
+    let edit = |message: &str, new: &str, thread: Option<String>| Outgoing {
+        seq: 1,
+        local: format!("edit-{message}"),
+        chat: r1(),
+        what: OutKind::Edit { message: message.into(), created: 0 },
+        body: para(vec![words(new)]),
+        thread,
+        ..Outgoing::default()
+    };
+    let outgoing = vec![edit("7", "Thanks a lot", Some("5".into())), edit("4", "Good evening", None)];
+    a.session.apply(talk_event(talk::Event::Outbox { account: "sample".into(), outgoing }));
+    assert_eq!(copied(&mut a, "thread 5", "7").as_deref(), Some("Thanks a lot"));
+    assert_eq!(copied(&mut a, "", "4").as_deref(), Some("Good evening"), "a message of the conversation, as before");
+    assert_eq!(copied(&mut a, "thread 5", "6").as_deref(), Some("It left yesterday"), "nor one that isn't edited");
     let _ = std::fs::remove_dir_all(dir);
 }
 

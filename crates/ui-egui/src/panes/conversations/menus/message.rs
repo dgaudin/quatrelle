@@ -18,7 +18,7 @@
 use egui::{RichText, Ui};
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::{OutKind, QUICK_REACTIONS, check_ahead};
-use quatrelle_engine::{ChatAction, ChatActionId, ChatService, Session};
+use quatrelle_engine::{ChatAction, ChatActionId, ChatService, Session, chat_change_in};
 use serde_json::{Value, json};
 
 use super::{ConversationsUi, Pick, forward, icon_of};
@@ -205,14 +205,19 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
     }
 }
 
-/// The words of message `message` of the open conversation, an edit going out's when there is one.
+/// The words of message `message` of the open conversation, or of the thread beside it, an edit going
+/// out's when there is one: a thread's goes out in its own list.
 fn words_of(s: &Session, service: ChatService, message: &str) -> Option<String> {
     let m = match service {
         ChatService::Talk => s.talk_chats.held(message),
         ChatService::Teams => s.teams.window.iter().find(|m| m.id == message),
         ChatService::Webex => s.webex_chats.message(message),
     }?;
-    match s.chat_change_of(service, message) {
+    let in_thread = || match service {
+        ChatService::Talk => s.talk_chats.thread.as_ref().and_then(|t| chat_change_in(&t.outgoing, message)),
+        ChatService::Teams | ChatService::Webex => None,
+    };
+    match s.chat_change_of(service, message).or_else(in_thread) {
         Some(o) if matches!(o.what, OutKind::Edit { .. }) => Some(o.body.plain()),
         _ => Some(m.body.plain()),
     }
