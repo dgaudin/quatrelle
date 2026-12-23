@@ -4177,6 +4177,7 @@ tick	Read	Letto
 	{count} messages copied to {account} › {folder}	{count} messaggi copiati in {account} › {folder}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} messaggi restano anche nell'account Gmail: qui non ha una cartella Cestino, quindi non possono essere eliminati definitivamente
 	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} messaggi conservano il titolo o il promemoria del loro completamento solo su questo computer: Microsoft 365 non ha dove metterli
+	{count} messages lost the dates, title or reminder of their follow-up: they have no Message-ID to keep them under	{count} messaggi hanno perso le date, il titolo o il promemoria del loro completamento: non hanno un Message-ID con cui conservarli
 	A damaged transfer file was set aside: its messages stay where they were	Un file di trasferimento danneggiato è stato messo da parte: i suoi messaggi restano dov'erano
 	mail in the Outbox stays there until it is sent	la posta nella Posta in uscita resta lì finché non viene inviata
 	an appointment doesn't go from one calendar to another yet	un appuntamento non passa ancora da un calendario all'altro

@@ -62,6 +62,8 @@ struct Tally {
     both: usize,
     /// Those whose follow-up Microsoft 365 can't keep whole: the rest is kept here.
     here_only: usize,
+    /// Those whose follow-up could be kept nowhere: they have no Message-ID.
+    lost: usize,
     /// Those that stay, by reason.
     kept: BTreeMap<String, usize>,
 }
@@ -485,7 +487,7 @@ impl Session {
         let undone = gone.as_ref().is_some_and(|g| g.undone);
         let leaves = !gesture.copy && !both && !undone;
         let there: Vec<MessageKey> = filed.iter().filter(|_| !undone).map(|(k, _)| k.clone()).collect();
-        let here_only = self.keep_follow_ups(id, &gesture, &there);
+        let (here_only, lost) = self.keep_follow_ups(id, &gesture, &there);
         let mut gone = undo.and_then(|n| self.work.transfers.gone.get_mut(&n));
         if let Some(g) = &mut gone {
             filed.iter().for_each(|(k, copy)| g.filed(k, copy, leaves));
@@ -498,6 +500,7 @@ impl Session {
         } else {
             tally.filed = tally.filed.saturating_add(filed.len());
             tally.here_only = tally.here_only.saturating_add(here_only);
+            tally.lost = tally.lost.saturating_add(lost);
             if both {
                 tally.both = tally.both.saturating_add(filed.len());
             }
@@ -654,6 +657,13 @@ impl Session {
             self.notice_with(
                 "{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them",
                 &[("count", &t.here_only.to_string())],
+                false,
+            );
+        }
+        if t.lost > 0 {
+            self.notice_with(
+                "{count} messages lost the dates, title or reminder of their follow-up: they have no Message-ID to keep them under",
+                &[("count", &t.lost.to_string())],
                 false,
             );
         }

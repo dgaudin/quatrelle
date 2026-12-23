@@ -8,6 +8,7 @@ use super::*;
 
 const DAY: i64 = 86_400;
 const HERE_ONLY: &str = "1 messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them";
+const LOST: &str = "1 messages lost the dates, title or reminder of their follow-up: they have no Message-ID to keep them under";
 
 /// Plans in the Inbox of `a1`, on an Exchange server that says its follow-up; `a2` on IMAP, or on
 /// Microsoft 365.
@@ -118,4 +119,24 @@ fn a_restart_keeps_the_follow_up() {
     s.follow_transfers();
     assert_eq!(here(&s, &id).3.as_deref(), Some("Call Zoe back"));
     done(s);
+}
+
+/// A message without a Message-ID can't be told in its new account: what its server has no place
+/// for is lost, and said to be, never said to be kept here.
+#[test]
+fn what_cant_be_kept_for_want_of_a_message_id_is_said_to_be_lost() {
+    for (graph, title, lost) in [(true, "Call Zoe back", true), (false, "Call Zoe back", true), (false, "Plans", true), (true, "Plans", false)] {
+        let s = followed("followed-no-id", title, 0, graph);
+        let store = s.store.clone().unwrap();
+        drop(s);
+        let mut inbox = store.load_folder("a1", "INBOX").unwrap();
+        inbox.messages[0].message_id.clear();
+        store.save_folder("a1", "INBOX", &inbox).unwrap();
+        let mut s = open(store);
+        let jobs = send_all(&mut s, "mail.move");
+        play(&mut s, jobs);
+        assert!(!said(&s).contains(&HERE_ONLY), "{graph} {title}: {:?}", said(&s));
+        assert_eq!(said(&s).iter().filter(|t| **t == LOST).count(), usize::from(lost), "{graph} {title}: {:?}", said(&s));
+        done(s);
+    }
 }

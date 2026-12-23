@@ -4177,6 +4177,7 @@ tick	Read	Lida
 	{count} messages copied to {account} › {folder}	{count} mensagens copiadas para {account} › {folder}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} mensagens também permanecem na conta do Gmail: ela não tem pasta Lixeira aqui, então não podem ser excluídas definitivamente
 	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} mensagens mantêm o título ou o lembrete do acompanhamento somente neste computador: o Microsoft 365 não tem lugar para eles
+	{count} messages lost the dates, title or reminder of their follow-up: they have no Message-ID to keep them under	{count} mensagens perderam as datas, o título ou o lembrete do acompanhamento: elas não têm Message-ID para guardá-los
 	A damaged transfer file was set aside: its messages stay where they were	Um arquivo de transferência danificado foi separado: as mensagens dele continuam onde estavam
 	mail in the Outbox stays there until it is sent	as mensagens da Caixa de saída ficam lá até serem enviadas
 	an appointment doesn't go from one calendar to another yet	um compromisso ainda não passa de um calendário para outro

@@ -4176,6 +4176,7 @@ tick	Read	Gelezen
 	{count} messages copied to {account} › {folder}	{count} berichten gekopieerd naar {account} › {folder}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} berichten blijven ook in het Gmail-account: het heeft hier geen Prullenbak, dus ze kunnen niet definitief worden verwijderd
 	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} berichten houden de titel of herinnering van hun opvolging alleen op deze computer: Microsoft 365 heeft er geen plaats voor
+	{count} messages lost the dates, title or reminder of their follow-up: they have no Message-ID to keep them under	{count} berichten zijn de datums, titel of herinnering van hun opvolging kwijt: ze hebben geen Message-ID om ze onder te bewaren
 	A damaged transfer file was set aside: its messages stay where they were	Een beschadigd overdrachtsbestand is apart gezet: de berichten blijven waar ze waren
 	mail in the Outbox stays there until it is sent	berichten in Postvak UIT blijven daar tot ze zijn verzonden
 	an appointment doesn't go from one calendar to another yet	een afspraak gaat nog niet van de ene agenda naar de andere

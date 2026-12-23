@@ -4189,6 +4189,7 @@ tick	Read	已讀
 	{count} messages copied to {account} › {folder}	已將 {count} 封郵件複製到 {account} › {folder}
 	{count} messages stay in the Gmail account too: it has no Trash folder here, so they can't be deleted for good	{count} 封郵件也留在 Gmail 帳戶中：這裡沒有垃圾桶資料夾，因此無法永久刪除
 	{count} messages keep the title or reminder of their follow-up on this computer only: Microsoft 365 has no place for them	{count} 封郵件的待處理標題或提醒僅保存在這部電腦上：Microsoft 365 沒有存放它們的位置
+	{count} messages lost the dates, title or reminder of their follow-up: they have no Message-ID to keep them under	{count} 封郵件的待處理日期、標題或提醒已遺失：它們沒有可用於儲存的 Message-ID
 	A damaged transfer file was set aside: its messages stay where they were	一個損壞的傳輸檔案已擱置：其中的郵件仍在原處
 	mail in the Outbox stays there until it is sent	寄件匣中的郵件在寄出前會留在那裡
 	an appointment doesn't go from one calendar to another yet	約會目前還不能從一個行事曆轉到另一個行事曆

@@ -65,27 +65,29 @@ impl Session {
     }
 
     /// Messages of a lot are in their new account: what its server has no place for is kept here.
-    /// How many of them Microsoft 365 couldn't keep whole.
-    pub(super) fn keep_follow_ups(&mut self, id: &LotId, gesture: &Gesture, filed: &[MessageKey]) -> usize {
+    /// How many of them Microsoft 365 couldn't keep whole, and how many lost something: without a
+    /// Message-ID, nothing says here which message it is over there.
+    pub(super) fn keep_follow_ups(&mut self, id: &LotId, gesture: &Gesture, filed: &[MessageKey]) -> (usize, usize) {
         // Read before the entries are put out of the carnet.
-        let Some(lot) = self.store.as_ref().and_then(|s| s.transfer_lot(&id.1, id.0).ok()).flatten() else { return 0 };
+        let Some(lot) = self.store.as_ref().and_then(|s| s.transfer_lot(&id.1, id.0).ok()).flatten() else { return (0, 0) };
         let filed: HashSet<&MessageKey> = filed.iter().collect();
         let kept = self.follow_ups_kept(&gesture.to);
-        let mut here_only = 0usize;
+        let (mut here_only, mut lost) = (0usize, 0usize);
         for e in lot.entries.iter().filter(|e| filed.contains(&e.key)) {
             let (f, done) = (&e.marks.follow_up, e.marks.completed);
             if f.is_none() && done == 0 {
                 continue;
             }
-            // Without a Message-ID, nothing says here which message it is over there.
             let mid = e.message_id.clone().or_else(|| e.listed_id.clone()).unwrap_or_default();
             let extra = f.reminder > 0 || !f.title.is_empty();
+            if mid.is_empty() {
+                if kept == FollowUpKept::Here || (kept == FollowUpKept::DaysThere && extra) {
+                    lost = lost.saturating_add(1);
+                }
+                continue;
+            }
             if kept == FollowUpKept::DaysThere && extra {
                 here_only = here_only.saturating_add(1);
-            }
-            if mid.is_empty() {
-                log::info!("{}: a follow-up isn't kept: its message has no Message-ID", gesture.to);
-                continue;
             }
             self.carry_reminder_answer(&id.1, &gesture.to, &mid, f.reminder);
             if kept == FollowUpKept::There {
@@ -105,7 +107,7 @@ impl Session {
                 self.keep_follow_up_done(&mid, self.clock.local_day(done));
             }
         }
-        here_only
+        (here_only, lost)
     }
 
     /// A reminder dismissed or put off in the account a message leaves is so in its new one.
