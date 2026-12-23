@@ -4396,6 +4396,7 @@ tick	Read	既読
 	Notify again	再び通知する
 	Silent	通知なし
 	No one is notified	誰にも通知されません
+	People are notified of it again	再び通知されるようになります
 	Send later	後で送信
 	Will be sent {when}	{when} に送信されます
 	Files can't be sent later	ファイルは後で送信できません

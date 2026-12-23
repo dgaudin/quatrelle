@@ -4410,6 +4410,7 @@ tick	Read	已讀
 	Notify again	恢復通知
 	Silent	不通知
 	No one is notified	不會通知任何人
+	People are notified of it again	將重新通知他人
 	Send later	稍後傳送
 	Will be sent {when}	將於 {when} 傳送
 	Files can't be sent later	檔案無法稍後傳送

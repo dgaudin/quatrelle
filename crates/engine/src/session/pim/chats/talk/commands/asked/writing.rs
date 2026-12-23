@@ -182,11 +182,13 @@ impl<'a> Asked<'a> {
         }
     }
 
-    /// Whether anyone is notified: said when nobody is. Without the param, `as_it_is`.
+    /// Whether anyone is notified: said when nobody is, and when people are again of what nobody was to
+    /// be notified of (`as_it_is`, which it stays without the param).
     fn silence(&mut self, as_it_is: Option<bool>) {
         self.params.push("silent");
         match self.v.get("silent") {
             Some(Value::Bool(true)) => self.does(Does::Silent),
+            Some(Value::Bool(false)) if as_it_is == Some(true) => self.does(Does::NotifiesAgain),
             Some(Value::Bool(false)) => {}
             None | Some(Value::Null) if as_it_is == Some(true) => self.does(Does::Silent),
             None | Some(Value::Null) => {}
@@ -226,6 +228,10 @@ impl<'a> Asked<'a> {
         }
         if later.is_some() {
             self.say(Said::Was(begins));
+        }
+        // It stays the answer it is, which only the server's list says.
+        if let Some(answers) = later.and_then(|l| l.answers.as_deref()) {
+            self.say(Said::InAnswer(short_line(answers, LINE)));
         }
         self.sent_at();
         self.words("text");

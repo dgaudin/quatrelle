@@ -4404,6 +4404,7 @@ tick	Read	تمت القراءة
 	Notify again	الإشعار من جديد
 	Silent	دون إشعار
 	No one is notified	لا يُشعَر أحد
+	People are notified of it again	سيتم إشعار الأشخاص بها من جديد
 	Send later	إرسال لاحقًا
 	Will be sent {when}	ستُرسل في {when}
 	Files can't be sent later	لا يمكن إرسال الملفات لاحقًا

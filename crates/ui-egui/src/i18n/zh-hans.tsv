@@ -4407,6 +4407,7 @@ tick	Read	已读
 	Notify again	恢复通知
 	Silent	不通知
 	No one is notified	不会通知任何人
+	People are notified of it again	将重新通知他人
 	Send later	稍后发送
 	Will be sent {when}	将于 {when} 发送
 	Files can't be sent later	文件不能稍后发送

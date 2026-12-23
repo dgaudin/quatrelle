@@ -96,7 +96,14 @@ fn a_message_sent_later_is_said_with_its_time_and_what_it_was() {
     assert!(says(&a, &Said::Does(Does::Silent)), "it is silent already");
     let mut loud = change.clone();
     loud["silent"] = json!(false);
-    assert!(!says(&asked(&s, "talk.reschedule", loud), &Said::Does(Does::Silent)));
+    let a = asked(&s, "talk.reschedule", loud.clone());
+    assert!(!says(&a, &Said::Does(Does::Silent)) && says(&a, &Said::Does(Does::NotifiesAgain)), "{a:?}");
+    assert!(!a.said.iter().any(|x| matches!(x, Said::InAnswer(_))), "it answers nothing");
+    // One that notifies already, and answers a message.
+    later::read(&mut s, "r2", Ok(vec![TalkLater { answers: Some("Is it\nready?".into()), ..one(false, NOW + 30) }]));
+    let a = asked(&s, "talk.reschedule", loud);
+    assert!(!says(&a, &Said::Does(Does::NotifiesAgain)) && says(&a, &Said::InAnswer("Is it ready?".into())), "{a:?}");
+    later::read(&mut s, "r2", Ok(vec![one(true, NOW + 30)]));
 
     let drop = json!({"chat": r("r2"), "scheduled": "12"});
     let before = asked(&s, "talk.unschedule", drop.clone());

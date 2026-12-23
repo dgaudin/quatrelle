@@ -4400,6 +4400,7 @@ tick	Read	Прочитано
 	Notify again	Снова уведомлять
 	Silent	Без уведомления
 	No one is notified	Никто не получит уведомления
+	People are notified of it again	Люди снова получат уведомление о нём
 	Send later	Отправить позже
 	Will be sent {when}	Будет отправлено {when}
 	Files can't be sent later	Файлы нельзя отправить позже

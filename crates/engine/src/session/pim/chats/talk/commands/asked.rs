@@ -97,6 +97,8 @@ pub enum AgentTalkSaid {
     Remind(i64),
     /// When the server sends it (seconds since 1970).
     SentAt(i64),
+    /// How the message a scheduled one answers begins, as the server gives it.
+    InAnswer(String),
     /// How a scheduled message began before it is changed, and one that isn't sent any more.
     Was(String),
     NotSent(String),
@@ -166,8 +168,9 @@ pub enum AgentTalkDoes {
     ClearAfter(ClearAfter),
     OpensBrowser,
     OpensFile,
-    /// Nobody is notified of it.
+    /// Nobody is notified of it; or people are again, of one nobody was to be notified of.
     Silent,
+    NotifiesAgain,
     /// The server said it couldn't send this scheduled message, which isn't always so.
     MayHaveGone,
     /// Guests join with the link, or no longer.

@@ -119,6 +119,7 @@ fn does(what: Does) -> String {
         Does::OpensBrowser => tl!("Open in browser"),
         Does::OpensFile => tl!("Open with the system's app"),
         Does::Silent => tl!("No one is notified"),
+        Does::NotifiesAgain => tl!("People are notified of it again"),
         Does::MayHaveGone => tl!(LATER_FAILED),
         Does::Guests(on) => either(on, tl!("Guests can join with the link"), tl!("Guests will no longer be able to join.")),
         Does::PasswordSet(on) => either(on, tl!("A password is set (not shown here)"), tl!("The password is taken off")),
@@ -176,6 +177,7 @@ pub(super) fn in_words(asked: &AgentTalk, held: Option<&Held>, when: impl Fn(i64
             Said::Remind(at) => labelled(tl!("Reminder"), &when(*at)),
             Said::SentAt(at) => tf!("Will be sent {when}", when = when(*at)),
             Said::LobbyUntil(at) => tf!("Only moderators come in, until {when}", when = when(*at)),
+            Said::InAnswer(text) => tf!("In answer to “{text}”", text = text),
             Said::Was(text) => tf!("In place of: “{text}”", text = text),
             Said::NotSent(text) => tf!("This message will not be sent: “{text}”", text = text),
             Said::Text(text) => {
