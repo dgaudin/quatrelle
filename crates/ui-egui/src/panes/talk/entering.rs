@@ -6,7 +6,8 @@
 //! joined is said by a notice ([`each_wake`]), as for the note to oneself.
 //!
 //! What is hostile here: the names and descriptions are strangers': on one line, cut, never a
-//! link. Nothing is joined by reading them, and the button that joins is where no name is drawn. A
+//! link. Nothing is joined by reading them, the button that joins is where no name is drawn, and a
+//! list that has just changed takes no click: it was meant for what was there ([`TOO_SOON`]). A
 //! password is typed in a box that keeps no copy, wiped once sent, and goes with its command alone.
 
 use egui::{Color32, Key, Modifiers, Rect, RichText, Sense, TextEdit, Ui, pos2, vec2};
@@ -29,6 +30,8 @@ const WAIT: f64 = 0.3;
 /// A row's height, and how tall the list is: the window doesn't move as one searches.
 const ROW_H: f32 = 48.0;
 const TALL: f32 = ROW_H * 6.5;
+/// How soon after the list changed a click isn't for what is in it now, in seconds.
+const TOO_SOON: f64 = 0.4;
 /// The most characters of a name in the title of the question about its password.
 const SAID: usize = 60;
 
@@ -53,6 +56,10 @@ pub struct EnteringForm {
     focus: bool,
     /// The conversation the server didn't keep the user in: joined in the browser.
     browser: Option<String>,
+    /// The conversations in the list as it was last drawn (their tokens), and since when (the window's
+    /// clock).
+    shown: Vec<String>,
+    since: f64,
 }
 
 /// What opens the window; nothing where no server opens conversations.
@@ -253,6 +260,7 @@ fn found(ui: &mut Ui, f: &mut EnteringForm, s: &Session, list: Option<&TalkListe
     }
     let rooms = list.map(|l| l.rooms.as_slice()).unwrap_or_default();
     if rooms.is_empty() {
+        f.shown.clear();
         match list {
             Some(l) if l.waiting.is_none() && l.error.is_none() => note(ui, tl!("No open conversation found"), t.dim),
             Some(l) if l.waiting.is_some() => waiting(ui, if l.term.is_empty() { tl!("Loading…") } else { tl!("Searching…") }, t),
@@ -263,11 +271,17 @@ fn found(ui: &mut Ui, f: &mut EnteringForm, s: &Session, list: Option<&TalkListe
     if rooms.len() >= LISTED_MAX {
         note(ui, &tf!("Only the first {n} are listed here: search for another by its name", n = widgets::count_text(LISTED_MAX as u64)), t.dim);
     }
+    let now = ui.input(|i| i.time);
+    if !rooms.iter().map(|r| r.token.as_str()).eq(f.shown.iter().map(String::as_str)) {
+        f.shown = rooms.iter().map(|r| r.token.clone()).collect();
+        f.since = now;
+    }
+    let meant = now - f.since >= TOO_SOON;
     ui.spacing_mut().item_spacing.y = 0.0;
     let area = egui::ScrollArea::vertical().id_salt("talk-entering").auto_shrink([false, false]);
     area.show_rows(ui, ROW_H, rooms.len(), |ui, range| {
         for r in rooms.get(range).unwrap_or_default() {
-            if row(ui, r, s.talk_chats.row(&row_id(&f.account, &r.token)).is_some(), busy, t) {
+            if row(ui, r, s.talk_chats.row(&row_id(&f.account, &r.token)).is_some(), busy, t) && meant {
                 (f.error, f.browser) = (None, None);
                 if r.password && s.talk_chats.row(&row_id(&f.account, &r.token)).is_none() {
                     ask_password(f, r.token.clone());

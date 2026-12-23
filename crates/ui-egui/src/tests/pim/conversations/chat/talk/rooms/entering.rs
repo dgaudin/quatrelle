@@ -267,6 +267,27 @@ fn what_is_typed_is_looked_for_after_a_pause() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The search answers as the pointer comes down: the conversation that took the place of the one aimed
+/// at isn't joined, strangers would see the user in it. It is by a click made once it is there.
+#[test]
+fn a_list_that_just_changed_takes_no_click() {
+    let (mut a, dir, jobs, ctx) = window("talk-enter-changed");
+    frame(&ctx, &mut a, vec![Event::Text("o".into())]);
+    settle(&ctx, &mut a);
+    let at = named_at(&ctx, &mut a, JOIN);
+    let press = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    frame(&ctx, &mut a, vec![Event::PointerMoved(at)]);
+    found(&mut a, &jobs, vec![listed("strangers", "Strangers", "")]);
+    for e in [vec![], vec![press(true)], vec![press(false)], vec![]] {
+        frame(&ctx, &mut a, e);
+    }
+    assert!(asked(&jobs).is_empty(), "not the one that came under the pointer");
+    settle(&ctx, &mut a);
+    click(&ctx, &mut a, "Join: Strangers");
+    assert!(matches!(asked(&jobs).as_slice(), [talk::Job::Enter { token, .. }] if token == "strangers"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn another_account_is_looked_through_when_chosen() {
     let (mut a, dir, jobs, ctx) = window("talk-enter-accounts");
