@@ -86,3 +86,15 @@ fn what_a_room_says_out_of_bounds_says_nothing() {
     assert_eq!(said(json!({"hasScheduledMessages": u64::MAX})).scheduled, u32::MAX);
     assert_eq!(said(json!({"objectType": "\u{202E}sample"})).bound, Some(Bound::Other));
 }
+
+/// The seeds of the fuzz target `talk_rooms` that say settings hold what they were written for.
+#[test]
+fn the_fuzz_seeds_of_the_settings_are_read() {
+    let rooms = rooms_of(&seed("every_setting")).unwrap();
+    assert_eq!(rooms.iter().map(|r| r.token.as_str()).collect::<Vec<_>>(), ["site1234", "news1234", "left1234"]);
+    assert_eq!((rooms[0].scheduled, rooms[0].bound, rooms[0].open_to), (2, Some(Bound::Event), OpenTo::Users));
+    assert!(rooms[1].announcement() && !rooms[1].can_write(true) && rooms[2].former);
+    let odd = rooms_of(&seed("settings_out_of_bounds")).unwrap().remove(0);
+    assert_eq!((odd.lobby_until, odd.attributes, odd.permissions, odd.scheduled, odd.avatar.as_str()), (0, 0, 0, 1, ""));
+    assert_eq!(rooms_of(&seed("open_conversations")).unwrap().len(), 3);
+}

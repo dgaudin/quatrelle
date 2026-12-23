@@ -9,17 +9,21 @@
 //! A room's description keeps no control but a new line and is cut; its peer is on one line, only on a room of two.
 //! A shared file has a preview only with a plain number, an image's type and a shape within its
 //! bounds (both sides or none); what an image's first bytes say it is is read without a panic.
+//! What a room says of its settings is within its choices and the calendar, and its avatar's version
+//! a short plain word; its settings are decided without a panic, none of another server's changed.
+//! An open conversation is a group's, its name on one line and its description cut.
 //! The pinned are at most fifty, each once, the newest first, of plain ids, on one line and cut.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use quatrelle_model::NextcloudCaps;
 use quatrelle_model::pim::talk::{
     CLEAR_MAX_SECS, ClearAfter, MAX_PEOPLE, MAX_PREDEFINED, MAX_ROOMS, Predefined, STATUS_ICON, STATUS_TEXT, TalkStatus, valid_token,
 };
-use quatrelle_model::pim::talk::{MAX_SIDE, file_number_ok};
+use quatrelle_model::pim::talk::{LISTED_MAX, LISTED_TEXT, MAX_NAME, MAX_SIDE, avatar_version_ok, file_number_ok, rules_of};
 use quatrelle_model::pim::teams::{Attachment, ChatKind, MAX_DESCRIPTION, MAX_PINNED, Sender, SharedPreview, is_invisible};
 use quatrelle_net::nextcloud::{
-    changes_of, invitations_of, messages_of, own_of, people_of, pinned_of, predefined_of, preview_kind, reactors_of, rooms_of,
+    changes_of, invitations_of, listed_of, messages_of, own_of, people_of, pinned_of, predefined_of, preview_kind, reactors_of, rooms_of,
 };
 
 /// The longest id of a participant or a sender kept.
@@ -63,6 +67,21 @@ fuzz_target!(|data: &[u8]| {
             // Only a room of two says a status, and what it says is bounded.
             assert!(r.status.is_none() || r.kind == ChatKind::OneOnOne);
             assert!(r.status.as_ref().is_none_or(bounded));
+            assert!((0..=253_402_300_799).contains(&r.lobby_until));
+            assert!(r.avatar.is_empty() || avatar_version_ok(&r.avatar), "{:?}", r.avatar);
+            assert!(!r.pictured(true) || avatar_version_ok(&r.avatar));
+            assert!(!r.can_write(true) || !r.read_only);
+            let rules = rules_of(r, &NextcloudCaps { lobby: true, open_rooms: true, ..NextcloudCaps::default() });
+            assert!(!rules.any() || (r.moderates() && !r.federated));
+        }
+    }
+    if let Ok(listed) = listed_of(data) {
+        assert!(listed.len() <= LISTED_MAX);
+        for (i, l) in listed.iter().enumerate() {
+            assert!(valid_token(&l.token) && listed.iter().take(i).all(|m| m.token != l.token), "{:?}", l.token);
+            assert!(!l.name.is_empty() && plain(&l.name) && l.name.chars().count() <= MAX_NAME, "{:?}", l.name);
+            assert!(l.description.chars().count() <= LISTED_TEXT);
+            assert!(l.description.chars().all(|c| (!c.is_control() || c == '\n') && !is_invisible(c)), "{:?}", l.description);
         }
     }
     if let Ok(people) = people_of(data) {
