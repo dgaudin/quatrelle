@@ -585,7 +585,8 @@ impl Services for Desktop {
     /// forward: a thread waits on what's pressed and leaves it for the window. Elsewhere, a
     /// plain notification sounding the system's reminder sound (Windows' toasts have no buttons
     /// without unsafe code; macOS's none).
-    fn notify_reminder(&mut self, key: &str, title: &str, body: &str, snooze: &str, dismiss: &str) {
+    fn notify_reminder(&mut self, key: &str, title: &str, body: &str, snooze: &str, dismiss: &str, sound: bool) {
+        let chime = if sound { notified::Chime::Reminder } else { notified::Chime::Silent };
         #[cfg(all(unix, not(target_os = "macos")))]
         {
             let (key, title, body, snooze, dismiss) =
@@ -605,7 +606,7 @@ impl Services for Desktop {
                     .action("default", &title)
                     .action("snooze", &snooze)
                     .action("dismiss", &dismiss);
-                notified::Chime::Reminder.put_on(&mut n);
+                chime.put_on(&mut n);
                 let handle = match n.show() {
                     Ok(h) => Arc::new(h),
                     Err(e) => {
@@ -645,7 +646,7 @@ impl Services for Desktop {
         #[cfg(not(all(unix, not(target_os = "macos"))))]
         {
             let _ = (key, snooze, dismiss);
-            notified::show(self, title, body, None, notified::Chime::Reminder);
+            notified::show(self, title, body, None, chime);
         }
     }
     fn unread_count(&mut self, n: u32) {

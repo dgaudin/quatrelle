@@ -630,7 +630,9 @@ impl MailApp {
                 body.push('\n');
                 body.push_str(&crate::widgets::shorten(line, NOTIFIED));
             }
-            self.services.notify(tl!("An AI agent asks"), &body);
+            if self.session.silence().is_none() {
+                self.services.notify(tl!("An AI agent asks"), &body);
+            }
         }
         let t = self.ui.tokens;
         let mut decided = None;

@@ -12,12 +12,12 @@
 
 use egui::{Align, Layout, Margin, Painter, Ui, vec2};
 use quatrelle_engine::model::pim::teams::one_line;
-use quatrelle_engine::{RingChange, TalkRing};
+use quatrelle_engine::{ChatService, RingChange, TalkRing};
 use serde_json::json;
 
 use crate::icons::{self, Icon};
 use crate::theme::Tokens;
-use crate::{Action, MailApp, RingAction, widgets};
+use crate::{Action, ChatSpot, MailApp, RingAction, widgets};
 
 /// "Name is calling you": the guest's name marked as one.
 pub(crate) fn headline(ring: &TalkRing) -> String {
@@ -73,8 +73,7 @@ pub(crate) fn dot(p: &Painter, t: &Tokens, pic: egui::Pos2) {
 
 impl MailApp {
     /// Every wake, the window shown or not: the rings the engine says begin or end go to the
-    /// desktop; what was pressed on a call notification, or a Talk notification clicked, is
-    /// done. Before the announcements are taken (a missed call comes with the end of a ring).
+    /// desktop; what was pressed on a call notification is done. Before the announcements are taken (a missed call comes with the end of a ring).
     pub(crate) fn talk_rings(&mut self, ctx: &egui::Context) {
         for change in self.session.take_talk_ring_changes() {
             match change {
@@ -84,7 +83,7 @@ impl MailApp {
                     self.services.ring(&r.chat, &headline(&r), &place(&r), &join, &ignore, r.sound);
                 }
                 // A second call: told on the desktop without the sound, its bar waits.
-                RingChange::Waiting(r) if r.desktop => self.services.notify_chat(&headline(&r), &place(&r), &r.chat, false),
+                RingChange::Waiting(r) if r.desktop => self.services.notify_chat(&headline(&r), &place(&r), &room(&r.chat), None, false),
                 RingChange::Start(_) | RingChange::Waiting(_) => {}
                 RingChange::Stop { chat } => self.services.stop_ring(&chat),
             }
@@ -93,9 +92,8 @@ impl MailApp {
             ctx.request_repaint_after(crate::conversations::repaint_in(at, self.session.clock.now));
         }
         let answers = self.services.take_ring_actions();
-        let clicked = self.services.take_chat_clicked();
         // What a button ran (the address to open, the ring to stop) goes out in the next frame.
-        if !answers.is_empty() || clicked.is_some() {
+        if !answers.is_empty() {
             ctx.request_repaint();
         }
         for (chat, what) in answers {
@@ -104,20 +102,14 @@ impl MailApp {
             match what {
                 RingAction::Join if rings => self.run("talk.joinRinging", json!({"chat": chat})),
                 RingAction::Ignore if rings => self.run("talk.ignoreRinging", json!({"chat": chat})),
-                RingAction::Open => self.show_talk_chat(ctx, &chat),
+                RingAction::Open => self.show_chat(ctx, &room(&chat), self.session.talk_chats.row(&chat).is_some()),
                 _ => log::info!("call notification: answered after the call stopped ringing"),
             }
         }
-        if let Some(chat) = clicked {
-            self.show_talk_chat(ctx, &chat);
-        }
     }
+}
 
-    /// The window forward, at this Talk conversation (when it is listed still).
-    fn show_talk_chat(&mut self, ctx: &egui::Context, chat: &str) {
-        self.bring_forward(ctx);
-        if self.session.talk_chats.row(chat).is_some() {
-            self.act(crate::Action::Run("talk.open", json!({"chat": chat})));
-        }
-    }
+/// A Talk conversation, at no message in particular.
+fn room(chat: &str) -> ChatSpot {
+    ChatSpot { service: ChatService::Talk, chat: chat.to_string(), message: String::new() }
 }

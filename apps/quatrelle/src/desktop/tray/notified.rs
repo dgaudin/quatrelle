@@ -9,12 +9,16 @@
 //! action, a click on it, while the notification server keeps it (its list of them too). macOS:
 //! a click, in Notification Center too, until it's cleared.
 //!
-//! A Talk notification is about a conversation ([`Target::Chat`]): clicked, the window comes
-//! forward at it ([`Clicks::take_chat`]).
+//! A notification can be about a conversation, Talk's or Teams' ([`Target::Chat`]): clicked, the
+//! window comes forward at its message ([`Clicks::take_chat`]). On Linux and the BSDs it has the
+//! buttons Reply and Mark as read where the notification server says it draws buttons
+//! ([`has_buttons`]); Windows' and macOS' have none without unsafe code.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use quatrelle_engine::model::MessageKey;
+
+use quatrelle_ui_egui::{ChatButtons, ChatNoteAction, ChatSpot};
 
 use super::super::{Desktop, off_thread, shown_as_text};
 #[cfg(windows)]
@@ -80,15 +84,49 @@ pub(crate) fn show(d: &Desktop, title: &str, body: &str, opens: Option<MessageKe
 pub(crate) enum Target {
     /// A message (or nothing in particular).
     Message(Option<MessageKey>),
-    /// A Talk conversation, by its row id.
-    Chat(String),
+    /// A conversation, and the words of its buttons.
+    Chat(ChatSpot, Option<ChatButtons>),
 }
 
 impl Clicks {
     fn click(&self, target: Target) {
         match target {
             Target::Message(opens) => self.clicked(opens),
-            Target::Chat(chat) => self.chat_clicked(chat),
+            Target::Chat(chat, _) => self.chat_answered(chat, ChatNoteAction::Open),
+        }
+    }
+
+    /// What was pressed on a notification about `target`, by the name its action was given.
+    #[cfg(not(windows))]
+    fn pressed(&self, target: Target, action: &str) {
+        match (target, action) {
+            (target, "default") => {
+                log::info!("notification clicked");
+                self.click(target);
+            }
+            (Target::Chat(chat, _), "reply") => self.chat_answered(chat, ChatNoteAction::Reply),
+            (Target::Chat(chat, _), "read") => self.chat_answered(chat, ChatNoteAction::Read),
+            // Closed, or an action it wasn't given.
+            _ => {}
+        }
+    }
+}
+
+/// Whether the notification server draws buttons: its `actions` capability, asked once, away from
+/// the window (a click on the notification itself is asked for all the same: a server without it
+/// lets it go).
+#[cfg(all(unix, not(target_os = "macos")))]
+fn has_buttons() -> bool {
+    static ACTIONS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if let Some(known) = ACTIONS.get() {
+        return *known;
+    }
+    match notify_rust::get_capabilities() {
+        Ok(list) => *ACTIONS.get_or_init(|| list.iter().any(|c| c == "actions")),
+        // Not running yet, perhaps: asked again with the next notification.
+        Err(e) => {
+            log::warn!("notification: {e}");
+            false
         }
     }
 }
@@ -106,7 +144,14 @@ pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, opens: Target, chim
         // A click on the notification is its default action (the freedesktop spec); on a Mac
         // it's reported by itself, and an action would be a button.
         #[cfg(all(unix, not(target_os = "macos")))]
-        n.action("default", tl!("Open"));
+        {
+            n.action("default", tl!("Open"));
+            if let Target::Chat(_, Some(words)) = &opens
+                && has_buttons()
+            {
+                n.action("reply", &words.reply).action("read", &words.read);
+            }
+        }
         // Windows names a toast after its app id (PowerShell's when none is given). A portable
         // copy writes nothing to the registry: it uses an installed Quatrelle's.
         #[cfg(windows)]
@@ -138,18 +183,16 @@ pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, opens: Target, chim
                     // Dropped: on a Mac it goes out then, by itself.
                     return;
                 }
-                shown.wait_for_action(|action| {
-                    if action == "default" {
-                        log::info!("notification clicked");
-                        clicks.click(opens);
-                    }
-                });
+                shown.wait_for_action(|action| clicks.pressed(opens, action));
                 WAITING.fetch_sub(1, Ordering::SeqCst);
             }
             Err(e) => log::warn!("notification: {e}"),
         }
     });
 }
+
+/// The most answers kept for the window; past it the oldest go.
+const ANSWERS_MAX: usize = 100;
 
 /// The click waiting for the window, and the window to wake.
 #[derive(Clone, Default)]
@@ -161,8 +204,8 @@ pub(crate) struct Clicks {
 struct Inner {
     /// Clicked: the message it was about (`None`: nothing in particular).
     clicked: Option<Option<MessageKey>>,
-    /// Clicked: the Talk conversation it was about.
-    chat: Option<String>,
+    /// The conversations' notifications answered, oldest first, at most [`ANSWERS_MAX`].
+    chats: Vec<(ChatSpot, ChatNoteAction)>,
     wake: Option<egui::Context>,
 }
 
@@ -183,18 +226,21 @@ impl Clicks {
         }
     }
 
-    /// A Talk notification about `chat` clicked: kept (the latest), the window woken.
-    pub(crate) fn chat_clicked(&self, chat: String) {
+    /// A notification about `chat` answered: kept, the window woken.
+    fn chat_answered(&self, chat: ChatSpot, what: ChatNoteAction) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
-        inner.chat = Some(chat);
+        if inner.chats.len() >= ANSWERS_MAX {
+            inner.chats.remove(0);
+        }
+        inner.chats.push((chat, what));
         if let Some(ctx) = &inner.wake {
             ctx.request_repaint();
         }
     }
 
-    /// The Talk conversation clicked since last asked, if any.
-    pub(crate) fn take_chat(&self) -> Option<String> {
-        self.inner.lock().unwrap_or_else(PoisonError::into_inner).chat.take()
+    /// What was done on the conversations' notifications since last asked.
+    pub(crate) fn take_chat(&self) -> Vec<(ChatSpot, ChatNoteAction)> {
+        std::mem::take(&mut self.inner.lock().unwrap_or_else(PoisonError::into_inner).chats)
     }
 
     /// The click since last asked, if any.
@@ -238,13 +284,42 @@ mod tests {
         assert_eq!(hinted(Chime::Silent), None);
     }
 
-    /// A Talk conversation's click is kept apart from a message's, once.
+    fn spot(chat: &str) -> ChatSpot {
+        ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.into(), message: "7".into() }
+    }
+
+    /// What is done on the conversations' notifications is kept apart from a message's click, each
+    /// once and in order (two marked read before the window looks are both), within a bound.
     #[test]
-    fn a_chat_click_is_taken_once() {
+    fn chat_answers_are_taken_once_in_order() {
         let c = Clicks::default();
-        c.click(Target::Chat("a:r1".into()));
-        c.click(Target::Chat("a:r2".into()));
-        assert_eq!((c.take(), c.take_chat(), c.take_chat()), (None, Some("a:r2".into()), None));
+        c.click(Target::Chat(spot("a:r1"), None));
+        c.click(Target::Chat(spot("a:r2"), None));
+        assert_eq!(c.take(), None);
+        assert_eq!(c.take_chat(), [(spot("a:r1"), ChatNoteAction::Open), (spot("a:r2"), ChatNoteAction::Open)]);
+        assert_eq!(c.take_chat(), []);
+        for i in 0..ANSWERS_MAX + 5 {
+            c.click(Target::Chat(spot(&i.to_string()), None));
+        }
+        let kept = c.take_chat();
+        assert_eq!((kept.len(), kept.first().map(|(s, _)| s.chat.as_str())), (ANSWERS_MAX, Some("5")));
+    }
+
+    /// Each button by the name its action was given; a notification closed, or a button on one that
+    /// isn't about a conversation, does nothing.
+    #[cfg(not(windows))]
+    #[test]
+    fn each_button_does_its_own() {
+        let c = Clicks::default();
+        for action in ["default", "reply", "read", "__closed", "other"] {
+            c.pressed(Target::Chat(spot("a:r1"), None), action);
+        }
+        let done: Vec<ChatNoteAction> = c.take_chat().into_iter().map(|(_, what)| what).collect();
+        assert_eq!(done, [ChatNoteAction::Open, ChatNoteAction::Reply, ChatNoteAction::Read]);
+        c.pressed(Target::Message(None), "reply");
+        assert!(c.take_chat().is_empty() && c.take().is_none());
+        c.pressed(Target::Message(None), "default");
+        assert_eq!(c.take(), Some(None));
     }
 
     /// A click is kept until it's taken, once; the latest of two before then.

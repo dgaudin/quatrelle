@@ -97,10 +97,20 @@ pub(crate) fn headline(r: &DueReminder) -> String {
     }
 }
 
-/// The desktop's notification of a reminder: its headline, and when and where.
+/// Whether the Reminders window is one of its own, over every other: when the option says so,
+/// and Do not disturb doesn't keep the reminders quiet too (then it waits in the main window).
+pub(crate) fn on_top(s: &Session) -> bool {
+    s.prefs.reminders_on_top && !s.reminders_silenced()
+}
+
+/// The desktop's notification of a reminder: its headline, and when and where; only that there is
+/// one, and when, when the notifications aren't to say what is in them.
 pub(crate) fn told(r: &DueReminder, s: &Session) -> (String, String) {
     let start = dates::civil(r.start, &s.clock);
     let when = if r.all_day { String::new() } else { format!("{:02}:{:02}", start.hour, start.minute) };
+    if !s.prefs.notifying.reminders_text {
+        return (tl!("Reminder").to_string(), when);
+    }
     let body = if r.location.is_empty() { when } else { format!("{when} · {}", r.location) };
     (headline(r), body)
 }
@@ -179,7 +189,7 @@ pub(crate) fn show(ctx: &egui::Context, st: &mut State, s: &Session, t: &Tokens,
     let title = if st.due.len() == 1 { tl!("1 Reminder").to_string() } else { tf!("{n} Reminders", n = st.due.len()) };
     let mut open = true;
     // A window of its own, on top (not in the browser, where windows are drawn inside the page).
-    if s.prefs.reminders_on_top && !ctx.embed_viewports() {
+    if on_top(s) && !ctx.embed_viewports() {
         let id = egui::ViewportId::from_hash_of("reminders-window");
         let builder = crate::os_window()
             .with_title(crate::window_title(&title))

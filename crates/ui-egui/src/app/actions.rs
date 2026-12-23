@@ -32,6 +32,7 @@ impl MailApp {
                     if news.len() == 1 { tl!("New message").to_string() } else { tf!("{n} new messages", n = news.len()) },
                     tl!("Open Quatrelle to read it.").to_string(),
                 ),
+                [m] if !self.session.prefs.notifying.mail_text => (m.from.display().to_string(), tl!("New message").to_string()),
                 [m] => (m.from.display().to_string(), if m.subject.is_empty() { tl!("(no subject)").to_string() } else { m.subject.clone() }),
                 many => {
                     let mut who: Vec<&str> = Vec::new();

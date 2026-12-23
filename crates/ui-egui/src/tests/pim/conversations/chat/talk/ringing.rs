@@ -11,7 +11,7 @@ use quatrelle_engine::model::pim::talk::{NoteActor, NoteKind, Noticed, TalkNote,
 
 use super::super::super::super::list::follow_up::{Textures, frame_with_size};
 use super::*;
-use crate::RingAction;
+use crate::{ChatNoteAction, ChatSpot, RingAction};
 
 /// What the fake desktop was told, and what it answers.
 #[derive(Default, Debug)]
@@ -24,7 +24,13 @@ struct Heard {
     opened: Vec<String>,
     /// What the notifications' buttons answer at the next frame.
     actions: Vec<(String, RingAction)>,
-    clicked: Option<String>,
+    /// What the notification clicked was about, and what was done on it.
+    answered: Vec<(ChatSpot, ChatNoteAction)>,
+}
+
+/// A conversation of Talk, at no message.
+fn spot(chat: &str) -> ChatSpot {
+    ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.into(), message: String::new() }
 }
 
 struct Desk(Rc<RefCell<Heard>>);
@@ -49,11 +55,11 @@ impl crate::Services for Desk {
     fn take_ring_actions(&mut self) -> Vec<(String, RingAction)> {
         std::mem::take(&mut self.0.borrow_mut().actions)
     }
-    fn notify_chat(&mut self, title: &str, body: &str, chat: &str, sound: bool) {
-        self.0.borrow_mut().told.push((title.into(), body.into(), chat.into(), sound));
+    fn notify_chat(&mut self, title: &str, body: &str, about: &ChatSpot, _: Option<&crate::ChatButtons>, sound: bool) {
+        self.0.borrow_mut().told.push((title.into(), body.into(), about.chat.clone(), sound));
     }
-    fn take_chat_clicked(&mut self) -> Option<String> {
-        self.0.borrow_mut().clicked.take()
+    fn take_chat_answers(&mut self) -> Vec<(ChatSpot, ChatNoteAction)> {
+        std::mem::take(&mut self.0.borrow_mut().answered)
     }
 }
 
@@ -167,13 +173,13 @@ fn a_call_under_do_not_disturb_is_not_told_on_the_desktop() {
 fn a_notification_clicked_opens_the_conversation() {
     let (mut a, dir, heard) = ringing_app("talk-ring-click");
     let ctx = egui::Context::default();
-    heard.borrow_mut().clicked = Some(row_id("sample", "r2"));
+    heard.borrow_mut().answered = vec![(spot(&row_id("sample", "r2")), ChatNoteAction::Open)];
     a.logic(&ctx);
     assert_eq!(a.session.talk_chats.open, Some(row_id("sample", "r2")));
     heard.borrow_mut().actions.push((row_id("sample", "r1"), RingAction::Open));
     a.logic(&ctx);
     assert_eq!(a.session.talk_chats.open, Some(row_id("sample", "r1")));
-    heard.borrow_mut().clicked = Some("sample:gone".into());
+    heard.borrow_mut().answered = vec![(spot("sample:gone"), ChatNoteAction::Open)];
     a.logic(&ctx);
     assert_eq!(a.session.talk_chats.open, Some(row_id("sample", "r1")));
     let _ = std::fs::remove_dir_all(dir);

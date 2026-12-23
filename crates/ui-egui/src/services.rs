@@ -13,8 +13,10 @@ use crate::VideoFrame;
 use crate::theme;
 
 pub(crate) mod audio;
+mod notices;
 
 pub use audio::{Audio, Playing, Recording, SPEEDS, Trouble};
+pub use notices::{ChatButtons, ChatNoteAction, ChatSpot};
 
 /// The network side: the desktop app plugs in `quatrelle-net`'s worker pool.
 pub trait Backend {
@@ -309,9 +311,9 @@ pub trait Services {
     }
     /// Tell of a calendar reminder (`key`: the reminder's, for answering it): a notification
     /// that stays until answered, with `snooze` and `dismiss` buttons where the desktop has
-    /// them; what was pressed comes back through [`Services::take_reminder_actions`]. The
-    /// default is a plain notification.
-    fn notify_reminder(&mut self, _key: &str, title: &str, body: &str, _snooze: &str, _dismiss: &str) {
+    /// them; what was pressed comes back through [`Services::take_reminder_actions`]. `sound`:
+    /// with the system's reminder sound. The default is a plain notification.
+    fn notify_reminder(&mut self, _key: &str, title: &str, body: &str, _snooze: &str, _dismiss: &str, _sound: bool) {
         self.notify(title, body);
     }
     /// What was done on reminder notifications since the last call: (the reminder's key, what).
@@ -333,15 +335,15 @@ pub trait Services {
     fn take_ring_actions(&mut self) -> Vec<(String, RingAction)> {
         Vec::new()
     }
-    /// A notification about a Talk conversation (`chat`: its row id): clicked, the window comes
-    /// forward at it ([`Services::take_chat_clicked`]). `sound`: with the new message sound. The
-    /// default is a plain notification.
-    fn notify_chat(&mut self, title: &str, body: &str, _chat: &str, _sound: bool) {
+    /// A notification about a conversation, Talk's or Teams'; `buttons` on it where the desktop
+    /// has them. What is done on it comes back through [`Services::take_chat_answers`]. `sound`:
+    /// with the new message sound. The default is a plain notification.
+    fn notify_chat(&mut self, title: &str, body: &str, _about: &ChatSpot, _buttons: Option<&ChatButtons>, _sound: bool) {
         self.notify(title, body);
     }
-    /// A Talk notification clicked since the last frame: the conversation's row id.
-    fn take_chat_clicked(&mut self) -> Option<String> {
-        None
+    /// What was done on the conversations' notifications since the last call, oldest first.
+    fn take_chat_answers(&mut self) -> Vec<(ChatSpot, ChatNoteAction)> {
+        Vec::new()
     }
     /// The unread mail in every Inbox, for the count a dock puts on Quatrelle's icon (none at 0),
     /// told as it changes. The default does nothing.

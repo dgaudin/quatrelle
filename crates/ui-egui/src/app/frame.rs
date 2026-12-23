@@ -10,6 +10,7 @@ use super::chrome::caption::{self, TOP_BAR_H, TOP_BAR_MARGIN};
 
 mod closing;
 mod guard;
+mod notices;
 mod pane_room;
 pub(crate) use guard::FrameGuard;
 pub use guard::FramePart;
@@ -69,6 +70,7 @@ impl MailApp {
         self.print_answers(ctx);
         // Talk's calls ring and its notifications are answered, before the announcements below.
         self.talk_rings(ctx);
+        self.chat_notices(ctx);
         self.announce(ctx);
         // Reminders answered from their notification: as from the window's buttons; clicked:
         // the window comes forward, the Reminders window with it. (Before the due list is
@@ -95,9 +97,12 @@ impl MailApp {
         // Reminders (a conversation's message's too): the desktop told of each as it comes,
         // whatever the window shows, with Snooze and Dismiss to answer it from there.
         for r in reminders::refresh(&mut self.ui.reminders, &self.session, false) {
+            if !self.session.reminders_told() {
+                continue;
+            }
             let (title, body) = reminders::told(&r, &self.session);
             let (snooze, dismiss) = (tl!("Snooze 5 minutes").to_string(), tl!("Dismiss").to_string());
-            self.services.notify_reminder(&r.key, &title, &body, &snooze, &dismiss);
+            self.services.notify_reminder(&r.key, &title, &body, &snooze, &dismiss, self.session.prefs.notifying.reminders_sound);
         }
         // Answered or past: their notifications go, so none is left with buttons that fail.
         for key in std::mem::take(&mut self.ui.reminders.gone) {
@@ -106,7 +111,7 @@ impl MailApp {
         // Minimized or covered, the window draws nothing, so the Reminders window — a window of
         // its own, on top of the others — couldn't open: a frame is asked for while something
         // is due, and once that window is up eframe keeps drawing for it.
-        if self.session.prefs.reminders_on_top && reminders::showing(&self.ui.reminders) && ctx.input(|i| i.viewport().visible() == Some(false)) {
+        if reminders::on_top(&self.session) && reminders::showing(&self.ui.reminders) && ctx.input(|i| i.viewport().visible() == Some(false)) {
             ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::RequestPaintWhileHidden);
         }
         self.send_body_work(ctx);
@@ -463,6 +468,7 @@ impl MailApp {
                 self.ui.meeting_profiles = Some((program, profiles));
             }
         }
+        self.keyboard_to_box(&ctx);
         if self.ui.backstage.is_some() {
             backstage::show(&self.session, &mut self.ui, ui, &mut acts);
             self.ui.backstage_typing = ctx.text_edit_focused();

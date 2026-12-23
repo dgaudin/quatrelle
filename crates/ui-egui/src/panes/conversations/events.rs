@@ -23,10 +23,10 @@ use std::time::Duration;
 
 use quatrelle_engine::model::Event;
 use quatrelle_engine::model::pim::teams;
-use quatrelle_engine::{Session, TeamsAnnouncement};
+use quatrelle_engine::{ChatService, Session, TeamsAnnouncement};
 
 use super::pictures::TeamsPictures;
-use crate::{Services, i18n, widgets};
+use crate::{ChatButtons, ChatSpot, Services, i18n, widgets};
 
 /// The most Teams events applied in a frame.
 pub(crate) const TEAMS_EVENTS_A_FRAME: usize = 4;
@@ -266,12 +266,26 @@ impl TeamsQueue {
 /// notification area or minimized, or the File page drawn in the module's place).
 pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui::Context, away: bool) {
     s.teams_focus(looked_at(ctx, away));
+    let own = s.prefs.chat_notify(ChatService::Teams);
     for a in s.take_teams_announcements() {
-        services.notify(&title_of(&a), &body_of(&a));
+        let a = if own.text { a } else { without_words(a) };
+        let about = ChatSpot { service: ChatService::Teams, chat: a.chat.clone(), message: a.message.clone() };
+        services.notify_chat(&title_of(&a), &body_of(&a), &about, buttons(&about).as_ref(), own.sound);
     }
     if let Some(due) = s.teams_next_announcement() {
         ctx.request_repaint_after(repaint_in(due, s.clock.now));
     }
+}
+
+/// The announcement without what was written: only who wrote, and where.
+pub(crate) fn without_words(a: TeamsAnnouncement) -> TeamsAnnouncement {
+    TeamsAnnouncement { text: String::new(), ..a }
+}
+
+/// The buttons of a notification about one conversation: Reply and Mark as read. None for the
+/// summary of several.
+pub(crate) fn buttons(about: &ChatSpot) -> Option<ChatButtons> {
+    (!about.chat.is_empty()).then(|| ChatButtons { reply: tl!("Reply").to_string(), read: tl!("Mark as read").to_string() })
 }
 
 /// Whether the window is looked at: it has the focus, and isn't minimized, covered whole or

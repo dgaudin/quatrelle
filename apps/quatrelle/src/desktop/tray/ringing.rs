@@ -16,7 +16,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use quatrelle_ui_egui::RingAction;
+use quatrelle_ui_egui::{ChatButtons, ChatSpot, RingAction};
 
 use super::notified::{Chime, Target, show_for};
 use crate::desktop::Desktop;
@@ -81,7 +81,8 @@ pub(crate) fn start(d: &mut Desktop, chat: &str, title: &str, body: &str, join: 
     {
         let _ = (join, ignore);
         let chime = if sound { Chime::Call } else { Chime::Silent };
-        show_for(d, title, body, Target::Chat(chat.to_string()), chime);
+        let about = ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.to_string(), message: String::new() };
+        show_for(d, title, body, Target::Chat(about, None), chime);
     }
 }
 
@@ -100,10 +101,10 @@ pub(crate) fn take_answers(d: &mut Desktop) -> Vec<(String, RingAction)> {
     std::mem::take(&mut *d.rings.answers.lock().unwrap_or_else(PoisonError::into_inner))
 }
 
-/// A Talk notification: with the new message sound when `sound`; clicked, the window comes
-/// forward at the conversation.
-pub(crate) fn notify_chat(d: &Desktop, title: &str, body: &str, chat: &str, sound: bool) {
-    show_for(d, title, body, Target::Chat(chat.to_string()), Chime::new_mail(sound));
+/// A conversation's notification: with the new message sound when `sound`; clicked, the window
+/// comes forward at its message.
+pub(crate) fn notify_chat(d: &Desktop, title: &str, body: &str, about: &ChatSpot, buttons: Option<&ChatButtons>, sound: bool) {
+    show_for(d, title, body, Target::Chat(about.clone(), buttons.cloned()), Chime::new_mail(sound));
 }
 
 /// The call methods of `Services` for [`Desktop`], one line in its impl.
@@ -118,10 +119,17 @@ macro_rules! call_services {
         fn take_ring_actions(&mut self) -> Vec<(String, quatrelle_ui_egui::RingAction)> {
             tray::ringing::take_answers(self)
         }
-        fn notify_chat(&mut self, title: &str, body: &str, chat: &str, sound: bool) {
-            tray::ringing::notify_chat(self, title, body, chat, sound);
+        fn notify_chat(
+            &mut self,
+            title: &str,
+            body: &str,
+            about: &quatrelle_ui_egui::ChatSpot,
+            buttons: Option<&quatrelle_ui_egui::ChatButtons>,
+            sound: bool,
+        ) {
+            tray::ringing::notify_chat(self, title, body, about, buttons, sound);
         }
-        fn take_chat_clicked(&mut self) -> Option<String> {
+        fn take_chat_answers(&mut self) -> Vec<(quatrelle_ui_egui::ChatSpot, quatrelle_ui_egui::ChatNoteAction)> {
             self.clicks.take_chat()
         }
     };

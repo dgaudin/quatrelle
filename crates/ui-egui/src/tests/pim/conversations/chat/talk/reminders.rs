@@ -28,10 +28,10 @@ impl crate::Services for Desk {
     fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
         Err("refused".into())
     }
-    fn notify_reminder(&mut self, key: &str, title: &str, _body: &str, _snooze: &str, _dismiss: &str) {
+    fn notify_reminder(&mut self, key: &str, title: &str, _body: &str, _snooze: &str, _dismiss: &str, _sound: bool) {
         self.0.borrow_mut().reminders.push((key.into(), title.into()));
     }
-    fn notify_chat(&mut self, title: &str, _body: &str, _chat: &str, _sound: bool) {
+    fn notify_chat(&mut self, title: &str, _body: &str, _: &crate::ChatSpot, _: Option<&crate::ChatButtons>, _sound: bool) {
         self.0.borrow_mut().chats.push(title.into());
     }
 }

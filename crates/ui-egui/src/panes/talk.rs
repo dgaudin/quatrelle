@@ -23,10 +23,10 @@
 
 use egui::Ui;
 use quatrelle_engine::model::pim::talk::{MEMBERS_HIDDEN, POLL_SAID, VOICE_KEPT};
-use quatrelle_engine::{Announced, ChatMembers, Session, TeamsAnnouncement};
+use quatrelle_engine::{Announced, ChatMembers, ChatService, Session, TeamsAnnouncement};
 
 use super::conversations::{self, ChatView, Reader};
-use crate::{Action, Services, UiState, widgets};
+use crate::{Action, ChatSpot, Services, UiState, widgets};
 
 mod bar;
 mod list;
@@ -70,10 +70,13 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
 /// engine told first whether the window is looked at (`away`: nobody looks at the module).
 pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui::Context, away: bool) {
     s.talk_focus(conversations::looked_at(ctx, away));
+    let own = s.prefs.chat_notify(ChatService::Talk);
     for a in s.take_talk_announcements() {
-        // A missed call has the new message sound, as the setting says; the rest are silent.
-        let sound = a.kind == Announced::MissedCall && s.prefs.notify_sound && s.prefs.teams.notify;
-        services.notify_chat(&title_of(&a), &body_of(&a), &a.chat, sound);
+        // A missed call has the new message sound while calls ring with one.
+        let sound = own.sound || (a.kind == Announced::MissedCall && s.prefs.talk_rings());
+        let a = if own.text { a } else { conversations::without_words(a) };
+        let about = ChatSpot { service: ChatService::Talk, chat: a.chat.clone(), message: a.message.clone() };
+        services.notify_chat(&title_of(&a), &body_of(&a), &about, conversations::buttons(&about).as_ref(), sound);
     }
     if let Some(why) = s.take_talk_error() {
         s.notice(why_text(&why), true);

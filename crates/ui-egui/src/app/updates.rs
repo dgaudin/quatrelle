@@ -24,7 +24,7 @@ impl MailApp {
             && self.ui.update_told.as_deref() != Some(version.as_str())
         {
             self.ui.update_told = Some(version.clone());
-            if !ctx.input(|i| i.focused) {
+            if !ctx.input(|i| i.focused) && self.session.silence().is_none() {
                 let title = tf!("Quatrelle {version} is ready", version = version);
                 self.services.notify(&title, tl!("Restart Quatrelle to install it now, or it installs when you close Quatrelle."));
             }
