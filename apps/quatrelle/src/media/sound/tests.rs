@@ -35,8 +35,9 @@ struct Now {
     /// It goes away, or its code panics.
     gone: bool,
     broken: bool,
-    /// What the microphone hears next.
+    /// What the microphone hears next, and what the system says of it.
     heard: Vec<f32>,
+    muted: Option<bool>,
     /// What the speakers were given and haven't played, what they played, and how many more
     /// samples (for each channel) they may play: the time that goes by.
     waiting: Vec<f32>,
@@ -102,6 +103,11 @@ impl Fake {
         self.set(|n| n.heard.extend(voice(SHAPE.rate as usize * ms / 1000).into_iter().flat_map(|s| [s, s])));
     }
 
+    /// The microphone gives `ms` milliseconds of perfect silence.
+    fn hush(&self, ms: usize) {
+        self.set(|n| n.heard.extend(vec![0.0; SHAPE.rate as usize * ms / 1000 * 2]));
+    }
+
     /// `ms` milliseconds go by for the speakers.
     fn pass(&self, ms: usize) {
         self.set(|n| n.time += SHAPE.rate as usize * ms / 1000);
@@ -122,7 +128,13 @@ impl Device for Fake {
         }
         let _open = self.opened(&self.listened);
         loop {
-            let heard = std::mem::take(&mut self.next()?.heard);
+            let (heard, muted) = {
+                let mut now = self.next()?;
+                (std::mem::take(&mut now.heard), now.muted.take())
+            };
+            if let Some(muted) = muted {
+                ear.muted(muted);
+            }
             if ear.heard(SHAPE, &heard).is_break() {
                 return Ok(());
             }

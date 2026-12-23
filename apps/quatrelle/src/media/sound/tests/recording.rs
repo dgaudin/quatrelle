@@ -256,23 +256,80 @@ fn a_microphone_refused_or_missing_is_said() {
     assert_eq!(folder.files().len(), 0);
 }
 
-/// A microphone kept from Quatrelle gives perfect silence rather than an error: nothing is sent
-/// for it. A quiet one isn't silent.
+/// What is said of the microphone while it is recorded.
+fn quiet(s: &Sound) -> Option<Trouble> {
+    s.recording().expect("the recording goes on").quiet
+}
+
+/// A microphone muted by a key gives perfect silence rather than an error: said while it goes on,
+/// so that the user turns it on and speaks, and not of one that takes two seconds to wake.
 #[test]
-fn a_silenced_microphone_is_said() {
-    let folder = Folder::new("silenced");
+fn a_silent_microphone_is_said_while_it_records() {
+    let folder = Folder::new("silent");
     let (fake, mut s) = computer(SLOW, &folder);
     s.record().unwrap();
-    fake.set(|n| n.heard = vec![0.0; SHAPE.rate as usize * 2 * 2]);
-    recorded(&s, 1_500);
-    assert_eq!(s.recording().map(|r| r.level), Some(0.0));
-    assert_eq!(s.stop(), Err(Trouble::Refused));
-    assert_eq!(folder.files().len(), 0);
-    until("the microphone is closed", || !fake.is_open());
+    fake.hush(2_000);
+    recorded(&s, 1_950);
+    assert_eq!(quiet(&s), None, "some take two seconds to wake");
+    fake.hush(1_500);
+    until("it is said", || quiet(&s) == Some(Trouble::Silent));
+    assert_eq!(s.take_trouble(), None, "the recording goes on: nothing stopped");
+    // Turned on: what is said goes with the first sound, and a pause between two words isn't one.
+    fake.hear(300);
+    until("a sound takes it away", || quiet(&s).is_none());
+    fake.hush(1_500);
+    recorded(&s, 5_200);
+    assert_eq!(quiet(&s), None);
+    fake.hush(2_000);
+    until("muted on the way, it is said again", || quiet(&s) == Some(Trouble::Silent));
+    assert!(s.stop().is_ok(), "there is a voice in it");
+}
 
+/// Where the system says itself that it is muted, no wait: as it opens, and until something is
+/// heard. Turned on, it has the time to wake.
+#[test]
+fn a_microphone_said_to_be_muted_is_at_once() {
+    let folder = Folder::new("muted");
+    let (fake, mut s) = computer(SLOW, &folder);
+    fake.set(|n| n.muted = Some(true));
     s.record().unwrap();
-    fake.set(|n| n.heard = [vec![0.0; SHAPE.rate as usize * 2 * 2], vec![0.000_1; 9_600]].concat());
-    recorded(&s, 2_000);
+    until("it is said", || s.recording().is_some_and(|r| r.quiet == Some(Trouble::Muted)));
+    fake.hush(4_000);
+    recorded(&s, 3_950);
+    assert_eq!(quiet(&s), Some(Trouble::Muted));
+    fake.set(|n| n.muted = Some(false));
+    until("it wakes", || quiet(&s).is_none());
+    fake.hush(3_500);
+    until("another cause than the settings", || quiet(&s) == Some(Trouble::Silent));
+    fake.hear(200);
+    until("it hears", || quiet(&s).is_none());
+    // Said to be muted before its last sound came: only the silence after it counts.
+    fake.set(|n| n.muted = Some(true));
+    fake.hush(100);
+    until("muted on the way", || quiet(&s) == Some(Trouble::Muted));
+    assert!(s.stop().is_ok());
+}
+
+/// Nothing but silence, however short: there is nothing to send, and why is said. A quiet
+/// microphone isn't silent.
+#[test]
+fn a_recording_of_silence_is_deleted_and_why_is_said() {
+    let folder = Folder::new("silenced");
+    let (fake, mut s) = computer(SLOW, &folder);
+    for (ms, muted, why) in [(2_000, false, Trouble::Silent), (300, false, Trouble::Silent), (2_000, true, Trouble::Muted)] {
+        fake.set(|n| n.muted = Some(muted));
+        s.record().unwrap();
+        fake.hush(ms);
+        recorded(&s, ms as u64 - 50);
+        assert_eq!(s.recording().map(|r| r.level), Some(0.0));
+        assert_eq!(s.stop(), Err(why));
+        assert_eq!(folder.files().len(), 0);
+        until("the microphone is closed", || !fake.is_open());
+    }
+    s.record().unwrap();
+    fake.hush(2_000);
+    fake.set(|n| n.heard.extend(vec![0.000_1; 9_600]));
+    recorded(&s, 2_050);
     assert!(s.stop().is_ok());
 }
 

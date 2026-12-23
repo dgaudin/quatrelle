@@ -4216,6 +4216,8 @@ tick	Read	已讀
 	Send a voice message	傳送語音訊息
 	No microphone was found	找不到麥克風
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	此電腦不允許 Quatrelle 使用麥克風：請檢查隱私權設定
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	麥克風沒有傳來任何聲音：可能已透過按鍵或在聲音設定中靜音
+	Your microphone is muted: turn it on in the sound settings	你的麥克風已靜音：請在聲音設定中開啟
 	No sound server answers (PulseAudio or PipeWire)	沒有音效伺服器回應（PulseAudio 或 PipeWire）
 	This computer has no speakers or headphones	此電腦沒有喇叭或耳機
 	Another program is using the microphone or the speakers	另一個程式正在使用麥克風或喇叭

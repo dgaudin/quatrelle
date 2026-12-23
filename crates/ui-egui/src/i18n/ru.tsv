@@ -4206,6 +4206,8 @@ tick	Read	Прочитано
 	Send a voice message	Отправить голосовое сообщение
 	No microphone was found	Микрофон не найден
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Компьютер не разрешает Quatrelle использовать микрофон: проверьте параметры конфиденциальности
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	С микрофона поступает только тишина: возможно, он выключен клавишей или в настройках звука
+	Your microphone is muted: turn it on in the sound settings	Ваш микрофон выключен: включите его в настройках звука
 	No sound server answers (PulseAudio or PipeWire)	Звуковой сервер не отвечает (PulseAudio или PipeWire)
 	This computer has no speakers or headphones	У этого компьютера нет ни динамиков, ни наушников
 	Another program is using the microphone or the speakers	Микрофон или динамики заняты другой программой

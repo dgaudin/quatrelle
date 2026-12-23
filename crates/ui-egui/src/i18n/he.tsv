@@ -4202,6 +4202,8 @@ tick	Read	נקרא
 	Send a voice message	שליחת הודעה קולית
 	No microphone was found	לא נמצא מיקרופון
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	המחשב הזה לא מאפשר ל-Quatrelle להשתמש במיקרופון: יש לבדוק את הגדרות הפרטיות
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	מהמיקרופון מגיעה רק דממה: ייתכן שהוא מושתק, במקש או בהגדרות הצליל
+	Your microphone is muted: turn it on in the sound settings	המיקרופון שלך מושתק: יש להפעיל אותו בהגדרות הצליל
 	No sound server answers (PulseAudio or PipeWire)	אף שרת שמע אינו מגיב (PulseAudio או PipeWire)
 	This computer has no speakers or headphones	למחשב הזה אין רמקולים או אוזניות
 	Another program is using the microphone or the speakers	תוכנית אחרת משתמשת במיקרופון או ברמקולים

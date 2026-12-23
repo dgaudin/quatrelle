@@ -31,6 +31,8 @@ use super::{AHEAD, Device, Ear, Next, TICK, Voice};
 
 /// How long the server has to let us in and open the device.
 const ANSWER: Duration = Duration::from_secs(4);
+/// How often the server is asked whether a microphone that gives nothing but silence is muted.
+const LOOK: Duration = Duration::from_secs(1);
 /// The largest message read: the server sends sound by a few tens of kilobytes.
 const MAX_MESSAGE: usize = 1 << 20;
 /// The most sound sent at once, in bytes.
@@ -73,12 +75,14 @@ impl Pulse {
 impl Device for Pulse {
     fn listen(&self, ear: &mut dyn Ear) -> Result<(), Trouble> {
         let mut link = self.link()?;
-        let microphone = link.microphone()?;
+        let (microphone, muted) = link.microphone()?;
+        // Muted or not, it opens: the user may turn it on on the way.
+        ear.muted(muted);
         let asked = RecordStreamParams {
             // What the file is made of: the server fits the microphone to it.
             sample_spec: SampleSpec { format: SampleFormat::Float32Le, channels: 1, sample_rate: VOICE_RATE },
             channel_map: ChannelMap::mono(),
-            source_name: Some(microphone),
+            source_name: Some(microphone.clone()),
             buffer_attr: BufferAttr { fragment_size: bytes_in(Format { channels: 1, rate: VOICE_RATE }, 2 * TICK), ..BufferAttr::default() },
             flags: flags(),
             props: named(Prop::MediaName, c"Voice message"),
@@ -94,19 +98,35 @@ impl Device for Pulse {
             link.ask_while(&Command::CreateRecordStream(asked), &wanted).map_err(|e| e.trouble(Trouble::NoMicrophone))?;
         let format = shape(stream.sample_spec)?;
         let mut kept = Vec::new();
+        // Whether it gives nothing but silence, and what was last asked about that, and when.
+        let (mut hushed, mut asked): (bool, Option<(u32, Instant)>) = (false, None);
         loop {
             let went_on = match link.next()? {
                 Some(Said::Sound(channel, bytes)) if channel == stream.channel => {
                     kept.extend(bytes);
                     let whole = kept.len() - kept.len() % (usize::from(format.channels) * SAMPLE);
                     let samples: Vec<f32> = kept.drain(..whole).as_slice().as_chunks().0.iter().copied().map(f32::from_le_bytes).collect();
+                    if !samples.is_empty() {
+                        let was = std::mem::replace(&mut hushed, samples.iter().all(|s| *s == 0.0));
+                        // It begins: whether it was muted is asked now.
+                        asked = asked.filter(|_| was);
+                    }
                     ear.heard(format, &samples)
+                }
+                Some(Said::Reply(seq, about)) if asked.is_some_and(|(n, _)| n == seq) => {
+                    if let Some(source) = source(&about, link.version) {
+                        ear.muted(source.muted);
+                    }
+                    ear.heard(format, &[])
                 }
                 Some(Said::Gone(channel)) if channel == stream.channel => return Err(Trouble::Lost),
                 _ => ear.heard(format, &[]),
             };
             if went_on == ControlFlow::Break(()) {
                 return Ok(());
+            }
+            if hushed && asked.is_none_or(|(_, at)| at.elapsed() >= LOOK) {
+                asked = Some((link.send(&question(&microphone))?, Instant::now()));
             }
         }
     }
@@ -292,15 +312,15 @@ impl Link {
         Ok(link)
     }
 
-    /// The user's microphone, by its name. Where there is none the server offers what the
-    /// speakers play instead (their "monitor"): never recorded, it isn't the user's voice.
-    fn microphone(&mut self) -> Result<CString, Trouble> {
+    /// The user's microphone, by its name, and whether it is muted. Where there is none the server
+    /// offers what the speakers play instead (their "monitor"): never recorded, it isn't the user's
+    /// voice.
+    fn microphone(&mut self) -> Result<(CString, bool), Trouble> {
         let server: ServerInfo = self.ask(&Command::GetServerInfo).map_err(|e| e.trouble(Trouble::NoSound))?;
         let name = server.default_source_name.filter(|n| !n.is_empty()).ok_or(Trouble::NoMicrophone)?;
-        let which = GetSourceInfo { index: None, name: Some(name.clone()) };
-        let about = self.answer(&Command::GetSourceInfo(which), &|| true).map_err(|e| e.trouble(Trouble::NoMicrophone))?;
-        let monitor = is_monitor(&about, self.version).unwrap_or_else(|| name.to_bytes().ends_with(b".monitor"));
-        if monitor { Err(Trouble::NoMicrophone) } else { Ok(name) }
+        let said = self.answer(&question(&name), &|| true).map_err(|e| e.trouble(Trouble::NoMicrophone))?;
+        let source = source(&said, self.version).unwrap_or_else(|| Source { muted: false, monitor: name.to_bytes().ends_with(b".monitor") });
+        if source.monitor { Err(Trouble::NoMicrophone) } else { Ok((name, source.muted)) }
     }
 
     /// Asks, and reads the answer.
@@ -422,9 +442,23 @@ fn said(mut body: &[u8], version: u16) -> Option<Said> {
     }
 }
 
-/// Whether what the server says of a source (`about`) is that it repeats what speakers play. Only
-/// what comes first is read: the rest changes from a server to the next.
-fn is_monitor(mut about: &[u8], version: u16) -> Option<bool> {
+/// What asks about the source of that name.
+fn question(name: &CStr) -> Command {
+    Command::GetSourceInfo(GetSourceInfo { index: None, name: Some(name.to_owned()) })
+}
+
+/// What matters here of a source.
+#[derive(Debug, PartialEq, Eq)]
+struct Source {
+    /// Muted, by a key or in the settings: it gives zeros.
+    muted: bool,
+    /// It repeats what speakers play.
+    monitor: bool,
+}
+
+/// What the server says of a source. Only what comes first is read, which is the same in every
+/// version of the protocol: the rest changes from a server to the next.
+fn source(mut about: &[u8], version: u16) -> Option<Source> {
     let mut about = TagStructReader::new(&mut about, version);
     about.read_index().ok()?;
     about.read_string().ok()?;
@@ -433,8 +467,9 @@ fn is_monitor(mut about: &[u8], version: u16) -> Option<bool> {
     about.read::<ChannelMap>().ok()?;
     about.read_index().ok()?;
     about.read::<ChannelVolume>().ok()?;
-    about.read_bool().ok()?;
-    about.read_index().ok().map(|speakers| speakers.is_some())
+    let muted = about.read_bool().ok()?;
+    let monitor = about.read_index().ok()?.is_some();
+    Some(Source { muted, monitor })
 }
 
 /// What lets the user's apps in, when the server doesn't know them by their user: zeros when there

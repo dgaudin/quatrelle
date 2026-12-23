@@ -68,6 +68,9 @@ trait Ear {
     /// What was heard since the last call, interleaved. Called at least every [`TICK`] once the
     /// microphone is open, with nothing when nothing was heard.
     fn heard(&mut self, format: Format, samples: &[f32]) -> ControlFlow<()>;
+    /// The system says whether the microphone is muted. Windows isn't asked.
+    #[cfg_attr(windows, allow(dead_code))]
+    fn muted(&mut self, muted: bool);
 }
 
 /// Gives what is to be heard.

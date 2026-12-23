@@ -27,6 +27,11 @@ pub enum Trouble {
     NoMicrophone,
     /// The system doesn't let Quatrelle use it.
     Refused,
+    /// It opens and gives perfect silence, which no microphone hears: it is muted, or kept from
+    /// Quatrelle without a word.
+    Silent,
+    /// The system says itself that it is muted.
+    Muted,
     /// There is no way to play or record at all (no sound server, no output).
     NoSound,
     /// Another program holds it.
@@ -42,14 +47,26 @@ pub enum Trouble {
 }
 
 impl Trouble {
-    pub const ALL: [Trouble; 8] =
-        [Trouble::NoMicrophone, Trouble::Refused, Trouble::NoSound, Trouble::Busy, Trouble::Unreadable, Trouble::Disk, Trouble::Lost, Trouble::Slept];
+    pub const ALL: [Trouble; 10] = [
+        Trouble::NoMicrophone,
+        Trouble::Refused,
+        Trouble::Silent,
+        Trouble::Muted,
+        Trouble::NoSound,
+        Trouble::Busy,
+        Trouble::Unreadable,
+        Trouble::Disk,
+        Trouble::Lost,
+        Trouble::Slept,
+    ];
 
     /// What is said of it, in the interface's language.
     pub fn said(self) -> &'static str {
         match self {
             Trouble::NoMicrophone => tl!("No microphone was found"),
             Trouble::Refused => tl!("This computer doesn't let Quatrelle use the microphone: check its privacy settings"),
+            Trouble::Silent => tl!("Only silence comes from the microphone: it may be muted, by a key or in the sound settings"),
+            Trouble::Muted => tl!("Your microphone is muted: turn it on in the sound settings"),
             Trouble::NoSound if cfg!(any(windows, target_os = "macos")) => tl!("This computer has no speakers or headphones"),
             Trouble::NoSound => tl!("No sound server answers (PulseAudio or PipeWire)"),
             Trouble::Busy => tl!("Another program is using the microphone or the speakers"),
@@ -68,6 +85,10 @@ pub struct Recording {
     pub ms: u64,
     /// How loud it is now, from 0 to 1.
     pub level: f32,
+    /// Only silence comes from the microphone, long enough for the user to be told while they can
+    /// still turn it on: [`Trouble::Silent`], or [`Trouble::Muted`] where the system says so. It goes
+    /// on recording, and this is none again as soon as something is heard.
+    pub quiet: Option<Trouble>,
 }
 
 /// The sound being played, or paused.

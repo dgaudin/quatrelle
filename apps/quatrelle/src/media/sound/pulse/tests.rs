@@ -20,6 +20,8 @@ const STREAM: u32 = 7;
 struct Server {
     socket: UnixStream,
     asked: Vec<Command>,
+    /// Its microphone is muted.
+    muted: bool,
     /// Sound received; played at once, it asks for as much again.
     sound: Vec<u8>,
     plays: bool,
@@ -74,11 +76,31 @@ impl Server {
                 Command::GetSourceInfo(which) => {
                     assert_eq!(which.name.as_deref(), Some(c"desk"));
                     let monitor_of_sink_index = monitor.then_some(3);
-                    self.reply(seq, &SourceInfo { name: c"desk".into(), monitor_of_sink_index, ..SourceInfo::default() });
+                    self.source(seq, monitor_of_sink_index);
                 }
                 stream => return Some((seq, stream)),
             }
         }
+    }
+
+    /// What it says of its microphone.
+    fn source(&mut self, seq: u32, monitor_of_sink_index: Option<u32>) {
+        let (name, muted) = (c"desk".into(), self.muted);
+        self.reply(seq, &SourceInfo { name, muted, monitor_of_sink_index, ..SourceInfo::default() });
+    }
+
+    /// The microphone hears `samples`.
+    fn hears(&mut self, samples: &[f32]) {
+        let bytes: Vec<u8> = samples.iter().flat_map(|v| v.to_le_bytes()).collect();
+        protocol::write_memblock(&mut self.socket, STREAM, &bytes, 0).unwrap();
+    }
+
+    /// Asked about its microphone again, which it has said once: it is `muted` now.
+    fn asked_again(&mut self, muted: bool) {
+        let (seq, asked) = self.next().expect("the microphone is still listened to");
+        assert!(matches!(asked, Command::GetSourceInfo(GetSourceInfo { index: None, name: Some(n) }) if n.as_c_str() == c"desk"));
+        self.muted = muted;
+        self.source(seq, None);
     }
 
     /// Everything until the other end closes.
@@ -95,9 +117,11 @@ fn server(work: impl FnOnce(Server) -> Server + Send + 'static) -> (Pulse, JoinH
 
 fn server_within(answer: Duration, work: impl FnOnce(Server) -> Server + Send + 'static) -> (Pulse, JoinHandle<Server>) {
     let (ours, theirs) = UnixStream::pair().unwrap();
+    // A question never asked ends the test instead of being waited for.
+    theirs.set_read_timeout(Some(LONG)).unwrap();
     let ours = Mutex::new(Some(ours));
     let connect = move || lock(&ours).take().ok_or_else(|| io::ErrorKind::ConnectionRefused.into());
-    let done = std::thread::spawn(move || work(Server { socket: theirs, asked: Vec::new(), sound: Vec::new(), plays: false }));
+    let done = std::thread::spawn(move || work(Server { socket: theirs, asked: Vec::new(), muted: false, sound: Vec::new(), plays: false }));
     (Pulse::on(connect, answer), done)
 }
 
@@ -105,8 +129,9 @@ fn spec(channels: u8, sample_rate: u32) -> SampleSpec {
     SampleSpec { format: SampleFormat::Float32Le, channels, sample_rate }
 }
 
-/// An ear that stops once it has heard enough samples.
-struct Heard(usize, Vec<f32>, Vec<Format>);
+/// An ear that stops once it has heard enough samples. Last, whether the microphone was said to be
+/// muted, each time it was.
+struct Heard(usize, Vec<f32>, Vec<Format>, Vec<bool>);
 
 impl Ear for Heard {
     fn wanted(&self) -> bool {
@@ -118,10 +143,14 @@ impl Ear for Heard {
         self.2.push(format);
         if self.1.len() >= self.0 { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
     }
+
+    fn muted(&mut self, muted: bool) {
+        self.3.push(muted);
+    }
 }
 
 fn listen(pulse: &Pulse, enough: usize) -> (Result<(), Trouble>, Heard) {
-    let mut ear = Heard(enough, Vec::new(), Vec::new());
+    let mut ear = Heard(enough, Vec::new(), Vec::new(), Vec::new());
     (pulse.listen(&mut ear), ear)
 }
 
@@ -163,6 +192,8 @@ impl Ear for LetGo {
     fn heard(&mut self, _: Format, _: &[f32]) -> ControlFlow<()> {
         panic!("the microphone was opened");
     }
+
+    fn muted(&mut self, _: bool) {}
 }
 
 /// Let go, or given up, while the server took its time to let us in: it is never asked for the
@@ -193,6 +224,62 @@ fn a_microphone_let_go_after_it_was_asked_for_isnt_waited_for() {
     assert!(pulse.listen(&mut LetGo(over)).is_err());
     assert!(since.elapsed() < LONG, "not waited for");
     done.join().unwrap();
+}
+
+/// Stops once it was told so many times whether the microphone is muted.
+struct Told(usize, Vec<bool>);
+
+impl Ear for Told {
+    fn wanted(&self) -> bool {
+        true
+    }
+
+    fn heard(&mut self, _: Format, _: &[f32]) -> ControlFlow<()> {
+        if self.1.len() >= self.0 { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
+    }
+
+    fn muted(&mut self, muted: bool) {
+        self.1.push(muted);
+    }
+}
+
+/// A microphone muted in the settings, or by the keyboard's key, opens all the same, and is said to
+/// be: as it opens; as soon as it falls silent, for the user may have muted it since; and again
+/// while it stays so, for they may have turned it on and not have spoken yet.
+#[test]
+fn a_muted_microphone_opens_and_is_said_to_be() {
+    let (pulse, done) = server(|mut s| {
+        s.muted = true;
+        let (seq, asked) = s.up_to_stream(false).unwrap();
+        assert!(matches!(asked, Command::CreateRecordStream(_)), "opened: it may be turned on on the way");
+        microphone_open(&mut s, seq);
+        s.hears(&[0.5; 100]);
+        s.hears(&[0.0; 100]);
+        s.asked_again(true);
+        s.asked_again(false);
+        s.until_closed()
+    });
+    let mut ear = Told(3, Vec::new());
+    assert_eq!(pulse.listen(&mut ear), Ok(()));
+    assert_eq!(ear.1, [true, true, false]);
+    done.join().unwrap();
+}
+
+/// A microphone that hears something isn't asked about.
+#[test]
+fn a_microphone_that_hears_isnt_asked_about() {
+    let (pulse, done) = server(|mut s| {
+        let (seq, _) = s.up_to_stream(false).unwrap();
+        microphone_open(&mut s, seq);
+        for _ in 0..50 {
+            s.hears(&[0.0, 0.000_1]);
+        }
+        s.until_closed()
+    });
+    let (ended, ear) = listen(&pulse, 100);
+    assert_eq!((ended, ear.3), (Ok(()), vec![false]));
+    let asked = done.join().unwrap().asked;
+    assert!(matches!(asked.last(), Some(Command::CreateRecordStream(_))), "{asked:?}");
 }
 
 /// Without a microphone the server offers what the speakers play: it isn't recorded.
@@ -389,8 +476,25 @@ fn the_server_is_looked_for_where_it_says() {
 fn junk_from_the_server_is_left() {
     for body in [&b""[..], b"L", b"L\0\0\0\x02", b"L\0\0\0\x63L\0\0\0\0x\xff\xff\xff\xff", b"\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff"] {
         assert!(said(body, protocol::MAX_VERSION).is_none(), "{body:?}");
-        assert_eq!(is_monitor(body, protocol::MAX_VERSION), None);
+        assert_eq!(source(body, protocol::MAX_VERSION), None);
     }
     // An error of a number nobody knows is a refusal all the same.
     assert!(matches!(said(b"L\0\0\0\0L\0\0\0\x05L\0\0\x99\x99", protocol::MAX_VERSION), Some(Said::Refused(5, PulseError::Unknown))));
+}
+
+/// What is read of a source is the same in every version of the protocol, and one cut short is no
+/// word on it.
+#[test]
+fn a_source_is_read_whatever_the_servers_version() {
+    for version in [protocol::MIN_VERSION, 15, 24, protocol::MAX_VERSION] {
+        for (muted, speakers) in [(true, None), (false, Some(3)), (true, Some(0)), (false, None)] {
+            let said = SourceInfo { name: c"desk".into(), muted, monitor_of_sink_index: speakers, ..SourceInfo::default() };
+            let mut bytes = Vec::new();
+            protocol::write_reply_message(&mut bytes, 1, &said, version).unwrap();
+            // After the message's descriptor, its tag and its number.
+            let about = &bytes[protocol::DESCRIPTOR_SIZE + 10..];
+            assert_eq!(source(about, version), Some(Source { muted, monitor: speakers.is_some() }), "{version}");
+            assert!((0..30).all(|n| source(&about[..n], version).is_none()), "{version}");
+        }
+    }
 }

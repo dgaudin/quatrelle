@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The user's recordings as they are drawn: in the box's place, the one under way (a red mark, how
-//! long it is, how loud, Discard and Stop) or the one to be listened to (its controls, Discard and
-//! Send); over the box, those being sent and those that weren't; and the question before one of
-//! more than [`ASKED_PAST`] milliseconds is let go. Esc is Discard while one is in the box's place.
+//! long it is, how loud, or that only silence comes, Discard and Stop) or the one to be listened to
+//! (its controls, Discard and Send); over the box, those being sent and those that weren't; and the
+//! question before one of more than [`ASKED_PAST`] milliseconds is let go. Esc is Discard while one
+//! is in the box's place.
 
 use egui::{Align, Key, Layout, Modifiers, RichText, Sense, Ui, vec2};
 
@@ -128,17 +129,30 @@ fn row(ui: &mut Ui, t: &Tokens, main: (Icon, &'static str), least: f32, focus: b
     .inner
 }
 
-/// The recording under way.
+/// The recording under way. That only silence comes from the microphone is said in the place of how
+/// loud it is, so that nothing moves under the pointer, or under the bar when it takes more than
+/// two lines there.
 fn recording(ui: &mut Ui, t: &Tokens, take: &Taking, focus: bool, acts: &mut Vec<Action>) {
+    let quiet = take.quiet.map(|why| RichText::new(why.said()).size(12.5).color(t.warn));
+    let mut said = None;
     let (stop, drop) = row(ui, t, (Icon::RecordStop, "Stop"), 110.0, focus, |ui| {
         mark(ui, t, take);
         if take.heard {
-            levels(ui, t, take);
+            let room = ui.available_width();
+            let g = quiet.clone().map(|q| egui::WidgetText::from(q).into_galley(ui, Some(egui::TextWrapMode::Wrap), room, egui::TextStyle::Body));
+            match g.filter(|g| g.rows.len() <= 2) {
+                Some(g) => said = Some(ui.label(g)),
+                None => levels(ui, t, take),
+            }
         } else {
             let g = widgets::one_line(ui, tl!("Opening the microphone…"), theme::regular(13.0), t.dim, ui.available_width());
             ui.label(g);
         }
     });
+    if let Some(r) = said.or_else(|| quiet.map(|q| ui.label(q))) {
+        // Read out as it comes: whoever doesn't see it has begun to speak.
+        ui.ctx().accesskit_node_builder(r.id, |node| node.set_live(egui::accesskit::Live::Polite));
+    }
     if stop {
         acts.push(Action::Sound(SoundAct::Stop));
     }

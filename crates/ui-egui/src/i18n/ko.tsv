@@ -4204,6 +4204,8 @@ tick	Read	읽음
 	Send a voice message	음성 메시지 보내기
 	No microphone was found	마이크를 찾을 수 없습니다
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	이 컴퓨터에서 Quatrelle의 마이크 사용을 허용하지 않습니다. 개인 정보 설정을 확인하세요
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	마이크에서 아무 소리도 들어오지 않습니다. 키나 소리 설정에서 음소거되었을 수 있습니다
+	Your microphone is muted: turn it on in the sound settings	마이크가 음소거되어 있습니다. 소리 설정에서 켜세요
 	No sound server answers (PulseAudio or PipeWire)	응답하는 사운드 서버가 없습니다(PulseAudio 또는 PipeWire)
 	This computer has no speakers or headphones	이 컴퓨터에는 스피커나 헤드폰이 없습니다
 	Another program is using the microphone or the speakers	다른 프로그램이 마이크나 스피커를 사용하고 있습니다

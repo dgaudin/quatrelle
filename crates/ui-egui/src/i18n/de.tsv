@@ -4201,6 +4201,8 @@ tick	Read	Gelesen
 	Send a voice message	Sprachnachricht senden
 	No microphone was found	Es wurde kein Mikrofon gefunden
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Dieser Computer lässt Quatrelle das Mikrofon nicht verwenden: Prüfen Sie die Datenschutzeinstellungen
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	Vom Mikrofon kommt nur Stille: Vielleicht ist es stummgeschaltet, mit einer Taste oder in den Toneinstellungen
+	Your microphone is muted: turn it on in the sound settings	Ihr Mikrofon ist stummgeschaltet: Schalten Sie es in den Toneinstellungen ein
 	No sound server answers (PulseAudio or PipeWire)	Kein Soundserver antwortet (PulseAudio oder PipeWire)
 	This computer has no speakers or headphones	Dieser Computer hat weder Lautsprecher noch Kopfhörer
 	Another program is using the microphone or the speakers	Ein anderes Programm verwendet das Mikrofon oder die Lautsprecher

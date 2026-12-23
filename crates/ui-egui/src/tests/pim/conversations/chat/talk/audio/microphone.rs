@@ -326,6 +326,52 @@ fn a_microphone_that_takes_its_time_is_seen_opening() {
     assert!(r.sees(Trouble::NoSound.said()));
 }
 
+/// A muted microphone is said while it records, beside how long it is and without moving the
+/// buttons, and no longer once something is heard; stopped, what is left of the silence is why.
+#[test]
+fn a_muted_microphone_is_said_while_it_records() {
+    let mut r = Rig::new("talk-mic-muted", vec![]);
+    r.record(1_000);
+    let stop = r.named("Stop");
+    for why in [Trouble::Silent, Trouble::Muted] {
+        assert!(!r.sees(why.said()));
+        r.sound.quiet(Some(why));
+        r.sound.pass(1_000);
+        assert!(r.sees(why.said()), "{:?}", r.texts());
+        assert_eq!(r.named("Stop"), stop, "where the pointer goes");
+        assert!(r.sound.listening() && r.kept().is_empty(), "it goes on: the user turns it on and speaks");
+        r.sound.quiet(None);
+        r.sound.pass(1_000);
+    }
+    r.sound.quiet(Some(Trouble::Muted));
+    r.sound.pass(1_000);
+    r.sound.refuse(Trouble::Muted);
+    r.click("Stop");
+    assert!(r.kept().is_empty() && r.sees("Write a message") && r.sees(Trouble::Muted.said()));
+}
+
+/// In a narrow window, and in the languages that take the most room, what is said of a muted
+/// microphone is said whole, under the bar when it has no room in it.
+#[test]
+fn a_muted_microphone_is_said_whole_in_a_narrow_window() {
+    for (language, width) in [("de", 760.0), ("ru", 620.0), ("fr", 1280.0), ("ar", 760.0)] {
+        let mut r = Rig::new(&format!("talk-mic-muted-{language}"), vec![]);
+        r.size.x = width;
+        r.a.ui.language = language.into();
+        r.frames(3);
+        r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1") }));
+        r.sound.quiet(Some(Trouble::Silent));
+        r.sound.pass(4_000);
+        r.frames(3);
+        let why = Trouble::Silent.said();
+        assert_ne!(why, "Only silence comes from the microphone: it may be muted, by a key or in the sound settings", "{language}");
+        let seen = texts_of(&frame_shapes(&r.ctx, &mut r.a, vec![], r.size));
+        let at = seen.iter().find(|(t, _)| t == why).unwrap_or_else(|| panic!("{language}: {seen:?}")).1;
+        assert!(at.left() >= 0.0 && at.right() <= width && at.bottom() <= r.size.y, "{language}: {at:?}");
+        crate::i18n::set_current(crate::i18n::Lang::EN);
+    }
+}
+
 /// The headset unplugged, or the computer asleep: why is said, and what was recorded until then is
 /// kept.
 #[test]
@@ -340,18 +386,18 @@ fn a_microphone_lost_on_the_way_keeps_what_it_heard() {
     }
 }
 
-/// What was recorded can't be used (the system gave silence, the disk is full): why is said, under
+/// What was recorded can't be used (nothing but silence, the disk is full): why is said, under
 /// the box of its conversation, or as a notice for a user who is elsewhere; nothing is kept.
 #[test]
 fn a_recording_that_cant_be_had_says_why() {
-    let why = Trouble::Refused.said();
+    let why = Trouble::Silent.said();
     let mut r = Rig::new("talk-mic-silence", vec![]);
     r.record(2_000);
-    r.sound.refuse(Trouble::Refused);
+    r.sound.refuse(Trouble::Silent);
     r.click("Stop");
     assert!(r.kept().is_empty() && r.sees(why) && !r.said(why) && r.sees("Write a message"));
     r.record(2_000);
-    r.sound.refuse(Trouble::Refused);
+    r.sound.refuse(Trouble::Silent);
     open(&mut r.a, "r2");
     r.frames(1);
     assert!(!r.sound.listening() && r.kept().is_empty() && r.said(why));

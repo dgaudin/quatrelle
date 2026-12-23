@@ -4210,6 +4210,8 @@ tick	Read	تمت القراءة
 	Send a voice message	إرسال رسالة صوتية
 	No microphone was found	لم يُعثر على ميكروفون
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	لا يسمح هذا الكمبيوتر لـ Quatrelle باستخدام الميكروفون: تحقق من إعدادات الخصوصية
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	لا يصل من الميكروفون سوى الصمت: قد يكون مكتومًا بمفتاح أو في إعدادات الصوت
+	Your microphone is muted: turn it on in the sound settings	الميكروفون مكتوم: شغّله من إعدادات الصوت
 	No sound server answers (PulseAudio or PipeWire)	لا يستجيب أي خادم صوت (PulseAudio أو PipeWire)
 	This computer has no speakers or headphones	لا توجد مكبرات صوت أو سماعات في هذا الكمبيوتر
 	Another program is using the microphone or the speakers	يستخدم برنامج آخر الميكروفون أو مكبرات الصوت

@@ -321,6 +321,13 @@ minute**.
 
 What was recorded until then is kept in its conversation, with why it stopped.
 
+**A muted microphone** gives silence rather than an error. The recording's bar says so while it
+records, and no longer once something is heard: at once where the sound server says that the
+microphone is muted (PulseAudio and PipeWire, asked again while the silence lasts), else after three
+seconds of perfect silence, as some microphones take two to wake. The recording goes on: turn the
+microphone on and speak. Stopped with nothing but silence in it, it is deleted, and why stays under
+the box.
+
 **Listening back, then sending.** Stopping sends nothing: the recording can be listened to, then
 sent with **Send**, or discarded. It doesn't wait in the outbox: one that couldn't be sent stays
 over the box, with why and **Send again**. If the answer was lost, or the account was signed out or

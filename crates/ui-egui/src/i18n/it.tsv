@@ -4204,6 +4204,8 @@ tick	Read	Letto
 	Send a voice message	Invia un messaggio vocale
 	No microphone was found	Nessun microfono trovato
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Questo computer non permette a Quatrelle di usare il microfono: controlla le impostazioni della privacy
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	Dal microfono arriva solo silenzio: forse è disattivato, con un tasto o nelle impostazioni audio
+	Your microphone is muted: turn it on in the sound settings	Il microfono è disattivato: riattivalo nelle impostazioni audio
 	No sound server answers (PulseAudio or PipeWire)	Nessun server audio risponde (PulseAudio o PipeWire)
 	This computer has no speakers or headphones	Questo computer non ha altoparlanti né cuffie
 	Another program is using the microphone or the speakers	Un altro programma sta usando il microfono o gli altoparlanti

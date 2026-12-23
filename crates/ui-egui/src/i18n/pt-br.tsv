@@ -4204,6 +4204,8 @@ tick	Read	Lida
 	Send a voice message	Enviar uma mensagem de voz
 	No microphone was found	Nenhum microfone foi encontrado
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Este computador não deixa o Quatrelle usar o microfone: verifique as configurações de privacidade
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	Só chega silêncio do microfone: talvez ele esteja mudo, por uma tecla ou nas configurações de som
+	Your microphone is muted: turn it on in the sound settings	Seu microfone está mudo: ative-o nas configurações de som
 	No sound server answers (PulseAudio or PipeWire)	Nenhum servidor de som responde (PulseAudio ou PipeWire)
 	This computer has no speakers or headphones	Este computador não tem alto-falantes nem fones
 	Another program is using the microphone or the speakers	Outro programa está usando o microfone ou os alto-falantes

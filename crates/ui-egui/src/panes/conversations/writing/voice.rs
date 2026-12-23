@@ -21,6 +21,8 @@
 //! * What was recorded is lost by the user's word only: closed by anything else, it waits in its
 //!   conversation; not sent, it stays there too, with why. No window shows it once Quatrelle has
 //!   closed, so it is deleted then, which closing asks about first (`app/frame/closing.rs`).
+//! * A muted microphone is said while it records ([`Recording::quiet`]), not once the user has
+//!   spoken for nothing.
 //! * Nothing is played while the microphone is open.
 
 use std::collections::{HashMap, VecDeque};
@@ -30,7 +32,7 @@ use std::sync::Arc;
 use quatrelle_engine::Session;
 use quatrelle_engine::model::pim::talk::VOICE_SECS;
 
-use crate::{Playing, Recording};
+use crate::{Playing, Recording, Trouble};
 
 pub(super) mod bars;
 pub(crate) mod deck;
@@ -101,6 +103,8 @@ pub(crate) struct Taking {
     pub(crate) ms: u64,
     /// How loud it was, a tenth of a second each, the last at the end.
     pub(crate) levels: VecDeque<f32>,
+    /// Why nothing but silence comes from the microphone, while that is so.
+    pub(crate) quiet: Option<Trouble>,
     /// The wakes since its bar was last drawn.
     pub(crate) unseen: u8,
     /// Since when the window hasn't the keyboard, by the window's clock; none while it has.
@@ -116,7 +120,7 @@ impl Taking {
             }
             self.levels.push_back(r.level.clamp(0.0, 1.0));
         }
-        (self.heard, self.ms) = (true, r.ms);
+        (self.heard, self.ms, self.quiet) = (true, r.ms, r.quiet);
     }
 }
 

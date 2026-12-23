@@ -4203,6 +4203,8 @@ tick	Read	Gelezen
 	Send a voice message	Een spraakbericht verzenden
 	No microphone was found	Er is geen microfoon gevonden
 	This computer doesn't let Quatrelle use the microphone: check its privacy settings	Deze computer laat Quatrelle de microfoon niet gebruiken: controleer de privacyinstellingen
+	Only silence comes from the microphone: it may be muted, by a key or in the sound settings	Uit de microfoon komt alleen stilte: misschien is hij gedempt, met een toets of in de geluidsinstellingen
+	Your microphone is muted: turn it on in the sound settings	Uw microfoon is gedempt: zet hem aan in de geluidsinstellingen
 	No sound server answers (PulseAudio or PipeWire)	Er antwoordt geen geluidsserver (PulseAudio of PipeWire)
 	This computer has no speakers or headphones	Deze computer heeft geen luidsprekers of koptelefoon
 	Another program is using the microphone or the speakers	Een ander programma gebruikt de microfoon of de luidsprekers

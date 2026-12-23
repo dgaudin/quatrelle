@@ -23,10 +23,12 @@ use quatrelle_ui_egui::{Recording, Trouble};
 
 use super::{Bench, Ear, contained, lock};
 
-/// How long a recording is, in milliseconds, before nothing but silence in it means the system
-/// keeps the microphone from Quatrelle: macOS and a muted microphone give perfect silence rather
-/// than an error, which no open one does.
-const SILENCED: u64 = 1_000;
+/// How long a microphone gives perfect silence, in milliseconds, before the user is told that it may
+/// be muted: one that is gives zeros rather than an error, which an open one never hears. Some take
+/// up to two seconds to wake and give zeros meanwhile, and those that filter the noise out give
+/// zeros between two sentences: said sooner, it would come and go as one speaks. Where the system
+/// says itself that it is muted, nothing is waited for.
+const HUSHED: u64 = 3_000;
 /// How much of the level shown is left at the next piece heard: a word is seen, not a flicker.
 const FADE: f32 = 0.8;
 
@@ -46,6 +48,11 @@ struct State {
     level: f32,
     /// Nothing but perfect silence was heard.
     silent: bool,
+    /// Where in the recording the perfect silence heard now began, in milliseconds; none while
+    /// something is heard.
+    hushed: Option<u64>,
+    /// The system says the microphone is muted, and nothing was heard since.
+    muted: bool,
     /// How long the recording may be, and how long it was once over, in milliseconds.
     longest: u64,
     was: u64,
@@ -65,6 +72,8 @@ impl Take {
             fit: None,
             level: 0.0,
             silent: true,
+            hushed: Some(0),
+            muted: false,
             longest: bench.limits.longest,
             was: 0,
             trouble: None,
@@ -83,7 +92,7 @@ impl Take {
 
     pub(super) fn now(&self) -> Option<Recording> {
         let s = lock(&self.0);
-        (!s.over && s.opening.is_none()).then(|| Recording { ms: s.ms(), level: s.level })
+        (!s.over && s.opening.is_none()).then(|| Recording { ms: s.ms(), level: s.level, quiet: s.quiet() })
     }
 
     /// Stops, and gives the file.
@@ -91,9 +100,10 @@ impl Take {
         let mut s = lock(&self.0);
         s.close();
         let path = s.path.take().ok_or(s.trouble.unwrap_or(Trouble::Lost))?;
-        if s.silent && s.was >= SILENCED {
+        if s.silent {
+            // No voice in it: why, rather than a message of silence.
             let _ = std::fs::remove_file(&path);
-            return Err(Trouble::Refused);
+            return Err(if s.muted { Trouble::Muted } else { Trouble::Silent });
         }
         Ok(path)
     }
@@ -197,6 +207,17 @@ impl Ear for Listener<'_> {
         }
         if s.over { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
     }
+
+    fn muted(&mut self, muted: bool) {
+        let mut s = lock(self.state);
+        if s.muted != muted {
+            log::info!("the system says the microphone is {}", if muted { "muted" } else { "on" });
+        }
+        if std::mem::replace(&mut s.muted, muted) && !muted {
+            // Turned on: it has the time to wake.
+            s.hushed = Some(s.ms());
+        }
+    }
 }
 
 impl State {
@@ -205,10 +226,23 @@ impl State {
         self.out.as_ref().map_or(0, WavWriter::duration)
     }
 
+    /// What is said of a microphone that gives nothing but silence, once it is sure enough.
+    fn quiet(&self) -> Option<Trouble> {
+        let since = self.hushed?;
+        if self.muted {
+            return Some(Trouble::Muted);
+        }
+        (self.ms().saturating_sub(since) >= HUSHED).then_some(Trouble::Silent)
+    }
+
     /// Adds what was heard to the file; past the longest a recording may be, it is over.
     fn write(&mut self, format: Format, samples: &[f32]) -> Result<(), Trouble> {
         let mono = remix(samples, format.channels, 1);
-        self.silent &= mono.iter().all(|&s| s == 0.0);
+        if mono.iter().all(|&s| s == 0.0) {
+            self.hushed = self.hushed.or(Some(self.ms()));
+        } else {
+            (self.silent, self.hushed, self.muted) = (false, None, false);
+        }
         self.level = level(&mono).max(self.level * FADE);
         if self.fit.as_ref().is_none_or(|(f, _)| *f != format) {
             self.fit = Some((format, Resampler::new(format.rate, VOICE_RATE, 1).ok_or(Trouble::NoSound)?));

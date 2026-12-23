@@ -59,6 +59,15 @@ fn scenes(name: &str, size: (f32, f32), dark: bool, language: &str) {
     }
     let seen = look(&mut r, &mut tex, &format!("{name}-2-recording"));
     inside(&r, &seen);
+    for (n, why) in [("a", Trouble::Silent), ("b", Trouble::Muted)] {
+        r.sound.quiet(Some(why));
+        r.sound.pass(100);
+        let seen = look(&mut r, &mut tex, &format!("{name}-2{n}-quiet"));
+        inside(&r, &seen);
+    }
+    r.sound.quiet(None);
+    r.sound.pass(100);
+    frames(&mut r, &mut tex, 1);
     r.a.act(Action::Sound(SoundAct::Discard { what: Voice::Now, sure: false }));
     look(&mut r, &mut tex, &format!("{name}-3-question"));
     r.a.act(Action::Sound(SoundAct::Keep));

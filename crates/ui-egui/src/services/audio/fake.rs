@@ -24,8 +24,9 @@ struct State {
     file: PathBuf,
     speed: u16,
     asked: Vec<String>,
-    /// How loud the microphone hears.
+    /// How loud the microphone hears, and what is said of its silence.
     level: f32,
+    quiet: Option<Trouble>,
     /// The microphone takes its time ([`Sound::slow`]), and is being opened.
     slow: bool,
     opening: bool,
@@ -44,9 +45,9 @@ impl Sound {
     /// `ms` milliseconds go by.
     pub(crate) fn pass(&self, ms: u64) {
         let mut s = self.0.borrow_mut();
-        let (speed, level) = (u64::from(s.speed), s.level);
+        let (speed, level, quiet) = (u64::from(s.speed), s.level, s.quiet);
         if let Some(r) = s.recording.as_mut() {
-            (r.ms, r.level) = (r.ms.saturating_add(ms), level);
+            (r.ms, r.level, r.quiet) = (r.ms.saturating_add(ms), level, quiet);
         }
         if let Some(p) = s.playing.as_mut().filter(|p| !p.paused && !p.ended) {
             p.ms = p.ms.saturating_add(ms.saturating_mul(speed) / 100).min(p.total);
@@ -73,6 +74,11 @@ impl Sound {
     /// The microphone hears this loud from now on.
     pub(crate) fn loud(&self, level: f32) {
         self.0.borrow_mut().level = level;
+    }
+
+    /// From now on only silence comes from the microphone, for that reason; or no longer.
+    pub(crate) fn quiet(&self, why: Option<Trouble>) {
+        self.0.borrow_mut().quiet = why;
     }
 
     /// From now on the microphone is asked for, and only then opens ([`Sound::opens`]).
