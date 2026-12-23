@@ -3,7 +3,7 @@
 //! Who is in a conversation, and what a moderator changes of it, on the fake server.
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::{Event, Job, Left, MEMBERS_HIDDEN, MEMBERS_MAX, MemberError, TalkMember, TalkPick, TalkRole, TalkSource};
+use quatrelle_model::pim::talk::{Event, Job, Left, MEMBERS_HIDDEN, MEMBERS_MAX, MemberError, Place, TalkMember, TalkPick, TalkRole, TalkSource};
 use serde_json::{Value, json};
 
 use super::super::worker_tests::{ACCOUNT, Harness, connecting, room, serving};
@@ -269,7 +269,7 @@ fn a_message_goes_between_two_additions() {
     for _ in 0..3 {
         h.w.work();
     }
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l1".into(), text: "Meanwhile".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l1".into(), text: "Meanwhile".into(), place: Place::default() });
     add(&mut h, 2, vec![pick(TalkSource::User, "dora")]);
     h.w.work();
     let writes = h.server().data.lock().unwrap().chat.writes();

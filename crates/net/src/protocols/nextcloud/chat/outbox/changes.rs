@@ -6,7 +6,7 @@
 //! message. A refusal of the server is told on the message and not tried again.
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::{Event, MAX_TEXT, TalkReactors, row_id};
+use quatrelle_model::pim::talk::{Event, MAX_TEXT, Place, TalkReactors, row_id};
 use quatrelle_model::pim::teams::{ChatMessage, OutKind, OutState, Outgoing, Reaction, Unsent, reactable};
 
 use super::super::Nextcloud;
@@ -111,7 +111,7 @@ impl Worker {
                 state: OutState::NotSent { reason: reason.unwrap_or(Unsent::Refused), code: None },
                 posted: false,
                 what: if sound(&what) { what } else { OutKind::Send },
-                reply_to: None,
+                place: Place::default(),
             };
             let shown = Outgoing { chat: row_id(&self.account, &r.token), ..self.outgoing(&r) };
             return self.emit_outbox(Some(shown));
@@ -126,7 +126,7 @@ impl Worker {
             state: OutState::Waiting,
             posted: false,
             what,
-            reply_to: None,
+            place: Place::default(),
         };
         self.next_seq = self.next_seq.saturating_add(1);
         self.save_out(&r);

@@ -33,7 +33,7 @@ impl Worker {
                 }
             }
             Job::OpenAt { room, message, .. } => self.open_at_job(&room, message),
-            Job::Send { room, local, text, reply_to, .. } => self.send_job(&room, local, text, reply_to),
+            Job::Send { room, local, text, place, .. } => self.send_job(&room, local, text, place),
             Job::Change { room, local, what, text, .. } => self.change_job(&room, local, what, text),
             Job::Revise { local, text, .. } => self.revise_job(&local, text),
             Job::Reactors { room, message, ask, .. } => self.reactors_job(&room, message, ask),
@@ -48,7 +48,7 @@ impl Worker {
             Job::Create { ask, name, .. } => self.create_job(ask, &name),
             Job::Invitation { id, accept, .. } => self.invitation_job(id, accept),
             Job::Download { ask, room, path, name, to, size, .. } => self.download_job(Wanted { ask, room, path, name, to, size }),
-            Job::Attach { room, ask, file, .. } => self.attach_job(&room, ask, file),
+            Job::Attach { room, ask, file, place, .. } => self.attach_job(&room, ask, file, place),
             Job::Preview { room, file, .. } => self.preview_job(&room, &file),
             Job::Mentions { room, ask, search, .. } => self.mentions_job(&room, ask, &search),
             Job::Own { .. } => self.own_job(),
@@ -64,7 +64,7 @@ impl Worker {
             Job::MakePoll { room, ask, poll, .. } => self.make_poll_job(&room, ask, &poll),
             Job::Vote { room, ask, poll, options, .. } => self.vote_job(&room, ask, poll, &options),
             Job::ClosePoll { room, ask, poll, .. } => self.close_poll_job(&room, ask, poll),
-            Job::Voice { room, ask, file, reply_to, .. } => self.voice_job(&room, ask, file, reply_to),
+            Job::Voice { room, ask, file, place, .. } => self.voice_job(&room, ask, file, place),
             Job::Listen { room, ask, path, size, .. } => self.listen_job(&room, ask, path, size),
             Job::Find { ask, query, room, .. } => self.find_job(ask, &query, room.as_deref()),
             Job::StartRoom { ask, room, local, text, .. } => self.start_room_job(ask, room, local, text),

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use quatrelle_model::pim::talk::{Event, Job, LISTEN_MAX, VOICE_MAX};
+use quatrelle_model::pim::talk::{Event, Job, LISTEN_MAX, Place, VOICE_MAX};
 use quatrelle_model::zone::Zone;
 
 use super::super::worker_tests::{ACCOUNT, Harness, Moved, connecting, harness, harness_after, room, serving};
@@ -23,7 +23,7 @@ fn what_is_asked_of_a_sound_is_always_answered() {
     h.settle();
     h.take();
     let (account, room) = ("n1".to_string(), "abc123".to_string());
-    h.job(Job::Voice { account: account.clone(), room: room.clone(), ask: 1, file: "/nowhere/a.wav".into(), reply_to: None });
+    h.job(Job::Voice { account: account.clone(), room: room.clone(), ask: 1, file: "/nowhere/a.wav".into(), place: Place::default() });
     h.job(Job::Listen { account, room, ask: 2, path: "/../a.mp3".into(), size: Some(u64::MAX) });
     told(&h, |e| matches!(e, Event::VoiceSent { ask: 1, error: Some(_), .. }));
     told(&h, |e| matches!(e, Event::Heard { ask: 2, result: Err(_), .. }));
@@ -98,7 +98,7 @@ fn told_in(events: &std::sync::Mutex<Vec<Event>>, wanted: impl Fn(&Event) -> boo
 
 /// `file` sent to `abc123`: why it wasn't, when it wasn't.
 fn sent(h: &mut Harness, ask: u64, file: &str, reply_to: Option<i64>) -> Option<String> {
-    h.job(Job::Voice { account: ACCOUNT.into(), room: "abc123".into(), ask, file: file.into(), reply_to });
+    h.job(Job::Voice { account: ACCOUNT.into(), room: "abc123".into(), ask, file: file.into(), place: Place::answering(reply_to) });
     let Event::VoiceSent { error, .. } = told(h, |e| matches!(e, Event::VoiceSent { ask: a, .. } if *a == ask)) else { panic!("told") };
     error
 }
@@ -114,6 +114,20 @@ fn heard(h: &Harness, ask: u64) -> Result<Vec<u8>, String> {
 
 fn puts(h: &Harness) -> usize {
     h.routes_matching("PUT ").len()
+}
+
+/// A voice message can go without notifying anyone, and stays a voice message.
+#[test]
+fn a_silent_recording_notifies_no_one() {
+    let dir = temp("silent");
+    let file = recorded(&dir);
+    let mut h = talking();
+    let place = Place { silent: true, ..Place::answering(Some(2)) };
+    h.job(Job::Voice { account: ACCOUNT.into(), room: "abc123".into(), ask: 1, file, place });
+    told(&h, |e| matches!(e, Event::VoiceSent { ask: 1, error: None, .. }));
+    let last = with(&h, |d| d.chat.rooms[0].messages.last().cloned()).unwrap();
+    assert!(last.silent && last.voice && last.parent["id"] == 2, "{last:?}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Put on the server byte for byte, then shared as Talk wants a voice message; it stays one.
@@ -228,7 +242,7 @@ fn sent_again_while_the_last_worker_still_sends_it_makes_one_message() {
     let (mut first, mut second) = one_after_the_other();
     let hold: Arc<_> = Arc::default();
     with(&first, |d| d.dav.hold_put = Some(Arc::clone(&hold)));
-    first.job(Job::Voice { account: ACCOUNT.into(), room: "abc123".into(), ask: 1, file: file.clone(), reply_to: None });
+    first.job(Job::Voice { account: ACCOUNT.into(), room: "abc123".into(), ask: 1, file: file.clone(), place: Place::default() });
     hold.come();
     let events = stopped(first);
     assert!(sent(&mut second, 2, &file, None).is_some_and(|why| why.contains("already")));

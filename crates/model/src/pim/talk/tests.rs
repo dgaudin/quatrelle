@@ -147,7 +147,8 @@ fn a_file_has_a_preview_only_from_its_own_server_as_an_image_with_a_plain_number
 
 #[test]
 fn jobs_and_events_round_trip_through_the_common_enums() {
-    let job = AnyJob::Talk { job: Job::Send { account: "a".into(), room: "k9z".into(), local: "l1".into(), text: "hi".into(), reply_to: None } };
+    let job =
+        AnyJob::Talk { job: Job::Send { account: "a".into(), room: "k9z".into(), local: "l1".into(), text: "hi".into(), place: Place::default() } };
     assert_eq!(serde_json::from_str::<AnyJob>(&serde_json::to_string(&job).unwrap()).unwrap(), job);
     let ev = AnyEvent::Talk {
         event: Event::Rooms {
@@ -158,9 +159,9 @@ fn jobs_and_events_round_trip_through_the_common_enums() {
         },
     };
     assert_eq!(serde_json::from_str::<AnyEvent>(&serde_json::to_string(&ev).unwrap()).unwrap(), ev);
-    // A send written before replies existed, and the new jobs, read back.
+    // A send written before there was a place, and the new jobs, read back.
     let old = r#"{"talk":"send","account":"a","room":"k9z","local":"l1","text":"hi"}"#;
-    assert!(matches!(serde_json::from_str::<Job>(old), Ok(Job::Send { reply_to: None, .. })));
+    assert!(matches!(serde_json::from_str::<Job>(old), Ok(Job::Send { place, .. }) if place == Place::default()));
     let change = Job::Change {
         account: "a".into(),
         room: "k9z".into(),
@@ -381,7 +382,7 @@ fn polls_and_sounds_go_through_the_common_enums() {
         Job::MakePoll { account: account.clone(), room: room.clone(), ask: 1, poll: made },
         Job::Vote { account: account.clone(), room: room.clone(), ask: 2, poll: 7, options: vec![0, 1] },
         Job::ClosePoll { account: account.clone(), room: room.clone(), ask: 3, poll: 7 },
-        Job::Voice { account: account.clone(), room: room.clone(), ask: 4, file: "/tmp/a.wav".into(), reply_to: Some(5) },
+        Job::Voice { account: account.clone(), room: room.clone(), ask: 4, file: "/tmp/a.wav".into(), place: Place::answering(Some(5)) },
         Job::Listen { account: account.clone(), room: room.clone(), ask: 5, path: "/Talk/a.mp3".into(), size: Some(9) },
     ] {
         let job = AnyJob::Talk { job };

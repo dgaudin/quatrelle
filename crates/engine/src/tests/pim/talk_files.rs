@@ -157,7 +157,10 @@ fn a_local_file_is_shared_in_the_open_room() {
     }
     assert!(talk_jobs(&mut s).is_empty());
     let ask = s.run("talk.attach", &json!({"chat": row_id("sample", "r2"), "path": path})).unwrap()["ask"].as_u64().unwrap();
-    assert_eq!(talk_jobs(&mut s), [talk::Job::Attach { account: "sample".into(), room: "r2".into(), ask, file: path.clone() }]);
+    assert_eq!(
+        talk_jobs(&mut s),
+        [talk::Job::Attach { account: "sample".into(), room: "r2".into(), ask, file: path.clone(), place: talk::Place::default() }]
+    );
     // Said to have failed: told once, on one line and cut.
     s.apply(event(talk::Event::Attached { account: "sample".into(), ask, error: Some(format!("It\nfailed {}", "x".repeat(900))) }));
     let why = s.take_talk_file_error().unwrap();

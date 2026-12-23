@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Left, MemberError, NewPoll, NewRoom, NotStarted, Predefined, StartedRoom, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkMember,
+    Left, MemberError, NewPoll, NewRoom, NotStarted, Place, Predefined, StartedRoom, StatusChange, TalkCreated, TalkHit, TalkInvitation, TalkMember,
     TalkNotice, TalkOwn, TalkPerson, TalkPick, TalkPoll, TalkReactors, TalkRoom, TalkSuggestion,
 };
 use crate::pim::teams::{ChatMessage, ChatSetting, OutKind, Outcome, Outgoing, PinnedMessage, Removal, SetReminder, Status};
@@ -26,15 +26,15 @@ pub enum Job {
     /// The room's messages around the message `message` (one a quote names): answered by
     /// [`Event::Around`].
     OpenAt { account: String, room: String, message: i64 },
-    /// Send `text` to `room`; `local` is its id until the server numbers it; `reply_to`: the id of
-    /// the message it answers.
+    /// Send `text` to `room`; `local` is its id until the server numbers it; `place`: what it
+    /// answers, and whether anyone is notified.
     Send {
         account: String,
         room: String,
         local: String,
         text: String,
         #[serde(default)]
-        reply_to: Option<i64>,
+        place: Place,
     },
     /// Edit (`what` is `Edit`, `text` the new text), delete or react to a message of `room`, in the
     /// outbox's order; `local` is the gesture's own id. The message is an id, or `local:<id>` for a
@@ -61,8 +61,16 @@ pub enum Job {
     /// The preview of the image `file` (its number on the server) shared in `room`, fetched from
     /// the user's own server; answered by [`Event::Preview`].
     Preview { account: String, room: String, file: String },
-    /// Share the local file `file` in `room`; answered by [`Event::Attached`].
-    Attach { account: String, room: String, ask: u64, file: String },
+    /// Share the local file `file` in `room`, alone and without a word; answered by
+    /// [`Event::Attached`].
+    Attach {
+        account: String,
+        room: String,
+        ask: u64,
+        file: String,
+        #[serde(default)]
+        place: Place,
+    },
     /// Who the server suggests to @mention in `room` for `search`; answered by
     /// [`Event::Mentions`] with the same `ask`.
     Mentions { account: String, room: String, ask: u64, search: String },
@@ -106,15 +114,14 @@ pub enum Job {
     /// End poll `poll`: nobody votes any more. Answered as [`Job::Vote`] is.
     ClosePoll { account: String, room: String, ask: u64, poll: i64 },
     /// Put the sound `file` (a WAV of at most [`super::VOICE_MAX`] bytes) on the user's server and
-    /// share it in `room` as a voice message; `reply_to`: the id of the message it answers. Online
-    /// only. Answered by [`Event::VoiceSent`].
+    /// share it in `room` as a voice message. Online only. Answered by [`Event::VoiceSent`].
     Voice {
         account: String,
         room: String,
         ask: u64,
         file: String,
         #[serde(default)]
-        reply_to: Option<i64>,
+        place: Place,
     },
     /// The bytes of the sound at `path` on the user's server, shared in `room`, `size` bytes by
     /// what its message says: at most [`super::LISTEN_MAX`], nothing written to the disk. Answered

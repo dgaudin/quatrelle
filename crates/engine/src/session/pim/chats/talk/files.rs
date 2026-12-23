@@ -191,7 +191,7 @@ impl Session {
         }
         let ask = self.fresh_id();
         self.talk_chats.files.attaches.insert(ask, account.clone());
-        self.push_job(Job::Talk { job: talk::Job::Attach { account, room, ask, file: path.to_string() } });
+        self.push_job(Job::Talk { job: talk::Job::Attach { account, room, ask, file: path.to_string(), place: talk::Place::default() } });
         Ok(ask)
     }
 

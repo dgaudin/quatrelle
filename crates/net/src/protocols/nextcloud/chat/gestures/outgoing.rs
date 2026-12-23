@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use quatrelle_model::job::Secret;
-use quatrelle_model::pim::talk::{Event, Job};
+use quatrelle_model::pim::talk::{Event, Job, Place};
 use quatrelle_model::pim::teams::{ChatMessage, OutKind, OutState, Outgoing, Unsent};
 use quatrelle_store::Store;
 
@@ -77,7 +77,7 @@ fn set_now(h: &Harness, now: i64) {
 #[test]
 fn a_reply_goes_out_with_its_reply_to() {
     let mut h = opened(vec![room("abc123", 1..=8)]);
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Agreed".into(), reply_to: Some(7) });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Agreed".into(), place: Place::answering(Some(7)) });
     h.settle();
     let posts: Vec<_> = h.server().calls().into_iter().filter(|c| c.method == "POST" && c.target.contains("/chat/abc123")).collect();
     assert_eq!(posts.len(), 1);
@@ -87,6 +87,71 @@ fn a_reply_goes_out_with_its_reply_to() {
     h.settle();
     let copy = copy_of(&h);
     assert_eq!(copy.last().and_then(|m| m.quoted.as_ref()).map(|q| q.id.as_str()), Some("7"), "{copy:?}");
+}
+
+/// The form of each text sent to `abc123`.
+fn texts_sent(h: &Harness) -> Vec<Vec<(String, String)>> {
+    h.server().calls().into_iter().filter(|c| c.method == "POST" && c.target.contains("/v1/chat/abc123?")).map(|c| c.form).collect()
+}
+
+/// A text sent without notifying anyone says so to the server, again when its answer was lost;
+/// another one says nothing of it.
+#[test]
+fn a_silent_text_goes_out_silent_and_the_next_one_doesnt() {
+    let mut h = opened(vec![room("abc123", 1..=8)]);
+    let send = |local: &str, silent: bool| Job::Send {
+        account: ACCOUNT.into(),
+        room: "abc123".into(),
+        local: local.into(),
+        text: local.into(),
+        place: Place { silent, ..Place::answering(Some(7)) },
+    };
+    h.server().data.lock().unwrap().chat.busy = 1;
+    h.job(send("quiet", true));
+    h.settle();
+    assert_eq!(h.w.outbox.first().map(|r| r.place.silent), Some(true), "it waits, and stays silent");
+    h.advance(120);
+    h.job(send("loud", false));
+    h.settle();
+    let forms = texts_sent(&h);
+    let said = |form: &[(String, String)], key: &str| form.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+    for form in &forms {
+        let silent = said(form, "message").as_deref() == Some("quiet");
+        assert_eq!(said(form, "silent"), silent.then(|| "true".to_string()), "{form:?}");
+        assert_eq!(said(form, "replyTo").as_deref(), Some("7"));
+    }
+    let data = h.server().data.lock().unwrap();
+    let kept: Vec<(String, bool)> = data.chat.rooms[0].messages.iter().rev().take(2).map(|m| (m.text.clone(), m.silent)).collect();
+    assert_eq!(kept, [("loud".into(), false), ("quiet".into(), true)]);
+}
+
+/// An outbox written by the version before, whose messages had their `reply_to` alone, is read as
+/// it was and goes out; one with an id that can't be is left out, as it always was.
+#[test]
+fn an_outbox_of_the_version_before_still_goes_out() {
+    let server = serving(vec![room("abc123", 1..=8)]);
+    let store = Store::memory();
+    let who = Identity { base: server.base.clone(), user: "ana".into() };
+    let (copy, _) = Copy::open(store.clone(), &who).unwrap();
+    let old = |seq: u64, reply_to: &str| {
+        let r = format!(
+            r#"{{"seq":{seq},"token":"abc123","local":"l-{seq}","text":"Agreed {seq}","reference":"{}","since":8,"state":{},"posted":false,"what":{}{reply_to}}}"#,
+            "0f".repeat(32),
+            serde_json::to_string(&OutState::Waiting).unwrap(),
+            serde_json::to_string(&OutKind::Send).unwrap(),
+        );
+        (format!("outbox/{seq:020}.json"), r.into_bytes())
+    };
+    copy.write(&[old(1, r#","reply_to":7"#), old(2, r#","reply_to":null"#), old(3, ""), old(4, r#","reply_to":0"#)]).unwrap();
+    let read: Vec<(u64, Place)> = copy.outbox().into_iter().map(|r| (r.seq, r.place)).collect();
+    assert_eq!(read, [(1, Place::answering(Some(7))), (2, Place::default()), (3, Place::default())]);
+    drop(copy);
+    let connect = super::super::worker_tests::connecting(&server);
+    let mut h = harness_with(store, Some(server.clone()), connect, Moved::new(), &server.base, "ana");
+    h.settle();
+    let answers: Vec<Option<String>> = texts_sent(&h).iter().map(|form| form.iter().find(|(k, _)| k == "replyTo").map(|(_, v)| v.clone())).collect();
+    assert_eq!(answers, [Some("7".to_string()), None, None]);
+    assert!(texts_sent(&h).iter().flatten().all(|(k, _)| k != "silent"), "nothing of before was silent");
 }
 
 #[test]
@@ -224,7 +289,7 @@ fn a_gesture_leaves_with_its_room() {
 fn a_gesture_on_a_send_without_an_answer_waits_for_its_id() {
     let mut h = opened(vec![mine()]);
     h.server().data.lock().unwrap().chat.lose_next_send = true;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Hello".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Hello".into(), place: Place::default() });
     h.w.work();
     change(&mut h, "g-1", edit("local:l-1"), "Hello!");
     change(&mut h, "g-2", react("local:l-1", HEART, true), "");
@@ -244,7 +309,7 @@ fn a_gesture_on_a_send_without_an_answer_waits_for_its_id() {
 fn a_gesture_on_a_send_that_has_no_id_is_refused_and_touches_nothing_else() {
     let mut h = opened(vec![mine()]);
     h.server().data.lock().unwrap().chat.max_length = 3;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Too long".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Too long".into(), place: Place::default() });
     change(&mut h, "g-1", delete("local:l-1"), "");
     change(&mut h, "g-2", edit("local:ghost"), "no one");
     h.settle();
@@ -263,7 +328,7 @@ fn a_gesture_on_a_send_that_has_no_id_is_refused_and_touches_nothing_else() {
 #[test]
 fn a_send_not_yet_gone_is_revised_in_place() {
     let mut h = opened(vec![mine()]);
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "First".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "First".into(), place: Place::default() });
     h.job(Job::Revise { account: ACCOUNT.into(), local: "l-1".into(), text: "Second".into() });
     assert_eq!(h.w.outbox.len(), 1);
     assert_eq!(h.w.outbox[0].text, "Second");
@@ -340,7 +405,7 @@ fn what_the_copy_keeps_of_a_gesture_is_read_as_hostile() {
         state: OutState::Waiting,
         posted: false,
         what,
-        reply_to: None,
+        place: Place::default(),
     };
     copy.put_out(&bad(delete("../x"))).unwrap();
     assert!(copy.outbox().is_empty());
@@ -379,7 +444,7 @@ fn an_answer_202_is_a_gesture_done_with_nothing_rewritten() {
 /// A reply to the user's own message 5 is sent, and the copy has it.
 fn with_a_reply() -> Harness {
     let mut h = opened(vec![mine()]);
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Agreed".into(), reply_to: Some(5) });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Agreed".into(), place: Place::answering(Some(5)) });
     h.settle();
     h.advance(2);
     h.settle();
@@ -427,7 +492,7 @@ fn an_edited_message_changes_the_line_of_the_quotes_that_cite_it() {
 fn a_refused_send_that_is_edited_goes_out_with_the_new_text() {
     let mut h = opened(vec![mine()]);
     h.server().data.lock().unwrap().chat.max_length = 3;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Too long".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Too long".into(), place: Place::default() });
     h.settle();
     assert!(matches!(h.w.outbox[0].state, OutState::NotSent { .. }), "{:?}", h.w.outbox);
     h.job(Job::Revise { account: ACCOUNT.into(), local: "l-1".into(), text: "Ok".into() });
@@ -481,7 +546,7 @@ fn replayed(h: &mut Harness, local: &str, what: OutKind, state: OutState) {
         state,
         posted: false,
         what,
-        reply_to: None,
+        place: Place::default(),
     };
     h.w.outbox.push(r);
 }

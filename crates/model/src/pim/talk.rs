@@ -13,6 +13,7 @@ mod expiry;
 mod groups;
 mod job;
 mod notes;
+mod place;
 mod polls;
 mod search;
 mod status;
@@ -24,6 +25,7 @@ pub use groups::{
 };
 pub use job::{Event, Job, PreviewAnswer, PushState};
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
+pub use place::{PLACE_TITLE, Place};
 pub use polls::{
     NewPoll, POLL_ANSWER, POLL_BODY, POLL_CLOSED_ROOM, POLL_CUT, POLL_ENDED, POLL_GONE, POLL_MAYBE, POLL_NAMES, POLL_NO_VOTE, POLL_NOT_HERE,
     POLL_NOT_YOURS, POLL_OFFLINE, POLL_OPTIONS_MAX, POLL_OPTIONS_MIN, POLL_OPTIONS_READ, POLL_QUESTION, POLL_REFUSED, POLL_SAID, POLLS_KEPT,

@@ -203,7 +203,10 @@ fn a_reply_shows_its_quote_above_the_box_and_sends_reply_to() {
     jobs.borrow_mut().clear();
     seen(&ctx, &mut a, vec![key(Key::Enter, Modifiers::NONE)]);
     seen(&ctx, &mut a, vec![]);
-    let sent = jobs.borrow().iter().any(|j| matches!(j, Job::Talk { job: talk::Job::Send { text, reply_to: Some(2), .. } } if text == "Fine"));
+    let sent = jobs
+        .borrow()
+        .iter()
+        .any(|j| matches!(j, Job::Talk { job: talk::Job::Send { text, place, .. } } if text == "Fine" && place.reply_to == Some(2)));
     assert!(sent, "{:?}", jobs.borrow());
     assert!(rect_of(&settle(&ctx, &mut a).0, "Replying to Bob").is_none(), "forgotten once sent");
     // The cross takes it back; another room forgets it.

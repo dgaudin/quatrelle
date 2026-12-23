@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use quatrelle_model::job::Secret;
-use quatrelle_model::pim::talk::{Event, Job, TalkRoom};
+use quatrelle_model::pim::talk::{Event, Job, Place, TalkRoom};
 use quatrelle_model::pim::teams::{ChatSetting, MAX_PENDING, NotifyLevel, OutState, Outcome, Removal, Unsent};
 use quatrelle_store::Store;
 use serde_json::json;
@@ -307,7 +307,7 @@ fn leaving_the_open_room_drops_what_waits_for_it() {
     set(&mut h, "abc123", ChatSetting::Favorite(true));
     set(&mut h, "def456", ChatSetting::Favorite(true));
     h.job(Job::MarkRead { account: ACCOUNT.into(), room: "abc123".into(), last: 3 });
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Hello".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Hello".into(), place: Place::default() });
     h.w.set_offline(false);
     // Left before anything else goes.
     remove(&mut h, "abc123", Removal::Leave);

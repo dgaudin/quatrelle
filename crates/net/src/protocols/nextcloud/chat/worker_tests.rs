@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use quatrelle_model::job::Secret;
-use quatrelle_model::pim::talk::{Event, Job, TalkInvitation};
+use quatrelle_model::pim::talk::{Event, Job, Place, TalkInvitation};
 use quatrelle_model::pim::teams::{OutState, Status, Unsent};
 use quatrelle_store::Store;
 
@@ -421,7 +421,7 @@ fn a_lost_send_is_not_sent_twice() {
     h.settle();
     h.take();
     h.server().data.lock().unwrap().chat.lose_next_send = true;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Hello".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Hello".into(), place: Place::default() });
     h.w.work();
     let events = h.take();
     let outboxes: Vec<_> = events.iter().filter_map(|e| if let Event::Outbox { outgoing, .. } = e { Some(outgoing.clone()) } else { None }).collect();
@@ -452,8 +452,8 @@ fn a_message_refused_or_too_long_is_not_sent_and_says_why() {
     h.settle();
     h.take();
     h.server().data.lock().unwrap().chat.max_length = 5;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Much too long".into(), reply_to: None });
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-2".into(), text: "   ".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "Much too long".into(), place: Place::default() });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-2".into(), text: "   ".into(), place: Place::default() });
     h.settle();
     let events = h.take();
     let all: Vec<_> =
@@ -546,7 +546,7 @@ fn a_room_that_is_gone_says_so() {
     h.settle();
     h.take();
     h.server().data.lock().unwrap().chat.rooms[1].gone = true;
-    h.job(Job::Send { account: ACCOUNT.into(), room: "gone12".into(), local: "l-1".into(), text: "Anyone?".into(), reply_to: None });
+    h.job(Job::Send { account: ACCOUNT.into(), room: "gone12".into(), local: "l-1".into(), text: "Anyone?".into(), place: Place::default() });
     h.open("gone12", true);
     h.settle();
     let events = h.take();
@@ -746,15 +746,38 @@ fn a_local_file_is_put_and_shared_through_the_worker() {
     let dir = temp("attach");
     let file = dir.join("notes.txt");
     std::fs::write(&file, "notes").unwrap();
-    h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 9, file: file.to_string_lossy().into_owned() });
+    h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 9, file: file.to_string_lossy().into_owned(), place: Place::default() });
     let Event::Attached { error, .. } = heard(&h, |e| matches!(e, Event::Attached { ask: 9, .. })) else { panic!("attached") };
     assert_eq!(error, None);
     assert_eq!(h.routes_matching("/shares"), ["POST /ocs/v2.php/apps/files_sharing/api/v1/shares"]);
+    // Shared again without notifying anyone, as an answer.
+    h.server().data.lock().unwrap().chat.rooms[0].messages.insert(0, Message::said(2, "bob", "Where are they?"));
+    let place = Place { silent: true, ..Place::answering(Some(2)) };
+    h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 12, file: file.to_string_lossy().into_owned(), place });
+    let Event::Attached { error, .. } = heard(&h, |e| matches!(e, Event::Attached { ask: 12, .. })) else { panic!("attached") };
+    assert_eq!(error, None);
+    let said: Vec<(bool, serde_json::Value)> = {
+        let data = h.server().data.lock().unwrap();
+        data.chat.rooms[0].messages.iter().rev().take(2).map(|m| (m.silent, m.parent["id"].clone())).collect()
+    };
+    assert_eq!(said, [(true, serde_json::json!(2)), (false, serde_json::Value::Null)]);
     // A file that isn't there is said, and a room that isn't listed is gone.
-    h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 10, file: dir.join("none").to_string_lossy().into_owned() });
+    h.job(Job::Attach {
+        account: ACCOUNT.into(),
+        room: "abc123".into(),
+        ask: 10,
+        file: dir.join("none").to_string_lossy().into_owned(),
+        place: Place::default(),
+    });
     let Event::Attached { error, .. } = heard(&h, |e| matches!(e, Event::Attached { ask: 10, .. })) else { panic!("attached") };
     assert!(error.is_some());
-    h.job(Job::Attach { account: ACCOUNT.into(), room: "nope1234".into(), ask: 11, file: file.to_string_lossy().into_owned() });
+    h.job(Job::Attach {
+        account: ACCOUNT.into(),
+        room: "nope1234".into(),
+        ask: 11,
+        file: file.to_string_lossy().into_owned(),
+        place: Place::default(),
+    });
     assert!(h.take().iter().any(|e| matches!(e, Event::Attached { ask: 11, error: Some(_), .. })));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -803,7 +826,13 @@ fn the_worker_answers_a_search_for_people_and_a_mention_is_sent_in_the_servers_f
     h.job(Job::Mentions { account: ACCOUNT.into(), room: "../x".into(), ask: 5, search: "al".into() });
     assert!(h.take().iter().any(|e| matches!(e, Event::Mentions { ask: 5, list, .. } if list.is_empty())));
     // The message goes as written; the pending one shows `@alice`, without the quotes.
-    h.job(Job::Send { account: ACCOUNT.into(), room: "abc123".into(), local: "l-1".into(), text: "@\"alice\" hi, @\"bob\"!".into(), reply_to: None });
+    h.job(Job::Send {
+        account: ACCOUNT.into(),
+        room: "abc123".into(),
+        local: "l-1".into(),
+        text: "@\"alice\" hi, @\"bob\"!".into(),
+        place: Place::default(),
+    });
     let events = h.take();
     let shown = events.iter().find_map(|e| if let Event::Outbox { outgoing, .. } = e { outgoing.first().map(|o| o.body.plain()) } else { None });
     assert_eq!(shown.as_deref(), Some("@alice hi, @bob!"));

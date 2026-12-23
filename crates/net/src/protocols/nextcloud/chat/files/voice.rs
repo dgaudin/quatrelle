@@ -110,7 +110,7 @@ struct Spoken {
     file: String,
     /// Its name on the server.
     name: String,
-    reply_to: Option<i64>,
+    place: Place,
     /// The worker it is sent for.
     worker: Weak<()>,
 }
@@ -121,7 +121,7 @@ fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Worker {
     /// The local sound `file` sent to `room` (a token or a row's id) as a voice message.
-    pub(in super::super) fn voice_job(&mut self, room: &str, ask: u64, file: String, reply_to: Option<i64>) {
+    pub(in super::super) fn voice_job(&mut self, room: &str, ask: u64, file: String, place: Place) {
         let account = self.account.clone();
         let said = move |error: Option<String>| Event::VoiceSent { account: account.clone(), ask, error };
         let Some(token) = token_of(room) else { return self.emit(said(Some("That conversation can't be used".into()))) };
@@ -134,7 +134,7 @@ impl Worker {
         };
         let name = voice_name(self.d.clock.unix(), crate::system_zone());
         let (who, worker) = (self.copy.account().to_string(), Arc::downgrade(&self.listening.worker));
-        let spoken = Spoken { who, token, federated, since, file, name, reply_to, worker };
+        let spoken = Spoken { who, token, federated, since, file, name, place, worker };
         let (Voices(tries), account, refused) = (self.d.voices.clone(), self.account.clone(), said.clone());
         let work = move || {
             let sent = fenced(|| send(&n, &spoken, &tries)).unwrap_or_else(|| Err(NextcloudError::Failed(STOPPED.into())));
@@ -353,7 +353,7 @@ fn send(n: &Nextcloud, s: &Spoken, tries: &Mutex<Vec<Try>>) -> Result<(), Nextcl
         }
     };
     let before = std::mem::replace(&mut going.made.shared, true);
-    let meta = ShareMeta { voice: true, reply_to: s.reply_to, ..ShareMeta::default() };
+    let meta = ShareMeta { voice: true, caption: None, place: s.place.clone() };
     let Err(e) = n.talk_share(&going.made.token, &at, &going.made.reference, &meta) else {
         going.sent = true;
         return Ok(());

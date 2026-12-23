@@ -435,7 +435,7 @@ fn sending_creating_and_answering() {
     let local = sent["local"].as_str().unwrap().to_string();
     assert_eq!(
         talk_jobs(&mut s),
-        [talk::Job::Send { account: "sample".into(), room: "r1".into(), local: local.clone(), text: "hello".into(), reply_to: None }]
+        [talk::Job::Send { account: "sample".into(), room: "r1".into(), local: local.clone(), text: "hello".into(), place: talk::Place::default() }]
     );
     // The worker's outbox, for the open room.
     let out = Outgoing {

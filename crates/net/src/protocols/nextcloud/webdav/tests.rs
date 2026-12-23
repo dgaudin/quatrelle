@@ -234,7 +234,7 @@ fn attach_puts_then_shares_in_the_room() {
     let dir = scratch("attach");
     let file = written(&dir, "budget.txt", "the numbers");
     let caps = caps(&server);
-    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file).unwrap();
+    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file, Place::default()).unwrap();
     let routes = server.routes();
     let put = routes.iter().position(|r| r == "PUT /remote.php/dav/files/ana/Talk/budget.txt").expect("a PUT");
     let share = routes.iter().position(|r| r == "POST /ocs/v2.php/apps/files_sharing/api/v1/shares").expect("a share");
@@ -263,7 +263,7 @@ fn a_file_put_whose_answer_is_lost_is_found_and_serves() {
     std::fs::write(&file, b"RIFF\xFF\xFE\0\0WAVE").unwrap();
     let caps = caps(&server);
     server.data.lock().unwrap().dav.lose_next_put = true;
-    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file).unwrap();
+    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file, Place::default()).unwrap();
     let data = server.data.lock().unwrap();
     assert_eq!(data.dav.files.keys().collect::<Vec<_>>(), ["/Talk/sound.wav"]);
     assert_eq!(data.dav.shares.iter().map(|s| s.1.as_str()).collect::<Vec<_>>(), ["/Talk/sound.wav"]);
@@ -309,8 +309,8 @@ fn a_room_that_takes_no_message_takes_no_file() {
 fn a_share_says_what_its_message_is() {
     let server = serving();
     let n = signed_in(&server.base);
-    let all = ShareMeta { voice: true, reply_to: Some(7), caption: Some("the \"plan\"".into()), silent: true };
-    let empty = ShareMeta { reply_to: Some(-1), caption: Some(" ".into()), ..ShareMeta::default() };
+    let all = ShareMeta { voice: true, caption: Some("the \"plan\"".into()), place: Place { silent: true, ..Place::answering(Some(7)) } };
+    let empty = ShareMeta { voice: false, caption: Some(" ".into()), place: Place::answering(Some(-1)) };
     for (name, meta) in [("a.wav", &all), ("a.m4a", &all), ("b.txt", &empty)] {
         server.data.lock().unwrap().dav.files.insert(format!("/Talk/{name}"), "x".into());
         n.talk_share(TOKEN, &format!("/Talk/{name}"), name, meta).unwrap();
@@ -333,7 +333,7 @@ fn attach_uses_a_free_name() {
     }
     let dir = scratch("free-name");
     let file = written(&dir, "budget.txt", "new");
-    signed_in(&server.base).talk_attach(&caps(&server), TOKEN, false, &file).unwrap();
+    signed_in(&server.base).talk_attach(&caps(&server), TOKEN, false, &file, Place::default()).unwrap();
     let data = server.data.lock().unwrap();
     assert_eq!(data.dav.files.get("/Talk/budget (3).txt").map(String::as_str), Some("new"));
     assert_eq!(data.dav.files.get("/Talk/budget.txt").map(String::as_str), Some("old"), "nothing was written over");
@@ -348,7 +348,7 @@ fn attach_uses_a_free_name() {
             data.dav.files.insert(format!("/Talk/budget ({n}).txt"), "old".into());
         }
     }
-    let e = signed_in(&server.base).talk_attach(&caps(&server), TOKEN, false, &file).unwrap_err();
+    let e = signed_in(&server.base).talk_attach(&caps(&server), TOKEN, false, &file, Place::default()).unwrap_err();
     assert!(matches!(e, NextcloudError::Failed(_)), "{e:?}");
     assert!(!server.routes().iter().any(|r| r.starts_with("PUT ")));
     let _ = std::fs::remove_dir_all(&dir);
@@ -363,7 +363,7 @@ fn a_file_goes_in_the_attachments_folder_even_where_talk_keeps_the_conversations
     let file = written(&dir, "a.txt", "a");
     let caps = caps(&server);
     assert!(caps.subfolders, "the fake says Talk keeps conversations apart");
-    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file).unwrap();
+    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file, Place::default()).unwrap();
     assert!(!server.routes().iter().any(|r| r.starts_with("MKCOL")), "no folder made: {:?}", server.routes());
     let data = server.data.lock().unwrap();
     assert_eq!(data.dav.files.keys().collect::<Vec<_>>(), ["/Talk/a.txt"]);
@@ -378,12 +378,12 @@ fn no_file_in_a_federated_room_without_the_capability() {
     let file = written(&dir, "a.txt", "a");
     let mut caps = caps(&server);
     caps.federated_files = false;
-    let e = signed_in(&server.base).talk_attach(&caps, TOKEN, true, &file).unwrap_err();
+    let e = signed_in(&server.base).talk_attach(&caps, TOKEN, true, &file, Place::default()).unwrap_err();
     assert!(matches!(&e, NextcloudError::Failed(m) if m == FEDERATED_FILES), "{e:?}");
     assert!(server.calls().is_empty(), "nothing was asked of the server: {:?}", server.routes());
     // With it, it goes through.
     caps.federated_files = true;
-    signed_in(&server.base).talk_attach(&caps, TOKEN, true, &file).unwrap();
+    signed_in(&server.base).talk_attach(&caps, TOKEN, true, &file, Place::default()).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
 

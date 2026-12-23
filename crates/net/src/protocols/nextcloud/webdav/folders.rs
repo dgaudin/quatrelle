@@ -16,8 +16,9 @@ impl Nextcloud {
     /// The file `from` put in the conversation `token` (`federated`: it is on another server): in
     /// the attachments folder (made when missing), under its own name made safe and numbered when
     /// taken (up to [`NUMBERED_MAX`]), then shared in the conversation. A conversation of another
-    /// server takes files only when Talk says so (`caps.federated_files`).
-    pub fn talk_attach(&self, caps: &NextcloudCaps, token: &str, federated: bool, from: &Path) -> Result<(), NextcloudError> {
+    /// server takes files only when Talk says so (`caps.federated_files`). `place`: what it
+    /// answers, and whether anyone is notified.
+    pub fn talk_attach(&self, caps: &NextcloudCaps, token: &str, federated: bool, from: &Path, place: Place) -> Result<(), NextcloudError> {
         if federated && !caps.federated_files {
             return Err(NextcloudError::Failed(FEDERATED_FILES.into()));
         }
@@ -25,7 +26,7 @@ impl Nextcloud {
             return Err(NextcloudError::Failed("not a Talk conversation".into()));
         }
         let at = self.cloud_upload(from, &caps.attachments_folder)?;
-        self.talk_share(token, &at, &talk_reference(), &ShareMeta::default())
+        self.talk_share(token, &at, &talk_reference(), &ShareMeta { place, ..ShareMeta::default() })
     }
 
     /// The local file `from` put in the folder `folder` of the user's files (made when missing),

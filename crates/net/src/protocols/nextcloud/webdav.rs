@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use quatrelle_mime::sanitize_filename;
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::valid_token;
+use quatrelle_model::pim::talk::{Place, valid_token};
 
 use super::*;
 use crate::dav::multistatus;
@@ -314,12 +314,10 @@ impl Nextcloud {
 pub struct ShareMeta {
     /// A voice message. The server keeps it one only for a file named `.mp3` or `.wav`.
     pub voice: bool,
-    /// The number of the message it answers.
-    pub reply_to: Option<i64>,
     /// The words that go with the file.
     pub caption: Option<String>,
-    /// Nobody is notified.
-    pub silent: bool,
+    /// What it answers, the thread it is in or begins, and whether anyone is notified.
+    pub place: Place,
 }
 
 impl ShareMeta {
@@ -329,13 +327,20 @@ impl ShareMeta {
         if self.voice {
             meta.insert("messageType".into(), "voice-message".into());
         }
-        if let Some(id) = self.reply_to.filter(|id| *id > 0) {
+        let place = self.place.clone().kept();
+        if let Some(id) = place.reply_to {
             meta.insert("replyTo".into(), id.into());
+        }
+        if let Some(id) = place.thread_sent() {
+            meta.insert("threadId".into(), id.into());
+        }
+        if let Some(title) = place.title_sent() {
+            meta.insert("threadTitle".into(), title.into());
         }
         if let Some(caption) = self.caption.as_deref().filter(|c| !c.trim().is_empty()) {
             meta.insert("caption".into(), caption.into());
         }
-        if self.silent {
+        if place.silent {
             meta.insert("silent".into(), true.into());
         }
         (!meta.is_empty()).then(|| serde_json::Value::Object(meta).to_string())

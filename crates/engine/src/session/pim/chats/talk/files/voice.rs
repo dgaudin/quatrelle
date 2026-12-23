@@ -258,7 +258,7 @@ impl Session {
         }
         let ask = self.fresh_id();
         self.talk_chats.sounds.sending.insert(ask, Sending { account: account.clone(), chat: chat.into(), path: path.into(), was });
-        self.push_job(Job::Talk { job: talk::Job::Voice { account, room, ask, file: path.into(), reply_to } });
+        self.push_job(Job::Talk { job: talk::Job::Voice { account, room, ask, file: path.into(), place: talk::Place::answering(reply_to) } });
         Ok(ask)
     }
 

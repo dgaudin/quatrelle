@@ -265,7 +265,7 @@ fn a_conversation_of_two_listed_is_opened_without_a_call() {
     let given = s.run("talk.startWith", &with(&[("user", "carl")], "Hello Carl")).unwrap();
     let local = given["local"].as_str().unwrap().to_string();
     assert_eq!(given["chat"], json!(row));
-    let send = talk::Job::Send { account: ACCOUNT.into(), room: "p1".into(), local, text: "Hello Carl".into(), reply_to: None };
+    let send = talk::Job::Send { account: ACCOUNT.into(), room: "p1".into(), local, text: "Hello Carl".into(), place: talk::Place::default() };
     assert_eq!(talk_jobs(&mut s), [talk::Job::Open { account: ACCOUNT.into(), room: Some("p1".into()), focused: true }, send]);
     assert_eq!(s.talk_chats.open.as_deref(), Some(row.as_str()));
     assert_eq!(s.take_talk_started(), Some(TalkStarted { chat: row.clone(), left: vec![], sent: true }));

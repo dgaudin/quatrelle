@@ -20,7 +20,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use quatrelle_model::pim::talk::{Event, MAX_TEXT};
+use quatrelle_model::pim::talk::{Event, MAX_TEXT, Place};
 use quatrelle_model::pim::teams::{
     ChatSetting, MAX_AHEAD, MAX_PINNED, MessageKind, Outcome, PinnedMessage, Sender, SetReminder, check_ahead, short_line,
 };
@@ -254,7 +254,7 @@ impl Worker {
         match n.talk_one_to_one(user) {
             Ok(token) => {
                 self.succeeded();
-                self.send_job(&token, local.clone(), text, None);
+                self.send_job(&token, local.clone(), text, Place::default());
                 // The conversation, new or not, is listed at once.
                 self.list_due = self.now();
                 log::info!("{}: talk: a private reply goes", self.account);

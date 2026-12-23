@@ -223,7 +223,7 @@ fn a_reply_names_a_replyable_message_of_the_open_room() {
     let replies: Vec<Option<i64>> = talk_jobs(&mut s)
         .into_iter()
         .map(|j| match j {
-            talk::Job::Send { reply_to, .. } => reply_to,
+            talk::Job::Send { place, .. } => place.reply_to,
             other => panic!("{other:?}"),
         })
         .collect();

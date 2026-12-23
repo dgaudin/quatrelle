@@ -27,7 +27,9 @@
 use std::time::Duration;
 
 use quatrelle_model::NextcloudCaps;
-use quatrelle_model::pim::talk::{Event, FOUND_BODY, FOUND_MAX, Left, MAX_TEXT, NewRoom, NotStarted, StartedRoom, TalkPick, TalkSource, pick_of};
+use quatrelle_model::pim::talk::{
+    Event, FOUND_BODY, FOUND_MAX, Left, MAX_TEXT, NewRoom, NotStarted, Place, StartedRoom, TalkPick, TalkSource, pick_of,
+};
 use serde_json::{Map, json};
 
 use super::super::outbox::{MAX_LOCAL, MAX_OUTBOX};
@@ -294,7 +296,7 @@ impl Worker {
     pub(super) fn room_started(&mut self, ask: u64, room: TalkRoom, left: Vec<(TalkPick, Left)>, someone: bool, local: String, text: String) {
         self.list_due = self.now();
         if someone {
-            self.send_job(&room.token, local.clone(), text, None);
+            self.send_job(&room.token, local.clone(), text, Place::default());
         }
         // The outbox may have filled up while the people were added.
         let sent = someone && self.outbox.iter().any(|r| r.local == local);

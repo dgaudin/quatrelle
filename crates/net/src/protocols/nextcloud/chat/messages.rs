@@ -4,7 +4,7 @@
 //! reference, the read marker; and a message read as hostile JSON.
 
 use quatrelle_mime::rich::talk::{POLL, talk_text};
-use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_SIDE, MAX_TEXT, POLL_QUESTION, POLLS_KEPT, RichObject, poll_number};
+use quatrelle_model::pim::talk::{MAX_NAME, MAX_OBJECTS, MAX_SIDE, MAX_TEXT, POLL_QUESTION, POLLS_KEPT, Place, RichObject, poll_number};
 use quatrelle_model::pim::teams::{Attachment, ChatMessage, MessageKind, short_line};
 
 use super::gestures::{changed_of, quote_of, reactions_of};
@@ -117,8 +117,9 @@ impl Nextcloud {
 
     /// Send a message; `reference` ([`talk_reference`]) comes back with it, so a send whose answer
     /// was lost is found again by [`talk_sent`](Self::talk_sent). The id of the message made.
-    /// Longer than the server takes: [`NextcloudError::TooLong`]. `reply_to`: the id of the message it answers.
-    pub fn talk_send(&self, token: &str, text: &str, reference: &str, reply_to: Option<i64>) -> Result<Option<i64>, NextcloudError> {
+    /// Longer than the server takes: [`NextcloudError::TooLong`]. `place`: what it answers, the
+    /// thread it is in or begins, and whether anyone is notified.
+    pub fn talk_send(&self, token: &str, text: &str, reference: &str, place: &Place) -> Result<Option<i64>, NextcloudError> {
         let path = chat_path(token)?;
         if text.trim().is_empty() {
             return Err(NextcloudError::Failed("There is nothing to send".into()));
@@ -127,10 +128,14 @@ impl Nextcloud {
             return Err(NextcloudError::TooLong);
         }
         let reference = word(reference, 64);
-        let reply = reply_to.filter(|id| *id > 0).map(|id| id.to_string());
+        let place = place.clone().kept();
+        let (reply, thread) = (place.reply_to.map(|id| id.to_string()), place.thread_sent().map(|id| id.to_string()));
         let mut fields = vec![("message", text), ("referenceId", reference.as_str())];
-        if let Some(reply) = &reply {
-            fields.push(("replyTo", reply));
+        fields.extend(reply.as_deref().map(|id| ("replyTo", id)));
+        fields.extend(thread.as_deref().map(|id| ("threadId", id)));
+        fields.extend(place.title_sent().map(|title| ("threadTitle", title)));
+        if place.silent {
+            fields.push(("silent", "true"));
         }
         let r = match self.ocs("POST", &path, &fields, WITHIN) {
             Err(NextcloudError::Refused { status: 413, .. }) => return Err(NextcloudError::TooLong),

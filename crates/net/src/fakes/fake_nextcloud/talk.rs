@@ -47,6 +47,10 @@ pub struct Message {
     pub expires: i64,
     /// It was sent as a voice message (`messageType` is `voice-message`).
     pub voice: bool,
+    /// Nobody was notified of it (`silent`).
+    pub silent: bool,
+    /// The thread it was sent in, as the sending named it (`threadId`); 0: none.
+    pub thread: i64,
 }
 
 impl Message {
@@ -69,6 +73,8 @@ impl Message {
             edited: 0,
             expires: 0,
             voice: false,
+            silent: false,
+            thread: 0,
         }
     }
 
@@ -90,6 +96,9 @@ impl Message {
         }
         if self.voice {
             v["messageType"] = json!("voice-message");
+        }
+        if self.silent {
+            v["silent"] = json!(true);
         }
         if self.edited > 0 {
             v["lastEditTimestamp"] = json!(self.edited);
@@ -555,6 +564,8 @@ impl Data {
         self.chat.next_message += 1;
         let mut message = Message::said(self.chat.next_message, LOGIN, &text);
         message.reference = reference;
+        message.silent = matches!(get("silent"), Some("true" | "1"));
+        message.thread = get("threadId").and_then(|n| n.parse().ok()).unwrap_or(0);
         if let Some(parent) =
             get("replyTo").and_then(|n| n.parse::<i64>().ok()).and_then(|id| self.chat.rooms[at].messages.iter().find(|m| m.id == id))
         {

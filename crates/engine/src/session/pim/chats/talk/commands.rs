@@ -91,7 +91,9 @@ impl Session {
             return Err(CmdError::Params(format!("a message is at most {longest} characters")));
         }
         let local = format!("talk-{}", self.fresh_id());
-        self.push_job(Job::Talk { job: talk::Job::Send { account, room, local: local.clone(), text: text.to_string(), reply_to } });
+        self.push_job(Job::Talk {
+            job: talk::Job::Send { account, room, local: local.clone(), text: text.to_string(), place: talk::Place::answering(reply_to) },
+        });
         self.talk_chats.keep_shown(&local, typed);
         Ok(local)
     }

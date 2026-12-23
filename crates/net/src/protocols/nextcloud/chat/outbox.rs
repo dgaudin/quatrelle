@@ -8,7 +8,7 @@
 //! computer shut down) looks for it first when it starts again.
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::{Event, MAX_TEXT, row_id, valid_token};
+use quatrelle_model::pim::talk::{Event, MAX_TEXT, Place, row_id, valid_token};
 use quatrelle_model::pim::teams::{Block, BlockKind, ChatText, OutKind, OutState, Outgoing, Run, Unsent};
 use serde::{Deserialize, Serialize};
 
@@ -44,9 +44,10 @@ pub(crate) struct OutRecord {
     /// new one).
     #[serde(default)]
     pub(crate) what: OutKind,
-    /// The id of the message a sent one answers.
-    #[serde(default)]
-    pub(crate) reply_to: Option<i64>,
+    /// What a sent one answers, and whether anyone is notified: beside the other fields, where
+    /// `reply_to` was alone before.
+    #[serde(flatten)]
+    pub(crate) place: Place,
 }
 
 fn key(seq: u64) -> String {
@@ -69,7 +70,7 @@ impl Copy {
                     && r.local.chars().count() <= MAX_LOCAL
                     && r.reference.len() <= 64
                     && changes::sound(&r.what)
-                    && r.reply_to.is_none_or(|id| id > 0);
+                    && r.place.sound();
                 ok.then_some(r)
             })
             .take(MAX_OUTBOX)
@@ -159,7 +160,7 @@ impl Worker {
     }
 
     /// A message to send: kept, then sent in its turn. One that can't be is told as not sent.
-    pub(super) fn send_job(&mut self, room: &str, local: String, text: String, reply_to: Option<i64>) {
+    pub(super) fn send_job(&mut self, room: &str, local: String, text: String, place: Place) {
         if self.outbox.iter().any(|r| r.local == local) {
             return;
         }
@@ -174,7 +175,7 @@ impl Worker {
             state: OutState::NotSent { reason, code: None },
             posted: false,
             what: OutKind::Send,
-            reply_to: None,
+            place: Place::default(),
         };
         let refused = if text.trim().is_empty() || token.is_none() {
             Some(Unsent::Refused)
@@ -202,7 +203,7 @@ impl Worker {
             state: OutState::Waiting,
             posted: false,
             what: OutKind::Send,
-            reply_to: reply_to.filter(|id| *id > 0),
+            place: place.kept(),
         };
         self.next_seq = self.next_seq.saturating_add(1);
         self.save_out(&r);
@@ -315,7 +316,7 @@ impl Worker {
                 self.emit_outbox(None);
             }
         }
-        match n.talk_send(&r.token, &r.text, &r.reference, r.reply_to) {
+        match n.talk_send(&r.token, &r.text, &r.reference, &r.place) {
             Ok(id) => {
                 self.succeeded();
                 self.delivered(r.seq, id);

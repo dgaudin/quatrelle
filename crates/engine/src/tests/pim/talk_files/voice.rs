@@ -107,7 +107,7 @@ fn a_recording_is_kept_until_it_is_sent() {
     assert!(s.talk_can_voice(&chat()));
     let path = recording("kept");
     let ask = send(&mut s, &path);
-    let job = talk::Job::Voice { account: "sample".into(), room: "r2".into(), ask, file: path.clone(), reply_to: None };
+    let job = talk::Job::Voice { account: "sample".into(), room: "r2".into(), ask, file: path.clone(), place: talk::Place::default() };
     assert_eq!(talk_jobs(&mut s), [job]);
     assert!(s.talk_send_recording(&json!({"chat": chat(), "path": path})).is_err(), "it is on its way");
     // An answer to nothing asked, or of another account, is no answer.

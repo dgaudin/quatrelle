@@ -244,6 +244,8 @@ impl Data {
             "mimetype": quatrelle_mime::mime_from_name(name),
         }});
         message.voice = meta["messageType"] == "voice-message" && (name.ends_with(".mp3") || name.ends_with(".wav"));
+        message.silent = meta["silent"] == true;
+        message.thread = meta["threadId"].as_i64().unwrap_or(0);
         if let Some(parent) = meta["replyTo"].as_i64().and_then(|id| room.messages.iter().find(|m| m.id == id)) {
             message.parent = json!({"id": parent.id});
         }
