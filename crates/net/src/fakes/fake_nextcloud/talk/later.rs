@@ -19,6 +19,8 @@ pub struct Scheduling {
     pub drop_next: bool,
     /// The next one is done, and a proxy answers this status in the server's place.
     pub done_but_says: Option<u16>,
+    /// The words are kept another way than they were given.
+    pub rewrites: bool,
     /// So many lists are given, then none is: the connection closes.
     pub lists_left: Option<usize>,
     /// How many were made: each its number.
@@ -168,7 +170,7 @@ impl Data {
         let later = FakeLater {
             // Longer than a number a double holds.
             id: (7_277_186_123_456_789_000 + self.chat.scheduling.made).to_string(),
-            text: text.into(),
+            text: if self.chat.scheduling.rewrites { text.to_uppercase() } else { text.into() },
             at: send_at,
             silent,
             thread: asked["threadId"].as_i64().unwrap_or(0),

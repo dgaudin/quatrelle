@@ -197,6 +197,26 @@ fn a_making_nobody_can_tell_of_is_said_and_not_made_again() {
     // Asked again by the user, it is made: the server never had it.
     assert_eq!(make(&mut h, 2, later("Hello", AT)).0, None);
     assert_eq!(kept(&h).len(), 2);
+    // That ends it: the same asked for once more is another message.
+    assert_eq!(make(&mut h, 3, later("Hello", AT)).0, None);
+    assert_eq!(kept(&h).len(), 3);
+}
+
+/// The answer lost, and in the list a message that wasn't there, of that time and of other words: a
+/// server that writes them its own way, or one made elsewhere. It is said that it may be it, and asked
+/// for again it isn't made before that was said with the list in hand.
+#[test]
+fn a_message_in_other_words_may_be_the_one_asked_for() {
+    let mut h = with(vec![FakeLater::new("7", "Bye", AT)]);
+    scheduling(&h, |s| (s.lose_next, s.rewrites) = (true, true));
+    for ask in [1, 2] {
+        let (error, list) = make(&mut h, ask, later("Hello", AT));
+        assert_eq!((error, texts(&list.unwrap())), (Some(LaterError::MaybeMade), vec!["Bye", "HELLO"]), "{ask}");
+        assert_eq!(writes(&h), 1, "{ask}");
+    }
+    // Asked for once more all the same, it is.
+    assert_eq!(make(&mut h, 3, later("Hello", AT)).0, None);
+    assert_eq!((kept(&h).len(), writes(&h)), (3, 2));
 }
 
 /// Neither the answer nor the list comes: it may be there. Asked for again by the user, it is found

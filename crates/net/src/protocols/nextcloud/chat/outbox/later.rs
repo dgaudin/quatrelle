@@ -8,8 +8,10 @@
 //! A making whose answer was lost is never asked again on its own (the server has no reference of
 //! it): the list read before it and the one read after tell, a message of the same words and time
 //! that wasn't there being the one asked for; when they don't, it is said that it may be there,
-//! and the same message asked for again by the user is first looked for. A change or a deletion can
-//! be asked twice: the list says whether it was made.
+//! and the same message asked for again by the user is first looked for. One of that time in other
+//! words may be it, written the server's own way, or another: that is said too, and it isn't made
+//! before the user had that list before them. A change or a deletion can be asked twice: the list says
+//! whether it was made.
 //!
 //! What is hostile here: the list, read for at most [`LATER_BODY`] and brought within the model's
 //! bounds; an id goes back into an address only when it is digits ([`later_id_ok`]). The server's
@@ -63,8 +65,15 @@ struct Lost {
     token: String,
     text: String,
     at: i64,
-    /// What the server had before it.
+    /// What the server had before it, and what the user was told since that may be it.
     before: BTreeSet<String>,
+}
+
+impl Lost {
+    /// Whether it is that of `later` in room `token`.
+    fn of(&self, token: &str, later: &NewLater) -> bool {
+        self.token == token && self.at == later.at && same_words(&self.text, &later.text)
+    }
 }
 
 /// The user's scheduled messages of a `…/schedule` answer, the soonest first, within the bounds of
@@ -241,9 +250,9 @@ impl Worker {
                 // What is there before, or a lost answer couldn't be told from a message made
                 // earlier: not read, nothing is asked.
                 let before = self.laters_from(&n, &token)?;
-                if self.found_again(&token, later, &before) {
+                if let Some(said) = self.lost_before(&token, later, &before) {
                     *list = Some(Ok(before));
-                    return Ok(());
+                    return said;
                 }
                 (n.talk_later_write("POST", &path(None)?, Some(made(later))), before.into_iter().map(|l| l.id).collect())
             }
@@ -256,6 +265,10 @@ impl Worker {
         let e = match went {
             Went::Taken => {
                 self.succeeded();
+                // Made: what was lost before it is no longer looked for.
+                if let Wish::Make(later) = wish {
+                    self.laters.lost.retain(|l| !l.of(&token, later));
+                }
                 return Ok(());
             }
             Went::Refused(e) => {
@@ -286,6 +299,7 @@ impl Worker {
             Wish::Drop(_) if done && goes.is_some_and(|at| at <= self.server_clock.now()) => Err(LaterError::Gone),
             _ if done => Ok(()),
             Wish::Make(later) => {
+                self.laters.lost.retain(|l| !l.of(&token, later));
                 if self.laters.lost.len() >= LOST_MAX {
                     self.laters.lost.remove(0);
                 }
@@ -296,13 +310,23 @@ impl Worker {
         }
     }
 
-    /// Whether `later`, asked for again after an answer that was lost, is among `now`: made then,
-    /// it isn't made twice.
-    fn found_again(&mut self, token: &str, later: &NewLater, now: &[TalkLater]) -> bool {
-        let same = |l: &Lost| l.token == token && l.at == later.at && same_words(&l.text, &later.text);
-        let Some(at) = self.laters.lost.iter().position(|l| same(l) && now.iter().any(|m| is_it(m, later, &l.before))) else { return false };
-        self.laters.lost.remove(at);
-        true
+    /// What `now` says of `later`, asked for again after an answer that was lost; none when nothing of it
+    /// is there. Made then, it isn't made twice. A message of that time that wasn't there before, in
+    /// other words, may be it: said once more, the user having the list; asked for again after that, it
+    /// is another.
+    fn lost_before(&mut self, token: &str, later: &NewLater, now: &[TalkLater]) -> Option<Result<(), LaterError>> {
+        let at = self.laters.lost.iter().position(|l| l.of(token, later))?;
+        let lost = self.laters.lost.get_mut(at)?;
+        if now.iter().any(|m| is_it(m, later, &lost.before)) {
+            self.laters.lost.remove(at);
+            return Some(Ok(()));
+        }
+        let perhaps: Vec<String> = now.iter().filter(|m| m.at == later.at && !lost.before.contains(&m.id)).map(|m| m.id.clone()).collect();
+        if perhaps.is_empty() {
+            return None;
+        }
+        lost.before.extend(perhaps);
+        Some(Err(LaterError::MaybeMade))
     }
 
     /// The client for what is asked of the scheduled messages of room `token`, now or never.
