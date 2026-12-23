@@ -12,11 +12,14 @@
 //! sent from out of sight ([`settle`]).
 //!
 //! What is hostile here: the paths, and the share they are on. What it costs is bounded: a thread a
-//! lot, at most [`THREADS`] at once (one may be held as long as the system waits: past them, files
-//! can't be read), each ending at the first answer nobody waits for any more.
+//! lot, at most [`THREADS`] at once, each ending at the first answer nobody waits for any more. One
+//! asking for a file of a share that is gone may never come back: past [`MOST`] it no longer counts
+//! among those, or a dead share would end by barring every other file, those of this computer too. A
+//! file asked for so isn't asked for by another thread ([`Place::asks`]), so trying again holds none
+//! more, and [`HELD`] at most are held in all.
 
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -27,8 +30,12 @@ use super::*;
 const MOST: Duration = Duration::from_secs(5);
 /// How long before it is said that they are looked at: most answer at once.
 const UNSAID: Duration = Duration::from_millis(300);
-/// The most threads asking for files at once.
+/// The most threads asking for files at once, those held by a share that doesn't answer left out.
 const THREADS: usize = 32;
+/// The most threads there are, those held included.
+const HELD: usize = 512;
+/// How soon a file another thread is held by is asked for again, while it is waited for.
+const HELD_AGAIN: Duration = Duration::from_millis(100);
 /// How soon the window looks for answers again, while it waits for some.
 pub(crate) const AGAIN: Duration = Duration::from_millis(30);
 
@@ -72,22 +79,73 @@ impl Lot {
     }
 }
 
-/// A thread's place among [`THREADS`], given back as it ends.
-struct Place;
+/// What a thread asks for now, and since when.
+struct Asking {
+    path: PathBuf,
+    since: Instant,
+}
 
-static TAKEN: AtomicUsize = AtomicUsize::new(0);
+impl Asking {
+    fn of(path: PathBuf) -> Asking {
+        Asking { path, since: Instant::now() }
+    }
+
+    /// Nobody waits for its answer any more, and it hasn't come.
+    fn is_held(&self) -> bool {
+        self.since.elapsed() >= MOST
+    }
+}
+
+/// Every thread that asks, by its number.
+static ASKING: Mutex<BTreeMap<u64, Asking>> = Mutex::new(BTreeMap::new());
+
+fn asking() -> MutexGuard<'static, BTreeMap<u64, Asking>> {
+    ASKING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A thread's place among those that ask, given back as it ends.
+struct Place(u64);
 
 impl Place {
     fn take() -> Option<Place> {
-        let more = |n: usize| (n < THREADS).then_some(n + 1);
-        TAKEN.try_update(Ordering::SeqCst, Ordering::SeqCst, more).ok().map(|_| Place)
+        let mut all = asking();
+        if all.len() >= HELD || all.values().filter(|a| !a.is_held()).count() >= THREADS {
+            return None;
+        }
+        let n = all.last_key_value().map_or(0, |(n, _)| n.saturating_add(1));
+        all.insert(n, Asking::of(PathBuf::new()));
+        Some(Place(n))
+    }
+
+    /// Whether `path` is this thread's to ask for, from now on: not while another is held by it.
+    fn asks(&self, path: &Path) -> bool {
+        let mut all = asking();
+        if all.values().any(|a| a.path == path && a.is_held()) {
+            return false;
+        }
+        all.insert(self.0, Asking::of(path.to_path_buf()));
+        true
     }
 }
 
 impl Drop for Place {
     fn drop(&mut self) {
-        TAKEN.fetch_sub(1, Ordering::SeqCst);
+        asking().remove(&self.0);
     }
+}
+
+/// For the tests: those asking for one of `paths` have been for long.
+#[cfg(test)]
+pub(super) fn asked_long_ago(paths: &[PathBuf]) {
+    for a in asking().values_mut().filter(|a| paths.contains(&a.path)) {
+        a.since = a.since.checked_sub(Duration::from_secs(60)).unwrap_or(a.since);
+    }
+}
+
+/// For the tests: how many threads ask for one of `paths`.
+#[cfg(test)]
+pub(super) fn asking_for(paths: &[PathBuf]) -> usize {
+    asking().values().filter(|a| paths.contains(&a.path)).count()
 }
 
 /// The thread that asks for `paths`, one after the other; whether there is one.
@@ -98,8 +156,10 @@ fn ask(paths: Vec<PathBuf>, sizes: &Sizes) -> bool {
     };
     let sizes = Arc::downgrade(sizes);
     let work = move || {
-        let _place = place;
         for path in paths {
+            while sizes.strong_count() > 0 && !place.asks(&path) {
+                std::thread::sleep(HELD_AGAIN);
+            }
             if sizes.strong_count() == 0 {
                 return;
             }

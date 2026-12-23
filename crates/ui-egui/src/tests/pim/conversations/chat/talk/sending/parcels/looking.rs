@@ -123,3 +123,25 @@ fn files_given_back_are_looked_at_away_from_the_window() {
     until(&mut r, |r| held(&r.a).1.len() == 3);
     assert_eq!(held(&r.a).1, ["slow.pdf", "roof.jpg", "since.txt"]);
 }
+
+/// A share that is gone holds every thread sent to it, for as long as the system waits: however many
+/// were, a file of this computer is still taken, and a file asked for again holds no other thread.
+#[test]
+fn a_share_that_is_gone_never_bars_the_files_of_this_computer() {
+    let mut r = Rig::new("talk-looking-gone");
+    let names: Vec<String> = (0..40).map(|n| format!("gone-{n}.pdf")).collect();
+    let paths = files(&r.dir, &names.iter().map(String::as_str).chain(["here.txt"]).collect::<Vec<_>>());
+    let (here, gone) = paths.split_last().unwrap();
+    gone.iter().for_each(|p| slow::hold(p));
+    for path in gone.iter().chain([&gone[0], &gone[0]]) {
+        r.drop_files(std::slice::from_ref(path));
+        assert!(slow::is_asked(path), "a thread asks for it");
+        long_ago(&mut r);
+        r.frame(vec![]);
+        assert!(held(&r.a).1.is_empty(), "{}", path.display());
+    }
+    assert_eq!(slow::asking_for(gone), gone.len(), "tried again, no thread more");
+    r.drop_files(std::slice::from_ref(here));
+    until(&mut r, |r| held(&r.a).1 == ["here.txt"]);
+    gone.iter().for_each(|p| slow::answer(p));
+}
