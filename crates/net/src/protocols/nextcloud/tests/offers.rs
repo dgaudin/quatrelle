@@ -132,7 +132,7 @@ fn the_fake_has_a_route_for_each_offer() {
     let user = serving(Chat { rooms: vec![ChatRoom { participant_type: 3, ..moderated() }], ..Chat::default() });
     assert_eq!(status(&user, "PUT", "v4/room/abc123/read-only", &[("state", "1")]), 403);
     // A server set to keep the files together says so of the two calls that keep them apart.
-    let files = Files { attachments: Attachments { refuse_next: Some(507) }, ..Files::default() };
+    let files = Files { attachments: Attachments { refuse_next: Some(507), ..Attachments::default() }, ..Files::default() };
     let chat = Chat { caps: true, no_subfolders: true, rooms: vec![moderated()], ..Chat::default() };
     let flat = fake_nextcloud::serve(Data { chat, dav: files, ..Data::default() });
     let folder = "v1/chat/abc123/attachment/folder";

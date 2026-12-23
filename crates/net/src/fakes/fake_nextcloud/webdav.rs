@@ -2,11 +2,12 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The fake Nextcloud's files: the user's folders and files over WebDAV
 //! (`/remote.php/dav/files/ana/…`: `PROPFIND` of one name, or of a folder's entries with
-//! `Depth: 1` (`cloud.rs`), `MKCOL`, `PUT` that never replaces, `GET`), and the share of a file in
+//! `Depth: 1` (`cloud.rs`), `MKCOL`, `PUT` that never replaces, `GET`, `DELETE` of a file), and the
+//! share of a file in
 //! a Talk conversation (`shareType=10`, which makes its message: a voice message when
 //! `talkMetaData` says so and the name ends as one Talk keeps) or a public link (`shareType=3`,
-//! `cloud.rs`). Contents are text, or bytes for those that aren't ([`Files::raw`]). Every request is
-//! in the log like any other.
+//! `cloud.rs`), or in the folder of the conversation itself (`webdav/attachment.rs`). Contents are
+//! text, or bytes for those that aren't ([`Files::raw`]). Every request is in the log like any other.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Condvar;
@@ -31,6 +32,9 @@ pub struct Files {
     pub shares: Vec<(String, String, String)>,
     /// The next `PUT` is answered with this status, nothing kept.
     pub refuse_put: Option<u16>,
+    /// The next `PUT`s are answered with these statuses, nothing kept: 0 closes the connection, 200
+    /// keeps the file as usual.
+    pub refuse_puts: VecDeque<u16>,
     /// The next `PUT` is kept but its answer is lost: the connection closes.
     pub lose_next_put: bool,
     /// The next share in a conversation is answered with this status, nothing made.
@@ -153,6 +157,9 @@ impl Data {
                 if let Some(status) = self.dav.refuse_put.take() {
                     return (status, Value::Null);
                 }
+                if let Some(status) = self.dav.refuse_puts.pop_front().filter(|s| *s != 200) {
+                    return (status, Value::Null);
+                }
                 if self.dav.files.contains_key(&place) {
                     return (412, Value::Null);
                 }
@@ -168,6 +175,13 @@ impl Data {
                 }
                 (201, Value::Null)
             }
+            "DELETE" => match self.dav.files.remove(&place) {
+                Some(_) => {
+                    self.dav.raw.remove(&place);
+                    (204, Value::Null)
+                }
+                None => (404, Value::Null),
+            },
             "GET" => {
                 std::thread::sleep(std::time::Duration::from_millis(self.dav.wait_ms));
                 if let Some(hold) = self.dav.hold.clone() {

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The files of a fake Nextcloud's conversation put in a folder of its own, in Talk's two calls:
-//! `POST …/chat/<token>/attachment/folder` says where, a `PUT` puts the file there (`webdav.rs`), and
-//! `POST …/chat/<token>/attachment` moves it and writes its message. A server set otherwise
-//! ([`Chat::no_subfolders`]) answers 501 to both, as Talk does.
-//!
-//! Not written yet: 501 to both.
+//! `POST …/chat/<token>/attachment/folder` says where they wait (`Talk/<room>-<token>/Draft`, made
+//! then), a `PUT` puts the file there (`webdav.rs`), and `POST …/chat/<token>/attachment` moves it
+//! beside, numbered when its name is taken, and writes its message. A file that isn't there is a
+//! 404, one elsewhere a 422. A server set otherwise ([`Chat::no_subfolders`]) answers 501 to both,
+//! as Talk does.
 
 use super::*;
 
@@ -14,18 +14,72 @@ use super::*;
 pub struct Attachments {
     /// The next of the two calls is answered with this status, nothing done.
     pub refuse_next: Option<u16>,
+    /// The next files published are answered with these statuses, nothing done: 0 closes the
+    /// connection, 200 publishes as usual.
+    pub refuse_publish: VecDeque<u16>,
+    /// The next file is published but its answer is lost: the connection closes.
+    pub lose_next: bool,
+    /// The next file is moved, no message is written and no answer comes.
+    pub stuck_next: bool,
+    /// Where the files are said to wait, in place of where they do.
+    pub folder: Option<String>,
+    /// The files published: their conversation, where they are now, their reference.
+    pub published: Vec<(String, String, String)>,
 }
 
 impl Data {
     /// A `POST` to `…/chat/<token>/attachment` of the room at `at` (`folder`: to
     /// `…/attachment/folder`), its body in JSON.
-    pub(in super::super) fn attachment_call(&mut self, at: usize, _folder: bool, _body: &[u8]) -> (u16, Value) {
-        if self.chat.rooms.get(at).is_none_or(|r| r.read_only) {
-            return ocs(403, json!({}));
-        }
+    pub(in super::super) fn attachment_call(&mut self, at: usize, folder: bool, body: &[u8]) -> (u16, Value) {
+        let Some(room) = self.chat.rooms.get(at).filter(|r| !r.read_only) else { return ocs(403, json!({})) };
+        let (token, own) = (room.token.clone(), format!("/Talk/{}-{}", room.name, room.token));
         if let Some(status) = self.dav.attachments.refuse_next.take() {
             return ocs(status, json!({}));
         }
-        ocs(501, json!({}))
+        if self.chat.no_subfolders {
+            return ocs(501, json!({}));
+        }
+        let sent: Value = serde_json::from_slice(body).unwrap_or_default();
+        if folder {
+            self.dav.folders.extend(["/Talk".to_string(), own.clone(), format!("{own}/Draft")]);
+            let names = sent["fileNames"].as_array().into_iter().flatten().filter_map(Value::as_str);
+            let renames: Vec<Value> = names.map(|n| json!({n: self.numbered_in(&own, n)})).collect();
+            let said = self.dav.attachments.folder.clone().unwrap_or_else(|| format!("{}/Draft", own.trim_start_matches('/')));
+            return ocs(200, json!({"folder": said, "renames": renames}));
+        }
+        match self.dav.attachments.refuse_publish.pop_front() {
+            Some(0) => return (0, Value::Null),
+            Some(status) if status != 200 => return ocs(status, json!({"error": "refused"})),
+            _ => {}
+        }
+        let text = |name: &str| sent[name].as_str().unwrap_or_default().to_string();
+        let from = format!("/{}", text("filePath"));
+        if from.strip_prefix(&format!("{own}/Draft/")).is_none_or(|name| name.is_empty() || name.contains('/')) {
+            return ocs(422, json!({"error": "path"}));
+        }
+        let Some(content) = self.dav.files.remove(&from) else { return ocs(404, json!({"error": "file"})) };
+        let to = format!("{own}/{}", self.numbered_in(&own, &text("fileName")));
+        if let Some(bytes) = self.dav.raw.remove(&from) {
+            self.dav.raw.insert(to.clone(), bytes);
+        }
+        self.dav.files.insert(to.clone(), content);
+        if std::mem::take(&mut self.dav.attachments.stuck_next) {
+            return (0, Value::Null);
+        }
+        self.share_said(at, &to, &text("referenceId"), &text("talkMetaData"));
+        self.dav.attachments.published.push((token, to, text("referenceId")));
+        if std::mem::take(&mut self.dav.attachments.lose_next) {
+            return (0, Value::Null);
+        }
+        ocs(200, json!({"renames": []}))
+    }
+
+    /// `name`, with ` (1)`, ` (2)`… before its extension when `folder` has one, as Talk numbers.
+    fn numbered_in(&self, folder: &str, name: &str) -> String {
+        let (stem, ext) = name.rsplit_once('.').map_or((name, String::new()), |(s, e)| (s, format!(".{e}")));
+        (0..)
+            .map(|n| if n == 0 { name.to_string() } else { format!("{stem} ({n}){ext}") })
+            .find(|n| !self.dav.files.contains_key(&format!("{folder}/{n}")))
+            .unwrap_or_default()
     }
 }
