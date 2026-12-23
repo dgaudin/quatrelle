@@ -115,12 +115,19 @@ fn edit_not_made(o: &Outgoing, message: &str) -> bool {
     not_sent(o) && matches!(&o.what, OutKind::Edit { message: m, .. } if m == message)
 }
 
-/// What is said of something not made in a conversation that isn't on screen.
-fn not_made(what: &OutKind) -> Option<&'static str> {
+/// Something not made in a conversation that isn't on screen, which is said.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NotMade {
+    Send,
+    Edit,
+    Deletion,
+}
+
+fn not_made(what: &OutKind) -> Option<NotMade> {
     match what {
-        OutKind::Send => Some("A message to {chat} wasn't sent"),
-        OutKind::Edit { .. } => Some("Your edit in {chat} wasn't made"),
-        OutKind::Delete { .. } => Some("Your deletion in {chat} wasn't made"),
+        OutKind::Send => Some(NotMade::Send),
+        OutKind::Edit { .. } => Some(NotMade::Edit),
+        OutKind::Delete { .. } => Some(NotMade::Deletion),
         OutKind::React { .. } | OutKind::Undelete { .. } => None,
     }
 }
@@ -412,13 +419,13 @@ impl Session {
     /// each space and kind.
     pub(super) fn webex_outbox_said(&mut self, mut said: Vec<Outgoing>) {
         let c = &mut self.webex_chats;
-        let mut new: Vec<(String, &'static str)> = Vec::new();
+        let mut new: Vec<(String, NotMade)> = Vec::new();
         for o in said.iter().filter(|o| not_sent(o)) {
             if surely_not_sent(o) {
                 c.writing.uncount(o);
             }
             // One first heard of so (the outbox of a start before) was said then.
-            let news = c.going_out(&o.local).filter(|before| !not_sent(before)).and_then(|_| not_made(&o.what)).map(|t| (o.chat.clone(), t));
+            let news = c.going_out(&o.local).filter(|before| !not_sent(before)).and_then(|_| not_made(&o.what)).map(|what| (o.chat.clone(), what));
             new.extend(news.filter(|n| !new.contains(n)));
         }
         c.writing.handed.retain_mut(|h| {
@@ -431,12 +438,17 @@ impl Session {
         });
         c.reading.outbox = said;
         c.outgoing_changed();
-        for (chat, template) in new {
+        for (chat, what) in new {
             if self.webex_on_screen(&chat) {
                 continue;
             }
             let name = self.webex_chats.row(&chat).map(|r| one_line(&r.name)).filter(|n| !n.is_empty()).unwrap_or_else(|| "Webex".into());
-            self.notice_with(template, &[("chat", &name)], true);
+            let named = [("chat", name.as_str())];
+            match what {
+                NotMade::Send => self.notice_with("A message to {chat} wasn't sent", &named, true),
+                NotMade::Edit => self.notice_with("Your edit in {chat} wasn't made", &named, true),
+                NotMade::Deletion => self.notice_with("Your deletion in {chat} wasn't made", &named, true),
+            }
         }
     }
 
