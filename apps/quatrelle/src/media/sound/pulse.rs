@@ -98,8 +98,10 @@ impl Device for Pulse {
             link.ask_while(&Command::CreateRecordStream(asked), &wanted).map_err(|e| e.trouble(Trouble::NoMicrophone))?;
         let format = shape(stream.sample_spec)?;
         let mut kept = Vec::new();
-        // Whether it gives nothing but silence, and what was last asked about that, and when.
-        let (mut hushed, mut asked): (bool, Option<(u32, Instant)>) = (false, None);
+        // Whether it gives nothing but silence, and what was last asked about that, when, and
+        // whether it was answered: one question at a time, or a server that takes longer than the
+        // time between two would never be heard.
+        let (mut hushed, mut asked): (bool, Option<(u32, Instant, bool)>) = (false, None);
         loop {
             let went_on = match link.next()? {
                 Some(Said::Sound(channel, bytes)) if channel == stream.channel => {
@@ -113,7 +115,8 @@ impl Device for Pulse {
                     }
                     ear.heard(format, &samples)
                 }
-                Some(Said::Reply(seq, about)) if asked.is_some_and(|(n, _)| n == seq) => {
+                Some(Said::Reply(seq, about)) if asked.is_some_and(|(n, ..)| n == seq) => {
+                    asked = asked.map(|(n, at, _)| (n, at, true));
                     if let Some(source) = source(&about, link.version) {
                         ear.muted(source.muted);
                     }
@@ -125,8 +128,8 @@ impl Device for Pulse {
             if went_on == ControlFlow::Break(()) {
                 return Ok(());
             }
-            if hushed && asked.is_none_or(|(_, at)| at.elapsed() >= LOOK) {
-                asked = Some((link.send(&question(&microphone))?, Instant::now()));
+            if hushed && asked.is_none_or(|(_, at, answered)| at.elapsed() >= if answered { LOOK } else { self.answer.max(LOOK) }) {
+                asked = Some((link.send(&question(&microphone))?, Instant::now(), false));
             }
         }
     }

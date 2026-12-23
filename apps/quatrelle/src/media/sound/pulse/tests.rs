@@ -265,6 +265,26 @@ fn a_muted_microphone_opens_and_is_said_to_be() {
     done.join().unwrap();
 }
 
+/// A server that takes longer to answer than it is asked again is heard all the same.
+#[test]
+fn a_slow_answer_about_the_microphone_is_heard() {
+    let (pulse, done) = server(|mut s| {
+        let (seq, _) = s.up_to_stream(false).unwrap();
+        microphone_open(&mut s, seq);
+        s.hears(&[0.0; 100]);
+        let (seq, asked) = s.next().unwrap();
+        assert!(matches!(asked, Command::GetSourceInfo(_)));
+        std::thread::sleep(super::LOOK + Duration::from_millis(300));
+        s.muted = true;
+        s.source(seq, None);
+        s.until_closed()
+    });
+    let mut ear = Told(2, Vec::new());
+    assert_eq!(pulse.listen(&mut ear), Ok(()));
+    assert_eq!(ear.1, [false, true]);
+    done.join().unwrap();
+}
+
 /// A microphone that hears something isn't asked about.
 #[test]
 fn a_microphone_that_hears_isnt_asked_about() {
