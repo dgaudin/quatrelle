@@ -1692,7 +1692,7 @@ month	May	Май
 	Where it goes	Куда положить
 	The language model found none of your folders or categories for it.	Языковая модель не нашла для него ни одной вашей папки или категории.
 	Move to {folder}	Переместить в {folder}
-	In Microsoft 365, messages from another account lose their conversation and most of their headers.	В Microsoft 365 сообщения из другой учётной записи теряют свою беседу и большинство заголовков.
+	In Microsoft 365, messages from another account lose most of their headers.	В Microsoft 365 сообщения из другой учётной записи теряют большинство заголовков.
 	Categorize as {category}	Назначить категорию {category}
 	Close without updating	Закрыть без обновления
 	Downloading Quatrelle {version}…	Загрузка Quatrelle {version}…

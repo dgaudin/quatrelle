@@ -6,7 +6,7 @@
 use super::rules_across::with_second_account;
 use super::*;
 
-const LOST: &str = "In Microsoft 365, messages from another account lose their conversation and most of their headers.";
+const LOST: &str = "In Microsoft 365, messages from another account lose most of their headers.";
 
 /// The sample mailbox, a message of its Inbox selected, and a second account on Microsoft 365 or
 /// (`graph` off) as the first one is.

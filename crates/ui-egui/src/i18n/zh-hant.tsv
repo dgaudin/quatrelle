@@ -1692,7 +1692,7 @@ month	May	5月
 	Where it goes	放在哪裡
 	The language model found none of your folders or categories for it.	語言模型沒有為它找到您的任何資料夾或類別。
 	Move to {folder}	移到 {folder}
-	In Microsoft 365, messages from another account lose their conversation and most of their headers.	在 Microsoft 365 中，來自其他帳戶的郵件會失去其交談和大部分的標頭。
+	In Microsoft 365, messages from another account lose most of their headers.	在 Microsoft 365 中，來自其他帳戶的郵件會失去大部分的標頭。
 	Categorize as {category}	歸類為 {category}
 	Close without updating	關閉但不更新
 	Downloading Quatrelle {version}…	正在下載 Quatrelle {version}…

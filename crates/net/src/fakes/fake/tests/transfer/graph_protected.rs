@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Signed and encrypted mail brought to Microsoft 365, kept there as Exchange keeps it: read
-//! back as any of its messages is, its signature verifies and it still decrypts.
+//! back as any of its messages is, its signature verifies and it still decrypts. And what else
+//! of a message goes with it: its conversation.
 
 use super::deposit::{Rig, kept};
 use super::*;
@@ -149,4 +150,38 @@ fn a_signature_that_wouldnt_hold_stays() {
     assert_eq!(subjects(&r.there()), ["one"]);
     assert!(nothing_left(&r));
     r.end();
+}
+
+/// What it answers and its conversation go with a message, as Exchange keeps them; a server that
+/// refuses them has the message all the same.
+#[test]
+fn a_message_keeps_its_conversation() {
+    let mut index = vec![1u8; 22];
+    index.extend([2; 5]);
+    let raw = |thread_index: &str| {
+        format!(
+            "In-Reply-To: <two@studio.example>\r\nReferences: <one@studio.example>\r\n <two@studio.example>\r\nThread-Index: {thread_index}\r\n{}",
+            String::from_utf8(mail("three", "three")).unwrap()
+        )
+        .into_bytes()
+    };
+    let good = crate::imap::base64(&index);
+    for (refused, thread_index, given) in [(false, good.as_str(), true), (false, "!! not one !!", false), (true, good.as_str(), false)] {
+        let mut r = Rig::new("thread", Peer::new(Kind::Graph, "a2"), &[raw(thread_index)]);
+        if let Server::Graph(s) = &r.to.server {
+            s.data.lock().unwrap().filing.thread_refused = refused;
+        }
+        r.file_all();
+        assert!(r.all_filed(), "{:?}", r.states());
+        let there = String::from_utf8(r.there().remove(0).raw).unwrap();
+        let p = quatrelle_mime::parse(there.as_bytes()).unwrap();
+        if refused {
+            assert!(p.in_reply_to.is_empty() && p.references.is_empty(), "{there}");
+        } else {
+            assert_eq!(p.in_reply_to, "two@studio.example");
+            assert_eq!(p.references, ["one@studio.example", "two@studio.example"]);
+        }
+        assert_eq!(there.contains(&format!("Thread-Index: {good}\r\n")), given, "{there}");
+        r.end();
+    }
 }

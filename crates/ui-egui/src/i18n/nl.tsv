@@ -1690,7 +1690,7 @@ month	May	mei
 	Where it goes	Waar het hoort
 	The language model found none of your folders or categories for it.	Het taalmodel vond geen van uw mappen of categorieën ervoor.
 	Move to {folder}	Verplaatsen naar {folder}
-	In Microsoft 365, messages from another account lose their conversation and most of their headers.	In Microsoft 365 verliezen berichten uit een ander account hun gesprek en de meeste van hun kopregels.
+	In Microsoft 365, messages from another account lose most of their headers.	In Microsoft 365 verliezen berichten uit een ander account de meeste van hun kopregels.
 	Categorize as {category}	Categoriseren als {category}
 	Close without updating	Sluiten zonder bij te werken
 	Downloading Quatrelle {version}…	Quatrelle {version} downloaden…

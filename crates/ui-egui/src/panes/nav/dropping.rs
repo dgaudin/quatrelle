@@ -67,7 +67,7 @@ pub(crate) fn drop_label(ctx: &egui::Context) -> Option<String> {
 /// What mail of another account loses in Microsoft 365, said before it goes
 /// ([`Session::made_again`]).
 pub(crate) fn made_again() -> &'static str {
-    tl!("In Microsoft 365, messages from another account lose their conversation and most of their headers.")
+    tl!("In Microsoft 365, messages from another account lose most of their headers.")
 }
 
 #[cfg(test)]

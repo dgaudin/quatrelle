@@ -1690,7 +1690,7 @@ month	May	מאי
 	Where it goes	לאן היא שייכת
 	The language model found none of your folders or categories for it.	המודל השפתי לא מצא לה אף תיקייה או קטגוריה שלך.
 	Move to {folder}	העבר אל {folder}
-	In Microsoft 365, messages from another account lose their conversation and most of their headers.	ב-Microsoft 365, הודעות מחשבון אחר מאבדות את השיחה שלהן ואת רוב הכותרות שלהן.
+	In Microsoft 365, messages from another account lose most of their headers.	ב-Microsoft 365, הודעות מחשבון אחר מאבדות את רוב הכותרות שלהן.
 	Categorize as {category}	סווג כ-{category}
 	Close without updating	לסגור בלי לעדכן
 	Downloading Quatrelle {version}…	מוריד את Quatrelle {version}…

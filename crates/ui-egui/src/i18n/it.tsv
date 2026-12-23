@@ -1692,7 +1692,7 @@ month	May	maggio
 	Where it goes	Dove va
 	The language model found none of your folders or categories for it.	Il modello linguistico non ha trovato nessuna delle tue cartelle o categorie per questo messaggio.
 	Move to {folder}	Sposta in {folder}
-	In Microsoft 365, messages from another account lose their conversation and most of their headers.	In Microsoft 365 i messaggi di un altro account perdono la conversazione e la maggior parte delle intestazioni.
+	In Microsoft 365, messages from another account lose most of their headers.	In Microsoft 365 i messaggi di un altro account perdono la maggior parte delle intestazioni.
 	Categorize as {category}	Categorizza come {category}
 	Close without updating	Chiudi senza aggiornare
 	Downloading Quatrelle {version}…	Download di Quatrelle {version}…

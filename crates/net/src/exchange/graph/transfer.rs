@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Graph: a message brought from another account, made from its fields with the marks it
-//! had: never as a draft, which is all Graph makes of a source.
+//! Graph: a message brought from another account, made from its fields with the marks it had and
+//! its conversation: never as a draft, which is all Graph makes of a source.
 //!
 //! One request takes 4 MB. A message that fits is made in its folder at once. A larger one is
 //! made among the deleted messages, its files put in it one by one ([`super::uploading`]), and
@@ -30,9 +30,16 @@ pub(super) const SESSION_MIN: usize = 3_000_000;
 const FILES_MAX: usize = 250;
 /// How many times a file is put in a message whose answer doesn't come.
 const FILE_TRIES: u32 = 3;
-/// The longest value of a header field taken along.
+/// The most of a message's references, in bytes; its last ones are kept.
+const REFERENCES_MAX: usize = 32 << 10;
+/// The longest Message-ID, and value of a header field, taken along.
 const FIELD_MAX: usize = 998;
 
+/// The conversation, as Exchange keeps it: `PidTagInReplyToId`, `PidTagInternetReferences`,
+/// `PidTagConversationIndex`.
+const IN_REPLY_TO: &str = "String 0x1042";
+const REFERENCES: &str = "String 0x1039";
+const THREAD_INDEX: &str = "Binary 0x0071";
 /// `PidTagMessageClass`, and the `Content-Type` an opaque-signed or encrypted message had
 /// (MS-OXOSMIME 2.1.3.2).
 const CLASS: &str = "String 0x001A";
@@ -81,6 +88,43 @@ fn set(v: &mut Value, id: &str, value: &str) {
     }
 }
 
+/// Take the properties a server may refuse off a message to make; whether it had any.
+fn without_extras(v: &mut Value) -> bool {
+    let Some(props) = v.get_mut("singleValueExtendedProperties").and_then(Value::as_array_mut) else { return false };
+    let had = props.len();
+    props.retain(|p| !matches!(p.get("id").and_then(Value::as_str), Some(IN_REPLY_TO | REFERENCES | THREAD_INDEX)));
+    props.len() < had
+}
+
+/// What a message answers and its conversation, as properties.
+fn conversation(raw: &[u8], p: &mime::Parsed) -> Vec<(&'static str, String)> {
+    let clean =
+        |id: &&String| !id.is_empty() && id.len() <= FIELD_MAX && !id.contains(|c: char| c.is_control() || c.is_whitespace() || "<>".contains(c));
+    let mut out = Vec::new();
+    if let Some(id) = Some(&p.in_reply_to).filter(clean) {
+        out.push((IN_REPLY_TO, format!("<{id}>")));
+    }
+    let mut room = REFERENCES_MAX;
+    let mut last: Vec<String> = Vec::new();
+    for id in p.references.iter().rev().filter(clean) {
+        let Some(left) = room.checked_sub(id.len().saturating_add(3)) else { break };
+        room = left;
+        last.push(format!("<{id}>"));
+    }
+    if !last.is_empty() {
+        last.reverse();
+        out.push((REFERENCES, last.join(" ")));
+    }
+    // 22 bytes, and 5 for each answer since (MS-OXOMSG 2.2.1.3).
+    let index = smime::header_field(raw, "Thread-Index", 4 * FIELD_MAX).map(|v| v.split_whitespace().collect::<String>());
+    if let Some(index) = index.filter(|v| {
+        crate::ews::unb64(v).is_some_and(|b| b.len().checked_sub(22).is_some_and(|more| more.is_multiple_of(5)) && crate::imap::base64(&b) == *v)
+    }) {
+        out.push((THREAD_INDEX, index));
+    }
+    out
+}
+
 /// The marks a message had, on the message to make.
 fn mark(v: &mut Value, marks: &TransferMarks) {
     // `MSGFLAG_READ`, and `MSGFLAG_UNSENT` for a draft.
@@ -104,6 +148,9 @@ fn made_of(raw: &[u8], marks: &TransferMarks) -> Result<Made> {
     let p = mime::parse(raw).ok_or_else(|| refused(TRANSFER_NOT_MAIL))?;
     let mut v = fields_json(raw, &p);
     mark(&mut v, marks);
+    for (id, value) in conversation(raw, &p) {
+        set(&mut v, id, &value);
+    }
     let guarded = smime::is_protected(raw);
     let kept = if guarded { protected::protected(raw, &p).or_else(|| protected::pgp_signed(raw, &p)) } else { None };
     if let Some(kept) = kept {
@@ -205,9 +252,9 @@ impl Client {
     /// in; its id. `again`: tried before, and what that began may be there still.
     pub(crate) fn import_transfer(&self, raw: &[u8], folder: &str, owner: Option<&str>, marks: &TransferMarks, again: bool) -> Result<String> {
         // The source is a stranger's: one that breaks its reading is refused alone.
-        let made = crate::worker::fenced(|| made_of(raw, marks)).unwrap_or_else(|| Err(refused(TRANSFER_NOT_MAIL)))?;
+        let mut made = crate::worker::fenced(|| made_of(raw, marks)).unwrap_or_else(|| Err(refused(TRANSFER_NOT_MAIL)))?;
         if made.files.is_empty() && !made.protected {
-            return self.make(&who(owner), folder, &made).map_err(said);
+            return self.make(&who(owner), folder, &mut made).map_err(said);
         }
         // Graph makes no upload session in another mailbox (a known issue of its documentation).
         if owner.is_some() && made.files.iter().any(|f| f.bytes.len() >= SESSION_MIN) {
@@ -216,10 +263,18 @@ impl Client {
         self.make_beside(raw, folder, owner, made, again)
     }
 
-    /// The message made in `folder`, once: its id.
-    fn make(&self, me: &str, folder: &str, made: &Made) -> Result<String> {
-        let body = serde_json::to_vec(&made.fields).map_err(|e| NetError::Protocol(e.to_string()))?;
-        let v = self.post_once(&format!("{me}/mailFolders/{}/messages", seg(folder)), "application/json", body)?;
+    /// The message made in `folder`, once: its id. A server that refuses its conversation has it
+    /// without.
+    fn make(&self, me: &str, folder: &str, made: &mut Made) -> Result<String> {
+        let path = format!("{me}/mailFolders/{}/messages", seg(folder));
+        let post = |v: &Value| self.post_once(&path, "application/json", serde_json::to_vec(v).map_err(|e| NetError::Protocol(e.to_string()))?);
+        let v = match post(&made.fields) {
+            Err(NetError::No(why)) if why.starts_with("HTTP 400") && without_extras(&mut made.fields) => {
+                log::info!("graph: a message's conversation was refused ({why}); it goes without");
+                post(&made.fields)?
+            }
+            r => r?,
+        };
         id_of(&v).ok_or_else(|| NetError::Unconfirmed("Graph: the message made has no id".into()))
     }
 
@@ -238,7 +293,7 @@ impl Client {
             self.take_away_begun(&me, &beside, &this)?;
         }
         set(&mut made.fields, FILING, &this);
-        let id = match self.make(&me, &beside, &made) {
+        let id = match self.make(&me, &beside, &mut made) {
             // It may be there, and not in its folder: the next try begins by taking it away.
             Err(NetError::Unconfirmed(why)) => return Err(NetError::Closed(why)),
             r => r.map_err(said)?,
