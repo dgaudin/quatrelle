@@ -120,7 +120,7 @@ fn a_system_message_is_a_system_message() {
 fn the_wait_answers_nothing_new_on_304() {
     let server = serving(vec![room_of("abc123", vec![Message::said(5, "bob", "Hello")])]);
     let n = signed_in(&server);
-    let ask = Ask { future: true, last_known: Some(5), timeout: 0, limit: 100, status_update: true, keep_notifications: true, thread: None };
+    let ask = Ask { future: true, last_known: Some(5), timeout: 0, limit: 100, status_update: true, keep_notifications: true, ..Ask::default() };
     let page = n.talk_messages("abc123", &ask).unwrap();
     assert!(page.nothing_new && page.messages.is_empty() && !page.lobby);
     let target = server.calls()[0].target.clone();

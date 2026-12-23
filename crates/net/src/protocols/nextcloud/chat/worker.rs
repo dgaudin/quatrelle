@@ -238,12 +238,16 @@ pub(super) struct OpenRoom {
     pub(super) lobby: bool,
     /// Its newest page was read once more and the copy's older versions replaced.
     pub(super) repaired: bool,
+    /// How its waits stand for how far everyone has read.
+    pub(super) mark: super::reading::Mark,
 }
 
 /// The wait in flight.
 pub(super) struct Poll {
     pub(super) generation: u64,
     pub(super) started: Duration,
+    /// It said how far everyone had read, so that another value ends it.
+    pub(super) for_mark: bool,
 }
 
 pub(crate) struct Worker {
@@ -489,6 +493,9 @@ impl Worker {
         }
         if !self.blocked() {
             self.people();
+        }
+        if !self.blocked() {
+            self.prove_mark();
         }
         if !self.blocked() {
             self.watching();

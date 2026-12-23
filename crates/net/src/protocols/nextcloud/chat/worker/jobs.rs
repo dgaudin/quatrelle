@@ -109,7 +109,7 @@ impl Worker {
         if self.open.as_ref().is_some_and(|o| o.token == token) {
             return;
         }
-        self.open = Some(OpenRoom { token: token.clone(), loaded: false, lobby: false, repaired: false });
+        self.open = Some(OpenRoom { token: token.clone(), loaded: false, lobby: false, repaired: false, mark: Default::default() });
         self.pinned_job(&token);
         self.poll = None;
         self.poll_next = self.now();

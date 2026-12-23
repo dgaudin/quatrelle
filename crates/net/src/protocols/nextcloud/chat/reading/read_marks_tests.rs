@@ -46,7 +46,7 @@ fn a_room_of_the_list_says_how_far_the_others_read() {
 
 #[test]
 fn a_chat_answers_header_moves_the_rooms_mark_forward_only() {
-    let mut h = harness(vec![room("abc123", 1..=3)]);
+    let mut h = harness(vec![ChatRoom { common_read: 1, ..room("abc123", 1..=3) }]);
     h.open("abc123", true);
     h.settle();
     h.take();
@@ -253,4 +253,74 @@ fn the_other_person_there_since_has_read() {
     with(&h, |r| r.common_read = 10);
     let since = now(&h) + 1;
     assert_eq!(there(&mut h, "bob", since), 7, "in a group, which of them is counted isn't known");
+}
+
+/// The waits of the room open, each with how far it said everyone had read.
+fn waits(h: &Harness) -> Vec<Option<String>> {
+    let said = |target: &str| target.split('&').find_map(|p| p.strip_prefix("lastCommonReadId=")).map(str::to_string);
+    h.server().calls().iter().filter(|c| c.target.contains("lookIntoFuture=1") && c.target.contains("timeout=")).map(|c| said(&c.target)).collect()
+}
+
+/// The room open is waited on for how far everyone has read as well as for its messages: it is told
+/// within the second, without the list, and the wait after says what was heard last.
+#[test]
+fn how_far_everyone_has_read_ends_the_wait() {
+    // The other person has the conversation open: it is them.
+    let mut h = between(1);
+    h.server().data.lock().unwrap().calls.clear();
+    let since = h.w.server_clock.now() + 1;
+    with(&h, |r| (r.common_read, r.open_at) = (10, vec![("bob".into(), since)]));
+    h.advance(2);
+    h.settle();
+    let kept = &h.w.rooms["abc123"].room;
+    assert_eq!((kept.last_common_read, kept.read_by_others), (10, 10));
+    h.advance(2);
+    h.settle();
+    let waits = waits(&h);
+    assert_eq!((waits.first().unwrap().as_deref(), waits.last().unwrap().as_deref()), (Some("7"), Some("10")), "{waits:?}");
+    assert!(!h.server().routes().iter().any(|r| r.ends_with("/v4/room")), "the list isn't read for it");
+    // In a group, under the user's own reading: the room read alone proves that it is someone else's.
+    let mut h = between(2);
+    with(&h, |r| r.common_read = 9);
+    h.advance(2);
+    h.settle();
+    assert_eq!(read_by_others(&h).1, 9);
+}
+
+/// A server that says nothing of it in any conversation isn't asked: it can't, or the user keeps it to
+/// themselves.
+#[test]
+fn a_server_that_says_nothing_of_it_is_not_asked() {
+    let mut h = harness(vec![ChatRoom { last_read: 10, common_read: 7, ..room("abc123", 1..=10) }]);
+    h.server().data.lock().unwrap().chat.features_off = vec!["chat-read-status"];
+    h.open("abc123", true);
+    h.settle();
+    h.advance(2);
+    h.settle();
+    let waits = waits(&h);
+    assert!(waits.len() > 1 && waits.iter().all(Option::is_none), "{waits:?}");
+}
+
+/// A server that ends every wait at once for it, nothing having changed, isn't asked more than a few
+/// times, however long the room stays open: the waits after are ordinary ones. A mark that goes back
+/// (someone who read less came in) is no such thing.
+#[test]
+fn a_wait_ended_for_nothing_is_not_made_again_and_again() {
+    let mut h = between(2);
+    with(&h, |r| r.common_read = 5);
+    for _ in 0..6 {
+        h.advance(2);
+        h.settle();
+    }
+    assert_eq!(waits(&h).last().unwrap().as_deref(), Some("5"), "what was heard last, though the room keeps its mark");
+    assert_eq!(h.w.rooms["abc123"].room.last_common_read, 7);
+    h.server().data.lock().unwrap().chat.hasty_marks = true;
+    h.server().data.lock().unwrap().calls.clear();
+    for _ in 0..12 {
+        h.advance(2);
+        h.settle();
+    }
+    let waits = waits(&h);
+    let asked = waits.iter().filter(|w| w.is_some()).count();
+    assert!(asked <= 4 && waits.len() > asked && waits.last().unwrap().is_none(), "{waits:?}");
 }

@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 use super::super::Nextcloud;
 use super::super::parcel::sharing::{Item, Places, Unshared};
-use super::turns::{job, one_after_the_other, until};
 use super::super::tries::{Given, Going, Sending, Spot, Tries};
+use super::turns::{job, one_after_the_other, until};
 use super::*;
 use crate::fake_nextcloud::{FakeThread, LOGIN, Message};
 
@@ -128,7 +128,14 @@ fn a_thread_that_goes_while_its_file_goes_up_takes_it_nowhere() {
         let n = h.w.client().unwrap();
         let caps = n.capabilities().unwrap();
         let place = inside(3);
-        let by = Sending { who: "ana".into(), token: "abc123".into(), spot: Spot::of(&place), since: 4, worker: std::sync::Weak::new(), clock: h.clock.clone() };
+        let by = Sending {
+            who: "ana".into(),
+            token: "abc123".into(),
+            spot: Spot::of(&place),
+            since: 4,
+            worker: std::sync::Weak::new(),
+            clock: h.clock.clone(),
+        };
         let mut going = Going::begin(&Tries::default(), &by, [1; 32], Given::Anew, "").unwrap();
         let mut put = |n: &Nextcloud, to: &str| n.dav_put_from(to, b"in a".as_slice(), 4, 100);
         let mut item = Item { name: "a.txt", put: &mut put };

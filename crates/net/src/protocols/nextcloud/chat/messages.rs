@@ -35,6 +35,9 @@ pub struct Ask {
     /// The messages of this thread alone, its first one among them; one that is gone is
     /// [`NextcloudError::ThreadGone`], never the room's end.
     pub thread: Option<i64>,
+    /// How far everyone was last said to have read: a wait ends when that changes too, and only then is
+    /// it said (`lastCommonReadId`, `chat-read-status`).
+    pub common: Option<i64>,
 }
 
 /// What a room's chat answered.
@@ -99,6 +102,8 @@ impl Nextcloud {
         if ask.future {
             fields.push(("timeout", &wait));
         }
+        let common = ask.common.map(|id| id.max(0).to_string());
+        fields.extend(common.as_deref().map(|id| ("lastCommonReadId", id)));
         if !ask.status_update {
             fields.push(("noStatusUpdate", "1"));
         }

@@ -525,9 +525,9 @@ only while it is open and its window is looked at (the module on screen, the win
 the background nothing is marked, and a conversation left unread keeps its count. A message the
 user sends is theirs, not news.
 
-One of the user's own messages has a tick, and two once everyone has read it. Talk lets each person
-keep to themselves how far they have read, and that goes both ways: a user who has chosen so sees no
-ticks.
+One of the user's own messages has a tick, and two once everyone has read it: within a second or so
+in the open conversation, with the list in the others. Talk lets each person keep to themselves how
+far they have read, and that goes both ways: a user who has chosen so sees no ticks.
 
 Under the last of the user's messages that has been read, and under that one only, the conversation
 says who has:

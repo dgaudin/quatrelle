@@ -274,7 +274,7 @@ impl ChatRoom {
         let unread = self.messages.iter().filter(|m| m.id > self.last_read).count();
         let mut room = json!({
             "token": self.token, "name": self.name, "displayName": self.name, "type": self.kind, "readOnly": i32::from(self.read_only),
-            "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": if self.level == 0 { 1 } else { self.level }, "lastReadMessage": self.last_read, "lastCommonReadMessage": self.common_read,
+            "hasCall": self.call_started > 0, "callStartTime": self.call_started.max(0), "lobbyState": i32::from(self.lobby), "notificationLevel": if self.level == 0 { 1 } else { self.level }, "lastReadMessage": self.last_read,
             "unreadMessages": unread, "unreadMention": false, "lastActivity": self.last_activity(),
             "lastMessage": last.map_or(json!([]), |m| self.said(m, off)),
         });
@@ -285,6 +285,9 @@ impl ChatRoom {
         room["canLeaveConversation"] = json!(self.can_leave);
         room["canDeleteConversation"] = json!(self.can_delete);
         let has = |feature: &str| !off.contains(&feature);
+        if has("chat-read-status") {
+            room["lastCommonReadMessage"] = json!(self.common_read);
+        }
         if has("favorites") {
             room["isFavorite"] = json!(self.favorite);
         }
@@ -393,6 +396,8 @@ pub struct Chat {
     pub busy: usize,
     /// How long a wait with nothing new lasts, in milliseconds, whatever the timeout asked.
     pub wait_ms: u64,
+    /// A wait that says how far everyone had read is ended at once, though that hasn't changed.
+    pub hasty_marks: bool,
     /// The next send is kept but its answer is lost: the connection closes.
     pub lose_next_send: bool,
     /// The list of rooms redirects to this address.
@@ -472,6 +477,7 @@ impl Default for Chat {
             modified_before: 0,
             busy: 0,
             wait_ms: 0,
+            hasty_marks: false,
             lose_next_send: false,
             redirect_rooms_to: None,
             next_message: 1_000,
@@ -631,6 +637,9 @@ impl Data {
         ocs(200, json!(rooms))
     }
 
+    /// A room's messages. How far everyone has read goes with an answer to who said what they knew of it
+    /// (`lastCommonReadId`) alone; another value than that ends a wait, with no message. A 304 has no
+    /// header to say it in.
     fn receive(&mut self, at: usize, sent: &[(String, String)]) -> (u16, Value) {
         let get = |name: &str| field(sent, name);
         let off = self.chat.absent();
@@ -642,10 +651,9 @@ impl Data {
             Ok(thread) => thread,
             Err(gone) => return gone,
         };
-        if room.common_read > 0 {
-            self.headers_out.push(("X-Chat-Last-Common-Read".into(), room.common_read.to_string()));
-        }
         let number = |name: &str| get(name).and_then(|n| n.parse::<i64>().ok());
+        let said = number("lastCommonReadId").filter(|_| room.common_read > 0 && !off.contains(&"chat-read-status"));
+        let mark = said.map(|_| ("X-Chat-Last-Common-Read".to_string(), room.common_read.to_string()));
         let limit = usize::try_from(number("limit").unwrap_or(100).clamp(1, 200)).unwrap_or(100);
         let known = number("lastKnownMessageId").unwrap_or(0);
         let mut sorted: Vec<&Message> = room.messages.iter().collect();
@@ -654,13 +662,19 @@ impl Data {
         if get("lookIntoFuture") == Some("1") {
             let fresh: Vec<&Message> = sorted.into_iter().filter(|m| m.id > known).take(limit).collect();
             let Some(last) = fresh.last().map(|m| m.id) else {
+                if said.is_some_and(|said| said != room.common_read || self.chat.hasty_marks) {
+                    self.headers_out.extend(mark);
+                    return ocs(200, json!([]));
+                }
                 std::thread::sleep(std::time::Duration::from_millis(self.chat.wait_ms));
                 return (304, Value::Null);
             };
+            self.headers_out.extend(mark);
             self.headers_out.push(("X-Chat-Last-Given".into(), last.to_string()));
             return ocs(200, json!(fresh.iter().map(|m| room.said(m, &off)).collect::<Vec<_>>()));
         }
         // History: the newest first, those before `lastKnownMessageId` when it is given.
+        self.headers_out.extend(mark);
         let older: Vec<&Message> = sorted.into_iter().rev().filter(|m| known == 0 || m.id < known).take(limit).collect();
         if let Some(oldest) = older.last() {
             self.headers_out.push(("X-Chat-Last-Given".into(), oldest.id.to_string()));
