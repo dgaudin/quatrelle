@@ -45,7 +45,7 @@ mod settings;
 mod sharing;
 mod suggest;
 
-pub use commands::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid, TalkLaters};
+pub use commands::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid, TalkLaterLeft, TalkLaters};
 pub use files::{Sounds, TalkHeard, TalkParcel, TalkParcelLeft, TalkSaved, TalkSavedHow, TalkShared, TalkSharedList, TalkVoiceSent};
 pub use finding::{TalkSearch, TalkSearchGroup};
 pub use gestures::{PollMaking, Polls};

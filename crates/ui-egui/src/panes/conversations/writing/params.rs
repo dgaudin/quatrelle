@@ -9,7 +9,7 @@
 //! What is hostile here: the params of a refusal (the box's own, or a script's): ranges and
 //! mentions checked against the text's characters, at the command's caps.
 
-use quatrelle_engine::model::pim::talk::{LATER_TOO_LONG, TIME_AHEAD};
+use quatrelle_engine::model::pim::talk::{LATER_MAYBE, LATER_TOO_LONG, TALK_AWAY, TIME_AHEAD};
 use quatrelle_engine::{
     CmdError, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TEAMS_ATTACH_AGAIN, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS,
     TEAMS_NEEDS_NETWORK, TEAMS_NOTHING_LEFT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_FILES,
@@ -50,9 +50,12 @@ pub(super) enum Refusal {
     /// many looked up since).
     SearchAgain,
     TalkTooLong,
-    /// A message to be sent later (Talk): its time is past, or anything else; and files that weren't
-    /// taken with their words.
+    /// A message to be sent later (Talk): its time is past, its server can't be reached or may have
+    /// it all the same (the answer was lost), or anything else; and files that weren't taken with
+    /// their words.
     TimePast,
+    LaterAway,
+    MayBeScheduled,
     NotScheduled,
     NotShared,
 }
@@ -82,6 +85,8 @@ impl Refusal {
             _ if verb_of(id) == "send" => Some(Refusal::NotSent),
             TIME_AHEAD if verb_of(id) == "schedule" => Some(Refusal::TimePast),
             LATER_TOO_LONG if verb_of(id) == "schedule" => Some(Refusal::TalkTooLong),
+            TALK_AWAY if verb_of(id) == "schedule" => Some(Refusal::LaterAway),
+            LATER_MAYBE if verb_of(id) == "schedule" => Some(Refusal::MayBeScheduled),
             _ if verb_of(id) == "schedule" => Some(Refusal::NotScheduled),
             _ if verb_of(id) == "sendFiles" => Some(Refusal::NotShared),
             _ if verb_of(id) == "create" => Some(Refusal::NotCreated),
@@ -111,6 +116,8 @@ impl Refusal {
             Refusal::SearchAgain => tl!("Search for these people again"),
             Refusal::TalkTooLong => tl!("This message is too long for Talk"),
             Refusal::TimePast => tl!("Pick a time in the future."),
+            Refusal::LaterAway => tl!("Nextcloud can't be reached right now"),
+            Refusal::MayBeScheduled => tl!("It may have been scheduled: look at the list before trying again"),
             Refusal::NotScheduled => tl!("This message couldn't be scheduled"),
             Refusal::NotShared => tl!("These files couldn't be shared"),
         }

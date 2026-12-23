@@ -49,7 +49,7 @@ fn schedule(s: &mut Session, v: &Value) -> CmdResult {
     let (chat, text) = (id_param(v, "chat")?, p::req_str(v, "text")?);
     let place = place(s, chat, v, false)?;
     let later = later(s, chat, v, s.talk_written(text, v.get("mentions"))?, place)?;
-    Ok(json!({"ask": s.talk_schedule(chat, later)?}))
+    Ok(json!({"ask": s.talk_schedule(chat, later, v)?}))
 }
 
 fn reschedule(s: &mut Session, v: &Value) -> CmdResult {

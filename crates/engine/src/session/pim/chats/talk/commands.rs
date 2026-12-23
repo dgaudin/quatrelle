@@ -14,7 +14,7 @@ mod later;
 
 pub use asked::{AgentTalk, AgentTalkDoes, AgentTalkField, AgentTalkSaid};
 pub(crate) use later::Laters;
-pub use later::TalkLaters;
+pub use later::{TalkLaterLeft, TalkLaters};
 
 /// The most creations waiting for an answer.
 const ASKS_MAX: usize = 16;
