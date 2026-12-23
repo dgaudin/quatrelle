@@ -4338,3 +4338,108 @@ tick	Read	تمت القراءة
 	Search for these people again	ابحث عن هؤلاء الأشخاص مجددًا
 	Guests can now join “{name}” with its link	يمكن للضيوف الآن الانضمام إلى «{name}» برابطها
 	Not added to “{name}”: {names}	لم تتم إضافتهم إلى «{name}»: {names}
+	Drop to add them to your message	أفلتها لإضافتها إلى رسالتك
+	Sending files: {done} of {of}	إرسال الملفات: {done} من {of}
+	Not shared: {name}	لم تتم مشاركته: {name}
+	Your Nextcloud has no room left for this file	لم تعد في Nextcloud لديك مساحة لهذا الملف
+	This file can't be read	لا يمكن قراءة هذا الملف
+	The server didn't share this file	لم يشارك الخادم هذا الملف
+	{name} is bigger than a conversation takes (100 MB)	{name} أكبر مما تقبله المحادثة (100 ميغابايت)
+	These files couldn't be shared	تعذّرت مشاركة هذه الملفات
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	ملفات لا تزال قيد المشاركة: {n}. قد لا تصل إذا أُغلق Quatrelle الآن: انتظر لحظة، أو أغلقه على أي حال.
+	Send without notifying	إرسال دون إشعار
+	What you send here notifies no one	ما ترسله هنا لا يُشعر أحدًا
+	Notify again	الإشعار من جديد
+	Silent	دون إشعار
+	No one is notified	لا يُشعَر أحد
+	Send later	إرسال لاحقًا
+	Will be sent {when}	ستُرسل في {when}
+	Files can't be sent later	لا يمكن إرسال الملفات لاحقًا
+	Scheduled messages	الرسائل المجدولة
+	Scheduled messages: {n}	الرسائل المجدولة: {n}
+	No message is scheduled here	لا توجد رسائل مجدولة هنا
+	The server says this one wasn't sent: look at the conversation first	يقول الخادم إن هذه لم تُرسل: انظر إلى المحادثة أولًا
+	It may have been scheduled: look at the list before trying again	ربما جُدولت بالفعل: انظر إلى القائمة قبل المحاولة من جديد
+	This message is no longer scheduled	لم تعد هذه الرسالة مجدولة
+	Delete this scheduled message? It won't be sent.	أتريد حذف هذه الرسالة المجدولة؟ لن تُرسل.
+	This message couldn't be scheduled	تعذّرت جدولة هذه الرسالة
+	In answer to “{text}”	ردًا على «{text}»
+	Change a scheduled message	تغيير رسالة مجدولة
+	Delete a scheduled message	حذف رسالة مجدولة
+	Files and links	الملفات والروابط
+	Pictures and videos	الصور ومقاطع الفيديو
+	Files	الملفات
+	Links	الروابط
+	Voice messages	الرسائل الصوتية
+	Sounds	الأصوات
+	Recordings	التسجيلات
+	Places	الأماكن
+	Polls	الاستطلاعات
+	Go to the message	الانتقال إلى الرسالة
+	Nothing was shared here yet	لم تتم مشاركة أي شيء هنا بعد
+	Conversation settings…	إعدادات المحادثة…
+	Settings of “{name}”	إعدادات «{name}»
+	Change a conversation's settings	تغيير إعدادات محادثة
+	Description	الوصف
+	Guests can join with the link	يمكن للضيوف الانضمام بالرابط
+	Anyone with the link will be able to join, with no account.	سيتمكن أي شخص لديه الرابط من الانضمام دون حساب.
+	Guests will no longer be able to join.	لن يتمكن الضيوف من الانضمام بعد الآن.
+	Open to guests	الفتح للضيوف
+	Close to guests	الإغلاق أمام الضيوف
+	Password: set	كلمة المرور: معيّنة
+	Password: none	كلمة المرور: لا توجد
+	Set a password…	تعيين كلمة مرور…
+	This server wants a password here	يشترط هذا الخادم كلمة مرور هنا
+	The server refused this password: “{words}”	رفض الخادم كلمة المرور هذه: «{words}»
+	Open to	مفتوحة لـ
+	Participants only	المشاركون فقط
+	Users of this server	مستخدمو هذا الخادم
+	Users of this server and guest accounts	مستخدمو هذا الخادم وحسابات الضيوف
+	Read-only: no one can write or call	للقراءة فقط: لا يمكن لأحد الكتابة أو الاتصال
+	Waiting room: only moderators come in	غرفة انتظار: يدخل المشرفون وحدهم
+	until {when}	حتى {when}
+	until it is taken off	حتى تُلغى
+	Messages expire after	تنتهي صلاحية الرسائل بعد
+	8 hours	8 ساعات
+	4 weeks	4 أسابيع
+	Who can write @all	من يمكنه كتابة @all
+	Moderators only	المشرفون فقط
+	Set by the server's administrator	حدّده مسؤول الخادم
+	Kept as it is: this conversation is protected	يبقى كما هو: هذه المحادثة محمية
+	Its name follows the calendar	يتبع اسمها التقويم
+	Its description follows the calendar	يتبع وصفها التقويم
+	Only a moderator can change this	لا يمكن إلا لمشرف تغيير هذا
+	The server didn't take this change	لم يقبل الخادم هذا التغيير
+	Note to self	ملاحظة إلى نفسي
+	Open conversations…	المحادثات المفتوحة…
+	Open conversations	المحادثات المفتوحة
+	No open conversation found	لم يُعثر على أي محادثة مفتوحة
+	This conversation asks for a password	تطلب هذه المحادثة كلمة مرور
+	You are banned from this conversation	أنت محظور من هذه المحادثة
+	Talk didn't keep you in this conversation: join it in the browser	لم يُبقِك Talk في هذه المحادثة: انضم إليها من المتصفح
+	The server didn't let you in	لم يسمح لك الخادم بالدخول
+	Join it in the browser	الانضمام من المتصفح
+	Joining…	جارٍ الانضمام…
+	Join a conversation	الانضمام إلى محادثة
+	Show a conversation's picture	عرض صورة محادثة
+	Share files	مشاركة الملفات
+	Time	الوقت
+	A password is set (not shown here)	تُعيَّن كلمة مرور (لا تُعرض هنا)
+	The password is taken off	تُزال كلمة المرور
+	No one can write or call	لا يمكن لأحد الكتابة أو الاتصال
+	Everyone can write and call again	يمكن للجميع الكتابة والاتصال من جديد
+	Only moderators come in	يدخل المشرفون وحدهم
+	Only moderators come in, until {when}	يدخل المشرفون وحدهم، حتى {when}
+	Everyone can come in	يمكن للجميع الدخول
+	Messages disappear after {time}	تختفي الرسائل بعد {time}
+	Messages no longer disappear	لم تعد الرسائل تختفي
+	Only moderators write @all	المشرفون وحدهم يكتبون @all
+	Everyone can write @all	يمكن للجميع كتابة @all
+	Only its participants can find it	لا يمكن إلا للمشاركين فيها العثور عليها
+	Any user of this server can find and join it	يمكن لأي مستخدم على هذا الخادم العثور عليها والانضمام إليها
+	Any user of this server can find and join it, guest accounts too	يمكن لأي مستخدم على هذا الخادم العثور عليها والانضمام إليها، وكذلك حسابات الضيوف
+	You become a participant, and the others see it	تصبح مشاركًا، ويرى الآخرون ذلك
+	With a password (not shown here)	بكلمة مرور (لا تُعرض هنا)
+	A conversation with yourself is opened, or made	تُفتح محادثة مع نفسك، أو تُنشأ
+	In place of: “{text}”	بدلًا من: «{text}»
+	This message will not be sent: “{text}”	لن تُرسل هذه الرسالة: «{text}»

@@ -4334,3 +4334,108 @@ tick	Read	Прочитано
 	Search for these people again	Найдите этих людей ещё раз
 	Guests can now join “{name}” with its link	Теперь гости могут войти в «{name}» по ссылке
 	Not added to “{name}”: {names}	Не добавлены в «{name}»: {names}
+	Drop to add them to your message	Отпустите, чтобы добавить их к сообщению
+	Sending files: {done} of {of}	Отправка файлов: {done} из {of}
+	Not shared: {name}	Не отправлен: {name}
+	Your Nextcloud has no room left for this file	В вашем Nextcloud не осталось места для этого файла
+	This file can't be read	Этот файл не читается
+	The server didn't share this file	Сервер не поделился этим файлом
+	{name} is bigger than a conversation takes (100 MB)	{name} больше, чем принимает беседа (100 МБ)
+	These files couldn't be shared	Не удалось отправить эти файлы
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Файлы, которые ещё отправляются: {n}. Они могут не уйти, если закрыть Quatrelle сейчас: подождите немного или всё равно закройте.
+	Send without notifying	Отправлять без уведомления
+	What you send here notifies no one	То, что вы отправляете здесь, никого не уведомляет
+	Notify again	Снова уведомлять
+	Silent	Без уведомления
+	No one is notified	Никто не получит уведомления
+	Send later	Отправить позже
+	Will be sent {when}	Будет отправлено {when}
+	Files can't be sent later	Файлы нельзя отправить позже
+	Scheduled messages	Запланированные сообщения
+	Scheduled messages: {n}	Запланированные сообщения: {n}
+	No message is scheduled here	Здесь нет запланированных сообщений
+	The server says this one wasn't sent: look at the conversation first	Сервер сообщает, что это не отправлено: сначала посмотрите в беседе
+	It may have been scheduled: look at the list before trying again	Возможно, оно уже запланировано: посмотрите список, прежде чем пробовать снова
+	This message is no longer scheduled	Это сообщение больше не запланировано
+	Delete this scheduled message? It won't be sent.	Удалить это запланированное сообщение? Оно не будет отправлено.
+	This message couldn't be scheduled	Не удалось запланировать это сообщение
+	In answer to “{text}”	В ответ на «{text}»
+	Change a scheduled message	Изменить запланированное сообщение
+	Delete a scheduled message	Удалить запланированное сообщение
+	Files and links	Файлы и ссылки
+	Pictures and videos	Изображения и видео
+	Files	Файлы
+	Links	Ссылки
+	Voice messages	Голосовые сообщения
+	Sounds	Звуки
+	Recordings	Записи
+	Places	Места
+	Polls	Опросы
+	Go to the message	Перейти к сообщению
+	Nothing was shared here yet	Здесь пока ничего не отправляли
+	Conversation settings…	Настройки беседы…
+	Settings of “{name}”	Настройки «{name}»
+	Change a conversation's settings	Изменить настройки беседы
+	Description	Описание
+	Guests can join with the link	Гости могут войти по ссылке
+	Anyone with the link will be able to join, with no account.	Любой, у кого есть ссылка, сможет войти без учётной записи.
+	Guests will no longer be able to join.	Гости больше не смогут войти.
+	Open to guests	Открыть для гостей
+	Close to guests	Закрыть для гостей
+	Password: set	Пароль: задан
+	Password: none	Пароль: нет
+	Set a password…	Задать пароль…
+	This server wants a password here	Этот сервер требует здесь пароль
+	The server refused this password: “{words}”	Сервер отклонил этот пароль: «{words}»
+	Open to	Открыта для
+	Participants only	Только участники
+	Users of this server	Пользователи этого сервера
+	Users of this server and guest accounts	Пользователи этого сервера и гостевые учётные записи
+	Read-only: no one can write or call	Только чтение: никто не может писать и звонить
+	Waiting room: only moderators come in	Зал ожидания: входят только модераторы
+	until {when}	до {when}
+	until it is taken off	пока его не уберут
+	Messages expire after	Сообщения исчезают через
+	8 hours	8 часов
+	4 weeks	4 недели
+	Who can write @all	Кто может писать @all
+	Moderators only	Только модераторы
+	Set by the server's administrator	Задано администратором сервера
+	Kept as it is: this conversation is protected	Не меняется: эта беседа защищена
+	Its name follows the calendar	Имя берётся из календаря
+	Its description follows the calendar	Описание берётся из календаря
+	Only a moderator can change this	Изменить это может только модератор
+	The server didn't take this change	Сервер не принял это изменение
+	Note to self	Заметка себе
+	Open conversations…	Открытые беседы…
+	Open conversations	Открытые беседы
+	No open conversation found	Открытых бесед не найдено
+	This conversation asks for a password	Эта беседа требует пароль
+	You are banned from this conversation	Вы заблокированы в этой беседе
+	Talk didn't keep you in this conversation: join it in the browser	Talk не оставил вас в этой беседе: войдите в неё через браузер
+	The server didn't let you in	Сервер вас не впустил
+	Join it in the browser	Войти через браузер
+	Joining…	Вход…
+	Join a conversation	Войти в беседу
+	Show a conversation's picture	Показать изображение беседы
+	Share files	Отправить файлы
+	Time	Время
+	A password is set (not shown here)	Задаётся пароль (здесь не показан)
+	The password is taken off	Пароль снимается
+	No one can write or call	Никто не может писать и звонить
+	Everyone can write and call again	Все снова могут писать и звонить
+	Only moderators come in	Входят только модераторы
+	Only moderators come in, until {when}	Входят только модераторы, до {when}
+	Everyone can come in	Войти могут все
+	Messages disappear after {time}	Сообщения исчезают через {time}
+	Messages no longer disappear	Сообщения больше не исчезают
+	Only moderators write @all	Писать @all могут только модераторы
+	Everyone can write @all	Писать @all могут все
+	Only its participants can find it	Найти её могут только участники
+	Any user of this server can find and join it	Любой пользователь этого сервера может найти её и войти
+	Any user of this server can find and join it, guest accounts too	Любой пользователь этого сервера может найти её и войти, гостевые учётные записи тоже
+	You become a participant, and the others see it	Вы становитесь участником, и другие это видят
+	With a password (not shown here)	С паролем (здесь не показан)
+	A conversation with yourself is opened, or made	Открывается или создаётся беседа с самим собой
+	In place of: “{text}”	Вместо: «{text}»
+	This message will not be sent: “{text}”	Это сообщение не будет отправлено: «{text}»

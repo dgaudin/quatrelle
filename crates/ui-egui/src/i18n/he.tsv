@@ -4330,3 +4330,108 @@ tick	Read	נקרא
 	Search for these people again	חפש שוב את האנשים האלה
 	Guests can now join “{name}” with its link	אורחים יכולים כעת להצטרף אל „{name}” בקישור שלה
 	Not added to “{name}”: {names}	לא נוספו אל „{name}”: {names}
+	Drop to add them to your message	שחררו כדי להוסיף אותם להודעה
+	Sending files: {done} of {of}	שליחת קבצים: {done} מתוך {of}
+	Not shared: {name}	לא שותף: {name}
+	Your Nextcloud has no room left for this file	אין עוד מקום לקובץ הזה ב-Nextcloud שלך
+	This file can't be read	לא ניתן לקרוא את הקובץ הזה
+	The server didn't share this file	השרת לא שיתף את הקובץ הזה
+	{name} is bigger than a conversation takes (100 MB)	{name} גדול ממה ששיחה מקבלת (100 מ״ב)
+	These files couldn't be shared	לא ניתן היה לשתף את הקבצים האלה
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	קבצים שעדיין משותפים: {n}. ייתכן שלא יישלחו אם Quatrelle ייסגר עכשיו: המתינו רגע, או סגרו בכל זאת.
+	Send without notifying	שליחה ללא התראה
+	What you send here notifies no one	מה שנשלח כאן לא מתריע לאיש
+	Notify again	להתריע שוב
+	Silent	ללא התראה
+	No one is notified	איש לא יקבל התראה
+	Send later	שליחה מאוחר יותר
+	Will be sent {when}	תישלח ב-{when}
+	Files can't be sent later	לא ניתן לשלוח קבצים מאוחר יותר
+	Scheduled messages	הודעות מתוזמנות
+	Scheduled messages: {n}	הודעות מתוזמנות: {n}
+	No message is scheduled here	אין כאן הודעות מתוזמנות
+	The server says this one wasn't sent: look at the conversation first	השרת אומר שזו לא נשלחה: בדקו קודם בשיחה
+	It may have been scheduled: look at the list before trying again	ייתכן שכבר תוזמנה: בדקו ברשימה לפני שמנסים שוב
+	This message is no longer scheduled	ההודעה הזו כבר אינה מתוזמנת
+	Delete this scheduled message? It won't be sent.	למחוק את ההודעה המתוזמנת הזו? היא לא תישלח.
+	This message couldn't be scheduled	לא ניתן היה לתזמן את ההודעה הזו
+	In answer to “{text}”	בתשובה ל-“{text}”
+	Change a scheduled message	שינוי הודעה מתוזמנת
+	Delete a scheduled message	מחיקת הודעה מתוזמנת
+	Files and links	קבצים וקישורים
+	Pictures and videos	תמונות וסרטונים
+	Files	קבצים
+	Links	קישורים
+	Voice messages	הודעות קוליות
+	Sounds	צלילים
+	Recordings	הקלטות
+	Places	מקומות
+	Polls	סקרים
+	Go to the message	מעבר להודעה
+	Nothing was shared here yet	עדיין לא שותף כאן דבר
+	Conversation settings…	הגדרות השיחה…
+	Settings of “{name}”	ההגדרות של “{name}”
+	Change a conversation's settings	שינוי ההגדרות של שיחה
+	Description	תיאור
+	Guests can join with the link	אורחים יכולים להצטרף עם הקישור
+	Anyone with the link will be able to join, with no account.	כל מי שיש לו את הקישור יוכל להצטרף, ללא חשבון.
+	Guests will no longer be able to join.	אורחים לא יוכלו עוד להצטרף.
+	Open to guests	פתיחה לאורחים
+	Close to guests	סגירה לאורחים
+	Password: set	סיסמה: הוגדרה
+	Password: none	סיסמה: אין
+	Set a password…	הגדרת סיסמה…
+	This server wants a password here	השרת הזה דורש כאן סיסמה
+	The server refused this password: “{words}”	השרת דחה את הסיסמה הזו: “{words}”
+	Open to	פתוחה ל
+	Participants only	משתתפים בלבד
+	Users of this server	המשתמשים בשרת הזה
+	Users of this server and guest accounts	המשתמשים בשרת הזה וחשבונות אורח
+	Read-only: no one can write or call	לקריאה בלבד: איש לא יכול לכתוב או להתקשר
+	Waiting room: only moderators come in	חדר המתנה: רק מנחים נכנסים
+	until {when}	עד {when}
+	until it is taken off	עד שיוסר
+	Messages expire after	ההודעות פגות אחרי
+	8 hours	8 שעות
+	4 weeks	4 שבועות
+	Who can write @all	מי יכול לכתוב @all
+	Moderators only	מנחים בלבד
+	Set by the server's administrator	נקבע על ידי מנהל השרת
+	Kept as it is: this conversation is protected	נשאר כפי שהוא: השיחה הזו מוגנת
+	Its name follows the calendar	השם נקבע לפי היומן
+	Its description follows the calendar	התיאור נקבע לפי היומן
+	Only a moderator can change this	רק מנחה יכול לשנות את זה
+	The server didn't take this change	השרת לא קיבל את השינוי הזה
+	Note to self	פתק לעצמי
+	Open conversations…	שיחות פתוחות…
+	Open conversations	שיחות פתוחות
+	No open conversation found	לא נמצאה שיחה פתוחה
+	This conversation asks for a password	השיחה הזו מבקשת סיסמה
+	You are banned from this conversation	נחסמת בשיחה הזו
+	Talk didn't keep you in this conversation: join it in the browser	Talk לא השאיר אותך בשיחה הזו: הצטרפו אליה בדפדפן
+	The server didn't let you in	השרת לא אפשר לך להיכנס
+	Join it in the browser	הצטרפות בדפדפן
+	Joining…	מצטרפים…
+	Join a conversation	הצטרפות לשיחה
+	Show a conversation's picture	הצגת התמונה של שיחה
+	Share files	שיתוף קבצים
+	Time	שעה
+	A password is set (not shown here)	מוגדרת סיסמה (אינה מוצגת כאן)
+	The password is taken off	הסיסמה מוסרת
+	No one can write or call	איש לא יכול לכתוב או להתקשר
+	Everyone can write and call again	כולם יכולים שוב לכתוב ולהתקשר
+	Only moderators come in	רק מנחים נכנסים
+	Only moderators come in, until {when}	רק מנחים נכנסים, עד {when}
+	Everyone can come in	כולם יכולים להיכנס
+	Messages disappear after {time}	ההודעות נעלמות אחרי {time}
+	Messages no longer disappear	ההודעות כבר לא נעלמות
+	Only moderators write @all	רק מנחים כותבים @all
+	Everyone can write @all	כולם יכולים לכתוב @all
+	Only its participants can find it	רק המשתתפים בה יכולים למצוא אותה
+	Any user of this server can find and join it	כל משתמש בשרת הזה יכול למצוא אותה ולהצטרף
+	Any user of this server can find and join it, guest accounts too	כל משתמש בשרת הזה יכול למצוא אותה ולהצטרף, גם חשבונות אורח
+	You become a participant, and the others see it	תהפכו למשתתפים, והאחרים יראו זאת
+	With a password (not shown here)	עם סיסמה (אינה מוצגת כאן)
+	A conversation with yourself is opened, or made	נפתחת או נוצרת שיחה עם עצמך
+	In place of: “{text}”	במקום: “{text}”
+	This message will not be sent: “{text}”	ההודעה הזו לא תישלח: “{text}”

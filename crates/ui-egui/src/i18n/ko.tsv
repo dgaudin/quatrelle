@@ -4332,3 +4332,108 @@ tick	Read	읽음
 	Search for these people again	이 사람들을 다시 검색하세요
 	Guests can now join “{name}” with its link	이제 게스트가 링크로 “{name}”에 참여할 수 있습니다
 	Not added to “{name}”: {names}	“{name}”에 추가되지 않음: {names}
+	Drop to add them to your message	놓으면 메시지에 추가됩니다
+	Sending files: {done} of {of}	파일 보내는 중: {done}/{of}
+	Not shared: {name}	공유되지 않음: {name}
+	Your Nextcloud has no room left for this file	Nextcloud에 이 파일을 저장할 공간이 없습니다
+	This file can't be read	이 파일은 읽을 수 없습니다
+	The server didn't share this file	서버가 이 파일을 공유하지 않았습니다
+	{name} is bigger than a conversation takes (100 MB)	{name}이(가) 대화가 받는 크기(100MB)를 넘습니다
+	These files couldn't be shared	이 파일들을 공유하지 못했습니다
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	아직 공유 중인 파일: {n}. 지금 Quatrelle를 닫으면 보내지지 않을 수 있습니다. 잠시 기다리거나 그대로 닫으세요.
+	Send without notifying	알림 없이 보내기
+	What you send here notifies no one	여기서 보내는 내용은 아무에게도 알리지 않습니다
+	Notify again	다시 알리기
+	Silent	알림 없음
+	No one is notified	아무에게도 알리지 않습니다
+	Send later	나중에 보내기
+	Will be sent {when}	{when}에 보내집니다
+	Files can't be sent later	파일은 나중에 보낼 수 없습니다
+	Scheduled messages	예약된 메시지
+	Scheduled messages: {n}	예약된 메시지: {n}
+	No message is scheduled here	여기에 예약된 메시지가 없습니다
+	The server says this one wasn't sent: look at the conversation first	서버에 따르면 보내지지 않았습니다. 먼저 대화를 확인하세요
+	It may have been scheduled: look at the list before trying again	이미 예약되었을 수 있습니다. 다시 시도하기 전에 목록을 확인하세요
+	This message is no longer scheduled	이 메시지는 더 이상 예약되어 있지 않습니다
+	Delete this scheduled message? It won't be sent.	이 예약된 메시지를 삭제할까요? 보내지지 않습니다.
+	This message couldn't be scheduled	이 메시지를 예약하지 못했습니다
+	In answer to “{text}”	“{text}”에 대한 답장
+	Change a scheduled message	예약된 메시지 변경
+	Delete a scheduled message	예약된 메시지 삭제
+	Files and links	파일 및 링크
+	Pictures and videos	사진 및 동영상
+	Files	파일
+	Links	링크
+	Voice messages	음성 메시지
+	Sounds	소리
+	Recordings	녹음 및 녹화
+	Places	장소
+	Polls	설문
+	Go to the message	메시지로 이동
+	Nothing was shared here yet	아직 여기에 공유된 것이 없습니다
+	Conversation settings…	대화 설정…
+	Settings of “{name}”	“{name}” 설정
+	Change a conversation's settings	대화 설정 변경
+	Description	설명
+	Guests can join with the link	게스트가 링크로 참여할 수 있습니다
+	Anyone with the link will be able to join, with no account.	링크가 있는 사람은 누구나 계정 없이 참여할 수 있게 됩니다.
+	Guests will no longer be able to join.	게스트가 더 이상 참여할 수 없게 됩니다.
+	Open to guests	게스트에게 열기
+	Close to guests	게스트에게 닫기
+	Password: set	암호: 설정됨
+	Password: none	암호: 없음
+	Set a password…	암호 설정…
+	This server wants a password here	이 서버에서는 여기에 암호가 필요합니다
+	The server refused this password: “{words}”	서버가 이 암호를 거부했습니다: “{words}”
+	Open to	공개 대상
+	Participants only	참가자만
+	Users of this server	이 서버의 사용자
+	Users of this server and guest accounts	이 서버의 사용자 및 게스트 계정
+	Read-only: no one can write or call	읽기 전용: 아무도 글을 쓰거나 통화할 수 없습니다
+	Waiting room: only moderators come in	대기실: 진행자만 들어올 수 있습니다
+	until {when}	{when}까지
+	until it is taken off	해제될 때까지
+	Messages expire after	메시지 만료 시간
+	8 hours	8시간
+	4 weeks	4주
+	Who can write @all	@all을 쓸 수 있는 사람
+	Moderators only	진행자만
+	Set by the server's administrator	서버 관리자가 정한 값입니다
+	Kept as it is: this conversation is protected	바꿀 수 없음: 이 대화는 보호되어 있습니다
+	Its name follows the calendar	이름은 일정에 따릅니다
+	Its description follows the calendar	설명은 일정에 따릅니다
+	Only a moderator can change this	진행자만 바꿀 수 있습니다
+	The server didn't take this change	서버가 이 변경을 받아들이지 않았습니다
+	Note to self	나에게 쓰는 메모
+	Open conversations…	공개 대화…
+	Open conversations	공개 대화
+	No open conversation found	공개 대화를 찾을 수 없음
+	This conversation asks for a password	이 대화에는 암호가 필요합니다
+	You are banned from this conversation	이 대화에서 차단되었습니다
+	Talk didn't keep you in this conversation: join it in the browser	Talk이 이 대화에 남겨 두지 않았습니다. 브라우저에서 참여하세요
+	The server didn't let you in	서버가 들어가는 것을 허용하지 않았습니다
+	Join it in the browser	브라우저에서 참여
+	Joining…	참여하는 중…
+	Join a conversation	대화에 참여
+	Show a conversation's picture	대화의 사진 표시
+	Share files	파일 공유
+	Time	시간
+	A password is set (not shown here)	암호가 설정됩니다(여기에 표시되지 않음)
+	The password is taken off	암호가 제거됩니다
+	No one can write or call	아무도 글을 쓰거나 통화할 수 없습니다
+	Everyone can write and call again	모두가 다시 글을 쓰고 통화할 수 있습니다
+	Only moderators come in	진행자만 들어올 수 있습니다
+	Only moderators come in, until {when}	{when}까지 진행자만 들어올 수 있습니다
+	Everyone can come in	모두 들어올 수 있습니다
+	Messages disappear after {time}	메시지가 {time} 후에 사라집니다
+	Messages no longer disappear	메시지가 더 이상 사라지지 않습니다
+	Only moderators write @all	진행자만 @all을 쓸 수 있습니다
+	Everyone can write @all	모두가 @all을 쓸 수 있습니다
+	Only its participants can find it	참가자만 찾을 수 있습니다
+	Any user of this server can find and join it	이 서버의 모든 사용자가 찾아서 참여할 수 있습니다
+	Any user of this server can find and join it, guest accounts too	게스트 계정을 포함해 이 서버의 모든 사용자가 찾아서 참여할 수 있습니다
+	You become a participant, and the others see it	참가자가 되며 다른 사람들도 이를 볼 수 있습니다
+	With a password (not shown here)	암호 포함(여기에 표시되지 않음)
+	A conversation with yourself is opened, or made	자신과의 대화를 열거나 만듭니다
+	In place of: “{text}”	바꾸기 전: “{text}”
+	This message will not be sent: “{text}”	이 메시지는 보내지지 않습니다: “{text}”

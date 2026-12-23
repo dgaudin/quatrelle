@@ -4331,3 +4331,108 @@ tick	Read	Gelezen
 	Search for these people again	Zoek deze personen opnieuw
 	Guests can now join “{name}” with its link	Gasten kunnen nu met de link aan ‘{name}’ meedoen
 	Not added to “{name}”: {names}	Niet toegevoegd aan ‘{name}’: {names}
+	Drop to add them to your message	Laat ze los om ze aan je bericht toe te voegen
+	Sending files: {done} of {of}	Bestanden verzenden: {done} van {of}
+	Not shared: {name}	Niet gedeeld: {name}
+	Your Nextcloud has no room left for this file	Je Nextcloud heeft geen ruimte meer voor dit bestand
+	This file can't be read	Dit bestand kan niet worden gelezen
+	The server didn't share this file	De server heeft dit bestand niet gedeeld
+	{name} is bigger than a conversation takes (100 MB)	{name} is groter dan een gesprek aanneemt (100 MB)
+	These files couldn't be shared	Deze bestanden konden niet worden gedeeld
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Bestanden die nog worden gedeeld: {n}. Ze gaan misschien niet weg als Quatrelle nu sluit: wacht even, of sluit toch.
+	Send without notifying	Verzenden zonder melding
+	What you send here notifies no one	Wat je hier verzendt, geeft niemand een melding
+	Notify again	Weer melden
+	Silent	Zonder melding
+	No one is notified	Niemand krijgt een melding
+	Send later	Later verzenden
+	Will be sent {when}	Wordt verzonden op {when}
+	Files can't be sent later	Bestanden kunnen niet later worden verzonden
+	Scheduled messages	Geplande berichten
+	Scheduled messages: {n}	Geplande berichten: {n}
+	No message is scheduled here	Hier is geen bericht gepland
+	The server says this one wasn't sent: look at the conversation first	De server zegt dat dit bericht niet is verzonden: kijk eerst in het gesprek
+	It may have been scheduled: look at the list before trying again	Het is misschien al gepland: kijk in de lijst voordat je het opnieuw probeert
+	This message is no longer scheduled	Dit bericht is niet meer gepland
+	Delete this scheduled message? It won't be sent.	Dit geplande bericht verwijderen? Het wordt niet verzonden.
+	This message couldn't be scheduled	Dit bericht kon niet worden gepland
+	In answer to “{text}”	Als antwoord op “{text}”
+	Change a scheduled message	Een gepland bericht wijzigen
+	Delete a scheduled message	Een gepland bericht verwijderen
+	Files and links	Bestanden en links
+	Pictures and videos	Afbeeldingen en video’s
+	Files	Bestanden
+	Links	Links
+	Voice messages	Spraakberichten
+	Sounds	Geluiden
+	Recordings	Opnamen
+	Places	Plaatsen
+	Polls	Peilingen
+	Go to the message	Naar het bericht gaan
+	Nothing was shared here yet	Hier is nog niets gedeeld
+	Conversation settings…	Instellingen van het gesprek…
+	Settings of “{name}”	Instellingen van “{name}”
+	Change a conversation's settings	De instellingen van een gesprek wijzigen
+	Description	Beschrijving
+	Guests can join with the link	Gasten kunnen met de link meedoen
+	Anyone with the link will be able to join, with no account.	Iedereen met de link kan dan meedoen, zonder account.
+	Guests will no longer be able to join.	Gasten kunnen dan niet meer meedoen.
+	Open to guests	Openstellen voor gasten
+	Close to guests	Sluiten voor gasten
+	Password: set	Wachtwoord: ingesteld
+	Password: none	Wachtwoord: geen
+	Set a password…	Een wachtwoord instellen…
+	This server wants a password here	Deze server wil hier een wachtwoord
+	The server refused this password: “{words}”	De server heeft dit wachtwoord geweigerd: “{words}”
+	Open to	Open voor
+	Participants only	Alleen deelnemers
+	Users of this server	Gebruikers van deze server
+	Users of this server and guest accounts	Gebruikers van deze server en gastaccounts
+	Read-only: no one can write or call	Alleen-lezen: niemand kan schrijven of bellen
+	Waiting room: only moderators come in	Wachtkamer: alleen moderators komen binnen
+	until {when}	tot {when}
+	until it is taken off	tot hij wordt opgeheven
+	Messages expire after	Berichten verlopen na
+	8 hours	8 uur
+	4 weeks	4 weken
+	Who can write @all	Wie @all kan schrijven
+	Moderators only	Alleen moderators
+	Set by the server's administrator	Ingesteld door de beheerder van de server
+	Kept as it is: this conversation is protected	Blijft zoals het is: dit gesprek is beschermd
+	Its name follows the calendar	De naam volgt de agenda
+	Its description follows the calendar	De beschrijving volgt de agenda
+	Only a moderator can change this	Alleen een moderator kan dit wijzigen
+	The server didn't take this change	De server heeft deze wijziging niet overgenomen
+	Note to self	Notitie aan mezelf
+	Open conversations…	Open gesprekken…
+	Open conversations	Open gesprekken
+	No open conversation found	Geen open gesprek gevonden
+	This conversation asks for a password	Dit gesprek vraagt een wachtwoord
+	You are banned from this conversation	Je bent uit dit gesprek verbannen
+	Talk didn't keep you in this conversation: join it in the browser	Talk heeft je niet in dit gesprek gehouden: doe mee in de browser
+	The server didn't let you in	De server heeft je niet binnengelaten
+	Join it in the browser	Meedoen in de browser
+	Joining…	Bezig met meedoen…
+	Join a conversation	Aan een gesprek meedoen
+	Show a conversation's picture	De afbeelding van een gesprek tonen
+	Share files	Bestanden delen
+	Time	Tijd
+	A password is set (not shown here)	Er wordt een wachtwoord ingesteld (hier niet getoond)
+	The password is taken off	Het wachtwoord wordt verwijderd
+	No one can write or call	Niemand kan schrijven of bellen
+	Everyone can write and call again	Iedereen kan weer schrijven en bellen
+	Only moderators come in	Alleen moderators komen binnen
+	Only moderators come in, until {when}	Alleen moderators komen binnen, tot {when}
+	Everyone can come in	Iedereen kan binnenkomen
+	Messages disappear after {time}	Berichten verdwijnen na {time}
+	Messages no longer disappear	Berichten verdwijnen niet meer
+	Only moderators write @all	Alleen moderators schrijven @all
+	Everyone can write @all	Iedereen kan @all schrijven
+	Only its participants can find it	Alleen de deelnemers kunnen het vinden
+	Any user of this server can find and join it	Elke gebruiker van deze server kan het vinden en meedoen
+	Any user of this server can find and join it, guest accounts too	Elke gebruiker van deze server kan het vinden en meedoen, ook gastaccounts
+	You become a participant, and the others see it	Je wordt deelnemer, en de anderen zien het
+	With a password (not shown here)	Met een wachtwoord (hier niet getoond)
+	A conversation with yourself is opened, or made	Een gesprek met jezelf wordt geopend of gemaakt
+	In place of: “{text}”	In plaats van: “{text}”
+	This message will not be sent: “{text}”	Dit bericht wordt niet verzonden: “{text}”

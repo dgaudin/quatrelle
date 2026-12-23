@@ -4341,3 +4341,108 @@ tick	Read	已读
 	Search for these people again	请重新搜索这些人
 	Guests can now join “{name}” with its link	现在访客可以通过链接加入“{name}”
 	Not added to “{name}”: {names}	未添加到“{name}”：{names}
+	Drop to add them to your message	松开即可添加到你的消息
+	Sending files: {done} of {of}	正在发送文件：{done}/{of}
+	Not shared: {name}	未共享：{name}
+	Your Nextcloud has no room left for this file	你的 Nextcloud 已没有空间存放此文件
+	This file can't be read	无法读取此文件
+	The server didn't share this file	服务器未共享此文件
+	{name} is bigger than a conversation takes (100 MB)	{name} 超过了会话接受的大小（100 MB）
+	These files couldn't be shared	无法共享这些文件
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	仍在共享的文件：{n}。如果现在关闭 Quatrelle，它们可能无法发出：请稍候，或仍然关闭。
+	Send without notifying	发送但不通知
+	What you send here notifies no one	你在此发送的内容不会通知任何人
+	Notify again	恢复通知
+	Silent	不通知
+	No one is notified	不会通知任何人
+	Send later	稍后发送
+	Will be sent {when}	将于 {when} 发送
+	Files can't be sent later	文件不能稍后发送
+	Scheduled messages	定时消息
+	Scheduled messages: {n}	定时消息：{n}
+	No message is scheduled here	此处没有定时消息
+	The server says this one wasn't sent: look at the conversation first	服务器称此消息未发送：请先查看会话
+	It may have been scheduled: look at the list before trying again	可能已经设定：重试前请先查看列表
+	This message is no longer scheduled	此消息已不再定时发送
+	Delete this scheduled message? It won't be sent.	删除此定时消息？它将不会发送。
+	This message couldn't be scheduled	无法设定此消息的发送时间
+	In answer to “{text}”	回复“{text}”
+	Change a scheduled message	更改定时消息
+	Delete a scheduled message	删除定时消息
+	Files and links	文件和链接
+	Pictures and videos	图片和视频
+	Files	文件
+	Links	链接
+	Voice messages	语音消息
+	Sounds	声音
+	Recordings	录制
+	Places	地点
+	Polls	投票
+	Go to the message	转到该消息
+	Nothing was shared here yet	此处尚未共享任何内容
+	Conversation settings…	会话设置…
+	Settings of “{name}”	“{name}”的设置
+	Change a conversation's settings	更改会话的设置
+	Description	说明
+	Guests can join with the link	访客可以通过链接加入
+	Anyone with the link will be able to join, with no account.	任何拥有链接的人都将可以无需账户加入。
+	Guests will no longer be able to join.	访客将无法再加入。
+	Open to guests	对访客开放
+	Close to guests	对访客关闭
+	Password: set	密码：已设置
+	Password: none	密码：无
+	Set a password…	设置密码…
+	This server wants a password here	此服务器要求在此设置密码
+	The server refused this password: “{words}”	服务器拒绝了此密码：“{words}”
+	Open to	开放对象
+	Participants only	仅参与者
+	Users of this server	此服务器的用户
+	Users of this server and guest accounts	此服务器的用户和访客账户
+	Read-only: no one can write or call	只读：任何人都不能发言或通话
+	Waiting room: only moderators come in	等候室：只有主持人可以进入
+	until {when}	直到 {when}
+	until it is taken off	直到取消为止
+	Messages expire after	消息过期时间
+	8 hours	8 小时
+	4 weeks	4 周
+	Who can write @all	谁可以使用 @all
+	Moderators only	仅主持人
+	Set by the server's administrator	由服务器管理员设定
+	Kept as it is: this conversation is protected	保持不变：此会话受保护
+	Its name follows the calendar	其名称跟随日历
+	Its description follows the calendar	其说明跟随日历
+	Only a moderator can change this	只有主持人可以更改此项
+	The server didn't take this change	服务器未接受此更改
+	Note to self	给自己的备注
+	Open conversations…	开放的会话…
+	Open conversations	开放的会话
+	No open conversation found	未找到开放的会话
+	This conversation asks for a password	此会话需要密码
+	You are banned from this conversation	你已被禁止进入此会话
+	Talk didn't keep you in this conversation: join it in the browser	Talk 未将你保留在此会话中：请在浏览器中加入
+	The server didn't let you in	服务器未允许你进入
+	Join it in the browser	在浏览器中加入
+	Joining…	正在加入…
+	Join a conversation	加入会话
+	Show a conversation's picture	显示会话的图片
+	Share files	共享文件
+	Time	时间
+	A password is set (not shown here)	将设置密码（此处不显示）
+	The password is taken off	将移除密码
+	No one can write or call	任何人都不能发言或通话
+	Everyone can write and call again	所有人都可以重新发言和通话
+	Only moderators come in	只有主持人可以进入
+	Only moderators come in, until {when}	直到 {when} 只有主持人可以进入
+	Everyone can come in	所有人都可以进入
+	Messages disappear after {time}	消息将在 {time}后消失
+	Messages no longer disappear	消息不再消失
+	Only moderators write @all	只有主持人可以使用 @all
+	Everyone can write @all	所有人都可以使用 @all
+	Only its participants can find it	只有其参与者可以找到它
+	Any user of this server can find and join it	此服务器的任何用户都可以找到并加入
+	Any user of this server can find and join it, guest accounts too	此服务器的任何用户（包括访客账户）都可以找到并加入
+	You become a participant, and the others see it	你将成为参与者，其他人会看到
+	With a password (not shown here)	附带密码（此处不显示）
+	A conversation with yourself is opened, or made	将打开或创建一个与自己的会话
+	In place of: “{text}”	原内容：“{text}”
+	This message will not be sent: “{text}”	此消息将不会发送：“{text}”

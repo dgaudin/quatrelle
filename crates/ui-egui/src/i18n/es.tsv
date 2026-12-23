@@ -4333,3 +4333,108 @@ tick	Read	Leído
 	Search for these people again	Busque de nuevo a estas personas
 	Guests can now join “{name}” with its link	Ahora los invitados pueden entrar en «{name}» con su enlace
 	Not added to “{name}”: {names}	No añadidos a «{name}»: {names}
+	Drop to add them to your message	Suéltelos para añadirlos a su mensaje
+	Sending files: {done} of {of}	Enviando archivos: {done} de {of}
+	Not shared: {name}	No compartido: {name}
+	Your Nextcloud has no room left for this file	Su Nextcloud ya no tiene espacio para este archivo
+	This file can't be read	No se puede leer este archivo
+	The server didn't share this file	El servidor no compartió este archivo
+	{name} is bigger than a conversation takes (100 MB)	{name} supera lo que admite una conversación (100 MB)
+	These files couldn't be shared	No se pudieron compartir estos archivos
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Archivos que aún se están compartiendo: {n}. Puede que no salgan si Quatrelle se cierra ahora: espere un momento o cierre de todos modos.
+	Send without notifying	Enviar sin notificar
+	What you send here notifies no one	Lo que envía aquí no notifica a nadie
+	Notify again	Volver a notificar
+	Silent	Sin notificación
+	No one is notified	No se notifica a nadie
+	Send later	Enviar más tarde
+	Will be sent {when}	Se enviará el {when}
+	Files can't be sent later	Los archivos no se pueden enviar más tarde
+	Scheduled messages	Mensajes programados
+	Scheduled messages: {n}	Mensajes programados: {n}
+	No message is scheduled here	No hay ningún mensaje programado aquí
+	The server says this one wasn't sent: look at the conversation first	El servidor dice que este no se envió: mire primero la conversación
+	It may have been scheduled: look at the list before trying again	Puede que ya esté programado: mire la lista antes de volver a intentarlo
+	This message is no longer scheduled	Este mensaje ya no está programado
+	Delete this scheduled message? It won't be sent.	¿Eliminar este mensaje programado? No se enviará.
+	This message couldn't be scheduled	No se pudo programar este mensaje
+	In answer to “{text}”	En respuesta a «{text}»
+	Change a scheduled message	Cambiar un mensaje programado
+	Delete a scheduled message	Eliminar un mensaje programado
+	Files and links	Archivos y enlaces
+	Pictures and videos	Imágenes y vídeos
+	Files	Archivos
+	Links	Enlaces
+	Voice messages	Mensajes de voz
+	Sounds	Sonidos
+	Recordings	Grabaciones
+	Places	Lugares
+	Polls	Encuestas
+	Go to the message	Ir al mensaje
+	Nothing was shared here yet	Aún no se ha compartido nada aquí
+	Conversation settings…	Ajustes de la conversación…
+	Settings of “{name}”	Ajustes de «{name}»
+	Change a conversation's settings	Cambiar los ajustes de una conversación
+	Description	Descripción
+	Guests can join with the link	Los invitados pueden entrar con el enlace
+	Anyone with the link will be able to join, with no account.	Cualquiera que tenga el enlace podrá entrar, sin cuenta.
+	Guests will no longer be able to join.	Los invitados ya no podrán entrar.
+	Open to guests	Abrir a invitados
+	Close to guests	Cerrar a invitados
+	Password: set	Contraseña: definida
+	Password: none	Contraseña: ninguna
+	Set a password…	Definir una contraseña…
+	This server wants a password here	Este servidor exige aquí una contraseña
+	The server refused this password: “{words}”	El servidor rechazó esta contraseña: «{words}»
+	Open to	Abierta a
+	Participants only	Solo participantes
+	Users of this server	Usuarios de este servidor
+	Users of this server and guest accounts	Usuarios de este servidor y cuentas de invitado
+	Read-only: no one can write or call	Solo lectura: nadie puede escribir ni llamar
+	Waiting room: only moderators come in	Sala de espera: solo entran los moderadores
+	until {when}	hasta el {when}
+	until it is taken off	hasta que se quite
+	Messages expire after	Los mensajes caducan después de
+	8 hours	8 horas
+	4 weeks	4 semanas
+	Who can write @all	Quién puede escribir @all
+	Moderators only	Solo moderadores
+	Set by the server's administrator	Fijado por el administrador del servidor
+	Kept as it is: this conversation is protected	Se queda como está: esta conversación está protegida
+	Its name follows the calendar	Su nombre sigue al calendario
+	Its description follows the calendar	Su descripción sigue al calendario
+	Only a moderator can change this	Solo un moderador puede cambiar esto
+	The server didn't take this change	El servidor no aceptó este cambio
+	Note to self	Nota personal
+	Open conversations…	Conversaciones abiertas…
+	Open conversations	Conversaciones abiertas
+	No open conversation found	No se encontró ninguna conversación abierta
+	This conversation asks for a password	Esta conversación pide una contraseña
+	You are banned from this conversation	Está expulsado de esta conversación
+	Talk didn't keep you in this conversation: join it in the browser	Talk no le mantuvo en esta conversación: entre en ella desde el navegador
+	The server didn't let you in	El servidor no le dejó entrar
+	Join it in the browser	Entrar desde el navegador
+	Joining…	Entrando…
+	Join a conversation	Entrar en una conversación
+	Show a conversation's picture	Mostrar la imagen de una conversación
+	Share files	Compartir archivos
+	Time	Hora
+	A password is set (not shown here)	Se define una contraseña (no se muestra aquí)
+	The password is taken off	Se quita la contraseña
+	No one can write or call	Nadie puede escribir ni llamar
+	Everyone can write and call again	Todos pueden volver a escribir y llamar
+	Only moderators come in	Solo entran los moderadores
+	Only moderators come in, until {when}	Solo entran los moderadores, hasta el {when}
+	Everyone can come in	Todos pueden entrar
+	Messages disappear after {time}	Los mensajes desaparecen después de {time}
+	Messages no longer disappear	Los mensajes ya no desaparecen
+	Only moderators write @all	Solo los moderadores escriben @all
+	Everyone can write @all	Todos pueden escribir @all
+	Only its participants can find it	Solo sus participantes pueden encontrarla
+	Any user of this server can find and join it	Cualquier usuario de este servidor puede encontrarla y entrar
+	Any user of this server can find and join it, guest accounts too	Cualquier usuario de este servidor puede encontrarla y entrar, también las cuentas de invitado
+	You become a participant, and the others see it	Pasa a ser participante, y los demás lo ven
+	With a password (not shown here)	Con una contraseña (no se muestra aquí)
+	A conversation with yourself is opened, or made	Se abre, o se crea, una conversación con usted mismo
+	In place of: “{text}”	En lugar de: «{text}»
+	This message will not be sent: “{text}”	Este mensaje no se enviará: «{text}»

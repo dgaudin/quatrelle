@@ -4330,3 +4330,108 @@ tick	Read	既読
 	Search for these people again	これらのユーザーをもう一度検索してください
 	Guests can now join “{name}” with its link	ゲストがリンクから「{name}」に参加できるようになりました
 	Not added to “{name}”: {names}	「{name}」に追加されなかった人: {names}
+	Drop to add them to your message	ドロップするとメッセージに追加されます
+	Sending files: {done} of {of}	ファイルを送信中: {done}/{of}
+	Not shared: {name}	共有されなかったファイル: {name}
+	Your Nextcloud has no room left for this file	Nextcloud にこのファイルを保存する空きがありません
+	This file can't be read	このファイルは読み取れません
+	The server didn't share this file	サーバーはこのファイルを共有しませんでした
+	{name} is bigger than a conversation takes (100 MB)	{name} は、会話が受け付ける大きさ (100 MB) を超えています
+	These files couldn't be shared	これらのファイルを共有できませんでした
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	まだ共有中のファイル: {n}。今 Quatrelle を閉じると送信されないことがあります。少し待つか、そのまま閉じてください。
+	Send without notifying	通知せずに送信
+	What you send here notifies no one	ここで送信するものは誰にも通知されません
+	Notify again	再び通知する
+	Silent	通知なし
+	No one is notified	誰にも通知されません
+	Send later	後で送信
+	Will be sent {when}	{when} に送信されます
+	Files can't be sent later	ファイルは後で送信できません
+	Scheduled messages	予約したメッセージ
+	Scheduled messages: {n}	予約したメッセージ: {n}
+	No message is scheduled here	ここに予約したメッセージはありません
+	The server says this one wasn't sent: look at the conversation first	サーバーによると送信されていません。まず会話を確認してください
+	It may have been scheduled: look at the list before trying again	すでに予約されているかもしれません。もう一度試す前に一覧を確認してください
+	This message is no longer scheduled	このメッセージはもう予約されていません
+	Delete this scheduled message? It won't be sent.	この予約したメッセージを削除しますか? 送信されません。
+	This message couldn't be scheduled	このメッセージを予約できませんでした
+	In answer to “{text}”	「{text}」への返信
+	Change a scheduled message	予約したメッセージを変更
+	Delete a scheduled message	予約したメッセージを削除
+	Files and links	ファイルとリンク
+	Pictures and videos	画像と動画
+	Files	ファイル
+	Links	リンク
+	Voice messages	ボイスメッセージ
+	Sounds	サウンド
+	Recordings	録音・録画
+	Places	場所
+	Polls	アンケート
+	Go to the message	メッセージへ移動
+	Nothing was shared here yet	ここではまだ何も共有されていません
+	Conversation settings…	会話の設定…
+	Settings of “{name}”	「{name}」の設定
+	Change a conversation's settings	会話の設定を変更
+	Description	説明
+	Guests can join with the link	ゲストはリンクから参加できます
+	Anyone with the link will be able to join, with no account.	リンクを知っている人は誰でもアカウントなしで参加できるようになります。
+	Guests will no longer be able to join.	ゲストは参加できなくなります。
+	Open to guests	ゲストに公開
+	Close to guests	ゲストへの公開を終了
+	Password: set	パスワード: 設定済み
+	Password: none	パスワード: なし
+	Set a password…	パスワードを設定…
+	This server wants a password here	このサーバーではパスワードが必要です
+	The server refused this password: “{words}”	サーバーはこのパスワードを拒否しました:「{words}」
+	Open to	公開範囲
+	Participants only	参加者のみ
+	Users of this server	このサーバーのユーザー
+	Users of this server and guest accounts	このサーバーのユーザーとゲストアカウント
+	Read-only: no one can write or call	読み取り専用: 誰も書き込みや通話ができません
+	Waiting room: only moderators come in	待機室: 入れるのはモデレーターだけです
+	until {when}	{when} まで
+	until it is taken off	解除されるまで
+	Messages expire after	メッセージの有効期間
+	8 hours	8 時間
+	4 weeks	4 週間
+	Who can write @all	@all を使える人
+	Moderators only	モデレーターのみ
+	Set by the server's administrator	サーバーの管理者が決めています
+	Kept as it is: this conversation is protected	変更できません。この会話は保護されています
+	Its name follows the calendar	名前はカレンダーに従います
+	Its description follows the calendar	説明はカレンダーに従います
+	Only a moderator can change this	変更できるのはモデレーターだけです
+	The server didn't take this change	サーバーはこの変更を受け付けませんでした
+	Note to self	自分用メモ
+	Open conversations…	公開されている会話…
+	Open conversations	公開されている会話
+	No open conversation found	公開されている会話が見つかりません
+	This conversation asks for a password	この会話にはパスワードが必要です
+	You are banned from this conversation	この会話から締め出されています
+	Talk didn't keep you in this conversation: join it in the browser	Talk はこの会話への参加を維持しませんでした。ブラウザーから参加してください
+	The server didn't let you in	サーバーが参加を許可しませんでした
+	Join it in the browser	ブラウザーで参加
+	Joining…	参加しています…
+	Join a conversation	会話に参加
+	Show a conversation's picture	会話の画像を表示
+	Share files	ファイルを共有
+	Time	時刻
+	A password is set (not shown here)	パスワードを設定します (ここには表示されません)
+	The password is taken off	パスワードを解除します
+	No one can write or call	誰も書き込みや通話ができなくなります
+	Everyone can write and call again	全員が再び書き込みや通話をできるようになります
+	Only moderators come in	入れるのはモデレーターだけになります
+	Only moderators come in, until {when}	{when} まで、入れるのはモデレーターだけになります
+	Everyone can come in	全員が入れるようになります
+	Messages disappear after {time}	メッセージは {time}後に消えます
+	Messages no longer disappear	メッセージは消えなくなります
+	Only moderators write @all	@all を使えるのはモデレーターだけになります
+	Everyone can write @all	全員が @all を使えるようになります
+	Only its participants can find it	見つけられるのは参加者だけになります
+	Any user of this server can find and join it	このサーバーのユーザーなら誰でも見つけて参加できるようになります
+	Any user of this server can find and join it, guest accounts too	ゲストアカウントを含め、このサーバーのユーザーなら誰でも見つけて参加できるようになります
+	You become a participant, and the others see it	あなたは参加者になり、ほかの人にもそれが見えます
+	With a password (not shown here)	パスワード付き (ここには表示されません)
+	A conversation with yourself is opened, or made	自分自身との会話を開くか、作成します
+	In place of: “{text}”	置き換え前:「{text}」
+	This message will not be sent: “{text}”	このメッセージは送信されません:「{text}」

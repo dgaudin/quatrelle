@@ -4344,3 +4344,108 @@ tick	Read	已讀
 	Search for these people again	請重新搜尋這些人
 	Guests can now join “{name}” with its link	現在訪客可以透過連結加入「{name}」
 	Not added to “{name}”: {names}	未新增至「{name}」：{names}
+	Drop to add them to your message	放開即可新增至你的訊息
+	Sending files: {done} of {of}	正在傳送檔案：{done}/{of}
+	Not shared: {name}	未共用：{name}
+	Your Nextcloud has no room left for this file	你的 Nextcloud 已沒有空間存放此檔案
+	This file can't be read	無法讀取此檔案
+	The server didn't share this file	伺服器未共用此檔案
+	{name} is bigger than a conversation takes (100 MB)	{name} 超過對話接受的大小（100 MB）
+	These files couldn't be shared	無法共用這些檔案
+	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	仍在共用的檔案：{n}。如果現在關閉 Quatrelle，它們可能無法送出：請稍候，或仍然關閉。
+	Send without notifying	傳送但不通知
+	What you send here notifies no one	你在此傳送的內容不會通知任何人
+	Notify again	恢復通知
+	Silent	不通知
+	No one is notified	不會通知任何人
+	Send later	稍後傳送
+	Will be sent {when}	將於 {when} 傳送
+	Files can't be sent later	檔案無法稍後傳送
+	Scheduled messages	排定的訊息
+	Scheduled messages: {n}	排定的訊息：{n}
+	No message is scheduled here	此處沒有排定的訊息
+	The server says this one wasn't sent: look at the conversation first	伺服器表示此訊息未傳送：請先查看對話
+	It may have been scheduled: look at the list before trying again	可能已排定：重試前請先查看清單
+	This message is no longer scheduled	此訊息已不再排定
+	Delete this scheduled message? It won't be sent.	刪除此排定的訊息？它將不會傳送。
+	This message couldn't be scheduled	無法排定此訊息
+	In answer to “{text}”	回覆「{text}」
+	Change a scheduled message	變更排定的訊息
+	Delete a scheduled message	刪除排定的訊息
+	Files and links	檔案和連結
+	Pictures and videos	圖片和影片
+	Files	檔案
+	Links	連結
+	Voice messages	語音訊息
+	Sounds	聲音
+	Recordings	錄製
+	Places	地點
+	Polls	投票
+	Go to the message	前往該訊息
+	Nothing was shared here yet	此處尚未共用任何內容
+	Conversation settings…	對話設定…
+	Settings of “{name}”	「{name}」的設定
+	Change a conversation's settings	變更對話的設定
+	Description	描述
+	Guests can join with the link	訪客可以透過連結加入
+	Anyone with the link will be able to join, with no account.	任何擁有連結的人都將可以不用帳戶加入。
+	Guests will no longer be able to join.	訪客將無法再加入。
+	Open to guests	對訪客開放
+	Close to guests	對訪客關閉
+	Password: set	密碼：已設定
+	Password: none	密碼：無
+	Set a password…	設定密碼…
+	This server wants a password here	此伺服器要求在此設定密碼
+	The server refused this password: “{words}”	伺服器拒絕了此密碼：「{words}」
+	Open to	開放對象
+	Participants only	僅限參與者
+	Users of this server	此伺服器的使用者
+	Users of this server and guest accounts	此伺服器的使用者和訪客帳戶
+	Read-only: no one can write or call	唯讀：任何人都不能發言或通話
+	Waiting room: only moderators come in	等候室：只有主持人可以進入
+	until {when}	直到 {when}
+	until it is taken off	直到取消為止
+	Messages expire after	訊息到期時間
+	8 hours	8 小時
+	4 weeks	4 週
+	Who can write @all	誰可以使用 @all
+	Moderators only	僅限主持人
+	Set by the server's administrator	由伺服器管理員設定
+	Kept as it is: this conversation is protected	保持不變：此對話受保護
+	Its name follows the calendar	其名稱跟隨行事曆
+	Its description follows the calendar	其描述跟隨行事曆
+	Only a moderator can change this	只有主持人可以變更此項
+	The server didn't take this change	伺服器未接受此變更
+	Note to self	給自己的備註
+	Open conversations…	開放的對話…
+	Open conversations	開放的對話
+	No open conversation found	找不到開放的對話
+	This conversation asks for a password	此對話需要密碼
+	You are banned from this conversation	你已被禁止進入此對話
+	Talk didn't keep you in this conversation: join it in the browser	Talk 未將你保留在此對話中：請在瀏覽器中加入
+	The server didn't let you in	伺服器未允許你進入
+	Join it in the browser	在瀏覽器中加入
+	Joining…	正在加入…
+	Join a conversation	加入對話
+	Show a conversation's picture	顯示對話的圖片
+	Share files	共用檔案
+	Time	時間
+	A password is set (not shown here)	將設定密碼（此處不顯示）
+	The password is taken off	將移除密碼
+	No one can write or call	任何人都不能發言或通話
+	Everyone can write and call again	所有人都可以重新發言和通話
+	Only moderators come in	只有主持人可以進入
+	Only moderators come in, until {when}	直到 {when} 只有主持人可以進入
+	Everyone can come in	所有人都可以進入
+	Messages disappear after {time}	訊息將在 {time}後消失
+	Messages no longer disappear	訊息不再消失
+	Only moderators write @all	只有主持人可以使用 @all
+	Everyone can write @all	所有人都可以使用 @all
+	Only its participants can find it	只有其參與者可以找到它
+	Any user of this server can find and join it	此伺服器的任何使用者都可以找到並加入
+	Any user of this server can find and join it, guest accounts too	此伺服器的任何使用者（包括訪客帳戶）都可以找到並加入
+	You become a participant, and the others see it	你將成為參與者，其他人會看到
+	With a password (not shown here)	附帶密碼（此處不顯示）
+	A conversation with yourself is opened, or made	將開啟或建立一個與自己的對話
+	In place of: “{text}”	原內容：「{text}」
+	This message will not be sent: “{text}”	此訊息將不會傳送：「{text}」
