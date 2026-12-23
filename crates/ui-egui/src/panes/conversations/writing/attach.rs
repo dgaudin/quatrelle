@@ -264,14 +264,15 @@ fn pasted_file(_: &[u8]) -> Option<PathBuf> {
     None
 }
 
-/// The files and pictures of a `teams.send` refused (`params`), back in the box before those added
+/// The files and pictures of a `teams.send` refused (`params`), or the files (`paths`) of a
+/// `talk.sendFiles`, back in the box before those added
 /// since: each looked at again (one no longer there, or past its cap, left out and said), at most
 /// [`PARTS_MAX`] in all.
 pub(super) fn put_back(d: &mut ChatDraft, params: &Value) {
     let since = std::mem::take(&mut d.parts);
     changing(d);
     let list = |k: &str| params.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
-    let files = list("files").iter().map(|p| (p, false));
+    let files = list("files").iter().chain(list("paths")).map(|p| (p, false));
     let pictures = list("pictures").iter().map(|p| (p, true));
     // One past the cap is enough to say so.
     for (p, picture) in files.chain(pictures).take(PARTS_MAX.saturating_add(1)) {

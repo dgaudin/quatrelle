@@ -64,12 +64,12 @@ pub(crate) use pictures::{Decoder, IMAGES_BYTES, MAX_PIXELS, Shown, THUMB_SIDE, 
 pub use reading::Reading;
 pub use writing::SoundAct;
 pub(crate) use writing::{ChatDraft, add_files, add_picture, draft, refused};
-pub(crate) use writing::SoundUi;
+pub(crate) use writing::{Sendings, SoundUi};
 #[cfg(test)]
 pub(crate) use writing::{paste_into, pasted_dir};
 
 /// What a conversation's box asks of the window, which has the system's file dialog and writes
-/// files (`app/actions/teams.rs`): files to go with `chat`'s message, or a screenshot pasted
+/// files (`app/actions/teams.rs`): files to go with `chat`'s message, dropped, or a screenshot pasted
 /// in it (`png`, the picture egui handed over, encoded). `chat` is the key of the box's draft
 /// ([`Reading::key`]): the conversation's id, for the box at its own place.
 #[derive(Clone, Debug)]
@@ -80,6 +80,12 @@ pub enum TeamsAct {
     Paste {
         chat: String,
         png: Vec<u8>,
+    },
+    /// Files dropped on the conversation, or copied in the system's files and pasted in its box, to
+    /// go with the message as those picked do.
+    Files {
+        chat: String,
+        paths: Vec<std::path::PathBuf>,
     },
     /// A file shared in a Talk conversation, to be saved where the user says: the system's Save
     /// dialog, then `talk.download`.
@@ -135,6 +141,8 @@ pub struct ConversationsUi {
     pub menu_on_open: bool,
     /// The computer's sound as looked at this frame: what is recorded, what is played.
     pub(crate) sound: SoundUi,
+    /// How what is written in each conversation goes, chosen once for it (Talk's: without notifying).
+    pub(crate) sendings: Sendings,
     /// The column of what was shared in the open Talk conversation.
     pub(crate) shared: crate::panes::talk::shared::SharedUi,
 }

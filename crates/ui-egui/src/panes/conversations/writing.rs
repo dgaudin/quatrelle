@@ -56,6 +56,7 @@ use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
 mod attach;
+mod dropping;
 mod editing;
 mod keys;
 mod mentions;
@@ -76,6 +77,7 @@ use mentions::Offer;
 pub(crate) use params::refused;
 use params::{Refusal, mention_pairs, mentions_of, pairs, ranges_of, styled};
 pub(crate) use reply::{PRIVATE, prepare};
+pub(crate) use sending::Sendings;
 use sending::{create, message, send};
 use text::{Chars, byte_at, edit, runs, toggle};
 pub use voice::SoundAct;
@@ -125,6 +127,9 @@ pub(crate) struct ChatDraft {
     /// What of the files and pictures added wasn't taken, and why: said under the box until the
     /// text or the parts change.
     not_taken: Vec<String>,
+    /// When what is written is to be sent, by the server (Talk; seconds since 1970): as it is sent,
+    /// without one.
+    pub(crate) go: Option<i64>,
 }
 
 impl ChatDraft {
@@ -251,6 +256,8 @@ struct Foot<'a> {
     mic: bool,
     /// The outbox has no room for another message.
     full: bool,
+    /// What is sent here notifies no one.
+    quiet: bool,
 }
 
 /// What was clicked over the box, to act once the text box has taken the frame's typing.
@@ -289,7 +296,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let mut sound = std::mem::take(&mut c.sound);
     let key = if private.is_some() { PRIVATE.to_string() } else { c.reading.key(chat) };
     let mic = rooms && private.is_none() && voice::offered(s, &sound, chat);
-    let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full };
+    let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full, quiet: rooms && c.sendings.quiet(chat) };
     let panel = at_foot(&c.reading.place, t);
     let d = draft(c, &key);
     d.handed = None;
@@ -408,8 +415,9 @@ impl Foot<'_> {
                 // conversation there is); the browser has none.
                 let clip = d.editing.is_none() && self.private.is_none() && chat != NEW_TALK && view.can.attach && !cfg!(target_arch = "wasm32");
                 let mic = self.mic && d.editing.is_none();
+                let clock = self.rooms && self.private.is_none() && d.editing.is_none() && sending::has_clock(self.s, chat);
                 // Each button and the gap before it.
-                let buttons = 1 + usize::from(clip) + usize::from(mic);
+                let buttons = 1 + usize::from(clock) + usize::from(clip) + usize::from(mic);
                 let room = (ui.available_width() - buttons as f32 * (28.0 + ui.spacing().item_spacing.x)).max(80.0);
                 egui::ScrollArea::vertical()
                     .id_salt(("teams-box-scroll", self.key))
@@ -424,6 +432,9 @@ impl Foot<'_> {
                         }
                     });
                 emoji(ui, t, d, self.id, &self.s.prefs.recent_emoji, acts);
+                if clock {
+                    sending::clock(self.s, ui, t, d, chat);
+                }
                 if clip {
                     attach::clip(self.s, view, ui, t, (chat, self.key), acts);
                 }
@@ -450,7 +461,7 @@ impl Foot<'_> {
             Some(BoxKey::Send) if self.new => create(d, who, full, acts),
             Some(BoxKey::Send) if self.private.is_some() => reply::send_private(self.s, d, self.private.as_ref().map(|(o, _)| o), acts),
             Some(BoxKey::Send) if d.editing.is_some() => editing::send_edit(d, service, chat, full, acts),
-            Some(BoxKey::Send) => send(ui, d, self.id, (service, chat), full, reply, acts),
+            Some(BoxKey::Send) => send(ui, d, self.id, (service, chat, self.quiet), full, reply, acts),
             // What Talk takes is the words alone: no bold or italic is offered there.
             Some(BoxKey::Bold | BoxKey::Italic) if service == Service::Talk => {}
             Some(BoxKey::Bold) => toggle(d, |s| s.bold, |s, on| s.bold = on),

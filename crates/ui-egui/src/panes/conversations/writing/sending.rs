@@ -4,9 +4,47 @@
 //! ([`message`]), handed to the engine ([`send`]) or, in the new conversation's box, to its pane
 //! ([`create`]). An edit goes in `editing.rs`, a private reply in `reply.rs`.
 
+use std::collections::HashSet;
+
 use egui::Ui;
 
 use super::*;
+use crate::reading::when_menu;
+
+/// How what is written goes can be chosen in the box (the clock's menu, what it says over the text):
+/// said once it is.
+const WRITTEN: bool = false;
+
+/// How what is written in each conversation goes, chosen once for it and kept until Quatrelle closes.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Sendings {
+    /// The conversations (their ids) where what is sent notifies no one.
+    pub(crate) silent: HashSet<String>,
+}
+
+impl Sendings {
+    /// Whether what is sent to `chat` notifies no one: a text, files and voice messages alike.
+    pub(crate) fn quiet(&self, chat: &str) -> bool {
+        self.silent.contains(chat)
+    }
+}
+
+/// Whether the clock's button is there: in a Talk conversation that takes messages sent later.
+pub(super) fn has_clock(s: &Session, chat: &str) -> bool {
+    WRITTEN && s.talk_can_schedule(chat)
+}
+
+/// The clock's button beside the emoji one: when what is written goes, chosen in the mail's own menu
+/// ([`when_menu`]).
+pub(super) fn clock(s: &Session, ui: &mut Ui, t: &Tokens, d: &mut ChatDraft, chat: &str) {
+    let r = widgets::bar_icon_button(ui, Icon::DelayDelivery, "Send later", t);
+    let menu = egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    menu.show(|ui| when_menu(ui, t, egui::Id::unique(("talk-send-later", chat)), &mut d.go, &s.clock));
+}
+
+/// What the engine or the server refused of what was written, back in the box with how it was to go:
+/// the words and the files are back in it already (`params.rs`).
+pub(super) fn put_back(_d: &mut ChatDraft, _params: &Value) {}
 
 /// What's written as a message's params, when there's something to send (judged on what would be
 /// sent: spaces, blank lines or control characters alone are nothing; files alone are a message),
@@ -45,19 +83,22 @@ pub(super) fn create(d: &mut ChatDraft, who: Option<&mut Who>, full: bool, acts:
     }
 }
 
-/// What's written sent with its files and pictures, when it can go ([`message`]): the box emptied,
-/// the keyboard kept. Otherwise it stays.
+/// What's written sent with its files and pictures, when it can go ([`message`]), nobody notified when
+/// `quiet`: the box emptied, the keyboard kept. Otherwise it stays.
 pub(super) fn send(
     ui: &Ui,
     d: &mut ChatDraft,
     id: egui::Id,
-    (service, chat): (Service, &str),
+    (service, chat, quiet): (Service, &str, bool),
     full: bool,
     reply: &mut Option<(String, String)>,
     acts: &mut Vec<Action>,
 ) {
     let Some(mut params) = message(d, full) else { return };
     params.insert("chat".into(), json!(chat));
+    if quiet {
+        params.insert("silent".into(), json!(true));
+    }
     reply::attach(&mut params, reply);
     acts.extend(service.act("send", Value::Object(params)));
     d.text.clear();

@@ -111,7 +111,7 @@ pub fn html_preview(s: &Session, st: &mut UiState, ui: &mut Ui, html: &str, pict
 #[cfg(test)]
 pub(crate) use compose::parse_local;
 use compose::*;
-pub(crate) use compose::{delay_menu, follow_up_about, follow_up_label, follow_up_menu};
+pub(crate) use compose::{delay_menu, follow_up_about, follow_up_label, follow_up_menu, when_menu};
 // The From row of the message being written, where it's drawn (`reading/compose/sender.rs`).
 use compose::sender;
 use people::*;

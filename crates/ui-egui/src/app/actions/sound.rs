@@ -372,6 +372,9 @@ fn send(audio: &mut dyn Audio, c: &mut ConversationsUi, s: &mut Session, n: u64)
     if let Some(message) = &k.reply_to {
         params["replyTo"] = json!(message);
     }
+    if c.sendings.quiet(&k.chat) {
+        params["silent"] = json!(true);
+    }
     match engine::send_recording(s, &params) {
         Ok(v) => (k.stage, k.ask) = (Stage::Sending, v.get("ask").and_then(Value::as_u64)),
         Err(e) => {

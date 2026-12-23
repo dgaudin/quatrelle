@@ -229,6 +229,12 @@ pub trait Services {
     fn take_file_answer(&mut self) -> Option<Vec<PathBuf>> {
         None
     }
+    /// The files copied in the system's file manager, as the clipboard holds them now (none when it
+    /// holds something else): asked when Ctrl+V is pressed in a box that takes files. The default has
+    /// none.
+    fn clipboard_files(&mut self) -> Vec<PathBuf> {
+        Vec::new()
+    }
     /// Open a file with the system's default app.
     fn open_path(&mut self, path: &std::path::Path) -> Result<(), String>;
     /// Print `pdf`, a PDF document called `title`, through the system's print window (printer,

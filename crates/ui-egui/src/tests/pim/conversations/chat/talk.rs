@@ -27,6 +27,7 @@ mod reminders;
 mod ringing;
 mod rooms;
 mod search;
+mod sending;
 mod ticks;
 
 pub(super) const SERVER: &str = "https://cloud.example";

@@ -9,6 +9,7 @@
 //! What is hostile here: the params of a refusal (the box's own, or a script's): ranges and
 //! mentions checked against the text's characters, at the command's caps.
 
+use quatrelle_engine::model::pim::talk::{LATER_TOO_LONG, TIME_AHEAD};
 use quatrelle_engine::{
     CmdError, TALK_NEEDS_NETWORK, TALK_ONLY_ONE, TALK_SEARCH_AGAIN, TALK_TOO_LONG, TEAMS_ATTACH_AGAIN, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS,
     TEAMS_NEEDS_NETWORK, TEAMS_NOTHING_LEFT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_FILES,
@@ -49,6 +50,11 @@ pub(super) enum Refusal {
     /// many looked up since).
     SearchAgain,
     TalkTooLong,
+    /// A message to be sent later (Talk): its time is past, or anything else; and files that weren't
+    /// taken with their words.
+    TimePast,
+    NotScheduled,
+    NotShared,
 }
 
 impl Refusal {
@@ -74,6 +80,10 @@ impl Refusal {
             w if verb_of(id) == "startWith" && w.starts_with(TALK_TOO_LONG) => Some(Refusal::TalkTooLong),
             _ if verb_of(id) == "startWith" => Some(Refusal::TalkNotCreated),
             _ if verb_of(id) == "send" => Some(Refusal::NotSent),
+            TIME_AHEAD if verb_of(id) == "schedule" => Some(Refusal::TimePast),
+            LATER_TOO_LONG if verb_of(id) == "schedule" => Some(Refusal::TalkTooLong),
+            _ if verb_of(id) == "schedule" => Some(Refusal::NotScheduled),
+            _ if verb_of(id) == "sendFiles" => Some(Refusal::NotShared),
             _ if verb_of(id) == "create" => Some(Refusal::NotCreated),
             _ if verb_of(id) == "edit" => Some(Refusal::NotEdited),
             _ => None,
@@ -100,8 +110,17 @@ impl Refusal {
             Refusal::TalkNotCreated => tl!("Talk didn't create the conversation"),
             Refusal::SearchAgain => tl!("Search for these people again"),
             Refusal::TalkTooLong => tl!("This message is too long for Talk"),
+            Refusal::TimePast => tl!("Pick a time in the future."),
+            Refusal::NotScheduled => tl!("This message couldn't be scheduled"),
+            Refusal::NotShared => tl!("These files couldn't be shared"),
         }
     }
+}
+
+/// Whether `verb` sends what the box holds: refused, its words, its files and how it was to go come
+/// back in it.
+fn sends(verb: &str) -> bool {
+    matches!(verb, "send" | "sendFiles" | "schedule")
 }
 
 /// The verb of a service's command (`send` of `teams.send` and of `talk.send`): the box's
@@ -169,13 +188,13 @@ pub(super) fn mentions_of(text: &str, params: &Value) -> Vec<(Range<usize>, Stri
         .collect()
 }
 
-/// What the engine refused of the box's (`teams.send`, `.edit`, `.retry`, `.discard` or
-/// `.create`, with `params`; `open` is the chat on screen, which Retry and Delete are of): a
-/// message sent goes back in its chat's box with its bold, italic and mentions, before what was
-/// typed since (into the words set aside, while an edit is under way), and its files and pictures
-/// before those added since (`attach::put_back`); an edit goes back as an edit of its message
-/// again; a new conversation's box kept what it asked with, and its pane says no failure of it;
-/// why is said under the box.
+/// What the engine refused of the box's (`teams.send`, `.edit`, `.retry`, `.discard` or `.create`,
+/// and Talk's, with `params`; `open` is the chat on screen, which Retry and Delete are of): a message
+/// sent, now or later, goes back in its chat's box with its bold, italic and mentions, before what
+/// was typed since (into the words set aside, while an edit is under way), its files and pictures
+/// before those added since (`attach::put_back`), and how it was to go (`sending::put_back`); an edit
+/// goes back as an edit of its message again; a new conversation's box kept what it asked with, and
+/// its pane says no failure of it; why is said under the box.
 pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, params: &Value, e: &CmdError) {
     let chat = match id {
         _ if verb_of(id) == "create" => {
@@ -190,7 +209,7 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
             }
             Some(NEW_TALK)
         }
-        _ if matches!(verb_of(id), "send" | "edit") => params.get("chat").and_then(Value::as_str),
+        _ if sends(verb_of(id)) || verb_of(id) == "edit" => params.get("chat").and_then(Value::as_str),
         _ => open,
     };
     let Some(chat) = chat.filter(|c| (matches!(verb_of(id), "create" | "startWith") && is_new(c)) || (!c.is_empty() && c.len() <= MAX_ID)) else {
@@ -200,8 +219,8 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
     let d = draft(c, chat);
     if verb_of(id) == "edit" {
         editing::refused_edit(d, params);
-    } else if verb_of(id) == "send"
-        && let Some(text) = params.get("text").and_then(Value::as_str)
+    } else if sends(verb_of(id))
+        && let Some(text) = params.get("text").and_then(Value::as_str).or((verb_of(id) == "sendFiles").then_some(""))
     {
         let styles = styled(text, &ranges_of(text, params, "bold"), &ranges_of(text, params, "italic"));
         let mentions = mentions::of_bytes(text, &mentions_of(text, params));
@@ -214,6 +233,7 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
             }
         }
         attach::put_back(d, params);
+        sending::put_back(d, params);
     }
     if said.is_some() {
         d.said = said;

@@ -3,7 +3,8 @@
 //! What a Teams conversation asks of the window. A file shared in it, once the engine has saved
 //! it: opened with the system's app, or, when its name could run a program or its kind is
 //! unknown, its folder shown instead. What its box asks for ([`TeamsAct`]): files picked in the
-//! system's file dialog, or a screenshot pasted, to go with the message being written.
+//! system's file dialog, dropped on it, or a screenshot pasted, to go with the message being
+//! written.
 //!
 //! What is hostile here: the file and its name are a stranger's. A program is never started from
 //! here (the engine says which files could run: `teams_could_run`); the path is the engine's,
@@ -73,6 +74,7 @@ impl MailApp {
                     }
                 }
             }
+            TeamsAct::Files { chat, paths } => conversations::add_files(conversations::draft(&mut self.ui.conversations, &chat), paths),
             TeamsAct::Paste { chat, png } => conversations::add_picture(conversations::draft(&mut self.ui.conversations, &chat), &png),
         }
     }
