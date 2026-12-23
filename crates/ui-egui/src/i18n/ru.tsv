@@ -4201,6 +4201,8 @@ tick	Read	Прочитано
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 принимает вложения от 3 МБ только в собственном почтовом ящике учётной записи
 	the address given for its attachments isn't one of Microsoft's	адрес, указанный для его вложений, не принадлежит Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 не сохранит это подписанное или зашифрованное сообщение без изменений
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 снова и снова просит подождать, прежде чем принять ещё почту
+	the connection to Microsoft 365 kept failing as its attachments were sent	соединение с Microsoft 365 постоянно прерывалось при отправке вложений
 	the target mailbox is full	целевой почтовый ящик переполнен
 	this computer's disk is full	диск этого компьютера заполнен
 	their account's server changed in the meantime	сервер их учётной записи тем временем изменился

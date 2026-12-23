@@ -72,6 +72,11 @@ impl Worker {
             if let Some(w) = &self.waiting {
                 wait = wait.min(w.not_before.saturating_duration_since(Instant::now()).max(Duration::from_millis(10)));
             }
+            // So is the step of a transfer it asked to wait for.
+            let parked = self.parked_until();
+            if let Some(at) = parked {
+                wait = wait.min(at.saturating_duration_since(Instant::now()).max(Duration::from_millis(10)));
+            }
             // Listening that stopped starts again at its time, not at the next look.
             if let Some(retry) = self.listen.retry_in().filter(|_| self.main.is_none() && matches!(self.conn, Some(Conn::Ews(_)))) {
                 wait = wait.min(retry.max(Duration::from_millis(10)));

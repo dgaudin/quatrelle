@@ -8,8 +8,11 @@ use super::deposit::{Rig, kept};
 use super::*;
 use crate::fakes::fake_graph::{Post, Put};
 use quatrelle_model::job::transfer::{
-    Halt, TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG, TRANSFER_MAYBE_TWICE, TransferState,
+    Halt, TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_STALLED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG, TRANSFER_MAYBE_TWICE,
+    TransferState,
 };
+
+mod pace;
 
 /// `len` bytes no two stretches of which are alike.
 pub(super) fn bytes(len: usize, seed: usize) -> Vec<u8> {
@@ -50,7 +53,7 @@ pub(super) fn rig(name: &str, raws: &[Vec<u8>]) -> (Rig, Arc<Mutex<fake_graph::D
 }
 
 /// The one message sent is in Work, whole, as mail received; and nothing is left elsewhere.
-fn arrived(r: &Rig, name: &str, files: &[Vec<u8>]) {
+pub(super) fn arrived(r: &Rig, name: &str, files: &[Vec<u8>]) {
     assert!(r.all_filed(), "{name}: {:?}", r.states());
     let there = r.there();
     assert_eq!(there.len(), 1, "{name}");
@@ -185,14 +188,13 @@ fn an_upload_that_never_ends_leaves_nothing() {
     for _ in 0..6 {
         let transfer::Event::Filed { halt, more, .. } = r.file() else { panic!("filed") };
         assert!(r.there().is_empty(), "never in its folder without its file");
-        assert!(nothing_left(&r));
         if !more {
             break;
         }
         assert!(matches!(halt, Some(Halt::Wait { .. })), "{halt:?}");
         until(&r.pool, "online again", |e| matches!(e, Event::Status { account, status: SyncStatus::Online { .. } } if account == "a2"));
     }
-    assert!(matches!(r.states()[0], TransferState::Kept { .. }), "{:?}", r.states());
+    assert_eq!(r.states(), [kept(TRANSFER_GRAPH_STALLED)]);
     assert!(data.lock().unwrap().messages.is_empty());
     r.end();
 }
@@ -331,7 +333,14 @@ fn another_mailbox_takes_no_large_file() {
     d.shared_folder("team@contoso.example", "Deleted Items", None, Some("deleteditems"));
     let s = fake_graph::serve(d);
     let c = crate::graph::Client::connect(&s.base, fake_graph::TOKEN).unwrap();
-    let file = |raw: &[u8]| c.import_transfer(raw, &work, Some("team@contoso.example"), &transfer::TransferMarks::default());
+    let file = |raw: &[u8]| -> crate::Result<()> {
+        let mut going = crate::graph::Going::default();
+        going.begin(Duration::from_secs(60), Arc::default());
+        match c.import_transfer(raw, &work, Some("team@contoso.example"), &transfer::TransferMarks::default(), &mut going)? {
+            crate::graph::Filing::Made(_) => Ok(()),
+            _ => panic!("not in one step"),
+        }
+    };
     let e = file(&with_files("large", &[bytes(4_000_000, 1)])).unwrap_err();
     assert_eq!(e.to_string(), TRANSFER_GRAPH_SHARED);
     assert!(s.data.lock().unwrap().messages.is_empty());

@@ -626,6 +626,7 @@ fn importance_header(m: &Value) -> String {
     }
 }
 
+mod beside;
 mod between;
 mod conn;
 mod delayed;
@@ -642,6 +643,7 @@ mod transfer;
 mod uploading;
 
 pub use super::missed::{Listed, Missed, PublicMissed};
+pub(crate) use beside::{Filing, Going};
 pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, time_kept};
 pub(crate) use delayed::{recall, send_at, waits_there};
 pub(crate) use requests::backoff_secs;

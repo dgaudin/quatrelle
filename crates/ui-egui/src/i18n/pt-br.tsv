@@ -4199,6 +4199,8 @@ tick	Read	Lida
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	o Microsoft 365 só aceita anexos de 3 MB ou mais na caixa de correio da própria conta
 	the address given for its attachments isn't one of Microsoft's	o endereço informado para os anexos não é da Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	o Microsoft 365 não manteria esta mensagem assinada ou criptografada como ela é
+	Microsoft 365 keeps asking to wait before it takes more mail	o Microsoft 365 continua pedindo para esperar antes de aceitar mais mensagens
+	the connection to Microsoft 365 kept failing as its attachments were sent	a conexão com o Microsoft 365 falhou repetidamente durante o envio dos anexos
 	the target mailbox is full	a caixa de correio de destino está cheia
 	this computer's disk is full	o disco deste computador está cheio
 	their account's server changed in the meantime	o servidor da conta delas mudou nesse meio-tempo

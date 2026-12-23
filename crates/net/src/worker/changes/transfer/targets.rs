@@ -9,6 +9,7 @@ use quatrelle_model::job::transfer::{JMAP_ONE_PER_MESSAGE_ID, TransferEntry, Tra
 use super::archive::{file_new, flag_list};
 use super::deposit::{Handed, Stands, Target};
 use super::*;
+use crate::graph::Filing;
 use crate::jmap::Imported;
 
 /// The most messages without a Message-ID whose source is read to find ours among them.
@@ -179,7 +180,11 @@ impl Target for Worker {
                 Imported::Exists { .. } => Err(NetError::Refused(JMAP_ONE_PER_MESSAGE_ID.into())),
             },
             Some(Conn::Ews(c)) => crate::ews::file_transfer(c, &self.jstate, folder, raw, &e.marks).map(made),
-            Some(Conn::Graph(c)) => crate::graph::file_transfer(c, &self.jstate, folder, raw, &e.marks).map(Handed::Made),
+            Some(Conn::Graph(c)) => Ok(match crate::graph::file_transfer(c, &self.jstate, folder, raw, &e.marks, &mut self.going)? {
+                Filing::Made(id) => Handed::Made(id),
+                Filing::Partly => Handed::Partly,
+                Filing::Held(e) => Handed::Held(e),
+            }),
             Some(Conn::Pop) | None => Err(NetError::Closed("not connected".into())),
         }
     }

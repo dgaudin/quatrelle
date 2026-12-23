@@ -12,12 +12,16 @@
 use std::collections::VecDeque;
 
 use quatrelle_model::job::transfer::{
-    Event, Halt, JMAP_ONE_PER_MESSAGE_ID, StepOf, TRANSFER_BEFORE_MAX, TRANSFER_DISK_FULL, TRANSFER_GRAPH_LEFT, TRANSFER_LOOKS_MAX, TRANSFER_LOST,
-    TRANSFER_MAYBE_TWICE, TRANSFER_QUOTA, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED, TransferEntry, TransferLot, Verdict,
-    sending_verdict, target_server,
+    Event, Halt, JMAP_ONE_PER_MESSAGE_ID, StepOf, TRANSFER_BEFORE_MAX, TRANSFER_DISK_FULL, TRANSFER_GRAPH_BUSY, TRANSFER_GRAPH_LEFT,
+    TRANSFER_LOOKS_MAX, TRANSFER_LOST, TRANSFER_MAYBE_TWICE, TRANSFER_QUOTA, TRANSFER_STEP_MESSAGES, TRANSFER_TARGET_CHANGED, TRANSFER_UNCONFIRMED,
+    TransferEntry, TransferLot, Verdict, sending_verdict, target_server,
 };
 
 use super::*;
+
+/// How long a step lasts, the message in hand aside: what else the account has to do waits for one
+/// at most. A message that goes there part by part stops there too, and goes on at the next one.
+pub(super) const STEP_WITHIN: Duration = if cfg!(test) { Duration::from_secs(2) } else { Duration::from_secs(15) };
 
 /// How a folder stands before a message goes into it: the UID it gives next, when it says, else
 /// the copies of the message it has already.
@@ -35,6 +39,10 @@ pub(super) enum Handed {
     There(String),
     /// No id, or no answer.
     Unsaid,
+    /// Not whole yet, and nothing of it in the folder: it goes on at the next step.
+    Partly,
+    /// The same, once the connection that failed is back.
+    Held(NetError),
 }
 
 /// An account mail is filed in, as this module needs it: a server's, or one on this computer.
@@ -94,6 +102,9 @@ enum Done {
     Passed,
     /// Nothing changes till later.
     Wait(NetError),
+    /// It goes on at the next step, or once the connection is back.
+    Partly,
+    Held(NetError),
     /// Neither it nor the ones after it go in.
     Full(&'static str),
 }
@@ -224,9 +235,19 @@ impl Deposit<'_> {
                 }
             }
             match handed {
+                // Not there, for sure: as if it hadn't been tried.
+                Ok(Handed::Partly) => {
+                    self.write(&e.key, |s| *s == state, was)?;
+                    return Ok(Done::Partly);
+                }
+                Ok(Handed::Held(why)) => {
+                    self.write(&e.key, |s| *s == state, was)?;
+                    return Ok(Done::Held(why));
+                }
                 // Said done and not found, or not said: looked for.
                 Ok(_) | Err(NetError::Unconfirmed(_)) => {}
                 Err(e) if is_quota(&e) => return Ok(Done::Full(TRANSFER_QUOTA)),
+                Err(NetError::Refused(why)) if why == TRANSFER_GRAPH_BUSY => return Ok(Done::Full(TRANSFER_GRAPH_BUSY)),
                 Err(e) if disk_full(&e) => return Ok(Done::Full(TRANSFER_DISK_FULL)),
                 Err(why) if is_refusal(&why) => return Ok(Done::Kept(why.to_string())),
                 // Not taken, for now: as if it hadn't been tried.
@@ -286,7 +307,7 @@ pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64,
         }
     }
     let limits = super::limits::kept(store, &to.id);
-    let (mut halt, mut stopped) = (None, None);
+    let (mut halt, mut stopped, began) = (None, None, Instant::now());
     for this in work.iter().filter_map(|i| l.entries.get(*i)) {
         let e = this;
         let open = |s: &TransferState| matches!(s, TransferState::Staged | TransferState::Sending { .. });
@@ -337,7 +358,7 @@ pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64,
                     })?;
                     kept.extend(rest.unwrap_or_default());
                 }
-                Done::Passed | Done::Wait(_) => {}
+                Done::Passed | Done::Wait(_) | Done::Partly | Done::Held(_) => {}
             }
             Ok(done)
         });
@@ -349,7 +370,15 @@ pub(super) fn file_step(store: &Store, to: &AccountConfig, from: &str, lot: u64,
                     step.not_looked(&this.key);
                 }
             }
-            Ok(_) => continue,
+            // The look before it went on wasn't one for an answer.
+            Ok(Done::Partly) => step.not_looked(&this.key),
+            Ok(Done::Held(e)) => {
+                step.not_looked(&this.key);
+                halt = wait(e.to_string());
+                stopped = Some(e);
+            }
+            Ok(_) if began.elapsed() < STEP_WITHIN => continue,
+            Ok(_) => {}
         }
         break;
     }

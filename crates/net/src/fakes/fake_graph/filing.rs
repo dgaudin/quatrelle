@@ -7,6 +7,7 @@
 //! does ([MS-OXOSMIME]): its one `smime.p7m` is the message's content.
 
 use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -33,6 +34,48 @@ pub enum Put {
     Status(u16),
     /// The session ends there: its address isn't known any more.
     Expired,
+}
+
+/// How many bytes the mailbox takes in a while; over it, a request is refused (HTTP 429), and told
+/// when to come back.
+#[cfg_attr(not(test), allow(dead_code))]
+pub struct Pace {
+    pub bytes: usize,
+    pub within: Duration,
+    /// How long one of the seconds it says is.
+    pub second: Duration,
+    /// Doesn't say how long, but that it is too soon.
+    pub unsaid: bool,
+    pub taken: VecDeque<(Instant, usize)>,
+    pub until: Option<Instant>,
+    /// The requests refused, and those of them that came before the time it had said.
+    pub refused: usize,
+    pub early: usize,
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+impl Pace {
+    pub fn new(bytes: usize, within: Duration, second: Duration) -> Pace {
+        Pace { bytes, within, second, unsaid: false, taken: VecDeque::new(), until: None, refused: 0, early: 0 }
+    }
+
+    /// A request of `len` bytes: taken, or how many seconds to wait.
+    fn take(&mut self, len: usize) -> Option<u64> {
+        let now = Instant::now();
+        self.early += usize::from(self.until.is_some_and(|t| now < t));
+        while self.taken.front().is_some_and(|(at, _)| now.duration_since(*at) >= self.within) {
+            self.taken.pop_front();
+        }
+        if self.taken.iter().map(|(_, n)| n).sum::<usize>() + len <= self.bytes {
+            self.taken.push_back((now, len));
+            return None;
+        }
+        self.refused += 1;
+        let frees = self.taken.front().map_or(self.within, |(at, _)| self.within.saturating_sub(now.duration_since(*at)));
+        let secs = frees.as_millis().div_ceil(self.second.as_millis().max(1)) as u64;
+        self.until = (!self.unsaid).then(|| now + self.second * secs as u32);
+        Some(secs)
+    }
 }
 
 /// What becomes of a file put in a message in one request.
@@ -92,6 +135,11 @@ pub struct Filing {
     late: Vec<(String, Value)>,
     /// The next messages made from their fields are, and answered 503, this many.
     pub made_503: usize,
+    /// How fast it takes what is written, and how long each range takes to come.
+    pub pace: Option<Pace>,
+    pub range_takes: Duration,
+    /// The server goes away ([`Data::down`]) with the answer of the next move, done or not.
+    pub gone_at_move: Option<bool>,
     /// Each file of a message is kept twice.
     pub twice: bool,
 }
@@ -312,6 +360,14 @@ impl Data {
         let url = self.filing.session_url.clone().unwrap_or_else(|| format!("{at}/upload/{token}?authtoken=zq7signed"));
         self.filing.sessions.push(Session { token, message: id.to_string(), item: item.clone(), bytes: Vec::new(), size });
         (201, json!({"uploadUrl": url, "nextExpectedRanges": ["0-"]}).to_string().into_bytes(), "application/json")
+    }
+
+    /// Whether a request that writes goes too fast: how many seconds it is told to wait (none
+    /// said: 0).
+    pub(super) fn paced(&mut self, method: &str, len: usize) -> Option<u64> {
+        let pace = self.filing.pace.as_mut().filter(|_| matches!(method, "POST" | "PUT" | "PATCH"))?;
+        let secs = pace.take(len)?;
+        Some(if pace.unsaid { 0 } else { secs })
     }
 
     /// A request to an upload session's address: its answer, or none when the connection is cut;

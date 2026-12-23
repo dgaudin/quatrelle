@@ -4196,6 +4196,8 @@ tick	Read	Gelesen
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 nimmt Anlagen ab 3 MB nur im eigenen Postfach des Kontos an
 	the address given for its attachments isn't one of Microsoft's	die für ihre Anlagen genannte Adresse gehört nicht zu Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 würde diese signierte oder verschlüsselte Nachricht nicht unverändert behalten
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 verlangt immer wieder zu warten, bevor es weitere Nachrichten annimmt
+	the connection to Microsoft 365 kept failing as its attachments were sent	die Verbindung zu Microsoft 365 ist beim Senden der Anlagen wiederholt abgebrochen
 	the target mailbox is full	das Zielpostfach ist voll
 	this computer's disk is full	die Festplatte dieses Computers ist voll
 	their account's server changed in the meantime	der Server ihres Kontos hat sich inzwischen geändert

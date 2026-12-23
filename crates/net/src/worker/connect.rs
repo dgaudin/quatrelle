@@ -166,6 +166,7 @@ impl Worker {
         if let Some(Conn::Imap(c)) = self.conn.as_mut() {
             c.logout();
         }
+        self.leave_transfers();
         self.drain(&rx);
         self.tell_rules_lost();
         self.keep_unsent();
@@ -193,6 +194,10 @@ impl Worker {
             super::tests::trip(&job);
             self.handle(job);
             self.rule_in_hand = None;
+            return true;
+        }
+        // The step of a transfer the server asked to wait for, at its time.
+        if self.unpark() {
             return true;
         }
         if self.conn.is_none() {

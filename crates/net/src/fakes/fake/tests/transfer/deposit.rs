@@ -54,7 +54,7 @@ impl Rig {
 
     /// Steps until none is left to file, the account online again after each that waits.
     pub(super) fn file_all(&mut self) {
-        for _ in 0..10 {
+        for _ in 0..200 {
             let transfer::Event::Filed { more, halt, .. } = self.file() else { panic!("filed") };
             match halt {
                 None if !more => return,

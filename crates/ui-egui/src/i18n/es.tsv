@@ -4200,6 +4200,8 @@ tick	Read	Leído
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 solo acepta datos adjuntos de 3 MB o más en el buzón propio de la cuenta
 	the address given for its attachments isn't one of Microsoft's	la dirección indicada para sus datos adjuntos no es de Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 no conservaría este mensaje firmado o cifrado tal como es
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 pide una y otra vez que se espere antes de aceptar más correo
+	the connection to Microsoft 365 kept failing as its attachments were sent	la conexión con Microsoft 365 falló repetidamente mientras se enviaban sus datos adjuntos
 	the target mailbox is full	el buzón de destino está lleno
 	this computer's disk is full	el disco de este equipo está lleno
 	their account's server changed in the meantime	el servidor de su cuenta ha cambiado entretanto

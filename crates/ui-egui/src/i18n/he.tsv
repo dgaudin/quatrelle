@@ -4197,6 +4197,8 @@ tick	Read	נקרא
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 מקבל קבצים מצורפים של 3 MB ומעלה רק בתיבת הדואר של החשבון עצמו
 	the address given for its attachments isn't one of Microsoft's	הכתובת שניתנה עבור הקבצים המצורפים שלה אינה של Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 לא ישמור את ההודעה החתומה או המוצפנת הזו כפי שהיא
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 ממשיך לבקש להמתין לפני שיקבל עוד דואר
+	the connection to Microsoft 365 kept failing as its attachments were sent	החיבור אל Microsoft 365 נכשל שוב ושוב בזמן שליחת הקבצים המצורפים
 	the target mailbox is full	תיבת הדואר של היעד מלאה
 	this computer's disk is full	הדיסק של מחשב זה מלא
 	their account's server changed in the meantime	השרת של החשבון שלהן השתנה בינתיים

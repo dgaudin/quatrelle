@@ -642,9 +642,16 @@ pub fn append_received(c: &Client, st: &State, folder: &str, raw: &[u8]) -> Resu
 }
 
 /// A message brought from another account filed in `folder` with its marks, as received when it
-/// was; its id.
-pub(crate) fn file_transfer(c: &Client, st: &State, folder: &str, raw: &[u8], marks: &TransferMarks) -> Result<String> {
-    c.import_transfer(raw, st.mailbox(folder)?, st.owner(folder), marks)
+/// was: its id, or how it goes on (`going`: what was begun).
+pub(crate) fn file_transfer(
+    c: &Client,
+    st: &State,
+    folder: &str,
+    raw: &[u8],
+    marks: &TransferMarks,
+    going: &mut super::Going,
+) -> Result<super::Filing> {
+    c.import_transfer(raw, st.mailbox(folder)?, st.owner(folder), marks, going)
 }
 
 /// Whether nothing unfinished is left of the message `raw` brought to `folder`, now it's given up.

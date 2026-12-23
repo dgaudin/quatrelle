@@ -6,7 +6,8 @@
 //! Microsoft's mail hosts, never given the token, nor followed elsewhere, kept sealed between two
 //! ranges, and never written out: an error or the log says the end of its host at most.
 //!
-//! Cut in the middle, the upload goes on from where the server says it is. When it doesn't say,
+//! Cut in the middle, or asked to wait, the upload goes on from where the server says it is, at
+//! once or at another step ([`super::beside`]). When it doesn't say,
 //! or forgot the session, the file is looked for in the message (its last answer may be what was
 //! lost), and starts again in a new session when it isn't there.
 
@@ -15,6 +16,7 @@ use std::time::{Duration, Instant};
 use quatrelle_model::job::transfer::{TRANSFER_GRAPH_ELSEWHERE, TRANSFER_GRAPH_TOO_BIG};
 use quatrelle_shield::Sealed;
 
+use super::beside::{Going, Halted};
 use super::transfer::{File, pause};
 use super::*;
 use crate::http::Url;
@@ -28,7 +30,10 @@ const HOSTS: [&str; 5] = [".office.com", ".office365.com", ".outlook.com", ".off
 const RANGE: usize = 12 * 320 * 1024;
 /// How long one range has, its connection and its answer included.
 const RANGE_WITHIN: Duration = Duration::from_secs(600);
-/// How many times one session goes on after a cut, and one file starts again.
+/// How far an upload goes at least for the failures before to be forgotten.
+const UNIT: u64 = 320 * 1024;
+/// How many times one session goes on after a cut with nothing taken in between, and one file
+/// starts again.
 const RESUMES: u32 = 5;
 const SESSIONS: u32 = 3;
 /// The largest file that may be refused a session as too small: what is 3 MB there isn't said.
@@ -58,6 +63,8 @@ enum Stop {
         whole: bool,
     },
     Failed(NetError),
+    /// Not now: it goes on where it is.
+    Halted(Halted),
 }
 
 /// What a request to the session's address came to.
@@ -65,8 +72,22 @@ enum Answer {
     /// The next byte it waits for.
     Next(u64),
     Done,
-    /// Nothing sure: asked where it is, after the server's hint when it gave one.
-    Unsure(NetError, Option<String>),
+    /// Nothing sure: asked where it is.
+    Unsure(NetError),
+    /// To be asked again after a while, the server's when it says how long.
+    Busy(Option<String>),
+}
+
+/// A file on its way in a session: kept from one step to the next.
+pub(super) struct Upload {
+    session: Session,
+    /// The next byte the server waits for, as far as it said; and how many went out.
+    at: u64,
+    sent: u64,
+    /// How far it was when the failures were last forgotten.
+    best: u64,
+    /// The next request asks where the server is, instead of going on.
+    asking: bool,
 }
 
 struct Session {
@@ -106,56 +127,74 @@ impl Session {
                 Some(n) if n < total => Ok(Answer::Next(n)),
                 _ => Err(Stop::Forgotten { why: NetError::Closed(status), whole: sent == total }),
             },
-            429 | 503 => Ok(Answer::Unsure(NetError::Later(status), resp.header("Retry-After").map(str::to_string))),
+            429 | 503 => Ok(Answer::Busy(resp.header("Retry-After").map(str::to_string))),
             507 => Err(Stop::Failed(NetError::No(format!("{status} (ErrorQuotaExceeded)")))),
             413 => Err(Stop::Failed(NetError::Refused(TRANSFER_GRAPH_TOO_BIG.into()))),
             // Not where the server is.
-            409 | 416 | 500..=599 => Ok(Answer::Unsure(NetError::Closed(status), None)),
+            409 | 416 | 500..=599 => Ok(Answer::Unsure(NetError::Closed(status))),
             401 | 403 | 404 | 405 | 410 => Err(Stop::Forgotten { why: NetError::Closed(status), whole: sent == total }),
             _ => Err(Stop::Failed(NetError::No(status))),
         }
     }
+}
 
-    /// The whole file sent, from where the server is after each cut.
-    fn send(&self, bytes: &[u8]) -> std::result::Result<(), Stop> {
+impl Upload {
+    /// The rest of the file sent, from where the server is after each cut, until the step is over.
+    fn send(&mut self, bytes: &[u8], going: &mut Going) -> std::result::Result<(), Stop> {
         let total = bytes.len() as u64;
-        // `asking`: the next request asks where the server is, instead of going on.
-        let (mut at, mut sent, mut resumes, mut asking) = (0u64, 0u64, 0u32, false);
+        let mut resumes = 0u32;
         loop {
-            let answer = if asking {
-                self.ask("GET", None, &[])
+            if going.over() {
+                return Err(Stop::Halted(Halted::StepOver));
+            }
+            let answer = if self.asking {
+                self.session.ask("GET", None, &[])
             } else {
-                let from = usize::try_from(at).unwrap_or(usize::MAX);
+                let from = usize::try_from(self.at).unwrap_or(usize::MAX);
                 let range = bytes.get(from..from.saturating_add(RANGE).min(bytes.len())).unwrap_or_default();
-                sent = sent.max(at.saturating_add(range.len() as u64));
-                self.ask("PUT", Some((at, total)), range)
+                self.sent = self.sent.max(self.at.saturating_add(range.len() as u64));
+                self.session.ask("PUT", Some((self.at, total)), range)
             };
             let answer = match answer {
-                Ok(resp) => self.read(&resp, sent, total)?,
-                Err(e) => Answer::Unsure(e, None),
+                Ok(resp) => self.session.read(&resp, self.sent, total)?,
+                Err(e) => Answer::Unsure(e),
             };
-            let (why, hint) = match answer {
+            let why = match answer {
                 Answer::Done => return Ok(()),
-                // Where it is, once asked; or on from there.
-                Answer::Next(n) if asking || n > at => {
-                    (at, asking) = (n, false);
-                    continue;
+                // Where it is, once asked; or on from there. A step too small counts as none: a
+                // server could make as many of them as the file has bytes.
+                Answer::Next(n) if self.asking || n > self.at => {
+                    let went = n >= self.best.saturating_add(UNIT);
+                    let crawls = !self.asking && !went;
+                    (self.at, self.asking) = (n, false);
+                    if went {
+                        (self.best, resumes) = (n, 0);
+                        going.went();
+                    }
+                    if !crawls {
+                        continue;
+                    }
+                    NetError::Closed(format!("{}: the upload hardly goes on", self.session.tail))
                 }
-                Answer::Next(_) => (NetError::Closed(format!("{}: the upload doesn't go on", self.tail)), None),
-                Answer::Unsure(why, hint) => (why, hint),
+                Answer::Next(_) => NetError::Closed(format!("{}: the upload doesn't go on", self.session.tail)),
+                Answer::Unsure(why) => why,
+                Answer::Busy(hint) => {
+                    self.asking = true;
+                    return Err(Stop::Halted(Halted::Busy(hint)));
+                }
             };
+            self.asking = true;
             resumes = resumes.saturating_add(1);
             if resumes > RESUMES {
-                return Err(Stop::Failed(why));
+                return Err(Stop::Halted(Halted::Cut(why)));
             }
-            pause(hint.as_deref(), resumes);
-            asking = true;
+            pause(None, resumes);
         }
     }
 
     /// The server told it's over: what it has of the file goes. It ends by itself otherwise.
-    fn cancel(&self) {
-        if let Err(e) = self.ask("DELETE", None, &[]) {
+    pub(super) fn cancel(&self) {
+        if let Err(e) = self.session.ask("DELETE", None, &[]) {
             log::debug!("graph: an upload session wasn't ended: {e}");
         }
     }
@@ -163,38 +202,54 @@ impl Session {
 
 impl Client {
     /// The file `f` put in the message `item`, which has `there` files already, by an upload
-    /// session.
-    pub(super) fn upload(&self, item: &str, f: &File, there: usize) -> Result<()> {
+    /// session: `on` is where it stands, and how many sessions it was given.
+    pub(super) fn upload(
+        &self,
+        item: &str,
+        f: &File,
+        there: usize,
+        on: (&mut Option<Upload>, &mut u32),
+        going: &mut Going,
+    ) -> std::result::Result<(), Halted> {
+        let (upload, sessions) = on;
         let mut last = NetError::Closed("the upload didn't begin".into());
-        for _ in 0..SESSIONS {
-            let Some(session) = self.open_upload(item, f)? else { return self.put_file(item, f, there) };
-            match session.send(&f.bytes) {
-                Ok(()) => return Ok(()),
-                Err(Stop::Failed(e)) => {
-                    session.cancel();
-                    return Err(e);
+        loop {
+            let up = match upload {
+                Some(up) => up,
+                None if *sessions >= SESSIONS => return Err(Halted::Failed(last)),
+                None => {
+                    let Some(session) = self.open_upload(item, f)? else { return self.put_file(item, f, there) };
+                    *sessions = sessions.saturating_add(1);
+                    upload.insert(Upload { session, at: 0, sent: 0, best: 0, asking: false })
                 }
-                Err(Stop::Forgotten { why: e, whole }) => {
-                    if whole {
-                        return self.came_in(item, there)?.ok_or(e);
-                    }
-                    session.cancel();
-                    log::info!("graph: an upload starts again ({e})");
-                    last = e;
+            };
+            match up.send(&f.bytes, going) {
+                Ok(()) => return Ok(()),
+                Err(Stop::Halted(h)) => return Err(h),
+                Err(Stop::Failed(e)) => return Err(Halted::Failed(e)),
+                Err(Stop::Forgotten { why, whole: true }) => return self.must_be_in(item, there, why.to_string()),
+                Err(Stop::Forgotten { why, .. }) => {
+                    up.cancel();
+                    *upload = None;
+                    log::info!("graph: an upload starts again ({why})");
+                    last = why;
                 }
             }
         }
-        Err(last)
     }
 
     /// A session for the file `f`; `None` when it's too small for one, the server says.
-    fn open_upload(&self, item: &str, f: &File) -> Result<Option<Session>> {
+    fn open_upload(&self, item: &str, f: &File) -> std::result::Result<Option<Session>, Halted> {
         let mut about = json!({"attachmentType": "file", "name": f.name, "size": f.bytes.len(), "contentType": f.mime, "isInline": f.inline});
         if let Some(id) = &f.content_id {
             about["contentId"] = json!(id);
         }
-        let answer = match self.post(&format!("{item}/attachments/createUploadSession"), &json!({"AttachmentItem": about})) {
-            Err(NetError::No(why)) if why.starts_with("HTTP 400") && f.bytes.len() <= SMALL => return Ok(None),
+        let asked = serde_json::to_vec(&json!({"AttachmentItem": about})).map_err(|e| NetError::Protocol(e.to_string()))?;
+        let answer = match self.ask_once("POST", &format!("{item}/attachments/createUploadSession"), asked, true) {
+            Err(Halted::Failed(NetError::No(why))) if why.starts_with("HTTP 400") && f.bytes.len() <= SMALL => return Ok(None),
+            // A session made and not told of ends by itself.
+            Err(Halted::Failed(NetError::Unconfirmed(why))) => return Err(Halted::Cut(NetError::Closed(why))),
+            Err(Halted::Failed(e)) => return Err(Halted::cut(e)),
             r => r?,
         };
         let url = upload_address(&self.base, &answer).ok_or_else(|| NetError::Refused(TRANSFER_GRAPH_ELSEWHERE.into()))?;

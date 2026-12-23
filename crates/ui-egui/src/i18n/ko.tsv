@@ -4199,6 +4199,8 @@ tick	Read	읽음
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365는 계정 자체의 사서함에서만 3MB 이상의 첨부 파일을 받습니다
 	the address given for its attachments isn't one of Microsoft's	첨부 파일용으로 받은 주소가 Microsoft의 주소가 아닙니다
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365는 서명되거나 암호화된 이 메시지를 그대로 보관하지 않습니다
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365에서 메일을 더 받기 전에 기다리라고 계속 요청합니다
+	the connection to Microsoft 365 kept failing as its attachments were sent	첨부 파일을 보내는 동안 Microsoft 365 연결이 계속 실패했습니다
 	the target mailbox is full	대상 사서함이 가득 찼습니다
 	this computer's disk is full	이 컴퓨터의 디스크가 가득 찼습니다
 	their account's server changed in the meantime	그동안 해당 계정의 서버가 바뀌었습니다

@@ -665,6 +665,14 @@ pub fn serve(data: Data) -> Server {
                 }
                 continue;
             }
+            if let Some(secs) = shared.lock().unwrap().paced(&method, len) {
+                respond(&mut s, 429, br#"{"error": {"code": "ApplicationThrottled"}}"#, "application/json", None, None, Some(secs));
+                continue;
+            }
+            if method == "PUT" && target.starts_with("/upload/") {
+                let takes = shared.lock().unwrap().filing.range_takes;
+                std::thread::sleep(takes);
+            }
             // An upload session's address takes no token either.
             let uploaded = shared.lock().unwrap().upload_request(&method, &target, &headers, &body);
             if let Some(r) = uploaded {
@@ -685,6 +693,12 @@ pub fn serve(data: Data) -> Server {
                 let mut d = shared.lock().unwrap();
                 if d.files_lost > 0 && method == "POST" && target.contains("/mailFolders/") && target.ends_with("/messages") {
                     d.files_lost -= 1;
+                    d.down = true;
+                }
+                if let Some(done) = d.filing.gone_at_move.take_if(|_| target.ends_with("/move")) {
+                    if done {
+                        d.route(&method, &target, &body, &b);
+                    }
                     d.down = true;
                 }
                 if d.down {
@@ -785,7 +799,7 @@ mod teams;
 mod work_hours;
 
 #[cfg(test)]
-pub(crate) use filing::{Post, Put};
+pub(crate) use filing::{Pace, Post, Put};
 #[cfg(test)]
 pub(crate) use teams::ChannelRules;
 #[cfg(test)]

@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Graph: requests with the bearer token — one, a listing's pages, a `$batch`, and the retries its limits ask for.
 
+use super::beside::Halted;
 use super::*;
 use quatrelle_shield::{Sealed, Zeroizing};
 
@@ -107,6 +108,27 @@ impl Client {
     /// that doesn't come is `Unconfirmed` ([`http::send_once`]).
     pub(crate) fn post_item_once(&self, path: &str, body: Vec<u8>) -> Result<Value> {
         self.request_by(Request::post(&format!("{}{path}", self.base), "application/json", body, MAX_JSON), true, &http::send_once)
+    }
+
+    /// A change that mustn't go twice unasked, `item`: about one item, for a transfer: a server that asks
+    /// to wait ([`through_limits`]) is said to at once, and nothing waits here.
+    pub(super) fn ask_once(&self, method: &str, path: &str, body: Vec<u8>, item: bool) -> std::result::Result<Value, Halted> {
+        let asked = std::cell::Cell::new(None);
+        let send = |r: &Request| {
+            let resp = http::send_once(r)?;
+            if resp.status == 429 {
+                asked.set(Some(resp.header("Retry-After").map(str::to_string)));
+                return Err(NetError::Later("HTTP 429".into()));
+            }
+            Ok(resp)
+        };
+        let mut r = Request::post(&format!("{}{path}", self.base), "application/json", body, MAX_JSON);
+        r.method = method.into();
+        let r = self.request_by(r, item, &send);
+        match asked.take() {
+            Some(hint) => Err(Halted::Busy(hint)),
+            None => r.map_err(Halted::from),
+        }
     }
 
     /// An item changed (`PATCH`): one deleted on the server meanwhile is `NetError::Gone`.

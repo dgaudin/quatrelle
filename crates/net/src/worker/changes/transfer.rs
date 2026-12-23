@@ -114,7 +114,12 @@ impl Worker {
                 return waits(OFFLINE);
             }
         }
+        self.going.begin(deposit::STEP_WITHIN, self.rest.stop_flag());
         let (event, stopped) = deposit::file_step(&store, &to, from, lot, self);
+        // A step that had nothing to do with it, or the last one: cancelled, say.
+        if self.going.is_forsaken() || matches!(event, transfer::Event::Filed { more: false, .. }) {
+            self.give_up_begun();
+        }
         if let Some(e) = stopped {
             self.stopped_by(e);
         }
@@ -135,7 +140,52 @@ impl Worker {
         }
     }
 
+    /// What was begun in Microsoft 365 and nobody asks for any more is taken away.
+    fn give_up_begun(&mut self) {
+        if let Some(Conn::Graph(c)) = self.conn.as_ref() {
+            c.give_up(&mut self.going);
+        }
+    }
+
+    /// When the step the server asked to wait for goes.
+    pub(in crate::worker) fn parked_until(&self) -> Option<Instant> {
+        self.parked.as_ref().and_then(|_| self.going.held())
+    }
+
+    /// Do the step kept for later, once the server's while is over; with no connection, it waits
+    /// for one as any does. Whether there was one to see to.
+    pub(in crate::worker) fn unpark(&mut self) -> bool {
+        // Nobody came back for it: cancelled while there was no connection.
+        if self.parked.is_none() && self.going.is_stale() {
+            self.give_up_begun();
+        }
+        if self.conn.is_some() && self.going.held().is_some() {
+            return false;
+        }
+        let Some(job) = self.parked.take() else { return false };
+        if self.conn.is_some() {
+            self.transfer(job);
+        } else if let Some(event) = job.waits(OFFLINE) {
+            self.sink.emit(Event::Transfer { event });
+        }
+        true
+    }
+
+    /// The account stops: the step kept for later is answered, and what was begun taken away, as
+    /// nothing goes on with it from here.
+    pub(in crate::worker) fn leave_transfers(&mut self) {
+        if let Some(event) = self.parked.take().and_then(|job| job.waits(OFFLINE)) {
+            self.sink.emit(Event::Transfer { event });
+        }
+        self.give_up_begun();
+    }
+
     pub(super) fn transfer(&mut self, job: transfer::Job) {
+        // The server asked to wait: this goes then, and everything else the account does goes on.
+        if matches!(job, transfer::Job::File { .. }) && self.conn.is_some() && self.going.held().is_some() {
+            self.parked = Some(job);
+            return;
+        }
         // The folder is read again once the last of a lot is in it, or as much as could be.
         let folder = match &job {
             transfer::Job::File { from, lot, .. } => self.store.transfer_lot(from, *lot).ok().flatten().map(|l| l.to_folder),

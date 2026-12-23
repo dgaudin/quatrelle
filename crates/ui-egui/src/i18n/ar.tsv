@@ -4205,6 +4205,8 @@ tick	Read	تمت القراءة
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	لا يقبل Microsoft 365 المرفقات بحجم 3 ميغابايت أو أكثر إلا في صندوق بريد الحساب نفسه
 	the address given for its attachments isn't one of Microsoft's	العنوان المعطى لمرفقاتها ليس من عناوين Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	لن يحتفظ Microsoft 365 بهذه الرسالة الموقّعة أو المشفّرة كما هي
+	Microsoft 365 keeps asking to wait before it takes more mail	يستمر Microsoft 365 في طلب الانتظار قبل قبول المزيد من البريد
+	the connection to Microsoft 365 kept failing as its attachments were sent	تكرر فشل الاتصال بـ Microsoft 365 أثناء إرسال المرفقات
 	the target mailbox is full	علبة البريد الهدف ممتلئة
 	this computer's disk is full	قرص هذا الكمبيوتر ممتلئ
 	their account's server changed in the meantime	تغيّر خادم حسابها في هذه الأثناء

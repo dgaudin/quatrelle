@@ -251,21 +251,35 @@ what it announces is done:
   a server that refuses them gets the message without). Its other header lines aren't among them,
   which the *Move to folder* window and the drag say before anything goes.
   - One request takes 4 MB. A message that fits is made in its folder at once. A larger one is made in
-    Deleted Items with its final marks, gets its files one by one, in their order, and is then moved to
-    its folder: the folder never has it unfinished. Whatever fails before the move deletes it. It
-    carries a hidden property (the SHA-256 of its source and folder) by which the next try finds one
-    that couldn't be deleted, and nothing else is ever taken for it.
+    Deleted Items with its final marks (`beside.rs`), gets its files one by one, in their order, and is
+    then moved to its folder: the folder never has it unfinished. Whatever stops it for good before the
+    move deletes it. It carries a hidden property (the SHA-256 of its source and folder) by which each
+    try first finds what another left, checked again in the answer, and nothing else is ever taken for
+    it. The property is changed to `whole` before the move: a finished copy the user throws away later
+    is theirs. When the server won't delete the unfinished one, that is said, and no other is made.
+  - A file whose answer was lost, and that isn't seen in the message after a while, is never put in it
+    again: it may still come in, and would stand for another one lost. The message is made again. The
+    copy is read back with as many files as were sent, each the same bytes.
+  - It goes a step at a time: a step ends after 15 s (the range in hand aside), or as the server asks to
+    wait, and the account's thread does its other work in between. Microsoft takes 150 MB of changes
+    in five minutes from a program in a mailbox: `Retry-After` is kept to, ten minutes at most, and the
+    step waits its time without holding the thread or the connection. After 24 such waits with nothing
+    taken in between, or four failures of the connection, the message stays and it's said. The message
+    begun is known to its worker only: when Quatrelle closes, it's deleted if there is time, else the
+    next try finds it by its property and starts again.
   - A file under 3 MB is one request; a larger one an upload session (`uploading.rs`), in ranges of
     3.75 MB. The session's address is its own key: https on Microsoft's mail hosts only, on the
     internet, without the token, no redirect followed, sealed between two ranges, in no log nor error.
-    Cut, the upload goes on from the server's `nextExpectedRanges`, five times; when the server doesn't
+    Cut, the upload goes on from the server's `nextExpectedRanges`, five times in a row at most with
+    nothing taken in between, then once the account is connected again; when the server doesn't
     say or forgot the session, the files the message has are counted (the last answer may be what was
     lost) and the file starts again in a new session, three at most.
   - S/MIME mail is made as Exchange keeps it ([MS-OXOSMIME], `net/src/exchange/protected.rs`, shared
     with the `.pst` export): `IPM.Note.SMIME.MultipartSigned` or `IPM.Note.SMIME` with its one
     `smime.p7m`. One signed with OpenPGP goes the same way; a PGP block in a text is that text. Each is
     read back before the move, and refused when what was signed or encrypted isn't the same bytes.
-    PGP/MIME encryption has no form there and is refused at once.
+    PGP/MIME encryption has no form there and is refused at once, as is what its header says is signed
+    or encrypted and isn't read so (another protocol, a part typed otherwise).
   - Refused, and said: files of 3 MB or more in another person's or a shared mailbox (Graph makes no
     upload session there), a text over 4 MB, more than 250 files, a message over the mailbox's own
     limit (35 MB unless its administrator changed it), which only its refusal tells.

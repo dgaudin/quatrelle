@@ -60,6 +60,8 @@ pub const TRANSFER_GRAPH_FILES: &str = "it has more attachments than Microsoft 3
 pub const TRANSFER_GRAPH_SHARED: &str = "Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox";
 pub const TRANSFER_GRAPH_ELSEWHERE: &str = "the address given for its attachments isn't one of Microsoft's";
 pub const TRANSFER_GRAPH_PROTECTED: &str = "Microsoft 365 wouldn't keep this signed or encrypted message as it is";
+pub const TRANSFER_GRAPH_BUSY: &str = "Microsoft 365 keeps asking to wait before it takes more mail";
+pub const TRANSFER_GRAPH_STALLED: &str = "the connection to Microsoft 365 kept failing as its attachments were sent";
 pub const TRANSFER_QUOTA: &str = "the target mailbox is full";
 pub const TRANSFER_DISK_FULL: &str = "this computer's disk is full";
 pub const TRANSFER_TARGET_CHANGED: &str = "the target account's server changed in the meantime";
@@ -93,6 +95,8 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_GRAPH_SHARED,
     TRANSFER_GRAPH_ELSEWHERE,
     TRANSFER_GRAPH_PROTECTED,
+    TRANSFER_GRAPH_BUSY,
+    TRANSFER_GRAPH_STALLED,
     TRANSFER_QUOTA,
     TRANSFER_DISK_FULL,
     TRANSFER_TARGET_CHANGED,

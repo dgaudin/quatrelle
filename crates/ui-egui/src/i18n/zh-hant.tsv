@@ -4211,6 +4211,8 @@ tick	Read	已讀
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 只在帳戶自己的信箱中接受 3 MB 以上的附件
 	the address given for its attachments isn't one of Microsoft's	為其附件提供的位址不是 Microsoft 的位址
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 無法原樣保留這封已簽署或加密的郵件
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 一直要求等候，暫不接收更多郵件
+	the connection to Microsoft 365 kept failing as its attachments were sent	傳送附件時與 Microsoft 365 的連線一再失敗
 	the target mailbox is full	目標信箱已滿
 	this computer's disk is full	這台電腦的磁碟已滿
 	their account's server changed in the meantime	其所在帳戶的伺服器在此期間已變更

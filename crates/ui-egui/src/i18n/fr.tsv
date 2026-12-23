@@ -4200,6 +4200,8 @@ tick	Read	Lu
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 n’accepte les pièces jointes de 3 Mo ou plus que dans la boîte aux lettres du compte lui-même
 	the address given for its attachments isn't one of Microsoft's	l’adresse donnée pour ses pièces jointes n’est pas une adresse de Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 ne garderait pas ce message signé ou chiffré tel quel
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 demande sans cesse d’attendre avant de prendre d’autres messages
+	the connection to Microsoft 365 kept failing as its attachments were sent	la connexion à Microsoft 365 a échoué à répétition pendant l’envoi de ses pièces jointes
 	the target mailbox is full	la boîte de destination est pleine
 	this computer's disk is full	le disque de cet ordinateur est plein
 	the target account's server changed in the meantime	le serveur du compte de destination a changé entre-temps

@@ -141,6 +141,11 @@ impl Rest {
         o.len() != before
     }
 
+    /// Set once the account has stopped.
+    pub(super) fn stop_flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.stopped)
+    }
+
     /// The account has stopped.
     pub(super) fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)

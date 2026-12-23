@@ -4,8 +4,8 @@
 //! conversation and its categories: never as a draft, which is all Graph makes of a source.
 //!
 //! One request takes 4 MB. A message that fits is made in its folder at once. A larger one is
-//! made among the deleted messages, its files put in it one by one ([`super::uploading`]), and
-//! moved to its folder once it has them all: the folder never shows it unfinished, and one left
+//! made among the deleted messages ([`super::beside`]), its files put in it one by one
+//! ([`super::uploading`]), and moved to its folder once it has them all: the folder never shows it unfinished, and one left
 //! there by a connection cut is where nobody misses it. It carries a mark by which the next try
 //! finds it and takes it away, and loses it once it is whole: a copy the user throws away later is
 //! theirs.
@@ -14,10 +14,11 @@
 //! same way, and read back before it is moved: only one whose signature still holds goes on.
 
 use quatrelle_model::job::transfer::{
-    TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_LEFT, TRANSFER_GRAPH_PROTECTED, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG,
-    TRANSFER_MAX_BYTES, TRANSFER_NOT_MAIL, TransferMarks,
+    TRANSFER_GRAPH_FILES, TRANSFER_GRAPH_PROTECTED, TRANSFER_GRAPH_SHARED, TRANSFER_GRAPH_TEXT, TRANSFER_GRAPH_TOO_BIG, TRANSFER_MAX_BYTES,
+    TRANSFER_NOT_MAIL, TransferMarks,
 };
 
+use super::beside::{Filing, Going, Halted};
 use super::filing::{fields_json, file_json, flag_json};
 use super::*;
 use crate::exchange::protected::{self, P7M};
@@ -28,10 +29,7 @@ const REQUEST_MAX: usize = 4_000_000;
 /// The size from which a file goes by an upload session; under it, in one request.
 pub(super) const SESSION_MIN: usize = 3_000_000;
 /// The most files an Exchange message has.
-const FILES_MAX: usize = 250;
-/// How many times a file is sent when it didn't go out whole, and looked for in the message when
-/// its answer doesn't come.
-const FILE_TRIES: u32 = 3;
+pub(super) const FILES_MAX: usize = 250;
 /// The most of a message's references, in bytes; its last ones are kept.
 const REFERENCES_MAX: usize = 32 << 10;
 /// The longest Message-ID, and value of a header field, taken along.
@@ -49,9 +47,6 @@ const THREAD_INDEX: &str = "Binary 0x0071";
 /// (MS-OXOSMIME 2.1.3.2).
 const CLASS: &str = "String 0x001A";
 const CONTENT_TYPE: &str = "String {00020386-0000-0000-C000-000000000046} Name Content-Type";
-/// What an unfinished message carries: which one it is; [`WHOLE`] in its place once it's done.
-const FILING: &str = "String {00020329-0000-0000-C000-000000000046} Name QuatrelleFiling";
-const WHOLE: &str = "whole";
 
 /// A file of a message to make.
 pub(super) struct File {
@@ -63,22 +58,22 @@ pub(super) struct File {
 }
 
 impl File {
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         file_json(&self.name, &self.mime, self.inline, self.content_id.as_deref(), &self.bytes)
     }
 }
 
 /// A message to make: what goes in the first request, and the files put in it after.
-struct Made {
-    fields: Value,
+pub(super) struct Made {
+    pub(super) fields: Value,
     /// How many files `fields` has.
-    with: usize,
-    files: Vec<File>,
+    pub(super) with: usize,
+    pub(super) files: Vec<File>,
     /// Signed or encrypted: compared before it goes to its folder.
-    protected: bool,
+    pub(super) protected: bool,
 }
 
-fn refused(why: &str) -> NetError {
+pub(super) fn refused(why: &str) -> NetError {
     NetError::Refused(why.to_string())
 }
 
@@ -87,7 +82,7 @@ fn size_of(v: &Value) -> usize {
 }
 
 /// Set an extended property, in place of the one there.
-fn set(v: &mut Value, id: &str, value: &str) {
+pub(super) fn set(v: &mut Value, id: &str, value: &str) {
     if let Some(props) = v.get_mut("singleValueExtendedProperties").and_then(Value::as_array_mut) {
         props.retain(|p| p.get("id").and_then(Value::as_str) != Some(id));
         props.push(json!({"id": id, "value": value}));
@@ -246,10 +241,8 @@ fn with_files(mut fields: Value, files: Vec<Value>) -> Value {
 }
 
 /// An error of a request that makes a message, as a transfer is told it.
-fn said(e: NetError) -> NetError {
+pub(super) fn said(e: NetError) -> NetError {
     match e {
-        // Not taken: too many requests. A 503 doesn't say so: the message may be made.
-        NetError::Closed(why) if why == "HTTP 429" => NetError::Later(why),
         // No room left (RFC 4918).
         NetError::Closed(why) if why == "HTTP 507" => NetError::No(format!("{why} (ErrorQuotaExceeded)")),
         NetError::No(why) if why.starts_with("HTTP 413") || why.contains("maximum supported size") || why.contains("ErrorMessageSizeExceeded") => {
@@ -259,12 +252,12 @@ fn said(e: NetError) -> NetError {
     }
 }
 
-fn id_of(v: &Value) -> Option<String> {
+pub(super) fn id_of(v: &Value) -> Option<String> {
     v.get("id").and_then(Value::as_str).filter(|id| !id.is_empty()).map(str::to_string)
 }
 
 /// What an unfinished message of the source `raw`, for `folder`, is marked with.
-fn mark_of(raw: &[u8], folder: &str) -> String {
+pub(super) fn mark_of(raw: &[u8], folder: &str) -> String {
     let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
     for part in [raw, b"\n", folder.as_bytes()] {
         hash.update(part);
@@ -280,214 +273,29 @@ pub(super) fn pause(hint: Option<&str>, round: u32) {
 
 impl Client {
     /// A message brought from another account, made in `folder` with its marks and when it came
-    /// in; its id.
-    pub(crate) fn import_transfer(&self, raw: &[u8], folder: &str, owner: Option<&str>, marks: &TransferMarks) -> Result<String> {
+    /// in: its id once it is there, or how it goes on (`going`: what was begun).
+    pub(crate) fn import_transfer(&self, raw: &[u8], folder: &str, owner: Option<&str>, marks: &TransferMarks, going: &mut Going) -> Result<Filing> {
         // The source is a stranger's: one that breaks its reading is refused alone.
-        let mut made = crate::worker::fenced(|| made_of(raw, marks)).unwrap_or_else(|| Err(refused(TRANSFER_NOT_MAIL)))?;
-        if made.files.is_empty() && !made.protected {
-            return self.make(&who(owner), folder, &mut made).map_err(said);
-        }
+        let made = crate::worker::fenced(|| made_of(raw, marks)).unwrap_or_else(|| Err(refused(TRANSFER_NOT_MAIL)))?;
         // Graph makes no upload session in another mailbox (a known issue of its documentation).
         if owner.is_some() && made.files.iter().any(|f| f.bytes.len() >= SESSION_MIN) {
             return Err(refused(TRANSFER_GRAPH_SHARED));
         }
-        self.make_beside(raw, folder, owner, made)
+        self.hand_over(raw, folder, owner, made, going)
     }
 
     /// The message made in `folder`, once: its id. A server that refuses its conversation has it
     /// without.
-    fn make(&self, me: &str, folder: &str, made: &mut Made) -> Result<String> {
+    pub(super) fn make(&self, me: &str, folder: &str, made: &mut Made) -> std::result::Result<String, Halted> {
         let path = format!("{me}/mailFolders/{}/messages", seg(folder));
-        let post = |v: &Value| self.post_once(&path, "application/json", serde_json::to_vec(v).map_err(|e| NetError::Protocol(e.to_string()))?);
+        let post = |v: &Value| self.ask_once("POST", &path, serde_json::to_vec(v).map_err(|e| NetError::Protocol(e.to_string()))?, false);
         let v = match post(&made.fields) {
-            Err(NetError::No(why)) if why.starts_with("HTTP 400") && without_extras(&mut made.fields) => {
+            Err(Halted::Failed(NetError::No(why))) if why.starts_with("HTTP 400") && without_extras(&mut made.fields) => {
                 log::info!("graph: a message's conversation was refused ({why}); it goes without");
                 post(&made.fields)?
             }
             r => r?,
         };
-        id_of(&v).ok_or_else(|| NetError::Unconfirmed("Graph: the message made has no id".into()))
-    }
-
-    /// The message made out of the way, whole, then moved to `folder`. Until then nothing is
-    /// there, whatever happens: a failure takes the unfinished one away. What another try left is
-    /// looked for each time: one cut off may not have been counted.
-    fn make_beside(&self, raw: &[u8], folder: &str, owner: Option<&str>, mut made: Made) -> Result<String> {
-        let me = who(owner);
-        let (beside, this) = (self.beside(&me, folder)?, mark_of(raw, folder));
-        self.take_away_begun(&me, &beside, &this)?;
-        set(&mut made.fields, FILING, &this);
-        let id = match self.make(&me, &beside, &mut made) {
-            // It may be there, and not in its folder: the next try begins by taking it away.
-            Err(NetError::Unconfirmed(why)) => return Err(NetError::Closed(why)),
-            r => r.map_err(said)?,
-        };
-        let item = format!("{me}/messages/{}", seg(&id));
-        let whole = self
-            .put_files(&item, &made)
-            .and_then(|()| self.has_them_all(&item, &made))
-            .and_then(|()| self.still_protected(raw, &id, owner, &made))
-            .and_then(|()| self.unmark(&item));
-        if let Err(e) = whole {
-            return Err(self.take_away(&item, said(e)));
-        }
-        let to = serde_json::to_vec(&json!({"destinationId": folder})).map_err(|e| NetError::Protocol(e.to_string()))?;
-        match self.post_item_once(&format!("{item}/move"), to) {
-            Ok(v) => Ok(id_of(&v).unwrap_or(id)),
-            // The message keeps its id as it moves: where it is says whether it did.
-            Err(NetError::Unconfirmed(why)) => match self.is_there(folder, owner, &id, None, true) {
-                Ok(true) => Ok(id),
-                Ok(false) => Err(self.take_away(&item, NetError::Closed(why))),
-                Err(_) => Err(NetError::Unconfirmed(why)),
-            },
-            Err(e) => Err(self.take_away(&item, said(e))),
-        }
-    }
-
-    /// The files that didn't go with the message, put in it one by one, in their order.
-    fn put_files(&self, item: &str, made: &Made) -> Result<()> {
-        for (i, f) in made.files.iter().enumerate() {
-            let there = made.with.saturating_add(i);
-            if f.bytes.len() < SESSION_MIN { self.put_file(item, f, there)? } else { self.upload(item, f, there)? }
-        }
-        Ok(())
-    }
-
-    /// The message has the files it was given, not one less nor one more.
-    fn has_them_all(&self, item: &str, made: &Made) -> Result<()> {
-        let (there, given) = (self.files_in(item)?, made.with.saturating_add(made.files.len()));
-        if there == given { Ok(()) } else { Err(NetError::Closed(format!("the message made has {there} files, for {given} given"))) }
-    }
-
-    /// Whether the file whose answer was lost is in the message, which had `there` before: looked
-    /// for a few times, as it may come in late. `None` when it isn't seen: it still may come, so it
-    /// is never put in that message again, where it could be twice and stand for another one lost.
-    pub(super) fn came_in(&self, item: &str, there: usize) -> Result<Option<()>> {
-        for round in 1..=FILE_TRIES {
-            pause(None, round);
-            match self.files_in(item)? {
-                n if n == there => {}
-                n if n == there.saturating_add(1) => return Ok(Some(())),
-                n => return Err(NetError::Closed(format!("the message being made has {n} files, for {there} given"))),
-            }
-        }
-        Ok(None)
-    }
-
-    /// A file put in the message in one request; `there`: how many it has already, which tells
-    /// whether one whose answer is lost is in.
-    pub(super) fn put_file(&self, item: &str, f: &File, there: usize) -> Result<()> {
-        let body = serde_json::to_vec(&f.json()).map_err(|e| NetError::Protocol(e.to_string()))?;
-        let mut round = 0;
-        loop {
-            round += 1;
-            let e = match self.post_item_once(&format!("{item}/attachments"), body.clone()) {
-                Ok(_) => return Ok(()),
-                Err(NetError::Unconfirmed(why)) => return self.came_in(item, there)?.ok_or(NetError::Closed(why)),
-                // A server's error doesn't say whether it took it.
-                Err(NetError::Closed(why)) if why.starts_with("HTTP 5") => return self.came_in(item, there)?.ok_or(NetError::Closed(why)),
-                // It didn't go out whole, or was refused for now.
-                Err(e @ (NetError::Closed(_) | NetError::Io(_))) => e,
-                Err(e) => return Err(e),
-            };
-            if round >= FILE_TRIES {
-                return Err(e);
-            }
-            pause(None, round);
-        }
-    }
-
-    /// How many files the message has.
-    pub(super) fn files_in(&self, item: &str) -> Result<usize> {
-        Ok(self.all(&format!("{item}/attachments?$select=id&$top=100"), FILES_MAX.saturating_add(1))?.len())
-    }
-
-    /// One signed or encrypted is read back: as it was sent, to the byte, or refused.
-    fn still_protected(&self, raw: &[u8], id: &str, owner: Option<&str>, made: &Made) -> Result<()> {
-        if !made.protected {
-            return Ok(());
-        }
-        let copy = self.download(id, owner)?;
-        let same = crate::worker::fenced(|| smime::same_protection(raw, &copy)) == Some(true);
-        if same { Ok(()) } else { Err(refused(TRANSFER_GRAPH_PROTECTED)) }
-    }
-
-    /// The message is whole: from here on it is as any other, and never looked for to be deleted.
-    /// Before it is in its folder, where the user may do as they like with it.
-    fn unmark(&self, item: &str) -> Result<()> {
-        let done = json!({"singleValueExtendedProperties": [{"id": FILING, "value": WHOLE}]});
-        self.patch_item(item, serde_json::to_vec(&done).map_err(|e| NetError::Protocol(e.to_string()))?).map(drop)
-    }
-
-    /// The folder a message for `folder` is made in: the deleted messages', which nobody looks for
-    /// new mail in.
-    fn beside(&self, me: &str, folder: &str) -> Result<String> {
-        let deleted = self.get(&format!("{me}/mailFolders/deleteditems?$select=id"))?;
-        Ok(id_of(&deleted).filter(|id| id != folder).unwrap_or_else(|| "drafts".into()))
-    }
-
-    /// Whether nothing unfinished is left of the message `raw` for `folder`, once what was begun is
-    /// deleted: it's given up, and nothing else will look for it.
-    pub(crate) fn tidied(&self, raw: &[u8], folder: &str, owner: Option<&str>) -> bool {
-        let me = who(owner);
-        let looked = self.beside(&me, folder).and_then(|beside| self.take_away_begun(&me, &beside, &mark_of(raw, folder)));
-        looked.unwrap_or_else(|e| {
-            log::info!("graph: an unfinished message may be left: {e}");
-            false
-        })
-    }
-
-    /// The unfinished message deleted, for `why`: what the transfer is told. One that can't be
-    /// now is as an answer that didn't come, so that it's tried again, which begins by that; one
-    /// the server won't delete is said, and nothing more is made: there would be one at each try.
-    fn take_away(&self, item: &str, why: NetError) -> NetError {
-        match self.delete_item(item) {
-            Ok(_) | Err(NetError::Gone(_)) => why,
-            Err(_) if why.is_fatal() || why.is_refused_sign_in() => why,
-            Err(e) if e.is_fatal() => NetError::Closed(format!("an unfinished message couldn't be deleted ({e})")),
-            Err(e) => {
-                log::warn!("graph: an unfinished message can't be deleted ({e}), after: {why}");
-                refused(TRANSFER_GRAPH_LEFT)
-            }
-        }
-    }
-
-    /// The unfinished messages an earlier try left in `beside`, marked `this`, deleted; whether they
-    /// could be looked for.
-    fn take_away_begun(&self, me: &str, beside: &str, this: &str) -> Result<bool> {
-        let filter = http::pct(&format!("singleValueExtendedProperties/Any(ep: ep/id eq '{FILING}' and ep/value eq '{this}')"));
-        let expand = http::pct(&format!("id eq '{FILING}'"));
-        let path = format!(
-            "{me}/mailFolders/{}/messages?$filter={filter}&$expand=singleValueExtendedProperties($filter={expand})&$select=id&$top=10",
-            seg(beside)
-        );
-        let found = match self.get(&path) {
-            Ok(v) => v,
-            // Not asked so: one left there is only among the deleted messages.
-            Err(NetError::No(why)) => {
-                log::info!("graph: unfinished messages can't be looked for: {why}");
-                return Ok(false);
-            }
-            Err(e) => return Err(e),
-        };
-        for m in found.get("value").and_then(Value::as_array).into_iter().flatten().take(10) {
-            // Told by what it carries, not by the server having found it.
-            let props = m.get("singleValueExtendedProperties").and_then(Value::as_array);
-            let ours = props.into_iter().flatten().any(|p| {
-                let has = |k: &str, v: &str| p.get(k).and_then(Value::as_str).is_some_and(|s| s.eq_ignore_ascii_case(v));
-                has("id", FILING) && has("value", this)
-            });
-            if let Some(id) = id_of(m).filter(|_| ours) {
-                match self.delete_item(&format!("{me}/messages/{}", seg(&id))) {
-                    Ok(_) | Err(NetError::Gone(_)) => {}
-                    Err(e) if e.is_fatal() || e.is_refused_sign_in() => return Err(e),
-                    Err(e) => {
-                        log::warn!("graph: an unfinished message can't be deleted: {e}");
-                        return Err(refused(TRANSFER_GRAPH_LEFT));
-                    }
-                }
-            }
-        }
-        Ok(true)
+        id_of(&v).ok_or_else(|| NetError::Unconfirmed("Graph: the message made has no id".into()).into())
     }
 }

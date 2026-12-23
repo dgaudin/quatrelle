@@ -4199,6 +4199,8 @@ tick	Read	Letto
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 accetta allegati da 3 MB in su solo nella cassetta postale dell’account stesso
 	the address given for its attachments isn't one of Microsoft's	l’indirizzo indicato per i suoi allegati non è di Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 non conserverebbe così com’è questo messaggio firmato o cifrato
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 continua a chiedere di attendere prima di accettare altra posta
+	the connection to Microsoft 365 kept failing as its attachments were sent	la connessione a Microsoft 365 si è interrotta ripetutamente durante l’invio degli allegati
 	the target mailbox is full	la casella di destinazione è piena
 	this computer's disk is full	il disco di questo computer è pieno
 	their account's server changed in the meantime	il server del loro account è cambiato nel frattempo

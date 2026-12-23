@@ -4197,6 +4197,8 @@ tick	Read	既読
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 が 3 MB 以上の添付ファイルを受け付けるのは、アカウント自身のメールボックスだけです
 	the address given for its attachments isn't one of Microsoft's	添付ファイル用に示されたアドレスが Microsoft のものではありません
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	この署名または暗号化されたメッセージは、Microsoft 365 ではそのままの形で保存されません
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 が、次のメールを受け入れる前に待つよう求め続けています
+	the connection to Microsoft 365 kept failing as its attachments were sent	添付ファイルの送信中に Microsoft 365 への接続が繰り返し失敗しました
 	the target mailbox is full	対象のメールボックスがいっぱいです
 	this computer's disk is full	このコンピューターのディスクがいっぱいです
 	their account's server changed in the meantime	その間に元のアカウントのサーバーが変わりました

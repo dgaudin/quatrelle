@@ -4198,6 +4198,8 @@ tick	Read	Gelezen
 	Microsoft 365 takes attachments of 3 MB or more only in the account's own mailbox	Microsoft 365 neemt bijlagen van 3 MB of meer alleen aan in het eigen postvak van het account
 	the address given for its attachments isn't one of Microsoft's	het adres dat voor de bijlagen is opgegeven, is niet van Microsoft
 	Microsoft 365 wouldn't keep this signed or encrypted message as it is	Microsoft 365 zou dit ondertekende of versleutelde bericht niet ongewijzigd bewaren
+	Microsoft 365 keeps asking to wait before it takes more mail	Microsoft 365 blijft vragen te wachten voordat het meer e-mail aanneemt
+	the connection to Microsoft 365 kept failing as its attachments were sent	de verbinding met Microsoft 365 viel steeds weg tijdens het verzenden van de bijlagen
 	the target mailbox is full	het doelpostvak is vol
 	this computer's disk is full	de schijf van deze computer is vol
 	their account's server changed in the meantime	de server van hun account is intussen gewijzigd
