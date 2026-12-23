@@ -79,7 +79,8 @@ impl Pool {
         }
         // Only an account that's kept has passwords in the keychain.
         let kept = !account.id.is_empty();
-        let password = password.map(|p| p.0).or_else(|| kept.then(|| self.creds.get(&account)).flatten()).unwrap_or_default();
+        let password =
+            typed_password(&account, password).map(|p| p.0).or_else(|| kept.then(|| self.kept_password(&account)).flatten()).unwrap_or_default();
         let smtp_password = smtp_password.map(|p| p.0).or_else(|| kept.then(|| self.creds.get_smtp(&account)).flatten());
         let sink = self.sink.clone();
         let spawned = std::thread::Builder::new().name("account-check".into()).spawn(move || {

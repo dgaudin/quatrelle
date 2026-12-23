@@ -487,6 +487,11 @@ impl Client {
     #[must_use]
     pub fn with_kerberos(mut self, kerberos: &quatrelle_model::addr::kerberos::KerberosConfig) -> Client {
         self.kerberos = Some(kerberos.clone());
+        // Signed in with this computer's session: a password given (one left in the keychain) is
+        // let go here, so none can be sent.
+        if kerberos.session {
+            self.password = quatrelle_shield::Sealed::new(b"");
+        }
         self
     }
 
@@ -771,6 +776,8 @@ mod marks;
 mod recoverable;
 mod reminders;
 mod requests;
+#[cfg(test)]
+pub(crate) use requests::session::fake_system as session_system;
 mod shared;
 mod sizes;
 mod sync;

@@ -12,6 +12,7 @@ mod gate;
 mod learnt;
 mod negotiate;
 mod refusals;
+pub(super) mod session;
 mod signing;
 mod split;
 pub(super) use gate::{Gate, Retry, SigningIn};
@@ -156,8 +157,19 @@ impl Client {
         self.signed(base)
     }
 
-    /// Send `base`, a request to this session's address, signed in the way the server wants.
-    pub(crate) fn signed(&self, mut base: Request) -> Result<Response> {
+    /// Send `base`, a request to this session's address, signed in the way the server wants. With
+    /// this computer's session: over a secure connection only, and never an error that makes the
+    /// account ask for a password ([`session::said`]).
+    pub(crate) fn signed(&self, base: Request) -> Result<Response> {
+        if !self.with_session() {
+            return self.signed_as_set(base);
+        }
+        session::secure_only(&self.url)?;
+        self.signed_as_set(base).map_err(session::said)
+    }
+
+    /// [`Client::signed`], as the account's settings say.
+    fn signed_as_set(&self, mut base: Request) -> Result<Response> {
         if let Some(agent) = &self.user_agent {
             base = base.header("User-Agent", agent);
         }
@@ -370,8 +382,9 @@ impl Client {
                 signed_again = true;
                 // NTLM's answer must go on the connection that was challenged, so the sign-in
                 // begins again on a new one. Kerberos keeps the challenged connection: its
-                // token goes back on it, and no KDC exchange happens before that 401.
-                if matches!(scheme, Scheme::Kerberos) {
+                // token goes back on it, and no KDC exchange happens before that 401. With this
+                // computer's session, a new one too: a connection carries one sign-in's tokens.
+                if matches!(scheme, Scheme::Kerberos) && !(self.with_session() && was_signed_in) {
                     self.set_signed_out();
                 } else {
                     *self.conn.borrow_mut() = None;

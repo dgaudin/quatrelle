@@ -3657,10 +3657,12 @@ kind	Home	住宅
 	The realm's answer couldn't be read.	无法读取 realm 的响应。
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	服务器没有自己的 Kerberos 名称：请询问其管理员，或使用 NTLM。
 	The server refused the Kerberos ticket.	服务器拒绝了 Kerberos 票据。
+	signing in with this computer's session needs an https address	使用此计算机的会话登录需要 https 地址
 	The user name isn't of this realm: use REALM\\user or user@REALM.	用户名不属于此 realm：请使用 REALM\\user 或 user@REALM。
 	This computer's clock and the realm's differ by more than five minutes.	此计算机的时钟与 realm 的时钟相差超过五分钟。
 	Use these	使用这些
 	kerberos: {error}	kerberos：{error}
+	session: {error}	会话：{error}
 	This server may want Kerberos: set the logon security in the account.	此服务器可能需要 Kerberos：请在账户中设置登录安全性。
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	服务器的 401 未提供 Negotiate：不接受 Kerberos 登录。
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	服务器的 401 既不提供 Negotiate 也不提供 NTLM：此账户按当前设置无法登录。

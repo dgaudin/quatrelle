@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use quatrelle_model::addr::kerberos::{KDC_PORT, KerberosConfig, KerberosProposal, proposed_realm};
+use quatrelle_model::addr::kerberos::{KDC_PORT, KerberosConfig, KerberosProblem, KerberosProposal, proposed_realm};
 use quatrelle_model::addr::trust::{Service, Trust, site, url_host};
 
 use super::*;
@@ -128,7 +128,7 @@ pub(super) fn log_try(which: usize, of: usize, began: Instant, came: &Result<Res
         Err(NetError::Io(e)) if e.kind() == std::io::ErrorKind::TimedOut => "no answer in time".into(),
         Err(NetError::Io(_) | NetError::Closed(_)) => "no connection".into(),
         Err(NetError::Tls(_)) => "no secure connection".into(),
-        Err(NetError::Auth(_) | NetError::Split(_) | NetError::Kerberos(_)) => "the sign-in failed".into(),
+        Err(NetError::Auth(_) | NetError::Split(_) | NetError::Kerberos(_) | NetError::Session(_)) => "the sign-in failed".into(),
         Err(_) => "no usable answer".into(),
     };
     log::info!("autodiscover: address {which} of {of}: {what}, {:.1} s", began.elapsed().as_secs_f32());
@@ -200,6 +200,18 @@ pub(crate) fn owned(host: &str, trust: &Trust) -> Result<()> {
 #[cfg(test)]
 pub(crate) static TEST_BASES: std::sync::Mutex<Vec<(String, Vec<String>)>> = std::sync::Mutex::new(Vec::new());
 
+/// Tests: the fakes answer in plain HTTP, on this computer or under a name that reaches it.
+#[cfg(test)]
+fn on_the_tests_computer(url: &str) -> bool {
+    url.starts_with("http://127.0.0.1")
+        || url.starts_with("http://localhost")
+        || url.starts_with("http://") && url_host(url).is_some_and(|h| crate::stream::in_test_loopback(&h))
+}
+#[cfg(not(test))]
+fn on_the_tests_computer(_: &str) -> bool {
+    false
+}
+
 /// The EWS address in an Autodiscover answer (the outside one first), or the address to ask
 /// about instead (a redirect).
 pub(super) fn autodiscover_answer(xml: &str) -> (Option<String>, Option<String>) {
@@ -213,7 +225,7 @@ pub(super) fn autodiscover_answer(xml: &str) -> (Option<String>, Option<String>)
         .iter()
         .find_map(|kind| protocols.iter().find(|p| p.text_of("Type") == Some(kind)).and_then(|p| p.text_of("EwsUrl")))
         .map(|u| u.trim().to_string())
-        .filter(|u| u.starts_with("https://") || (cfg!(test) && (u.starts_with("http://127.0.0.1") || u.starts_with("http://localhost"))));
+        .filter(|u| u.starts_with("https://") || on_the_tests_computer(u));
     (url, None)
 }
 
@@ -337,6 +349,11 @@ fn autodiscover_with(
                 },
                 Ok(resp) => last = NetError::Protocol(format!("Autodiscover answered HTTP {}", resp.status)),
                 Err(e @ (NetError::Auth(_) | NetError::Split(_))) => return Err(e),
+                // Nothing to do with this address: the next would say the same, and what helps
+                // would be lost under its own trouble.
+                Err(
+                    e @ NetError::Session(KerberosProblem::NoTicket | KerberosProblem::Unsupported | KerberosProblem::NoKdc | KerberosProblem::Skew),
+                ) => return Err(e),
                 Err(e) => last = e,
             }
         }

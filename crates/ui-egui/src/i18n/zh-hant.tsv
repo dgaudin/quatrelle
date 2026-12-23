@@ -3660,10 +3660,12 @@ kind	Home	住家
 	The realm's answer couldn't be read.	無法讀取 realm 的回應。
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	伺服器沒有自己的 Kerberos 名稱：請詢問其管理員，或使用 NTLM。
 	The server refused the Kerberos ticket.	伺服器拒絕了 Kerberos 票據。
+	signing in with this computer's session needs an https address	使用此電腦的工作階段登入需要 https 位址
 	The user name isn't of this realm: use REALM\\user or user@REALM.	使用者名稱不屬於此 realm：請使用 REALM\\user 或 user@REALM。
 	This computer's clock and the realm's differ by more than five minutes.	此電腦的時鐘與 realm 的時鐘相差超過五分鐘。
 	Use these	使用這些
 	kerberos: {error}	kerberos：{error}
+	session: {error}	工作階段：{error}
 	This server may want Kerberos: set the logon security in the account.	此伺服器可能需要 Kerberos：請在帳戶中設定登入安全性。
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	伺服器的 401 未提供 Negotiate：不接受 Kerberos 登入。
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	伺服器的 401 既不提供 Negotiate 也不提供 NTLM：此帳戶依目前設定無法登入。

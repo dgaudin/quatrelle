@@ -12,7 +12,8 @@ workspace = true
 
 [dependencies]
 quatrelle-model = { workspace = true }
-quatrelle-shield = { workspace = true }
+# `logon`: the Kerberos ticket of the computer's own session (an Exchange account set to it).
+quatrelle-shield = { workspace = true, features = ["logon"] }
 quatrelle-mime = { workspace = true }
 # The RFC 5322 date reader `quatrelle-mime` reads `Date:` with, for WebDAV's `getlastmodified`.
 mail-parser = { workspace = true }

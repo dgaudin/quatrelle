@@ -52,7 +52,7 @@ impl From<NetError> for quatrelle_jmap::Error {
             NetError::Unconfirmed(m) => E::Unconfirmed(m),
             NetError::Store(e) => E::Store(e),
             NetError::Untrusted { site } => E::Untrusted { site },
-            k @ NetError::Kerberos(_) => E::No(k.to_string()),
+            k @ (NetError::Kerberos(_) | NetError::Session(_)) => E::No(k.to_string()),
         }
     }
 }

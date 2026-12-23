@@ -69,6 +69,11 @@ pub struct KerberosOnly {
     /// no longer takes a ticket the client kept. Shared by every clone, so a test sets it after
     /// the server started ([`KerberosOnly::refuse_next`]).
     pub refuse_tokens: Arc<AtomicUsize>,
+    /// The next this-many good tokens are answered 401 with a token of the server's: it wants
+    /// another before it lets the client in (the clocks apart, say).
+    pub ask_again: Arc<AtomicUsize>,
+    /// What a success says after `Negotiate`, instead of the AP-REP.
+    pub says_instead: Option<String>,
     /// What was checked.
     pub seen: Arc<Mutex<KerbSeen>>,
 }
@@ -87,6 +92,8 @@ impl KerberosOnly {
             expected_binding: None,
             forget_each: false,
             refuse_tokens: Arc::new(AtomicUsize::new(0)),
+            ask_again: Arc::new(AtomicUsize::new(0)),
+            says_instead: None,
             seen: Arc::new(Mutex::new(KerbSeen::default())),
         }
     }
@@ -103,6 +110,13 @@ impl KerberosOnly {
     /// Refuse the next `n` tokens.
     pub fn refuse_next(&self, n: usize) {
         self.refuse_tokens.store(n, Ordering::SeqCst);
+    }
+
+    /// Whether this token, a good one, is to be followed by another.
+    pub fn wants_another(&self) -> bool {
+        let left = self.ask_again.load(Ordering::SeqCst);
+        self.ask_again.store(left.saturating_sub(1), Ordering::SeqCst);
+        left > 0
     }
 
     /// What was checked so far.

@@ -9,13 +9,15 @@ use crate::fakes::fake_ews::{Data, FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR,
 use quatrelle_model::addr::kerberos::{KerberosConfig, LogonSecurity};
 use std::time::{Duration, Instant};
 
+mod session;
+
 fn account(id: &str, ews: &str, kdc: &FakeKdc, security: LogonSecurity) -> AccountConfig {
     AccountConfig {
         id: id.into(),
         email: "ana@example.org".into(),
         username: "ana".into(),
         ews: Some(ews.into()),
-        kerberos: Some(KerberosConfig { security, realm: "EXAMPLE.ORG".into(), kdcs: vec![format!("127.0.0.1:{}", kdc.port())] }),
+        kerberos: Some(KerberosConfig { security, realm: "EXAMPLE.ORG".into(), kdcs: vec![format!("127.0.0.1:{}", kdc.port())], session: false }),
         ..Default::default()
     }
 }

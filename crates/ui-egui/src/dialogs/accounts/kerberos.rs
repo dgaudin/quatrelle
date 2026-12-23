@@ -153,7 +153,7 @@ pub(crate) fn problem_line(p: KerberosProblem) -> &'static str {
         KerberosProblem::Rc4Only => tl!("The realm offers only RC4, which is never used: use NTLM."),
         KerberosProblem::TicketRefused => tl!("The server refused the Kerberos ticket."),
         KerberosProblem::OtherRealm => tl!("The realm sent the account to another realm; this version doesn't follow it."),
-        KerberosProblem::BadAnswer => tl!("The realm's answer couldn't be read."),
+        KerberosProblem::BadAnswer | KerberosProblem::NoTicket | KerberosProblem::Unsupported => tl!("The realm's answer couldn't be read."),
     }
 }
 

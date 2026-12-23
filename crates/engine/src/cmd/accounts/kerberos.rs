@@ -65,7 +65,7 @@ pub(super) fn kerberos_params(v: &Value, username: &str, existing: Option<Kerber
         // can go back to Négocier without typing them again (the design's « logon security »
         // rule). With nothing kept before, there is nothing to keep: no settings at all.
         return Ok(match existing {
-            Some(k) => Some(Some(KerberosConfig { security: LogonSecurity::Ntlm, realm: k.realm, kdcs: k.kdcs }.checked())),
+            Some(k) => Some(Some(KerberosConfig { security: LogonSecurity::Ntlm, realm: k.realm, kdcs: k.kdcs, session: false }.checked())),
             None => Some(None),
         });
     }

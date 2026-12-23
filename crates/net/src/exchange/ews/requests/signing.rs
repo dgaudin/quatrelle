@@ -88,8 +88,12 @@ impl Client {
     }
 
     /// The password lent to `f` to tell the gate or the guard about it (they keep fingerprints):
-    /// told nothing when the seal can't be opened, as nothing was sent with it then.
+    /// told nothing when the seal can't be opened, as nothing was sent with it then,
+    /// nor for this computer's session, which has none.
     pub(in crate::exchange::ews) fn noting(&self, f: impl FnOnce(&str)) {
+        if self.with_session() {
+            return;
+        }
         let _ = self.password.open_str(f);
     }
 

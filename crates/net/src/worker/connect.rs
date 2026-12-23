@@ -392,6 +392,13 @@ impl Worker {
                     Err(e) => self.failed(e),
                 }
             }
+            // No password to ask for: what's wrong is said, and the account waits until asked to
+            // connect again (what passes by itself is below, with the lost network).
+            e @ (NetError::Auth(_) | NetError::Session(_)) if self.acc.signs_in_with_session() && !e.is_fatal() => {
+                self.conn = None;
+                self.auth_failed = true;
+                self.status(SyncStatus::Error { error: e.to_string() });
+            }
             NetError::Auth(m) => {
                 self.conn = None;
                 self.auth_failed = true;
@@ -550,7 +557,7 @@ impl Worker {
     /// waits until asked, anything else for the backoff.
     pub(super) fn connect_failed(&mut self, e: NetError) {
         match e {
-            e @ (NetError::Auth(_) | NetError::Split(_)) => self.failed(e),
+            e @ (NetError::Auth(_) | NetError::Session(_) | NetError::Split(_)) => self.failed(e),
             // A server on a site the account doesn't trust: nothing went there. The user is
             // asked; the account waits for the answer (it starts again once allowed), with no
             // back-off: it isn't a failure to sign in, nor the network's.

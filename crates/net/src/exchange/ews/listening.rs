@@ -245,6 +245,9 @@ impl Client {
         if let Some(agent) = &self.user_agent {
             req = req.header("User-Agent", agent);
         }
+        if self.with_session() {
+            super::requests::session::secure_only(&self.url)?;
+        }
         let scheme = *self.scheme.borrow();
         // Opened first: a sign-in holds the others back from its first message only.
         let mut conn = Conn::open(&self.url)?;

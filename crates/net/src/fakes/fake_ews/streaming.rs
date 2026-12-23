@@ -107,7 +107,7 @@ fn changes(before: &Seen, now: &Seen, at: &str) -> String {
 /// `GetStreamingEvents`: the answer kept open for `stream_for`, what changed looked at every few
 /// milliseconds and told of, then the server's goodbye. A subscription it doesn't have (any
 /// more) is answered so.
-pub(super) fn stream_events(s: &mut TcpStream, shared: &Arc<Mutex<Data>>, op: &El, cookie: &str) {
+pub(super) fn stream_events(s: &mut TcpStream, shared: &Arc<Mutex<Data>>, op: &El, cookie: &str, ap_rep: Option<String>) {
     let sub = op.find("SubscriptionId").map(|e| e.text.trim().to_string()).unwrap_or_default();
     let found = {
         let mut d = shared.lock().unwrap();
@@ -139,7 +139,9 @@ pub(super) fn stream_events(s: &mut TcpStream, shared: &Arc<Mutex<Data>>, op: &E
     let mut opened = false;
     let mut open = |s: &mut TcpStream| {
         if !std::mem::replace(&mut opened, true) {
-            let _ = write(s, b"HTTP/1.1 200 OK\r\nContent-Type: text/xml; charset=utf-8\r\nTransfer-Encoding: chunked\r\n\r\n");
+            let proof = ap_rep.as_ref().map(|r| format!("WWW-Authenticate: {r}\r\n")).unwrap_or_default();
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: text/xml; charset=utf-8\r\n{proof}Transfer-Encoding: chunked\r\n\r\n");
+            let _ = write(s, head.as_bytes());
         }
     };
     let chunk = |s: &mut TcpStream, text: &str| write(s, format!("{:x}\r\n{text}\r\n", text.len()).as_bytes());

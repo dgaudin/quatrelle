@@ -3648,10 +3648,12 @@ kind	Home	집
 	The realm's answer couldn't be read.	realm의 응답을 읽을 수 없습니다.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	서버에 자체 Kerberos 이름이 없습니다: 관리자에게 문의하거나 NTLM을 사용하세요.
 	The server refused the Kerberos ticket.	서버가 Kerberos 티켓을 거부했습니다.
+	signing in with this computer's session needs an https address	이 컴퓨터의 세션으로 로그인하려면 https 주소가 필요합니다
 	The user name isn't of this realm: use REALM\\user or user@REALM.	사용자 이름이 이 realm에 속하지 않습니다: REALM\\user 또는 user@REALM를 사용하세요.
 	This computer's clock and the realm's differ by more than five minutes.	이 컴퓨터의 시계와 realm의 시계가 5분 이상 차이 납니다.
 	Use these	이것 사용
 	kerberos: {error}	kerberos: {error}
+	session: {error}	세션: {error}
 	This server may want Kerberos: set the logon security in the account.	이 서버는 Kerberos를 원할 수 있습니다. 계정에서 로그온 보안을 설정하세요.
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	서버의 401이 Negotiate를 제공하지 않습니다: Kerberos 로그인을 수락하지 않습니다.
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	서버의 401이 Negotiate도 NTLM도 제공하지 않습니다: 이 계정은 이 설정으로 로그인할 수 없습니다.

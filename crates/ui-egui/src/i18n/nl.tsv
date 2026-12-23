@@ -3647,10 +3647,12 @@ kind	Home	Privé
 	The realm's answer couldn't be read.	Het antwoord van het realm kon niet worden gelezen.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	De server heeft geen Kerberos-naam voor zichzelf: vraag het zijn beheerder of gebruik NTLM.
 	The server refused the Kerberos ticket.	De server heeft het Kerberos-ticket geweigerd.
+	signing in with this computer's session needs an https address	Aanmelden met de sessie van deze computer vereist een https-adres
 	The user name isn't of this realm: use REALM\\user or user@REALM.	De gebruikersnaam hoort niet bij dit realm: gebruik REALM\\gebruiker of gebruiker@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	De klok van deze computer en die van het realm lopen meer dan vijf minuten uiteen.
 	Use these	Deze gebruiken
 	kerberos: {error}	kerberos: {error}
+	session: {error}	sessie: {error}
 	This server may want Kerberos: set the logon security in the account.	Deze server wil mogelijk Kerberos: stel de aanmeldingsbeveiliging in bij het account.
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	De 401 van de server biedt geen Negotiate aan: Kerberos-aanmelding wordt niet geaccepteerd.
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	De 401 van de server biedt noch Negotiate noch NTLM: dit account kan zich zo niet aanmelden.

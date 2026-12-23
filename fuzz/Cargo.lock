@@ -2720,6 +2720,7 @@ dependencies = [
  "aes-gcm",
  "getrandom 0.4.3",
  "libc",
+ "libloading",
  "log",
  "windows-sys 0.61.2",
  "zeroize",

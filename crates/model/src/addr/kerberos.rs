@@ -26,13 +26,24 @@ pub const MAX_KDCS: usize = 5;
 pub const KDC_PORT: u16 = 88;
 
 /// The account's Kerberos settings. `realm` is the Kerberos realm in capitals (`EXAMPLE.ORG`);
-/// `kdcs` are the confirmed controllers, each `host` or `host:port`.
+/// `kdcs` are the confirmed controllers, each `host` or `host:port`. With `session`, neither is
+/// needed: the computer's own sign-in has the ticket.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KerberosConfig {
     pub security: LogonSecurity,
     pub realm: String,
     pub kdcs: Vec<String>,
+    /// Signed in with the Kerberos ticket of this computer's own session, no password asked nor
+    /// kept. Left out of the file when it isn't so; `security` is then [`LogonSecurity::Kerberos`],
+    /// so that a version that doesn't know this one finds the settings incomplete and sends
+    /// nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub session: bool,
 }
+
+/// Whether this system can lend the ticket of its own session ([`KerberosConfig::session`]):
+/// Windows, and Linux and FreeBSD through their GSS-API library.
+pub const SESSION_SIGN_IN: bool = cfg!(any(windows, target_os = "linux", target_os = "freebsd"));
 
 /// Why Kerberos could not be used for an account. Carried to the interface by an event, so it
 /// serializes. A refused password is not one of these: it goes through `NetError::Auth`, which
@@ -62,6 +73,10 @@ pub enum KerberosProblem {
     OtherRealm,
     /// The answer could not be read.
     BadAnswer,
+    /// This computer's session has no ticket (nobody signed in to the domain, or it ran out).
+    NoTicket,
+    /// This computer can't lend its session's ticket (the system, or a library it lacks).
+    Unsupported,
 }
 
 /// A Kerberos realm as it is written: 1 to 253 characters of capitals, digits, `.` and `-`,
@@ -131,12 +146,16 @@ impl KerberosConfig {
         self.realm = realm_of(&self.realm).unwrap_or_default();
         self.kdcs.retain(|k| kdc_target(k).is_some());
         self.kdcs.truncate(MAX_KDCS);
+        if self.session {
+            self.security = LogonSecurity::Kerberos;
+        }
         self
     }
 
-    /// Whether realm and controllers are both there.
+    /// Whether what the sign-in needs is missing: the realm or the controllers, unless the
+    /// computer's session has the ticket.
     pub fn incomplete(&self) -> bool {
-        self.realm.is_empty() || self.kdcs.is_empty()
+        !self.session && (self.realm.is_empty() || self.kdcs.is_empty())
     }
 }
 
@@ -204,9 +223,10 @@ mod tests {
             security: LogonSecurity::Kerberos,
             realm: "EXAMPLE.ORG".into(),
             kdcs: vec!["kdc1.example.org".into(), "kdc2.example.org:750".into()],
+            session: false,
         });
         let text = serde_json::to_string(&a).unwrap();
-        assert!(text.contains("\"kerberos\""));
+        assert!(text.contains("\"kerberos\"") && !text.contains("session"), "left out when it isn't so: {text}");
         let back: AccountConfig = serde_json::from_str(&text).unwrap();
         assert_eq!(back.kerberos, a.kerberos);
         assert_eq!(back.kerberos.as_ref().map(|k| k.security), Some(LogonSecurity::Kerberos));
@@ -228,8 +248,35 @@ mod tests {
                     "kdc4.example.org".to_string(),
                     "kdc5.example.org".to_string(),
                 ],
+                session: false,
             })
         );
+    }
+
+    /// The session's sign-in round trips; written as Kerberos only, it's incomplete for a version
+    /// that doesn't know it when nothing else was typed (nothing is sent then); a forged file that
+    /// says otherwise is put right.
+    #[test]
+    fn the_session_round_trips_and_an_older_version_sends_nothing() {
+        let mut a: AccountConfig = serde_json::from_str(PLAIN).unwrap();
+        a.ews = Some("https://mail.example.org/EWS/Exchange.asmx".into());
+        assert!(!a.signs_in_with_session());
+        a.kerberos = Some(KerberosConfig { session: true, ..Default::default() }.checked());
+        let text = serde_json::to_string(&a).unwrap();
+        assert!(text.contains(r#""security":"kerberos""#) && text.contains(r#""session":true"#), "{text}");
+        let back: AccountConfig = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, a);
+        assert!(back.signs_in_with_session());
+        assert!(!back.kerberos.as_ref().unwrap().incomplete());
+        let older = KerberosConfig { session: false, ..back.kerberos.clone().unwrap() };
+        assert!(older.incomplete() && older.security == LogonSecurity::Kerberos);
+
+        let forged = text.replace(r#""security":"kerberos""#, r#""security":"negotiate""#);
+        let read: AccountConfig = serde_json::from_str(&forged).unwrap();
+        assert_eq!(read.kerberos.as_ref().map(|k| k.security), Some(LogonSecurity::Kerberos));
+        // Only an Exchange server is signed in to this way, and the organisation's page wins.
+        assert!(!AccountConfig { ews: None, ..back.clone() }.signs_in_with_session());
+        assert!(!AccountConfig { oauth: Some("oidc".into()), ..back }.signs_in_with_session());
     }
 
     #[test]

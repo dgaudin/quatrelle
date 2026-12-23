@@ -292,6 +292,13 @@ impl AccountConfig {
         Some((issuer, client))
     }
 
+    /// Whether the account signs in with the Kerberos ticket of this computer's own session: an
+    /// Exchange account (not one that signs in on its organisation's page) set so. No password is
+    /// asked for, read from the keychain nor sent for it.
+    pub fn signs_in_with_session(&self) -> bool {
+        self.ews.is_some() && self.oauth.is_none() && self.kerberos.as_ref().is_some_and(|k| k.session)
+    }
+
     /// Whether the account's mail is kept online only: asked for, and on a server that keeps it.
     pub fn keeps_online(&self) -> bool {
         self.online_only && self.can_be_online_only()

@@ -20,6 +20,10 @@ use crate::exchange::kerberos::{self, CachedAp, KdcClient, guard};
 /// NTLM in Négocier, and is an error in Kerberos only (said at the save, and again here).
 pub(super) fn kerberos_wanted<'a>(kerberos: Option<&'a KerberosConfig>, user: &str) -> Option<&'a KerberosConfig> {
     let k = kerberos?;
+    // This computer's session signs in by itself (requests/session.rs): no name, no password.
+    if k.session {
+        return None;
+    }
     match k.security {
         LogonSecurity::Negotiate | LogonSecurity::Kerberos if !k.incomplete() => {
             kerberos_name(user, &k.realm).ok()?;
@@ -45,6 +49,9 @@ pub(super) fn refused_auth(kerberos: Option<&KerberosConfig>, user: &str, passwo
 }
 
 pub(super) fn scheme_on_negotiate(kerberos: Option<&KerberosConfig>, user: &str, password: &str) -> std::result::Result<Scheme, NetError> {
+    if kerberos.is_some_and(|k| k.session) {
+        return Ok(Scheme::Kerberos);
+    }
     if let Some(k) = kerberos_wanted(kerberos, user) {
         let name = kerberos_name(user, &k.realm).unwrap_or_default();
         if let Some(e) = refused_auth(kerberos, user, password) {
@@ -141,6 +148,9 @@ impl Client {
         let Some(k) = self.kerberos.as_ref() else {
             return Err((NetError::Protocol("no Kerberos settings on this account".into()), false));
         };
+        if k.session {
+            return self.session(req, signing);
+        }
         let name = kerberos_name(&self.user, &k.realm).map_err(|p| (NetError::Kerberos(p), false))?;
         let host = host_of(&self.url);
         if self.with_password(|pw| guard::refused(&name, pw)).map_err(|e| (e, false))? {
@@ -283,6 +293,8 @@ impl Client {
 pub(crate) enum KerberosPending {
     Full(Box<(KerberosContext, KdcClient, kerberos::Stamp)>),
     Kept(CachedAp),
+    /// The sign-in with this computer's session.
+    Session(Box<session::Session>),
 }
 
 /// The Kerberos handshake of a streaming connection (`open_stream`): Kerberos needs no server
@@ -295,6 +307,9 @@ pub(crate) fn stream_token(c: &Client, conn: &crate::http::Conn) -> Result<(Zero
     let Some(k) = c.kerberos.as_ref() else {
         return Err(NetError::Protocol("no Kerberos settings on this account".into()));
     };
+    if k.session {
+        return session::stream_token(c, conn);
+    }
     let name = kerberos_name(&c.user, &k.realm).map_err(NetError::Kerberos)?;
     // The guard covers the notifications too (§4.4): a password the realm refused is not sent
     // to the KDC again on a new stream, and controllers that went unanswered lately are left
@@ -341,6 +356,7 @@ pub(crate) fn stream_answered(c: &Client, pending: KerberosPending, status: u16,
         quatrelle_model::addr::kerberos::kerberos_name(&c.user, c.kerberos.as_ref().map(|k| k.realm.as_str()).unwrap_or("")).unwrap_or_default();
     let host = host_of(&c.url);
     match pending {
+        KerberosPending::Session(s) => session::stream_answered(*s, status, headers)?,
         KerberosPending::Kept(ap) => {
             if status == 401 {
                 kerberos::forget(&name, &host);

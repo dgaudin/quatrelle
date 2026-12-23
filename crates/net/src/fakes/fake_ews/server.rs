@@ -273,9 +273,14 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
                                     respond(&mut s, chunked, 500, &[], b"Server error");
                                     continue;
                                 }
+                                let said = format!("Negotiate {}", crate::imap::base64(&rep));
+                                if k.wants_another() {
+                                    respond(&mut s, chunked, 401, &[("WWW-Authenticate", said)], b"Sign in");
+                                    continue;
+                                }
                                 signed_in = true;
                                 shared.lock().unwrap().handshakes += 1;
-                                ap_rep = Some(format!("Negotiate {}", crate::imap::base64(&rep)));
+                                ap_rep = Some(k.says_instead.as_ref().map_or(said, |t| format!("Negotiate {t}")));
                             }
                             Err(_) => {
                                 let hs: Vec<(&str, String)> = k.challenges().iter().map(|c| ("WWW-Authenticate", c.clone())).collect();
@@ -489,7 +494,7 @@ fn serve_connection(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>) {
             continue;
         }
         if op.name == "GetStreamingEvents" {
-            super::streaming::stream_events(&mut s, shared, &op, &cookie);
+            super::streaming::stream_events(&mut s, shared, &op, &cookie, ap_rep.take());
             continue;
         }
         // A search held until the test lets go (`sync_gate`), or its time is out.

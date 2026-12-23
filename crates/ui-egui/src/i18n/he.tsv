@@ -3646,10 +3646,12 @@ kind	Home	בית
 	The realm's answer couldn't be read.	לא ניתן היה לקרוא את תשובת ה־realm.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	לשרת אין שם Kerberos לעצמו: שאלו את המנהל שלו, או השתמשו ב־NTLM.
 	The server refused the Kerberos ticket.	השרת דחה את כרטיס ה־Kerberos.
+	signing in with this computer's session needs an https address	כניסה עם ההפעלה של מחשב זה דורשת כתובת https
 	The user name isn't of this realm: use REALM\\user or user@REALM.	שם המשתמש אינו מה־realm הזה: השתמשו ב־REALM\\user או user@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	השעון של מחשב זה與 של ה־realm נבדלים ביותר מחמש דקות.
 	Use these	השתמש באלה
 	kerberos: {error}	kerberos‏: {error}
+	session: {error}	הפעלה‏: {error}
 	This server may want Kerberos: set the logon security in the account.	ייתכן שהשרת הזה מבקש Kerberos: הגדירו את אבטחת ההתחברות בחשבון.
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	ה-401 של השרת לא מציע Negotiate: הוא לא מקבל כניסה עם Kerberos.
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	ה-401 של השרת לא מציע ни Negotiate ни NTLM: החשבון לא יכול להיכנס godeeral así.

@@ -3646,10 +3646,12 @@ kind	Home	自宅
 	The realm's answer couldn't be read.	レルムの応答を読み取れませんでした。
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	サーバーに自身の Kerberos 名がありません: 管理者に尋ねるか、NTLM を使ってください。
 	The server refused the Kerberos ticket.	サーバーが Kerberos チケットを拒否しました。
+	signing in with this computer's session needs an https address	このコンピューターのセッションでのサインインには https アドレスが必要です
 	The user name isn't of this realm: use REALM\\user or user@REALM.	ユーザー名がこのレルムのものではありません: REALM\\user または user@REALM を使ってください。
 	This computer's clock and the realm's differ by more than five minutes.	このコンピューターの時計とレルムの時計が 5 分以上ずれています。
 	Use these	これを使用
 	kerberos: {error}	kerberos: {error}
+	session: {error}	セッション: {error}
 	This server may want Kerberos: set the logon security in the account.	このサーバーは Kerberos を求めている可能性があります。アカウントでログオンのセキュリティを設定してください。
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	サーバーの 401 は Negotiate を提示しません: Kerberos でのサインインは受け付けられません。
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	サーバーの 401 は Negotiate も NTLM も提示しません: このアカウントはこの設定ではサインインできません。

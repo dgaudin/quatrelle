@@ -3654,10 +3654,12 @@ kind	Home	المنزل
 	The realm's answer couldn't be read.	تعذّرت قراءة رد النطاق.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	لا يوجد للخادم اسم Kerberos لنفسه: اسأل مسؤوله، أو استخدم NTLM.
 	The server refused the Kerberos ticket.	رفض الخادم تذكرة Kerberos.
+	signing in with this computer's session needs an https address	يتطلب تسجيل الدخول بجلسة هذا الكمبيوتر عنوان https
 	The user name isn't of this realm: use REALM\\user or user@REALM.	اسم المستخدم ليس من هذا النطاق: استخدم REALM\\user أو user@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	ساعة هذا الجهاز وساعة النطاق تختلفان بأكثر من خمس دقائق.
 	Use these	استخدام هذه
 	kerberos: {error}	kerberos‏: {error}
+	session: {error}	الجلسة‏: {error}
 	This server may want Kerberos: set the logon security in the account.	قد يريد هذا الخادم Kerberos: عيّن أمان تسجيل الدخول في الحساب.
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	رد 401 من الخادم لا يعرض Negotiate: فهو لا يقبل تسجيل الدخول بـ Kerberos.
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	رد 401 من الخادم لا يعرض لا Negotiate ولا NTLM: لا يمكن لهذا الحساب تسجيل الدخول بهذا الإعداد.

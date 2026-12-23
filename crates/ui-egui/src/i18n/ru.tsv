@@ -3650,10 +3650,12 @@ kind	Home	Домашний
 	The realm's answer couldn't be read.	Не удалось прочитать ответ realm.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	У сервера нет Kerberos-имени для себя: обратитесь к его администратору или используйте NTLM.
 	The server refused the Kerberos ticket.	Сервер отклонил билет Kerberos.
+	signing in with this computer's session needs an https address	Для входа с сеансом этого компьютера нужен адрес https
 	The user name isn't of this realm: use REALM\\user or user@REALM.	Имя пользователя не из этого realm: используйте REALM\\user или user@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	Часы этого компьютера и realm различаются более чем на пять минут.
 	Use these	Использовать эти
 	kerberos: {error}	kerberos: {error}
+	session: {error}	сеанс: {error}
 	This server may want Kerberos: set the logon security in the account.	Возможно, этому серверу нужен Kerberos: задайте безопасность входа в учётной записи.
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	401 сервера не предлагает Negotiate: вход по Kerberos не принимается.
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	401 сервера не предлагает ни Negotiate, ни NTLM: эта учётная запись не может войти в таком виде.

@@ -63,7 +63,7 @@ impl fmt::Display for Fail {
                 NetError::Tls(_) => "no secure connection",
                 NetError::Auth(_) => "the sign-in was refused",
                 NetError::Split(_) => "a proxy split the sign-in",
-                NetError::Kerberos(_) => "Kerberos couldn't sign in",
+                NetError::Kerberos(_) | NetError::Session(_) => "Kerberos couldn't sign in",
                 NetError::Later(_) => "the server is busy",
                 _ => "the request failed",
             }),

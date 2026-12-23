@@ -128,6 +128,13 @@ pub enum NetError {
     /// [`NetError::Auth`], like any other.
     #[error("kerberos: {0:?}")]
     Kerberos(quatrelle_model::addr::kerberos::KerberosProblem),
+    /// The Kerberos ticket of this computer's own session couldn't sign the account in, for this
+    /// reason. Apart from [`NetError::Kerberos`]: such an account has no password to ask for, and
+    /// what helps is done to the session. No ticket, no domain controller answering or the clocks
+    /// apart is a passing trouble, tried again as a lost network is ([`NetError::is_fatal`]); the
+    /// rest waits until the account is asked to connect again.
+    #[error("session: {0:?}")]
+    Session(quatrelle_model::addr::kerberos::KerberosProblem),
     /// A proxy passed the two halves of an NTLM sign-in to two of the server's machines (issue
     /// #372), which refuse it whatever the password: what to change there, in full
     /// ([`quatrelle_model::PROXY_SPLIT`]). Not the password's fault, so it isn't asked for, and
@@ -159,7 +166,8 @@ pub enum NetError {
 impl NetError {
     /// Whether the connection is unusable after this error (reconnect needed).
     pub fn is_fatal(&self) -> bool {
-        matches!(self, NetError::Io(_) | NetError::Tls(_) | NetError::Closed(_) | NetError::Protocol(_))
+        use quatrelle_model::addr::kerberos::KerberosProblem::{NoKdc, NoTicket, Skew};
+        matches!(self, NetError::Io(_) | NetError::Tls(_) | NetError::Closed(_) | NetError::Protocol(_) | NetError::Session(NoTicket | NoKdc | Skew))
     }
 
     /// Whether sending may work later (keep the message in the Outbox rather than give up): a
@@ -168,14 +176,22 @@ impl NetError {
     /// again unasked, it arrives twice.
     pub fn is_retryable(&self) -> bool {
         self.is_fatal()
-            || matches!(self, NetError::Later(_) | NetError::Auth(_) | NetError::Split(_) | NetError::SmtpClosed(_) | NetError::Untrusted { .. })
+            || matches!(
+                self,
+                NetError::Later(_)
+                    | NetError::Auth(_)
+                    | NetError::Session(_)
+                    | NetError::Split(_)
+                    | NetError::SmtpClosed(_)
+                    | NetError::Untrusted { .. }
+            )
     }
 
-    /// Whether the server won't sign the account in: a refused password (`Auth`), or a sign-in a
-    /// proxy split (`Split`). What was being done stops there, and the account's connection with
+    /// Whether the server won't sign the account in: a refused password (`Auth`), a sign-in with
+    /// the computer's session that didn't go (`Session`), or one a proxy split (`Split`). What was being done stops there, and the account's connection with
     /// it: going on would send the password again for each thing.
     pub fn is_refused_sign_in(&self) -> bool {
-        matches!(self, NetError::Auth(_) | NetError::Split(_))
+        matches!(self, NetError::Auth(_) | NetError::Session(_) | NetError::Split(_))
     }
 }
 

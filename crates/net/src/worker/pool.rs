@@ -4,6 +4,7 @@
 //! The pool: a worker started for each account, the jobs handed to them, and the events they report back.
 
 use super::*;
+use credentials::typed_password;
 
 mod attempts;
 pub(super) use attempts::{AllAsked, Asked};
@@ -425,6 +426,7 @@ impl Pool {
             }
             Job::Start { account, password } if self.offline => {
                 self.nextcloud_jobs.tokens.forget(&account.id);
+                let password = typed_password(&account, password);
                 // Working offline: remembered (and its password kept) for when that's turned off.
                 if let Some(p) = &password
                     && let Err(e) = self.creds.set(&account, &p.0)
@@ -714,7 +716,8 @@ impl Pool {
         // A sign-in by the browser that gave no refresh token left its access token
         // (`sign_in_oidc`): the latest sign-in, it serves while it runs. Taken before the
         // threads from before are stopped, which forgets the account's sign-in.
-        let held = if password.is_none() { self.held_access(&account.id) } else { None };
+        let password = typed_password(&account, password);
+        let held = if password.is_none() && !account.signs_in_with_session() { self.held_access(&account.id) } else { None };
         // The account's threads from before end first: one still saving its numbering after
         // the new one read it took the numbers it gave last with it (messages not found again).
         let before = self.stopping(&account.id);
@@ -743,7 +746,7 @@ impl Pool {
         let auth = match held {
             Some(auth) => auth,
             None => {
-                let Some(pw) = password.map(|p| p.0).or_else(|| self.creds.get(&account)) else {
+                let Some(pw) = password.map(|p| p.0).or_else(|| self.kept_password(&account)) else {
                     self.sink.emit(Event::Status { account: account.id.clone(), status: SyncStatus::NeedsPassword { error: String::new() } });
                     return;
                 };

@@ -11,13 +11,14 @@ use crate::fakes::fake_ews::{Data, FakeKdc, KdcMode, KerberosOnly, PASSWORD_STR,
 use quatrelle_model::addr::kerberos::{KerberosConfig, KerberosProblem, LogonSecurity};
 use std::time::Duration;
 
+mod session;
 mod waits;
 
 const REALM: &str = "EXAMPLE.ORG";
 const GET_FOLDER: &str = "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>";
 
 fn cfg(kdc: &FakeKdc, security: LogonSecurity) -> KerberosConfig {
-    KerberosConfig { security, realm: REALM.into(), kdcs: vec![format!("127.0.0.1:{}", kdc.port())] }
+    KerberosConfig { security, realm: REALM.into(), kdcs: vec![format!("127.0.0.1:{}", kdc.port())], session: false }
 }
 
 /// The fake EWS in « Kerberos only » mode, with `make` adjusting the mode before it starts.
@@ -191,7 +192,7 @@ fn an_ntlm_account_stays_ntlm_on_a_negotiate_offer() {
 fn a_kerberos_only_account_without_complete_settings_is_refused_not_fallen_back() {
     let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
     let (server, _k) = kerberos_server(&kdc, |k| k.offer_ntlm_too = true);
-    let incomplete = KerberosConfig { security: LogonSecurity::Kerberos, realm: String::new(), kdcs: Vec::new() };
+    let incomplete = KerberosConfig { security: LogonSecurity::Kerberos, realm: String::new(), kdcs: Vec::new(), session: false };
     let e = Client::connect_kerberos(&server.url, "ana", PASSWORD_STR, "ana@example.org", None, &incomplete).err();
     assert!(matches!(e, Some(NetError::Kerberos(KerberosProblem::Incomplete))), "{e:?}");
     assert_eq!(kdc.as_requests(), 0);
@@ -250,7 +251,7 @@ fn dead_port() -> u16 {
 }
 
 fn cfg_dead(security: LogonSecurity) -> KerberosConfig {
-    KerberosConfig { security, realm: REALM.into(), kdcs: vec![format!("127.0.0.1:{}", dead_port())] }
+    KerberosConfig { security, realm: REALM.into(), kdcs: vec![format!("127.0.0.1:{}", dead_port())], session: false }
 }
 
 #[test]
@@ -503,7 +504,8 @@ fn an_ipv6_server_and_controller_sign_in_whole() {
     d.kerberos = Some(KerberosOnly::new(kdc.service_key()));
     let server = serve_on(d, "[::1]:0");
     assert!(server.url.starts_with("http://[::1]:"), "the URL carries the brackets: {}", server.url);
-    let kcfg = KerberosConfig { security: LogonSecurity::Negotiate, realm: REALM.into(), kdcs: vec![format!("[::1]:{}", kdc.port())] };
+    let kcfg =
+        KerberosConfig { security: LogonSecurity::Negotiate, realm: REALM.into(), kdcs: vec![format!("[::1]:{}", kdc.port())], session: false };
     let c = Client::connect_kerberos(&server.url, "ana", PASSWORD_STR, "ana@example.org", None, &kcfg).unwrap();
     c.call(GET_FOLDER).unwrap();
     assert_eq!(kdc.as_requests(), 2, "the AS pair went to the [::1] controller");

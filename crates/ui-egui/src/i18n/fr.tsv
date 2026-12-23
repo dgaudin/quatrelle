@@ -3649,10 +3649,12 @@ kind	Home	Domicile
 	The realm's answer couldn't be read.	La réponse du realm n’a pas pu être lue.
 	The server has no Kerberos name for itself: ask its administrator, or use NTLM.	Le serveur n’a pas de nom Kerberos pour lui-même : demandez à son administrateur, ou utilisez NTLM.
 	The server refused the Kerberos ticket.	Le serveur a refusé le ticket Kerberos.
+	signing in with this computer's session needs an https address	La connexion avec la session de cet ordinateur demande une adresse https
 	The user name isn't of this realm: use REALM\\user or user@REALM.	Le nom d’utilisateur n’est pas de ce realm : utilisez REALM\\utilisateur ou utilisateur@REALM.
 	This computer's clock and the realm's differ by more than five minutes.	L’horloge de cet ordinateur et celle du realm diffèrent de plus de cinq minutes.
 	Use these	Utiliser ceux-ci
 	kerberos: {error}	kerberos : {error}
+	session: {error}	session : {error}
 	This server may want Kerberos: set the logon security in the account.	Ce serveur demande peut-être Kerberos : réglez la sécurité de la connexion dans le compte.
 	the server's 401 offers no Negotiate: it doesn't take Kerberos sign-in	Le 401 du serveur n'offre pas Negotiate : il n'accepte pas la connexion Kerberos.
 	the server's 401 offers neither Negotiate nor NTLM: this account can't sign in to it as set	Le 401 du serveur n'offre ni Negotiate ni NTLM : ce compte ne peut pas s'y connecter tel qu'il est réglé.

@@ -54,7 +54,8 @@ pub fn krb_error_code(answer: &[u8]) -> Option<i32> {
 /// tickets are keyed by.
 fn principal_of(account: &quatrelle_model::AccountConfig) -> Option<String> {
     let user = if account.username.is_empty() { &account.email } else { &account.username };
-    let k = account.kerberos.as_ref()?;
+    // This computer's session has neither: the system keeps its tickets, and no password is sent.
+    let k = account.kerberos.as_ref().filter(|k| !k.session)?;
     quatrelle_model::addr::kerberos::kerberos_name(user, &k.realm).ok()
 }
 

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use quatrelle_model::AccountConfig;
-use quatrelle_model::job::Zeroizing;
+use quatrelle_model::job::{Secret, Zeroizing};
 use quatrelle_shield::Sealed;
 
 /// Where passwords live. The desktop app backs this with the system keychain. What it hands out
@@ -34,6 +34,20 @@ pub trait Credentials: Send + Sync {
     /// and whoever signs in is told so.
     fn persists(&self) -> bool {
         true
+    }
+}
+
+/// The password typed for `account`, let go for one that signs in with this computer's session:
+/// neither kept nor sent.
+pub(super) fn typed_password(account: &AccountConfig, typed: Option<Secret>) -> Option<Secret> {
+    typed.filter(|_| !account.signs_in_with_session())
+}
+
+impl super::Pool {
+    /// What `account` signs in with, from the keychain: nothing at all, and the keychain not
+    /// asked, for one that signs in with this computer's session (a password may be left there).
+    pub(super) fn kept_password(&self, account: &AccountConfig) -> Option<Zeroizing<String>> {
+        if account.signs_in_with_session() { Some(Zeroizing::default()) } else { self.creds.get(account) }
     }
 }
 

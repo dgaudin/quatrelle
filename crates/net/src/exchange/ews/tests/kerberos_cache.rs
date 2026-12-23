@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 const GET_FOLDER: &str = "<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id=\"inbox\"/></m:FolderIds></m:GetFolder>";
 
 fn cfg(kdc: &FakeKdc, security: LogonSecurity) -> KerberosConfig {
-    KerberosConfig { security, realm: "EXAMPLE.ORG".into(), kdcs: vec![format!("127.0.0.1:{}", kdc.port())] }
+    KerberosConfig { security, realm: "EXAMPLE.ORG".into(), kdcs: vec![format!("127.0.0.1:{}", kdc.port())], session: false }
 }
 
 fn server_for(kdc: &FakeKdc, streaming: bool, make: impl FnOnce(&mut KerberosOnly)) -> (Server, KerberosOnly) {
