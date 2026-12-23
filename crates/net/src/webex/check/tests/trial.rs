@@ -88,6 +88,16 @@ fn a_lost_answer_leaves_nothing_behind() {
     }
 }
 
+/// A message of the check's that still shows once deleted isn't someone else's.
+#[test]
+fn a_deletion_slow_to_show_is_waited_for() {
+    let server = serving(|chat| chat.lingers = true);
+    let (lines, _) = run(&server, &writing());
+    assert_eq!(done(&server), (ALL.to_vec(), 0));
+    assert_eq!(line(&lines, "message deleted"), "message deleted: yes in N ms; read back: after N ms; lastActivity: not moved within 8 s");
+    assert!(line(&lines, "someone else wrote").ends_with(": no"), "{lines:#?}");
+}
+
 /// What can't be taken back is said.
 #[test]
 fn what_stays_is_said() {
@@ -124,7 +134,17 @@ fn stopped_it_takes_back_what_it_posted() {
     let check = ChatCheck { stop, sleep: |_| STOP.get().unwrap().store(true, Ordering::SeqCst), ..writing() };
     let (lines, _) = run(&server, &check);
     assert_eq!(done(&server), (vec!["send", "delete"], 0));
-    assert!(lines.iter().any(|l| l.starts_with("stopped by you")), "{lines:#?}");
+    assert!(lines.iter().any(|l| l == "stopped: by you; what isn't said above was not tried"), "{lines:#?}");
+}
+
+/// Stopped while it reads, it writes nothing.
+#[test]
+fn stopped_before_it_writes_nothing() {
+    let server = serving(|_| {});
+    let check = ChatCheck { stop: Arc::new(AtomicBool::new(true)), ..writing() };
+    let (lines, _) = run(&server, &check);
+    assert_eq!(done(&server), (vec![], 0));
+    assert!(lines.iter().any(|l| l.starts_with("stopped: by you")), "{lines:#?}");
 }
 
 /// A 429 in the middle: only the taking back is asked after it, once its time has passed; never when

@@ -52,7 +52,7 @@ const FIELDS: [&str; 9] = ["text", "html", "markdown", "parentId", "files", "att
 
 impl Tally {
     /// Count a message, once.
-    fn add(&mut self, m: &Value, owned: impl Fn(&str) -> bool) {
+    fn add(&mut self, m: &Value, is_file: impl Fn(&str) -> bool) {
         let id = id_at(m, "id");
         if let Some(id) = &id {
             if self.answers.contains_key(id) {
@@ -77,7 +77,7 @@ impl Tally {
         }
         for file in m.get("files").and_then(Value::as_array).into_iter().flatten().take(20).filter_map(Value::as_str) {
             self.file_hosts.add(host_of(file));
-            if self.file.is_none() && owned(file) {
+            if self.file.is_none() && is_file(file) {
                 self.file = Some(file.to_string());
             }
         }
@@ -111,7 +111,7 @@ impl<S: SignIn> Check<'_, S> {
             match self.message_page(&id, first) {
                 Err(e) => failed = Some(e),
                 Ok(page) => {
-                    page.items.iter().for_each(|m| tally.add(m, |a| self.client.owns(a)));
+                    page.items.iter().for_each(|m| tally.add(m, |a| self.client.is_file(a)));
                     self.checked.read.push(listed.place(&id));
                     if best.as_ref().is_none_or(|(_, n, _, _)| page.items.len() > *n) {
                         best = Some((id, page.items.len(), page.more, page.took));
@@ -148,7 +148,7 @@ impl<S: SignIn> Check<'_, S> {
             let line = match self.message_page(id, max) {
                 Err(e) => format!("no ({})", why(&e)),
                 Ok(page) => {
-                    page.items.iter().for_each(|m| tally.add(m, |a| self.client.owns(a)));
+                    page.items.iter().for_each(|m| tally.add(m, |a| self.client.is_file(a)));
                     format!("{} given in {} (more {})", page.items.len(), ms(page.took), yes(page.more))
                 }
             };

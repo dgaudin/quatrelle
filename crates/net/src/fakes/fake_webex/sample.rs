@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use super::chat::{Chat, PHOTOS, Space, T0, id};
 use super::{Data, TOKEN, serve};
-use crate::fake_graph::rfc3339;
 use crate::fakes::Stop;
+use crate::fakes::fake_graph::rfc3339;
 
 /// The space with the most in it, as the link Webex copies has it.
 pub const GUILD: &str = "3f0e8f10-93a1-11f0-a6d5-0123456789ab";

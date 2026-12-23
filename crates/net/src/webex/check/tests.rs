@@ -304,6 +304,12 @@ fn junk_everywhere_is_survived() {
 fn a_file_elsewhere_is_named_and_not_asked() {
     let trap = fake_webex::serve(Data::default());
     let elsewhere = format!("{}/contents/x", trap.base);
+    // Webex's own, but no file.
+    let server = serving(|_| {});
+    let people = format!("{}/people/me", server.base);
+    server.data.lock().unwrap().chat.as_mut().unwrap().spaces[2].messages[0]["files"] = json!([people]);
+    let (lines, _) = run(&server, &asked());
+    assert!(line(&lines, "a file's head").starts_with("a file's head: HTTP 200"), "the next one is asked");
     let server = serving(|chat| {
         for (n, m) in chat.spaces[2].messages.iter_mut().enumerate() {
             let file = ["https://files.elsewhere.example/v1/contents/x", elsewhere.as_str(), "https://quixote@evil.example/x", "Quixote"][n % 4];

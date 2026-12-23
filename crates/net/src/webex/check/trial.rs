@@ -32,8 +32,9 @@ const UNSAID_WAIT: u64 = 30;
 /// What was done in the space so far.
 struct Trial<'a> {
     space: &'a str,
-    /// The messages there before.
-    before: HashSet<String>,
+    /// The messages that aren't someone else's news: those there before, and all those posted here,
+    /// which may still show for a while once deleted.
+    known: HashSet<String>,
     at: Option<i64>,
     /// The messages posted that are still there.
     posted: Vec<String>,
@@ -52,12 +53,9 @@ impl<S: SignIn> Check<'_, S> {
             Err(e) => return self.say(format!("writing: not tried ({})", why(&e))),
         };
         let mut t =
-            Trial { space, before: page.iter().filter_map(|m| id_at(m, "id")).collect(), at, posted: Vec::new(), unheard: false, others: false };
+            Trial { space, known: page.iter().filter_map(|m| id_at(m, "id")).collect(), at, posted: Vec::new(), unheard: false, others: false };
         self.gestures(&mut t);
         self.take_back(&mut t);
-        if self.stopped() {
-            self.say("stopped by you: what isn't said above was not tried");
-        }
         self.say(format!("someone else wrote in the space meanwhile (lastActivity may have moved for it): {}", yes(t.others)));
         self.say(match (t.posted.len(), t.unheard) {
             (0, false) => "left in the space: nothing".to_string(),
@@ -84,16 +82,13 @@ impl<S: SignIn> Check<'_, S> {
         }
     }
 
-    fn goes_on(&self) -> bool {
-        !self.stopped() && self.over.is_none()
-    }
-
     /// A message posted: its id, once its answer or the page gives it.
     fn post(&mut self, t: &mut Trial, what: &str, body: Value) -> Option<String> {
         let r = self.ask(|c| c.post("messages", &body));
         let id = r.as_ref().ok().and_then(|a| id_at(&a.body, "id"));
         t.unheard |= id.is_none() && matches!(r, Ok(_) | Err(CallError::Unconfirmed));
         t.posted.extend(id.clone());
+        t.known.extend(id.clone());
         self.outcome(t, what, &r, |page| id.as_ref().is_some_and(|id| message(page, id).is_some()));
         id
     }
@@ -128,8 +123,7 @@ impl<S: SignIn> Check<'_, S> {
             if read.is_none() {
                 match self.spare(|ck| ck.page_of(t.space)) {
                     Ok(page) => {
-                        t.others |=
-                            page.iter().filter_map(|m| id_at(m, "id")).any(|id| !t.before.contains(&id) && !t.posted.contains(&id) && !t.unheard);
+                        t.others |= page.iter().filter_map(|m| id_at(m, "id")).any(|id| !t.known.contains(&id) && !t.unheard);
                         read = shown(&page).then(|| start.elapsed());
                         no_read = None;
                     }
@@ -190,8 +184,7 @@ impl<S: SignIn> Check<'_, S> {
                 self.me.as_deref().is_some_and(|me| text_at(m, "personId") == Some(me))
                     && text_at(m, "text").is_some_and(|x| [FIRST, CHANGED, SECOND].contains(&x))
             };
-            let found: Vec<String> =
-                page.iter().filter(ours).filter_map(|m| id_at(m, "id")).filter(|id| !t.before.contains(id) && !t.posted.contains(id)).collect();
+            let found: Vec<String> = page.iter().filter(ours).filter_map(|m| id_at(m, "id")).filter(|id| !t.known.contains(id)).collect();
             t.unheard = found.is_empty();
             t.posted.extend(found);
         }

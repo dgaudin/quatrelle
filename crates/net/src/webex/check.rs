@@ -42,7 +42,7 @@ pub use tags::tags_of;
 
 /// The most requests in all: this many here, and the sign-in's own.
 pub const REQUESTS: u32 = 60;
-/// The address a 429's end waits no longer than, to take back what was posted.
+/// The longest wait after a 429, in seconds, to take back what was posted.
 const LONGEST_WAIT: u64 = 120;
 
 /// What the sign-in got.
@@ -64,8 +64,7 @@ pub struct ChatCheck {
     pub write: bool,
     /// How to wait: `std::thread::sleep`, or something shorter in tests.
     pub sleep: fn(Duration),
-    /// Raised when the person stops the check while it writes: nothing more is posted, and what was
-    /// is taken back.
+    /// Raised when the person stops the check: nothing more is posted, and what was is taken back.
     pub stop: Arc<AtomicBool>,
 }
 
@@ -121,6 +120,11 @@ impl<S: SignIn> Check<'_, S> {
         self.asked.stop.load(Ordering::SeqCst)
     }
 
+    /// Whether more may be asked: neither the person nor Webex said to stop.
+    fn goes_on(&self) -> bool {
+        !self.stopped() && self.over.is_none()
+    }
+
     /// The permissions, and how long the tokens last.
     fn sign_in(&mut self) {
         let Grant { asked, given, lasts } = &self.asked.grant;
@@ -167,13 +171,13 @@ impl<S: SignIn> Check<'_, S> {
         let listed = self.spaces();
         let Some(space) = self.space(&listed) else { return };
         let mut tally = messages::Tally::default();
-        if let Some(read) = self.messages(&space, &listed, &mut tally) {
+        if let Some(read) = self.messages(&space, &listed, &mut tally).filter(|_| self.goes_on()) {
             let members = self.members(&read.space);
             self.files(&tally);
             self.photos(&members);
             self.last_activity(&read, &listed);
         }
-        if let (true, spaces::Space::Given(id, _)) = (self.asked.write, &space) {
+        if let (true, spaces::Space::Given(id, _)) = (self.asked.write && self.goes_on(), &space) {
             self.trial(id);
         }
     }
@@ -189,6 +193,7 @@ impl<S: SignIn> Check<'_, S> {
             Some(CallError::Limited(None)) => Some("Webex asks to wait (HTTP 429, no Retry-After)".into()),
             Some(CallError::SignIn) => Some("Webex refused the token (HTTP 401)".into()),
             Some(_) => Some("as many requests as the check allows itself were made".into()),
+            None if self.stopped() => Some("by you".into()),
             None => None,
         };
         if let Some(over) = over {

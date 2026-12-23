@@ -212,7 +212,7 @@ impl<S: SignIn> Check<'_, S> {
     /// The space to read: the one given, once Webex says it is there, or a recent one.
     pub(super) fn space(&mut self, listed: &Listed) -> Option<Space> {
         let id = match &self.asked.space {
-            None => return Some(Space::Recent).filter(|_| self.over.is_none()),
+            None => return self.over.is_none().then_some(Space::Recent),
             Some(SpaceAsked::Id(id)) => id.clone(),
             Some(SpaceAsked::Link(link)) => {
                 let made = api_id(link);

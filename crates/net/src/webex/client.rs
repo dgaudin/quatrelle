@@ -215,9 +215,10 @@ impl<S: SignIn> Client<S> {
         &self.seen
     }
 
-    /// Whether this address is one the token may go to.
-    pub fn owns(&self, address: &str) -> bool {
-        own_address(&self.api, address).is_some()
+    /// Whether this address, as a message gives it, is a file's at Webex's API: no other gets the
+    /// token.
+    pub fn is_file(&self, address: &str) -> bool {
+        own_address(&self.api, address).is_some_and(|own| own.starts_with(&format!("{}/contents/", self.api)))
     }
 
     /// `path` of the API, read.
@@ -268,8 +269,7 @@ impl<S: SignIn> Client<S> {
 
     /// What Webex says of the file at `address`, as a message gives it, without its bytes.
     pub fn file_head(&mut self, address: &str) -> Result<FileHead, CallError> {
-        let contents = format!("{}/contents/", self.api);
-        if !own_address(&self.api, address).is_some_and(|own| own.starts_with(&contents)) {
+        if !self.is_file(address) {
             return Err(CallError::Elsewhere);
         }
         let start = Instant::now();

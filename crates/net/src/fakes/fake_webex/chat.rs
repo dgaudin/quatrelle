@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 use super::Reply;
-use crate::fake_graph::rfc3339;
+use crate::fakes::fake_graph::rfc3339;
 use crate::oauth::unpct;
 
 /// The time of the first message, in milliseconds.
@@ -80,6 +80,8 @@ pub struct Chat {
     pub moves: Vec<&'static str>,
     /// The next of these is done, and its answer lost.
     pub lost: Option<&'static str>,
+    /// A message deleted still shows the next time its space is read.
+    pub lingers: bool,
     /// What `HEAD` on a file answers.
     pub file: (u16, Vec<(String, String)>),
     /// The time of the next thing done here, in milliseconds.
@@ -108,6 +110,7 @@ impl Chat {
             instead: Vec::new(),
             moves: vec!["send", "reply"],
             lost: None,
+            lingers: false,
             file: (200, vec![("Content-Type".into(), "text/plain".into()), ("Content-Length".into(), "9".into())]),
             clock: T0 + 100_000_000,
             asked: 0,
@@ -161,9 +164,13 @@ impl Chat {
                 None => gone(),
                 Some(s) => self.page(base, asked, s.members.clone(), number("cursor"), number("max").unwrap_or(100)),
             },
-            ("GET", "messages", None) => match self.spaces.iter().find(|s| Some(&s.id) == get("roomId").as_ref()) {
+            ("GET", "messages", None) => match self.spaces.iter().position(|s| Some(&s.id) == get("roomId").as_ref()) {
                 None => gone(),
-                Some(s) => self.page(base, asked, s.messages.clone(), number("cursor"), number("max").unwrap_or(50).min(self.messages_cap)),
+                Some(i) => {
+                    let rows = self.spaces.get(i).map(|s| s.messages.clone()).unwrap_or_default();
+                    self.spaces.iter_mut().for_each(|s| s.messages.retain(|m| m["deleted"].is_null()));
+                    self.page(base, asked, rows, number("cursor"), number("max").unwrap_or(50).min(self.messages_cap))
+                }
             },
             ("GET", "messages", Some(one)) => {
                 self.spaces.iter().flat_map(|s| &s.messages).find(|m| m["id"] == one).map_or_else(gone, |m| (200, m.clone()).into())
@@ -246,7 +253,8 @@ impl Chat {
             return (404, json!({"message": "The requested resource could not be found."})).into();
         };
         if let Some(s) = self.spaces.get_mut(i) {
-            s.messages.retain(|m| m["id"] != message);
+            s.messages.iter_mut().filter(|m| m["id"] == message).for_each(|m| m["deleted"] = json!(true));
+            s.messages.retain(|m| self.lingers || m["deleted"].is_null());
         }
         self.did(i, "delete", (204, Value::Null))
     }
