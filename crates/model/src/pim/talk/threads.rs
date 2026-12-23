@@ -100,7 +100,7 @@ pub mod written {
     pub const READ: bool = true;
 
     /// The worker sends in them, renames them, sets how they tell of their replies.
-    pub const SENT: bool = false;
+    pub const SENT: bool = true;
 
     /// The engine opens, closes and begins them.
     pub const OPENED: bool = true;
