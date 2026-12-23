@@ -56,6 +56,7 @@ impl Worker {
         match job {
             Job::SyncAll { .. } => {
                 if self.conn.is_none() {
+                    crate::exchange::ews::session_asked_again(&self.acc);
                     self.auth_failed = false;
                     self.token_retried = false;
                     self.next_attempt = Instant::now();

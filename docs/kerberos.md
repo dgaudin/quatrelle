@@ -102,8 +102,11 @@ How it goes, where it differs from the above:
   connection isn't kept; a success that carries none is taken, as with a password. At most three
   tokens go on one connection.
 - **The system may be slow** (a controller far away): it's asked on a thread of its own, left
-  behind after 30 seconds. While one is, for a host, no other is started: the account says that the
-  domain doesn't answer.
+  behind after 30 seconds. While one is, for a host, no other is started for five minutes: the account
+  says that the domain doesn't answer.
+- **A session the domain refuses** (its password changed elsewhere, the account locked) isn't asked of
+  it again by itself for fifteen minutes, whatever is opened meanwhile: each time may count toward
+  locking the account. Send / Receive asks again.
 - **A password kept from before is neither read nor sent,** and such an account never asks for one.
   To go back to a password, choose another logon security: it's asked for at the next connection.
 

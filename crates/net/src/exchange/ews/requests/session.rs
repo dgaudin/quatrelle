@@ -10,7 +10,11 @@
 //! * **HTTPS only** ([`secure_only`]), checked before anything is sent.
 //! * **The system may not answer** (it asks a domain controller, and waits as long as it likes):
 //!   each call runs on a thread of its own, left behind after [`WAIT`]. One call at a time for a
-//!   host; while one left behind hasn't come back, no other is made for that host ([`called`]).
+//!   host; while one left behind hasn't come back, no other is made for that host for
+//!   [`SHUT_FOR`] ([`called`]).
+//! * **A session its domain refuses isn't asked of it again** ([`DENIED_FOR`]), whatever opens a
+//!   connection meanwhile (a message read, another address of Autodiscover): each time may count
+//!   toward locking the account. The user asking for it lifts that ([`asked_again`]).
 //! * **At most [`TOKENS`] tokens on a connection:** a server may ask for another (the clocks
 //!   apart, say), not for ever.
 //! * **Never a password's fault:** what goes wrong is a [`NetError::Session`] or a plain refusal
@@ -43,14 +47,22 @@ const WAIT: Duration = Duration::from_secs(30);
 #[cfg(test)]
 pub(crate) const WAIT: Duration = Duration::from_secs(4);
 
+/// How long a host whose call was left behind is given up on: past it, another is made (the
+/// computer woke up since, say, and the first never comes back).
+const SHUT_FOR: Duration = Duration::from_secs(5 * 60);
+/// The most calls out at once, those left behind included.
+const OUT_MAX: usize = 8;
+/// How long a session its domain refused isn't asked of it again by itself.
+const DENIED_FOR: Duration = Duration::from_secs(15 * 60);
+
 /// Most tokens sent on a connection.
 const TOKENS: usize = 3;
 
 /// A call to the system under way for a host.
 struct Call {
     number: u64,
-    /// Given up on: nobody waits for it any more.
-    left_behind: bool,
+    /// Given up on, since then: nobody waits for it any more.
+    left_behind: Option<Instant>,
 }
 
 /// The calls under way, by host: one each.
@@ -58,6 +70,10 @@ struct Call {
 struct Calls {
     next: u64,
     under_way: HashMap<String, Call>,
+    /// The threads that haven't come back, whatever became of their host's call.
+    out: usize,
+    /// The hosts the domain refused the session for, and when.
+    denied: HashMap<String, Instant>,
 }
 
 static CALLS: LazyLock<(Mutex<Calls>, Condvar)> = LazyLock::new(Default::default);
@@ -75,6 +91,7 @@ struct Ends {
 impl Drop for Ends {
     fn drop(&mut self) {
         let mut c = calls();
+        c.out = c.out.saturating_sub(1);
         if c.under_way.get(&self.host).is_some_and(|u| u.number == self.number) {
             c.under_way.remove(&self.host);
         }
@@ -92,15 +109,23 @@ fn called<T: Send + 'static>(host: &str, work: impl FnOnce() -> T + Send + 'stat
         let mut c = calls();
         while let Some(call) = c.under_way.get(host) {
             let left = until.saturating_duration_since(Instant::now());
-            if call.left_behind || left.is_zero() {
+            if call.left_behind.is_some_and(|since| since.elapsed() >= SHUT_FOR) {
+                break;
+            }
+            if call.left_behind.is_some() || left.is_zero() {
                 log::info!("ews: the system hasn't answered about this computer's session yet; it isn't asked again meanwhile");
                 return Err(KerberosProblem::NoKdc);
             }
             c = CALLS.1.wait_timeout(c, left).unwrap_or_else(PoisonError::into_inner).0;
         }
+        if c.out >= OUT_MAX {
+            log::warn!("ews: the system answers none of the sign-ins with this computer's session; no more are begun");
+            return Err(KerberosProblem::NoKdc);
+        }
+        c.out = c.out.saturating_add(1);
         let number = c.next;
         c.next = c.next.wrapping_add(1);
-        c.under_way.insert(host.to_string(), Call { number, left_behind: false });
+        c.under_way.insert(host.to_string(), Call { number, left_behind: None });
         number
     };
     let ends = Ends { host: host.to_string(), number };
@@ -119,7 +144,7 @@ fn called<T: Send + 'static>(host: &str, work: impl FnOnce() -> T + Send + 'stat
         Ok(done) => Ok(done),
         Err(RecvTimeoutError::Timeout) => {
             if let Some(call) = calls().under_way.get_mut(host).filter(|u| u.number == number) {
-                call.left_behind = true;
+                call.left_behind = Some(Instant::now());
             }
             CALLS.1.notify_all();
             log::info!("ews: the system didn't answer about this computer's session within {} s", WAIT.as_secs());
@@ -147,6 +172,23 @@ fn problem(r: Refusal) -> KerberosProblem {
     }
 }
 
+/// Whether the domain refused the session for `host` not long ago.
+fn denied_lately(host: &str) -> bool {
+    calls().denied.get(host).is_some_and(|at| at.elapsed() < DENIED_FOR)
+}
+
+/// The user asks for an account to be signed in (Send / Receive, its settings saved or checked): the
+/// domain is asked again, for the hosts of its server's site and of its address's.
+pub(crate) fn asked_again(account: &quatrelle_model::AccountConfig) {
+    use quatrelle_model::addr::trust::site;
+    let ews = account.ews.as_deref().map(|u| site(&negotiate::host_of(u))).unwrap_or_default();
+    let own = account.email.rsplit_once('@').map(|(_, d)| site(d)).unwrap_or_default();
+    calls().denied.retain(|host, _| {
+        let of = site(host);
+        of != ews && of != own
+    });
+}
+
 /// A sign-in under way with the session's ticket, waiting for the server's answer.
 pub(crate) struct Session {
     host: String,
@@ -157,8 +199,15 @@ pub(crate) struct Session {
 impl Session {
     /// The first token for `HTTP/<host>`, tied to the TLS connection by `binding`.
     fn begin(host: &str, binding: Option<Vec<u8>>) -> std::result::Result<(Session, Zeroizing<Vec<u8>>), KerberosProblem> {
+        if denied_lately(host) {
+            return Err(KerberosProblem::AccountLocked);
+        }
         let name = host.to_string();
-        let (logon, token) = called(host, move || Logon::begin(&name, binding.as_deref()))?.map_err(problem)?;
+        let begun = called(host, move || Logon::begin(&name, binding.as_deref()))?;
+        if begun.as_ref().is_err_and(|r| *r == Refusal::Denied) {
+            calls().denied.insert(host.to_string(), Instant::now());
+        }
+        let (logon, token) = begun.map_err(problem)?;
         Ok((Session { host: host.to_string(), logon: Some(logon) }, token))
     }
 
@@ -178,7 +227,8 @@ impl Session {
     }
 
     /// The answer that came with a success: the server's proof, when it sends one, must be good
-    /// and the exchange over.
+    /// and the exchange over. One that sends none is taken (grommunio's doesn't): its certificate said
+    /// who it is, and a relay would carry a proof as well.
     fn proved(&mut self, answer: Answer) -> std::result::Result<(), KerberosProblem> {
         match answer {
             Answer::None => Ok(()),
@@ -250,6 +300,8 @@ impl Client {
         signing: &mut Option<SigningIn>,
     ) -> std::result::Result<(Response, Option<Verdict>), (NetError, bool)> {
         let failed = |p| (NetError::Session(p), false);
+        // The token goes with its request: nothing has to wait for this sign-in, nor for the system.
+        *signing = None;
         let binding = self.conn.borrow().as_ref().and_then(|k| k.conn.channel_binding());
         let (mut session, mut token) = Session::begin(&negotiate::host_of(&self.url), binding).map_err(failed)?;
         for _ in 0..TOKENS {
@@ -262,7 +314,6 @@ impl Client {
                     return Err(failed(p));
                 }
                 if (200..300).contains(&resp.status) {
-                    *signing = None;
                     self.set_signed_in();
                     return Ok((resp, Some(Verdict::Took)));
                 }

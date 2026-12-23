@@ -3667,10 +3667,10 @@ kind	Home	住家
 	This computer's session has no Kerberos ticket. Get one with the kinit command: Quatrelle then connects by itself.	此電腦的工作階段沒有 Kerberos 票據。請以 kinit 命令取得：之後 Quatrelle 會自行連線。
 	Your organisation's domain didn't answer. Check that this computer is on its network: Quatrelle tries again by itself.	貴組織的網域沒有回應。請檢查此電腦是否在其網路中：Quatrelle 會自行重試。
 	This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.	此電腦與網域的時鐘相差過大。請校準此電腦的時鐘：Quatrelle 會自行重試。
-	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).	此電腦無法以其工作階段登入。在 Linux 上，請安裝 Kerberos 程式庫（krb5-libs 或 libgssapi-krb5-2）。
-	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.	貴組織的網域不認識此 Exchange 伺服器。請檢查其位址，或詢問其系統管理員。
-	Your organisation's domain refuses this computer's session. Its password was changed elsewhere, or the account is locked: open the session again with today's password (on Linux, with kinit), or ask the administrator.	貴組織的網域拒絕了此電腦的工作階段：密碼已在別處變更，或帳戶已被鎖定。請使用目前的密碼重新開啟工作階段（在 Linux 上使用 kinit），或詢問系統管理員。
-	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.	Exchange 伺服器拒絕了此電腦的工作階段。請詢問其系統管理員，或選擇其他登入安全性。
+	This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2). Send / Receive then tries again.	此電腦無法以其工作階段登入。在 Linux 上，請安裝 Kerberos 程式庫（krb5-libs 或 libgssapi-krb5-2）。之後「傳送/接收」會重試。
+	Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator. Send / Receive then tries again.	貴組織的網域不認識此 Exchange 伺服器。請檢查其位址，或詢問其系統管理員。之後「傳送/接收」會重試。
+	Your organisation's domain refuses this computer's session. Its password was changed elsewhere, or the account is locked: open the session again with today's password (on Linux, with kinit), or ask the administrator. Send / Receive then tries again.	貴組織的網域拒絕了此電腦的工作階段：密碼已在別處變更，或帳戶已被鎖定。請使用目前的密碼重新開啟工作階段（在 Linux 上使用 kinit），或詢問系統管理員。之後「傳送/接收」會重試。
+	The Exchange server refused this computer's session. Ask its administrator, or choose another logon security. Send / Receive then tries again.	Exchange 伺服器拒絕了此電腦的工作階段。請詢問其系統管理員，或選擇其他登入安全性。之後「傳送/接收」會重試。
 	Signing in with this computer's session didn't work. Send / Receive tries again.	未能以此電腦的工作階段登入。「傳送/接收」會重試。
 	No Kerberos ticket: sign in to your domain	沒有 Kerberos 票據：請登入您的網域
 	No Kerberos ticket: run kinit	沒有 Kerberos 票據：請執行 kinit

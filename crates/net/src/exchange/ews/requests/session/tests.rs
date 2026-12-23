@@ -50,6 +50,40 @@ fn a_call_left_behind_is_the_only_one_for_its_host() {
     assert_eq!(called(host, || 9), Ok(9));
 }
 
+/// The domain refused the session: it isn't asked again by itself, for that host, until the user asks
+/// for the account.
+#[test]
+fn a_session_its_domain_refuses_is_asked_of_it_once() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct Denies(AtomicUsize);
+    impl fake_system::System for std::sync::Arc<Denies> {
+        fn begin(&self, _: &str, _: Option<&[u8]>) -> std::result::Result<(Box<dyn fake_system::Answers>, Zeroizing<Vec<u8>>), Refusal> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Err(Refusal::Denied)
+        }
+    }
+    let host = "mail.session-denied.example";
+    let denies = std::sync::Arc::new(Denies(AtomicUsize::new(0)));
+    fake_system::set(host, std::sync::Arc::new(denies.clone()));
+    let asked = || {
+        let came = Session::begin(host, None).map(|_| ());
+        assert_eq!(came, Err(KerberosProblem::AccountLocked));
+        denies.0.load(Ordering::SeqCst)
+    };
+    assert_eq!([asked(), asked(), asked()], [1, 1, 1]);
+    let mut account = quatrelle_model::AccountConfig::guess("ana@other.example");
+    account.ews = Some("https://mail.other.example/EWS/Exchange.asmx".into());
+    asked_again(&account);
+    assert_eq!(asked(), 1, "another organisation's account");
+    account.ews = Some("https://mail.session-denied.example/EWS/Exchange.asmx".into());
+    asked_again(&account);
+    assert_eq!([asked(), asked()], [2, 2]);
+    account.ews = Some(quatrelle_model::EWS_AUTODISCOVER.into());
+    account.email = "ana@session-denied.example".into();
+    asked_again(&account);
+    assert_eq!(asked(), 3, "its server not found yet: by its address");
+}
+
 /// Two calls for a host at once: the second waits for the first, then is made.
 #[test]
 fn a_second_call_waits_for_the_first() {

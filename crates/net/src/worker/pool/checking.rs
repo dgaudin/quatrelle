@@ -77,6 +77,7 @@ impl Pool {
             }
             return;
         }
+        crate::exchange::ews::session_asked_again(&account);
         // Only an account that's kept has passwords in the keychain.
         let kept = !account.id.is_empty();
         let password =

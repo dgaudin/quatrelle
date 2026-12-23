@@ -426,9 +426,11 @@ impl Worker {
     /// is looked at meanwhile as without it. Its sign-in refused (the password changed on the
     /// server, which keeps the connections signed in already), it isn't started again with that
     /// password: a domain controller counts each refusal toward locking the account. The account
-    /// asks for its password, as when a request is refused, and listens again once it has one.
+    /// asks for its password, as when a request is refused, and listens again once it has one. With
+    /// this computer's session, what passes by itself (no ticket just now, no controller answering)
+    /// is a stop like another: the account's own connection goes on.
     fn listen_stopped(&mut self, e: NetError) {
-        if e.is_refused_sign_in() {
+        if e.is_refused_sign_in() && !e.is_fatal() {
             log::info!("{}: no longer told of changes: the sign-in was refused", self.acc.id);
             self.listen.ears.clear();
             self.listen.since = None;

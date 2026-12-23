@@ -377,8 +377,11 @@ impl Client {
             // connection before anything is concluded.
             if (was_signed_in || resent) && next == scheme && !signed_again {
                 // Behind a proxy that pools its connections, the request reached one of the
-                // server's this connection didn't sign in.
-                gate.pooling();
+                // server's this connection didn't sign in. With this computer's session, a token goes
+                // with its request: nothing to keep apart from the others for it.
+                if !self.with_session() {
+                    gate.pooling();
+                }
                 signed_again = true;
                 // NTLM's answer must go on the connection that was challenged, so the sign-in
                 // begins again on a new one. Kerberos keeps the challenged connection: its

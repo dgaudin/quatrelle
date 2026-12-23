@@ -352,7 +352,13 @@ fn autodiscover_with(
                 // Nothing to do with this address: the next would say the same, and what helps
                 // would be lost under its own trouble.
                 Err(
-                    e @ NetError::Session(KerberosProblem::NoTicket | KerberosProblem::Unsupported | KerberosProblem::NoKdc | KerberosProblem::Skew),
+                    e @ NetError::Session(
+                        KerberosProblem::NoTicket
+                        | KerberosProblem::Unsupported
+                        | KerberosProblem::NoKdc
+                        | KerberosProblem::Skew
+                        | KerberosProblem::AccountLocked,
+                    ),
                 ) => return Err(e),
                 Err(e) => last = e,
             }

@@ -601,6 +601,8 @@ impl Client {
             match c.post_try(&body, headers, i + 1, urls.len()) {
                 Ok(resp) if resp.ok() => return Ok(String::from_utf8_lossy(&resp.body).into_owned()),
                 Ok(resp) => last = NetError::Protocol(format!("Autodiscover answered HTTP {}", resp.status)),
+                // The domain refuses this computer's session: the next address would only ask it again.
+                Err(e @ NetError::Session(quatrelle_model::addr::kerberos::KerberosProblem::AccountLocked)) => return Err(e),
                 Err(e) => last = e,
             }
         }

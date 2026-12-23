@@ -145,6 +145,33 @@ fn without_a_ticket_it_waits_and_starts_again_by_itself() {
     b.done();
 }
 
+/// The ticket runs out while the account is online, and the notifications' connection is made again
+/// then: they wait for the next one, and the account, still signed in, isn't cut for it.
+#[test]
+fn a_ticket_gone_stops_the_notifications_and_not_the_account() {
+    let mut b = bench("session-ticket-gone", |d, _| d.stream_for = Duration::from_millis(300));
+    b.start(None);
+    until(&b.pool, "online", online);
+    let listening = |b: &Bench| b.server.data.lock().unwrap().calls.iter().filter(|c| *c == "GetStreamingEvents").count();
+    let end = Instant::now() + Duration::from_secs(40);
+    let mut seen = Vec::new();
+    while listening(&b) == 0 {
+        assert!(Instant::now() < end, "never told of changes");
+        seen.extend(b.pool.wait(Duration::from_millis(20)));
+    }
+    b.domain.ticket.store(false, Ordering::SeqCst);
+    let begun = b.domain.begun();
+    while b.domain.begun() == begun {
+        assert!(Instant::now() < end, "the notifications weren't asked for again");
+        seen.extend(b.pool.wait(Duration::from_millis(20)));
+    }
+    while let Some(e) = b.pool.wait(Duration::from_millis(500)) {
+        seen.push(e);
+    }
+    assert!(!seen.iter().any(|e| matches!(e, Event::Status { status: SyncStatus::Error { .. }, .. }) || asks(e)), "{seen:?}");
+    b.done();
+}
+
 /// A ticket the server refuses, or a server that takes only NTLM: said once, not a password's
 /// fault, and not tried again and again.
 #[test]

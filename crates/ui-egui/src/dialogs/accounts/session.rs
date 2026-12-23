@@ -52,18 +52,24 @@ pub(crate) fn session_note(error: &str) -> Option<&'static str> {
             tl!("This computer's clock and the domain's are too far apart. Set this computer's clock: Quatrelle tries again by itself.")
         }
         KerberosProblem::Unsupported => {
-            tl!("This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2).")
+            tl!(
+                "This computer can't sign in with its session. On Linux, install its Kerberos library (krb5-libs, or libgssapi-krb5-2). Send / Receive then tries again."
+            )
         }
         KerberosProblem::AccountLocked => {
             tl!(
-                "Your organisation's domain refuses this computer's session. Its password was changed elsewhere, or the account is locked: open the session again with today's password (on Linux, with kinit), or ask the administrator."
+                "Your organisation's domain refuses this computer's session. Its password was changed elsewhere, or the account is locked: open the session again with today's password (on Linux, with kinit), or ask the administrator. Send / Receive then tries again."
             )
         }
         KerberosProblem::NoServiceName => {
-            tl!("Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator.")
+            tl!(
+                "Your organisation's domain doesn't know this Exchange server. Check its address, or ask its administrator. Send / Receive then tries again."
+            )
         }
         KerberosProblem::TicketRefused => {
-            tl!("The Exchange server refused this computer's session. Ask its administrator, or choose another logon security.")
+            tl!(
+                "The Exchange server refused this computer's session. Ask its administrator, or choose another logon security. Send / Receive then tries again."
+            )
         }
         _ => tl!("Signing in with this computer's session didn't work. Send / Receive tries again."),
     })

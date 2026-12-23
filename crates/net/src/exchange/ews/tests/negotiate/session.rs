@@ -207,6 +207,19 @@ fn a_false_proof_is_a_refusal() {
     }
 }
 
+/// A server that takes the ticket and proves nothing by it is taken: its certificate said who it is.
+#[test]
+fn a_success_without_a_proof_is_taken() {
+    let host = "session-no-proof.example";
+    let kdc = FakeKdc::start_serving_any_service(KdcMode::Normal);
+    let (server, _) = kerberos_server(&kdc, |k| k.says_instead = Some(String::new()));
+    let domain = Domain::of(&kdc);
+    fake_system::set(host, Arc::new(domain.clone()));
+    join(&named(&server, host)).unwrap();
+    assert_eq!(authorizations(&server), ["", "Negotiate"]);
+    assert_eq!(domain.answered.load(Ordering::SeqCst), 0, "nothing for the system to check");
+}
+
 /// A session whose system finds every proof false.
 struct Unconvinced(Arc<Domain>);
 struct No;
@@ -300,8 +313,8 @@ fn a_connection_signed_out_is_signed_in_again_on_a_new_one() {
     assert_eq!(authorizations(&server), ["", "Negotiate", "", "", "Negotiate"]);
 }
 
-/// Autodiscover signs in with the session at an address it may ask, and nowhere else: a
-/// neighbour's gets neither a question nor a ticket. Without a ticket, that's what is said.
+/// Autodiscover signs in with the session at the address it asks, whose name alone the ticket is for.
+/// Without a ticket, that's what is said.
 #[test]
 fn autodiscover_signs_in_with_the_session() {
     let host = "autodiscover.session-found.example";

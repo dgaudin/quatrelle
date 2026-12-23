@@ -717,6 +717,7 @@ impl Pool {
         // (`sign_in_oidc`): the latest sign-in, it serves while it runs. Taken before the
         // threads from before are stopped, which forgets the account's sign-in.
         let password = typed_password(&account, password);
+        crate::exchange::ews::session_asked_again(&account);
         let held = if password.is_none() && !account.signs_in_with_session() { self.held_access(&account.id) } else { None };
         // The account's threads from before end first: one still saving its numbering after
         // the new one read it took the numbers it gave last with it (messages not found again).
