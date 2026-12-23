@@ -6,8 +6,8 @@
 //! message. A refusal of the server is told on the message and not tried again.
 
 use quatrelle_model::NextcloudError;
-use quatrelle_model::pim::talk::{Event, MAX_TEXT, Place, TalkReactors, row_id};
-use quatrelle_model::pim::teams::{ChatMessage, OutKind, OutState, Outgoing, Reaction, Unsent, reactable};
+use quatrelle_model::pim::talk::{Event, MAX_TEXT, Place, TalkReactors};
+use quatrelle_model::pim::teams::{ChatMessage, OutKind, OutState, Reaction, Unsent, reactable};
 
 use super::super::Nextcloud;
 use super::super::files::Look;
@@ -107,7 +107,7 @@ impl Worker {
                 seq: 0,
                 token: token.unwrap_or_default(),
                 local: local.chars().take(MAX_LOCAL).collect(),
-                text: String::new(),
+                text,
                 reference: String::new(),
                 since: 0,
                 state: OutState::NotSent { reason: reason.unwrap_or(Unsent::Refused), code: None },
@@ -115,8 +115,7 @@ impl Worker {
                 what: if sound(&what) { what } else { OutKind::Send },
                 place: Place::default(),
             };
-            let shown = Outgoing { chat: row_id(&self.account, &r.token), ..self.outgoing(&r) };
-            return self.emit_outbox(Some(shown));
+            return self.turn_away(r);
         };
         let r = OutRecord {
             seq: self.next_seq,
@@ -133,7 +132,7 @@ impl Worker {
         self.next_seq = self.next_seq.saturating_add(1);
         self.save_out(&r);
         self.outbox.push(r);
-        self.emit_outbox(None);
+        self.emit_outbox();
     }
 
     /// A new text for a message that is not being sent: one waiting, or one not sent (a refused
@@ -149,7 +148,7 @@ impl Worker {
         self.outbox[i].text = text;
         let r = self.outbox[i].clone();
         self.save_out(&r);
-        self.emit_outbox(None);
+        self.emit_outbox();
     }
 
     /// The gestures that waited on the message `sent` (still going out) now aim at `id`; with none
@@ -177,7 +176,7 @@ impl Worker {
             any = true;
         }
         if any {
-            self.emit_outbox(None);
+            self.emit_outbox();
         }
     }
 
@@ -237,7 +236,7 @@ impl Worker {
             self.outbox[i].state = OutState::Sending;
             let kept = self.outbox[i].clone();
             self.save_out(&kept);
-            self.emit_outbox(None);
+            self.emit_outbox();
         }
         match self.make(&n, &r, id) {
             Ok(()) => {

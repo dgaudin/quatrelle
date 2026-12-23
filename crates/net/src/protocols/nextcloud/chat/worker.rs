@@ -275,6 +275,8 @@ pub(crate) struct Worker {
     /// Rooms to read now, whatever their activity says (a message was just sent there).
     pub(super) dirty: BTreeSet<String>,
     pub(super) outbox: Vec<OutRecord>,
+    /// Those refused as they came: told, and not in the outbox.
+    pub(super) not_taken: Vec<OutRecord>,
     pub(super) next_seq: u64,
     pub(super) invites: Vec<TalkInvitation>,
     pub(super) invite_count: u32,
@@ -369,6 +371,7 @@ impl Worker {
             older: Vec::new(),
             dirty: BTreeSet::new(),
             outbox: Vec::new(),
+            not_taken: Vec::new(),
             next_seq: 1,
             invites: Vec::new(),
             invite_count: 0,

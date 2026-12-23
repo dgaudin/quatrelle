@@ -14,6 +14,7 @@ use quatrelle_model::pim::teams::{OutState, Status, Unsent};
 use quatrelle_store::Store;
 
 use super::files::Tries;
+use super::outbox::MAX_OUTBOX;
 use super::store::{Copy, Identity, Opened, account_name};
 use super::worker::{Clock, Connect, Deps, Emit, Msg, Timing, Worker};
 use super::*;
@@ -467,6 +468,42 @@ fn a_message_refused_or_too_long_is_not_sent_and_says_why() {
     h.settle();
     assert!(h.w.outbox.is_empty());
     assert!(h.server().data.lock().unwrap().chat.rooms[0].messages.iter().any(|m| m.text == "Much too long"));
+}
+
+/// What the outbox has no room for isn't lost: it is told as not sent until its user sends it again or
+/// takes it back, whatever else goes meanwhile.
+#[test]
+fn what_the_outbox_cant_take_stays_until_its_user_decides() {
+    let mut h = harness(vec![room("abc123", 1..=3)]);
+    h.settle();
+    let send = |local: &str, text: &str| Job::Send {
+        account: ACCOUNT.into(),
+        room: "abc123".into(),
+        local: local.into(),
+        text: text.into(),
+        place: Place::default(),
+    };
+    (0..MAX_OUTBOX).for_each(|n| h.job(send(&format!("l-{n}"), "Waiting")));
+    h.job(send("over", "One too many"));
+    h.job(send("over-too", "And another"));
+    let told = |h: &mut Harness| -> Vec<String> {
+        let last = h.take().into_iter().rev().find_map(|e| if let Event::Outbox { outgoing, .. } = e { Some(outgoing) } else { None });
+        last.unwrap().into_iter().filter(|o| matches!(o.state, OutState::NotSent { reason: Unsent::TooMany, .. })).map(|o| o.local).collect()
+    };
+    assert_eq!(told(&mut h), ["over", "over-too"]);
+    // Asked again too soon: still there.
+    h.job(Job::Retry { account: ACCOUNT.into(), local: "over".into() });
+    assert_eq!(told(&mut h), ["over-too", "over"]);
+    h.job(Job::Discard { account: ACCOUNT.into(), local: "over-too".into() });
+    // A few at each turn.
+    (0..MAX_OUTBOX).for_each(|_| h.settle());
+    assert!(h.w.outbox.is_empty());
+    assert_eq!(told(&mut h), ["over"], "the outbox emptied itself meanwhile");
+    h.job(Job::Retry { account: ACCOUNT.into(), local: "over".into() });
+    h.settle();
+    assert_eq!(told(&mut h), [""; 0]);
+    let said = |text: &str| h.server().data.lock().unwrap().chat.rooms[0].messages.iter().filter(|m| m.text == text).count();
+    assert_eq!((said("One too many"), said("And another")), (1, 0));
 }
 
 /// A room can't be marked read, its lobby closed since it was read: that is let go, and the account

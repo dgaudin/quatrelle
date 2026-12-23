@@ -31,6 +31,8 @@ pub(super) use threads::unplaced;
 
 /// The most messages waiting to go out.
 pub(super) const MAX_OUTBOX: usize = 100;
+/// The most messages and gestures not taken that are told, the last ones.
+const NOT_TAKEN_MAX: usize = 100;
 /// The longest id the engine gives a message.
 pub(super) const MAX_LOCAL: usize = 256;
 /// The most sends tried in a turn.
@@ -140,7 +142,7 @@ impl Worker {
         self.outbox = self.copy.outbox();
         self.next_seq = self.outbox.iter().map(|r| r.seq).max().unwrap_or(0).saturating_add(1);
         if !self.outbox.is_empty() {
-            self.emit_outbox(None);
+            self.emit_outbox();
         }
     }
 
@@ -159,10 +161,9 @@ impl Worker {
         }
     }
 
-    /// Where the messages going out stand; `extra`: one that isn't kept (refused as it came).
-    pub(super) fn emit_outbox(&self, extra: Option<Outgoing>) {
-        let mut outgoing: Vec<Outgoing> = self.outbox.iter().map(|r| self.outgoing(r)).collect();
-        outgoing.extend(extra);
+    /// Where the messages going out stand, those not taken last.
+    pub(super) fn emit_outbox(&self) {
+        let outgoing: Vec<Outgoing> = self.outbox.iter().chain(&self.not_taken).map(|r| self.outgoing(r)).collect();
         self.emit(Event::Outbox { account: self.account.clone(), outgoing });
     }
 
@@ -170,6 +171,16 @@ impl Worker {
         if let Err(e) = self.copy.put_out(r) {
             log::warn!("{}: talk: the outbox couldn't be written: {e}", self.account);
         }
+    }
+
+    /// One refused as it came, told as not sent until its user takes it back or sends it again: it has
+    /// no place in the outbox, and is kept in memory only, at most [`NOT_TAKEN_MAX`] of them.
+    fn turn_away(&mut self, r: OutRecord) {
+        self.not_taken.retain(|o| o.local != r.local);
+        self.not_taken.push(r);
+        let over = self.not_taken.len().saturating_sub(NOT_TAKEN_MAX);
+        self.not_taken.drain(..over);
+        self.emit_outbox();
     }
 
     /// A message to send: kept, then sent in its turn. One that can't be is told as not sent.
@@ -182,7 +193,7 @@ impl Worker {
             seq: 0,
             token: token.clone().unwrap_or_default(),
             local: local.chars().take(MAX_LOCAL).collect(),
-            text: text.chars().take(MAX_TEXT).collect(),
+            text: text.clone(),
             reference: String::new(),
             since: 0,
             state: OutState::NotSent { reason, code: None },
@@ -202,8 +213,7 @@ impl Worker {
         };
         if let Some(reason) = refused {
             let r = refuse(reason);
-            let shown = Outgoing { chat: row_id(&self.account, &r.token), ..self.outgoing(&r) };
-            return self.emit_outbox(Some(shown));
+            return self.turn_away(r);
         }
         let Some(token) = token else { return };
         let since = self.rooms.get(&token).map_or(0, |r| r.newest);
@@ -222,27 +232,38 @@ impl Worker {
         self.next_seq = self.next_seq.saturating_add(1);
         self.save_out(&r);
         self.outbox.push(r);
-        self.emit_outbox(None);
+        self.emit_outbox();
     }
 
     /// Send again what wasn't sent: it goes in its place in the order.
     pub(super) fn retry_job(&mut self, local: &str) {
+        if let Some(i) = self.not_taken.iter().position(|r| r.local == local) {
+            let r = self.not_taken.remove(i);
+            return match r.what {
+                OutKind::Send => self.send_job(&r.token, r.local, r.text, r.place),
+                what => self.change_job(&r.token, r.local, what, r.text),
+            };
+        }
         let Some(i) = self.outbox.iter().position(|r| r.local == local && matches!(r.state, OutState::NotSent { .. })) else { return };
         self.outbox[i].state = OutState::Waiting;
         let r = self.outbox[i].clone();
         self.save_out(&r);
-        self.emit_outbox(None);
+        self.emit_outbox();
     }
 
     /// What wasn't sent, deleted.
     pub(super) fn discard_job(&mut self, local: &str) {
+        if let Some(i) = self.not_taken.iter().position(|r| r.local == local) {
+            self.not_taken.remove(i);
+            return self.emit_outbox();
+        }
         let Some(i) = self.outbox.iter().position(|r| r.local == local && matches!(r.state, OutState::NotSent { .. })) else { return };
         let r = self.outbox.remove(i);
         if let Err(e) = self.copy.remove_out(r.seq) {
             log::warn!("{}: talk: the outbox couldn't be written: {e}", self.account);
         }
         self.retarget(&r, None);
-        self.emit_outbox(None);
+        self.emit_outbox();
     }
 
     /// The messages of a room that is gone can't be sent.
@@ -257,7 +278,7 @@ impl Worker {
             }
         }
         if any {
-            self.emit_outbox(None);
+            self.emit_outbox();
         }
     }
 
@@ -266,7 +287,7 @@ impl Worker {
         self.outbox[i].state = OutState::NotSent { reason, code };
         let r = self.outbox[i].clone();
         self.save_out(&r);
-        self.emit_outbox(None);
+        self.emit_outbox();
     }
 
     /// It is there, with the id the server gave it (if it said): out of the outbox. A message sent
@@ -281,7 +302,7 @@ impl Worker {
         if r.what == OutKind::Send {
             self.dirty.insert(r.token);
         }
-        self.emit_outbox(None);
+        self.emit_outbox();
     }
 
     /// The messages that are due, one at a time in their order, until one has to wait.
@@ -333,7 +354,7 @@ impl Worker {
             let kept = self.outbox[i].clone();
             self.save_out(&kept);
             if changed {
-                self.emit_outbox(None);
+                self.emit_outbox();
             }
         }
         // An answer names its message alone, which may have gone with its thread.
