@@ -87,7 +87,7 @@ fn the_files_the_words_and_where_they_go_are_checked_before_anything_is_asked() 
     let gone: Vec<String> =
         ["plan.pdf", "roof.jpg"].iter().map(|n| std::env::temp_dir().join("quatrelle-none").join(n).to_string_lossy().into()).collect();
     assert!(matches!(s.run("talk.sendFiles", &with("paths", json!(gone))), Err(CmdError::Failed(_))));
-    assert!(s.talk_can_send_files(&chat) && s.talk_parcel(&chat).is_none() && s.take_talk_parcel_left().is_none());
+    assert!(s.talk_can_send_files(&chat) && s.talk_parcel(&chat, None).is_none() && s.take_talk_parcel_left().is_none());
     assert_eq!((s.talk_parcels_sending(), talk_jobs(&mut s)), (0, vec![]));
     done(s);
 }
@@ -138,7 +138,7 @@ fn files_are_asked_together_and_followed() {
         ..NewParcel::default()
     };
     assert_eq!(talk_jobs(&mut s), [talk::Job::Parcel { account: "sample".into(), room: "r2".into(), ask, parcel }]);
-    let far = |s: &Session| s.talk_parcel(&r2()).map(|p| (p.done, p.of));
+    let far = |s: &Session| s.talk_parcel(&r2(), None).map(|p| (p.done, p.of));
     assert_eq!((far(&s), s.talk_parcels_sending()), (Some((0, 2)), 1));
     // What the worker says out of turn, too much or for another changes nothing it shouldn't.
     for (account, ask, done, of, now) in
@@ -201,7 +201,7 @@ fn files_of_an_account_that_stops_come_back() {
         let ask = sent(&mut s, &paths, json!({"text": "The plan"}));
         s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(Default::default()), error: None, token_user: None });
         assert!(talk_jobs(&mut s).iter().any(|j| matches!(j, talk::Job::Stop { .. })), "the worker stops");
-        assert_eq!((s.talk_parcels_sending(), s.talk_parcel(&r2())), (0, None));
+        assert_eq!((s.talk_parcels_sending(), s.talk_parcel(&r2(), None)), (0, None));
         if let Some((late, words)) = heard {
             went(&mut s, "sample", ask, &late, words);
         }

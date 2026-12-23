@@ -33,8 +33,9 @@ const LEFT_MAX: usize = 32;
 /// Files on their way to a conversation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TalkParcel {
-    /// The conversation (a row id).
+    /// The conversation (a row id), and the thread of it they go in, by its first message's id.
     pub chat: String,
+    pub thread: Option<String>,
     /// How many of them are there, and how many go.
     pub done: u32,
     pub of: u32,
@@ -164,7 +165,7 @@ impl Session {
         }
         let ask = self.fresh_id();
         let of = u32::try_from(parcel.files.len()).unwrap_or(u32::MAX);
-        let shown = TalkParcel { chat: chat.into(), done: 0, of };
+        let shown = TalkParcel { chat: chat.into(), thread: parcel.place.thread.map(|t| t.to_string()), done: 0, of };
         let going =
             Going { account: account.clone(), files: parcel.files.clone(), given: given.clone(), shown, by_agent: self.talk_chats.groups.by_agent };
         self.talk_chats.parcels.going.insert(ask, going);
@@ -172,9 +173,9 @@ impl Session {
         Ok(ask)
     }
 
-    /// The files going to `chat`, the first asked for.
-    pub fn talk_parcel(&self, chat: &str) -> Option<&TalkParcel> {
-        self.talk_chats.parcels.going.values().map(|g| &g.shown).find(|p| p.chat == chat)
+    /// The files going to `chat`, or in its `thread`, the first asked for.
+    pub fn talk_parcel(&self, chat: &str, thread: Option<&str>) -> Option<&TalkParcel> {
+        self.talk_chats.parcels.going.values().map(|g| &g.shown).find(|p| p.chat == chat && p.thread.as_deref() == thread)
     }
 
     /// How many lots of files are on their way: lost, or not known to have gone, if Quatrelle

@@ -232,7 +232,7 @@ fn the_engine_takes_the_windows_own_recordings() {
     for _ in 0..4 {
         frame(&ctx, &mut a, vec![]);
     }
-    a.act(Action::Sound(SoundAct::Record { chat: chat.clone() }));
+    a.act(Action::Sound(SoundAct::Record { chat: chat.clone(), thread: None }));
     assert!(sound.listening());
     sound.pass(2_000);
     frame(&ctx, &mut a, vec![]);

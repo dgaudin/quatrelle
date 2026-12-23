@@ -151,9 +151,9 @@ pub(super) fn lines(foot: &Foot, ui: &mut Ui, d: &mut ChatDraft) -> bool {
     turned
 }
 
-/// Over the box, the files on their way to the conversation: how many of them are there.
+/// Over the box, the files on their way from it: how many of them are there.
 pub(super) fn going(foot: &Foot, ui: &mut Ui) {
-    let Some((done, of)) = engine::parcel(foot.s, foot.chat) else { return };
+    let Some((done, of)) = engine::parcel(foot.s, foot.chat, foot.thread()) else { return };
     let t = foot.t;
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(16.0, 22.0), Sense::hover());

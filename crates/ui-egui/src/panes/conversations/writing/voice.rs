@@ -8,6 +8,9 @@
 //! and followed at each wake, in `app/actions/sound.rs`.
 //!
 //! What it protects: the user's voice.
+//! * A recording is said in one place, a conversation or one of its threads ([`Taking::thread`]), and
+//!   goes there or nowhere, whatever is open since: another thread opened, or its own closed, stops the
+//!   microphone as another conversation does, and what was recorded waits in its own.
 //! * The microphone opens on the button alone ([`SoundAct::Record`]): no command, key of the
 //!   window's own or option asks for it.
 //! * It is never open unseen, as far as the window can tell: the recording's bar says at each frame
@@ -70,8 +73,9 @@ pub enum Voice {
 /// What a conversation asks of the computer's sound ([`crate::Action::Sound`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SoundAct {
-    /// Open the microphone, for this conversation: on the user's click only.
-    Record { chat: String },
+    /// Open the microphone, for this conversation, or for this thread of it (the id of its first
+    /// message): on the user's click only.
+    Record { chat: String, thread: Option<String> },
     /// Close it: what was recorded is listened to before it goes.
     Stop,
     /// Let a recording go, the microphone closed if it is the one under way; past
@@ -97,6 +101,8 @@ pub enum SoundAct {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Taking {
     pub(crate) chat: String,
+    /// The thread of it that it is for; none: the conversation itself.
+    pub(crate) thread: Option<String>,
     /// The microphone was heard from: before, it is being opened.
     pub(crate) heard: bool,
     /// How long it is, in milliseconds.
@@ -140,6 +146,8 @@ pub(crate) enum Stage {
 pub(crate) struct Kept {
     pub(crate) n: u64,
     pub(crate) chat: String,
+    /// The thread of it that it is for; none: the conversation itself.
+    pub(crate) thread: Option<String>,
     pub(crate) path: PathBuf,
     pub(crate) ms: u64,
     /// The message it answers.
@@ -149,6 +157,13 @@ pub(crate) struct Kept {
     pub(crate) ask: Option<u64>,
     /// Why it stopped, when it wasn't by the user's click.
     pub(crate) why: Option<String>,
+}
+
+impl Kept {
+    /// Whether it was said to `chat`, in `thread` (none: in no thread).
+    pub(crate) fn is_of(&self, chat: &str, thread: Option<&str>) -> bool {
+        self.chat == chat && self.thread.as_deref() == thread
+    }
 }
 
 /// A sound there to be played, and where it was left.
@@ -177,6 +192,8 @@ pub(crate) struct SoundUi {
     pub(crate) here: bool,
     /// The Talk conversation on screen: none in another module or behind another page.
     pub(crate) room: Option<String>,
+    /// The thread open beside it.
+    pub(crate) thread: Option<String>,
     pub(crate) taking: Option<Taking>,
     pub(crate) kept: Vec<Kept>,
     pub(crate) numbered: u64,
@@ -195,6 +212,12 @@ pub(crate) struct SoundUi {
     /// Why the microphone couldn't be had, under the box until it is asked for again, something
     /// is written or the user leaves.
     pub(crate) refused: Option<String>,
+    /// The thread whose bar or box `refused`, `to_bar` and `to_box` are for; none: the conversation's.
+    pub(crate) at: Option<String>,
+    /// The place whose box or bar had the keyboard as it was last drawn (a thread, or none: the
+    /// conversation), and the recording that Esc is for since this frame began ([`SoundUi::escapes`]).
+    pub(crate) keyboard: Option<Option<String>>,
+    pub(crate) escaped: Option<Voice>,
     /// The speed chosen (0: none was).
     pub(crate) speed: u16,
     /// The call that rings (its conversation, since when).
@@ -220,12 +243,42 @@ impl SoundUi {
         self.kept.iter_mut().find(|k| k.n == n)
     }
 
-    /// A recording of `chat` in the box's place: under way, or to be listened to.
-    pub(crate) fn in_place(&self, chat: &str) -> Option<Voice> {
-        if self.taking.as_ref().is_some_and(|t| t.chat == chat) {
+    /// A recording of `chat`, or of its `thread`, in the place of the box there: under way, or to be
+    /// listened to.
+    pub(crate) fn in_place(&self, chat: &str, thread: Option<&str>) -> Option<Voice> {
+        if self.taking.as_ref().is_some_and(|t| t.chat == chat && t.thread.as_deref() == thread) {
             return Some(Voice::Now);
         }
-        self.kept.iter().find(|k| k.chat == chat && k.stage == Stage::Ready).map(|k| Voice::Kept(k.n))
+        self.kept.iter().find(|k| k.is_of(chat, thread) && k.stage == Stage::Ready).map(|k| Voice::Kept(k.n))
+    }
+
+    /// Whether what was said to `chat`, or to its `thread`, is on screen.
+    pub(crate) fn on_screen(&self, chat: &str, thread: Option<&str>) -> bool {
+        self.room.as_deref() == Some(chat) && (thread.is_none() || self.thread.as_deref() == thread)
+    }
+
+    /// The recording Esc lets go of: the one in the place of the box that had the keyboard, else the
+    /// only one there is on screen. None while the keyboard is in the other box, which Esc is for, nor
+    /// while it can't be told which of two is meant: what was said isn't lost by a guess.
+    pub(crate) fn escapes(&self) -> Option<Voice> {
+        let chat = self.room.as_deref()?;
+        let here = self.in_place(chat, None).map(|v| (None, v));
+        let there = self.thread.as_deref().and_then(|t| Some((Some(t), self.in_place(chat, Some(t))?)));
+        match &self.keyboard {
+            Some(place) => here.into_iter().chain(there).find(|(t, _)| *t == place.as_deref()).map(|(_, v)| v),
+            None if here.is_some() && there.is_some() => self.taking.is_some().then_some(Voice::Now),
+            None => here.or(there).map(|(_, v)| v),
+        }
+    }
+
+    /// Whether the keyboard is in the box of `thread` of the open conversation (none: the
+    /// conversation's own), or in the bar in its place: said as each is drawn.
+    pub(crate) fn keyboard_at(&mut self, thread: Option<&str>, has: bool) {
+        if has {
+            self.keyboard = Some(thread.map(str::to_string));
+        } else if self.keyboard.as_ref().is_some_and(|k| k.as_deref() == thread) {
+            self.keyboard = None;
+        }
     }
 
     /// How long this recording is.
@@ -252,13 +305,16 @@ impl SoundUi {
     }
 }
 
-/// Whether a voice message can be recorded for `chat` now: there is a microphone's way, the
-/// server takes them there, none is in the box's place and few enough wait.
-pub(super) fn offered(s: &Session, now: &SoundUi, chat: &str) -> bool {
-    now.here && now.in_place(chat).is_none() && now.kept.iter().filter(|k| k.chat == chat).count() < KEPT_MAX && engine::can_voice(s, chat)
+/// Whether a voice message can be recorded for `chat`, or for its `thread`, now: there is a
+/// microphone's way and nothing is recorded, the server takes them there, none is in the box's place
+/// and few enough wait in the conversation, its threads' with its own.
+pub(super) fn offered(s: &Session, now: &SoundUi, chat: &str, thread: Option<&str>) -> bool {
+    let free = now.here && now.taking.is_none() && now.in_place(chat, thread).is_none();
+    free && now.kept.iter().filter(|k| k.chat == chat).count() < KEPT_MAX && engine::can_voice(s, chat)
 }
 
-/// Whether Esc is a recording's: one is in the box's place in the open conversation.
-pub(crate) fn takes_escape(now: &SoundUi, open: Option<&str>) -> bool {
-    now.asking.is_some() || open.is_some_and(|chat| now.in_place(chat).is_some())
+/// Whether Esc is a recording's: one is in the place of a box of the open conversation, and the
+/// keyboard isn't in the other.
+pub(crate) fn takes_escape(now: &SoundUi) -> bool {
+    now.asking.is_some() || now.escaped.is_some()
 }

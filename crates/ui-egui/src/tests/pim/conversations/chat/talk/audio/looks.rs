@@ -48,7 +48,7 @@ fn scenes(name: &str, size: (f32, f32), dark: bool, language: &str) {
     r.sound.pass(7_000);
     // The microphone pauses it: the bar of the recording under it.
     frames(&mut r, &mut tex, 1);
-    r.a.act(Action::Sound(SoundAct::Record { chat: chat.clone() }));
+    r.a.act(Action::Sound(SoundAct::Record { chat: chat.clone(), thread: None }));
     // Enough of them for a picture; a few tell as much to the assertions.
     let (times, each) = if std::env::var_os("QUATRELLE_FRAME_PNG").is_some() { (123_u32, 100) } else { (12, 1_025) };
     for k in 0..times {
@@ -89,7 +89,7 @@ fn scenes(name: &str, size: (f32, f32), dark: bool, language: &str) {
     frames(&mut r, &mut tex, 1);
     r.sound.lose(Trouble::Unreadable);
     frames(&mut r, &mut tex, 1);
-    r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1") }));
+    r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1"), thread: None }));
     frames(&mut r, &mut tex, 1);
     r.sound.pass(83_000);
     frames(&mut r, &mut tex, 1);

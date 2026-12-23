@@ -17,7 +17,7 @@ use super::*;
 use crate::conversations::writing::voice::{
     ASKED_PAST, Kept, LEFT_MAX, LONGEST, SoundUi, Stage, Taking, UNSEEN_MAX, Voice, Waited, engine, kept_id, sound_id,
 };
-use crate::conversations::{ConversationsUi, SoundAct};
+use crate::conversations::{ConversationsUi, SoundAct, thread_place};
 use crate::panes::talk::file_why_text;
 use crate::{Audio, Trouble};
 
@@ -30,7 +30,7 @@ impl MailApp {
         let Some(audio) = self.services.audio() else { return };
         let (c, s) = (&mut self.ui.conversations, &mut self.session);
         match a {
-            SoundAct::Record { chat } => record(audio, &mut c.sound, s, chat),
+            SoundAct::Record { chat, thread } => record(audio, &mut c.sound, s, chat, thread),
             SoundAct::Stop => {
                 // The keyboard goes on from there: to the recording's controls, or to the box.
                 let kept = finish(audio, &mut c.sound, s, None);
@@ -47,10 +47,13 @@ impl MailApp {
                 now.to_box = true;
                 match what {
                     Voice::Now => {
-                        now.taking = None;
+                        now.at = now.taking.take().and_then(|t| t.thread);
                         audio.discard();
                     }
-                    Voice::Kept(n) => let_go(audio, now, n, true),
+                    Voice::Kept(n) => {
+                        now.at = now.of(n).and_then(|k| k.thread.clone());
+                        let_go(audio, now, n, true);
+                    }
                 }
             }
             SoundAct::Keep => c.sound.asking = None,
@@ -95,6 +98,7 @@ impl MailApp {
             || self.ui.conversations.new_talk.is_some()
             || ctx.input(|i| i.viewport().close_requested());
         let room = self.session.talk_chats.open.clone().filter(|_| !elsewhere);
+        let thread = self.session.talk_chats.thread.as_ref().filter(|_| room.is_some()).map(|t| t.root.to_string());
         // Minimized, or covered where the system says so.
         let unseen = ctx.input(|i| i.viewport().visible() == Some(false));
         // Another program has the keyboard, or the session is locked: some systems draw it still.
@@ -111,7 +115,12 @@ impl MailApp {
         now.ring = ring;
         if now.room != room {
             leave(audio, now);
-            now.room = room;
+            (now.room, now.keyboard) = (room, None);
+        }
+        if now.thread != thread {
+            // What had the keyboard in the last one is gone with it.
+            now.keyboard.take_if(|k| k.is_some());
+            now.thread = thread;
         }
         if let Some(take) = &mut now.taking {
             take.left = left.map(|at| take.left.unwrap_or(at));
@@ -132,29 +141,34 @@ impl MailApp {
             went(audio, now, s, sent);
         }
         now.playing = audio.playing();
+        now.escaped = now.escapes();
         if now.taking.is_some() || now.playing.as_ref().is_some_and(|p| !p.paused && !p.ended) {
             ctx.request_repaint_after(TICK);
         }
     }
 }
 
-/// The microphone opened for `chat`, on the user's click: only for the conversation on screen
-/// (another may have been opened since the click), and one recording at a time.
-fn record(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, chat: String) {
-    if now.taking.is_some() || now.in_place(&chat).is_some() || now.room.as_ref() != Some(&chat) || s.talk_chats.open.as_ref() != Some(&chat) {
+/// The microphone opened for `chat`, or for its `thread`, on the user's click: only for the
+/// conversation and the thread on screen (others may have been opened since the click), and one
+/// recording at a time.
+fn record(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, chat: String, thread: Option<String>) {
+    let open = s.talk_chats.open.as_ref() == Some(&chat) && now.on_screen(&chat, thread.as_deref());
+    let its_own = thread.is_none() || s.talk_chats.thread.as_ref().map(|t| t.root.to_string()) == thread;
+    if now.taking.is_some() || now.in_place(&chat, thread.as_deref()).is_some() || !open || !its_own {
         return;
     }
     (now.wanted, now.refused) = (None, None);
+    now.at.clone_from(&thread);
     match audio.record() {
         Ok(()) => {
-            now.taking = Some(Taking { chat, ..Default::default() });
+            now.taking = Some(Taking { chat, thread, ..Default::default() });
             now.to_bar = true;
         }
         Err(t) => now.refused = Some(t.said().to_string()),
     }
 }
 
-/// The microphone closed; what was recorded kept in its conversation, to be listened to: whether
+/// The microphone closed; what was recorded kept where it was said, to be listened to: whether
 /// there is any. `why`, when it wasn't by the user's click, is said there, and as a notice when
 /// they are elsewhere.
 fn finish(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, why: Option<&str>) -> bool {
@@ -165,7 +179,8 @@ fn finish(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, why: Option
     if let Some(r) = audio.recording() {
         take.follow(r);
     }
-    let here = now.room.as_ref() == Some(&take.chat);
+    let here = now.on_screen(&take.chat, take.thread.as_deref());
+    now.at.clone_from(&take.thread);
     // Closed before anything was heard: there is nothing to keep.
     let made = if take.ms == 0 {
         audio.discard();
@@ -176,7 +191,8 @@ fn finish(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, why: Option
     match made {
         Some(Ok(path)) => {
             now.numbered = now.numbered.saturating_add(1);
-            now.kept.push(Kept { n: now.numbered, chat: take.chat, path, ms: take.ms, why: why.map(str::to_string), ..Default::default() });
+            let Taking { chat, thread, ms, .. } = take;
+            now.kept.push(Kept { n: now.numbered, chat, thread, path, ms, why: why.map(str::to_string), ..Default::default() });
             if let Some(why) = why.filter(|_| !here) {
                 s.notice(why.to_string(), false);
             }
@@ -213,7 +229,8 @@ fn microphone(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, trouble
         None => *trouble = trouble.take().or_else(|| audio.take_trouble()),
     }
     let kept = tl!("The recording stopped; it is kept in its conversation");
-    if hide || now.room.as_ref() != Some(&take.chat) || take.unseen > UNSEEN_MAX {
+    let on_screen = now.room.as_ref() == Some(&take.chat) && (take.thread.is_none() || now.thread == take.thread);
+    if hide || !on_screen || take.unseen > UNSEEN_MAX {
         finish(audio, now, s, Some(kept));
     } else if left {
         finish(audio, now, s, Some(tl!("The recording stopped: Quatrelle wasn't used for a minute")));
@@ -358,17 +375,28 @@ fn let_go(audio: &mut dyn Audio, now: &mut SoundUi, n: u64, delete: bool) {
 fn send(audio: &mut dyn Audio, c: &mut ConversationsUi, s: &mut Session, n: u64) {
     let now = &mut c.sound;
     let Some(k) = now.kept.iter_mut().find(|k| k.n == n && k.stage != Stage::Sending) else { return };
-    if now.room.as_ref() != Some(&k.chat) {
+    // Where it was said, or nowhere: its thread closed since the click, it waits there.
+    let on_screen = now.room.as_ref() == Some(&k.chat) && (k.thread.is_none() || now.thread == k.thread);
+    if !on_screen {
         return;
     }
     if audio.playing().is_some_and(|p| p.id == kept_id(n)) {
         audio.pause();
     }
     if k.stage == Stage::Ready {
-        k.reply_to = c.reading.replying.take_if(|(chat, _)| *chat == k.chat).map(|(_, message)| message);
+        // The quote over its bar, the thread's or the conversation's.
+        let reading = match &k.thread {
+            None => Some(&mut c.reading),
+            Some(root) => Some(&mut c.threads.reading).filter(|r| r.place == thread_place(root)),
+        };
+        k.reply_to = reading.and_then(|r| r.replying.take_if(|(chat, _)| *chat == k.chat)).map(|(_, message)| message);
+        now.at.clone_from(&k.thread);
         now.to_box = true;
     }
     let mut params = json!({"chat": k.chat, "path": k.path.to_string_lossy()});
+    if let Some(thread) = &k.thread {
+        params["thread"] = json!(thread);
+    }
     if let Some(message) = &k.reply_to {
         params["replyTo"] = json!(message);
     }
@@ -391,7 +419,7 @@ fn failed(why: &str) -> Stage {
 }
 
 /// How a recording sent went: no longer kept once the server has it, else kept to be sent again,
-/// which is said when its conversation isn't the one on screen. An earlier try than the last may
+/// which is said when its conversation, or its thread, isn't the one on screen. An earlier try than the last may
 /// have gone after all (its account had stopped meanwhile): the server has it all the same.
 fn went(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, sent: TalkVoiceSent) {
     let it = |k: &Kept| k.ask == Some(sent.ask) || (sent.error.is_none() && k.path == std::path::Path::new(&sent.path));
@@ -402,7 +430,7 @@ fn went(audio: &mut dyn Audio, now: &mut SoundUi, s: &mut Session, sent: TalkVoi
         Some(why) => {
             log::info!("a voice message wasn't sent: {why}");
             k.stage = failed(&why);
-            if now.room.as_ref() != Some(&sent.chat) {
+            if now.room.as_ref() != Some(&sent.chat) || (k.thread.is_some() && now.thread != k.thread) {
                 s.notice(tl!(VOICE_KEPT).to_string(), true);
             }
         }

@@ -40,13 +40,13 @@ pub(crate) fn can_silence(s: &Session, chat: &str, with_files: bool) -> bool {
     s.talk_can_silence(chat, with_files)
 }
 
-/// The files on their way to `chat`: how many are there, and how many go.
-pub(crate) fn parcel(s: &Session, chat: &str) -> Option<(u32, u32)> {
+/// The files on their way to `chat`, or in its `thread`: how many are there, and how many go.
+pub(crate) fn parcel(s: &Session, chat: &str, thread: Option<&str>) -> Option<(u32, u32)> {
     #[cfg(test)]
     if let Some(p) = pretend::with(|p| p.parcel).flatten() {
         return Some(p);
     }
-    s.talk_parcel(chat).map(|p| (p.done, p.of))
+    s.talk_parcel(chat, thread).map(|p| (p.done, p.of))
 }
 
 /// What the next files sent together couldn't share, once each.

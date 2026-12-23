@@ -323,7 +323,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // The room's voice messages: one being recorded, or listened to before it goes, takes the
     // box's place, and what the box holds waits as it is.
     let rooms = !new && view.service == Service::Talk && !view.read_only;
-    let own = rooms && view.thread.is_none() && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable);
+    let own = rooms && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable);
     if own && voice::bars::in_place(view, c, ui, t, chat, acts) {
         sending::over_a_recording(c, ui, t, chat);
         return;
@@ -349,8 +349,8 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // A server that would notify of a file all the same is given none, no more than a voice message,
     // while nobody is to be notified.
     let kept_quiet = !quiet || voice::engine::can_silence(s, chat, true);
-    // Not in a thread until a recording knows which: it would go in the conversation instead.
-    let mic = rooms && private.is_none() && view.thread.is_none() && kept_quiet && voice::offered(s, &sound, chat);
+    let thread = view.thread.as_ref().map(|t| t.root.as_str());
+    let mic = rooms && private.is_none() && kept_quiet && voice::offered(s, &sound, chat, thread);
     // The browser has no files, and Talk's first message none either (they're shared in a
     // conversation there is).
     let files = view.can.attach && private.is_none() && !cfg!(target_arch = "wasm32");
@@ -367,7 +367,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         reply = Some((chat.to_string(), message));
     }
     dropping::dropped(&foot, ui, d, acts);
-    if rooms && std::mem::take(&mut sound.to_box) && d.caret_to.is_none() {
+    if rooms && sound.at.as_deref() == thread && std::mem::take(&mut sound.to_box) && d.caret_to.is_none() {
         let end = d.text.chars().count();
         d.caret_to = Some(end..end);
     }
@@ -433,6 +433,9 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         }
         foot.under(ui, d, &sound);
     });
+    if rooms {
+        sound.keyboard_at(thread, ui.memory(|m| m.has_focus(foot.id)));
+    }
     let held = foot.private.is_some();
     c.reading.replying = reply;
     c.sound = sound;
@@ -447,6 +450,11 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
 }
 
 impl Foot<'_> {
+    /// The thread what is written here goes in (its first message's id); none: the conversation.
+    fn thread(&self) -> Option<&str> {
+        self.view.thread.as_ref().map(|t| t.root.as_str())
+    }
+
     /// Whether a file or a picture can be added to what is written: an edit takes none.
     fn takes_files(&self, d: &ChatDraft) -> bool {
         self.files && d.editing.is_none()
@@ -484,7 +492,7 @@ impl Foot<'_> {
             looking::line(ui, t, d);
         }
         if own {
-            voice::bars::waiting(ui, t, sound, self.chat, acts);
+            voice::bars::waiting(ui, t, sound, self.chat, self.thread(), acts);
             sending::going(self, ui);
         }
         Over { turned, picked, cancelled, dropped }
@@ -517,7 +525,7 @@ impl Foot<'_> {
                         // Of the two boxes of a conversation and its thread, which is which.
                         let hint = if self.view.thread.is_some() { tl!("Reply in the thread") } else { tl!("Write a message") };
                         edit(ui, t, d, self.id, hint);
-                        if before.is_some_and(|b| b != d.text) {
+                        if before.is_some_and(|b| b != d.text) && sound.at.as_deref() == self.thread() {
                             sound.refused = None;
                         }
                     });
@@ -529,7 +537,7 @@ impl Foot<'_> {
                     attach::clip(self, ui, d, acts);
                 }
                 if mic {
-                    voice::bars::button(ui, t, chat, acts);
+                    voice::bars::button(ui, t, chat, self.thread(), acts);
                 }
             });
         });
@@ -600,7 +608,7 @@ impl Foot<'_> {
             d.said.map(Refusal::sentence)
         };
         let mut lines: Vec<&str> = said.into_iter().chain(d.not_taken.iter().map(String::as_str).filter(|l| Some(*l) != said)).collect();
-        lines.extend(sound.refused.as_deref().filter(|_| self.mic));
+        lines.extend(sound.refused.as_deref().filter(|_| self.mic && sound.at.as_deref() == self.thread()));
         if !lines.is_empty() {
             ui.add_space(4.0);
         }

@@ -82,7 +82,7 @@ fn without_sound_or_where_none_can_be_sent_there_is_no_microphone() {
     r.a.services = Box::new(NullServices(NOW));
     r.frames(2);
     assert!(r.named(RECORD).is_empty(), "no way to a sound");
-    r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1") }));
+    r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1"), thread: None }));
     r.frames(1);
     assert!(r.ui().taking.is_none());
     drop(r);
@@ -116,10 +116,10 @@ fn a_microphone_refused_says_why_and_one_asked_too_late_stays_closed() {
     r.frame(vec![Event::Text("b".into())]);
     assert!(!r.sees("No microphone was found"));
     let _ = r.sound.asked();
-    r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r2") }));
+    r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r2"), thread: None }));
     assert!(r.sound.asked().is_empty(), "another conversation is on screen");
     open(&mut r.a, "r2");
-    r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1") }));
+    r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1"), thread: None }));
     assert!(r.sound.asked().is_empty(), "opened since the click");
 }
 
@@ -359,7 +359,7 @@ fn a_muted_microphone_is_said_whole_in_a_narrow_window() {
         r.size.x = width;
         r.a.ui.language = language.into();
         r.frames(3);
-        r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1") }));
+        r.a.act(Action::Sound(SoundAct::Record { chat: row_id("sample", "r1"), thread: None }));
         r.sound.quiet(Some(Trouble::Silent));
         r.sound.pass(4_000);
         r.frames(3);

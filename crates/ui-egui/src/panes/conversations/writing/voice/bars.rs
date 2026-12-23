@@ -24,10 +24,10 @@ const LEVEL_LOW: f32 = 3.0;
 /// From this long on, in milliseconds, the recording says when it stops by itself.
 const SOON: u64 = LONGEST - 60_000;
 
-/// The microphone's button, beside the paperclip.
-pub(in super::super) fn button(ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
+/// The microphone's button, beside the paperclip: what it records is for `chat`, or for its `thread`.
+pub(in super::super) fn button(ui: &mut Ui, t: &Tokens, chat: &str, thread: Option<&str>, acts: &mut Vec<Action>) {
     if widgets::bar_icon_button(ui, Icon::Mic, "Record a voice message", t).clicked() {
-        acts.push(Action::Sound(SoundAct::Record { chat: chat.to_string() }));
+        acts.push(Action::Sound(SoundAct::Record { chat: chat.to_string(), thread: thread.map(str::to_string) }));
     }
 }
 
@@ -40,13 +40,14 @@ fn boxed(t: &Tokens, line: egui::Color32) -> egui::Frame {
         .inner_margin(egui::Margin::symmetric(10, 6))
 }
 
-/// The recording of `chat` in the box's place, when there is one: whether it was drawn. The quote
-/// of a message answered stays over it, and goes with it.
+/// The recording of `chat`, or of the thread `view` shows of it, in the box's place, when there is
+/// one: whether it was drawn. The quote of a message answered stays over it, and goes with it.
 pub(in super::super) fn in_place(view: &ChatView, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) -> bool {
-    let Some(what) = c.sound.in_place(chat) else { return false };
+    let thread = view.thread.as_ref().map(|t| t.root.as_str());
+    let Some(what) = c.sound.in_place(chat, thread) else { return false };
     let mut reply = super::super::reply::take(c, chat, false);
-    let to_bar = std::mem::take(&mut c.sound.to_bar);
-    super::super::at_foot(&c.reading.place, t).show(ui, |ui| {
+    let to_bar = c.sound.at.as_deref() == thread && std::mem::take(&mut c.sound.to_bar);
+    let foot = super::super::at_foot(&c.reading.place, t).show(ui, |ui| {
         super::super::reply::banner(ui, t, view, &mut reply);
         // Each recording's controls are its own: the keyboard on Stop isn't on Send once the
         // recording has stopped by itself.
@@ -73,10 +74,12 @@ pub(in super::super) fn in_place(view: &ChatView, c: &mut ConversationsUi, ui: &
         if let Some(take) = c.sound.taking.as_mut().filter(|_| what == Voice::Now) {
             take.unseen = 0;
         }
-        if escape(ui, &c.sound) {
+        if c.sound.escaped == Some(what) && escape(ui, &c.sound) {
             acts.push(Action::Sound(SoundAct::Discard { what, sure: false }));
         }
     });
+    let held = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id));
+    c.sound.keyboard_at(thread, held.is_some_and(|r| foot.response.rect.contains(r.rect.center())));
     c.reading.replying = reply;
     true
 }
@@ -224,10 +227,10 @@ fn review(ui: &mut Ui, t: &Tokens, now: &SoundUi, k: &Kept, focus: bool, acts: &
     }
 }
 
-/// Over the box, the recordings of `chat` on their way, and those that weren't sent: each with its
-/// controls, why, Discard and Send again.
-pub(in super::super) fn waiting(ui: &mut Ui, t: &Tokens, now: &SoundUi, chat: &str, acts: &mut Vec<Action>) {
-    for k in now.kept.iter().filter(|k| k.chat == chat && k.stage != Stage::Ready) {
+/// Over the box, the recordings of `chat`, or of its `thread`, on their way, and those that weren't
+/// sent: each with its controls, why, Discard and Send again.
+pub(in super::super) fn waiting(ui: &mut Ui, t: &Tokens, now: &SoundUi, chat: &str, thread: Option<&str>, acts: &mut Vec<Action>) {
+    for k in now.kept.iter().filter(|k| k.is_of(chat, thread) && k.stage != Stage::Ready) {
         ui.push_id(("voice", k.n), |ui| {
             boxed(t, t.border).show(ui, |ui| match &k.stage {
                 Stage::Failed(why) => {
