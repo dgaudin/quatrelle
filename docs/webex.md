@@ -1,35 +1,47 @@
-# Webex: a scheduled meeting for an appointment
+# Webex: your messages, and meetings for an appointment
 
-Quatrelle's Webex Meeting button makes a real scheduled meeting on the user's Webex site, through
-Webex's public REST API (`https://webexapis.com/v1/meetings`), signed in as the person using it.
-The invitation carries the title, the times and the time zone of the appointment, and the link,
-meeting number, password and video address Webex answers with; Quatrelle never builds a link
-itself. Webex personal rooms stay, as explicit choices in the button's menu (section 2).
+Quatrelle does two things with Webex, through its public REST API (`https://webexapis.com/v1`), signed
+in as the person using it, with one sign-in for both:
+
+- **Messages**: a **Webex** module, beside Teams and NC Talk, reads and writes your spaces and your
+  one-to-one conversations (section 8). It is off until you switch it on. Section 9 says what is kept on
+  your computer and where it goes, section 10 what no real account has confirmed yet.
+- **Meetings**: the **Webex Meeting** button makes a real scheduled meeting on your Webex site for an
+  appointment (sections 2 to 6). The invitation carries the title, the times and the time zone of the
+  appointment, and the link, meeting number, password and video address Webex answers with; Quatrelle
+  never builds a link itself. Webex personal rooms stay, as explicit choices in the button's menu.
 
 Nothing in Quatrelle ships with a Webex registration: Webex's token request needs a client secret
 even with PKCE, and a secret must not be built into an application. Each person or organisation
-registers an integration of their own (step 1), and types its client id and secret into Options.
+registers an integration of their own (section 1), and types its client id and secret into Options.
+Quatrelle is not made, approved or supported by Webex or Cisco.
 
 ## 1. Registering the integration (once)
 
-On [developer.webex.com](https://developer.webex.com), signed in with the Webex account that will
-schedule the meetings.
+On [developer.webex.com](https://developer.webex.com), signed in with the Webex account you will
+use in Quatrelle.
 
 1. **My Webex Apps › Create a New App › Create an Integration**.
    - *Name* and *Icon*: anything; people see them on the consent page.
    - *Redirect URI(s)*: `http://127.0.0.1:53683/`. Webex matches the address exactly, port
      included, so Quatrelle's sign-in listens on this port and no other (File › Options › Webex
      shows the address, with a Copy button).
-   - *Scopes*: `meeting:schedules_read`, `meeting:schedules_write` and `spark:people_read`
-     (the last one only names the signed-in account in Options). Quatrelle asks for exactly these;
-     the check of section 7 asks for others.
+   - *Scopes*, for the meetings: `meeting:schedules_read`, `meeting:schedules_write` and
+     `spark:people_read` (the last one only names the signed-in account in Options).
+   - *Scopes*, for the messages besides: `spark:rooms_read`, `spark:messages_read`,
+     `spark:messages_write`, `spark:memberships_read` and `spark:kms` (Webex sometimes adds the last
+     one by itself). **Never `spark:all`**, which is full access to the account: Quatrelle doesn't ask
+     for it. It asks for the messages' scopes only while its messaging is switched on, so an integration
+     without them goes on serving the meetings.
 2. **Add Integration**. Copy the **Client ID** and the **Client Secret**. The secret is shown once.
-3. In Quatrelle, **File › Options › Webex** (a section of its own, after Calendar):
+3. In Quatrelle, **File › Options › Webex** (a section of its own, after Teams):
    - *Site*: the Webex site, for example `example.webex.com`. Never built in.
    - *Client ID* and *Client secret*. The secret goes to the system keychain when the box is left
      and is never shown again; it is not written to any file or log.
-   - **Sign in to Webex** opens the browser. Approve the permissions; Options then shows the
-     account, with Sign out. The refresh token is kept in the keychain too, and the access token
+   - **Use Webex messaging**, if you want it (section 8): before signing in, so that one sign-in does
+     for all.
+   - **Sign in to Webex** (**Allow messaging** once the messaging is on) opens the browser. Approve the
+     permissions; Options then shows the account, with Sign out. The refresh token is kept in the keychain too, and the access token
      in memory only.
 
 Quatrelle uses the expiries Webex returns for the access token, but never trusts one beyond a
@@ -39,7 +51,8 @@ the old one. If the sign-in can't be renewed, the window says "Sign in to Webex 
 shows the account as signed out, still naming who it was, and **Sign in to Webex** there signs in
 again; the Webex Meeting button goes to Options too, and the window keeps its message.
 
-The Options page is not drawn in the browser build: there is no loopback sign-in there.
+In the browser build the section has the rooms alone: there is no loopback sign-in there, and no
+messaging.
 
 ## 2. In the appointment window
 
@@ -68,7 +81,7 @@ there (no loopback sign-in), so the menu offers only the rooms.
 
 ### The rooms
 
-File › Options › Calendar, under "Webex rooms": one row per room with its name (up to 80
+File › Options › Webex, under "Webex rooms": one row per room with its name (up to 80
 characters), its Webex personal room link, its free lines (up to 20, 200 characters each: a PIN, a
 dial-in number, whatever guests need) and a × to remove it; the add row sits below. At most 20
 rooms; a link can be used by one room only. The single room of earlier versions is carried over as
@@ -143,7 +156,7 @@ A value that is not a plausible Webex id is dropped when read.
 - **A crash**, or a delete Webex refuses (signed out, network down), can leave a meeting on the
   site. It is harmless and visible there; delete it by hand.
 
-## 6. What a real account must still confirm
+## 6. What a real account must still confirm of the meetings
 
 The tests run against a fake Webex only; no real server was called. With an integration
 registered, confirm once:
@@ -164,9 +177,9 @@ registered, confirm once:
 
 ## 7. Checking what Webex allows
 
-Quatrelle doesn't read Webex spaces yet. `quatrelle-cli webex check` tells what a chat could do with
-your own account, before one is built: it signs in with your integration, reads, and prints counts,
-yes or no, HTTP statuses, durations and the hosts of files and photos. Never a name, an address, a
+`quatrelle-cli webex check` tells what the messaging can do with your own account, without switching it
+on: it signs in with your integration, reads, and prints counts, yes or no, HTTP statuses, durations and
+the hosts of files and photos. Never a name, an address, a
 title, a text, an id or a link: what it prints on the standard output can be sent as it is. What is
 for you alone (the sign-in address, the questions) goes to the error output.
 
@@ -175,10 +188,8 @@ wait (HTTP 429), it stops and says so.
 
 ### Before
 
-The integration of section 1 serves, with more scopes. On developer.webex.com, **My Webex Apps**, open
-it and tick, besides those it has: `spark:rooms_read`, `spark:messages_read`, `spark:memberships_read`,
-`spark:people_read` and `spark:kms`; and `spark:messages_write` for `--say`. Never `spark:all`, which is
-full access to the account. The Redirect URI stays `http://127.0.0.1:53683/`. Whether
+The integration of section 1 serves, with the messages' scopes (`spark:messages_write` for `--say` only).
+The Redirect URI stays `http://127.0.0.1:53683/`. Whether
 new scopes sign out the meetings already signed in isn't documented (the last question asks it); a
 separate integration leaves them alone. Name it as you like, but Webex's terms of use refuse "Webex"
 or "Cisco" in an application's name: "Quatrelle" is fine.
@@ -246,3 +257,120 @@ administrator's right, and can be revoked in the same place.
 - How often Webex can be asked before it says to wait: the check stays far below the limits it
   documents.
 - Real time: Webex pushes messages only to a public web address, or through its own software.
+
+## 8. Your messages
+
+### Switching it on
+
+**File › Options › Webex › Use Webex messaging**, then **Allow messaging**: the browser asks for the
+messages' permissions with the meetings', in one sign-in. Until it is done, the meetings' sign-in stays
+as it was. If your organisation refuses the integration, Options says so with Webex's own code; what to
+ask your administrator is in section 7.
+
+The first time, the 30 most recently active spaces are copied, in about two minutes; the others when you
+open them. Nothing of it is unread or announced.
+
+### What you can do
+
+- **The list** has your spaces and one-to-one conversations, favourites first, then the most recent;
+  **All**, **Unread** and **Favorites** filter it. A line over it says when Webex can't be reached or
+  asks to wait, and until when.
+- **A conversation** shows its messages, whom they mention, what they answer (as a quote; Webex has one
+  level of answers), its files, and **External** before anyone who isn't proven to be of your
+  organisation. Scrolling up asks Webex for older messages.
+- **Writing**: bold, italic, links, `@` for a member or for everyone in a group, emoji, several files (each
+  a message of its own, the text with the last), up to 7,439 bytes of text. ↑ edits your last message.
+  Edit and Delete your own; Webex takes ten edits of a message.
+- **New conversation** (Ctrl+N) looks someone up in your organisation's directory, or takes a whole
+  address. The conversation is made with its first message.
+- **Files** are fetched when you click, never by themselves: opened, or saved where you choose, 100 MB at
+  most. One that could run a program is shown in its folder, not opened. If your organisation's antivirus
+  is still at it, Quatrelle waits a minute at most and says so; one it couldn't check asks first.
+- **Open in Webex** and **Call in Webex**, for a one-to-one conversation, hand over to the Webex
+  application.
+- **Notifications** have their card in File › Options › Notifications, and each conversation its bell. A
+  message found more than ten minutes after it was written (the computer slept) is counted, not
+  announced.
+- **Without the network**, the copy is there to be read, and what you write waits.
+
+### When a message doesn't go
+
+Nothing is lost, and nothing goes twice, without a word:
+
+- A message is written to the disk before it is sent. Closing Quatrelle in the very moment it is still
+  being taken asks first.
+- If Webex's answer is lost, Quatrelle looks for the message in the space before anything else. It is
+  sent again only when it surely isn't there; otherwise it says **Not confirmed: it may be in Webex**, and
+  you choose **Retry** or **Delete**.
+- What isn't sent stays under its conversation, with why. Over the list, Quatrelle names the
+  conversations where that is so, and shows whole what no conversation leads to: the first message of one
+  that was never made, or what you wrote in one you are no longer in.
+- A file that waited as Quatrelle closed is sent only once you say **Retry**.
+- Signing out, or in as someone else, deletes the copy and what waited in it: the first asks and says how
+  many messages that is; the second says it as soon as it is known. Nothing one person wrote ever goes in
+  another's name.
+
+### What isn't there
+
+- **Webex doesn't tell it**: what you have already read elsewhere, who has read, the reactions. What is
+  read is this computer's own.
+- **Not yet**: searching the messages, who is available, photos and previews, threads in a column,
+  forwarding, a reminder on a message, archiving.
+- **Not planned**, as it would take more permissions: creating a group, managing its members, teams.
+- **Left out**: real time (Webex pushes only to a public web address, or through its own software, so
+  Quatrelle asks every few seconds), interactive cards (their text shows, and that they are used in
+  Webex), and the web app.
+
+### Agents
+
+An AI agent connected to Quatrelle ([mcp.md](mcp.md)) can't read your Webex messages: no command gives it
+their text. What it would send, change, delete, mark or download asks you first, in words: the
+conversation, the person with their address, the whole text, the files, and that it notifies everyone or
+reaches someone outside your organisation when it does. What can't be named can't be allowed.
+
+## 9. What Quatrelle keeps, and where it goes
+
+**On your computer**, once the messaging is on:
+
+| What | Where |
+|---|---|
+| A copy of the messages Quatrelle has read (5,000 at most for a space, the oldest going first), the spaces' titles, their members' names, addresses and organisations, how far you have read, your favourites and mutes, and what you wrote that hasn't gone yet, with the paths of its files | One data file, `webex-<16 letters and digits>.quatrelle`, in the folder of your data files, readable by your user account alone. It isn't encrypted by Quatrelle: your disk's encryption protects it, if you have it. |
+| Your Webex id, name, address and organisation; the site; the client ID | Quatrelle's settings |
+| The client secret and the sign-in | Your system's keychain, never in a file |
+| A file you open | A folder of files handed to other applications, readable by you alone, cleared as Quatrelle closes (one opened a moment before stays until the next time). It isn't write-protected, as Talk's aren't and Teams' are: what you change in it goes with it, so save the file elsewhere to keep it. |
+| Logs | Counts, statuses and durations. Never a name, an address, a title or a text. |
+
+**What goes out**: requests to `webexapis.com`, and, for a file you fetch, to the address Webex sends
+Quatrelle to, without your sign-in when it isn't Webex's API. Nothing goes anywhere else: not to
+Quatrelle's authors, not to a statistics service, and no picture or link in a message is loaded by itself.
+
+**How it ends**:
+
+- **Switching the messaging off** stops it, and asks whether the copy goes too.
+- **Signing out** deletes the copy, your name and address from the settings, and the sign-in from the
+  keychain. Webex isn't told to revoke it: the integration can be removed from your Webex account.
+- Signing in as someone else deletes the copy of the one before.
+
+What you delete here is deleted on this computer; Webex and your organisation keep messages by their own
+rules, and an administrator may read them there. Quatrelle doesn't say that messages are end-to-end
+encrypted: it reads them through Webex's API, in clear on your computer.
+
+## 10. What a real account must still confirm of the messages
+
+The messaging is tested against a fake Webex alone. What is supposed of the real one is written in one
+place in the code (`crates/model/src/job/webex/chat/assumed.rs`), to be put right there. To be confirmed:
+
+1. Whether adding the messages' scopes to an integration keeps the meetings signed in, and the exact code
+   of an administrator's refusal.
+2. Whether reading through the API leaves a space unread in the Webex application.
+3. What moves a space's `lastActivity`: a message, an edit, a deletion, someone joining. If it doesn't
+   follow messages, new ones are found all the same, later (`docs/sync.md`).
+4. The most messages in a page, and what Webex says at 20 requests a minute.
+5. How a mention is written in a message's HTML, and whether a text comes back as it was sent.
+6. What an answer to an answer becomes, and a thread whose first message is deleted.
+7. That what you type stays text (`*`, `_`, `<@all>`), and what the 7,439 bytes count.
+8. Files: the host, the redirects, the header that names them, the antivirus' codes, 100 MB sent.
+9. The links that open the Webex application, on each system.
+10. An eleventh edit; deleting an old message; writing where only moderators do.
+11. A first message to an outside or unknown address; whether the refresh token changes each time.
+12. That a message sent while the network is cut is there once in the end.

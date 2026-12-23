@@ -232,9 +232,10 @@ through it. The engine only sends a WAV file (`talk.sendVoice`) and fetches a sh
 
 ## Webex
 
-The base of a third chat, Webex's spaces, is in place and offers nothing yet: `webex::WRITTEN`
-(`model/src/job/webex/chat.rs`) is false, its switch isn't shown, and a part that isn't written
-answers `webex::NOT_YET`. It follows Talk's shape, with one worker, as there is one sign-in.
+A third chat, Webex's spaces and one-to-one conversations (`docs/webex.md`, sections 8 to 10). It
+follows Talk's shape, with one worker, as there is one sign-in. `webex::WRITTEN` and `webex::ATTACH`
+(`model/src/job/webex/chat.rs`) take it, or its files, out of a version in one line; the web app has none
+of it.
 
 - **What is supposed of Webex** and that no real account has confirmed is in
   `model/src/job/webex/chat/assumed.rs`, and nowhere else: page sizes, the longest message, the
@@ -259,13 +260,16 @@ answers `webex::NOT_YET`. It follows Talk's shape, with one worker, as there is 
   someone else, deletes theirs. Every event says which start of the worker it is of, and the engine
   (`engine/src/session/pim/chats/webex/`) obeys the last one alone.
 - **What is written** (`webex/writing.rs`) is handed to the worker under a local id and shown at once;
-  what the worker's outbox lists then takes its place, and what it refuses at its door is kept in the
-  engine, to be handed over again. A message takes one file: several make as many messages. A new
+  what the worker's outbox lists then takes its place, and what it refuses at its door, or couldn't keep,
+  is kept in the engine, to be handed over again. What no row of the list leads to (a first message, whose
+  space isn't made; one written in a space that is gone) is `WebexChats::adrift`, drawn over the list. How
+  many messages wait is kept in the settings while the chat is stopped, so that signing out can say it. A message takes one file: several make as many messages. A new
   conversation (`starting.rs`) is made online with its first message; one there already is written to. A
   file (`files.rs`) is taken only where it was asked to be saved, and what an agent's command would do is
   said by `asked.rs`, in the terms of Talk's (`AgentTalk`).
 - **Reading** (`sync.rs` and its pieces, `read.rs`, `people.rs`) is written: the list, the open space,
-  what moved, names, what is gone. `docs/sync.md` says how often and by what rules.
+  what moved, names, what is gone. `docs/sync.md` says how often and by what rules. What its writer put
+  in a mention is dropped as it is read: whom it names is said by the members, wherever it is shown.
 - **Files** (`files.rs` and its pieces, `api/contents.rs`) are written. The token goes to the API's
   `contents/<id>` and nowhere else: any other address is never asked, and a redirect that leaves it is
   followed without the token, for good. A file fetched is the copy's message's, 100 MB at most counted as

@@ -716,3 +716,11 @@ local-first, media-aware v1); the fuller request is
   greyed with the reason. The EWS writes have been tried on the fake Exchange only: `gaps.md` #38
   says what a real mailbox must still confirm, and that adding a calendar from Address Book or
   the Room List is still to come.
+- **2026-12-24** — **Webex messages** (`docs/webex.md`): a third chat beside Teams and Talk. Spaces and
+  one-to-one conversations are read every few seconds, within 60 requests a minute, from a copy on this
+  computer; messages are written with their looks, mentions, answers and files, edited and deleted; a
+  conversation begins with its first message. One sign-in, one token for it and the meetings. Webex has no
+  key against doubles: a message whose answer was lost is looked for in its space, sent again only when it
+  surely isn't there, and otherwise said not to be confirmed. File › Options › Webex is a section of its
+  own, with the integration, the messaging and the rooms. Tried against a fake Webex only: section 10
+  lists what a real account must confirm.

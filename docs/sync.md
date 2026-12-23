@@ -1009,7 +1009,7 @@ before anything is asked.
 
 ## Webex spaces (`crates/net/src/webex/chat/`)
 
-Not offered yet (`webex::WRITTEN`). One worker thread, as there is one sign-in, with a copy of the
+One worker thread, as there is one sign-in, with a copy of the
 spaces and of their messages for each person; the rows and the open space's last page are told from it
 before anything is asked. Webex pushes nothing to a program without a public address, so all of it is
 asked for, within 60 requests in any minute, and 21 of those nobody asked for.
@@ -1042,11 +1042,13 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   at most. It is kept with the message and never asked for again. One the antivirus is still at is asked
   for three times; one Webex says nothing of, when its space is opened again.
 - **A file comes and goes** on a thread of its own, one each way at a time (`files.rs`), so the readings
-  above go on. One the antivirus is still at is asked for again as Webex says, for a minute at most.
+  above go on. One the antivirus is still at is asked for again as Webex says, for a minute at most; if
+  Webex asks to wait meanwhile, it is told at once rather than held until the end.
 - **What is written** (`outbox.rs`) is kept in the copy before anything is sent, with whose it is: a record
   of anyone else's, or that no one could have written, is never sent. Each space has its own order; what
   is "Not sent" holds nothing back and goes again only when its writer says so. A post may last a minute in
-  all, however steadily it is answered.
+  all, however steadily it is answered. When the copy can't be opened, what is handed over is told as not
+  kept, and each new start tries again.
 - **A message is never doubled in silence, nor lost without a word** (`outbox/checking.rs`). Webex has no
   key against doubles, so it is written down as going before it goes. Its answer lost, or a 5xx, the last
   two pages of its space are read five seconds later for a message of the user's that wasn't known, made
@@ -1057,7 +1059,8 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
 - **Edits and deletions** (`outbox/changes.rs`) do no harm twice: they are asked again, three times when
   Webex fails on them; the old words stay until Webex has the new ones.
 - **A new conversation** (`outbox/direct.rs`) goes now or the window is told that it didn't. Its answer
-  lost, it is looked for among the conversations of two active since, and never sent again unasked.
+  lost, it is looked for among the conversations of two active since, and never sent again unasked. Made, it
+  is asked for at once, so that it is listed before its window hears of it.
 - **A file** waiting as Quatrelle ended is sent once its writer says so again: a path read back from the
   disk says nothing of who wrote it there.
 
