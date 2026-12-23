@@ -314,6 +314,11 @@ impl MailApp {
                 if self.session.module != Module::Mail && acts_on_mail(id) {
                     continue;
                 }
+                // Nor does Ctrl+Z in a chat, where nothing done can be undone: it put back, unseen,
+                // the last mail deleted or moved.
+                if id == "edit.undo" && matches!(self.session.module, Module::Conversations | Module::Talk) {
+                    continue;
+                }
                 // Alt+↑/↓ go through the conversations only where they're shown.
                 if id.starts_with("teams.") && self.session.module != Module::Conversations {
                     continue;
@@ -541,7 +546,8 @@ pub(crate) fn delete_from_window(key: &MessageKey, for_good: bool) -> Vec<Action
 
 /// A command whose shortcut acts on the messages selected in Mail, or moves through its list:
 /// delete, archive, reply, forward, move, read/unread, flag, Quick Steps, select all, next and
-/// previous. New mail, Send / Receive, Undo, Search, the modules and the address book act anywhere.
+/// previous. New mail, Send / Receive, Search, the modules and the address book act anywhere, and
+/// Undo but in the chats.
 fn acts_on_mail(id: &str) -> bool {
     (id.starts_with("mail.") && !matches!(id, "mail.new" | "mail.sync")) || id.starts_with("quickStep.") || id.starts_with("list.")
 }

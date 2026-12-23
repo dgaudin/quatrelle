@@ -493,6 +493,7 @@ fn the_bar_the_chips_and_the_question_in_light_and_dark() {
         for w in ["Delete this message?", "It will be deleted for everyone in this conversation.", "Delete", "Cancel"] {
             assert!(has_text(&texts, w), "{theme}: {w}: {texts:?}");
         }
+        assert!(!has_text(&texts, "This can't be undone."), "Teams keeps a deleted message: {texts:?}");
     }
     a.ui.dark = Some(false);
     let _ = std::fs::remove_dir_all(dir);

@@ -4538,3 +4538,4 @@ tick	Read	已读
 	A conversation with yourself is opened, or made	将打开或创建一个与自己的会话
 	In place of: “{text}”	原内容：“{text}”
 	This message will not be sent: “{text}”	此消息将不会发送：“{text}”
+	This can't be undone.	此操作无法撤消。

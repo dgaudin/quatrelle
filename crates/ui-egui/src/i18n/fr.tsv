@@ -4530,3 +4530,4 @@ tick	Read	Lu
 	A conversation with yourself is opened, or made	Une conversation avec vous-même est ouverte, ou créée
 	In place of: “{text}”	À la place de : « {text} »
 	This message will not be sent: “{text}”	Ce message ne partira pas : « {text} »
+	This can't be undone.	Cette action est irréversible.

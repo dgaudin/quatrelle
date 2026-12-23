@@ -4541,3 +4541,4 @@ tick	Read	已讀
 	A conversation with yourself is opened, or made	將開啟或建立一個與自己的對話
 	In place of: “{text}”	原內容：「{text}」
 	This message will not be sent: “{text}”	此訊息將不會傳送：「{text}」
+	This can't be undone.	此動作無法復原。

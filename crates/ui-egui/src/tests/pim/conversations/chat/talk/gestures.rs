@@ -175,6 +175,7 @@ fn the_bar_reacts_edits_and_deletes() {
     assert_eq!(jobs.borrow().len(), before, "asked first");
     let s = settle(&ctx, &mut a);
     assert!(rect_of(&s.0, "Delete this message?").is_some(), "{:?}", s.0);
+    assert!(rect_of(&s.0, "This can't be undone.").is_some(), "Talk brings nothing back: {:?}", s.0);
     let at = s.0.iter().rev().find(|(t, _)| t == "Delete").map(|(_, r)| r.center()).unwrap();
     click(&ctx, &mut a, at);
     let deleted = jobs
@@ -435,5 +436,33 @@ fn talk_reactions_light_dark() {
         assert!(reactions_offered(&(texts, vec![])), "{theme}: the bar");
     }
     a.ui.dark = Some(false);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Nothing done in a conversation is undone by Ctrl+Z, which takes back, there, nothing of the mail
+/// either: it did, unseen. In Mail it does.
+#[test]
+fn ctrl_z_in_a_conversation_leaves_the_mail_alone() {
+    let (mut a, dir, _, ctx) = room_app("talk-undo", (true, true, true, true));
+    let inbox = |a: &mut MailApp| a.session.folder_state("sample", "INBOX").messages.len();
+    a.session.module = quatrelle_engine::Module::Mail;
+    let first = a.session.list[0].key.to_id();
+    a.session.run("list.select", &json!({"key": first})).unwrap();
+    let all = inbox(&mut a);
+    a.session.run("mail.delete", &json!({})).unwrap();
+    assert_eq!(inbox(&mut a), all - 1);
+    for module in [quatrelle_engine::Module::Talk, quatrelle_engine::Module::Conversations] {
+        a.session.module = module;
+        settle(&ctx, &mut a);
+        // Out of the box one writes in, where Ctrl+Z is the text's.
+        ctx.memory_mut(|m| m.focused().inspect(|id| m.surrender_focus(*id)));
+        seen(&ctx, &mut a, vec![key(Key::Z, Modifiers::COMMAND)]);
+        seen(&ctx, &mut a, vec![]);
+        assert_eq!((inbox(&mut a), a.session.undo.len()), (all - 1, 1), "{module:?}");
+    }
+    a.session.module = quatrelle_engine::Module::Mail;
+    settle(&ctx, &mut a);
+    seen(&ctx, &mut a, vec![key(Key::Z, Modifiers::COMMAND)]);
+    assert_eq!(inbox(&mut a), all, "it was still to be undone, in Mail");
     let _ = std::fs::remove_dir_all(dir);
 }

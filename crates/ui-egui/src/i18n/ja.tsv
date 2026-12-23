@@ -4527,3 +4527,4 @@ tick	Read	既読
 	A conversation with yourself is opened, or made	自分自身との会話を開くか、作成します
 	In place of: “{text}”	置き換え前:「{text}」
 	This message will not be sent: “{text}”	このメッセージは送信されません:「{text}」
+	This can't be undone.	元に戻すことはできません。

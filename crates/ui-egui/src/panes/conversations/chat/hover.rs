@@ -202,6 +202,10 @@ pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Con
             ui.label(RichText::new(tl!("Delete this message?")).font(theme::bold(18.0)).color(t.text));
             ui.add_space(4.0);
             ui.label(RichText::new(tl!("It will be deleted for everyone in this conversation.")).color(t.text));
+            // Teams keeps it, to be put back; Talk's server doesn't.
+            if p.view.service == Service::Talk {
+                ui.label(RichText::new(tl!("This can't be undone.")).color(t.text));
+            }
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 if ui.button(tl!("Delete")).clicked() {

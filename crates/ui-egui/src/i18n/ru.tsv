@@ -4531,3 +4531,4 @@ tick	Read	Прочитано
 	A conversation with yourself is opened, or made	Открывается или создаётся беседа с самим собой
 	In place of: “{text}”	Вместо: «{text}»
 	This message will not be sent: “{text}”	Это сообщение не будет отправлено: «{text}»
+	This can't be undone.	Это действие нельзя отменить.

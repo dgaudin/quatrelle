@@ -4529,3 +4529,4 @@ tick	Read	읽음
 	A conversation with yourself is opened, or made	자신과의 대화를 열거나 만듭니다
 	In place of: “{text}”	바꾸기 전: “{text}”
 	This message will not be sent: “{text}”	이 메시지는 보내지지 않습니다: “{text}”
+	This can't be undone.	되돌릴 수 없습니다.
