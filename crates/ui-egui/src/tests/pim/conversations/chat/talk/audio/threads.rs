@@ -149,6 +149,18 @@ fn another_thread_opened_meanwhile_never_gets_the_voice() {
     assert!(r.ran()[0].1.get("thread").is_none());
 }
 
+/// A voice message begins no thread: while one is begun it isn't offered, or it would go in the
+/// conversation instead.
+#[test]
+fn no_voice_message_begins_a_thread() {
+    let mut r = threaded("talk-voice-thread-begun");
+    assert_eq!(r.named(RECORD).len(), 1);
+    draft(&mut r.a.ui.conversations, &r1()).title = Some("Delivery".into());
+    assert!(r.named(RECORD).is_empty());
+    beside(&mut r, Some(5));
+    assert!(at(&mut r, RECORD, true).is_some() && at(&mut r, RECORD, false).is_none());
+}
+
 /// Not sent, it stays in its thread, which is said when that isn't on screen.
 #[test]
 fn a_voice_message_not_sent_stays_in_its_thread() {

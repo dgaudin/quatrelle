@@ -515,7 +515,8 @@ impl Foot<'_> {
         border.show(ui, |ui| {
             ui.horizontal_top(|ui| {
                 let clip = attach::has_clip(self, d);
-                let mic = self.mic && d.editing.is_none();
+                // Neither a voice message nor a poll begins a thread: they would go in the conversation.
+                let mic = self.mic && d.editing.is_none() && d.title.is_none();
                 let clock = self.rooms && self.private.is_none() && d.editing.is_none() && sending::has_clock(self.s, chat);
                 // Each button and the gap before it.
                 let buttons = 1 + usize::from(clock) + usize::from(clip) + usize::from(mic);

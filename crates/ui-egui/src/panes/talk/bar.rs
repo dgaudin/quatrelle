@@ -78,26 +78,20 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
     ui.horizontal(|ui| {
         // Room for the buttons on the right, and the marks after the name.
         let room_all = ui.available_width();
-        let (words, few, taken) = if s.talk_can_threads(&row.id) {
-            // One button more, beside a conversation their column narrows: counted as they are.
+        let threads = s.talk_can_threads(&row.id);
+        // With threads, one button more, beside a conversation their column narrows: counted as they are.
+        let (with_words, icons, least) = if threads {
             let marks = marks_w(ui, row);
-            let icons = 6.0 * BUTTON + people_w(s, ui) + marks;
-            let words = room_all - WORDS - BUTTON - marks >= NAME;
-            let few = !words && room_all - icons < SHORT;
-            (
-                words,
-                few,
-                if words {
-                    WORDS + BUTTON + marks
-                } else if few {
-                    3.0 * BUTTON + marks
-                } else {
-                    icons
-                },
-            )
+            (WORDS + BUTTON + marks, 6.0 * BUTTON + people_w(s, ui) + marks, 3.0 * BUTTON + marks)
         } else {
-            let words = room_all - WORDS >= NAME;
-            (words, false, if words { WORDS } else { ICONS })
+            (WORDS, ICONS, ICONS)
+        };
+        let words = room_all - with_words >= NAME;
+        let few = threads && !words && room_all - icons < SHORT;
+        let taken = match (words, few) {
+            (true, _) => with_words,
+            (false, false) => icons,
+            (false, true) => least,
         };
         let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (room_all - taken).max(60.0));
         ui.label(g);
