@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What is done on the desktop's notifications of conversations (Talk's and Teams'): clicked, the
+//! What is done on the desktop's notifications of conversations (Talk's, Teams' and Webex's): clicked, the
 //! window comes forward at the message, in its thread when it answers in one; "Reply" gives the keyboard
 //! to the box there too; "Mark as read" only marks the conversation, up to that message. And, while File ›
 //! Options › Notifications is shown, whether the desktop hides
@@ -91,6 +91,10 @@ impl MailApp {
             (ChatService::Webex, _) => ("webex.open", json!({"chat": spot.chat})),
         };
         self.act(Action::Run(command, params));
+        // Webex's spaces open at their last messages: the screen goes to this one among them.
+        if at_message && spot.service == ChatService::Webex && self.session.webex_chats.open.as_deref() == Some(&spot.chat) {
+            crate::panes::webex::go_to(&mut self.ui.conversations, &spot.chat, &spot.message);
+        }
     }
 
     /// "Reply" on a notification: the keyboard goes to the conversation's box, asked for until the

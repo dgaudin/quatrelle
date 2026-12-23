@@ -27,6 +27,7 @@ mod work_hours;
 pub(super) use agents::log as agents_log;
 pub(crate) use notifications::silent_until;
 pub(crate) use teams::{forget_sign_out, sign_out_asked};
+pub(crate) use webex::{asked as webex_asked, forget as forget_webex};
 
 /// The sections of Options, in the order of the column. Teams signs in with a browser on this
 /// computer, so it has no section in the web app.

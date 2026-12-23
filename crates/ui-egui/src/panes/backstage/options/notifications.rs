@@ -3,7 +3,7 @@
 //! The File page: Options › Notifications: what shows on the desktop, in one place. Do not disturb
 //! first (a silence for a while, quiet hours, what goes through them), then what the desktop
 //! itself does with the notifications and one to try, then a card per source: the mail, the
-//! reminders, Talk and Teams when they're used. Every change is a command (`notify.…`).
+//! reminders, Talk, Teams and Webex when they're used. Every change is a command (`notify.…`).
 
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::NotifyOf;
@@ -24,6 +24,9 @@ pub(super) fn notifications(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut V
     }
     if s.prefs.teams.on && !cfg!(target_arch = "wasm32") {
         chats(s, &t, ui, ChatService::Teams, acts);
+    }
+    if s.prefs.webex_chat.on && !cfg!(target_arch = "wasm32") {
+        chats(s, &t, ui, ChatService::Webex, acts);
     }
 }
 

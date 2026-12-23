@@ -1569,9 +1569,12 @@ month	May	مايو
 	Video: {address}	الفيديو: {address}
 	Webex answered {status}: {message}	ردّ Webex بالرمز {status}: {message}
 	Use Webex messaging	استخدام مراسلة Webex
+	Stop using Webex messaging	إيقاف استخدام مراسلة Webex
 	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	يحتفظ Quatrelle بنسخة من رسائلك الحديثة على هذا الكمبيوتر. لا يخبره Webex بما قرأته من قبل ولا بالتفاعلات: حالة القراءة خاصة بهذا الكمبيوتر.
 	Allow messaging	السماح بالمراسلة
 	Delete the copy of the messages too?	هل تريد حذف نسخة الرسائل أيضًا؟
+	{n} messages not sent yet are in that copy	توجد في هذه النسخة {n} رسائل لم تُرسل بعد
+	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	تُحذف أيضًا نسخة رسائلك المحفوظة على هذا الكمبيوتر، ومعها مفضلتك وما قرأته.
 	Keep	إبقاء
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	لا تسمح مؤسستك بهذا التكامل ({code}). اطلب ذلك من مسؤول Webex لديك: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	يطلب Webex الانتظار: المحاولة التالية في {time}

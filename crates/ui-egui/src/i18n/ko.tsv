@@ -1571,9 +1571,12 @@ month	May	5월
 	Video: {address}	비디오: {address}
 	Webex answered {status}: {message}	Webex 응답 {status}: {message}
 	Use Webex messaging	Webex 메시지 사용
+	Stop using Webex messaging	Webex 메시지 사용 중지
 	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle은 최근 메시지의 사본을 이 컴퓨터에 보관합니다. Webex는 이미 읽은 메시지도 반응도 알려 주지 않습니다. 읽음 상태는 이 컴퓨터에서만 적용됩니다.
 	Allow messaging	메시지 허용
 	Delete the copy of the messages too?	메시지 사본도 삭제할까요?
+	{n} messages not sent yet are in that copy	그 사본에는 아직 보내지 않은 메시지 {n}개가 있습니다
+	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	이 컴퓨터에 보관한 메시지 사본도 즐겨찾기와 읽음 상태와 함께 삭제됩니다.
 	Keep	유지
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	조직에서 이 통합을 허용하지 않습니다({code}). Webex 관리자에게 문의하세요: Management › Apps › Integrations
 	Webex asks to wait: next try at {time}	Webex에서 기다리라고 합니다: 다음 시도 {time}

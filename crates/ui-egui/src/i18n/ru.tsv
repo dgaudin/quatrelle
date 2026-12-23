@@ -1571,9 +1571,12 @@ month	May	Май
 	Video: {address}	Видео: {address}
 	Webex answered {status}: {message}	Webex ответил {status}: {message}
 	Use Webex messaging	Использовать сообщения Webex
+	Stop using Webex messaging	Не использовать сообщения Webex
 	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle хранит на этом компьютере копию ваших последних сообщений. Webex не сообщает ни о том, что вы уже прочитали, ни о реакциях: отметка о прочтении действует только на этом компьютере.
 	Allow messaging	Разрешить сообщения
 	Delete the copy of the messages too?	Удалить и копию сообщений?
+	{n} messages not sent yet are in that copy	Неотправленных сообщений в этой копии: {n}
+	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	Копия ваших сообщений на этом компьютере тоже удаляется, вместе с избранным и отметками о прочтении.
 	Keep	Оставить
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Ваша организация не разрешает эту интеграцию ({code}). Обратитесь к администратору Webex: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex просит подождать: следующая попытка в {time}

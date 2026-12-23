@@ -1571,9 +1571,12 @@ month	May	Mai
 	Video: {address}	Video: {address}
 	Webex answered {status}: {message}	Webex hat mit {status} geantwortet: {message}
 	Use Webex messaging	Webex-Nachrichten verwenden
+	Stop using Webex messaging	Webex-Nachrichten nicht mehr verwenden
 	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle bewahrt auf diesem Computer eine Kopie Ihrer letzten Nachrichten auf. Webex teilt weder mit, was Sie schon gelesen haben, noch die Reaktionen: Was gelesen ist, gilt nur auf diesem Computer.
 	Allow messaging	Nachrichten erlauben
 	Delete the copy of the messages too?	Auch die Kopie der Nachrichten löschen?
+	{n} messages not sent yet are in that copy	Diese Kopie enthält {n} noch nicht gesendete Nachrichten
+	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	Auch die Kopie Ihrer Nachrichten auf diesem Computer wird gelöscht, mit Ihren Favoriten und dem, was Sie gelesen haben.
 	Keep	Behalten
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Ihre Organisation erlaubt diese Integration nicht ({code}). Wenden Sie sich an Ihren Webex-Administrator: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex bittet zu warten: nächster Versuch um {time}

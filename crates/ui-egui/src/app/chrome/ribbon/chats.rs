@@ -23,6 +23,8 @@ use ChatActionId as A;
 
 /// Why a button is greyed while no conversation is open.
 const OPEN_ONE: &str = "Open a conversation first";
+/// What a button for something Webex doesn't know of says on hover.
+const KEPT_HERE: &str = "Webex doesn't know this setting: it only holds in Quatrelle, on this computer.";
 
 /// A place of the ribbon: the entry that stands there, one of these.
 type Slot = &'static [ChatActionId];
@@ -80,8 +82,18 @@ impl Chats {
         self.picked(r, a, acts);
     }
 
+    /// `r` with what it says on hover: that a conversation is to be opened first, or that what `a` sets
+    /// only holds here, when it does.
+    fn hover(&self, r: egui::Response, a: &ChatAction) -> egui::Response {
+        match self.service {
+            _ if self.open.is_none() => r.on_disabled_hover_text(tl!(OPEN_ONE)),
+            ChatService::Webex if a.local => r.on_hover_text(tl!(KEPT_HERE)),
+            _ => conversations::mark(r, a),
+        }
+    }
+
     fn picked(&self, r: egui::Response, a: &ChatAction, acts: &mut Vec<Action>) {
-        let r = if self.open.is_none() { r.on_disabled_hover_text(tl!(OPEN_ONE)) } else { conversations::mark(r, a) };
+        let r = self.hover(r, a);
         if r.clicked()
             && let Some(chat) = &self.open
         {
@@ -93,7 +105,7 @@ impl Chats {
     fn notifications(&self, ui: &mut Ui, t: &Tokens, acts: &mut Vec<Action>) {
         let Some(a) = self.entry(NOTIFICATIONS) else { return };
         let r = widgets::big_button(ui, conversations::icon_of(a.id), conversations::label_of(a), t, self.ready(a));
-        let r = if self.open.is_none() { r.on_disabled_hover_text(tl!(OPEN_ONE)) } else { conversations::mark(r, a) };
+        let r = self.hover(r, a);
         let Some(chat) = self.open.clone().filter(|_| a.possible) else { return };
         if a.local {
             // What Quatrelle keeps itself: its levels and the mute, in one list.
@@ -200,8 +212,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         match service {
             ChatService::Talk => conversations::open_new_talk(s, &mut st.conversations),
             ChatService::Teams => conversations::open_new_chat(s, &mut st.conversations),
-            // Its new conversation isn't written yet, nor its entry given.
-            ChatService::Webex => {}
+            ChatService::Webex => crate::panes::webex::new_conversation(s, &mut st.conversations),
         }
     }
 }

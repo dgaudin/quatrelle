@@ -33,6 +33,7 @@ use open::open;
 use options::options;
 pub(crate) use options::silent_until;
 pub(crate) use options::{forget_sign_out as forget_teams_sign_out, sign_out_asked as teams_sign_out_asked};
+pub(crate) use options::{forget_webex as forget_webex_question, webex_asked as webex_question_asked};
 pub use pgp::PgpAsk;
 
 /// Quatrelle's repository: its source code, issues and guides.

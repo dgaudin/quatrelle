@@ -21,6 +21,7 @@ impl MailApp {
         if self.ui.backstage.is_none() {
             self.ui.backstage_typing = false;
             crate::backstage::forget_teams_sign_out(ctx);
+            crate::backstage::forget_webex_question(ctx);
         }
         if self.ui.dialog.is_some() {
             if ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -60,11 +61,12 @@ impl MailApp {
             return;
         }
         if self.ui.backstage.is_some() {
-            // Esc in one of its fields leaves the field; on Teams' Sign out question, it's the
-            // question's (Cancel); from elsewhere, the page.
+            // Esc in one of its fields leaves the field; on Teams' Sign out question, or Webex's about
+            // its copy, it's the question's (Cancel); from elsewhere, the page.
             if ctx.input(|i| i.key_pressed(Key::Escape))
                 && !std::mem::take(&mut self.ui.backstage_typing)
                 && !crate::backstage::teams_sign_out_asked(ctx)
+                && !crate::backstage::webex_question_asked(ctx)
             {
                 self.ui.backstage = None;
             }
@@ -167,8 +169,8 @@ impl MailApp {
                     continue;
                 }
             }
-            // Shift+F10: the menu of the open conversation, in Talk and in Conversations.
-            if combo == "Shift+F10" && !own && matches!(self.session.module, Module::Talk | Module::Conversations) {
+            // Shift+F10: the menu of the open conversation, in Talk, in Conversations and in Webex.
+            if combo == "Shift+F10" && !own && matches!(self.session.module, Module::Talk | Module::Conversations | Module::Webex) {
                 self.ui.conversations.menu_on_open = true;
                 continue;
             }
@@ -177,13 +179,14 @@ impl MailApp {
                 self.new_item();
                 continue;
             }
-            // Ctrl+E: the shown module's search; in Conversations, the box over its list.
+            // Ctrl+E: the shown module's search; in Conversations, the box over its list. Webex's spaces
+            // aren't searched: the key isn't kept for the mail's box.
             if combo == "Mod+E" {
                 if self.session.module == Module::Conversations {
                     self.ui.conversations.focus_search = true;
                 } else if self.session.module == Module::Talk {
                     self.ui.talk_search.focus = true;
-                } else {
+                } else if self.session.module != Module::Webex {
                     self.ui.focus_search = true;
                 }
                 continue;
@@ -236,6 +239,12 @@ impl MailApp {
                     && conversations::takes_escape(ctx, &self.ui.conversations, self.session.teams.open.as_deref())
                 {
                     conversations::escape_new_chat(ctx, &self.session, &mut self.ui.conversations);
+                    continue;
+                }
+                // In Webex, the same questions' and its box's.
+                if self.session.module == Module::Webex
+                    && conversations::takes_escape(ctx, &self.ui.conversations, self.session.webex_chats.open.as_deref())
+                {
                     continue;
                 }
                 // In Talk, a recording in the box's place takes it: let go, or asked about first.
@@ -316,7 +325,7 @@ impl MailApp {
                 }
                 // Nor does Ctrl+Z in a chat, where nothing done can be undone: it put back, unseen,
                 // the last mail deleted or moved.
-                if id == "edit.undo" && matches!(self.session.module, Module::Conversations | Module::Talk) {
+                if id == "edit.undo" && matches!(self.session.module, Module::Conversations | Module::Talk | Module::Webex) {
                     continue;
                 }
                 // Alt+↑/↓ go through the conversations only where they're shown.
@@ -453,8 +462,7 @@ impl MailApp {
             Module::Tasks => self.ui.tasks.new_task(),
             Module::Conversations => conversations::open_new_chat(&self.session, &mut self.ui.conversations),
             Module::Talk => conversations::open_new_talk(&self.session, &mut self.ui.conversations),
-            // Its new conversation isn't written yet.
-            Module::Webex => {}
+            Module::Webex => crate::panes::webex::new_conversation(&self.session, &mut self.ui.conversations),
             Module::Notes => {
                 let mut acts = Vec::new();
                 notes::new_note(&mut acts);

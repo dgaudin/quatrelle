@@ -1569,9 +1569,12 @@ month	May	mei
 	Video: {address}	Video: {address}
 	Webex answered {status}: {message}	Webex antwoordde {status}: {message}
 	Use Webex messaging	Webex-berichten gebruiken
+	Stop using Webex messaging	Webex-berichten niet meer gebruiken
 	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle bewaart op deze computer een kopie van uw recente berichten. Webex vertelt niet wat u al hebt gelezen en ook de reacties niet: wat gelezen is, geldt alleen op deze computer.
 	Allow messaging	Berichten toestaan
 	Delete the copy of the messages too?	Ook de kopie van de berichten verwijderen?
+	{n} messages not sent yet are in that copy	Die kopie bevat {n} nog niet verzonden berichten
+	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	De kopie van uw berichten op deze computer wordt ook verwijderd, met uw favorieten en wat u hebt gelezen.
 	Keep	Bewaren
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Uw organisatie staat deze integratie niet toe ({code}). Vraag het uw Webex-beheerder: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex vraagt om te wachten: volgende poging om {time}

@@ -1569,9 +1569,12 @@ month	May	5月
 	Video: {address}	视频: {address}
 	Webex answered {status}: {message}	Webex 返回 {status}: {message}
 	Use Webex messaging	使用 Webex 消息
+	Stop using Webex messaging	停止使用 Webex 消息
 	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle 会在这台电脑上保留您近期消息的副本。Webex 既不会告知您已读过哪些消息，也不会告知回应：已读状态只属于这台电脑。
 	Allow messaging	允许消息
 	Delete the copy of the messages too?	同时删除消息的副本吗？
+	{n} messages not sent yet are in that copy	该副本中有 {n} 条尚未发送的消息
+	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	保存在这台电脑上的消息副本也会被删除，连同您的收藏和已读状态。
 	Keep	保留
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	您的组织不允许此集成（{code}）。请联系您的 Webex 管理员：Management › Apps › Integrations。
 	Webex asks to wait: next try at {time}	Webex 要求等待：下次尝试时间为 {time}

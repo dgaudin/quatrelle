@@ -1571,9 +1571,12 @@ month	May	maggio
 	Video: {address}	Video: {address}
 	Webex answered {status}: {message}	Webex ha risposto {status}: {message}
 	Use Webex messaging	Usa la messaggistica di Webex
+	Stop using Webex messaging	Non usare più la messaggistica di Webex
 	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle conserva su questo computer una copia dei tuoi messaggi recenti. Webex non gli dice né ciò che hai già letto né le reazioni: ciò che è letto vale solo su questo computer.
 	Allow messaging	Consenti la messaggistica
 	Delete the copy of the messages too?	Eliminare anche la copia dei messaggi?
+	{n} messages not sent yet are in that copy	Questa copia contiene {n} messaggi non ancora inviati
+	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	Viene eliminata anche la copia dei tuoi messaggi tenuta su questo computer, con i preferiti e ciò che hai letto.
 	Keep	Conserva
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	La tua organizzazione non consente questa integrazione ({code}). Chiedi all’amministratore di Webex: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex chiede di attendere: prossimo tentativo alle {time}

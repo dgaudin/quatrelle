@@ -1569,9 +1569,12 @@ month	May	מאי
 	Video: {address}	וידאו: {address}
 	Webex answered {status}: {message}	Webex השיב {status}: {message}
 	Use Webex messaging	שימוש בהודעות של Webex
+	Stop using Webex messaging	הפסקת השימוש בהודעות של Webex
 	Quatrelle keeps a copy of your recent messages on this computer. Webex tells it neither what you have already read nor the reactions: what is read is this computer's own.	Quatrelle שומר במחשב הזה עותק של ההודעות האחרונות שלכם. Webex לא מוסר לו מה כבר קראתם ולא את התגובות: מה שנקרא תקף במחשב הזה בלבד.
 	Allow messaging	אישור הודעות
 	Delete the copy of the messages too?	למחוק גם את עותק ההודעות?
+	{n} messages not sent yet are in that copy	בעותק הזה יש {n} הודעות שעדיין לא נשלחו
+	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	גם עותק ההודעות שלכם שנשמר במחשב הזה יימחק, יחד עם המועדפים ועם מה שקראתם.
 	Keep	השאר
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	הארגון שלכם לא מתיר את השילוב הזה ({code}). פנו למנהל ה-Webex שלכם: Management › Apps › Integrations.
 	Webex asks to wait: next try at {time}	Webex מבקש להמתין: הניסיון הבא בשעה {time}
