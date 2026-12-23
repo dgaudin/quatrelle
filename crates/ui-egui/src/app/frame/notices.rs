@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What is done on the desktop's notifications of conversations (Talk's and Teams'): clicked, the
-//! window comes forward at the message; "Reply" gives the keyboard to its box too; "Mark as read"
-//! only marks it, up to its message. And, while File › Options › Notifications is shown, whether the desktop hides
+//! window comes forward at the message, in its thread when it answers in one; "Reply" gives the keyboard
+//! to the box there too; "Mark as read" only marks the conversation, up to that message. And, while File ›
+//! Options › Notifications is shown, whether the desktop hides
 //! them, asked of it once as the page opens.
 //!
 //! What is hostile here: a notification outlives what it was about, so a conversation no longer
@@ -36,7 +37,10 @@ impl MailApp {
             }
             self.show_chat(ctx, &spot, listed);
             if listed && what == ChatNoteAction::Reply {
-                self.ui.write_in = Some(spot.chat);
+                // In its thread, once that one is open; the conversation's box otherwise.
+                let thread = self.session.talk_chats.thread.as_ref().map(|t| t.root.to_string());
+                let there = spot.thread.filter(|t| spot.service == ChatService::Talk && thread.as_ref() == Some(t));
+                self.ui.write_in = Some(there.map_or_else(|| spot.chat.clone(), |root| conversations::thread_draft(&spot.chat, &root)));
             }
         }
     }
@@ -71,6 +75,21 @@ impl MailApp {
         if !listed {
             return;
         }
+        // Said in a thread: the conversation, then the thread, at the message. A server that has no
+        // threads any more, or a notification that names something else, opens the conversation.
+        let number = |t: &String| t.parse::<i64>().is_ok_and(|n| n > 0);
+        if let Some(root) =
+            spot.thread.as_ref().filter(|t| spot.service == ChatService::Talk && number(t) && self.session.talk_can_threads(&spot.chat))
+        {
+            let mut params = json!({"chat": spot.chat, "thread": root});
+            if at_message {
+                params["message"] = json!(spot.message);
+            }
+            self.act(Action::Run("talk.openThread", params));
+            if self.session.talk_chats.thread.as_ref().is_some_and(|t| t.root.to_string() == *root) {
+                return;
+            }
+        }
         let (command, params) = match (spot.service, at_message) {
             (ChatService::Talk, true) => ("talk.openHit", json!({"chat": spot.chat, "message": spot.message})),
             (ChatService::Teams, true) => ("teams.open", json!({"chat": spot.chat, "message": spot.message})),
@@ -83,14 +102,19 @@ impl MailApp {
     /// "Reply" on a notification: the keyboard goes to the conversation's box, asked for until the
     /// box is drawn and has it; let go once another conversation is shown.
     pub(super) fn keyboard_to_box(&mut self, ctx: &egui::Context) {
-        let Some(chat) = self.ui.write_in.as_deref() else { return };
+        // The box is named by its draft: the conversation's, or that of the thread beside it.
+        let Some(key) = self.ui.write_in.as_deref() else { return };
         let open = match self.session.module {
             Module::Talk => self.session.talk_chats.open.as_deref(),
             Module::Conversations => self.session.teams.open.as_deref(),
             _ => None,
         };
-        let id = chat_box(&self.ui.conversations.reading.key(chat));
-        if open != Some(chat) || ctx.memory(|m| m.has_focus(id)) {
+        let thread = self.session.talk_chats.thread.as_ref().filter(|_| self.session.module == Module::Talk).map(|t| t.root.to_string());
+        let here = |chat: &str| {
+            self.ui.conversations.reading.key(chat) == key || thread.as_ref().is_some_and(|root| conversations::thread_draft(chat, root) == key)
+        };
+        let id = chat_box(key);
+        if !open.is_some_and(here) || ctx.memory(|m| m.has_focus(id)) {
             self.ui.write_in = None;
             return;
         }

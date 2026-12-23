@@ -111,5 +111,5 @@ impl MailApp {
 
 /// A Talk conversation, at no message in particular.
 fn room(chat: &str) -> ChatSpot {
-    ChatSpot { service: ChatService::Talk, chat: chat.to_string(), message: String::new() }
+    ChatSpot { service: ChatService::Talk, chat: chat.to_string(), message: String::new(), thread: None }
 }

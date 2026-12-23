@@ -269,7 +269,7 @@ pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui:
     let own = s.prefs.chat_notify(ChatService::Teams);
     for a in s.take_teams_announcements() {
         let a = if own.text { a } else { without_words(a) };
-        let about = ChatSpot { service: ChatService::Teams, chat: a.chat.clone(), message: a.message.clone() };
+        let about = ChatSpot { service: ChatService::Teams, chat: a.chat.clone(), message: a.message.clone(), thread: None };
         services.notify_chat(&title_of(&a), &body_of(&a), &about, buttons(&about).as_ref(), own.sound);
     }
     if let Some(due) = s.teams_next_announcement() {

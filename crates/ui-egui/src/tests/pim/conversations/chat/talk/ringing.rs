@@ -30,7 +30,7 @@ struct Heard {
 
 /// A conversation of Talk, at no message.
 fn spot(chat: &str) -> ChatSpot {
-    ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.into(), message: String::new() }
+    ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.into(), message: String::new(), thread: None }
 }
 
 struct Desk(Rc<RefCell<Heard>>);

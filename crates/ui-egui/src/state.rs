@@ -267,7 +267,8 @@ pub struct UiState {
     pub(crate) webex_scroll: std::cell::Cell<bool>,
     /// The Teams card is to be scrolled to as File › Options draws it (read once by the card).
     pub(crate) teams_scroll: std::cell::Cell<bool>,
-    /// The conversation whose box is to get the keyboard ("Reply" on its notification).
+    /// The box to get the keyboard ("Reply" on a notification), by its draft's key: a conversation's, or
+    /// that of a thread of one.
     pub(crate) write_in: Option<String>,
     /// Whether the desktop hides the notifications (File › Options › Notifications).
     pub(crate) desktop_look: crate::app::DesktopLook,

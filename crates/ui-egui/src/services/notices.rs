@@ -13,6 +13,8 @@ pub struct ChatSpot {
     pub chat: String,
     /// The message; empty when it isn't known.
     pub message: String,
+    /// The thread that message answers in, by its first message's id.
+    pub thread: Option<String>,
 }
 
 impl ChatSpot {

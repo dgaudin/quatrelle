@@ -293,7 +293,7 @@ mod tests {
     }
 
     fn spot(chat: &str) -> ChatSpot {
-        ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.into(), message: "7".into() }
+        ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.into(), message: "7".into(), thread: None }
     }
 
     /// What is done on the conversations' notifications is kept apart from a message's click, each

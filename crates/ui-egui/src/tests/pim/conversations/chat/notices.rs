@@ -61,7 +61,7 @@ fn desk(a: &mut MailApp) -> Rc<RefCell<Told>> {
 }
 
 fn spot(service: ChatService, chat: &str, message: &str) -> ChatSpot {
-    ChatSpot { service, chat: chat.into(), message: message.into() }
+    ChatSpot { service, chat: chat.into(), message: message.into(), thread: None }
 }
 
 /// The controls a screen reader is told in a frame of `size`: name, whether it's on, where.
@@ -131,6 +131,59 @@ fn a_talk_notification_opens_at_its_message() {
     assert_eq!(a.session.talk_chats.open.as_deref(), Some(row.as_str()));
     let at = |j: &Job| matches!(j, Job::Talk { job: talk::Job::OpenAt { room, message: 42, .. } } if room == "r1");
     assert_eq!(jobs.borrow().iter().filter(|j| at(j)).count(), 1, "{:?}", jobs.borrow());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One said in a thread opens its conversation, then the thread, at the message; "Reply" gives the
+/// keyboard to the thread's box. Where threads aren't, or for one named by no number, it is a
+/// conversation's as any other.
+#[test]
+fn a_notification_of_a_thread_opens_the_thread() {
+    use quatrelle_engine::model::pim::talk::written;
+    let (mut a, dir, jobs, told) = talk_with_rooms("notices-talk-thread");
+    a.session.module = quatrelle_engine::Module::Mail;
+    let ctx = egui::Context::default();
+    settle(&ctx, &mut a);
+    let row = row_id("sample", "r1");
+    let there = |thread: &str| ChatSpot { thread: Some(thread.into()), ..spot(ChatService::Talk, &row, "7") };
+    let opened_at =
+        |jobs: &Shared<Job>| jobs.borrow().iter().filter(|j| matches!(j, Job::Talk { job: talk::Job::OpenAt { message: 7, .. } })).count();
+    // Without threads: at its message, in the conversation.
+    told.borrow_mut().answers.push((there("5"), ChatNoteAction::Reply));
+    settle(&ctx, &mut a);
+    assert_eq!((a.session.talk_chats.open.as_deref(), opened_at(&jobs)), (Some(row.as_str()), 1));
+    a.session.talk_chats.threads.apart = true;
+    let caps = NextcloudCaps { talk: true, chat: true, threads: true, ..Default::default() };
+    a.session.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    for odd in ["", "-5", "five", "\u{202e}5"] {
+        told.borrow_mut().answers.push((there(odd), ChatNoteAction::Open));
+        settle(&ctx, &mut a);
+        assert!(a.session.talk_chats.thread.is_none(), "{odd:?}");
+    }
+    jobs.borrow_mut().clear();
+    if written::OPENED {
+        // From another conversation, in another module.
+        a.run("talk.open", json!({"chat": row_id("sample", "r2")}));
+        a.session.module = quatrelle_engine::Module::Mail;
+    } else {
+        let mut t = quatrelle_engine::OpenThread::default();
+        t.root = 5;
+        a.session.talk_chats.thread = Some(t);
+    }
+    told.borrow_mut().answers.push((there("5"), ChatNoteAction::Reply));
+    settle(&ctx, &mut a);
+    assert_eq!((a.session.module, a.session.talk_chats.open.as_deref()), (quatrelle_engine::Module::Talk, Some(row.as_str())));
+    assert_eq!(a.session.talk_chats.thread.as_ref().map(|t| t.root), Some(5));
+    assert_eq!(opened_at(&jobs), 0, "not in the conversation: {:?}", jobs.borrow());
+    if written::OPENED {
+        let at = |j: &Job| matches!(j, Job::Talk { job: talk::Job::OpenThread { room, thread: Some(5), at: Some(7), .. } } if room == "r1");
+        assert_eq!(jobs.borrow().iter().filter(|j| at(j)).count(), 1, "{:?}", jobs.borrow());
+    }
+    frame(&ctx, &mut a, vec![Event::Text("On my way".into())]);
+    settle(&ctx, &mut a);
+    let mut written_in = |key: &str| crate::conversations::draft(&mut a.ui.conversations, key).text.clone();
+    let its_own = crate::panes::conversations::thread_draft(&row, "5");
+    assert_eq!((written_in(&its_own), written_in(&row)), ("On my way".into(), String::new()));
     let _ = std::fs::remove_dir_all(dir);
 }
 

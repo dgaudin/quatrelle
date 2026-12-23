@@ -148,7 +148,8 @@ pub(crate) fn announce(s: &mut Session, services: &mut dyn Services, ctx: &egui:
         // A missed call has the new message sound while calls ring with one.
         let sound = own.sound || (a.kind == Announced::MissedCall && s.prefs.talk_rings());
         let a = if own.text { a } else { conversations::without_words(a) };
-        let about = ChatSpot { service: ChatService::Talk, chat: a.chat.clone(), message: a.message.clone() };
+        let thread = a.thread.as_ref().map(|(root, _)| root.clone());
+        let about = ChatSpot { service: ChatService::Talk, chat: a.chat.clone(), message: a.message.clone(), thread };
         services.notify_chat(&title_of(&a), &body_of(&a), &about, conversations::buttons(&about).as_ref(), sound);
     }
     if let Some(why) = s.take_talk_error() {

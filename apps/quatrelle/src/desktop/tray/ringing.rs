@@ -81,7 +81,7 @@ pub(crate) fn start(d: &mut Desktop, chat: &str, title: &str, body: &str, join: 
     {
         let _ = (join, ignore);
         let chime = if sound { Chime::Call } else { Chime::Silent };
-        let about = ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.to_string(), message: String::new() };
+        let about = ChatSpot { service: quatrelle_engine::ChatService::Talk, chat: chat.to_string(), message: String::new(), thread: None };
         show_for(d, title, body, Target::Chat(about, None), chime);
     }
 }
