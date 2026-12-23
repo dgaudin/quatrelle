@@ -75,9 +75,9 @@ enum News {
 
 #[cfg(test)]
 impl Files {
-    /// Whether a thread is fetching one.
+    /// Whether a thread is fetching one, or sending one.
     pub(super) fn on_its_way(&self) -> bool {
-        self.getting.is_some()
+        self.getting.is_some() || self.sending.is_some()
     }
 }
 

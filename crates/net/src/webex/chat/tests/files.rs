@@ -24,7 +24,7 @@ pub(super) fn folder(name: &str) -> PathBuf {
 }
 
 /// What is in a folder.
-fn within(dir: &Path) -> Vec<String> {
+pub(super) fn within(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     names.sort();
     names

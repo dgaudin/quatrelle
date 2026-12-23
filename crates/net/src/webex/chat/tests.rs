@@ -25,6 +25,7 @@ mod between;
 mod files;
 mod outbox;
 mod reading;
+mod whole;
 
 /// A clock the test moves: the monotonic time and the wall clock, apart.
 pub(super) struct Moved(Mutex<(Duration, i64)>);
