@@ -233,19 +233,16 @@ fn a_server_with_threads_is_as_one_without_until_they_are_kept_apart() {
     assert_eq!(with.1.last(), Some(&(1..=9).collect::<Vec<i64>>()), "the replies and the line that says one was begun are messages of the room");
 }
 
-/// Kept apart, the lines that only say a thread changed are no longer the room's; and what isn't
-/// written yet says so.
+/// What isn't written yet of changing a thread says so; and nothing of threads is done while they
+/// aren't kept apart, whatever is asked.
 #[test]
-fn kept_apart_the_lines_of_threads_leave_the_room() {
+fn what_is_asked_of_threads_that_arent_kept_apart_is_only_answered() {
     let mut h = harness(vec![with_threads()]);
-    h.w.threads_apart(true);
     h.settle();
     h.open("abc123", true);
     h.settle();
-    let told: Vec<Vec<i64>> =
-        h.take().into_iter().filter_map(|e| if let Event::Messages { messages, .. } = e { Some(ids(&messages)) } else { None }).collect();
-    assert_eq!(told, [(1..=8).collect::<Vec<i64>>()], "message 8, which quotes in no thread, is among them");
-    assert_eq!(h.w.copy.room("abc123").unwrap().newest, 9, "it isn't asked for again");
+    h.take();
+    let asked = h.calls();
     let (account, room) = (ACCOUNT.to_string(), "abc123".to_string());
     for job in [
         Job::OpenThread { account: account.clone(), room: room.clone(), thread: Some(5), at: None },
@@ -263,6 +260,7 @@ fn kept_apart_the_lines_of_threads_leave_the_room() {
     let done = |ask| Event::ThreadDone { account: account.clone(), room: room.clone(), ask, error: Some(NOT_YET.into()) };
     let followed = Event::Followed { account: account.clone(), threads: vec![], more: false, error: Some(NOT_YET.into()) };
     assert_eq!(h.take(), [page(), page(), followed, done(3), done(4)]);
+    assert_eq!(h.calls(), asked);
 }
 
 #[test]

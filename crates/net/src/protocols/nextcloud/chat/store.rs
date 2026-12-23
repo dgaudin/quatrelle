@@ -13,6 +13,8 @@
 //! * `rooms/<token>.json`: a room and how far its copy has come ([`RoomRecord`]);
 //! * `msgs/<token>/<n>.json`: its messages, oldest page first, in pages of at most [`PAGE`], at
 //!   most [`MAX_KEPT`] in all (the oldest go first);
+//! * `threads/<token>.json`: the threads known of a room, and how far each was seen here
+//!   (`store/threads.rs`);
 //! * `outbox/<seq>.json`: a message going out, by its number in 20 digits (`outbox.rs`).
 //! * `pending-settings.json`: the last value wanted of each room's settings, until the server has
 //!   it (`rooms/pending.rs`).
@@ -33,6 +35,10 @@ use quatrelle_store::{DATA_FILE_EXTENSION, Result, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+mod threads;
+
+pub(crate) use threads::ThreadKept;
+
 /// The most messages of a page.
 pub(crate) const PAGE: usize = 100;
 /// The most bytes of a record read back: more is a damaged or hostile file.
@@ -43,6 +49,8 @@ const MAX_IDENTITY: usize = 64 << 10;
 const MAX_WHO: usize = 2_048;
 /// The most pages a room's record may name (those in excess are a damaged record's).
 const MAX_PAGES: usize = MAX_KEPT / PAGE + 2;
+/// The most lines noted of a room that only say a thread changed.
+const THREAD_LINES: usize = 500;
 /// The record that says the first listing is over.
 const LISTED: &str = "listed.json";
 /// How far ahead the server's clock is, in seconds.
@@ -137,11 +145,19 @@ pub(crate) struct RoomRecord {
     pub(crate) pages: Vec<PageRef>,
     #[serde(default)]
     pub(crate) next_key: u32,
+    /// Its messages say their threads: they were read since that is, or read again for it
+    /// (`reading/threads.rs`).
+    #[serde(default)]
+    pub(crate) threaded: bool,
+    /// Its messages that only say a thread was begun or renamed, by number: kept as lines while its
+    /// threads weren't kept apart. The newest [`THREAD_LINES`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) thread_lines: Vec<i64>,
 }
 
 impl RoomRecord {
     pub(crate) fn new(room: TalkRoom) -> RoomRecord {
-        RoomRecord { room, newest: 0, seen_activity: 0, more_before: false, pages: Vec::new(), next_key: 0 }
+        RoomRecord { room, newest: 0, seen_activity: 0, more_before: false, pages: Vec::new(), next_key: 0, threaded: true, thread_lines: Vec::new() }
     }
 
     /// The id of the oldest message the copy has (0: none).
@@ -157,6 +173,15 @@ impl RoomRecord {
     /// When something of it next expires: of its messages, or the last one the list shows.
     pub(crate) fn next_expiry(&self) -> Option<i64> {
         self.pages.iter().filter_map(|p| p.expires).chain(self.room.preview.as_ref().and_then(|p| p.expires)).min()
+    }
+
+    /// The messages `ids` only say that a thread changed: noted, for when threads are kept apart.
+    pub(crate) fn note_thread_lines(&mut self, ids: &[i64]) {
+        self.thread_lines.extend(ids);
+        self.thread_lines.sort_unstable();
+        self.thread_lines.dedup();
+        let extra = self.thread_lines.len().saturating_sub(THREAD_LINES);
+        self.thread_lines.drain(..extra);
     }
 
     fn take_key(&mut self) -> u32 {
@@ -350,6 +375,7 @@ impl Copy {
             return None;
         }
         r.pages.truncate(MAX_PAGES);
+        r.note_thread_lines(&[]);
         // A copy written before the status was left out keeps none.
         r.room.status = None;
         Some(r)
@@ -373,7 +399,18 @@ impl Copy {
             return Ok(());
         }
         self.remove(&room_key(token))?;
+        self.remove(&threads::threads_key(token))?;
         self.remove(&format!("msgs/{token}"))
+    }
+
+    /// The messages of the copy of a room gone, all of them: it is as one new to the copy, from now on
+    /// with messages that say their threads (`seen_activity` stays: nothing read is news again).
+    /// `rec` is changed only when it is all written.
+    pub(crate) fn restart(&self, rec: &mut RoomRecord) -> Result<()> {
+        let r = RoomRecord { seen_activity: rec.seen_activity, ..RoomRecord::new(rec.room.clone()) };
+        self.put_rooms(std::slice::from_ref(&r))?;
+        *rec = r;
+        self.remove(&format!("msgs/{}", rec.room.token))
     }
 
     /// A page's messages: those that are the room's and numbered, oldest first, at most [`PAGE`].

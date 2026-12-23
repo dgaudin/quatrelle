@@ -44,6 +44,7 @@ impl Worker {
     /// again: the server may have older ones that last.
     pub(in super::super) fn expiring(&mut self) {
         let (now, unix) = (self.now(), self.server_clock.now());
+        self.threads_expiring(unix);
         if now < self.expire_after {
             return;
         }

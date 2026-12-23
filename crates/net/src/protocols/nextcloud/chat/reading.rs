@@ -61,6 +61,8 @@ impl Worker {
                 log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
             }
         }
+        // Before they are told: a message finds its thread already known.
+        self.threads_heard(token, &kept, true);
         kept
     }
 
@@ -146,15 +148,16 @@ impl Worker {
     /// The messages that changed elsewhere (a reaction, an edit, a deletion), rewritten in the copy
     /// where it has them, and told as changes. One the copy doesn't have is dropped: a change is
     /// never a line. The copy's messages that quoted a deleted or edited one are told too (their
-    /// quote brought up to date).
+    /// quote brought up to date). So are those only the open thread shows.
     pub(super) fn keep_changes(&mut self, token: &str, changed: &[ChatMessage]) {
         let Some(rec) = self.rooms.get_mut(token).filter(|_| !changed.is_empty()) else { return };
-        match self.copy.replace(rec, changed) {
-            Ok(told) if !told.is_empty() => {
-                self.emit(Event::Changed { account: self.account.clone(), room: token.to_string(), messages: told });
-            }
-            Ok(_) => {}
-            Err(e) => log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e)),
+        let mut told = self.copy.replace(rec, changed).unwrap_or_else(|e| {
+            log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e));
+            Vec::new()
+        });
+        told.extend(self.changed_in_thread(token, changed, &told));
+        if !told.is_empty() {
+            self.emit(Event::Changed { account: self.account.clone(), room: token.to_string(), messages: told });
         }
     }
 
@@ -219,8 +222,7 @@ impl Worker {
                         o.repaired = true;
                     }
                     let more_before = self.rooms.get(&token).is_some_and(|r| r.more_before);
-                    let messages = self.listed_of_room(&token, kept);
-                    self.emit(Event::Messages { account: self.account.clone(), room: token.clone(), messages, older: false, more_before });
+                    self.last_page_told(&token, kept, more_before);
                     if let Some(o) = self.open.as_mut() {
                         o.loaded = true;
                     }
@@ -352,3 +354,5 @@ mod read_marks_tests;
 mod settling_tests;
 #[cfg(test)]
 mod thread_marks_tests;
+#[cfg(test)]
+mod threads_tests;

@@ -61,6 +61,8 @@ pub(super) struct Noting {
     announced: Vec<i64>,
     /// What a message or a room notification is, by id.
     said: BTreeMap<i64, Noticed>,
+    /// The thread of a notification's message, by id, when the message alone says it.
+    threads: BTreeMap<i64, i64>,
     /// Each notification's date, never later than when it was first seen.
     effective: BTreeMap<i64, i64>,
     /// The list as read last, and what was told of it.
@@ -79,6 +81,7 @@ impl Noting {
             missing: false,
             announced,
             said: BTreeMap::new(),
+            threads: BTreeMap::new(),
             effective: BTreeMap::new(),
             last: Vec::new(),
             sent: Vec::new(),
@@ -180,6 +183,7 @@ impl Worker {
         let notes = self.notes.last.clone();
         let ids: BTreeSet<i64> = notes.iter().map(|x| x.id).collect();
         self.notes.said.retain(|id, _| ids.contains(id));
+        self.notes.threads.retain(|id, _| ids.contains(id));
         self.notes.effective.retain(|id, _| ids.contains(id));
         let mut turn = Turn::default();
         let mut notices = Vec::with_capacity(notes.len());
@@ -191,6 +195,9 @@ impl Worker {
                 NoteKind::Room => Noticed::Invitation,
                 NoteKind::Reminder { message } => Noticed::Reminder { message: if message > 0 { message.to_string() } else { String::new() } },
             };
+            if let NoteKind::Chat { thread: thread @ None, .. } = &mut note.kind {
+                *thread = self.notes.threads.get(&note.id).copied();
+            }
             let fresh = !self.notes.announced.contains(&note.id) && unix.saturating_sub(note.at) <= STALE;
             notices.push(TalkNotice { note, what, fresh });
         }
@@ -253,7 +260,10 @@ impl Worker {
         }
         turn.messages += 1;
         let said = match n.talk_note_message(&note.token, message) {
-            Ok(Some(m)) => self.of_message(m),
+            Ok(Some(m)) => {
+                self.note_thread(note, m.thread);
+                self.of_message(m)
+            }
             // Gone for good: not asked again.
             Ok(None) => Noticed::Unreadable,
             Err(e) => {
@@ -263,6 +273,21 @@ impl Worker {
         };
         self.notes.said.insert(note.id, said.clone());
         said
+    }
+
+    /// The message of `note` was read: it says it is in `thread`, or the notification does. One that
+    /// isn't known of its room is asked for, once.
+    fn note_thread(&mut self, note: &TalkNote, thread: Option<i64>) {
+        if !self.threads.apart {
+            return;
+        }
+        if let Some(thread) = thread {
+            self.notes.threads.insert(note.id, thread);
+        }
+        let named = if let NoteKind::Chat { thread, .. } = note.kind { thread } else { None };
+        if named.or(thread).is_some_and(|t| !self.knows_thread(&note.token, t)) {
+            self.threads_moved(&note.token);
+        }
     }
 
     /// The user's id on the server (the login until it is read).

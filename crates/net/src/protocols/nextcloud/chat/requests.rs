@@ -6,11 +6,10 @@ use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::{Event, TALK_AWAY};
 use quatrelle_model::pim::teams::ChatMessage;
 
+use super::Nextcloud;
 use super::gestures::CONTEXT;
-use super::messages::merge_changes;
-use super::store::{PAGE, id_of};
+use super::store::id_of;
 use super::worker::{Worker, short, token_of};
-use super::{Ask, Nextcloud};
 
 mod search;
 #[cfg(test)]
@@ -164,67 +163,6 @@ impl Worker {
         self.older.extend(left);
     }
 
-    /// The page of messages before `before`: from the copy when it has some, else from the server.
-    pub(super) fn older_page(&mut self, token: &str, before: i64) {
-        let Some(rec) = self.rooms.get(token).cloned() else { return };
-        let from_copy = self.copy.before(&rec, before, PAGE);
-        if let Some(first) = from_copy.first() {
-            let more_before = id_of(first) > rec.oldest() || rec.more_before;
-            let (account, messages) = (self.account.clone(), self.listed_of_room(token, from_copy));
-            return self.emit(Event::Messages { account, room: token.to_string(), messages, older: true, more_before });
-        }
-        let Some(n) = self.client() else {
-            self.older.push((token.to_string(), before));
-            return;
-        };
-        let limit = u32::try_from(PAGE).unwrap_or(100);
-        // A page of messages not shown (reactions) says nothing: the one before it is read, a few times at most.
-        let (mut at, mut skipped, mut changes) = (before, 0, std::collections::BTreeMap::new());
-        let result = loop {
-            let ask = Ask { future: false, last_known: Some(at), limit, ..Ask::default() };
-            match n.talk_messages(token, &ask) {
-                Ok(mut page) if page.messages.is_empty() && page.given >= PAGE && skipped < 20 => match page.last_given.filter(|g| *g > 0 && *g < at)
-                {
-                    Some(g) => {
-                        (at, skipped) = (g, skipped + 1);
-                        merge_changes(&mut changes, std::mem::take(&mut page.changed));
-                    }
-                    None => break Ok(page),
-                },
-                other => break other,
-            }
-        };
-        match result {
-            Ok(mut page) => {
-                self.succeeded();
-                self.without_thread_lines(token, &mut page);
-                page.messages = self.lasting(page.messages);
-                let more_before = page.given >= PAGE;
-                if let Some(rec) = self.rooms.get_mut(token).filter(|r| r.pages.is_empty() || before <= r.oldest()) {
-                    let mut r = rec.clone();
-                    match self.copy.prepend(&mut r, page.messages.clone()) {
-                        Ok(_) => {
-                            r.more_before = more_before;
-                            *rec = r;
-                            let _ = self.copy.put_rooms(std::slice::from_ref(rec));
-                        }
-                        Err(e) => log::warn!("{}: talk: the copy couldn't be written: {}", self.account, short(&e)),
-                    }
-                }
-                let (account, messages) = (self.account.clone(), self.listed_of_room(token, page.messages));
-                self.emit(Event::Messages { account, room: token.to_string(), messages, older: true, more_before });
-                merge_changes(&mut changes, page.changed);
-                let changes: Vec<ChatMessage> = changes.into_values().map(|(_, m)| m).collect();
-                self.keep_changes(token, &changes);
-            }
-            Err(NextcloudError::Gone) => self.gone(token),
-            Err(e) => {
-                self.older.push((token.to_string(), before));
-                self.trouble(&e);
-            }
-        }
-    }
-
     /// The messages around `message` of room `room`, for a quote that names it: the copy's when it
     /// has the message, else (the server having `chat-get-context`) the server's context of it,
     /// shown and never kept (they would leave a hole between the copy's pages). Otherwise, and
@@ -262,6 +200,7 @@ impl Worker {
             Ok(mut page) => {
                 self.succeeded();
                 self.without_thread_lines(&token, &mut page);
+                self.threads_heard(&token, &page.messages, false);
                 self.keep_changes(&token, &page.changed.iter().map(|(_, m)| m.clone()).collect::<Vec<_>>());
                 let mut messages = page.messages;
                 messages.truncate(MAX_AROUND);

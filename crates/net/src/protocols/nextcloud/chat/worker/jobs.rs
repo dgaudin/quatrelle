@@ -117,11 +117,9 @@ impl Worker {
         (self.watch.people_due, self.watch.last, self.watch.crowd) = (self.now(), None, false);
         // What the disk has, at once: its threads first, so that its messages find their place.
         self.threads_opened(&token);
-        if let Some(rec) = self.rooms.get(&token) {
-            let messages = self.listed_of_room(&token, self.copy.newest_page(rec));
-            if !messages.is_empty() {
-                self.emit(Event::Messages { account: self.account.clone(), room: token, messages, older: false, more_before: rec.more_before });
-            }
+        let (messages, more_before) = self.last_page_kept(&token);
+        if !messages.is_empty() {
+            self.last_page_told(&token, messages, more_before);
         }
     }
 }
