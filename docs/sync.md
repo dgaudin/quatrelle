@@ -1037,6 +1037,12 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   refuses is tried again the next day, one that fails is left alone from 30 seconds to an hour.
 - **Names** are the members' and the directory's, never a message's; an address until they are read.
 - **How far it is read**, favourites, levels and mutes are this computer's alone.
+- **What a file is called** isn't in its message: it is asked for (`HEAD`) once the message is on screen,
+  the newest first, 20 a minute at most and beside the 21 above, as the person is looking at it; 40 wait
+  at most. It is kept with the message and never asked for again. One the antivirus is still at is asked
+  for three times; one Webex says nothing of, when its space is opened again.
+- **A file comes and goes** on a thread of its own, one each way at a time (`files.rs`), so the readings
+  above go on. One the antivirus is still at is asked for again as Webex says, for a minute at most.
 
 ## Automatic replies on IMAP servers (`crates/net/src/protocols/sieve.rs`)
 

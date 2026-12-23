@@ -25,7 +25,7 @@ pub use links::{AppLink, app_address, app_link, app_link_ok, webex_address_ok};
 /// nothing turns it on.
 pub const WRITTEN: bool = false;
 /// Whether files can go with a message.
-pub const ATTACH: bool = false;
+pub const ATTACH: bool = true;
 /// What answers something asked of a part that isn't written yet: nothing is done.
 pub const NOT_YET: &str = "this can't be done yet";
 

@@ -266,6 +266,13 @@ answers `webex::NOT_YET`. It follows Talk's shape, with one worker, as there is 
   said by `asked.rs`, in the terms of Talk's (`AgentTalk`).
 - **Reading** (`sync.rs` and its pieces, `read.rs`, `people.rs`) is written: the list, the open space,
   what moved, names, what is gone. `docs/sync.md` says how often and by what rules.
+- **Files** (`files.rs` and its pieces, `api/contents.rs`) are written. The token goes to the API's
+  `contents/<id>` and nowhere else: any other address is never asked, and a redirect that leaves it is
+  followed without the token, for good. A file fetched is the copy's message's, 100 MB at most counted as
+  it comes, readable by the user alone, under a name made safe; whatever goes wrong leaves nothing. A file
+  sent is read as it goes (`http/multipart.rs`), only as it was when it was added: changed since, even on
+  its way, its last bytes are held back and Webex has no message of it. An answer lost once all of it went
+  is never taken for a refusal.
 
 ## Transports
 
