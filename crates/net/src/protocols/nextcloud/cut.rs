@@ -12,6 +12,8 @@ use std::cell::Cell;
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
+use zeroize::Zeroize;
+
 use super::*;
 use crate::stream::{self, Stream};
 
@@ -34,24 +36,37 @@ impl Nextcloud {
         // The writer counts: past the cap, it ends the exchange.
         let req = Request { max: usize::MAX, ..req };
         let asked = self.clock.as_ref().map(|c| (c, c.local()));
-        let (mut head, mut body, over) = (None, Vec::new(), Cell::new(false));
+        let (mut head, mut body, over) = (Head(None), Vec::new(), Cell::new(false));
         let sent = exchange_within(&req, within, |answer| {
-            head = Some(answer.clone());
+            head.0 = Some(answer.clone());
+            #[cfg(test)]
+            tests::HEADS.with(|h| h.borrow_mut().extend(head.0.iter().flat_map(|r| &r.headers).map(|(_, v)| (v.as_ptr() as usize, v.len()))));
             // No body comes with these.
             Ok((!matches!(answer.status, 204 | 304)).then_some(Beginning { body: &mut body, max, over: &over }))
         });
-        let sent = match (sent, head) {
-            (Err(_), Some(head)) if broken || over.get() => {
+        let cut = sent.is_err() && (broken || over.get());
+        let sent = match head.0.take_if(|_| cut) {
+            Some(head) => {
                 over.set(true);
                 Ok(head)
             }
-            (sent, _) => sent,
+            None => sent,
         };
         if let (Some((clock, at)), Some(date)) = (asked, sent.as_ref().ok().and_then(Response::date)) {
             clock.heard(at, date);
         }
         let r = self.answered(&req, what, sent)?;
         Ok((Response { body, ..r }, over.get()))
+    }
+}
+
+/// The head of an answer, kept in case what follows breaks off: not given, its values are wiped (it may
+/// set the cookie of a session).
+struct Head(Option<Response>);
+
+impl Drop for Head {
+    fn drop(&mut self) {
+        self.0.iter_mut().flat_map(|r| &mut r.headers).for_each(|(_, v)| v.zeroize());
     }
 }
 
@@ -138,6 +153,28 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    thread_local! {
+        /// Where the values of the heads kept in case an answer breaks off are: their address, their length.
+        pub(super) static HEADS: std::cell::RefCell<Vec<(usize, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// The head kept in case the answer breaks off is wiped once it is of no use: a cookie of the
+    /// server's in it is worth a sign-in for as long as the server keeps it.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn the_head_kept_beside_an_answer_is_wiped() {
+        use std::os::unix::fs::FileExt;
+        let cookie = format!("sid={}", "s3cr3t-".repeat(40));
+        let n = answering(&format!("Set-Cookie: {cookie}\r\nContent-Length: 2\r\n"), b"{}".to_vec());
+        let (r, cut) = n.send_headed(n.ocs_json("GET", "x", None).unwrap(), "test", Duration::from_secs(60)).unwrap();
+        assert_eq!((r.header("Set-Cookie"), cut), (Some(cookie.as_str()), false), "the answer has its own");
+        let kept = HEADS.with(|h| h.take());
+        let (at, len) = *kept.iter().find(|(_, len)| *len == cookie.len()).expect("the copy");
+        let mut there = vec![0u8; len];
+        std::fs::File::open("/proc/self/mem").unwrap().read_at(&mut there, at as u64).unwrap();
+        assert!(!String::from_utf8_lossy(&there).contains("s3cr3t"), "the copy's memory still has it");
+    }
 
     /// A server that answers once with `head`, then `body`: a client signed in to it.
     fn answering(head: &str, body: Vec<u8>) -> Nextcloud {

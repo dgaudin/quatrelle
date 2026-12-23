@@ -8,8 +8,13 @@
 //!   takes the user for someone who is looking at the conversation and notifies them of nothing.
 //!   So it is ended (`DELETE`) before anything else is done of the answer, whatever that is: only
 //!   a plain refusal, which begins none, leaves nothing to end. A failure to end it is tried again.
-//! * The session is told by the cookies of the answer. They go back with that one call, in memory
-//!   that is wiped, and nowhere else: not to the copy, not to the log, not to another call.
+//! * The session is told by the cookies of the answer. They go back with that one call and nowhere
+//!   else: not to the copy, not to the log, not to another call. Every copy Quatrelle makes of them is
+//!   wiped; what the connection read them into isn't.
+//! * The answer lost, its cookies are too, and Talk's documentation has a session known by them alone:
+//!   ending it is asked for all the same, and the log says that it may last. One that says nothing for a
+//!   minute is an old one to Talk (whether the user is notified again from then on is to be seen on a
+//!   real server).
 //! * The conversation is then read again: who came by the link alone is no longer in it once the
 //!   session ended. Only someone in it for good is told to have joined.
 //! * What was said before the user came is not news.
@@ -134,12 +139,15 @@ impl Nextcloud {
             Err(e @ NextcloudError::SignIn) => return Err(e),
             Err(e) => {
                 // A session may have begun all the same, its cookies lost with the answer.
+                log::info!("nextcloud: no answer to joining a conversation: a session it began may last a while");
                 self.talk_leave_session(token, &Zeroizing::default());
                 return Ok(Knocked::Unknown(e));
             }
         };
         let (status, body) = (r.status, r.body);
         let retry_after = r.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("Retry-After")).and_then(|(_, v)| v.trim().parse().ok());
+        // Out of the answer at once: wiped with it, whatever that was.
+        let cookies = cookies_of(r.headers);
         if (400..500).contains(&status) {
             if status == 429 {
                 return Err(NextcloudError::Busy { retry_after });
@@ -147,7 +155,7 @@ impl Nextcloud {
             let data = ocs_data(&body).unwrap_or_default();
             return Ok(Knocked::Refused(NotEntered::of_refusal(status, text(data.get("error")))));
         }
-        self.talk_leave_session(token, &cookies_of(r.headers));
+        self.talk_leave_session(token, &cookies);
         Ok(match status {
             200..=299 => Knocked::In(that_room(&body, token).map(Box::new)),
             503 => Knocked::Unknown(NextcloudError::Busy { retry_after }),
