@@ -397,6 +397,33 @@ pub(crate) fn module_rail(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<A
             }
         }
     }
+    silenced(ui, t, s, acts);
+}
+
+/// While Do not disturb holds: a bell struck through under the modules, which says until when; a
+/// click ends it.
+fn silenced(ui: &mut Ui, t: &Tokens, s: &Session, acts: &mut Vec<Action>) {
+    let Some(until) = backstage::silent_until(s) else { return };
+    // Drawn again when it ends by itself, so that the bell goes then.
+    if let Some(left) = s.silence().and_then(|q| q.until).and_then(|end| u64::try_from(end.saturating_sub(s.clock.now)).ok()) {
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs(left.min(86_400).saturating_add(1)));
+    }
+    ui.add_space(6.0);
+    let (r, resp) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::click());
+    let said = tl!("Do not disturb");
+    widgets::named(ui, &resp, said, true, Some(true));
+    if resp.hovered() {
+        ui.painter().rect_filled(r, 4.0, t.hover);
+    }
+    icons::paint(ui.painter(), icons::centered(r, 20.0), Icon::ReminderOff, t.warn);
+    let resp = resp.on_hover_ui(|ui| {
+        ui.label(RichText::new(said).strong());
+        ui.label(&until);
+        ui.label(tl!("Click to show notifications again"));
+    });
+    if resp.clicked() {
+        acts.push(Action::Run("notify.silence", json!({"for": "end"})));
+    }
 }
 
 /// A count over a rail icon's top corner (the far one from the window's edge): in the app colour

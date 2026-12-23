@@ -31,6 +31,7 @@ use about::about;
 use info::info;
 use open::open;
 use options::options;
+pub(crate) use options::silent_until;
 pub(crate) use options::{forget_sign_out as forget_teams_sign_out, sign_out_asked as teams_sign_out_asked};
 pub use pgp::PgpAsk;
 
@@ -82,6 +83,11 @@ impl Backstage {
             _ => return,
         };
         *kept = Some(section.to_string());
+    }
+
+    /// Whether File › Options › Notifications is what's shown.
+    pub(crate) fn shows_notifications(&self) -> bool {
+        self.page == Page::Options && self.options_section.as_deref() == Some("notifications")
     }
 
     /// The section kept for the page.

@@ -16,7 +16,7 @@ pub(crate) mod audio;
 mod notices;
 
 pub use audio::{Audio, Playing, Recording, SPEEDS, Trouble};
-pub use notices::{ChatButtons, ChatNoteAction, ChatSpot};
+pub use notices::{ChatButtons, ChatNoteAction, ChatSpot, NoticesHidden};
 
 /// The network side: the desktop app plugs in `quatrelle-net`'s worker pool.
 pub trait Backend {
@@ -344,6 +344,15 @@ pub trait Services {
     /// What was done on the conversations' notifications since the last call, oldest first.
     fn take_chat_answers(&mut self) -> Vec<(ChatSpot, ChatNoteAction)> {
         Vec::new()
+    }
+    /// Ask the desktop whether it hides the notifications it's given, away from the window; the
+    /// answer is [`Services::notices_hidden`]'s when it comes. Its settings are only read, never
+    /// changed nor worked around. The default asks nothing.
+    fn ask_notices_hidden(&mut self) {}
+    /// Why the desktop shows no notification, once it has said so; `None` when it shows them,
+    /// hasn't answered, or can't be asked.
+    fn notices_hidden(&self) -> Option<NoticesHidden> {
+        None
     }
     /// The unread mail in every Inbox, for the count a dock puts on Quatrelle's icon (none at 0),
     /// told as it changes. The default does nothing.

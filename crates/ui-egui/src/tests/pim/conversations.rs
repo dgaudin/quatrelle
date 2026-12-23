@@ -281,8 +281,7 @@ fn the_options_card_shows_its_fields_in_light_and_dark() {
         "Directory (tenant) ID",
         "How to register the application",
         "Sign in",
-        "Announce new messages",
-        "Only messages sent to me alone or naming me",
+        "Notifications settings",
         "Show conversations that can't be read",
         "Teams refuses their messages: mostly old conversations you're no longer in",
     ] {

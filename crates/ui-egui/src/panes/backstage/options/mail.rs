@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The File page: Options › Mail: reading and writing, the inbox and its notifications.
+//! The File page: Options › Mail: reading and writing, the inbox (its notifications have a page
+//! of their own, linked from here).
 
 use super::*;
 
@@ -242,19 +243,7 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
     });
 
     o.group(ui, tl!("Inbox and notifications"), None, &mut |ui| {
-        o.setting(ui, true, tl!("Show a desktop notification when new mail arrives"), None, &mut |ui| {
-            o.switch(ui, s.prefs.notify, tl!("Show a desktop notification when new mail arrives"), "view.notifications", acts);
-        });
-        // The system's new mail sound with each (issue #308), while there are notifications.
-        if s.prefs.notify {
-            let (label, about) = (tl!("Play the system's new mail sound"), tl!("The sound the system has for new mail, at the system's volume"));
-            o.setting(ui, false, label, Some(about), &mut |ui| {
-                o.switch(ui, s.prefs.notify_sound, label, "view.notifySound", acts);
-            });
-        }
-        o.setting(ui, false, tl!("Show an envelope in the notification area while new mail is unread"), None, &mut |ui| {
-            o.switch(ui, s.prefs.envelope, tl!("Show an envelope in the notification area while new mail is unread"), "view.envelope", acts);
-        });
+        super::notifications::link_row(&t, ui, true, acts);
         o.setting(
             ui,
             false,
@@ -268,15 +257,6 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
                     "view.keepRunning",
                     acts,
                 );
-            },
-        );
-        o.setting(
-            ui,
-            false,
-            tl!("Show reminders on top of other windows"),
-            Some(tl!("The Reminders window opens in a window of its own when a reminder comes, even while Quatrelle is minimized")),
-            &mut |ui| {
-                o.switch(ui, s.prefs.reminders_on_top, tl!("Show reminders on top of other windows"), "view.remindersOnTop", acts);
             },
         );
         o.setting(ui, false, tl!("Focused Inbox: put newsletters and automatic mail in Other"), None, &mut |ui| {

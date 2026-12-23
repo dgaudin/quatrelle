@@ -47,5 +47,5 @@ pub(super) fn in_reading_order(ui: &mut Ui, mut add: impl FnMut(&mut Ui)) {
     add(&mut sized);
     let one_line = sized.min_rect().width();
     let wide = if one_line.is_finite() { one_line.clamp(0.0, ui.available_width().max(0.0)) } else { ui.available_width().max(0.0) };
-    ui.allocate_ui_with_layout(vec2(wide, 0.0), reading.with_main_wrap(true), add);
+    ui.allocate_ui_with_layout(vec2(wide, ui.spacing().interact_size.y), reading.with_main_wrap(true), add);
 }

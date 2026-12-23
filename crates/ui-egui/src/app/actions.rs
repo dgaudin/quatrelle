@@ -434,6 +434,13 @@ impl MailApp {
                 // Asked from an appointment's window: Options is behind it.
                 self.ui.focus_main = true;
             }
+            Action::NotificationsOptions => {
+                self.ui.backstage = Some(backstage::Backstage::at(backstage::Page::Options, "notifications"));
+                self.ui.focus_main = true;
+            }
+            Action::TryNotification => {
+                self.services.notify(tl!("Quatrelle"), tl!("This is what a notification from Quatrelle looks like."));
+            }
             Action::NextcloudInfo(account) => {
                 let mut b = backstage::Backstage::at(backstage::Page::Info, "nextcloud");
                 b.account = Some(account);

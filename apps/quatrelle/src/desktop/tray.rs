@@ -16,6 +16,7 @@
 //! KDE's task manager) is the unread mail in every Inbox, as Thunderbird puts its own there:
 //! the Unity launcher signal on the session bus ([`Tray::count`]).
 
+pub(crate) mod hiding;
 pub(crate) mod notified;
 pub(crate) mod ringing;
 use std::sync::Arc;

@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! What is done on the desktop's notifications of conversations (Talk's and Teams'): clicked, the
 //! window comes forward at the message; "Reply" gives the keyboard to its box too; "Mark as read"
-//! only marks it.
+//! only marks it. And, while File › Options › Notifications is shown, whether the desktop hides
+//! them, asked of it once as the page opens.
 //!
 //! What is hostile here: a notification outlives what it was about, so a conversation no longer
 //! listed only brings its module forward, and nothing is marked in it.
@@ -10,6 +11,13 @@
 use quatrelle_engine::ChatService;
 
 use crate::*;
+
+/// Whether the desktop hides the notifications, for the page that says so.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct DesktopLook {
+    asked: bool,
+    pub(crate) hidden: Option<NoticesHidden>,
+}
 
 impl MailApp {
     /// Every wake: what was done on the conversations' notifications since the last.
@@ -79,6 +87,19 @@ impl MailApp {
             return;
         }
         ctx.memory_mut(|m| m.request_focus(id));
+    }
+
+    /// The desktop asked once as the Notifications page opens, away from the window; its answer
+    /// taken when it comes. The page closed, the next opening asks again.
+    pub(super) fn look_at_desktop(&mut self) {
+        if !self.ui.backstage.as_ref().is_some_and(backstage::Backstage::shows_notifications) {
+            self.ui.desktop_look = DesktopLook::default();
+            return;
+        }
+        if !std::mem::replace(&mut self.ui.desktop_look.asked, true) {
+            self.services.ask_notices_hidden();
+        }
+        self.ui.desktop_look.hidden = self.services.notices_hidden();
     }
 }
 

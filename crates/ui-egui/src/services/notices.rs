@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What a notification about a conversation carries, and what was done on it.
+//! What a notification about a conversation carries, what was done on it, and what the desktop
+//! does with the notifications it is given.
 
 use quatrelle_engine::ChatService;
 
@@ -30,4 +31,13 @@ pub enum ChatNoteAction {
     Reply,
     /// Its "Mark as read" button: the conversation is marked read, the window left as it is.
     Read,
+}
+
+/// Why the desktop shows nothing of what it is given, as it says itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoticesHidden {
+    /// Its own "do not disturb" is on.
+    DoNotDisturb,
+    /// Its settings turn Quatrelle's notifications off, or show no banner of them.
+    TurnedOff,
 }

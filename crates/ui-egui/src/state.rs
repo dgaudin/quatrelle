@@ -269,6 +269,8 @@ pub struct UiState {
     pub(crate) teams_scroll: std::cell::Cell<bool>,
     /// The conversation whose box is to get the keyboard ("Reply" on its notification).
     pub(crate) write_in: Option<String>,
+    /// Whether the desktop hides the notifications (File › Options › Notifications).
+    pub(crate) desktop_look: crate::app::DesktopLook,
     /// The sections of File › Info and File › Options last seen, for the next time the page opens.
     pub(crate) kept_sections: (Option<String>, Option<String>),
     /// Video attachments written out for the platform to take a frame from, and the frames.

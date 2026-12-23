@@ -13,7 +13,9 @@ use quatrelle_engine::model::pim::teams::News;
 
 use super::talk::{from, messages, open, room, rooms, talk_app};
 use super::*;
-use crate::{ChatButtons, ChatNoteAction, ChatSpot};
+use crate::{ChatButtons, ChatNoteAction, ChatSpot, NoticesHidden};
+
+mod page;
 
 /// What the fake desktop was told, and what it answers.
 #[derive(Default)]
@@ -21,6 +23,9 @@ struct Told {
     chats: Vec<(String, String, ChatSpot, Option<ChatButtons>, bool)>,
     plain: Vec<(String, String)>,
     answers: Vec<(ChatSpot, ChatNoteAction)>,
+    /// How many times it was asked whether it hides them, and what it says.
+    asked: usize,
+    hidden: Option<NoticesHidden>,
 }
 
 struct Desk(Rc<RefCell<Told>>);
@@ -40,6 +45,12 @@ impl crate::Services for Desk {
     }
     fn take_chat_answers(&mut self) -> Vec<(ChatSpot, ChatNoteAction)> {
         std::mem::take(&mut self.0.borrow_mut().answers)
+    }
+    fn ask_notices_hidden(&mut self) {
+        self.0.borrow_mut().asked += 1;
+    }
+    fn notices_hidden(&self) -> Option<NoticesHidden> {
+        self.0.borrow().hidden
     }
 }
 

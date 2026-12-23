@@ -4,8 +4,8 @@
 //! notification, titled with who and where in the interface's language, the mark of an external
 //! sender or an application never cut; the window says it isn't looked at while it's minimized or
 //! put away in the notification area; the queue of Teams events keeps the news through a burst,
-//! what is said once up to its bound, and a chat's outbox once; the options card no longer says
-//! announcements come later.
+//! what is said once up to its bound, and a chat's outbox once; the options card leads to the
+//! Notifications page.
 
 use std::sync::{Arc, Mutex};
 
@@ -396,13 +396,13 @@ fn the_window_wakes_for_the_news_held() {
 }
 
 #[test]
-fn the_options_card_no_longer_says_announcements_come_later() {
+fn the_options_card_leads_to_the_notifications_page() {
     let (mut a, dir, _, _) = teams_app("teams-card-announce", true);
     let ctx = egui::Context::default();
     let mut tex = Textures::default();
     crate::tests::open_at(&mut a, crate::backstage::Page::Options, "teams");
     let t = drawn(&ctx, &mut a, &mut tex, "announce");
-    assert!(has(&t, "Announce new messages"), "{t:?}");
+    assert!(has(&t, "Notifications settings"), "{t:?}");
     assert!(!t.iter().any(|x| x.contains("later version")), "{t:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

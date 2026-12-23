@@ -255,6 +255,10 @@ pub enum Action {
     WebexOptions,
     /// Open File › Options, scrolled to the Teams card.
     TeamsOptions,
+    /// Open File › Options at Notifications.
+    NotificationsOptions,
+    /// Show a notification to try, whatever is silent in Quatrelle (it was asked for).
+    TryNotification,
     /// Open File › Info at an account's Nextcloud section (its id), to sign in there.
     NextcloudInfo(String),
     /// Read a typeface the message being written uses (Arial, Calibri…) from the system, so

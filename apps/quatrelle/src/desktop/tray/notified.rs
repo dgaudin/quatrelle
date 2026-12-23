@@ -217,6 +217,11 @@ impl Clicks {
         c
     }
 
+    /// What wakes the window.
+    pub(crate) fn waker(&self) -> Option<egui::Context> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner).wake.clone()
+    }
+
     /// A notification about `opens` clicked: kept (the latest), the window woken.
     pub(crate) fn clicked(&self, opens: Option<MessageKey>) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);

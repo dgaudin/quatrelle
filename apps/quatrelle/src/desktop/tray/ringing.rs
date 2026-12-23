@@ -132,6 +132,12 @@ macro_rules! call_services {
         fn take_chat_answers(&mut self) -> Vec<(quatrelle_ui_egui::ChatSpot, quatrelle_ui_egui::ChatNoteAction)> {
             self.clicks.take_chat()
         }
+        fn ask_notices_hidden(&mut self) {
+            self.hiding.ask(self.clicks.waker());
+        }
+        fn notices_hidden(&self) -> Option<quatrelle_ui_egui::NoticesHidden> {
+            self.hiding.said()
+        }
     };
 }
 pub(crate) use call_services;

@@ -67,6 +67,8 @@ pub(crate) struct Desktop {
     pub(crate) clicks: notified::Clicks,
     /// The Talk calls ringing on the desktop (`tray/ringing.rs`).
     pub(crate) rings: tray::ringing::Rings,
+    /// Whether the desktop hides the notifications (`tray/hiding.rs`).
+    pub(crate) hiding: tray::hiding::Hiding,
     #[cfg(all(unix, not(target_os = "macos")))]
     pub(crate) waker: Option<Arc<dyn Fn() + Send + Sync>>,
     /// The reminder notifications up, by reminder: taken back when the reminder is answered

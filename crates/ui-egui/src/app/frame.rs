@@ -17,6 +17,7 @@ pub use guard::FramePart;
 pub(crate) use guard::{Caught, guarded_window};
 #[cfg(test)]
 pub(crate) use guard::{PanicAt, panic_if};
+pub(crate) use notices::DesktopLook;
 pub(crate) use pane_room::PaneSizes;
 
 /// How far one notch of a mouse wheel scrolls, in points: three rows of a pane (the message
@@ -468,6 +469,7 @@ impl MailApp {
                 self.ui.meeting_profiles = Some((program, profiles));
             }
         }
+        self.look_at_desktop();
         self.keyboard_to_box(&ctx);
         if self.ui.backstage.is_some() {
             backstage::show(&self.session, &mut self.ui, ui, &mut acts);

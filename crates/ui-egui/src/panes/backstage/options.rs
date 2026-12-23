@@ -14,6 +14,7 @@ mod data;
 mod general;
 mod junk;
 mod mail;
+mod notifications;
 mod safety;
 mod scam;
 mod teams;
@@ -24,6 +25,7 @@ mod work_days;
 mod work_hours;
 
 pub(super) use agents::log as agents_log;
+pub(crate) use notifications::silent_until;
 pub(crate) use teams::{forget_sign_out, sign_out_asked};
 
 /// The sections of Options, in the order of the column. Teams signs in with a browser on this
@@ -33,6 +35,7 @@ pub(super) fn sections() -> Vec<Section> {
         Section { id: "general", title: tl!("General"), icon: None },
         Section { id: "mail", title: tl!("Mail"), icon: None },
         Section { id: "calendar", title: tl!("Calendar"), icon: None },
+        Section { id: "notifications", title: tl!("Notifications"), icon: None },
     ];
     if !cfg!(target_arch = "wasm32") {
         out.push(Section { id: "teams", title: tl!("Teams"), icon: None });
@@ -54,6 +57,7 @@ pub(super) fn options(s: &Session, st: &UiState, ui: &mut Ui, at: &str, acts: &m
     match at {
         "mail" => mail::mail(s, st, ui, acts),
         "calendar" => calendar::calendar(s, st, ui, acts),
+        "notifications" => notifications::notifications(s, st, ui, acts),
         "teams" => teams::teams(s, st, ui, acts),
         "assistant" => assistant::assistant(s, &st.tokens, ui, acts),
         "junk" => junk::junk(s, st, ui, acts),

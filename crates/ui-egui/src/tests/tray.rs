@@ -225,7 +225,7 @@ impl crate::Services for Sounding {
 }
 
 /// New mail's notification sounds the system's new mail sound (issue #308), then not once that's
-/// turned off; File › Options › Mail has the switch while there are notifications, not without.
+/// turned off; File › Options › Notifications has the switch while there are notifications, not without.
 #[test]
 fn new_mail_sounds_unless_turned_off() {
     let (mut a, dir) = app("new-mail-sound");
@@ -249,7 +249,7 @@ fn new_mail_sounds_unless_turned_off() {
 
     let label = "Play the system's new mail sound";
     let size = egui::vec2(1100.0, 4600.0);
-    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "mail");
+    crate::tests::open_at(&mut a, crate::backstage::Page::Options, "notifications");
     assert!(settled_text_at(&ctx, &mut a, label, size).is_some(), "the switch, with notifications on");
     a.run("view.notifications", json!({"on": false}));
     assert!(settled_text_at(&ctx, &mut a, label, size).is_none(), "no switch without notifications");

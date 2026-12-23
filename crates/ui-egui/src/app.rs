@@ -35,6 +35,7 @@ pub(crate) use chrome::{junk_menu, quick_steps_menu, run_quick_step};
 pub(crate) use costs::Merging;
 pub(crate) use file_dialogs::FileDialogs;
 pub use file_dialogs::PrintWhat;
+pub(crate) use frame::DesktopLook;
 pub(crate) use frame::FrameGuard;
 pub use frame::FramePart;
 pub(crate) use frame::PaneSizes;

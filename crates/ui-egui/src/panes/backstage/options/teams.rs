@@ -3,7 +3,7 @@
 //! The File page: Options › Teams. Teams switched on, the application and directory ids the
 //! organisation registered, the sign-in (Microsoft's page, while it's waited for, to open again or
 //! copy; Sign out saying how many messages not sent it lets go), the permission to make Teams
-//! meetings from the calendar, the announcements, where the copy stands, and a copy made for
+//! meetings from the calendar, the way to the notifications' settings, where the copy stands, and a copy made for
 //! another account that was set aside.
 //!
 //! What is hostile here: the name, address and permission the worker reports came from Graph
@@ -103,18 +103,7 @@ pub(super) fn teams(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Actio
             account(s, t, ui, acts);
             meetings(s, t, ui, acts);
             leaving(s, t, ui, acts);
-            setting_row(ui, t, false, name(t, tl!("Announce new messages")), None, |ui| {
-                let mut on = p.notify;
-                if widgets::switch(ui, t, &mut on, tl!("Announce new messages")).changed() {
-                    acts.push(Action::Run("teams.settings", json!({"notify": on})));
-                }
-            });
-            setting_row(ui, t, false, name(t, tl!("Only messages sent to me alone or naming me")), None, |ui| {
-                let mut on = p.notify_only_direct;
-                if widgets::switch(ui, t, &mut on, tl!("Only messages sent to me alone or naming me")).changed() {
-                    acts.push(Action::Run("teams.settings", json!({"notifyOnlyDirect": on})));
-                }
-            });
+            super::notifications::link_row(t, ui, false, acts);
             let why = note(t, tl!("Teams refuses their messages: mostly old conversations you're no longer in"));
             setting_row(ui, t, false, name(t, tl!("Show conversations that can't be read")), Some(why), |ui| {
                 let mut on = p.show_unreadable;
