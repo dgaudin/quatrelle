@@ -197,6 +197,93 @@ fn what_is_written_in_teams_is_there_and_stays_here() {
     assert_eq!(s.teams.row(&made).map(|r| (r.name.as_str(), r.last_line.as_str())), Some(("Ana Exemple", "Hello Ana")));
 }
 
+/// Each window, column and menu of Talk that waits for its server is answered, whatever is asked.
+#[test]
+fn everything_that_waits_for_talk_is_answered() {
+    let mut s = sample();
+    let (chat, message) = (film(), {
+        run(&mut s, "talk.open", json!({"chat": film()}));
+        last(&s).id
+    });
+    run(&mut s, "talk.shared", json!({"chat": chat}));
+    assert!(
+        s.talk_chats.shared.waiting.is_none()
+            && s.talk_chats.shared.told
+            && s.talk_chats.shared.of(quatrelle_model::pim::talk::SharedKind::Voice).is_some()
+    );
+    run(&mut s, "talk.members", json!({"chat": chat}));
+    let people = s.talk_chats.groups.members.clone().unwrap();
+    assert!(!people.waiting && people.people.len() == 5);
+    let jun = people.people.iter().find(|p| p.id == "jun").unwrap().attendee;
+    run(&mut s, "talk.setModerator", json!({"chat": chat, "person": jun, "on": true}));
+    run(&mut s, "talk.people", json!({"account": SAMPLE_ACCOUNT, "query": "ops", "chat": chat}));
+    run(&mut s, "talk.addPeople", json!({"chat": chat, "people": [{"source": "user", "id": "ops"}]}));
+    run(&mut s, "talk.removePerson", json!({"chat": chat, "person": jun}));
+    let people = s.talk_chats.groups.members.clone().unwrap();
+    assert!(!people.adding && people.changing.is_empty() && people.refused.is_none() && people.people.len() == 5);
+    run(&mut s, "talk.scheduled", json!({"chat": chat}));
+    run(&mut s, "talk.followedThreads", json!({"show": true}));
+    assert!(s.talk_chats.followed.waiting.is_empty() && s.talk_chats.followed.list.len() == 2);
+    let root = s.talk_chats.threads_of(&chat)[0].root.clone();
+    run(&mut s, "talk.renameThread", json!({"chat": chat, "thread": root, "title": "The end"}));
+    run(&mut s, "talk.notifyThread", json!({"chat": chat, "thread": root, "level": "never"}));
+    assert_eq!(s.talk_chats.threads_of(&chat)[0].title.as_deref(), Some("The end"));
+    run(&mut s, "talk.search", json!({"query": "fox"}));
+    let found = s.talk_chats.search.as_ref().unwrap();
+    assert!(found.groups.iter().all(|g| !g.hits.is_empty() && g.error.is_none()), "{found:?}");
+    run(&mut s, "talk.reactors", json!({"chat": chat, "message": message}));
+    run(&mut s, "talk.mentionsFor", json!({"search": "zo"}));
+    run(&mut s, "talk.predefinedStatuses", json!({}));
+    assert!(s.talk_chats.predefined.as_ref().is_some_and(|(_, _, list)| list.len() == 5));
+    // What changes the conversation is settled at once.
+    for (id, params) in [
+        ("talk.setFavorite", json!({"chat": chat, "on": false})),
+        ("talk.setRead", json!({"chat": chat, "read": false})),
+        ("talk.setNotify", json!({"chat": chat, "level": "mentions"})),
+        ("talk.pin", json!({"chat": chat, "message": message, "on": true})),
+        ("talk.remind", json!({"chat": chat, "message": message, "at": NOW + 7_200})),
+        ("talk.rename", json!({"chat": chat, "name": "The film"})),
+        ("talk.configure", json!({"chat": chat, "readOnly": true})),
+        ("talk.configure", json!({"chat": chat, "readOnly": false})),
+        ("talk.setArchived", json!({"chat": chat, "on": true})),
+        ("talk.clearHistory", json!({"chat": chat})),
+    ] {
+        run(&mut s, id, params);
+        assert!(s.talk_chats.settling.is_empty(), "{id}");
+    }
+    let room = s.talk_chats.room(&chat).unwrap();
+    assert!(!room.favorite && room.archived && !room.read_only && room.name == "The film" && s.talk_chats.window.is_empty());
+    assert!(s.notices.iter().all(|n| !n.error), "{:?}", s.notices);
+}
+
+/// Every command, whatever its params, with the chats there too; what is asked is always answered.
+#[test]
+fn every_command_survives_junk_params_in_the_chats() {
+    let mut s = sample();
+    let ids: Vec<&str> = s.registry().all().iter().map(|c| c.id).filter(|id| id.starts_with("talk.") || id.starts_with("teams.")).collect();
+    let film = film();
+    let junk = [
+        json!(null),
+        json!({"chat": film, "message": "x", "text": 5, "options": [9e300, -1], "poll": "71", "thread": -4, "at": -1}),
+        json!({"chat": film, "message": "20110", "text": "\u{0}", "emoji": "", "account": "sample", "name": "", "on": 3}),
+        json!({"chat": teams::story::FESTIVAL, "message": "1", "text": "@", "users": [1, null], "people": ["x"], "query": "\"("}),
+        json!({"account": "nobody", "id": 9, "ask": -2, "file": "../../x", "kind": "hosted", "attachment": "", "picture": {}}),
+    ];
+    for id in ids {
+        for open in [json!({"chat": null}), json!({"chat": film})] {
+            let _ = s.run("talk.open", &open);
+            for p in &junk {
+                let said = s.run(id, p);
+                assert!(!matches!(&said, Err(crate::CmdError::Failed(why)) if why.contains("failed unexpectedly")), "{id} {p}: it panicked");
+                assert!(!s.take_jobs().iter().any(|j| matches!(j, Job::Talk { .. })), "{id} {p}");
+            }
+        }
+        if s.talk_chats.room(&film).is_none() || !s.sample_teams() {
+            s = sample();
+        }
+    }
+}
+
 /// What only a server could do isn't offered, and never opens anything.
 #[test]
 fn nothing_offers_to_call_or_to_open_a_page() {

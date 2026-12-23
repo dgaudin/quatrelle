@@ -77,13 +77,7 @@ pub(super) fn chats(now: i64) -> (Vec<Chat>, Vec<LocalChat>) {
          Tonight the wind is up, and the oil is low.</blockquote>",
     );
     react(f, "👏", &[&ZOE, &JUN]);
-    say(
-        f,
-        &ZOE,
-        now,
-        47,
-        "<p><at id=\"0\">Riley Moreno</at> I wouldn't touch a word. There's room for twenty more, and it needs <b>none</b> of them.</p>",
-    );
+    say(f, &ZOE, now, 47, "<p><at id=\"0\">Riley Moreno</at> I wouldn't touch a word: it needs <b>none</b> of the twenty we have left.</p>");
     names(f, &RILEY);
     say(f, &JUN, now, 15, "<p>And the <b>square poster</b>. I kept the top quiet, for the title:</p>");
     last(f, |m| m.attachments.push(Attachment::Hosted { id: POSTER.into() }));

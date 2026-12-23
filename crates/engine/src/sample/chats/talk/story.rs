@@ -43,7 +43,8 @@ fn file(id: &str, name: &str, path: &str, mime: &str, size: usize) -> RichObject
         kind: "file".into(),
         id: id.into(),
         name: name.into(),
-        path: Some(path.into()),
+        // The browser has no folder to put it in: without a path, its card doesn't offer to open it.
+        path: (!cfg!(target_arch = "wasm32")).then(|| path.into()),
         mime: Some(mime.into()),
         size: u64::try_from(size).ok(),
         ..RichObject::default()
