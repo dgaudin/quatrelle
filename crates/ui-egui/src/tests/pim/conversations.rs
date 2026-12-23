@@ -439,7 +439,8 @@ fn external_is_drawn_before_the_name_and_never_cut() {
     r.last_external = true;
     let (mut a, dir, _) = module_app("teams-list-external", vec![r]);
     let ctx = egui::Context::default();
-    let texts = settled(&ctx, &mut a);
+    // Without the rail beside the list, which has names of its own.
+    let texts: Vec<_> = settled(&ctx, &mut a).into_iter().filter(|(_, r)| r.left() > 48.0).collect();
     let name = rect_of(&texts, |t| t.starts_with("WideWide")).expect("the name drawn");
     let line = rect_of(&texts, |t| t == "Sam: see you").expect("the last line drawn");
     let on_row = |r: &egui::Rect, of: egui::Rect| (r.center().y - of.center().y).abs() < 8.0;
