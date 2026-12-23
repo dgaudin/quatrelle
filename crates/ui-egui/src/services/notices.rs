@@ -15,11 +15,23 @@ pub struct ChatSpot {
     pub message: String,
 }
 
+impl ChatSpot {
+    /// Whether it names a message of the conversation. What Talk names one by is a number; anything
+    /// else stands for a notification (a missed call's, say).
+    pub(crate) fn names_message(&self) -> bool {
+        match self.service {
+            ChatService::Talk => self.message.parse::<i64>().is_ok_and(|m| m > 0),
+            ChatService::Teams => !self.message.is_empty(),
+        }
+    }
+}
+
 /// The words of the buttons on a conversation's notification, where the desktop has buttons.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChatButtons {
     pub reply: String,
-    pub read: String,
+    /// None when it is about no message: there is nothing to read up to.
+    pub read: Option<String>,
 }
 
 /// What was done on a conversation's notification ([`crate::Services::notify_chat`]).

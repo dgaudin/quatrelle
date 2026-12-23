@@ -53,14 +53,15 @@ pub struct TeamsSettling {
 /// Setting `s`'s own fields of `from` copied into `to`: what it shows of a chat.
 fn copy_fields(to: &mut ChatRow, from: &ChatRow, s: &ChatSetting) {
     match s {
-        ChatSetting::Read | ChatSetting::Unread | ChatSetting::ReadUpTo { .. } => to.unread = from.unread,
+        ChatSetting::Read | ChatSetting::Unread | ChatSetting::ReadUpTo { .. } | ChatSetting::ReadTo { .. } => to.unread = from.unread,
         ChatSetting::Hidden(_) => to.hidden = from.hidden,
         ChatSetting::Name(_) => to.name.clone_from(&from.name),
         _ => {}
     }
 }
 
-/// Setting `s` shown on a chat's row, as the worker shows what waits.
+/// Setting `s` shown on a chat's row, as the worker shows what waits. How many stay unread past a
+/// message is the worker's to say.
 fn apply(r: &mut ChatRow, s: &ChatSetting) {
     match s {
         ChatSetting::Read => r.unread = 0,
@@ -91,6 +92,10 @@ impl TeamsState {
         let writable = || if r.left || r.unreadable { Err(CmdError::Disabled(TEAMS_LEFT.into())) } else { Ok(()) };
         match s {
             ChatSetting::Read | ChatSetting::Unread | ChatSetting::ReadUpTo { .. } => writable().map(|()| s),
+            ChatSetting::ReadTo { ref message } if message.is_empty() || message.len() > MAX_ID => {
+                Err(CmdError::Params("`message` must be one of the conversation's messages".into()))
+            }
+            ChatSetting::ReadTo { .. } => writable().map(|()| s),
             ChatSetting::Hidden(_) => Ok(s),
             ChatSetting::Name(name) => {
                 if r.kind != ChatKind::Group {

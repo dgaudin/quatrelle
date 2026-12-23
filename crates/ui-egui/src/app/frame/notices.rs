@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! What is done on the desktop's notifications of conversations (Talk's and Teams'): clicked, the
 //! window comes forward at the message; "Reply" gives the keyboard to its box too; "Mark as read"
-//! only marks it. And, while File › Options › Notifications is shown, whether the desktop hides
+//! only marks it, up to its message. And, while File › Options › Notifications is shown, whether the desktop hides
 //! them, asked of it once as the page opens.
 //!
 //! What is hostile here: a notification outlives what it was about, so a conversation no longer
@@ -41,11 +41,19 @@ impl MailApp {
         }
     }
 
-    /// As the conversation's menu does it; nothing when it has nothing unread any more.
+    /// Up to the notification's message, as the conversation's menu marks the whole of it: what came
+    /// since, which may never have been announced, stays unread. Nothing when the conversation has
+    /// nothing unread any more, nor for a notification about no message.
     fn mark_chat_read(&mut self, spot: &ChatSpot) {
         use quatrelle_engine::ChatActionId::MarkRead;
+        if !spot.names_message() {
+            return;
+        }
         let entry = self.session.chat_actions(spot.service, Some(&spot.chat)).into_iter().find(|a| a.id == MarkRead && a.possible);
-        if let Some((command, params)) = entry.and_then(|a| Some((a.command?, a.params))) {
+        if let Some((command, mut params)) = entry.and_then(|a| Some((a.command?, a.params))) {
+            if let Some(p) = params.as_object_mut() {
+                p.insert("message".into(), json!(spot.message));
+            }
             self.run(command, params);
         }
     }
@@ -54,11 +62,11 @@ impl MailApp {
     pub(crate) fn show_chat(&mut self, ctx: &egui::Context, spot: &ChatSpot, listed: bool) {
         self.bring_forward(ctx);
         self.ui.backstage = None;
-        let (module, at_message) = match spot.service {
-            // What Talk names a message by is a number; anything else stands for a notification.
-            ChatService::Talk => ("talk", spot.message.parse::<i64>().is_ok_and(|m| m > 0)),
-            ChatService::Teams => ("conversations", !spot.message.is_empty()),
+        let module = match spot.service {
+            ChatService::Talk => "talk",
+            ChatService::Teams => "conversations",
         };
+        let at_message = spot.names_message();
         self.act(Action::Run("view.module", json!({"name": module})));
         if !listed {
             return;

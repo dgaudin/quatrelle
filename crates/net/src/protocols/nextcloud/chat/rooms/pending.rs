@@ -55,7 +55,7 @@ pub(crate) fn sound(s: &ChatSetting) -> bool {
         ChatSetting::Remind { message: m, at } => message(m) && *at >= 0,
         ChatSetting::Name(n) => check_name(n).is_ok(),
         ChatSetting::Description(d) => check_description(d).is_ok(),
-        ChatSetting::MuteUntil(_) | ChatSetting::Hidden(_) => false,
+        ChatSetting::MuteUntil(_) | ChatSetting::Hidden(_) | ChatSetting::ReadTo { .. } => false,
     }
 }
 

@@ -149,7 +149,10 @@ pub(crate) fn show_for(d: &Desktop, title: &str, body: &str, opens: Target, chim
             if let Target::Chat(_, Some(words)) = &opens
                 && has_buttons()
             {
-                n.action("reply", &words.reply).action("read", &words.read);
+                n.action("reply", &words.reply);
+                if let Some(read) = &words.read {
+                    n.action("read", read);
+                }
             }
         }
         // Windows names a toast after its app id (PowerShell's when none is given). A portable

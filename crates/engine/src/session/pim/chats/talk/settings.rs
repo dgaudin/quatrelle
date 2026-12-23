@@ -61,7 +61,7 @@ fn copy_fields(to: &mut TalkRoom, from: &TalkRoom, s: &ChatSetting) {
         ChatSetting::Archived(_) => to.archived = from.archived,
         ChatSetting::Name(_) => to.name.clone_from(&from.name),
         ChatSetting::Description(_) => to.description.clone_from(&from.description),
-        ChatSetting::Hidden(_) | ChatSetting::Pin { .. } | ChatSetting::Remind { .. } => {}
+        ChatSetting::ReadTo { .. } | ChatSetting::Hidden(_) | ChatSetting::Pin { .. } | ChatSetting::Remind { .. } => {}
     }
 }
 
@@ -123,6 +123,8 @@ fn checked(s: ChatSetting, room: &TalkRoom, caps: Option<&NextcloudCaps>, now: i
         }
         // Talk's mute is in no published version (C4); hiding is Teams'.
         ChatSetting::MuteUntil(_) => Err(CmdError::Disabled("Talk can't mute a conversation for a while".into())),
+        // Asked of the worker by its own job, which never goes back ([`talk::Job::MarkRead`]).
+        ChatSetting::ReadTo { .. } => Err(CmdError::Params("Talk marks read up to a message by itself".into())),
         ChatSetting::Hidden(_) => Err(CmdError::Params("a Talk conversation isn't hidden: archive it".into())),
     }
 }

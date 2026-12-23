@@ -3,6 +3,9 @@
 //! A chat's settings that Teams keeps for the user (read, unread, read up to a time, its name,
 //! hidden, a message pinned), on their way to Graph; leaving a chat; and its pinned messages read.
 //!
+//! * Read up to a message (a notification's "Mark as read") goes no further than it, and never
+//!   back: its time is that of the message among those the copy has unread. One that isn't there
+//!   was read since, and nothing is asked; nor while the whole chat waits to be marked read.
 //! * A setting is the last value wanted per chat and setting ([`ChatSetting::key`]): one value,
 //!   not a history (renamed twice, only the second name goes). What waits is kept in the copy
 //!   (`pending-settings.json`), shown as wanted in every row the worker tells ([`overlay`]), and
@@ -76,7 +79,7 @@ fn sound(s: &ChatSetting) -> bool {
     match s {
         ChatSetting::Read | ChatSetting::Unread | ChatSetting::Hidden(_) => true,
         ChatSetting::ReadUpTo { message: m, at } => message(m) && (0..=MAX_MS).contains(at),
-        ChatSetting::Pin { message: m, .. } => message(m),
+        ChatSetting::Pin { message: m, .. } | ChatSetting::ReadTo { message: m } => message(m),
         ChatSetting::Name(n) => topic_ok(n),
         ChatSetting::Favorite(_)
         | ChatSetting::Notify(_)
@@ -158,6 +161,12 @@ pub(crate) fn setting(w: &mut Worker, chat: String, s: ChatSetting) {
     if !fits || full {
         log::info!("teams: a setting of conversation {} was refused here", w.hashed(&chat));
         return w.say(Event::SettingDone { chat, setting: s, outcome: Outcome::Refused { code: 0 } });
+    }
+    // The whole chat waits to be marked read: that says more.
+    let more = matches!(s, ChatSetting::ReadTo { .. })
+        && w.outbox.settings.waiting.get(&(chat.clone(), s.key())).is_some_and(|had| *had == ChatSetting::Read);
+    if more {
+        return w.say(Event::SettingDone { chat, setting: s, outcome: Outcome::Done });
     }
     w.outbox.settings.waiting.insert((chat.clone(), s.key()), s);
     save(w);
@@ -261,12 +270,26 @@ pub(crate) fn overlay(w: &Worker, row: &mut ChatRow) {
     for s in w.outbox.settings.of(&row.id) {
         match s {
             ChatSetting::Read => row.unread = 0,
+            ChatSetting::ReadTo { message } => {
+                let left = w.copy.as_ref().and_then(|c| c.chat(&row.id)).and_then(|r| Some(after(&r, unread_at(&r, message)?)));
+                row.unread = left.map_or(row.unread, |n| row.unread.min(n));
+            }
             ChatSetting::Unread | ChatSetting::ReadUpTo { .. } => row.unread = row.unread.max(1),
             ChatSetting::Hidden(on) => row.hidden = *on,
             ChatSetting::Name(n) => row.name.clone_from(n),
             _ => {}
         }
     }
+}
+
+/// When the message `message` was made, among those the copy has unread in the chat.
+fn unread_at(r: &ChatRecord, message: &str) -> Option<i64> {
+    r.unread.iter().find(|(id, _)| id == message).map(|(_, at)| *at)
+}
+
+/// How many of the chat's unread messages were made after `at`.
+fn after(r: &ChatRecord, at: i64) -> u32 {
+    u32::try_from(r.unread.iter().filter(|(_, t)| *t > at).count()).unwrap_or(u32::MAX)
 }
 
 /// When the next setting, leave or pins' read may go, by the limiter.
@@ -331,7 +354,12 @@ fn wait_after(w: &mut Worker, e: &NetError, now: Instant) {
 fn send(w: &mut Worker, chat: String, s: ChatSetting, now: Instant) {
     let (me, tenant) = (w.settings.object_id.clone(), w.settings.tenant_id.clone());
     let route = Route::Send(w.key_of(&chat));
+    let record = w.copy.as_ref().and_then(|c| c.chat(&chat));
     let made = match &s {
+        ChatSetting::ReadTo { message } => match record.and_then(|r| unread_at(&r, message)) {
+            Some(at) => w.request(route, now, |c| c.mark_unread(&chat, &me, &tenant, Some(at))),
+            None => Ok(()),
+        },
         ChatSetting::Read => w.request(route, now, |c| c.mark_read(&chat, &me, &tenant)),
         ChatSetting::Unread => w.request(route, now, |c| c.mark_unread(&chat, &me, &tenant, None)),
         ChatSetting::ReadUpTo { at, .. } => w.request(route, now, |c| c.mark_unread(&chat, &me, &tenant, Some(*at))),
@@ -396,6 +424,12 @@ fn applied(r: &mut ChatRecord, s: &ChatSetting) {
                 _ => r.chat.preview.as_ref().map(|p| p.at.saturating_sub(1)).or(r.chat.last_activity.map(|t| t.saturating_sub(1))),
             };
             r.chat.last_read = at;
+        }
+        ChatSetting::ReadTo { message } => {
+            if let Some(at) = unread_at(r, message) {
+                r.chat.last_read = r.chat.last_read.max(Some(at));
+                r.unread.retain(|(_, t)| *t > at);
+            }
         }
         _ => {}
     }

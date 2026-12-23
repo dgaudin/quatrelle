@@ -177,20 +177,44 @@ fn reply_gives_the_keyboard_to_the_box() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// "Mark as read" marks the conversation and leaves the window where it is.
+/// "Mark as read" marks up to the notification's own message, and leaves the window where it is:
+/// what came since (kept quiet by the quiet hours, say) has only its badge to tell of it.
 #[test]
-fn mark_as_read_only_marks() {
+fn mark_as_read_goes_no_further_than_its_message() {
     let (mut a, dir, jobs, told) = talk_with_rooms("notices-read");
     a.session.module = quatrelle_engine::Module::Mail;
     let ctx = egui::Context::default();
     settle(&ctx, &mut a);
     jobs.borrow_mut().clear();
-    told.borrow_mut().answers.push((spot(ChatService::Talk, &row_id("sample", "r1"), "3"), ChatNoteAction::Read));
-    // One about a conversation that is gone: nothing.
+    told.borrow_mut().answers.push((spot(ChatService::Talk, &row_id("sample", "r1"), "2"), ChatNoteAction::Read));
+    // One about a conversation that is gone, or about no message (a missed call): nothing.
     told.borrow_mut().answers.push((spot(ChatService::Talk, "sample:gone", "3"), ChatNoteAction::Read));
+    told.borrow_mut().answers.push((spot(ChatService::Talk, &row_id("sample", "r2"), "n7"), ChatNoteAction::Read));
     settle(&ctx, &mut a);
     assert_eq!((a.session.module, a.session.talk_chats.open.as_deref()), (quatrelle_engine::Module::Mail, None));
-    assert_eq!(a.session.talk_chats.row(&row_id("sample", "r1")).map(|r| r.unread), Some(0), "{:?}", jobs.borrow());
+    let marks: Vec<Job> =
+        jobs.borrow().iter().filter(|j| matches!(j, Job::Talk { job: talk::Job::MarkRead { .. } | talk::Job::Setting { .. } })).cloned().collect();
+    assert_eq!(marks, [Job::Talk { job: talk::Job::MarkRead { account: "sample".into(), room: "r1".into(), last: 2 } }]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The same for Teams: the message is named to the worker, which knows its time.
+#[test]
+fn a_teams_notification_is_marked_read_up_to_its_message() {
+    let (mut a, dir, jobs) = chat_app("notices-teams-read", ChatRow { unread: 2, ..group_row() }, TEAMS_LINK, vec![]);
+    a.run("teams.open", json!({"chat": null}));
+    a.session.module = quatrelle_engine::Module::Mail;
+    let told = desk(&mut a);
+    let ctx = egui::Context::default();
+    settle(&ctx, &mut a);
+    jobs.borrow_mut().clear();
+    told.borrow_mut().answers.push((spot(ChatService::Teams, CHAT, "m1"), ChatNoteAction::Read));
+    told.borrow_mut().answers.push((spot(ChatService::Teams, CHAT, ""), ChatNoteAction::Read));
+    settle(&ctx, &mut a);
+    let asked: Vec<String> =
+        jobs.borrow().iter().filter(|j| matches!(j, Job::Teams { job: teams::Job::Setting { .. } })).map(|j| format!("{j:?}")).collect();
+    assert!(matches!(asked.as_slice(), [one] if one.contains("ReadTo {") && one.contains("\"m1\"")), "{asked:?}");
+    assert_eq!(a.session.teams.row(CHAT).map(|r| r.unread), Some(2), "what is left unread is the worker's to say");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -238,7 +262,7 @@ fn teams_news_carry_their_message_and_their_buttons() {
     };
     a.session.teams_apply(teams::Event::News { news: vec![news("m1")] });
     settle(&ctx, &mut a);
-    let buttons = Some(ChatButtons { reply: "Reply".into(), read: "Mark as read".into() });
+    let buttons = Some(ChatButtons { reply: "Reply".into(), read: Some("Mark as read".into()) });
     let about = |m: &str| spot(ChatService::Teams, CHAT, m);
     let first = ("Ana Exemple in Support team".to_string(), "Lunch at noon?".to_string(), about("m1"), buttons.clone(), false);
     assert_eq!(std::mem::take(&mut told.borrow_mut().chats), [first]);

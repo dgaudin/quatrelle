@@ -82,6 +82,11 @@ pub enum ChatSetting {
         message: String,
         at: i64,
     },
+    /// Read up to `message`, never less than it was, and no further: what came after stays unread
+    /// (Teams; Talk has a request of its own).
+    ReadTo {
+        message: String,
+    },
     Favorite(bool),
     Notify(NotifyLevel),
     /// Whether calls are told of.
@@ -108,7 +113,7 @@ impl ChatSetting {
     /// share one key (the last wins); a pin or a reminder is kept per message.
     pub fn key(&self) -> String {
         match self {
-            ChatSetting::Read | ChatSetting::Unread | ChatSetting::ReadUpTo { .. } => "read".to_string(),
+            ChatSetting::Read | ChatSetting::Unread | ChatSetting::ReadUpTo { .. } | ChatSetting::ReadTo { .. } => "read".to_string(),
             ChatSetting::Favorite(_) => "favorite".to_string(),
             ChatSetting::Notify(_) => "notify".to_string(),
             ChatSetting::Calls(_) => "calls".to_string(),

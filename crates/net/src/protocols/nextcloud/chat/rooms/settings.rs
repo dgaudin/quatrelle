@@ -88,7 +88,7 @@ impl Nextcloud {
                 };
             }
             ChatSetting::Remind { .. } => return Err(lacking("Reminders")),
-            ChatSetting::MuteUntil(_) | ChatSetting::Hidden(_) => return Err(lacking("This setting")),
+            ChatSetting::MuteUntil(_) | ChatSetting::Hidden(_) | ChatSetting::ReadTo { .. } => return Err(lacking("This setting")),
         };
         let (method, path, fields) = call;
         let fields: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();

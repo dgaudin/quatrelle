@@ -360,3 +360,39 @@ fn an_id_from_graph_that_climbs_never_goes_into_an_address() {
     let long = pinned_of(&json!({"id": ANAS, "message": anas(ANAS, &format!("<p>{}</p><p>end</p>", "w ".repeat(300)))})).unwrap();
     assert!(long.1.excerpt.chars().count() <= 200 && !long.1.excerpt.contains('\n'));
 }
+
+/// Read up to a message (a notification's "Mark as read"): what came after stays unread; never
+/// back, nor less than the whole chat already waiting to be marked read.
+#[test]
+fn read_up_to_a_message_leaves_what_came_after() {
+    let mut r = run(plans());
+    assert_eq!(r.setting_made(CHAT, ChatSetting::Read), [Outcome::Done]);
+    let at = [NOW + MINUTE, NOW + 2 * MINUTE, NOW + 3 * MINUTE];
+    for t in at {
+        r.fake(|f| {
+            f.clock = Some(t + 1000);
+            f.chat_mut(CHAT).unwrap().messages.push(FakeMessage::new(&t.to_string(), Some("u-ana"), &rfc3339(t), "<p>Hi</p>"));
+        });
+    }
+    r.turns(Duration::from_secs(11));
+    assert_eq!(r.row(CHAT).unread, 3);
+    let to = |t: i64| ChatSetting::ReadTo { message: t.to_string() };
+    let (reads, unreads) = (r.hits("markChatReadForUser"), r.hits("markChatUnreadForUser"));
+    assert_eq!(r.setting_made(CHAT, to(at[1])), [Outcome::Done]);
+    assert_eq!((r.hits("markChatReadForUser"), r.hits("markChatUnreadForUser")), (reads, unreads + 1));
+    assert_eq!(r.fake_chat(CHAT, |c| c.read_time.clone()), rfc3339(at[1]));
+    assert_eq!((r.row(CHAT).unread, r.record(CHAT).chat.last_read), (1, Some(at[1])));
+    // An older notification, answered after: nothing is asked, nothing unread again.
+    assert_eq!(r.setting_made(CHAT, to(at[0])), [Outcome::Done]);
+    assert_eq!((r.hits("markChatUnreadForUser"), r.row(CHAT).unread), (unreads + 1, 1));
+    // Offline: shown at once, and the whole chat's stays the one wanted.
+    r.w.work_offline(true);
+    r.set(CHAT, to(at[2]));
+    r.turns(Duration::from_secs(1));
+    assert_eq!(r.row(CHAT).unread, 0);
+    r.set(CHAT, ChatSetting::Read);
+    r.set(CHAT, to(at[2]));
+    r.w.work_offline(false);
+    r.turns(Duration::from_secs(10));
+    assert_eq!((r.hits("markChatReadForUser"), r.hits("markChatUnreadForUser")), (reads + 1, unreads + 1));
+}

@@ -22,7 +22,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"filter": "all" (all but the archived and the hidden) | "unread" | "favorites" | "archived" | "hidden"} (which conversations the list shows; the one open stays open)"#)
             .when(ready),
         CommandSpec::new("teams.setRead", "Mark as read or unread", MODULE, set_read)
-            .params(r#"{"chat": string (a listed conversation the user is still in), "read": bool (false: unread; the open one then stays unread while on screen, until it is opened again)} (shown at once, sent when Teams can be asked; Teams' refusal puts it back and says so)"#)
+            .params(r#"{"chat": string (a listed conversation the user is still in), "read": bool (false: unread; the open one then stays unread while on screen, until it is opened again), "message"?: string (with "read": true, one of its messages: read up to it only, never back)} (shown at once, sent when Teams can be asked; Teams' refusal puts it back and says so)"#)
             .when(ready)
             .asks(),
         CommandSpec::new("teams.hide", "Hide or show again", MODULE, hide)
@@ -93,7 +93,12 @@ fn flag(v: &Value, k: &str) -> Result<bool, CmdError> {
 
 fn set_read(s: &mut Session, v: &Value) -> CmdResult {
     let (chat, read) = (id_param(v, "chat")?, flag(v, "read")?);
-    s.teams_set(chat, if read { ChatSetting::Read } else { ChatSetting::Unread })?;
+    let setting = match crate::cmd::pim::up_to(v, read)? {
+        Some(message) => ChatSetting::ReadTo { message: message.to_string() },
+        None if read => ChatSetting::Read,
+        None => ChatSetting::Unread,
+    };
+    s.teams_set(chat, setting)?;
     Ok(json!({}))
 }
 

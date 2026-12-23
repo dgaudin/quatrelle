@@ -39,7 +39,7 @@ fn of_its_menu() -> Vec<CommandSpec> {
             .params(r#"{"filter": "all" (all but the archived) | "unread" | "favorites" | "archived"} (which conversations the list shows; the one open stays open)"#)
             .when(ready),
         CommandSpec::new("talk.setRead", "Mark as read or unread", MODULE, set_read)
-            .params(r#"{"chat": string (a listed conversation's id), "read": bool (false: unread, if the server has `chat-unread`; the open one then stays unread while on screen, until it is opened again)} (shown at once, sent when the network is there; the server's refusal puts it back and says so)"#)
+            .params(r#"{"chat": string (a listed conversation's id), "read": bool (false: unread, if the server has `chat-unread`; the open one then stays unread while on screen, until it is opened again), "message"?: string (with "read": true, one of its messages: read up to it only, never back)} (shown at once, sent when the network is there; the server's refusal puts it back and says so)"#)
             .when(ready)
             .asks(),
         CommandSpec::new("talk.setFavorite", "Add to or remove from Favorites", MODULE, set_favorite)
@@ -131,9 +131,28 @@ fn set(s: &mut Session, v: &Value, setting: ChatSetting) -> CmdResult {
     Ok(json!({}))
 }
 
+/// The `message` a conversation is read up to, when it's given: with `read` true alone.
+pub(crate) fn up_to(v: &Value, read: bool) -> Result<Option<&str>, CmdError> {
+    match v.get("message") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(m)) if read && !m.is_empty() => Ok(Some(m)),
+        Some(_) => Err(CmdError::Params("`message` goes with \"read\": true, a message's id".into())),
+    }
+}
+
 fn set_read(s: &mut Session, v: &Value) -> CmdResult {
-    let setting = if on(v, "read")? { ChatSetting::Read } else { ChatSetting::Unread };
-    set(s, v, setting)
+    let read = on(v, "read")?;
+    if let Some(message) = up_to(v, read)? {
+        let last = message.parse::<i64>().ok().filter(|n| *n > 0);
+        let last = last.ok_or_else(|| CmdError::Params("`message` must be one of the conversation's messages".into()))?;
+        let chat = chat_of(v)?;
+        if s.talk_chats.room(chat).is_none() {
+            return Err(CmdError::Params("that conversation isn't listed".into()));
+        }
+        s.talk_send_mark_read(chat, last);
+        return Ok(json!({}));
+    }
+    set(s, v, if read { ChatSetting::Read } else { ChatSetting::Unread })
 }
 
 fn set_favorite(s: &mut Session, v: &Value) -> CmdResult {

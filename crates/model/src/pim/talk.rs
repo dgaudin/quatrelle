@@ -284,7 +284,7 @@ impl TalkRoom {
             ChatSetting::Archived(on) => self.archived = *on,
             ChatSetting::Name(n) => self.name = n.clone(),
             ChatSetting::Description(d) => self.description = clean_description(d),
-            ChatSetting::Hidden(_) | ChatSetting::Pin { .. } | ChatSetting::Remind { .. } => {}
+            ChatSetting::ReadTo { .. } | ChatSetting::Hidden(_) | ChatSetting::Pin { .. } | ChatSetting::Remind { .. } => {}
         }
     }
 

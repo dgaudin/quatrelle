@@ -282,10 +282,11 @@ pub(crate) fn without_words(a: TeamsAnnouncement) -> TeamsAnnouncement {
     TeamsAnnouncement { text: String::new(), ..a }
 }
 
-/// The buttons of a notification about one conversation: Reply and Mark as read. None for the
-/// summary of several.
+/// The buttons of a notification about one conversation: Reply, and Mark as read when it is about a
+/// message. None for the summary of several.
 pub(crate) fn buttons(about: &ChatSpot) -> Option<ChatButtons> {
-    (!about.chat.is_empty()).then(|| ChatButtons { reply: tl!("Reply").to_string(), read: tl!("Mark as read").to_string() })
+    let read = about.names_message().then(|| tl!("Mark as read").to_string());
+    (!about.chat.is_empty()).then(|| ChatButtons { reply: tl!("Reply").to_string(), read })
 }
 
 /// Whether the window is looked at: it has the focus, and isn't minimized, covered whole or
