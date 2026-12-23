@@ -118,7 +118,7 @@ fn the_fake_has_a_route_for_each_offer() {
         }
         let refusing = serving(Chat {
             rooms: vec![moderated()],
-            scheduling: Scheduling { refuse_next: Some((418, "message")) },
+            scheduling: Scheduling { refuse_next: Some((418, "message")), ..Scheduling::default() },
             shared: SharedLists { refuse_next: Some(418) },
             rules: RuleBook { refuse_next: Some((418, "forced")), ..RuleBook::default() },
             doors: Doors { refuse_next: Some(418), ..Doors::default() },
