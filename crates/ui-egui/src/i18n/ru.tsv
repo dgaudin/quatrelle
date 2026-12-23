@@ -4415,6 +4415,7 @@ tick	Read	Прочитано
 	Go to the message	Перейти к сообщению
 	Nothing was shared here yet	Здесь пока ничего не отправляли
 	Only the {n} newest are listed here	Здесь показаны только последние: {n}
+	Only the first {n} are listed here: search for another by its name	Здесь показаны только первые: {n}. Остальные ищите по названию
 	Conversation settings…	Настройки беседы…
 	Settings of “{name}”	Настройки «{name}»
 	Change a conversation's settings	Изменить настройки беседы

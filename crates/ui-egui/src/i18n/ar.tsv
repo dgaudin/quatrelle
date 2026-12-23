@@ -4419,6 +4419,7 @@ tick	Read	تمت القراءة
 	Go to the message	الانتقال إلى الرسالة
 	Nothing was shared here yet	لم تتم مشاركة أي شيء هنا بعد
 	Only the {n} newest are listed here	تُعرض هنا أحدث {n} فقط
+	Only the first {n} are listed here: search for another by its name	تُعرض هنا أول {n} فقط: ابحث بالاسم عن غيرها
 	Conversation settings…	إعدادات المحادثة…
 	Settings of “{name}”	إعدادات «{name}»
 	Change a conversation's settings	تغيير إعدادات محادثة

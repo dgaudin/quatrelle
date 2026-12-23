@@ -4,7 +4,7 @@
 //! beside "New conversation", and their window (searched, joined only at a click, a password asked
 //! first, why it wasn't joined). Light, dark and Arabic.
 
-use quatrelle_engine::model::pim::talk::{ListedRoom, NotEntered};
+use quatrelle_engine::model::pim::talk::{LISTED_MAX, ListedRoom, NotEntered};
 
 use super::super::super::super::super::list::follow_up::{Textures, frame_with_size};
 use super::*;
@@ -53,13 +53,17 @@ fn entered(a: &mut MailApp, ask: u64, result: Result<TalkRoom, NotEntered>) {
 
 /// The window open on what [`studio`] has.
 fn window(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>, egui::Context) {
+    window_on(name, studio())
+}
+
+fn window_on(name: &str, rooms: Vec<ListedRoom>) -> (MailApp, std::path::PathBuf, Shared<Job>, egui::Context) {
     let (mut a, dir, jobs) = capable(name);
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     texts(&ctx, &mut a);
     a.act(entering::open(&a.session).expect("a server opens conversations"));
     texts(&ctx, &mut a);
-    found(&mut a, &jobs, studio());
+    found(&mut a, &jobs, rooms);
     settle(&ctx, &mut a);
     (a, dir, jobs, ctx)
 }
@@ -285,6 +289,20 @@ fn another_account_is_looked_through_when_chosen() {
     let all = asked(&jobs);
     assert!(matches!(all.as_slice(), [talk::Job::Listed { account, .. }] if *account == other), "{all:?}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// As many as are ever listed: it is said that there may be others, and how to find them.
+#[test]
+fn a_list_cut_short_says_so() {
+    let said = "Only the first 200 are listed here: search for another by its name";
+    for (n, cut) in [(LISTED_MAX, true), (LISTED_MAX - 1, false)] {
+        let rooms = (0..n).map(|i| listed(&format!("room{i}"), &format!("Room {i}"), "")).collect();
+        let (mut a, dir, _, ctx) = window_on("talk-entering-many", rooms);
+        let seen = settle(&ctx, &mut a);
+        assert!(seen.iter().any(|(t, _)| t == "Room 0"), "{seen:?}");
+        assert_eq!(seen.iter().any(|(t, _)| t == said), cut, "{n}: {seen:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// Two hundred conversations, their names as long as they get and on several lines: only those in

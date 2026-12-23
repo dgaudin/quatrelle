@@ -11,7 +11,7 @@
 
 use egui::{Color32, Key, Modifiers, Rect, RichText, Sense, TextEdit, Ui, pos2, vec2};
 use quatrelle_engine::model::job::Secret;
-use quatrelle_engine::model::pim::talk::{LISTED_TERM, ListedRoom, NotEntered, ROOM_PASSWORD, call_link, row_id};
+use quatrelle_engine::model::pim::talk::{LISTED_MAX, LISTED_TERM, ListedRoom, NotEntered, ROOM_PASSWORD, call_link, row_id};
 use quatrelle_engine::model::pim::teams::one_line;
 use quatrelle_engine::{Session, TalkEntering, TalkListed};
 use serde_json::json;
@@ -260,6 +260,9 @@ fn found(ui: &mut Ui, f: &mut EnteringForm, s: &Session, list: Option<&TalkListe
             _ => {}
         }
         return;
+    }
+    if rooms.len() >= LISTED_MAX {
+        note(ui, &tf!("Only the first {n} are listed here: search for another by its name", n = widgets::count_text(LISTED_MAX as u64)), t.dim);
     }
     ui.spacing_mut().item_spacing.y = 0.0;
     let area = egui::ScrollArea::vertical().id_salt("talk-entering").auto_shrink([false, false]);

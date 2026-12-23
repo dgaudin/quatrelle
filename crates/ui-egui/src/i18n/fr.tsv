@@ -4414,6 +4414,7 @@ tick	Read	Lu
 	Go to the message	Aller au message
 	Nothing was shared here yet	Rien n’a encore été partagé ici
 	Only the {n} newest are listed here	Seuls les {n} plus récents figurent ici
+	Only the first {n} are listed here: search for another by its name	Seules les {n} premières figurent ici : cherchez les autres par leur nom
 	Conversation settings…	Réglages de la conversation…
 	Settings of “{name}”	Réglages de la conversation « {name} »
 	Change a conversation's settings	Changer les réglages d’une conversation

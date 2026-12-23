@@ -4413,6 +4413,7 @@ tick	Read	Letto
 	Go to the message	Vai al messaggio
 	Nothing was shared here yet	Qui non è stato ancora condiviso nulla
 	Only the {n} newest are listed here	Qui sono elencati solo i {n} più recenti
+	Only the first {n} are listed here: search for another by its name	Qui sono elencate solo le prime {n}: cercatene altre per nome
 	Conversation settings…	Impostazioni della conversazione…
 	Settings of “{name}”	Impostazioni di «{name}»
 	Change a conversation's settings	Modificare le impostazioni di una conversazione

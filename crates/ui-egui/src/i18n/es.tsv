@@ -4414,6 +4414,7 @@ tick	Read	Leído
 	Go to the message	Ir al mensaje
 	Nothing was shared here yet	Aún no se ha compartido nada aquí
 	Only the {n} newest are listed here	Aquí solo aparecen los {n} más recientes
+	Only the first {n} are listed here: search for another by its name	Aquí solo aparecen las {n} primeras: busque otra por su nombre
 	Conversation settings…	Ajustes de la conversación…
 	Settings of “{name}”	Ajustes de «{name}»
 	Change a conversation's settings	Cambiar los ajustes de una conversación

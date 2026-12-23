@@ -4411,6 +4411,7 @@ tick	Read	נקרא
 	Go to the message	מעבר להודעה
 	Nothing was shared here yet	עדיין לא שותף כאן דבר
 	Only the {n} newest are listed here	מוצגים כאן רק {n} החדשים ביותר
+	Only the first {n} are listed here: search for another by its name	מוצגות כאן רק {n} הראשונות: חפשו אחרות לפי שם
 	Conversation settings…	הגדרות השיחה…
 	Settings of “{name}”	ההגדרות של “{name}”
 	Change a conversation's settings	שינוי ההגדרות של שיחה

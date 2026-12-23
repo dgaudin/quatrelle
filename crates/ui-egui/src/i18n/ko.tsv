@@ -4413,6 +4413,7 @@ tick	Read	읽음
 	Go to the message	메시지로 이동
 	Nothing was shared here yet	아직 여기에 공유된 것이 없습니다
 	Only the {n} newest are listed here	여기에는 최신 {n}개만 표시됩니다
+	Only the first {n} are listed here: search for another by its name	여기에는 처음 {n}개만 표시됩니다. 나머지는 이름으로 검색하세요
 	Conversation settings…	대화 설정…
 	Settings of “{name}”	“{name}” 설정
 	Change a conversation's settings	대화 설정 변경

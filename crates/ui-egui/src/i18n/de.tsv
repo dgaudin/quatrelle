@@ -4410,6 +4410,7 @@ tick	Read	Gelesen
 	Go to the message	Zur Nachricht gehen
 	Nothing was shared here yet	Hier wurde noch nichts geteilt
 	Only the {n} newest are listed here	Hier stehen nur die {n} neuesten
+	Only the first {n} are listed here: search for another by its name	Hier stehen nur die ersten {n}: Weitere finden Sie über ihren Namen
 	Conversation settings…	Einstellungen der Unterhaltung…
 	Settings of “{name}”	Einstellungen von „{name}“
 	Change a conversation's settings	Einstellungen einer Unterhaltung ändern
