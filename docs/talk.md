@@ -328,7 +328,7 @@ user hasn't seen. The replies are read in the thread.
 - **Following one.** The bell of a thread has every reply announced; a second click leaves it to the
   conversation's setting again, and the arrow beside it has the other levels. **Followed threads**, at
   the head of the list, has those of every conversation, as the server lists them. It is read again
-  when it is opened, else every five minutes: a thread just followed can take that long to be there.
+  when it is opened and when a thread's bell is changed here, else every five minutes.
 
 **New replies are known on this computer alone.** Talk has one read mark for a conversation and all
 its threads, so the count of unread messages includes the replies, here as on the phone, and goes once
@@ -341,8 +341,16 @@ was read.
 in one, or that starts one, waits in the outbox; renaming, following, files, voice messages and polls
 are refused. A page of old replies read from the server is shown and not kept.
 
-**When a thread is gone from the server**, it closes, and the conversation, which stays, says so. What
-was written for it stays "Not sent": it never goes in the conversation instead.
+**When a thread is gone from the server**, it closes, and the conversation, which stays, says so. The
+replies kept on this computer are messages of the conversation again. What was written for it never
+goes in the conversation by itself, and is found there: a message "Not sent", under the name of its
+thread, to be sent again, copied or deleted; what was being written in its box, as soon as the
+conversation's own is empty; a voice message, which can be listened to, sent to the conversation or
+let go.
+
+**A message that isn't sent** though it waited to be, in a thread that isn't open or a conversation that
+isn't on screen, is said by a notice that names both. It is in the thread while that one is open, else
+in the conversation.
 
 **On a server without threads**, none of this is there, nothing is asked, and every message is in the
 conversation. So is a reply whose thread Quatrelle doesn't know yet, until the server lists it.
@@ -509,8 +517,9 @@ The clock beside the emoji button has both.
 
 **The server sends a scheduled message**, not Quatrelle, which can be closed. It does so when its
 own tasks run, so sometimes a few minutes late. A line under the conversation's bar says how many
-wait; **Show** opens them, each with **Change…** (its text and its time) and **Delete**. There is no
-"send now": Talk has none, and deleting one to send it again could send it twice.
+wait; **Show** opens them, each with its time, the thread it goes in when there is one, **Change…**
+(its text and its time) and **Delete**. There is no "send now": Talk has none, and deleting one to send
+it again could send it twice.
 
 - **"The server says this one wasn't sent: look at the conversation first."** Talk can say so of a
   message that did go. Quatrelle shows what it says and sends nothing again.
@@ -756,8 +765,7 @@ a restart, and a send whose answer was lost is looked for before it is sent agai
 - Files sent later, and a scheduled message sent at once.
 - Banning someone, a person's own rights, and changing a conversation's picture.
 - Files sent together shown together: each is a message of its own.
-- A thread started later, deleted or locked, or made from a message already sent. The window of the
-  scheduled messages doesn't say which of them go in a thread.
+- A thread started later, deleted or locked, or made from a message already sent.
 - The microphone and the sound player on macOS.
 
 Threads, files sent together, silent and scheduled messages, what was shared, the settings, open

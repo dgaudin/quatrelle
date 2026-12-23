@@ -203,7 +203,10 @@ A thread's replies come by the conversation's own wait and are kept in its copy;
 open thread is shown and never kept, which would leave a hole in the copy. The engine holds the open
 thread as a second window beside the conversation's (`OpenThread`, in
 `engine/src/session/pim/chats/talk/gestures/threads.rs`; what is new and what is announced in
-`threads/news.rs`): a message is looked for in both by `TalkChats::held`.
+`threads/news.rs`): a message is looked for in both by `TalkChats::held`. A thread that becomes known,
+or no longer is, changes what the conversation shows: the engine asks its worker to say the open one
+again (`Job::Retell`), and what comes takes the place of its window (`Event::Retold`), so that a message
+is always in one of the two.
 
 What a Teams channel will use again is written for both services: `ThreadMark` and `ThreadSummary`
 (`model/src/pim/teams/threads.rs`), where a title may be missing and new replies may be counted, and

@@ -985,7 +985,9 @@ before anything is asked.
   (`lastCommonReadId`) and ends when that changes: the ticks follow without waiting for the list.
 - **Threads** (Talk 22 and later): a conversation's are read as it opens, a minute apart at least, and
   when a message says one was started or renamed, every 3 seconds at most; those followed at the start,
-  every 5 minutes and when their list is opened. New replies come with the conversation's messages.
+  every 5 minutes, when their list is opened and when a thread's level is changed here. A full list of
+  50, or one that is empty, takes none of those known away: one that is gone says so as it is opened.
+  New replies come with the conversation's messages.
 - **Pages** are 100 messages: the newest when a room is opened, the earlier ones when the user
   goes up.
 - **Sending** is one message at a time, in order, from records kept on disk before anything goes;
