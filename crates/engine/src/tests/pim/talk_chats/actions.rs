@@ -423,3 +423,35 @@ fn talk_link_takes_a_chat_that_is_not_open() {
     }
     done(s);
 }
+
+/// New replies in a thread have no count at the server: "Mark as read" is there for them too. The one
+/// mark there is is the conversation's, so nothing is marked unread from a reply its thread alone shows.
+#[test]
+fn what_threads_change_of_the_menus() {
+    use quatrelle_model::pim::teams::{Fresh, ThreadMark, ThreadSummary};
+    let mut s = started("talk-actions-threads");
+    let r1 = row_id("sample", "r1");
+    let caps = NextcloudCaps { threads: true, ..full_caps() };
+    checked(&mut s, caps);
+    s.talk_chats.threads.apart = true;
+    let read =
+        |s: &Session| offered(s, ChatService::Talk, Some(&r1)).into_iter().filter(|a| matches!(a, A::MarkRead | A::MarkUnread)).collect::<Vec<_>>();
+    let said = |s: &mut Session, fresh| {
+        let thread = ThreadSummary { root: "5".into(), title: Some("Roof".into()), fresh, ..Default::default() };
+        s.apply(event(talk::Event::Threads { account: "sample".into(), room: "r1".into(), threads: vec![thread], up_to: 6 }));
+    };
+    said(&mut s, Fresh::No);
+    assert_eq!(read(&s), [A::MarkUnread]);
+    said(&mut s, Fresh::Some);
+    assert_eq!(read(&s), [A::MarkRead]);
+    open(&mut s, "r1");
+    let bob = |id: i64| ChatMessage { replyable: true, ..message("r1", id, user("bob", "Bob")) };
+    s.apply(event(talk::Event::Messages { account: "sample".into(), room: "r1".into(), messages: vec![bob(5)], older: false, more_before: false }));
+    let mut t = crate::OpenThread::default();
+    t.root = 5;
+    t.window = [ChatMessage { thread: Some(ThreadMark { root: "5".into(), ..Default::default() }), ..bob(6) }].into_iter().collect();
+    s.talk_chats.thread = Some(t);
+    let from = |s: &Session, m: &str| s.message_actions(ChatService::Talk, &r1, m).into_iter().find(|a| a.id == A::UnreadFrom).map(|a| a.possible);
+    assert_eq!((from(&s, "5"), from(&s, "6")), (Some(true), Some(false)));
+    done(s);
+}

@@ -302,3 +302,27 @@ fn a_few_lots_go_at_once() {
     sent(&mut s, &paths, json!({}));
     done(s);
 }
+
+/// Those sent in a thread are followed there, not in the conversation, and come back with it named.
+#[test]
+fn files_sent_in_a_thread_are_followed_there() {
+    let mut s = with_files("talk-parcel-thread", vec![]);
+    s.talk_chats.threads.apart = true;
+    let caps = quatrelle_model::NextcloudCaps { talk: true, chat: true, max_length: 1_000, captions: true, threads: true, ..Default::default() };
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    let mut t = crate::OpenThread::default();
+    t.root = 5;
+    s.talk_chats.thread = Some(t);
+    let paths = written("files-thread", &["plan.pdf"]);
+    let there = sent(&mut s, &paths, json!({"thread": "5"}));
+    let going =
+        |s: &Session| (s.talk_parcel(&r2(), Some("5")).is_some(), s.talk_parcel(&r2(), Some("9")).is_some(), s.talk_parcel(&r2(), None).is_some());
+    assert_eq!(going(&s), (true, false, false));
+    let here = sent(&mut s, &paths, json!({}));
+    assert_eq!(going(&s), (true, false, true));
+    went(&mut s, "sample", there, &[(0, PARCEL_NOT_SHARED)], false);
+    assert_eq!((going(&s), given_back(&mut s).unwrap().0["thread"].clone()), ((false, false, true), json!("5")));
+    went(&mut s, "sample", here, &[(0, PARCEL_NOT_SHARED)], false);
+    assert!(given_back(&mut s).unwrap().0.get("thread").is_none());
+    done(s);
+}
