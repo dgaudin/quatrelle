@@ -28,13 +28,29 @@ struct Brought {
     folder: String,
     /// What tells it there: [`mark`].
     mark: String,
-    /// How many times it's expected, and since when.
+    /// How many times it's expected with a number not known yet, and since when.
     times: u32,
     at: i64,
+    /// The numbers its server gave the copies filed.
+    uids: Vec<u32>,
+}
+
+/// How a message is expected.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Awaited {
+    times: u32,
+    at: i64,
+    uids: Vec<u32>,
+}
+
+impl Awaited {
+    fn is_over(&self) -> bool {
+        self.times == 0 && self.uids.is_empty()
+    }
 }
 
 /// The same in memory, by account, folder and mark.
-pub(super) type Expected = HashMap<(String, String, String), (u32, i64)>;
+pub(super) type Expected = HashMap<(String, String, String), Awaited>;
 
 /// What tells a message once it's in another account: its Message-ID, or without one (a server
 /// may give it one) who wrote it, when and about what.
@@ -56,9 +72,35 @@ impl Session {
         let all = self.brought();
         for m in mail {
             let e = all.entry((account.to_string(), folder.to_string(), mark(&m.message_id, m))).or_default();
-            *e = (e.0.saturating_add(1), at);
+            (e.times, e.at) = (e.times.saturating_add(1), at);
         }
         self.keep_brought();
+    }
+
+    /// Messages filed, each with its copy's id: where that id is the number the copy has in its
+    /// folder (IMAP), that one alone is expected from now on, and another message of the same
+    /// Message-ID is new mail. Asked while the originals are still listed.
+    pub(in crate::session::mailboxes) fn brought_as(&mut self, filed: &[(MessageKey, String)], account: &str, folder: &str) {
+        if self.brought().is_empty() || self.account(account).is_none_or(|a| a.config.is_api()) {
+            return;
+        }
+        let known: Vec<(String, u32)> = filed
+            .iter()
+            .filter_map(|(k, id)| Some((self.folder_state(&k.account, &k.folder).find(k.uid).map(|m| mark(&m.message_id, m))?, id.parse().ok()?)))
+            .collect();
+        let mut changed = false;
+        for (mark, uid) in known {
+            let key = (account.to_string(), folder.to_string(), mark);
+            // None left: it came in before its server's answer did.
+            if let Some(e) = self.brought().get_mut(&key).filter(|e| e.times > 0) {
+                e.times = e.times.saturating_sub(1);
+                e.uids.push(uid);
+                changed = true;
+            }
+        }
+        if changed {
+            self.keep_brought();
+        }
     }
 
     /// Messages that stayed where they were aren't expected any more.
@@ -70,7 +112,7 @@ impl Session {
             stayed.iter().filter_map(|k| self.folder_state(&k.account, &k.folder).find(k.uid).map(|m| mark(&m.message_id, m))).collect();
         let mut gone = false;
         for m in marks {
-            gone |= self.take_brought(account, folder, &m);
+            gone |= self.take_brought(account, folder, &m, None);
         }
         if gone {
             self.keep_brought();
@@ -86,7 +128,8 @@ impl Session {
         let mut gone = false;
         let new = arrived.into_iter().filter(|m| {
             // Its server may have given it a Message-ID it didn't have.
-            let brought = self.take_brought(account, folder, &mark(&m.message_id, m)) || self.take_brought(account, folder, &mark("", m));
+            let uid = Some(m.key.uid);
+            let brought = self.take_brought(account, folder, &mark(&m.message_id, m), uid) || self.take_brought(account, folder, &mark("", m), uid);
             gone |= brought;
             !brought
         });
@@ -97,12 +140,18 @@ impl Session {
         new
     }
 
-    fn take_brought(&mut self, account: &str, folder: &str, mark: &str) -> bool {
+    /// One message of `mark` less to expect: the copy numbered `uid`, else one whose number isn't
+    /// known.
+    fn take_brought(&mut self, account: &str, folder: &str, mark: &str, uid: Option<u32>) -> bool {
         let all = self.brought();
         let key = (account.to_string(), folder.to_string(), mark.to_string());
-        let Some((times, _)) = all.get_mut(&key).filter(|(n, _)| *n > 0) else { return false };
-        *times = times.saturating_sub(1);
-        if *times == 0 {
+        let Some(e) = all.get_mut(&key) else { return false };
+        match uid.and_then(|uid| e.uids.iter().position(|u| *u == uid)) {
+            Some(i) => drop(e.uids.swap_remove(i)),
+            None if e.times > 0 => e.times = e.times.saturating_sub(1),
+            None => return false,
+        }
+        if e.is_over() {
             all.remove(&key);
         }
         true
@@ -121,7 +170,8 @@ impl Session {
                 }
                 None => Vec::new(),
             };
-            let all = all.into_iter().filter(|b| b.at >= since && b.times > 0).map(|b| ((b.account, b.folder, b.mark), (b.times, b.at))).collect();
+            let all = all.into_iter().map(|b| ((b.account, b.folder, b.mark), Awaited { times: b.times, at: b.at, uids: b.uids }));
+            let all = all.filter(|(_, e)| e.at >= since && !e.is_over()).collect();
             self.work.transfers.brought = Some(all);
         }
         self.work.transfers.brought.get_or_insert_default()
@@ -131,17 +181,18 @@ impl Session {
     fn keep_brought(&mut self) {
         let Some(all) = &mut self.work.transfers.brought else { return };
         if all.len() > BROUGHT_MAX {
-            let mut ages: Vec<i64> = all.values().map(|(_, at)| *at).collect();
+            let mut ages: Vec<i64> = all.values().map(|e| e.at).collect();
             ages.sort_unstable();
             let since = ages.get(ages.len().saturating_sub(BROUGHT_MAX)).copied().unwrap_or(i64::MIN);
-            all.retain(|_, (_, at)| *at >= since);
+            all.retain(|_, e| e.at >= since);
         }
-        let of = |((account, folder, mark), (times, at)): (&(String, String, String), &(u32, i64))| Brought {
+        let of = |((account, folder, mark), e): (&(String, String, String), &Awaited)| Brought {
             account: account.clone(),
             folder: folder.clone(),
             mark: mark.clone(),
-            times: *times,
-            at: *at,
+            times: e.times,
+            at: e.at,
+            uids: e.uids.clone(),
         };
         let doc: Vec<Brought> = all.iter().map(of).collect();
         if let Some(store) = &self.store

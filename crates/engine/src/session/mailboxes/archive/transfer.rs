@@ -514,6 +514,7 @@ impl Session {
         }
         let stayed: Vec<MessageKey> = kept.iter().map(|(k, _)| k.clone()).collect();
         self.not_brought(&stayed, &gesture.to, &gesture.folder);
+        self.brought_as(&filed, &gesture.to, &gesture.folder);
         let filed: Vec<MessageKey> = filed.into_iter().map(|(k, _)| k).collect();
         if leaves && !filed.is_empty() {
             self.apply_op(&id.1, Op::Expunge { keys: filed.clone(), tidy: false });

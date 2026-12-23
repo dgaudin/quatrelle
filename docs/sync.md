@@ -294,7 +294,10 @@ what it announces is done:
 - **Rules.** A rule's move isn't on Undo and is said only when something stays; a message already on
   its way isn't sent again. What a move or a copy brings into another account's Inbox isn't new mail
   there (`transfer/brought.rs`, `brought.json`, 60 days): no rule takes it and it isn't announced, so
-  two rules can't pass a message round, a restart or not.
+  two rules can't pass a message round, a restart or not. Once filed on an IMAP server, the copy is
+  expected by its number: another message of the same Message-ID (the same mail written to both
+  addresses) is new mail. The web APIs' ids aren't numbers here: there the first of that Message-ID to
+  arrive is taken for it.
 - **Follow-ups** (`transfer/followed.rs`). A flag's days, title and reminder go along in the carnet.
   Exchange is given them all (in another person's mailbox, never the reminder: it would ring for
   them). Microsoft 365 is given the days; the title and the reminder are then kept on this computer,

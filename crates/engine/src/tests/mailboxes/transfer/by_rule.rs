@@ -132,7 +132,7 @@ fn two_rules_never_pass_a_message_round() {
             s.follow_transfers();
         }
         s.new_mail.clear();
-        arrives(&mut s, "a2", 9, &copy);
+        arrives(&mut s, "a2", 7, &copy);
         assert!(steps(&s.take_jobs()).is_empty(), "restarted {restarted}: sent back");
         assert!(s.new_mail.is_empty(), "nor announced a second time");
         // One that comes by itself is new, the same Message-ID or not.
@@ -151,7 +151,7 @@ fn a_message_moved_by_hand_is_left_by_the_rules_there() {
     s.run("mail.move", &json!({"account": "a2", "folder": "INBOX", "keys": [key]})).unwrap();
     let jobs = s.take_jobs();
     play(&mut s, jobs);
-    arrives(&mut s, "a2", 9, &copy);
+    arrives(&mut s, "a2", 7, &copy);
     assert!(steps(&s.take_jobs()).is_empty());
     done(s);
 }
@@ -164,7 +164,7 @@ fn a_message_that_stayed_is_not_expected_there() {
     let jobs = run_now(&mut s);
     net(&mut s, &jobs[0], 0, Some((1, TRANSFER_TOO_BIG)), None);
     s.take_jobs();
-    arrives(&mut s, "a2", 9, &copy);
+    arrives(&mut s, "a2", 7, &copy);
     assert_eq!(steps(&s.take_jobs()).len(), 1);
     done(s);
 }
@@ -198,4 +198,27 @@ fn a_quick_step_moves_mail_into_any_account() {
     assert!(said(&s).iter().any(|t| t.contains("moved to Office")), "{:?}", said(&s));
     assert_eq!(s.undo.len(), 1);
     done(s);
+}
+
+/// The same message written to both of the user's addresses: the one the other account got by itself
+/// is new there, whichever comes first; the copy a rule brought is the one that isn't.
+#[test]
+fn a_message_of_the_same_id_is_new_beside_the_copy_brought() {
+    for own_first in [true, false] {
+        let mut s = ruled("by-rule-both-addresses", &[rule("a1", "Plans", "a2", "INBOX")]);
+        let copy = Summary { date: NOW, ..plans(&s) };
+        let jobs = run_now(&mut s);
+        play(&mut s, jobs);
+        s.new_mail.clear();
+        // The copy was filed as 7, as `play` says.
+        let (own, brought) = if own_first { (6, 7) } else { (8, 7) };
+        let mut order = [own, brought];
+        order.sort_unstable();
+        for uid in order {
+            arrives(&mut s, "a2", uid, &copy);
+            assert_eq!(s.new_mail.iter().filter(|m| m.key.uid == uid).count(), usize::from(uid == own), "own first {own_first}: {uid}");
+            s.new_mail.clear();
+        }
+        done(s);
+    }
 }
