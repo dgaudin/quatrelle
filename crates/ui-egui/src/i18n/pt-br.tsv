@@ -4265,6 +4265,10 @@ tick	Read	Lida
 	Threads can't be renamed in this conversation	Os tópicos não podem ser renomeados nesta conversa
 	Offline: only the replies kept on this computer are shown	Offline: só as respostas guardadas neste computador são mostradas
 	This needs the network	É preciso estar conectado
+	You follow this thread	Você segue este tópico
+	A thread can't be started later	Um tópico não pode ser aberto mais tarde
+	A thread can't be started without notifying anyone	Um tópico não pode ser aberto sem notificar
+	A thread starts with a message, or with one file alone	Um tópico começa com uma mensagem ou com um único arquivo sem texto
 	Threads of the conversation	Tópicos da conversa
 	Open the thread	Mostrar o tópico
 	Older replies	Respostas anteriores

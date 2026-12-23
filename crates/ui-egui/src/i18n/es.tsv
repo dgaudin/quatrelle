@@ -4266,6 +4266,10 @@ tick	Read	Leído
 	Threads can't be renamed in this conversation	No se puede cambiar el nombre de los hilos en esta conversación
 	Offline: only the replies kept on this computer are shown	Sin conexión: solo se muestran las respuestas guardadas en este equipo
 	This needs the network	Hace falta conexión
+	You follow this thread	Sigue este hilo
+	A thread can't be started later	Un hilo no se puede abrir más tarde
+	A thread can't be started without notifying anyone	Un hilo no se puede abrir sin notificar
+	A thread starts with a message, or with one file alone	Un hilo se abre con un mensaje o con un solo archivo sin texto
 	Threads of the conversation	Hilos de la conversación
 	Open the thread	Mostrar el hilo
 	Older replies	Respuestas anteriores

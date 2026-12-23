@@ -4263,6 +4263,10 @@ tick	Read	נקרא
 	Threads can't be renamed in this conversation	אי אפשר לשנות שמות של שרשורים בשיחה הזאת
 	Offline: only the replies kept on this computer are shown	לא מחובר: מוצגות רק התשובות שנשמרו במחשב הזה
 	This needs the network	נדרש חיבור לרשת
+	You follow this thread	השרשור הזה במעקב שלך
+	A thread can't be started later	לא ניתן לפתוח שרשור מאוחר יותר
+	A thread can't be started without notifying anyone	לא ניתן לפתוח שרשור ללא התראה
+	A thread starts with a message, or with one file alone	שרשור נפתח בהודעה, או בקובץ אחד ללא טקסט
 	Threads of the conversation	שרשורי השיחה
 	Open the thread	הצגת השרשור
 	Older replies	תשובות קודמות

@@ -84,7 +84,8 @@ pub(super) fn column(s: &Session, st: &mut UiState, ui: &mut Ui, row: &ChatRow, 
         inside(ui);
     } else {
         let end = if i18n::current().rtl() { egui::Panel::left("talk-threads") } else { egui::Panel::right("talk-threads") };
-        end.resizable(true).default_size(WIDTH).size_range(WIDTHS).frame(egui::Frame::new()).show(ui, inside);
+        let widths = conversations::thread_widths(WIDTHS, ui.available_width());
+        end.resizable(true).default_size(WIDTH).size_range(widths).frame(egui::Frame::new()).show(ui, inside);
     }
     alone
 }
@@ -102,6 +103,9 @@ fn listed(s: &Session, st: &mut UiState, ui: &mut Ui, chat: &str, acts: &mut Vec
             });
         });
         let threads = s.talk_chats.threads_of(chat);
-        conversations::thread_list(ui, &t, &s.clock, conversations::Service::Talk, chat, threads, acts);
+        let write = !s.talk_chats.read_only;
+        if conversations::thread_list(ui, &t, &s.clock, conversations::Service::Talk, chat, threads, write, acts) {
+            conversations::begin_thread(&mut st.conversations, chat);
+        }
     });
 }

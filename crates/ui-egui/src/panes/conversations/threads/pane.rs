@@ -5,19 +5,28 @@
 //! and the box are the conversation's own parts (`chat.rs`, `writing.rs`), drawn on the thread's
 //! window: reactions, edits, files, polls and sounds need nothing of their own here.
 //!
-//! To come: the bell (as the conversation, all messages, mentions, nothing), ⋯ (rename it, copy the
-//! link of its first message).
+//! To come, beside its cross: the bell (as the conversation, all messages, mentions, nothing), ⋯
+//! (rename it, copy the link of its first message).
 
-use egui::{Align, Layout, RichText, Sense, Ui, vec2};
+use egui::{Align, Layout, RichText, Sense, Ui, pos2, vec2};
 use quatrelle_engine::Session;
 use quatrelle_engine::model::pim::teams::{ChatRow, one_line};
 use serde_json::json;
 
 use super::super::view::{ChatView, ThreadView};
 use super::super::{ConversationsUi, Pane, Reader, Reading, show_chat};
-use super::{place, replies};
-use crate::icons::{self, Icon};
-use crate::{Action, UiState, theme, widgets};
+use super::{heading, place, replies, start};
+use crate::icons::Icon;
+use crate::{Action, UiState, i18n, theme, widgets};
+
+/// The narrowest its conversation is left beside it: its messages and its box are read whole there.
+const BESIDE: f32 = 380.0;
+
+/// How wide the column of a thread may be, of the `widths` it has, in a pane `room` wide.
+pub(crate) fn widths(widths: std::ops::RangeInclusive<f32>, room: f32) -> std::ops::RangeInclusive<f32> {
+    let (least, most) = (*widths.start(), *widths.end());
+    least..=(room - BESIDE).clamp(least, most.max(least))
+}
 
 /// The thread `view` is of, of the conversation `row`, read by `reader`; `alone`: in the
 /// conversation's place, which its arrow goes back to.
@@ -41,20 +50,19 @@ fn turn(c: &mut ConversationsUi) {
 /// Its title and its conversation, and the way out of it.
 fn head(p: &Pane, ui: &mut Ui, thread: &ThreadView, row: &ChatRow, alone: bool, acts: &mut Vec<Action>) {
     let mut close = false;
-    ui.horizontal(|ui| {
-        if alone {
-            close |= widgets::tiny_icon_button(ui, Icon::Back, "Back", &p.t).clicked();
-        }
-        let (at, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
-        icons::paint(ui.painter(), at, Icon::Threads, p.t.dim);
-        let title = thread.summary.title.as_deref().unwrap_or_default();
-        let g = widgets::one_line(ui, title, theme::bold(15.0), p.t.text, (ui.available_width() - 40.0).max(60.0));
-        ui.label(g);
+    let (toward, away) = (Layout::left_to_right(Align::Center), Layout::right_to_left(Align::Center));
+    let (toward, away) = if i18n::current().rtl() { (away, toward) } else { (toward, away) };
+    // What is at its end first: the title has the rest.
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 24.0), away, |ui| {
         if !alone {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                close |= widgets::tiny_icon_button(ui, Icon::Close, "Close the thread", &p.t).clicked();
-            });
+            close |= widgets::tiny_icon_button(ui, Icon::Close, "Close the thread", &p.t).clicked();
         }
+        ui.with_layout(toward, |ui| {
+            if alone {
+                close |= widgets::tiny_icon_button(ui, Icon::Back, "Back", &p.t).clicked();
+            }
+            heading(ui, &p.t, thread.summary, 15.0, ui.available_width());
+        });
     });
     let of = widgets::shorten(&one_line(&row.name), 60);
     ui.label(RichText::new(tf!("in {conversation}", conversation = of)).size(12.5).color(p.t.dim));
@@ -66,13 +74,18 @@ fn head(p: &Pane, ui: &mut Ui, thread: &ThreadView, row: &ChatRow, alone: bool, 
     }
 }
 
-/// Under the first message of the open thread: how many answered it, between two lines.
+/// Under the first message of the open thread: how many answered it, before a line; the line alone when
+/// nobody has.
 pub(in super::super) fn beginning(p: &Pane, ui: &mut Ui, thread: &ThreadView) {
     ui.add_space(8.0);
-    let label = replies(thread.summary.replies);
-    let g = ui.painter().layout_no_wrap(label, theme::regular(12.0), p.t.dim);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), g.size().y + 4.0), Sense::hover());
-    let (left, stroke) = (r.left() + g.size().x + 8.0, egui::Stroke::new(1.0, p.t.border));
-    ui.painter().galley(r.left_top() + vec2(0.0, 2.0), g, p.t.dim);
-    ui.painter().hline(left..=r.right(), r.center().y, stroke);
+    let label = if thread.summary.replies == 0 { String::new() } else { replies(thread.summary.replies) };
+    let g = ui.painter().layout_no_wrap(label.clone(), theme::regular(12.0), p.t.dim);
+    let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), g.size().y + 4.0), Sense::hover());
+    if !label.is_empty() {
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &label));
+    }
+    let wide = if g.size().x > 0.0 { g.size().x + 8.0 } else { 0.0 };
+    let left = start(r, wide, r.width() - wide);
+    ui.painter().hline(left..=left + r.width() - wide, r.center().y, egui::Stroke::new(1.0, p.t.border));
+    ui.painter().galley(pos2(start(r, 0.0, g.size().x), r.top() + 2.0), g, p.t.dim);
 }

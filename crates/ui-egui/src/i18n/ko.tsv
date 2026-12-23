@@ -4265,6 +4265,10 @@ tick	Read	읽음
 	Threads can't be renamed in this conversation	이 대화에서는 스레드 이름을 바꿀 수 없습니다
 	Offline: only the replies kept on this computer are shown	오프라인: 이 컴퓨터에 보관된 답장만 표시됩니다
 	This needs the network	네트워크 연결이 필요합니다
+	You follow this thread	이 스레드를 팔로우하고 있습니다
+	A thread can't be started later	스레드는 나중에 시작할 수 없습니다
+	A thread can't be started without notifying anyone	스레드는 알림 없이 시작할 수 없습니다
+	A thread starts with a message, or with one file alone	스레드는 메시지 또는 글 없는 파일 하나로 시작합니다
 	Threads of the conversation	대화의 스레드
 	Open the thread	스레드 열기
 	Older replies	이전 답장

@@ -4267,6 +4267,10 @@ tick	Read	Прочитано
 	Threads can't be renamed in this conversation	В этой беседе ветки нельзя переименовать
 	Offline: only the replies kept on this computer are shown	Нет сети: показаны только ответы, сохранённые на этом компьютере
 	This needs the network	Для этого нужна сеть
+	You follow this thread	Вы следите за этой веткой
+	A thread can't be started later	Ветку нельзя начать позже
+	A thread can't be started without notifying anyone	Ветку нельзя начать без уведомления
+	A thread starts with a message, or with one file alone	Ветка начинается с сообщения или с одного файла без текста
 	Threads of the conversation	Ветки беседы
 	Open the thread	Открыть ветку
 	Older replies	Более ранние ответы

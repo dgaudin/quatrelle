@@ -1,35 +1,103 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The threads listed beside a conversation, the most recently active first: each its title, who
-//! wrote last and what, how many answered; a click opens it.
-//!
-//! To come: who wrote last, the dot of new replies, "Start a thread…", those followed in all the
-//! conversations (each with its own).
+//! The threads listed beside a conversation, the most recently active first: each its title and when
+//! something last came, who wrote last and what, how many answered, a bell when the user follows it and
+//! the dot of new replies; a click opens it. Without any, the way to begin one.
 
-use egui::{RichText, Ui};
+use egui::{Color32, Rect, RichText, Sense, Ui, pos2, vec2};
+use quatrelle_engine::ChatMembers;
 use quatrelle_engine::model::dates::Clock;
-use quatrelle_engine::model::pim::teams::ThreadSummary;
+use quatrelle_engine::model::pim::teams::{ThreadSummary, one_line};
 use serde_json::json;
 
+use super::super::chat::name_of;
 use super::super::view::Service;
-use super::{replies, when};
-use crate::Action;
+use super::{DOT, ICON, called, dot, focus_ring, replies, said, start, when};
+use crate::icons::{self, Icon};
 use crate::theme::Tokens;
+use crate::{Action, theme, widgets};
 
-/// `threads` of conversation `chat` of `service`.
-pub(crate) fn list(ui: &mut Ui, t: &Tokens, clock: &Clock, service: Service, chat: &str, threads: &[ThreadSummary], acts: &mut Vec<Action>) {
+/// How tall a thread is in it, and its margin.
+const ROW: f32 = 66.0;
+const MARGIN: f32 = 8.0;
+/// The most characters of the name of who wrote last.
+const NAME: usize = 40;
+
+/// `threads` of conversation `chat` of `service`; `write`: one can be begun there. Whether that is what
+/// was asked ([`begin`](super::begin)).
+pub(crate) fn list(
+    ui: &mut Ui,
+    t: &Tokens,
+    clock: &Clock,
+    service: Service,
+    chat: &str,
+    threads: &[ThreadSummary],
+    write: bool,
+    acts: &mut Vec<Action>,
+) -> bool {
     if threads.is_empty() {
+        ui.add_space(6.0);
         ui.label(RichText::new(tl!("No thread in this conversation")).color(t.dim));
-        return;
+        ui.add_space(6.0);
+        return write && ui.button(tl!("Start a thread…")).clicked();
     }
     egui::ScrollArea::vertical().id_salt(("threads", chat)).auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
         for thread in threads {
-            let title = thread.title.as_deref().unwrap_or_default();
-            if ui.link(RichText::new(title).size(13.5).color(t.text)).clicked() {
+            if row(ui, t, clock, service, thread).clicked() {
                 acts.extend(service.act("openThread", json!({"chat": chat, "thread": thread.root})));
             }
-            ui.label(RichText::new(format!("{} · {}", replies(thread.replies), when(thread.last_at, clock))).size(12.0).color(t.dim));
-            ui.add_space(8.0);
         }
     });
+    false
+}
+
+/// Who wrote last in `thread` and what, on one line: "Bob: It left yesterday"; empty without a reply.
+fn last(service: Service, thread: &ThreadSummary) -> String {
+    let name = widgets::shorten(&name_of(service, &ChatMembers::default(), &thread.last_from), NAME);
+    let line = one_line(&thread.last_line);
+    match (name.is_empty(), line.is_empty()) {
+        (false, false) => tf!("{what}: {value}", what = name, value = line),
+        (true, _) => line,
+        (false, true) => name,
+    }
+}
+
+fn row(ui: &mut Ui, t: &Tokens, clock: &Clock, service: Service, thread: &ThreadSummary) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::click());
+    widgets::named(ui, &resp, &said(thread, &[&last(service, thread), &when(thread.last_at, clock)]), true, None);
+    if !ui.is_rect_visible(rect) {
+        return resp;
+    }
+    let (new, painter) = (thread.fresh.any(), ui.painter_at(rect));
+    painter.rect_filled(rect, 6.0, if resp.hovered() { t.hover_row } else { Color32::TRANSPARENT });
+    focus_ring(ui, t, &resp, rect.shrink(1.0));
+    let inside = rect.shrink2(vec2(MARGIN, 7.0));
+    let (first, second, third) = (inside.top(), inside.top() + 19.0, inside.top() + 36.0);
+    // Its title and when something last came.
+    let font = |size| if new { theme::bold(size) } else { theme::regular(size) };
+    let time = painter.layout_no_wrap(when(thread.last_at, clock), font(12.0), if new { t.accent } else { t.dim });
+    let time_at = start(inside, inside.width() - time.size().x, time.size().x);
+    let icon = Rect::from_min_size(pos2(start(inside, 0.0, 16.0), first + 1.0), vec2(16.0, 16.0));
+    icons::paint(&painter, icon, Icon::Threads, if new { t.accent } else { t.dim });
+    let title = widgets::one_line(ui, &called(thread), font(13.5), t.text, (inside.width() - ICON - time.size().x - 8.0).max(40.0));
+    painter.galley(pos2(start(inside, ICON, title.size().x), first), title, t.text);
+    painter.galley(pos2(time_at, first + 1.0), time, t.dim);
+    // Who wrote last, and what.
+    let words = widgets::one_line(ui, &last(service, thread), theme::regular(12.5), t.dim, inside.width() - ICON);
+    painter.galley(pos2(start(inside, ICON, words.size().x), second), words, t.dim);
+    // How many answered, the bell, what is new.
+    let count = painter.layout_no_wrap(replies(thread.replies), theme::regular(12.0), t.dim);
+    let (mut from, middle) = (ICON + count.size().x + 8.0, third + count.size().y / 2.0);
+    painter.galley(pos2(start(inside, ICON, count.size().x), third), count, t.dim);
+    if thread.followed {
+        icons::paint(&painter, Rect::from_min_size(pos2(start(inside, from, 14.0), middle - 7.0), vec2(14.0, 14.0)), Icon::Reminder, t.dim);
+        from += ICON;
+    }
+    if new {
+        dot(&painter, t, start(inside, from, 8.0), middle);
+        let g = widgets::one_line(ui, tl!("New replies"), theme::bold(12.0), t.accent, (inside.width() - from - DOT).max(20.0));
+        painter.galley(pos2(start(inside, from + DOT, g.size().x), middle - g.size().y / 2.0), g, t.accent);
+    }
+    resp
 }

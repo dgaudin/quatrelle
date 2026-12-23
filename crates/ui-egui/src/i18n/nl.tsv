@@ -4264,6 +4264,10 @@ tick	Read	Gelezen
 	Threads can't be renamed in this conversation	De naam van threads kan in dit gesprek niet worden gewijzigd
 	Offline: only the replies kept on this computer are shown	Offline: alleen de antwoorden die op deze computer zijn bewaard worden getoond
 	This needs the network	Hiervoor is een netwerkverbinding nodig
+	You follow this thread	Je volgt deze thread
+	A thread can't be started later	Een thread kan niet later worden begonnen
+	A thread can't be started without notifying anyone	Een thread kan niet zonder melding worden begonnen
+	A thread starts with a message, or with one file alone	Een thread begint met een bericht, of met één bestand zonder tekst
 	Threads of the conversation	Threads van het gesprek
 	Open the thread	De thread openen
 	Older replies	Oudere antwoorden

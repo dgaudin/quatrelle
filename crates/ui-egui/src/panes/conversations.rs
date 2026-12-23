@@ -51,7 +51,9 @@ pub(crate) use menus::{
 };
 #[cfg(test)]
 pub(crate) use threads::draft_key as thread_draft;
-pub(crate) use threads::{list as thread_list, pane as thread_pane};
+pub(crate) use threads::{begin as begin_thread, list as thread_list, pane as thread_pane, widths as thread_widths};
+#[cfg(test)]
+pub(crate) use view::ThreadView;
 pub(crate) use view::{ChatView, Service};
 
 pub(crate) use chat::{Pane, Reader, chat, poll_voters, show as show_chat, tag as chat_tag};

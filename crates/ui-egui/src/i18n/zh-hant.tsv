@@ -4277,6 +4277,10 @@ tick	Read	已讀
 	Threads can't be renamed in this conversation	此對話中的討論串無法重新命名
 	Offline: only the replies kept on this computer are shown	離線：僅顯示保存在此電腦上的回覆
 	This needs the network	需要網路連線
+	You follow this thread	你已追蹤此討論串
+	A thread can't be started later	討論串無法稍後開始
+	A thread can't be started without notifying anyone	討論串無法在不通知的情況下開始
+	A thread starts with a message, or with one file alone	討論串以一則訊息或單獨一個檔案開始
 	Threads of the conversation	對話中的討論串
 	Open the thread	開啟討論串
 	Older replies	較早的回覆

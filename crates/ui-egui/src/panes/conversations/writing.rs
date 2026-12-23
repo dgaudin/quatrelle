@@ -143,6 +143,8 @@ pub(crate) struct ChatDraft {
     plain: bool,
     /// The title of the thread that what is written begins (Talk), while one is (`threads/title.rs`).
     pub(crate) title: Option<String>,
+    /// That title was drawn: it had the keyboard given to it.
+    pub(super) titling: bool,
 }
 
 impl ChatDraft {
@@ -182,6 +184,22 @@ impl ChatDraft {
         self.changed();
     }
 
+    /// `why` said under the box, which keeps what it holds.
+    pub(super) fn refuse(&mut self, why: &str) {
+        attach::changing(self);
+        attach::say(self, why.to_string());
+    }
+
+    /// What was said under the box no longer holds.
+    pub(super) fn unsay(&mut self) {
+        attach::changing(self);
+    }
+
+    /// The keyboard goes back to the box, where it was.
+    pub(super) fn focus_box(&mut self) {
+        attach::back_to_the_box(self);
+    }
+
     /// What's said under the box of the last refusal.
     #[cfg(test)]
     pub(crate) fn said(&self) -> Option<&'static str> {
@@ -209,15 +227,15 @@ fn box_id(key: &str) -> egui::Id {
 }
 
 /// Whether Esc is the open chat's box's: it has the keyboard, and people are offered (Esc closes
-/// the offer) or a message is edited (Esc lets the edit go). The window's own Esc (emptying the
-/// search) waits then.
+/// the offer) or a message is edited (Esc lets the edit go), or the title of a thread being begun has
+/// it (Esc lets the thread go). The window's own Esc (emptying the search) waits then.
 pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Option<&str>) -> bool {
     let Some(chat) = open else { return false };
     // The conversation's box, or that of the thread beside it.
-    [&c.reading, &c.threads.reading]
-        .into_iter()
-        .map(|r| r.key(chat))
-        .any(|key| ctx.memory(|m| m.has_focus(box_id(&key))) && c.drafts.get(&key).is_some_and(|d| d.offering() || d.editing.is_some()))
+    [&c.reading, &c.threads.reading].into_iter().map(|r| r.key(chat)).any(|key| {
+        let held = |d: &ChatDraft| d.offering() || d.editing.is_some();
+        super::threads::title::has_keyboard(ctx, &key) || (ctx.memory(|m| m.has_focus(box_id(&key))) && c.drafts.get(&key).is_some_and(held))
+    })
 }
 
 /// The draft of key `chat` (`Reading::key`), made when there is none: past [`DRAFTS_MAX`], the one
@@ -226,7 +244,7 @@ pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Optio
 pub(crate) fn draft<'a>(c: &'a mut ConversationsUi, chat: &str) -> &'a mut ChatDraft {
     c.drafted = c.drafted.saturating_add(1);
     if !c.drafts.contains_key(chat) && c.drafts.len() >= DRAFTS_MAX {
-        let written = |d: &ChatDraft| !d.text.is_empty() || d.editing.is_some() || !d.parts.is_empty();
+        let written = |d: &ChatDraft| !d.text.is_empty() || d.editing.is_some() || !d.parts.is_empty() || d.title.is_some();
         let oldest =
             c.drafts.iter().filter(|(k, _)| !is_new(k) && k.as_str() != PRIVATE).min_by_key(|(_, d)| (written(d), d.used)).map(|(k, _)| k.clone());
         // Its pasted pictures' files go with it.
@@ -445,8 +463,8 @@ impl Foot<'_> {
         } else {
             reply::banner(ui, t, self.view, reply);
         }
-        if own && self.view.thread.is_none() {
-            super::threads::title::field(ui, t, d);
+        if own && self.view.thread.is_none() && d.editing.is_none() {
+            super::threads::title::field(ui, t, d, self.key, reply);
         }
         let turned = own && sending::lines(self, ui, d);
         let picked = if focused { mentions::rows(ui, t, d) } else { None };
@@ -485,7 +503,9 @@ impl Foot<'_> {
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         let before = sound.refused.is_some().then(|| d.text.clone());
-                        edit(ui, t, d, self.id);
+                        // Of the two boxes of a conversation and its thread, which is which.
+                        let hint = if self.view.thread.is_some() { tl!("Reply in the thread") } else { tl!("Write a message") };
+                        edit(ui, t, d, self.id, hint);
                         if before.is_some_and(|b| b != d.text) {
                             sound.refused = None;
                         }

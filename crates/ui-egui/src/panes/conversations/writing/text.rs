@@ -96,8 +96,9 @@ pub(super) fn toggle(d: &mut ChatDraft, get: fn(&Style) -> bool, set: fn(&mut St
 }
 
 /// The text box: its bold and italic drawn from the styles, which follow each change as the mail
-/// editor's do, and its mentions as a bubble draws them, which follow it too.
-pub(super) fn edit(ui: &mut Ui, t: &Tokens, d: &mut ChatDraft, id: egui::Id) {
+/// editor's do, and its mentions as a bubble draws them, which follow it too. `hint`: what is written
+/// there, while it is empty.
+pub(super) fn edit(ui: &mut Ui, t: &Tokens, d: &mut ChatDraft, id: egui::Id, hint: &str) {
     d.styles.fit(&d.text);
     let before = d.text.clone();
     let styles = d.styles.clone();
@@ -121,7 +122,7 @@ pub(super) fn edit(ui: &mut Ui, t: &Tokens, d: &mut ChatDraft, id: egui::Id) {
     let out = egui::TextEdit::multiline(&mut d.text)
         .id(id)
         .frame(egui::Frame::NONE)
-        .hint_text(tl!("Write a message"))
+        .hint_text(hint)
         .desired_width(f32::INFINITY)
         .desired_rows(1)
         .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))

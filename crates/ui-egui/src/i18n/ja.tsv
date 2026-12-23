@@ -4263,6 +4263,10 @@ tick	Read	既読
 	Threads can't be renamed in this conversation	この会話ではスレッドの名前を変更できません
 	Offline: only the replies kept on this computer are shown	オフライン: このコンピューターに保存された返信だけを表示しています
 	This needs the network	ネットワーク接続が必要です
+	You follow this thread	このスレッドをフォローしています
+	A thread can't be started later	スレッドは後で開始できません
+	A thread can't be started without notifying anyone	スレッドは通知せずに開始できません
+	A thread starts with a message, or with one file alone	スレッドはメッセージ、または本文なしのファイル 1 つで始まります
 	Threads of the conversation	会話のスレッド
 	Open the thread	スレッドを開く
 	Older replies	以前の返信

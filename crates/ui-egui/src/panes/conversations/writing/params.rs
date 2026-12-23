@@ -88,7 +88,7 @@ impl Refusal {
             TALK_AWAY if verb_of(id) == "schedule" => Some(Refusal::LaterAway),
             LATER_MAYBE if verb_of(id) == "schedule" => Some(Refusal::MayBeScheduled),
             _ if verb_of(id) == "schedule" => Some(Refusal::NotScheduled),
-            _ if verb_of(id) == "sendFiles" => Some(Refusal::NotShared),
+            _ if matches!(verb_of(id), "sendFiles" | "attach") => Some(Refusal::NotShared),
             _ if verb_of(id) == "create" => Some(Refusal::NotCreated),
             _ if verb_of(id) == "edit" => Some(Refusal::NotEdited),
             _ => None,
@@ -134,7 +134,7 @@ pub(super) fn key_of(chat: &str, params: &Value) -> String {
 /// Whether `verb` sends what the box holds: refused, its words, its files and how it was to go come
 /// back in it.
 fn sends(verb: &str) -> bool {
-    matches!(verb, "send" | "sendFiles" | "schedule" | "startThread")
+    matches!(verb, "send" | "sendFiles" | "schedule" | "startThread" | "attach")
 }
 
 /// The verb of a service's command (`send` of `teams.send` and of `talk.send`): the box's
@@ -234,7 +234,7 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
     if verb_of(id) == "edit" {
         editing::refused_edit(d, params);
     } else if sends(verb_of(id))
-        && let Some(text) = params.get("text").and_then(Value::as_str).or((verb_of(id) == "sendFiles").then_some(""))
+        && let Some(text) = params.get("text").and_then(Value::as_str).or(matches!(verb_of(id), "sendFiles" | "attach").then_some(""))
     {
         let styles = styled(text, &ranges_of(text, params, "bold"), &ranges_of(text, params, "italic"));
         let mentions = mentions::of_bytes(text, &mentions_of(text, params));
@@ -246,7 +246,9 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
                 words.into_box(d);
             }
         }
-        attach::put_back(d, params);
+        // One file alone, which begins a thread, goes by its path.
+        let alone = params.get("path").map(|p| json!({"paths": [p]}));
+        attach::put_back(d, alone.as_ref().unwrap_or(params));
         sending::put_back(d, params);
     }
     if said.is_some() {

@@ -17,6 +17,7 @@ mod notices;
 mod people_row;
 mod smooth;
 mod talk;
+mod threads;
 mod twice;
 
 pub(super) const ME: &str = "00000000-0000-0000-0000-00000000000a";

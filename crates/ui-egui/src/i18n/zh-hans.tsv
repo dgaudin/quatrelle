@@ -4274,6 +4274,10 @@ tick	Read	已读
 	Threads can't be renamed in this conversation	此对话中的话题无法重命名
 	Offline: only the replies kept on this computer are shown	离线：仅显示保存在此计算机上的回复
 	This needs the network	需要网络连接
+	You follow this thread	你已关注此话题
+	A thread can't be started later	话题不能稍后发起
+	A thread can't be started without notifying anyone	话题不能在不通知的情况下发起
+	A thread starts with a message, or with one file alone	话题以一条消息或单独一个文件开始
 	Threads of the conversation	对话中的话题
 	Open the thread	打开话题
 	Older replies	更早的回复

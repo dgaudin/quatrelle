@@ -4271,6 +4271,10 @@ tick	Read	تمت القراءة
 	Threads can't be renamed in this conversation	لا يمكن إعادة تسمية السلاسل في هذه المحادثة
 	Offline: only the replies kept on this computer are shown	غير متصل: لا تظهر إلا الردود المحفوظة على هذا الكمبيوتر
 	This needs the network	يتطلب هذا اتصالًا بالشبكة
+	You follow this thread	أنت تتابع هذه السلسلة
+	A thread can't be started later	لا يمكن بدء سلسلة لاحقًا
+	A thread can't be started without notifying anyone	لا يمكن بدء سلسلة دون إشعار
+	A thread starts with a message, or with one file alone	تبدأ السلسلة برسالة، أو بملف واحد دون نص
 	Threads of the conversation	سلاسل المحادثة
 	Open the thread	فتح السلسلة
 	Older replies	ردود أقدم

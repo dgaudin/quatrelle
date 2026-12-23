@@ -288,7 +288,8 @@ impl MailApp {
             // As Teams': what Talk's box asked for and the engine refused goes back in the box, the
             // files and the time it was to go with it.
             Action::Run(
-                id @ ("talk.send" | "talk.sendFiles" | "talk.schedule" | "talk.startThread" | "talk.retry" | "talk.discard" | "talk.startWith"),
+                id @ ("talk.send" | "talk.sendFiles" | "talk.schedule" | "talk.startThread" | "talk.attach" | "talk.retry" | "talk.discard"
+                | "talk.startWith"),
                 p,
             ) => {
                 if let Err(e) = self.session.run(id, &p) {

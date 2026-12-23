@@ -211,12 +211,12 @@ pub(super) fn create(d: &mut ChatDraft, who: Option<&mut Who>, full: bool, acts:
 }
 
 /// What `params`, a Talk message's, are to be asked with, and the verb that asks it: at its time when
-/// one was chosen, with its files when there are, else as it is. None, and why said under the box,
+/// one was chosen, with its files when there are, else as it is (`quiet`: notifying no one). None, and why said under the box,
 /// when it can't go so.
-fn way(d: &mut ChatDraft, mut params: Map<String, Value>, now: i64) -> Option<(&'static str, Map<String, Value>)> {
+fn way(d: &mut ChatDraft, mut params: Map<String, Value>, now: i64, quiet: bool) -> Option<(&'static str, Map<String, Value>)> {
     if d.title.is_some() {
         params.retain(|k, _| matches!(k.as_str(), "text" | "mentions"));
-        return title::way(d, params);
+        return title::way(d, params, quiet);
     }
     if d.go.is_none() && d.parts.is_empty() {
         return Some(("send", params));
@@ -248,7 +248,7 @@ fn way(d: &mut ChatDraft, mut params: Map<String, Value>, now: i64) -> Option<(&
 pub(super) fn send(foot: &Foot, ui: &Ui, d: &mut ChatDraft, reply: &mut Option<(String, String)>, acts: &mut Vec<Action>) {
     let Some(params) = message(d, foot.full) else { return };
     let service = foot.view.service;
-    let asked = if service == Service::Talk { way(d, params, foot.s.clock.now) } else { Some(("send", params)) };
+    let asked = if service == Service::Talk { way(d, params, foot.s.clock.now, foot.quiet) } else { Some(("send", params)) };
     let Some((verb, mut params)) = asked else { return };
     params.insert("chat".into(), json!(foot.chat));
     if let Some(thread) = &foot.view.thread {

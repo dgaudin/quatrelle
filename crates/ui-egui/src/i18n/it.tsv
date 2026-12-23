@@ -4265,6 +4265,10 @@ tick	Read	Letto
 	Threads can't be renamed in this conversation	Le discussioni non possono essere rinominate in questa conversazione
 	Offline: only the replies kept on this computer are shown	Offline: sono mostrate solo le risposte conservate su questo computer
 	This needs the network	Serve la rete
+	You follow this thread	Stai seguendo questa discussione
+	A thread can't be started later	Una discussione non può essere aperta più tardi
+	A thread can't be started without notifying anyone	Una discussione non può essere aperta senza notificare
+	A thread starts with a message, or with one file alone	Una discussione si apre con un messaggio o con un solo file senza testo
 	Threads of the conversation	Discussioni della conversazione
 	Open the thread	Mostra la discussione
 	Older replies	Risposte precedenti

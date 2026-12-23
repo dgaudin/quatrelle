@@ -12,7 +12,7 @@ use quatrelle_engine::Session;
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::ChatMessage;
 
-use super::super::threads::beginning;
+use super::super::threads::{beginning, taller};
 use super::heights::Plan;
 use super::{ConversationsUi, Pane, Service, message, outgoing, quote, secs, sender_key, text};
 use crate::theme;
@@ -61,10 +61,13 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
             let view_top = ui.clip_rect().top();
             let mut day = None;
             let mut group: Option<Option<String>> = None;
-            // A thread begins with its first message, and how many answered it.
+            // A thread begins with its first message, under its day, and how many answered it.
             if let Some(thread) = &p.view.thread {
-                if let Some(first) = thread.head {
-                    ui.push_id(("first", &first.id), |ui| message(p, c, ui, first, true, acts));
+                if let Some(head) = thread.head {
+                    let d = p.s.clock.local_day(secs(head.created));
+                    day = Some(d);
+                    day_heading(p, ui, d);
+                    placed(p, c, ui, head, true, false, view_top, acts);
                 }
                 beginning(p, ui, thread);
             }
@@ -85,23 +88,7 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
                     group = None;
                 } else {
                     // The message gone to is laid out wherever it is: it's scrolled to.
-                    match c.reading.heights.plan(ui, m, first, tint == Some(m.id.as_str())) {
-                        Plan::Skip(h) => {
-                            ui.add_space(h);
-                            // The ids after it stay those they have when it's drawn.
-                            ui.skip_ahead_auto_ids(1);
-                        }
-                        plan => {
-                            let top = ui.cursor().top();
-                            ui.push_id(&m.id, |ui| {
-                                if plan == Plan::Measure {
-                                    ui.set_invisible();
-                                }
-                                message(p, c, ui, m, first, acts);
-                            });
-                            c.reading.heights.laid(m, first, top, ui.cursor().top() - top, view_top);
-                        }
-                    }
+                    placed(p, c, ui, m, first, tint == Some(m.id.as_str()), view_top, acts);
                 }
                 if let Some((at, top)) = behind {
                     let r = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.min_rect().bottom()).expand2(vec2(8.0, 3.0));
@@ -164,6 +151,29 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
     // Messages out of view still guessed at: a next frame measures more of them.
     if c.reading.heights.guessed() {
         ui.ctx().request_repaint();
+    }
+}
+
+/// `m` where the cursor is, laid out when it is in view or `forced`, else its place left
+/// (`heights.rs`); `first` of a row of its sender's.
+#[allow(clippy::too_many_arguments)]
+fn placed(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, first: bool, forced: bool, view_top: f32, acts: &mut Vec<Action>) {
+    match c.reading.heights.plan(ui, m, first, forced, || taller(&p.view, m)) {
+        Plan::Skip(h) => {
+            ui.add_space(h);
+            // The ids after it stay those they have when it's drawn.
+            ui.skip_ahead_auto_ids(1);
+        }
+        plan => {
+            let top = ui.cursor().top();
+            ui.push_id(&m.id, |ui| {
+                if plan == Plan::Measure {
+                    ui.set_invisible();
+                }
+                message(p, c, ui, m, first, acts);
+            });
+            c.reading.heights.laid(m, first, top, ui.cursor().top() - top, view_top);
+        }
     }
 }
 

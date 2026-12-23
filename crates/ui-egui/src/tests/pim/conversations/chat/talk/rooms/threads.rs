@@ -122,14 +122,18 @@ fn a_thread_is_beside_its_conversation_or_in_its_place() {
     assert!(where_is(&alone, "New replies:").len() == 1 && menu(&a).contains(&ChatActionId::Threads));
     beside(&mut a);
     let both = seen(&ctx, &mut a, 1600.0);
-    let boxes = where_is(&both, "Write a message");
-    assert_eq!((boxes.len(), where_is(&both, HEAD).len(), where_is(&both, "It left yesterday").len()), (2, 2, 1), "{both:?}");
+    assert_eq!(where_is(&both, "Write a message").len(), 1, "the conversation's box");
+    assert_eq!(
+        (where_is(&both, "Reply in the thread").len(), where_is(&both, HEAD).len(), where_is(&both, "It left yesterday").len()),
+        (1, 2, 1),
+        "{both:?}"
+    );
     let reply = where_is(&both, "It left yesterday")[0];
     assert!(reply.left() > where_is(&both, "Good morning")[0].right(), "at its right");
     assert!(where_is(&both, "in Agenda").len() == 1 && where_is(&both, "2 replies").len() == 1);
     assert!(!both.iter().any(|(t, _)| t.contains(" use of ") && t.contains(" ID ")), "no id used twice");
     let narrow = seen(&ctx, &mut a, 900.0);
-    assert_eq!((where_is(&narrow, "Write a message").len(), where_is(&narrow, "Good morning").len()), (1, 0), "{narrow:?}");
+    assert_eq!((where_is(&narrow, "Reply in the thread").len(), where_is(&narrow, "Good morning").len()), (1, 0), "{narrow:?}");
     assert!(where_is(&narrow, "It left yesterday").len() == 1);
     // Another conversation has no thread beside it.
     open(&mut a, "r2");
@@ -160,7 +164,7 @@ fn what_is_written_in_the_thread_stays_there() {
     let ctx = egui::Context::default();
     ctx.enable_accesskit();
     let both = seen(&ctx, &mut a, 1600.0);
-    let its = where_is(&both, "Write a message").into_iter().max_by(|x, y| x.left().total_cmp(&y.left())).unwrap().center();
+    let its = where_is(&both, "Reply in the thread")[0].center();
     let size = egui::vec2(1600.0, SIZE.1 as f32);
     draft(&mut a.ui.conversations, &r1()).text = "for everyone".into();
     let press = |pressed| Event::PointerButton { pos: its, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE };

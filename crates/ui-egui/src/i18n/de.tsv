@@ -4262,6 +4262,10 @@ tick	Read	Gelesen
 	Threads can't be renamed in this conversation	Threads können in dieser Unterhaltung nicht umbenannt werden
 	Offline: only the replies kept on this computer are shown	Offline: Nur die auf diesem Computer aufbewahrten Antworten werden angezeigt
 	This needs the network	Dafür ist eine Verbindung nötig
+	You follow this thread	Sie folgen diesem Thread
+	A thread can't be started later	Ein Thread kann nicht später begonnen werden
+	A thread can't be started without notifying anyone	Ein Thread kann nicht ohne Benachrichtigung begonnen werden
+	A thread starts with a message, or with one file alone	Ein Thread beginnt mit einer Nachricht oder mit einer einzelnen Datei ohne Text
 	Threads of the conversation	Threads der Unterhaltung
 	Open the thread	Thread öffnen
 	Older replies	Ältere Antworten

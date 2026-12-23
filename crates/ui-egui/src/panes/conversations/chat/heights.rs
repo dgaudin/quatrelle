@@ -93,10 +93,10 @@ impl Heights {
 
     /// What `m` (a row's `first` or not) is this frame, its top at the cursor: laid out when it's
     /// in view or `forced` (the message gone to), else its place, measured out of sight first
-    /// while this frame's budget lasts.
-    pub(super) fn plan(&mut self, ui: &Ui, m: &ChatMessage, first: bool, forced: bool) -> Plan {
+    /// while this frame's budget lasts. `taller`: what a guess of it is to add (the thread it begins).
+    pub(super) fn plan(&mut self, ui: &Ui, m: &ChatMessage, first: bool, forced: bool, taller: impl Fn() -> f32) -> Plan {
         let known = self.by_id.get(&m.id).filter(|k| k.first == first).copied();
-        let h = known.map_or_else(|| guess(m, first, self.width), |k| k.h);
+        let h = known.map_or_else(|| guess(m, first, self.width) + taller(), |k| k.h);
         let place = Rect::from_min_size(pos2(ui.max_rect().left(), ui.cursor().top()), vec2(ui.max_rect().width(), h.max(1.0)));
         if forced || ui.is_rect_visible(place) {
             return Plan::Draw;

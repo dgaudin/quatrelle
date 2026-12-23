@@ -4266,6 +4266,10 @@ tick	Read	Lu
 	Threads can't be renamed in this conversation	Les fils ne peuvent pas être renommés dans cette conversation
 	Offline: only the replies kept on this computer are shown	Hors ligne : seules les réponses gardées sur cet ordinateur sont affichées
 	This needs the network	Il faut être en ligne
+	You follow this thread	Vous suivez ce fil
+	A thread can't be started later	Un fil ne peut pas être ouvert plus tard
+	A thread can't be started without notifying anyone	Un fil ne peut pas être ouvert sans notifier
+	A thread starts with a message, or with one file alone	Un fil s’ouvre avec un message, ou avec un seul fichier sans texte
 	Threads of the conversation	Fils de la conversation
 	Open the thread	Afficher le fil
 	Older replies	Réponses plus anciennes
