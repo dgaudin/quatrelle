@@ -3391,10 +3391,10 @@ kind	Home	Domicile
 	An AI agent asks	Un agent IA demande
 	An AI agent wants to: {command}	Un agent IA veut : {command}
 	This changed since it was asked: look it over again.	Ceci a changé depuis la demande : relisez-la.
-	Messages going back: {n}, from {from} to {to}	Messages qui reviennent : {n} ; ils quittent {from} pour {to}
-	Copies going to Deleted Items: {n}, in {account}	Copies qui vont dans Éléments supprimés : {n}, dans {account}
+	Messages going back: {n}, from {from} to {to}	Messages qui reviennent : {n}, depuis {from} vers {to}
+	Copies going to Deleted Items: {n}, in {account}	Copies déplacées vers Éléments supprimés : {n}, dans {account}
 	Copies deleted for good: {n}, in {account}	Copies supprimées définitivement : {n}, dans {account}
-	Messages getting back the marks they had: {n}	Messages qui retrouvent leurs marques d’avant : {n}
+	Messages getting back the marks they had: {n}	Messages qui retrouvent leur état précédent : {n}
 	“{name}” goes back to {when}	« {name} » revient à : {when}
 	The subject goes back to “{subject}”	L’objet redevient « {subject} »
 	An AI assistant on this computer (Claude Desktop, Claude Code…) reads your mail, calendar, tasks and people through Quatrelle's MCP server, and asks here before each command it wants to run. Off, it reaches nothing.	Un assistant IA sur cet ordinateur (Claude Desktop, Claude Code…) lit vos e-mails, votre calendrier, vos tâches et vos contacts par le serveur MCP de Quatrelle, et demande ici avant chaque commande qu’il veut exécuter. Désactivé, il n’accède à rien.
@@ -4275,7 +4275,7 @@ tick	Read	Lu
 	Close the thread	Fermer le fil
 	In a thread	Dans un fil
 	The recording stopped; it is kept in its thread	L’enregistrement s’est arrêté ; il est gardé dans son fil
-	The thread this poll is for is no longer open	Le fil auquel ce sondage est destiné n’est plus ouvert
+	The thread this poll is for is no longer open	Le fil prévu pour ce sondage n’est plus ouvert
 	No thread in this conversation	Aucun fil dans cette conversation
 	You don't follow any thread	Vous ne suivez aucun fil
 	This thread is no longer there	Ce fil n’existe plus
@@ -4284,8 +4284,8 @@ tick	Read	Lu
 	Offline: only the replies kept on this computer are shown	Hors ligne : seules les réponses gardées sur cet ordinateur sont affichées
 	This needs the network	Il faut être en ligne
 	You follow this thread	Vous suivez ce fil
-	A thread can't be started later	Un fil ne peut pas être ouvert plus tard
-	A thread can't be started without notifying anyone	Un fil ne peut pas être ouvert sans notifier
+	A thread can't be started later	L’ouverture d’un fil ne peut pas être programmée
+	A thread can't be started without notifying anyone	Un fil ne peut pas être ouvert sans notifier les participants
 	A thread starts with a message, or with one file alone	Un fil s’ouvre avec un message, ou avec un seul fichier sans texte
 	Threads of the conversation	Fils de la conversation
 	Open the thread	Afficher le fil
@@ -4406,14 +4406,14 @@ tick	Read	Lu
 	{name} is bigger than a conversation takes (100 MB)	{name} dépasse ce qu’une conversation accepte (100 Mo)
 	These files couldn't be shared	Ces fichiers n’ont pas pu être partagés
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Fichiers encore en cours de partage : {n}. Ils risquent de ne pas partir si Quatrelle se ferme maintenant : patientez un instant, ou fermez quand même.
-	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	Messages en cours de programmation : {n}. Ils risquent de ne pas l’être si Quatrelle se ferme maintenant : patientez un instant, ou fermez quand même.
+	Messages being scheduled: {n}. They may not be if Quatrelle closes now: wait a moment, or close anyway.	Messages en cours de programmation : {n}. Ils risquent de ne pas être programmés si Quatrelle se ferme maintenant : patientez un instant, ou fermez quand même.
 	Send without notifying	Envoyer sans notifier
 	What you send here notifies no one	Ce que vous envoyez ici ne notifie personne
-	A poll notifies people all the same	Un sondage notifie quand même
+	A poll notifies people all the same	Un sondage notifie quand même les participants
 	Notify again	Notifier de nouveau
 	Silent	Sans notification
 	No one is notified	Personne n’est notifié
-	People are notified of it again	Les personnes en sont de nouveau notifiées
+	People are notified of it again	Les participants en sont de nouveau notifiés
 	Send later	Envoyer plus tard
 	Will be sent {when}	Partira le {when}
 	Files can't be sent later	Les fichiers ne peuvent pas être envoyés plus tard
