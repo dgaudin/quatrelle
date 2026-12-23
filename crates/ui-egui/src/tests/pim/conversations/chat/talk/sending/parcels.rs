@@ -58,7 +58,8 @@ fn files_come_to_the_box_and_come_back_to_it() {
     assert_eq!(held(&a), (String::new(), vec!["plan.pdf".to_string(), "roof.jpg".into()]));
     a.ui.conversations.drafts.clear();
 
-    // Not written yet: the engine says so, and nothing is lost.
+    // Another conversation opened meanwhile: the engine refuses, and nothing is lost.
+    open(&mut a, "r2");
     let named: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
     let params = json!({"chat": r1(), "paths": named, "text": "The @Bob plan", "mentions": [[4, 8, "bob"]]});
     a.act(Action::Run("talk.sendFiles", params.clone()));

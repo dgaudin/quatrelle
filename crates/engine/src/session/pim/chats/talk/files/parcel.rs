@@ -5,17 +5,27 @@
 //! shared, given back to the window with its words as the command was given them
 //! ([`Session::take_talk_parcel_left`]).
 //!
+//! * The words are never let go in silence: gone with the last file, or given back with those that
+//!   didn't go, or alone.
+//! * An account whose worker stops has its files given back at once. They may arrive all the same:
+//!   what is heard of it since corrects what the window hasn't taken yet, and sent again, what
+//!   is there is found rather than shared twice (the pool remembers it).
+//!
 //! What is hostile here: the paths are the command's, an agent's too (each is an ordinary file of 1
 //! byte to [`FILE_MAX_UPLOAD`] or nothing is sent, and a recording of the user's voice is refused to
 //! an agent: `Session::agent_may_run`), and what the worker says of a file is one of the sentences
-//! it has.
+//! it has, about a file that was given. What is kept is bounded: [`GOING_MAX`] lots on their way,
+//! [`LEFT_MAX`] given back.
 
-use quatrelle_model::pim::talk::{NOT_YET, NewParcel, ParcelLeft};
+use quatrelle_model::pim::talk::{NewParcel, ParcelLeft, TALK_AWAY};
 
 use super::*;
 
-/// Files can be shared together: said once they can.
-const WRITTEN: bool = false;
+/// The most lots of files on their way at once.
+const GOING_MAX: usize = 16;
+/// The most lots waiting for the window to take them back, and those of stopped accounts still
+/// listened for.
+const LEFT_MAX: usize = 32;
 
 /// Files on their way to a conversation.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,16 +44,90 @@ pub struct TalkParcelLeft {
     /// The params of `talk.sendFiles` for what is left: the files that weren't shared, and the words
     /// when they didn't go either. As a refused command's, they go back in the box.
     pub params: Value,
-    /// Why, for each of these files.
+    /// Why, for each of these files, by its place among them.
     pub why: Vec<ParcelLeft>,
+}
+
+/// Files on their way, and what they were asked with.
+#[derive(Debug)]
+struct Going {
+    account: String,
+    files: Vec<String>,
+    /// The command's params.
+    given: Value,
+    shown: TalkParcel,
+}
+
+impl Going {
+    /// Whether words go with the files.
+    fn spoken(&self) -> bool {
+        self.given.get("text").and_then(Value::as_str).is_some_and(|t| !t.trim().is_empty())
+    }
+
+    /// What is given back when `left` wasn't shared, nor the words when `words`; none when all went.
+    fn left(&self, left: &[ParcelLeft], words: bool) -> Option<TalkParcelLeft> {
+        let (mut paths, mut why) = (Vec::new(), Vec::new());
+        for (at, path) in (0u32..).zip(&self.files) {
+            if let Some(l) = left.iter().find(|l| l.file == at) {
+                why.push(ParcelLeft { file: u32::try_from(paths.len()).unwrap_or(u32::MAX), why: said(&l.why) });
+                paths.push(path.as_str());
+            }
+        }
+        if paths.is_empty() && !words {
+            return None;
+        }
+        let mut params = self.given.clone();
+        let fields = params.as_object_mut()?;
+        // The answer goes with the words; without any, with what is left.
+        if !words {
+            fields.remove("text");
+            fields.remove("mentions");
+            if self.spoken() {
+                fields.remove("replyTo");
+            }
+        }
+        fields.insert("paths".into(), Value::from(paths));
+        Some(TalkParcelLeft { chat: self.shown.chat.clone(), params, why })
+    }
 }
 
 /// What the engine keeps of the files going together.
 #[derive(Debug, Default)]
 pub(in super::super) struct Parcels {
     /// By ask.
-    going: BTreeMap<u64, TalkParcel>,
-    left: VecDeque<TalkParcelLeft>,
+    going: BTreeMap<u64, Going>,
+    /// What wasn't shared, for the window, each with its ask.
+    left: VecDeque<(u64, TalkParcelLeft)>,
+    /// Given back as their account's worker stopped, and going on without it: the last
+    /// [`LEFT_MAX`] of them.
+    late: BTreeMap<u64, Going>,
+}
+
+impl Parcels {
+    fn give_back(&mut self, ask: u64, left: TalkParcelLeft) {
+        self.left.push_back((ask, left));
+        while self.left.len() > LEFT_MAX {
+            self.left.pop_front();
+            log::warn!("talk: files that weren't shared were never taken back by the window: the oldest are let go");
+        }
+    }
+}
+
+/// Whether the file at `path` (`name`: the param that names it) can be shared in a conversation: a
+/// full path of an ordinary file, of 1 byte to [`FILE_MAX_UPLOAD`].
+pub(super) fn shareable(name: &str, path: &str) -> Result<(), CmdError> {
+    if !place_ok(path) {
+        return Err(CmdError::Params(format!("`{name}` is a full path of at most {PLACE_MAX} bytes, without a control character")));
+    }
+    let meta = std::fs::metadata(path).map_err(|_| CmdError::Failed("that file can't be read".into()))?;
+    if !meta.is_file() {
+        return Err(CmdError::Params(format!("`{name}` isn't a file")));
+    }
+    match meta.len() {
+        0 => Err(CmdError::Failed("an empty file can't be shared in a conversation".into())),
+        n if n > FILE_MAX_UPLOAD => Err(CmdError::Failed("files shared in a conversation are limited to 100 MB".into())),
+        _ => Ok(()),
+    }
 }
 
 impl Session {
@@ -60,23 +144,35 @@ impl Session {
             Some("this conversation is read-only")
         } else if room.lobby && !room.moderates() {
             Some("only moderators can write in this conversation for now")
-        } else if room.federated && !self.talk_federated_files(&account) {
-            Some(FILES_FEDERATED)
         } else {
-            (!WRITTEN).then_some(NOT_YET)
+            (room.federated && !self.talk_federated_files(&account)).then_some(FILES_FEDERATED)
         }
     }
 
-    /// `parcel` (checked: [`NewParcel::check`]) sent to the open conversation `chat`; `_given`, the
-    /// command's params, kept for what isn't shared. Its ask.
-    pub(crate) fn talk_send_parcel(&mut self, chat: &str, _parcel: NewParcel, _given: &Value) -> Result<u64, CmdError> {
+    /// `parcel` (checked: [`NewParcel::check`]) sent to the open conversation `chat`; `given`, the
+    /// command's params, kept for what isn't shared. Nothing goes when one of its files can't. Its ask.
+    pub(crate) fn talk_send_parcel(&mut self, chat: &str, parcel: NewParcel, given: &Value) -> Result<u64, CmdError> {
         self.talk_still_open(chat)?;
-        Err(CmdError::Disabled(self.talk_parcel_refused(chat).unwrap_or(NOT_YET).into()))
+        let (account, room, _) = self.talk_files_room()?;
+        if let Some(why) = self.talk_parcel_refused(chat) {
+            return Err(CmdError::Disabled(why.into()));
+        }
+        parcel.files.iter().try_for_each(|path| shareable("paths", path))?;
+        if self.talk_chats.parcels.going.len() >= GOING_MAX {
+            return Err(CmdError::Disabled("too many files are being sent: wait for one to end".into()));
+        }
+        let ask = self.fresh_id();
+        let of = u32::try_from(parcel.files.len()).unwrap_or(u32::MAX);
+        let shown = TalkParcel { chat: chat.into(), done: 0, of };
+        let going = Going { account: account.clone(), files: parcel.files.clone(), given: given.clone(), shown };
+        self.talk_chats.parcels.going.insert(ask, going);
+        self.push_job(Job::Talk { job: talk::Job::Parcel { account, room, ask, parcel } });
+        Ok(ask)
     }
 
     /// The files going to `chat`, the first asked for.
     pub fn talk_parcel(&self, chat: &str) -> Option<&TalkParcel> {
-        self.talk_chats.parcels.going.values().find(|p| p.chat == chat)
+        self.talk_chats.parcels.going.values().map(|g| &g.shown).find(|p| p.chat == chat)
     }
 
     /// How many lots of files are on their way: lost, or not known to have gone, if Quatrelle
@@ -85,26 +181,55 @@ impl Session {
         self.talk_chats.parcels.going.len()
     }
 
-    /// What the next lot of files couldn't share, once each, the oldest first.
+    /// What the next lot of files couldn't share, once each, the oldest first. Its files may be
+    /// none, when its words alone didn't go.
     pub fn take_talk_parcel_left(&mut self) -> Option<TalkParcelLeft> {
-        self.talk_chats.parcels.left.pop_front()
+        self.talk_chats.parcels.left.pop_front().map(|(_, left)| left)
     }
 
-    /// [`talk::Event::ParcelStep`].
-    pub(in super::super) fn talk_parcel_step(&mut self, _account: &str, ask: u64, done: u32, of: u32) {
-        if let Some(p) = self.talk_chats.parcels.going.get_mut(&ask) {
-            (p.done, p.of) = (done, of);
+    /// [`talk::Event::ParcelStep`]. Taken only for one asked, of that account; it never goes back.
+    pub(in super::super) fn talk_parcel_step(&mut self, account: &str, ask: u64, done: u32, _of: u32) {
+        if let Some(g) = self.talk_chats.parcels.going.get_mut(&ask).filter(|g| g.account == account) {
+            g.shown.done = g.shown.done.max(done).min(g.shown.of);
         }
     }
 
-    /// [`talk::Event::ParcelDone`]: also told of an account that stopped meanwhile, whose files may
-    /// have arrived all the same ([`Session::talk_parcels_stopped`]).
-    pub(in super::super) fn talk_parcel_done(&mut self, _account: &str, ask: u64, _left: Vec<ParcelLeft>, _caption_left: bool) {
-        self.talk_chats.parcels.going.remove(&ask);
+    /// [`talk::Event::ParcelDone`]. Taken only for one asked, of that account: what wasn't shared goes
+    /// back to the window. Told of one given back as its account stopped, whose files arrived all
+    /// the same: what the window hasn't taken yet is no longer given back.
+    pub(in super::super) fn talk_parcel_done(&mut self, account: &str, ask: u64, left: Vec<ParcelLeft>, caption_left: bool) {
+        let p = &mut self.talk_chats.parcels;
+        let of = |g: &Going| g.account == account;
+        if p.going.get(&ask).is_some_and(of) {
+            if let Some(left) = p.going.remove(&ask).and_then(|g| g.left(&left, caption_left)) {
+                p.give_back(ask, left);
+            }
+        } else if p.late.get(&ask).is_some_and(of)
+            && let Some(g) = p.late.remove(&ask)
+            && let Some(at) = p.left.iter().position(|(a, _)| *a == ask)
+        {
+            match (g.left(&left, caption_left), p.left.get_mut(at)) {
+                (Some(left), Some(kept)) => kept.1 = left,
+                _ => drop(p.left.remove(at)),
+            }
+        }
     }
 
-    /// `account`'s worker stopped: what was on its way for it isn't waited for any more.
+    /// `account`'s worker stopped: what was on its way for it is given back, as nobody knows how it
+    /// went.
     pub(in super::super) fn talk_parcels_stopped(&mut self, account: &str) {
-        self.talk_chats.parcels.going.retain(|_, p| talk::split_row_id(&p.chat).is_none_or(|(a, _)| a != account));
+        let p = &mut self.talk_chats.parcels;
+        let asks: Vec<u64> = p.going.iter().filter(|(_, g)| g.account == account).map(|(ask, _)| *ask).collect();
+        for ask in asks {
+            let Some(g) = p.going.remove(&ask) else { continue };
+            let all: Vec<ParcelLeft> = (0..g.shown.of).map(|file| ParcelLeft { file, why: TALK_AWAY.into() }).collect();
+            if let Some(left) = g.left(&all, g.spoken()) {
+                p.give_back(ask, left);
+            }
+            p.late.insert(ask, g);
+        }
+        while p.late.len() > LEFT_MAX {
+            p.late.pop_first();
+        }
     }
 }

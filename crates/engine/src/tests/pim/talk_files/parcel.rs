@@ -1,12 +1,57 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Engine tests: files shared together in the open conversation, with their words
-//! (`talk.sendFiles`): what the command takes, and what it says while it isn't written.
+//! (`talk.sendFiles`): what the command takes, how far they are, and what wasn't shared given back.
 
-use quatrelle_model::pim::talk::NOT_YET;
+use quatrelle_model::pim::talk::{FILE_MAX_UPLOAD, NewParcel, PARCEL_NOT_SHARED, PARCEL_UNREAD, ParcelLeft, Place, TALK_AWAY};
 
 use super::*;
 use crate::CmdError;
+
+/// A folder of a test's own with the files `names`; their full paths.
+fn written(test: &str, names: &[&str]) -> Vec<String> {
+    let dir = temp(test);
+    let one = |n: &&str| {
+        std::fs::write(dir.join(n), "a few bytes").unwrap();
+        dir.join(n).to_string_lossy().into_owned()
+    };
+    names.iter().map(one).collect()
+}
+
+fn r2() -> String {
+    row_id("sample", "r2")
+}
+
+/// The files `paths` sent to the open conversation with these params more: the ask.
+fn sent(s: &mut Session, paths: &[String], more: Value) -> u64 {
+    let mut params = json!({"chat": r2(), "paths": paths});
+    params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    s.run("talk.sendFiles", &params).unwrap()["ask"].as_u64().unwrap()
+}
+
+/// The worker says the parcel `ask` of `account` went but for the files `left`, and its words when
+/// `words`.
+fn went(s: &mut Session, account: &str, ask: u64, left: &[(u32, &str)], words: bool) {
+    let left = left.iter().map(|(file, why)| ParcelLeft { file: *file, why: why.to_string() }).collect();
+    s.apply(event(talk::Event::ParcelDone { account: account.into(), ask, left, caption_left: words }));
+}
+
+/// What is given back next: the params it can be sent again with, and why.
+fn given_back(s: &mut Session) -> Option<(Value, Vec<(u32, String)>)> {
+    let left = s.take_talk_parcel_left()?;
+    assert_eq!(left.params["chat"], json!(left.chat));
+    Some((left.params, left.why.into_iter().map(|l| (l.file, l.why)).collect()))
+}
+
+/// The server takes words with a file, and files that notify no one; message 7 can be answered.
+fn captions(s: &mut Session) {
+    let caps = quatrelle_model::NextcloudCaps { talk: true, chat: true, max_length: 1_000, captions: true, ..Default::default() };
+    s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    let sender = Sender::User { id: "bob".into(), name: "Bob".into(), identity_type: None, tenant_id: None };
+    let m = ChatMessage { id: "7".into(), chat: "r2".into(), sender, created: 1_763_200_000_007, replyable: true, ..Default::default() };
+    s.apply(event(talk::Event::Messages { account: "sample".into(), room: "r2".into(), messages: vec![m], older: false, more_before: false }));
+    s.take_jobs();
+}
 
 #[test]
 fn the_files_the_words_and_where_they_go_are_checked_before_anything_is_asked() {
@@ -36,8 +81,128 @@ fn the_files_the_words_and_where_they_go_are_checked_before_anything_is_asked() 
     assert!(matches!(s.run("talk.sendFiles", &elsewhere), Err(CmdError::Disabled(_))), "another conversation is open");
     // The server says nothing of `media-caption`: they would be notified all the same.
     assert!(matches!(s.run("talk.sendFiles", &with("silent", json!(true))), Err(CmdError::Disabled(_))));
-    assert_eq!(s.run("talk.sendFiles", &good), Err(CmdError::Disabled(NOT_YET.into())));
-    assert!(!s.talk_can_send_files(&chat) && s.talk_parcel(&chat).is_none() && s.take_talk_parcel_left().is_none());
+    // Files that aren't there: nothing goes.
+    assert!(matches!(s.run("talk.sendFiles", &good), Err(CmdError::Failed(_))));
+    assert!(s.talk_can_send_files(&chat) && s.talk_parcel(&chat).is_none() && s.take_talk_parcel_left().is_none());
     assert_eq!((s.talk_parcels_sending(), talk_jobs(&mut s)), (0, vec![]));
+    done(s);
+}
+
+/// One file that can't be shared keeps them all: nothing is seen in the conversation yet. An
+/// attached one is looked at the same way.
+#[test]
+fn nothing_goes_when_a_file_can_not() {
+    let mut s = with_files("talk-parcel-bad-file", vec![]);
+    let paths = written("files-bad", &["plan.pdf", "empty.txt", "huge.bin"]);
+    std::fs::write(&paths[1], "").unwrap();
+    std::fs::File::options().write(true).open(&paths[2]).unwrap().set_len(FILE_MAX_UPLOAD + 1).unwrap();
+    let folder = std::path::Path::new(&paths[0]).parent().unwrap().to_string_lossy().into_owned();
+    for bad in [paths[1].clone(), paths[2].clone(), folder, "plan.pdf".into(), format!("{}-none", paths[0])] {
+        assert!(s.run("talk.sendFiles", &json!({"chat": r2(), "paths": [paths[0], bad]})).is_err(), "{bad}");
+        assert!(s.run("talk.attach", &json!({"chat": r2(), "path": bad})).is_err(), "{bad}");
+    }
+    assert_eq!((s.talk_parcels_sending(), talk_jobs(&mut s)), (0, vec![]));
+    done(s);
+}
+
+/// Asked of the worker whole, in order; how far they are is said while they go, and nothing is
+/// given back once they went.
+#[test]
+fn files_are_asked_together_and_followed() {
+    let mut s = with_files("talk-parcel-goes", vec![]);
+    captions(&mut s);
+    let paths = written("files-goes", &["plan.pdf", "roof.jpg"]);
+    let ask = sent(&mut s, &paths, json!({"text": "The @Bob plan", "mentions": [[4, 8, "bob"]], "replyTo": "7", "silent": true}));
+    let parcel = NewParcel { files: paths.clone(), caption: "The @\"bob\" plan".into(), place: Place { silent: true, ..Place::answering(Some(7)) } };
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Parcel { account: "sample".into(), room: "r2".into(), ask, parcel }]);
+    let far = |s: &Session| s.talk_parcel(&r2()).map(|p| (p.done, p.of));
+    assert_eq!((far(&s), s.talk_parcels_sending()), (Some((0, 2)), 1));
+    // What the worker says out of turn, too much or for another changes nothing it shouldn't.
+    for (account, ask, done, of, now) in
+        [("sample", ask, 1, 2, 1), ("sample", ask, 0, 2, 1), ("other", ask, 2, 2, 1), ("sample", ask + 9, 2, 2, 1), ("sample", ask, 900, 7, 2)]
+    {
+        s.apply(event(talk::Event::ParcelStep { account: account.into(), ask, done, of }));
+        assert_eq!(far(&s), Some((now, 2)), "{account} {done}/{of}");
+    }
+    went(&mut s, "other", ask, &[], false);
+    went(&mut s, "sample", ask + 9, &[(0, "never asked")], true);
+    assert_eq!(s.talk_parcels_sending(), 1);
+    went(&mut s, "sample", ask, &[], false);
+    assert_eq!((far(&s), s.talk_parcels_sending(), given_back(&mut s)), (None, 0, None));
+    went(&mut s, "sample", ask, &[(0, "again")], true);
+    assert_eq!(given_back(&mut s), None, "answered once");
+    done(s);
+}
+
+/// What wasn't shared comes back as the command that would send it: its files, and the words with
+/// their mentions and the answer they are, unless they went.
+#[test]
+fn what_was_not_shared_comes_back_with_its_words() {
+    let mut s = with_files("talk-parcel-back", vec![]);
+    captions(&mut s);
+    let paths = written("files-back", &["a.txt", "b.txt", "c.txt"]);
+    let words = json!({"text": "The @Bob plan", "mentions": [[4, 8, "bob"]], "replyTo": "7", "silent": true});
+    // The last left, and the words with it.
+    let ask = sent(&mut s, &paths, words.clone());
+    went(&mut s, "sample", ask, &[(2, PARCEL_NOT_SHARED)], true);
+    let back = json!({"chat": r2(), "paths": [paths[2]], "text": "The @Bob plan", "mentions": [[4, 8, "bob"]], "replyTo": "7", "silent": true});
+    assert_eq!(given_back(&mut s), Some((back.clone(), vec![(0, PARCEL_NOT_SHARED.into())])));
+    assert!(s.run("talk.sendFiles", &back).is_ok(), "it can be sent as it is");
+    // The words went with another: they don't come back, nor the answer they were.
+    let ask = sent(&mut s, &paths, words.clone());
+    went(&mut s, "sample", ask, &[(0, PARCEL_UNREAD), (1, &format!("It\nfailed {}", "x".repeat(900))), (7, "no such file")], false);
+    let (params, why) = given_back(&mut s).unwrap();
+    assert_eq!(params, json!({"chat": r2(), "paths": [paths[0], paths[1]], "silent": true}));
+    assert_eq!((why.len(), &why[0]), (2, &(0, PARCEL_UNREAD.to_string())));
+    assert!(why[1].0 == 1 && !why[1].1.contains('\n') && why[1].1.chars().count() <= 300);
+    // The words alone.
+    let ask = sent(&mut s, &paths, words);
+    went(&mut s, "sample", ask, &[], true);
+    let (params, why) = given_back(&mut s).unwrap();
+    assert_eq!((&params["paths"], &params["text"], &params["replyTo"], why.len()), (&json!([]), &json!("The @Bob plan"), &json!("7"), 0));
+    // Without words, the answer stays with what is left.
+    let ask = sent(&mut s, &paths, json!({"replyTo": "7"}));
+    went(&mut s, "sample", ask, &[(2, PARCEL_NOT_SHARED)], false);
+    assert_eq!(given_back(&mut s).unwrap().0, json!({"chat": r2(), "paths": [paths[2]], "replyTo": "7"}));
+    assert!(given_back(&mut s).is_none());
+    done(s);
+}
+
+/// The account stops while its files go: they come back at once, whole. Heard to have gone since,
+/// they aren't given back any more, unless the window has them already.
+#[test]
+fn files_of_an_account_that_stops_come_back() {
+    let paths = written("stopping-files", &["a.txt", "b.txt"]);
+    for (heard, left) in [(None, Some(2)), (Some((vec![], false)), None), (Some((vec![(1, PARCEL_NOT_SHARED)], true)), Some(1))] {
+        let mut s = with_files("talk-parcel-stops", vec![]);
+        let ask = sent(&mut s, &paths, json!({"text": "The plan"}));
+        s.apply(Event::NextcloudChecked { account: "sample".into(), caps: Some(Default::default()), error: None, token_user: None });
+        assert!(talk_jobs(&mut s).iter().any(|j| matches!(j, talk::Job::Stop { .. })), "the worker stops");
+        assert_eq!((s.talk_parcels_sending(), s.talk_parcel(&r2())), (0, None));
+        if let Some((late, words)) = heard {
+            went(&mut s, "sample", ask, &late, words);
+        }
+        let back = given_back(&mut s);
+        assert_eq!(back.as_ref().map(|(p, why)| (p["paths"].as_array().unwrap().len(), why.len())), left.map(|n| (n, n)));
+        if let Some((params, why)) = &back {
+            assert_eq!((&params["text"], why[0].1.as_str()), (&json!("The plan"), if left == Some(2) { TALK_AWAY } else { PARCEL_NOT_SHARED }));
+        }
+        // Heard once the window has them: nothing more comes.
+        went(&mut s, "sample", ask, &[(0, PARCEL_NOT_SHARED)], true);
+        assert_eq!(given_back(&mut s), None);
+        done(s);
+    }
+}
+
+/// Lots on their way are counted, and one too many is refused before anything is asked.
+#[test]
+fn a_few_lots_go_at_once() {
+    let mut s = with_files("talk-parcel-many", vec![]);
+    let paths = written("files-many", &["a.txt"]);
+    let asks: Vec<u64> = (0..16).map(|_| sent(&mut s, &paths, json!({}))).collect();
+    assert_eq!((s.talk_parcels_sending(), talk_jobs(&mut s).len()), (16, 16));
+    assert!(matches!(s.run("talk.sendFiles", &json!({"chat": r2(), "paths": paths})), Err(CmdError::Disabled(_))));
+    went(&mut s, "sample", asks[3], &[], false);
+    sent(&mut s, &paths, json!({}));
     done(s);
 }

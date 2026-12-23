@@ -179,16 +179,7 @@ impl Session {
         if self.talk_chats.read_only {
             return Err(CmdError::Disabled("this conversation is read-only".into()));
         }
-        if !place_ok(path) {
-            return Err(CmdError::Params(format!("`path` is a full path of at most {PLACE_MAX} bytes, without a control character")));
-        }
-        let meta = std::fs::metadata(path).map_err(|_| CmdError::Failed("that file can't be read".into()))?;
-        if !meta.is_file() {
-            return Err(CmdError::Params("`path` isn't a file".into()));
-        }
-        if meta.len() > FILE_MAX_UPLOAD {
-            return Err(CmdError::Failed("files shared in a conversation are limited to 100 MB".into()));
-        }
+        parcel::shareable("path", path)?;
         if federated && !self.talk_federated_files(&account) {
             return Err(CmdError::Disabled(FILES_FEDERATED.into()));
         }
