@@ -123,6 +123,8 @@ pub enum Icon {
     Video,
     /// Three bars (a poll in a conversation).
     Poll,
+    /// A bell crossed out (what is sent without anyone being notified).
+    Silent,
     /// A microphone, and what a recording and a sound played have: play, pause, stop.
     Mic,
     Play,
@@ -301,6 +303,7 @@ fn svg(icon: Icon) -> &'static str {
         Icon::Seal => f!("ribbon"),
         Icon::Video => f!("video"),
         Icon::Poll => f!("poll"),
+        Icon::Silent => f!("alert_off"),
         Icon::Mic => f!("mic"),
         Icon::Play => f!("play"),
         Icon::Pause => f!("pause"),
@@ -491,6 +494,7 @@ mod tests {
             Seal,
             Video,
             Poll,
+            Silent,
             Mic,
             Play,
             Pause,

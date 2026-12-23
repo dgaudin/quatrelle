@@ -323,6 +323,14 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.closed(&[(6.5, 1.5), (9.5, 1.5), (9.5, 14.5), (6.5, 14.5)]);
             pen.closed(&[(11.5, 5.0), (14.5, 5.0), (14.5, 14.5), (11.5, 14.5)]);
         }
+        Icon::Silent => {
+            // A bell, its clapper under it, and a line across.
+            pen.line(&[(3.0, 11.5), (4.0, 10.5), (4.0, 6.5), (4.6, 4.6), (6.0, 3.4), (8.0, 3.0)]);
+            pen.line(&[(13.0, 11.5), (12.0, 10.5), (12.0, 6.5), (11.4, 4.6), (10.0, 3.4), (8.0, 3.0)]);
+            pen.line(&[(3.0, 11.5), (13.0, 11.5)]);
+            pen.line(&[(6.6, 13.5), (7.4, 14.4), (8.6, 14.4), (9.4, 13.5)]);
+            pen.line(&[(1.5, 1.5), (14.5, 14.5)]);
+        }
         Icon::Mic => {
             // The capsule, the arc under it and the stand.
             pen.closed(&[(5.8, 1.5), (10.2, 1.5), (10.2, 9.5), (5.8, 9.5)]);
