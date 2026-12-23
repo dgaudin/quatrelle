@@ -58,6 +58,20 @@ pub const BREAK: &str = "  \n";
 /// Where the files of messages are, under the API's address. The check: `files`, their hosts.
 pub const CONTENTS: &str = "contents/";
 
+/// What Webex answers about a file its antivirus is still at (with a `Retry-After`), one it refused, and
+/// one it couldn't look into, which is given all the same when the address says [`UNSCANNED`]: the user
+/// takes the risk. To be tried: a file just sent, the harmless one antivirus are tried with, one with a
+/// password.
+pub const FILE_SCANNING: u16 = 423;
+pub const FILE_INFECTED: u16 = 410;
+pub const FILE_UNSCANNABLE: u16 = 428;
+pub const UNSCANNED: &str = "allow=unscannable";
+
+/// The header that names a file, and the field of a form that holds one, one a message. The check: `a
+/// file's head`; and to be tried, a file sent.
+pub const FILE_NAMED_BY: &str = "Content-Disposition";
+pub const FILE_FIELD: &str = "files";
+
 /// How a title or a text begins that Webex's key server left encrypted. The check: `spaces damaged`.
 pub const SEALED: &str = "eyJ";
 

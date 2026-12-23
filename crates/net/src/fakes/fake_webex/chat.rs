@@ -14,6 +14,8 @@ mod contents;
 mod posting;
 mod spaces;
 
+pub use contents::{Form, Got};
+
 /// The time of the first message, in milliseconds.
 pub const T0: i64 = 1_790_812_800_000;
 /// The host the photos are on.
@@ -88,6 +90,10 @@ pub struct Chat {
     pub lingers: bool,
     /// What `HEAD` on a file answers.
     pub file: (u16, Vec<(String, String)>),
+    /// What the next `GET`s of a file answer; the last one stays. None: 404.
+    pub gets: Vec<Got>,
+    /// The messages posted with a file, as their forms said them.
+    pub forms: Vec<Form>,
     /// The time of the next thing done here, in milliseconds.
     pub clock: i64,
     /// Requests answered, and messages posted.
@@ -116,6 +122,8 @@ impl Chat {
             lost: None,
             lingers: false,
             file: (200, vec![("Content-Type".into(), "text/plain".into()), ("Content-Length".into(), "9".into())]),
+            gets: Vec::new(),
+            forms: Vec::new(),
             clock: T0 + 100_000_000,
             asked: 0,
             posted: 0,
@@ -146,7 +154,7 @@ impl Chat {
         let (rest, asked) = (path.strip_prefix("/v1/")?, target.strip_prefix("/v1/")?);
         let (what, one) = rest.split_once('/').map_or((rest, None), |(what, id)| (what, Some(unpct(id))));
         let ask = Ask { base, method, what, one: one.as_deref(), query, asked, body };
-        self.read(&ask).or_else(|| self.written(&ask)).or_else(|| self.contents(&ask))
+        self.read(&ask).or_else(|| self.contents(&ask)).or_else(|| self.written(&ask))
     }
 }
 

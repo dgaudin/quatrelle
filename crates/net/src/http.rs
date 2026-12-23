@@ -22,6 +22,7 @@ use crate::{NetError, Result};
 mod bounds;
 mod challenge;
 mod events;
+pub(crate) mod multipart;
 mod redirect;
 mod streamed;
 mod within;
@@ -317,7 +318,7 @@ fn is_real_webex(host: &str) -> bool {
 }
 
 #[cfg(test)]
-fn not_the_real_webex(url: &Url) -> Result<()> {
+pub(crate) fn not_the_real_webex(url: &Url) -> Result<()> {
     if is_real_webex(&url.host) { Err(NetError::Protocol(REAL_WEBEX.into())) } else { Ok(()) }
 }
 

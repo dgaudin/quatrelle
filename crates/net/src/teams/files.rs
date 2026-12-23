@@ -45,6 +45,7 @@ mod upload;
 mod watched;
 
 pub(crate) use download::save;
+pub(crate) use download::{Out, Partial, create, mark_from_internet, saved_name};
 pub(crate) use upload::modified_of;
 pub(crate) use upload::send_up;
 use watched::Watched;
@@ -395,6 +396,11 @@ fn connected(base: &str, url: &Url, cancel: &Arc<AtomicBool>, floor: (u64, Durat
     sock.set_read_timeout(Some(LANE_IO))?;
     sock.set_write_timeout(Some(LANE_IO))?;
     Ok(Watched::new(s, cancel.clone(), floor.0, floor.1))
+}
+
+/// [`connected`], with the floor of every transfer: what a file of Webex's goes by, too.
+pub(crate) fn transfer(base: &str, url: &Url, cancel: &Arc<AtomicBool>) -> crate::Result<impl std::io::Read + std::io::Write + use<>> {
+    connected(base, url, cancel, (FLOOR, WINDOW))
 }
 
 /// [`Job::File`](quatrelle_model::pim::teams::Job::File): the file `attachment` of the message

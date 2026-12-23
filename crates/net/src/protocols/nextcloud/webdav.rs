@@ -455,7 +455,7 @@ fn create_beside(dir: &Path, name: &str) -> io::Result<(File, PathBuf)> {
 
 /// A new file beside `to` for its download (`to`'s name, cut, then `.part`, numbered when
 /// taken), readable by the user alone: never a file that is there already.
-fn temp_beside(to: &Path) -> io::Result<(File, PathBuf)> {
+pub(crate) fn temp_beside(to: &Path) -> io::Result<(File, PathBuf)> {
     let name = to.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
     let stem: String = name.to_string_lossy().chars().take(180).collect();
     for n in 1..=NUMBERED_MAX {

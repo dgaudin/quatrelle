@@ -34,6 +34,7 @@ mod cut;
 mod push;
 mod talk;
 mod webdav;
+pub(crate) use webdav::temp_beside;
 
 use clock::ServerClock;
 

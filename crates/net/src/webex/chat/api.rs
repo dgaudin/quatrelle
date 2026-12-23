@@ -10,7 +10,7 @@ use quatrelle_model::pim::webex::webex_id_ok;
 use crate::webex::access::{Shared, SharedAccess, locked};
 use crate::webex::{CallError, Client};
 
-mod contents;
+pub(super) mod contents;
 pub(super) mod reading;
 mod writing;
 
@@ -36,6 +36,8 @@ pub(super) enum ApiError {
     Refused(u16),
     /// The answer isn't what was asked for, or an address isn't one of the API's.
     Damaged,
+    /// The file to send isn't the one that was added: changed, gone, or not a file. Nothing was sent.
+    FileGone,
 }
 
 impl ApiError {
@@ -45,7 +47,7 @@ impl ApiError {
         match self {
             ApiError::Busy { .. } | ApiError::Network | ApiError::Unconfirmed => true,
             ApiError::Refused(status) => *status >= 500,
-            ApiError::SignIn | ApiError::Forbidden | ApiError::Gone | ApiError::TooLong | ApiError::Damaged => false,
+            ApiError::SignIn | ApiError::Forbidden | ApiError::Gone | ApiError::TooLong | ApiError::Damaged | ApiError::FileGone => false,
         }
     }
 
@@ -61,6 +63,7 @@ impl ApiError {
             ApiError::TooLong => "refused 413".into(),
             ApiError::Refused(status) => format!("refused {status}"),
             ApiError::Damaged => "unreadable".into(),
+            ApiError::FileGone => "the file changed".into(),
         }
     }
 }

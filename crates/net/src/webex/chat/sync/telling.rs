@@ -10,6 +10,7 @@ use quatrelle_model::pim::teams::{ChatKind, ChatMessage, ChatRow, EVENT_ITEMS, M
 use quatrelle_model::pim::webex::assumed::EVERYONE;
 use quatrelle_model::pim::webex::{ANNOUNCED_WITHIN_MS, AppLink, Event, MayWrite, app_link, is_internal};
 
+use super::super::files;
 use super::super::store::pages::key_of;
 use super::super::store::spaces::{Last, SpaceRecord};
 use super::super::worker::Worker;
@@ -225,8 +226,10 @@ pub(super) fn mutes_over(w: &mut Worker) {
     next_mute(w);
 }
 
-/// Messages of `chat`, the open space: `fresh` and `older` as [`Event::Messages`] says them.
-pub(super) fn messages(w: &Worker, chat: &str, messages: Vec<ChatMessage>, fresh: bool, older: bool) {
+/// Messages of `chat`, the open space: `fresh` and `older` as [`Event::Messages`] says them. What their
+/// files are called is asked for next.
+pub(super) fn messages(w: &mut Worker, chat: &str, messages: Vec<ChatMessage>, fresh: bool, older: bool) {
+    files::shown(w, chat, &messages);
     let members = members_of(w, chat);
     let names = Names::of(w, &members);
     let all: Vec<ChatMessage> = messages.into_iter().map(|m| names.dressed(m)).collect();

@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
@@ -52,6 +52,8 @@ pub struct Data {
     pub scope: Option<String>,
     /// The spaces of the account; none: only meetings.
     pub chat: Option<Chat>,
+    /// A form with a file isn't read while a test holds this: the send stays under way.
+    pub hold: Arc<Mutex<()>>,
 }
 
 /// An answer: its status, the headers it has besides the usual ones, and its body (`null`: none;
@@ -62,11 +64,14 @@ pub struct Reply {
     pub body: Value,
     /// What was asked is done, and the connection closed without a word.
     pub lost: bool,
+    /// The bytes sent in place of `body`, a file's; `zeros`: this many after them, no length said.
+    pub bytes: Option<Vec<u8>>,
+    pub zeros: Option<u64>,
 }
 
 impl From<(u16, Value)> for Reply {
     fn from((status, body): (u16, Value)) -> Reply {
-        Reply { status, headers: Vec::new(), body, lost: false }
+        Reply { status, headers: Vec::new(), body, lost: false, bytes: None, zeros: None }
     }
 }
 
@@ -186,51 +191,75 @@ pub fn serve(data: Data) -> Server {
             if done.load(Ordering::SeqCst) {
                 break;
             }
-            let Ok(mut s) = conn else { continue };
-            let mut reader = BufReader::new(s.try_clone().unwrap());
-            let mut first = String::new();
-            if reader.read_line(&mut first).unwrap_or(0) == 0 {
-                continue;
-            }
-            let (mut len, mut authorized) = (0usize, false);
-            let bearer = format!("Bearer {TOKEN}");
-            loop {
-                let mut line = String::new();
-                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
-                    break;
-                }
-                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    len = v.trim().parse().unwrap_or(0);
-                }
-                authorized |= line.split_once(':').is_some_and(|(k, v)| k.eq_ignore_ascii_case("authorization") && v.trim() == bearer);
-            }
-            let mut body = vec![0u8; len];
-            let _ = reader.read_exact(&mut body);
-            let mut words = first.split(' ');
-            let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
-            let reply = shared.lock().unwrap().reply(&api, method, target, authorized, &body);
-            if reply.lost {
-                continue;
-            }
-            let out = match reply.body {
-                Value::Null => Vec::new(),
-                Value::String(raw) => raw.into_bytes(),
-                json => json.to_string().into_bytes(),
-            };
-            let mut head = format!("HTTP/1.1 {} X\r\nConnection: close\r\n", reply.status);
-            for (name, value) in &reply.headers {
-                head.push_str(&format!("{name}: {value}\r\n"));
-            }
-            // An answer to `HEAD` says the length of what it doesn't send.
-            if method != "HEAD" {
-                head.push_str(&format!("Content-Type: application/json\r\nContent-Length: {}\r\n", out.len()));
-            }
-            head.push_str("\r\n");
-            let _ = s.write_all(head.as_bytes());
-            if method != "HEAD" {
-                let _ = s.write_all(&out);
-            }
+            let Ok(s) = conn else { continue };
+            let (shared, api) = (shared.clone(), api.clone());
+            // Each on its own: a long one holds none of the others.
+            std::thread::spawn(move || answer(s, &shared, &api));
         }
     });
     Server { base, data, _stop: stop }
+}
+
+/// One request, read and answered.
+fn answer(mut s: TcpStream, shared: &Mutex<Data>, api: &str) {
+    let mut reader = BufReader::new(s.try_clone().unwrap());
+    let mut first = String::new();
+    if reader.read_line(&mut first).unwrap_or(0) == 0 {
+        return;
+    }
+    let (mut len, mut authorized, mut form) = (0usize, false, false);
+    let bearer = format!("Bearer {TOKEN}");
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+            break;
+        }
+        let lower = line.to_ascii_lowercase();
+        if let Some(v) = lower.strip_prefix("content-length:") {
+            len = v.trim().parse().unwrap_or(0);
+        }
+        form |= lower.starts_with("content-type: multipart/form-data");
+        authorized |= line.split_once(':').is_some_and(|(k, v)| k.eq_ignore_ascii_case("authorization") && v.trim() == bearer);
+    }
+    if form {
+        let hold = shared.lock().unwrap().hold.clone();
+        drop(hold.lock());
+    }
+    let mut body = vec![0u8; len];
+    // Cut before its end: never a request.
+    if reader.read_exact(&mut body).is_err() {
+        return;
+    }
+    let mut words = first.split(' ');
+    let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
+    let reply = shared.lock().unwrap().reply(api, method, target, authorized, &body);
+    if reply.lost {
+        return;
+    }
+    let out = match (reply.bytes, reply.body) {
+        (Some(bytes), _) => bytes,
+        (None, Value::Null) => Vec::new(),
+        (None, Value::String(raw)) => raw.into_bytes(),
+        (None, json) => json.to_string().into_bytes(),
+    };
+    let mut head = format!("HTTP/1.1 {} X\r\nConnection: close\r\n", reply.status);
+    for (name, value) in &reply.headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    // An answer to `HEAD` says the length of what it doesn't send; one that says a type or a length of its
+    // own isn't given another.
+    let says = |name: &str| reply.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case(name));
+    if method != "HEAD" && !says("Content-Type") {
+        head.push_str("Content-Type: application/json\r\n");
+    }
+    if method != "HEAD" && !says("Content-Length") && reply.zeros.is_none() {
+        head.push_str(&format!("Content-Length: {}\r\n", out.len()));
+    }
+    head.push_str("\r\n");
+    let _ = s.write_all(head.as_bytes());
+    if method == "HEAD" {
+        return;
+    }
+    let _ = s.write_all(&out);
+    let _ = std::io::copy(&mut std::io::repeat(0).take(reply.zeros.unwrap_or(0)), &mut s);
 }

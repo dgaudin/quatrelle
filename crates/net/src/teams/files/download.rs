@@ -113,7 +113,7 @@ fn fetch(
 }
 
 /// The file being written: removed unless it is kept (a failure, a cancel, a panic).
-struct Partial(Option<PathBuf>);
+pub(crate) struct Partial(pub(crate) Option<PathBuf>);
 
 impl Drop for Partial {
     fn drop(&mut self) {
@@ -124,10 +124,10 @@ impl Drop for Partial {
 }
 
 /// Where a body goes: the file, its bytes counted, a failure of the disk told from the network's.
-struct Out<'a> {
-    file: File,
-    disk: &'a Cell<bool>,
-    written: &'a Cell<u64>,
+pub(crate) struct Out<'a> {
+    pub(crate) file: File,
+    pub(crate) disk: &'a Cell<bool>,
+    pub(crate) written: &'a Cell<u64>,
 }
 
 impl Write for Out<'_> {
@@ -146,7 +146,7 @@ impl Write for Out<'_> {
 /// browsers and mail programs add, set before a byte of it is written: Office opens it in Protected
 /// View and SmartScreen checks a program before it runs, whoever opens it (Quatrelle, or the user
 /// in its folder). Best effort; nothing elsewhere (macOS's quarantine isn't set).
-fn mark_from_internet(path: &Path) {
+pub(crate) fn mark_from_internet(path: &Path) {
     if cfg!(windows) {
         let mut stream = path.as_os_str().to_owned();
         stream.push(":Zone.Identifier");
@@ -170,7 +170,7 @@ fn read_only(path: &Path) {
 
 /// A new file in `dir` for `name`, readable by the user alone: its [`saved_name`], with a number
 /// when taken. Never over a file or a link there (`create_new`).
-fn create(dir: &Path, name: &str) -> io::Result<(File, PathBuf)> {
+pub(crate) fn create(dir: &Path, name: &str) -> io::Result<(File, PathBuf)> {
     for n in 1..=NUMBERS {
         let path = dir.join(saved_name(name, n));
         let mut options = OpenOptions::new();
@@ -189,7 +189,7 @@ fn create(dir: &Path, name: &str) -> io::Result<(File, PathBuf)> {
 /// The name a file is saved under, the `n`-th tried: `name` made safe (`sanitize_filename`), its
 /// extension (up to 16 letters and digits, the one the name has once made safe) kept apart, ` (n)`
 /// before it from 2 on, all within `sanitize_filename`'s 180 characters, and its own safe name.
-pub(super) fn saved_name(name: &str, n: u32) -> String {
+pub(crate) fn saved_name(name: &str, n: u32) -> String {
     let clean = cleaned(name);
     let (stem, ext) = match clean.rsplit_once('.') {
         Some((stem, ext))

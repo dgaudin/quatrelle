@@ -336,6 +336,12 @@ pub(super) fn mine(w: &mut Worker, chat: &str, m: ChatMessage) {
     taking::put(w, chat, vec![m]);
 }
 
+/// `m`, a message of `chat` the copy has, with what was learned of it since (what its files are called):
+/// into the copy and on screen.
+pub(super) fn known(w: &mut Worker, chat: &str, m: ChatMessage) {
+    taking::put(w, chat, vec![m]);
+}
+
 /// The user's own `message` of `chat` is deleted: in the copy and on screen.
 pub(super) fn unsaid(w: &mut Worker, chat: &str, message: &str) {
     taking::deleted(w, chat, &[message.to_string()]);
