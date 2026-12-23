@@ -37,16 +37,23 @@ fn a_cut_at_the_fourth_of_ten_resumes_without_loss_or_double() {
         lot_of(&store, "a1", &keys(&store, "a1", "INBOX"), &to.account(), "Work", false);
         step(&mut pool, transfer::Job::Read { account: "a1".into(), lot: 1 });
         to.cut_after_skipping(3);
-        let said = step(&mut pool, file(&to));
+        // A step has two seconds here: a computer kept busy may take several to come to the cut.
+        let mut sooner = 0;
+        let said = loop {
+            match step(&mut pool, file(&to)) {
+                transfer::Event::Filed { filed, kept, more: true, halt: None, .. } if kept.is_empty() => sooner += filed.len(),
+                other => break other,
+            }
+        };
         match said {
             transfer::Event::Filed { filed, halt: Some(Halt::Wait { .. }), .. } => {
-                assert_eq!(filed.len(), 3, "{kind:?}");
+                assert_eq!(sooner + filed.len(), 3, "{kind:?}");
                 assert_eq!(to.held(&store, "Work").len(), 4, "{kind:?}: the fourth is there, untold");
                 assert!(matches!(states(&store)[3], TransferState::Sending { .. }), "{kind:?}");
             }
             // Over HTTP the folder can be looked in at once, on another connection.
             transfer::Event::Filed { filed, kept, halt: None, .. } if kind != Kind::Imap => {
-                assert_eq!((filed.len(), kept.len(), to.held(&store, "Work").len()), (10, 0, 10), "{kind:?}");
+                assert_eq!((sooner + filed.len(), kept.len(), to.held(&store, "Work").len()), (10, 0, 10), "{kind:?}");
             }
             other => panic!("{kind:?}: {other:?}"),
         }
