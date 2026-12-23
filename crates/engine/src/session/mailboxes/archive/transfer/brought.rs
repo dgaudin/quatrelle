@@ -10,6 +10,11 @@
 //! once a copy was handed over and before its answer waits for it: announced and given to the
 //! rules when it isn't the copy, left alone when it is. So nothing is lost, and no rule takes a
 //! copy on.
+//!
+//! Behind a web API the number is one given here to the id the server answered. Were it to list the
+//! copy under another id, the copy would pass for other mail, and two rules would never be done with it:
+//! until that number is seen, what comes in waits as well, and past [`SEEN_WITHIN`] it is announced
+//! and given to no rule.
 
 use quatrelle_model::thread::norm_id;
 use serde::{Deserialize, Serialize};
@@ -28,6 +33,10 @@ const MARK_MAX: usize = 1_000;
 
 /// The most messages of one mark held back until an answer comes: past them, one isn't announced.
 const HELD_MAX: usize = 1_000;
+
+/// How long a web API has to list a copy under the id it answered, in seconds: its folder is read
+/// again right after the answer.
+const SEEN_WITHIN: i64 = 600;
 
 /// Messages on their way into a folder where new mail is looked for, as the document has them.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -64,6 +73,11 @@ struct Awaited {
 impl Awaited {
     fn is_over(&self) -> bool {
         self.times == 0 && self.uids.is_empty() && self.asked.is_empty() && self.held.is_empty()
+    }
+
+    /// What was held back at `place` let go, as other mail for `sure` or as what may be a copy.
+    fn free(&mut self, place: &Place, sure: bool, freed: &mut Vec<Freed>) {
+        freed.extend(std::mem::take(&mut self.held).into_iter().map(|uid| Freed { place: place.clone(), uid, sure }));
     }
 }
 
@@ -113,8 +127,9 @@ impl Expected {
 
     /// The answer for the copy of `key` into `account` (into this folder of it, when one is
     /// named). What was held back for it alone and isn't it goes in `freed`; whether one was
-    /// expected.
-    fn answered(&mut self, key: &MessageKey, account: &str, folder: Option<&str>, copied: Copied, freed: &mut Vec<Freed>) -> bool {
+    /// expected. `api`: the number is one of an id, still to be seen ([`SEEN_WITHIN`]).
+    fn answered(&mut self, key: &MessageKey, to: (&str, Option<&str>, bool), copied: Copied, now: i64, freed: &mut Vec<Freed>) -> bool {
+        let (account, folder, api) = to;
         let Some(places) = self.of.get_mut(key) else { return false };
         let Some(i) = places.iter().position(|(a, f, _)| a == account && folder.is_none_or(|x| x == f)) else { return false };
         let place = places.swap_remove(i);
@@ -129,18 +144,21 @@ impl Expected {
             // In already, held back: that was it.
             Copied::As(uid) => match e.held.iter().position(|u| *u == uid) {
                 Some(i) => drop(e.held.remove(i)),
-                None => e.uids.push(uid),
+                None => {
+                    e.uids.push(uid);
+                    e.at = now;
+                }
             },
-            // The one held is it; of several, nobody knows which.
-            Copied::There | Copied::Perhaps if e.held.len() == 1 => e.held.clear(),
+            // The one held is it; of several, or when there may be none, nobody knows which.
+            Copied::There if e.held.len() == 1 => e.held.clear(),
             Copied::There | Copied::Perhaps if !e.held.is_empty() => {
-                freed.extend(std::mem::take(&mut e.held).into_iter().map(|uid| Freed { place: place.clone(), uid, sure: false }));
+                e.free(&place, false, freed);
             }
             Copied::There => e.times = e.times.saturating_add(1),
             Copied::Perhaps | Copied::Not => {}
         }
-        if e.asked.is_empty() {
-            freed.extend(std::mem::take(&mut e.held).into_iter().map(|uid| Freed { place: place.clone(), uid, sure: true }));
+        if e.asked.is_empty() && !(api && !e.uids.is_empty()) {
+            e.free(&place, true, freed);
         }
         if e.is_over() {
             self.all.remove(&place);
@@ -148,15 +166,28 @@ impl Expected {
         true
     }
 
+    /// Those held back until a number is seen that nobody saw in time.
+    fn unseen(&mut self, now: i64, freed: &mut Vec<Freed>) {
+        for (place, e) in &mut self.all {
+            if e.asked.is_empty() && now.saturating_sub(e.at) >= SEEN_WITHIN {
+                e.free(place, false, freed);
+            }
+        }
+    }
+
     /// Whether the message numbered `uid` that came in at `place` is a copy brought there, or may be:
-    /// held back then, while one that is there has no answer (`unsaid` says so of an original).
-    fn takes(&mut self, place: &Place, uid: u32, unsaid: impl Fn(&MessageKey) -> bool) -> bool {
+    /// held back then, while one that is there has no answer (`unsaid` says so of an original), or one
+    /// has a number `api` hasn't shown yet.
+    fn takes(&mut self, place: &Place, uid: u32, api: bool, unsaid: impl Fn(&MessageKey) -> bool, freed: &mut Vec<Freed>) -> bool {
         let Some(e) = self.all.get_mut(place) else { return false };
         if let Some(i) = e.uids.iter().position(|u| *u == uid) {
             e.uids.swap_remove(i);
+            if e.asked.is_empty() && e.uids.is_empty() {
+                e.free(place, true, freed);
+            }
         } else if e.held.contains(&uid) {
             return true;
-        } else if e.asked.iter().any(unsaid) {
+        } else if e.asked.iter().any(unsaid) || (api && !e.uids.is_empty()) {
             if e.held.len() < HELD_MAX {
                 e.held.push(uid);
             }
@@ -214,9 +245,10 @@ impl Session {
             return;
         }
         let (mut changed, mut freed) = (false, Vec::new());
+        let (now, api) = (self.clock.now, self.account(account).is_some_and(|a| a.config.is_api()));
         let all = self.brought();
         for (key, copied) in said {
-            changed |= all.answered(&key, account, folder, copied, &mut freed);
+            changed |= all.answered(&key, (account, folder, api), copied, now, &mut freed);
         }
         self.work.transfers.freed.extend(freed);
         if changed {
@@ -244,14 +276,17 @@ impl Session {
         }
         let Some(mut all) = self.work.transfers.brought.take() else { return arrived };
         let unsaid = |key: &MessageKey| self.may_be_there(key, account, folder);
-        let mut gone = false;
+        let api = self.account(account).is_some_and(|a| a.config.is_api());
+        let (mut gone, mut freed) = (false, Vec::new());
         let new = arrived.into_iter().filter(|m| {
-            let brought = marks(m).into_iter().any(|mark| all.takes(&(account.to_string(), folder.to_string(), mark), m.key.uid, unsaid));
+            let place = |mark| (account.to_string(), folder.to_string(), mark);
+            let brought = marks(m).into_iter().any(|mark| all.takes(&place(mark), m.key.uid, api, unsaid, &mut freed));
             gone |= brought;
             !brought
         });
         let new = new.collect();
         self.work.transfers.brought = Some(all);
+        self.work.transfers.freed.extend(freed);
         if gone {
             self.keep_brought();
         }
@@ -271,6 +306,14 @@ impl Session {
 
     /// What was held back and is nobody's copy, taken in as the new mail it was all along.
     pub(crate) fn take_in_held(&mut self) {
+        let mut late = Vec::new();
+        if let Some(all) = &mut self.work.transfers.brought {
+            all.unseen(self.clock.now, &mut late);
+        }
+        if !late.is_empty() {
+            self.work.transfers.freed.extend(late);
+            self.keep_brought();
+        }
         let mut by_folder: BTreeMap<(String, String, bool), Vec<(u32, String)>> = BTreeMap::new();
         for Freed { place: (account, folder, mark), uid, sure } in std::mem::take(&mut self.work.transfers.freed) {
             by_folder.entry((account, folder, sure)).or_default().push((uid, mark));

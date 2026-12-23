@@ -77,16 +77,55 @@ fn what_waited_for_a_copy_never_made_is_new() {
 /// Given back as perhaps there all the same, whatever words say so: the only one that came in is taken
 /// for the copy, and isn't sent back.
 #[test]
-fn what_may_be_the_copy_given_back_as_perhaps_there_is_left_alone() {
+fn what_may_be_the_copy_given_back_as_perhaps_there_is_announced_and_goes_no_further() {
     for why in [TRANSFER_MAYBE_TWICE, TRANSFER_GRAPH_LEFT, TRANSFER_UNCONFIRMED] {
         let (mut s, copy, file) = being_filed("brought-perhaps", "a4");
         arrives(&mut s, "a4", 7, &copy);
         net(&mut s, &file[0], 0, Some((1, why)), None);
-        assert_eq!(taken(&mut s, "a4"), (vec![], vec![]), "{why}");
+        assert_eq!(taken(&mut s, "a4"), (vec![7], vec![]), "{why}");
         arrives(&mut s, "a4", 8, &copy);
         assert_eq!(taken(&mut s, "a4").0, [8], "{why}: nothing more is expected");
         done(s);
     }
+}
+
+/// A web API that would list the copy under another id than the one it answered: the copy isn't told
+/// from other mail then, and no rule takes it on all the same, or both would pass it round for ever.
+#[test]
+fn a_copy_listed_under_another_id_is_never_passed_round() {
+    for before in [true, false] {
+        let (mut s, copy, file) = being_filed("brought-other-id", "a4");
+        if before {
+            arrives(&mut s, "a4", 9, &copy);
+        }
+        net(&mut s, &file[0], 20, None, None);
+        if !before {
+            arrives(&mut s, "a4", 9, &copy);
+        }
+        s.tick();
+        assert_eq!(taken(&mut s, "a4"), (vec![], vec![]), "7 may still come in");
+        s.clock.now += 599;
+        s.tick();
+        assert_eq!(taken(&mut s, "a4"), (vec![], vec![]));
+        s.clock.now += 1;
+        s.tick();
+        assert_eq!(taken(&mut s, "a4"), (vec![9], vec![]), "announced, and it stops there");
+        done(s);
+    }
+}
+
+/// The same come in by itself between the answer and the copy waits for it, a few seconds, and is new.
+#[test]
+fn what_comes_in_before_the_number_is_seen_is_new_once_it_is() {
+    let (mut s, copy, file) = being_filed("brought-before-seen", "a4");
+    net(&mut s, &file[0], 20, None, None);
+    arrives(&mut s, "a4", 6, &copy);
+    s.tick();
+    assert_eq!(taken(&mut s, "a4"), (vec![], vec![]));
+    arrives(&mut s, "a4", 7, &copy);
+    s.tick();
+    assert_eq!(taken(&mut s, "a4"), (vec![6], vec![6]));
+    done(s);
 }
 
 /// Quatrelle stopped between the two: what waited still does. Where the copy's number is not known

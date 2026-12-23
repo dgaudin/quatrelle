@@ -315,8 +315,11 @@ what it announces is done:
   before any list has it): another message of the same Message-ID (the same mail written to both
   addresses) is new mail. One that comes in once a copy was handed over and before its answer may be
   that copy: it waits for the answer, a few seconds, then is announced and given to the rules, or left
-  alone. Only a stop between a web API's answer and its being noted leaves a copy without its number:
-  the one message waiting is then taken for it; of several, all are announced and no rule takes any.
+  alone. A web API's copy is waited for until its number is seen in the folder: were it listed under
+  another id, what waits is announced after ten minutes and no rule takes it, so none is passed round.
+  Only a stop between a web API's answer and its being noted leaves a copy without its number: the one
+  message waiting is then taken for it. Of several, or when the copy may not be there, all are announced
+  and no rule takes any.
 - **Follow-ups** (`transfer/followed.rs`). A flag's days, title and reminder go along in the carnet.
   Exchange is given them all (in another person's mailbox, never the reminder: it would ring for
   them). Microsoft 365 is given the days; the title and the reminder are then kept on this computer,
