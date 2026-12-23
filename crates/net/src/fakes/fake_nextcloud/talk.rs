@@ -609,6 +609,7 @@ impl Data {
                         let found: Vec<&Value> = self.chat.mentionable.iter().filter(|v| label(v).starts_with(&search)).take(limit).collect();
                         ocs(200, json!(found))
                     }
+                    ("POST", ["read"]) if self.chat.rooms[at].lobby && !self.chat.rooms[at].moderated() => ocs(412, json!({})),
                     ("POST", ["read"]) => {
                         let last = get("lastReadMessage").and_then(|n| n.parse().ok()).unwrap_or(0);
                         self.chat.rooms[at].last_read = last;

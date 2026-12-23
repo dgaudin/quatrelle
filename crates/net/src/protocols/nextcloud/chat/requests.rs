@@ -123,6 +123,11 @@ impl Worker {
                     self.marked(&token, last);
                 }
                 Err(NextcloudError::Gone) => self.gone(&token),
+                // Not to be had for this room (its lobby closed meanwhile), whatever is asked again:
+                // it is let go, and the account goes on, its list and its notifications too.
+                Err(NextcloudError::Refused { status, .. }) if (400..500).contains(&status) => {
+                    log::info!("talk: a room can't be marked read ({status})");
+                }
                 Err(e) => {
                     self.pending_read.insert(token, last);
                     self.trouble(&e);

@@ -469,6 +469,26 @@ fn a_message_refused_or_too_long_is_not_sent_and_says_why() {
     assert!(h.server().data.lock().unwrap().chat.rooms[0].messages.iter().any(|m| m.text == "Much too long"));
 }
 
+/// A room can't be marked read, its lobby closed since it was read: that is let go, and the account
+/// goes on, what comes in its other rooms told at once.
+#[test]
+fn a_mark_refused_doesnt_hold_the_account() {
+    let mut h = harness(vec![room("abc123", 1..=3), room("def456", 1..=3)]);
+    h.settle();
+    h.take();
+    h.server().data.lock().unwrap().chat.rooms[0].lobby = true;
+    h.job(Job::MarkRead { account: ACCOUNT.into(), room: "abc123".into(), last: 3 });
+    h.settle();
+    assert!(h.w.pending_read.is_empty(), "let go");
+    assert_eq!(h.w.delay, Duration::ZERO, "the account isn't held for it");
+    let asked = |h: &Harness| h.server().calls().iter().filter(|c| c.method == "POST" && c.target.contains("/read")).count();
+    let once = asked(&h);
+    assert_eq!(once, 1);
+    h.advance(400);
+    h.settle();
+    assert_eq!(asked(&h), once, "nor asked again");
+}
+
 #[test]
 fn busy_and_offline_slow_down_without_spinning() {
     // A server that says to wait: nothing is asked before 30 seconds are over.
