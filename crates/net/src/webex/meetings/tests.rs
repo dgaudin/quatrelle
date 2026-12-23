@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Tests of the Webex client, over the fake server.
+//! Tests of the meetings' client, over the fake server.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use quatrelle_model::AccountConfig;
 use serde_json::json;
 
 use super::*;
 use crate::fake_webex::{self, Data, REVOKED, SECRET, Server};
+use crate::webex::{AUTHORIZE_URL, SCOPE};
 use crate::worker::MemoryCredentials;
 
 const SITE: &str = "acme.webex.com";
