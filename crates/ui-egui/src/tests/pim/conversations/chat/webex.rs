@@ -91,10 +91,11 @@ pub(super) fn roof(name: &str, messages: Vec<ChatMessage>) -> (MailApp, std::pat
 
 /// The same, a conversation of two with Karim.
 pub(super) fn with_karim(name: &str, messages: Vec<ChatMessage>) -> (MailApp, std::path::PathBuf, egui::Context) {
+    let link = app_link(webex::AppLink::Im, "karim@fabrikam.example");
     let (mut a, dir, ctx) = roof(name, messages);
     let w = &mut a.session.webex_chats;
     let at = Some((NOW - 600) * 1000);
-    w.rows[0] = ChatRow { kind: ChatKind::OneOnOne, person: Some(KARIM.into()), external: true, at, ..space(ROOF, "Karim Exemple", 0) };
+    w.rows[0] = ChatRow { kind: ChatKind::OneOnOne, person: Some(KARIM.into()), external: true, at, link, ..space(ROOF, "Karim Exemple", 0) };
     (a, dir, ctx)
 }
 

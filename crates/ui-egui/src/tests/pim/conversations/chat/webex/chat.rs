@@ -95,6 +95,27 @@ fn the_head_says_who_is_in_it() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// ⋯ is the space's own menu: with one other person whose address is known, it opens the conversation, or
+/// calls them, in the Webex application; in a group it can't.
+#[test]
+fn a_conversation_of_two_can_be_called_in_the_application() {
+    for (two_of_them, there) in [(true, true), (false, false)] {
+        let (mut a, dir, ctx) = if two_of_them { with_karim("webex-call", two()) } else { roof("webex-call-group", two()) };
+        let more = pane(&ctx, &mut a, vec![]).control("More actions").expect("the head's ⋯").center();
+        click(&ctx, &mut a, more);
+        let seen = pane(&ctx, &mut a, vec![]);
+        assert!(seen.has("Mark as unread"), "{:?}", seen.texts);
+        assert_eq!((seen.has("Open in Webex"), seen.has("Call in Webex")), (there, there), "{:?}", seen.texts);
+        if there {
+            let acts = click(&ctx, &mut a, seen.text("Call in Webex").center());
+            let picked = acts.into_iter().find_map(|x| if let Action::ChatPick(p) = x { Some(p) } else { None }).expect("picked");
+            let asked = crate::conversations::picked(&mut a.ui.conversations, &mut a.session, picked);
+            assert!(matches!(asked, Some(Action::Run("webex.call", p)) if p == json!({"chat": ROOF})));
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 /// Hostile: a name of another organisation, as long as it likes and turned around, neither pushes
 /// "External" away, nor ⋯ out of the pane, nor turns anything.
 #[test]

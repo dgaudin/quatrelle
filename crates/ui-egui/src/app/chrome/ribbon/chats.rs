@@ -215,8 +215,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         match service {
             ChatService::Talk => conversations::open_new_talk(s, &mut st.conversations),
             ChatService::Teams => conversations::open_new_chat(s, &mut st.conversations),
-            // Its new conversation isn't written yet, nor its entry given.
-            ChatService::Webex => {}
+            ChatService::Webex => conversations::open_new_webex(s, &mut st.conversations),
         }
     }
 }

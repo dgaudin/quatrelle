@@ -9,8 +9,8 @@
 //!
 //! Enter in the box asks for the conversation with its first message (`webex.startWith`), its words and
 //! their looks: no file goes with that one. Everything stays until it is answered ([`each_frame`],
-//! [`found_there`]). Made, or there already, it takes the pane's place; one an agent began meanwhile sets
-//! the pane aside, what was typed kept. The people picked are of the directory of whoever is signed in:
+//! [`found_there`]). Made, or there already, it takes the pane's place, open as soon as the list has it
+//! ([`show_made`]); one an agent began meanwhile sets the pane aside, what was typed kept. The people picked are of the directory of whoever is signed in:
 //! with someone else signed in, they go.
 //!
 //! What is hostile here: the directory's names and addresses, drawn by `people_row.rs`, "External" before
@@ -129,7 +129,7 @@ pub(crate) fn open(s: &Session, c: &mut ConversationsUi) {
     if s.webex_unavailable().is_some() {
         return;
     }
-    (c.reading.deleting, c.viewing) = (None, None);
+    (c.reading.deleting, c.viewing, c.webex_made) = (None, None, None);
     let n = c.new_webex.get_or_insert_with(|| c.new_webex_aside.take().unwrap_or_default());
     n.written_by(&s.prefs.webex_chat.me.id);
     n.look_again();
@@ -141,8 +141,9 @@ pub(crate) fn open(s: &Session, c: &mut ConversationsUi) {
 }
 
 /// The pane set aside as it is, for New conversation to bring back: Esc, or a space opened from anywhere
-/// (the list, a notification).
+/// (the list, a notification), which is what is to be shown from then on.
 pub(crate) fn leave(c: &mut ConversationsUi) {
+    c.webex_made = None;
     if let Some(mut n) = c.new_webex.take() {
         n.focus = false;
         c.new_webex_aside = Some(n);
@@ -166,9 +167,15 @@ pub(crate) fn escape(ctx: &egui::Context, s: &Session, c: &mut ConversationsUi) 
 /// pane's place), Webex can't be used any more (the pane is set aside: nothing typed is lost), or someone
 /// else signed in.
 pub(super) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
-    if s.take_webex_started().is_some() {
-        if [&c.new_webex, &c.new_webex_aside].into_iter().flatten().any(|n| n.sending) { found_there(c) } else { leave(c) }
+    if let Some(made) = s.take_webex_started() {
+        if [&c.new_webex, &c.new_webex_aside].into_iter().flatten().any(|n| n.sending) {
+            found_there(c)
+        } else {
+            leave(c)
+        }
+        c.webex_made = Some(made);
     }
+    show_made(s, c);
     if s.webex_unavailable().is_some() {
         leave(c);
         return;
@@ -177,6 +184,17 @@ pub(super) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
     for n in [c.new_webex.as_mut(), c.new_webex_aside.as_mut()].into_iter().flatten() {
         n.sending &= waiting;
         n.written_by(&s.prefs.webex_chat.me.id);
+    }
+}
+
+/// The conversation just made open, once the list has its row: it is told apart from the first message's
+/// going.
+fn show_made(s: &mut Session, c: &mut ConversationsUi) {
+    let Some(made) = c.webex_made.take() else { return };
+    if s.webex_chats.row(&made).is_none() {
+        c.webex_made = Some(made);
+    } else if let Err(e) = s.run("webex.open", &json!({"chat": made})) {
+        log::warn!("webex: the conversation made isn't shown: {e}");
     }
 }
 

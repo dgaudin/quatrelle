@@ -211,6 +211,60 @@ fn the_conversation_there_takes_its_place() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// As the engine says it: the conversation made is shown as soon as the list has it, the pane gone with
+/// what was written; one the pane didn't ask for is shown too, the pane set aside; and one the user went
+/// elsewhere from meanwhile isn't.
+#[test]
+fn the_conversation_made_is_shown_once_it_is_listed() {
+    for (asked_here, elsewhere) in [(true, false), (false, false), (true, true)] {
+        let (mut a, dir, jobs) = webex_app("webex-new-made");
+        let ctx = egui::Context::default();
+        texts(&ctx, &mut a);
+        let run = jobs.borrow().iter().find_map(|j| match j {
+            Job::WebexChat { job: webex::Job::Start { run, .. } } => Some(*run),
+            _ => None,
+        });
+        let run = run.expect("started");
+        a.session.webex_apply(run, webex::Event::Chats { rows: vec![space(ROOF, "Roof", 0)], whole: true });
+        a.run("webex.open", json!({"chat": ROOF}));
+        open_new_webex(&a.session, &mut a.ui.conversations);
+        pane(&ctx, &mut a, vec![]);
+        to(&mut a, "karim@fabrikam.example");
+        typed(&ctx, &mut a, vec![enter(), text("Hello")]);
+        if asked_here {
+            typed(&ctx, &mut a, vec![enter()]);
+        }
+        a.session.webex_chats.starting = Some(WebexStarting::Waiting { local: "w-1".into() });
+        frame(&ctx, &mut a, vec![]);
+        assert!(a.ui.conversations.new_webex.is_some(), "it waits");
+        a.session.webex_apply(run, webex::Event::Started { local: "w-1".into(), result: Ok("TkVXMQ".into()) });
+        frame(&ctx, &mut a, vec![]);
+        let c = &a.ui.conversations;
+        assert_eq!((c.new_webex.is_none(), c.new_webex_aside.is_none()), (true, asked_here));
+        assert_eq!(a.session.webex_chats.open.as_deref(), Some(ROOF), "not listed yet");
+        assert_eq!(in_box(&mut a), if asked_here { "" } else { "Hello" });
+        if elsewhere {
+            a.act(Action::Run("webex.open", json!({"chat": ROOF})));
+        }
+        a.session.webex_apply(run, webex::Event::Chats { rows: vec![space("TkVXMQ", "Karim Exemple", 0)], whole: false });
+        frame(&ctx, &mut a, vec![]);
+        frame(&ctx, &mut a, vec![]);
+        assert_eq!(a.session.webex_chats.open.as_deref(), Some(if elsewhere { ROOF } else { "TkVXMQ" }));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// The ribbon's New conversation opens it.
+#[test]
+fn the_ribbon_opens_it() {
+    let (mut a, dir, ctx) = roof("webex-new-ribbon", vec![]);
+    a.ui.tab = crate::RibbonTab::Home;
+    let at = texts(&ctx, &mut a).into_iter().find(|(t, _)| t == "New conversation").expect("in the ribbon").1.center();
+    click_at(&ctx, &mut a, at, 1, size());
+    assert!(a.ui.conversations.new_webex.is_some());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Esc empties "To:", then sets the pane aside, as does a space opened in the list; New conversation
 /// brings it back, the keyboard in the box once someone is picked. Teams' and Talk's are others.
 #[test]

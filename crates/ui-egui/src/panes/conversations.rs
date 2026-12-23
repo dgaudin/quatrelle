@@ -154,6 +154,8 @@ pub struct ConversationsUi {
     /// And for Webex.
     pub(crate) new_webex: Option<NewWebex>,
     pub(crate) new_webex_aside: Option<NewWebex>,
+    /// The conversation of Webex's just made, shown once the list has it.
+    pub(crate) webex_made: Option<String>,
     /// The question a conversation's menu asks before it acts (`menus/asks.rs`), and the text
     /// that menu copied, put on the clipboard at the next frame.
     pub(crate) asking: Option<menus::Ask>,
