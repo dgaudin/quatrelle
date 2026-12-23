@@ -37,7 +37,9 @@ pub use people::{Directory, FakeEntry};
 pub use push::{FakePush, Said};
 pub use search::{FakeHit, Search};
 pub use status::{Statuses, UserStatus};
-pub use talk::{Avatars, Chat, ChatRoom, Doors, FakeLater, FakePoll, Invitation, Membership, Message, Polls, RuleBook, Scheduling, SharedLists};
+pub use talk::{
+    Avatars, Chat, ChatRoom, Doors, FakeLater, FakePoll, Invitation, Membership, Message, Mishap, Polls, RuleBook, Scheduling, SharedLists,
+};
 pub use webdav::{Attachments, FakePreview, Files};
 
 /// The login the server knows the user by.

@@ -120,7 +120,7 @@ fn the_fake_has_a_route_for_each_offer() {
             rooms: vec![moderated()],
             scheduling: Scheduling { refuse_next: Some((418, "message")) },
             shared: SharedLists { refuse_next: Some(418) },
-            rules: RuleBook { refuse_next: Some((418, "forced")) },
+            rules: RuleBook { refuse_next: Some((418, "forced")), ..RuleBook::default() },
             doors: Doors { refuse_next: Some(418) },
             ..Chat::default()
         });

@@ -23,7 +23,7 @@ pub use entering::Doors;
 pub use later::{FakeLater, Scheduling};
 pub use members::Membership;
 pub use polls::{FakePoll, Polls};
-pub use rules::RuleBook;
+pub use rules::{Mishap, RuleBook};
 pub use shared::SharedLists;
 
 /// The path every chat call starts with.
