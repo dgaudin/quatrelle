@@ -138,7 +138,13 @@ impl Worker {
         };
         let went = wish.ask(&n, &token, thread);
         match &went {
-            Ok(()) => self.succeeded(),
+            Ok(()) => {
+                self.succeeded();
+                // Told of its replies, a thread is followed, or no longer is: as the server says.
+                if matches!(wish, Wish::Level(_)) {
+                    self.followed_moved();
+                }
+            }
             Err(e) => self.trouble_unless_refused(e),
         }
         self.thread_done(room, ask, went.err().map(|e| self.why_not_changed(&token, wish, &e)));

@@ -411,7 +411,6 @@ impl Worker {
 
     /// The threads followed are to be read again at the turn that follows: how one tells of its replies
     /// was just changed.
-    #[allow(dead_code)] // For `outbox/threads.rs`, once it sets that.
     pub(in super::super) fn followed_moved(&mut self) {
         self.threads.followed_at = None;
     }

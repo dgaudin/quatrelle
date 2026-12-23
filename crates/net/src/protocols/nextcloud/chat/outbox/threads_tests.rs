@@ -450,6 +450,21 @@ fn how_a_thread_tells_of_its_replies_is_set() {
     assert_eq!(tell(&mut h, 4, NotifyLevel::All).as_deref(), Some(THREAD_GONE));
 }
 
+/// Followed from here, or no longer, it is among those followed at once, not when they are next read.
+#[test]
+fn a_thread_followed_from_here_is_among_those_followed() {
+    let mut h = opened();
+    let followed = |h: &mut Harness| {
+        h.w.work();
+        let of = |e| if let Event::Followed { threads, .. } = e { Some(threads.into_iter().map(|(_, t)| t.root).collect::<Vec<_>>()) } else { None };
+        h.take().into_iter().filter_map(of).next_back()
+    };
+    assert_eq!(tell(&mut h, 5, NotifyLevel::All), None);
+    assert_eq!(followed(&mut h), Some(vec!["5".to_string()]));
+    assert_eq!(tell(&mut h, 5, NotifyLevel::Never), None);
+    assert_eq!(followed(&mut h), Some(vec![]));
+}
+
 /// The level is asked of a thread's first message. Expired, it is what isn't there: the thread is still
 /// listed, so it isn't said to be gone.
 #[test]
