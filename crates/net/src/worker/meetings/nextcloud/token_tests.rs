@@ -39,6 +39,7 @@ fn tokens_expiring_in(access: &str, secs: i64) -> crate::oauth::Tokens {
         user: None,
         tenant: None,
         id_token: None,
+        said: Default::default(),
     }
 }
 

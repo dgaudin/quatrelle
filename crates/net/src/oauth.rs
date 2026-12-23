@@ -243,6 +243,15 @@ pub struct Tokens {
     /// The ID token itself (OpenID Connect), when the answer carried one: checked by the caller
     /// against the account before it is trusted; never logged (`Debug` redacts all of `Tokens`).
     pub id_token: Option<Sealed>,
+    /// How long the provider said the tokens last, before `expires_at`'s bounds.
+    pub said: Lifetimes,
+}
+
+/// How long a provider says its tokens last, in seconds (`None`: it doesn't say).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Lifetimes {
+    pub access: Option<u64>,
+    pub refresh: Option<u64>,
 }
 
 /// What the browser sign-in asks for besides the mail permissions: who signed in (an ID token),
@@ -344,7 +353,9 @@ pub fn tokens_of_answer(status: u16, body: &[u8], name: &str) -> Result<Tokens> 
     let access = text("access_token").filter(|t| !t.is_empty()).ok_or_else(|| NetError::Protocol("no access token in the answer".into()))?;
     let refresh = text("refresh_token");
     let id_token = text("id_token");
-    let expires = v.get("expires_in").and_then(Value::as_u64).unwrap_or(3600).clamp(60, 86_400);
+    let said = |key: &str| v.get(key).and_then(Value::as_u64);
+    let said = Lifetimes { access: said("expires_in"), refresh: said("refresh_token_expires_in") };
+    let expires = said.access.unwrap_or(3600).clamp(60, 86_400);
     Ok(Tokens {
         access: Sealed::new(access.as_bytes()),
         refresh: refresh.map(|t| Sealed::new(t.as_bytes())),
@@ -354,6 +365,7 @@ pub fn tokens_of_answer(status: u16, body: &[u8], name: &str) -> Result<Tokens> 
         id_token: id_token.map(|t| Sealed::new(t.as_bytes())),
         // A minute early, so a token never runs out mid-command.
         expires_at: now_unix().saturating_add(i64::try_from(expires - 60).unwrap_or(0)),
+        said,
     })
 }
 
@@ -504,6 +516,16 @@ pub fn authorize(p: &Provider, login_hint: &str, open: &mut dyn FnMut(&str) -> s
     }
 }
 
+/// What a sign-in the browser came back from without a code is said with, its error after it.
+const CANCELLED: &str = " sign-in was cancelled (";
+
+/// The error the browser came back with from the sign-in page, as [`authorize_on`] says it: the
+/// page's own code, to the letter. `None`: the sign-in failed otherwise.
+pub fn browser_error(e: &NetError) -> Option<&str> {
+    let NetError::Auth(text) = e else { return None };
+    text.split_once(CANCELLED)?.1.strip_suffix(')')
+}
+
 /// The first line of a request on `sock`, or `None` when the connection doesn't send a whole one
 /// (at most [`REQUEST_LINE_MAX`] bytes) within `wait`, or fails.
 ///
@@ -627,7 +649,7 @@ pub fn authorize_on(
                 // words can name the account: the code alone is kept.
                 let code = get("error_description").and_then(|d| aadsts_code(&d));
                 let said = [e, code].into_iter().flatten().collect::<Vec<_>>().join(", ");
-                return Err(NetError::Auth(format!("{} sign-in was cancelled ({said})", p.name)));
+                return Err(NetError::Auth(format!("{}{CANCELLED}{said})", p.name)));
             }
         }
     };

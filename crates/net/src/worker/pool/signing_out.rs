@@ -230,6 +230,7 @@ mod tests {
             user: None,
             tenant: None,
             id_token: None,
+            said: Default::default(),
         };
         let log = tap(move |l| l.contains(id));
         let mut p = Pool::new(Store::memory(), creds.clone());

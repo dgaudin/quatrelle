@@ -43,7 +43,8 @@ mod names;
 mod outside;
 
 pub use channels::{ChannelCheck, run_channel_check};
-pub(super) use names::{ByName, author, id_shape, kind_name};
+pub(crate) use names::ByName;
+pub(super) use names::{author, id_shape, kind_name};
 pub use outside::{OutsideCheck, run_outside_check};
 
 /// Pages followed at most per listing.

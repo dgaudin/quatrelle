@@ -312,6 +312,27 @@ fn webexs_token_request_carries_the_secret_and_no_scope() {
     assert!(!seen[0].contains("scope"), "{}", seen[0]);
 }
 
+/// How long the tokens last is kept as it was said, though none is trusted beyond a day.
+#[test]
+fn the_lifetimes_said_are_kept() {
+    let of = |body: &str| tokens_of_answer(200, body.as_bytes(), "Webex").unwrap();
+    let t = of(r#"{"access_token":"a","expires_in":1209600,"refresh_token":"r","refresh_token_expires_in":7775999}"#);
+    assert_eq!(t.said, Lifetimes { access: Some(1_209_600), refresh: Some(7_775_999) });
+    assert!(t.expires_at <= now_unix() + 86_400);
+    assert_eq!(of(r#"{"access_token":"a","expires_in":"soon"}"#).said, Lifetimes::default());
+}
+
+#[test]
+fn the_browsers_error_is_the_pages_own() {
+    let auth = |t: &str| NetError::Auth(t.into());
+    assert_eq!(browser_error(&auth("Webex sign-in was cancelled (policy_denied)")), Some("policy_denied"));
+    assert_eq!(browser_error(&auth("Webex sign-in was cancelled ()")), Some(""));
+    assert_eq!(browser_error(&auth("Webex sign-in was cancelled (a (b) c)")), Some("a (b) c"));
+    for other in [auth("Webex: refused"), auth("port 53683 is in use"), NetError::Refused("the sign-in wasn't finished in time".into())] {
+        assert_eq!(browser_error(&other), None);
+    }
+}
+
 /// Webex's client secret is a real one: a provider in a log or a panic doesn't show it.
 #[test]
 fn a_providers_debug_hides_its_secret() {
@@ -693,8 +714,16 @@ fn a_token_that_cant_be_read_is_an_error_never_an_empty_one() {
     assert!(matches!(unsealed(&Sealed::damaged(12)), Err(NetError::No(_))));
     assert_eq!(unsealed(&Sealed::default()).unwrap().as_str(), "");
     assert_eq!(unsealed(&Sealed::new(b"tok")).unwrap().as_str(), "tok");
-    let mut t =
-        Tokens { access: Sealed::damaged(12), refresh: None, expires_at: 0, granted: String::new(), user: None, tenant: None, id_token: None };
+    let mut t = Tokens {
+        access: Sealed::damaged(12),
+        refresh: None,
+        expires_at: 0,
+        granted: String::new(),
+        user: None,
+        tenant: None,
+        id_token: None,
+        said: Default::default(),
+    };
     assert!(matches!(t.bearer(), Err(NetError::No(_))));
     t.access = Sealed::new(b"tok");
     assert_eq!(t.bearer().unwrap().as_str(), "Bearer tok");

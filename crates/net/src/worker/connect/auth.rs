@@ -253,6 +253,7 @@ mod tests {
             user: None,
             tenant: None,
             id_token: None,
+            said: Default::default(),
         };
         let held = Auth::held("r1", Some(access));
         let r = held.lock().unwrap().access_within(&acc, Some(&kept), &sink(), Duration::ZERO);

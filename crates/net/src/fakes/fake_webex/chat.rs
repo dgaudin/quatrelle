@@ -70,6 +70,10 @@ pub struct Chat {
     pub headers: Vec<(String, String)>,
     /// How many requests are answered before a 429, and its `Retry-After`.
     pub limited: Option<(usize, Option<String>)>,
+    /// How many times it says so before it answers again.
+    pub limited_times: usize,
+    /// Someone else's message, that comes just after the first one posted here.
+    pub meanwhile: Option<Value>,
     /// Requests that begin so (`GET /v1/people?`) get this answer instead: a string goes out as it is.
     pub instead: Vec<(&'static str, u16, Value)>,
     /// What moves a space's `lastActivity`: `send`, `reply`, `edit`, `delete`.
@@ -99,6 +103,8 @@ impl Chat {
             link: None,
             headers: Vec::new(),
             limited: None,
+            limited_times: usize::MAX,
+            meanwhile: None,
             instead: Vec::new(),
             moves: vec!["send", "reply"],
             lost: None,
@@ -114,7 +120,8 @@ impl Chat {
     pub fn answer(&mut self, base: &str, method: &str, target: &str, body: &[u8]) -> Option<Reply> {
         let call = format!("{method} {target}");
         self.asked += 1;
-        let mut reply = if self.limited.as_ref().is_some_and(|(after, _)| self.asked > *after) {
+        let mut reply = if self.limited_times > 0 && self.limited.as_ref().is_some_and(|(after, _)| self.asked > *after) {
+            self.limited_times -= 1;
             let mut reply = Reply::from((429, json!({"message": "Too many requests"})));
             reply.headers.extend(self.limited.iter().filter_map(|(_, wait)| wait.clone()).map(|wait| ("Retry-After".to_string(), wait)));
             reply
@@ -213,6 +220,9 @@ impl Chat {
         }
         if let Some(s) = self.spaces.get_mut(i) {
             s.messages.insert(0, m.clone());
+            if let Some(theirs) = self.meanwhile.take() {
+                s.messages.insert(0, theirs);
+            }
         }
         self.did(i, if reply { "reply" } else { "send" }, (200, m))
     }

@@ -65,6 +65,7 @@ fn a_token_run_out_overnight_is_refreshed_before_the_first_request() {
         user: None,
         tenant: None,
         id_token: None,
+        said: Default::default(),
     };
     let auth = crate::worker::Auth::held(&crate::oauth::clear(s.tokens.refresh.as_ref().unwrap()), Some(stale));
     let mut w = crate::worker::worker_on(acc, auth, store, &pool);
