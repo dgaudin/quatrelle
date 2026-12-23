@@ -4401,6 +4401,7 @@ tick	Read	Gelezen
 	The server didn't share this file	De server heeft dit bestand niet gedeeld
 	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	De server is dit bestand misschien nog aan het delen: kijk over een paar minuten in het gesprek voordat u het opnieuw verzendt
 	This file is being shared already	Dit bestand wordt al gedeeld
+	This file is already in the conversation, from an earlier send: send it again to share it a second time	Dit bestand staat al in het gesprek, van een eerdere verzending: verstuur het opnieuw om het een tweede keer te delen
 	{name} is bigger than a conversation takes (100 MB)	{name} is groter dan een gesprek aanneemt (100 MB)
 	These files couldn't be shared	Deze bestanden konden niet worden gedeeld
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Bestanden die nog worden gedeeld: {n}. Ze gaan misschien niet weg als Quatrelle nu sluit: wacht even, of sluit toch.

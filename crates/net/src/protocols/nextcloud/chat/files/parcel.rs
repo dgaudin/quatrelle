@@ -11,7 +11,8 @@
 //! * Two files or more say that they go together by their references: the same sixty digits, drawn at
 //!   random for each parcel, then the number of each.
 //! * Each is shared once, whatever becomes of the answers and of the worker (`tries.rs`,
-//!   `parcel/sharing.rs`): sent again by the user, what is in the room already is said to have gone.
+//!   `parcel/sharing.rs`): sent again by the user, what is in the room already is said to have gone,
+//!   or, when it may be another share that is wanted, is given back and said to be there.
 //!   Those that went are known to have been heard of only once the worker has told how the whole
 //!   parcel did: stopped before it, it leaves them all to be given back.
 //! * The words are never let go: with the last file, or as a message of their own when no file can
@@ -35,7 +36,8 @@ use std::sync::mpsc::SendError;
 
 use quatrelle_mime::sanitize_filename;
 use quatrelle_model::pim::talk::{
-    FILES_FEDERATED, NewParcel, PARCEL_MAYBE, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_TWICE, PARCEL_UNREAD, PARCELS_WAITING, ParcelLeft, TALK_AWAY,
+    FILES_FEDERATED, NewParcel, PARCEL_MAYBE, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_THERE, PARCEL_TWICE, PARCEL_UNREAD, PARCELS_WAITING,
+    ParcelLeft, TALK_AWAY,
 };
 use sha2::{Digest, Sha256};
 
@@ -250,7 +252,7 @@ struct Told {
     carried: bool,
     /// The server lets words go with a file.
     captions: bool,
-    /// Those that are there.
+    /// Those that are there, the ones given back for being there already included.
     there: Vec<Going>,
 }
 
@@ -262,6 +264,14 @@ impl Told {
     /// `file` is there. Its user hears of it with the others, not before.
     fn went(&mut self, file: usize, mut going: Going) {
         self.set(file, None);
+        going.unheard = true;
+        self.there.push(going);
+    }
+
+    /// `file` is there from before, and isn't shared again unless it is asked for once more: its user
+    /// hears of it with the others.
+    fn already(&mut self, file: usize, mut going: Going) {
+        self.set(file, Some(PARCEL_THERE.into()));
         going.unheard = true;
         self.there.push(going);
     }
@@ -442,6 +452,7 @@ fn share_all(leaving: &Leaving, step: &dyn Fn(u32, u32), told: &mut Told) {
         let mut item = Item { name: &file.name, put: &mut put };
         let went = going.went_before(n).and_then(|went| if went { Ok(true) } else { places.put(&mut going, &mut item).map(|()| false) });
         match went {
+            Ok(true) if going.went_unheard() => told.already(i, going),
             Ok(true) => there(told, i, going),
             Ok(false) => ready.push((i, file, going)),
             Err(_) if unread => told.set(i, Some(PARCEL_UNREAD.into())),

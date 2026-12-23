@@ -157,7 +157,8 @@ fn sent_again_while_the_last_worker_still_sends_them_each_goes_once() {
     until(|| events.lock().unwrap().iter().any(all_went));
     let went = pairs(&[("a.txt", ""), ("b.txt", "The plan")]);
     assert_eq!(said(&second), went);
-    assert_eq!(shared(&mut second, 3, both()), all_gone());
+    let again = || NewParcel { again: both().files, ..both() };
+    assert_eq!(shared(&mut second, 3, again()), all_gone());
     second.settle();
     assert_eq!(said(&second), went, "said to be there, the words too");
     assert_eq!(shared(&mut second, 4, both()), all_gone());
@@ -182,7 +183,7 @@ fn stopped_between_two_files_none_goes_twice() {
     until(|| events.lock().unwrap().iter().any(all_went));
     let went = pairs(&[("a.txt", ""), ("b.txt", ""), ("c.txt", "The plan")]);
     assert_eq!(said(&second), went);
-    assert_eq!(shared(&mut second, 2, all()), all_gone());
+    assert_eq!(shared(&mut second, 2, NewParcel { again: all().files, ..all() }), all_gone());
     second.settle();
     assert_eq!(said(&second), went);
 }
@@ -202,29 +203,54 @@ fn what_a_worker_had_no_time_to_tell_does_not_go_twice() {
     assert!(!events.lock().unwrap().iter().any(|e| matches!(e, Event::ParcelDone { .. })));
     let went = pairs(&[("a.txt", ""), ("b.txt", "The plan")]);
     assert_eq!(said(&second), went);
-    assert_eq!(shared(&mut second, 2, both()), all_gone());
+    assert_eq!(shared(&mut second, 2, NewParcel { again: both().files, ..both() }), all_gone());
     second.settle();
     assert_eq!(said(&second), went);
 }
 
-/// What went unheard is what is asked for again a moment later; hours after, by who doesn't say it
-/// was given back, it is another share.
+/// A file whose going its user never heard of, then taken out of the box and added anew (or asked for by
+/// an agent): the same share, or a second one that is wanted, nobody can tell. However long after, it
+/// isn't shared again, it is given back and said to be there; asked for once more, it is.
 #[test]
-fn asked_for_hours_later_a_file_that_went_unheard_goes_again() {
-    let dir = Dir::new("hours", &["a.txt"]);
+fn a_file_that_went_unheard_is_said_to_be_there_and_goes_again_when_asked_once_more() {
+    let dir = Dir::new("unheard", &["a.txt", "b.txt"]);
+    for (hours, with_other) in [(0, false), (4, false), (4, true)] {
+        let (mut first, mut second) = one_after_the_other();
+        let one = || parcel(&dir.all(&["a.txt"]), "The plan");
+        let hold: Arc<_> = Arc::default();
+        with(&first, |d| d.dav.hold_put = Some(Arc::clone(&hold)));
+        first.job(job("abc123", 1, one()));
+        hold.come();
+        let events = Arc::clone(&first.events);
+        drop(first);
+        hold.let_go();
+        until(|| events.lock().unwrap().iter().any(all_went));
+        second.advance(hours * 3_600);
+        let there = (vec![(0, PARCEL_THERE.to_string())], !with_other);
+        let asked = || if with_other { parcel(&dir.all(&["a.txt", "b.txt"]), "Both") } else { one() };
+        assert_eq!(shared(&mut second, 2, asked()), there, "{hours} h");
+        let mut went = vec![("a.txt", "The plan")];
+        went.extend(with_other.then_some(("b.txt", "Both")));
+        assert_eq!(said(&second), pairs(&went), "{hours} h");
+        assert_eq!(shared(&mut second, 3, one()), all_gone());
+        went.push(("a (1).txt", "The plan"));
+        assert_eq!(said(&second), pairs(&went), "{hours} h");
+    }
+}
+
+/// Heard of, then the account stops within the minute, which may be before it was listened to: the same
+/// file shared again on purpose isn't let go of in silence.
+#[test]
+fn a_file_shared_again_as_its_account_comes_back_is_never_dropped_in_silence() {
+    let dir = Dir::new("in-silence", &["a.txt"]);
     let (mut first, mut second) = one_after_the_other();
-    let one = || parcel(&dir.all(&["a.txt"]), "The plan");
-    let hold: Arc<_> = Arc::default();
-    with(&first, |d| d.dav.hold_put = Some(Arc::clone(&hold)));
-    first.job(job("abc123", 1, one()));
-    hold.come();
-    let events = Arc::clone(&first.events);
+    let one = || parcel(&dir.all(&["a.txt"]), "");
+    assert_eq!(shared(&mut first, 1, one()), all_gone());
+    assert!(!first.w.job(Job::Stop { account: ACCOUNT.into(), forget: false }));
     drop(first);
-    hold.let_go();
-    until(|| events.lock().unwrap().iter().any(all_went));
-    second.advance(4 * 3_600);
-    assert_eq!(shared(&mut second, 2, one()), all_gone());
-    assert_eq!(said(&second), pairs(&[("a.txt", "The plan"), ("a (1).txt", "The plan")]));
+    assert_eq!(shared(&mut second, 2, one()), (vec![(0, PARCEL_THERE.to_string())], false));
+    assert_eq!(shared(&mut second, 3, one()), all_gone());
+    assert_eq!(said(&second).len(), 2);
 }
 
 /// Told to have gone as the account was stopping, and given back all the same: sent again as nobody

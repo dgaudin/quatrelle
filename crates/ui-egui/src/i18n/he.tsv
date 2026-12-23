@@ -4400,6 +4400,7 @@ tick	Read	נקרא
 	The server didn't share this file	השרת לא שיתף את הקובץ הזה
 	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	ייתכן שהשרת עדיין משתף את הקובץ הזה: בדקו בשיחה בעוד כמה דקות לפני ששולחים אותו שוב
 	This file is being shared already	הקובץ הזה כבר בתהליך שיתוף
+	This file is already in the conversation, from an earlier send: send it again to share it a second time	הקובץ הזה כבר נמצא בשיחה, משליחה קודמת: שלחו אותו שוב כדי לשתף אותו פעם שנייה
 	{name} is bigger than a conversation takes (100 MB)	{name} גדול ממה ששיחה מקבלת (100 מ״ב)
 	These files couldn't be shared	לא ניתן היה לשתף את הקבצים האלה
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	קבצים שעדיין משותפים: {n}. ייתכן שלא יישלחו אם Quatrelle ייסגר עכשיו: המתינו רגע, או סגרו בכל זאת.

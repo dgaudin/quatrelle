@@ -4414,6 +4414,7 @@ tick	Read	已讀
 	The server didn't share this file	伺服器未共用此檔案
 	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	伺服器可能仍在共用此檔案：請幾分鐘後查看對話，再決定是否重新傳送
 	This file is being shared already	此檔案正在共用
+	This file is already in the conversation, from an earlier send: send it again to share it a second time	此檔案已在對話中（來自先前的傳送）：再次傳送即可再共用一次
 	{name} is bigger than a conversation takes (100 MB)	{name} 超過對話接受的大小（100 MB）
 	These files couldn't be shared	無法共用這些檔案
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	仍在共用的檔案：{n}。如果現在關閉 Quatrelle，它們可能無法送出：請稍候，或仍然關閉。

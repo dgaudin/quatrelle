@@ -4399,6 +4399,7 @@ tick	Read	Gelesen
 	The server didn't share this file	Der Server hat diese Datei nicht geteilt
 	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	Der Server teilt diese Datei vielleicht noch: Sehen Sie in einigen Minuten in der Unterhaltung nach, bevor Sie sie erneut senden
 	This file is being shared already	Diese Datei wird bereits geteilt
+	This file is already in the conversation, from an earlier send: send it again to share it a second time	Diese Datei ist schon in der Unterhaltung, von einem früheren Senden: Senden Sie sie erneut, um sie ein zweites Mal zu teilen
 	{name} is bigger than a conversation takes (100 MB)	{name} ist größer, als eine Unterhaltung annimmt (100 MB)
 	These files couldn't be shared	Diese Dateien konnten nicht geteilt werden
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Dateien, die noch geteilt werden: {n}. Sie kommen vielleicht nicht an, wenn Quatrelle jetzt geschlossen wird: Warten Sie einen Moment oder schließen Sie trotzdem.

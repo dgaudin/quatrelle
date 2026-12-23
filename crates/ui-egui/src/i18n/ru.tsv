@@ -4404,6 +4404,7 @@ tick	Read	Прочитано
 	The server didn't share this file	Сервер не поделился этим файлом
 	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	Возможно, сервер ещё публикует этот файл: загляните в беседу через несколько минут, прежде чем отправлять его снова
 	This file is being shared already	Этот файл уже отправляется
+	This file is already in the conversation, from an earlier send: send it again to share it a second time	Этот файл уже есть в беседе, он был отправлен раньше: отправьте его ещё раз, чтобы поделиться им повторно
 	{name} is bigger than a conversation takes (100 MB)	{name} больше, чем принимает беседа (100 МБ)
 	These files couldn't be shared	Не удалось отправить эти файлы
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Файлы, которые ещё отправляются: {n}. Они могут не уйти, если закрыть Quatrelle сейчас: подождите немного или всё равно закройте.

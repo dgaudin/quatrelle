@@ -6,8 +6,8 @@
 use std::path::PathBuf;
 
 use quatrelle_model::pim::talk::{
-    Event, FILE_MAX_UPLOAD, FILES_FEDERATED, Job, NewParcel, PARCEL_BODY, PARCEL_MAYBE, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_TWICE,
-    PARCEL_UNREAD, Place, TALK_AWAY,
+    Event, FILE_MAX_UPLOAD, FILES_FEDERATED, Job, NewParcel, PARCEL_BODY, PARCEL_MAYBE, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_THERE,
+    PARCEL_TWICE, PARCEL_UNREAD, Place, TALK_AWAY,
 };
 
 use super::super::worker_tests::{ACCOUNT, Harness, connecting, harness, room, serving};

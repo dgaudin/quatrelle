@@ -249,8 +249,9 @@ fn files_given_back_and_sent_again_in_their_thread_are_there_once() {
     }
 }
 
-/// What began a thread as its account stopped is it when asked for again, however long after and under
-/// whatever title: another would begin a second thread. Known to have gone, it is asked for on purpose.
+/// What began a thread as its account stopped isn't shared when asked for again, however long after and
+/// under whatever title: another would begin a second thread. That is said, and then it is asked for on
+/// purpose.
 #[test]
 fn a_file_that_began_a_thread_unheard_begins_no_other() {
     let dir = Dir::new("begins-unheard", &["a.txt"]);
@@ -265,7 +266,7 @@ fn a_file_that_began_a_thread_unheard_begins_no_other() {
     hold.let_go();
     until(|| events.lock().unwrap().iter().any(|e| matches!(e, Event::Attached { ask: 1, error: None, .. })));
     second.advance(4 * 3_600);
-    assert_eq!(attach(&mut second, 2, file, begins("The tiles")), None);
+    assert_eq!(attach(&mut second, 2, file, begins("The tiles")).as_deref(), Some(PARCEL_THERE));
     assert_eq!((threads(&second), published(&second)), (2, 1));
     assert_eq!(attach(&mut second, 3, file, begins("The tiles")), None);
     assert_eq!((threads(&second), published(&second)), (3, 2));

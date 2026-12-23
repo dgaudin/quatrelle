@@ -39,8 +39,8 @@ fn a_content_has_one_try_at_a_time_in_a_room() {
 }
 
 /// What went is known to have gone for as long as it is remembered. Asked for again, it is the same when
-/// it was given back as not known to have gone, or when its user never heard of it: a while ago at
-/// most, but for what is kept until it goes.
+/// it was given back as not known to have gone, or when its user never heard of it, which who asks
+/// without saying either is told.
 #[test]
 fn what_went_is_the_same_as_far_as_its_user_knows() {
     let clock = Moved::new();
@@ -49,7 +49,9 @@ fn what_went_is_the_same_as_far_as_its_user_knows() {
     let same = |tries: &Tries, given: Given, first: &str| {
         let going = Going::begin(tries, &s, [1; 32], given, "").unwrap();
         assert!(!going.sent, "looked for first");
-        going.made.reference == first && going.made.shared
+        let known = going.made.reference == first && going.made.shared;
+        assert_eq!(going.went_unheard(), known && given == Given::Anew);
+        known
     };
     // Heard by its user, or not: its parcel wasn't told; or its worker ended soon after.
     for (heard, how) in [(true, "told"), (false, "untold"), (false, "ending"), (true, "ended later")] {
@@ -65,7 +67,7 @@ fn what_went_is_the_same_as_far_as_its_user_knows() {
                 _ => tries.worker_ends("talk-of-another", s.clock.unix()),
             }
             clock.advance(minutes * 60);
-            let wanted = given == Given::Back || (!heard && (given == Given::Kept || minutes == 1));
+            let wanted = given == Given::Back || !heard;
             assert_eq!(same(&tries, given, &first), wanted, "{how}, {given:?} after {minutes} min");
         }
     }

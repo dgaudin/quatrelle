@@ -4408,6 +4408,7 @@ tick	Read	تمت القراءة
 	The server didn't share this file	لم يشارك الخادم هذا الملف
 	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	ربما لا يزال الخادم يشارك هذا الملف: انظر إلى المحادثة بعد بضع دقائق قبل إرساله من جديد
 	This file is being shared already	تجري مشاركة هذا الملف بالفعل
+	This file is already in the conversation, from an earlier send: send it again to share it a second time	هذا الملف موجود بالفعل في المحادثة من إرسال سابق: أرسله مجددًا لمشاركته مرة ثانية
 	{name} is bigger than a conversation takes (100 MB)	{name} أكبر مما تقبله المحادثة (100 ميغابايت)
 	These files couldn't be shared	تعذّرت مشاركة هذه الملفات
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	ملفات لا تزال قيد المشاركة: {n}. قد لا تصل إذا أُغلق Quatrelle الآن: انتظر لحظة، أو أغلقه على أي حال.

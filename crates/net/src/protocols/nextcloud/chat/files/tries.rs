@@ -22,6 +22,9 @@
 //! * What went stays remembered, with whether its user heard of it ([`Went`]): the files of a parcel
 //!   are heard of together, once it ends, whichever were shared before its worker stopped. Asked
 //!   for again, whether it is the same share or another one is told by who asks ([`Given`]).
+//! * Asked for by who doesn't say that it was given back, what went unheard can't be told from another
+//!   share wanted of the same file. Neither is guessed at: it isn't shared a second time, however long
+//!   after, and that is said ([`Going::went_unheard`]); asked for once more, it is.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
@@ -59,9 +62,6 @@ impl Spot {
 
 /// The most shares remembered: a few parcels.
 const TRIES_MAX: usize = 128;
-/// How long what went unheard is taken for what is asked for now, in seconds, when who asks doesn't
-/// know that it was given back: later, it is another share.
-const UNHEARD_FOR: u64 = 600;
 /// How long the server may be at a file it took before its message is there, in seconds.
 const AT_IT: u64 = 600;
 /// How long before its worker ends, in seconds, what was told may not have been listened to any more:
@@ -118,7 +118,7 @@ struct Went {
 /// from another one of the same thing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Given {
-    /// By itself: what went unheard not long ago is it, what was heard isn't.
+    /// By itself: what was heard isn't it, and what went unheard may be, which is then said.
     Anew,
     /// What is kept until it is known to have gone, and then no more (a recording): what went unheard
     /// is it, however long ago.
@@ -161,6 +161,7 @@ pub(super) fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub(super) struct Going {
     tries: Tries,
     pub(super) made: Try,
+    given: Given,
     /// It is in the room.
     pub(super) sent: bool,
     /// It is told with others, which didn't come to an end yet: until then its user hears nothing.
@@ -219,16 +220,15 @@ impl Going {
     /// when it is what is asked for: [`went_before`](Self::went_before) then finds it.
     pub(super) fn begin(tries: &Tries, s: &Sending, content: [u8; 32], given: Given, busy: &str) -> Result<Going, NextcloudError> {
         let mut all = held(&tries.0);
-        let going = |made: Try| Going { tries: tries.clone(), made, sent: false, unheard: false, worker: s.worker.clone(), clock: s.clock.clone() };
+        let going =
+            |made: Try| Going { tries: tries.clone(), made, given, sent: false, unheard: false, worker: s.worker.clone(), clock: s.clock.clone() };
         if let Some(t) = all.iter_mut().find(|t| t.is(s, &content)) {
             if t.going {
                 return Err(NextcloudError::Failed(busy.into()));
             }
             let it = t.went.is_none_or(|w| match given {
                 Given::Back => true,
-                Given::Kept => !w.heard,
-                // What began a thread is it too, however long ago: again, it would begin a second one.
-                Given::Anew => !w.heard && (s.spot.begins || w.at.abs_diff(s.clock.unix()) <= UNHEARD_FOR),
+                Given::Kept | Given::Anew => !w.heard,
             });
             if !it {
                 *t = Try::new(s, content);
@@ -261,6 +261,12 @@ impl Going {
             }
         }
         Ok(self.sent)
+    }
+
+    /// Once it is known to be in the room: whether it went before without its user having heard, asked
+    /// for now by who doesn't say so. It may be another share that is wanted: that is for them to say.
+    pub(super) fn went_unheard(&self) -> bool {
+        self.given == Given::Anew && self.made.went.is_some_and(|w| !w.heard)
     }
 
     /// The server took what waited to be shared, without having answered: whether it may still be at it,

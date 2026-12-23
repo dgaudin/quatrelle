@@ -4400,6 +4400,7 @@ tick	Read	既読
 	The server didn't share this file	サーバーはこのファイルを共有しませんでした
 	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	サーバーはまだこのファイルを共有している途中かもしれません。数分後に会話を確認してから、もう一度送信してください
 	This file is being shared already	このファイルはすでに共有中です
+	This file is already in the conversation, from an earlier send: send it again to share it a second time	このファイルは以前の送信ですでに会話にあります。もう一度共有するには、再度送信してください
 	{name} is bigger than a conversation takes (100 MB)	{name} は、会話が受け付ける大きさ (100 MB) を超えています
 	These files couldn't be shared	これらのファイルを共有できませんでした
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	まだ共有中のファイル: {n}。今 Quatrelle を閉じると送信されないことがあります。少し待つか、そのまま閉じてください。

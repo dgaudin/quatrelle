@@ -472,7 +472,10 @@ and a new conversation take no file.
   lost sign-in stops there, and a full server shares what it took.
 - **What didn't go comes back in the box**, with the text if it didn't go either, and why. Sent
   again, each file is first looked for in the conversation, so it isn't shared twice. A share whose
-  answer was lost is looked for as well, and never asked again by itself.
+  answer was lost is looked for as well, and never asked again by itself. A file that went without
+  Quatrelle having been able to say so (its account stopped as it went), then added anew, may be the
+  same share or a second one that is wanted: it isn't shared, it comes back in the box said to be in
+  the conversation already, and sent once more it is shared a second time.
 - **Where they are put.** Where the server keeps a folder for each conversation, they wait there
   under a name made at random, which the others don't see, until Talk moves them to their place.
   Everywhere else, and in a conversation of another server, they go in the folder Talk names for

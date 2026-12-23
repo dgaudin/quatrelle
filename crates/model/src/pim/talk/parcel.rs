@@ -31,9 +31,13 @@ pub const PARCEL_MAYBE: &str = "The server may still be sharing this file: look 
 /// The same file is on its way there already.
 pub const PARCEL_TWICE: &str = "This file is being shared already";
 
+/// It went before without anyone having heard so, and may be wanted a second time: only who asks
+/// knows.
+pub const PARCEL_THERE: &str = "This file is already in the conversation, from an earlier send: send it again to share it a second time";
+
 /// Every sentence said of a file that wasn't shared, but for those of
 /// [`NextcloudError`](crate::NextcloudError).
-pub const PARCEL_SAID: [&str; 5] = [PARCEL_NO_ROOM, PARCEL_UNREAD, PARCEL_NOT_SHARED, PARCEL_MAYBE, PARCEL_TWICE];
+pub const PARCEL_SAID: [&str; 6] = [PARCEL_NO_ROOM, PARCEL_UNREAD, PARCEL_NOT_SHARED, PARCEL_MAYBE, PARCEL_TWICE, PARCEL_THERE];
 
 /// Files to share in a conversation, one after the other, in this order.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
