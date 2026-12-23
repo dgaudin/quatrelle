@@ -19,6 +19,10 @@ use crate::rich_edit::Picker;
 /// for, and what the user is doing with its messages.
 #[derive(Clone, Debug, Default)]
 pub struct Reading {
+    /// Where it is drawn, when that isn't the conversation's own place: a word no other has in the
+    /// frame. It names all egui keeps of it (its scroll, its box, its menus) and its draft
+    /// ([`Reading::key`]): of two drawn in a frame, of one chat even, neither takes the other's.
+    pub place: String,
     /// The chat the following are for: its messages whose pictures were asked for (each once),
     /// and the page before last asked for (by its first message's time).
     pub hosted_for: Option<String>,
@@ -63,6 +67,12 @@ pub struct Reading {
 }
 
 impl Reading {
+    /// The key of `chat`'s draft here, which its box is named by too: the chat's id, in the
+    /// conversation's own place.
+    pub(crate) fn key(&self, chat: &str) -> String {
+        if self.place.is_empty() { chat.to_string() } else { format!("{chat}\u{1}{}", self.place) }
+    }
+
     /// `chat` is what is read here now. Another than the last: what was asked for that one, or
     /// being done with its messages (its quote, its going-to, its emoji picker), doesn't hold, and
     /// it's true.

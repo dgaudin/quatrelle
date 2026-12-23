@@ -56,9 +56,10 @@ fn offers(p: &Pane, m: &ChatMessage) -> Option<Offers> {
     Some(Offers { reply: p.writable && can.reply && m.replyable, react: p.writable && can.react, edit: own && edit, delete: own && delete })
 }
 
-/// The bar's id: one at a time.
-fn bar_id() -> egui::Id {
-    egui::Id::unique("teams-message-bar")
+/// The bar's id: one at a time where the conversation is drawn (one stays while its ⋯ menu is open,
+/// whatever the pointer goes over elsewhere).
+fn bar_id(c: &ConversationsUi) -> egui::Id {
+    egui::Id::unique(("teams-message-bar", &c.reading.place))
 }
 
 /// The bar over `m`, whose bubble and time are `row`, while the pointer is on the row or on the
@@ -66,7 +67,7 @@ fn bar_id() -> egui::Id {
 pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, row: egui::Rect, acts: &mut Vec<Action>) {
     let was = c.reading.hovered.as_ref().filter(|(id, _)| *id == m.id).map(|(_, r)| *r);
     let ctx = ui.ctx().clone();
-    let layer = egui::LayerId::new(egui::Order::Foreground, bar_id());
+    let layer = egui::LayerId::new(egui::Order::Foreground, bar_id(c));
     let on_bar = was.zip(ctx.pointer_hover_pos()).is_some_and(|(r, at)| r.contains(at) && ctx.layer_id_at(at) == Some(layer));
     // The bar stays while the menu of its ⋯ is open (the pointer is on the menu then).
     let menu_here = c.reading.more_open.as_ref().is_some_and(|(id, popup)| *id == m.id && egui::Popup::is_id_open(&ctx, *popup));
@@ -93,7 +94,7 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
         .inner_margin(egui::Margin::symmetric(4, 2))
         .shadow(egui::epaint::Shadow { offset: [0, 2], blur: 6, spread: 0, color: egui::Color32::from_black_alpha(if t.dark { 90 } else { 40 }) });
     let mut more_popup = None;
-    let shown = egui::Area::new(bar_id()).order(egui::Order::Foreground).pivot(pivot).fixed_pos(at).constrain_to(ui.clip_rect()).show(&ctx, |ui| {
+    let shown = egui::Area::new(bar_id(c)).order(egui::Order::Foreground).pivot(pivot).fixed_pos(at).constrain_to(ui.clip_rect()).show(&ctx, |ui| {
         frame.show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
@@ -141,7 +142,7 @@ pub(super) fn bar(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessag
 /// bar does: not on a system line, a deleted message, nor under a question or a picture shown big
 /// (the menu is the engine's list, and closes at once when it has nothing for the message).
 pub(super) fn context(p: &Pane, c: &ConversationsUi, ui: &mut Ui, m: &ChatMessage, row: egui::Rect, acts: &mut Vec<Action>) {
-    let resp = ui.interact(row, egui::Id::unique(("message-menu", &m.id)), Sense::hover());
+    let resp = ui.interact(row, egui::Id::unique(("message-menu", &c.reading.place, &m.id)), Sense::hover());
     let free = c.reading.deleting.is_none() && c.reading.reacting.is_none() && c.viewing.is_none() && c.asking.is_none();
     let at = (free && ui.rect_contains_pointer(row))
         .then(|| ui.input(|i| i.pointer.button_clicked(egui::PointerButton::Secondary).then(|| i.pointer.interact_pos()).flatten()))
@@ -186,21 +187,22 @@ pub(super) fn delete_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Con
     };
     let t = &p.t;
     let mut answer = None;
-    let modal = egui::Modal::new(egui::Id::unique("teams-delete-question")).frame(crate::dialogs::dialog_frame(t)).show(ctx, |ui| {
-        ui.set_width(380.0);
-        ui.label(RichText::new(tl!("Delete this message?")).font(theme::bold(18.0)).color(t.text));
-        ui.add_space(4.0);
-        ui.label(RichText::new(tl!("It will be deleted for everyone in this conversation.")).color(t.text));
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            if ui.button(tl!("Delete")).clicked() {
-                answer = Some(true);
-            }
-            if ui.button(tl!("Cancel")).clicked() {
-                answer = Some(false);
-            }
+    let modal =
+        egui::Modal::new(egui::Id::unique(("teams-delete-question", &c.reading.place))).frame(crate::dialogs::dialog_frame(t)).show(ctx, |ui| {
+            ui.set_width(380.0);
+            ui.label(RichText::new(tl!("Delete this message?")).font(theme::bold(18.0)).color(t.text));
+            ui.add_space(4.0);
+            ui.label(RichText::new(tl!("It will be deleted for everyone in this conversation.")).color(t.text));
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                if ui.button(tl!("Delete")).clicked() {
+                    answer = Some(true);
+                }
+                if ui.button(tl!("Cancel")).clicked() {
+                    answer = Some(false);
+                }
+            });
         });
-    });
     if answer.is_none() && modal.should_close() {
         answer = Some(false);
     }
@@ -227,7 +229,7 @@ fn emoji_question(p: &Pane, c: &mut ConversationsUi, ctx: &egui::Context, acts: 
     let Some(chat) = p.view.open.filter(|_| takes) else { return };
     let t = &p.t;
     let mut chosen = None;
-    let modal = egui::Modal::new(egui::Id::unique("talk-react-picker")).frame(crate::dialogs::dialog_frame(t)).show(ctx, |ui| {
+    let modal = egui::Modal::new(egui::Id::unique(("talk-react-picker", &c.reading.place))).frame(crate::dialogs::dialog_frame(t)).show(ctx, |ui| {
         chosen = crate::rich_edit::picker(ui, t, &p.s.prefs.recent_emoji, &mut picker);
     });
     match chosen {

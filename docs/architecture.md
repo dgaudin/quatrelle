@@ -169,6 +169,9 @@ user's messages from others'. The cadences and the copy are in `docs/sync.md`; t
 The screen of a conversation is shared with Teams: `ChatView` (`ui-egui/src/panes/conversations/
 view.rs`) is a service's chats as the screen reads them (the rows, the open chat and its window,
 what is going out, what the service allows), built by `ChatView::of_teams` or `ChatView::of_talk`.
+What the screen keeps from a frame to the next of the conversation it draws (its scroll, what is being
+done with its messages) is a `Reading` (`reading.rs`), whose `place` names every egui id and the draft:
+the messages and the box can be drawn twice in a frame, with a `Reading` each.
 Talk's own parts, the list with its invitations, the bar of the open room, the window of its people
 and that of a poll, are in `ui-egui/src/panes/talk/`.
 

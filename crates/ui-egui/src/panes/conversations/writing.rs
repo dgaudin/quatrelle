@@ -185,21 +185,22 @@ impl ChatDraft {
     }
 }
 
-/// The text box's id, for `chat`.
-fn box_id(chat: &str) -> egui::Id {
-    egui::Id::unique(("teams-box", chat))
+/// The text box's id, by its draft's key.
+fn box_id(key: &str) -> egui::Id {
+    egui::Id::unique(("teams-box", key))
 }
 
 /// Whether Esc is the open chat's box's: it has the keyboard, and people are offered (Esc closes
 /// the offer) or a message is edited (Esc lets the edit go). The window's own Esc (emptying the
 /// search) waits then.
 pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Option<&str>) -> bool {
-    open.is_some_and(|chat| ctx.memory(|m| m.has_focus(box_id(chat))) && c.drafts.get(chat).is_some_and(|d| d.offering() || d.editing.is_some()))
+    let Some(key) = open.map(|chat| c.reading.key(chat)) else { return false };
+    ctx.memory(|m| m.has_focus(box_id(&key))) && c.drafts.get(&key).is_some_and(|d| d.offering() || d.editing.is_some())
 }
 
-/// `chat`'s draft, made when it has none: past [`DRAFTS_MAX`] chats, the one drawn longest ago
-/// goes, an empty one first (one with an edit under way, or files, isn't empty); never the new
-/// conversation's (it goes with its pane, perhaps set aside).
+/// The draft of key `chat` (`Reading::key`), made when there is none: past [`DRAFTS_MAX`], the one
+/// drawn longest ago goes, an empty one first (one with an edit under way, or files, isn't empty);
+/// never the new conversation's (it goes with its pane, perhaps set aside).
 pub(crate) fn draft<'a>(c: &'a mut ConversationsUi, chat: &str) -> &'a mut ChatDraft {
     c.drafted = c.drafted.saturating_add(1);
     if !c.drafts.contains_key(chat) && c.drafts.len() >= DRAFTS_MAX {
@@ -223,10 +224,11 @@ pub(super) fn drop_draft(c: &mut ConversationsUi, chat: &str, sent: bool) {
     }
 }
 
-/// The panel at the foot of the pane, where the box is, or a recording in its place.
-fn at_foot(t: &Tokens) -> egui::Panel {
+/// The panel at the foot of the pane drawn at `place` (`Reading::place`), where the box is, or a
+/// recording in its place.
+fn at_foot(place: &str, t: &Tokens) -> egui::Panel {
     let frame = egui::Frame::new().fill(t.surface).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 10 });
-    egui::Panel::bottom("teams-box").resizable(false).show_separator_line(false).frame(frame)
+    egui::Panel::bottom(("teams-box", place)).resizable(false).show_separator_line(false).frame(frame)
 }
 
 /// The box as a frame draws it: whose it is and what it takes, as each of its parts reads them. From
@@ -267,11 +269,8 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // The room's voice messages: one being recorded, or listened to before it goes, takes the
     // box's place, and what the box holds waits as it is.
     let rooms = !new && view.service == Service::Talk && !view.read_only;
-    if rooms && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable) {
-        voice::bars::question(&c.sound, ui.ctx(), t, acts);
-        if voice::bars::in_place(view, c, ui, t, chat, acts) {
-            return;
-        }
+    if rooms && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable) && voice::bars::in_place(view, c, ui, t, chat, acts) {
+        return;
     }
     // A private reply being written is what the open room's box holds, under its own key.
     let private = c.reading.private_draft.as_ref().filter(|p| p.origin.0 == chat && !new).map(|p| (p.origin.clone(), p.name.clone()));
@@ -288,10 +287,11 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let mut reply = reply::take(c, chat, new);
     // So are the voice messages.
     let mut sound = std::mem::take(&mut c.sound);
-    let key = if private.is_some() { PRIVATE } else { chat };
+    let key = if private.is_some() { PRIVATE.to_string() } else { c.reading.key(chat) };
     let mic = rooms && private.is_none() && voice::offered(s, &sound, chat);
-    let foot = Foot { s, view, t, chat, key, id: box_id(key), new, private, rooms, mic, full };
-    let d = draft(c, key);
+    let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full };
+    let panel = at_foot(&c.reading.place, t);
+    let d = draft(c, &key);
     d.handed = None;
     if rooms && std::mem::take(&mut sound.to_box) && d.caret_to.is_none() {
         let end = d.text.chars().count();
@@ -301,7 +301,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         editing::asked(s, view, d, &message);
     }
     let mut dropped = false;
-    at_foot(t).show(ui, |ui| {
+    panel.show(ui, |ui| {
         let id = foot.id;
         if let Some(r) = d.caret_to.take() {
             rich_edit::set_caret(ui.ctx(), id, r.start, r.end);
@@ -323,7 +323,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         // A screenshot pasted goes with the message (an edit takes none): the window writes it.
         if focused && d.editing.is_none() && view.can.attach && view.service == Service::Teams {
             for png in ui.input(|i| attach::pasted(&i.events)) {
-                acts.push(Action::Teams(TeamsAct::Paste { chat: chat.to_string(), png }));
+                acts.push(Action::Teams(TeamsAct::Paste { chat: foot.key.to_string(), png }));
             }
         }
         // The offer and the edit's banner over the box, as the frame found them; what's clicked
@@ -425,7 +425,7 @@ impl Foot<'_> {
                     });
                 emoji(ui, t, d, self.id, &self.s.prefs.recent_emoji, acts);
                 if clip {
-                    attach::clip(self.s, view, ui, t, chat, acts);
+                    attach::clip(self.s, view, ui, t, (chat, self.key), acts);
                 }
                 if mic {
                     voice::bars::button(ui, t, chat, acts);

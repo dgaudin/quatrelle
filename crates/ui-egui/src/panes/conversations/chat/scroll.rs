@@ -49,7 +49,7 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
             (Some((was_chat, was_front, ..)), Some(now)) => was_chat == chat && was_front != now && window.iter().any(|m| m.id == *was_front),
             _ => false,
         };
-    let mut area = egui::ScrollArea::vertical().id_salt(("teams-chat", chat)).stick_to_bottom(true).auto_shrink([false, false]);
+    let mut area = egui::ScrollArea::vertical().id_salt(("teams-chat", &c.reading.place, chat)).stick_to_bottom(true).auto_shrink([false, false]);
     if let Some(y) = c.reading.chat_scroll_to.take().filter(|_| scroll.is_none()) {
         area = area.vertical_scroll_offset(y);
     }

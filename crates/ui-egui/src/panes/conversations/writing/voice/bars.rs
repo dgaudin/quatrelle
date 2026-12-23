@@ -45,7 +45,7 @@ pub(in super::super) fn in_place(view: &ChatView, c: &mut ConversationsUi, ui: &
     let Some(what) = c.sound.in_place(chat) else { return false };
     let mut reply = super::super::reply::take(c, chat, false);
     let to_bar = std::mem::take(&mut c.sound.to_bar);
-    super::super::at_foot(t).show(ui, |ui| {
+    super::super::at_foot(&c.reading.place, t).show(ui, |ui| {
         super::super::reply::banner(ui, t, view, &mut reply);
         // Each recording's controls are its own: the keyboard on Stop isn't on Send once the
         // recording has stopped by itself.
@@ -243,7 +243,7 @@ fn sending(ui: &mut Ui, t: &Tokens, k: &Kept) {
 }
 
 /// The question before a recording is let go: Discard lets it go; Cancel, Esc or a click outside
-/// keep it. The microphone, open still, says so here too.
+/// keep it. The microphone, open still, says so here too. The window's, not a box's.
 pub(crate) fn question(now: &SoundUi, ctx: &egui::Context, t: &Tokens, acts: &mut Vec<Action>) {
     let Some(what) = now.asking else { return };
     let mut answer = None;

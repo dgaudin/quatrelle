@@ -57,11 +57,12 @@ pub(crate) struct BoxPart {
     pub(crate) picture: bool,
 }
 
-/// The paperclip beside the emoji button: a click asks the window for files. In a Talk conversation
-/// that can have polls it opens a short menu instead, the files first.
-pub(super) fn clip(s: &Session, view: &ChatView, ui: &mut Ui, t: &Tokens, chat: &str, acts: &mut Vec<Action>) {
+/// The paperclip beside the emoji button of `chat`'s box, whose draft has that `key`: a click asks
+/// the window for files. In a Talk conversation that can have polls it opens a short menu instead,
+/// the files first.
+pub(super) fn clip(s: &Session, view: &ChatView, ui: &mut Ui, t: &Tokens, (chat, key): (&str, &str), acts: &mut Vec<Action>) {
     let r = widgets::bar_icon_button(ui, Icon::Attach, "Attach a file", t);
-    let files = || Action::Teams(TeamsAct::Attach { chat: chat.to_string() });
+    let files = || Action::Teams(TeamsAct::Attach { chat: key.to_string() });
     if view.service != Service::Talk || !s.talk_can_poll(chat) {
         if r.clicked() {
             acts.push(files());

@@ -36,6 +36,8 @@ pub(super) mod bars;
 pub(crate) mod deck;
 pub(crate) mod engine;
 
+pub(crate) use bars::question;
+
 /// The longest recording, in milliseconds: the computer's sound stops there by itself, and so
 /// does the window, whatever that one does.
 pub(crate) const LONGEST: u64 = VOICE_SECS * 1_000;

@@ -16,6 +16,7 @@ mod menus;
 mod people_row;
 mod smooth;
 mod talk;
+mod twice;
 
 pub(super) const ME: &str = "00000000-0000-0000-0000-00000000000a";
 pub(super) const TENANT_ID: &str = "11111111-2222-3333-4444-000000000001";

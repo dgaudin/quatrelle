@@ -194,6 +194,10 @@ pub(crate) fn show(
     if row.unreadable {
         unreadable(&pane, ui, row, acts);
     } else {
+        // Before a recording is let go: asked by the window, once, however many boxes it has.
+        if pane.view.service == Service::Talk && pane.writable && !pane.view.read_only {
+            super::writing::voice::question(&c.sound, ui.ctx(), &pane.t, acts);
+        }
         // The box first: it takes the foot of the pane, the messages the rest.
         super::writing::writing(s, &pane.view, c, ui, &pane.t, open, acts);
         scroll::messages(&pane, c, ui, open, acts);

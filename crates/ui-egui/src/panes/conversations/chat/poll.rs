@@ -43,7 +43,8 @@ const SMALL_ICON: f32 = 18.0;
 const AGAIN: f64 = 3.0;
 const AGAIN_REFUSED: f64 = 30.0;
 
-/// What the user is doing with a poll: kept by conversation and poll, apart from the poll itself.
+/// What the user is doing with a poll: kept by place, conversation and poll, apart from the poll
+/// itself.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Card {
     /// The answers chosen and not sent; none: as the server has them.
@@ -81,7 +82,7 @@ fn card(p: &Pane, c: &ConversationsUi, ui: &mut Ui, id: &str, question: &str, ac
     let talk = &p.s.talk_chats;
     let chat = p.view.open.filter(|_| p.view.service == Service::Talk);
     let (Some(chat), Some(number)) = (chat, poll_number(id)) else { return heading(p, ui, question) };
-    let key = egui::Id::unique(("talk-poll", chat, number));
+    let key = egui::Id::unique(("talk-poll", &c.reading.place, chat, number));
     let was: Card = ui.data(|d| d.get_temp(key)).unwrap_or_default();
     let mut state = was.clone();
     match talk.polls.known.get(&number) {
