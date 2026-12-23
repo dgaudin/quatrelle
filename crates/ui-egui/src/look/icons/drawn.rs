@@ -331,6 +331,11 @@ pub(super) fn drawn(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
             pen.line(&[(6.6, 13.5), (7.4, 14.4), (8.6, 14.4), (9.4, 13.5)]);
             pen.line(&[(1.5, 1.5), (14.5, 14.5)]);
         }
+        Icon::Threads => {
+            // A speech bubble with its tail, and the edge of another behind it.
+            pen.closed(&[(1.5, 5.0), (11.5, 5.0), (11.5, 12.0), (6.5, 12.0), (4.0, 14.5), (4.0, 12.0), (1.5, 12.0)]);
+            pen.line(&[(4.0, 2.5), (14.5, 2.5), (14.5, 9.5)]);
+        }
         Icon::Mic => {
             // The capsule, the arc under it and the stand.
             pen.closed(&[(5.8, 1.5), (10.2, 1.5), (10.2, 9.5), (5.8, 9.5)]);

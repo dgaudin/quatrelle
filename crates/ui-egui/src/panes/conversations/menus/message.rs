@@ -171,7 +171,7 @@ pub(crate) fn picked(c: &mut ConversationsUi, s: &mut Session, p: Pick) -> Optio
 fn words_of(s: &Session, service: ChatService, message: &str) -> Option<String> {
     match service {
         ChatService::Talk => {
-            let m = s.talk_chats.window.iter().find(|m| m.id == message)?;
+            let m = s.talk_chats.held(message)?;
             match ChatView::of_talk(s).change_of(message) {
                 Some(o) if matches!(o.what, OutKind::Edit { .. }) => Some(o.body.plain()),
                 _ => Some(m.body.plain()),

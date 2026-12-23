@@ -55,7 +55,11 @@ pub(in crate::panes::conversations) fn name_of(service: Service, members: &ChatM
 /// The message to go to: the quote clicked while the window held it, else the one the engine
 /// opened the room at; and which going-to it is (each is scrolled to once).
 pub(super) fn target(p: &Pane, c: &mut ConversationsUi) -> (Option<String>, u64) {
-    let go = c.reading.quote_target.clone().or_else(|| p.s.talk_chats.focus.clone());
+    let opened_at = || match &p.view.thread {
+        Some(t) => t.focus.map(str::to_string),
+        None => p.s.talk_chats.focus.clone(),
+    };
+    let go = c.reading.quote_target.clone().or_else(opened_at);
     if c.reading.opening_for != go {
         c.reading.opening_for = go.clone();
         c.reading.opening = c.reading.opening.saturating_add(1);
@@ -67,6 +71,10 @@ pub(super) fn target(p: &Pane, c: &mut ConversationsUi) -> (Option<String>, u64)
 /// left of the name (`previews.rs`), its slot held while it comes.
 pub(super) fn quote(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
     let Some(q) = &m.quoted else { return };
+    // In a thread, every answer to its first message is one: what is over them all isn't quoted.
+    if p.view.thread.as_ref().is_some_and(|t| t.root == q.id) {
+        return;
+    }
     let t = &p.t;
     let (name, line) = words(p, q);
     let image = q.image.as_ref().filter(|_| !q.deleted).map(|i| i.file.as_str()).filter(|file| previews::has_slot(p, file));

@@ -204,7 +204,11 @@ pub(crate) fn show(
     ui.advance_cursor_after_rect(egui::Rect::from_min_max(room.min, egui::pos2(room.right(), top.min_rect().bottom())));
     let line = ui.available_rect_before_wrap();
     ui.painter().hline(line.x_range(), line.top(), egui::Stroke::new(1.0, pane.t.border));
-    pinned::pinned_band(ui, s, pane.view.service.chat_service(), &pane.t, acts);
+    // What is over the messages is the conversation's, not its open thread's.
+    if pane.view.thread.is_none() {
+        pinned::pinned_band(ui, s, pane.view.service.chat_service(), &pane.t, acts);
+        super::threads::band(&pane, ui, acts);
+    }
     if row.unreadable {
         unreadable(&pane, ui, row, acts);
     } else {
@@ -378,6 +382,7 @@ fn message(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, firs
         hover::context(p, c, ui, m, row, acts);
         hover::bar(p, c, ui, m, row, acts);
         reactions::reactions(p, c, ui, m, writable, acts);
+        super::threads::line(p, ui, m, acts);
         if let Some(o) = change {
             outgoing::change_state(p, ui, o, acts);
         }
@@ -488,6 +493,7 @@ fn bubble(
             // The user's own hug the right, others' the left.
             let align = if p.is_own(m) { Align::Max } else { Align::Min };
             ui.with_layout(Layout::top_down(align), |ui| {
+                super::threads::titled(p, ui, m, width - 20.0);
                 let said = if m.deleted.is_some() {
                     Some(tl!("This message was deleted"))
                 } else if m.unshowable {

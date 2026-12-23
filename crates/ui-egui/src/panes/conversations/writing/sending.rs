@@ -17,6 +17,7 @@ use egui::{Align, Layout, Sense, Ui, vec2};
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::check_ahead;
 
+use super::super::threads::title;
 use super::*;
 use crate::icons;
 use crate::reading::when_menu;
@@ -169,6 +170,7 @@ pub(super) fn put_back(d: &mut ChatDraft, params: &Value) {
     d.go = d.go.or(params.get("at").and_then(Value::as_i64));
     let answered = params.get("replyTo").and_then(Value::as_str).filter(|m| !m.is_empty() && m.len() <= MAX_ID);
     d.answered = answered.map(str::to_string).or(d.answered.take());
+    title::put_back(d, params);
 }
 
 /// What's written as a message's params, when there's something to send (judged on what would be
@@ -212,6 +214,10 @@ pub(super) fn create(d: &mut ChatDraft, who: Option<&mut Who>, full: bool, acts:
 /// one was chosen, with its files when there are, else as it is. None, and why said under the box,
 /// when it can't go so.
 fn way(d: &mut ChatDraft, mut params: Map<String, Value>, now: i64) -> Option<(&'static str, Map<String, Value>)> {
+    if d.title.is_some() {
+        params.retain(|k, _| matches!(k.as_str(), "text" | "mentions"));
+        return title::way(d, params);
+    }
     if d.go.is_none() && d.parts.is_empty() {
         return Some(("send", params));
     }
@@ -245,6 +251,9 @@ pub(super) fn send(foot: &Foot, ui: &Ui, d: &mut ChatDraft, reply: &mut Option<(
     let asked = if service == Service::Talk { way(d, params, foot.s.clock.now) } else { Some(("send", params)) };
     let Some((verb, mut params)) = asked else { return };
     params.insert("chat".into(), json!(foot.chat));
+    if let Some(thread) = &foot.view.thread {
+        params.insert("thread".into(), json!(thread.root));
+    }
     if foot.quiet {
         params.insert("silent".into(), json!(true));
     }
@@ -256,6 +265,7 @@ pub(super) fn send(foot: &Foot, ui: &Ui, d: &mut ChatDraft, reply: &mut Option<(
     d.parts.clear();
     d.offer = None;
     d.go = None;
+    d.title = None;
     d.sel = 0..0;
     d.changed();
     rich_edit::set_caret(ui.ctx(), foot.id, 0, 0);

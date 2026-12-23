@@ -32,7 +32,7 @@ pub struct Threads {
     rooms: HashMap<String, Vec<ThreadSummary>>,
     /// The last message the open conversation has, as its worker said: a thread's reply, or one
     /// that isn't shown, may be it. 0: not said.
-    pub(super) up_to: i64,
+    pub(in super::super) up_to: i64,
     /// What each running account's worker was told of [`apart`](Self::apart) as it started.
     told: HashMap<String, bool>,
     /// The change of a thread on its way (its title, how it tells of its replies): the ask, the

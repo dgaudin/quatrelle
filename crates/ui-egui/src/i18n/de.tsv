@@ -4246,6 +4246,7 @@ tick	Read	Gelesen
 	New replies	Neue Antworten
 	New replies:	Neue Antworten:
 	in {conversation}	in {conversation}
+	{conversation} › {thread}	{conversation} › {thread}
 	Start a thread…	Thread beginnen…
 	Thread title	Titel des Threads
 	Give the thread a title	Geben Sie dem Thread einen Titel

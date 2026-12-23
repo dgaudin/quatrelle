@@ -4255,6 +4255,7 @@ tick	Read	تمت القراءة
 	New replies	ردود جديدة
 	New replies:	ردود جديدة:
 	in {conversation}	في {conversation}
+	{conversation} › {thread}	{conversation} › {thread}
 	Start a thread…	بدء سلسلة…
 	Thread title	عنوان السلسلة
 	Give the thread a title	أعطِ السلسلة عنوانًا

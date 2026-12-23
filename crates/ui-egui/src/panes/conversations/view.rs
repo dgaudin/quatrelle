@@ -11,8 +11,8 @@ use std::collections::VecDeque;
 
 use quatrelle_engine::Session;
 use quatrelle_engine::model::NextcloudCaps;
-use quatrelle_engine::model::pim::teams::{ChatKind, ChatMessage, ChatRow, OutKind, Outgoing, Status};
-use serde_json::Value;
+use quatrelle_engine::model::pim::teams::{ChatKind, ChatMessage, ChatRow, OutKind, Outgoing, Status, ThreadSummary};
+use serde_json::{Value, json};
 
 use crate::Action;
 
@@ -84,6 +84,14 @@ const TALK_COMMANDS: &[&str] = &[
     "talk.joinRoom",
     "talk.note",
     "talk.avatar",
+    "talk.threads",
+    "talk.followedThreads",
+    "talk.openThread",
+    "talk.closeThread",
+    "talk.olderInThread",
+    "talk.startThread",
+    "talk.renameThread",
+    "talk.notifyThread",
 ];
 
 /// The commands the screen asks of Teams, by verb: `Action::Run` takes names that live for the
@@ -150,6 +158,8 @@ pub(crate) struct Abilities {
     pub pictures: bool,
     pub open_in_web: bool,
     pub meetings: bool,
+    /// Threads are apart from the conversation: the first message of one leads to it.
+    pub threads: bool,
 }
 
 impl Abilities {
@@ -168,6 +178,7 @@ impl Abilities {
         pictures: true,
         open_in_web: true,
         meetings: true,
+        threads: false,
     };
 
     /// What Talk offers: reading and writing words, the server's suggestions of who to mention, files shared both ways (`talk.attach`,
@@ -186,6 +197,7 @@ impl Abilities {
         pictures: false,
         open_in_web: false,
         meetings: false,
+        threads: false,
     };
 }
 
@@ -218,6 +230,27 @@ pub(crate) struct ChatView<'a> {
     pub read_mark: Option<i64>,
     /// Who that mark speaks of, when it can be said (`read_marks.rs`).
     pub read_by: Option<ReadBy<'a>>,
+    /// The threads known of the open conversation, the most recently active first; none where they
+    /// aren't apart from it ([`Abilities::threads`]).
+    pub threads: &'a [ThreadSummary],
+    /// The thread it shows in the conversation's stead: `window`, `newer_left_out` and `outgoing` are
+    /// then the thread's.
+    pub thread: Option<ThreadView<'a>>,
+}
+
+/// The thread a [`ChatView`] is of.
+#[derive(Clone)]
+pub(crate) struct ThreadView<'a> {
+    /// The id of its first message, which names it.
+    pub root: String,
+    pub summary: &'a ThreadSummary,
+    /// Its first message, over the replies; none while it isn't known, or once it is gone.
+    pub head: Option<&'a ChatMessage>,
+    pub loading: bool,
+    /// The reply it was opened at (its id).
+    pub focus: Option<&'a str>,
+    /// Why it isn't all here, in the interface's words.
+    pub note: Option<String>,
 }
 
 /// Who has read as far as a room's mark says.
@@ -254,6 +287,8 @@ impl<'a> ChatView<'a> {
             can: Abilities::TEAMS,
             read_mark: None,
             read_by: None,
+            threads: &[],
+            thread: None,
         }
     }
 
@@ -275,9 +310,42 @@ impl<'a> ChatView<'a> {
             outgoing: &t.outgoing,
             unsent: t.unsent,
             read_only: t.read_only,
-            can: Abilities::talk(caps),
+            can: Abilities { threads: t.open.as_deref().is_some_and(|o| s.talk_can_threads(o)), ..Abilities::talk(caps) },
             read_mark,
             read_by: read_mark.filter(|_| counted == Some(true)).and(t.open.as_deref()).and_then(|o| t.row(o)).and_then(ReadBy::of),
+            threads: t.open.as_deref().map(|o| t.threads_of(o)).unwrap_or_default(),
+            thread: None,
+        }
+    }
+
+    /// The thread open beside the open room, as its messages and its box are drawn; none without one.
+    pub(crate) fn of_thread(s: &'a Session) -> Option<ChatView<'a>> {
+        let t = s.talk_chats.thread.as_ref()?;
+        let of = ThreadView {
+            root: t.root.to_string(),
+            summary: &t.summary,
+            head: t.head.as_ref(),
+            loading: t.loading,
+            focus: t.focus.as_deref(),
+            note: t.note.as_deref().map(crate::panes::talk::why_text),
+        };
+        let (window, newer_left_out, outgoing) = (&t.window, t.newer_left_out, t.outgoing.as_slice());
+        Some(ChatView { window, newer_left_out, outgoing, thread: Some(of), ..ChatView::of_talk(s) })
+    }
+
+    /// The messages before those shown, asked for.
+    pub(crate) fn ask_older(&self, chat: &str) -> Option<Action> {
+        match &self.thread {
+            Some(t) => self.service.act("olderInThread", json!({"chat": chat, "thread": t.root})),
+            None => self.service.act("older", json!({"chat": chat})),
+        }
+    }
+
+    /// The newest messages, asked for: what is shown is opened again.
+    pub(crate) fn ask_newest(&self, chat: &str) -> Option<Action> {
+        match &self.thread {
+            Some(t) => self.service.act("openThread", json!({"chat": chat, "thread": t.root})),
+            None => self.service.act("open", json!({"chat": chat})),
         }
     }
 

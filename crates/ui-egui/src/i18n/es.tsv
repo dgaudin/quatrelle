@@ -4250,6 +4250,7 @@ tick	Read	Leído
 	New replies	Respuestas nuevas
 	New replies:	Respuestas nuevas:
 	in {conversation}	en {conversation}
+	{conversation} › {thread}	{conversation} › {thread}
 	Start a thread…	Abrir un hilo…
 	Thread title	Título del hilo
 	Give the thread a title	Ponga un título al hilo

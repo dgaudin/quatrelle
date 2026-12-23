@@ -47,6 +47,7 @@ mod saved;
 pub(crate) mod search;
 pub(crate) mod shared;
 pub(crate) mod status;
+pub(crate) mod threads;
 
 pub(crate) use list::{list, picture};
 pub(crate) use saved::file_why_text;
@@ -71,11 +72,50 @@ pub(crate) fn chat(s: &Session, ui_state: &mut UiState, ui: &mut Ui, acts: &mut 
     let members = ChatMembers::default();
     let reader = Reader { me: user, tenant: "", members: &members, teams_link: None };
     let room = s.talk_chats.room(open);
-    // What was shared in it, at its right, or in its place.
-    if shared::column(s, ui_state, ui, &reader, acts) {
+    one_beside(s, &mut ui_state.conversations, acts);
+    // What was shared in it, or one of its threads, at its right, or in its place.
+    if shared::column(s, ui_state, ui, &reader, acts) || threads::column(s, ui_state, ui, row, &reader, acts) {
         return;
     }
     conversations::show_chat(s, ui_state, ui, view, row, &reader, |pane, ui, acts| bar::bar(s, pane, ui, row, room, acts), acts);
+}
+
+/// The column at the right of the open conversation, which has room for one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Beside {
+    #[default]
+    Nothing,
+    /// What was shared in it ([`shared`]).
+    Shared,
+    /// One of its threads, or their list ([`threads`]).
+    Threads,
+}
+
+impl Beside {
+    /// Which of the two has the place, `self` having it at the last frame, when what was `shared` and
+    /// the `threads` are each to be shown or not: of both, the one that wasn't there, which was opened
+    /// since, whichever way (a button, a menu, a click on a notification, a command).
+    pub(crate) fn next(self, shared: bool, threads: bool) -> Beside {
+        match (shared, threads) {
+            (false, false) => Beside::Nothing,
+            (true, false) => Beside::Shared,
+            (false, true) => Beside::Threads,
+            (true, true) if self == Beside::Threads => Beside::Shared,
+            (true, true) => Beside::Threads,
+        }
+    }
+}
+
+/// One column at a time beside the open conversation: the other is put away.
+fn one_beside(s: &Session, c: &mut conversations::ConversationsUi, acts: &mut Vec<Action>) {
+    let shared = s.talk_chats.open.as_deref().is_some_and(|o| c.shared.chat.as_deref() == Some(o) && s.talk_can_shared(o));
+    let threads = threads::shown(s, c);
+    c.beside = c.beside.next(shared, threads);
+    match c.beside {
+        Beside::Shared if threads => threads::close(s, c, acts),
+        Beside::Threads => c.shared.chat = None,
+        _ => {}
+    }
 }
 
 /// The entry `id` of conversation `chat`'s menu, picked from elsewhere than the menu.
@@ -112,10 +152,16 @@ pub(crate) fn title_of(a: &TeamsAnnouncement) -> String {
         return tl!("Talk").to_string();
     }
     let name = widgets::shorten(&a.sender, 60);
+    // In a thread, where is the conversation and the thread.
+    let place = a.thread.as_ref().map(|(_, title)| widgets::shorten(title, 60)).map(|title| match &a.chat_name {
+        Some(chat) => tf!("{conversation} › {thread}", conversation = chat, thread = title),
+        None => title,
+    });
+    let place = place.or_else(|| a.chat_name.clone());
     let who = if a.guest { tf!("{name} (guest)", name = name) } else { name };
     let who = who.trim();
     if who.is_empty() {
-        return a.chat_name.clone().unwrap_or_else(|| tl!("Talk").to_string());
+        return place.unwrap_or_else(|| tl!("Talk").to_string());
     }
     match (a.kind, &a.chat_name) {
         (Announced::MissedCall, _) => return tf!("Missed call from {name}", name = who),
@@ -124,7 +170,7 @@ pub(crate) fn title_of(a: &TeamsAnnouncement) -> String {
         (Announced::Invitation, None) => return tf!("{name} added you to {chat}", name = who, chat = tl!("Talk")),
         _ => {}
     }
-    match (&a.chat_name, a.mentioned) {
+    match (&place, a.mentioned) {
         (Some(chat), true) => tf!("{sender} mentioned you in {chat}", sender = who, chat = chat),
         (None, true) => tf!("{sender} mentioned you", sender = who),
         (Some(chat), false) => tf!("{sender} in {chat}", sender = who, chat = chat),

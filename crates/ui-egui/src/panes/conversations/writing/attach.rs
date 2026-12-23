@@ -347,7 +347,7 @@ pub(crate) fn give_back(c: &mut ConversationsUi, open: Option<&str>, left: &Talk
     // Its words alone: a message that wasn't sent.
     let verb = if files.is_empty() { "talk.send" } else { "talk.sendFiles" };
     refused(c, open, verb, &left.params, &CmdError::Failed(String::new()));
-    let d = draft(c, &left.chat);
+    let d = draft(c, &params::key_of(&left.chat, &left.params));
     let same = left.why.windows(2).all(|w| matches!(w, [a, b] if a.why == b.why));
     if let (true, Some(first)) = (same && files.len() > 1, left.why.first()) {
         say(d, file_why_text(&first.why));

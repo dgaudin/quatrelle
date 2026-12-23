@@ -65,6 +65,7 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
             }
             bell(ui, s, t, ChatService::Talk, row, acts);
             super::shared::button(s, p, ui, &row.id, acts);
+            super::threads::button(s, p, ui, &row.id, acts);
             let (people, count) = (s.talk_chats.people_of_open(), s.talk_chats.people_count);
             let listed = matches!(row.kind, ChatKind::Group | ChatKind::Public | ChatKind::OneOnOne) && count > 0;
             if listed {

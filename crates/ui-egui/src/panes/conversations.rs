@@ -36,6 +36,7 @@ pub(crate) mod people_row;
 mod pictures;
 mod read_marks;
 mod reading;
+mod threads;
 mod view;
 pub(crate) mod writing;
 
@@ -48,7 +49,10 @@ pub(crate) use menus::{STAR, filter_label, first_local_note, label_of, local_not
 pub(crate) use menus::{
     begin_private_chat, bell, chat_menu, draw_asks, each_frame as prepared_each_frame, icon_of, notifications_items, pick_of, picked, row_menu,
 };
-pub(crate) use view::ChatView;
+#[cfg(test)]
+pub(crate) use threads::draft_key as thread_draft;
+pub(crate) use threads::{list as thread_list, pane as thread_pane};
+pub(crate) use view::{ChatView, Service};
 
 pub(crate) use chat::{Pane, Reader, chat, poll_voters, show as show_chat, tag as chat_tag};
 pub(crate) use chat::{shared_cards, shared_name, shared_note, shared_thumbnail, shared_ways, shared_words};
@@ -153,13 +157,18 @@ pub struct ConversationsUi {
     pub(crate) sendings: Sendings,
     /// The column of what was shared in the open Talk conversation.
     pub(crate) shared: crate::panes::talk::shared::SharedUi,
+    /// The threads beside the open conversation; and which column was there at the last frame, one of
+    /// the two at a time.
+    pub(crate) threads: threads::ThreadsUi,
+    pub(crate) beside: crate::panes::talk::Beside,
 }
 
 /// Whether Esc is Conversations' own: the delete question's (a no), a new conversation's (a popup
 /// over it closes, the people listed go, else it closes: `app/keys.rs`), or the box's (it closes
 /// the offer, or lets the edit go). The window's own Esc (emptying the search) waits then.
 pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Option<&str>) -> bool {
-    c.reading.deleting.is_some() || c.asking.is_some() || c.reading.reacting.is_some() || c.new_chat.is_some() || writing::takes_escape(ctx, c, open)
+    let asked = |r: &Reading| r.deleting.is_some() || r.reacting.is_some();
+    asked(&c.reading) || asked(&c.threads.reading) || c.asking.is_some() || c.new_chat.is_some() || writing::takes_escape(ctx, c, open)
 }
 
 /// What a row's picture is: a person's (their photo once it came, else their initials), a

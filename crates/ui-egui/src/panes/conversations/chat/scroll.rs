@@ -11,11 +11,11 @@ use egui::{Align, RichText, Sense, Ui, vec2};
 use quatrelle_engine::Session;
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::ChatMessage;
-use serde_json::json;
 
+use super::super::threads::beginning;
 use super::heights::Plan;
 use super::{ConversationsUi, Pane, Service, message, outgoing, quote, secs, sender_key, text};
-use crate::theme::{self, Tokens};
+use crate::theme;
 use crate::{Action, widgets};
 
 /// How near the top (in points) the chat is scrolled for the page before to be asked for.
@@ -61,6 +61,13 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
             let view_top = ui.clip_rect().top();
             let mut day = None;
             let mut group: Option<Option<String>> = None;
+            // A thread begins with its first message, and how many answered it.
+            if let Some(thread) = &p.view.thread {
+                if let Some(first) = thread.head {
+                    ui.push_id(("first", &first.id), |ui| message(p, c, ui, first, true, acts));
+                }
+                beginning(p, ui, thread);
+            }
             for m in window {
                 let d = p.s.clock.local_day(secs(m.created));
                 if day != Some(d) {
@@ -105,7 +112,7 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
                 }
             }
             if p.view.newer_left_out {
-                newest_link(ui, &p.t, p.view.service, chat, acts);
+                newest_link(p, ui, chat, acts);
             }
             outgoing::outgoing(p, c, ui, chat, acts);
             ui.add_space(8.0);
@@ -151,7 +158,7 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
         && c.reading.older_asked != Some(first.created)
     {
         c.reading.older_asked = Some(first.created);
-        acts.extend(p.view.service.act("older", json!({"chat": chat})));
+        acts.extend(p.view.ask_older(chat));
     }
     c.reading.chat_view = front.map(|f| (chat.to_string(), f, height, offset));
     // Messages out of view still guessed at: a next frame measures more of them.
@@ -162,12 +169,12 @@ pub(super) fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &st
 
 /// Newer messages left out (opened at an older one): the way to them, under the last message
 /// received, which opens the chat again at its newest.
-fn newest_link(ui: &mut Ui, t: &Tokens, service: Service, chat: &str, acts: &mut Vec<Action>) {
+fn newest_link(p: &Pane, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>) {
     ui.add_space(12.0);
     ui.vertical_centered(|ui| {
         // In the accent: the window's text colour would make it read as a line of the chat.
-        if ui.link(RichText::new(tl!("Go to the newest messages")).size(13.0).color(t.accent)).clicked() {
-            acts.extend(service.act("open", json!({"chat": chat})));
+        if ui.link(RichText::new(tl!("Go to the newest messages")).size(13.0).color(p.t.accent)).clicked() {
+            acts.extend(p.view.ask_newest(chat));
         }
     });
 }

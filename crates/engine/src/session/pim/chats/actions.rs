@@ -62,6 +62,7 @@ pub enum ChatActionId {
     CopyLink,
     MailLink,
     SharedItems,
+    Threads,
     JoinCall,
     Call,
     OpenInTeams,
@@ -90,7 +91,7 @@ pub enum ChatActionId {
 }
 
 impl ChatActionId {
-    pub const ALL: [ChatActionId; 43] = [
+    pub const ALL: [ChatActionId; 44] = [
         ChatActionId::MarkRead,
         ChatActionId::MarkUnread,
         ChatActionId::Favorite,
@@ -109,6 +110,7 @@ impl ChatActionId {
         ChatActionId::CopyLink,
         ChatActionId::MailLink,
         ChatActionId::SharedItems,
+        ChatActionId::Threads,
         ChatActionId::JoinCall,
         ChatActionId::Call,
         ChatActionId::OpenInTeams,
@@ -157,6 +159,7 @@ impl ChatActionId {
             ChatActionId::CopyLink => "copyLink",
             ChatActionId::MailLink => "mailLink",
             ChatActionId::SharedItems => "sharedItems",
+            ChatActionId::Threads => "threads",
             ChatActionId::JoinCall => "joinCall",
             ChatActionId::Call => "call",
             ChatActionId::OpenInTeams => "openInTeams",
@@ -207,6 +210,7 @@ impl ChatActionId {
             ChatActionId::CopyLink => "Copy the link",
             ChatActionId::MailLink => "Send the link by mail",
             ChatActionId::SharedItems => "Files and links",
+            ChatActionId::Threads => "Threads",
             ChatActionId::JoinCall => "Join the call",
             ChatActionId::Call => "Call",
             ChatActionId::OpenInTeams => "Open in Teams",

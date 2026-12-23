@@ -44,7 +44,7 @@ const MANAGE: [Slot; 9] = [
 ];
 /// Those of [`MANAGE`] that take a place only where the service, or a server, has them.
 const SOMETIMES: [ChatActionId; 3] = [A::People, A::Settings, A::Scheduled];
-const SHARE: [Slot; 4] = [&[A::CopyLink], &[A::MailLink], &[A::SharedItems], &[A::OpenInTeams]];
+const SHARE: [Slot; 5] = [&[A::CopyLink], &[A::MailLink], &[A::SharedItems], &[A::Threads], &[A::OpenInTeams]];
 const CALL: Slot = &[A::JoinCall, A::Call];
 
 /// What Home draws of one conversation service.

@@ -68,21 +68,20 @@ impl Chat {
     /// The server's tasks run at `now`: the messages of room `token` whose time came are said in
     /// it; `left`: they stay in the list all the same, as ones that weren't sent.
     pub fn send_laters(&mut self, token: &str, now: i64, left: bool) {
-        let Some(room) = self.rooms.iter_mut().find(|r| r.token == token) else { return };
+        let Some(at) = self.rooms.iter().position(|r| r.token == token) else { return };
+        let room = &mut self.rooms[at];
         let (due, waiting): (Vec<FakeLater>, Vec<FakeLater>) =
             std::mem::take(&mut room.laters).into_iter().partition(|l| l.failed_at == 0 && l.at <= now);
         room.laters = waiting;
         for later in due {
             self.next_message += 1;
-            let said = Message {
-                silent: later.silent,
-                thread: later.thread,
-                parent: later.parent.clone(),
-                ..Message::said(self.next_message, LOGIN, &later.text)
-            };
-            room.messages.push(said);
-            if left {
-                room.laters.push(FakeLater { failed_at: later.at, ..later });
+            let said = Message { silent: later.silent, parent: later.parent.clone(), ..Message::said(self.next_message, LOGIN, &later.text) };
+            let title = Some(later.title.clone()).filter(|t| !t.is_empty());
+            let aim = Aim { reply_to: later.parent["id"].as_i64(), thread: Some(later.thread).filter(|t| *t > 0), title };
+            // One whose thread is gone by then isn't sent.
+            let gone = self.put_message(at, said, &aim).is_err();
+            if left || gone {
+                self.rooms[at].laters.push(FakeLater { failed_at: later.at, ..later });
             }
         }
     }

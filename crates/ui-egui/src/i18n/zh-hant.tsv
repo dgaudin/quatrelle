@@ -4261,6 +4261,7 @@ tick	Read	已讀
 	New replies	新回覆
 	New replies:	新回覆：
 	in {conversation}	在 {conversation} 中
+	{conversation} › {thread}	{conversation} › {thread}
 	Start a thread…	開始討論串…
 	Thread title	討論串標題
 	Give the thread a title	請為討論串加上標題

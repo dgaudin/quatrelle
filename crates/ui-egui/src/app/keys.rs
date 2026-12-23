@@ -252,6 +252,13 @@ impl MailApp {
                 if self.session.module == Module::Talk && crate::panes::talk::shared::escape(ctx, &self.session, &mut self.ui.conversations) {
                     continue;
                 }
+                // Or that of its threads.
+                if self.session.module == Module::Talk
+                    && let Some(acts) = crate::panes::talk::threads::escape(ctx, &self.session, &mut self.ui.conversations)
+                {
+                    acts.into_iter().for_each(|a| self.act(a));
+                    continue;
+                }
                 // In Conversations, it empties its search: the list comes back.
                 if self.session.module == Module::Conversations && !self.ui.conversations.query.is_empty() {
                     self.ui.conversations.query.clear();

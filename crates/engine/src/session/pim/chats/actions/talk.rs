@@ -87,6 +87,9 @@ impl Session {
             let shared = id.is_some_and(|c| self.talk_can_shared(c));
             out.push(ChatAction::new(A::SharedItems, None, p(json!({})), G::Share, shared));
         }
+        if self.talk_has_threads() {
+            out.push(ChatAction::new(A::Threads, None, p(json!({})), G::Share, id.is_some_and(|c| self.talk_can_threads(c))));
+        }
         let joins = on(&|_, w| w.call) && link.as_deref().is_some_and(|l| l.starts_with("https://"));
         out.push(ChatAction::new(A::JoinCall, Some("talk.joinCall"), p(json!({})), G::Call, joins));
         let clears = has(|c| c.clear_history) && on(&|r, _| r.moderates() && !r.federated && !r.read_only);

@@ -4258,6 +4258,7 @@ tick	Read	已读
 	New replies	新回复
 	New replies:	新回复：
 	in {conversation}	在 {conversation} 中
+	{conversation} › {thread}	{conversation} › {thread}
 	Start a thread…	发起话题…
 	Thread title	话题标题
 	Give the thread a title	请为话题添加标题

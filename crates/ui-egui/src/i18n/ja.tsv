@@ -4247,6 +4247,7 @@ tick	Read	既読
 	New replies	新しい返信
 	New replies:	新しい返信:
 	in {conversation}	{conversation} 内
+	{conversation} › {thread}	{conversation} › {thread}
 	Start a thread…	スレッドを開始…
 	Thread title	スレッドのタイトル
 	Give the thread a title	スレッドにタイトルを付けてください

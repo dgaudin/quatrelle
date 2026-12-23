@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: Talk's conversations themselves: what was shared in one (`rooms/shared.rs`), its
 //! settings (`rooms/rules.rs`), the open ones joined and the note to oneself
-//! (`rooms/entering.rs`), their avatars (`rooms/avatars.rs`).
+//! (`rooms/entering.rs`), their avatars (`rooms/avatars.rs`), their threads (`rooms/threads.rs`).
 
 use quatrelle_engine::{ChatActionId, ChatService};
 
@@ -17,6 +17,8 @@ mod entering;
 mod rules;
 /// The column of what was shared.
 mod shared;
+/// A thread beside its conversation, or in its place.
+mod threads;
 
 /// `r1`, which the user moderates, open in the whole window, on a server that has all of it.
 fn capable(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>) {

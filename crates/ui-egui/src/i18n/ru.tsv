@@ -4251,6 +4251,7 @@ tick	Read	Прочитано
 	New replies	Новые ответы
 	New replies:	Новые ответы:
 	in {conversation}	в беседе {conversation}
+	{conversation} › {thread}	{conversation} › {thread}
 	Start a thread…	Начать ветку…
 	Thread title	Название ветки
 	Give the thread a title	Дайте ветке название

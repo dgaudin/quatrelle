@@ -82,7 +82,7 @@ impl Refusal {
             TALK_SEARCH_AGAIN if verb_of(id) == "startWith" => Some(Refusal::SearchAgain),
             w if verb_of(id) == "startWith" && w.starts_with(TALK_TOO_LONG) => Some(Refusal::TalkTooLong),
             _ if verb_of(id) == "startWith" => Some(Refusal::TalkNotCreated),
-            _ if verb_of(id) == "send" => Some(Refusal::NotSent),
+            _ if matches!(verb_of(id), "send" | "startThread") => Some(Refusal::NotSent),
             TIME_AHEAD if verb_of(id) == "schedule" => Some(Refusal::TimePast),
             LATER_TOO_LONG if verb_of(id) == "schedule" => Some(Refusal::TalkTooLong),
             TALK_AWAY if verb_of(id) == "schedule" => Some(Refusal::LaterAway),
@@ -124,10 +124,17 @@ impl Refusal {
     }
 }
 
+/// The key of the draft that what was sent to `chat` with `params` came from ([`draft`]): what was
+/// written in a thread goes back in its own box, open or not.
+pub(super) fn key_of(chat: &str, params: &Value) -> String {
+    let thread = params.get("thread").and_then(Value::as_str).filter(|t| !t.is_empty() && t.len() <= MAX_ID);
+    thread.map_or_else(|| chat.to_string(), |t| super::super::threads::draft_key(chat, t))
+}
+
 /// Whether `verb` sends what the box holds: refused, its words, its files and how it was to go come
 /// back in it.
 fn sends(verb: &str) -> bool {
-    matches!(verb, "send" | "sendFiles" | "schedule")
+    matches!(verb, "send" | "sendFiles" | "schedule" | "startThread")
 }
 
 /// The verb of a service's command (`send` of `teams.send` and of `talk.send`): the box's
@@ -223,7 +230,7 @@ pub(crate) fn refused(c: &mut ConversationsUi, open: Option<&str>, id: &str, par
         return;
     };
     let said = Refusal::of(id, e);
-    let d = draft(c, chat);
+    let d = draft(c, &key_of(chat, params));
     if verb_of(id) == "edit" {
         editing::refused_edit(d, params);
     } else if sends(verb_of(id))

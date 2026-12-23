@@ -141,6 +141,8 @@ pub(crate) struct ChatDraft {
     /// (`dropping.rs`); and the next one pasted is the text alone, asked for with Ctrl+Shift+V.
     held: Vec<egui::Event>,
     plain: bool,
+    /// The title of the thread that what is written begins (Talk), while one is (`threads/title.rs`).
+    pub(crate) title: Option<String>,
 }
 
 impl ChatDraft {
@@ -210,8 +212,12 @@ fn box_id(key: &str) -> egui::Id {
 /// the offer) or a message is edited (Esc lets the edit go). The window's own Esc (emptying the
 /// search) waits then.
 pub(crate) fn takes_escape(ctx: &egui::Context, c: &ConversationsUi, open: Option<&str>) -> bool {
-    let Some(key) = open.map(|chat| c.reading.key(chat)) else { return false };
-    ctx.memory(|m| m.has_focus(box_id(&key))) && c.drafts.get(&key).is_some_and(|d| d.offering() || d.editing.is_some())
+    let Some(chat) = open else { return false };
+    // The conversation's box, or that of the thread beside it.
+    [&c.reading, &c.threads.reading]
+        .into_iter()
+        .map(|r| r.key(chat))
+        .any(|key| ctx.memory(|m| m.has_focus(box_id(&key))) && c.drafts.get(&key).is_some_and(|d| d.offering() || d.editing.is_some()))
 }
 
 /// The draft of key `chat` (`Reading::key`), made when there is none: past [`DRAFTS_MAX`], the one
@@ -291,7 +297,8 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // The room's voice messages: one being recorded, or listened to before it goes, takes the
     // box's place, and what the box holds waits as it is.
     let rooms = !new && view.service == Service::Talk && !view.read_only;
-    if rooms && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable) && voice::bars::in_place(view, c, ui, t, chat, acts) {
+    let own = rooms && view.thread.is_none() && view.row_of(s, chat).is_some_and(|r| !r.left && !r.unreadable);
+    if own && voice::bars::in_place(view, c, ui, t, chat, acts) {
         sending::over_a_recording(c, ui, t, chat);
         return;
     }
@@ -316,7 +323,8 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     // A server that would notify of a file all the same is given none, no more than a voice message,
     // while nobody is to be notified.
     let kept_quiet = !quiet || voice::engine::can_silence(s, chat, true);
-    let mic = rooms && private.is_none() && kept_quiet && voice::offered(s, &sound, chat);
+    // Not in a thread until a recording knows which: it would go in the conversation instead.
+    let mic = rooms && private.is_none() && view.thread.is_none() && kept_quiet && voice::offered(s, &sound, chat);
     // The browser has no files, and Talk's first message none either (they're shared in a
     // conversation there is).
     let files = view.can.attach && private.is_none() && !cfg!(target_arch = "wasm32");
@@ -436,6 +444,9 @@ impl Foot<'_> {
             dropped = reply::private_banner(ui, t, name);
         } else {
             reply::banner(ui, t, self.view, reply);
+        }
+        if own && self.view.thread.is_none() {
+            super::threads::title::field(ui, t, d);
         }
         let turned = own && sending::lines(self, ui, d);
         let picked = if focused { mentions::rows(ui, t, d) } else { None };

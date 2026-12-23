@@ -90,7 +90,8 @@ impl Data {
             .filter(|m| (before <= 0 || m.id < before) && (m.expires == 0 || m.expires > now) && kind_of(m) == Some(kind))
             .collect();
         found.sort_by_key(|m| std::cmp::Reverse(m.id));
-        found.into_iter().take(limit).map(|m| (m.id, m.json(&room.token))).collect()
+        let off = self.chat.absent();
+        found.into_iter().take(limit).map(|m| (m.id, room.said(m, &off))).collect()
     }
 
     /// Why a list isn't given, if it isn't.
