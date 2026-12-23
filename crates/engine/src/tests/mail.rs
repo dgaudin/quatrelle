@@ -479,9 +479,19 @@ fn only_mail_that_arrives_later_is_announced() {
     let news: Vec<String> = s.take_new_mail().into_iter().map(|m| m.subject).collect();
     assert_eq!(news, vec!["m5".to_string()]);
     assert!(s.take_new_mail().is_empty(), "announced once");
+    // Do not disturb: nothing, nor once it has ended; what comes then is told.
+    s.run("notify.silence", &json!({"for": "1h"})).unwrap();
+    save(vec![m(6, false, 5), m(5, false, 10)]);
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "INBOX".into() });
+    assert!(s.take_new_mail().is_empty(), "silenced");
+    s.run("notify.silence", &json!({"for": "end"})).unwrap();
+    save(vec![m(7, false, 3), m(6, false, 5), m(5, false, 10)]);
+    s.apply(Event::FolderChanged { account: id.clone(), folder: "INBOX".into() });
+    let news: Vec<String> = s.take_new_mail().into_iter().map(|m| m.subject).collect();
+    assert_eq!(news, vec!["m7".to_string()]);
     // Switched off: nothing.
     s.run("view.notifications", &json!({"on": false})).unwrap();
-    save(vec![m(6, false, 1), m(5, false, 10)]);
+    save(vec![m(8, false, 1), m(7, false, 3)]);
     s.apply(Event::FolderChanged { account: id.clone(), folder: "INBOX".into() });
     assert!(s.take_new_mail().is_empty());
     let _ = std::fs::remove_dir_all(store.root());

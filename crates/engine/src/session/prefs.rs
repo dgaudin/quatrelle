@@ -9,7 +9,9 @@ mod calendar_look;
 mod choices;
 mod columns;
 mod contact_flags;
+mod notifying;
 mod people_look;
+mod quiet;
 mod saved;
 mod views;
 mod webex_rooms;
@@ -17,7 +19,9 @@ mod work_time;
 pub use calendar_look::*;
 pub use choices::*;
 pub use columns::{LIST_COLUMNS, TABLE_COLUMNS};
+pub use notifying::{ChatNotify, Notifying};
 pub use people_look::*;
+pub use quiet::{Quiet, Silence, SilenceFor};
 pub use views::*;
 pub use webex_rooms::*;
 pub use work_time::{AgreedWork, DayHours};
@@ -179,6 +183,9 @@ pub struct Prefs {
     /// sound for mail, the freedesktop theme's `message-new-email`, a Mac's default sound. On
     /// unless turned off.
     pub notify_sound: bool,
+    /// File › Options › Notifications: the rest of what each source shows, and Do not disturb.
+    #[serde(skip_serializing_if = "notifying::is_first", deserialize_with = "notifying::checked")]
+    pub notifying: Notifying,
     /// An envelope in the notification area while mail that arrived in an Inbox is unread, as
     /// Outlook shows one.
     pub envelope: bool,
@@ -528,6 +535,7 @@ impl Default for Prefs {
             unread_folders: Vec::new(),
             notify: true,
             notify_sound: true,
+            notifying: Notifying::default(),
             envelope: true,
             keep_running: true,
             reminders_on_top: true,

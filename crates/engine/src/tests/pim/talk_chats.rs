@@ -25,6 +25,7 @@ mod messages;
 mod own;
 mod presence;
 mod push;
+mod quiet;
 /// A message's reminder in the Reminders window: due from its notification, opened at its
 /// message, dismissed here only, snoozed by the server.
 mod reminders;

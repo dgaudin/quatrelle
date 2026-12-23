@@ -2443,6 +2443,49 @@ module	Conversations	대화
 	Not deleted	삭제하지 못함
 	Teams refused this change	Teams에서 이 변경을 거부했습니다
 	Quatrelle couldn't confirm the change was made	Quatrelle에서 변경이 적용되었는지 확인하지 못했습니다
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	방해 금지
+	Silence everything	모두 끄기
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	바탕 화면에 아무것도 표시되지 않고 소리도 나지 않습니다. 배지와 개수는 계속 바뀝니다.
+	For 30 minutes	30분 동안
+	Until I turn it off	내가 끌 때까지
+	Until {time}	{time}까지
+	Until tomorrow at {time}	내일 {time}까지
+	Quiet hours	알림 없는 시간
+	Quiet hours: {until}	알림 없는 시간: {until}
+	Every day at the same time, on the days chosen	선택한 요일마다 같은 시간에
+	From and to	시작과 끝
+	They end the next day	다음 날 끝납니다
+	Days	요일
+	The days they begin on	시작하는 요일
+	Reminders still come through	미리 알림은 계속 표시
+	Talk calls still ring	Talk 통화는 계속 울림
+	Click to show notifications again	클릭하면 알림을 다시 표시합니다
+	Your desktop	내 데스크톱
+	Your desktop is in Do Not Disturb: it hides notifications	데스크톱이 방해 금지 상태여서 알림을 숨깁니다
+	Your desktop's settings hide Quatrelle's notifications	데스크톱 설정에서 Quatrelle의 알림을 숨깁니다
+	Show a notification now	지금 알림 표시
+	To see where your desktop puts them	데스크톱이 알림을 어디에 표시하는지 확인합니다
+	Try it	해 보기
+	This is what a notification from Quatrelle looks like.	Quatrelle의 알림은 이렇게 표시됩니다.
+	Notifications settings	알림 설정
+	Show the subject	제목 표시
+	When off, only who wrote	끄면 보낸 사람만 표시
+	Show a notification when a reminder comes	미리 알림 시간에 알림 표시
+	Play a sound	소리 재생
+	Show what it's about	내용 표시
+	When off, only that there is one, and when	끄면 미리 알림이 있다는 것과 시간만 표시
+	Show a notification for new messages	새 메시지 알림 표시
+	For which messages	대상 메시지
+	Direct messages and mentions	개인 메시지 및 멘션
+	Show what is written	쓴 내용 표시
+	When off, only who wrote and in which conversation	끄면 보낸 사람과 대화만 표시
+	Ring when a call comes in	전화가 오면 벨 울리기
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	Nextcloud 서버에서 대화에 정한 설정이 여기에서 선택한 것보다 우선합니다. 대화의 종 모양으로 바꿀 수 있습니다.
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	Quatrelle에서 대화에 정한 설정이 여기에서 선택한 것보다 우선합니다. 대화의 종 모양으로 바꿀 수 있습니다.
+	Notifications: {level}	알림: {level}
+	Off in File › Options › Notifications	파일 › 옵션 › 알림에서 꺼져 있음
+	Muted	음소거됨
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (외부)
 	{name} (App)	{name} (앱)
@@ -3668,6 +3711,7 @@ kind	Home	집
 	Insert template	템플릿 삽입
 	Junk Email options	정크 메일 옵션
 	Keep the messages being written	작성 중인 메시지 보관
+	Let through Do not disturb	방해 금지 중에도 허용
 	List messages	메시지 목록 표시
 	Mark as read when opened	메시지를 열면 읽음으로 표시
 	Messages being written	작성 중인 메시지

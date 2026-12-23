@@ -70,11 +70,11 @@ impl Session {
     /// [`teams::Event::News`]: the open chat looked at is marked read (once for the event, its
     /// coming on screen included) whatever the settings say, and its news aren't announced; the
     /// others' are, as the settings say (the account's, then the chat's level and mute kept on
-    /// this computer: [`should_announce`]), each message once.
+    /// this computer: [`should_announce`]), each message once; none while Do not disturb holds.
     pub(super) fn teams_news(&mut self, news: Vec<News>) {
         let now = self.clock.now;
-        let t = &self.prefs.teams;
-        let (notify, only_direct, show_unreadable) = (t.notify, t.notify_only_direct, t.show_unreadable);
+        let (own, silent) = (self.prefs.chat_notify(ChatService::Teams), self.silence().is_some());
+        let show_unreadable = self.prefs.teams.show_unreadable;
         let came = self.teams_came_on_screen().filter(|c| self.teams.to_mark_read(c));
         self.teams.announcer.release(now, self.teams.looked.as_deref());
         let mut looked_at = None;
@@ -91,10 +91,10 @@ impl Session {
             // The chat's own level and mute, kept on this computer (`local.rs`).
             let (level, muted) = self.teams.local_notify(&n.chat, now);
             let direct = n.direct || n.mentions_me;
-            if hidden || !should_announce(&Announce { notify, level, muted, only_direct, direct, mentioned: n.mentions_me }) {
+            if hidden || !should_announce(&Announce { notify: own.show, level, muted, of: own.of, direct, mentioned: n.mentions_me }) {
                 continue;
             }
-            if self.teams.announcer.seen.insert(&n.chat, &n.message, n.at) {
+            if self.teams.announcer.seen.insert(&n.chat, &n.message, n.at) && !silent {
                 self.teams.announcer.add(TeamsAnnouncement::of(n), now);
             }
         }
@@ -104,10 +104,15 @@ impl Session {
     }
 
     /// The announcements due, for the window to show (it takes them each frame). None while
-    /// Teams is off, signed out, or its notifications are: what was held is then forgotten.
+    /// Teams is off, signed out, or its notifications are, nor while Do not disturb holds: what was
+    /// held is then forgotten.
     pub fn take_teams_announcements(&mut self) -> Vec<TeamsAnnouncement> {
         if !self.teams_announces() {
             self.teams.announcer = super::super::announce::Announcer::default();
+            return Vec::new();
+        }
+        if self.silence().is_some() {
+            self.teams.announcer.hush();
             return Vec::new();
         }
         // The chat on screen now, even if the window hasn't said so yet this frame: what waited

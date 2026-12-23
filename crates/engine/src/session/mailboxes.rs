@@ -330,7 +330,7 @@ impl Session {
         let cutoff = self.clock.now.saturating_sub(86_400);
         let fresh: Vec<Summary> = arrived.into_iter().filter(|m| !m.flags.seen && m.received_at() >= cutoff && !quiet.contains(&m.key)).collect();
         self.add_to_envelope(&fresh);
-        if self.prefs.notify {
+        if self.prefs.notify && self.silence().is_none() {
             self.new_mail.extend(fresh.into_iter().rev());
             // A burst (a first sync, a long time offline) is summed up by the UI; keep it bounded.
             let excess = self.new_mail.len().saturating_sub(50);

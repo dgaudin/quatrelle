@@ -86,7 +86,7 @@ pub struct TeamsAnnouncement {
     /// What it tells of; a mention stays a message with `mentioned`.
     pub kind: Announced,
     /// The message (or notification) it stands for, to put a later word of the same on it
-    /// ([`Announcer::mark`]); empty for a summary.
+    /// ([`Announcer::mark`]) and to open its chat at; empty for a summary.
     pub message: String,
 }
 
@@ -104,7 +104,7 @@ impl TeamsAnnouncement {
             count: 1,
             chats: 1,
             kind: Announced::Message,
-            message: String::new(),
+            message: n.message,
             chat: n.chat,
         }
     }
@@ -255,6 +255,14 @@ impl Announcer {
             }
         }
         true
+    }
+
+    /// Nothing is shown now (Do not disturb): what was held or given isn't, now or later. The
+    /// messages taken in stay remembered.
+    pub(super) fn hush(&mut self) {
+        self.held.clear();
+        self.queue.clear();
+        self.summary = None;
     }
 
     /// `chat` looked at: its news waiting aren't announced. When it was last announced stays (the

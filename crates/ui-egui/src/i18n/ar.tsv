@@ -2441,6 +2441,49 @@ module	Conversations	المحادثات
 	Not deleted	لم تُحذف
 	Teams refused this change	رفض Teams هذا التغيير
 	Quatrelle couldn't confirm the change was made	تعذّر على Quatrelle التأكد من إجراء التغيير
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	عدم الإزعاج
+	Silence everything	إسكات كل شيء
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	لا يظهر شيء على سطح المكتب ولا يصدر أي صوت. تستمر الشارات والأعداد.
+	For 30 minutes	لمدة 30 دقيقة
+	Until I turn it off	حتى أوقفه
+	Until {time}	حتى {time}
+	Until tomorrow at {time}	حتى الغد الساعة {time}
+	Quiet hours	ساعات الهدوء
+	Quiet hours: {until}	ساعات الهدوء: {until}
+	Every day at the same time, on the days chosen	كل يوم في الوقت نفسه، في الأيام المختارة
+	From and to	من وإلى
+	They end the next day	تنتهي في اليوم التالي
+	Days	الأيام
+	The days they begin on	الأيام التي تبدأ فيها
+	Reminders still come through	تظل التذكيرات تظهر
+	Talk calls still ring	تظل مكالمات Talk ترن
+	Click to show notifications again	انقر لإظهار الإشعارات من جديد
+	Your desktop	سطح مكتبك
+	Your desktop is in Do Not Disturb: it hides notifications	سطح مكتبك في وضع عدم الإزعاج: إنه يخفي الإشعارات
+	Your desktop's settings hide Quatrelle's notifications	إعدادات سطح مكتبك تخفي إشعارات Quatrelle
+	Show a notification now	إظهار إشعار الآن
+	To see where your desktop puts them	لمعرفة أين يضعها سطح مكتبك
+	Try it	جرّب
+	This is what a notification from Quatrelle looks like.	هكذا يبدو إشعار من Quatrelle.
+	Notifications settings	إعدادات الإشعارات
+	Show the subject	إظهار الموضوع
+	When off, only who wrote	عند الإيقاف، المرسل فقط
+	Show a notification when a reminder comes	إظهار إشعار عند حلول تذكير
+	Play a sound	تشغيل صوت
+	Show what it's about	إظهار مضمونه
+	When off, only that there is one, and when	عند الإيقاف، وجود تذكير ووقته فقط
+	Show a notification for new messages	إظهار إشعار للرسائل الجديدة
+	For which messages	لأي رسائل
+	Direct messages and mentions	الرسائل المباشرة والإشارات
+	Show what is written	إظهار ما كُتب
+	When off, only who wrote and in which conversation	عند الإيقاف، المرسل والمحادثة فقط
+	Ring when a call comes in	الرنين عند ورود مكالمة
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	إعداد المحادثة على خادم Nextcloud له الأولوية على ما يُختار هنا: جرسها يغيّره.
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	إعداد المحادثة في Quatrelle له الأولوية على ما يُختار هنا: جرسها يغيّره.
+	Notifications: {level}	الإشعارات: {level}
+	Off in File › Options › Notifications	متوقفة في ملف › الخيارات › الإشعارات
+	Muted	مكتومة
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (خارجي)
 	{name} (App)	{name} (تطبيق)
@@ -3674,6 +3717,7 @@ kind	Home	المنزل
 	Insert template	إدراج قالب
 	Junk Email options	خيارات البريد العشوائي
 	Keep the messages being written	الاحتفاظ بالرسائل قيد الكتابة
+	Let through Do not disturb	السماح أثناء عدم الإزعاج
 	List messages	سرد الرسائل
 	Mark as read when opened	تعليم كمقروءة عند الفتح
 	Messages being written	الرسائل قيد الكتابة

@@ -2441,6 +2441,49 @@ module	Conversations	שיחות
 	Not deleted	לא נמחקה
 	Teams refused this change	Teams דחה שינוי זה
 	Quatrelle couldn't confirm the change was made	Quatrelle לא הצליח לאשר שהשינוי בוצע
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	נא לא להפריע
+	Silence everything	השתקת הכול
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	דבר אינו מופיע בשולחן העבודה ודבר אינו משמיע צליל. התגים והמונים ממשיכים.
+	For 30 minutes	למשך 30 דקות
+	Until I turn it off	עד שאכבה
+	Until {time}	עד {time}
+	Until tomorrow at {time}	עד מחר ב-{time}
+	Quiet hours	שעות שקטות
+	Quiet hours: {until}	שעות שקטות: {until}
+	Every day at the same time, on the days chosen	בכל יום באותה שעה, בימים שנבחרו
+	From and to	התחלה וסיום
+	They end the next day	הן מסתיימות למחרת
+	Days	ימים
+	The days they begin on	הימים שבהם הן מתחילות
+	Reminders still come through	תזכורות ממשיכות להופיע
+	Talk calls still ring	שיחות Talk ממשיכות לצלצל
+	Click to show notifications again	יש ללחוץ כדי להציג שוב התראות
+	Your desktop	שולחן העבודה שלך
+	Your desktop is in Do Not Disturb: it hides notifications	שולחן העבודה במצב נא לא להפריע: הוא מסתיר התראות
+	Your desktop's settings hide Quatrelle's notifications	הגדרות שולחן העבודה מסתירות את ההתראות של Quatrelle
+	Show a notification now	הצגת התראה עכשיו
+	To see where your desktop puts them	כדי לראות היכן שולחן העבודה מציב אותן
+	Try it	ניסיון
+	This is what a notification from Quatrelle looks like.	כך נראית התראה של Quatrelle.
+	Notifications settings	הגדרות התראות
+	Show the subject	הצגת הנושא
+	When off, only who wrote	אם כבוי, רק מי כתב
+	Show a notification when a reminder comes	הצגת התראה כשמגיעה תזכורת
+	Play a sound	השמעת צליל
+	Show what it's about	הצגת התוכן שלה
+	When off, only that there is one, and when	אם כבוי, רק שיש תזכורת ומתי
+	Show a notification for new messages	הצגת התראה על הודעות חדשות
+	For which messages	עבור אילו הודעות
+	Direct messages and mentions	הודעות ישירות ואזכורים
+	Show what is written	הצגת מה שנכתב
+	When off, only who wrote and in which conversation	אם כבוי, רק מי כתב ובאיזו שיחה
+	Ring when a call comes in	צלצול כשנכנסת שיחה
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	מה שהוגדר לשיחה בשרת Nextcloud קודם למה שנבחר כאן: הפעמון שלה משנה זאת.
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	מה שהוגדר לשיחה ב-Quatrelle קודם למה שנבחר כאן: הפעמון שלה משנה זאת.
+	Notifications: {level}	התראות: {level}
+	Off in File › Options › Notifications	כבויות בקובץ › אפשרויות › התראות
+	Muted	מושתקת
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (חיצוני)
 	{name} (App)	{name} (אפליקציה)
@@ -3666,6 +3709,7 @@ kind	Home	בית
 	Insert template	הוספת תבנית
 	Junk Email options	אפשרויות דואר זבל
 	Keep the messages being written	שמירת ההודעות שבכתיבה
+	Let through Do not disturb	מתן מעבר במצב נא לא להפריע
 	List messages	הצגת הודעות ברשימה
 	Mark as read when opened	סימון כנקרא בעת הפתיחה
 	Messages being written	הודעות בכתיבה

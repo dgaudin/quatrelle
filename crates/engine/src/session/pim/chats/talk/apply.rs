@@ -249,8 +249,7 @@ impl Session {
         let row = talk::row_id(account, token);
         let now = self.clock.now;
         let server_now = self.talk_chats.server_now(account, now);
-        let t = &self.prefs.teams;
-        let (notify, only_direct) = (t.notify, t.notify_only_direct);
+        let (own, silent) = (self.prefs.chat_notify(ChatService::Talk), self.silence().is_some());
         let user = self.talk_user(account).map(str::to_string).unwrap_or_default();
         let (ready, room) = match self.talk_chats.accounts.get(account) {
             Some(a) => (a.ready, a.rooms.get(token).cloned()),
@@ -258,7 +257,7 @@ impl Session {
         };
         let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| !m.expired(server_now)).take(EVENT_ITEMS).collect();
         let was_open = self.talk_chats.open.as_deref() == Some(row.as_str());
-        let announcable: Vec<ChatMessage> = if notify && ready { messages.clone() } else { Vec::new() };
+        let announcable: Vec<ChatMessage> = if own.show && ready { messages.clone() } else { Vec::new() };
         if was_open {
             self.talk_chats.take_messages(token, messages, false);
         }
@@ -281,10 +280,10 @@ impl Session {
                     Sender::Deleted | Sender::Nobody => continue,
                 };
                 let mentioned = m.mentions.iter().any(|x| !user.is_empty() && x.user_id.as_deref() == Some(user.as_str()));
-                if !should_announce(&Announce { notify, level, muted, only_direct, direct: direct || mentioned, mentioned }) {
+                if !should_announce(&Announce { notify: own.show, level, muted, of: own.of, direct: direct || mentioned, mentioned }) {
                     continue;
                 }
-                if !self.talk_chats.announcer.seen.insert(&row, &m.id, m.created) {
+                if !self.talk_chats.announcer.seen.insert(&row, &m.id, m.created) || silent {
                     continue;
                 }
                 let a = TeamsAnnouncement {

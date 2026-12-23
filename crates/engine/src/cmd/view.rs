@@ -8,6 +8,7 @@ use super::*;
 
 mod calendar;
 mod list;
+mod notifying;
 mod people;
 mod views;
 mod week;
@@ -15,6 +16,7 @@ mod week;
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = calendar::commands();
     all.extend(list::commands());
+    all.extend(notifying::commands());
     all.extend(views::commands());
     all.extend(people::commands());
     all.extend(week::commands());
@@ -307,17 +309,17 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(r#"{"on"?: bool}"#)
         // Off, mail is deleted for good without a word.
         .asks_when(|s, v| !p::bool(v, "on").unwrap_or(!s.prefs.confirm_permanent_delete)),
-        CommandSpec::new("view.notifications", "Desktop notifications", "File › Options › Mail", |s, v| {
+        CommandSpec::new("view.notifications", "Desktop notifications", "File › Options › Notifications", |s, v| {
             s.prefs.notify = p::bool(v, "on").unwrap_or(!s.prefs.notify);
             Ok(json!({"on": s.prefs.notify}))
         })
         .params(r#"{"on"?: bool}"#),
-        CommandSpec::new("view.notifySound", "New mail notification sound", "File › Options › Mail", |s, v| {
+        CommandSpec::new("view.notifySound", "New mail notification sound", "File › Options › Notifications", |s, v| {
             s.prefs.notify_sound = p::bool(v, "on").unwrap_or(!s.prefs.notify_sound);
             Ok(json!({"on": s.prefs.notify_sound}))
         })
         .params(r#"{"on"?: bool} (a new mail notification sounds the system's new mail sound)"#),
-        CommandSpec::new("view.envelope", "Envelope in the notification area", "File › Options › Mail", |s, v| {
+        CommandSpec::new("view.envelope", "Envelope in the notification area", "File › Options › Notifications", |s, v| {
             s.prefs.envelope = p::bool(v, "on").unwrap_or(!s.prefs.envelope);
             Ok(json!({"on": s.prefs.envelope}))
         })
@@ -327,7 +329,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             Ok(json!({"on": s.prefs.keep_running}))
         })
         .params(r#"{"on"?: bool} (closing the window leaves Quatrelle running, its icon in the notification area bringing it back)"#),
-        CommandSpec::new("view.remindersOnTop", "Show reminders on top of other windows", "File › Options › Mail", |s, v| {
+        CommandSpec::new("view.remindersOnTop", "Show reminders on top of other windows", "File › Options › Notifications", |s, v| {
             s.prefs.reminders_on_top = p::bool(v, "on").unwrap_or(!s.prefs.reminders_on_top);
             Ok(json!({"on": s.prefs.reminders_on_top}))
         })

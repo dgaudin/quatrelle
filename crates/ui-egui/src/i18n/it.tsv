@@ -2443,6 +2443,49 @@ module	Conversations	Conversazioni
 	Not deleted	Non eliminato
 	Teams refused this change	Teams ha rifiutato questa modifica
 	Quatrelle couldn't confirm the change was made	Quatrelle non ha potuto confermare che la modifica sia stata applicata
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	Non disturbare
+	Silence everything	Silenzia tutto
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	Sul desktop non compare nulla e non suona nulla. I contatori continuano.
+	For 30 minutes	Per 30 minuti
+	Until I turn it off	Finché non lo disattivo
+	Until {time}	Fino alle {time}
+	Until tomorrow at {time}	Fino a domani alle {time}
+	Quiet hours	Ore di silenzio
+	Quiet hours: {until}	Ore di silenzio: {until}
+	Every day at the same time, on the days chosen	Ogni giorno alla stessa ora, nei giorni scelti
+	From and to	Da e a
+	They end the next day	Terminano il giorno dopo
+	Days	Giorni
+	The days they begin on	I giorni in cui iniziano
+	Reminders still come through	I promemoria arrivano comunque
+	Talk calls still ring	Le chiamate di Talk suonano comunque
+	Click to show notifications again	Fai clic per mostrare di nuovo le notifiche
+	Your desktop	Il tuo desktop
+	Your desktop is in Do Not Disturb: it hides notifications	Il tuo desktop è in modalità Non disturbare: nasconde le notifiche
+	Your desktop's settings hide Quatrelle's notifications	Le impostazioni del tuo desktop nascondono le notifiche di Quatrelle
+	Show a notification now	Mostra una notifica adesso
+	To see where your desktop puts them	Per vedere dove le mette il tuo desktop
+	Try it	Prova
+	This is what a notification from Quatrelle looks like.	Ecco come appare una notifica di Quatrelle.
+	Notifications settings	Impostazioni delle notifiche
+	Show the subject	Mostra l'oggetto
+	When off, only who wrote	Se disattivato, solo chi ha scritto
+	Show a notification when a reminder comes	Mostra una notifica quando arriva un promemoria
+	Play a sound	Riproduci un suono
+	Show what it's about	Mostra di che cosa si tratta
+	When off, only that there is one, and when	Se disattivato, solo che ce n'è uno e quando
+	Show a notification for new messages	Mostra una notifica per i nuovi messaggi
+	For which messages	Per quali messaggi
+	Direct messages and mentions	Messaggi diretti e menzioni
+	Show what is written	Mostra ciò che è scritto
+	When off, only who wrote and in which conversation	Se disattivato, solo chi ha scritto e in quale conversazione
+	Ring when a call comes in	Suona quando arriva una chiamata
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	Ciò che è impostato per una conversazione sul server Nextcloud prevale su quanto scelto qui: la sua campana lo cambia.
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	Ciò che è impostato per una conversazione in Quatrelle prevale su quanto scelto qui: la sua campana lo cambia.
+	Notifications: {level}	Notifiche: {level}
+	Off in File › Options › Notifications	Disattivate in File › Opzioni › Notifiche
+	Muted	Silenziata
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (Esterno)
 	{name} (App)	{name} (App)
@@ -3668,6 +3711,7 @@ kind	Home	Casa
 	Insert template	Inserisci modello
 	Junk Email options	Opzioni posta indesiderata
 	Keep the messages being written	Conserva i messaggi in scrittura
+	Let through Do not disturb	Lascia passare in Non disturbare
 	List messages	Elenca messaggi
 	Mark as read when opened	Segna come letto all'apertura
 	Messages being written	Messaggi in scrittura

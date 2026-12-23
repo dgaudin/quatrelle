@@ -188,6 +188,36 @@ impl ChatFilter {
     }
 }
 
+/// Which new messages a service announces, for the conversations that say nothing themselves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NotifyOf {
+    /// Every message.
+    #[default]
+    All,
+    /// Those of a conversation of two, and those that mention the user.
+    Direct,
+    /// None: only a conversation given a level of its own is announced.
+    None,
+}
+
+impl NotifyOf {
+    pub const ALL: [NotifyOf; 3] = [NotifyOf::All, NotifyOf::Direct, NotifyOf::None];
+
+    /// The word a command takes for it.
+    pub fn code(self) -> &'static str {
+        match self {
+            NotifyOf::All => "all",
+            NotifyOf::Direct => "direct",
+            NotifyOf::None => "none",
+        }
+    }
+
+    pub fn from_code(c: &str) -> Option<NotifyOf> {
+        NotifyOf::ALL.into_iter().find(|o| o.code() == c)
+    }
+}
+
 /// What decides whether a new message is announced.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Announce {
@@ -196,8 +226,8 @@ pub struct Announce {
     pub level: NotifyLevel,
     /// The conversation is muted now.
     pub muted: bool,
-    /// The account's rule is to announce only what is said directly to the user.
-    pub only_direct: bool,
+    /// The service's own rule, for a conversation left at the default.
+    pub of: NotifyOf,
     /// The message is in a conversation of two.
     pub direct: bool,
     /// The message mentions the user.
@@ -205,8 +235,8 @@ pub struct Announce {
 }
 
 /// Whether to announce the message: notifications off, "Nothing" or a mute say no; "Mentions
-/// only" says yes to a mention; "All messages" says yes (and beats the account's direct-only
-/// rule); the default follows that rule.
+/// only" says yes to a mention; "All messages" says yes (and beats the service's own rule); the
+/// default follows that rule.
 pub fn should_announce(a: &Announce) -> bool {
     if !a.notify || a.muted {
         return false;
@@ -215,7 +245,11 @@ pub fn should_announce(a: &Announce) -> bool {
         NotifyLevel::Never => false,
         NotifyLevel::Mentions => a.mentioned,
         NotifyLevel::All => true,
-        NotifyLevel::Default => !a.only_direct || a.direct,
+        NotifyLevel::Default => match a.of {
+            NotifyOf::All => true,
+            NotifyOf::Direct => a.direct || a.mentioned,
+            NotifyOf::None => false,
+        },
     }
 }
 

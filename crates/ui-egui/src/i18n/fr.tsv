@@ -273,7 +273,7 @@
 	Servers: {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})	Serveurs : {imap} (IMAP {imap_port}), {smtp} (SMTP {smtp_port})
 	Settings found: {source}	Paramètres trouvés : {source}
 	Show a desktop notification when new mail arrives	Afficher une notification de bureau à l’arrivée de nouveau courrier
-	Show an envelope in the notification area while new mail is unread	Afficher une enveloppe dans la zone de notification tant que du nouveau courrier n’est pas lu
+	Show an envelope in the notification area while new mail is unread	Enveloppe dans la zone de notification pour le courrier non lu
 	Show as Markdown	Afficher en Markdown
 	Show as plain text	Afficher en texte brut
 	Show formatted	Afficher avec la mise en forme
@@ -2444,6 +2444,49 @@ module	Conversations	Conversations
 	Not deleted	Non supprimé
 	Teams refused this change	Teams a refusé ce changement
 	Quatrelle couldn't confirm the change was made	Quatrelle n’a pas pu confirmer que le changement a été effectué
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	Ne pas déranger
+	Silence everything	Tout mettre en silence
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	Rien ne s’affiche sur le bureau et rien ne sonne. Les pastilles et les compteurs continuent.
+	For 30 minutes	Pendant 30 minutes
+	Until I turn it off	Jusqu’à ce que je l’arrête
+	Until {time}	Jusqu’à {time}
+	Until tomorrow at {time}	Jusqu’à demain {time}
+	Quiet hours	Heures calmes
+	Quiet hours: {until}	Heures calmes : {until}
+	Every day at the same time, on the days chosen	Chaque jour aux mêmes heures, les jours choisis
+	From and to	Début et fin
+	They end the next day	Elles se terminent le lendemain
+	Days	Jours
+	The days they begin on	Les jours où elles commencent
+	Reminders still come through	Les rappels passent quand même
+	Talk calls still ring	Les appels Talk sonnent quand même
+	Click to show notifications again	Cliquez pour afficher de nouveau les notifications
+	Your desktop	Votre bureau
+	Your desktop is in Do Not Disturb: it hides notifications	Votre bureau est en mode Ne pas déranger : il masque les notifications
+	Your desktop's settings hide Quatrelle's notifications	Les réglages de votre bureau masquent les notifications de Quatrelle
+	Show a notification now	Afficher une notification maintenant
+	To see where your desktop puts them	Pour voir où votre bureau les place
+	Try it	Essayer
+	This is what a notification from Quatrelle looks like.	Voici à quoi ressemble une notification de Quatrelle.
+	Notifications settings	Réglages des notifications
+	Show the subject	Afficher l’objet
+	When off, only who wrote	Sinon, seulement qui a écrit
+	Show a notification when a reminder comes	Afficher une notification quand un rappel arrive
+	Play a sound	Jouer un son
+	Show what it's about	Afficher de quoi il s’agit
+	When off, only that there is one, and when	Sinon, seulement qu’il y en a un, et quand
+	Show a notification for new messages	Afficher une notification pour les nouveaux messages
+	For which messages	Pour quels messages
+	Direct messages and mentions	Messages directs et mentions
+	Show what is written	Afficher ce qui est écrit
+	When off, only who wrote and in which conversation	Sinon, seulement qui a écrit et dans quelle conversation
+	Ring when a call comes in	Sonner quand un appel arrive
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	Le réglage d’une conversation sur le serveur Nextcloud passe avant ce qui est choisi ici : sa cloche le change.
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	Le réglage d’une conversation dans Quatrelle passe avant ce qui est choisi ici : sa cloche le change.
+	Notifications: {level}	Notifications : {level}
+	Off in File › Options › Notifications	Désactivées dans Fichier › Options › Notifications
+	Muted	En sourdine
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (Externe)
 	{name} (App)	{name} (Application)
@@ -3669,6 +3712,7 @@ kind	Home	Domicile
 	Insert template	Insérer un modèle
 	Junk Email options	Options du courrier indésirable
 	Keep the messages being written	Conserver les messages en cours de rédaction
+	Let through Do not disturb	Laisser passer malgré Ne pas déranger
 	List messages	Lister les messages
 	Mark as read when opened	Marquer comme lu à l'ouverture
 	Messages being written	Messages en cours de rédaction

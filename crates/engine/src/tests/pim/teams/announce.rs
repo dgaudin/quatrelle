@@ -81,6 +81,7 @@ fn a_new_message_is_announced_with_who_and_where() {
         s.take_teams_announcements(),
         [TeamsAnnouncement {
             chat: CHAT.into(),
+            message: "m1".into(),
             sender: "Marie Durand".into(),
             chat_name: Some("Support team".into()),
             external: true,
@@ -485,4 +486,35 @@ fn bounded() {
     let taken = taken_at(&mut s, T + 10 + 5 * 200);
     assert!(!taken.is_empty() && taken.len() <= 20, "{}", taken.len());
     assert!(s.teams.announcements_held() <= 1_000);
+}
+
+/// While Do not disturb holds nothing is announced, nor when it ends; what comes after is. An
+/// announcement held as it began goes too. The rows' unread counts aren't touched by it.
+#[test]
+fn nothing_is_announced_while_do_not_disturb_holds() {
+    let mut s = at_t(3);
+    arrive(&mut s, vec![news(CHAT, "m1")]);
+    s.run("notify.silence", &json!({"for": "30m"})).unwrap();
+    assert!(taken_at(&mut s, T + 1).is_empty(), "held as the silence began");
+    arrive(&mut s, vec![news(&chat(2), "m2")]);
+    assert!(taken_at(&mut s, T + 10).is_empty());
+    assert!(taken_at(&mut s, T + 1_800).is_empty(), "nothing told again as it ends");
+    arrive(&mut s, vec![news(&chat(2), "m2"), news(&chat(3), "m3")]);
+    let a = taken_at(&mut s, T + 1_801);
+    assert_eq!(chats_of(&a), [chat(3)], "each message once");
+    assert_eq!(a[0].message, "m3", "opened at its message");
+}
+
+/// "None": only a chat given a level of its own is announced. The older command's switch still
+/// chooses between the two others.
+#[test]
+fn none_leaves_the_chats_with_a_level_of_their_own() {
+    let mut s = at_t(3);
+    assert_eq!(s.run("notify.source", &json!({"source": "teams", "of": "none"})).unwrap()["of"], json!("none"));
+    s.run("teams.setNotify", &json!({"chat": chat(2), "level": "all"})).unwrap();
+    let mention = News { mentions_me: true, ..news(CHAT, "m1") };
+    arrive(&mut s, vec![mention, news(&chat(2), "m2")]);
+    assert_eq!(chats_of(&taken_at(&mut s, T)), [chat(2)]);
+    s.run("teams.settings", &json!({"notifyOnlyDirect": true})).unwrap();
+    assert_eq!(s.prefs.chat_notify(crate::ChatService::Teams).of, quatrelle_model::pim::teams::NotifyOf::Direct);
 }

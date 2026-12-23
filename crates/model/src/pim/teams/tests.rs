@@ -673,7 +673,8 @@ mod settings {
     use crate::pim::talk::TalkRoom;
 
     fn a(notify: bool, level: NotifyLevel, muted: bool, only_direct: bool, direct: bool, mentioned: bool) -> Announce {
-        Announce { notify, level, muted, only_direct, direct, mentioned }
+        let of = if only_direct { NotifyOf::Direct } else { NotifyOf::All };
+        Announce { notify, level, muted, of, direct, mentioned }
     }
 
     #[test]
@@ -688,6 +689,10 @@ mod settings {
         assert!(!should_announce(&a(true, Default, false, true, false, false)));
         assert!(should_announce(&a(true, Default, false, true, true, false)));
         assert!(should_announce(&a(true, Default, false, false, false, false)));
+        // None asked for: only a conversation given a level of its own says anything.
+        let none = |level, mentioned| should_announce(&Announce { of: NotifyOf::None, ..a(true, level, false, false, true, mentioned) });
+        assert!(!none(Default, true) && !none(Never, true) && !none(Mentions, false));
+        assert!(none(All, false) && none(Mentions, true));
     }
 
     #[test]

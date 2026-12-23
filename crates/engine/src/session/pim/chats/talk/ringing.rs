@@ -245,8 +245,8 @@ impl Session {
             Some(a) if !bounded_name(&a.name).is_empty() => (actor_name(a), a.guest),
             _ => (chat_name.clone().unwrap_or(room_name), false),
         };
-        let desktop = self.prefs.teams.notify && n.note.should_notify;
-        let sound = desktop && self.prefs.notify_sound;
+        let desktop = self.calls_told() && n.note.should_notify;
+        let sound = desktop && self.prefs.talk_rings();
         let ring =
             TalkRing { chat: row.clone(), account: account.to_string(), note: n.note.id, caller, guest, chat_name, since: now, desktop, sound };
         let rg = &mut self.talk_chats.ringing;

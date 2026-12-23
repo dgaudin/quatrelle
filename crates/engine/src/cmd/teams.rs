@@ -156,6 +156,13 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
     // Everything read before anything changes: a refused one changes nothing.
     let client_id = setting_id(v, "clientId", valid_oauth_client_id, "an application (client) ID")?;
     let tenant = setting_id(v, "tenant", valid_oauth_tenant, "a directory (tenant) ID or domain")?;
+    let (notify, only_direct) = (p::bool(v, "notify"), p::bool(v, "notifyOnlyDirect"));
+    if notify.is_some() || only_direct.is_some() {
+        s.prefs.talk_notify_apart();
+    }
+    if only_direct.is_some() {
+        s.prefs.notifying.teams_none = false;
+    }
     let t = &mut s.prefs.teams;
     if let Some(x) = client_id {
         t.client_id = x;
@@ -163,10 +170,10 @@ fn settings(s: &mut Session, v: &Value) -> CmdResult {
     if let Some(x) = tenant {
         t.tenant = x;
     }
-    if let Some(x) = p::bool(v, "notify") {
+    if let Some(x) = notify {
         t.notify = x;
     }
-    if let Some(x) = p::bool(v, "notifyOnlyDirect") {
+    if let Some(x) = only_direct {
         t.notify_only_direct = x;
     }
     if let Some(x) = p::bool(v, "showUnreadable") {

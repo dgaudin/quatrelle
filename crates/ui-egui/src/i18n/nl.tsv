@@ -2442,6 +2442,49 @@ module	Conversations	Gesprekken
 	Not deleted	Niet verwijderd
 	Teams refused this change	Teams heeft deze wijziging geweigerd
 	Quatrelle couldn't confirm the change was made	Quatrelle kon niet bevestigen dat de wijziging is doorgevoerd
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	Niet storen
+	Silence everything	Alles stil
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	Er verschijnt niets op het bureaublad en er klinkt niets. De tellers lopen door.
+	For 30 minutes	30 minuten lang
+	Until I turn it off	Tot ik het uitzet
+	Until {time}	Tot {time}
+	Until tomorrow at {time}	Tot morgen {time}
+	Quiet hours	Stille uren
+	Quiet hours: {until}	Stille uren: {until}
+	Every day at the same time, on the days chosen	Elke dag op dezelfde tijd, op de gekozen dagen
+	From and to	Van en tot
+	They end the next day	Ze eindigen de volgende dag
+	Days	Dagen
+	The days they begin on	De dagen waarop ze beginnen
+	Reminders still come through	Herinneringen komen toch door
+	Talk calls still ring	Talk-oproepen gaan toch over
+	Click to show notifications again	Klik om meldingen weer te tonen
+	Your desktop	Uw bureaublad
+	Your desktop is in Do Not Disturb: it hides notifications	Uw bureaublad staat op Niet storen: het verbergt meldingen
+	Your desktop's settings hide Quatrelle's notifications	De instellingen van uw bureaublad verbergen de meldingen van Quatrelle
+	Show a notification now	Nu een melding tonen
+	To see where your desktop puts them	Om te zien waar uw bureaublad ze plaatst
+	Try it	Proberen
+	This is what a notification from Quatrelle looks like.	Zo ziet een melding van Quatrelle eruit.
+	Notifications settings	Instellingen voor meldingen
+	Show the subject	Het onderwerp tonen
+	When off, only who wrote	Indien uit: alleen wie heeft geschreven
+	Show a notification when a reminder comes	Een melding tonen bij een herinnering
+	Play a sound	Een geluid afspelen
+	Show what it's about	Tonen waar het over gaat
+	When off, only that there is one, and when	Indien uit: alleen dat er een is, en wanneer
+	Show a notification for new messages	Een melding tonen bij nieuwe berichten
+	For which messages	Voor welke berichten
+	Direct messages and mentions	Directe berichten en vermeldingen
+	Show what is written	Tonen wat er geschreven is
+	When off, only who wrote and in which conversation	Indien uit: alleen wie heeft geschreven en in welk gesprek
+	Ring when a call comes in	Overgaan bij een inkomende oproep
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	Wat voor een gesprek op de Nextcloud-server is ingesteld, gaat voor op wat hier is gekozen: de bel van het gesprek wijzigt het.
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	Wat voor een gesprek in Quatrelle is ingesteld, gaat voor op wat hier is gekozen: de bel van het gesprek wijzigt het.
+	Notifications: {level}	Meldingen: {level}
+	Off in File › Options › Notifications	Uitgeschakeld in Bestand › Opties › Meldingen
+	Muted	Gedempt
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (Extern)
 	{name} (App)	{name} (App)
@@ -3667,6 +3710,7 @@ kind	Home	Privé
 	Insert template	Sjabloon invoegen
 	Junk Email options	Opties voor ongewenste e-mail
 	Keep the messages being written	Berichten in bewerking bewaren
+	Let through Do not disturb	Doorlaten bij Niet storen
 	List messages	Berichten weergeven
 	Mark as read when opened	Als gelezen markeren bij openen
 	Messages being written	Berichten in bewerking

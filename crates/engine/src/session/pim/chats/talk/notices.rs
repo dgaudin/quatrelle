@@ -4,7 +4,7 @@
 //! a call rings (`ringing.rs`), and a missed call, a mention, a reply, a message that couldn't be
 //! read and an invitation are announced, once each, by the announcer.
 //!
-//! The rules: nothing with notifications off or when the server doesn't ask to tell the user
+//! The rules: nothing with notifications off, while Do not disturb holds or when the server doesn't ask to tell the user
 //! (`should_notify`), nothing for the room open and looked at (its messages are marked read
 //! instead; only the ring is kept), nothing for a notification the worker says isn't new. A
 //! message the new-message announcement of the conversations already took in isn't said twice:
@@ -20,7 +20,7 @@
 
 use quatrelle_model::pim::talk::{MAX_NOTES, NOTE_TEXT, NoteKind, Noticed, TalkNotice};
 
-use quatrelle_model::pim::teams::{NEWS_CHARS, first_line};
+use quatrelle_model::pim::teams::{NEWS_CHARS, NotifyLevel, NotifyOf, first_line};
 
 use super::*;
 
@@ -35,9 +35,11 @@ impl Session {
         self.talk_chats.note_reminders(account, &notices);
         self.talk_rings_from(account, &notices);
         let now = self.clock.now;
-        if !self.prefs.teams.notify {
+        let own = self.prefs.chat_notify(ChatService::Talk);
+        if !own.show {
             return;
         }
+        let silent = self.silence().is_some();
         let mut given: Vec<TeamsAnnouncement> = Vec::new();
         for n in notices.iter().filter(|n| n.fresh && n.note.should_notify) {
             let row = talk::row_id(account, &n.note.token);
@@ -61,8 +63,14 @@ impl Session {
                 // A reminder that is due is told by the worker's list of reminders, not here.
                 (Noticed::Ringing | Noticed::Plain | Noticed::Reminder { .. }, _) => continue,
             };
+            // A message in a conversation left at the default, when none of those is asked for.
+            let of_message = matches!(n.what, Noticed::Mention { .. } | Noticed::Reply { .. } | Noticed::Unreadable);
+            let level = self.talk_chats.room(&row).map_or(NotifyLevel::Default, |r| r.level());
+            if of_message && own.of == NotifyOf::None && level == NotifyLevel::Default {
+                continue;
+            }
             // A call that rang here and ended with no answer was said already (same key).
-            if self.talk_chats.announcer.mark(&row, &key, n.note.at, kind, mentioned) {
+            if self.talk_chats.announcer.mark(&row, &key, n.note.at, kind, mentioned) || silent {
                 continue;
             }
             let room = self.talk_chats.room(&row).map(|r| (r.name.clone(), r.kind.clone()));
@@ -100,11 +108,11 @@ impl Session {
     /// A call that rang without being answered, said as a missed call (once: the notification's
     /// key), unless notifications are off, the server doesn't ask to tell, or its room is looked at.
     pub(super) fn talk_missed_call(&mut self, ring: &TalkRing, should_notify: bool) {
-        if !self.prefs.teams.notify || !should_notify || self.talk_on_screen(&ring.chat) {
+        if !self.prefs.chat_notify(ChatService::Talk).show || !should_notify || self.talk_on_screen(&ring.chat) {
             return;
         }
         let key = note_key(ring.note);
-        if self.talk_chats.announcer.mark(&ring.chat, &key, ring.since, Announced::MissedCall, false) {
+        if self.talk_chats.announcer.mark(&ring.chat, &key, ring.since, Announced::MissedCall, false) || self.silence().is_some() {
             return;
         }
         let a = TeamsAnnouncement {

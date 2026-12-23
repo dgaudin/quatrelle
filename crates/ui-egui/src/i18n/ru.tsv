@@ -2444,6 +2444,49 @@ module	Conversations	Беседы
 	Not deleted	Не удалено
 	Teams refused this change	Teams отклонил это изменение
 	Quatrelle couldn't confirm the change was made	Quatrelle не удалось подтвердить, что изменение внесено
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	Не беспокоить
+	Silence everything	Отключить все уведомления
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	На рабочем столе ничего не появляется и ничего не звучит. Счётчики продолжают работать.
+	For 30 minutes	На 30 минут
+	Until I turn it off	Пока я не выключу
+	Until {time}	До {time}
+	Until tomorrow at {time}	До завтра, {time}
+	Quiet hours	Тихие часы
+	Quiet hours: {until}	Тихие часы: {until}
+	Every day at the same time, on the days chosen	Каждый день в одно и то же время, в выбранные дни
+	From and to	Начало и конец
+	They end the next day	Заканчиваются на следующий день
+	Days	Дни
+	The days they begin on	Дни, в которые они начинаются
+	Reminders still come through	Напоминания всё равно приходят
+	Talk calls still ring	Звонки Talk всё равно звучат
+	Click to show notifications again	Нажмите, чтобы снова показывать уведомления
+	Your desktop	Ваш рабочий стол
+	Your desktop is in Do Not Disturb: it hides notifications	Рабочий стол в режиме «Не беспокоить»: он скрывает уведомления
+	Your desktop's settings hide Quatrelle's notifications	Настройки рабочего стола скрывают уведомления Quatrelle
+	Show a notification now	Показать уведомление сейчас
+	To see where your desktop puts them	Чтобы увидеть, где рабочий стол их показывает
+	Try it	Проверить
+	This is what a notification from Quatrelle looks like.	Так выглядит уведомление Quatrelle.
+	Notifications settings	Настройки уведомлений
+	Show the subject	Показывать тему
+	When off, only who wrote	Если выключено, только кто написал
+	Show a notification when a reminder comes	Показывать уведомление при напоминании
+	Play a sound	Воспроизводить звук
+	Show what it's about	Показывать, о чём оно
+	When off, only that there is one, and when	Если выключено, только что оно есть и когда
+	Show a notification for new messages	Показывать уведомление о новых сообщениях
+	For which messages	Для каких сообщений
+	Direct messages and mentions	Личные сообщения и упоминания
+	Show what is written	Показывать написанное
+	When off, only who wrote and in which conversation	Если выключено, только кто написал и в какой беседе
+	Ring when a call comes in	Звонить при входящем вызове
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	Настройка беседы на сервере Nextcloud важнее выбранного здесь: её можно изменить колокольчиком беседы.
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	Настройка беседы в Quatrelle важнее выбранного здесь: её можно изменить колокольчиком беседы.
+	Notifications: {level}	Уведомления: {level}
+	Off in File › Options › Notifications	Отключены в разделе Файл › Параметры › Уведомления
+	Muted	Без звука
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (Внешнее)
 	{name} (App)	{name} (Приложение)
@@ -3670,6 +3713,7 @@ kind	Home	Домашний
 	Insert template	Вставить шаблон
 	Junk Email options	Параметры нежелательной почты
 	Keep the messages being written	Сохранить письма, которые пишутся
+	Let through Do not disturb	Пропускать в режиме «Не беспокоить»
 	List messages	Показать список писем
 	Mark as read when opened	Отмечать прочитанными при открытии
 	Messages being written	Письма, которые пишутся

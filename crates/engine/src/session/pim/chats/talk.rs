@@ -696,10 +696,14 @@ impl Session {
     }
 
     /// The announcements due, for the window to show (it takes them each frame). None while
-    /// notifications are off: what was held is then forgotten.
+    /// notifications are off or Do not disturb holds: what was held is then forgotten.
     pub fn take_talk_announcements(&mut self) -> Vec<TeamsAnnouncement> {
-        if !self.prefs.teams.notify {
+        if !self.prefs.chat_notify(ChatService::Talk).show {
             self.talk_chats.announcer = Announcer::default();
+            return Vec::new();
+        }
+        if self.silence().is_some() {
+            self.talk_chats.announcer.hush();
             return Vec::new();
         }
         let looked_at = self.talk_chats.open.clone().filter(|o| self.talk_on_screen(o));
@@ -709,7 +713,7 @@ impl Session {
 
     /// When the next announcement held is due, in Unix seconds (the window looks again then).
     pub fn talk_next_announcement(&self) -> Option<i64> {
-        if !self.prefs.teams.notify {
+        if !self.prefs.chat_notify(ChatService::Talk).show {
             return None;
         }
         self.talk_chats.announcer.next_due(self.clock.now)

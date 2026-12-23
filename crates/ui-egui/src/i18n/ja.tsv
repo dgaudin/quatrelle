@@ -2441,6 +2441,49 @@ module	Conversations	会話
 	Not deleted	削除されていません
 	Teams refused this change	Teams がこの変更を拒否しました
 	Quatrelle couldn't confirm the change was made	Quatrelle は変更が反映されたことを確認できませんでした
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	通知を停止
+	Silence everything	すべて停止
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	デスクトップには何も表示されず、音も鳴りません。バッジと件数は更新され続けます。
+	For 30 minutes	30 分間
+	Until I turn it off	オフにするまで
+	Until {time}	{time} まで
+	Until tomorrow at {time}	明日の {time} まで
+	Quiet hours	通知しない時間帯
+	Quiet hours: {until}	通知しない時間帯: {until}
+	Every day at the same time, on the days chosen	選んだ曜日の毎日同じ時刻
+	From and to	開始と終了
+	They end the next day	翌日に終わります
+	Days	曜日
+	The days they begin on	始まる曜日
+	Reminders still come through	アラームは通知する
+	Talk calls still ring	Talk の通話は着信音を鳴らす
+	Click to show notifications again	クリックすると通知を再開します
+	Your desktop	お使いのデスクトップ
+	Your desktop is in Do Not Disturb: it hides notifications	デスクトップが通知を停止中のため、通知が表示されません
+	Your desktop's settings hide Quatrelle's notifications	デスクトップの設定により Quatrelle の通知が表示されません
+	Show a notification now	今すぐ通知を表示
+	To see where your desktop puts them	デスクトップのどこに表示されるかを確認します
+	Try it	試す
+	This is what a notification from Quatrelle looks like.	Quatrelle の通知はこのように表示されます。
+	Notifications settings	通知の設定
+	Show the subject	件名を表示
+	When off, only who wrote	オフの場合は差出人だけ
+	Show a notification when a reminder comes	アラームの時刻に通知を表示
+	Play a sound	サウンドを鳴らす
+	Show what it's about	内容を表示
+	When off, only that there is one, and when	オフの場合はアラームがあることと時刻だけ
+	Show a notification for new messages	新しいメッセージの通知を表示
+	For which messages	対象のメッセージ
+	Direct messages and mentions	ダイレクト メッセージとメンション
+	Show what is written	書かれた内容を表示
+	When off, only who wrote and in which conversation	オフの場合は差出人と会話だけ
+	Ring when a call comes in	着信時に音を鳴らす
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	Nextcloud サーバーでの会話ごとの設定は、ここでの選択より優先されます。会話のベルで変更できます。
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	Quatrelle での会話ごとの設定は、ここでの選択より優先されます。会話のベルで変更できます。
+	Notifications: {level}	通知: {level}
+	Off in File › Options › Notifications	ファイル › オプション › 通知 でオフになっています
+	Muted	ミュート中
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (外部)
 	{name} (App)	{name} (アプリ)
@@ -3666,6 +3709,7 @@ kind	Home	自宅
 	Insert template	テンプレートを挿入
 	Junk Email options	迷惑メールのオプション
 	Keep the messages being written	作成中のメッセージを残す
+	Let through Do not disturb	通知の停止中も通す
 	List messages	メッセージを一覧表示
 	Mark as read when opened	開いたメッセージを既読にする
 	Messages being written	作成中のメッセージ

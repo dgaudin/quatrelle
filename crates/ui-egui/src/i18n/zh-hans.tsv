@@ -2442,6 +2442,49 @@ module	Conversations	对话
 	Not deleted	未删除
 	Teams refused this change	Teams 拒绝了此更改
 	Quatrelle couldn't confirm the change was made	Quatrelle 无法确认更改是否已完成
+# File › Options › Notifications: Do not disturb, what each source shows, a conversation's bell.
+	Do not disturb	请勿打扰
+	Silence everything	全部静音
+	Nothing shows on the desktop and nothing sounds. The badges and counts go on.	桌面上不显示任何内容，也不发出声音。角标和计数照常更新。
+	For 30 minutes	30 分钟
+	Until I turn it off	直到我关闭
+	Until {time}	到 {time}
+	Until tomorrow at {time}	到明天 {time}
+	Quiet hours	安静时段
+	Quiet hours: {until}	安静时段：{until}
+	Every day at the same time, on the days chosen	在所选日期的每天同一时间
+	From and to	开始和结束
+	They end the next day	在第二天结束
+	Days	日期
+	The days they begin on	开始的日期
+	Reminders still come through	提醒仍会显示
+	Talk calls still ring	Talk 通话仍会响铃
+	Click to show notifications again	单击以重新显示通知
+	Your desktop	您的桌面
+	Your desktop is in Do Not Disturb: it hides notifications	您的桌面处于勿扰模式：它会隐藏通知
+	Your desktop's settings hide Quatrelle's notifications	您的桌面设置隐藏了 Quatrelle 的通知
+	Show a notification now	立即显示一条通知
+	To see where your desktop puts them	查看桌面把通知放在哪里
+	Try it	试一试
+	This is what a notification from Quatrelle looks like.	Quatrelle 的通知就是这个样子。
+	Notifications settings	通知设置
+	Show the subject	显示主题
+	When off, only who wrote	关闭时只显示谁发来的
+	Show a notification when a reminder comes	有提醒时显示通知
+	Play a sound	播放声音
+	Show what it's about	显示提醒的内容
+	When off, only that there is one, and when	关闭时只显示有提醒及其时间
+	Show a notification for new messages	有新消息时显示通知
+	For which messages	针对哪些消息
+	Direct messages and mentions	私信和提及
+	Show what is written	显示所写内容
+	When off, only who wrote and in which conversation	关闭时只显示谁在哪个对话中发来的
+	Ring when a call comes in	来电时响铃
+	What a conversation is set to on the Nextcloud server comes before what is chosen here: its bell changes it.	对话在 Nextcloud 服务器上的设置优先于此处的选择：可用该对话的铃铛更改。
+	What a conversation is set to in Quatrelle comes before what is chosen here: its bell changes it.	对话在 Quatrelle 中的设置优先于此处的选择：可用该对话的铃铛更改。
+	Notifications: {level}	通知：{level}
+	Off in File › Options › Notifications	已在 文件 › 选项 › 通知 中关闭
+	Muted	已静音
 # Teams: new messages announced on the desktop.
 	{name} (External)	{name} (外部)
 	{name} (App)	{name} (应用)
@@ -3677,6 +3720,7 @@ kind	Home	住宅
 	Insert template	插入模板
 	Junk Email options	垃圾邮件选项
 	Keep the messages being written	保留正在撰写的邮件
+	Let through Do not disturb	勿扰时允许通过
 	List messages	列出邮件
 	Mark as read when opened	打开邮件时标记为已读
 	Messages being written	正在撰写的邮件
