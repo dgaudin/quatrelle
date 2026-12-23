@@ -56,6 +56,27 @@ fn the_notification_says_first_whom_it_goes_to() {
     assert!(body.chars().count() < 800, "a notification, not the whole list: {body}");
 }
 
+/// Mail announced without its subject (a screen shared, or locked): an agent's question says
+/// nothing of it in its notification either; in the window it says all. The same when Talk's or
+/// Teams' words are hidden.
+#[test]
+fn the_notification_says_only_the_command_when_text_is_hidden() {
+    for source in ["mail", "talk", "teams"] {
+        let (mut a, ctx) = agents_in(&format!("agents-hidden-{source}"));
+        let shown = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        a.services = Box::new(Recorder(shown.clone()));
+        let m = a.session.list[0].clone();
+        a.run("notify.source", json!({"source": source, "text": false}));
+        let params = json!({"keys": [m.key.to_id()]});
+        let AgentAnswer::Asking(_) = a.agent_request("engine.execute", &json!({"command": "mail.delete", "params": params})) else { panic!("asked") };
+        frame(&ctx, &mut a, vec![]);
+        let said = shown.lock().unwrap().clone();
+        let [(_, body)] = said.as_slice() else { panic!("{said:?}") };
+        assert_eq!(body, "An AI agent wants to: Delete", "{source}");
+        assert!(a.ui.agents.asks[0].about.iter().any(|l| l.contains(&m.subject)), "said in the window");
+    }
+}
+
 /// The question about a Send says all that goes besides the text: how many files past those it
 /// names and how much they weigh, the links that open a file of the user's cloud, and how many
 /// pictures.
