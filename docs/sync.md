@@ -242,9 +242,33 @@ what it announces is done:
   feeds). Several new ones, or one that isn't this message: the original stays, and the copies are
   left alone. Exchange and Microsoft 365 convert messages, so sizes aren't compared there:
   a message with files has its copy read back, and every file must be in it, as big (a text file's
-  line ends aside, a message attached only counted). Microsoft 365 makes a message from its fields:
-  Bcc and Reply-To are among them, its conversation and its other header lines aren't, which the
-  *Move to folder* window and the drag say before anything goes.
+  line ends aside, a message attached only counted); in Microsoft 365, what is signed or encrypted
+  must be as it was to the byte.
+- **Into Microsoft 365** (`net/src/exchange/graph/transfer.rs`). Graph makes a draft of a source, so
+  the message is made from its fields: Bcc, Reply-To, its marks, its categories by name (kept on the
+  copy in Quatrelle's list too, which Graph's listing isn't asked for: `gaps.md` row 4) and its
+  conversation (`In-Reply-To`, `References`, `Thread-Index`, as the properties Exchange keeps them in;
+  a server that refuses them gets the message without). Its other header lines aren't among them,
+  which the *Move to folder* window and the drag say before anything goes.
+  - One request takes 4 MB. A message that fits is made in its folder at once. A larger one is made in
+    Deleted Items with its final marks, gets its files one by one, in their order, and is then moved to
+    its folder: the folder never has it unfinished. Whatever fails before the move deletes it. It
+    carries a hidden property (the SHA-256 of its source and folder) by which the next try finds one
+    that couldn't be deleted, and nothing else is ever taken for it.
+  - A file under 3 MB is one request; a larger one an upload session (`uploading.rs`), in ranges of
+    3.75 MB. The session's address is its own key: https on Microsoft's mail hosts only, on the
+    internet, without the token, no redirect followed, sealed between two ranges, in no log nor error.
+    Cut, the upload goes on from the server's `nextExpectedRanges`, five times; when the server doesn't
+    say or forgot the session, the files the message has are counted (the last answer may be what was
+    lost) and the file starts again in a new session, three at most.
+  - S/MIME mail is made as Exchange keeps it ([MS-OXOSMIME], `net/src/exchange/protected.rs`, shared
+    with the `.pst` export): `IPM.Note.SMIME.MultipartSigned` or `IPM.Note.SMIME` with its one
+    `smime.p7m`. One signed with OpenPGP goes the same way; a PGP block in a text is that text. Each is
+    read back before the move, and refused when what was signed or encrypted isn't the same bytes.
+    PGP/MIME encryption has no form there and is refused at once.
+  - Refused, and said: files of 3 MB or more in another person's or a shared mailbox (Graph makes no
+    upload session there), a text over 4 MB, more than 250 files, a message over the mailbox's own
+    limit (35 MB unless its administrator changed it), which only its refusal tells.
 - **A copy is one message's.** While a message handed over is unanswered, no other lot files anything
   into its folder, after a restart too (two messages may share a Message-ID, and the other's copy
   would be taken for it). A copy given to a message is never given to another one, and a server that
@@ -274,7 +298,7 @@ what it announces is done:
 - **The largest message** (`transfer/limits.rs`, `limits.json` of the account). An IMAP server says it
   with `APPENDLIMIT` (RFC 7889): for all its folders at the connection, or folder by folder, asked
   with `STATUS` at the full sync (200 at a time) and again before mail is filed in one; a JMAP server
-  with `maxSizeUpload`; into Microsoft 365, a source over 5 MB never fits its 3 MB of files. Mail over
+  with `maxSizeUpload`; Exchange and Microsoft 365 say theirs only by refusing. Mail over
   it is refused at the gesture, with the size allowed, and read from nowhere; when the list doesn't
   say a message's size, once it is read, before it is set aside. What another server said (the
   account's settings changed) counts for nothing.
@@ -282,7 +306,7 @@ what it announces is done:
   is another than the one asked for, and nothing is read nor deleted once the source's is (the carnet
   has both): the originals stay, those already filed too. A full mailbox stops everything going to that account, once.
 - **What it doesn't keep.** The server's own id, Focused or Other, the retention tag; towards
-  Microsoft 365, the message is made again from its fields (3 MB at most, never a signed one).
+  Microsoft 365, the message is made again from its fields, without its other header lines.
 - **A Gmail source** without its Trash folder keeps the originals: an expunge there would only take
   a label off.
 
