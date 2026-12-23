@@ -2285,6 +2285,7 @@ folder	Conflicts	衝突
 	{count} messages archived on this computer	已在此電腦上封存 {count} 封郵件
 	{count} messages put back on the server	已將 {count} 封郵件放回伺服器
 	{count} messages stay where they were: {error}	{count} 封郵件仍留在原處：{error}
+	{count} messages weren't taken back: {error}	{count} 封郵件未能復原: {error}
 	archived mail put back on the server couldn't be taken out of Archives: {error}	放回伺服器的郵件無法從封存中移除：{error}
 	Archive on this computer	封存到此電腦
 	Archive and Backspace file the mail into the Archives account on this computer, and delete it on the server only once the copy here has been checked.	「封存」按鈕和 Backspace 鍵會把郵件放進此電腦上的 Archives 帳戶，並且只在核對過這裡的副本後才在伺服器上刪除。
@@ -4204,6 +4205,9 @@ tick	Read	已讀
 	their account's server changed in the meantime	其所在帳戶的伺服器在此期間已變更
 	the target account's server changed in the meantime	目標帳戶的伺服器在此期間已變更
 	a copy may also be in the target folder	目標資料夾中可能也有一份副本
+	they were moved, deleted or changed since	此後它們已被移動、刪除或變更
+	their account can't be asked where they are now; undo again once it is connected	目前無法向其帳戶查詢它們的位置；連線後請再次復原
+	the folder they would go to is no longer there	它們要去的資料夾已不存在
 	cancelled	已取消
 	the server didn't say whether it kept it	伺服器沒有說明是否已保留它
 	the online archive can only be read here	線上封存在這裡只能讀取

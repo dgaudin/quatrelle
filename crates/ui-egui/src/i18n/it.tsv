@@ -2283,6 +2283,7 @@ folder	Conflicts	Conflitti
 	{count} messages archived on this computer	{count} messaggi archiviati su questo computer
 	{count} messages put back on the server	{count} messaggi rimessi sul server
 	{count} messages stay where they were: {error}	{count} messaggi restano dove erano: {error}
+	{count} messages weren't taken back: {error}	{count} messaggi non sono stati ripresi: {error}
 	archived mail put back on the server couldn't be taken out of Archives: {error}	I messaggi rimessi sul server non sono stati tolti dall’archivio: {error}
 	Archive on this computer	Archivia su questo computer
 	Archive and Backspace file the mail into the Archives account on this computer, and delete it on the server only once the copy here has been checked.	Archivia e il tasto Backspace spostano la posta nell’account Archives di questo computer e la eliminano dal server solo dopo aver controllato la copia qui.
@@ -4192,6 +4193,9 @@ tick	Read	Letto
 	their account's server changed in the meantime	il server del loro account è cambiato nel frattempo
 	the target account's server changed in the meantime	nel frattempo il server dell'account di destinazione è cambiato
 	a copy may also be in the target folder	una copia potrebbe essere anche nella cartella di destinazione
+	they were moved, deleted or changed since	nel frattempo sono stati spostati, eliminati o modificati
+	their account can't be asked where they are now; undo again once it is connected	non si può chiedere al loro account dove si trovano ora; annulla di nuovo quando sarà connesso
+	the folder they would go to is no longer there	la cartella in cui andrebbero non c'è più
 	cancelled	annullato
 	the server didn't say whether it kept it	il server non ha detto se l'ha conservato
 	the online archive can only be read here	l'archivio online qui si può solo leggere

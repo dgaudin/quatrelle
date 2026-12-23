@@ -28,8 +28,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("edit.undo", "Undo", "Quick access", |s, _| s.undo_last())
             .key("Mod+Z")
             .when(|s| if s.undo.is_empty() { Some("nothing to undo") } else { None })
-            // A meeting moved back: its guests hear of it again.
-            .asks_when(|s, v| !s.agent_writes_to("edit.undo", v).is_empty()),
+            // A meeting moved back: its guests hear of it again. Mail goes from one account to
+            // another.
+            .asks_when(|s, v| !s.agent_writes_to("edit.undo", v).is_empty() || matches!(s.undo.last(), Some(crate::session::Undo::Transfer { .. }))),
         CommandSpec::new("mail.workOffline", "Work offline", "Send / Receive", |s, v| {
             let on = p::bool(v, "on").unwrap_or(!s.prefs.work_offline);
             s.set_work_offline(on);

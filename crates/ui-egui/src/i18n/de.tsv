@@ -2284,6 +2284,7 @@ menu	View	Anzeigen
 	{count} messages archived on this computer	{count} Nachrichten auf diesem Computer archiviert
 	{count} messages put back on the server	{count} Nachrichten auf den Server zurückgelegt
 	{count} messages stay where they were: {error}	{count} Nachrichten bleiben, wo sie waren: {error}
+	{count} messages weren't taken back: {error}	{count} Nachrichten wurden nicht zurückgeholt: {error}
 	archived mail put back on the server couldn't be taken out of Archives: {error}	Auf den Server zurückgelegte Nachrichten konnten nicht aus dem Archiv entfernt werden: {error}
 	Archive on this computer	Auf diesem Computer archivieren
 	Archive and Backspace file the mail into the Archives account on this computer, and delete it on the server only once the copy here has been checked.	Archivieren und die Rücktaste legen die Nachrichten im Konto „Archives“ auf diesem Computer ab und löschen sie auf dem Server erst, nachdem die Kopie hier geprüft wurde.
@@ -4189,6 +4190,9 @@ tick	Read	Gelesen
 	their account's server changed in the meantime	der Server ihres Kontos hat sich inzwischen geändert
 	the target account's server changed in the meantime	der Server des Zielkontos hat sich inzwischen geändert
 	a copy may also be in the target folder	eine Kopie liegt möglicherweise auch im Zielordner
+	they were moved, deleted or changed since	sie wurden inzwischen verschoben, gelöscht oder geändert
+	their account can't be asked where they are now; undo again once it is connected	ihr Konto kann gerade nicht sagen, wo sie jetzt sind; machen Sie es erneut rückgängig, sobald es verbunden ist
+	the folder they would go to is no longer there	der Ordner, in den sie kämen, ist nicht mehr da
 	cancelled	abgebrochen
 	the server didn't say whether it kept it	der Server hat nicht gesagt, ob er sie behalten hat
 	the online archive can only be read here	das Online-Archiv kann hier nur gelesen werden

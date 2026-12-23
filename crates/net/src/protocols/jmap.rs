@@ -160,6 +160,11 @@ pub fn find_on_server(
     Ok(block_on(quatrelle_jmap::find_on_server(&c.0, st, store, account, folder, filter, cap))?)
 }
 
+/// Of the messages `ids`, those still in `folder`, brought into its list past the window: their keys.
+pub fn bring_still_in(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, ids: &[String]) -> Result<Vec<MessageKey>> {
+    Ok(block_on(quatrelle_jmap::bring_still_in(&c.0, st, store, account, folder, ids))?)
+}
+
 /// Download one message's source (and cache it), with its summary filled from it.
 pub fn fetch_body(c: &Client, st: &State, store: &Store, key: &MessageKey) -> Result<(Vec<u8>, Option<quatrelle_model::Summary>)> {
     Ok(block_on(quatrelle_jmap::fetch_body(&c.0, st, store, key))?)

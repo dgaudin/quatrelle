@@ -218,11 +218,42 @@ pub async fn find_on_server<H: Http>(
     cap: usize,
 ) -> Result<(Vec<MessageKey>, usize)> {
     let mailbox = st.mailbox(folder)?.to_string();
+    if store.load_folder(account, folder)?.validity != VALIDITY {
+        return Ok((Vec::new(), 0));
+    }
+    let ids = c.search(&mailbox, filter, cap.min(FOUND_MAX)).await?;
+    bring_in(c, st, store, account, folder, &ids).await
+}
+
+/// Of the messages `ids`, those still in `folder`, brought into its list past the window as a
+/// search does ([`find_on_server`]), [`FOUND_MAX`] at most: their keys.
+pub async fn bring_still_in<H: Http>(
+    c: &Client<H>,
+    st: &mut State,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    ids: &[String],
+) -> Result<Vec<MessageKey>> {
+    let mailbox = st.mailbox(folder)?.to_string();
+    let ids: Vec<String> = c.still_in(&mailbox, ids.get(..FOUND_MAX).unwrap_or(ids)).await?.into_iter().map(|(id, _)| id).collect();
+    Ok(bring_in(c, st, store, account, folder, &ids).await?.0)
+}
+
+/// The messages `ids` of `folder` in its list, those it hasn't yet asked for: their keys, and how
+/// many came in.
+async fn bring_in<H: Http>(
+    c: &Client<H>,
+    st: &mut State,
+    store: &Store,
+    account: &str,
+    folder: &str,
+    ids: &[String],
+) -> Result<(Vec<MessageKey>, usize)> {
     let mut fs = store.load_folder(account, folder)?;
     if fs.validity != VALIDITY {
         return Ok((Vec::new(), 0));
     }
-    let ids = c.search(&mailbox, filter, cap.min(FOUND_MAX)).await?;
     let numbers: Vec<u32> = ids.iter().map(|id| st.number(id)).collect::<Result<_>>()?;
     let missing: Vec<String> = ids.iter().zip(&numbers).filter(|(_, n)| fs.find(**n).is_none()).map(|(id, _)| id.clone()).collect();
     let mut new = 0;

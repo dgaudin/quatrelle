@@ -392,9 +392,14 @@ impl Client {
 
     /// Of these messages, those still in a folder, with their flags (through `$batch`).
     pub(crate) fn still_in(&self, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
+        self.still_in_of("/me", folder, ids)
+    }
+
+    /// [`Client::still_in`], in the mailbox `me` ([`who`]).
+    fn still_in_of(&self, me: &str, folder: &str, ids: &[String]) -> Result<Vec<(String, Flags)>> {
         let reqs: Vec<(&str, String, Option<Value>)> = ids
             .iter()
-            .map(|id| ("GET", format!("/me/messages/{}?$select=id,isRead,isDraft,flag,parentFolderId&{VERB_EXPAND}", seg(id)), None))
+            .map(|id| ("GET", format!("{me}/messages/{}?$select=id,isRead,isDraft,flag,parentFolderId&{VERB_EXPAND}", seg(id)), None))
             .collect();
         Ok(self
             .batch(&reqs)?
@@ -642,7 +647,7 @@ use requests::bearer_of;
 pub use sync::{
     append, append_received, apply_remote, fetch_body, files_named, find_on_server, list_folders, marks, send, sync_folder, sync_folder_then, vote,
 };
-pub(crate) use sync::{copy_message, file_transfer, filed_there, like, source_there};
+pub(crate) use sync::{bring_still_in, copy_message, file_transfer, filed_there, like, source_there};
 pub(crate) use sync::{download_ahead, shared_refusal_granted};
 pub use text_first::{fetch_text, text_first};
 

@@ -15,6 +15,7 @@ use crate::session::OUTBOX;
 
 mod resume;
 mod unanswered;
+mod undo;
 
 /// On this computer (a local account), a copy is made at once: the messages stay, and are in the
 /// other folder too under new numbers with their sources and marks; into their own folder, they
@@ -110,6 +111,7 @@ fn net(s: &mut Session, job: &Job, take: usize, keep: Option<(usize, &str)>, hal
             let filed = filed.into_iter().map(|k| (k, "7".to_string())).collect();
             transfer::Event::Filed { account, from, lot, filed, kept, more: false, halt }
         }
+        transfer::Job::Find { .. } => return,
     };
     s.apply(Event::Transfer { event });
 }
@@ -329,15 +331,18 @@ fn the_work_line_counts_a_transfer() {
     done(s);
 }
 
-/// Ctrl+Z after a transfer doesn't take back what was done before it.
+/// Ctrl+Z after a transfer takes back the transfer, not what was done before it, which waits
+/// under it.
 #[test]
-fn a_transfer_leaves_nothing_older_to_undo() {
+fn a_transfer_is_undone_before_what_came_before_it() {
     let mut s = three_accounts("transfer-undo", &["Plans", "Budget"]);
     s.run("list.select", &key_of(&s, "Plans")).unwrap();
     s.run("mail.flag", &json!({})).unwrap();
-    assert!(!s.undo.is_empty());
+    let before = s.undo.clone();
     send_all(&mut s, "mail.copy");
-    assert!(s.undo.is_empty());
+    assert!(matches!(s.undo.last(), Some(crate::session::Undo::Transfer { .. })), "{:?}", s.undo);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.undo, before);
     done(s);
 }
 

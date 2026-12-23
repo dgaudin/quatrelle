@@ -17,8 +17,10 @@ use quatrelle_model::{archive_folder, google_mailbox, utf7};
 
 use super::*;
 
+mod copied;
 mod resume;
 mod unanswered;
+mod undo;
 
 /// How many messages set aside a lot may have waiting to be filed before no more are read: two
 /// steps' worth.
@@ -33,6 +35,15 @@ struct Gesture {
     to: String,
     folder: String,
     copy: bool,
+}
+
+/// Whose doing a transfer is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way {
+    /// The user's: on Undo. `copy`: the originals stay.
+    User { copy: bool },
+    /// Undo's: mail moved back where it was.
+    Back,
 }
 
 /// How a gesture is going.
@@ -59,6 +70,8 @@ struct Moving {
     unanswered: bool,
     /// Since when, as its carnet says.
     since: Option<i64>,
+    /// What Undo knows it by ([`Transfers::gone`]).
+    undo: Option<u64>,
     reading: bool,
     /// Nothing more until the account is connected again.
     read_waits: bool,
@@ -74,6 +87,9 @@ pub(crate) struct Transfers {
     /// The lot whose step each target account is filing: one at a time.
     filing: BTreeMap<String, LotId>,
     tallies: BTreeMap<Gesture, Tally>,
+    /// What each gesture on Undo sent, by a number of its own, and the last one given.
+    gone: BTreeMap<u64, undo::Gone>,
+    last_gone: u64,
     /// When a step on this computer that couldn't be done is asked for again (0: none waits).
     again_at: i64,
 }
@@ -201,16 +217,14 @@ impl Session {
         let folder = if self.is_archives(&account) && self.folder(&account, folder).is_none() { "-" } else { folder };
         let next = self.successor(&self.selection.clone());
         let moved = here.len();
+        // One gesture, one Undo, wherever its messages were.
+        let mut also = Vec::new();
         if !here.is_empty() {
-            if copy {
-                let keys = here.iter().map(|m| m.key.clone()).collect();
-                self.apply_op_checked(&account, Op::Copy { keys, to: folder.to_string(), ahead: None })
-                    .map_err(|e| CmdError::Failed(format!("Your mail couldn't be copied: {e}")))?;
-                let gesture = Gesture { to: account.clone(), folder: folder.to_string(), copy };
-                self.say_transferred(&gesture, &Tally { filed: moved, ..Default::default() });
-            } else {
-                self.move_messages(&here, &MoveTarget::Folder(folder.to_string()))?;
-            }
+            let (r, undo) = self.apart(|s| {
+                if copy { s.copy_here(&here, &account, folder) } else { s.move_messages(&here, &MoveTarget::Folder(folder.to_string())).map(drop) }
+            });
+            r?;
+            also = undo;
         }
         if !archive.is_empty() {
             self.queue_archive(&archive)?;
@@ -218,12 +232,17 @@ impl Session {
         if !back.is_empty() {
             self.queue_put_back(&back, &account, folder, false);
         }
-        if !going.is_empty() || copy {
-            // Neither leaves anything to undo: Ctrl+Z must not take back what was done before it.
-            self.undo.retain(|u| matches!(u, Undo::EventMove { .. }));
-        }
         let sent = going.len();
-        self.queue_transfer(&going, &account, folder, copy);
+        match self.queue_transfer(&going, &account, folder, Way::User { copy }) {
+            Some(gesture) => self.remember(Undo::Transfer { gesture, also }),
+            None => also.into_iter().for_each(|u| self.remember(u)),
+        }
+        self.forget_gone();
+        if copy && !here.is_empty() {
+            let gesture = Gesture { to: account.clone(), folder: folder.to_string(), copy };
+            self.say_transferred(&gesture, &Tally { filed: moved, ..Default::default() });
+            self.offer_undo();
+        }
         self.say_stayed(stay.iter().map(|(_, why)| *why));
         if !copy {
             self.refresh_list();
@@ -246,19 +265,23 @@ impl Session {
     }
 
     /// Write the carnets of these messages, take those that move out of the list, and ask for
-    /// each lot's first messages.
-    fn queue_transfer(&mut self, sel: &[Arc<Summary>], to: &str, folder: &str, copy: bool) {
-        let Some(server) = self.account(to).map(|a| target_server(&a.config)) else { return };
+    /// each lot's first messages. What Undo knows it by, when it's on it.
+    fn queue_transfer(&mut self, sel: &[Arc<Summary>], to: &str, folder: &str, way: Way) -> Option<u64> {
+        let server = self.account(to).map(|a| target_server(&a.config))?;
+        let copy = matches!(way, Way::User { copy: true });
+        let mut gone = matches!(way, Way::User { .. }).then(|| undo::Gone::new(to, &server));
+        let number = self.work.transfers.last_gone.saturating_add(1);
         let mut groups: BTreeMap<(String, String), Vec<&Arc<Summary>>> = BTreeMap::new();
         for m in sel {
             let folder = if folder == "-" { self.folder_in_archives(&m.key) } else { folder.to_string() };
             groups.entry((m.key.account.clone(), folder)).or_default().push(m);
         }
         let names: HashMap<String, String> = self.prefs.categories.iter().map(|c| (c.keyword.to_lowercase(), c.name.clone())).collect();
-        let Some(store) = self.store.clone() else { return };
+        let store = self.store.clone()?;
         let mut refused = None;
         for ((source, folder), mail) in groups {
             let gesture = Gesture { to: to.to_string(), folder, copy };
+            let source_server = self.account(&source).map(|a| target_server(&a.config)).unwrap_or_default();
             for batch in mail.chunks(MAX_ARCHIVE_BATCH) {
                 self.work.transfers.last = self.work.transfers.last.saturating_add(1);
                 let mut entries: Vec<TransferEntry> = batch.iter().map(|m| TransferEntry::waiting(m)).collect();
@@ -271,7 +294,7 @@ impl Session {
                     to_account: gesture.to.clone(),
                     to_folder: gesture.folder.clone(),
                     target_server: server.clone(),
-                    source_server: self.account(&source).map(|a| target_server(&a.config)).unwrap_or_default(),
+                    source_server: source_server.clone(),
                     copy,
                     by_rule: false,
                     unanswered_since: None,
@@ -279,7 +302,12 @@ impl Session {
                 };
                 // Written whole before anything is done; one that can't be leaves its mail alone.
                 match store.add_transfer_lot(&lot) {
-                    Ok(()) => self.follow_lot(&lot),
+                    Ok(()) => {
+                        self.follow_lot(&lot, gone.is_some().then_some(number));
+                        if let Some(g) = &mut gone {
+                            batch.iter().for_each(|m| g.add(m, &gesture.folder, &source_server));
+                        }
+                    }
                     Err(e) => refused = Some((refused.map_or(0, |(n, _)| n) + batch.len(), e.to_string())),
                 }
             }
@@ -287,7 +315,14 @@ impl Session {
         if let Some((n, why)) = refused {
             self.notice_with("{count} messages stay where they were: {error}", &[("count", &n.to_string()), ("error", &why)], true);
         }
+        let gone = gone.filter(|g| !g.is_empty());
+        let number = gone.is_some().then_some(number);
+        if let (Some(g), Some(n)) = (gone, number) {
+            self.work.transfers.last_gone = n;
+            self.work.transfers.gone.insert(n, g);
+        }
         self.transfers_on();
+        number
     }
 
     /// Where a message goes in the Archives account when no folder is named: the folder named
@@ -299,8 +334,9 @@ impl Session {
         archive_folder(name, &utf7::decode(&key.folder), delimiter, '/')
     }
 
-    /// Take a lot in: its messages counted, those of a move out of the list.
-    fn follow_lot(&mut self, lot: &TransferLot) {
+    /// Take a lot in: its messages counted, those of a move out of the list. `undo`: what Undo
+    /// knows it by.
+    fn follow_lot(&mut self, lot: &TransferLot, undo: Option<u64>) {
         let gesture = Gesture { to: lot.to_account.clone(), folder: lot.to_folder.clone(), copy: lot.copy };
         let tally = self.work.transfers.tallies.entry(gesture.clone()).or_default();
         tally.total = tally.total.saturating_add(lot.entries.len());
@@ -312,7 +348,7 @@ impl Session {
         let (waiting, open, unanswered) = counts(lot);
         let keys = lot.entries.iter().map(|e| e.key.clone()).collect();
         let id = (lot.lot, lot.source.clone());
-        self.work.transfers.lots.insert(id.clone(), Moving { gesture, keys, waiting, open, unanswered, ..Default::default() });
+        self.work.transfers.lots.insert(id.clone(), Moving { gesture, keys, waiting, open, unanswered, undo, ..Default::default() });
         self.note_unanswered(&id, lot.unanswered_since);
     }
 
@@ -344,38 +380,53 @@ impl Session {
                 if m.file_waits {
                     self.again_if_local(&account);
                 }
-                self.settle_lot(&id, filed.into_iter().map(|(k, _)| k).collect(), kept);
+                self.settle_lot(&id, filed, kept);
                 if let Some(Halt::Refuse { why }) = halt {
                     self.refuse_lots(&id, &why, |_, m| m.gesture.to == account);
                 }
                 self.recount_lot(&id);
             }
             transfer::Event::Settled { .. } => return,
+            transfer::Event::Found { folder, undo, found, read, .. } => self.copies_found(undo, &folder, found, read),
         }
         self.transfers_on();
     }
 
-    /// Messages of a lot whose fate is known: the originals of those filed deleted if they move,
-    /// those kept back in the list, and all of them out of the carnet, after the deletion.
-    fn settle_lot(&mut self, id: &LotId, filed: Vec<MessageKey>, kept: Vec<(MessageKey, String)>) {
+    /// Messages of a lot whose fate is known: the originals of those filed (each with its copy's
+    /// id) deleted if they move, those kept back in the list, and all of them out of the carnet,
+    /// after the deletion. Undone meanwhile, those filed stay too, and their copies are taken back.
+    fn settle_lot(&mut self, id: &LotId, filed: Vec<(MessageKey, String)>, kept: Vec<(MessageKey, String)>) {
         let Some(m) = self.work.transfers.lots.get_mut(id) else { return };
-        let filed: Vec<MessageKey> = filed.into_iter().filter(|k| m.keys.remove(k)).collect();
+        let filed: Vec<(MessageKey, String)> = filed.into_iter().filter(|(k, _)| m.keys.remove(k)).collect();
         let kept: Vec<(MessageKey, String)> = kept.into_iter().filter(|(k, _)| m.keys.remove(k)).collect();
         if filed.is_empty() && kept.is_empty() {
             return;
         }
-        let gesture = m.gesture.clone();
+        let (gesture, undo) = (m.gesture.clone(), m.undo);
         let both = !gesture.copy && !filed.is_empty() && self.keeps_all_mail(&id.1);
+        let mut gone = undo.and_then(|n| self.work.transfers.gone.get_mut(&n));
+        let undone = gone.as_ref().is_some_and(|g| g.undone);
+        let leaves = !gesture.copy && !both && !undone;
+        if let Some(g) = &mut gone {
+            filed.iter().for_each(|(k, copy)| g.filed(k, copy, leaves));
+            kept.iter().for_each(|(k, _)| g.stayed(k));
+        }
         let tally = self.work.transfers.tallies.entry(gesture.clone()).or_default();
-        tally.filed = tally.filed.saturating_add(filed.len());
-        if both {
-            tally.both = tally.both.saturating_add(filed.len());
+        if undone && !filed.is_empty() {
+            let n = tally.kept.entry(TRANSFER_CANCELLED.to_string()).or_default();
+            *n = n.saturating_add(filed.len());
+        } else {
+            tally.filed = tally.filed.saturating_add(filed.len());
+            if both {
+                tally.both = tally.both.saturating_add(filed.len());
+            }
         }
         for (_, why) in &kept {
             let n = tally.kept.entry(why.clone()).or_default();
             *n = n.saturating_add(1);
         }
-        if !gesture.copy && !both && !filed.is_empty() {
+        let filed: Vec<MessageKey> = filed.into_iter().map(|(k, _)| k).collect();
+        if leaves && !filed.is_empty() {
             self.apply_op(&id.1, Op::Expunge { keys: filed.clone(), tidy: false });
         }
         let keys: Vec<MessageKey> = filed.into_iter().chain(kept.into_iter().map(|(k, _)| k)).collect();
@@ -383,6 +434,9 @@ impl Session {
             self.leaving.remove(k);
         }
         self.jobs.push(Job::Transfer { job: transfer::Job::Settle { account: id.1.clone(), lot: id.0, keys } });
+        if let Some(n) = undo.filter(|_| undone) {
+            self.find_copies(n);
+        }
         if !gesture.copy {
             self.refresh_list();
         }
@@ -502,6 +556,9 @@ impl Session {
             } else {
                 self.notice_with("{count} messages moved to {account} › {folder}", &values, false);
             }
+            if self.undo_is_of(g) {
+                self.offer_undo();
+            }
         }
         if t.both > 0 {
             self.notice_with(
@@ -558,6 +615,7 @@ impl Session {
             }
         }
         self.work.transfers.filing.remove(account);
+        self.forget_gone_with(account);
         let to: Vec<LotId> = self.work.transfers.lots.iter().filter(|(_, m)| m.gesture.to == account).map(|(i, _)| i.clone()).collect();
         for id in to {
             self.lose_target(&id);

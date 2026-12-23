@@ -2282,6 +2282,7 @@ menu	View	Weergeven
 	{count} messages archived on this computer	{count} berichten gearchiveerd op deze computer
 	{count} messages put back on the server	{count} berichten teruggezet op de server
 	{count} messages stay where they were: {error}	{count} berichten blijven waar ze waren: {error}
+	{count} messages weren't taken back: {error}	{count} berichten zijn niet teruggehaald: {error}
 	archived mail put back on the server couldn't be taken out of Archives: {error}	Op de server teruggezette berichten konden niet uit het archief worden gehaald: {error}
 	Archive on this computer	Archiveren op deze computer
 	Archive and Backspace file the mail into the Archives account on this computer, and delete it on the server only once the copy here has been checked.	Archiveren en de toets Backspace zetten de e-mail in het account Archives op deze computer en verwijderen die pas op de server nadat de kopie hier is gecontroleerd.
@@ -4191,6 +4192,9 @@ tick	Read	Gelezen
 	their account's server changed in the meantime	de server van hun account is intussen gewijzigd
 	the target account's server changed in the meantime	de server van het doelaccount is intussen veranderd
 	a copy may also be in the target folder	er staat mogelijk ook een kopie in de doelmap
+	they were moved, deleted or changed since	ze zijn intussen verplaatst, verwijderd of gewijzigd
+	their account can't be asked where they are now; undo again once it is connected	hun account kan nu niet zeggen waar ze zijn; maak het opnieuw ongedaan zodra het verbonden is
+	the folder they would go to is no longer there	de map waar ze heen zouden gaan is er niet meer
 	cancelled	geannuleerd
 	the server didn't say whether it kept it	de server zei niet of hij het heeft bewaard
 	the online archive can only be read here	het online-archief kan hier alleen worden gelezen

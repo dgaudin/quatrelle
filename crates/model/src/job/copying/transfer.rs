@@ -58,6 +58,9 @@ pub const TRANSFER_UNCONFIRMED: &str = "the server didn't say whether it kept it
 pub const TRANSFER_ARCHIVE_TARGET: &str = "the online archive can only be read here";
 pub const TRANSFER_NOT_LISTED: &str = "the message read isn't the one in the list";
 pub const TRANSFER_LOST: &str = "its transfer is no longer on this computer";
+pub const TRANSFER_UNDO_CHANGED: &str = "they were moved, deleted or changed since";
+pub const TRANSFER_UNDO_LATER: &str = "their account can't be asked where they are now; undo again once it is connected";
+pub const TRANSFER_UNDO_NO_PLACE: &str = "the folder they would go to is no longer there";
 pub const TRANSFER_TOO_MANY: &str = "more than 50,000 messages at once";
 pub const JMAP_ONE_PER_MESSAGE_ID: &str = "this server keeps one message for each Message-ID";
 
@@ -81,6 +84,9 @@ pub const TRANSFER_REFUSALS: &[&str] = &[
     TRANSFER_NOT_LISTED,
     TRANSFER_LOST,
     TRANSFER_TOO_MANY,
+    TRANSFER_UNDO_CHANGED,
+    TRANSFER_UNDO_LATER,
+    TRANSFER_UNDO_NO_PLACE,
     JMAP_ONE_PER_MESSAGE_ID,
 ];
 
@@ -415,12 +421,23 @@ pub enum Job {
     /// Take finished entries out of the carnet, after the changes made before it (`account`: the
     /// source).
     Settle { account: String, lot: u64, keys: Vec<MessageKey> },
+    /// Where the copies with these ids ([`TransferState::Filed`]) are in `folder` of the target
+    /// `account` now, for `undo` to take them back: its folder is read again first, when its
+    /// server can be reached. `local`: as for [`Job::File`].
+    Find {
+        account: String,
+        folder: String,
+        undo: u64,
+        ids: Vec<String>,
+        #[serde(default)]
+        local: bool,
+    },
 }
 
 impl Job {
     pub fn account(&self) -> &str {
         match self {
-            Job::Read { account, .. } | Job::File { account, .. } | Job::Settle { account, .. } => account,
+            Job::Read { account, .. } | Job::File { account, .. } | Job::Settle { account, .. } | Job::Find { account, .. } => account,
         }
     }
 
@@ -441,6 +458,7 @@ impl Job {
             Job::Read { account, lot } => Some(Event::Staged { account, lot, staged: Vec::new(), kept: Vec::new(), more: false, halt }),
             Job::File { account, from, lot, .. } => Some(Event::Filed { account, from, lot, filed: Vec::new(), kept: Vec::new(), more: false, halt }),
             Job::Settle { .. } => None,
+            Job::Find { account, folder, undo, .. } => Some(Event::Found { account, folder, undo, found: Vec::new(), read: false }),
         }
     }
 }
@@ -473,6 +491,9 @@ pub enum Event {
     },
     /// `done`: the lot has no entry left.
     Settled { account: String, lot: u64, done: bool },
+    /// The copies still in the folder, each its id and its message there. `read`: the folder was
+    /// read again, so one that isn't named is no longer there; else that isn't known.
+    Found { account: String, folder: String, undo: u64, found: Vec<(String, MessageKey)>, read: bool },
 }
 
 #[cfg(test)]

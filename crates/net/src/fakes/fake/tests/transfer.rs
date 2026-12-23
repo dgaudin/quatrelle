@@ -17,6 +17,7 @@ mod kept;
 mod pairs;
 mod read;
 mod session;
+mod undoing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
@@ -272,8 +273,14 @@ impl Peer {
 
 /// These accounts online, their mail listed and none downloaded ahead.
 fn online(store: &Store, peers: &[&Peer]) -> crate::worker::Pool {
+    online_within(store, peers, quatrelle_jmap::SyncOptions::default().window)
+}
+
+/// [`online`], the newest `window` messages of each folder kept.
+fn online_within(store: &Store, peers: &[&Peer], window: usize) -> crate::worker::Pool {
     let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
     pool.opts.prefetch = 0;
+    pool.opts.window = window;
     store.save_accounts(&peers.iter().map(|p| p.account()).collect::<Vec<_>>()).unwrap();
     for p in peers.iter().filter(|p| p.kind != Kind::Local) {
         pool.submit(Job::Start { account: p.account(), password: p.secret() });
@@ -317,7 +324,10 @@ fn step(pool: &mut crate::worker::Pool, job: transfer::Job) -> transfer::Event {
     let said = until(pool, "a transfer's step", |e| matches!(e, Event::Transfer { .. }));
     let event = said.into_iter().find_map(|e| if let Event::Transfer { event } = e { Some(event) } else { None }).unwrap();
     let from = match &event {
-        transfer::Event::Staged { account, .. } | transfer::Event::Filed { account, .. } | transfer::Event::Settled { account, .. } => account,
+        transfer::Event::Staged { account, .. }
+        | transfer::Event::Filed { account, .. }
+        | transfer::Event::Settled { account, .. }
+        | transfer::Event::Found { account, .. } => account,
     };
     assert_eq!(*from, account, "the step asked for");
     event

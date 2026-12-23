@@ -10,16 +10,29 @@ use quatrelle_model::job::transfer::{Halt, TransferState};
 
 /// The window's side of a run: its session, the pool, and the deposits it asked for and that the
 /// test holds back.
-struct Played {
-    session: Session,
+pub(super) struct Played {
+    pub(super) session: Session,
     pool: crate::worker::Pool,
     held: Vec<Job>,
     hold: bool,
 }
 
 impl Played {
-    fn open(store: &Store, peers: &[&Peer]) -> Played {
-        let pool = online(store, peers);
+    pub(super) fn open(store: &Store, peers: &[&Peer]) -> Played {
+        // An account on this computer lists its folders itself.
+        for p in peers.iter().filter(|p| p.kind == Kind::Local) {
+            let folder = |path: &str, role| quatrelle_model::Folder { path: path.into(), role, selectable: true, ..Default::default() };
+            store.save_folders(&p.id, &[folder("INBOX", FolderRole::Inbox), folder("Work", FolderRole::default())]).unwrap();
+        }
+        Played::of(online(store, peers), store)
+    }
+
+    /// The newest `window` messages of each folder kept here.
+    pub(super) fn open_within(store: &Store, peers: &[&Peer], window: usize) -> Played {
+        Played::of(online_within(store, peers, window), store)
+    }
+
+    fn of(pool: crate::worker::Pool, store: &Store) -> Played {
         let mut session = Session::open(Some(store.clone()), Clock::new(quatrelle_jmap::utc_date(CAME).unwrap(), 0));
         session.take_jobs();
         Played { session, pool, held: Vec::new(), hold: false }
@@ -27,9 +40,13 @@ impl Played {
 
     /// Everything in the Inbox of `account` moved to Work of `a2`.
     fn move_all(&mut self, account: &str) {
+        self.send_all(account, "mail.move");
+    }
+
+    pub(super) fn send_all(&mut self, account: &str, command: &str) {
         self.session.run("folder.open", &serde_json::json!({"account": account, "folder": "INBOX"})).unwrap();
         self.session.run("list.selectAll", &serde_json::json!({})).unwrap();
-        self.session.run("mail.move", &serde_json::json!({"account": "a2", "folder": "Work"})).unwrap();
+        self.session.run(command, &serde_json::json!({"account": "a2", "folder": "Work"})).unwrap();
     }
 
     /// What the session asks for handed to the pool, the deposits kept back while told to.
@@ -46,7 +63,7 @@ impl Played {
     }
 
     /// Both sides at work until `done` says so of what just happened (none: nothing did).
-    fn until(&mut self, what: &str, mut done: impl FnMut(&mut Played, Option<&Event>) -> bool) {
+    pub(super) fn until(&mut self, what: &str, mut done: impl FnMut(&mut Played, Option<&Event>) -> bool) {
         let end = Instant::now() + Duration::from_secs(40);
         while Instant::now() < end {
             self.hand_over();

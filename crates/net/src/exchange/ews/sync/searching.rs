@@ -259,8 +259,7 @@ pub fn find_on_server(
     cap: usize,
 ) -> Result<(Vec<MessageKey>, usize, Checked)> {
     let id = st.mailbox(folder)?.to_string();
-    let mut fs = store.load_folder(account, folder)?;
-    if fs.validity != VALIDITY {
+    if store.load_folder(account, folder)?.validity != VALIDITY {
         return Ok(Default::default());
     }
     let cap = cap.min(jmap::FOUND_MAX);
@@ -268,6 +267,25 @@ pub fn find_on_server(
         Some(asked) => named::find(c, st, store, (account, folder), &id, query, asked, cap)?,
         None => (c.find(&id, query, Page { offset: 0, size: cap })?.into_result()?, Checked::default()),
     };
+    let (keys, new) = bring_in(c, st, store, account, folder, &ids)?;
+    Ok((keys, new, names))
+}
+
+/// Of the messages `ids`, those still in `folder`, brought into its list past the window as a
+/// search does ([`find_on_server`]), [`jmap::FOUND_MAX`] at most: their keys.
+pub(crate) fn bring_still_in(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, ids: &[String]) -> Result<Vec<MessageKey>> {
+    let at = st.mailbox(folder)?.to_string();
+    let ids: Vec<String> = c.still_in(&at, ids.get(..jmap::FOUND_MAX).unwrap_or(ids))?.into_iter().map(|(id, _)| id).collect();
+    Ok(bring_in(c, st, store, account, folder, &ids)?.0)
+}
+
+/// The messages `ids` of `folder` in its list, those it hasn't yet asked for: their keys, and how
+/// many came in.
+fn bring_in(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, ids: &[String]) -> Result<(Vec<MessageKey>, usize)> {
+    let mut fs = store.load_folder(account, folder)?;
+    if fs.validity != VALIDITY {
+        return Ok((Vec::new(), 0));
+    }
     let numbers: Vec<u32> = ids.iter().map(|i| Ok(st.number(i)?)).collect::<Result<_>>()?;
     let missing: Vec<String> = ids.iter().zip(&numbers).filter(|(_, n)| fs.find(**n).is_none()).map(|(i, _)| i.clone()).collect();
     let mut new = 0;
@@ -285,7 +303,7 @@ pub fn find_on_server(
         fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
         store.save_folder(account, folder, &fs)?;
     }
-    Ok((numbers.iter().filter_map(|n| fs.find(*n).map(|m| m.key.clone())).collect(), new, names))
+    Ok((numbers.iter().filter_map(|n| fs.find(*n).map(|m| m.key.clone())).collect(), new))
 }
 
 /// A search's read, flag and attachment conditions, each as a `Restriction` holds it.

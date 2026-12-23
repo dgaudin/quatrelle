@@ -33,7 +33,7 @@ impl Session {
         lots.retain(|l| !self.work.transfers.lots.contains_key(&(l.lot, l.source.clone())));
         self.work.transfers.last = lots.iter().map(|l| l.lot).fold(self.work.transfers.last, u64::max);
         for lot in &lots {
-            self.follow_lot(lot);
+            self.follow_lot(lot, None);
         }
         for lot in &lots {
             self.resume_lot(lot);
@@ -51,7 +51,7 @@ impl Session {
         let (mut filed, mut kept) = (Vec::new(), Vec::new());
         for e in &lot.entries {
             match &e.state {
-                TransferState::Filed { .. } => filed.push(e.key.clone()),
+                TransferState::Filed { id } => filed.push((e.key.clone(), id.clone())),
                 TransferState::Kept { why } => kept.push((e.key.clone(), why.clone())),
                 _ => {}
             }

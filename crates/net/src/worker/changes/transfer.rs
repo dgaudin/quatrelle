@@ -10,6 +10,7 @@ use quatrelle_model::job::transfer::{self, TransferState};
 use super::*;
 
 mod deposit;
+mod find;
 mod read;
 mod targets;
 mod verify;
@@ -63,6 +64,7 @@ pub(crate) fn transfer_here(store: &Store, sink: &Sink, job: transfer::Job) {
             }
         }
         transfer::Job::Settle { account, lot, keys } => Some(settle(store, account, *lot, keys)),
+        transfer::Job::Find { account, folder, undo, ids, .. } => Some(find::in_the_cache(store, account, folder, *undo, ids)),
     });
 }
 
@@ -137,6 +139,7 @@ impl Worker {
                 event
             }
             transfer::Job::Settle { account, lot, keys } => Some(settle(&self.store, account, *lot, keys)),
+            transfer::Job::Find { folder, undo, ids, .. } => Some(self.find_copies(folder, *undo, ids)),
         });
         if let Some(folder) = folder.filter(|_| look && self.conn.is_some() && self.acc.pop.is_none()) {
             self.sync_one(&folder);

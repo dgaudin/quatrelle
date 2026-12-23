@@ -262,9 +262,19 @@ impl Worker {
         self.sync_one_newest(path);
     }
 
+    /// [`Self::sync_one`]; whether the folder was read.
+    pub(super) fn sync_one_read(&mut self, path: &str) -> bool {
+        self.sync_one_told(path).is_some()
+    }
+
     /// [`Self::sync_one`], and when the server received the newest message that came in, if one
     /// did (for the log).
     pub(super) fn sync_one_newest(&mut self, path: &str) -> Option<i64> {
+        self.sync_one_told(path).flatten()
+    }
+
+    /// `None` when the folder couldn't be read, else what [`Self::sync_one_newest`] says.
+    fn sync_one_told(&mut self, path: &str) -> Option<Option<i64>> {
         // Nothing is read while the numbering couldn't be (the account is set aside).
         if self.numbering_unread.is_some() {
             return None;
@@ -325,7 +335,7 @@ impl Worker {
             Some(Conn::Pop) => crate::pop::local_counts(&store, &id, path),
             None => Err(NetError::Closed("not connected".into())),
         };
-        let newest = result.as_ref().ok().and_then(|r| r.newest);
+        let newest = result.as_ref().ok().map(|r| r.newest);
         self.apply_report(path, result, noting);
         newest
     }

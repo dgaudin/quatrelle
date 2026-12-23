@@ -269,8 +269,7 @@ pub fn find_on_server(
     cap: usize,
 ) -> Result<(Vec<MessageKey>, usize, Checked)> {
     let id = st.mailbox(folder)?.to_string();
-    let mut fs = store.load_folder(account, folder)?;
-    if fs.validity != VALIDITY {
+    if store.load_folder(account, folder)?.validity != VALIDITY {
         return Ok(Default::default());
     }
     let cap = cap.min(jmap::FOUND_MAX);
@@ -298,9 +297,30 @@ pub fn find_on_server(
             (found, Checked::default())
         }
     };
+    let (keys, new) = bring_in(st, store, account, folder, &found)?;
+    Ok((keys, new, names))
+}
+
+/// Of the messages `ids`, those still in `folder`, brought into its list past the window as a
+/// search does ([`find_on_server`]), [`jmap::FOUND_MAX`] at most: their keys.
+pub(crate) fn bring_still_in(c: &Client, st: &mut State, store: &Store, account: &str, folder: &str, ids: &[String]) -> Result<Vec<MessageKey>> {
+    let at = st.mailbox(folder)?.to_string();
+    let owner = st.owner(folder).map(str::to_string);
+    let still = c.still_in_of(&who(owner.as_deref()), &at, ids.get(..jmap::FOUND_MAX).unwrap_or(ids))?;
+    let there = c.headers(&still.into_iter().map(|(id, _)| id).collect::<Vec<_>>(), owner.as_deref())?;
+    Ok(bring_in(st, store, account, folder, &there)?.0)
+}
+
+/// The messages `found` of `folder` put in its list when they aren't yet: their keys, and how
+/// many came in.
+fn bring_in(st: &mut State, store: &Store, account: &str, folder: &str, found: &[Value]) -> Result<(Vec<MessageKey>, usize)> {
+    let mut fs = store.load_folder(account, folder)?;
+    if fs.validity != VALIDITY {
+        return Ok((Vec::new(), 0));
+    }
     let mut numbers = Vec::new();
     let mut new = 0;
-    for m in &found {
+    for m in found {
         let Some(mid) = m.get("id").and_then(Value::as_str) else { continue };
         let key = MessageKey { account: account.to_string(), folder: folder.to_string(), validity: VALIDITY, uid: st.number(mid)? };
         numbers.push(key.uid);
@@ -315,7 +335,7 @@ pub fn find_on_server(
         fs.uid_next = fs.messages.iter().map(|m| m.key.uid).max().unwrap_or(0).saturating_add(1);
         store.save_folder(account, folder, &fs)?;
     }
-    Ok((numbers.iter().filter_map(|n| fs.find(*n).map(|m| m.key.clone())).collect(), new, names))
+    Ok((numbers.iter().filter_map(|n| fs.find(*n).map(|m| m.key.clone())).collect(), new))
 }
 
 /// The newest sources, downloaded with the folder's list; how many came.

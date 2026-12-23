@@ -23,6 +23,12 @@ pub enum Undo {
     /// Archived mail put back on the server, into `to` of `account`: found there again by Message-ID
     /// (the server gave each a new number) and archived once more.
     PutBack { account: String, to: String, ids: Vec<String> },
+    /// Mail sent to another account (`gesture`: what [`mailboxes::Transfers`] keeps of it), and
+    /// what the same gesture did in the account it went to (`also`).
+    Transfer { gesture: u64, also: Vec<Undo> },
+    /// Mail copied to the folder `to` of its own account: each message, and the ones of its
+    /// Message-ID that folder had already.
+    Copy { account: String, to: String, made: Vec<(Arc<Summary>, Vec<MessageKey>)> },
     /// Flags or keywords changed: the changes that put them back.
     Ops { account: String, ops: Vec<Op> },
     /// Follow-ups changed (flagged, cleared, marked complete): the flag and keyword changes that

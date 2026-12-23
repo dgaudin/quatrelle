@@ -530,6 +530,10 @@ impl Session {
     /// Put the last change back (Undo).
     pub fn undo_last(&mut self) -> CmdResult {
         let u = self.undo.pop().ok_or_else(|| CmdError::Disabled("nothing to undo".into()))?;
+        self.undo_one(u)
+    }
+
+    pub(super) fn undo_one(&mut self, u: Undo) -> CmdResult {
         match u {
             Undo::Ops { account, ops } => {
                 for op in ops {
@@ -539,6 +543,8 @@ impl Session {
             }
             Undo::Archive { account, back } => self.undo_archive(account, back),
             Undo::PutBack { account, to, ids } => self.undo_put_back(account, to, ids),
+            Undo::Transfer { gesture, also } => self.undo_transfer(gesture, also),
+            Undo::Copy { account, to, made } => self.undo_copy(account, to, made),
             Undo::FollowUp { ops, days } => {
                 self.undo_follow_up(ops, days);
                 Ok(serde_json::json!({ "undone": "changes" }))

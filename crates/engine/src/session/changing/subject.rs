@@ -539,7 +539,12 @@ impl Session {
                 Undo::Subject { key, .. } => follow(key),
                 Undo::Ops { ops, .. } => ops.iter_mut().for_each(|op| op.rekey(from, to)),
                 Undo::FollowUp { ops, .. } => ops.iter_mut().flat_map(|(_, ops)| ops.iter_mut()).for_each(|op| op.rekey(from, to)),
-                Undo::Move { .. } | Undo::Archive { .. } | Undo::PutBack { .. } | Undo::EventMove { .. } => {}
+                Undo::Move { .. }
+                | Undo::Archive { .. }
+                | Undo::PutBack { .. }
+                | Undo::EventMove { .. }
+                | Undo::Transfer { .. }
+                | Undo::Copy { .. } => {}
             }
         }
     }

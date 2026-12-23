@@ -2281,6 +2281,7 @@ folder	Conflicts	التعارضات
 	{count} messages archived on this computer	تمت أرشفة {count} رسالة على هذا الكمبيوتر
 	{count} messages put back on the server	أُعيدت {count} رسالة إلى الخادم
 	{count} messages stay where they were: {error}	بقيت {count} رسالة في مكانها: {error}
+	{count} messages weren't taken back: {error}	لم تُسترجع {count} من الرسائل: {error}
 	archived mail put back on the server couldn't be taken out of Archives: {error}	تعذّر حذف الرسائل المُعادة إلى الخادم من الأرشيف: {error}
 	Archive on this computer	الأرشفة على هذا الكمبيوتر
 	Archive and Backspace file the mail into the Archives account on this computer, and delete it on the server only once the copy here has been checked.	يضع «أرشفة» ومفتاح Backspace البريد في حساب الأرشيف على هذا الكمبيوتر، ولا يحذفه من الخادم إلا بعد التحقق من النسخة هنا.
@@ -4198,6 +4199,9 @@ tick	Read	تمت القراءة
 	their account's server changed in the meantime	تغيّر خادم حسابها في هذه الأثناء
 	the target account's server changed in the meantime	تغيّر خادم الحساب الهدف في هذه الأثناء
 	a copy may also be in the target folder	قد توجد نسخة أيضًا في المجلد الهدف
+	they were moved, deleted or changed since	نُقلت أو حُذفت أو تغيّرت منذ ذلك الحين
+	their account can't be asked where they are now; undo again once it is connected	لا يمكن سؤال حسابها عن مكانها الآن؛ تراجع مرة أخرى بعد اتصاله
+	the folder they would go to is no longer there	المجلد الذي ستنتقل إليه لم يعد موجودًا
 	cancelled	أُلغي
 	the server didn't say whether it kept it	لم يذكر الخادم ما إذا كان قد احتفظ بها
 	the online archive can only be read here	لا يمكن هنا سوى قراءة الأرشيف عبر الإنترنت

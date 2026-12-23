@@ -2284,6 +2284,7 @@ menu	View	Просмотр
 	{count} messages archived on this computer	{count} сообщений архивировано на этом компьютере
 	{count} messages put back on the server	{count} сообщений возвращено на сервер
 	{count} messages stay where they were: {error}	{count} сообщений остались на месте: {error}
+	{count} messages weren't taken back: {error}	{count} сообщений не возвращены: {error}
 	archived mail put back on the server couldn't be taken out of Archives: {error}	Письма, возвращённые на сервер, не удалось убрать из архива: {error}
 	Archive on this computer	Архивировать на этом компьютере
 	Archive and Backspace file the mail into the Archives account on this computer, and delete it on the server only once the copy here has been checked.	«Архивировать» и клавиша Backspace помещают письма в учётную запись Archives на этом компьютере и удаляют их на сервере только после проверки копии здесь.
@@ -4194,6 +4195,9 @@ tick	Read	Прочитано
 	their account's server changed in the meantime	сервер их учётной записи тем временем изменился
 	the target account's server changed in the meantime	сервер целевой учётной записи за это время изменился
 	a copy may also be in the target folder	копия может быть и в целевой папке
+	they were moved, deleted or changed since	с тех пор они были перемещены, удалены или изменены
+	their account can't be asked where they are now; undo again once it is connected	их учётную запись сейчас нельзя спросить, где они; отмените ещё раз, когда она подключится
+	the folder they would go to is no longer there	папки, куда они должны попасть, больше нет
 	cancelled	отменено
 	the server didn't say whether it kept it	сервер не сообщил, сохранил ли он его
 	the online archive can only be read here	онлайн-архив здесь можно только читать
