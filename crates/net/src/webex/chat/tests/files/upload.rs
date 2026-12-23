@@ -4,7 +4,7 @@
 
 use std::io::Write as _;
 
-use quatrelle_model::pim::teams::{Block, ChatText, OutKind, OutState, Run};
+use quatrelle_model::pim::teams::{Block, ChatText, Run};
 use quatrelle_model::pim::webex::WEBEX_FILE_MAX;
 use serde_json::Value;
 
@@ -20,18 +20,15 @@ fn plain(text: &str) -> ChatText {
 fn with_file(path: &Path, text: &str) -> OutRecord {
     let meta = std::fs::metadata(path).unwrap();
     let name = path.file_name().unwrap().to_str().unwrap().to_string();
-    let file = OutFile { path: path.to_str().unwrap().into(), name, size: meta.len(), modified: crate::teams::files::modified_of(&meta) };
+    let modified = crate::teams::files::modified_of(&meta);
+    let file = OutFile { path: path.to_str().unwrap().into(), name, size: meta.len(), modified, picture: false };
     OutRecord {
         seq: 7,
         chat: space_id("s0"),
         local: "webex-1".into(),
         text: NewText { body: plain(text), mentions: Vec::new() },
-        reply_to: None,
         file: Some(file),
-        what: OutKind::Send,
-        made: 0,
-        tries: 0,
-        state: OutState::Waiting,
+        ..OutRecord::default()
     }
 }
 
@@ -55,10 +52,6 @@ impl Harness {
         assert_eq!(seq, 7);
         self.w.hear(Msg::File(news));
         result
-    }
-
-    fn posts(&self) -> usize {
-        self.calls().iter().filter(|c| c.starts_with("POST /v1/messages")).count()
     }
 }
 

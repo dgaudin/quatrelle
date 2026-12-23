@@ -59,7 +59,7 @@ impl Harness {
         self.calls().iter().filter(|c| c.starts_with(start)).count()
     }
 
-    fn posts(&self) -> usize {
+    pub(super) fn posts(&self) -> usize {
         self.count("POST /v1/messages")
     }
 }
