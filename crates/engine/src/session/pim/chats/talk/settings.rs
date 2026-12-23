@@ -138,7 +138,7 @@ impl TalkChats {
             return;
         }
         self.window.clear();
-        self.thread = None;
+        self.drop_thread();
         self.threads.room_opened();
         self.shared = Default::default();
         self.newer_left_out = false;

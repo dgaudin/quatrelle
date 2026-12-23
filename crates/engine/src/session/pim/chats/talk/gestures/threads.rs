@@ -15,12 +15,18 @@
 //! message's id, and what is written for one goes nowhere else, so another than the one open is
 //! refused. A message is in the open thread, or in the conversation, never lost between the two.
 
-use quatrelle_model::pim::talk::{NOT_YET, THREAD_GONE, THREADS_KEPT, ThreadPage, thread_title, threads_written};
+use quatrelle_model::pim::talk::{NOT_YET, THREAD_GONE, THREAD_NOT_YOURS, THREAD_OFFLINE, THREADS_KEPT, ThreadPage, thread_title, threads_written};
 use quatrelle_model::pim::teams::{NotifyLevel, OutKind, ThreadSummary, listed_threads};
 
 use super::super::*;
 
+mod followed;
 mod news;
+
+pub use followed::TalkFollowed;
+
+/// A change of a thread waits for its server's answer.
+const ONE_AT_A_TIME: &str = "a change of a thread is already on its way";
 
 /// What the engine keeps of the threads.
 #[derive(Debug)]
@@ -41,11 +47,14 @@ pub struct Threads {
     /// Why the last one wasn't made, until another is asked: the conversation, the thread, why (one
     /// of the model's sentences, or a refusal's).
     pub refused: Option<(String, i64, String)>,
+    /// The last open thread was drawn in the conversation's place: the next one begins so, until the
+    /// window says.
+    alone: bool,
 }
 
 impl Default for Threads {
     fn default() -> Threads {
-        Threads { apart: threads_written(), rooms: HashMap::new(), up_to: 0, told: HashMap::new(), going: None, refused: None }
+        Threads { apart: threads_written(), rooms: HashMap::new(), up_to: 0, told: HashMap::new(), going: None, refused: None, alone: false }
     }
 }
 
@@ -123,32 +132,6 @@ impl OpenThread {
     }
 }
 
-/// The threads the user follows, in all the conversations.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct TalkFollowed {
-    /// The list shows them in place of the conversations.
-    pub shown: bool,
-    /// Each with its conversation's row id, the most recently active first.
-    pub list: Vec<(String, ThreadSummary)>,
-    /// Some account has more than are kept.
-    pub more: bool,
-    /// The accounts whose answer is waited for.
-    pub waiting: HashSet<String>,
-    /// Why an account's couldn't be read; what it said before stays.
-    pub error: Option<String>,
-}
-
-impl TalkFollowed {
-    pub(in super::super) fn forget_account(&mut self, account: &str) {
-        self.waiting.remove(account);
-        self.list.retain(|(row, _)| talk::split_row_id(row).is_some_and(|(a, _)| a != account));
-    }
-
-    pub(in super::super) fn forget_room(&mut self, row: &str) {
-        self.list.retain(|(r, _)| r != row);
-    }
-}
-
 /// Where something going out is shown.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Shown {
@@ -178,6 +161,25 @@ impl TalkChats {
         let open = self.thread.as_ref().filter(|t| self.open.as_deref() == Some(chat) && t.root == root).map(|t| &t.summary);
         let followed = self.followed.list.iter().filter(|(row, _)| row == chat).map(|(_, t)| t);
         open.into_iter().chain(self.threads_of(chat)).chain(followed).find(named)
+    }
+
+    /// Whether the replies of thread `root` are kept out of conversation `chat`: the server lists it, or
+    /// it is open and the server said it is one. A reply of any other stays in the conversation.
+    fn apart(&self, chat: &str, root: &str) -> bool {
+        let open = self.thread.as_ref().filter(|_| self.open.as_deref() == Some(chat)).map(|t| &t.summary);
+        open.into_iter().chain(self.threads_of(chat)).any(|t| t.root == root)
+    }
+
+    /// The thread kept apart from conversation `chat` that `m` answers in.
+    pub(in super::super) fn thread_answered(&self, chat: &str, m: &ChatMessage) -> Option<i64> {
+        m.in_thread(|root| self.apart(chat, root))?.parse().ok()
+    }
+
+    /// The open thread no longer is; whether there was one.
+    pub(in super::super) fn drop_thread(&mut self) -> bool {
+        let Some(t) = self.thread.take() else { return false };
+        self.threads.alone = t.alone;
+        true
     }
 
     /// The message `id` of the open conversation that a window holds: the conversation's, else the
@@ -320,26 +322,55 @@ impl Session {
     /// The threads of `chat` read again; whether they were asked for.
     pub(crate) fn talk_ask_threads(&mut self, chat: &str) -> Result<bool, CmdError> {
         self.talk_still_open(chat)?;
-        Err(CmdError::Disabled(self.talk_threads_refused(chat).unwrap_or(NOT_YET).into()))
-    }
-
-    /// The threads followed read again, of each account whose server has them, and shown in place of
-    /// the conversations, or no longer (`show`); whether they were asked for.
-    pub(crate) fn talk_ask_followed(&mut self, _show: Option<bool>) -> Result<bool, CmdError> {
-        Err(CmdError::Disabled(self.talk_threads_unavailable().unwrap_or(NOT_YET).into()))
+        self.talk_threads_allowed(chat)?;
+        let (account, room) = self.talk_open_room()?;
+        self.push_job(Job::Talk { job: talk::Job::Threads { account, room } });
+        Ok(true)
     }
 
     /// The thread `thread` of the listed conversation `chat` open beside it, at its message `at` when
-    /// it is given; the conversation is opened first when it isn't.
-    pub(crate) fn talk_open_thread(&mut self, chat: &str, _thread: i64, _at: Option<i64>) -> Result<(), CmdError> {
+    /// it is given, else at its end; the conversation is opened first when it isn't. Open already, it
+    /// is read again and keeps what it shows until then. One that isn't known here may be known of the
+    /// server (a notification names it): the worker says.
+    pub(crate) fn talk_open_thread(&mut self, chat: &str, thread: i64, at: Option<i64>) -> Result<(), CmdError> {
         self.talk_aimed(chat)?;
-        Err(CmdError::Disabled(self.talk_threads_refused(chat).unwrap_or(NOT_YET).into()))
+        self.talk_threads_allowed(chat)?;
+        if self.talk_chats.open.as_deref() != Some(chat) {
+            self.talk_show(Some(chat.to_string()));
+        }
+        let (account, room) = self.talk_open_room()?;
+        let t = &mut self.talk_chats;
+        t.note = None;
+        t.around_ask = None;
+        match t.thread.as_mut().filter(|open| open.root == thread) {
+            Some(open) => open.loading = true,
+            None => {
+                let summary = t.thread_known(chat, thread).cloned().unwrap_or_default();
+                let head = t.held(&thread.to_string()).cloned();
+                t.drop_thread();
+                let alone = t.threads.alone;
+                t.thread = Some(OpenThread { root: thread, summary, head, loading: true, alone, ..OpenThread::default() });
+                t.remake_outgoing();
+            }
+        }
+        self.push_job(Job::Talk { job: talk::Job::OpenThread { account, room, thread: Some(thread), at } });
+        Ok(())
     }
 
     /// The open thread of `chat` put away.
     pub(crate) fn talk_close_thread(&mut self, chat: &str) -> Result<(), CmdError> {
         self.talk_thread_named(chat, None)?;
-        Err(CmdError::Disabled(NOT_YET.into()))
+        self.talk_put_thread_away();
+        Ok(())
+    }
+
+    /// The open thread put away, its worker told.
+    pub(in super::super) fn talk_put_thread_away(&mut self) {
+        let Ok((account, room)) = self.talk_open_room() else { return };
+        if self.talk_chats.drop_thread() {
+            self.talk_chats.remake_outgoing();
+            self.push_job(Job::Talk { job: talk::Job::OpenThread { account, room, thread: None, at: None } });
+        }
     }
 
     /// The replies of the open thread `thread` before those shown; whether they were asked for: once
@@ -354,24 +385,75 @@ impl Session {
 
     /// A thread called `title` begun in `chat` with the message `text` (as Talk writes it; `typed`
     /// what the user wrote): sent as any message is, waiting for the network if it must. Its local id.
-    pub(crate) fn talk_start_thread(&mut self, chat: &str, title: &str, _text: &str, _typed: &str) -> Result<String, CmdError> {
+    pub(crate) fn talk_start_thread(&mut self, chat: &str, title: &str, text: &str, typed: &str) -> Result<String, CmdError> {
         self.talk_still_open(chat)?;
-        self.talk_in_thread(chat, talk::Place::default(), None, Some(title))?;
-        Err(CmdError::Disabled(NOT_YET.into()))
+        let place = self.talk_in_thread(chat, talk::Place::default(), None, Some(title))?;
+        self.talk_send_text(text, typed, place)
     }
 
     /// `thread` of `chat` renamed `title`, for everyone: its author's, or a moderator's, online. The
     /// ask.
-    pub(crate) fn talk_rename_thread(&mut self, chat: &str, _thread: i64, title: &str) -> Result<u64, CmdError> {
-        self.talk_aimed(chat)?;
-        thread_title(title).map_err(|why| CmdError::Params(why.into()))?;
-        Err(CmdError::Disabled(self.talk_threads_refused(chat).unwrap_or(NOT_YET).into()))
+    pub(crate) fn talk_rename_thread(&mut self, chat: &str, thread: i64, title: &str) -> Result<u64, CmdError> {
+        let (account, _, room) = self.talk_aimed(chat)?;
+        let title = thread_title(title).map_err(|why| CmdError::Params(why.into()))?;
+        let own = self.talk_changeable(chat, &account, thread)?;
+        if !self.talk_chats.can_write(chat) {
+            return Err(CmdError::Disabled("this conversation is read-only".into()));
+        }
+        if !own && !room.moderates() {
+            return Err(CmdError::Disabled(THREAD_NOT_YOURS.into()));
+        }
+        let job = |account, room, ask| talk::Job::RenameThread { account, room, ask, thread, title };
+        self.talk_change_thread(chat, thread, job)
     }
 
     /// How `thread` of `chat` tells the user of its replies, online. The ask.
-    pub(crate) fn talk_notify_thread(&mut self, chat: &str, _thread: i64, _level: NotifyLevel) -> Result<u64, CmdError> {
-        self.talk_aimed(chat)?;
-        Err(CmdError::Disabled(self.talk_threads_refused(chat).unwrap_or(NOT_YET).into()))
+    pub(crate) fn talk_notify_thread(&mut self, chat: &str, thread: i64, level: NotifyLevel) -> Result<u64, CmdError> {
+        let (account, ..) = self.talk_aimed(chat)?;
+        self.talk_changeable(chat, &account, thread)?;
+        self.talk_change_thread(chat, thread, |account, room, ask| talk::Job::ThreadLevel { account, room, ask, thread, level })
+    }
+
+    /// Whether the user began `thread` of `chat`, when it can be changed now: it is known here, its
+    /// account is online and no other change waits.
+    fn talk_changeable(&self, chat: &str, account: &str, thread: i64) -> Result<bool, CmdError> {
+        self.talk_threads_allowed(chat)?;
+        let t = &self.talk_chats;
+        let known = t.thread_known(chat, thread).ok_or_else(|| CmdError::Disabled("that thread isn't known here".into()))?;
+        if t.accounts.get(account).is_some_and(|a| a.status == Status::Offline) {
+            return Err(CmdError::Disabled(THREAD_OFFLINE.into()));
+        }
+        if t.threads.going.is_some() {
+            return Err(CmdError::Disabled(ONE_AT_A_TIME.into()));
+        }
+        Ok(known.own || t.threads_of(chat).iter().any(|x| x.own && x.root == known.root))
+    }
+
+    /// The change of `thread` of `chat` handed to its worker; its ask.
+    fn talk_change_thread(&mut self, chat: &str, thread: i64, job: impl FnOnce(String, String, u64) -> talk::Job) -> Result<u64, CmdError> {
+        let (account, room, _) = self.talk_aimed(chat)?;
+        let ask = self.fresh_id();
+        self.talk_chats.threads.going = Some((ask, chat.to_string(), thread));
+        self.talk_chats.threads.refused = None;
+        self.push_job(Job::Talk { job: job(account, room, ask) });
+        Ok(ask)
+    }
+
+    fn talk_threads_allowed(&self, chat: &str) -> Result<(), CmdError> {
+        self.talk_threads_refused(chat).map_or(Ok(()), |why| Err(CmdError::Disabled(why.into())))
+    }
+
+    /// The server of `account` has no threads any more: those known go, the open one with them.
+    pub(in super::super) fn talk_threads_lost(&mut self, account: &str) {
+        let t = &mut self.talk_chats;
+        t.threads.rooms.retain(|row, _| talk::split_row_id(row).is_some_and(|(a, _)| a != account));
+        t.threads.going.take_if(|(_, row, _)| talk::split_row_id(row).is_some_and(|(a, _)| a == account));
+        t.followed.forget_account(account);
+        if t.open.as_deref().and_then(talk::split_row_id).is_some_and(|(a, _)| a == account) {
+            t.drop_thread();
+        }
+        let left = self.talk_has_threads();
+        self.talk_chats.followed.shown &= left;
     }
 
     /// The thread open in `chat`, which must be `thread` when it is named.
@@ -402,6 +484,7 @@ impl Session {
         {
             open.summary.clone_from(said);
         }
+        t.followed.say_again(&row, &threads);
         t.threads.rooms.insert(row, threads);
     }
 
@@ -419,7 +502,9 @@ impl Session {
                 let here = |m: &ChatMessage| m.chat == room && !m.expired(now);
                 open.note = None;
                 if !page.older {
-                    open.window.clear();
+                    // What came since the page was read isn't in it: it stays, after it.
+                    let last = page.messages.iter().filter_map(|m| m.id.parse::<i64>().ok()).max().unwrap_or(thread);
+                    open.window.retain(|m| !page.newer_left && m.id.parse::<i64>().is_ok_and(|n| n > last));
                     open.asked_before = None;
                     open.focus = page.at.filter(|at| page.messages.iter().any(|m| m.id == *at));
                     // Past the window's end the newest go, as when the user went back in it.
@@ -427,34 +512,29 @@ impl Session {
                     open.head = page.head.filter(|m| m.id == root && here(m));
                 }
                 if let Some(said) = page.summary.bounded().filter(|s| s.root == root) {
-                    open.summary = said;
+                    open.summary.clone_from(&said);
+                    // The server says it is one: it has its line with the others.
+                    let known = t.threads.rooms.entry(row.clone()).or_default();
+                    if !known.iter().any(|x| x.root == root) {
+                        known.push(said);
+                        *known = listed_threads(std::mem::take(known), THREADS_KEPT);
+                    }
                 }
                 open.more_before = page.more_before;
                 open.take(room, page.messages.into_iter().filter(|m| m.id != root && here(m)).collect(), page.older);
                 open.newer_left_out |= page.newer_left;
             }
             Err(why) if why == THREAD_GONE => {
-                t.thread = None;
+                t.drop_thread();
                 t.note = Some(why);
                 if let Some(known) = t.threads.rooms.get_mut(&row) {
                     known.retain(|x| x.root != thread.to_string());
                 }
-                t.followed.list.retain(|(r, x)| *r != row || x.root != thread.to_string());
+                t.followed.forget_thread(&row, &thread.to_string());
             }
             Err(why) => open.note = Some(bounded_name(&why)),
         }
         t.remake_outgoing();
-    }
-
-    /// [`talk::Event::Followed`]: those of `account` in place of the ones it had said.
-    pub(in super::super) fn talk_followed_said(
-        &mut self,
-        account: &str,
-        _threads: Vec<(String, ThreadSummary)>,
-        _more: bool,
-        _error: Option<String>,
-    ) {
-        self.talk_chats.followed.waiting.remove(account);
     }
 
     /// [`talk::Event::ThreadDone`]: how the change waited for went.

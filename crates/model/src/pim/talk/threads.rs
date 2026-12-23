@@ -103,7 +103,7 @@ pub mod written {
     pub const SENT: bool = false;
 
     /// The engine opens, closes and begins them.
-    pub const OPENED: bool = false;
+    pub const OPENED: bool = true;
 
     /// The engine sorts their news, says what is new in them, and announces it.
     pub const TOLD: bool = false;

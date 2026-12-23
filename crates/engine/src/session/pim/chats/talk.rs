@@ -415,7 +415,7 @@ impl TalkChats {
         self.private_reply = None;
         self.polls = Default::default();
         self.shared = Default::default();
-        self.thread = None;
+        self.drop_thread();
         self.threads.room_opened();
         self.forget_previews();
         self.remake_outgoing();
@@ -642,6 +642,9 @@ impl Session {
             if self.talk_chats.running.get(&account) == Some(&(base.clone(), user.clone())) {
                 // Its server has threads now, or no longer: the worker goes on, and is told.
                 if changed {
+                    if !threads {
+                        self.talk_threads_lost(&account);
+                    }
                     self.push_job(Job::Talk { job: talk::Job::Start { account, base, user, threads } });
                 }
                 continue;

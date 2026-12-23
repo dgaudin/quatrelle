@@ -5,6 +5,8 @@
 //! them. They come to be shown and are not kept, so the window stops at them: what comes after is
 //! not added to it until the user goes back to the newest (`newer_left_out`).
 //!
+//! A reply that a thread keeps apart isn't in the conversation: its thread is opened, at it.
+//!
 //! What is hostile here: the params (a message's id: digits, as the server writes them), and the
 //! answer, which is taken only for the message asked for, in the room still open, once. What it
 //! protects: the window is never replaced by what nobody asked for, and a message the server
@@ -36,6 +38,10 @@ impl Session {
             return Err(CmdError::Disabled("that isn't the open conversation".into()));
         }
         let number = message_number(message)?;
+        // The open thread alone shows it.
+        if let Some(thread) = self.talk_chats.thread.as_ref().map(|t| t.root).filter(|_| self.talk_chats.in_thread_alone(message)) {
+            return self.talk_open_thread(chat, thread, Some(number)).map(|()| true);
+        }
         let (account, room) = self.talk_open_room()?;
         self.talk_chats.around_ask = Some(number);
         self.talk_chats.note = None;
@@ -48,12 +54,20 @@ impl Session {
     pub(super) fn talk_around(&mut self, account: &str, token: &str, messages: Vec<ChatMessage>, at: &str, found: bool) {
         let now = self.talk_chats.server_now(account, self.clock.now);
         let t = &mut self.talk_chats;
+        let row = talk::row_id(account, token);
         let asked = t.around_ask.map(|n| n.to_string());
-        if t.open.as_deref() != Some(talk::row_id(account, token).as_str()) || asked.as_deref() != Some(at) {
+        if t.open.as_deref() != Some(row.as_str()) || asked.as_deref() != Some(at) {
             return;
         }
         t.around_ask = None;
-        let messages: Vec<ChatMessage> = messages.into_iter().filter(|m| m.chat == token && !m.expired(now)).take(AROUND_MAX).collect();
+        let mut messages: Vec<ChatMessage> = messages.into_iter().filter(|m| m.chat == token && !m.expired(now)).take(AROUND_MAX).collect();
+        if let Some(thread) = messages.iter().find(|m| found && m.id == at).and_then(|m| t.thread_answered(&row, m)) {
+            if self.talk_open_thread(&row, thread, asked.and_then(|n| n.parse().ok())).is_err() {
+                self.talk_chats.note = Some(OLDER.into());
+            }
+            return;
+        }
+        messages.retain(|m| t.thread_answered(&row, m).is_none());
         if !found || !messages.iter().any(|m| m.id == at) {
             t.note = Some(OLDER.into());
             return;
@@ -67,5 +81,9 @@ impl Session {
         t.newer_left_out = true;
         t.more_before = true;
         t.focus = Some(at.to_string());
+        // The conversation is seen again when the thread had its place.
+        if t.thread.as_ref().is_some_and(|x| x.alone) {
+            self.talk_put_thread_away();
+        }
     }
 }

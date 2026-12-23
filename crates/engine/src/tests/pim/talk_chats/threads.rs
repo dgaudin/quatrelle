@@ -5,8 +5,10 @@
 //! everything done to a message is done to one it alone holds; what is written in it is shown there,
 //! and goes nowhere else.
 
-use quatrelle_model::pim::talk::{NOT_YET, Place, THREAD_GONE, THREAD_LONG_TITLE, THREAD_UNTITLED, THREADS_KEPT, ThreadPage};
-use quatrelle_model::pim::teams::{OutKind, ThreadMark, ThreadSummary};
+use quatrelle_model::pim::talk::{
+    Place, THREAD_GONE, THREAD_LONG_TITLE, THREAD_NOT_YOURS, THREAD_OFFLINE, THREAD_UNTITLED, THREADS_KEPT, ThreadPage,
+};
+use quatrelle_model::pim::teams::{NotifyLevel, OutKind, ThreadMark, ThreadSummary};
 
 use super::*;
 use crate::OpenThread;
@@ -394,18 +396,185 @@ fn the_commands_of_threads_check_their_params() {
     ] {
         assert!(matches!(s.run(id, &v), Err(CmdError::Disabled(_))), "{id}");
     }
-    // What isn't written yet says so.
-    for (id, v) in [
-        ("talk.threads", json!({"chat": c})),
-        ("talk.followedThreads", json!({})),
-        ("talk.openThread", json!({"chat": c, "thread": "5"})),
-        ("talk.closeThread", json!({"chat": c})),
-        ("talk.startThread", json!({"chat": c, "title": "Walls", "text": "Hello"})),
-        ("talk.renameThread", json!({"chat": c, "thread": "5", "title": "Tiles"})),
-        ("talk.notifyThread", json!({"chat": c, "thread": "5", "level": "never"})),
-    ] {
-        assert_eq!(s.run(id, &v), Err(CmdError::Disabled(NOT_YET.into())), "{id}");
-    }
     assert!(talk_jobs(&mut s).is_empty());
+    done(s);
+}
+
+fn open_job(room: &str, thread: Option<i64>, at: Option<i64>) -> talk::Job {
+    talk::Job::OpenThread { account: "sample".into(), room: room.into(), thread, at }
+}
+
+fn around(s: &mut Session, at: &str, messages: Vec<ChatMessage>) {
+    s.apply(event(talk::Event::Around { account: "sample".into(), room: "r1".into(), messages, at: at.into(), found: true }));
+}
+
+#[test]
+fn a_thread_is_opened_and_put_away() {
+    let mut s = beside("talk-threads-open");
+    let c = r1();
+    let of = |chat: &str, thread: &str| json!({"chat": chat, "thread": thread});
+    say(&mut s, vec![summary(5, "Roof", 2), summary(2, "Walls", 1)]);
+    assert_eq!(s.run("talk.threads", &json!({"chat": c})).unwrap(), json!({"asked": true}));
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Threads { account: "sample".into(), room: "r1".into() }]);
+    // Another one: its title and its first message are here already.
+    s.run("talk.openThread", &json!({"chat": c, "thread": "2", "message": "8"})).unwrap();
+    assert_eq!(talk_jobs(&mut s), [open_job("r1", Some(2), Some(8))]);
+    assert_eq!((thread(&s).root, thread(&s).summary.title.as_deref(), thread(&s).loading), (2, Some("Walls"), true));
+    assert!(thread(&s).head.as_ref().is_some_and(|m| m.id == "2") && thread(&s).window.is_empty());
+    // The same again, for its newest: what it shows stays until they come.
+    s.run("talk.openThread", &of(&c, "5")).unwrap();
+    page(&mut s, ThreadPage { summary: summary(5, "Roof", 2), messages: vec![in_thread(6, 5, "bob")], ..Default::default() });
+    s.take_jobs();
+    s.run("talk.openThread", &of(&c, "5")).unwrap();
+    assert_eq!((ids(&thread(&s).window), thread(&s).loading), (vec!["6"], true));
+    assert_eq!(talk_jobs(&mut s), [open_job("r1", Some(5), None)]);
+    s.run("talk.closeThread", &json!({"chat": c})).unwrap();
+    assert!(s.talk_chats.thread.is_none() && s.talk_chats.window.len() == 5);
+    assert_eq!(talk_jobs(&mut s), [open_job("r1", None, None)]);
+    assert!(matches!(s.run("talk.closeThread", &json!({"chat": c})), Err(CmdError::Disabled(_))), "none is open");
+    // Of another conversation: that one first, then its thread, known here or not.
+    s.run("talk.openThread", &of(&row_id("sample", "r2"), "77")).unwrap();
+    assert_eq!(s.talk_chats.open.as_deref(), Some(row_id("sample", "r2").as_str()));
+    let jobs = talk_jobs(&mut s);
+    assert!(matches!(&jobs[..], [talk::Job::Open { room: Some(r), .. }, last] if r == "r2" && *last == open_job("r2", Some(77), None)), "{jobs:?}");
+    // It is known once the server showed it, and then has its line.
+    assert!(s.talk_chats.thread_known(&row_id("sample", "r2"), 77).is_none());
+    let bills = ThreadPage { summary: summary(77, "Bills", 0), ..Default::default() };
+    s.apply(event(talk::Event::Thread { account: "sample".into(), room: "r2".into(), thread: 77, page: Ok(Box::new(bills)) }));
+    assert_eq!(s.talk_chats.threads_of(&row_id("sample", "r2")).len(), 1);
+    s.run("talk.open", &json!({"chat": c})).unwrap();
+    assert!(s.talk_chats.thread.is_none(), "it goes with its conversation");
+    done(s);
+}
+
+/// A reply that came while its thread was being read is in neither page: it is kept.
+#[test]
+fn a_reply_that_comes_while_the_thread_is_read_is_not_lost() {
+    let mut s = beside("talk-threads-race");
+    s.run("talk.openThread", &json!({"chat": r1(), "thread": "5"})).unwrap();
+    s.talk_chats.thread.as_mut().unwrap().window.push_back(in_thread(9, 5, "bob"));
+    page(&mut s, ThreadPage { summary: summary(5, "Roof", 2), messages: vec![in_thread(7, 5, "ana")], more_before: true, ..Default::default() });
+    assert_eq!(ids(&thread(&s).window), ["7", "9"]);
+    let messages = vec![in_thread(6, 5, "bob")];
+    page(&mut s, ThreadPage { summary: summary(5, "Roof", 2), messages, newer_left: true, ..Default::default() });
+    assert_eq!(ids(&thread(&s).window), ["6"], "opened further up, there would be a hole between them");
+    done(s);
+}
+
+/// Whatever leads to a message (a quote, a pin, a result, a reminder) leads to a thread's reply there.
+#[test]
+fn what_leads_to_a_reply_opens_its_thread_at_it() {
+    let mut s = beside("talk-threads-around");
+    let at = |m: &str| json!({"chat": r1(), "message": m});
+    // Shown by the open thread: nothing is looked for.
+    s.run("talk.openAt", &at("6")).unwrap();
+    assert_eq!(talk_jobs(&mut s), [open_job("r1", Some(5), Some(6))]);
+    s.run("talk.closeThread", &json!({"chat": r1()})).unwrap();
+    s.run("talk.openHit", &at("6")).unwrap();
+    s.take_jobs();
+    around(&mut s, "6", vec![message("r1", 4, user("bob", "Bob")), in_thread(6, 5, "bob")]);
+    assert_eq!((thread(&s).root, talk_jobs(&mut s)), (5, vec![open_job("r1", Some(5), Some(6))]));
+    assert_eq!((ids(&s.talk_chats.window).len(), s.talk_chats.newer_left_out), (5, false), "the conversation is where it was");
+    // One of the conversation comes without the replies around it, and takes the place of a thread
+    // that hid it.
+    s.talk_chats.thread.as_mut().unwrap().alone = true;
+    s.run("talk.openAt", &at("4")).unwrap();
+    s.take_jobs();
+    around(&mut s, "4", vec![message("r1", 4, user("bob", "Bob")), in_thread(6, 5, "bob"), in_thread(8, 3, "bob")]);
+    assert_eq!(ids(&s.talk_chats.window), ["4", "8"], "the answer to 3, which begins no thread known, stays");
+    assert!(s.talk_chats.thread.is_none() && s.talk_chats.focus.as_deref() == Some("4"));
+    assert_eq!(talk_jobs(&mut s), [open_job("r1", None, None)]);
+    done(s);
+}
+
+#[test]
+fn a_thread_begins_with_its_title_and_waits_as_any_message() {
+    let mut s = beside("talk-threads-start");
+    s.apply(event(talk::Event::Status { account: "sample".into(), status: Status::Offline }));
+    let v = json!({"chat": r1(), "title": " Wa\u{202E}lls\n", "text": "Who comes?"});
+    let local = s.run("talk.startThread", &v).unwrap()["local"].as_str().unwrap().to_string();
+    let place = Place { title: Some("Walls".into()), ..Place::default() };
+    let sent = talk::Job::Send { account: "sample".into(), room: "r1".into(), local, text: "Who comes?".into(), place };
+    assert_eq!(talk_jobs(&mut s), [sent]);
+    done(s);
+}
+
+fn thread_done(s: &mut Session, ask: u64, error: Option<&str>) {
+    s.apply(event(talk::Event::ThreadDone { account: "sample".into(), room: "r1".into(), ask, error: error.map(Into::into) }));
+}
+
+#[test]
+fn a_thread_is_renamed_by_who_may_online_one_change_at_a_time() {
+    let mut s = beside("talk-threads-rename");
+    let rename = json!({"chat": r1(), "thread": "5", "title": " Tiles "});
+    let ask = s.run("talk.renameThread", &rename).unwrap()["ask"].as_u64().unwrap();
+    let title = "Tiles".to_string();
+    assert_eq!(talk_jobs(&mut s), [talk::Job::RenameThread { account: "sample".into(), room: "r1".into(), ask, thread: 5, title }]);
+    assert_eq!(thread(&s).summary.title.as_deref(), Some("Roof"), "not before the server says so");
+    assert!(matches!(s.run("talk.renameThread", &rename), Err(CmdError::Disabled(_))), "one at a time");
+    thread_done(&mut s, ask + 1, None);
+    assert!(s.talk_chats.threads.going.is_some(), "the answer to another ask");
+    thread_done(&mut s, ask, Some(THREAD_NOT_YOURS));
+    assert_eq!((s.talk_chats.threads.going.clone(), s.talk_chats.threads.refused.clone()), (None, Some((r1(), 5, THREAD_NOT_YOURS.into()))));
+    // How it tells of its replies: anyone's to say.
+    let ask = s.run("talk.notifyThread", &json!({"chat": r1(), "thread": "5", "level": "all"})).unwrap()["ask"].as_u64().unwrap();
+    let level = NotifyLevel::All;
+    assert_eq!(talk_jobs(&mut s), [talk::Job::ThreadLevel { account: "sample".into(), room: "r1".into(), ask, thread: 5, level }]);
+    assert!(s.talk_chats.threads.refused.is_none(), "another was asked");
+    thread_done(&mut s, ask, None);
+    let why = |s: &mut Session, v: &serde_json::Value| match s.run("talk.renameThread", v) {
+        Err(CmdError::Disabled(why)) => why,
+        other => panic!("{other:?}"),
+    };
+    why(&mut s, &json!({"chat": r1(), "thread": "4", "title": "Tiles"}));
+    // Neither a moderator nor who began it.
+    let plain = TalkRoom { participant_type: 3, ..room("r1", "Agenda", 100) };
+    rooms(&mut s, "sample", vec![plain.clone()]);
+    assert_eq!(why(&mut s, &rename), THREAD_NOT_YOURS);
+    say(&mut s, vec![ThreadSummary { own: true, ..summary(5, "Roof", 2) }]);
+    s.apply(event(talk::Event::Status { account: "sample".into(), status: Status::Offline }));
+    assert_eq!(why(&mut s, &rename), THREAD_OFFLINE);
+    up_to_date(&mut s, "sample");
+    rooms(&mut s, "sample", vec![TalkRoom { read_only: true, ..plain.clone() }]);
+    why(&mut s, &rename);
+    rooms(&mut s, "sample", vec![plain]);
+    assert!(talk_jobs(&mut s).iter().all(|j| !matches!(j, talk::Job::RenameThread { .. })));
+    s.run("talk.renameThread", &rename).unwrap();
+    done(s);
+}
+
+#[test]
+fn the_threads_followed_are_one_list_of_every_account() {
+    let mut s = beside("talk-threads-followed");
+    let said = |s: &mut Session, threads: Vec<(&str, ThreadSummary)>, more: bool, error: Option<&str>| {
+        let threads = threads.into_iter().map(|(t, x)| (t.to_string(), x)).collect();
+        s.apply(event(talk::Event::Followed { account: "sample".into(), threads, more, error: error.map(Into::into) }));
+    };
+    let listed = |s: &Session| s.talk_chats.followed.list.iter().map(|(r, t)| (r.clone(), t.root.clone())).collect::<Vec<_>>();
+    let ask = |s: &mut Session, v: serde_json::Value| s.run("talk.followedThreads", &v).unwrap()["asked"].as_bool().unwrap();
+    assert!(ask(&mut s, json!({"show": true})) && s.talk_chats.followed.shown);
+    assert_eq!(talk_jobs(&mut s), [talk::Job::Followed { account: "sample".into() }]);
+    assert!(!ask(&mut s, json!({})), "asked already");
+    let odd = ThreadSummary { root: "../5".into(), ..Default::default() };
+    said(&mut s, vec![("r1", summary(5, "Roof", 2)), ("r2", summary(9, "Bills", 1)), ("zz", summary(3, "Gone", 1)), ("r1", odd)], true, None);
+    let both = vec![(row_id("sample", "r2"), "9".to_string()), (r1(), "5".to_string())];
+    assert_eq!((listed(&s), s.talk_chats.followed.more), (both.clone(), true));
+    assert!(s.talk_chats.followed.waiting.is_empty() && s.talk_chats.followed.list.iter().all(|(_, t)| t.followed));
+    // One that couldn't be read says why; those told stay.
+    assert!(ask(&mut s, json!({})));
+    said(&mut s, vec![], false, Some("Nextcloud answered 500: x"));
+    assert_eq!((listed(&s), s.talk_chats.followed.more), (both, true));
+    assert_eq!(s.talk_chats.followed.error.as_deref(), Some("Nextcloud answered 500: x"));
+    // What its conversation says of one is said here too.
+    say(&mut s, vec![ThreadSummary { last_at: i64::MAX, ..summary(5, "Tiles", 3) }]);
+    let (_, first) = &s.talk_chats.followed.list[0];
+    assert_eq!((first.title.as_deref(), first.replies, first.followed), (Some("Tiles"), 3, true));
+    // Put away, nothing is asked; and they go when their server has threads no more.
+    s.take_jobs();
+    assert!(!ask(&mut s, json!({"show": false})) && !s.talk_chats.followed.shown && talk_jobs(&mut s).is_empty());
+    s.talk_chats.followed.shown = true;
+    checked(&mut s, false);
+    assert!(s.talk_chats.followed.list.is_empty() && !s.talk_chats.followed.shown && s.talk_chats.followed.error.is_none());
+    assert!(s.talk_chats.thread.is_none() && s.talk_chats.threads_of(&r1()).is_empty());
     done(s);
 }
