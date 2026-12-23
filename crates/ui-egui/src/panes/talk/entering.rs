@@ -101,7 +101,7 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut EnteringForm, s: &Session, t: &Tokens, a
     note(ui, tl!("You become a participant, and the others see it"), t.dim);
     ui.add_space(4.0);
     let busy = f.joining.is_some() || matches!(s.talk_chats.entering.going, Some(TalkEntering::Waiting { .. }));
-    whose(ui, f, s, busy, t);
+    whose(ui, f, s, busy);
     search(ui, f, acts);
     if let Some(e) = &f.error {
         note(ui, e, t.danger);
@@ -178,14 +178,14 @@ fn start(f: &mut EnteringForm, token: &str, params: serde_json::Value, acts: &mu
     acts.push(Action::Run("talk.joinRoom", params));
 }
 
-/// The account whose server is looked through: chosen where several open conversations.
-fn whose(ui: &mut Ui, f: &mut EnteringForm, s: &Session, busy: bool, t: &Tokens) {
-    let email = |id: &str| s.account(id).map(|a| a.config.email.clone()).unwrap_or_default();
+/// The account whose server is looked through: chosen where several open conversations, else not said
+/// (its address isn't what the others see, nor the server's).
+fn whose(ui: &mut Ui, f: &mut EnteringForm, s: &Session, busy: bool) {
     let all = s.talk_open_rooms_on();
     if all.len() < 2 {
-        ui.label(RichText::new(email(&f.account)).color(t.dim).small());
         return;
     }
+    let email = |id: &str| s.account(id).map(|a| a.config.email.clone()).unwrap_or_default();
     let before = f.account.clone();
     ui.horizontal(|ui| {
         let label = ui.label(tl!("With the account"));
@@ -207,7 +207,15 @@ fn whose(ui: &mut Ui, f: &mut EnteringForm, s: &Session, busy: bool, t: &Tokens)
 /// another account.
 fn search(ui: &mut Ui, f: &mut EnteringForm, acts: &mut Vec<Action>) {
     let now = ui.input(|i| i.time);
-    let r = ui.add(TextEdit::singleline(&mut f.query).hint_text(tl!("Search")).char_limit(LISTED_TERM).desired_width(f32::INFINITY));
+    // Its own id: the choice of an account, shown over it once a second server is known, doesn't take the
+    // keyboard from it.
+    let r = ui.add(
+        TextEdit::singleline(&mut f.query)
+            .id_salt("talk-entering-search")
+            .hint_text(tl!("Search"))
+            .char_limit(LISTED_TERM)
+            .desired_width(f32::INFINITY),
+    );
     widgets::named(ui, &r, tl!("Search"), true, None);
     if f.sent.is_none() {
         r.request_focus();

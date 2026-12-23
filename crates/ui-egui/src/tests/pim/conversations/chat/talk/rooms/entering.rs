@@ -126,7 +126,8 @@ fn a_conversation_is_joined_only_at_a_click() {
     let (mut a, dir, jobs, ctx) = window("talk-enter-join");
     let seen = texts(&ctx, &mut a);
     let email = a.session.account("sample").unwrap().config.email.clone();
-    for t in ["Open conversations", &email, "You become a participant, and the others see it", "Office life", "Weekly planning", "Open"] {
+    assert!(rect_of(&seen, &email).is_none(), "one server: whose it is isn't said, as in the other windows: {seen:?}");
+    for t in ["Open conversations", "You become a participant, and the others see it", "Office life", "Weekly planning", "Open"] {
         assert!(rect_of(&seen, t).is_some(), "{t}: {seen:?}");
     }
     assert!(asked(&jobs).is_empty(), "the list was asked once, and nothing joined");
