@@ -137,6 +137,7 @@ fn service_host(host: &str) -> Option<String> {
 
 /// A Kerberos token's beginning in GSS-API's framing (RFC 4121 §4.1): the mechanism's identifier,
 /// 1.2.840.113554.1.2.2, then `01 00` for a request to a service.
+#[cfg(any(windows, target_os = "linux", target_os = "freebsd", test))]
 const AP_REQ: &[u8] = &[0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x12, 0x01, 0x02, 0x02, 0x01, 0x00];
 /// How every NTLM message begins.
 const NTLM: &[u8] = b"NTLMSSP\0";
@@ -150,6 +151,7 @@ fn has(token: &[u8], what: &[u8]) -> bool {
 }
 
 /// Whether `token` carries a Kerberos ticket and no message of another way to sign in.
+#[cfg(any(windows, target_os = "linux", target_os = "freebsd", test))]
 fn kerberos_only(token: &[u8]) -> bool {
     has(token, AP_REQ) && still_kerberos(token)
 }
