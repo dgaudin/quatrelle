@@ -211,6 +211,38 @@ fn a_conversation_left_meanwhile_is_said() {
     assert_eq!(held(&w.a).0, "See you");
 }
 
+/// Another conversation, or the mail, is on screen as the server refuses: the words are back in the
+/// box they were written in, and a notice says which.
+#[test]
+fn a_refusal_while_elsewhere_names_the_conversation() {
+    let mut w = App::of("talk-later-elsewhere", vec![]);
+    for (elsewhere, why, said) in [
+        (true, LaterError::Refused { status: 403 }, "This message couldn't be scheduled"),
+        (true, LaterError::MaybeMade, MAYBE),
+        (false, LaterError::Offline, "This message couldn't be scheduled"),
+    ] {
+        w.a.session.module = quatrelle_engine::Module::Talk;
+        open(&mut w.a, "r1");
+        w.a.ui.conversations.drafts.clear();
+        w.asked();
+        w.a.session.notices.clear();
+        w.a.act(Action::Run("talk.schedule", json!({"chat": r1(), "text": "See you", "at": NOW + 3_600})));
+        w.texts();
+        let ask = w.asked().iter().find_map(|j| if let talk::Job::MakeLater { ask, .. } = j { Some(*ask) } else { None }).expect("asked");
+        if elsewhere {
+            open(&mut w.a, "r2")
+        } else {
+            w.a.session.module = quatrelle_engine::Module::Mail
+        }
+        w.done(ask, Some(why));
+        w.texts();
+        assert_eq!(held(&w.a).0, "See you", "kept in its box");
+        let name = w.a.session.talk_chats.row(&r1()).unwrap().name.clone();
+        let notices: Vec<&str> = w.a.session.notices.iter().map(|n| n.text.as_str()).collect();
+        assert_eq!(notices, [format!("{name}: {said}")], "{why:?}");
+    }
+}
+
 /// A message is changed in the window, its time as the user's clock says it: the form stays until
 /// the server has answered, and a refusal leaves in it what was typed.
 #[test]

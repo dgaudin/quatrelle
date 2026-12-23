@@ -14,7 +14,7 @@ use egui::{Button, Color32, Id, Key, Modifiers, Rect, RichText, Sense, Ui, pos2,
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::talk::{LATER_FAILED, LATER_MAYBE, LaterError, MAX_TEXT, TalkLater};
 use quatrelle_engine::model::pim::teams::one_line;
-use quatrelle_engine::{CmdError, Session};
+use quatrelle_engine::{CmdError, Module, Session};
 use serde_json::json;
 
 use crate::dialogs::{button_row, buttons, danger_buttons, lines, title};
@@ -91,17 +91,23 @@ enum Did {
 }
 
 /// What wasn't scheduled, changed or deleted, taken at every wake, the window shown or not: a new
-/// message goes back in its conversation's box with why; a change is said in the window it was asked
-/// from, else as a notice.
+/// message goes back in its conversation's box with why, and a notice names that conversation when it
+/// isn't the one on screen: its user takes it for scheduled. A change is said in the window it was
+/// asked from, else as a notice.
 pub(crate) fn each_wake(s: &mut Session, ui: &mut UiState) {
     while let Some(left) = s.take_talk_later_left() {
         let why = left.why.said();
         let Some(id) = left.id else {
             conversations::refused(&mut ui.conversations, None, "talk.schedule", &left.params, &CmdError::Failed(why.into()));
-            // Its box is out of reach: said all the same.
-            if s.talk_chats.row(&left.chat).is_none() {
-                let why = if left.why == LaterError::MaybeMade { LATER_MAYBE } else { "This conversation is no longer there" };
-                s.notice(super::why_text(why), true);
+            let maybe = left.why == LaterError::MaybeMade;
+            match s.talk_chats.row(&left.chat).map(|r| one_line(&r.name)) {
+                // Its box is out of reach: said all the same.
+                None => s.notice(super::why_text(if maybe { LATER_MAYBE } else { "This conversation is no longer there" }), true),
+                Some(room) if s.module != Module::Talk || s.talk_chats.open.as_deref() != Some(left.chat.as_str()) => {
+                    let what = if maybe { super::why_text(LATER_MAYBE) } else { tl!("This message couldn't be scheduled").to_string() };
+                    s.notice(format!("{room}: {what}"), true);
+                }
+                Some(_) => {}
             }
             continue;
         };
