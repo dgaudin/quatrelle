@@ -320,6 +320,22 @@ fn a_file_cut_off_waits_longer_each_time() {
     assert_eq!(waits, [30, 60, 120, 240, 300, 300]);
 }
 
+/// Webex never says the time, and this computer's clock may be wrong: what isn't there may be, at a time
+/// taken for before it was sent. It isn't sent again.
+#[test]
+fn without_webexs_time_nothing_is_proven_absent() {
+    for hours in [0, 2] {
+        let mut h = harness(account(3));
+        h.read_first();
+        let now = h.ms() - hours * 3_600_000;
+        h.fake(|c| (c.clock, c.lost) = (now, Some("send")));
+        h.send("s0", "webex-1", "ok");
+        h.during(300);
+        let left = if hours == 0 { vec![] } else { vec![unconfirmed("webex-1")] };
+        assert_eq!((h.posts(), stand(&h.told())), (1, left), "{hours}");
+    }
+}
+
 /// This computer's clock is three days behind Webex's: when a message was sent is said by Webex's. One of
 /// two hours before, which nothing had read, isn't taken for it, and the one that went is found.
 #[test]
@@ -328,6 +344,7 @@ fn webexs_clock_says_when_it_was_sent() {
     for there in [true, false] {
         let mut h = ready();
         h.fake(|c| {
+            c.dated = None;
             c.headers = vec![("Date".into(), "Thu, 29 Oct 2026 11:30:24 GMT".into())];
             c.clock = WEBEX + 1_000;
             if there { c.lost = Some("send") } else { c.cut = 1 }

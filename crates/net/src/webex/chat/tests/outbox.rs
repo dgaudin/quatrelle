@@ -27,6 +27,8 @@ fn text(words: &str) -> NewText {
 /// An account of three spaces, read, whose clock is the test's.
 fn ready() -> Harness {
     let mut h = harness(account(3));
+    let clock = h.clock.clone();
+    h.fake(|c| c.dated = Some(Box::new(move || clock.unix())));
     h.read_first();
     h.on_time();
     h

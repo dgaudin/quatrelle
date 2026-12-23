@@ -316,6 +316,11 @@ impl Worker {
         self.unix().saturating_add(self.ahead.unwrap_or(0)).saturating_mul(1_000)
     }
 
+    /// Whether Webex ever said its time: else [`Worker::server_ms`] may be far from it.
+    pub(super) fn timed(&self) -> bool {
+        self.ahead.is_some()
+    }
+
     /// Webex answered: no more waiting, and the connection is told to be up again. Its first listing
     /// says it is, which `sync` tells.
     fn answered(&mut self) {

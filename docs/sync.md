@@ -1052,7 +1052,7 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   two pages of its space are read five seconds later for a message of the user's that wasn't known, made
   since by Webex's clock, with the same words, parent and number of files. Found: it went. Absent from a
   time read whole, and still absent once a listing can't be behind (`assumed::LAG_MS`, a minute): sent
-  again, three times in all. Any doubt, and any file: "not confirmed", and its writer decides; sent
+  again, three times in all. Any doubt (Webex never saying its time is one), and any file: "not confirmed", and its writer decides; sent
   again by them, it is looked for once more first. The same is done of what was going as Quatrelle ended.
 - **Edits and deletions** (`outbox/changes.rs`) do no harm twice: they are asked again, three times when
   Webex fails on them; the old words stay until Webex has the new ones.

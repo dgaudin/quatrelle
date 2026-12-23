@@ -6,7 +6,7 @@
 //! * Found: a message of the user's that isn't one of those known before, nor another one sent since;
 //!   created once this one was sent, by Webex's clock; an answer to the same message, with as many files
 //!   and the same words. It went.
-//! * Not there, in a time read whole: it is sent again, [`TRIES`] times in all. A listing may be behind
+//! * Not there, in a time read whole, Webex's own: it is sent again, [`TRIES`] times in all. A listing may be behind
 //!   what was just done ([`LAG_MS`]), so what isn't in it yet is looked for once more after that long.
 //! * Anything else is a doubt, and its writer decides: more came since than was read; a message that is
 //!   nearly this one (other words, or created just before by a clock that may differ); a file, which is
@@ -53,6 +53,8 @@ pub(super) fn look(w: &mut Worker, r: &OutRecord) -> Turn {
         None => page,
     };
     let whole = sync::reaches(w, &r.chat, from) && sync::sound(w);
+    // By this computer's clock alone, it may be there under a time that seems to be before.
+    let whole = whole && w.timed();
     let since = w.server_ms().saturating_sub(r.posted);
     match judged(r, &w.me.id, &there) {
         Look::Found(m) => sent(w, r, *m),

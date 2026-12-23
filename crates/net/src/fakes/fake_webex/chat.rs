@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 use super::Reply;
-use crate::fakes::fake_graph::rfc3339;
+use crate::fakes::fake_graph::{http_date, rfc3339};
 use crate::oauth::unpct;
 
 mod contents;
@@ -98,6 +98,8 @@ pub struct Chat {
     pub forms: Vec<Form>,
     /// The time of the next thing done here, in milliseconds.
     pub clock: i64,
+    /// What says the time each answer is dated with, in seconds; none: they aren't, but by `headers`.
+    pub dated: Option<Box<dyn Fn() -> i64 + Send>>,
     /// Requests answered, and messages posted.
     pub asked: usize,
     pub posted: usize,
@@ -128,6 +130,7 @@ impl Chat {
             gets: Vec::new(),
             forms: Vec::new(),
             clock: T0 + 100_000_000,
+            dated: None,
             asked: 0,
             posted: 0,
             done: Vec::new(),
@@ -149,6 +152,9 @@ impl Chat {
             self.routed(base, method, target, body)?
         };
         reply.headers.extend(self.headers.iter().cloned());
+        if let Some(now) = &self.dated {
+            reply.headers.push(("Date".into(), http_date(now())));
+        }
         Some(reply)
     }
 
