@@ -4174,6 +4174,13 @@ tick	Read	既読
 	End this poll? Nobody will be able to vote any more.	このアンケートを終了しますか？以後は誰も投票できません。
 	{n} voters	投票者 {n} 人
 	1 voter	投票者 1 人
+	Who voted	投票した人
+	{n} votes	{n} 票
+	1 vote	1 票
+	{names} and {n} others	{names}、ほか {n} 人
+	{names} and 1 other	{names}、ほか 1 人
+	{n} others	ほか {n} 人
+	1 other	ほか 1 人
 	Poll ended	アンケートは終了しました
 	Results are shown when the poll ends	結果はアンケートの終了後に表示されます
 	This poll has more answers than Quatrelle shows: vote in Talk	このアンケートには Quatrelle が表示できるより多くの回答があります。Talk で投票してください

@@ -49,7 +49,7 @@ pub(crate) use menus::{
 };
 pub(crate) use view::ChatView;
 
-pub(crate) use chat::{Pane, Reader, chat, show as show_chat, tag as chat_tag};
+pub(crate) use chat::{Pane, Reader, chat, poll_voters, show as show_chat, tag as chat_tag};
 #[cfg(test)]
 pub(crate) use events::title_of;
 pub(crate) use events::{TEAMS_EVENTS_A_FRAME, TeamsQueue, announce};

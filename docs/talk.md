@@ -292,7 +292,9 @@ none is made or voted in where the user can't write.
 - **Results.** The counts come once the user has voted, and who voted for what once the poll has
   ended; an anonymous poll gives its counts at the end and never a name. The server decides: the
   card shows what it sends. Percentages are of the people who voted, so with several answers allowed
-  they can add up to more than 100.
+  they can add up to more than 100. The names are under each answer, as many as fit on a line and
+  the others counted, the user first; **Who voted** opens the whole list, answer by answer. Without
+  names, nothing is said of them.
 - **Ending.** Its author or a moderator can end a poll, asked first: for everyone, for good.
 - **Online only.** A poll or a vote never waits in the outbox, where it could go once the poll has
   ended. When the answer to a new poll is lost, the window says it may have been created, and
@@ -467,7 +469,8 @@ a restart, and a send whose answer was lost is looked for before it is sent agai
   before someone is taken out. Only someone the directory gave is added, only someone of the list last read is
   changed, and nothing goes to a conversation that isn't the one asked for. A right the server
   announces only shows an entry: its refusal decides.
-- **Polls.** At most 100 answers and 200 voters' names are read, and 50 polls kept. A burst of votes
+- **Polls.** At most 100 answers and 5,000 voters' names are read, in an answer of at most 1 MiB, and
+  50 polls kept; only the names in sight are laid out. A burst of votes
   costs one reading of a poll every 3 seconds, and only of the polls on screen.
 - **Sounds.** A sound received is told by its first bytes, never by its name or what its sender says
   it is. It is decoded a fraction of a second at a time, never whole, within caps on its size, its

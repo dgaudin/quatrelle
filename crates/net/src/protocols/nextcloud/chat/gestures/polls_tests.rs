@@ -520,7 +520,8 @@ fn a_poll_longer_than_what_is_read_is_shown_cut() {
         panic!("{events:?}")
     };
     assert!(p.cut && p.closed && !p.votable());
-    assert_eq!((p.options.len(), p.votes.clone(), p.voters, p.details.len()), (3, Some(vec![0, 6_000, 0]), Some(6_000), POLL_NAMES));
+    assert_eq!((p.options.len(), p.votes.clone(), p.voters), (3, Some(vec![0, 6_000, 0]), Some(6_000)));
+    assert!((4_000..=POLL_NAMES).contains(&p.details.len()), "the first ones: {}", p.details.len());
     // Cut among its answers: those that came, and no count.
     let long = format!(r#"{{"ocs":{{"meta":{{}},"data":{{"id":7,"question":"q","options":["a","{}"]}}}}}}"#, "b".repeat(POLL_BODY));
     h.advance(4);

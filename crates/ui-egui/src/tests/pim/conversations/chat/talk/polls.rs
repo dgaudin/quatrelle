@@ -11,8 +11,11 @@ use quatrelle_engine::model::NextcloudCaps;
 use quatrelle_engine::model::pim::talk::{NewPoll, POLL_CUT, POLL_ENDED, POLL_MAYBE, POLL_NO_VOTE, POLL_SAID, TalkPoll, VOICE_KEPT};
 
 use super::*;
+use crate::conversations::poll_voters::{self, VotersForm};
 use crate::panes::talk::poll::{self, EndPoll, PollForm};
 use crate::{Action, Dialog};
+
+mod voters;
 
 const PANE: egui::Vec2 = egui::vec2(760.0, 700.0);
 
@@ -57,6 +60,7 @@ struct Seen {
     ctx: egui::Context,
     acts: Vec<(String, serde_json::Value)>,
     dialogs: Vec<(String, String)>,
+    voters: Vec<VotersForm>,
     time: f64,
     size: egui::Vec2,
 }
@@ -71,7 +75,7 @@ impl Seen {
         open(&mut a, "r1");
         let ask = Attachment::Poll { id: "7".into(), question: "Which day\u{202E}\nfor the roof?".into() };
         messages(&mut a, "r1", vec![ChatMessage { attachments: vec![ask], ..from("r1", 5, person("bob", "Bruno Modèle"), "") }]);
-        let mut s = Seen { a, dir, ctx: egui::Context::default(), acts: vec![], dialogs: vec![], time: 0.0, size: PANE };
+        let mut s = Seen { a, dir, ctx: egui::Context::default(), acts: vec![], dialogs: vec![], voters: vec![], time: 0.0, size: PANE };
         s.known(known);
         s.settle();
         s
@@ -99,6 +103,7 @@ impl Seen {
             match a {
                 Action::Run(id, p) => self.acts.push((id.to_string(), p)),
                 Action::Dialog(Dialog::TalkEndPoll(f)) => self.dialogs.push((f.chat, f.poll)),
+                Action::Dialog(Dialog::TalkVoters(f)) => self.voters.push(f),
                 _ => {}
             }
         }
@@ -422,31 +427,6 @@ fn a_strangers_texts_stay_on_the_card() {
     }
 }
 
-/// Who voted for what is named on hover, a guest marked as one, at most twenty and without what
-/// could turn the line around.
-#[test]
-fn who_voted_is_named_on_hover() {
-    let mut s = Seen::new("talk-poll-who", Some(voted()));
-    let hover = |s: &mut Seen| {
-        let seen = s.settle();
-        let at = rect_of(&seen, "71%").unwrap_or_else(|| panic!("{seen:?}"));
-        s.frame(vec![Event::PointerMoved(at.right_center() + egui::vec2(9.0, 0.0))]);
-        for _ in 0..40 {
-            s.frame(vec![]);
-        }
-        let seen = s.frame(vec![]);
-        s.frame(vec![Event::PointerMoved(egui::pos2(2.0, 2.0))]);
-        seen
-    };
-    let seen = hover(&mut s);
-    assert!(rect_of(&seen, "Ana Exemple, Zoé (guest)").is_some(), "{seen:?}");
-    let many = (0..60).map(|i| (1, person(&i.to_string(), &format!("P\u{202E}\n{i}")))).collect();
-    s.known(Some(TalkPoll { details: many, ..voted() }));
-    let seen = hover(&mut s);
-    let named = seen.iter().find(|(t, _)| t.starts_with("P 0, P 1")).unwrap_or_else(|| panic!("{seen:?}"));
-    assert!(named.0.ends_with("P 19, …") && !named.0.contains('\u{202E}'), "{}", named.0);
-}
-
 /// "End poll" asks first; the question names the poll, a click as it appears (the second of a
 /// double one) isn't its yes, and a poll ended meanwhile isn't ended again.
 #[test]
@@ -713,7 +693,7 @@ fn gallery(a: &mut MailApp, arabic: bool) {
         base(2, TalkPoll { max_votes: 0, voters: Some(3), ..day() }),
         base(3, voted()),
         base(4, TalkPoll { anonymous: true, mine: vec![2], ..day() }),
-        base(5, TalkPoll { closed: true, votes: Some(vec![12, 105, 0]), voters: Some(117), max_votes: 0, ..voted() }),
+        base(5, TalkPoll { closed: true, votes: Some(vec![12, 105, 0]), voters: Some(117), max_votes: 0, details: voters::crowd(arabic), ..voted() }),
         TalkPoll {
             question: format!("{long}: does that suit everybody, and if not, what would?"),
             options: vec![format!("{long}. {long}"), "Pneumonoultramicroscopicsilicovolcanoconiosis".repeat(4), "No".into()],
@@ -797,6 +777,15 @@ fn the_cards_are_drawn_light_dark_and_right_to_left() {
             frame_with_size(&ctx, &mut a, &mut tex, vec![], None, (1100, 700));
         }
         frame_with_size(&ctx, &mut a, &mut tex, vec![], png("end"), (1100, 700));
+        a.ui.dialog = Some(Dialog::TalkVoters(VotersForm { chat: row_id("sample", "r1"), poll: 5 }));
+        for _ in 0..12 {
+            frame_with_size(&ctx, &mut a, &mut tex, vec![], None, (1100, 700));
+        }
+        let (_, shapes) = frame_with_size(&ctx, &mut a, &mut tex, vec![], png("voters"), (1100, 700));
+        let seen = texts_of(&shapes);
+        let (you, face) = (rect_of(&seen, if language == "ar" { "أنت" } else { "You" }), rect_of(&seen, "AE"));
+        let (you, face) = (you.unwrap_or_else(|| panic!("{seen:?}")), face.unwrap_or_else(|| panic!("{seen:?}")));
+        assert_eq!(you.left() > face.right(), language != "ar", "the initials are before the name as the language reads");
         crate::i18n::set_current(crate::i18n::Lang::EN);
         let _ = std::fs::remove_dir_all(dir);
     }

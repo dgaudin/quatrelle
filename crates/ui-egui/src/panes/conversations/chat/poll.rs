@@ -2,7 +2,8 @@
 // Copyright (c) 2026 Didier Gaudin
 //! A poll in a Talk conversation, as a card: its question, its answers to choose from (one, or
 //! several), and once the user has voted, or it has ended, the counts its server gives, with who
-//! voted for what where it says so. The poll is asked of the engine (`talk.poll`) once its message
+//! voted for what where it says so: a line of names under each answer, and "Who voted", a window
+//! of them all ([`voters`]). The poll is asked of the engine (`talk.poll`) once its message
 //! is on screen; until it comes the card says "Loading…", and one no longer on the server is its
 //! question alone. A vote, its change and its taking back go out as `talk.vote`; "End poll" asks
 //! first (`panes/talk/poll.rs`). What the user is choosing is theirs ([`Card`]): a poll read again,
@@ -10,14 +11,14 @@
 //!
 //! What is hostile here: the question, the answers, the counts and the names of those who voted are
 //! strangers': each text on one line without bidi or control characters, cut to a few rows of the
-//! card (whole on hover), at most [`MOST`] polls a message and [`NAMES_MAX`] names a hover. A poll
-//! cut by the worker takes no vote: it would replace a choice that isn't shown. A vote names only
-//! answers the poll has now ([`TalkPoll::choice_ok`]), whatever was chosen before it changed.
+//! card (whole on hover), at most [`MOST`] polls a message. A poll cut by the worker takes no vote:
+//! it would replace a choice that isn't shown. A vote names only answers the poll has now
+//! ([`TalkPoll::choice_ok`]), whatever was chosen before it changed.
 
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{Align, Color32, Layout, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use quatrelle_engine::model::pim::talk::{POLL_CUT, POLL_QUESTION, TalkPoll, poll_number, share_of};
-use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, NAME_CHARS, Sender, Status, short_line};
+use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, Status, short_line};
 use serde_json::json;
 
 use super::{ConversationsUi, Pane, Service};
@@ -25,10 +26,10 @@ use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
+pub(crate) mod voters;
+
 /// The most polls of a message drawn.
 const MOST: usize = 20;
-/// The most names a hover lists of who chose an answer.
-const NAMES_MAX: usize = 20;
 /// The widest a card is, and the narrowest what it holds is laid out.
 const WIDEST: f32 = 340.0;
 const NARROWEST: f32 = 40.0;
@@ -297,28 +298,31 @@ impl Drawn<'_> {
     /// The answers with their counts, as far as the server gives them; the user's own ticked.
     fn results(&self, ui: &mut Ui) {
         let t = &self.p.t;
-        let named = !self.poll.details.is_empty();
+        let chose = voters::chose(self.poll, self.p.me, voters::LINE_NAMES);
         for (n, answer) in (0u32..).zip(&self.poll.options) {
             let answer = plain(answer);
             let mine = self.poll.mine.contains(&n);
             let end = self.count(ui, n);
             let tick = if mine { SMALL_ICON } else { 0.0 };
-            let info = if named { SMALL_ICON } else { 0.0 };
             let width = ui.available_width();
             let font = if mine { theme::bold(13.0) } else { theme::regular(13.0) };
-            let g = laid(ui, &answer, font, t.text, width - end.width() - tick - info, ANSWER_ROWS);
+            let g = laid(ui, &answer, font, t.text, width - end.width() - tick, ANSWER_ROWS);
             let bar = if end.count.is_some() { 9.0 } else { 0.0 };
-            let (rect, resp) = ui.allocate_exact_size(vec2(width, g.size().y + bar + 4.0), Sense::hover());
-            let said = if mine { format!("{}, {}", end.said(&answer), tl!("Your vote")) } else { end.said(&answer) };
+            // Who chose it, under its bar.
+            let names = usize::try_from(n).ok().and_then(|n| chose.get(n)).and_then(|c| voters::line(ui, t, c, width));
+            let under = names.as_ref().map_or(0.0, |g| g.size().y + 3.0);
+            let (whole, resp) = ui.allocate_exact_size(vec2(width, g.size().y + bar + 4.0 + under), Sense::hover());
+            let rect = whole.with_max_y(whole.bottom() - under);
+            let mut said = if mine { format!("{}, {}", end.said(&answer), tl!("Your vote")) } else { end.said(&answer) };
+            if let Some(g) = names {
+                said = format!("{said}: {}", g.text());
+                voters::paint_line(ui, t, g, whole);
+            }
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &said));
             let row = g.rows.first().map_or(16.0, |r| r.rect().height());
             let middle = rect.top() + 2.0 + row / 2.0;
-            let (rest, info) = split_end(rect.x_range(), info);
-            let (text, numbers) = split_end(rest, end.width());
+            let (text, numbers) = split_end(rect.x_range(), end.width());
             end.paint(ui, t, numbers, middle);
-            if named {
-                self.who(ui, n, Rect::from_center_size(pos2(info.center(), middle), vec2(SMALL_ICON, SMALL_ICON)), &answer);
-            }
             let (cut, wide) = (g.elided, g.size().x);
             ui.painter().galley(start_of(&g, text, rect.top() + 2.0), g, t.text);
             if mine {
@@ -351,30 +355,6 @@ impl Drawn<'_> {
         // The share's column is as wide for each: the counts are one under the other.
         let column = share.map_or(0.0, |_| g(percent(100), t.dim).size().x + 6.0);
         End { count: count.map(|c| g(c.to_string(), t.text)), share, percent: share.map(|s| g(percent(s), t.dim)), column }
-    }
-
-    /// Who chose answer `n`, where the server says so: an icon that names them on hover.
-    fn who(&self, ui: &mut Ui, n: u32, at: Rect, answer: &str) {
-        let of = || self.poll.details.iter().filter(|(m, _)| *m == n).map(|(_, who)| who);
-        let mut names: Vec<String> = of().map(|w| self.name(w)).filter(|w| !w.is_empty()).take(NAMES_MAX).collect();
-        if names.is_empty() {
-            return;
-        }
-        if of().nth(NAMES_MAX).is_some() {
-            names.push("…".into());
-        }
-        let names = names.join(", ");
-        let resp = ui.interact(at, ui.scope_id().with(("talk-poll-who", self.number, n)), Sense::hover());
-        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{answer}: {names}")));
-        let t = &self.p.t;
-        icons::paint(ui.painter(), icons::centered(at, 13.0), Icon::Info, if resp.hovered() { t.text } else { t.dim });
-        resp.on_hover_text(names);
-    }
-
-    /// Somebody who voted, a guest marked as one.
-    fn name(&self, who: &Sender) -> String {
-        let name = widgets::shorten(&plain(&self.p.sender_name(who)), NAME_CHARS);
-        if matches!(who, Sender::Guest { .. }) && !name.is_empty() { tf!("{name} (guest)", name = name) } else { name }
     }
 
     /// Under the answers: whether it ended, how many voted, how one votes; and what isn't shown.
@@ -417,7 +397,9 @@ impl Drawn<'_> {
     fn buttons(&self, ui: &mut Ui, state: &mut Card, (can_vote, voting, going): (bool, bool, bool), acts: &mut Vec<Action>) {
         let (poll, t) = (self.poll, &self.p.t);
         let can_end = !poll.closed && !state.changing && self.p.s.talk_can_end_poll(self.chat, poll);
-        if !can_vote && !can_end {
+        // Where the server names those who voted; it isn't said that it will.
+        let named = !poll.details.is_empty() && !state.changing;
+        if !can_vote && !can_end && !named {
             return;
         }
         if going {
@@ -450,15 +432,26 @@ impl Drawn<'_> {
                 acts.push(crate::panes::talk::poll::ask_end(self.chat, self.id));
             }
         };
+        let who = |ui: &mut Ui, acts: &mut Vec<Action>| {
+            if named && ui.button(tl!("Who voted")).clicked() {
+                acts.push(voters::open(self.chat, self.number));
+            }
+        };
         let first = if voting { widgets::primary_button_w(ui, "Vote") } else { widgets::plain_button_w(ui, "Change my vote") };
-        if first + widgets::plain_button_w(ui, "End poll") + 8.0 > ui.available_width() {
-            main(ui, state, acts);
-            end(ui, acts);
+        let widths = [(can_vote, first), (named, widgets::plain_button_w(ui, "Who voted")), (can_end, widgets::plain_button_w(ui, "End poll"))];
+        if widths.iter().filter(|(there, _)| *there).map(|(_, w)| w + 8.0).sum::<f32>() > ui.available_width() + 8.0 {
+            // On as many rows as they take.
+            ui.horizontal_wrapped(|ui| {
+                main(ui, state, acts);
+                who(ui, acts);
+                end(ui, acts);
+            });
             return;
         }
         // The vote's where the row starts, the end's at its end.
         ui.horizontal(|ui| {
             main(ui, state, acts);
+            who(ui, acts);
             let away = if rtl() { Layout::left_to_right(Align::Center) } else { Layout::right_to_left(Align::Center) };
             ui.with_layout(away, |ui| end(ui, acts));
         });

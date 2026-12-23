@@ -4176,6 +4176,13 @@ tick	Read	읽음
 	End this poll? Nobody will be able to vote any more.	이 설문을 종료할까요? 더 이상 아무도 투표할 수 없습니다.
 	{n} voters	투표자 {n}명
 	1 voter	투표자 1명
+	Who voted	투표한 사람
+	{n} votes	{n}표
+	1 vote	1표
+	{names} and {n} others	{names} 외 {n}명
+	{names} and 1 other	{names} 외 1명
+	{n} others	외 {n}명
+	1 other	외 1명
 	Poll ended	설문이 종료됨
 	Results are shown when the poll ends	결과는 설문이 종료되면 표시됩니다
 	This poll has more answers than Quatrelle shows: vote in Talk	이 설문에는 Quatrelle이 표시하는 것보다 답변이 많습니다. Talk에서 투표하세요

@@ -4176,6 +4176,13 @@ tick	Read	Letto
 	End this poll? Nobody will be able to vote any more.	Chiudere questo sondaggio? Nessuno potrà più votare.
 	{n} voters	{n} votanti
 	1 voter	1 votante
+	Who voted	Chi ha votato
+	{n} votes	{n} voti
+	1 vote	1 voto
+	{names} and {n} others	{names} e altre {n} persone
+	{names} and 1 other	{names} e un’altra persona
+	{n} others	Altre {n} persone
+	1 other	Un’altra persona
 	Poll ended	Sondaggio chiuso
 	Results are shown when the poll ends	I risultati compaiono alla chiusura del sondaggio
 	This poll has more answers than Quatrelle shows: vote in Talk	Questo sondaggio ha più risposte di quante Quatrelle ne mostri: vota in Talk

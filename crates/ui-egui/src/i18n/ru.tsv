@@ -4178,6 +4178,13 @@ tick	Read	Прочитано
 	End this poll? Nobody will be able to vote any more.	Завершить этот опрос? Больше никто не сможет проголосовать.
 	{n} voters	Проголосовавших: {n}
 	1 voter	Проголосовал один человек
+	Who voted	Кто проголосовал
+	{n} votes	Голосов: {n}
+	1 vote	1 голос
+	{names} and {n} others	{names} и ещё {n}
+	{names} and 1 other	{names} и ещё 1
+	{n} others	Ещё {n}
+	1 other	Ещё 1
 	Poll ended	Опрос завершён
 	Results are shown when the poll ends	Результаты появятся по завершении опроса
 	This poll has more answers than Quatrelle shows: vote in Talk	В этом опросе больше ответов, чем показывает Quatrelle: голосуйте в Talk

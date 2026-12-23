@@ -4182,6 +4182,13 @@ tick	Read	تمت القراءة
 	End this poll? Nobody will be able to vote any more.	هل تريد إنهاء هذا الاستطلاع؟ لن يتمكن أحد من التصويت بعد ذلك.
 	{n} voters	عدد المصوّتين: {n}
 	1 voter	مصوّت واحد
+	Who voted	من صوّت
+	{n} votes	عدد الأصوات: {n}
+	1 vote	صوت واحد
+	{names} and {n} others	{names} و{n} آخرين
+	{names} and 1 other	{names} وشخص آخر
+	{n} others	آخرون: {n}
+	1 other	شخص آخر
 	Poll ended	انتهى الاستطلاع
 	Results are shown when the poll ends	تظهر النتائج عند انتهاء الاستطلاع
 	This poll has more answers than Quatrelle shows: vote in Talk	يحتوي هذا الاستطلاع على إجابات أكثر مما يعرضه Quatrelle: صوّت في Talk

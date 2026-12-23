@@ -4176,6 +4176,13 @@ tick	Read	Lida
 	End this poll? Nobody will be able to vote any more.	Encerrar esta enquete? Ninguém mais poderá votar.
 	{n} voters	{n} votantes
 	1 voter	1 votante
+	Who voted	Quem votou
+	{n} votes	{n} votos
+	1 vote	1 voto
+	{names} and {n} others	{names} e mais {n}
+	{names} and 1 other	{names} e mais 1
+	{n} others	Mais {n} pessoas
+	1 other	Mais 1 pessoa
 	Poll ended	Enquete encerrada
 	Results are shown when the poll ends	Os resultados aparecem quando a enquete terminar
 	This poll has more answers than Quatrelle shows: vote in Talk	Esta enquete tem mais respostas do que o Quatrelle mostra: vote no Talk

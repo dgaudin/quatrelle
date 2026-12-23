@@ -62,7 +62,7 @@ impl Dialog {
     /// One only to look at, put away by a click beside it as well; any other keeps what's in it
     /// until Escape or one of its buttons.
     pub fn closes_on_a_click_beside(&self) -> bool {
-        matches!(self, Dialog::Preview { .. } | Dialog::PicturePreview { .. })
+        matches!(self, Dialog::Preview { .. } | Dialog::PicturePreview { .. } | Dialog::TalkVoters(_))
     }
 
     /// A dialog that acts on the message it was opened for: from a message's own window, it shows

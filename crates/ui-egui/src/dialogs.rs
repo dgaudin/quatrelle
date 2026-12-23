@@ -456,6 +456,8 @@ pub enum Dialog {
     TalkMembers(Box<crate::panes::talk::members::MembersForm>),
     /// Confirmation before `talk.closePoll`, for everyone and for good.
     TalkEndPoll(crate::panes::talk::poll::EndPoll),
+    /// Talk: who voted for what in a poll, to look at.
+    TalkVoters(crate::conversations::poll_voters::VotersForm),
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
@@ -516,7 +518,7 @@ pub(crate) fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 
 /// A Close button on its own row, the default one (Enter closes too, [`enter`]); whether the
 /// dialog stays open.
-fn close_row(ui: &mut Ui) -> bool {
+pub(crate) fn close_row(ui: &mut Ui) -> bool {
     button_row(ui, |ui| !ui.button(tl!("Close")).clicked()) && !enter(ui)
 }
 
@@ -683,6 +685,7 @@ fn body(
         Dialog::TalkPoll(f) => crate::panes::talk::poll::draw(ui, f, s, t, acts),
         Dialog::TalkMembers(f) => crate::panes::talk::members::draw(ui, f, s, t, acts),
         Dialog::TalkEndPoll(f) => crate::panes::talk::poll::draw_end(ui, f, s, t, acts),
+        Dialog::TalkVoters(f) => crate::conversations::poll_voters::draw(ui, f, s, t),
         Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::FolderSize { .. } => folder_sizes::draw(ui, d, s, t, acts),
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),

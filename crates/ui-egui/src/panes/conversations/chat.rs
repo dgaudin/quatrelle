@@ -40,6 +40,7 @@ use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
 pub(crate) use heights::Heights;
 pub(super) use parts::THUMB;
+pub(crate) use poll::voters as poll_voters;
 pub(super) use quote::name_of;
 
 mod audio;
@@ -429,18 +430,23 @@ fn message(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, m: &ChatMessage, firs
 /// The sender's picture: their photo once it came, else their initials.
 fn avatar(p: &Pane, ui: &mut Ui, at: egui::Pos2, sender: &Sender) {
     let name = p.sender_name(sender);
-    let key = match sender {
-        Sender::User { id, .. } | Sender::App { id, .. } | Sender::Guest { id, .. } | Sender::Federated { id, .. } => id.as_str(),
-        Sender::Nobody | Sender::Deleted => "",
-    };
     if let Sender::User { id, .. } = sender
         && let Some(photo) = p.pics.photo(id)
     {
         photo.round(ui, at, 16.0);
         return;
     }
+    initials(ui, at, 16.0, &name, sender, p.t.dark);
+}
+
+/// The initials of `name`, in the round and the colour that are `sender`'s everywhere.
+fn initials(ui: &Ui, at: egui::Pos2, radius: f32, name: &str, sender: &Sender, dark: bool) {
+    let key = match sender {
+        Sender::User { id, .. } | Sender::App { id, .. } | Sender::Guest { id, .. } | Sender::Federated { id, .. } => id.as_str(),
+        Sender::Nobody | Sender::Deleted => "",
+    };
     let initials: String = name.split(' ').filter_map(|w| w.chars().find(|c| c.is_alphanumeric())).take(2).flat_map(char::to_uppercase).collect();
-    widgets::avatar(ui, at, 16.0, &initials, theme::avatar_color(key, p.t.dark));
+    widgets::avatar(ui, at, radius, &initials, theme::avatar_color(key, dark));
 }
 
 /// Above the first of a row: "External" first when the sender isn't proven of the

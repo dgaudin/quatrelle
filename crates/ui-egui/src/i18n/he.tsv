@@ -4174,6 +4174,13 @@ tick	Read	נקרא
 	End this poll? Nobody will be able to vote any more.	לסיים את הסקר? איש לא יוכל עוד להצביע.
 	{n} voters	{n} מצביעים
 	1 voter	מצביע אחד
+	Who voted	מי הצביע
+	{n} votes	{n} הצבעות
+	1 vote	הצבעה אחת
+	{names} and {n} others	{names} ועוד {n}
+	{names} and 1 other	{names} ועוד אחד
+	{n} others	ועוד {n}
+	1 other	ועוד אחד
 	Poll ended	הסקר הסתיים
 	Results are shown when the poll ends	התוצאות יוצגו בסיום הסקר
 	This poll has more answers than Quatrelle shows: vote in Talk	בסקר הזה יש יותר תשובות ממה ש-Quatrelle מציג: יש להצביע ב-Talk

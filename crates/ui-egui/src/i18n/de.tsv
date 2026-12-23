@@ -4173,6 +4173,13 @@ tick	Read	Gelesen
 	End this poll? Nobody will be able to vote any more.	Diese Umfrage beenden? Danach kann niemand mehr abstimmen.
 	{n} voters	{n} Abstimmende
 	1 voter	1 Person hat abgestimmt
+	Who voted	Wer abgestimmt hat
+	{n} votes	{n} Stimmen
+	1 vote	1 Stimme
+	{names} and {n} others	{names} und {n} weitere
+	{names} and 1 other	{names} und 1 weitere Person
+	{n} others	{n} weitere
+	1 other	1 weitere Person
 	Poll ended	Umfrage beendet
 	Results are shown when the poll ends	Die Ergebnisse erscheinen, wenn die Umfrage endet
 	This poll has more answers than Quatrelle shows: vote in Talk	Diese Umfrage hat mehr Antworten, als Quatrelle zeigt: Stimmen Sie in Talk ab

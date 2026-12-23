@@ -4175,6 +4175,13 @@ tick	Read	Gelezen
 	End this poll? Nobody will be able to vote any more.	Deze peiling sluiten? Niemand kan dan nog stemmen.
 	{n} voters	{n} stemmers
 	1 voter	1 stemmer
+	Who voted	Wie heeft gestemd
+	{n} votes	{n} stemmen
+	1 vote	1 stem
+	{names} and {n} others	{names} en {n} anderen
+	{names} and 1 other	{names} en 1 ander
+	{n} others	{n} anderen
+	1 other	1 ander
 	Poll ended	Peiling gesloten
 	Results are shown when the poll ends	De resultaten verschijnen als de peiling sluit
 	This poll has more answers than Quatrelle shows: vote in Talk	Deze peiling heeft meer antwoorden dan Quatrelle toont: stem in Talk

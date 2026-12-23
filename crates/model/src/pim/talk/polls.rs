@@ -22,8 +22,9 @@ pub const POLL_OPTIONS_READ: usize = 100;
 pub const POLL_QUESTION: usize = 1_000;
 /// The most characters of an answer, read or written.
 pub const POLL_ANSWER: usize = 500;
-/// The most names kept of who voted for what.
-pub const POLL_NAMES: usize = 200;
+/// The most names kept of who voted for what: a large conversation's, and about as many as an
+/// answer of [`POLL_BODY`] holds.
+pub const POLL_NAMES: usize = 5_000;
 /// The fewest and the most answers of a poll made from here.
 pub const POLL_OPTIONS_MIN: usize = 2;
 pub const POLL_OPTIONS_MAX: usize = 20;

@@ -4177,6 +4177,13 @@ tick	Read	Leído
 	End this poll? Nobody will be able to vote any more.	¿Cerrar esta encuesta? Ya nadie podrá votar.
 	{n} voters	{n} votantes
 	1 voter	1 votante
+	Who voted	Quién ha votado
+	{n} votes	{n} votos
+	1 vote	1 voto
+	{names} and {n} others	{names} y {n} más
+	{names} and 1 other	{names} y 1 más
+	{n} others	{n} personas más
+	1 other	1 persona más
 	Poll ended	Encuesta cerrada
 	Results are shown when the poll ends	Los resultados se muestran al cerrar la encuesta
 	This poll has more answers than Quatrelle shows: vote in Talk	Esta encuesta tiene más respuestas de las que muestra Quatrelle: vote en Talk

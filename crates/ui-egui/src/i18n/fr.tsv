@@ -4177,6 +4177,13 @@ tick	Read	Lu
 	End this poll? Nobody will be able to vote any more.	Clore ce sondage ? Plus personne ne pourra voter.
 	{n} voters	{n} votants
 	1 voter	1 votant
+	Who voted	Qui a voté
+	{n} votes	{n} voix
+	1 vote	1 voix
+	{names} and {n} others	{names} et {n} autres
+	{names} and 1 other	{names} et 1 autre
+	{n} others	{n} autres
+	1 other	1 autre
 	Poll ended	Sondage terminé
 	Results are shown when the poll ends	Les résultats s’affichent à la fin du sondage
 	This poll has more answers than Quatrelle shows: vote in Talk	Ce sondage a plus de réponses que Quatrelle n’en montre : votez dans Talk
