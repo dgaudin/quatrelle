@@ -34,5 +34,10 @@ quatrelle-cli [--data DIR] <command>
                                  what Graph allows with someone of another organisation: says
                                  what it will do and waits for yes; a file or a chat of
                                  theirs is only read
+  webex check --client CLIENT_ID [--space LINK-OR-ID [--say]]
+                                 sign in to Webex and check what it gives of your spaces and
+                                 messages: numbers only (docs/webex.md); --say writes two
+                                 messages in the space given, once you typed yes, and deletes
+                                 them
   --version                      print the version
   --help                         print this help (no data folder is opened)

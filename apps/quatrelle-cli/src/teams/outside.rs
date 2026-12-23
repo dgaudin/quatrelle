@@ -10,19 +10,13 @@
 use std::io::BufRead;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
-use std::time::Duration;
 
 use quatrelle_net::teams::{OutsideAddress, OutsideCheck, TeamsClient, outside_address, outside_file, run_outside_check};
 
-use super::errln;
+use crate::checks::{confirmed, errln, on_ctrl_c};
 
 /// The longest message `--say` takes, in characters.
 const MESSAGE_MAX: usize = 1000;
-/// How long Ctrl+C may take to be listened for.
-const LISTEN: Duration = Duration::from_secs(5);
-/// What a program stopped by Ctrl+C exits with.
-const INTERRUPTED: i32 = 130;
 
 /// What the command line asks about people outside.
 #[derive(Default)]
@@ -101,16 +95,7 @@ pub(super) fn plan(message: bool) -> Vec<&'static str> {
 /// The plan said and `yes` waited for, typed whole: anything else, or no terminal to type it at, is
 /// a no.
 pub(super) fn confirm(message: bool, terminal: bool, typed: &mut dyn BufRead, say: &mut dyn FnMut(&str)) -> Result<(), String> {
-    for line in plan(message) {
-        say(line);
-    }
-    if !terminal {
-        return Err("--outside needs a terminal to type yes at; nothing was done".into());
-    }
-    say("Type yes to go on:");
-    let mut line = String::new();
-    let read = typed.read_line(&mut line);
-    if read.is_ok() && line.trim_end_matches(['\r', '\n']) == "yes" { Ok(()) } else { Err("not confirmed; nothing was done".into()) }
+    confirmed("--outside", &plan(message), terminal, typed, say)
 }
 
 /// The check against Graph at `base` with `token`: every line said through `say`.
@@ -123,33 +108,16 @@ pub(super) fn check_with(base: &str, token: &str, check: &OutsideCheck, say: &mu
 /// From now on the first Ctrl+C raises `stop`, and the second leaves at once. An error when it
 /// can't be listened for: the check mustn't begin, as its file could stay.
 pub(super) fn stop_on_ctrl_c(stop: Arc<AtomicBool>) -> Result<(), String> {
-    let failed = || "Ctrl+C can't be listened for; nothing was done".to_string();
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|_| failed())?;
-    let (ready, listening) = mpsc::channel();
-    std::thread::spawn(move || {
-        runtime.block_on(async move {
-            let mut first = std::pin::pin!(tokio::signal::ctrl_c());
-            // Its first poll is what installs the listener.
-            let pressed = std::future::poll_fn(|cx| {
-                let now = first.as_mut().poll(cx);
-                let _ = ready.send(!matches!(now, std::task::Poll::Ready(Err(_))));
-                now
-            });
-            if pressed.await.is_err() {
-                return;
-            }
-            stop.store(true, Ordering::SeqCst);
-            errln("stopping: the test file is deleted first (Ctrl+C again leaves at once, and it may stay)");
-            if tokio::signal::ctrl_c().await.is_ok() {
-                std::process::exit(INTERRUPTED);
-            }
-        });
-    });
-    if listening.recv_timeout(LISTEN) == Ok(true) { Ok(()) } else { Err(failed()) }
+    on_ctrl_c(move || {
+        stop.store(true, Ordering::SeqCst);
+        errln("stopping: the test file is deleted first (Ctrl+C again leaves at once, and it may stay)");
+    })
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::super::{USAGE, parse, run_with};
     use super::*;
 

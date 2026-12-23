@@ -28,6 +28,8 @@ use quatrelle_net::oauth;
 use quatrelle_net::teams::{ChannelCheck, CheckOptions, TeamsClient, run_channel_check, run_check};
 use serde_json::Value;
 
+use crate::checks::{errln, launch, outln};
+
 /// Someone of another organisation, a file or a chat of theirs.
 mod outside;
 
@@ -345,38 +347,6 @@ fn sign_in_page(url: &str) -> Result<(), String> {
     errln(&format!("Open this address to sign in: {url}"));
     let _ = launch(url);
     Ok(())
-}
-
-/// Open an address in the system's browser, without a shell.
-fn launch(url: &str) -> Result<(), String> {
-    // Windows: the URL handler itself (`explorer` can split an address at its commas, and a
-    // call link has them); the address goes as one argument, with no shell between. rundll32 is
-    // Windows' own, by its full path: a `rundll32.exe` beside a portable copy would run.
-    #[cfg(windows)]
-    let (opener, first): (std::path::PathBuf, &[&str]) = (crate::windows_program::path("rundll32.exe"), &["url.dll,FileProtocolHandler"]);
-    #[cfg(not(windows))]
-    let (opener, first): (&str, &[&str]) = if cfg!(target_os = "macos") { ("open", &[]) } else { ("xdg-open", &[]) };
-    let mut child = std::process::Command::new(opener)
-        .args(first)
-        .arg(url)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|_| "the browser couldn't be started".to_string())?;
-    // Reaped in the background: the hour may run long after.
-    std::thread::spawn(move || child.wait());
-    Ok(())
-}
-
-fn outln(line: &str) {
-    use std::io::Write;
-    let _ = writeln!(std::io::stdout(), "{}", crate::printable(line));
-}
-
-fn errln(line: &str) {
-    use std::io::Write;
-    let _ = writeln!(std::io::stderr(), "{}", crate::printable(line));
 }
 
 #[cfg(test)]

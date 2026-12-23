@@ -3,6 +3,17 @@
 // Copyright (c) 2026 Didier Gaudin
 //! The CLI's arguments as the system hands them over.
 
+/// The sources that print or start programs, read as text.
+const SOURCES: [&str; 7] = [
+    include_str!("../src/main.rs"),
+    include_str!("../src/checks.rs"),
+    include_str!("../src/teams.rs"),
+    include_str!("../src/webex.rs"),
+    include_str!("../src/webex/typed.rs"),
+    include_str!("../src/running.rs"),
+    include_str!("../src/output.rs"),
+];
+
 /// An argument that isn't Unicode (a file name in another encoding) panicked `std::env::args()`
 /// before anything ran (WordCraft found); it's read lossily now.
 #[test]
@@ -61,9 +72,7 @@ fn what_is_printed_cant_drive_the_terminal() {
 /// is the model; the CLI keeps a copy of it).
 #[test]
 fn windows_programs_are_never_started_by_their_bare_name() {
-    let sources =
-        [include_str!("../src/main.rs"), include_str!("../src/teams.rs"), include_str!("../src/running.rs"), include_str!("../src/output.rs")];
-    for src in sources {
+    for src in SOURCES {
         for line in src.lines() {
             if line.contains(r#"::path(""#) {
                 continue;
@@ -93,8 +102,7 @@ fn windows_programs_are_never_started_by_their_bare_name() {
 /// whoever sent it, and the `source` command prints it).
 #[test]
 fn everything_printed_goes_through_printable() {
-    for src in [include_str!("../src/main.rs"), include_str!("../src/teams.rs"), include_str!("../src/running.rs"), include_str!("../src/output.rs")]
-    {
+    for src in SOURCES {
         for line in src.lines() {
             let direct = line.contains("write!(std::io::stdout()")
                 || line.contains("writeln!(std::io::stdout()")

@@ -38,6 +38,11 @@
 //!                                  what Graph allows with someone of another organisation: says
 //!                                  what it will do and waits for yes; a file or a chat of
 //!                                  theirs is only read
+//!   webex check --client CLIENT_ID [--space LINK-OR-ID [--say]]
+//!                                  sign in to Webex and check what it gives of your spaces and
+//!                                  messages: numbers only (docs/webex.md); --say writes two
+//!                                  messages in the space given, once you typed yes, and deletes
+//!                                  them
 //!   --version                      print the version
 //!   --help                         print this help (no data folder is opened)
 //! ```
@@ -80,12 +85,14 @@ macro_rules! errln {
 }
 
 // After the macros: the modules print with them.
+mod checks;
 mod mcp;
 mod output;
 mod rules;
 mod running;
 mod settings;
 mod teams;
+mod webex;
 #[cfg(windows)]
 mod windows_program;
 
@@ -305,7 +312,7 @@ fn version_line() -> String {
     }
 }
 
-/// The commands the CLI knows, besides `teams` (which opens no data folder) and the help.
+/// The commands the CLI knows, besides `teams` and `webex` (which open no data folder) and the help.
 const COMMANDS: [&str; 14] =
     ["sample", "accounts", "commands", "add", "test", "sync", "rules", "list", "read", "source", "search", "send", "run", "mcp"];
 
@@ -327,6 +334,12 @@ fn run() -> Result<(), String> {
         && let Some(at) = args.rest.iter().position(|a| a == "teams")
     {
         return teams::run(args.rest.get(at + 1..).unwrap_or_default());
+    }
+    // Nor does Webex's.
+    if args.positional(0).as_deref() == Some("webex")
+        && let Some(at) = args.rest.iter().position(|a| a == "webex")
+    {
+        return webex::run(args.rest.get(at + 1..).unwrap_or_default());
     }
     // What only prints opens no data folder, not even the usual one: the help, a command the CLI
     // doesn't know, or none at all.

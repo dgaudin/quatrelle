@@ -21,7 +21,8 @@ schedule the meetings.
      included, so Quatrelle's sign-in listens on this port and no other (File › Options › Webex
      shows the address, with a Copy button).
    - *Scopes*: `meeting:schedules_read`, `meeting:schedules_write` and `spark:people_read`
-     (the last one only names the signed-in account in Options). Quatrelle asks for exactly these.
+     (the last one only names the signed-in account in Options). Quatrelle asks for exactly these;
+     the check of section 7 asks for others.
 2. **Add Integration**. Copy the **Client ID** and the **Client Secret**. The secret is shown once.
 3. In Quatrelle, **File › Options › Webex** (a section of its own, after Calendar):
    - *Site*: the Webex site, for example `example.webex.com`. Never built in.
@@ -160,3 +161,88 @@ registered, confirm once:
    guests. Quatrelle's own invitations never carry the id, but Exchange may add the property to
    the guest's copy. It is harmless (a guest is not the organizer, so the id is never acted on),
    and only the sentence that the id is not written into an invitation depends on it.
+
+## 7. Checking what Webex allows
+
+Quatrelle doesn't read Webex spaces yet. `quatrelle-cli webex check` tells what a chat could do with
+your own account, before one is built: it signs in with your integration, reads, and prints counts,
+yes or no, HTTP statuses, durations and the hosts of files and photos. Never a name, an address, a
+title, a text, an id or a link: what it prints on the standard output can be sent as it is. What is
+for you alone (the sign-in address, the questions) goes to the error output.
+
+It reads only, unless you ask for `--say`. Sixty requests at most, one at a time; if Webex asks to
+wait (HTTP 429), it stops and says so.
+
+### Before
+
+The integration of section 1 serves, with more scopes. On developer.webex.com, **My Webex Apps**, open
+it and tick, besides those it has: `spark:rooms_read`, `spark:messages_read`, `spark:memberships_read`,
+`spark:people_read` and `spark:kms`; and `spark:messages_write` for `--say`. Never `spark:all`, which is
+full access to the account. The Redirect URI stays `http://127.0.0.1:53683/`. Whether
+new scopes sign out the meetings already signed in isn't documented (the last question asks it); a
+separate integration leaves them alone. Name it as you like, but Webex's terms of use refuse "Webex"
+or "Cisco" in an application's name: "Quatrelle" is fine.
+
+Leave a space unread that someone else wrote in, and copy its link (in Webex, the space's settings):
+one of the questions at the end is whether it stayed unread.
+
+### Running it
+
+```
+quatrelle-cli webex check --client <Client ID> --space "webexteams://im?space=…"
+```
+
+The Client Secret is asked for and doesn't show as you type; it is never an argument nor a variable,
+where other programs could read it. Then the browser opens Webex's page. The tokens stay in memory and
+are forgotten at the end, not revoked at Webex; nothing is written to disk or to the keychain, and
+Quatrelle's own sign-in for meetings isn't read.
+
+Without `--space`, the most recently active groups are looked into, three at most, for one with a full
+page of messages. `--space` also takes the id Webex's API gives a space. A busy space tells more: how
+many messages a page can hold shows only where there are more than a thousand.
+
+`--say` goes further, in the space given and in no other: once you typed `yes`, it posts a message,
+changes it, answers it, then deletes both. The people there see them. Use a space of your own. Ctrl+C
+stops it, the messages deleted first; what couldn't be deleted is said.
+
+### What the lines mean
+
+| Line | What it tells |
+|---|---|
+| `sign-in: no (the page came back with the error code …)` | Webex's own code, to the letter: `policy_denied` when the organisation blocks the integration. |
+| `permissions granted` / `not granted` | What the sign-in got of what was asked. `not said by Webex`: the lines that follow tell. |
+| `spaces, the 100 most recently active` | What a chat would ask every few seconds: how long it takes, and whether the order is right. |
+| `spaces, all` | Asked by the thousand, five pages at most. |
+| `spaces damaged` | Rows Webex itself couldn't read in full (its key server didn't answer). |
+| `messages, N asked for: M given (more …)` | The most a page holds: M stays under N though there are more. |
+| `messages looked at` | How many carry each field. |
+| `tags of the html of those that mention someone` | The names of the tags and attributes, no value; `?` stands for a word that isn't HTML's or Webex's. |
+| `replies` | Whether a reply can answer a reply, and what Webex says of a message that was answered and isn't among those read (HTTP 404: deleted). |
+| `members` | What comes with each, and how many are of another organisation. |
+| `files`, `a file's head` | The hosts of the files' addresses, and the answer to `HEAD` for one, which downloads nothing. |
+| `photos` | The hosts of a few people's photos. None is asked. |
+| `lastActivity` | Whether the space, and the hundred, moved while the check read. |
+| `headers about a limit` | The rate limit's headers, if any was seen. |
+| `message sent`, `changed`, `reply sent`, `deleted` | With `--say`: how soon reading shows each, and whether it moved the space's `lastActivity`. |
+| `left in the space` | With `--say`: what couldn't be taken back. |
+
+Then three questions only you can answer, in Webex and in Quatrelle: send the answers with the lines.
+
+### When the organisation blocks integrations
+
+An administrator decides which integrations its people may use, in Control Hub (admin.webex.com),
+**Management › Apps › Integrations**. By default all are allowed. Allowing one for some people only
+takes Pro Pack, an option of the subscription; without it the choice is for all integrations and
+everyone. To ask for yours, give its name, its Client ID, its scopes, its Redirect URI, and who needs
+it. It acts in the name of the person who signs in: it sees only the spaces they are in, holds no
+administrator's right, and can be revoked in the same place.
+
+### What this can't tell
+
+- Whether a reaction, or someone joining, moves `lastActivity`: neither can be made through the API
+  with these scopes.
+- What becomes of a thread whose first message is deleted, but by the statuses above: `--say` deletes
+  its reply first.
+- How often Webex can be asked before it says to wait: the check stays far below the limits it
+  documents.
+- Real time: Webex pushes messages only to a public web address, or through its own software.
