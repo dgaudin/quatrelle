@@ -977,6 +977,11 @@ before anything is asked.
 - **The open room** is waited on by long polling, the server holding each wait for 30 seconds,
   on a thread of its own so that a job is never heard late: one wait at a time, two in flight at
   most. A room not open is not read in the background beyond the catching up above.
+  On a server that says how far everyone has read, the wait names what was last heard of it
+  (`lastCommonReadId`) and ends when that changes: the ticks follow without waiting for the list.
+- **Threads** (Talk 22 and later): a conversation's are read as it opens, a minute apart at least, and
+  when a message says one was started or renamed, every 3 seconds at most; those followed at the start,
+  every 5 minutes and when their list is opened. New replies come with the conversation's messages.
 - **Pages** are 100 messages: the newest when a room is opened, the earlier ones when the user
   goes up.
 - **Sending** is one message at a time, in order, from records kept on disk before anything goes;

@@ -195,6 +195,24 @@ settings a conversation has and which can be changed, for the window, the comman
 agent's question. What was shared and may not have gone is remembered by its content
 (`chat/files/tries.rs`), for files and voice messages alike, by the pool: it outlives the worker.
 
+**Threads.** A reply leaves its conversation only for a thread the server has said to be one
+(`ChatMessage::in_thread`), and the engine, not the worker, sorts the news. The worker reads the lists
+(`chat/requests/threads.rs`, `chat/reading/threads.rs`), keeps what it knows of each thread, with how
+far it was seen here (`chat/store/threads.rs`), and renames and sets levels (`chat/outbox/threads.rs`).
+A thread's replies come by the conversation's own wait and are kept in its copy; a page read for the
+open thread is shown and never kept, which would leave a hole in the copy. The engine holds the open
+thread as a second window beside the conversation's (`OpenThread`, in
+`engine/src/session/pim/chats/talk/gestures/threads.rs`; what is new and what is announced in
+`threads/news.rs`): a message is looked for in both by `TalkChats::held`.
+
+What a Teams channel will use again is written for both services: `ThreadMark` and `ThreadSummary`
+(`model/src/pim/teams/threads.rs`), where a title may be missing and new replies may be counted, and
+the screen (`ui-egui/src/panes/conversations/threads/`: the line under a first message, the band, the
+list, the open thread), which draws a `ChatView`'s `threads` and `thread` and asks for the service's own
+commands (`Service::act`: `openThread`, `closeThread`, `olderInThread`). Talk's alone are the bounds and
+sentences (`model/src/pim/talk/threads.rs`), the worker, the engine's state and commands, the title of a
+thread being started, and `panes/talk/threads/` (the column, those followed, renaming).
+
 Sound (voice messages) is the window's, not the engine's. The computer's microphone and speakers are
 a platform service, `Services::audio()` (`ui-egui/src/services/audio.rs`): the desktop app gives it
 (`apps/quatrelle/src/media/sound.rs`, through PulseAudio's protocol on Linux and the BSDs and WASAPI

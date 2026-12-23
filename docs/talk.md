@@ -207,6 +207,11 @@ Talk, confirm once:
     the session, and is notified of what is written; a password is asked for where there is one.
 16. **Pictures:** an emoji chosen in Talk is drawn in the list, and a colleague's new photo comes,
     at the latest a day after.
+17. **Threads:** one started here, by a text and by a file, is one thread in Talk, with its title;
+    replies of each kind go in it; one started in Talk leaves the conversation here within seconds,
+    its replies with it; a plain answer that quotes a message stays in the conversation; the bell here
+    and Talk's agree; the notification of a reply opens its thread. In a conversation of another
+    server too.
 
 ## 8. Conversations: the Talk module
 
@@ -295,6 +300,52 @@ conversation of another server are changed there.
 
 The link comes after a short sentence the user can change. Nothing is sent by itself: the mail
 opens written, for the user to read and send.
+
+### Threads
+
+On a server whose Talk has threads (22 and later), a discussion can be kept apart from the rest: a
+message with a title, and what answers it. The conversation shows that first message alone, with
+its title, how many replies it has, when the last came, and **New replies** when there are some the
+user hasn't seen. The replies are read in the thread.
+
+- **Seeing them.** **Threads**, in the conversation's bar and menu, lists those of the conversation,
+  the most recently active first. Over the messages, a band names those with new replies. In the list
+  of conversations, the threads' icon comes before a last message written in one.
+- **Opening one.** A click on the line under its first message, in the band or in a list opens it
+  beside the conversation, in a column whose width is kept, or in the messages' place in a narrow
+  window. What leads to a reply (a quote, a search, a notification) opens its thread at that reply.
+  The cross, the arrow or Esc closes it. What was shared and the threads take the same column, one at
+  a time.
+- **Replying.** The thread has its own box and its own draft. A text, files, a voice message, a poll
+  and a message sent later go in it, as in a conversation. **Reply** on its first message opens it.
+  Another thread opened, or this one closed, stops a recording, which waits in its thread.
+- **Starting one.** **Start a thread…**, under the paperclip, asks for a title (200 characters at
+  most), then for its first message: a text, or one file without a text. It can't be started later,
+  nor, with a text, without notifying. A message already sent can't be made into a thread: Talk has
+  no way to.
+- **Renaming one.** **Rename the thread…**, under its ⋯, is for its author and the moderators, and is
+  for everyone. Talk can neither delete nor lock a thread.
+- **Following one.** The bell of a thread has every reply announced; a second click leaves it to the
+  conversation's setting again, and the arrow beside it has the other levels. **Followed threads**, at
+  the head of the list, has those of every conversation, as the server lists them. It is read again
+  when it is opened, else every five minutes: a thread just followed can take that long to be there.
+
+**New replies are known on this computer alone.** Talk has one read mark for a conversation and all
+its threads, so the count of unread messages includes the replies, here as on the phone, and goes once
+the conversation is read. Quatrelle therefore remembers how far each thread was seen here: "New
+replies" stays until that thread is on screen, or until **Mark as read** on the conversation. Another
+device knows nothing of it. A thread met for the first time counts as seen as far as the conversation
+was read.
+
+**Without the network**, a thread shows the replies kept on this computer, and says so. A text written
+in one, or that starts one, waits in the outbox; renaming, following, files, voice messages and polls
+are refused. A page of old replies read from the server is shown and not kept.
+
+**When a thread is gone from the server**, it closes, and the conversation, which stays, says so. What
+was written for it stays "Not sent": it never goes in the conversation instead.
+
+**On a server without threads**, none of this is there, nothing is asked, and every message is in the
+conversation. So is a reply whose thread Quatrelle doesn't know yet, until the server lists it.
 
 ### Polls
 
@@ -520,14 +571,16 @@ after a day, as Talk may not say that it changed.
 
 ### What is marked read, and when
 
-Reading never moves the read marker. A conversation is marked read, up to its last message shown,
-only while it is open and its window is looked at (the module on screen, the window in front); in
-the background nothing is marked, and a conversation left unread keeps its count. A message the
+Reading never moves the read marker. A conversation is marked read, up to its last message, the
+replies of its threads included, only while it is open and its window is looked at (the module on
+screen, the window in front); in the background, or while a thread has its place, nothing is marked,
+and a conversation left unread keeps its count. A message the
 user sends is theirs, not news.
 
-One of the user's own messages has a tick, and two once everyone has read it: within a second or so
-in the open conversation, with the list in the others. Talk lets each person keep to themselves how
-far they have read, and that goes both ways: a user who has chosen so sees no ticks.
+One of the user's own messages has a tick, and two once everyone has read it. The ticks, and who has
+read, follow within a second or two in the open conversation, and with the list in the others. Talk
+lets each person keep to themselves how far they have read, and that goes both ways: a user who has
+chosen so sees no ticks.
 
 Under the last of the user's messages that has been read, and under that one only, the conversation
 says who has:
@@ -571,9 +624,15 @@ first**: while Talk's notifications are shown, a conversation set there to all m
 whichever messages the page asks for, and one set to nothing never is. The bell in the conversation's header shows its level, struck through when nothing
 is announced, and has the menu's choices.
 
-A click on the notification opens the conversation at the message. On Linux and BSD, where the
-desktop shows buttons, **Reply** opens it with the keyboard in the box to write in, and **Mark as
-read** marks the conversation, the window left as it is. Nothing is typed in the notification.
+**A reply in a thread** is announced by the thread's own level, or by the conversation's when it has
+none, under both names ("Budget 2027 › Delivery"); a muted conversation stays silent. With the
+conversation on screen and the thread closed, only a reply that mentions the user, or one of a thread
+followed for all its replies, is announced: the band shows the rest.
+
+A click on the notification opens the conversation at the message, in its thread when it has one. On
+Linux and BSD, where the desktop shows buttons, **Reply** opens it with the keyboard in the box to
+write in, and **Mark as read** marks the conversation, the window left as it is. Nothing is typed in
+the notification.
 
 While Do not disturb holds (the page's "Silence everything", or its quiet hours) nothing is
 announced, and what came meanwhile isn't told afterwards: the badges and counts have it. A call
@@ -604,6 +663,7 @@ never by its version:
 | `scheduled-messages` | no **Send later**, nor list |
 | `rich-object-list-media` | no **Files and links** |
 | `federated-shared-items` | neither files nor **Files and links** in a conversation of another server |
+| `threads` | no threads: their replies are among the other messages |
 | `note-to-self` | no **Note to self** |
 | `listable-rooms` | no **Open conversations…**, nor **Open to** |
 | `avatar` | the drawings of each kind |
@@ -618,12 +678,13 @@ A conversation of another server has no scheduled messages.
 What this section describes is done by commands too (`talk.…`; `quatrelle-cli commands` lists them
 with their parameters), all but recording and playing. Those that reach other people are asked about
 before an AI agent runs them: among them `talk.startWith`, `talk.addPeople`, `talk.removePerson`,
-`talk.setModerator`, `talk.createPoll`, `talk.vote`, `talk.closePoll`, `talk.sendFiles`,
-`talk.schedule`, `talk.reschedule`, `talk.unschedule`, `talk.configure` (one setting at a time),
-`talk.joinRoom`, `talk.note` and `talk.sendVoice`, which sends a WAV file and records nothing. Those
-that only read aren't: `talk.shared`, `talk.scheduled`, `talk.openRooms` and `talk.avatar` among
-them. What the user recorded in the window is theirs alone to send, from there: `talk.sendVoice`
-refuses it, and so does any command an AI agent asks for.
+`talk.setModerator`, `talk.startThread`, `talk.renameThread`, `talk.notifyThread`,
+`talk.createPoll`, `talk.vote`, `talk.closePoll`, `talk.sendFiles`, `talk.schedule`,
+`talk.reschedule`, `talk.unschedule`, `talk.configure` (one setting at a time), `talk.joinRoom`,
+`talk.note` and `talk.sendVoice`, which sends a WAV file and records nothing. Those that only read
+aren't: `talk.threads`, `talk.openThread`, `talk.shared`, `talk.scheduled`, `talk.openRooms` and
+`talk.avatar` among them. What the user recorded in the window is theirs alone to send, from there:
+`talk.sendVoice` refuses it, and so does any command an AI agent asks for.
 
 The question says in words what would happen: the account, the conversation and how many are in it,
 each person with what they are and their id, whether a group joins or guests may, and, whole, the
@@ -650,6 +711,12 @@ a restart, and a send whose answer was lost is looked for before it is sent agai
   before someone is taken out. Only someone the directory gave is added, only someone of the list last read is
   changed, and nothing goes to a conversation that isn't the one asked for. A right the server
   announces only shows an entry: its refusal decides.
+- **Threads.** A title is a stranger's: one line of 200 characters, always after the threads' icon. A
+  mark on a message never hides it by itself: only a reply of a thread the server has said to be one
+  leaves the conversation, and a thread known has its line in **Threads**. At most 50 threads are
+  asked of a conversation, 200 kept and 500 followed, in answers of at most 8 MiB, and a burst of new
+  ones costs one reading every 3 seconds. A thread that is gone never takes its conversation with it.
+  What is sent names its thread, and is refused when that isn't the one open.
 - **Polls.** At most 100 answers and 5,000 voters' names are read, in an answer of at most 1 MiB, and
   50 polls kept; only the names in sight are laid out. A burst of votes
   costs one reading of a poll every 3 seconds, and only of the polls on screen.
@@ -686,9 +753,10 @@ a restart, and a send whose answer was lost is looked for before it is sent agai
 - Files sent later, and a scheduled message sent at once.
 - Banning someone, a person's own rights, and changing a conversation's picture.
 - Files sent together shown together: each is a message of its own.
-- Threads: the messages of one are shown among the others.
+- A thread started later, deleted or locked, or made from a message already sent. The window of the
+  scheduled messages doesn't say which of them go in a thread.
 - The microphone and the sound player on macOS.
 
-Files sent together, silent and scheduled messages, what was shared, the settings, open conversations
-and the pictures were tested against a fake Nextcloud only: what a real server must still confirm is
-in section 7 and, with the rest, in [the list of gaps](gaps.md) (row 68).
+Threads, files sent together, silent and scheduled messages, what was shared, the settings, open
+conversations and the pictures were tested against a fake Nextcloud only: what a real server must
+still confirm is in section 7 and, with the rest, in [the list of gaps](gaps.md) (row 68).
