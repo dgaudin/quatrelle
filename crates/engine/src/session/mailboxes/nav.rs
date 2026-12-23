@@ -71,9 +71,23 @@ pub(crate) struct ListNav {
     pub(crate) msg_pos_of_list: Vec<u32>,
     /// The local day the rows' date headings were made on.
     pub(crate) day: i64,
+    /// What the list was last taken for ([`Session::rows_chosen`]).
+    pub(crate) showing: Option<Showing>,
     /// Counted up each time the rows are built: what's laid out from them (the list's row
     /// tops) is made again only when this changes.
     pub(crate) structure: u64,
+}
+
+/// What a list shows, but for the mail in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Showing {
+    pub(crate) view: View,
+    pub(crate) search: Option<(String, SearchScope)>,
+    pub(crate) filter: ListFilter,
+    /// Focused's other half.
+    pub(crate) other: bool,
+    /// Conversations are folded to a row each.
+    pub(crate) folds: bool,
 }
 
 /// The hash a key is found by. `DefaultHasher::new` has fixed keys: the same on every run and
@@ -173,7 +187,7 @@ impl Session {
     }
 
     /// Whether the list's index was built for the list as it is (not one changed by hand since).
-    pub(super) fn nav_fresh(&self) -> bool {
+    pub(crate) fn nav_fresh(&self) -> bool {
         self.nav.len == self.list.len()
     }
 

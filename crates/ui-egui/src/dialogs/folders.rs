@@ -15,7 +15,7 @@ pub(crate) use permissions::{draw_permissions, draw_share, open_permissions};
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
-        Dialog::ConfirmDelete { count, exchange, keys, refused } => {
+        Dialog::ConfirmDelete { count, exchange, asked, keys, refused } => {
             ui.set_width(360.0);
             title(ui, t, "Delete permanently?");
             // Refused by another mailbox's server: why it's asked now.
@@ -47,8 +47,8 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             let (ok, cancel) = buttons(ui, t, "Delete", true);
             if ok {
                 acts.push(match keys.as_slice() {
-                    [] => Action::Run("mail.delete", json!({"permanent": true})),
-                    [key] if !*refused => Action::Run("list.rowAction", json!({"key": key, "action": "delete"})),
+                    [] => Action::DeleteAsked(std::mem::take(asked)),
+                    [key] if !*refused => Action::Run("mail.delete", json!({"keys": [key], "permanent": true})),
                     keys => Action::Run("mail.deleteRefused", json!({"keys": keys})),
                 });
                 return false;

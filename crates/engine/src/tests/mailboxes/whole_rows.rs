@@ -284,3 +284,124 @@ fn a_conversation_unticked_stays_whole() {
     assert_eq!(asked(&mut s), [3]);
     done(s);
 }
+
+/// An answer to the conversation of 1, 2 and 4 come in as message `uid`, as a sync brings it.
+fn answered(s: &mut Session, uid: u32) {
+    let store = s.store.clone().unwrap();
+    let mut inbox = store.load_folder("a1", "INBOX").unwrap();
+    let like = inbox.messages.iter().find(|m| m.key.uid == 4).unwrap().clone();
+    let date = NOW - 900 + i64::from(uid);
+    let message_id = format!("answer{uid}@studio.example");
+    inbox.messages.push(quatrelle_model::Summary { key: at(uid), date, message_id, ..like });
+    store.save_folder("a1", "INBOX", &inbox).unwrap();
+    // The first ones can be the echo of a change made here (the message read).
+    for _ in 0..4 {
+        s.apply(Event::FolderChanged { account: "a1".into(), folder: "INBOX".into() });
+    }
+    s.take_jobs();
+    assert!(s.list.iter().any(|m| m.key.uid == uid));
+}
+
+/// A newer message joins the conversation whose row is selected: the row stays lit, counts it, and
+/// what's done to it is done to all it counts. The message read is still the one opened.
+#[test]
+fn a_row_selected_stays_whole_when_a_newer_message_joins_it() {
+    let mut s = talked("rows-grows");
+    open(&mut s, 4);
+    answered(&mut s, 5);
+    answered(&mut s, 6);
+    assert_eq!(s.row_keys(), [at(6), at(3)]);
+    assert!(s.row_of_reading(&at(6), 5), "its row is lit");
+    assert_eq!(s.reading.as_ref().map(|r| r.key.clone()), Some(at(4)), "read on");
+    assert_eq!(s.acted_on().len(), 5);
+    assert_eq!(s.row_acts_on(&at(6)).len(), 5, "dragged");
+    // The marks are the message's own, still.
+    s.run("mail.flag", &json!({})).unwrap();
+    assert_eq!(s.list.iter().filter(|m| m.flags.flagged).map(|m| m.key.uid).collect::<Vec<_>>(), [4]);
+    s.take_jobs();
+    s.run("mail.delete", &json!({})).unwrap();
+    assert_eq!(asked(&mut s), [1, 2, 4, 5, 6]);
+    assert_eq!(shown(&s), [3]);
+    done(s);
+}
+
+/// One of several rows selected: its new key is the one selected, so its row is drawn so; taken out
+/// with Ctrl+click, none of it goes.
+#[test]
+fn a_row_among_several_selected_follows_its_newest_message() {
+    let mut s = talked("rows-grows-several");
+    open(&mut s, 4);
+    s.run("list.select", &json!({"key": at(3).to_id(), "add": true})).unwrap();
+    answered(&mut s, 5);
+    let mut chosen = s.selection.clone();
+    chosen.sort();
+    assert_eq!(chosen, [at(3), at(5)]);
+    assert_eq!(s.acted_on().len(), 5);
+    s.run("list.select", &json!({"key": at(5).to_id(), "add": true})).unwrap();
+    assert_eq!(s.acted_on(), [at(3)]);
+    done(s);
+
+    // Its row selected alone, grown, then another ticked with it: both.
+    let mut s = talked("rows-grows-ticked");
+    open(&mut s, 4);
+    answered(&mut s, 5);
+    assert!(!s.chosen_off_rows(), "it's on a row, to be ticked with others");
+    s.run("list.select", &json!({"key": at(3).to_id(), "add": true})).unwrap();
+    assert!(s.selection.contains(&at(5)) && !s.selection.contains(&at(4)), "{:?}", s.selection);
+    assert_eq!(s.acted_on().len(), 5);
+    done(s);
+
+    // Or the keys, from it to the row under it.
+    let mut s = talked("rows-grows-extended");
+    open(&mut s, 4);
+    answered(&mut s, 5);
+    s.run("list.extendNext", &json!({})).unwrap();
+    assert_eq!(s.selection, [at(5), at(3)]);
+    done(s);
+}
+
+/// What was chosen by itself goes alone still, and a row of one message, where the list folds none.
+#[test]
+fn what_was_chosen_alone_stays_alone_when_its_conversation_grows() {
+    let mut s = talked("rows-grows-alone");
+    s.open_alone(&at(4));
+    answered(&mut s, 5);
+    assert_eq!(s.acted_on(), [at(4)], "its newest, chosen by itself");
+    open(&mut s, 2);
+    answered(&mut s, 6);
+    assert_eq!(s.acted_on(), [at(2)], "an older one");
+    done(s);
+
+    let mut s = talked("rows-grows-arranged");
+    s.run("view.arrange", &json!({"by": Arrange::Size.code()})).unwrap();
+    open(&mut s, 4);
+    answered(&mut s, 5);
+    assert_eq!(s.acted_on(), [at(4)], "each row is a message");
+    s.run("view.arrange", &json!({"by": Arrange::Date.code()})).unwrap();
+    assert_eq!(s.acted_on(), [at(4)], "chosen as one, it isn't its conversation's row since folded");
+    done(s);
+
+    // Folded, then not: the row it is on now holds it alone.
+    let mut s = talked("rows-grows-unfolded");
+    open(&mut s, 4);
+    answered(&mut s, 5);
+    s.run("view.arrange", &json!({"by": Arrange::Size.code()})).unwrap();
+    assert_eq!(s.acted_on(), [at(4)]);
+    s.run("view.arrange", &json!({"by": Arrange::Date.code()})).unwrap();
+    assert_eq!(s.acted_on(), [at(4)]);
+    done(s);
+}
+
+/// Everything selected, then one more message: the ones selected still go, and the row that is lit
+/// goes whole.
+#[test]
+fn everything_selected_then_one_more_loses_none_of_its_rows() {
+    let mut s = talked("rows-grows-all");
+    s.run("list.selectAll", &json!({})).unwrap();
+    answered(&mut s, 5);
+    assert!(s.selection.contains(&at(5)), "its row is lit: {:?}", s.selection);
+    assert!((1..=4).all(|n| s.selection.contains(&at(n))), "none left out of what marks act on");
+    s.run("mail.delete", &json!({})).unwrap();
+    assert_eq!(asked(&mut s), [1, 2, 3, 4, 5]);
+    done(s);
+}

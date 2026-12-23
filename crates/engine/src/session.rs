@@ -60,7 +60,7 @@ pub use mailboxes::{
     MAX_SUGGESTIONS, MAX_TOTAL, MessagePolicy, PermissionsRefusal, PermissionsView, ROW_ACTIONS_MAX, RecoverBlock, Recovered, Recovering, RowAction,
     ShareNotice, SharedFolder, Sizes, Source, Suggestion, directory_people, fill_name,
 };
-use mailboxes::{Contacts, Folded, bare_name, directory_key, heading_text};
+use mailboxes::{Contacts, Folded, Showing, bare_name, directory_key, heading_text};
 pub(crate) use mailboxes::{HEADING_CHARS, none_offered, written_message_id};
 pub use opening::SenderMarks;
 pub use opening::WindowScope;
@@ -282,6 +282,9 @@ pub struct Session {
     pub(crate) named: Vec<opening::Chosen>,
     /// The message selected, when it was chosen by itself and not by its row ([`Session::acted_on`]).
     pub(crate) chosen_alone: Option<MessageKey>,
+    /// The message selected, when it was its row's own until a newer one joined its conversation:
+    /// it still stands for the row ([`Session::acted_on`]).
+    pub(crate) row_grown: Option<MessageKey>,
     /// Messages' sources, each shown in a window of its own (issue #27), oldest first.
     pub sources: Vec<SourceView>,
     /// Messages read apart from the folders (an email attached, a message file), each in a window

@@ -451,7 +451,7 @@ pub(super) fn select(s: &mut Session, v: &Value) -> CmdResult {
     if p::bool(v, "add").unwrap_or(false) {
         s.toggle_selected(&k);
     } else {
-        s.chosen_alone = None;
+        (s.chosen_alone, s.row_grown) = (None, None);
         s.selection = vec![k.clone()];
         s.focus = Some(k.clone());
         s.anchor = Some(k);

@@ -43,6 +43,9 @@ impl Session {
         if as_chosen || !self.prefs.conversations {
             return self.selection.clone();
         }
+        if let Some(row) = self.grown_row() {
+            return self.row_stands_for(row);
+        }
         let mut seen = HashSet::new();
         self.selection.iter().flat_map(|k| self.row_stands_for(k)).filter(|k| seen.insert(k.clone())).collect()
     }
@@ -64,6 +67,68 @@ impl Session {
     /// Whether the message selected was chosen by itself, not by its row.
     pub fn is_chosen_alone(&self) -> bool {
         self.chosen_alone.as_ref().is_some_and(|k| self.selection.as_slice() == std::slice::from_ref(k))
+    }
+
+    /// The key of the row the message selected still stands for, though a newer message joined its
+    /// conversation since and gave the row its own.
+    pub(crate) fn grown_row(&self) -> Option<&MessageKey> {
+        let k = self.row_grown.as_ref().filter(|k| self.selection.as_slice() == std::slice::from_ref(*k))?;
+        self.msg_row_of(k).and_then(|p| self.row_key(p))
+    }
+
+    /// Before others are selected with it: a row that grew is selected by the key it has now.
+    pub(super) fn select_grown_row(&mut self) {
+        if let Some(row) = self.grown_row().cloned() {
+            self.selection = vec![row];
+        }
+        self.row_grown = None;
+    }
+
+    /// The selected messages that stand for their row, asked before the list is taken again (`folds`:
+    /// it folds conversations): none when it shows something else than it did. A row grows by mail
+    /// coming in, not by a search, a filter or an arrangement that puts a message chosen as one
+    /// under another.
+    pub(crate) fn rows_chosen(&mut self, folds: bool) -> Vec<MessageKey> {
+        let now = Showing { view: self.view.clone(), search: self.search.clone(), filter: self.filter, other: self.focus_other, folds };
+        let same = self.nav.showing.as_ref() == Some(&now);
+        self.nav.showing = Some(now);
+        if !folds || !same {
+            self.row_grown = None;
+            return Vec::new();
+        }
+        if !self.nav_fresh() || self.acts_on_named() || self.window_acting_key().is_some() || self.is_chosen_alone() {
+            return Vec::new();
+        }
+        let own = |k: &&MessageKey| self.row_grown.as_ref() == Some(*k) || self.msg_row_of(k).and_then(|p| self.row_key(p)) == Some(*k);
+        self.selection.iter().filter(own).cloned().collect()
+    }
+
+    /// The list taken again, its rows built: a row of `chosen` whose newest message is another, not
+    /// among those listed `before`, is still selected. One of several, by its new key (its row is
+    /// drawn so); alone, its message stays the one read and answered, and stands for the row.
+    pub(crate) fn rows_follow(&mut self, chosen: Vec<MessageKey>, before: &[Arc<Summary>]) {
+        let mut listed: Option<HashSet<&MessageKey>> = None;
+        for k in chosen {
+            let Some(row) = self.msg_row_of(&k).and_then(|p| self.row_key(p)).filter(|r| **r != k).cloned() else { continue };
+            if self.row_grown.as_ref() == Some(&k) || listed.get_or_insert_with(|| before.iter().map(|m| &m.key).collect()).contains(&row) {
+                continue;
+            }
+            if self.selection.as_slice() == std::slice::from_ref(&k) {
+                self.row_grown = Some(k);
+                continue;
+            }
+            if self.selection.contains(&row) {
+                self.selection.retain(|x| *x != k);
+                continue;
+            }
+            // Everything selected: each of its messages stays so, for what marks each.
+            let others = self.thread_in_list(&k).iter().any(|x| *x != k && self.selection.contains(x));
+            match self.selection.iter_mut().find(|x| **x == k) {
+                Some(slot) if !others => *slot = row,
+                Some(_) => self.selection.push(row),
+                None => {}
+            }
+        }
     }
 
     /// Do `act` with each selected row's messages selected. Where they stay (a copy, a refusal),

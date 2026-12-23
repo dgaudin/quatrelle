@@ -78,6 +78,7 @@ impl Session {
             own_windows: Default::default(),
             named: Vec::new(),
             chosen_alone: None,
+            row_grown: None,
             sources: Vec::new(),
             loose: Vec::new(),
             loose_files: 0,

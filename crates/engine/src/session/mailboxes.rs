@@ -25,7 +25,7 @@ pub(crate) use follow_up::{FollowUpDays, MAX_FOLLOW_UP, written_message_id};
 mod mailbox_settings;
 mod nav;
 pub use nav::ElsewhereWork;
-pub(crate) use nav::{Elsewhere, ListNav};
+pub(crate) use nav::{Elsewhere, ListNav, Showing};
 mod patch;
 pub(super) mod people;
 
@@ -497,6 +497,7 @@ impl Session {
         } else {
             Vec::new()
         };
+        let chosen = self.rows_chosen(shown);
         self.nav.build(&list, &all, conversations, !shown);
         self.threads = all;
         // The message of a window acting stays selected and read whatever the list now holds (a
@@ -524,8 +525,9 @@ impl Session {
         {
             self.reading = None;
         }
-        self.list = list;
+        let before = std::mem::replace(&mut self.list, list);
         self.rebuild_rows();
+        self.rows_follow(chosen, &before);
         self.awaiting_memo = None;
         self.note_drafts();
         self.revision = self.revision.wrapping_add(1);

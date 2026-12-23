@@ -169,7 +169,7 @@ fn delete_in_a_shared_mailbox_without_deleted_items_asks_once_the_server_refused
     a.announce(&ctx);
     let ids = vec![refused[0].to_id()];
     assert!(
-        matches!(&a.ui.dialog, Some(Dialog::ConfirmDelete { count: 1, exchange: true, keys, refused: true }) if *keys == ids),
+        matches!(&a.ui.dialog, Some(Dialog::ConfirmDelete { count: 1, exchange: true, keys, refused: true, .. }) if *keys == ids),
         "asked, as for good"
     );
     for _ in 0..3 {

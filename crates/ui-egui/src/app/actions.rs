@@ -397,6 +397,7 @@ impl MailApp {
                 }
             }
             Action::DeleteMail { for_good } => self.delete_mail(for_good),
+            Action::DeleteAsked(asked) => self.delete_asked(&asked),
             Action::DeleteRow(key) => self.delete_row(&key),
             Action::Refuse(why) => self.session.notice(why, true),
             Action::FocusSearch if self.session.module == Module::Talk => self.ui.talk_search.focus = true,

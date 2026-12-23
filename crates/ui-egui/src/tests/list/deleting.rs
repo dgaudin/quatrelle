@@ -422,3 +422,38 @@ fn a_folded_conversation_is_asked_about_and_dragged_whole() {
     assert_eq!(a.session.list.len(), before - n, "its row's button");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Mail that joins the conversation while the question waits: Yes was said to the number asked, so
+/// nothing goes and it's asked again with the new one.
+#[test]
+fn yes_never_deletes_more_than_was_asked() {
+    let (mut a, dir, ctx) = opened("whole-row-grows");
+    a.run("view.conversations", json!({"on": true}));
+    let row = a.session.row_keys().into_iter().find(|k| a.session.row_stands_for(k).len() > 1).expect("a conversation in the sample's Inbox");
+    let n = a.session.row_stands_for(&row).len();
+    a.act(crate::Action::Open(row.clone()));
+    frame(&ctx, &mut a, vec![]);
+    press(&ctx, &mut a, Key::Delete, Modifiers::SHIFT);
+    assert!(asking(&a, n));
+    let store = a.session.store.clone().unwrap();
+    let mut st = store.load_folder("sample", "INBOX").unwrap();
+    let was = st.messages.iter().find(|m| m.key == row).unwrap().clone();
+    let uid = st.messages.iter().map(|m| m.key.uid).max().unwrap() + 1;
+    st.messages.push(quatrelle_engine::model::Summary {
+        key: MessageKey { uid, ..row },
+        date: was.date.max(NOW) + 60,
+        message_id: "<joined@studio.example>".into(),
+        in_reply_to: was.message_id.clone(),
+        ..was
+    });
+    store.save_folder("sample", "INBOX", &st).unwrap();
+    a.session.apply(MailEvent::FolderChanged { account: "sample".into(), folder: "INBOX".into() });
+    frame(&ctx, &mut a, vec![]);
+    let had = a.session.list.len();
+    press(&ctx, &mut a, Key::Enter, Modifiers::NONE);
+    assert_eq!(a.session.list.len(), had, "nothing deleted that wasn't counted");
+    assert!(asking(&a, n + 1), "asked again, the new one counted");
+    press(&ctx, &mut a, Key::Enter, Modifiers::NONE);
+    assert_eq!(a.session.list.len(), had - n - 1);
+    let _ = std::fs::remove_dir_all(dir);
+}

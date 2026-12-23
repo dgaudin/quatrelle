@@ -466,13 +466,31 @@ impl MailApp {
         }
     }
 
+    /// Yes to deleting the mail selected for good, `asked` about ([`Action::DeleteAsked`]): all that
+    /// goes was in the number said. More by now (a message joined the conversation selected): it's
+    /// asked again.
+    pub(crate) fn delete_asked(&mut self, asked: &[MessageKey]) {
+        let now = self.session.acted_on();
+        let counted: std::collections::HashSet<&MessageKey> = asked.iter().collect();
+        match question(&self.session, &now, true).filter(|_| !now.iter().all(|k| counted.contains(k))) {
+            Some(d) => self.ui.dialog = Some(d),
+            None => self.run("mail.delete", json!({"permanent": true})),
+        }
+    }
+
     /// Delete one row of the list (a conversation's: all its messages there), whatever is selected ([`Action::DeleteRow`]): the question
     /// first as for the selection.
     pub(crate) fn delete_row(&mut self, key: &MessageKey) {
         let row = self.session.row_stands_for(key);
         match question(&self.session, &row, false) {
             Some(Dialog::ConfirmDelete { count, exchange, .. }) => {
-                self.ui.dialog = Some(Dialog::ConfirmDelete { count, exchange, keys: row.iter().map(MessageKey::to_id).collect(), refused: false });
+                self.ui.dialog = Some(Dialog::ConfirmDelete {
+                    count,
+                    exchange,
+                    asked: Vec::new(),
+                    keys: row.iter().map(MessageKey::to_id).collect(),
+                    refused: false,
+                });
             }
             _ => self.run("list.rowAction", json!({"key": key.to_id(), "action": "delete"})),
         }
@@ -504,7 +522,7 @@ fn question(s: &Session, keys: &[MessageKey], for_good: bool) -> Option<Dialog> 
         all_exchange &= !outbox && exchange(k);
     }
     let asks = s.prefs.confirm_permanent_delete && any && if for_good { !all_outbox } else { all_in_trash };
-    asks.then_some(Dialog::ConfirmDelete { count: keys.len(), exchange: all_exchange, keys: Vec::new(), refused: false })
+    asks.then_some(Dialog::ConfirmDelete { count: keys.len(), exchange: all_exchange, asked: keys.to_vec(), keys: Vec::new(), refused: false })
 }
 
 /// Delete (or, `for_good`, Shift+Delete) on the message of a window of its own, or of the

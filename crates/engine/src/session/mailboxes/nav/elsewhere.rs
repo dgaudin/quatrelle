@@ -97,9 +97,10 @@ impl Session {
 
     /// Whether the one message selected is on no row of its own: picked in the reading pane's
     /// conversation, an older one of it or one of another folder. Rows chosen after it are chosen
-    /// without it: what's done next would be done to mail not seen as chosen.
+    /// without it: what's done next would be done to mail not seen as chosen. (Not one that was its
+    /// row's own before a newer message joined it.)
     pub fn chosen_off_rows(&self) -> bool {
-        matches!(self.selection.as_slice(), [k] if self.msg_row_of(k).and_then(|p| self.row_key(p)) != Some(k))
+        self.grown_row().is_none() && matches!(self.selection.as_slice(), [k] if self.msg_row_of(k).and_then(|p| self.row_key(p)) != Some(k))
     }
 
     /// A message acted on that the list doesn't hold: a window's, or the open conversation's in

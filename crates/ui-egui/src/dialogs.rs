@@ -104,6 +104,8 @@ pub enum Dialog {
         /// All of them on Exchange (EWS or Microsoft 365), whose server keeps them a while among
         /// its recoverable items: the question says so, not "this can't be undone".
         exchange: bool,
+        /// The messages counted, when it's about the selection: no other goes with them.
+        asked: Vec<quatrelle_engine::model::MessageKey>,
         /// These messages (their keys), not the selection: a row's, by its own button, or those
         /// `refused`.
         keys: Vec<String>,

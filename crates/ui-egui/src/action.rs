@@ -38,6 +38,8 @@ pub enum Action {
     DeleteMail {
         for_good: bool,
     },
+    /// Yes to the question [`Action::DeleteMail`] asked about these messages.
+    DeleteAsked(Vec<MessageKey>),
     /// The Delete button of a row not selected: its message alone, asked first as Delete is; what's
     /// selected and read stays.
     DeleteRow(MessageKey),

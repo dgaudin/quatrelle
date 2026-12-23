@@ -181,7 +181,7 @@ impl Session {
         // under the filter as it is.
         let kept_before = if self.is_elsewhere(key) { None } else { self.filter_keep.replace(key.clone()).filter(|k| k != key) };
         self.leave_reading(Some(key));
-        self.chosen_alone = None;
+        (self.chosen_alone, self.row_grown) = (None, None);
         self.selection = vec![key.clone()];
         self.focus = Some(key.clone());
         self.anchor = Some(key.clone());
