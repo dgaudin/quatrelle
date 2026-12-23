@@ -23,11 +23,12 @@ fn serving() -> Server {
     fake_nextcloud::serve(Data { chat: Chat { caps: true, rooms, ..Chat::default() }, dav: files, ..Data::default() })
 }
 
-/// What the server says it offers, with its calls forgotten.
-fn caps(server: &Server) -> quatrelle_model::NextcloudCaps {
-    let caps = signed_in(&server.base).capabilities().unwrap();
-    server.data.lock().unwrap().calls.clear();
-    caps
+/// The file `from` shared in the room from the attachments folder, as on a server that keeps every
+/// room's files there.
+fn attach(server: &Server, from: &Path) -> Result<(), NextcloudError> {
+    let n = signed_in(&server.base);
+    let at = n.cloud_upload(from, "/Talk")?;
+    n.talk_share(TOKEN, &at, &talk_reference(), &ShareMeta::default())
 }
 
 /// A folder of this test's own in the temporary folder, empty.
@@ -233,8 +234,7 @@ fn attach_puts_then_shares_in_the_room() {
     let server = serving();
     let dir = scratch("attach");
     let file = written(&dir, "budget.txt", "the numbers");
-    let caps = caps(&server);
-    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file, Place::default()).unwrap();
+    attach(&server, &file).unwrap();
     let routes = server.routes();
     let put = routes.iter().position(|r| r == "PUT /remote.php/dav/files/ana/Talk/budget.txt").expect("a PUT");
     let share = routes.iter().position(|r| r == "POST /ocs/v2.php/apps/files_sharing/api/v1/shares").expect("a share");
@@ -261,9 +261,8 @@ fn a_file_put_whose_answer_is_lost_is_found_and_serves() {
     let dir = scratch("lost-put");
     let file = dir.join("sound.wav");
     std::fs::write(&file, b"RIFF\xFF\xFE\0\0WAVE").unwrap();
-    let caps = caps(&server);
     server.data.lock().unwrap().dav.lose_next_put = true;
-    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file, Place::default()).unwrap();
+    attach(&server, &file).unwrap();
     let data = server.data.lock().unwrap();
     assert_eq!(data.dav.files.keys().collect::<Vec<_>>(), ["/Talk/sound.wav"]);
     assert_eq!(data.dav.shares.iter().map(|s| s.1.as_str()).collect::<Vec<_>>(), ["/Talk/sound.wav"]);
@@ -333,7 +332,7 @@ fn attach_uses_a_free_name() {
     }
     let dir = scratch("free-name");
     let file = written(&dir, "budget.txt", "new");
-    signed_in(&server.base).talk_attach(&caps(&server), TOKEN, false, &file, Place::default()).unwrap();
+    attach(&server, &file).unwrap();
     let data = server.data.lock().unwrap();
     assert_eq!(data.dav.files.get("/Talk/budget (3).txt").map(String::as_str), Some("new"));
     assert_eq!(data.dav.files.get("/Talk/budget.txt").map(String::as_str), Some("old"), "nothing was written over");
@@ -348,42 +347,9 @@ fn attach_uses_a_free_name() {
             data.dav.files.insert(format!("/Talk/budget ({n}).txt"), "old".into());
         }
     }
-    let e = signed_in(&server.base).talk_attach(&caps(&server), TOKEN, false, &file, Place::default()).unwrap_err();
+    let e = attach(&server, &file).unwrap_err();
     assert!(matches!(e, NextcloudError::Failed(_)), "{e:?}");
     assert!(!server.routes().iter().any(|r| r.starts_with("PUT ")));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// A server that keeps the conversations' files apart: the file still goes straight into the
-/// attachments folder and is shared from there. Theirs isn't a folder made from here.
-#[test]
-fn a_file_goes_in_the_attachments_folder_even_where_talk_keeps_the_conversations_apart() {
-    let server = serving();
-    let dir = scratch("subfolder");
-    let file = written(&dir, "a.txt", "a");
-    let caps = caps(&server);
-    assert!(caps.subfolders, "the fake says Talk keeps conversations apart");
-    signed_in(&server.base).talk_attach(&caps, TOKEN, false, &file, Place::default()).unwrap();
-    assert!(!server.routes().iter().any(|r| r.starts_with("MKCOL")), "no folder made: {:?}", server.routes());
-    let data = server.data.lock().unwrap();
-    assert_eq!(data.dav.files.keys().collect::<Vec<_>>(), ["/Talk/a.txt"]);
-    drop(data);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn no_file_in_a_federated_room_without_the_capability() {
-    let server = serving();
-    let dir = scratch("federated");
-    let file = written(&dir, "a.txt", "a");
-    let mut caps = caps(&server);
-    caps.federated_files = false;
-    let e = signed_in(&server.base).talk_attach(&caps, TOKEN, true, &file, Place::default()).unwrap_err();
-    assert!(matches!(&e, NextcloudError::Failed(m) if m == FEDERATED_FILES), "{e:?}");
-    assert!(server.calls().is_empty(), "nothing was asked of the server: {:?}", server.routes());
-    // With it, it goes through.
-    caps.federated_files = true;
-    signed_in(&server.base).talk_attach(&caps, TOKEN, true, &file, Place::default()).unwrap();
     let _ = std::fs::remove_dir_all(&dir);
 }
 

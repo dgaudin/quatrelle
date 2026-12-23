@@ -749,7 +749,8 @@ fn a_local_file_is_put_and_shared_through_the_worker() {
     h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask: 9, file: file.to_string_lossy().into_owned(), place: Place::default() });
     let Event::Attached { error, .. } = heard(&h, |e| matches!(e, Event::Attached { ask: 9, .. })) else { panic!("attached") };
     assert_eq!(error, None);
-    assert_eq!(h.routes_matching("/shares"), ["POST /ocs/v2.php/apps/files_sharing/api/v1/shares"]);
+    // In the room's own folder, which its server keeps.
+    assert_eq!(h.server().data.lock().unwrap().dav.files.get("/Talk/Budget-abc123/notes.txt").map(String::as_str), Some("notes"));
     // Shared again without notifying anyone, as an answer.
     h.server().data.lock().unwrap().chat.rooms[0].messages.insert(0, Message::said(2, "bob", "Where are they?"));
     let place = Place { silent: true, ..Place::answering(Some(2)) };

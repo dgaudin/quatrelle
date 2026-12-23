@@ -43,7 +43,8 @@ pub use later::{
 };
 pub use notes::{MAX_NOTES, NOTE_NAME, NOTE_TEXT, NoteActor, NoteKind, Noticed, TalkNote, TalkNotice, iso_seconds};
 pub use parcel::{
-    NewParcel, PARCEL_BODY, PARCEL_MAX, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_PATH, PARCEL_SAID, PARCEL_UNREAD, PARCELS_WAITING, ParcelLeft,
+    NewParcel, PARCEL_BODY, PARCEL_MAX, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_PATH, PARCEL_SAID, PARCEL_TWICE, PARCEL_UNREAD, PARCELS_WAITING,
+    ParcelLeft,
 };
 pub use place::{PLACE_TITLE, Place};
 pub use polls::{

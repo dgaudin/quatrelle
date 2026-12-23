@@ -4341,6 +4341,7 @@ tick	Read	Leído
 	Your Nextcloud has no room left for this file	Su Nextcloud ya no tiene espacio para este archivo
 	This file can't be read	No se puede leer este archivo
 	The server didn't share this file	El servidor no compartió este archivo
+	This file is being shared already	Este archivo ya se está compartiendo
 	{name} is bigger than a conversation takes (100 MB)	{name} supera lo que admite una conversación (100 MB)
 	These files couldn't be shared	No se pudieron compartir estos archivos
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Archivos que aún se están compartiendo: {n}. Puede que no salgan si Quatrelle se cierra ahora: espere un momento o cierre de todos modos.

@@ -4338,6 +4338,7 @@ tick	Read	既読
 	Your Nextcloud has no room left for this file	Nextcloud にこのファイルを保存する空きがありません
 	This file can't be read	このファイルは読み取れません
 	The server didn't share this file	サーバーはこのファイルを共有しませんでした
+	This file is being shared already	このファイルはすでに共有中です
 	{name} is bigger than a conversation takes (100 MB)	{name} は、会話が受け付ける大きさ (100 MB) を超えています
 	These files couldn't be shared	これらのファイルを共有できませんでした
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	まだ共有中のファイル: {n}。今 Quatrelle を閉じると送信されないことがあります。少し待つか、そのまま閉じてください。

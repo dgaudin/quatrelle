@@ -4339,6 +4339,7 @@ tick	Read	Gelezen
 	Your Nextcloud has no room left for this file	Je Nextcloud heeft geen ruimte meer voor dit bestand
 	This file can't be read	Dit bestand kan niet worden gelezen
 	The server didn't share this file	De server heeft dit bestand niet gedeeld
+	This file is being shared already	Dit bestand wordt al gedeeld
 	{name} is bigger than a conversation takes (100 MB)	{name} is groter dan een gesprek aanneemt (100 MB)
 	These files couldn't be shared	Deze bestanden konden niet worden gedeeld
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Bestanden die nog worden gedeeld: {n}. Ze gaan misschien niet weg als Quatrelle nu sluit: wacht even, of sluit toch.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! The files of a conversation, both ways ([`Job::Download`], [`Job::Attach`]): a file shared in
-//! the room fetched from the user's own Nextcloud (WebDAV) and saved, or a local file put on it and
-//! shared in the room. Each runs on a thread of its own (a big file never holds the room's chat),
+//! The files of a conversation, both ways: a file shared in the room fetched from the user's own
+//! Nextcloud (WebDAV) and saved ([`Job::Download`]), or local files put on it and shared in the room
+//! (`files/parcel.rs`, and `files/voice.rs` for a voice message). Each runs on a thread of its own (a big file never holds the room's chat),
 //! at most [`MAX_TRANSFERS`] at a time, and ends with one event naming the engine's ask.
 //!
 //! What is hostile here: the path, the name and the size of a shared file come from the server
@@ -135,30 +135,6 @@ impl Worker {
         self.transfer("download", work, |why| Event::Downloaded { account: refused, ask, result: Err(why) });
     }
 
-    /// [`Job::Attach`]: the local file `file` put on the server and shared in `room`, at `place`.
-    pub(super) fn attach_job(&mut self, room: &str, ask: u64, file: String, place: Place) {
-        let account = self.account.clone();
-        let said = |error: Option<String>| Event::Attached { account: account.clone(), ask, error };
-        let Some(token) = token_of(room) else { return self.emit(said(Some("That conversation can't be used".into()))) };
-        let Some(federated) = self.rooms.get(&token).map(|r| r.room.federated) else {
-            return self.emit(said(Some(NextcloudError::Gone.to_string())));
-        };
-        let n = match self.asking() {
-            Ok(n) => n,
-            Err(why) => return self.emit(said(Some(why))),
-        };
-        let account = self.account.clone();
-        let work = move || {
-            let sent = attach(&n, &token, federated, Path::new(&file), place);
-            if let Err(e) = &sent {
-                log::info!("{account}: talk: a file wasn't shared: {e}");
-            }
-            Event::Attached { account, ask, error: sent.err().map(|e| e.to_string()) }
-        };
-        let refused = self.account.clone();
-        self.transfer("attach", work, |why| Event::Attached { account: refused, ask, error: Some(why) });
-    }
-
     /// Where a file opened without a place chosen goes: a test's folder, else the user's own
     /// folder of files handed to other apps.
     fn files_dir(&self) -> Option<PathBuf> {
@@ -182,10 +158,4 @@ fn save(n: &Nextcloud, federated: bool, path: &str, name: &str, to: Option<&str>
         }
     };
     at.into_os_string().into_string().map_err(|_| NextcloudError::Failed("The file's place can't be written".into()))
-}
-
-/// A file put on the server and shared in a room.
-fn attach(n: &Nextcloud, token: &str, federated: bool, file: &Path, place: Place) -> Result<(), NextcloudError> {
-    let caps = n.capabilities()?;
-    n.talk_attach(&caps, token, federated, file, place)
 }

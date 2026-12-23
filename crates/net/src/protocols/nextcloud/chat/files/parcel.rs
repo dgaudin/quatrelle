@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Files shared together in a room ([`Job::Parcel`]): all put on the server first, then shared one
-//! after the other, the words and the answer they are with the last of them.
+//! after the other, the words and the answer they are with the last of them. A file alone
+//! ([`Job::Attach`]) goes as the only one of a parcel.
 //!
 //! * A file that can't be read, is too big or is refused is known before anything is seen: the
 //!   others go, and the words with the last of those. A network cut, a sign-in lost or a server that
@@ -22,6 +23,7 @@
 //! log says how many files went, never a name or a path.
 //!
 //! [`Job::Parcel`]: quatrelle_model::pim::talk::Job::Parcel
+//! [`Job::Attach`]: quatrelle_model::pim::talk::Job::Attach
 
 use std::collections::VecDeque;
 use std::fs::File;
@@ -31,7 +33,7 @@ use std::sync::mpsc::SendError;
 
 use quatrelle_mime::sanitize_filename;
 use quatrelle_model::pim::talk::{
-    FILES_FEDERATED, NewParcel, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_UNREAD, PARCELS_WAITING, ParcelLeft, TALK_AWAY,
+    FILES_FEDERATED, NewParcel, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_TWICE, PARCEL_UNREAD, PARCELS_WAITING, ParcelLeft, TALK_AWAY,
 };
 use sha2::{Digest, Sha256};
 
@@ -44,8 +46,6 @@ use sharing::{Item, Places, Unshared};
 
 pub(super) mod sharing;
 
-/// What is said of a file sent again while it is still going.
-pub(super) const BUSY: &str = "This file is being shared already";
 /// What is said when the work stopped by a fault of its own.
 const STOPPED: &str = "The transfer stopped unexpectedly";
 /// How many digits the references of files that go together share.
@@ -64,6 +64,25 @@ struct Waiting {
     ask: u64,
     token: String,
     parcel: NewParcel,
+}
+
+/// A parcel that leaves: what its thread needs.
+struct Leaving {
+    n: Nextcloud,
+    by: Sending,
+    federated: bool,
+    parcel: NewParcel,
+    tries: Tries,
+}
+
+impl Leaving {
+    /// The files put, then shared: how it went. Each put is told by `step`.
+    fn go(&self, step: &dyn Fn(u32, u32)) -> Told {
+        let mut told = Told::nothing(&self.parcel, STOPPED);
+        // What went before a fault of its own is known all the same.
+        let _ = fenced(|| share_all(self, step, &mut told));
+        told
+    }
 }
 
 /// What a parcel's thread tells the worker as it ends.
@@ -122,36 +141,55 @@ impl Worker {
         }
     }
 
+    /// `parcel` ready to leave for the room `token`, or why it can't now.
+    fn leaving(&mut self, token: &str, parcel: NewParcel) -> Result<Leaving, String> {
+        let known = self.rooms.get(token).map(|r| (r.room.federated, r.newest));
+        let (federated, since) = known.ok_or_else(|| NextcloudError::Gone.to_string())?;
+        let n = self.asking()?;
+        let by = Sending { who: self.copy.account().to_string(), token: token.into(), since, worker: Arc::downgrade(&self.alive) };
+        Ok(Leaving { n, by, federated, parcel, tries: self.d.tries.clone() })
+    }
+
     fn start_parcel(&mut self, w: Waiting) {
-        let Some((federated, since)) = self.rooms.get(&w.token).map(|r| (r.room.federated, r.newest)) else {
-            return self.parcel_refused(w.ask, &w.parcel, &NextcloudError::Gone.to_string());
-        };
-        let n = match self.asking() {
-            Ok(n) => n,
+        let leaving = match self.leaving(&w.token, w.parcel.clone()) {
+            Ok(leaving) => leaving,
             Err(why) => return self.parcel_refused(w.ask, &w.parcel, &why),
         };
         let (ask, token, account) = (w.ask, w.token.clone(), self.account.clone());
-        let by = Sending { who: self.copy.account().to_string(), token: w.token, since, worker: Arc::downgrade(&self.alive) };
-        let (tries, emit, tx) = (self.d.tries.clone(), self.d.emit.clone(), self.tx.clone());
-        self.parcels.going.push((ask, token.clone()));
-        let (refused, back) = ((ask, token.clone(), w.parcel.clone()), self.tx.clone());
+        let (emit, tx, back) = (self.d.emit.clone(), self.tx.clone(), self.tx.clone());
+        self.parcels.going.push((w.ask, w.token.clone()));
         let work = move || {
-            let step = |done: u32, of: u32| emit(Event::ParcelStep { account: account.clone(), ask, done, of });
-            let mut told = Told::nothing(&w.parcel, STOPPED);
-            // What went before a fault of its own is known all the same.
-            let _ = fenced(|| share_all(&n, &by, federated, &w.parcel, &tries, &step, &mut told));
+            let told = leaving.go(&|done, of| emit(Event::ParcelStep { account: account.clone(), ask, done, of }));
             log::info!("{account}: talk: {} of {} files shared", told.gone(), told.why.len());
-            match tx.send(Msg::Parcel(told.news(ask, token, &w.parcel))) {
+            match tx.send(Msg::Parcel(told.news(ask, token, &leaving.parcel))) {
                 // The worker stopped meanwhile: told from here, but words alone have no one to send them.
                 Err(SendError(Msg::Parcel(news))) => Some(news.told(&account)),
                 _ => None,
             }
         };
         self.transfer("parcel", work, move |why| {
-            let (ask, token, parcel) = refused;
-            let _ = back.send(Msg::Parcel(Told::nothing(&parcel, &why).news(ask, token, &parcel)));
+            let _ = back.send(Msg::Parcel(Told::nothing(&w.parcel, &why).news(w.ask, w.token, &w.parcel)));
             None::<Event>
         });
+    }
+
+    /// The local file `file` shared alone in `room`, at `place`: as the only one of a parcel, but at
+    /// once, and answered by [`Event::Attached`].
+    pub(in super::super) fn attach_job(&mut self, room: &str, ask: u64, file: String, place: Place) {
+        let account = self.account.clone();
+        let said = move |error: Option<String>| Event::Attached { account: account.clone(), ask, error };
+        let parcel = NewParcel { files: vec![file], caption: String::new(), place };
+        let leaving = match (parcel.check(), token_of(room)) {
+            (Err(why), _) => Err(why.to_string()),
+            (_, None) => Err("That conversation can't be used".to_string()),
+            (_, Some(token)) => self.leaving(&token, parcel),
+        };
+        let leaving = match leaving {
+            Ok(leaving) => leaving,
+            Err(why) => return self.emit(said(Some(why))),
+        };
+        let refused = said.clone();
+        self.transfer("attach", move || said(leaving.go(&|_, _| {}).why.into_iter().flatten().next()), move |why| refused(Some(why)));
     }
 
     /// A parcel ended: how it went is told, and its words sent when no file carried them.
@@ -312,7 +350,8 @@ fn stops(e: &NextcloudError) -> bool {
 
 /// The files of `parcel` put on the server, then shared: what becomes of each is noted in `told`
 /// as it is known, and how many are put (or won't be) is told by `step`.
-fn share_all(n: &Nextcloud, by: &Sending, federated: bool, parcel: &NewParcel, tries: &Tries, step: &dyn Fn(u32, u32), told: &mut Told) {
+fn share_all(leaving: &Leaving, step: &dyn Fn(u32, u32), told: &mut Told) {
+    let Leaving { n, by, federated, parcel, tries } = leaving;
     let words = parcel.words();
     let there = |told: &mut Told, file: usize, going: &Going| {
         told.set(file, None);
@@ -321,7 +360,7 @@ fn share_all(n: &Nextcloud, by: &Sending, federated: bool, parcel: &NewParcel, t
     // Read here first: what can't be is known before the server is asked anything.
     let mut opened: Vec<(usize, Opened, Going)> = Vec::new();
     for (i, path) in parcel.files.iter().enumerate() {
-        match Opened::of(path).and_then(|f| Ok((Going::begin(tries, by, f.content, BUSY).map_err(|e| e.to_string())?, f))) {
+        match Opened::of(path).and_then(|f| Ok((Going::begin(tries, by, f.content, PARCEL_TWICE).map_err(|e| e.to_string())?, f))) {
             Ok((going, _)) if going.sent => there(told, i, &going),
             Ok((going, file)) => opened.push((i, file, going)),
             Err(why) => told.set(i, Some(why)),
@@ -331,7 +370,7 @@ fn share_all(n: &Nextcloud, by: &Sending, federated: bool, parcel: &NewParcel, t
         return;
     }
     let caps = match n.capabilities() {
-        Ok(caps) if federated && !caps.federated_files => Err(FILES_FEDERATED.to_string()),
+        Ok(caps) if *federated && !caps.federated_files => Err(FILES_FEDERATED.to_string()),
         Ok(caps) => Ok(caps),
         Err(e) => Err(why(&e)),
     };
@@ -342,7 +381,7 @@ fn share_all(n: &Nextcloud, by: &Sending, federated: bool, parcel: &NewParcel, t
     told.captions = caps.captions;
 
     // All put before the first is shared, where nobody sees them.
-    let mut places = Places::new(n, &caps, &by.token, federated, opened.iter().map(|(_, f, _)| f.name.clone()).collect());
+    let mut places = Places::new(n, &caps, &by.token, *federated, opened.iter().map(|(_, f, _)| f.name.clone()).collect());
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     let (of, mut done) = (parcel.files.len(), parcel.files.len().saturating_sub(opened.len()));
     let mut ready: Vec<(usize, Opened, Going)> = Vec::new();

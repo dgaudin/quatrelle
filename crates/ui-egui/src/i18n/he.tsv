@@ -4338,6 +4338,7 @@ tick	Read	נקרא
 	Your Nextcloud has no room left for this file	אין עוד מקום לקובץ הזה ב-Nextcloud שלך
 	This file can't be read	לא ניתן לקרוא את הקובץ הזה
 	The server didn't share this file	השרת לא שיתף את הקובץ הזה
+	This file is being shared already	הקובץ הזה כבר בתהליך שיתוף
 	{name} is bigger than a conversation takes (100 MB)	{name} גדול ממה ששיחה מקבלת (100 מ״ב)
 	These files couldn't be shared	לא ניתן היה לשתף את הקבצים האלה
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	קבצים שעדיין משותפים: {n}. ייתכן שלא יישלחו אם Quatrelle ייסגר עכשיו: המתינו רגע, או סגרו בכל זאת.

@@ -4352,6 +4352,7 @@ tick	Read	已讀
 	Your Nextcloud has no room left for this file	你的 Nextcloud 已沒有空間存放此檔案
 	This file can't be read	無法讀取此檔案
 	The server didn't share this file	伺服器未共用此檔案
+	This file is being shared already	此檔案正在共用
 	{name} is bigger than a conversation takes (100 MB)	{name} 超過對話接受的大小（100 MB）
 	These files couldn't be shared	無法共用這些檔案
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	仍在共用的檔案：{n}。如果現在關閉 Quatrelle，它們可能無法送出：請稍候，或仍然關閉。

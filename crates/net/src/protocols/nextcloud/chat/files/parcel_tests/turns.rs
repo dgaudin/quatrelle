@@ -137,7 +137,7 @@ fn sent_again_while_the_last_worker_still_sends_them_each_goes_once() {
     drop(first);
     // `a.txt` is on its way: said so, whatever becomes of the other.
     second.job(job("abc123", 2, parcel(&dir.all(&["a.txt"]), "The plan")));
-    assert_eq!(done(&mut second, 2), (vec![(0, BUSY.to_string())], true));
+    assert_eq!(done(&mut second, 2), (vec![(0, PARCEL_TWICE.to_string())], true));
     hold.let_go();
     // Told by what sends them: no worker hears it any more.
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);

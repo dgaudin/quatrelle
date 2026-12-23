@@ -6,11 +6,12 @@
 use std::path::PathBuf;
 
 use quatrelle_model::pim::talk::{
-    Event, FILE_MAX_UPLOAD, Job, NewParcel, PARCEL_BODY, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_UNREAD, Place, TALK_AWAY,
+    Event, FILE_MAX_UPLOAD, FILES_FEDERATED, Job, NewParcel, PARCEL_BODY, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_TWICE, PARCEL_UNREAD, Place,
+    TALK_AWAY,
 };
 
 use super::super::worker_tests::{ACCOUNT, Harness, connecting, harness, room, serving};
-use super::parcel::{BUSY, Opened};
+use super::parcel::Opened;
 use crate::fake_nextcloud::{ChatRoom, Data};
 use crate::protocols::nextcloud::webdav::ShareMeta;
 
@@ -380,6 +381,28 @@ fn nothing_is_shared_again_before_the_room_was_looked_through() {
     assert_eq!(said(&h), pairs(&[("a.txt", "The plan")]));
 }
 
+/// A file shared alone (`talk.attach`) goes the same way: its answer lost, it is found; the room
+/// without it, it is said not to have gone, and goes once when asked again, alone or with others.
+#[test]
+fn a_file_shared_alone_goes_once_too() {
+    let dir = Dir::new("alone", &["a.txt"]);
+    let path = dir.all(&["a.txt"]).remove(0);
+    let attached = |h: &mut Harness, ask: u64| {
+        h.job(Job::Attach { account: ACCOUNT.into(), room: "abc123".into(), ask, file: path.clone(), place: Place::answering(Some(2)) });
+        let Event::Attached { error, .. } = h.hear_until(|e| matches!(e, Event::Attached { ask: a, .. } if *a == ask)) else { panic!("told") };
+        error
+    };
+    let mut h = budget(|d| d.dav.attachments.lose_next = true);
+    assert_eq!(attached(&mut h, 1), None);
+    assert_eq!(said(&h), pairs(&[("a.txt", "")]));
+    with(&h, |d| d.dav.attachments.refuse_publish = [0].into());
+    assert_eq!(attached(&mut h, 2).as_deref(), Some(PARCEL_NOT_SHARED));
+    assert_eq!(shared(&mut h, 3, parcel(&[&path], "The plan")), all_gone());
+    assert_eq!(said(&h), pairs(&[("a.txt", ""), ("a (1).txt", "The plan")]));
+    assert_eq!((puts(&h), published(&h)), (2, 3));
+    assert!(!h.events.lock().unwrap().iter().any(|e| matches!(e, Event::ParcelStep { ask: 1 | 2, .. })), "it says only how it went");
+}
+
 /// A server with no room left takes no more: what it took is shared, the words with the last of
 /// that. A network cut, a server that asks to wait or a sign-in lost shares nothing; sent again,
 /// what was put isn't put twice.
@@ -460,8 +483,11 @@ fn a_room_of_another_server_takes_files_flat() {
     let mut h = talking(elsewhere(), |_| {});
     assert_eq!(shared(&mut h, 1, parcel(&dir.all(&["a.txt"]), "The plan")), all_gone());
     assert_eq!((files(&h), h.routes_matching("/attachment").len()), (vec!["/Talk/a.txt".to_string()], 0));
-    let (left, words) = shared(&mut h, 2, NewParcel { files: Vec::new(), ..parcel(&[""; 0], "The plan") });
-    assert!(left.is_empty() && words);
+    // Its Talk doesn't: said, and nothing is put.
+    let without = serde_json::json!({"ocs": {"data": {"capabilities": {"spreed": {"features": ["chat-v2", "media-caption"]}}}}});
+    with(&h, |d| (d.calls.clear(), d.next.push_back((200, without.to_string()))));
+    assert_eq!(shared(&mut h, 2, parcel(&dir.all(&["a.txt"]), "The plan")), (vec![(0, FILES_FEDERATED.to_string())], true));
+    assert_eq!(h.calls(), 1);
 }
 
 /// What goes is what was read when the file was opened: one that changed meanwhile isn't it, and
@@ -494,6 +520,6 @@ fn the_same_file_from_two_folders_is_shared_once() {
     std::fs::copy(dir.0.join("a.txt"), dir.0.join("b.txt")).unwrap();
     let mut h = budget(|_| {});
     let three = parcel(&dir.all(&["a.txt", "copy/a.txt", "b.txt"]), "The plan");
-    assert_eq!(shared(&mut h, 1, three), (vec![(1, BUSY.to_string())], false));
+    assert_eq!(shared(&mut h, 1, three), (vec![(1, PARCEL_TWICE.to_string())], false));
     assert_eq!(said(&h), pairs(&[("a.txt", ""), ("b.txt", "The plan")]), "the same content under another name is another file");
 }

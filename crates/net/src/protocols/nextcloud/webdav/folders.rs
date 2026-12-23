@@ -15,7 +15,6 @@
 //! made of plain segments as any path, the names it foresees aren't read, and what is taken away
 //! is only ever a file under a name of our making ([`Nextcloud::talk_draft_dropped`]).
 
-use quatrelle_model::NextcloudCaps;
 use quatrelle_model::pim::talk::PARCEL_BODY;
 use serde_json::json;
 
@@ -44,22 +43,6 @@ fn is_draft(path: &str) -> bool {
 }
 
 impl Nextcloud {
-    /// The file `from` put in the conversation `token` (`federated`: it is on another server): in
-    /// the attachments folder (made when missing), under its own name made safe and numbered when
-    /// taken (up to [`NUMBERED_MAX`]), then shared in the conversation. A conversation of another
-    /// server takes files only when Talk says so (`caps.federated_files`). `place`: what it
-    /// answers, and whether anyone is notified.
-    pub fn talk_attach(&self, caps: &NextcloudCaps, token: &str, federated: bool, from: &Path, place: Place) -> Result<(), NextcloudError> {
-        if federated && !caps.federated_files {
-            return Err(NextcloudError::Failed(FEDERATED_FILES.into()));
-        }
-        if !valid_token(token) {
-            return Err(NextcloudError::Failed("not a Talk conversation".into()));
-        }
-        let at = self.cloud_upload(from, &caps.attachments_folder)?;
-        self.talk_share(token, &at, &talk_reference(), &ShareMeta { place, ..ShareMeta::default() })
-    }
-
     /// One of the two calls that keep the files of the conversation `token` apart, `body` in JSON:
     /// its answer when the server did it. 429 and 503: a server that asks to wait.
     fn talk_attachment(&self, token: &str, what: &str, body: Value, within: Duration) -> Result<Response, NextcloudError> {
