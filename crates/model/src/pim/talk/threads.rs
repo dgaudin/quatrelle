@@ -112,7 +112,7 @@ pub mod written {
     pub const DRAWN: bool = true;
 
     /// The window offers them in Talk: the bar, the menus, those followed.
-    pub const OFFERED: bool = false;
+    pub const OFFERED: bool = true;
 }
 
 /// Whether everything of [`written`] is: until then a server that has threads is as one that hasn't.

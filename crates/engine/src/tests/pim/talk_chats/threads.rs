@@ -93,14 +93,14 @@ fn started_with(s: &mut Session) -> Vec<bool> {
     talk_jobs(s).into_iter().filter_map(|j| if let talk::Job::Start { threads, .. } = j { Some(threads) } else { None }).collect()
 }
 
-/// Nothing is offered, asked nor hidden of threads before all of them is written, on a server that
-/// has them; nor on one that hasn't, once they are.
+/// Nothing is offered, asked nor hidden of threads on a server that has none; nor on one that has some,
+/// where they aren't kept apart.
 #[test]
-fn threads_change_nothing_before_they_are_written_nor_without_them() {
-    for (written, has) in [(false, true), (true, false)] {
+fn threads_change_nothing_where_they_are_not() {
+    for (apart, has) in [(false, true), (true, false)] {
         let mut s = started("talk-threads-off");
-        assert!(!crate::OpenThread::default().alone && !talk::threads_written(), "each part turns its own on, then this test says so");
-        s.talk_chats.threads.apart = written;
+        assert!(talk::threads_written() && s.talk_chats.threads.apart, "they are kept apart unless a test says otherwise");
+        s.talk_chats.threads.apart = apart;
         checked(&mut s, has);
         assert!(started_with(&mut s).is_empty(), "the worker isn't told again");
         open(&mut s, "r1");
