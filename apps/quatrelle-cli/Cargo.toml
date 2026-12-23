@@ -27,6 +27,9 @@ log = { workspace = true }
 # The system's own zone and offset, now (its zoneinfo, or Windows' own zone mapped by jiff).
 jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 iana-time-zone = "0.1"
+# Ctrl+C heard by `teams check --outside`, which deletes its test file first (MIT; already here
+# through sspi, with its signal-hook-registry).
+tokio = { version = "1", default-features = false, features = ["rt", "signal"] }
 
 [target.'cfg(windows)'.dependencies]
 # Windows' own programs started by their full path (a copy of apps/quatrelle's windows_programs.rs).

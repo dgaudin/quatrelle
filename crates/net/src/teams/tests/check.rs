@@ -12,6 +12,8 @@ use crate::teams::check;
 mod channels;
 /// The files check: `--files <chat>`.
 mod files;
+/// The check of someone of another organisation: `--outside`, `--outside-file`, `--outside-chat`.
+mod outside;
 
 fn opts() -> CheckOptions {
     CheckOptions { tenant: None, write_chat: None, files_chat: None, hour: None, sleep: |_| {}, renew: None }

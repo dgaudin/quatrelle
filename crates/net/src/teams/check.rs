@@ -39,9 +39,12 @@ mod files;
 mod hour;
 /// How the check names what it counts.
 mod names;
+/// Someone of another organisation (`--outside`, `--outside-file`, `--outside-chat`), apart too.
+mod outside;
 
 pub use channels::{ChannelCheck, run_channel_check};
 pub(super) use names::{ByName, author, id_shape, kind_name};
+pub use outside::{OutsideCheck, run_outside_check};
 
 /// Pages followed at most per listing.
 const PAGES: usize = 10;

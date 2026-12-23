@@ -5,7 +5,8 @@
 //! soft-deleted), marking a chat read, shared files, messages' hosted images, people's photos
 //! and presence, the user's OneDrive (its upload sessions, items and shares: `drive.rs`), the
 //! directory and the chats created (`people.rs`), and the online meetings created, changed and
-//! deleted at `/me/onlineMeetings` (`meetings.rs`), as Graph v1.0 answers them.
+//! deleted at `/me/onlineMeetings` (`meetings.rs`), people of other organisations
+//! (`outside.rs`), as Graph v1.0 answers them.
 //!
 //! Each request is counted in [`FakeTeams::hits`] and its headers kept in
 //! [`FakeTeams::last_headers`] under its route name: `me`, `chats`, `members`, `messages`,
@@ -13,7 +14,7 @@
 //! `markChatReadForUser`, `markChatUnreadForUser`, `hideForUser`, `unhideForUser`, `updateChat`, `removeMember`, `pins`, `pin`, `unpin` (`settings.rs`),
 //! `shares`, `download`, `hosted`, `photo`, `presence`, `drive`, `uploadSession`, `upload`,
 //! `item`, `deleteItem`, `invite`, `users`, `createChat`, `createMeeting`, `updateMeeting`,
-//! `deleteMeeting`, the teams and channels read (`channels.rs`): `joinedTeams`, `channels`,
+//! `deleteMeeting`, `chat`, `createLink`, `itemByName`, `sharedItem` (`outside.rs`), the teams and channels read (`channels.rs`): `joinedTeams`, `channels`,
 //! `channelMessages`, `channelReplies`, `channelMembers`, `channelDelta`; and `unknown` for a
 //! Teams path no route answers (404). Each is counted by its method too, in
 //! [`FakeTeams::methods`].
@@ -29,6 +30,7 @@ mod channels;
 mod chats;
 mod drive;
 mod meetings;
+pub(crate) mod outside;
 mod people;
 mod settings;
 
@@ -300,6 +302,8 @@ pub(crate) struct FakeTeams {
     /// A permission the token lacks (`ChatMember.ReadWrite`, `Chat.ReadWrite`…): the routes that
     /// want it answer 403 (`settings.rs`).
     pub(crate) missing_scope: Option<&'static str>,
+    /// The people of other organisations, and what is allowed with them.
+    pub(crate) outside: outside::FakeOutside,
 }
 
 impl FakeTeams {
@@ -387,6 +391,7 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
         ("GET", ["teams", _, "channels", _, "messages", _, "replies"]) => "channelReplies",
         ("GET", ["teams", _, "channels", _, "members"]) => "channelMembers",
         ("GET", ["me", "chats"]) => "chats",
+        ("GET", ["chats", _]) => "chat",
         ("GET", ["chats", _, "members"]) => "members",
         ("GET", ["chats", _, "messages"]) => "messages",
         ("POST", ["chats", _, "messages"]) => "post",
@@ -404,6 +409,7 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
         ("POST", ["chats", _, "pinnedMessages"]) => "pin",
         ("DELETE", ["chats", _, "pinnedMessages", _]) => "unpin",
         ("POST", ["chats", _, "messages", _, "undoSoftDelete"]) => "undoSoftDelete",
+        ("GET", ["shares", _, "driveItem"]) => "sharedItem",
         ("GET", ["shares", _, "driveItem", "content"]) => "shares",
         ("GET", ["download", _]) => "download",
         ("GET", ["chats", _, "messages", _, "hostedContents", _, "$value"]) => "hosted",
@@ -415,6 +421,8 @@ fn route_name(method: &str, p: &[&str]) -> Option<&'static str> {
         ("GET", ["me", "drive", "items", _]) => "item",
         ("DELETE", ["me", "drive", "items", _]) => "deleteItem",
         ("POST", ["me", "drive", "items", _, "invite"]) => "invite",
+        ("POST", ["me", "drive", "items", _, "createLink"]) => "createLink",
+        ("GET", ["me", "drive", "root:", _, _]) => "itemByName",
         ("GET", ["users"]) => "users",
         ("POST", ["chats"]) => "createChat",
         ("POST", ["me", "onlineMeetings"]) => "createMeeting",
@@ -557,6 +565,9 @@ impl FakeTeams {
                 return Reply::error(500, "InternalServerError", "Failed, as the test asked.");
             }
             return self.chats(&q, raw_path, query, base);
+        }
+        if let Some(r) = self.outside_route(name, p, &q, input, base) {
+            return r;
         }
         if let Some(r) = self.people(name, p, &q, input) {
             return r;

@@ -28,22 +28,22 @@ const READ_SLACK: i64 = 1000;
 
 /// What the check made, to remove.
 #[derive(Default)]
-struct Made {
+pub(super) struct Made {
     /// The file's item id.
-    item: Option<String>,
+    pub(super) item: Option<String>,
     /// The message's id.
     message: Option<String>,
     /// A message may have been posted whose id isn't known.
     lost: bool,
     /// A file may have been made whose item isn't known (the last range's answer was lost).
-    lost_file: bool,
+    pub(super) lost_file: bool,
 }
 
 impl Check<'_> {
     /// The eight steps, then the clean-up.
     pub(super) fn files(&mut self, chat: &str) {
         let mut made = Made::default();
-        let file = self.send_up(&mut made);
+        let file = self.send_up(NAME, &mut made);
         let message = match &file {
             Some(item) => self.share_and_post(chat, item, &mut made),
             None => {
@@ -59,9 +59,9 @@ impl Check<'_> {
         self.clean_up(chat, &made);
     }
 
-    /// 1 to 3. The session, the 30 bytes in one range, and the file's item.
-    fn send_up(&mut self, made: &mut Made) -> Option<DriveItem> {
-        let session = match self.client.upload_session(NAME) {
+    /// 1 to 3. The session for a file of this name, the 30 bytes in one range, and the file's item.
+    pub(super) fn send_up(&mut self, name: &str, made: &mut Made) -> Option<DriveItem> {
+        let session = match self.client.upload_session(name) {
             Ok(s) => {
                 self.say(format!("upload session: yes (host: {})", host_tail(&s.url().host)));
                 s

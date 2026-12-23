@@ -241,6 +241,19 @@ impl FakeTeams {
         page(list.into_iter().map(|m| self.message_json(chat, m)).collect(), top, q, path, query, base, self.paging("messages"))
     }
 
+    /// A chat's members, each with their organisation (the user's but for the people of `outside`).
+    pub(super) fn members_json(&self, chat: &FakeChat) -> Vec<Value> {
+        let member = |u: &FakeUser| {
+            json!({
+                "@odata.type": "#microsoft.graph.aadUserConversationMember", "id": membership_id(&chat.id, &u.id),
+                "roles": if self.guests.contains(&u.id) { json!(["guest"]) } else { json!(["owner"]) },
+                "displayName": u.display_name, "userId": u.id, "email": u.mail, "tenantId": self.outside.tenant_of(&u.id).unwrap_or(&self.tenant),
+                "visibleHistoryStartDateTime": "0001-01-01T00:00:00Z",
+            })
+        };
+        chat.members.iter().map(member).collect()
+    }
+
     /// A request about one chat (`/chats/{id}/…`), by route name: 404 when the fake has no such
     /// chat.
     pub(super) fn chat_route(&mut self, name: &str, p: &[&str], query: &str, raw_path: &str, input: &Value, base: &str) -> Reply {
@@ -255,7 +268,7 @@ impl FakeTeams {
         let mark_refused = self.forbid_mark.iter().any(|f| Some(f.as_str()) == p.get(1).copied());
         let post_limit = self.post_limit.unwrap_or(POST_LIMIT);
         let rewrite = self.rewrite_posts;
-        let guests = self.guests.clone();
+        let members = self.chats.get(ci).filter(|_| name == "members").map(|c| self.members_json(c)).unwrap_or_default();
         let here = |list: &[String]| list.iter().any(|f| Some(f.as_str()) == p.get(1).copied());
         let (edit_refused, react_refused) = (here(&self.forbid_edit), here(&self.forbid_react));
         let parts = (name == "post").then(|| self.post_parts(input));
@@ -269,21 +282,7 @@ impl FakeTeams {
                     None => not_found(),
                 }
             }
-            "members" => {
-                let members: Vec<Value> = chat
-                    .members
-                    .iter()
-                    .map(|u| {
-                        let roles = if guests.contains(&u.id) { json!(["guest"]) } else { json!(["owner"]) };
-                        json!({
-                            "@odata.type": "#microsoft.graph.aadUserConversationMember", "id": membership_id(&chat.id, &u.id), "roles": roles,
-                            "displayName": u.display_name, "userId": u.id, "email": u.mail, "tenantId": tenant,
-                            "visibleHistoryStartDateTime": "0001-01-01T00:00:00Z",
-                        })
-                    })
-                    .collect();
-                Reply::json(200, &json!({ "value": members }))
-            }
+            "members" => Reply::json(200, &json!({ "value": members })),
             "messages" => {
                 let filter = q.get("$filter").cloned().unwrap_or_default();
                 self.message_reads.push((chat.id.clone(), filter));

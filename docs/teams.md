@@ -124,7 +124,8 @@ The whole check, with everything below:
 quatrelle-cli teams check --client … --tenant … --write "<chat link>" --files "<chat link>" --hour --call "<chat link>"
 ```
 
-Teams' teams and channels have a check of their own, `--channels`: section 10.
+Teams' teams and channels have a check of their own, `--channels`: section 10; so has someone of
+another organisation, `--outside`: section 11.
 
 ## 3. What each line means
 
@@ -876,5 +877,46 @@ in all: requests 10, throttled 0
 | `the old delta: …` | Whether a route Graph no longer documents still answers, on the first channel read: its status only. Nothing is followed. |
 | `stopped early: …` | Only when Graph went on asking to wait: the lines above count what was read until then. |
 | `in all: requests R, throttled T` | Every request of the run, and the 429 answers among them. |
+
+Send the output back as section 9 says.
+
+## 11. `--outside`: someone of another organisation
+
+```sh
+quatrelle-cli teams check --client … --tenant … --outside <address>
+quatrelle-cli teams check --client … --tenant … --outside-file "<link>" --outside-chat "<chat link>"
+```
+
+It says what Graph allows with a person of another organisation, with the permissions of section 1
+and no other. The three can go in one run, without the other checks.
+
+**`--outside` acts, and the person sees it: tell them first.** It says so before the sign-in, and
+waits for `yes`, typed whole. Then it creates **one** conversation with them (they get a request to
+talk with you), sends no message unless you add `--say "<text>"`, puts a 30-byte file in your
+OneDrive, shares it with them without a mail and deletes it. That share can make a **guest account**
+for them in your organisation's directory. An address of your own organisation stops it before all
+that. Ctrl+C stops it at the next step, the file deleted first. The conversation, the message and the
+guest account can't be taken back from here: the last lines say which of them stay.
+
+**`--outside-file` and `--outside-chat` only read**, and ask nothing: a link to a file someone outside
+shared with you (`https://….sharepoint.com/…`, the original one, not a link checker's), and a group or
+a meeting's chat another organisation made (its link or its id, as in section 4).
+
+The question and the sign-in address go to the error output. The standard output can be sent as it
+is: yes, no, HTTP statuses with Graph's codes, and counts. Add `> result.txt` to have it alone in a file.
+
+| Line | Meaning |
+|---|---|
+| `outside file, its description` / `its content` | Whether Graph gives you their file's description, and its bytes (counted, none kept), by its link. `on your own OneDrive: yes`: not a file of theirs, the two lines prove nothing. |
+| `outside chat: yes (kind …, made in another organisation …, onlineMeetingInfo …, its joinWebUrl …)` | Whether the chat is read, is really another organisation's, and says its meeting. |
+| `outside chat, members by /members` / `by $expand` | The two ways to read its members, and how many come with an id, an address, an organisation. |
+| `directory, this address before` / `after` | Whether your directory has the address, before the share and after it. It can be late: `no` after isn't a proof. |
+| `conversation, by address and domain` | Whether the address and its domain are enough. `HTTP 403`: one of the two organisations refuses the other, or the person has no Teams. After a `HTTP 400`, it is asked once more with the address written another way. |
+| `conversation, already there before` | `yes`: you two already had one, so nothing is learnt about a first contact. |
+| `conversation, members read back`, `their address is the one typed`, `they are of another organisation` | What Graph then says of the person. |
+| `conversation, by id and organisation: yes (the same one: yes)` | Asked for again by the ids Graph gave: the same conversation comes back. |
+| `presence, theirs alone: yes (known: …)`, `presence, with yours: yes (N of 2)`, `photo` | Whether their presence and photo are given, and whether asking for theirs spoils the answer about yours. |
+| `file, shared by /invite`, `file, a link for them by createLink` | The two ways to give them the file. |
+| `file, deleted`, `left behind, …` | What stays: `yes`, `no`, `perhaps` (an answer was lost), or `it was there before`. A file that couldn't be deleted is named, with its folder. |
 
 Send the output back as section 9 says.

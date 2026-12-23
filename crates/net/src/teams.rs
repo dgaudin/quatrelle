@@ -9,7 +9,8 @@
 //!   each message behind a guard of its own.
 //! * [`check`]: the step 0 check a user runs on their own account (`quatrelle-cli teams
 //!   check`): counts and yes/no answers only, its test messages deleted on the way out; and,
-//!   apart, the teams and channels (`--channels`), read only.
+//!   apart, the teams and channels (`--channels`), read only, and what Graph allows with
+//!   someone of another organisation (`--outside`).
 //! * `store`: the local copy of the chats (`Teams.quatrelle`), bound to the identity it was made
 //!   for, its messages in pages.
 //! * `local`: the settings Graph doesn't keep (a favourite, the notifications, a mute, archived,
@@ -49,8 +50,8 @@ pub(crate) mod store;
 pub(crate) mod sync;
 pub(crate) mod worker;
 
-pub use check::{ChannelCheck, CheckOptions, run_channel_check, run_check};
-pub use graph::{Me, Page, Range, Stats, TeamsClient, chat_of, member_of, message_of, presence_of};
+pub use check::{ChannelCheck, CheckOptions, OutsideCheck, run_channel_check, run_check, run_outside_check};
+pub use graph::{Me, OutsideAddress, Page, Range, Stats, TeamsClient, chat_of, member_of, message_of, outside_address, outside_file, presence_of};
 #[doc(hidden)]
 pub use local::fuzz_teams_local;
 #[doc(hidden)]

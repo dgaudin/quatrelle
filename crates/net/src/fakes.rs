@@ -75,6 +75,8 @@ impl Drop for Stop {
     }
 }
 
+#[cfg_attr(test, allow(unused_imports))]
+pub use fake_graph::outside::{OutsideSample, outside_sample};
 use fake_graph::{Data, FakeChannel, FakeChat, FakeMember, FakeMessage, FakeTeam, FakeTeams, FakeThread, FakeUser, rfc3339};
 
 /// A fake Graph server holding a Teams account, for other crates' tests.
@@ -94,6 +96,15 @@ pub struct TeamsSample {
 }
 
 impl TeamsSample {
+    /// A server holding `teams`.
+    #[cfg_attr(test, allow(dead_code))]
+    pub(crate) fn of(teams: FakeTeams, chat: &'static str, private: Vec<&'static str>) -> TeamsSample {
+        let mut data = Data::default();
+        data.teams = Some(teams);
+        let server = fake_graph::serve(data);
+        TeamsSample { base: server.base, token: fake_graph::TOKEN, chat, private, data: server.data, _stop: server._stop }
+    }
+
     /// The Teams requests it was sent other than reads (`GET`), whatever their answer.
     // Asked by other crates' tests only (the CLI's), which build this with `fakes`.
     #[cfg_attr(not(feature = "fakes"), allow(dead_code))]

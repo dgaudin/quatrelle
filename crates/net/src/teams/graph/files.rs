@@ -374,8 +374,7 @@ impl TeamsClient {
         if content_url.is_empty() || content_url.len() > MAX_SHARE_URL {
             return Err(NetError::Refused("not a shared file's address".into()));
         }
-        let share = crate::imap::base64(content_url.as_bytes()).trim_end_matches('=').replace('/', "_").replace('+', "-");
-        let first = self.at(&format!("/shares/u!{share}/driveItem/content"));
+        let first = self.at(&format!("/shares/{}/driveItem/content", share_id(content_url)));
         let req = Request::get(&first, max.unwrap_or(KEEP_ERROR)).header("Authorization", &self.bearer()?);
         let mut round = 0;
         let (head, tally) = loop {
@@ -401,6 +400,11 @@ impl TeamsClient {
         };
         transfer_url(&self.base, &to).map(Hop::To)
     }
+}
+
+/// A shared file's address as Graph's `/shares` takes it: `u!` and its base64url, unpadded.
+pub(crate) fn share_id(content_url: &str) -> String {
+    format!("u!{}", crate::imap::base64(content_url.as_bytes()).trim_end_matches('=').replace('/', "_").replace('+', "-"))
 }
 
 /// Where the first hop of a shared file's download ends.

@@ -9,7 +9,8 @@
 //! address, its bytes counted) are in `files`; the directory and a chat's creation in `people`;
 //! Teams meetings (`/me/onlineMeetings`: made, changed, deleted, their answer checked) in
 //! `meetings`; the teams the user joined, their channels, a channel's messages, a thread's
-//! replies and a channel's members, read only, in `channels`.
+//! replies and a channel's members, read only, in `channels`; what the check of a person of another
+//! organisation asks (`teams check --outside`) in `outside`.
 //!
 //! Every request carries the bearer token and goes on a connection of its own, made and answered
 //! within [`DEADLINE`] (its connection, its TLS handshake and every byte of its answer: a server
@@ -42,12 +43,14 @@ mod channels;
 mod chat_settings;
 mod files;
 mod meetings;
+mod outside;
 mod people;
 mod read;
 
 pub use chat_settings::*;
 pub use files::*;
 pub use meetings::*;
+pub use outside::*;
 pub use people::*;
 pub use read::*;
 

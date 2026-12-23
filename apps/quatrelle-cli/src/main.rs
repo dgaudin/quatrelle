@@ -34,6 +34,10 @@
 //!                                  sign in to Microsoft 365 and check what Graph gives of
 //!                                  Teams chats: numbers only (docs/teams.md)
 //!   teams check --channels         the same for Teams' teams and channels, reading only
+//!   teams check [--outside ADDRESS [--say TEXT]] [--outside-file LINK] [--outside-chat CHAT]
+//!                                  what Graph allows with someone of another organisation: says
+//!                                  what it will do and waits for yes; a file or a chat of
+//!                                  theirs is only read
 //!   --version                      print the version
 //!   --help                         print this help (no data folder is opened)
 //! ```

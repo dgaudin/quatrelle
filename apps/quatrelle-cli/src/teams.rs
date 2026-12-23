@@ -5,17 +5,20 @@
 //! [`quatrelle_net::teams::run_check`] on the account, and prints what it finds: counts, yes or
 //! no, HTTP status numbers and durations only, to be pasted back. With `--channels`, alone, it
 //! checks Teams' teams and channels instead ([`quatrelle_net::teams::run_channel_check`]), reading
-//! only: the sign-in asks for the channels' permissions too, to learn which are granted.
+//! only: the sign-in asks for the channels' permissions too, to learn which are granted. With
+//! `--outside`, it checks what Graph allows with someone of another organisation (`outside`).
 //!
 //! ```text
 //! quatrelle-cli teams check [--client ID] [--tenant ID-OR-DOMAIN] [--write CHAT] [--files CHAT] [--hour] [--call CHAT]
 //! quatrelle-cli teams check --channels [--client ID] [--tenant ID-OR-DOMAIN]
+//! quatrelle-cli teams check [--outside ADDRESS [--say TEXT]] [--outside-file LINK] [--outside-chat CHAT] [--client ID] [--tenant ID-OR-DOMAIN]
 //! ```
 //!
 //! The tokens live only in this process: nothing is written to disk or to the keychain, and no
 //! settings are read.
 
 use std::cell::Cell;
+use std::io::IsTerminal;
 use std::time::Duration;
 
 use quatrelle_engine::model::ical::teams_call_link;
@@ -24,6 +27,9 @@ use quatrelle_net::NetError;
 use quatrelle_net::oauth;
 use quatrelle_net::teams::{ChannelCheck, CheckOptions, TeamsClient, run_channel_check, run_check};
 use serde_json::Value;
+
+/// Someone of another organisation, a file or a chat of theirs.
+mod outside;
 
 /// Graph's address.
 const GRAPH: &str = "https://graph.microsoft.com/v1.0";
@@ -44,7 +50,8 @@ const CHAT_LINKS: [&str; 4] = [
 const CLIENT_VAR: &str = "QUATRELLE_TEAMS_CLIENT_ID";
 const TENANT_VAR: &str = "QUATRELLE_TEAMS_TENANT";
 const USAGE: &str = "usage: quatrelle-cli teams check [--client ID] [--tenant ID-OR-DOMAIN] [--write CHAT] [--files CHAT] [--hour] [--call CHAT], \
-                     or quatrelle-cli teams check --channels [--client ID] [--tenant ID-OR-DOMAIN]";
+                     quatrelle-cli teams check --channels [--client ID] [--tenant ID-OR-DOMAIN], \
+                     or quatrelle-cli teams check [--outside ADDRESS [--say TEXT]] [--outside-file LINK] [--outside-chat CHAT] [--client ID] [--tenant ID-OR-DOMAIN]";
 const CONSENT: &str = "Microsoft asks for consent to these permissions: see docs/teams.md, step 4";
 /// What means consent is needed: OAuth's codes, and Microsoft's (AADSTS65001 not consented,
 /// 65004 consent declined, 70011 a scope refused, 90094 admin consent required).
@@ -77,6 +84,8 @@ struct Asked {
     call: Option<String>,
     /// Teams' teams and channels, read only, instead of the chats.
     channels: bool,
+    /// People of other organisations, instead of the rest.
+    outside: outside::Outside,
 }
 
 /// `teams …`: `args` are what follows `teams`.
@@ -107,6 +116,11 @@ fn run_with(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<(),
     };
     let mut provider = oauth::teams_provider(&client, &tenant, false)
         .ok_or("--client or --tenant isn't one: the client id is a GUID, the tenant a GUID or a domain (see docs/teams.md)")?;
+    if asked.outside.address.is_some() {
+        let stdin = std::io::stdin();
+        let terminal = stdin.is_terminal();
+        outside::confirm(asked.outside.message.is_some(), terminal, &mut stdin.lock(), &mut |l| errln(l))?;
+    }
     if asked.channels {
         provider.scope = channels_scope(&provider.scope);
     }
@@ -120,6 +134,16 @@ fn run_with(args: &[String], env: &dyn Fn(&str) -> Option<String>) -> Result<(),
         };
         let access = oauth::unsealed(&tokens.access).map_err(|e| e.to_string())?;
         return check_channels_with(GRAPH, &access, &check, &mut |line| outln(line));
+    }
+    if asked.outside.asked() {
+        let acts = asked.outside.address.is_some();
+        let check = asked.outside.check(tokens.tenant.clone().filter(|t| quatrelle_engine::model::valid_oauth_tenant(t)));
+        if acts {
+            outside::stop_on_ctrl_c(check.stop.clone())?;
+        }
+        errln("signed in; the check starts: under a minute, unless Graph asks to wait");
+        let access = oauth::unsealed(&tokens.access).map_err(|e| e.to_string())?;
+        return outside::check_with(GRAPH, &access, &check, &mut |line| outln(line));
     }
     errln("signed in; the check starts");
     // The refresh token, kept here only, and replaced when Microsoft rotates it.
@@ -170,12 +194,26 @@ fn parse(args: &[String]) -> Result<Asked, String> {
             "--write" => asked.write = Some(chat_id(&value()?).ok_or("--write: not a Teams chat's link or id (Teams: a message's … › Copy link)")?),
             "--files" => asked.files = Some(chat_id(&value()?).ok_or("--files: not a Teams chat's link or id (Teams: a message's … › Copy link)")?),
             "--call" => asked.call = Some(chat_id(&value()?).ok_or("--call: not a Teams chat's link or id (Teams: a message's … › Copy link)")?),
+            "--outside" => asked.outside.address = Some(outside::address(&value()?)?),
+            "--outside-file" => asked.outside.file = Some(outside::file(&value()?)?),
+            "--outside-chat" => {
+                asked.outside.chat =
+                    Some(chat_id(&value()?).ok_or("--outside-chat: not a Teams chat's link or id (Teams: a message's … › Copy link)")?)
+            }
+            "--say" => asked.outside.message = Some(outside::message(&value()?)?),
             "--hour" => asked.hour = true,
             "--channels" => asked.channels = true,
             _ => return Err(USAGE.into()),
         }
     }
-    if asked.channels && (asked.write.is_some() || asked.files.is_some() || asked.hour || asked.call.is_some()) {
+    let chats = asked.write.is_some() || asked.files.is_some() || asked.hour || asked.call.is_some();
+    if asked.outside.message.is_some() && asked.outside.address.is_none() {
+        return Err(format!("--say goes with --outside; {USAGE}"));
+    }
+    if asked.outside.asked() && (chats || asked.channels) {
+        return Err(format!("--outside, --outside-file and --outside-chat go without the other checks; {USAGE}"));
+    }
+    if asked.channels && chats {
         return Err(format!("--channels goes without --write, --files, --hour and --call; {USAGE}"));
     }
     Ok(asked)
