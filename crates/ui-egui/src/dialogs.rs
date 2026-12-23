@@ -603,7 +603,12 @@ pub(crate) fn show(
     let foot_id = id.with("footer");
     let foot_was: Option<Rect> = ctx.data(|data| data.get_temp(foot_id));
     ctx.data_mut(|data| data.insert_temp(footer_id(), Footer { at: foot_was, taken: false }));
-    let modal = egui::Modal::new(id).frame(frame).show(ctx, |ui| {
+    // Laid out each time it opens as it was the first time. Its area keeps the size it was last drawn
+    // at, and a dialog that closes by itself, its answer come, is drawn empty a last time: it opened
+    // again as narrow as its frame (or as the app's window had been).
+    let opens = !ctx.memory(|m| m.areas().visible_last_frame(&egui::LayerId::new(egui::Order::Foreground, id)));
+    let area = egui::Modal::default_area(id).sizing_pass(opens);
+    let modal = egui::Modal::new(id).area(area).frame(frame).show(ctx, |ui| {
         ui.scope_builder(egui::UiBuilder::new().accessibility_role(role), |ui| {
             // As tall as it needs, up to the window (its buttons under it): only then does it
             // scroll. (egui puts its space between two things there before the gap is added.)
