@@ -97,7 +97,8 @@ fn ends_with(k: &mut ThreadKept, m: &ChatMessage, me: &str) {
 }
 
 /// `said` put among `threads`, `followed` when that is known; one met for the first time is seen up to
-/// `read`.
+/// `read`. The server may not say which its last reply is: the one known stays, or what is new in the
+/// thread wouldn't be any more.
 fn put(threads: &mut Vec<ThreadKept>, said: &ThreadSaid, me: &str, read: i64, followed: Option<bool>) {
     let at = threads.iter().position(|k| k.summary.root == said.summary.root).unwrap_or_else(|| {
         threads.push(ThreadKept { seen: read, ..ThreadKept::default() });
@@ -106,7 +107,8 @@ fn put(threads: &mut Vec<ThreadKept>, said: &ThreadSaid, me: &str, read: i64, fo
     let Some(k) = threads.get_mut(at) else { return };
     let own = said.first.as_ref().map_or(k.summary.own, |m| is_user(&m.sender, me));
     k.summary = ThreadSummary { own, followed: followed.unwrap_or(k.summary.followed), ..said.summary.clone() };
-    (k.last, k.expires) = (said.last_id, None);
+    let unsaid = said.last_id == 0 && said.summary.replies > 0;
+    (k.last, k.expires) = (if unsaid { k.last } else { said.last_id }, None);
     if let Some(m) = &said.last {
         ends_with(k, m, me);
     }

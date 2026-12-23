@@ -36,6 +36,8 @@ pub struct FakeThread {
     /// Each of its messages says what its first one does (`isThread`, `threadTitle`,
     /// `threadReplies`).
     pub all_say: bool,
+    /// It says how many replies it has, and neither which is the last nor its number.
+    pub last_unsaid: bool,
 }
 
 impl FakeThread {
@@ -107,7 +109,7 @@ impl ChatRoom {
     /// last message (null when they aren't there).
     fn thread_json(&self, t: &FakeThread, off: &[&str]) -> Value {
         let all = self.of_thread(t.id);
-        let last = all.last().filter(|m| m.id != t.id);
+        let last = all.last().filter(|m| m.id != t.id && !t.last_unsaid);
         let one = |m: Option<&&Message>| m.map_or(Value::Null, |m| self.said(m, off));
         json!({
             "thread": {

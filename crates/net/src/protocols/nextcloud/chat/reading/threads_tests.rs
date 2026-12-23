@@ -518,6 +518,21 @@ fn a_thread_is_new_until_it_is_seen_here_whatever_the_room_is_read_to() {
     assert_eq!(roof_told(&after(&mut h, 0)).fresh, Fresh::Some);
 }
 
+/// A server that doesn't say which the last reply is takes nothing from what is known: what is new stays
+/// so, list after list, until it is seen.
+#[test]
+fn a_thread_whose_last_reply_isnt_said_stays_new() {
+    let mut h = opened(vec![ChatRoom { last_read: 7, ..roof(6..=7) }]);
+    with_chat(&h, |c| c.reply_elsewhere("abc123", 5, "chloe", "And now?"));
+    assert_eq!(roof_told(&after(&mut h, 2)).fresh, Fresh::Some);
+    with_chat(&h, |c| c.rooms[0].threads[0].last_unsaid = true);
+    let t = roof_told(&read_again(&mut h));
+    assert_eq!((t.replies, t.fresh), (3, Fresh::Some));
+    let events = job(&mut h, |account, room| Job::ThreadSeen { account, room, thread: 5, last: i64::MAX });
+    assert_eq!(roof_told(&events).fresh, Fresh::No);
+    assert_eq!(roof_told(&read_again(&mut h)).fresh, Fresh::No);
+}
+
 #[test]
 fn a_record_of_threads_is_as_hostile_as_a_server() {
     let h = opened(vec![roof(6..=7)]);
