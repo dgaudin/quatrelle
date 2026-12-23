@@ -173,8 +173,10 @@ user, in the window. At most 16 meetings are asked for at once, and 64 updates o
 
 ## 7. What a real server must still confirm
 
-The tests run against a fake Nextcloud only; no real server was called. With a server that has
-Talk, confirm once:
+The tests run against a fake Nextcloud only. By hand, on a real one whose Talk has threads, points 9 to
+14, 16 and 17 were found to work as they are used day to day; left of them are the numbering of files
+sent together, a share that forbids the download, a setting the administrator imposes, a photo that
+changes, and conversations of another server. With a server that has Talk, confirm once:
 
 1. **Sign in** by the browser works, the section names the login, and **Sign out** revokes the
    app password in the user's security settings.
@@ -768,6 +770,5 @@ a restart, and a send whose answer was lost is looked for before it is sent agai
 - A thread started later, deleted or locked, or made from a message already sent.
 - The microphone and the sound player on macOS.
 
-Threads, files sent together, silent and scheduled messages, what was shared, the settings, open
-conversations and the pictures were tested against a fake Nextcloud only: what a real server must
-still confirm is in section 7 and, with the rest, in [the list of gaps](gaps.md) (row 68).
+What a real server must still confirm is in section 7 and, with the rest, in [the list of
+gaps](gaps.md) (row 70).
