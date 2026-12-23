@@ -5,7 +5,7 @@
 //! requests, the same messages told.
 
 use quatrelle_model::pim::talk::{Event, Job, NOT_YET, NewPoll, NoteKind, Place, THREAD_GONE};
-use quatrelle_model::pim::teams::{ChatMessage, NotifyLevel, OutState, ThreadMark, Unsent};
+use quatrelle_model::pim::teams::{ChatMessage, OutState, ThreadMark, Unsent};
 use serde_json::{Value, json};
 
 use super::super::messages::message_of;
@@ -112,7 +112,7 @@ fn a_message_for_a_thread_that_is_gone_waits_where_it_was_written() {
     let events = h.take();
     assert!(!events.iter().any(|e| matches!(e, Event::Gone { .. })), "{events:?}");
     let last = events.iter().rev().find_map(|e| if let Event::Outbox { outgoing, .. } = e { Some(outgoing.clone()) } else { None }).unwrap();
-    assert_eq!((last[0].thread.as_deref(), &last[0].state), (Some("2"), &OutState::NotSent { reason: Unsent::Refused, code: None }));
+    assert_eq!((last[0].thread.as_deref(), &last[0].state), (Some("2"), &OutState::NotSent { reason: Unsent::ThreadGone, code: None }));
     assert_eq!(h.w.copy.room("abc123").unwrap().kept(), 3, "the copy is as it was");
     assert_eq!(h.server().data.lock().unwrap().chat.rooms[0].messages.len(), 3);
     // What begins a thread says its title while it goes.
@@ -233,8 +233,7 @@ fn a_server_with_threads_is_as_one_without_until_they_are_kept_apart() {
     assert_eq!(with.1.last(), Some(&(1..=9).collect::<Vec<i64>>()), "the replies and the line that says one was begun are messages of the room");
 }
 
-/// What isn't written yet of changing a thread says so; and nothing of threads is done while they
-/// aren't kept apart, whatever is asked.
+/// Nothing of threads is read while they aren't kept apart, whatever is asked.
 #[test]
 fn what_is_asked_of_threads_that_arent_kept_apart_is_only_answered() {
     let mut h = harness(vec![with_threads()]);
@@ -251,15 +250,12 @@ fn what_is_asked_of_threads_that_arent_kept_apart_is_only_answered() {
         Job::Threads { account: account.clone(), room: room.clone() },
         Job::ThreadSeen { account: account.clone(), room: room.clone(), thread: 5, last: 7 },
         Job::Followed { account: account.clone() },
-        Job::RenameThread { account: account.clone(), room: room.clone(), ask: 3, thread: 5, title: "Tiles".into() },
-        Job::ThreadLevel { account: account.clone(), room: room.clone(), ask: 4, thread: 5, level: NotifyLevel::All },
     ] {
         h.job(job);
     }
     let page = || Event::Thread { account: account.clone(), room: room.clone(), thread: 5, page: Err(NOT_YET.into()) };
-    let done = |ask| Event::ThreadDone { account: account.clone(), room: room.clone(), ask, error: Some(NOT_YET.into()) };
     let followed = Event::Followed { account: account.clone(), threads: vec![], more: false, error: Some(NOT_YET.into()) };
-    assert_eq!(h.take(), [page(), page(), followed, done(3), done(4)]);
+    assert_eq!(h.take(), [page(), page(), followed]);
     assert_eq!(h.calls(), asked);
 }
 

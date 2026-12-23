@@ -7,12 +7,12 @@
 use std::sync::{Arc, Weak};
 
 use super::super::worker_tests::{Moved, connecting, room, serving};
-use super::tries::{Given, Going, Put, Sending, Tries};
+use super::tries::{Given, Going, Put, Sending, Spot, Tries};
 use crate::fake_nextcloud::{LOGIN, Message};
 use quatrelle_model::NextcloudError;
 
 fn sending(token: &str, worker: &Weak<()>) -> Sending {
-    Sending { who: "talk-0f".into(), token: token.into(), since: 3, worker: worker.clone(), clock: Moved::new() }
+    Sending { who: "talk-0f".into(), token: token.into(), spot: Spot::default(), since: 3, worker: worker.clone(), clock: Moved::new() }
 }
 
 fn put(path: &str) -> Option<Put> {

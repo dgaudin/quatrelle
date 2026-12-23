@@ -12,6 +12,7 @@ use quatrelle_model::pim::talk::{Event, MAX_TEXT, Place, row_id, valid_token};
 use quatrelle_model::pim::teams::{Block, BlockKind, ChatText, OutKind, OutState, Outgoing, Run, Unsent};
 use serde::{Deserialize, Serialize};
 
+use super::files::Look;
 use super::store::Copy;
 use super::talk_reference;
 use super::worker::{Worker, token_of};
@@ -21,9 +22,12 @@ mod later;
 #[cfg(test)]
 mod later_tests;
 mod threads;
+#[cfg(test)]
+mod threads_tests;
 
 pub(super) use later::Laters;
 pub use later::laters_of;
+pub(super) use threads::unplaced;
 
 /// The most messages waiting to go out.
 pub(super) const MAX_OUTBOX: usize = 100;
@@ -184,9 +188,10 @@ impl Worker {
             state: OutState::NotSent { reason, code: None },
             posted: false,
             what: OutKind::Send,
-            place: Place::default(),
+            // It is still that of its thread.
+            place: place.clone().kept(),
         };
-        let refused = if text.trim().is_empty() || token.is_none() {
+        let refused = if text.trim().is_empty() || token.is_none() || unplaced(&place).is_some() {
             Some(Unsent::Refused)
         } else if text.chars().count() > MAX_TEXT {
             Some(Unsent::TooLong)
@@ -297,13 +302,19 @@ impl Worker {
         }
         let Some(n) = self.client() else { return false };
         if r.posted {
-            match n.talk_sent(&r.token, &r.reference, r.since) {
-                Ok(Some(id)) => {
+            match threads::sent_before(&n, &r) {
+                Ok(Look::There(id)) => {
                     self.succeeded();
                     self.delivered(r.seq, Some(id));
                     return true;
                 }
-                Ok(None) => self.succeeded(),
+                Ok(Look::NotThere) => self.succeeded(),
+                // Sent again it could be there twice, a thread begun twice: the user says.
+                Ok(Look::Unsure) => {
+                    self.succeeded();
+                    self.not_sent(r.seq, Unsent::Unconfirmed, None);
+                    return true;
+                }
                 Err(NextcloudError::Gone) => {
                     self.gone(&r.token);
                     return true;
@@ -325,7 +336,12 @@ impl Worker {
                 self.emit_outbox(None);
             }
         }
-        match n.talk_post(&r.token, &r.text, &r.reference, &r.place) {
+        // An answer names its message alone, which may have gone with its thread.
+        let there = match r.place.thread.filter(|_| r.place.reply_to.is_some()) {
+            Some(thread) => n.talk_thread_there(&r.token, thread),
+            None => Ok(()),
+        };
+        match there.and_then(|()| n.talk_post(&r.token, &r.text, &r.reference, &r.place)) {
             Ok((id, common)) => {
                 self.succeeded();
                 self.mark_answered(&r.token, id, common);
@@ -337,7 +353,8 @@ impl Worker {
                 self.not_sent(r.seq, Unsent::Refused, Some(format!("HTTP {status}")));
             }
             // Its thread is gone, not the room: kept there for the user, never sent elsewhere.
-            Err(NextcloudError::Failed(_) | NextcloudError::ThreadGone) => self.not_sent(r.seq, Unsent::Refused, None),
+            Err(NextcloudError::ThreadGone) => self.not_sent(r.seq, Unsent::ThreadGone, None),
+            Err(NextcloudError::Failed(_)) => self.not_sent(r.seq, Unsent::Refused, None),
             Err(e) => {
                 self.trouble(&e);
                 return false;

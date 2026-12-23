@@ -160,7 +160,7 @@ impl Nextcloud {
         }
         let r = match self.ocs("POST", &path, &fields, WITHIN) {
             Err(NextcloudError::Refused { status: 413, .. }) => return Err(NextcloudError::TooLong),
-            Err(NextcloudError::Refused { status: 404, .. }) => return Err(gone_of(place.thread_sent())),
+            Err(NextcloudError::Refused { status: 404, .. }) => return Err(gone_of(place.thread)),
             r => r?,
         };
         let id = ocs_data(&r.body).map(|data| int(data.get("id"))).unwrap_or(0);

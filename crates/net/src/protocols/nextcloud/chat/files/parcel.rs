@@ -41,7 +41,7 @@ use sha2::{Digest, Sha256};
 
 use super::super::outbox::MAX_OUTBOX;
 use super::super::talk_reference;
-use super::tries::{Given, Going, Sending};
+use super::tries::{Given, Going, Sending, Spot};
 use super::*;
 use crate::protocols::nextcloud::webdav::{MAX_UPLOAD, ShareMeta};
 use sharing::{Item, Places, Unshared};
@@ -147,12 +147,16 @@ impl Worker {
 
     /// `parcel` ready to leave for the room `token`, or why it can't now.
     fn leaving(&mut self, token: &str, parcel: NewParcel) -> Result<Leaving, String> {
+        if let Some(why) = unplaced(&parcel.place) {
+            return Err(why.into());
+        }
         let known = self.rooms.get(token).map(|r| (r.room.federated, r.newest));
         let (federated, since) = known.ok_or_else(|| NextcloudError::Gone.to_string())?;
         let n = self.asking()?;
         let by = Sending {
             who: self.copy.account().to_string(),
             token: token.into(),
+            spot: Spot::of(&parcel.place),
             since,
             worker: Arc::downgrade(&self.alive),
             clock: self.d.clock.clone(),
@@ -380,7 +384,14 @@ fn why(e: &NextcloudError) -> String {
 
 /// Whether what follows would fare no better.
 fn stops(e: &NextcloudError) -> bool {
-    matches!(e, NextcloudError::Network(_) | NextcloudError::SignIn | NextcloudError::Busy { .. } | NextcloudError::Refused { status: 507, .. })
+    matches!(
+        e,
+        NextcloudError::Network(_)
+            | NextcloudError::SignIn
+            | NextcloudError::Busy { .. }
+            | NextcloudError::ThreadGone
+            | NextcloudError::Refused { status: 507, .. }
+    )
 }
 
 /// The files of `parcel` put on the server, then shared: what becomes of each is noted in `told`
@@ -416,7 +427,7 @@ fn share_all(leaving: &Leaving, step: &dyn Fn(u32, u32), told: &mut Told) {
     told.captions = caps.captions;
 
     // All put before the first is shared, where nobody sees them.
-    let mut places = Places::new(n, &caps, &by.token, *federated, opened.iter().map(|(_, f, _)| f.name.clone()).collect());
+    let mut places = Places::new(n, &caps, (&by.token, parcel.place.thread), *federated, opened.iter().map(|(_, f, _)| f.name.clone()).collect());
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     let (of, mut done) = (parcel.files.len(), parcel.files.len().saturating_sub(opened.len()));
     let mut ready: Vec<(usize, Opened, Going)> = Vec::new();
@@ -482,7 +493,12 @@ fn share_all(leaving: &Leaving, step: &dyn Fn(u32, u32), told: &mut Told) {
                 let said = match &e {
                     _ if unread => PARCEL_UNREAD.into(),
                     // An answer lost, an error of the server's own: the room doesn't have it.
-                    Unshared::NotThere(e) if !matches!(e, NextcloudError::Refused { status: 400..=499 | 507, .. } | NextcloudError::Busy { .. }) => {
+                    Unshared::NotThere(e)
+                        if !matches!(
+                            e,
+                            NextcloudError::Refused { status: 400..=499 | 507, .. } | NextcloudError::Busy { .. } | NextcloudError::ThreadGone
+                        ) =>
+                    {
                         PARCEL_NOT_SHARED.into()
                     }
                     Unshared::AtIt(_) => PARCEL_MAYBE.into(),

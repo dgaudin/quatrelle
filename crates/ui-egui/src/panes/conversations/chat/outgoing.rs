@@ -124,6 +124,7 @@ fn why(service: Service, reason: Unsent) -> &'static str {
         Unsent::FileGone => tl!("A file is no longer there, or has changed"),
         Unsent::FileTooBig => tl!("A file is bigger than Teams takes here (100 MB)"),
         Unsent::NotShared => tl!("OneDrive didn't share the file with everyone in this conversation"),
+        Unsent::ThreadGone => tl!("This thread is no longer there"),
     }
 }
 

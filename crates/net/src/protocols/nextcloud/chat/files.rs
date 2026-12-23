@@ -41,9 +41,11 @@ pub(super) use parcel::Parcels;
 pub(super) use previews::Previews;
 pub use previews::preview_kind;
 pub use shared::{overview_of, shared_of};
+pub(super) use tries::Look;
 pub(crate) use tries::Tries;
 pub(super) use voice::Listening;
 
+use super::outbox::unplaced;
 use super::worker::{Msg, Worker, token_of};
 use super::{FEDERATED_FILES, MAX_DOWNLOAD, Nextcloud, NextcloudCaps};
 use crate::worker::connect::fenced;

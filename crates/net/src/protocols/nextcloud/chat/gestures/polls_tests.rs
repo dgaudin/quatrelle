@@ -606,3 +606,31 @@ fn a_voice_message_and_a_sound_are_told() {
     assert_eq!(sound(false, "audio/wav"), (true, false));
     assert_eq!(sound(false, "video/mp4"), (false, false));
 }
+
+/// A poll goes in its thread or nowhere: a thread that can't be one isn't let go for the conversation,
+/// and a making without an answer isn't made again there either.
+#[test]
+fn a_poll_never_leaves_its_thread_for_the_conversation() {
+    let mut r = room(ROOM, 1..=3);
+    r.messages[2].thread = 3;
+    r.threads.push(crate::fake_nextcloud::FakeThread::new(3, "Roof"));
+    let mut h = opened(r, vec![]);
+    let make = |h: &mut Harness, thread: i64| {
+        let place = quatrelle_model::pim::talk::Place { thread: Some(thread), reply_to: Some(2), ..Default::default() };
+        h.job(Job::MakePoll { account: ACCOUNT.into(), room: ROOM.into(), ask: 1, poll: new_poll(), place });
+        done(h, 1)
+    };
+    let there = |h: &Harness| -> Vec<i64> {
+        h.server().data.lock().unwrap().chat.rooms[0].messages.iter().filter(|m| m.id > 1_000).map(|m| m.thread).collect()
+    };
+    for thread in [0, -3, 2] {
+        assert_eq!(make(&mut h, thread).as_deref(), Some(quatrelle_model::pim::talk::THREAD_GONE), "{thread}");
+    }
+    assert!(there(&h).is_empty());
+    assert_eq!(make(&mut h, 3), None);
+    elsewhere(&h, |c| c.polls.lose_next = true);
+    assert_eq!(make(&mut h, 3).as_deref(), Some(POLL_MAYBE));
+    h.advance(31);
+    h.settle();
+    assert_eq!(there(&h), [3, 3], "made once each");
+}

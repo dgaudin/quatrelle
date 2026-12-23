@@ -393,3 +393,34 @@ fn a_voice_message_is_named_by_the_local_time() {
     assert_eq!(voice_name(1_793_000_000, Zone::Fixed(-28_800)), "Voice message 2026-10-25 23-33-20.wav");
     assert!(voice_name(i64::MIN, Zone::Fixed(0)).ends_with(".wav") && voice_name(i64::MAX, Zone::Fixed(50_400)).ends_with(".wav"));
 }
+
+/// A voice message goes in its thread, or nowhere: not even put on the server once its thread is gone,
+/// which the server wouldn't say.
+#[test]
+fn a_voice_message_goes_in_its_thread_or_nowhere() {
+    let dir = temp("thread");
+    let file = recorded(&dir);
+    for flat in [false, true] {
+        let mut h = talking_to(flat);
+        with(&h, |d| {
+            d.chat.rooms[0].messages[2].thread = 3;
+            d.chat.rooms[0].threads.push(crate::fake_nextcloud::FakeThread::new(3, "Roof"));
+        });
+        let say = |h: &mut Harness, ask: u64, place: Place| {
+            h.job(Job::Voice { account: ACCOUNT.into(), room: "abc123".into(), ask, file: file.clone(), place });
+            let Event::VoiceSent { error, .. } = told(h, |e| matches!(e, Event::VoiceSent { ask: a, .. } if *a == ask)) else { panic!("told") };
+            error
+        };
+        let there = |h: &Harness| with(h, |d| d.chat.rooms[0].messages.iter().filter(|m| m.voice).map(|m| m.thread).collect::<Vec<_>>());
+        let inside = Place { thread: Some(3), ..Place::default() };
+        assert_eq!(say(&mut h, 1, inside.clone()), None);
+        assert_eq!(there(&h), [3]);
+        with(&h, |d| (d.chat.rooms[0].threads.clear(), d.calls.clear()));
+        for (ask, place) in [(2, inside.clone()), (3, Place { reply_to: Some(3), ..inside }), (4, Place { thread: Some(0), ..Place::default() })] {
+            assert_eq!(say(&mut h, ask, place).as_deref(), Some(quatrelle_model::pim::talk::THREAD_GONE));
+        }
+        assert_eq!(there(&h), [3]);
+        assert!(h.routes_matching("PUT ").is_empty(), "{:?}", h.server().routes());
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

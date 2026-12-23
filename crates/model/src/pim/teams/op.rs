@@ -171,6 +171,8 @@ pub enum Unsent {
     FileTooBig,
     /// The file couldn't be shared with everyone in the chat.
     NotShared,
+    /// The thread it was written in is no longer there (Talk): it is never put anywhere else.
+    ThreadGone,
 }
 
 /// A new message to announce, as the worker (which holds every chat's members) tells of it; the

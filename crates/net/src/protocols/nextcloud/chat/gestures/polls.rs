@@ -30,6 +30,7 @@ use quatrelle_model::pim::teams::ChatKind;
 use serde_json::json;
 
 use super::super::super::cut::mended;
+use super::super::outbox::unplaced;
 use super::super::worker::{Worker, kind, token_of};
 use super::*;
 
@@ -246,7 +247,11 @@ impl Worker {
 
     /// `poll` made in `room`, once.
     pub(in super::super) fn make_poll_job(&mut self, room: &str, ask: u64, poll: &NewPoll, place: &Place) {
-        let error = self.make_poll(room, poll, place.thread_sent().filter(|t| *t > 0)).err();
+        // A poll answers nothing: its thread is the one named, never let go for the conversation.
+        let error = match unplaced(place) {
+            Some(why) => Some(why.to_string()),
+            None => self.make_poll(room, poll, place.thread).err(),
+        };
         self.poll_done(ask, error);
     }
 

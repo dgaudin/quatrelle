@@ -10,8 +10,10 @@ use quatrelle_model::pim::talk::{Event, MAX_TEXT, Place, TalkReactors, row_id};
 use quatrelle_model::pim::teams::{ChatMessage, OutKind, OutState, Outgoing, Reaction, Unsent, reactable};
 
 use super::super::Nextcloud;
+use super::super::files::Look;
 use super::super::store::id_of;
 use super::super::worker::{Worker, token_of};
+use super::threads::sent_before;
 use super::{MAX_LOCAL, MAX_OUTBOX, OutRecord};
 
 /// What a gesture's target says of a message going out.
@@ -187,13 +189,13 @@ impl Worker {
         // Still in the outbox: if it went and its answer was lost, the room tells.
         let sent = self.outbox.iter().find(|o| o.what == OutKind::Send && o.local == local && o.token == r.token).cloned();
         let Some(sent) = sent.filter(|s| s.posted) else { return Ok(None) };
-        match n.talk_sent(&sent.token, &sent.reference, sent.since) {
-            Ok(Some(id)) => {
+        match sent_before(n, &sent) {
+            Ok(Look::There(id)) => {
                 self.succeeded();
                 self.delivered(sent.seq, Some(id));
                 Ok(Some(id))
             }
-            Ok(None) => {
+            Ok(Look::NotThere | Look::Unsure) => {
                 self.succeeded();
                 Ok(None)
             }

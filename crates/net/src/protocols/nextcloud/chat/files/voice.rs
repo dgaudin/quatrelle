@@ -31,7 +31,7 @@ use quatrelle_model::zone::Zone;
 use sha2::{Digest, Sha256};
 
 use super::parcel::sharing::{Item, Places, Unshared};
-use super::tries::{Given, Going, Sending, held};
+use super::tries::{Given, Going, Sending, Spot, held};
 use super::*;
 use crate::protocols::nextcloud::webdav::ShareMeta;
 
@@ -80,6 +80,9 @@ impl Worker {
         let account = self.account.clone();
         let said = move |error: Option<String>| Event::VoiceSent { account: account.clone(), ask, error };
         let Some(token) = token_of(room) else { return self.emit(said(Some("That conversation can't be used".into()))) };
+        if let Some(why) = unplaced(&place) {
+            return self.emit(said(Some(why.into())));
+        }
         let Some((federated, since)) = self.rooms.get(&token).map(|r| (r.room.federated, r.newest)) else {
             return self.emit(said(Some(NextcloudError::Gone.to_string())));
         };
@@ -89,7 +92,7 @@ impl Worker {
         };
         let name = voice_name(self.d.clock.unix(), crate::system_zone());
         let (worker, clock) = (Arc::downgrade(&self.alive), self.d.clock.clone());
-        let by = Sending { who: self.copy.account().to_string(), token, since, worker, clock };
+        let by = Sending { who: self.copy.account().to_string(), token, spot: Spot::of(&place), since, worker, clock };
         let spoken = Spoken { by, federated, file, name, place };
         let (tries, account, refused) = (self.d.tries.clone(), self.account.clone(), said.clone());
         let work = move || {
@@ -228,7 +231,7 @@ fn send(n: &Nextcloud, s: &Spoken, tries: &Tries) -> Result<(), NextcloudError> 
     let len = u64::try_from(sound.len()).unwrap_or(u64::MAX);
     let mut put = |n: &Nextcloud, at: &str| n.dav_put_from(at, sound.as_slice(), len, VOICE_MAX);
     let mut item = Item { name: &s.name, put: &mut put };
-    let mut places = Places::new(n, &caps, &s.by.token, s.federated, vec![s.name.clone()]);
+    let mut places = Places::new(n, &caps, (&s.by.token, s.place.thread), s.federated, vec![s.name.clone()]);
     places.put(&mut going, &mut item)?;
     let meta = ShareMeta { voice: true, caption: None, place: s.place.clone() };
     places.share(&mut going, &mut item, &meta).map_err(Unshared::told)

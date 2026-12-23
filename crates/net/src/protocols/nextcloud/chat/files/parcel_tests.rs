@@ -15,6 +15,7 @@ use super::parcel::Opened;
 use crate::fake_nextcloud::{ChatRoom, Data, Message};
 use crate::protocols::nextcloud::webdav::ShareMeta;
 
+mod threads;
 mod turns;
 
 /// Where the files of the room `abc123` are, and where they wait.

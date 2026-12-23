@@ -13,6 +13,9 @@
 //! * What waited under a name of ours and isn't there any more, though we didn't take it away, was
 //!   taken by the server: it is at the share, whose message may come yet. That is said, and nothing is put
 //!   or shared again until it had ample time to end ([`Going::at_it`]).
+//! * **A file for a thread goes nowhere else.** The server says nothing of a thread that isn't there:
+//!   the file would be in the conversation. So the thread is asked for before anything is put, and
+//!   again right before each file is shared.
 //! * What waited to be shared and was refused is taken away, and only that (its name was made at
 //!   random by us); what was put flat stays, as any file of the user's, and serves the next try.
 
@@ -27,6 +30,9 @@ use crate::protocols::nextcloud::webdav::{ShareMeta, draft_name};
 pub(in super::super) struct Places<'a> {
     n: &'a Nextcloud,
     token: &'a str,
+    /// The thread they go in, and whether it was asked for before the first was put.
+    thread: Option<i64>,
+    looked: bool,
     /// What the files are to be called, said to the server as it is asked where they wait.
     names: Vec<String>,
     /// The server keeps this room's files apart, as far as it is known.
@@ -77,13 +83,34 @@ fn maybe() -> NextcloudError {
 }
 
 impl<'a> Places<'a> {
-    /// The places of the room `token` (`federated`: on another server) for files called `names`.
-    pub(in super::super) fn new(n: &'a Nextcloud, caps: &'a NextcloudCaps, token: &'a str, federated: bool, names: Vec<String>) -> Places<'a> {
-        Places { n, token, names, apart: caps.subfolders && !federated, attachments: &caps.attachments_folder, waiting: None, flat: None }
+    /// The places of a room (its token, `federated`: on another server) for files called `names`, that
+    /// go in this thread of it if there is one.
+    pub(in super::super) fn new(
+        n: &'a Nextcloud,
+        caps: &'a NextcloudCaps,
+        (token, thread): (&'a str, Option<i64>),
+        federated: bool,
+        names: Vec<String>,
+    ) -> Places<'a> {
+        Places {
+            n,
+            token,
+            thread,
+            looked: false,
+            names,
+            apart: caps.subfolders && !federated,
+            attachments: &caps.attachments_folder,
+            waiting: None,
+            flat: None,
+        }
     }
 
     /// `item` put on the server, unless a try before did and it is there still, or the server took it.
     pub(in super::super) fn put(&mut self, going: &mut Going, item: &mut Item<'_>) -> Result<(), NextcloudError> {
+        if !self.looked {
+            self.thread_there()?;
+            self.looked = true;
+        }
         if let Some(put) = going.made.at.clone() {
             if self.n.dav_exists(&put.path)? {
                 return Ok(());
@@ -100,6 +127,11 @@ impl<'a> Places<'a> {
         (item.put)(self.n, &path)?;
         going.made.at = Some(Put { path, draft: true });
         Ok(())
+    }
+
+    /// The thread the files go in is there, when they go in one.
+    fn thread_there(&self) -> Result<(), NextcloudError> {
+        self.thread.map_or(Ok(()), |thread| self.n.talk_thread_there(self.token, thread))
     }
 
     /// The folder where the files wait; none when they go flat.
@@ -134,6 +166,9 @@ impl<'a> Places<'a> {
     /// Its try is `sent` once it is known to be there.
     pub(in super::super) fn share(&mut self, going: &mut Going, item: &mut Item<'_>, meta: &ShareMeta) -> Result<(), Unshared> {
         let asked = going.made.shared;
+        if let Err(e) = self.thread_there() {
+            return self.unsure(going, e, asked);
+        }
         if let Some(Put { path, draft: true }) = going.made.at.clone() {
             // Not asked when an earlier file learned that the server doesn't, after all.
             if self.apart {
@@ -152,6 +187,10 @@ impl<'a> Places<'a> {
                             return Err(Unshared::AtIt(NextcloudError::Refused { status, message: status.to_string() }));
                         }
                         self.apart = status != 501;
+                        // It may be the thread that isn't there any more.
+                        if let Err(e) = self.thread_there() {
+                            return self.unsure(going, e, asked);
+                        }
                     }
                     Err(e) => return self.unsure(going, e, asked),
                 }
@@ -188,7 +227,10 @@ impl<'a> Places<'a> {
     /// The share was answered by `e`, or not at all: gone all the same, or why not. `asked`: a try
     /// before this one asked for it too, and its answer was lost.
     fn unsure(&self, going: &mut Going, e: NextcloudError, asked: bool) -> Result<(), Unshared> {
-        let refused = matches!(e, NextcloudError::Refused { status: 400..=499, .. } | NextcloudError::SignIn | NextcloudError::TooBig);
+        let refused = matches!(
+            e,
+            NextcloudError::Refused { status: 400..=499, .. } | NextcloudError::SignIn | NextcloudError::TooBig | NextcloudError::ThreadGone
+        );
         if refused && !asked {
             going.made.shared = false;
             // A sign-in made again shares what is there; what was refused won't be.

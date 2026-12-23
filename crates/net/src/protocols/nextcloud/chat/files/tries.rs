@@ -11,6 +11,9 @@
 //!   server already is shared rather than put a second time.
 //! * The words that go with several files go with the last of them. The try keeps the words it
 //!   carried: found in the room later, it says whether they are there too.
+//! * A thread is another place than its conversation: what may have gone in one is no answer to what
+//!   is asked for in the other. What begins a thread is one try whatever its title, and isn't shared
+//!   again while it can't be known whether it went: it would begin a second one.
 //! * The account's worker may stop meanwhile (its sign-in lost, a server that no longer says what it
 //!   can): the user is told it didn't go, while its thread goes on. So the tries are the pool's
 //!   ([`Tries`]), not the worker's: sent again by the next worker, what is still going isn't sent a
@@ -22,10 +25,36 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use quatrelle_model::NextcloudError;
+use quatrelle_model::pim::talk::{PARCEL_MAYBE, Place};
 use serde_json::Value;
 
 use super::super::worker::Clock;
 use super::super::{Nextcloud, WITHIN, chat_path, int, ocs_data, talk_reference, text};
+
+/// Where something found by its reference is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in super::super) enum Look {
+    /// The message of this number is it.
+    There(i64),
+    /// The room was looked through as far back as it could be.
+    NotThere,
+    /// More was said since than is looked through.
+    Unsure,
+}
+
+/// Where in its room something goes, as far as two tries are told apart by it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Spot {
+    thread: Option<i64>,
+    /// It begins a thread.
+    begins: bool,
+}
+
+impl Spot {
+    pub(super) fn of(place: &Place) -> Spot {
+        Spot { thread: place.thread, begins: place.title_sent().is_some() }
+    }
+}
 
 /// The most shares remembered: a few parcels.
 const TRIES_MAX: usize = 128;
@@ -52,6 +81,7 @@ pub(super) struct Try {
     /// The server and its user, as the copy names them.
     who: String,
     pub(super) token: String,
+    spot: Spot,
     /// The SHA-256 of what is in the file (and of its name, for a file of a parcel).
     content: [u8; 32],
     /// It is being sent now.
@@ -112,6 +142,7 @@ pub(super) struct Sending {
     /// The server and its user, as the copy names them.
     pub(super) who: String,
     pub(super) token: String,
+    pub(super) spot: Spot,
     /// The newest message the copy has of the room.
     pub(super) since: i64,
     /// The worker it is sent for ([`Worker::alive`](super::super::worker::Worker)), and its clock.
@@ -147,9 +178,10 @@ impl Tries {
 }
 
 impl Tries {
-    /// `words`, to be said in room `token` beside files `who` shared there, never will be.
-    pub(in super::super) fn words_lost(&self, who: &str, token: &str, words: &str) {
-        for t in held(&self.0).iter_mut().filter(|t| t.who == who && t.token == token) {
+    /// `words`, to be said at `place` in room `token` beside files `who` shared there, never will be.
+    pub(in super::super) fn words_lost(&self, who: &str, (token, place): (&str, &Place), words: &str) {
+        let spot = Spot::of(place);
+        for t in held(&self.0).iter_mut().filter(|t| t.who == who && t.token == token && t.spot == spot) {
             t.carried.take_if(|c| c == words);
         }
     }
@@ -161,6 +193,7 @@ impl Try {
         Try {
             who: s.who.clone(),
             token: s.token.clone(),
+            spot: s.spot,
             content,
             going: true,
             reference: talk_reference(),
@@ -173,9 +206,9 @@ impl Try {
         }
     }
 
-    /// Whether it is that of `content` by who sends `s`, in its room.
+    /// Whether it is that of `content` by who sends `s`, at its place.
     fn is(&self, s: &Sending, content: &[u8; 32]) -> bool {
-        self.who == s.who && self.token == s.token && self.content == *content
+        self.who == s.who && self.token == s.token && self.spot == s.spot && self.content == *content
     }
 }
 
@@ -240,11 +273,31 @@ impl Going {
     }
 
     /// Whether it is in the room, looked for by its reference among what was written since its
-    /// first try. A room that can't be read (its waiting room) is an error: it isn't known.
+    /// first try. A room that can't be read (its waiting room) is an error: it isn't known; nor is
+    /// what begins a thread once too much was written since. Anything else is then taken not to be.
     pub(super) fn is_there(&self, n: &Nextcloud) -> Result<bool, NextcloudError> {
-        let (path, limit) = (chat_path(&self.made.token)?, LOOK_BACK.to_string());
         let own = n.own_id()?;
-        let ours = |m: &Value| int(m.get("id")) > self.made.since && text(m.get("referenceId")) == self.made.reference && of_user(m, &own, &n.base);
+        match n.talk_look(&self.made.token, &self.made.reference, self.made.since, Some(&own))? {
+            Look::There(_) => Ok(true),
+            Look::NotThere => Ok(false),
+            // Too far back to be seen: what is known to have gone is there.
+            Look::Unsure if self.made.went.is_some() => Ok(true),
+            Look::Unsure if self.made.spot.begins => Err(NextcloudError::Failed(PARCEL_MAYBE.into())),
+            Look::Unsure => Ok(false),
+        }
+    }
+}
+
+impl Nextcloud {
+    /// The message of room `token` sent with `reference`, looked for among what was written since the
+    /// message `since`, [`LOOKS`] pages at most. `own`: the user's id, when only a message of theirs
+    /// can be it. A room that can't be read is an error.
+    pub(in super::super) fn talk_look(&self, token: &str, reference: &str, since: i64, own: Option<&str>) -> Result<Look, NextcloudError> {
+        let (path, limit) = (chat_path(token)?, LOOK_BACK.to_string());
+        let is_it = |m: &&Value| {
+            let named = !reference.is_empty() && text(m.get("referenceId")) == reference;
+            named && int(m.get("id")) > since && own.is_none_or(|own| of_user(m, own, &self.base))
+        };
         let mut before: Option<i64> = None;
         for _ in 0..LOOKS {
             let mut fields = vec![
@@ -256,29 +309,28 @@ impl Going {
             ];
             let last = before.map(|id| id.to_string());
             fields.extend(last.as_deref().map(|id| ("lastKnownMessageId", id)));
-            let r = match n.ocs("GET", &path, &fields, WITHIN) {
+            let r = match self.ocs("GET", &path, &fields, WITHIN) {
                 Err(NextcloudError::Refused { status: 404, .. }) => return Err(NextcloudError::Gone),
                 r => r?,
             };
             match r.status {
-                304 => return Ok(false),
+                304 => return Ok(Look::NotThere),
                 412 => return Err(NextcloudError::Refused { status: 412, message: "412".into() }),
                 _ => {}
             }
             let data = ocs_data(&r.body)?;
             let given = data.as_array().map(Vec::as_slice).unwrap_or_default();
             let ids = || given.iter().map(|m| int(m.get("id"))).filter(|id| *id > 0);
-            if given.iter().any(ours) {
-                return Ok(true);
+            if let Some(found) = given.iter().find(is_it) {
+                return Ok(Look::There(int(found.get("id"))));
             }
             // Up to what was there before the first try, or to the start of the room.
             match ids().min() {
-                Some(oldest) if given.len() >= LOOK_BACK && oldest > self.made.since && before.is_none_or(|b| oldest < b) => before = Some(oldest),
-                _ => return Ok(false),
+                Some(oldest) if given.len() >= LOOK_BACK && oldest > since && before.is_none_or(|b| oldest < b) => before = Some(oldest),
+                _ => return Ok(Look::NotThere),
             }
         }
-        // Too far back to be seen: what is known to have gone is there.
-        Ok(self.made.went.is_some())
+        Ok(Look::Unsure)
     }
 }
 
@@ -298,7 +350,8 @@ impl Drop for Going {
     fn drop(&mut self) {
         let mut all = held(&self.tries.0);
         let made = &self.made;
-        let Some(i) = all.iter().position(|t| t.who == made.who && t.token == made.token && t.content == made.content) else { return };
+        let same = |t: &Try| t.who == made.who && t.token == made.token && t.spot == made.spot && t.content == made.content;
+        let Some(i) = all.iter().position(same) else { return };
         // Nothing of it is on the server: the next try is as the first.
         if !self.sent && made.at.is_none() && !made.shared {
             all.remove(i);
