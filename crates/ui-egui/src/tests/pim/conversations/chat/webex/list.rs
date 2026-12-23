@@ -5,9 +5,9 @@
 //! notification says, and where a click on it leads; the keys. With `QUATRELLE_FRAME_PNG` set to a folder,
 //! the list is painted there, light, dark and right to left.
 //!
-//! What the engine and the new conversation's pane bring is looked at once they are written
-//! ([`webex::WRITTEN`]).
+//! The new conversation's pane is looked at once it is written ([`webex::WRITTEN`]).
 
+use quatrelle_engine::model::pim::teams::{LocalChat, News, NotifyLevel};
 use quatrelle_engine::{ChatService, Module, TeamsAnnouncement};
 
 use super::super::super::super::super::list::follow_up::{Textures, frame_with_size};
@@ -77,6 +77,16 @@ fn seen(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::Rect)> {
 fn click(ctx: &egui::Context, a: &mut MailApp, text: &str) {
     let at = settled_text_at(ctx, a, text, size()).unwrap_or_else(|| panic!("no {text:?} in {:?}", seen(ctx, a)));
     click_at(ctx, a, at, 1, size());
+}
+
+/// What the worker reports, as if it had just said it.
+pub(super) fn says(a: &mut MailApp, jobs: &Shared<Job>, event: webex::Event) {
+    a.flush_jobs();
+    let run = jobs.borrow().iter().rev().find_map(|j| match j {
+        Job::WebexChat { job: webex::Job::Start { run, .. } } => Some(*run),
+        _ => None,
+    });
+    a.session.webex_apply(run.expect("the worker is started"), event);
 }
 
 fn signs_in(jobs: &Shared<Job>) -> usize {
@@ -194,7 +204,7 @@ fn external_is_whole_whatever_the_name() {
 #[test]
 fn the_note_on_local_settings_is_shown_once() {
     const NOTE: &str = "This setting stays on this computer: the Webex app and your other devices don't see it.";
-    let (mut a, dir, _) = webex_app("webex-note");
+    let (mut a, dir, jobs) = webex_app("webex-note");
     a.session.webex_chats.rows = vec![space(ROOF, "Roof", 0)];
     let ctx = egui::Context::default();
     assert!(!shown(&seen(&ctx, &mut a), NOTE), "nothing is set");
@@ -203,6 +213,12 @@ fn the_note_on_local_settings_is_shown_once() {
         set(&mut a.session.webex_chats.rows[0]);
         assert!(shown(&seen(&ctx, &mut a), NOTE));
     }
+    // A level alone, which no mark on the row tells.
+    a.session.webex_chats.rows = vec![space(ROOF, "Roof", 0)];
+    assert!(!shown(&seen(&ctx, &mut a), NOTE));
+    let level = LocalChat { chat: ROOF.into(), level: NotifyLevel::Never, ..LocalChat::default() };
+    says(&mut a, &jobs, webex::Event::Kept { chats: vec![level] });
+    assert!(shown(&seen(&ctx, &mut a), NOTE));
     click(&ctx, &mut a, "Got it");
     assert!(a.session.prefs.webex_chat.noted, "a preference, kept over a restart");
     assert!(!shown(&seen(&ctx, &mut a), NOTE));
@@ -384,7 +400,7 @@ fn mark_as_read_stops_at_the_message() {
         })
         .collect();
     let one = webex::Job::Mark { chat: ROOF.into(), mark: webex::Mark::UpTo("TT2".into()) };
-    assert_eq!(marks, if webex::WRITTEN { vec![one] } else { vec![] });
+    assert_eq!(marks, [one]);
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -415,6 +431,64 @@ fn the_engine_knows_whether_the_window_is_looked_at() {
     // Under the File page, no one looks at it.
     a.ui.backstage = Some(crate::backstage::Backstage::new(crate::backstage::Page::Options));
     assert_eq!(wake(&mut a, true), Some(false));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The engine is asked every wake, whatever the module: a space's news are announced from Mail, once, by its
+/// own settings; the worker is told that the open space isn't looked at any more; and once it is again, what
+/// it has is read rather than announced.
+#[test]
+fn news_are_announced_whatever_the_module() {
+    let (mut a, dir, jobs) = webex_app("webex-news");
+    a.session.webex_chats.rows = vec![space(ROOF, "Roof", 0)];
+    let told = desk(&mut a);
+    let ctx = egui::Context::default();
+    a.run("webex.open", json!({"chat": ROOF}));
+    settle(&ctx, &mut a);
+    let looked = |jobs: &Shared<Job>| {
+        jobs.borrow().iter().rev().find_map(|j| match j {
+            Job::WebexChat { job: webex::Job::Open { focused, .. } } => Some(*focused),
+            _ => None,
+        })
+    };
+    assert_eq!(looked(&jobs), Some(true));
+    a.session.module = Module::Mail;
+    settle(&ctx, &mut a);
+    assert_eq!(looked(&jobs), Some(false), "another module is shown");
+    let news = |message: &str, secs: i64| News {
+        chat: ROOF.into(),
+        message: message.into(),
+        sender: "Karim Exemple".into(),
+        external: true,
+        app: false,
+        mentions_me: false,
+        chat_name: Some("Roof".into()),
+        direct: false,
+        hidden: false,
+        text: "Plan attached".into(),
+        at: (NOW + secs) * 1_000,
+    };
+    says(&mut a, &jobs, webex::Event::News { news: vec![news("TT1", 0)] });
+    settle(&ctx, &mut a);
+    let buttons = Some(ChatButtons { reply: "Reply".into(), read: Some("Mark as read".into()) });
+    let first: Note = ("Karim Exemple (External) in Roof".into(), "Plan attached".into(), spot(ROOF, "TT1"), buttons.clone(), false);
+    assert_eq!(std::mem::take(&mut told.borrow_mut().notes), [first]);
+    // Its words left out, with its sound, as its card has it.
+    a.run("notify.source", json!({"source": "webex", "text": false, "sound": true}));
+    a.session.set_clock(NOW + 3_600, 0);
+    says(&mut a, &jobs, webex::Event::News { news: vec![news("TT2", 3_600)] });
+    settle(&ctx, &mut a);
+    let second: Note = ("Karim Exemple (External) in Roof".into(), "New message".into(), spot(ROOF, "TT2"), buttons, true);
+    assert_eq!(std::mem::take(&mut told.borrow_mut().notes), [second]);
+    // Back at it: its last message is read, and nothing more is said of it.
+    a.session.module = Module::Webex;
+    a.session.webex_chats.rows = vec![space(ROOF, "Roof", 2)];
+    let messages = vec![from("TT1", KARIM, "Karim Exemple", 1, "Plan attached"), from("TT2", KARIM, "Karim Exemple", 2, "And the stairs")];
+    says(&mut a, &jobs, webex::Event::Messages { chat: ROOF.into(), messages, fresh: true, older: false });
+    settle(&ctx, &mut a);
+    assert_eq!((looked(&jobs), told.borrow().notes.len()), (Some(true), 0));
+    let read = Job::WebexChat { job: webex::Job::Mark { chat: ROOF.into(), mark: webex::Mark::UpTo("TT2".into()) } };
+    assert_eq!(jobs.borrow().iter().filter(|j| **j == read).count(), 1, "{:?}", jobs.borrow());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -455,7 +529,7 @@ fn the_keys_are_the_module_s() {
     let_go(&ctx);
     frame(&ctx, &mut a, vec![key(Key::F10, Modifiers::SHIFT)]);
     assert!(!a.ui.conversations.menu_on_open, "taken by the list");
-    assert_eq!(shown(&seen(&ctx, &mut a), "Add to Favorites"), webex::WRITTEN, "the open space's menu");
+    assert!(shown(&seen(&ctx, &mut a), "Add to Favorites"), "the open space's menu");
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -6,6 +6,7 @@
 //! `QUATRELLE_FRAME_PNG` set to a folder, the card and the questions are painted there.
 
 use quatrelle_engine::model::WebexError;
+use quatrelle_engine::model::pim::teams::{OutKind, OutState, Outgoing, Unsent};
 
 use super::super::super::super::super::list::follow_up::{Textures, frame_with_size};
 use super::super::texts_with;
@@ -50,7 +51,8 @@ fn card(name: &str) -> (MailApp, std::path::PathBuf, Shared<Job>, egui::Context)
     a.act(Action::WebexOptions);
     let ctx = egui::Context::default();
     seen(&ctx, &mut a);
-    jobs.borrow_mut().clear();
+    // What started the worker is kept: what it reports is told by it.
+    jobs.borrow_mut().retain(|j| matches!(j, Job::WebexChat { job: webex::Job::Start { .. } }));
     (a, dir, jobs, ctx)
 }
 
@@ -203,6 +205,37 @@ fn signing_out_says_what_is_lost() {
     click(&ctx, &mut a, "Sign out");
     a.flush_jobs();
     assert_eq!((a.session.prefs.webex_signed_in, ended(&jobs)), (false, (vec![], true)), "{:?}", jobs.borrow());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// How many are lost is how many messages wait, in every space, those that weren't sent among them: an edit
+/// or a deletion on its way isn't a message.
+#[test]
+fn only_messages_are_counted_as_lost() {
+    let (mut a, dir, jobs, ctx) = card("webex-card-counted");
+    let going = |local: &str, chat: &str, what: OutKind, state: OutState| Outgoing {
+        seq: 0,
+        local: local.into(),
+        chat: chat.into(),
+        body: Default::default(),
+        mentions: Vec::new(),
+        what,
+        parts: Vec::new(),
+        state,
+        thread: None,
+        title: None,
+    };
+    let refused = OutState::NotSent { reason: Unsent::Refused, code: None };
+    let outgoing = vec![
+        going("l1", "Uk9PTTE", OutKind::Send, OutState::Waiting),
+        going("l2", "Uk9PTTI", OutKind::Send, refused),
+        going("l3", "Uk9PTTE", OutKind::Edit { message: "TT1".into(), created: 0 }, OutState::Waiting),
+        going("l4", "Uk9PTTE", OutKind::Delete { message: "TT2".into(), created: 0 }, OutState::Waiting),
+    ];
+    super::list::says(&mut a, &jobs, webex::Event::Outbox { outgoing });
+    click(&ctx, &mut a, "Sign out");
+    let texts = seen(&ctx, &mut a);
+    assert!(shown(&texts, "2 messages not sent yet will be lost"), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
