@@ -4395,6 +4395,7 @@ tick	Read	Прочитано
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Файлы, которые ещё отправляются: {n}. Они могут не уйти, если закрыть Quatrelle сейчас: подождите немного или всё равно закройте.
 	Send without notifying	Отправлять без уведомления
 	What you send here notifies no one	То, что вы отправляете здесь, никого не уведомляет
+	A poll notifies people all the same	Опрос всё равно отправляет уведомление
 	Notify again	Снова уведомлять
 	Silent	Без уведомления
 	No one is notified	Никто не получит уведомления

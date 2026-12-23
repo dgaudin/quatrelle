@@ -75,6 +75,11 @@ fn scenes(name: &str, size: (f32, f32), dark: bool, language: &str, caption: &st
     click_clock(&mut r, &mut tex);
     held.store(true, std::sync::atomic::Ordering::Relaxed);
     look(&mut r, &mut tex, &format!("{name}-5-held"));
+    // A poll there, which notifies.
+    held.store(false, std::sync::atomic::Ordering::Relaxed);
+    r.a.act(crate::panes::talk::poll::open(&r1(), true));
+    look(&mut r, &mut tex, &format!("{name}-6-poll"));
+    r.a.ui.dialog = None;
     crate::i18n::set_current(crate::i18n::Lang::EN);
 }
 

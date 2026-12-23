@@ -4399,6 +4399,7 @@ tick	Read	تمت القراءة
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	ملفات لا تزال قيد المشاركة: {n}. قد لا تصل إذا أُغلق Quatrelle الآن: انتظر لحظة، أو أغلقه على أي حال.
 	Send without notifying	إرسال دون إشعار
 	What you send here notifies no one	ما ترسله هنا لا يُشعر أحدًا
+	A poll notifies people all the same	الاستطلاع يُشعر الأشخاص رغم ذلك
 	Notify again	الإشعار من جديد
 	Silent	دون إشعار
 	No one is notified	لا يُشعَر أحد

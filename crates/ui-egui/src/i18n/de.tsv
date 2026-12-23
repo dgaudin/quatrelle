@@ -4390,6 +4390,7 @@ tick	Read	Gelesen
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Dateien, die noch geteilt werden: {n}. Sie kommen vielleicht nicht an, wenn Quatrelle jetzt geschlossen wird: Warten Sie einen Moment oder schließen Sie trotzdem.
 	Send without notifying	Senden, ohne zu benachrichtigen
 	What you send here notifies no one	Was Sie hier senden, benachrichtigt niemanden
+	A poll notifies people all the same	Eine Umfrage benachrichtigt trotzdem
 	Notify again	Wieder benachrichtigen
 	Silent	Ohne Benachrichtigung
 	No one is notified	Niemand wird benachrichtigt

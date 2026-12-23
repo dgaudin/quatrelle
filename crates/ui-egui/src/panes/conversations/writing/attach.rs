@@ -36,7 +36,7 @@ use quatrelle_engine::{CmdError, TalkParcelLeft};
 
 use super::*;
 use crate::icons;
-use crate::panes::talk::file_why_text;
+use crate::panes::talk::{file_why_text, poll};
 
 /// The most sentences said of what wasn't taken.
 const SAID_MAX: usize = 3;
@@ -75,7 +75,8 @@ fn polls(foot: &Foot) -> bool {
 
 /// The paperclip beside the emoji button of the box: a click asks the window for files. In a Talk
 /// conversation that can have polls it opens a short menu instead, the files first. With a time
-/// chosen, no file is asked for: why is said under the box.
+/// chosen, no file is asked for: why is said under the box. Where what is sent notifies no one, the
+/// menu says that a poll does.
 pub(super) fn clip(foot: &Foot, ui: &mut Ui, d: &mut ChatDraft, acts: &mut Vec<Action>) {
     let (t, chat) = (foot.t, foot.chat);
     let r = widgets::bar_icon_button(ui, Icon::Attach, "Attach a file", t);
@@ -88,8 +89,11 @@ pub(super) fn clip(foot: &Foot, ui: &mut Ui, d: &mut ChatDraft, acts: &mut Vec<A
             ui.close();
         }
         if ui.button((widgets::menu_icon(Some(Icon::Poll)), tl!("Create a poll…"))).clicked() {
-            acts.push(crate::panes::talk::poll::open(chat));
+            acts.push(poll::open(chat, foot.quiet));
             ui.close();
+        }
+        if foot.quiet {
+            ui.label(RichText::new(poll::notifies()).size(12.5).color(t.dim));
         }
     };
     if let Some(menu) = menu {

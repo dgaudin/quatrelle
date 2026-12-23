@@ -312,6 +312,8 @@ none is made or voted in where the user can't write.
   the others counted, the user first; **Who voted** opens the whole list, answer by answer. Without
   names, nothing is said of them.
 - **Ending.** Its author or a moderator can end a poll, asked first: for everyone, for good.
+- **Notifying.** The server makes no poll without notifying: in a conversation where what is sent
+  notifies no one, the paperclip's menu and the poll's window say that a poll does all the same.
 - **Online only.** A poll or a vote never waits in the outbox, where it could go once the poll has
   ended. When the answer to a new poll is lost, the window says it may have been created, and
   Quatrelle doesn't make it again by itself.

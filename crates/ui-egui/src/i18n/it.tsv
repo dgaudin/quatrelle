@@ -4393,6 +4393,7 @@ tick	Read	Letto
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	File ancora in condivisione: {n}. Potrebbero non partire se Quatrelle si chiude ora: attendi un momento, o chiudi comunque.
 	Send without notifying	Invia senza notificare
 	What you send here notifies no one	Ciò che invii qui non notifica nessuno
+	A poll notifies people all the same	Un sondaggio invia comunque una notifica
 	Notify again	Notifica di nuovo
 	Silent	Senza notifica
 	No one is notified	Nessuno viene notificato

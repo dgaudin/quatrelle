@@ -4391,6 +4391,7 @@ tick	Read	既読
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	まだ共有中のファイル: {n}。今 Quatrelle を閉じると送信されないことがあります。少し待つか、そのまま閉じてください。
 	Send without notifying	通知せずに送信
 	What you send here notifies no one	ここで送信するものは誰にも通知されません
+	A poll notifies people all the same	アンケートは通知されます
 	Notify again	再び通知する
 	Silent	通知なし
 	No one is notified	誰にも通知されません

@@ -50,6 +50,31 @@ fn nobody_is_notified_until_it_is_taken_back() {
     assert_eq!(r.enter()[0].1.get("silent"), None);
 }
 
+/// The server makes no poll without notifying: where nobody is to be notified, that is said where one
+/// is asked for and in its window, and nowhere else.
+#[test]
+fn a_poll_notifies_all_the_same_and_says_so() {
+    const NOTIFIES: &str = "A poll notifies people all the same";
+    let mut r = Rig::new("talk-quiet-poll");
+    let caps = NextcloudCaps { talk: true, chat: true, max_length: 32_000, silent: true, captions: true, polls: true, ..Default::default() };
+    r.a.session.apply(MailEvent::NextcloudChecked { account: "sample".into(), caps: Some(caps), error: None, token_user: None });
+    for quiet in [false, true] {
+        if quiet {
+            r.a.ui.conversations.sendings.silent.insert(r1());
+        }
+        r.click("Attach a file");
+        assert_eq!((r.sees("Create a poll…"), r.sees(NOTIFIES)), (true, quiet));
+        r.click("Create a poll…");
+        assert!(matches!(r.a.ui.dialog, Some(Dialog::TalkPoll(_))));
+        for _ in 0..4 {
+            r.window(vec![]);
+        }
+        let seen = r.window(vec![]);
+        assert_eq!(seen.iter().any(|(t, _)| t == NOTIFIES), quiet, "{seen:?}");
+        r.a.ui.dialog = None;
+    }
+}
+
 /// It is said over a recording too, which goes the same way; not over a private reply, which goes
 /// elsewhere.
 #[test]

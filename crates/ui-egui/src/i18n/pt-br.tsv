@@ -4393,6 +4393,7 @@ tick	Read	Lida
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Arquivos ainda sendo compartilhados: {n}. Eles podem não ir se o Quatrelle fechar agora: aguarde um momento ou feche mesmo assim.
 	Send without notifying	Enviar sem notificar
 	What you send here notifies no one	O que você envia aqui não notifica ninguém
+	A poll notifies people all the same	Uma enquete notifica mesmo assim
 	Notify again	Voltar a notificar
 	Silent	Sem notificação
 	No one is notified	Ninguém é notificado

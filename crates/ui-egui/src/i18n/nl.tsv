@@ -4392,6 +4392,7 @@ tick	Read	Gelezen
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Bestanden die nog worden gedeeld: {n}. Ze gaan misschien niet weg als Quatrelle nu sluit: wacht even, of sluit toch.
 	Send without notifying	Verzenden zonder melding
 	What you send here notifies no one	Wat je hier verzendt, geeft niemand een melding
+	A poll notifies people all the same	Een peiling geeft toch een melding
 	Notify again	Weer melden
 	Silent	Zonder melding
 	No one is notified	Niemand krijgt een melding

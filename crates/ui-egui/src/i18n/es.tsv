@@ -4394,6 +4394,7 @@ tick	Read	Leído
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	Archivos que aún se están compartiendo: {n}. Puede que no salgan si Quatrelle se cierra ahora: espere un momento o cierre de todos modos.
 	Send without notifying	Enviar sin notificar
 	What you send here notifies no one	Lo que envía aquí no notifica a nadie
+	A poll notifies people all the same	Una encuesta notifica de todos modos
 	Notify again	Volver a notificar
 	Silent	Sin notificación
 	No one is notified	No se notifica a nadie

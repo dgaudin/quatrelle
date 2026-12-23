@@ -6,7 +6,8 @@
 //! The window checks what is typed as the engine does ([`NewPoll::check`]) before "Create" can be
 //! clicked. It waits for the server's answer (`Polls::making`) and closes once the poll is made;
 //! refused, or its answer lost, it says why and keeps all that was typed. Nothing is sent again on
-//! its own: a poll whose answer was lost may be there.
+//! its own: a poll whose answer was lost may be there. The server makes none without notifying: where
+//! nobody is to be notified of what is sent, that is said ([`notifies`]), here and in the box's menu.
 //!
 //! What is hostile here: the question shown before a poll is ended is a stranger's: on one line,
 //! without bidi characters, cut to the window. What the server says of a refusal is never drawn,
@@ -33,11 +34,18 @@ const QUESTION_SHOWN: usize = 200;
 /// second click of a double one on "End poll" doesn't answer it.
 const TOO_SOON: f64 = 0.4;
 
+/// Said of a poll where what is sent notifies no one.
+pub(crate) fn notifies() -> &'static str {
+    tl!("A poll notifies people all the same")
+}
+
 /// What the window holds.
 #[derive(Clone, Debug, Default)]
 pub struct PollForm {
     /// The conversation it is for (a row id): the one open as it was asked for, never another.
     pub(crate) chat: String,
+    /// What is sent there notifies no one, but a poll.
+    pub(crate) quiet: bool,
     pub(crate) poll: NewPoll,
     pub(crate) error: Option<String>,
     /// "Create" was clicked and how it went isn't known.
@@ -46,10 +54,11 @@ pub struct PollForm {
     pub(crate) go_to: Option<usize>,
 }
 
-/// What opens the window for conversation `chat`, two answers to fill in.
-pub(crate) fn open(chat: &str) -> Action {
+/// What opens the window for conversation `chat`, two answers to fill in; `quiet`: what is sent there
+/// notifies no one.
+pub(crate) fn open(chat: &str, quiet: bool) -> Action {
     let poll = NewPoll { options: vec![String::new(); POLL_OPTIONS_MIN], ..NewPoll::default() };
-    Action::Dialog(Dialog::TalkPoll(Box::new(PollForm { chat: chat.to_string(), poll, ..PollForm::default() })))
+    Action::Dialog(Dialog::TalkPoll(Box::new(PollForm { chat: chat.to_string(), quiet, poll, ..PollForm::default() })))
 }
 
 /// How the poll asked for goes: whether the window is done with. The engine forgets how the last
@@ -85,6 +94,9 @@ pub(crate) fn draw(ui: &mut Ui, f: &mut PollForm, s: &Session, t: &Tokens, acts:
     }
     ui.set_width(ui.available_width().min(WIDEST));
     title(ui, t, "Create a poll");
+    if f.quiet {
+        ui.label(RichText::new(notifies()).color(t.text).small());
+    }
     ui.add_enabled_ui(!f.making, |ui| fields(ui, f, t));
     let asked = f.poll.trimmed();
     let problem = asked.check().err();

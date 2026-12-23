@@ -4405,6 +4405,7 @@ tick	Read	已讀
 	Files still being shared: {n}. They may not go if Quatrelle closes now: wait a moment, or close anyway.	仍在共用的檔案：{n}。如果現在關閉 Quatrelle，它們可能無法送出：請稍候，或仍然關閉。
 	Send without notifying	傳送但不通知
 	What you send here notifies no one	你在此傳送的內容不會通知任何人
+	A poll notifies people all the same	投票仍會通知他人
 	Notify again	恢復通知
 	Silent	不通知
 	No one is notified	不會通知任何人
