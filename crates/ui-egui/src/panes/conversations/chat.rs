@@ -5,9 +5,9 @@
 //! row under one name and picture, the user's own on the right; system lines; the page before
 //! asked for when the user scrolls to the top; opened at a search's hit, scrolled to it once and
 //! the message tinted a moment, and, the newer ones left out, "Go to the newest messages" under
-//! the last; after them, what the user sent that Teams doesn't have yet (`outgoing.rs`); and the
-//! box to write in at the foot (`super::writing`). Only the messages in view are laid out, the
-//! others keeping their place (`heights.rs`). A message's reactions are chips under it
+//! the last (`scroll.rs`); after them, what the user sent that Teams doesn't have yet
+//! (`outgoing.rs`); and the box to write in at the foot (`super::writing`). Only the messages in
+//! view are laid out, the others keeping their place (`heights.rs`). A message's reactions are chips under it
 //! (`reactions.rs`); the pointer on it shows its bar (`hover.rs`: reactions, Copy, Edit and
 //! Delete), a deletion is asked first; an edit going out draws its words dimmed in the bubble, a
 //! deletion dims it, and either says where it stands under it. A chat Graph won't let be read shows
@@ -39,7 +39,6 @@ use crate::look::portraits;
 use crate::theme::{self, Tokens};
 use crate::{Action, UiState, widgets};
 pub(crate) use heights::Heights;
-use heights::Plan;
 pub(super) use parts::THUMB;
 pub(super) use quote::name_of;
 
@@ -55,15 +54,12 @@ mod poll;
 mod previews;
 mod quote;
 mod reactions;
+mod scroll;
 mod shared;
 #[cfg(test)]
 mod tests;
 mod text;
 
-/// How near the top (in points) the chat is scrolled for the page before to be asked for.
-const TOP: f32 = 40.0;
-/// How long the message a search found stays tinted once it's scrolled to, in seconds.
-const FOUND_TINT: f64 = 2.0;
 /// How much what goes out is dimmed (a message, an edit's words, a bubble being deleted).
 const DIMMED: f32 = 0.6;
 /// A bubble's margins left and right of its text, and a tag's ([`tag`]: its frame and stroke).
@@ -200,7 +196,7 @@ pub(crate) fn show(
     } else {
         // The box first: it takes the foot of the pane, the messages the rest.
         super::writing::writing(s, &pane.view, c, ui, &pane.t, open, acts);
-        messages(&pane, c, ui, open, acts);
+        scroll::messages(&pane, c, ui, open, acts);
     }
     viewer(&pane, c, ui.ctx());
     hover::questions(&pane, c, ui.ctx(), acts);
@@ -278,15 +274,6 @@ fn unreadable(p: &Pane, ui: &mut Ui, row: &ChatRow, acts: &mut Vec<Action>) {
     });
 }
 
-/// A day's heading: "Today", "Yesterday", else the date.
-fn day_label(s: &Session, day: i64) -> String {
-    match dates::today(&s.clock) - day {
-        0 => tl!("Today").to_string(),
-        1 => tl!("Yesterday").to_string(),
-        _ => crate::i18n::date(&dates::day_label(day)),
-    }
-}
-
 /// Seconds since 1970 from a message's milliseconds.
 fn secs(ms: i64) -> i64 {
     ms.div_euclid(1000)
@@ -304,184 +291,6 @@ fn sender_key(m: &ChatMessage) -> Option<String> {
         Sender::App { id, .. } => Some(format!("a:{id}")),
         Sender::Nobody | Sender::Deleted => Some(String::new()),
     }
-}
-
-/// The messages, scrolled to the newest at first, or, opened at a search's hit, to its message
-/// once the window holds it (the scroll is the user's after), that message tinted
-/// [`FOUND_TINT`] seconds; scrolled to the top, the page before is asked for (once a page), and
-/// when it comes in above the view stays where it was.
-fn messages(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>) {
-    let window = p.view.window;
-    let now = ui.input(|i| i.time);
-    let teams = p.view.service == Service::Teams;
-    let (go_to, opening) = if teams { (p.s.teams.go_to.clone(), p.s.teams.go_to_opening) } else { quote::target(p, c) };
-    let go_to = go_to.as_deref();
-    if go_to.is_none() {
-        c.reading.went_to = None;
-    }
-    // When this opening was gone to, if it was.
-    let gone = c.reading.went_to.filter(|(n, _)| *n == opening).map(|(_, at)| at);
-    // The hit's message to scroll to now: once for each opening at it, as soon as the window that
-    // opening loaded holds it (a click draws the window it leaves first).
-    let scroll = go_to.filter(|g| gone.is_none() && window.iter().any(|m| m.id == *g));
-    let tint = go_to.filter(|_| scroll.is_some() || gone.is_some_and(|at| now - at < FOUND_TINT));
-    let front = window.front().map(|m| m.id.clone());
-    // Older messages came in above what was on screen (the view isn't going to the hit).
-    let above = scroll.is_none()
-        && match (&c.reading.chat_view, &front) {
-            (Some((was_chat, was_front, ..)), Some(now)) => was_chat == chat && was_front != now && window.iter().any(|m| m.id == *was_front),
-            _ => false,
-        };
-    let mut area = egui::ScrollArea::vertical().id_salt(("teams-chat", chat)).stick_to_bottom(true).auto_shrink([false, false]);
-    if let Some(y) = c.reading.chat_scroll_to.take().filter(|_| scroll.is_none()) {
-        area = area.vertical_scroll_offset(y);
-    }
-    let first_pass = ui.ctx().current_pass_index() == 0;
-    let out = area.show(ui, |ui| {
-        egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 8)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            c.reading.heights.begin(ui.available_width(), first_pass);
-            let view_top = ui.clip_rect().top();
-            let mut day = None;
-            let mut group: Option<Option<String>> = None;
-            for m in window {
-                let d = p.s.clock.local_day(secs(m.created));
-                if day != Some(d) {
-                    day = Some(d);
-                    group = None;
-                    day_heading(p, ui, d);
-                }
-                let key = sender_key(m);
-                let first = group.as_ref() != Some(&key);
-                group = Some(key.clone());
-                // The hit's message: its tint painted behind it once its place is known.
-                let behind = (tint == Some(m.id.as_str())).then(|| (ui.painter().add(egui::Shape::Noop), ui.cursor().top()));
-                if key.is_none() {
-                    system(p, ui, m);
-                    group = None;
-                } else {
-                    // The message gone to is laid out wherever it is: it's scrolled to.
-                    match c.reading.heights.plan(ui, m, first, tint == Some(m.id.as_str())) {
-                        Plan::Skip(h) => {
-                            ui.add_space(h);
-                            // The ids after it stay those they have when it's drawn.
-                            ui.skip_ahead_auto_ids(1);
-                        }
-                        plan => {
-                            let top = ui.cursor().top();
-                            ui.push_id(&m.id, |ui| {
-                                if plan == Plan::Measure {
-                                    ui.set_invisible();
-                                }
-                                message(p, c, ui, m, first, acts);
-                            });
-                            c.reading.heights.laid(m, first, top, ui.cursor().top() - top, view_top);
-                        }
-                    }
-                }
-                if let Some((at, top)) = behind {
-                    let r = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.min_rect().bottom()).expand2(vec2(8.0, 3.0));
-                    ui.painter().set(at, egui::Shape::rect_filled(r, 6.0, p.t.hover_row));
-                    if scroll == Some(m.id.as_str()) {
-                        ui.scroll_to_rect_animation(r, Some(Align::Center), egui::style::ScrollAnimation::none());
-                    }
-                }
-            }
-            if p.view.newer_left_out {
-                newest_link(ui, &p.t, p.view.service, chat, acts);
-            }
-            outgoing::outgoing(p, c, ui, chat, acts);
-            ui.add_space(8.0);
-        });
-    });
-    // Gone to once the heights around it are known: until then it's scrolled to again.
-    if scroll.is_some() {
-        if c.reading.heights.settled() {
-            c.reading.went_to = Some((opening, now));
-        } else {
-            ui.ctx().request_repaint();
-        }
-    } else {
-        c.reading.heights.idle();
-    }
-    // The tint goes once its time is up.
-    if let Some((_, at)) = &c.reading.went_to {
-        let left = FOUND_TINT - (now - *at);
-        if left > 0.0
-            && let Ok(wait) = std::time::Duration::try_from_secs_f64(left)
-        {
-            ui.ctx().request_repaint_after(wait);
-        }
-    }
-    let (height, offset, view) = (out.content_size.y, out.state.clamped_offset().y, out.inner_rect.height());
-    let grew = c.reading.heights.above();
-    c.reading.heights.end(window.iter());
-    if above && let Some((_, _, was_height, was_offset)) = c.reading.chat_view.clone() {
-        c.reading.chat_scroll_to = Some(was_offset + (height - was_height).max(0.0));
-        ui.ctx().request_discard("older messages came in above");
-    } else if grew != 0.0 && scroll.is_none() {
-        // Heights above the view became known: what's on screen stays where it is (at the
-        // newest, the scroll stays there by itself), and the frame is laid out again before it's
-        // drawn.
-        if height - view - offset > 1.0 {
-            c.reading.chat_scroll_to = Some(offset + grew);
-        }
-        ui.ctx().request_discard("heights above the view became known");
-    } else if c.reading.chat_view.as_ref().is_some_and(|v| v.0 == chat)
-        && height > view + 1.0
-        && offset <= TOP
-        && let Some(first) = window.front()
-        && c.reading.older_asked != Some(first.created)
-    {
-        c.reading.older_asked = Some(first.created);
-        acts.extend(p.view.service.act("older", json!({"chat": chat})));
-    }
-    c.reading.chat_view = front.map(|f| (chat.to_string(), f, height, offset));
-    // Messages out of view still guessed at: a next frame measures more of them.
-    if c.reading.heights.guessed() {
-        ui.ctx().request_repaint();
-    }
-}
-
-/// Newer messages left out (opened at an older one): the way to them, under the last message
-/// received, which opens the chat again at its newest.
-fn newest_link(ui: &mut Ui, t: &Tokens, service: Service, chat: &str, acts: &mut Vec<Action>) {
-    ui.add_space(12.0);
-    ui.vertical_centered(|ui| {
-        // In the accent: the window's text colour would make it read as a line of the chat.
-        if ui.link(RichText::new(tl!("Go to the newest messages")).size(13.0).color(t.accent)).clicked() {
-            acts.extend(service.act("open", json!({"chat": chat})));
-        }
-    });
-}
-
-/// A day's heading, centred between two lines.
-fn day_heading(p: &Pane, ui: &mut Ui, day: i64) {
-    let t = &p.t;
-    ui.add_space(12.0);
-    let label = day_label(p.s, day);
-    let g = ui.painter().layout_no_wrap(label, theme::bold(12.0), t.dim);
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), g.size().y + 4.0), Sense::hover());
-    let (mid, w) = (r.center(), g.size().x);
-    let stroke = egui::Stroke::new(1.0, t.border);
-    ui.painter().hline(r.left()..=(mid.x - w / 2.0 - 10.0), mid.y, stroke);
-    ui.painter().hline((mid.x + w / 2.0 + 10.0)..=r.right(), mid.y, stroke);
-    ui.painter().galley(mid - g.size() / 2.0, g, t.dim);
-    ui.add_space(4.0);
-}
-
-/// A system line (someone added, the chat renamed): one centred dim line; none when it says
-/// nothing.
-fn system(p: &Pane, ui: &mut Ui, m: &ChatMessage) {
-    let line = text::system_line(&m.body.plain());
-    if line.is_empty() {
-        return;
-    }
-    ui.add_space(6.0);
-    ui.vertical_centered(|ui| {
-        let g = widgets::one_line(ui, &line, theme::regular(12.0), p.t.dim, ui.available_width());
-        ui.label(g);
-    });
 }
 
 /// A message's time, and "(edited)" after it when it was; "External" before it on the next

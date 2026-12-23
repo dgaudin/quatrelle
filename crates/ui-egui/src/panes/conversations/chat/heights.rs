@@ -8,7 +8,7 @@
 //! [`MEASURE_BLOCKS`] blocks' worth a frame (runs counted: a block can hold thousands); past them
 //! it takes a guess's place ([`guess`]) until a later frame lays it out, or it comes into view.
 //!
-//! The scroll keeps its ways (`chat.rs`): a height that became known above the view moves the
+//! The scroll keeps its ways (`scroll.rs`): a height that became known above the view moves the
 //! scroll by as much, so what's on screen stays where it is (the frame is laid out again before
 //! it's drawn); a message gone to is scrolled to again until the heights around it are known.
 //!
