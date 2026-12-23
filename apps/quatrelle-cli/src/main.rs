@@ -45,7 +45,8 @@
 //! Passwords are read from `QUATRELLE_PASSWORD` or asked for on the terminal; the CLI never
 //! stores them. For `run`, `QUATRELLE_PASSWORD` is used only when one account is started (it
 //! never goes to another), each account's is asked for on the terminal otherwise, and without a
-//! terminal (a script's input) nothing is read: the work is said not done.
+//! terminal (a script's input) nothing is read: the work is said not done. An account that signs
+//! in with this computer's session (its Kerberos ticket) needs none, and none is asked for.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 use std::io::{BufRead, Write};
@@ -61,7 +62,7 @@ use quatrelle_engine::store::Store;
 use quatrelle_net::worker::{MemoryCredentials, Pool};
 use serde_json::{Value, json};
 
-use output::{CliLogger, progress, sender_warning_text};
+use output::{CliLogger, progress, sender_warning_text, session_said};
 
 // Output that a closed pipe can't turn into a panic (`quatrelle-cli list | head` closes it
 // early; `println!` panicked there).
@@ -251,12 +252,14 @@ fn start(s: &mut Session, store: &Store, account: &str) -> Result<Pool, String> 
     if config.is_local() {
         return Err("the sample account has no server".into());
     }
-    let pw = password(&config.email)?;
+    // This computer's session signs in for it: no password is asked for, and one in the
+    // environment isn't its own.
+    let pw = if config.signs_in_with_session() { None } else { Some(password(&config.email)?) };
     let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
     pool.opts.parallel = 2;
     // Session::open queued Start jobs without passwords; replace them with one that has it.
     let _ = s.take_jobs();
-    pool.submit(Job::Start { account: config, password: Some(pw) });
+    pool.submit(Job::Start { account: config, password: pw });
     Ok(pool)
 }
 
@@ -488,6 +491,8 @@ fn command(cmd: &str, args: &Args, s: &mut Session, store: &Store) -> Result<boo
                 Event::Status { status: SyncStatus::NeedsPassword { error }, .. } => Some(Err(format!("sign-in failed: {error}"))),
                 // Waits for an answer, as for a password: nothing more comes until then.
                 Event::Status { status: SyncStatus::NeedsTrust { site }, .. } => Some(Err(format!("{site} isn't allowed for this account"))),
+                // This computer's session has something to be done to it first: no use waiting.
+                Event::Status { status: SyncStatus::Error { error }, .. } => session_said(error).map(|why| Err(format!("not signed in: {why}"))),
                 _ => None,
             });
             if r.is_ok() && !test {

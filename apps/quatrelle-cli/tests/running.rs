@@ -237,6 +237,37 @@ fn the_cli_says_an_oidc_account_needs_the_app() {
     let _ = std::fs::remove_dir_all(&data);
 }
 
+/// An account that signs in with this computer's session: `run` and `sync` ask for no password,
+/// and one in the environment isn't tried for it, nor kept from the one account that needs it.
+/// (Its address answers on no port: the ticket is never asked for.)
+#[test]
+fn an_account_on_the_computers_session_asks_for_no_password() {
+    let (port, heard) = server();
+    let data = accounts("session", &[port]);
+    let file = data.join("accounts.json");
+    let mut kept: Vec<quatrelle_engine::model::AccountConfig> = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    let mut c = quatrelle_engine::model::AccountConfig::guess("ana@example.org");
+    c.id = "a9".into();
+    c.ews = Some("https://127.0.0.1:9/EWS/Exchange.asmx".into());
+    c.kerberos = Some(quatrelle_engine::model::addr::kerberos::KerberosConfig { session: true, ..Default::default() }.checked());
+    kept.push(c);
+    std::fs::write(&file, serde_json::to_string(&kept).unwrap()).unwrap();
+
+    // No password and no terminal: only the other account is said to need one.
+    let r = cli(&data, &["run", "mail.sync"], None, Duration::from_secs(60));
+    assert!(!r.ok, "{}", r.stderr);
+    assert!(!r.stderr.contains("a9: no password") && !r.stderr.contains("Password for"), "{}", r.stderr);
+    assert!(reached(&heard).is_empty(), "nothing to sign in with: {:?}", reached(&heard));
+    // One in the environment is the other account's, though two are started.
+    let r = cli(&data, &["run", "mail.sync"], Some("pw-of-person0"), Duration::from_secs(60));
+    assert!(!r.stderr.contains("only when one account is started"), "{}", r.stderr);
+    assert!(reached(&heard).iter().any(|l| l.contains("pw-of-person0")), "{:?} {}", reached(&heard), r.stderr);
+    // `sync` on it: tried without a password.
+    let r = cli(&data, &["sync", "--account", "a9", "--timeout", "3"], None, Duration::from_secs(60));
+    assert!(!r.ok && !r.stderr.contains("Password for"), "{}", r.stderr);
+    let _ = std::fs::remove_dir_all(&data);
+}
+
 /// Someone else's calendar opened from the command line (Outlook's Open Shared Calendar): read
 /// from the server at once, listed with its appointments, read-only as its owner shares it; kept
 /// for the next run, and read again by the next sync. The server is a fake Exchange of the test's

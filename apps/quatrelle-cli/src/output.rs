@@ -91,6 +91,21 @@ fn stamp_at(secs: i64, millis: u32, offset: i64) -> String {
     format!("{:02}:{:02}:{:02}.{:03}", t / 3600, t % 3600 / 60, t % 60, millis.min(999))
 }
 
+/// The words for a sign-in with this computer's session that didn't work (`session: <problem>`,
+/// as the network side names it), or `None` for any other error.
+pub(crate) fn session_said(error: &str) -> Option<&'static str> {
+    Some(match error.strip_prefix("session: ")? {
+        "NoTicket" if cfg!(windows) => "this computer's session has no Kerberos ticket: sign in to Windows with your domain account",
+        "NoTicket" => "this computer's session has no Kerberos ticket: get one with kinit",
+        "NoKdc" => "your organisation's domain didn't answer: check that this computer is on its network",
+        "Skew" => "this computer's clock and the domain's are too far apart",
+        "Unsupported" => "this computer can't sign in with its session (on Linux, install krb5-libs or libgssapi-krb5-2)",
+        "NoServiceName" => "your organisation's domain doesn't know this Exchange server",
+        "TicketRefused" => "the Exchange server refused this computer's session",
+        _ => "signing in with this computer's session didn't work",
+    })
+}
+
 /// What a command that waits on the network says about an event, on stderr.
 pub(crate) fn progress(e: &Event) -> Option<String> {
     Some(match e {
@@ -100,7 +115,7 @@ pub(crate) fn progress(e: &Event) -> Option<String> {
             SyncStatus::Online { .. } => "up to date".to_string(),
             SyncStatus::NeedsPassword { error } => format!("sign-in failed: {error}"),
             SyncStatus::NeedsTrust { site } => format!("{site} isn't allowed for this account"),
-            SyncStatus::Error { error } => format!("error: {error}"),
+            SyncStatus::Error { error } => format!("error: {}", session_said(error).unwrap_or(error)),
             SyncStatus::Offline => return None,
         },
         // A calendar's discovery stopped at another site: the mail goes on, and nothing else says it.
@@ -191,5 +206,19 @@ mod tests {
         let w = json!({"kind": "signatureShowsOther", "shown": "corp.example", "real": "ana.exemple.fictive@gmail.com"});
         assert_eq!(sender_warning_text(&w), "the signature gives corp.example, but this comes from ana.exemple.fictive@gmail.com.");
         assert_eq!(sender_warning_text(&json!({"kind": 5})), "the sender doesn't add up ().");
+    }
+
+    /// A sign-in with this computer's session that didn't work is said in words with what to do,
+    /// never by the name the network side gives it; other errors stay as they came.
+    #[test]
+    fn a_sessions_trouble_is_said_in_words() {
+        let said =
+            |error: &str| progress(&Event::Status { account: "a1".into(), status: SyncStatus::Error { error: error.into() } }).unwrap_or_default();
+        for problem in ["NoTicket", "NoKdc", "Skew", "Unsupported", "NoServiceName", "TicketRefused", "BadAnswer"] {
+            let line = said(&format!("session: {problem}"));
+            assert!(line.starts_with("error: ") && !line.contains(problem), "{line}");
+        }
+        assert!(said("session: NoTicket").contains(if cfg!(windows) { "Windows" } else { "kinit" }));
+        assert_eq!(said("network: refused"), "error: network: refused");
     }
 }

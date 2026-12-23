@@ -446,6 +446,12 @@ impl Accounts {
                     self.refused.push((a, "it signs in on your organisation's own page: run this in the app (the command line has no OpenID Connect sign-in in this version)".into()))
                 }
                 Some(c) if c.oauth.is_some() => self.refused.push((a, "it signs in through the browser: run this in the app".into())),
+                // This computer's session signs in for it: it takes no password, not even the
+                // environment's, which stays another account's.
+                Some(c) if c.signs_in_with_session() => {
+                    self.started.push(c.id.clone());
+                    self.pool.submit(Job::Start { account: c, password: None });
+                }
                 Some(c) => {
                     let pw = given.iter().find(|(x, _)| *x == a).map(|(_, p)| p.clone());
                     starting.push((c, pw));
@@ -455,7 +461,8 @@ impl Accounts {
         let env = crate::env_password();
         let terminal = std::io::stdin().is_terminal();
         // The environment's password is one account's in the whole run: never another's.
-        let accounts = starting.len() + self.started.len();
+        let by_session = |id: &String| s.account(id).is_some_and(|x| x.config.signs_in_with_session());
+        let accounts = starting.len() + self.started.iter().filter(|id| !by_session(id)).count();
         let asking = starting.iter().filter(|(_, p)| p.is_none()).count();
         let refusal = if asking == 0 { None } else { password_refusal(accounts, env.is_some(), terminal) };
         for (c, pw) in starting {
