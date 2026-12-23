@@ -4386,6 +4386,7 @@ tick	Read	Letto
 	Your Nextcloud has no room left for this file	Il tuo Nextcloud non ha più spazio per questo file
 	This file can't be read	Questo file non può essere letto
 	The server didn't share this file	Il server non ha condiviso questo file
+	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	Il server sta forse ancora condividendo questo file: guarda la conversazione tra qualche minuto prima di inviarlo di nuovo
 	This file is being shared already	Questo file è già in fase di condivisione
 	{name} is bigger than a conversation takes (100 MB)	{name} supera ciò che una conversazione accetta (100 MB)
 	These files couldn't be shared	Non è stato possibile condividere questi file

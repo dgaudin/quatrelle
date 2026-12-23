@@ -32,6 +32,8 @@ const TRIES_MAX: usize = 128;
 /// How long what went unheard is taken for what is asked for now, in seconds, when who asks doesn't
 /// know that it was given back: later, it is another share.
 const UNHEARD_FOR: u64 = 600;
+/// How long the server may be at a file it took before its message is there, in seconds.
+const AT_IT: u64 = 600;
 /// How long before its worker ends, in seconds, what was told may not have been listened to any more:
 /// a worker hears that it is to end after what it is doing.
 const ENDING: u64 = 60;
@@ -62,6 +64,9 @@ pub(super) struct Try {
     pub(super) at: Option<Put>,
     /// A share was asked for: its answer may have been lost.
     pub(super) shared: bool,
+    /// The share was asked for and never answered, and the server took the file from where it waited: when
+    /// that was seen, in seconds since 1970.
+    taken: Option<i64>,
     /// The words the share asked for carries, and the answer it is, when it is the one of its
     /// parcel that does (`""`: it is, and there are none).
     pub(super) carried: Option<String>,
@@ -162,6 +167,7 @@ impl Try {
             since: s.since,
             at: None,
             shared: false,
+            taken: None,
             carried: None,
             went: None,
         }
@@ -216,9 +222,21 @@ impl Going {
             if !self.sent && self.made.went.is_some() {
                 let made = &mut self.made;
                 (made.reference, made.at, made.shared, made.carried, made.went) = (talk_reference(), None, false, None, None);
+                made.taken = None;
             }
         }
         Ok(self.sent)
+    }
+
+    /// The server took what waited to be shared, without having answered: whether it may still be at it,
+    /// so that its message may come. It is given [`AT_IT`] from when that is first seen.
+    pub(super) fn at_it(&mut self) -> bool {
+        let now = self.clock.unix();
+        let still = self.made.taken.get_or_insert(now).abs_diff(now) <= AT_IT;
+        if !still {
+            self.made.taken = None;
+        }
+        still
     }
 
     /// Whether it is in the room, looked for by its reference among what was written since its

@@ -10,10 +10,14 @@
 //! * **A file is shared once.** A refusal is an answer: nothing was made. Anything else (no answer, an
 //!   error of the server's own) may hide a share that was made: the room is looked through for its
 //!   reference, and a file that isn't there is said not to have gone, never shared again here.
+//! * What waited under a name of ours and isn't there any more, though we didn't take it away, was
+//!   taken by the server: it is at the share, whose message may come yet. That is said, and nothing is put
+//!   or shared again until it had ample time to end ([`Going::at_it`]).
 //! * What waited to be shared and was refused is taken away, and only that (its name was made at
 //!   random by us); what was put flat stays, as any file of the user's, and serves the next try.
 
 use quatrelle_model::NextcloudError;
+use quatrelle_model::pim::talk::PARCEL_MAYBE;
 
 use super::super::tries::{Going, Put};
 use super::super::{Nextcloud, NextcloudCaps};
@@ -50,15 +54,26 @@ pub(in super::super) enum Unshared {
     NotThere(NextcloudError),
     /// Asked, no sure answer came, and the room can't be read: it may be there.
     Unknown(NextcloudError),
+    /// Asked, no sure answer came, and the server took the file: its message may come yet.
+    AtIt(NextcloudError),
 }
 
 impl Unshared {
     /// What the server, or the network, said.
     pub(in super::super) fn why(self) -> NextcloudError {
         match self {
-            Unshared::Refused(e) | Unshared::NotThere(e) | Unshared::Unknown(e) => e,
+            Unshared::Refused(e) | Unshared::NotThere(e) | Unshared::Unknown(e) | Unshared::AtIt(e) => e,
         }
     }
+
+    /// The same as it is told to the user: what may come yet is said to.
+    pub(in super::super) fn told(self) -> NextcloudError {
+        if let Unshared::AtIt(_) = self { maybe() } else { self.why() }
+    }
+}
+
+fn maybe() -> NextcloudError {
+    NextcloudError::Failed(PARCEL_MAYBE.into())
 }
 
 impl<'a> Places<'a> {
@@ -67,12 +82,15 @@ impl<'a> Places<'a> {
         Places { n, token, names, apart: caps.subfolders && !federated, attachments: &caps.attachments_folder, waiting: None, flat: None }
     }
 
-    /// `item` put on the server, unless a try before did and it is there still.
+    /// `item` put on the server, unless a try before did and it is there still, or the server took it.
     pub(in super::super) fn put(&mut self, going: &mut Going, item: &mut Item<'_>) -> Result<(), NextcloudError> {
-        if let Some(put) = &going.made.at
-            && self.n.dav_exists(&put.path)?
-        {
-            return Ok(());
+        if let Some(put) = going.made.at.clone() {
+            if self.n.dav_exists(&put.path)? {
+                return Ok(());
+            }
+            if put.draft && going.made.shared && going.at_it() {
+                return Err(maybe());
+            }
         }
         going.made.at = None;
         if self.waiting()?.is_none() {
@@ -130,6 +148,9 @@ impl<'a> Places<'a> {
                         if asked && self.found(going)? {
                             return Ok(());
                         }
+                        if asked && self.taken(going) {
+                            return Err(Unshared::AtIt(NextcloudError::Refused { status, message: status.to_string() }));
+                        }
                         self.apart = status != 501;
                     }
                     Err(e) => return self.unsure(going, e, asked),
@@ -158,6 +179,12 @@ impl<'a> Places<'a> {
         Ok(going.sent)
     }
 
+    /// Whether the file that waited was taken by the server, which may be at it still.
+    fn taken(&self, going: &mut Going) -> bool {
+        let waited = going.made.at.as_ref().filter(|p| p.draft).map(|p| p.path.clone());
+        waited.is_some_and(|path| self.n.dav_exists(&path) == Ok(false)) && going.at_it()
+    }
+
     /// The share was answered by `e`, or not at all: gone all the same, or why not. `asked`: a try
     /// before this one asked for it too, and its answer was lost.
     fn unsure(&self, going: &mut Going, e: NextcloudError, asked: bool) -> Result<(), Unshared> {
@@ -176,6 +203,7 @@ impl<'a> Places<'a> {
                 going.sent = true;
                 Ok(())
             }
+            Ok(false) if self.taken(going) => Err(Unshared::AtIt(e)),
             Ok(false) => Err(Unshared::NotThere(e)),
             Err(_) => Err(Unshared::Unknown(e)),
         }

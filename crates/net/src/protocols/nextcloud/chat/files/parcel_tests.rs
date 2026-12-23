@@ -6,8 +6,8 @@
 use std::path::PathBuf;
 
 use quatrelle_model::pim::talk::{
-    Event, FILE_MAX_UPLOAD, FILES_FEDERATED, Job, NewParcel, PARCEL_BODY, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_TWICE, PARCEL_UNREAD, Place,
-    TALK_AWAY,
+    Event, FILE_MAX_UPLOAD, FILES_FEDERATED, Job, NewParcel, PARCEL_BODY, PARCEL_MAYBE, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_TWICE,
+    PARCEL_UNREAD, Place, TALK_AWAY,
 };
 
 use super::super::worker_tests::{ACCOUNT, Harness, connecting, harness, room, serving};
@@ -351,15 +351,37 @@ fn a_file_that_came_late_is_found_when_sent_again() {
     }
 }
 
-/// The server moved the file, wrote no message and never answered: sent again, there is one.
+/// The server took the file from where it waited, then neither answered nor wrote its message: it
+/// may be at it still. Said so, and sent again, nothing is put or shared a second time; its message
+/// there, it is found, words included. Minutes later without one, it goes again.
 #[test]
-fn a_file_moved_without_a_message_has_one_when_sent_again() {
+fn a_file_the_server_took_is_not_shared_again_while_it_may_be_at_it() {
     let dir = Dir::new("stuck", &["a.txt"]);
-    let mut h = budget(|d| d.dav.attachments.stuck_next = true);
     let one = || parcel(&dir.all(&["a.txt"]), "The plan");
-    assert_eq!(shared(&mut h, 1, one()), (vec![(0, PARCEL_NOT_SHARED.to_string())], true));
-    assert_eq!(shared(&mut h, 2, one()), all_gone());
-    assert_eq!(said(&h), pairs(&[("a (1).txt", "The plan")]));
+    let maybe = (vec![(0, PARCEL_MAYBE.to_string())], true);
+    let stuck = |ends: bool| {
+        let mut h = budget(|d| d.dav.attachments.stuck_next = true);
+        assert_eq!(shared(&mut h, 1, one()), maybe);
+        assert_eq!(shared(&mut h, 2, one()), maybe);
+        assert_eq!((puts(&h), published(&h)), (1, 1), "nothing is done twice");
+        if ends {
+            with(&h, |d| d.attachment_ends())
+        } else {
+            h.advance(3_600)
+        }
+        assert_eq!(shared(&mut h, 3, one()), all_gone());
+        (said(&h), files(&h).len(), puts(&h))
+    };
+    assert_eq!(stuck(true), (pairs(&[("a.txt", "The plan")]), 1, 1));
+    assert_eq!(stuck(false), (pairs(&[("a (1).txt", "The plan")]), 2, 2));
+    // Taken as it is asked for again: the first call was slower than the user.
+    let mut h = budget(|d| d.dav.attachments.refuse_publish = [0].into());
+    assert_eq!(shared(&mut h, 1, one()).0, vec![(0, PARCEL_NOT_SHARED.to_string())]);
+    with(&h, |d| d.dav.attachments.moved_next = true);
+    assert_eq!(shared(&mut h, 2, one()), maybe);
+    with(&h, |d| d.attachment_ends());
+    assert_eq!(shared(&mut h, 3, one()), all_gone());
+    assert_eq!((said(&h), files(&h).len(), puts(&h)), (pairs(&[("a.txt", "The plan")]), 1, 1));
 }
 
 /// Who saw the first file of a parcel come knows the references of the next: a message of theirs under

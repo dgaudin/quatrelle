@@ -4388,6 +4388,7 @@ tick	Read	Прочитано
 	Your Nextcloud has no room left for this file	В вашем Nextcloud не осталось места для этого файла
 	This file can't be read	Этот файл не читается
 	The server didn't share this file	Сервер не поделился этим файлом
+	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	Возможно, сервер ещё публикует этот файл: загляните в беседу через несколько минут, прежде чем отправлять его снова
 	This file is being shared already	Этот файл уже отправляется
 	{name} is bigger than a conversation takes (100 MB)	{name} больше, чем принимает беседа (100 МБ)
 	These files couldn't be shared	Не удалось отправить эти файлы

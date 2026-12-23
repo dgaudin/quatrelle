@@ -4385,6 +4385,7 @@ tick	Read	Gelezen
 	Your Nextcloud has no room left for this file	Je Nextcloud heeft geen ruimte meer voor dit bestand
 	This file can't be read	Dit bestand kan niet worden gelezen
 	The server didn't share this file	De server heeft dit bestand niet gedeeld
+	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	De server is dit bestand misschien nog aan het delen: kijk over een paar minuten in het gesprek voordat u het opnieuw verzendt
 	This file is being shared already	Dit bestand wordt al gedeeld
 	{name} is bigger than a conversation takes (100 MB)	{name} is groter dan een gesprek aanneemt (100 MB)
 	These files couldn't be shared	Deze bestanden konden niet worden gedeeld

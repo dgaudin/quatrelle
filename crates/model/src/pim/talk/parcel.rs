@@ -25,13 +25,15 @@ pub const PARCEL_UNREAD: &str = "This file can't be read";
 /// The server was asked to share it and didn't, or its answer was lost and the conversation
 /// doesn't have it: never tried again on its own.
 pub const PARCEL_NOT_SHARED: &str = "The server didn't share this file";
+/// The server took it and never answered, and the conversation doesn't have it yet: it may come.
+pub const PARCEL_MAYBE: &str = "The server may still be sharing this file: look at the conversation in a few minutes before sending it again";
 
 /// The same file is on its way there already.
 pub const PARCEL_TWICE: &str = "This file is being shared already";
 
 /// Every sentence said of a file that wasn't shared, but for those of
 /// [`NextcloudError`](crate::NextcloudError).
-pub const PARCEL_SAID: [&str; 4] = [PARCEL_NO_ROOM, PARCEL_UNREAD, PARCEL_NOT_SHARED, PARCEL_TWICE];
+pub const PARCEL_SAID: [&str; 5] = [PARCEL_NO_ROOM, PARCEL_UNREAD, PARCEL_NOT_SHARED, PARCEL_MAYBE, PARCEL_TWICE];
 
 /// Files to share in a conversation, one after the other, in this order.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

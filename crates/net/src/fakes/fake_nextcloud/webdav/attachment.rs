@@ -19,8 +19,13 @@ pub struct Attachments {
     pub refuse_publish: VecDeque<u16>,
     /// The next file is published but its answer is lost: the connection closes.
     pub lose_next: bool,
-    /// The next file is moved, no message is written and no answer comes.
+    /// The next file is moved, no message is written and no answer comes: the server is still at it
+    /// ([`Data::attachment_ends`]).
     pub stuck_next: bool,
+    /// The next one asked for was just moved so by the call before: a 404.
+    pub moved_next: bool,
+    /// What is moved so: its room, where it is now, its reference and what is said of it.
+    pub stuck: Option<(usize, String, String, String)>,
     /// The first asked to be published once so many were waits here, until the test lets it go.
     pub hold_publish: Option<(usize, Arc<Hold>)>,
     /// Where the files are said to wait, in place of where they do.
@@ -69,8 +74,10 @@ impl Data {
             self.dav.raw.insert(to.clone(), bytes);
         }
         self.dav.files.insert(to.clone(), content);
-        if std::mem::take(&mut self.dav.attachments.stuck_next) {
-            return (0, Value::Null);
+        let moved = std::mem::take(&mut self.dav.attachments.moved_next);
+        if std::mem::take(&mut self.dav.attachments.stuck_next) || moved {
+            self.dav.attachments.stuck = Some((at, to, text("referenceId"), text("talkMetaData")));
+            return if moved { ocs(404, json!({"error": "file"})) } else { (0, Value::Null) };
         }
         self.share_said(at, &to, &text("referenceId"), &text("talkMetaData"));
         self.dav.attachments.published.push((token, to, text("referenceId")));
@@ -78,6 +85,12 @@ impl Data {
             return (0, Value::Null);
         }
         ocs(200, json!({"renames": []}))
+    }
+
+    /// The server ends what it was still at: the message of the file it moved is there.
+    pub fn attachment_ends(&mut self) {
+        let (at, to, reference, meta) = self.dav.attachments.stuck.take().expect("a file moved without its message");
+        self.share_said(at, &to, &reference, &meta);
     }
 
     /// `name`, with ` (1)`, ` (2)`… before its extension when `folder` has one, as Talk numbers.

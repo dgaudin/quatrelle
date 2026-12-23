@@ -35,7 +35,7 @@ use std::sync::mpsc::SendError;
 
 use quatrelle_mime::sanitize_filename;
 use quatrelle_model::pim::talk::{
-    FILES_FEDERATED, NewParcel, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_TWICE, PARCEL_UNREAD, PARCELS_WAITING, ParcelLeft, TALK_AWAY,
+    FILES_FEDERATED, NewParcel, PARCEL_MAYBE, PARCEL_NO_ROOM, PARCEL_NOT_SHARED, PARCEL_TWICE, PARCEL_UNREAD, PARCELS_WAITING, ParcelLeft, TALK_AWAY,
 };
 use sha2::{Digest, Sha256};
 
@@ -485,6 +485,7 @@ fn share_all(leaving: &Leaving, step: &dyn Fn(u32, u32), told: &mut Told) {
                     Unshared::NotThere(e) if !matches!(e, NextcloudError::Refused { status: 400..=499 | 507, .. } | NextcloudError::Busy { .. }) => {
                         PARCEL_NOT_SHARED.into()
                     }
+                    Unshared::AtIt(_) => PARCEL_MAYBE.into(),
                     Unshared::Refused(e) | Unshared::NotThere(e) | Unshared::Unknown(e) => why(e),
                 };
                 told.set(i, Some(said));

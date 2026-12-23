@@ -231,5 +231,5 @@ fn send(n: &Nextcloud, s: &Spoken, tries: &Tries) -> Result<(), NextcloudError> 
     let mut places = Places::new(n, &caps, &s.by.token, s.federated, vec![s.name.clone()]);
     places.put(&mut going, &mut item)?;
     let meta = ShareMeta { voice: true, caption: None, place: s.place.clone() };
-    places.share(&mut going, &mut item, &meta).map_err(Unshared::why)
+    places.share(&mut going, &mut item, &meta).map_err(Unshared::told)
 }

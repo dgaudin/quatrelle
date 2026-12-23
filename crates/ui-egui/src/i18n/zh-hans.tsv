@@ -4395,6 +4395,7 @@ tick	Read	已读
 	Your Nextcloud has no room left for this file	你的 Nextcloud 已没有空间存放此文件
 	This file can't be read	无法读取此文件
 	The server didn't share this file	服务器未共享此文件
+	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	服务器可能仍在共享此文件：请几分钟后查看会话，再决定是否重新发送
 	This file is being shared already	此文件正在共享
 	{name} is bigger than a conversation takes (100 MB)	{name} 超过了会话接受的大小（100 MB）
 	These files couldn't be shared	无法共享这些文件

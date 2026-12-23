@@ -4392,6 +4392,7 @@ tick	Read	تمت القراءة
 	Your Nextcloud has no room left for this file	لم تعد في Nextcloud لديك مساحة لهذا الملف
 	This file can't be read	لا يمكن قراءة هذا الملف
 	The server didn't share this file	لم يشارك الخادم هذا الملف
+	The server may still be sharing this file: look at the conversation in a few minutes before sending it again	ربما لا يزال الخادم يشارك هذا الملف: انظر إلى المحادثة بعد بضع دقائق قبل إرساله من جديد
 	This file is being shared already	تجري مشاركة هذا الملف بالفعل
 	{name} is bigger than a conversation takes (100 MB)	{name} أكبر مما تقبله المحادثة (100 ميغابايت)
 	These files couldn't be shared	تعذّرت مشاركة هذه الملفات
