@@ -20,6 +20,16 @@ impl Nextcloud {
     /// bytes in place of refused when it is longer; whether it was. A signed request like the
     /// others: nothing is followed.
     pub(super) fn send_cut(&self, req: Request, what: &str, within: Duration) -> Result<(Response, bool), NextcloudError> {
+        self.send_begun(req, what, within, false)
+    }
+
+    /// [`send_cut`](Self::send_cut), for whoever must act on what the head of the answer says: one
+    /// whose body breaks off is given with what came of it, said to be cut.
+    pub(super) fn send_headed(&self, req: Request, what: &str, within: Duration) -> Result<(Response, bool), NextcloudError> {
+        self.send_begun(req, what, within, true)
+    }
+
+    fn send_begun(&self, req: Request, what: &str, within: Duration, broken: bool) -> Result<(Response, bool), NextcloudError> {
         let max = req.max;
         // The writer counts: past the cap, it ends the exchange.
         let req = Request { max: usize::MAX, ..req };
@@ -31,7 +41,10 @@ impl Nextcloud {
             Ok((!matches!(answer.status, 204 | 304)).then_some(Beginning { body: &mut body, max, over: &over }))
         });
         let sent = match (sent, head) {
-            (Err(_), Some(head)) if over.get() => Ok(head),
+            (Err(_), Some(head)) if broken || over.get() => {
+                over.set(true);
+                Ok(head)
+            }
             (sent, _) => sent,
         };
         if let (Some((clock, at)), Some(date)) = (asked, sent.as_ref().ok().and_then(Response::date)) {
@@ -146,6 +159,19 @@ mod tests {
         let mut req = n.ocs_json("GET", "x", None).unwrap();
         req.max = 8;
         n.send_cut(req, "test", Duration::from_secs(5)).map(|(r, cut)| (r.body, cut))
+    }
+
+    /// What the head said is there when the body breaks off, for who asks for it.
+    #[test]
+    fn an_answer_that_breaks_off_gives_its_head_to_who_asks_for_it() {
+        let head = "Set-Cookie: sid=1\r\nContent-Length: 8\r\n";
+        assert!(matches!(read(head, b"1234"), Err(NextcloudError::Network(_))));
+        let n = answering(head, b"1234".to_vec());
+        let mut req = n.ocs_json("GET", "x", None).unwrap();
+        req.max = 8;
+        let (r, cut) = n.send_headed(req, "test", Duration::from_secs(60)).unwrap();
+        assert_eq!((r.status, r.header("Set-Cookie"), cut), (200, Some("sid=1"), true));
+        assert!(answering("", Vec::new()).send_headed(Request::get("http://127.0.0.1:1/", 8), "test", Duration::from_secs(60)).is_err());
     }
 
     /// Whatever its length is said by, an answer is whole up to the cap, then cut there; one that

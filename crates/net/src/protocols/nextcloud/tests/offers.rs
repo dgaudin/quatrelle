@@ -121,7 +121,7 @@ fn the_fake_has_a_route_for_each_offer() {
             scheduling: Scheduling { refuse_next: Some((418, "message")) },
             shared: SharedLists { refuse_next: Some(418) },
             rules: RuleBook { refuse_next: Some((418, "forced")), ..RuleBook::default() },
-            doors: Doors { refuse_next: Some(418) },
+            doors: Doors { refuse_next: Some(418), ..Doors::default() },
             ..Chat::default()
         });
         assert_eq!(status(&refusing, method, path, fields), 418, "{method} {path}");
