@@ -69,8 +69,8 @@ pub(super) fn title(r: &ChatRow) -> String {
     if name.is_empty() { tl!("Title unavailable").to_string() } else { name }
 }
 
-/// A new conversation, to be written in the open space's place ([`new`](super::new)): asked for here, by
-/// the ribbon and by Ctrl+N. Nothing yet: its pane isn't written.
+/// A new conversation, to be written in the open space's place ([`new`](super::new)): asked for here and
+/// by Ctrl+N. Nothing yet: its pane isn't written.
 pub(crate) fn new_conversation(_s: &Session, _c: &mut ConversationsUi) {}
 
 fn empty(ui: &mut Ui, t: &Tokens, text: &str) {
