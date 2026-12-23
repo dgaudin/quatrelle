@@ -4,7 +4,8 @@
 //! and on the right what was shared there, the notifications' bell, Copy the link and Join the call
 //! (the call opens on the server's own page, in the browser: `talk.joinCall`). Under it, a line when
 //! the room can't be written in (read-only) or is in a waiting room (only moderators can write until
-//! the meeting starts), and one when messages wait there to be sent later.
+//! the meeting starts), and one when messages wait there to be sent later. Where the name would be
+//! cut short, the buttons keep their icon alone.
 
 use egui::{Align, Layout, RichText, Ui};
 use quatrelle_engine::model::pim::talk::TalkRoom;
@@ -17,12 +18,20 @@ use crate::panes::conversations::{Pane, bell, chat_tag as tag};
 use crate::theme;
 use crate::{Action, widgets};
 
+/// What the buttons on the right and the marks take beside the name, with their words and without.
+const WORDS: f32 = 696.0;
+const ICONS: f32 = 380.0;
+/// The name's width under which the buttons lose their words: it comes before them.
+const NAME: f32 = 200.0;
+
 /// The bar: `row` is the open room, `room` what the server says of it (none while it's unknown).
 pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Option<&TalkRoom>, acts: &mut Vec<Action>) {
     let t = &p.t;
     ui.horizontal(|ui| {
         // Room for the buttons on the right, and the marks after the name.
-        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, (ui.available_width() - 696.0).max(60.0));
+        let words = ui.available_width() - WORDS >= NAME;
+        let room_for = ui.available_width() - if words { WORDS } else { ICONS };
+        let g = widgets::one_line(ui, &one_line(&row.name), theme::bold(17.0), t.text, room_for.max(60.0));
         ui.label(g);
         if row.call {
             tag(ui, t, tl!("Call in progress"));
@@ -34,15 +43,22 @@ pub(super) fn bar(s: &Session, p: &Pane, ui: &mut Ui, row: &ChatRow, room: Optio
             tag(ui, t, tl!("From another server")).on_hover_text(tl!("This conversation is on another Nextcloud server"));
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.add(egui::Button::new((widgets::menu_icon(Some(Icon::Phone)), tl!("Join the call")))).clicked() {
+            let button = |ui: &mut Ui, icon: Icon, said: &'static str| {
+                if words {
+                    ui.add(egui::Button::new((widgets::menu_icon(Some(icon)), tl!(said))))
+                } else {
+                    widgets::bar_icon_button(ui, icon, said, t)
+                }
+            };
+            if button(ui, Icon::Phone, "Join the call").clicked() {
                 acts.push(Action::Run("talk.joinCall", json!({})));
             }
-            let mail = ui.add(egui::Button::new((widgets::menu_icon(Some(Icon::NewMail)), tl!("Send the link by mail"))));
+            let mail = button(ui, Icon::NewMail, "Send the link by mail");
             if mail.on_hover_text(tl!("Opens a new message with the link; nothing is sent")).clicked() {
                 acts.push(Action::Run("talk.mailLink", json!({"intro": super::link_intro()})));
             }
             let link = s.talk_link();
-            if ui.add_enabled(link.is_some(), egui::Button::new((widgets::menu_icon(Some(Icon::Link)), tl!("Copy the link")))).clicked()
+            if ui.add_enabled_ui(link.is_some(), |ui| button(ui, Icon::Link, "Copy the link")).inner.clicked()
                 && let Some(link) = link
             {
                 ui.ctx().copy_text(link);

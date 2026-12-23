@@ -146,6 +146,29 @@ fn the_column_opens_asks_once_and_closes() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Beside the column the conversation keeps its name: the bar's buttons lose their words first, and
+/// are said all the same.
+#[test]
+fn the_name_is_whole_beside_the_column() {
+    let (mut a, dir, _) = capable("talk-shared-name");
+    let name = "Roof of the north station";
+    rooms(&mut a, "sample", vec![TalkRoom { name: name.into(), ..room("r1", name, 300) }], vec![]);
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    // The bar's, not the list's (on its left) nor the ribbon's (over it).
+    let in_bar = |seen: &[(String, egui::Rect)], text: &str| seen.iter().any(|(t, r)| t == text && r.left() > 310.0 && r.top() > 168.0);
+    let seen = texts(&ctx, &mut a);
+    assert!(in_bar(&seen, name) && in_bar(&seen, "Join the call"), "{seen:?}");
+    assert!(shared::toggle(&a.session, &mut a.ui.conversations, &r1()).is_none());
+    let seen = texts(&ctx, &mut a);
+    assert!(in_bar(&seen, name) && !in_bar(&seen, "Join the call"), "{seen:?}");
+    let said = names(&ctx, &mut a);
+    for button in ["Join the call", "Send the link by mail", "Copy the link"] {
+        assert!(said.iter().filter(|l| *l == button).count() >= 1, "{button:?} in {said:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn a_server_that_cannot_list_has_no_column() {
     let (mut a, dir, jobs) = capable("talk-shared-not-there");
