@@ -306,8 +306,9 @@ what it announces is done:
   known, Undo is offered again: at the top once, then, its account being connected, after the changes
   made before it. A folder its server no longer lists has nothing left to take back. Nothing of it is left to undo after a restart.
 - **Rules.** A rule's move isn't on Undo and is said only when something stays; a message already on
-  its way isn't sent again, nor one a Gmail account without a Trash folder here keeps, when the
-  target folder has it. What a move or a copy brings
+  its way isn't sent again, nor one a Gmail account without a Trash folder here keeps, when it went
+  to that folder before (`transfer/sent.rs`, `sent-on.json`, the last 20,000) and its copy is still
+  there: the folder's list is read for those alone, never for new mail. What a move or a copy brings
   into another account's Inbox isn't new mail there (`transfer/brought.rs`, `brought.json`, 60 days):
   no rule takes it and it isn't announced, so two rules can't pass a message round, a restart or not.
   Once filed, the copy is expected by its number (a web API's id is given its number as it is filed,

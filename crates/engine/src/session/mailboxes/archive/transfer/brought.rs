@@ -174,7 +174,7 @@ impl Expected {
 
 /// What tells a message once it's in another account: its Message-ID, or without one (a server
 /// may give it one) who wrote it, when and about what.
-fn mark(id: &str, m: &Summary) -> String {
+pub(super) fn mark(id: &str, m: &Summary) -> String {
     let id = norm_id(id);
     let mark = if id.is_empty() { format!("={}|{}|{}", m.from.email.to_lowercase(), m.date, m.subject) } else { id };
     mark.chars().take(MARK_MAX).collect()
@@ -234,13 +234,6 @@ impl Session {
                 places.iter().for_each(|(a, f, _)| self.brought_as([(key.clone(), Copied::There)], a, Some(f)));
             }
         }
-    }
-
-    /// Those of `mail` that `folder` of `account` has already, or is about to (the same marks).
-    pub(super) fn already_there(&mut self, mail: &[Arc<Summary>], account: &str, folder: &str) -> HashSet<MessageKey> {
-        let mut has: HashSet<String> = self.folder_state(account, folder).messages.iter().map(|m| mark(&m.message_id, m)).collect();
-        has.extend(self.brought().all.keys().filter(|(a, f, _)| a == account && f == folder).map(|(_, _, m)| m.clone()));
-        mail.iter().filter(|m| has.contains(&mark(&m.message_id, m))).map(|m| m.key.clone()).collect()
     }
 
     /// `arrived` in `folder` of `account`, without what moves and copies brought there, nor what

@@ -16,6 +16,8 @@ use quatrelle_model::job::transfer::{
 };
 use quatrelle_model::{archive_folder, google_mailbox, utf7};
 
+use serde::{Deserialize, Serialize};
+
 use super::*;
 use brought::Copied;
 
@@ -23,6 +25,7 @@ pub(super) mod brought;
 mod copied;
 mod followed;
 mod resume;
+mod sent;
 mod unanswered;
 mod undo;
 
@@ -115,6 +118,8 @@ pub(crate) struct Transfers {
     brought: Option<brought::Expected>,
     /// What was held back in case it was that, and isn't: to be taken in as new mail.
     freed: Vec<brought::Freed>,
+    /// What was sent on from accounts that keep it (`sent.rs`), once read.
+    sent: Option<sent::SentOn>,
 }
 
 impl Transfers {
@@ -220,7 +225,11 @@ impl Session {
             }
         }
         // Gmail without a Trash folder here keeps what was sent on: sent once, not at every run.
-        let both: Vec<Arc<Summary>> = going.iter().filter(|m| self.keeps_all_mail(&m.key.account)).cloned().collect();
+        let mut keeps: HashMap<String, bool> = HashMap::new();
+        for m in &going {
+            keeps.entry(m.key.account.clone()).or_insert_with_key(|a| self.keeps_all_mail(a));
+        }
+        let both: Vec<Arc<Summary>> = going.iter().filter(|m| keeps.get(&m.key.account) == Some(&true)).cloned().collect();
         let had = if both.is_empty() { HashSet::new() } else { self.already_there(&both, account, folder) };
         let (there_already, mut going): (Vec<_>, Vec<_>) = going.into_iter().partition(|m| had.contains(&m.key));
         let most = usize::try_from(COPY_MAX_MESSAGES).unwrap_or(usize::MAX);
@@ -523,6 +532,10 @@ impl Session {
         }
         let api = self.account(&gesture.to).is_some_and(|a| a.config.is_api());
         let number = |id: &str| if api { numbers.iter().find(|(i, _)| i == id).map(|(_, n)| *n) } else { id.parse().ok() };
+        if !filed.is_empty() && self.keeps_all_mail(&id.1) {
+            let sent: Vec<(MessageKey, Option<u32>)> = filed.iter().map(|(k, id)| (k.clone(), number(id))).collect();
+            self.note_sent_on(&sent, &gesture.to, &gesture.folder);
+        }
         let copied = filed.iter().map(|(k, id)| (k.clone(), number(id).map_or(Copied::There, Copied::As)));
         let perhaps = |why: &str| [TRANSFER_MAYBE_TWICE, TRANSFER_UNCONFIRMED].contains(&why);
         let stayed = kept.iter().map(|(k, why)| (k.clone(), if perhaps(why) { Copied::Perhaps } else { Copied::Not }));

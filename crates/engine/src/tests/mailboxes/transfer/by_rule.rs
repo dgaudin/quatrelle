@@ -226,27 +226,124 @@ fn a_message_of_the_same_id_is_new_beside_the_copy_brought() {
 }
 
 /// A Gmail account whose Trash isn't shown keeps the original: the rule run again sends no other
-/// copy of a message the folder has.
+/// copy of a message it sent, while the folder has it, a restart or not.
 #[test]
 fn a_rule_run_again_sends_nothing_the_folder_has() {
+    let gmail = |s: &mut Session| {
+        s.accounts.iter_mut().filter(|a| a.config.id == "a1").for_each(|a| a.config.imap.host = "imap.gmail.com".into());
+        s.prefs.keep_days = 0;
+    };
     let mut s = ruled("by-rule-gmail", &[rule("a1", "Plans", "a2", "Work")]);
-    s.accounts.iter_mut().filter(|a| a.config.id == "a1").for_each(|a| a.config.imap.host = "imap.gmail.com".into());
+    gmail(&mut s);
     let copy = plans(&s);
     let jobs = run_now(&mut s);
     assert_eq!(steps(&jobs), ["read 1"]);
     play(&mut s, jobs);
     assert!(s.list.iter().any(|m| m.subject == "Plans"), "it stays in Gmail too");
+    assert!(steps(&run_now(&mut s)).is_empty(), "sent again before the folder lists it");
     let store = s.store.clone().unwrap();
     let mut work = store.load_folder("a2", "Work").unwrap();
     work.messages.push(Summary { key: MessageKey { account: "a2".into(), folder: "Work".into(), validity: 1, uid: 7 }, ..copy });
+    work.uid_next = 8;
     store.save_folder("a2", "Work", &work).unwrap();
     s.apply(Event::FolderChanged { account: "a2".into(), folder: "Work".into() });
     assert!(steps(&run_now(&mut s)).is_empty(), "sent again");
     assert!(s.list.iter().any(|m| m.subject == "Plans"));
+    drop(s);
+    let mut s = open(store.clone());
+    gmail(&mut s);
+    assert!(steps(&run_now(&mut s)).is_empty(), "sent again after a restart");
     // Gone from there since, it goes again.
     work.messages.clear();
     store.save_folder("a2", "Work", &work).unwrap();
     s.apply(Event::FolderChanged { account: "a2".into(), folder: "Work".into() });
     assert_eq!(steps(&run_now(&mut s)).len(), 1);
+    done(s);
+}
+
+/// A message older than what is kept of the folder it was sent to isn't in its list, and never will be:
+/// that isn't taken for a copy deleted since.
+#[test]
+fn a_copy_older_than_its_folders_list_goes_is_there() {
+    let mut s = ruled("by-rule-gmail-old", &[rule("a1", "Plans", "a2", "Work")]);
+    s.accounts.iter_mut().filter(|a| a.config.id == "a1").for_each(|a| a.config.imap.host = "imap.gmail.com".into());
+    let copy = plans(&s);
+    let jobs = run_now(&mut s);
+    play(&mut s, jobs);
+    let store = s.store.clone().unwrap();
+    let mut work = store.load_folder("a2", "Work").unwrap();
+    work.uid_next = 9;
+    let newer = |uid: u32| Summary {
+        key: MessageKey { account: "a2".into(), folder: "Work".into(), validity: 1, uid },
+        date: copy.date + 60,
+        received: copy.received_at() + 60,
+        message_id: format!("newer{uid}@studio.example"),
+        ..copy.clone()
+    };
+    work.messages = vec![newer(8)];
+    store.save_folder("a2", "Work", &work).unwrap();
+    s.apply(Event::FolderChanged { account: "a2".into(), folder: "Work".into() });
+    assert!(steps(&run_now(&mut s)).is_empty(), "it can't be told: not a second copy");
+    // Nor when only so many days are kept, and the list is empty.
+    s.prefs.keep_days = 0;
+    work.messages.clear();
+    store.save_folder("a2", "Work", &work).unwrap();
+    s.apply(Event::FolderChanged { account: "a2".into(), folder: "Work".into() });
+    s.prefs.keep_days = 1;
+    s.clock.now = copy.received_at() + 3 * 86_400;
+    assert!(steps(&run_now(&mut s)).is_empty());
+    s.prefs.keep_days = 0;
+    assert_eq!(steps(&run_now(&mut s)).len(), 1, "all of it kept, it is gone");
+    done(s);
+}
+
+/// New mail for a rule costs no reading of the folder it goes to, however big.
+#[test]
+fn a_rule_reads_no_list_of_the_folder_it_sends_to() {
+    let mut s = ruled("by-rule-gmail-big", &[rule("a1", "Plans", "a2", "Work")]);
+    s.accounts.iter_mut().filter(|a| a.config.id == "a1").for_each(|a| a.config.imap.host = "imap.gmail.com".into());
+    let listed = |s: &Session| s.cached_folders().iter().any(|(a, f)| a == "a2" && f == "Work");
+    let jobs = run_now(&mut s);
+    assert_eq!(steps(&jobs), ["read 1"]);
+    play(&mut s, jobs);
+    assert!(!listed(&s), "read for new mail");
+    assert!(steps(&run_now(&mut s)).is_empty());
+    assert!(listed(&s), "asked about what was sent before only");
+    done(s);
+}
+
+/// So many are remembered, the first sent let go; a document that can't be read costs nothing else.
+#[test]
+fn what_was_sent_on_is_bounded_and_a_damaged_list_is_set_aside() {
+    let mut s = ruled("by-rule-gmail-bounded", &[rule("a1", "Plans", "a2", "Work")]);
+    s.accounts.iter_mut().filter(|a| a.config.id == "a1").for_each(|a| a.config.imap.host = "imap.gmail.com".into());
+    let doc = s.store.as_ref().unwrap().root().join("sent-on.json");
+    let one = |n: usize| json!({"account": "a2", "folder": "Work", "mark": format!("old{n}@studio.example"), "uid": n});
+    std::fs::write(&doc, serde_json::to_vec(&(0..20_000).map(one).collect::<Vec<_>>()).unwrap()).unwrap();
+    let jobs = run_now(&mut s);
+    play(&mut s, jobs);
+    let kept: Vec<Value> = serde_json::from_slice(&std::fs::read(&doc).unwrap()).unwrap();
+    assert_eq!((kept.len(), &kept[0]["mark"], &kept[19_999]["uid"]), (20_000, &json!("old1@studio.example"), &json!(7)));
+    done(s);
+
+    let mut s = ruled("by-rule-gmail-damaged", &[rule("a1", "Plans", "a2", "Work")]);
+    s.accounts.iter_mut().filter(|a| a.config.id == "a1").for_each(|a| a.config.imap.host = "imap.gmail.com".into());
+    std::fs::write(s.store.as_ref().unwrap().root().join("sent-on.json"), b"[{\"account\": 3").unwrap();
+    assert_eq!(steps(&run_now(&mut s)), ["read 1"]);
+    done(s);
+}
+
+/// Sent there by hand, it stays in Gmail too: the rule has nothing left to send.
+#[test]
+fn a_rule_sends_nothing_the_user_sent_there() {
+    let mut s = ruled("by-rule-gmail-by-hand", &[rule("a1", "Plans", "a2", "Work")]);
+    s.accounts.iter_mut().filter(|a| a.config.id == "a1").for_each(|a| a.config.imap.host = "imap.gmail.com".into());
+    for (command, n) in [("mail.copy", 1), ("mail.move", 2)] {
+        s.run(command, &json!({"account": "a2", "folder": "Work", "keys": [plans(&s).key.to_id()]})).unwrap();
+        let jobs = s.take_jobs();
+        assert_eq!(steps(&jobs), [format!("read {n}")]);
+        play(&mut s, jobs);
+        assert!(steps(&run_now(&mut s)).is_empty(), "{command}");
+    }
     done(s);
 }
