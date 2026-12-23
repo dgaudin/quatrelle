@@ -51,7 +51,7 @@ pub(super) fn group(name: &str, at: i64, messages: &[(&str, &str)]) -> Space {
 }
 
 /// An account of `n` groups, the first one the most recently active, each with three messages.
-pub(super) fn account(n: usize) -> Chat {
+pub(crate) fn account(n: usize) -> Chat {
     let mut chat = empty();
     chat.people = everyone();
     let texts = [("karim", "Here is the plan"), ("ana", "Thank you"), ("bruno", "Thirty-five percent")];

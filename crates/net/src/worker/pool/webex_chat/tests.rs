@@ -8,7 +8,7 @@ use quatrelle_model::pim::webex::{DirectTo, NewText};
 use super::*;
 use crate::fake_webex::Chat;
 use crate::webex::chat::store_name;
-use crate::webex::chat::tests::{me, packed, serving, signed_in};
+use crate::webex::chat::tests::{account, me, packed, serving, signed_in};
 
 /// A pool whose chat is the fake's.
 fn pool(name: &str) -> (Pool, crate::fake_webex::Server) {
@@ -165,6 +165,50 @@ fn gone(pool: &mut Pool, me: &WebexMe) -> bool {
         std::thread::sleep(Duration::from_millis(100));
         !kept(pool, me)
     })
+}
+
+/// The engine and the pool, on their threads: the messaging starts with the settings kept, a message goes
+/// once, and signing out right after another is written leaves neither a copy nor a message to send.
+#[test]
+fn the_engine_and_the_pool_work_together() {
+    use quatrelle_engine::Session;
+    use quatrelle_model::dates::Clock;
+    use serde_json::json;
+
+    let server = serving(account(2));
+    let store = packed("webex-chat-engine");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.webex_chat.api.clone_from(&server.base);
+    pool.webex_access = signed_in(&server);
+    let mut s = Session::open(Some(store), Clock::new(1_793_000_000, 0));
+    s.take_jobs();
+    s.prefs.webex_client_id = "C1".into();
+    s.prefs.webex_chat = quatrelle_model::pim::webex::WebexChatSettings { on: true, allowed: true, me: me(), ..Default::default() };
+    s.webex_start();
+    let until = |s: &mut Session, pool: &mut Pool, what: &str, done: &dyn Fn(&Session) -> bool| {
+        let end = std::time::Instant::now() + Duration::from_secs(60);
+        while !done(s) {
+            assert!(std::time::Instant::now() < end, "{what}: {:?}", s.webex_chats.status);
+            s.take_jobs().into_iter().for_each(|j| pool.submit(j));
+            if let Some(e) = pool.wait(Duration::from_millis(50)) {
+                s.apply(e);
+            }
+        }
+    };
+    until(&mut s, &mut pool, "the list", &|s| s.webex_chats.rows.len() == 2);
+    let chat = s.webex_chats.rows[0].id.clone();
+    s.run("webex.open", &json!({"chat": chat})).unwrap();
+    s.run("webex.send", &json!({"chat": chat, "text": "Once"})).unwrap();
+    assert_eq!(s.still_sending(), 1);
+    until(&mut s, &mut pool, "the message", &|s| s.webex_chats.window.iter().any(|m| m.body.plain() == "Once") && s.webex_unsent() == 0);
+    let posts = || server.data.lock().unwrap().calls.iter().filter(|c| c.starts_with("POST /v1/messages")).count();
+    assert_eq!((posts(), s.still_sending()), (1, 0));
+    pool.submit(Job::WorkOffline { on: true });
+    s.run("webex.send", &json!({"chat": chat, "text": "Never"})).unwrap();
+    s.run("webex.signOut", &json!({})).unwrap();
+    s.take_jobs().into_iter().for_each(|j| pool.submit(j));
+    assert!(gone(&mut pool, &me()));
+    assert_eq!((posts(), s.webex_unsent()), (1, 0));
 }
 
 /// A sign-in left on Webex's own address, as a test that forgot the fake would have it: nothing goes.
