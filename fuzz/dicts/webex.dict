@@ -16,3 +16,12 @@
 "255 123 456"
 "\x0d\x0a"
 "\x00"
+# The next page of a listing, and a message's HTML.
+"<https://webexapis.com/v1/rooms?max=100&cursor=a>; rel=\"next\""
+"</v1/rooms?max=100>; rel=next"
+"rel=\"next\""
+"%2e%2e/"
+"<spark-mention data-object-type=\"person\" data-object-id=\""
+"</spark-mention>"
+"webexteams://im?space="
+"3f0e8f10-93a1-11f0-a6d5-0123456789ab"
