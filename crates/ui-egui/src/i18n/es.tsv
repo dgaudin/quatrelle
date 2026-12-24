@@ -4831,3 +4831,10 @@ key	Up	Arriba
 key	Down	Abajo
 key	Left	Izquierda
 key	Right	Derecha
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	Fuente de los mensajes nuevos
+	What you type is written in it. Your signature and quoted messages keep their own look.	Lo que escribes va en ella. Tu firma y los mensajes citados conservan su propio aspecto.
+	Write replies and forwards in the same font	Escribir respuestas y reenvíos con la misma fuente
+	Font for replies and forwards	Fuente de respuestas y reenvíos
+	Font size	Tamaño de fuente

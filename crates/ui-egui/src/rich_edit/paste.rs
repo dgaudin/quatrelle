@@ -220,7 +220,7 @@ fn paste_html(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, id: egui::Id, html:
     c.styles.fit(&c.body);
     let n = c.body.chars().count();
     let sel = ed.sel.start.min(n)..ed.sel.end.min(n);
-    let typing = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
+    let typing = ed.typing.clone().unwrap_or_else(|| typed_at(c, sel.start));
     let kept = !nothing(&add);
     let (add, add_styles) = or_as_pasted((add, add_styles), &pasted_whole(ui), &typing);
     if kept {
@@ -304,7 +304,7 @@ fn paste_markdown(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, id: egui::Id, r
     let n = c.body.chars().count();
     let sel = ed.sel.start.min(n)..ed.sel.end.min(n);
     // The text as pasted, in the look typed at the cursor.
-    let typing = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
+    let typing = ed.typing.clone().unwrap_or_else(|| typed_at(c, sel.start));
     let (add, add_styles) = or_as_pasted(made, &raw, &typing);
     take_pastes(ui, middle);
     let as_text: String = c.body.chars().take(sel.start).chain(raw.chars()).chain(c.body.chars().skip(sel.end)).collect();

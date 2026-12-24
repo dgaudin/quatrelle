@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod writing;
+
 pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let o = Rows(&t);
@@ -114,31 +116,8 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
                 );
             }
         }
-        // The size new messages are written in (issue #267): one the message's size box offers,
-        // Quatrelle's own 11 points unless chosen.
-        o.setting(
-            ui,
-            false,
-            tl!("Font size for new messages"),
-            Some(tl!("New messages, replies and forwards are written in it. Text you set a size on keeps its own.")),
-            &mut |ui| {
-                use quatrelle_engine::mime::rich::{DEFAULT_SIZE, SIZES};
-                let now = s.prefs.compose_size.unwrap_or(DEFAULT_SIZE);
-                egui::ComboBox::from_id_salt("compose-size")
-                    .width(60.0)
-                    .selected_text(now.to_string())
-                    .show_ui(ui, |ui| {
-                        for z in SIZES {
-                            if ui.selectable_label(now == z, z.to_string()).clicked() {
-                                acts.push(Action::Run("options.composeSize", json!({"size": z})));
-                            }
-                        }
-                    })
-                    .response
-                    // The setting's name is beside it in the row, which doesn't hand it on.
-                    .accessible_name(tl!("Font size for new messages"));
-            },
-        );
+        // The size new messages are written in (issue #267), with the typeface and the colour.
+        writing::look(ui, s, &t, acts);
         // Upstream issue #305: HTML even with nothing formatted, so what the mail server adds on
         // the way out (an Exchange signature written in HTML) keeps its look. On, as Outlook
         // writes mail in HTML.

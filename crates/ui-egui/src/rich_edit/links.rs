@@ -169,7 +169,7 @@ pub(crate) fn link_dialog(ui: &mut Ui, t: &Tokens, ed: &mut Editor, c: &mut Comp
                 apply(ed, c, Op::Link(url));
             } else {
                 // New text (or the text changed): typed in place of the selection, as a link.
-                let style = Style { link: Some(url), ..typing_style(&c.body, &c.styles, sel.start) };
+                let style = Style { link: Some(url), ..typed_at(c, sel.start) };
                 replace(ed, c, sel, &shown, style);
                 c.plain = false;
             }

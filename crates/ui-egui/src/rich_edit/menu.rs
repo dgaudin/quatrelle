@@ -36,7 +36,7 @@ pub(super) fn text_menu(resp: &egui::Response, ed: &mut Editor, c: &mut Compose,
                 ui.label(RichText::new(tl!("No suggestions.")).weak());
             }
             if let Some(sug) = picked {
-                let style = typing_style(&c.body, &c.styles, range.start);
+                let style = typed_at(c, range.start);
                 replace(ed, c, range.clone(), &sug, style);
                 let end = range.start + sug.chars().count();
                 ed.refocus = Some(end..end);

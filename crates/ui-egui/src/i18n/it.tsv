@@ -4830,3 +4830,10 @@ key	Up	Su
 key	Down	Giù
 key	Left	Sinistra
 key	Right	Destra
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	Carattere dei nuovi messaggi
+	What you type is written in it. Your signature and quoted messages keep their own look.	Ciò che digiti è scritto così. La firma e i messaggi citati mantengono il loro aspetto.
+	Write replies and forwards in the same font	Scrivere risposte e inoltri con lo stesso carattere
+	Font for replies and forwards	Carattere di risposte e inoltri
+	Font size	Dimensione del carattere

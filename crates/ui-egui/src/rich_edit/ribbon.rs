@@ -554,7 +554,7 @@ pub(super) fn copy_selection(ui: &Ui, c: &Compose, sel: &Range<usize>) {
 /// The selection onto the clipboard, and out of the text.
 pub(super) fn cut(ui: &Ui, ed: &mut Editor, c: &mut Compose, sel: &Range<usize>) {
     copy_selection(ui, c, sel);
-    let style = typing_style(&c.body, &c.styles, sel.start);
+    let style = typed_at(c, sel.start);
     replace(ed, c, sel.clone(), "", style);
     ed.refocus = Some(ed.sel.clone());
 }

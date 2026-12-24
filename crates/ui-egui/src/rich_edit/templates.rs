@@ -21,7 +21,7 @@ pub(crate) fn insert(ed: &mut Editor, c: &mut Compose, text: &str, styles: &Styl
     let n = c.body.chars().count();
     let sel = ed.sel.start.min(n)..ed.sel.end.min(n);
     if c.plain || styles.is_plain() {
-        let style = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
+        let style = ed.typing.clone().unwrap_or_else(|| typed_at(c, sel.start));
         replace(ed, c, sel, text, style);
     } else {
         ed.remember(c, sel.end);

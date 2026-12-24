@@ -8,7 +8,7 @@ use quatrelle_mime::rich;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
-        CommandSpec::new("options.writingLook", "Font for what you write", "File › Options › Mail", writing_look)
+        CommandSpec::new("options.writingLook", "Font for new messages", "File › Options › Mail", writing_look)
             .params(r##"{"for"?: "new" (new messages; default) | "reply" (replies and forwards), "size"?: number (points, as options.composeSize) | null, "font"?: string (a typeface's name) | null, "color"?: "#rrggbb" | null, "same"?: true (with "reply": as new messages again)} → {"new": {"size", "font", "color"}, "reply": the same, "same": bool} (what isn't named stays; null: Quatrelle's own; the signature and the original keep their look)"##),
     ]
 }

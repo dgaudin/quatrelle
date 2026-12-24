@@ -17,8 +17,7 @@ pub(super) const ON_THREE_ROWS: f32 = 246.0;
 pub(super) fn font(ui: &mut Ui, t: Tokens, ed: &Editor, c: &Compose, sel: &Range<usize>, ops: &mut Vec<Op>, with_paragraph: bool, narrow: bool) {
     let narrow = narrow && with_paragraph;
     let h = if narrow { FMT_SMALL_H } else { FMT_H };
-    let cur =
-        ed.typing.clone().unwrap_or_else(|| if sel.is_empty() { typing_style(&c.body, &c.styles, sel.start) } else { c.styles.style(sel.start) });
+    let cur = ed.typing.clone().unwrap_or_else(|| if sel.is_empty() { typed_at(c, sel.start) } else { c.styles.style(sel.start) });
     let letter = |bold: bool, italic: bool, under: bool, strike: bool| {
         let line = Stroke::new(1.2, t.text);
         TextFormat {

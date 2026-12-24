@@ -4827,3 +4827,10 @@ key	Up	Auf
 key	Down	Ab
 key	Left	Links
 key	Right	Rechts
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	Schriftart für neue Nachrichten
+	What you type is written in it. Your signature and quoted messages keep their own look.	Was Sie tippen, wird darin geschrieben. Ihre Signatur und zitierte Nachrichten behalten ihr eigenes Aussehen.
+	Write replies and forwards in the same font	Antworten und Weiterleitungen in derselben Schriftart schreiben
+	Font for replies and forwards	Schriftart für Antworten und Weiterleitungen
+	Font size	Schriftgröße

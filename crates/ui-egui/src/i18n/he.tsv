@@ -4828,3 +4828,10 @@ key	Up	חץ למעלה
 key	Down	חץ למטה
 key	Left	חץ שמאלה
 key	Right	חץ ימינה
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	הגופן של הודעות חדשות
+	What you type is written in it. Your signature and quoted messages keep their own look.	מה שתקלידו ייכתב בו. החתימה וההודעות המצוטטות שומרות על המראה שלהן.
+	Write replies and forwards in the same font	לכתוב תשובות והעברות באותו גופן
+	Font for replies and forwards	הגופן של תשובות והעברות
+	Font size	גודל גופן

@@ -4842,3 +4842,10 @@ key	Up	向上鍵
 key	Down	向下鍵
 key	Left	向左鍵
 key	Right	向右鍵
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	新郵件的字型
+	What you type is written in it. Your signature and quoted messages keep their own look.	您輸入的內容使用此字型。簽名和引用的郵件保持各自的樣式。
+	Write replies and forwards in the same font	回覆和轉寄使用相同字型
+	Font for replies and forwards	回覆和轉寄的字型
+	Font size	字型大小

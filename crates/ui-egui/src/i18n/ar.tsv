@@ -4836,3 +4836,10 @@ key	Up	سهم لأعلى
 key	Down	سهم لأسفل
 key	Left	سهم لليسار
 key	Right	سهم لليمين
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	خط الرسائل الجديدة
+	What you type is written in it. Your signature and quoted messages keep their own look.	يُكتب به ما تكتبه. يحتفظ توقيعك والرسائل المقتبسة بمظهرها.
+	Write replies and forwards in the same font	كتابة الردود والرسائل المعاد توجيهها بالخط نفسه
+	Font for replies and forwards	خط الردود والرسائل المعاد توجيهها
+	Font size	حجم الخط

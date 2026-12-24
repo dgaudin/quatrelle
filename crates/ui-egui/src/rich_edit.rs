@@ -55,12 +55,13 @@ pub(crate) use ribbon::fit_id;
 #[cfg(test)]
 pub(crate) use ribbon::rewrite_selection;
 use ribbon::*;
-pub(crate) use ribbon::{ComposeTab, RibbonInput, compose_ribbon, rewrite_choices, rewrite_on, scheme_name};
+pub(crate) use ribbon::{ComposeTab, FONTS, RibbonInput, compose_ribbon, rewrite_choices, rewrite_on, scheme_name};
 pub(crate) use signature::draw as draw_signature;
 use spelling::*;
 pub(crate) use spelling::{check_for, misspelt_in};
 pub use toolbar::Counts;
 use toolbar::*;
+pub(crate) use toolbar::{FMT_H, color_button};
 #[cfg(test)]
 pub(crate) use toolbar::{count_words, date_choices};
 
@@ -330,11 +331,22 @@ pub(crate) fn following<'a>(before: &str, text: &str, styles: &'a Styles, typing
     std::borrow::Cow::Owned(st)
 }
 
+/// The look of what's typed at `at`: the text's there, else none.
 pub(crate) fn typing_style(text: &str, styles: &Styles, at: usize) -> Style {
+    typing_style_or(text, styles, at, &Style::default())
+}
+
+/// The look of what's typed at `at` in the message `c`: the text's there, else the one the
+/// message is written in ([`Compose::typed`]).
+pub(crate) fn typed_at(c: &Compose, at: usize) -> Style {
+    typing_style_or(&c.body, &c.styles, at, &c.typed)
+}
+
+fn typing_style_or(text: &str, styles: &Styles, at: usize, otherwise: &Style) -> Style {
     let chars: Vec<char> = text.chars().collect();
     let before = at.checked_sub(1).filter(|i| chars.get(*i).is_some_and(|c| *c != '\n'));
     let i = before.or_else(|| chars.get(at).filter(|c| **c != '\n').map(|_| at));
-    let Some(i) = i else { return Style::default() };
+    let Some(i) = i else { return otherwise.clone() };
     let mut s = styles.style(i).for_typing();
     if s.link.is_some() && styles.style(at).link != s.link {
         s.link = None;
@@ -378,14 +390,14 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
     let sel = ed.sel.start.min(n)..ed.sel.end.min(n);
     // Typed in, it takes the style typing would; a plain text message stays plain.
     if let Op::Insert(text) = &op {
-        let style = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
+        let style = ed.typing.clone().unwrap_or_else(|| typed_at(c, sel.start));
         replace(ed, c, sel, text, style);
         return;
     }
     if op == Op::Rule {
         // The line goes on a paragraph of its own: a break before it and one after, the
         // cursor on the paragraph after it.
-        let style = typing_style(&c.body, &c.styles, sel.start);
+        let style = typed_at(c, sel.start);
         let at = sel.start;
         replace(ed, c, sel, "\n\n", style);
         c.styles.relayout(&c.body, at + 1..at + 1, |p| *p = rich::Para { rule: true, ..Default::default() });
@@ -394,7 +406,7 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
     }
     ed.remember(c, sel.end);
     let collapsed = sel.is_empty();
-    let base = ed.typing.clone().unwrap_or_else(|| typing_style(&c.body, &c.styles, sel.start));
+    let base = ed.typing.clone().unwrap_or_else(|| typed_at(c, sel.start));
     let toggled = |get: fn(&Style) -> bool| -> bool { if collapsed { !get(&base) } else { !rich::all(&c.body, &c.styles, sel.clone(), get) } };
     type F = Box<dyn Fn(&Style) -> Style>;
     let char_op: Option<F> = match op.clone() {
@@ -425,7 +437,11 @@ pub(crate) fn apply(ed: &mut Editor, c: &mut Compose, op: Op) {
         }
         Op::Color(col) => Some(Box::new(move |s| Style { color: col, ..s.clone() })),
         Op::Highlight(col) => Some(Box::new(move |s| Style { highlight: col, ..s.clone() })),
-        Op::Clear => Some(Box::new(|s| Style { picture: s.picture.clone(), ..Style::default() })),
+        // Back to the look the message is written in, as Outlook's.
+        Op::Clear => {
+            let typed = c.typed.clone();
+            Some(Box::new(move |s| Style { picture: s.picture.clone(), ..typed.clone() }))
+        }
         Op::Link(url) => {
             let url = url.trim().to_string();
             Some(Box::new(move |s| Style { link: Some(url.clone()), ..s.clone() }))
@@ -584,7 +600,7 @@ fn keys(ui: &mut Ui, ed: &mut Editor, c: &mut Compose, acts: &mut Vec<Action>) {
                 if let Some(key) = key
                     && i.consume_key(Modifiers::NONE, key)
                 {
-                    let style = typing_style(&c.body, &c.styles, card.range.start);
+                    let style = typed_at(c, card.range.start);
                     replace(ed, c, card.range.clone(), "", style);
                     set_selection(&ctx, id, card.range.start..card.range.start);
                     ed.sel = card.range.start..card.range.start;
@@ -677,7 +693,7 @@ pub(crate) fn body(
     let before = c.body.clone();
     let styles = c.styles.clone();
     // The look of what's typed now: the ribbon's choice, else the text's at the cursor.
-    let typing = ed.typing.clone().unwrap_or_else(|| typing_style(&before, &styles, ed.sel.start));
+    let typing = ed.typing.clone().unwrap_or_else(|| typing_style_or(&before, &styles, ed.sel.start, &c.typed));
     let sel = ed.sel.clone();
     let plain = c.plain;
     let tokens = *t;

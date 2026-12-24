@@ -7,7 +7,7 @@
 use super::*;
 
 /// How tall these buttons are, and in the ribbon's three rows when the window is narrow.
-pub(super) const FMT_H: f32 = 28.0;
+pub(crate) const FMT_H: f32 = 28.0;
 pub(super) const FMT_SMALL_H: f32 = 21.0;
 
 /// A ribbon button `h` tall: an icon or a letter, lit when its format is on.
@@ -33,7 +33,7 @@ pub(super) enum Face<'a> {
 }
 
 /// A colour button with its dropdown (font colour, highlight).
-pub(super) fn color_button(
+pub(crate) fn color_button(
     ui: &mut Ui,
     t: &Tokens,
     h: f32,

@@ -320,7 +320,7 @@ pub(super) fn compose(s: &mut Session, st: &mut UiState, ui: &mut Ui, acts: &mut
         }
         // The typefaces the text is set in (Arial, Calibri…), from the system when it has them, so
         // the text shows as it will be read.
-        let typefaces = c.styles.palette.iter().filter_map(|s| s.font.clone());
+        let typefaces = c.styles.palette.iter().filter_map(|s| s.font.clone()).chain(c.typed.font.clone());
         for name in crate::look::typefaces::wanted(ui.ctx(), typefaces) {
             acts.push(Action::LoadTypeface(name));
         }

@@ -4830,3 +4830,10 @@ key	Up	Para cima
 key	Down	Para baixo
 key	Left	Esquerda
 key	Right	Direita
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	Fonte das novas mensagens
+	What you type is written in it. Your signature and quoted messages keep their own look.	O que você digita é escrito nela. Sua assinatura e as mensagens citadas mantêm a própria aparência.
+	Write replies and forwards in the same font	Escrever respostas e encaminhamentos na mesma fonte
+	Font for replies and forwards	Fonte de respostas e encaminhamentos
+	Font size	Tamanho da fonte

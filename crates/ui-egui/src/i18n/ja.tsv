@@ -4828,3 +4828,10 @@ key	Up	↑
 key	Down	↓
 key	Left	←
 key	Right	→
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	新規メッセージのフォント
+	What you type is written in it. Your signature and quoted messages keep their own look.	入力した文字はこのフォントで書かれます。署名と引用したメッセージの見た目は変わりません。
+	Write replies and forwards in the same font	返信と転送も同じフォントで書く
+	Font for replies and forwards	返信と転送のフォント
+	Font size	フォント サイズ

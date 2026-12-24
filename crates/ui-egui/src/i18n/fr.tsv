@@ -4831,3 +4831,10 @@ key	Up	Haut
 key	Down	Bas
 key	Left	Gauche
 key	Right	Droite
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	Police des nouveaux messages
+	What you type is written in it. Your signature and quoted messages keep their own look.	Ce que vous tapez s’écrit ainsi. Votre signature et les messages cités gardent leur propre présentation.
+	Write replies and forwards in the same font	Écrire les réponses et les transferts dans la même police
+	Font for replies and forwards	Police des réponses et des transferts
+	Font size	Taille de police

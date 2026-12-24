@@ -31,8 +31,8 @@ pub use compose::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
 };
 pub use compose::{COPY_BY_SERVER, MessageOptions};
-pub use compose::{FONT_NAME_MAX, WritingLook, font_name};
 pub use compose::{Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
+pub use compose::{FONT_NAME_MAX, WritingLook, font_name};
 use compose::{add_pictures, signature_block, signature_text};
 pub use finding::{FIND_MAX, FindIn, Finding, Found, REPLACE_ALL_MAX, find_text_problem};
 pub use items::{ItemChoice, ItemKind};

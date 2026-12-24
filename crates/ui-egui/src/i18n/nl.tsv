@@ -4829,3 +4829,10 @@ key	Up	Omhoog
 key	Down	Omlaag
 key	Left	Links
 key	Right	Rechts
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	Lettertype voor nieuwe berichten
+	What you type is written in it. Your signature and quoted messages keep their own look.	Wat je typt, wordt hierin geschreven. Je handtekening en geciteerde berichten houden hun eigen opmaak.
+	Write replies and forwards in the same font	Antwoorden en doorgestuurde berichten in hetzelfde lettertype schrijven
+	Font for replies and forwards	Lettertype voor antwoorden en doorgestuurde berichten
+	Font size	Tekengrootte

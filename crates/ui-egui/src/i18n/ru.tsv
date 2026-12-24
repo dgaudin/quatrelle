@@ -4832,3 +4832,10 @@ key	Up	Вверх
 key	Down	Вниз
 key	Left	Влево
 key	Right	Вправо
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	Шрифт новых сообщений
+	What you type is written in it. Your signature and quoted messages keep their own look.	Им пишется то, что вы набираете. Подпись и цитируемые сообщения сохраняют свой вид.
+	Write replies and forwards in the same font	Писать ответы и пересылаемые сообщения тем же шрифтом
+	Font for replies and forwards	Шрифт ответов и пересылаемых сообщений
+	Font size	Размер шрифта

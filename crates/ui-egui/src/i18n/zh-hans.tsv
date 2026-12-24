@@ -4839,3 +4839,10 @@ key	Up	向上键
 key	Down	向下键
 key	Left	向左键
 key	Right	向右键
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	新邮件的字体
+	What you type is written in it. Your signature and quoted messages keep their own look.	您输入的内容使用此字体。签名和引用的邮件保持各自的样式。
+	Write replies and forwards in the same font	答复和转发使用相同字体
+	Font for replies and forwards	答复和转发的字体
+	Font size	字号

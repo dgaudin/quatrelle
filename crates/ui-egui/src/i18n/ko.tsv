@@ -4830,3 +4830,10 @@ key	Up	위쪽 화살표
 key	Down	아래쪽 화살표
 key	Left	왼쪽 화살표
 key	Right	오른쪽 화살표
+
+# File › Options: what is done unless it's said otherwise.
+	Font for new messages	새 메시지 글꼴
+	What you type is written in it. Your signature and quoted messages keep their own look.	입력하는 글이 이 글꼴로 쓰입니다. 서명과 인용한 메시지는 원래 모양을 유지합니다.
+	Write replies and forwards in the same font	회신과 전달도 같은 글꼴로 쓰기
+	Font for replies and forwards	회신과 전달 글꼴
+	Font size	글꼴 크기
