@@ -14,6 +14,7 @@ use crate::Action;
 
 mod menus;
 mod notices;
+mod outside;
 mod people_row;
 mod scrolled;
 mod smooth;

@@ -36,6 +36,7 @@ pub(crate) mod people_row;
 mod pictures;
 mod read_marks;
 mod reading;
+mod stranger;
 mod threads;
 mod view;
 pub(crate) mod writing;

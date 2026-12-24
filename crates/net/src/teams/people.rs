@@ -37,6 +37,8 @@ use super::sync::{dirty, flush};
 use super::worker::{Worker, busy, kind, of_the_network};
 use crate::NetError;
 
+mod outside;
+
 /// What the worker keeps of the people: the last search asked and not answered, and the creation
 /// waiting or under way (one of each).
 #[derive(Default)]

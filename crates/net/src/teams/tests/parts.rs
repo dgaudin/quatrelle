@@ -22,6 +22,8 @@ use crate::fake_graph::{FakeChat, FakeMessage, FakeTeams, FakeUser, rfc3339};
 use crate::teams::graph::etag_guid;
 use crate::teams::store::{OpState, PartRecord, Uploaded};
 
+/// A file sent to people of other organisations.
+mod outside;
 /// What a file's share trusts: the outbox read back, the item OneDrive made, the members.
 mod trust;
 

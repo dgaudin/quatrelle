@@ -12,6 +12,7 @@ mod schedule_drag;
 pub(in crate::tests) mod schedule_view;
 mod schedule_words;
 mod talk;
+mod teams_access;
 mod teams_button;
 mod teams_mailbox;
 mod teams_meeting;

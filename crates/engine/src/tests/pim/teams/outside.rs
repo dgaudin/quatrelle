@@ -7,8 +7,12 @@
 use super::*;
 use crate::session::pim::TEAMS_NOT_YET;
 
+/// Files sent to people outside: who couldn't be given one, and the two ways out.
+mod files;
 /// Who writes for the first time from outside, until they are accepted.
 mod strangers;
+/// A conversation begun with someone outside: met already, or by their address.
+mod writing;
 
 const LINK: &str = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_a%40thread.v2/0";
 

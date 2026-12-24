@@ -43,6 +43,8 @@ use crate::panes::talk::threads::within;
 use crate::theme::{self, Tokens};
 use crate::{Action, widgets};
 
+mod outside;
+
 /// The open chat's messages going out, each under the last; then the edits and deletions of
 /// messages the window doesn't hold.
 pub(super) fn outgoing(p: &Pane, c: &mut ConversationsUi, ui: &mut Ui, chat: &str, acts: &mut Vec<Action>) {

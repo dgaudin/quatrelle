@@ -34,6 +34,7 @@ use super::people_row::{Answer, Found, PeopleRow};
 use crate::Action;
 use crate::theme::{self, Tokens};
 
+mod outside;
 mod talk;
 mod webex;
 

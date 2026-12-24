@@ -57,6 +57,8 @@ use crate::teams::files::{Done, Source, UploadFail, code_of, modified_of};
 use crate::teams::graph::{FileRef, Hosted, Recipient, address_ok, drive_name, host_tail, member_of, transfer_url};
 use crate::teams::store::{PartRecord, Uploaded, path_ok};
 
+mod share;
+
 /// The upload sessions a file's upload is begun in, in all, when OneDrive says them gone.
 const SESSIONS: u32 = 2;
 /// Members read for a share are read again when it goes later than this after them.
