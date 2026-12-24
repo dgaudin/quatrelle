@@ -50,6 +50,8 @@ pub struct Access {
     /// When the keychain was last read, and how long that holds: [`READ_AGAIN`], or a test's.
     read_at: Option<Instant>,
     pub(super) read_again: Duration,
+    /// The keychain gave nothing the last time: signed out, or it can't be read now.
+    empty: bool,
     /// A new refresh token the keychain refused, and the value there that it replaces.
     pub(super) unsaved: Option<(Sealed, Sealed)>,
     /// How many tokens were held before this one: which one a request went with.
@@ -91,6 +93,7 @@ impl Access {
             kept: None,
             read_at: None,
             read_again: READ_AGAIN,
+            empty: false,
             unsaved: None,
             renewals: 0,
             sign_in: 0,
@@ -137,6 +140,11 @@ impl Access {
     /// there.
     pub(crate) fn replaced(&self) -> bool {
         self.owner == Owner::Replaced
+    }
+
+    /// Whether the keychain gave nothing when it was last read: it may be locked, and open later.
+    pub(crate) fn empty(&self) -> bool {
+        self.empty
     }
 
     /// Another sign-in is here now, `owner`'s: nothing is held of the one before.
@@ -189,6 +197,7 @@ impl Access {
         // A token the keychain refused stands in for the value it replaces and no other: if
         // that has gone, the person signed out or in again, and that wins.
         self.unsaved.take_if(|(_, replaces)| !kept.as_ref().is_some_and(|k| is(replaces, k)));
+        self.empty = kept.is_none();
         let kept = kept.ok_or(WebexError::SignIn)?;
         if self.kept.as_ref().is_some_and(|before| !is(before, &kept)) {
             log::warn!("webex: the keychain has another sign-in than this Quatrelle put there");

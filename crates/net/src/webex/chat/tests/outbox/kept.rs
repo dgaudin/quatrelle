@@ -65,6 +65,7 @@ fn what_someone_wrote_never_goes_in_anothers_name() {
     h.during(600);
     assert_eq!((h.posts(), stand(&h.told())), (1, vec![("webex-2".to_string(), OutState::Waiting)]));
     locked(&access).owned_now_by(&me().id);
+    h.job(Job::Start { run: 2, client_id: "C1".into(), me: me() });
     h.during(600);
     assert_eq!(h.posts(), 2);
 }

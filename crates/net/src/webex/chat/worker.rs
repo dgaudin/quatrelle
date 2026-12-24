@@ -8,7 +8,8 @@
 //!   request at most, and the jobs that came meanwhile are heard before the next.
 //! * Every request goes through [`Worker::ask`], which counts it ([`super::pace`]) and draws from a
 //!   failure what it says of the connection: Webex asked to wait, it can't be reached (30 seconds, twice
-//!   as long each time, up to 5 minutes), the sign-in is over. Nothing is asked before that wait ends.
+//!   as long each time, up to 5 minutes), the sign-in is over. Nothing is asked before that wait ends; nor
+//!   at all once Webex refused the sign-in, until a new start says that the person signed in.
 //! * Time is a deadline the loop looks at, never a sleep, and comes from an injected [`Clock`] with
 //!   the cadences in [`Timing`], so that a test never waits. A clock that jumped (the computer slept)
 //!   asks again at once.
@@ -158,6 +159,8 @@ pub(crate) struct Worker {
     /// How many times in a row the copy didn't take what is going out, so that it doesn't go.
     unwritten: u32,
     blocked_until: Duration,
+    /// Webex no longer takes the sign-in: nothing is asked until a new start.
+    over: bool,
     delay: Duration,
     last_unix: i64,
     /// How far Webex's clock is ahead of this computer's, in seconds, by its last answer that said the
@@ -191,6 +194,7 @@ impl Worker {
             status: None,
             unwritten: 0,
             blocked_until: Duration::ZERO,
+            over: false,
             delay: Duration::ZERO,
             last_unix: 0,
             ahead: None,
@@ -286,6 +290,9 @@ impl Worker {
 
     /// How long nothing is asked, whatever is due; none: ask.
     pub(super) fn blocked(&self) -> Option<Duration> {
+        if self.over {
+            return Some(Duration::MAX);
+        }
         let now = self.now();
         let told = locked(&self.api.access).paused(self.unix()).map_or(Duration::ZERO, Duration::from_secs);
         let wait = self.blocked_until.saturating_sub(now).max(told).max(self.pace.may_ask(now).unwrap_or_default());
@@ -367,6 +374,8 @@ impl Worker {
                 self.blocked_until = self.now().saturating_add(MIN_WAKE);
             }
             ApiError::SignIn => {
+                // A keychain that gives nothing may only be locked: it is read again, and Webex isn't asked.
+                self.over = !locked(&self.api.access).empty();
                 self.back_off();
                 self.set_status(Status::SignInAgain, None);
             }
@@ -437,6 +446,9 @@ impl Worker {
         } else {
             (self.stands, self.status) = (None, None);
             self.ask_at_once();
+            if self.over || self.theirs == Some(false) {
+                self.set_status(Status::SignInAgain, None);
+            }
         }
     }
 
@@ -463,7 +475,7 @@ impl Worker {
             // Signed in again, or the settings read anew: the same person's (the pool sees to it).
             Job::Start { run, client_id, me } => {
                 locked(&self.api.access).integration(&client_id);
-                (self.run, self.me, self.theirs) = (run, me, None);
+                (self.run, self.me, self.theirs, self.over) = (run, me, None, false);
                 (self.stands, self.status) = (None, None);
                 self.ask_at_once();
                 self.begin();

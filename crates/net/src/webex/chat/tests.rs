@@ -16,7 +16,7 @@ use super::api::{Api, ApiError};
 use super::store::{Copy, Opened, SPACES, account_name};
 use super::worker::{Clock, Deps, Emit, Msg, Timing, Worker, delete_copy};
 use crate::fake_webex::chat::id;
-use crate::fake_webex::{self, Chat, Data, SECRET, Server};
+use crate::fake_webex::{self, Chat, Data, REVOKED, SECRET, Server};
 use crate::webex::access::{Access, SharedAccess, locked};
 use crate::webex::{REFRESH_KEY, SECRET_KEY, SignIn as _, keyring};
 use crate::worker::{Credentials, MemoryCredentials};
@@ -198,13 +198,25 @@ fn webex_asking_to_wait_holds_everything() {
     assert_eq!((asks(&mut h), status(&h.told())), (Ok(()), vec![(Status::UpToDate, None)]));
 }
 
+/// A keychain that gives nothing (it may be locked) is read again, seldom, and it goes on once it opens.
+/// Signed out here, nothing is looked at until a new start.
 #[test]
-fn a_sign_in_over_is_said_and_asked_again_seldom() {
+fn a_sign_in_that_isnt_there_is_said() {
     let mut h = harness(empty());
-    locked(&h.w.api.access).sign_out();
+    let access = h.w.api.access.clone();
+    let creds = locked(&access).creds.clone();
+    creds.delete_secret(&keyring(), REFRESH_KEY);
     assert_eq!(asks(&mut h), Err(ApiError::SignIn));
     assert_eq!((status(&h.told()), h.w.blocked()), (vec![(Status::SignInAgain, None)], Some(Duration::from_secs(30))));
     assert_eq!(h.calls(), [""; 0]);
+    creds.set_secret(&keyring(), REFRESH_KEY, "r1").unwrap();
+    h.clock.advance(Duration::from_secs(30));
+    assert_eq!((h.w.blocked(), asks(&mut h), status(&h.told())), (None, Ok(()), vec![(Status::UpToDate, None)]));
+    let before = h.calls().len();
+    locked(&access).sign_out();
+    assert_eq!((asks(&mut h), status(&h.told())), (Err(ApiError::SignIn), vec![(Status::SignInAgain, None)]));
+    h.during(3_600);
+    assert_eq!((h.calls().len(), status(&h.told())), (before, vec![]));
 }
 
 /// A refusal of one thing says nothing of the connection.
@@ -293,6 +305,42 @@ fn a_token_of_someone_who_signed_in_since_isnt_used() {
     assert!(crate::webex::access::Shared::new(access.clone()).bearer().is_ok());
     locked(&access).owned_now_by(&me().id);
     assert!(asks(&mut h).is_ok() && file.bearer().is_ok());
+}
+
+/// Webex no longer takes the sign-in: it is said, once, and nothing more is asked of it, nor written again
+/// and again of what waits, until the person signs in; then all of it goes on.
+#[test]
+fn a_sign_in_refused_isnt_tried_without_end() {
+    let mut h = harness(account(1));
+    h.read_first();
+    h.job(Job::Send { chat: reading::space_id("s0"), local: "webex-1".into(), text: outbox::text("ok"), reply_to: None, file: None });
+    {
+        let mut access = locked(&h.w.api.access);
+        access.creds.set_secret(&keyring(), REFRESH_KEY, REVOKED).unwrap();
+        (access.held, access.kept) = (None, None);
+    }
+    h.told();
+    let before = h.calls().len();
+    h.during(3_600);
+    assert_eq!(h.calls().split_off(before), ["POST /v1/access_token"]);
+    let told = h.told();
+    assert_eq!((status(&told), told.iter().filter(|e| matches!(e, Event::Outbox { .. })).count()), (vec![(Status::SignInAgain, None)], 2));
+    // Whoever asks is answered, and offline then online changes nothing of it.
+    h.job(Job::People { ask: 7, query: "an".into() });
+    assert!(matches!(h.told()[..], [Event::People { ask: 7, failed: true, .. }]));
+    h.w.hear(Msg::Offline(true));
+    h.w.hear(Msg::Offline(false));
+    h.clock.sleep(8 * 3_600);
+    h.during(60);
+    assert_eq!((status(&h.told()).last(), h.calls().len()), (Some(&(Status::SignInAgain, None)), before + 1));
+    let access = h.w.api.access.clone();
+    locked(&access).signed_in("s1").unwrap();
+    h.job(Job::Start { run: 2, client_id: "C1".into(), me: me() });
+    h.during(60);
+    assert_eq!(
+        (status(&h.told()).last(), h.calls().iter().filter(|c| c.starts_with("POST /v1/messages")).count()),
+        (Some(&(Status::UpToDate, None)), 1)
+    );
 }
 
 /// An answer that isn't one, to the first question of all, is waited out: it isn't asked without end.
