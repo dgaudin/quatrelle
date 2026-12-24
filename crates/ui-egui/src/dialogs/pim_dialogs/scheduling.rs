@@ -253,9 +253,12 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
     if !missing.is_empty() {
         acts.push(Action::Run("calendar.availability", json!({"account": account, "emails": missing, "from": day_from, "to": day_to})));
     }
-    let (h0, h1) = hours_shown(start, end, day_from);
+    // By the clocks here: on the days they change, midnight and so many hours isn't the hour they show.
+    let clock = |at: i64| crate::calendar::clock_secs(s, day, at);
+    let (h0, h1) = hours_shown(clock(start), clock(end), 0);
     let hours = (h1 - h0) as f32;
-    let (shown_from, shown_to) = (day_from + h0 * 3600, day_from + h1 * 3600);
+    let at = |secs: i64| crate::calendar::instant(s, day, secs);
+    let (shown_from, shown_to) = (at(h0 * 3600), at(h1 * 3600));
     // When each row works: the organizer's own hours, a guest's or a room's as their server gave
     // them (the user's own otherwise); everyone together, where they all do.
     let work: Vec<Vec<(i64, i64)>> = rows
@@ -270,11 +273,12 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
     let total_h = HEAD_H + ROW_H * (rows.len() + skip) as f32;
     let (rect, _) = ui.allocate_exact_size(vec2(width, total_h), Sense::hover());
     let p = ui.painter_at(rect);
-    let x_of = |at: i64| rect.min.x + NAMES_W + ((at - day_from) as f32 / 3600.0 - h0 as f32) / hours * timeline_w;
-    let time_of = |x: f32| day_from + (((x - rect.min.x - NAMES_W) / timeline_w * hours + h0 as f32) * 3600.0).round() as i64;
+    let x_at = |secs: i64| rect.min.x + NAMES_W + (secs as f32 / 3600.0 - h0 as f32) / hours * timeline_w;
+    let x_of = |at: i64| x_at(clock(at));
+    let time_of = |x: f32| at((((x - rect.min.x - NAMES_W) / timeline_w * hours + h0 as f32) * 3600.0).round() as i64);
     // The hours, and their lines down the rows.
     for h in h0..=h1 {
-        let x = x_of(day_from + h * 3600);
+        let x = x_at(h * 3600);
         p.line_segment([pos2(x, rect.min.y + HEAD_H), pos2(x, rect.max.y)], Stroke::new(1.0, t.border));
         if h < h1 {
             p.text(pos2(x + 3.0, rect.min.y + HEAD_H / 2.0), egui::Align2::LEFT_CENTER, format!("{h:02}"), theme::regular(11.0), t.faint);
@@ -385,7 +389,8 @@ fn grid(ui: &mut Ui, f: &mut EventForm, s: &Session, t: &Tokens, acts: &mut Vec<
     let resp = ui.interact(timeline, id, Sense::click_and_drag());
     let len = (end - start).max(SNAP);
     let place = |f: &mut EventForm, at: i64| {
-        let new_start = snap(at).clamp(day_from, day_to - len);
+        // max last, not clamp: one longer than the day has its bounds the wrong way round, and starts with it.
+        let new_start = snap(at).min(day_to - len).max(day_from);
         f.set_times(s, new_start, new_start + len);
     };
     if resp.drag_started()

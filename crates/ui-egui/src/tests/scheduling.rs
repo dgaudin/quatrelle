@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod assistant_clicks;
 mod next_free;
 mod room_options;
 mod schedule_drag;
