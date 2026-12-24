@@ -447,6 +447,48 @@ fn a_lost_send_is_not_sent_twice() {
     assert!(h.w.outbox.is_empty());
 }
 
+/// A message the server breaks on each time (500): the rooms are read meanwhile, and after a few tries it is
+/// told as not sent, those after it going. It held everything for ever: nothing else was sent, nor read.
+#[test]
+fn a_message_the_server_breaks_on_holds_nothing_for_ever() {
+    let mut h = harness(vec![room("abc123", 1..=3), room("def456", 11..=13)]);
+    h.open("def456", true);
+    h.settle();
+    h.server().data.lock().unwrap().chat.breaks_on = Some("\u{1F600}");
+    let send = |h: &mut Harness, room: &str, local: &str, text: &str| {
+        h.job(Job::Send { account: ACCOUNT.into(), room: room.into(), local: local.into(), text: text.into(), place: Place::default() });
+    };
+    send(&mut h, "abc123", "l-1", "Good \u{1F600}");
+    send(&mut h, "def456", "l-2", "Hello");
+    h.settle();
+    h.add("def456", 14, "Read meanwhile");
+    h.advance(20);
+    h.settle();
+    let read = |h: &Harness| h.w.rooms.get("def456").map(|r| r.newest);
+    assert_eq!(read(&h), Some(14), "the rooms are read all the same");
+    for _ in 0..60 {
+        h.advance(30);
+        h.settle();
+    }
+    let posted = |h: &Harness, room: &str| h.routes_matching(&format!("POST /ocs/v2.php/apps/spreed/api/v1/chat/{room}")).len();
+    assert_eq!((posted(&h, "abc123"), posted(&h, "def456")), (5, 1));
+    let left: Vec<_> = h.w.outbox.iter().map(|r| (r.local.clone(), r.state.clone())).collect();
+    assert_eq!(left, [("l-1".to_string(), OutState::NotSent { reason: Unsent::Unconfirmed, code: Some("HTTP 500".into()) })]);
+    // Broken on everything, the server is down: what waits goes once it is up, however long that is.
+    h.server().data.lock().unwrap().chat.breaks_on = None;
+    h.server().data.lock().unwrap().next = vec![(500, String::new()); 1_000].into();
+    h.job(Job::Retry { account: ACCOUNT.into(), local: "l-1".into() });
+    for _ in 0..120 {
+        h.advance(30);
+        h.settle();
+    }
+    assert!(h.w.outbox[0].going(), "{:?}", h.w.outbox);
+    h.server().data.lock().unwrap().next.clear();
+    h.advance(301);
+    h.settle();
+    assert!(h.w.outbox.is_empty());
+}
+
 #[test]
 fn a_message_refused_or_too_long_is_not_sent_and_says_why() {
     let mut h = harness(vec![room("abc123", 1..=3)]);

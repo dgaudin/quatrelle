@@ -5,7 +5,8 @@
 //! its own; if the answer is lost (the connection cut, a server that took long), the room is
 //! looked through for that reference before the message is sent again, so it never comes twice.
 //! The message is marked as posted before the request goes: a worker that ended in between (the
-//! computer shut down) looks for it first when it starts again.
+//! computer shut down) looks for it first when it starts again. One the server breaks on each time holds the
+//! rest for a while only ([`stalled`]).
 
 use quatrelle_model::NextcloudError;
 use quatrelle_model::pim::talk::{Event, MAX_TEXT, Place, row_id, valid_token};
@@ -21,12 +22,14 @@ mod changes;
 mod later;
 #[cfg(test)]
 mod later_tests;
+mod stalled;
 mod threads;
 #[cfg(test)]
 mod threads_tests;
 
 pub(super) use later::Laters;
 pub use later::laters_of;
+pub(super) use stalled::Stall;
 pub(super) use threads::unplaced;
 
 /// The most messages waiting to go out.
@@ -61,6 +64,12 @@ pub(crate) struct OutRecord {
     /// `reply_to` was alone before.
     #[serde(flatten)]
     pub(crate) place: Place,
+}
+
+impl OutRecord {
+    pub(super) fn going(&self) -> bool {
+        !matches!(self.state, OutState::NotSent { .. })
+    }
 }
 
 fn key(seq: u64) -> String {
@@ -310,15 +319,15 @@ impl Worker {
     /// The messages that are due, one at a time in their order, until one has to wait.
     pub(super) fn sends(&mut self) {
         for _ in 0..BURST {
-            let Some(r) = self.outbox.iter().find(|r| !matches!(r.state, OutState::NotSent { .. })).cloned() else { return };
-            if self.blocked() || !self.deliver(r) {
+            let Some(r) = self.outbox.iter().find(|r| r.going()).cloned() else { return };
+            if self.blocked() || self.held_back(r.seq) || !self.deliver(r) {
                 return;
             }
         }
         self.again = true;
     }
 
-    /// Send one; `false` when it goes on waiting (the server asked, or can't be reached).
+    /// Send one; `false` when it goes on waiting (the server asked, can't be reached, or breaks on it).
     fn deliver(&mut self, r: OutRecord) -> bool {
         if r.what != OutKind::Send {
             return self.deliver_change(r);
@@ -342,10 +351,7 @@ impl Worker {
                     self.gone(&r.token);
                     return true;
                 }
-                Err(e) => {
-                    self.trouble(&e);
-                    return false;
-                }
+                Err(e) => return self.stalled(r.seq, &e),
             }
         }
         // Marked before the request goes: if the worker ends in it, the next one looks first.
@@ -378,10 +384,7 @@ impl Worker {
             // Its thread is gone, not the room: kept there for the user, never sent elsewhere.
             Err(NextcloudError::ThreadGone) => self.not_sent(r.seq, Unsent::ThreadGone, None),
             Err(NextcloudError::Failed(_)) => self.not_sent(r.seq, Unsent::Refused, None),
-            Err(e) => {
-                self.trouble(&e);
-                return false;
-            }
+            Err(e) => return self.stalled(r.seq, &e),
         }
         true
     }

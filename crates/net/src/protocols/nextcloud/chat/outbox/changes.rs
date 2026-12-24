@@ -181,8 +181,8 @@ impl Worker {
     }
 
     /// The id a gesture is on: its target, or what a message going out got; `None`: refused.
-    /// `Err(())`: it waits (the server can't be reached).
-    fn aimed_at(&mut self, n: &Nextcloud, r: &OutRecord) -> Result<Option<i64>, ()> {
+    /// An error: it waits (the server can't be reached), or was given up (`true`).
+    fn aimed_at(&mut self, n: &Nextcloud, r: &OutRecord) -> Result<Option<i64>, bool> {
         let Some(target) = target_of(&r.what).filter(|t| usable_target(t)) else { return Ok(None) };
         let Some(local) = target.strip_prefix(LOCAL) else { return Ok(target.parse::<i64>().ok().filter(|id| *id > 0)) };
         // Still in the outbox: if it went and its answer was lost, the room tells.
@@ -202,14 +202,11 @@ impl Worker {
                 self.gone(&sent.token);
                 Ok(None)
             }
-            Err(e) => {
-                self.trouble(&e);
-                Err(())
-            }
+            Err(e) => Err(self.stalled(r.seq, &e)),
         }
     }
 
-    /// Send a gesture; `false` when it goes on waiting (the server asked, or can't be reached).
+    /// Send a gesture; `false` when it goes on waiting (the server asked, can't be reached, or breaks on it).
     pub(in super::super) fn deliver_change(&mut self, r: OutRecord) -> bool {
         let Some(n) = self.client() else { return false };
         // What the server takes is checked again here: the gesture may have waited a long while.
@@ -218,7 +215,7 @@ impl Worker {
             return true;
         }
         let id = match self.aimed_at(&n, &r) {
-            Err(()) => return false,
+            Err(given_up) => return given_up,
             Ok(None) => {
                 // The room may have left in the meantime: then it was told as left already.
                 if self.outbox.iter().any(|o| o.seq == r.seq && !matches!(o.state, OutState::NotSent { .. })) {
@@ -263,10 +260,7 @@ impl Worker {
                 }
             }
             Err(NextcloudError::Failed(_)) => self.not_sent(r.seq, Unsent::Refused, None),
-            Err(e) => {
-                self.trouble(&e);
-                return false;
-            }
+            Err(e) => return self.stalled(r.seq, &e),
         }
         true
     }

@@ -400,6 +400,9 @@ pub struct Chat {
     pub hasty_marks: bool,
     /// The next send is kept but its answer is lost: the connection closes.
     pub lose_next_send: bool,
+    /// A message with this in it breaks the server (500), which keeps none of it: a database that can't
+    /// write an emoji.
+    pub breaks_on: Option<&'static str>,
     /// The list of rooms redirects to this address.
     pub redirect_rooms_to: Option<String>,
     /// The id of the next message.
@@ -479,6 +482,7 @@ impl Default for Chat {
             wait_ms: 0,
             hasty_marks: false,
             lose_next_send: false,
+            breaks_on: None,
             redirect_rooms_to: None,
             next_message: 1_000,
             now: 0,
@@ -708,6 +712,9 @@ impl Data {
         let reference = get("referenceId").unwrap_or_default().to_string();
         if text.chars().count() > self.chat.max_length {
             return ocs(413, json!({}));
+        }
+        if self.chat.breaks_on.is_some_and(|it| text.contains(it)) {
+            return (500, Value::Null);
         }
         let off = self.chat.absent();
         let room = &self.chat.rooms[at];
