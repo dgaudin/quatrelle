@@ -138,9 +138,15 @@ fn mentions_in_markdown_are_those_of_the_people_mentioned() {
         assert!(mentioned(&markdown(typed, &[ANA], true)).is_empty(), "{typed}");
     }
     assert_eq!(markdown("\\<@all>", &[], true).body.plain(), "<@all>");
-    // Nor put another name on someone who is mentioned.
-    let forged = markdown(&format!("\u{f0000}Karim\u{f0fff} and <@personId:{ANA}|Ana>"), &[ANA], false);
-    assert_eq!(mentioned(&forged), [("Ana", ANA)]);
+    // Nor put another name on someone who is mentioned, however the marks are written.
+    for (from, to) in
+        [("\u{f0000}", "\u{f0fff}"), ("&#xF0000;", "&#xF0FFF;"), ("&#Xf0000;", "&#Xf0fff;"), ("&#983040;", "&#987135;"), ("&#x0F0000;", "&#x0f0FFf;")]
+    {
+        let forged = markdown(&format!("{from}Karim{to} and <@personId:{ANA}|Ana>"), &[ANA], false);
+        assert_eq!((mentioned(&forged), forged.body.plain().as_str()), (vec![("Ana", ANA)], "Karim and Ana"), "{from}");
+    }
+    // The others are what they stand for, and one escaped or in code is what was typed.
+    assert_eq!(markdown("&#x41; &amp; &#66;&#; &#xF0000 \\&#xF0000; `&#xE000;`", &[], false).body.plain(), "A & B&#; &#xF0000 &#xF0000; &#xE000;");
 }
 
 proptest::proptest! {

@@ -14,7 +14,8 @@ use super::{WebexBody, WebexText, cut, name_of};
 use crate::html::{markdown_html, teams_text, webex_html};
 
 /// In a Markdown text being read, where its mentions start (this plus the mention's number) and where they
-/// end: private characters, taken out of what came in.
+/// end: private characters, taken out of what came in, written as they are or by their numbers
+/// (`&#xF0000;`).
 const MENTION: u32 = 0xF_0000;
 const MENTION_END: char = '\u{F0FFF}';
 /// The longest mention written in Markdown, in bytes.
@@ -56,7 +57,7 @@ fn marked(markdown: &str, people: &[String], everyone: bool) -> (String, Vec<Str
     let mut out = String::with_capacity(clean.len());
     let mut whose: Vec<String> = Vec::new();
     let mut rest = clean.as_str();
-    while let Some(at) = rest.find(['\\', '<']) {
+    while let Some(at) = rest.find(['\\', '<', '&']) {
         let (before, from) = rest.split_at(at);
         out.push_str(before);
         if let Some((inner, after)) = written_mention(from) {
@@ -81,6 +82,10 @@ fn marked(markdown: &str, people: &[String], everyone: bool) -> (String, Vec<Str
             }
             continue;
         }
+        if let Some(after) = numbered_mark(from) {
+            rest = after;
+            continue;
+        }
         // This character as it is, and after a backslash the one it escapes.
         let taken = if from.starts_with('\\') { 2 } else { 1 };
         let end = from.char_indices().nth(taken).map_or(from.len(), |(i, _)| i);
@@ -94,6 +99,16 @@ fn marked(markdown: &str, people: &[String], everyone: bool) -> (String, Vec<Str
 
 fn is_mark(c: char) -> bool {
     (MENTION..=u32::from(MENTION_END)).contains(&u32::from(c))
+}
+
+/// What follows, in `text`, the number of a mark it starts with (`&#xF0000;`, `&#983040;`).
+fn numbered_mark(text: &str) -> Option<&str> {
+    let (number, after) = text.strip_prefix("&#")?.split_once(';').filter(|(number, _)| number.len() <= 12)?;
+    let number = match number.strip_prefix(['x', 'X']) {
+        Some(hex) => u32::from_str_radix(hex, 16),
+        None => number.parse(),
+    };
+    number.ok().and_then(char::from_u32).filter(|c| is_mark(*c)).map(|_| after)
 }
 
 /// What a mention written at the start of `text` holds (`<@…>`), and what follows it.
