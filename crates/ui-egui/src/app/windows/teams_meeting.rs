@@ -51,6 +51,7 @@ impl MailApp {
             if let Some(answer) = access::waiting(f).and_then(|ask| self.session.teams_meeting_take_access(ask)) {
                 access::answered(f, answer);
             }
+            #[cfg(not(target_arch = "wasm32"))]
             let ask = f.teams_wait;
             let Some(answer) = f.teams_wait.and_then(|ask| self.session.teams_meeting_take_answer(ask)) else { continue };
             f.teams_wait = None;

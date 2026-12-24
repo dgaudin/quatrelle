@@ -191,9 +191,10 @@ fn the_people_met_are_read_in_slices_and_again() {
     assert!(turns >= 3, "212 conversations, 100 at a time: {turns}");
     r.turns(STEP);
     assert_eq!(r.peoples().pop().unwrap().1, [met()]);
-    // Otto writes: found once the copy is read again.
-    r.fake(|t| t.writes_from_outside(OTTO, "<p>Hello</p>", &rfc3339(super::super::sync::NOW)));
+    // Otto writes, and is accepted: found once the copy is read again.
+    let theirs = r.fake(|t| t.writes_from_outside(OTTO, "<p>Hello</p>", &rfc3339(NOW)));
     r.turns(Duration::from_secs(300));
+    r.w.job(Job::Vet { chat: theirs });
     let (people, _) = r.typed("quill");
     assert_eq!(people.iter().map(|p| (p.id.as_str(), p.tenant.as_deref())).collect::<Vec<_>>(), [(OTTO_ID, Some(QUILL))]);
 }
