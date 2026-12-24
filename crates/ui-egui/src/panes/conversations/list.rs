@@ -431,7 +431,7 @@ fn row(
     let line2 = rect.top() + 33.0;
     let mut said: Vec<String> = Vec::new();
 
-    // First line: External, the name, a group's member count, the time.
+    // First line: External, the name, a group's member count where there is room, the time.
     let mut end = right;
     if let Some(at) = r.at {
         // The row's time is in milliseconds.
@@ -441,16 +441,6 @@ fn row(
         p.galley(pos2(end, line1 + 1.0), g, dim);
         end -= 8.0;
         said.push(time);
-    }
-    // None: how many there are isn't known.
-    if r.kind == ChatKind::Group && r.members > 0 {
-        let g = p.layout_no_wrap(r.members.to_string(), theme::regular(12.0), dim);
-        end -= g.size().x;
-        p.galley(pos2(end, line1 + 1.0), g, dim);
-        let ir = Rect::from_min_size(pos2(end - 15.0, line1 + 1.0), vec2(13.0, 13.0));
-        icons::paint(&p, ir, Icon::People, dim);
-        end -= 23.0;
-        said.push(tf!("Members: {n}", n = r.members));
     }
     let mut x = left;
     if r.external {
@@ -471,13 +461,28 @@ fn row(
     }
     let name = name_of(view.service, r);
     let font = if unread { theme::bold(14.0) } else { theme::regular(14.0) };
+    // None: how many there are isn't known.
+    if r.kind == ChatKind::Group && r.members > 0 {
+        let g = p.layout_no_wrap(r.members.to_string(), theme::regular(12.0), dim);
+        let count = g.size().x + 23.0;
+        // Beside a tag there is little room: the name has it rather than the count, which the
+        // conversation says too.
+        let tagged = x > left;
+        if !tagged || p.layout_no_wrap(name.clone(), font.clone(), text).size().x <= end - x - count {
+            p.galley(pos2(end - g.size().x, line1 + 1.0), g, dim);
+            end -= count;
+            icons::paint(&p, Rect::from_min_size(pos2(end + 8.0, line1 + 1.0), vec2(13.0, 13.0)), Icon::People, dim);
+        }
+        said.push(tf!("Members: {n}", n = r.members));
+    }
     let g = widgets::one_line(ui, &name, font, text, end - x);
     p.galley(pos2(x, line1), g, text);
     said.insert(0, name);
 
-    // Second line: External (the last sender), the last line, the mark of a chat Graph won't serve.
+    // Second line: External (the last sender; said once of a conversation with one person), the last line,
+    // the mark of a chat Graph won't serve.
     let mut x = left;
-    if r.last_external {
+    if r.last_external && !(r.external && r.kind == ChatKind::OneOnOne) {
         let (w, tr) = tag(&p, t, tl!("External"), x, line2);
         if ui.rect_contains_pointer(tr) {
             resp.clone().on_hover_text(tl!("This sender is outside your organisation."));

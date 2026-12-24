@@ -478,6 +478,24 @@ fn a_group_named_like_a_person_still_shows_the_group_icon_and_count() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A group with someone from outside: its name is read whole in the list as it opens, before its count,
+/// which comes back where there is room; and a conversation with one person says External once.
+#[test]
+fn a_tag_leaves_the_name_its_room() {
+    let group = ChatRow { name: "Back room".into(), members: 37, external: true, last_external: true, ..row("19:grp@thread.v2", 0) };
+    let mut one = one_to_one("19:one@thread.v2", "Ana Reyes", "u-ana", NOW);
+    (one.external, one.last_external, one.last_line) = (true, true, "Ana: at ten".into());
+    let short = ChatRow { name: "Lab".into(), members: 38, external: true, ..row("19:lab@thread.v2", 0) };
+    let (mut a, dir, _) = module_app("teams-list-tagged", vec![group, one, short]);
+    let texts: Vec<_> = settled(&egui::Context::default(), &mut a).into_iter().filter(|(_, r)| r.left() > 48.0).collect();
+    for w in ["Back room", "Ana Reyes", "Ana: at ten", "Lab", "38"] {
+        assert!(has_text(&texts, w), "{w}: {texts:?}");
+    }
+    assert!(!has_text(&texts, "37"), "the count gives its room to the name: {texts:?}");
+    assert_eq!(texts.iter().filter(|(t, _)| t == "External").count(), 4, "two for the first group, one for each other: {texts:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A chat Graph won't serve and a chat left.
 fn unreadable_and_left() -> Vec<ChatRow> {
     let mut r = row("19:unr@thread.v2", 1);
