@@ -14,6 +14,7 @@ use quatrelle_model::thread::norm_id;
 use super::*;
 
 mod again;
+pub use again::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 
 impl Session {
     /// A draft nothing could keep (the server and the disk both refused it, [`Event::DraftReturned`])

@@ -40,6 +40,7 @@ pub use mailtips::{MailTipsState, mail_tips_recipients};
 pub(crate) use names::NameCheck;
 pub use names::{NAMES_NOT_FOUND, NameChoice, Outcome, Resolved, group_entry};
 pub use quote::{Quote, QuotePoint, Written};
+pub use reopen::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 pub use senders::Sender;
 pub use sending::SendBlock;
 

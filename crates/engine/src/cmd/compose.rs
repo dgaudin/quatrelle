@@ -7,6 +7,7 @@ use quatrelle_model::MessageKey;
 
 use super::*;
 
+mod again;
 mod cloud;
 mod finding;
 mod saving;
@@ -218,6 +219,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(finding::commands());
     // My templates (upstream issue #327).
     all.extend(templates::commands());
+    // A message sent again, or made the start of a new one.
+    all.extend(again::commands());
     all
 }
 

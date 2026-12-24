@@ -233,6 +233,8 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "mail.replyAll",
             "mail.forward",
             "mail.forwardAsAttachment",
+            "mail.resend",
+            "mail.editAsNew",
             "mail.mailto",
             "loose.reply",
             "loose.replyAll",
