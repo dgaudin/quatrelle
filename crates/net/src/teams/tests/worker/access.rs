@@ -175,6 +175,29 @@ fn a_lost_answer_never_makes_a_second_meeting() {
     assert_eq!((m.r.hits("createMeeting"), m.r.fake(|t| t.meetings.len())), (1, 1));
 }
 
+/// Nor one that failed in a way that doesn't say nothing was made.
+#[test]
+fn a_creation_that_failed_unclearly_isnt_sent_again() {
+    for status in [404, 409, 500, 504] {
+        let mut m = signed(teams_with(Vec::new()));
+        m.r.fake(|t| t.meeting_refusal = Some((status, "Unclear")));
+        m.create(1, TeamsMeetingFields { access: lobby(Lobby::Everyone), ..budget() });
+        m.r.turns(Duration::from_secs(3));
+        assert_eq!(m.r.hits("createMeeting"), 1, "{status}");
+    }
+}
+
+/// A change Graph answers nothing to is read, not taken for made as asked.
+#[test]
+fn a_change_answered_with_nothing_is_read() {
+    let mut m = signed(teams_with(Vec::new()));
+    let id = m.made(1, budget()).id;
+    m.r.fake(|t| t.meeting_answer = Some(Value::Null));
+    let trusted = MeetingAccess { lobby: Some(Lobby::Trusted), ..DECIDED };
+    assert_eq!(m.access(by_id(&id), Some(lobby(Lobby::Trusted))), (40, Some(trusted), None));
+    assert_eq!((m.r.hits("updateMeeting"), m.r.hits("readMeeting")), (1, 1));
+}
+
 #[test]
 fn what_graph_says_is_answered_not_what_was_asked() {
     let mut m = signed(teams_with(Vec::new()));
