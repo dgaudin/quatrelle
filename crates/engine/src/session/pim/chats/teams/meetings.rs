@@ -11,7 +11,9 @@
 //! ([`teams::Event::Meetings`]), and only in a calendar of the user's own ([`TeamsMeetingPath`]).
 //! In a Microsoft 365 mailbox's calendar none is asked of Teams: the appointment is marked
 //! ([`CalEvent::teams_online`]), and Exchange Online makes the meeting as it's saved and follows
-//! it, Teams signed in or not (D15). This state is kept apart from [`TeamsState`]: signing out
+//! it, Teams signed in or not (D15). Who comes in to a meeting directly and who presents are asked of
+//! Teams for a meeting there already, read or changed, and go with one to make when chosen; the
+//! answers wait for their window as the meetings' do. This state is kept apart from [`TeamsState`]: signing out
 //! doesn't forget what was sent.
 //!
 //! What is hostile here: Graph's answers, read and checked by the worker, bounded again here. An
@@ -20,9 +22,15 @@
 //! [`teams_meeting_url`]), only into an appointment the user organizes, and only in place of a
 //! Teams meeting's link its notes, place or conference held. An event the user doesn't organize
 //! may carry any id: it is never acted on (T3); only the ids kept on the user's own appointments,
-//! or made here, are sent (T6).
+//! or made here, are sent (T6), and only the links of the user's own appointments that Exchange
+//! Online made meetings of, in the mailbox Teams is signed in to: no one is let in to a meeting an
+//! invitation, or an agent, names.
 
-use quatrelle_model::pim::teams::{MeetingAccess, MeetingRef, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, teams_meeting_url};
+use std::collections::BTreeMap;
+
+use quatrelle_model::pim::teams::{
+    ChatKind, MeetingAccess, MeetingRef, TeamsMeeting, TeamsMeetingError, TeamsMeetingFields, chat_of_meeting, same_meeting, teams_meeting_url,
+};
 
 use super::*;
 
@@ -43,6 +51,10 @@ pub struct TeamsMeetingsState {
     pub asks: HashMap<u64, TeamsMeetingAsk>,
     /// Their answers, until the window that asked takes them.
     pub answers: HashMap<u64, Result<TeamsMeeting, TeamsMeetingError>>,
+    /// Who comes in to a meeting and who presents, asked of Teams ([`TEAMS_MEETING_ASKS_MAX`] at
+    /// most): none, on its way; else the answer, until its window takes it. One waits here too for a
+    /// creation whose choice Teams didn't take, under the creation's own `ask`.
+    pub access: BTreeMap<u64, Option<Result<MeetingAccess, TeamsMeetingError>>>,
     /// What each meeting made or changed in this run was last sent with.
     pub sent: HashMap<String, TeamsMeetingFields>,
     /// What each update on its way started from, oldest first: what Teams had before it, put back
@@ -281,6 +293,9 @@ impl Session {
                 m.answers.insert(ask, Err(TeamsMeetingError::NotSignedIn));
             }
         }
+        for waiting in m.access.values_mut().filter(|a| a.is_none()) {
+            *waiting = Some(Err(TeamsMeetingError::NotSignedIn));
+        }
         for (id, started_from) in m.unacknowledged.drain() {
             if let Some(from) = started_from.into_iter().next() {
                 m.sent.insert(id, from);
@@ -396,27 +411,97 @@ impl Session {
     }
 
     /// What a new Teams meeting is made from: the appointment's title and times, and who comes in directly
-    /// and who presents as chosen in its window. Only nothing chosen is written yet: a choice is refused,
-    /// never let go unsaid.
+    /// and who presents as chosen in its window (what isn't is the organisation's to decide, and isn't sent).
     pub(crate) fn teams_meeting_fields(&self, e: &CalEvent, access: MeetingAccess) -> Result<TeamsMeetingFields, CmdError> {
-        if access.is_unset() { Ok(TeamsMeetingFields::of(e)) } else { Err(CmdError::Disabled(TEAMS_NOT_YET.into())) }
+        Ok(TeamsMeetingFields { access, ..TeamsMeetingFields::of(e) })
+    }
+
+    /// Whether Teams is signed in with the account of the mailbox `account`: Exchange Online makes its
+    /// calendar's meetings under that account, and only its own sign-in finds them.
+    pub fn teams_is_signed_in_as(&self, account: &str) -> bool {
+        let address = self.prefs.teams.address.trim();
+        let same = |x: &str| x.trim().eq_ignore_ascii_case(address);
+        !address.is_empty() && self.account(account).is_some_and(|a| same(&a.config.email) || same(&a.config.username))
+    }
+
+    /// Whether `meeting` is one the user may let people in to: made here, or on an appointment of their
+    /// own; by its link, only one Exchange Online made, in the mailbox Teams is signed in to.
+    fn teams_meeting_is_ours(&self, meeting: &MeetingRef) -> bool {
+        let mut events = self.pim.iter().flat_map(|(account, p)| p.events.iter().map(move |e| (account.as_str(), &e.event)));
+        match meeting {
+            MeetingRef::Id { id } => {
+                self.teams_meetings.sent.contains_key(id)
+                    || events.any(|(_, e)| e.teams_meeting_id.as_ref() == Some(id) && self.teams_meeting_can_hold(e))
+            }
+            MeetingRef::Link { url } => events.any(|(account, e)| {
+                e.teams_online
+                    && e.join_link().is_some_and(|l| same_meeting(&l, url))
+                    && self.teams_meeting_can_hold(e)
+                    && self.teams_is_signed_in_as(account)
+            }),
+        }
     }
 
     /// Who comes in to `meeting` directly and who presents asked of Teams ([`teams::Job::MeetingAccess`]):
-    /// read, or changed to `set`. The ask, whose answer the window takes. Not written yet.
-    pub(crate) fn teams_ask_meeting_access(&mut self, _meeting: MeetingRef, _set: Option<MeetingAccess>) -> Result<u64, CmdError> {
-        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    /// read, or changed to `set`. The ask, whose answer the window takes
+    /// ([`Session::teams_meeting_take_access`]). An answer nobody took makes room for it.
+    pub(crate) fn teams_ask_meeting_access(&mut self, meeting: MeetingRef, set: Option<MeetingAccess>) -> Result<u64, CmdError> {
+        self.teams_meetings_usable().map_err(|e| CmdError::Disabled(e.to_string()))?;
+        if !self.teams_meeting_is_ours(&meeting) {
+            return Err(CmdError::Params("that isn't a Teams meeting of an appointment of yours".into()));
+        }
+        let waiting = &mut self.teams_meetings.access;
+        if waiting.len() >= TEAMS_MEETING_ASKS_MAX {
+            let Some(left) = waiting.iter().find(|(_, a)| a.is_some()).map(|(ask, _)| *ask) else {
+                return Err(CmdError::Disabled(format!("at most {TEAMS_MEETING_ASKS_MAX} Teams meetings are asked about at once")));
+            };
+            waiting.remove(&left);
+        }
+        let ask = self.fresh_id();
+        self.teams_meetings.access.insert(ask, None);
+        self.jobs.push(Job::Teams { job: teams::Job::MeetingAccess { ask, meeting, set } });
+        Ok(ask)
     }
 
-    /// The listed conversation of the meeting `link` joins, if there is one
-    /// ([`chat_of_meeting`](quatrelle_model::pim::teams::chat_of_meeting)). Not written yet.
-    pub(crate) fn teams_meeting_chat(&self, _link: &str) -> Result<Option<String>, CmdError> {
-        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    /// The answer to [`Session::teams_ask_meeting_access`], once; or, for a meeting made, who comes in to it
+    /// (or why not as chosen) when that isn't what was chosen.
+    pub fn teams_meeting_take_access(&mut self, ask: u64) -> Option<Result<MeetingAccess, TeamsMeetingError>> {
+        self.teams_meetings.access.get(&ask)?.as_ref()?;
+        self.teams_meetings.access.remove(&ask).flatten()
     }
 
-    /// [`teams::Event::MeetingAccess`]: nobody asks for it yet, so nobody takes it.
-    pub(super) fn teams_meeting_access(&mut self, _ask: u64, _access: Option<MeetingAccess>, _error: Option<TeamsMeetingError>) {
-        log::info!("teams: who comes in to a meeting was said, and nobody had asked");
+    /// The listed conversation of the meeting `link` joins, if there is one ([`chat_of_meeting`]): for the
+    /// command, and for the button of the appointment's window.
+    pub fn teams_chat_of_meeting(&self, link: &str) -> Option<&str> {
+        let meeting = |r: &&ChatRow| matches!(r.kind, ChatKind::Meeting);
+        let mut rows = self.teams.listed(self.prefs.teams.show_unreadable).filter(meeting);
+        rows.find(|r| chat_of_meeting(&r.id, r.join_url.as_deref(), link)).map(|r| r.id.as_str())
+    }
+
+    pub(crate) fn teams_meeting_chat(&self, link: &str) -> Result<Option<String>, CmdError> {
+        Ok(self.teams_chat_of_meeting(link).map(str::to_string))
+    }
+
+    /// [`teams::Event::MeetingAccess`]: kept for the window that asked. Said of a creation on its way, the
+    /// meeting is made otherwise than chosen: it is kept with what it has.
+    pub(super) fn teams_meeting_access(&mut self, ask: u64, access: Option<MeetingAccess>, error: Option<TeamsMeetingError>) {
+        self.teams_meeting_says(error.as_ref());
+        let m = &mut self.teams_meetings;
+        let answer = match (error, access) {
+            (Some(e), _) => Err(e),
+            (None, Some(a)) => Ok(a),
+            (None, None) => Err(TeamsMeetingError::Offline),
+        };
+        if let Some(made) = m.asks.get_mut(&ask) {
+            made.fields.access = access.unwrap_or_default();
+            if !made.abandoned {
+                m.access.insert(ask, Some(answer));
+            }
+        } else if let Some(waiting) = m.access.get_mut(&ask).filter(|a| a.is_none()) {
+            *waiting = Some(answer);
+        } else {
+            log::info!("teams: who comes in to a meeting was said, and nobody had asked");
+        }
     }
 
     pub(super) fn teams_meeting_deleted(&mut self, error: Option<TeamsMeetingError>) {
