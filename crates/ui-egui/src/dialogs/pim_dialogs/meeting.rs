@@ -391,6 +391,8 @@ fn ribbon(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, checking: boo
             {
                 acts.push(Action::OpenMeeting(url.clone()));
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            super::teams_meeting::access::conversation_button(ui, &t, f, s, acts);
             if writable {
                 webex_button(ui, &t, f, s, checking, acts);
                 #[cfg(not(target_arch = "wasm32"))]
