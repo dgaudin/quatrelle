@@ -4734,6 +4734,7 @@ sensitivity	Private	خاص
 	This message expired on {when}. It stays here until you delete it.	انتهت صلاحية هذه الرسالة في {when}. تبقى هنا حتى تحذفها.
 	This message expires on {when}.	تنتهي صلاحية هذه الرسالة في {when}.
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	لا يطابق تقرير التسليم هذا أي رسالة موجودة في بريدك المرسل. قد لا يخص رسالة منك.
+	The report names {who}, an address this message wasn't sent to from here.	يذكر التقرير {who}، وهو عنوان لم تُرسل إليه هذه الرسالة من هنا.
 	And {n} other recipients.	و{n} من المستلمين الآخرين.
 	Open the message sent: {subject}	افتح الرسالة المرسلة: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	لا يوفّر خادم هذا الحساب إيصالات التسليم. يمكن إرسال الرسالة دون طلب إيصال.

@@ -178,6 +178,33 @@ fn a_report_about_nothing_sent_isnt_believed() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// One that knows a message really sent is believed for those it went to, not for whoever it names.
+#[test]
+fn a_report_naming_someone_else_isnt_vouched_for() {
+    let (mut a, dir) = app("properties-report-else");
+    let ctx = egui::Context::default();
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let sent = a.session.folder_state("sample", "Sent").messages.iter().find(|m| !m.message_id.is_empty() && !m.to.is_empty()).cloned().unwrap();
+    let to = sent.to[0].email.clone();
+    let key = a.session.list[0].key.clone();
+    a.run("list.open", json!({"key": key.to_id()}));
+    let raw = format!(
+        "From: MAILER-DAEMON@mx.example.com\r\nSubject: Report\r\nMIME-Version: 1.0\r\n\
+         Content-Type: multipart/report; report-type=delivery-status; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nReport.\r\n\
+         --b\r\nContent-Type: message/delivery-status\r\n\r\nOriginal-Envelope-Id: {}\r\nReporting-MTA: dns; mx.example.com\r\n\r\n\
+         Final-Recipient: rfc822; {to}\r\nAction: delivered\r\nStatus: 2.0.0\r\n\r\n\
+         Final-Recipient: rfc822; victim@example.com\r\nAction: delivered\r\nStatus: 2.0.0\r\n\r\n--b--\r\n",
+        sent.message_id
+    );
+    a.session.apply(MailEvent::Body { key, raw: raw.into_bytes() });
+    frame_sized(&ctx, &mut a, vec![], SIZE);
+    let texts = drawn(&ctx, &mut a, SIZE);
+    assert!(texts.contains(&format!("Delivered to {to}")), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "Delivered to victim@example.com"), "{texts:?}");
+    assert!(texts.iter().any(|t| t.starts_with("The report names victim@example.com")), "{texts:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The properties, the ribbon that leads to them, and an expired message read, in French, light and
 /// dark, in a narrow window and in Arabic: painted into `QUATRELLE_FRAME_PNG` when set (to look at
 /// them), and drawn in any case.

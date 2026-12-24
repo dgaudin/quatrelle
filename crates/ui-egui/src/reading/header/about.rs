@@ -81,6 +81,11 @@ fn report(t: &Tokens, ui: &mut Ui, a: &quatrelle_engine::AboutSent, acts: &mut V
         return;
     };
     for r in a.report.recipients.iter().take(SHOWN) {
+        // Not vouched for: who had the message knows its id, and could name anyone.
+        if !a.went_to(&r.address) {
+            line(ui, Icon::Info, t.dim, &tf!("The report names {who}, an address this message wasn't sent to from here.", who = r.address), t.dim);
+            continue;
+        }
         let (icon, tint) = match r.action {
             Report::Failed => (Icon::NotDelivered, t.danger),
             Report::Delayed => (Icon::Delayed, t.warn),

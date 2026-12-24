@@ -322,6 +322,15 @@ fn a_report_is_tied_only_to_what_was_sent() {
         assert_eq!(about.subject.is_empty(), tied.is_none());
         assert!(!s.take_jobs().iter().any(|j| !matches!(j, Job::SyncFolder { .. })), "asked the network for something");
     }
+    // It's believed for those it was sent to, the copy's Bcc among them: anyone who had the message
+    // knows its id, and could name someone else.
+    let raw = b"From: zoe@example.org\r\nTo: Ana <Ana@example.com>\r\nCc: kai@example.com\r\nBcc: boss@example.com,\r\n lea@example.com\r\n\r\nTo: no@example.com\r\n";
+    s.store.as_ref().unwrap().write_body(&sent, raw).unwrap();
+    s.apply(Event::Body { key: key.clone(), raw: report("m1@example.org") });
+    let about = s.about_sent(&key).unwrap();
+    for (who, went) in [("ana@example.com", true), ("KAI@example.com", true), ("lea@example.com", true), ("no@example.com", false), ("", false)] {
+        assert_eq!(about.went_to(who), went, "{who}");
+    }
     // Another message in its place says nothing of a report.
     s.apply(Event::Body { key: key.clone(), raw: b"From: ana@example.com\r\nSubject: Hi\r\n\r\nHi\r\n".to_vec() });
     assert!(s.about_sent(&key).is_none());

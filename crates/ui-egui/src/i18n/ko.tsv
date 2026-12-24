@@ -4728,6 +4728,7 @@ sensitivity	Private	비공개
 	This message expired on {when}. It stays here until you delete it.	이 메시지는 {when}에 만료되었습니다. 삭제할 때까지 여기에 남아 있습니다.
 	This message expires on {when}.	이 메시지는 {when}에 만료됩니다.
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	이 배달 보고서와 일치하는 보낸 메시지를 찾지 못했습니다. 내가 보낸 메시지에 관한 것이 아닐 수 있습니다.
+	The report names {who}, an address this message wasn't sent to from here.	보고서에 {who}이(가) 언급되어 있지만, 이 메시지는 여기서 그 주소로 보내지 않았습니다.
 	And {n} other recipients.	그 외 받는 사람 {n}명.
 	Open the message sent: {subject}	보낸 메시지 열기: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	이 계정의 서버는 배달 확인을 제공하지 않습니다. 확인을 요청하지 않고 보낼 수 있습니다.

@@ -4740,6 +4740,7 @@ sensitivity	Private	私人
 	This message expired on {when}. It stays here until you delete it.	此郵件已於 {when} 到期。在您刪除之前，它會一直保留在此處。
 	This message expires on {when}.	此郵件將於 {when} 到期。
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	在您已傳送的郵件中找不到與此送達報告相符的郵件。它可能與您的郵件無關。
+	The report names {who}, an address this message wasn't sent to from here.	報告中提到了 {who}，但這封郵件並未從這裡傳送到該地址。
 	And {n} other recipients.	以及其他 {n} 位收件者。
 	Open the message sent: {subject}	開啟已傳送的郵件：{subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	此帳戶的伺服器不提供送達回條。可以不要求回條而傳送郵件。

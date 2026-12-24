@@ -4729,6 +4729,7 @@ sensitivity	Private	Privado
 	This message expired on {when}. It stays here until you delete it.	Este mensaje caducó el {when}. Se queda aquí hasta que lo elimine.
 	This message expires on {when}.	Este mensaje caduca el {when}.
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Este informe de entrega no corresponde a ningún mensaje encontrado entre los enviados. Puede que no trate de uno suyo.
+	The report names {who}, an address this message wasn't sent to from here.	El informe menciona {who}, una dirección a la que este mensaje no se envió desde aquí.
 	And {n} other recipients.	Y {n} destinatarios más.
 	Open the message sent: {subject}	Abrir el mensaje enviado: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	El servidor de esta cuenta no ofrece confirmaciones de entrega. El mensaje puede salir sin pedirla.

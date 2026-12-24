@@ -4725,6 +4725,7 @@ sensitivity	Private	Privat
 	This message expired on {when}. It stays here until you delete it.	Diese Nachricht ist am {when} abgelaufen. Sie bleibt hier, bis Sie sie löschen.
 	This message expires on {when}.	Diese Nachricht läuft am {when} ab.
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Dieser Zustellbericht passt zu keiner Nachricht, die unter Ihren gesendeten gefunden wurde. Vielleicht betrifft er keine von Ihnen.
+	The report names {who}, an address this message wasn't sent to from here.	Der Bericht nennt {who}, eine Adresse, an die diese Nachricht nicht von hier gesendet wurde.
 	And {n} other recipients.	Und {n} weitere Empfänger.
 	Open the message sent: {subject}	Gesendete Nachricht öffnen: {subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	Der Server dieses Kontos bietet keine Zustellbestätigungen an. Die Nachricht kann ohne diese Bitte gesendet werden.

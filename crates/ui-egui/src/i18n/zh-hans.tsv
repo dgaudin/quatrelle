@@ -4737,6 +4737,7 @@ sensitivity	Private	私密
 	This message expired on {when}. It stays here until you delete it.	此邮件已于 {when} 过期。在您删除之前，它会一直保留在此处。
 	This message expires on {when}.	此邮件将于 {when} 过期。
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	在您已发送的邮件中找不到与此送达报告相符的邮件。它可能与您的邮件无关。
+	The report names {who}, an address this message wasn't sent to from here.	报告中提到了 {who}，但此邮件并未从这里发送到该地址。
 	And {n} other recipients.	以及其他 {n} 位收件人。
 	Open the message sent: {subject}	打开已发送的邮件：{subject}
 	This account's server doesn't offer delivery receipts. The message can go without asking for one.	此帐户的服务器不提供送达回执。可以不请求回执而发送邮件。
