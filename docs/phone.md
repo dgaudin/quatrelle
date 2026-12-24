@@ -209,7 +209,7 @@ its guide says it does. `not announced` changes nothing to the answer.
 ## 5. What a real CUCM must still confirm
 
 This was built from Cisco's public guides, and tried against a server of the tests' own and against Asterisk
-18 (TLS, a certificate required, digest): **never yet against a CUCM**. What is supposed of it is in
+18 and 24 (TLS, a certificate required, digest): **never yet against a CUCM**. What is supposed of it is in
 `crates/net/src/protocols/phone/assumed.rs`, and nowhere else. To be confirmed:
 
 - that a *Third-party AS-SIP Endpoint* set to *Encrypted* registers with a self-signed certificate, where that
