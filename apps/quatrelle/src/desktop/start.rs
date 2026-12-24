@@ -33,6 +33,14 @@ pub(crate) fn run_start_commands(app: &mut MailApp, args: &[String]) {
                 }
                 app.ui.dialog = Some(d);
             }
+            // The signatures, on an account's; optionally `={"account":"a1"}`, the first otherwise.
+            "ui.signatures" => {
+                let p: serde_json::Value = serde_json::from_str(params).unwrap_or_default();
+                let first = || app.session.accounts.first().map(|a| a.config.id.clone());
+                if let Some(account) = p.get("account").and_then(|v| v.as_str()).map(str::to_string).or_else(first) {
+                    app.ui.dialog = Some(quatrelle_ui_egui::Dialog::signatures(&app.session, &account, false));
+                }
+            }
             // Optionally `={"section":"mail"}`: Info's sections are account, replies, mailbox, rules and
             // security; Options' are general, mail, calendar, teams, assistant, junk, security and
             // data. Another value shows the first.

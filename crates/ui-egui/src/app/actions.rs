@@ -707,7 +707,7 @@ impl MailApp {
             }
             Action::SaveMessages(keys) => self.save_messages(keys),
             Action::EditSignature { account, insert } => {
-                self.ui.dialog = Some(Dialog::Signature(Box::new(dialogs::SignatureForm::new(&self.session, &account, insert))));
+                self.ui.dialog = Some(Dialog::signatures(&self.session, &account, insert));
             }
             Action::Templates { new, text } => {
                 self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));

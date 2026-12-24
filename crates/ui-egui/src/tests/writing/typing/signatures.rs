@@ -320,3 +320,25 @@ fn the_menu_and_the_dialog_in_every_dress() {
     set_current(Lang::EN);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// File › Options › Mail opens them, on the first account's.
+#[test]
+fn the_options_open_the_signatures() {
+    use crate::tests::list::follow_up::{Textures, frame_with_size};
+    let (mut a, ctx, dir) = writing("signatures-options");
+    a.session.compose = None;
+    a.ui.backstage = Some(crate::backstage::Backstage::at(crate::backstage::Page::Options, "mail"));
+    let tall = egui::vec2(1300.0, 3000.0);
+    if let Some(d) = std::env::var_os("QUATRELLE_FRAME_PNG").map(std::path::PathBuf::from) {
+        let ctx = egui::Context::default();
+        let mut tex = Textures::default();
+        for _ in 0..4 {
+            frame_with_size(&ctx, &mut a, &mut tex, vec![], None, (1300, 3000));
+        }
+        frame_with_size(&ctx, &mut a, &mut tex, vec![], Some(d.join("signatures-options.png")), (1300, 3000));
+    }
+    let at = settled_text_at(&ctx, &mut a, "Signatures…", tall).expect("the button");
+    click_at(&ctx, &mut a, at, 1, tall);
+    assert_eq!(form(&mut a).entry().map(|e| e.name.clone()), Some("Work".into()));
+    let _ = std::fs::remove_dir_all(dir);
+}

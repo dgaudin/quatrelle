@@ -12,7 +12,8 @@
 //! `ui.options` optionally `={"section":"mail"}`, one of the page's sections);
 //! `ui.addAccount` (optionally `={"email":…,"advanced":true,"graph":true}` or `"pop":true`), `ui.newEvent`
 //! (optionally `={"at":"YYYY-MM-DDTHH:MM","summary":…,"guests":…,"rooms":…,"scheduling":true,"finder":true}`)
-//! and `ui.newContact` open those dialogs, `ui.rules` the Rules dialog; `ui.folderSize`
+//! and `ui.newContact` open those dialogs, `ui.rules` the Rules dialog, `ui.signatures` (optionally
+//! `={"account":…}`) the signatures; `ui.folderSize`
 //! (optionally `={"account":…}`) opens Folder Size over the File page; `ui.calendarSearch`
 //! (optionally `={"query":…,"when":"all"|"upcoming"|"past"}`) shows the Calendar searched;
 //! `ui.find` (optionally `={"query":…}`) opens the find bar under the message read;

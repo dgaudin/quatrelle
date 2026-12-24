@@ -46,6 +46,13 @@ struct Preview {
 /// The tallest preview: past it, its end is cut (the dialog would be all preview).
 const PREVIEW_H: f32 = 220.0;
 
+impl Dialog {
+    /// The signatures, on the one `account` uses (`insert`: opened from a message being written).
+    pub fn signatures(s: &Session, account: &str, insert: bool) -> Dialog {
+        Dialog::Signature(Box::new(SignatureForm::new(s, account, insert)))
+    }
+}
+
 /// A signature being edited.
 #[derive(Clone, Debug)]
 pub(crate) struct Entry {
