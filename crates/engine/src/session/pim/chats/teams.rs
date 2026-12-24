@@ -58,7 +58,7 @@ pub use outbox::{
 };
 pub use outside::{TEAMS_STRANGER, TeamsOutsider};
 pub(crate) use people::Created;
-pub use people::{TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TEAMS_PEOPLE_KEPT, TeamsCreating, TeamsPeople};
+pub use people::{TEAMS_FILES_STAY, TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TEAMS_PEOPLE_KEPT, TeamsCreating, TeamsPeople};
 pub use settings::{TEAMS_LEAVE_MISSING, TEAMS_LEAVE_NEEDS, TeamsSettling};
 pub(crate) use sharing::TeamsPrivately;
 

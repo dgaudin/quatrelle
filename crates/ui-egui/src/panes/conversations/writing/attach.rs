@@ -209,7 +209,12 @@ pub(super) fn keep_inside(d: &mut ChatDraft, inside: bool) {
     changing(d);
     d.parts.iter().filter(|p| !p.picture).for_each(|p| let_go(&p.path));
     d.parts.retain(|p| p.picture);
-    say(d, tl!("Files aren't sent to people outside your organization (File › Options › Teams)").to_string());
+    say(d, files_stay().to_string());
+}
+
+/// Why a file doesn't go to someone outside while the user keeps files inside, the same wherever it is said.
+pub(crate) fn files_stay() -> &'static str {
+    tl!("Files aren't sent to people outside your organization (File › Options › Teams)")
 }
 
 /// Under the chips, whom outside the organisation the files among them go to (`outsiders`: nobody without

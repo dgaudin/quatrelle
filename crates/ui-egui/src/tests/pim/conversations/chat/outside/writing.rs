@@ -213,6 +213,25 @@ fn other_failures_are_said_as_they_are() {
     }
 }
 
+/// A file for someone outside while the user keeps files inside, refused by the engine whatever the box let
+/// through: why is said, in the words the box has for it, and nothing typed goes.
+#[test]
+fn files_kept_inside_are_why_it_isnt_begun() {
+    let (mut a, dir, mut w, _) = Win::app("teams-out-files-stay", vec![], true);
+    w.look_up(&mut a, OTTO, vec![otto()]);
+    w.settled(&mut a);
+    w.typed(&mut a, vec![enter()]);
+    w.write(&mut a, "Hello, Otto");
+    a.session.prefs.teams.files_outside = false;
+    let offer = dir.join("offer.pdf").to_string_lossy().into_owned();
+    a.act(Action::Run("teams.create", json!({"people": [OTTO], "text": "Hello, Otto", "files": [offer]})));
+    let texts = w.texts(&mut a);
+    assert!(has_text(&texts, "Files aren't sent to people outside your organization (File › Options › Teams)"), "{texts:?}");
+    assert!(!has_text(&texts, "Teams didn't create the conversation") && has_text(&texts, "Hello, Otto"), "{texts:?}");
+    assert!(a.session.teams.creating.is_none() && picked(&a) == [OTTO]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A personal address is nobody Teams lets be written to from here: it can't be picked, and Teams itself or a
 /// mail is offered at once, with the people picked already.
 #[test]

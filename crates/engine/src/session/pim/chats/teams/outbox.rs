@@ -323,7 +323,7 @@ impl Session {
             return Err(CmdError::Disabled("Teams doesn't let this conversation be written to here".into()));
         }
         if row.external && !self.prefs.teams.files_outside && parts.iter().any(|p| matches!(p, Part::File { .. })) {
-            return Err(CmdError::Disabled("files aren't sent outside your organization (File › Options › Teams)".into()));
+            return Err(CmdError::Disabled(TEAMS_FILES_STAY.into()));
         }
         self.teams.past_the_barrier(chat)?;
         if !files::fits(&body, &mentions, &parts) {

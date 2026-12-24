@@ -38,7 +38,7 @@ pub const TEAMS_NEEDS_NETWORK: &str = "Teams can't be reached: a conversation is
 /// The refusal of `teams.call` for a conversation that can't be called from here.
 pub const TEAMS_NO_CALL: &str = "this conversation can't be called from here";
 /// The refusal of a file for someone outside the organisation while File › Options › Teams keeps files in it.
-const TEAMS_FILES_STAY: &str = "files aren't sent to people outside your organization: see File › Options › Teams";
+pub const TEAMS_FILES_STAY: &str = "files aren't sent to people outside your organization: see File › Options › Teams";
 /// The refusal of a conversation in Teams itself while who the user is there isn't known.
 const NOT_KNOWN_YET: &str = "your organization isn't known yet: Teams has to be reached once";
 /// Said when a conversation begun turns out to be one the other person began, not accepted yet.
