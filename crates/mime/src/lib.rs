@@ -66,9 +66,9 @@ pub use html::*;
 pub use outgoing::*;
 use outgoing::{b_addr, b_list, fnv};
 pub use reply::{
-    BlockLink, DraftOptions, LINK_HEADER, LINKS_CLASS, LinkHeader, LinkWords, MAX_LINK_HEADERS, OPTIONS_HEADER, QUOTE_CLASS, QuoteWords, ReplyMode,
-    SIGNATURE_CLASS, SOURCE_HEADER, draft_copy, draft_options, insert_links, link_headers, links_block, quoted_body, quoted_part, reply, reply_doc,
-    reply_head_doc, sending_options, split_marked, with_draft_options, with_link_headers, written_properties,
+    BlockLink, DraftOptions, LINK_HEADER, LINKS_CLASS, LinkHeader, LinkWords, MAX_LINK_HEADERS, OPTIONS_HEADER, QUOTE_CLASS, QUOTE_SIGN, QuoteWords,
+    ReplyMode, SIGNATURE_CLASS, SOURCE_HEADER, SetOff, draft_copy, draft_options, insert_links, link_headers, links_block, quote_sign, quoted_body,
+    quoted_part, reply, reply_doc, reply_head_doc, sending_options, split_marked, with_draft_options, with_link_headers, written_properties,
 };
 use reply::{expires_of, forward_of, sensitivity_of};
 pub use subject::{SUBJECT_MAX, clean_subject, header_end, is_copy_of, same_but_subject, same_source, with_subject, written_message_id};

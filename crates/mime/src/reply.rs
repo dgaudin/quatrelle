@@ -12,6 +12,8 @@ mod options;
 pub use options::*;
 mod saved;
 pub use saved::*;
+mod set_off;
+pub use set_off::*;
 
 /// The words the original's header is written with under a reply or forward, in the language
 /// the reply is written in (the interface's: the app fills them from its catalogs). English by

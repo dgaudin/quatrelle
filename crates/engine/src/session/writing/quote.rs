@@ -39,6 +39,12 @@ pub struct Quote {
     /// in reading order ([`all_blocks`]): they aren't shown and don't go out.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub removed: BTreeSet<usize>,
+    /// How it's set off from what's written above it (File › Options › Mail), who sent it to whom
+    /// and when in it then; and the sign before each of its lines in plain text (empty: `>`).
+    #[serde(default, skip_serializing_if = "mime::SetOff::is_no")]
+    pub set_off: mime::SetOff,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub sign: String,
 }
 
 impl Quote {
@@ -55,16 +61,23 @@ impl Quote {
             blocks: blocks_of(parsed),
             html: mime::layout::quote_html(html, given, &parsed.trackers.pictures),
             given: given.to_vec(),
-            edits: BTreeMap::new(),
-            removed: BTreeSet::new(),
+            ..Default::default()
         })
     }
 
     /// The quote a saved message carries (`html`, the part it went out in), the message being at
     /// `key`: its pictures are that message's own.
     pub fn saved(key: MessageKey, p: &mime::Parsed, html: String) -> Quote {
-        let parsed = mime::quoted_part(p, &html);
-        Quote { key, blocks: blocks_of(&parsed), parsed: Arc::new(parsed), html, ..Default::default() }
+        let (set_off, inside) = mime::SetOff::open(&html);
+        let parsed = mime::quoted_part(p, inside);
+        Quote { key, blocks: blocks_of(&parsed), parsed: Arc::new(parsed), html: inside.to_string(), set_off, ..Default::default() }
+    }
+
+    /// Text as HTML put before it all, as the first of its blocks: its header, when the original
+    /// is set off with it.
+    pub(super) fn put_first(&mut self, html: &str) {
+        self.blocks.insert(0, Block::Text(mime::html_to_rich(html)));
+        self.html.insert_str(0, html);
     }
 
     /// How many blocks of text it has.
@@ -96,20 +109,29 @@ impl Quote {
         all_blocks(&self.blocks).into_iter().enumerate().filter(|(o, _)| self.removed.contains(o)).flat_map(|(_, b)| b.texts).collect()
     }
 
-    /// Its text, for the plain-text twin: each block of text on lines of its own.
+    /// Its text, for the plain-text twin: each block of text on lines of its own, set off as it is.
     pub fn text(&self) -> String {
         let gone = self.gone();
-        (0..self.cells())
+        let text = (0..self.cells())
             .filter(|n| !gone.contains(n))
             .filter_map(|n| self.cell(n))
             .map(|(t, s)| rich::to_text(&t, &s))
             .filter(|t| !t.trim().is_empty())
             .collect::<Vec<_>>()
-            .join("\n")
+            .join("\n");
+        if self.set_off.is_no() {
+            return text;
+        }
+        self.set_off.text(text.trim_end(), if self.sign.is_empty() { mime::QUOTE_SIGN } else { &self.sign })
     }
 
-    /// Its HTML as it goes out: as it came, or with its changed text written into its layout.
+    /// Its HTML as it goes out, set off as it is ([`Quote::inside`]).
     pub fn html(&self) -> String {
+        self.set_off.wrap(self.inside())
+    }
+
+    /// Its HTML: as it came, or with its changed text written into its layout.
+    fn inside(&self) -> String {
         if self.edits.is_empty() && self.removed.is_empty() {
             return self.html.clone();
         }

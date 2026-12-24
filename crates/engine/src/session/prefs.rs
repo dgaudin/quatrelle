@@ -22,7 +22,7 @@ mod work_time;
 pub use calendar_look::*;
 pub use choices::*;
 pub use columns::{LIST_COLUMNS, TABLE_COLUMNS};
-pub use defaults::Defaults;
+pub use defaults::{Defaults, Original};
 pub use notifying::{ChatNotify, Notifying};
 pub use people_look::*;
 pub use quiet::{Quiet, Silence, SilenceFor};

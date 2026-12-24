@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! Commands: what is done unless it's said otherwise (File › Options): the look of what's written.
+//! Commands: what is done unless it's said otherwise (File › Options): how messages are written and
+//! answered.
 
 use super::*;
-use crate::WritingLook;
+use crate::{Original, WritingLook};
 use quatrelle_mime::rich;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("options.writingLook", "Font for new messages", "File › Options › Mail", writing_look)
             .params(r##"{"for"?: "new" (new messages; default) | "reply" (replies and forwards), "size"?: number (points, as options.composeSize) | null, "font"?: string (a typeface's name) | null, "color"?: "#rrggbb" | null, "same"?: true (with "reply": as new messages again)} → {"new": {"size", "font", "color"}, "reply": the same, "same": bool} (what isn't named stays; null: Quatrelle's own; the signature and the original keep their look)"##),
+        CommandSpec::new("options.original", "The original message in a reply", "File › Options › Mail", original).params(
+            r#"{"reply"?: "include" | "indent" (further in) | "prefix" (a line down its side, or `sign` before each line in plain text) | "attach" (whole, as a file) | "leave" (left out), "forward"?: the same but "leave", "sign"?: string (1 to 8 characters, without spaces) | null (`>`)} → {"reply", "forward", "sign"} (what isn't named stays)"#,
+        ),
     ]
 }
 
@@ -81,4 +85,31 @@ fn writing_look(s: &mut Session, v: &Value) -> CmdResult {
         "reply": shown(s.prefs.writing_look(true)),
         "same": s.prefs.defaults.reply.is_none(),
     }))
+}
+
+fn original(s: &mut Session, v: &Value) -> CmdResult {
+    let asked = |name: &str, forward: bool| -> Result<Option<Original>, CmdError> {
+        let Some(code) = v.get(name) else { return Ok(None) };
+        let offered = if forward { &Original::FORWARDED[..] } else { &Original::ALL[..] };
+        let known = code.as_str().and_then(|c| Original::from_code(c, forward));
+        let codes = || offered.iter().map(|o| o.code()).collect::<Vec<_>>().join(", ");
+        known.map(Some).ok_or_else(|| CmdError::Params(format!("`{name}` is one of {}", codes())))
+    };
+    let (reply, forward) = (asked("reply", false)?, asked("forward", true)?);
+    let sign = match v.get("sign") {
+        None => None,
+        Some(Value::Null) => Some(None),
+        Some(x) => {
+            let sign = x.as_str().and_then(quatrelle_mime::quote_sign);
+            let sign = sign.ok_or_else(|| CmdError::Params("`sign` is 1 to 8 characters without spaces, or null".into()))?;
+            Some((sign != quatrelle_mime::QUOTE_SIGN).then(|| sign.to_string()))
+        }
+    };
+    let d = &mut s.prefs.defaults;
+    d.reply_original = reply.unwrap_or(d.reply_original);
+    d.forward_original = forward.unwrap_or(d.forward_original);
+    if let Some(sign) = sign {
+        d.quote_sign = sign;
+    }
+    Ok(json!({"reply": d.reply_original.code(), "forward": d.forward_original.code(), "sign": d.sign()}))
 }

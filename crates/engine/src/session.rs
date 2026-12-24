@@ -74,11 +74,11 @@ pub use opening::{
 pub use organize::{RulesScope, junk, quick_steps, search_folders};
 pub use prefs::{
     AGENTS_ALWAYS_MAX, AgreedWork, CalendarLook, ChatNotify, CtrlEnter, DayHours, Defaults, LIST_COLUMNS, ListLayout, Look, MEETINGS_PROFILE,
-    NORMAL_TEXT, NotesOrder, Notifying, OwnView, PEOPLE_COLUMNS_AT_FIRST, PeopleColumn, PeopleList, PeopleView, PictureLoading, Prefs, QuatrelleView,
-    Quiet, READING_ZOOM, RECENT_EMOJI, ReadInPane, ReadingPane, SavedViews, SenderAddresses, Silence, SilenceFor, TABLE_COLUMNS, TEXT_SIZE_RANGE,
-    TEXT_SIZES, TIME_SCALE, TIME_SCALES, TodoBar, VIEW_NAME_MAX, VIEWS_MAX, ViewItem, ViewModule, ViewRef, WEBEX_ROOM_LINE_MAX, WEBEX_ROOM_LINES_MAX,
-    WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom, is_profile_dir, parse_time_of_day, quatrelle_views, same_name,
-    text_size_step, time_of_day_text, view_name, work_hours_valid,
+    NORMAL_TEXT, NotesOrder, Notifying, Original, OwnView, PEOPLE_COLUMNS_AT_FIRST, PeopleColumn, PeopleList, PeopleView, PictureLoading, Prefs,
+    QuatrelleView, Quiet, READING_ZOOM, RECENT_EMOJI, ReadInPane, ReadingPane, SavedViews, SenderAddresses, Silence, SilenceFor, TABLE_COLUMNS,
+    TEXT_SIZE_RANGE, TEXT_SIZES, TIME_SCALE, TIME_SCALES, TodoBar, VIEW_NAME_MAX, VIEWS_MAX, ViewItem, ViewModule, ViewRef, WEBEX_ROOM_LINE_MAX,
+    WEBEX_ROOM_LINES_MAX, WEBEX_ROOM_NAME_MAX, WEBEX_ROOMS_MAX, WORK_HOURS, WORK_STEP, WebexRoom, is_profile_dir, parse_time_of_day, quatrelle_views,
+    same_name, text_size_step, time_of_day_text, view_name, work_hours_valid,
 };
 use searching::SearchIndex;
 pub use searching::{
