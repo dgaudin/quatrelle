@@ -87,7 +87,8 @@ pub fn exchange_from<S: Read + Write, R: Read>(s: &mut S, req: &Request, url: &U
         }
         if let Err(e) = s.write_all(piece.get(..n).unwrap_or_default()) {
             // A server that refuses before it has read it all (too long, too many requests) answers and
-            // closes: what it said is worth more than the connection cut.
+            // closes: what it said is worth more than the connection cut. (Windows throws away what came
+            // in once the connection is reset: there it is heard only when the server closes gently.)
             use std::io::ErrorKind::{BrokenPipe, ConnectionAborted, ConnectionReset};
             if matches!(e.kind(), BrokenPipe | ConnectionAborted | ConnectionReset)
                 && let Ok(answer) = read_response(s, req.max, false)
@@ -310,7 +311,8 @@ mod tests {
         h.join().unwrap();
     }
 
-    /// A server that refuses a big body at once, reading none of it: its answer is heard.
+    /// A server that refuses a big body at once, reading none of it: its answer is heard. On Windows it
+    /// may be lost with the connection, which is then said to be cut, never that the body went.
     #[test]
     fn a_refusal_before_the_whole_body_is_heard() {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -324,7 +326,13 @@ mod tests {
         let mut s = Stream::Plain(stream::tcp(&url.host, url.port).unwrap());
         let len = 64 << 20;
         let r = exchange_from(&mut s, &Request::post(&base, "text/plain", Vec::new(), 100), &url, std::io::repeat(b'x').take(len), len);
-        assert_eq!(r.unwrap().status, 413);
+        match r {
+            Ok(answer) => assert_eq!(answer.status, 413),
+            Err(NetError::Io(e)) if cfg!(windows) => {
+                assert!(matches!(e.kind(), std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::ConnectionAborted), "{e}");
+            }
+            Err(e) => panic!("{e}"),
+        }
         server.join().unwrap();
     }
 
