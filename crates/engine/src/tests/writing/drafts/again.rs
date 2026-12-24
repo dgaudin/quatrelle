@@ -191,6 +191,28 @@ fn a_message_in_columns_keeps_them() {
     done(s);
 }
 
+/// The voting buttons one's own message offered (Exchange's, kept with its row) are offered again;
+/// someone else's aren't taken.
+#[test]
+fn its_voting_buttons_come_with_it() {
+    let mut s = sample_session("again-voting");
+    let theirs = MINE.replace("From: Riley Chen <riley@studio.example>", "From: Zoe <zoe@example.org>");
+    for (uid, raw, offered) in [(9508, MINE, "Approve;Reject"), (9509, theirs.as_str(), "")] {
+        let key = put(&mut s, "Sent", uid, raw.as_bytes());
+        let store = s.store.clone().unwrap();
+        let mut st = store.load_folder("sample", "Sent").unwrap();
+        for m in st.messages.iter_mut().filter(|m| m.key == key) {
+            m.voting = vec!["Approve".into(), "Reject".into()];
+        }
+        store.save_folder("sample", "Sent", &st).unwrap();
+        s.apply(Event::FolderChanged { account: "sample".into(), folder: "Sent".into() });
+        assert_eq!(s.summary(&key).unwrap().voting.len(), 2);
+        assert_eq!(taken(&mut s, "mail.resend").voting, offered);
+        s.run("compose.discard", &json!({})).unwrap();
+    }
+    done(s);
+}
+
 /// Plain text goes as plain text again.
 #[test]
 fn a_plain_message_stays_plain() {

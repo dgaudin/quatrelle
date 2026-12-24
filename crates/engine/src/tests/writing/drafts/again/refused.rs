@@ -122,6 +122,18 @@ fn a_message_too_big_is_refused() {
     done(s);
 }
 
+/// Past the size a source is held at, it's refused unread, wherever it's kept.
+#[test]
+fn a_source_past_what_is_held_is_refused() {
+    let mut s = sample_session("again-huge");
+    let key = put(&mut s, "Sent", 9566, MINE.as_bytes());
+    let mut raw = MINE.as_bytes().to_vec();
+    raw.resize(crate::HELD_SOURCE_MAX + 1, b'\n');
+    s.store.as_ref().unwrap().write_body(&key, &raw).unwrap();
+    assert!(refused(&mut s, json!({"key": key.to_id()})).contains("too big"));
+    done(s);
+}
+
 /// With no account that can send (only a data file open), it says to add one: nothing opens that
 /// would take a signature it doesn't have once an account is there.
 #[test]
