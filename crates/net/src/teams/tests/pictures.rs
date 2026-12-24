@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use quatrelle_model::pim::teams::{
-    self as model, ChatMessage, ChatText, EVENT_ITEMS, Job, MAX_PICTURE, PRESENCE_IDS, Picture, Presence, Status, TEAMS_ACCOUNT,
+    self as model, ChatMessage, ChatText, EVENT_ITEMS, Job, MAX_PICTURE, Member, PRESENCE_IDS, Picture, Presence, Status, TEAMS_ACCOUNT,
 };
 use quatrelle_store::Store;
 use sha2::{Digest, Sha256};
@@ -761,4 +761,29 @@ fn no_photo_is_asked_of_someone_of_another_organisation() {
     r.ask(Picture::Photo { user: ZOE_ID.into() });
     r.turns(Duration::from_secs(5));
     assert_eq!((hits(&r.server, "photo"), r.pictures().len()), (1, 1));
+}
+
+/// A colleague is one whichever of their chats is said last: known by their messages alone in a group made
+/// elsewhere, whose members Graph refuses, they keep their photo and their presence with everyone's.
+#[test]
+fn a_colleague_met_in_a_group_made_elsewhere_stays_one() {
+    let mut p = super::super::pictures::Pictures::default();
+    let known = |tenant: Option<&str>| Member {
+        user_id: "00000000-0000-4000-8000-0000000000a1".into(),
+        kind: if tenant.is_some() { "aadUserConversationMember" } else { "" }.into(),
+        tenant_id: tenant.map(Into::into),
+        ..Member::default()
+    };
+    let (ours, unsaid, theirs) = (known(Some(TENANT)), known(None), known(Some("99999999-0000-0000-0000-000000000009")));
+    for order in [[&ours, &unsaid], [&unsaid, &ours]] {
+        p.forget_people();
+        order.into_iter().for_each(|m| p.met(std::slice::from_ref(m), TENANT));
+        assert!(!p.elsewhere(&ours.user_id));
+    }
+    p.halt();
+    p.met(std::slice::from_ref(&unsaid), TENANT);
+    assert!(!p.elsewhere(&ours.user_id), "kept while the same account is signed in");
+    p.forget_people();
+    p.met(&[unsaid, theirs], TENANT);
+    assert!(p.elsewhere(&ours.user_id));
 }

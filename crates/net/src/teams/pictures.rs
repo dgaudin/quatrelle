@@ -84,7 +84,7 @@ const MAX_STALLED: usize = 2;
 /// stand-in.
 type Fetch = fn(&str, usize, Duration) -> crate::Result<http::Response>;
 
-/// The most people of other organisations remembered.
+/// The most people of other organisations remembered, and the most of the user's own.
 const MAX_ELSEWHERE: usize = 20_000;
 
 /// What the pictures and the presence hold between two steps, in memory only. Every collection is
@@ -100,8 +100,11 @@ pub(crate) struct Pictures {
     visible: Vec<String>,
     /// The presence's last minute came with nobody shown: someone shown now is asked at once.
     idle: bool,
-    /// The people met in the chats who are of another organisation (user ids, in small letters).
+    /// The people met in the chats who are of another organisation, or not known to be of the user's (user
+    /// ids, in small letters).
     elsewhere: HashSet<String>,
+    /// Those a chat's members proved to be of the user's: a chat that says less of them changes nothing.
+    ours: HashSet<String>,
     /// Those of them shown, to be asked for once the colleagues were.
     apart: Vec<String>,
     /// Graph refused theirs: not asked for again.
@@ -123,6 +126,7 @@ impl Pictures {
         *self = Pictures {
             visible: std::mem::take(&mut self.visible),
             elsewhere: std::mem::take(&mut self.elsewhere),
+            ours: std::mem::take(&mut self.ours),
             apart_refused: self.apart_refused,
             outside: self.outside.take(),
             ..Pictures::default()
@@ -135,25 +139,30 @@ impl Pictures {
         self.visible.clear();
         self.pending.clear();
         self.elsewhere.clear();
+        self.ours.clear();
         self.apart.clear();
         self.apart_refused = false;
     }
 
     /// The members of a chat, as Graph gives them: which of them are of another organisation than
     /// `tenant`. A guest of this one is in its directory: their photo and presence are asked for as anyone's.
+    /// Whoever one chat proves to be of it is, whatever a chat whose members Graph refuses knows of them.
     pub(crate) fn met(&mut self, members: &[Member], tenant: &str) {
         for m in members {
             let id = m.user_id.to_ascii_lowercase();
             if mentionable(m, tenant) {
                 self.elsewhere.remove(&id);
-            } else if self.elsewhere.len() < MAX_ELSEWHERE {
+                if self.ours.len() < MAX_ELSEWHERE {
+                    self.ours.insert(id);
+                }
+            } else if self.elsewhere.len() < MAX_ELSEWHERE && !self.ours.contains(&id) {
                 self.elsewhere.insert(id);
             }
         }
     }
 
     /// Whether someone is of another organisation, as far as the chats' members say.
-    fn elsewhere(&self, user: &str) -> bool {
+    pub(crate) fn elsewhere(&self, user: &str) -> bool {
         self.elsewhere.contains(&user.to_ascii_lowercase())
     }
 }
