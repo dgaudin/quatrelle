@@ -455,7 +455,9 @@ impl Session {
         let parse = |field: &str, s: &str| addr::parse_list(s).map_err(|bad| CmdError::Params(format!("{field}: not an email address: {bad}")));
         // A signature written in HTML goes as it was written, where its text stands (one that
         // stands as itself already went in); the original kept as it came after it all.
-        let raw = self.account(&c.account).map(|a| a.config.signature_raw_html.clone()).unwrap_or_default();
+        // That of the account, and not another's: its code never goes in place of words the message shows.
+        let its = |a: &&AccountState| [false, true].into_iter().any(|dashes| signature_block(&a.config.signature, dashes) == c.signature);
+        let raw = self.account(&c.account).filter(its).map(|a| a.config.signature_raw_html.clone()).unwrap_or_default();
         // With tables pasted in (issue #268), own_bodies puts the raw signature around them itself;
         // without, that path would write the HTML from the text alone and drop them.
         let (body, html, inline) = c.own_bodies(&raw, ids);

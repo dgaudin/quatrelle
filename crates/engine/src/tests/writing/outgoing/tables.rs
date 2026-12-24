@@ -53,3 +53,29 @@ fn a_pasted_table_keeps_the_accounts_html_signature() {
     assert_eq!(tables, 2, "the pasted one and the signature's own, as HTML: {:?}", p.layout);
     assert!(p.text.contains("Riley Moreno") && p.text.contains("Paper\t12.50"), "{}", p.text);
 }
+
+/// The signature the message shows is the one that goes: words put in before the account's own was written
+/// in HTML, or another account's before From was changed to it, aren't replaced by its code. With a table
+/// pasted or without; and the account's own words still go as its HTML.
+#[test]
+fn an_accounts_html_never_takes_the_place_of_another_signature() {
+    let mut s = sample_session("signature-shown");
+    let code = "<table><tr><td>Riley Moreno</td><td>In columns</td></tr></table>";
+    let words = |s: &mut Session, text: &str| s.run("account.setSignature", &json!({"account": "sample", "signature": text})).map(drop);
+    for (n, table) in [(0, false), (1, true)] {
+        words(&mut s, "Riley in words").unwrap();
+        s.run("mail.new", &json!({})).unwrap();
+        if table {
+            s.run("compose.pasteHtml", &json!({"at": 0, "html": "<table><tr><td>Mon</td><td>9:00</td></tr></table>"})).unwrap();
+        }
+        s.run("account.setSignature", &json!({"account": "sample", "signature": "Riley Moreno", "rawHtml": code})).unwrap();
+        let subject = format!("Shown {n}");
+        s.run("compose.update", &json!({"to": "ann@x.example", "subject": subject})).unwrap();
+        s.run("compose.send", &json!({})).unwrap();
+        let store = s.store.clone().unwrap();
+        let key = store.load_folder("sample", "Sent").unwrap().messages.iter().find(|m| m.subject == subject).map(|m| m.key.clone()).unwrap();
+        let raw = String::from_utf8_lossy(&store.read_body(&key).unwrap()).into_owned();
+        assert!(raw.contains("Riley in words") && !raw.contains("In columns"), "table {table}: {raw}");
+    }
+    done(s);
+}
