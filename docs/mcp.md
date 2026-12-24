@@ -100,8 +100,14 @@ most (then nothing runs), and the agent's other calls wait with it; Deny is the 
 command that may no longer run by the time you answer (agents not let ask any more, an account
 kept meanwhile) isn't run, nor one the agent took back. One whose target changed before you
 answered (the draft sent elsewhere, other messages selected or another one open) asks again, as
-things are now, and says it changed. For Talk and Webex, the question names the account, the conversation
-and each person with their id or address, and what it can't name can't be allowed. In a Webex conversation
+things are now, and says it changed. For Talk, Webex and Teams, the question names the account, the conversation
+and each person with their id or address, and what it can't name can't be allowed. In Teams, everyone from
+outside your organisation is on a line of their own, by their name and the address Teams gives, with what doesn't
+add up between the two; the words go whole and the files by their full paths; a meeting says who comes in
+without waiting, and what isn't chosen is said to be your organisation's to decide. Nothing can be allowed
+towards someone outside who wrote to you first until you accept them (an agent may ask for that, by name and
+address), nor in a conversation whose people Teams doesn't say, nor a file for someone outside while File ›
+Options › Teams keeps files in. In a Webex conversation
 whose members Quatrelle hasn't read yet, nobody can say who is there or whether someone is from outside
 your organisation: the question says so, and can't be allowed until you have opened that conversation
 once. Opening it is what reads them, so an agent may ask for that. **Always allow every command** lets agents run almost every
@@ -116,6 +122,8 @@ and the program Teams meetings open in); the web (a calendar subscribed to, web 
 a sender trusted, which tell the sender, a picture loaded from a web address, a certificate's
 revocation checked, a Teams, Webex or Nextcloud sign-in, meeting, Webex room or other change online,
 and signing out of Webex, which deletes the copy of its messages and those not sent yet);
+letting someone in (someone outside who wrote to you first in Teams accepted, who comes in to Teams
+meetings without waiting, files allowed out of the organisation);
 lowering a protection or trusting a sender (mail taken out of Junk, a sender or domain never
 blocked, the safe senders, a sender saved in Contacts with their address, a message said not to be
 a scam or the scam check's settings, deleting without confirming, links left as they came, the

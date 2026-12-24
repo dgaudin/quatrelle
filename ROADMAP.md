@@ -724,3 +724,9 @@ local-first, media-aware v1); the fuller request is
   confirmed when it isn't found. File › Options › Webex is a section of its
   own, with the integration, the messaging and the rooms. Tried against a fake Webex only: section 10
   lists what a real account must confirm.
+- **2026-12-24** — **Teams with people outside the organisation** (`docs/teams.md`): a conversation begun with a
+  client by their address, documents shared with each of them apart, with two ways out when OneDrive refuses, a
+  band before whoever writes for the first time from outside, and who comes in to a meeting and presents. No
+  permission more. What isn't written by Microsoft is supposed in one file
+  (`crates/model/src/pim/teams/outside/assumed.rs`), each with the line of `teams check --outside` that tells;
+  tried against a fake Graph only.

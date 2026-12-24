@@ -146,6 +146,14 @@ members' addresses (`quatrelle_model::ical::teams_call_link`, which refuses an a
 add a person or an option and more than 20 people) and the window checks it again
 (`is_teams_call_link`) before it opens it in the meetings browser's window.
 
+People of other organisations (`model/src/pim/teams/outside.rs`) are known by an id and their organisation's when a
+conversation has them, or by a whole address typed; what is supposed of Graph with them, and isn't written by
+Microsoft, is in `outside/assumed.rs` alone. The worker says of each row who is in it (`ChatRow::people`, nobody when
+Graph's list isn't whole) and whether someone outside began it and isn't accepted (`sync/strangers.rs`): the engine
+then lets nothing go to them nor open (`session/pim/chats/teams/outside.rs`). A file is shared with each person outside
+in a request of their own (`outbox/parts/share.rs`). What an AI agent's command would do is said from the same rows
+(`session/pim/chats/teams/asked.rs`).
+
 New messages are announced from the worker's word for each (`News`: who sent it as the chat's
 members name them, External or App, whether it names the user, the chat's name); the engine
 decides what is announced (`session/pim/teams/announce.rs`: the open chat on screen is marked read

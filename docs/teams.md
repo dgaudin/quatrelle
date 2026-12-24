@@ -443,7 +443,9 @@ They go with the text, the pictures first and then the files, each in the order 
 - **Where a file goes.** It is put in your OneDrive, in the folder `Microsoft Teams Chat Files`,
   and shared **to read only** with the people who are in the conversation when the message is
   sent, nobody else (Quatrelle asks Teams who they are just before it shares, and checks that
-  what OneDrive made is that file, in that folder); the message carries a link to it. A file already uploaded stays in that folder when
+  what OneDrive made is that file, in that folder); the message carries a link to it. With someone
+  outside your organization among them, the box names them under the files before you send (see
+  People outside your organization). A file already uploaded stays in that folder when
   its message is cancelled or isn't sent: delete it there if you don't want it.
 - **Sending shows.** The message appears at once on your side, dimmed, with **Uploading…** and the
   share done as the files go up (a big file may take a while), then "Sending…" as for any message. Everything waits when
@@ -455,7 +457,8 @@ They go with the text, the pictures first and then the files, each in the order 
   "A file is no longer there, or has changed" (it is read again when its turn comes), "A file is
   bigger than Teams takes here (100 MB)", or "OneDrive didn't share the file with everyone in this
   conversation" (nothing goes half shared: if the file can't be shared with every other member,
-  or a member has no address, the message isn't sent). A message
+  or a member has no address, the message isn't sent); for someone outside your organization, it
+  says who, and what to do. A message
   that Quatrelle's outbox refused when it was sent, and that had files, has no **Retry**: it says
   "Attach the files again to send it" and only **Delete** is offered. A message the outbox took
   keeps its **Retry** and **Delete** while Quatrelle runs (a file that is gone or changed when it
@@ -494,12 +497,13 @@ They go with the text, the pictures first and then the files, each in the order 
 **New conversation**, beside the search box of the list, or Ctrl+N in Conversations, opens a pane
 where the conversation is written, in the place of the one open.
 
-- **To:** holds the people you pick, each a chip (tagged **External** for someone outside your
-  organization) with a cross, or Backspace in the empty field for the last one. Type a name or an
-  address: after a short pause Quatrelle looks it up in your organization's directory, and lists
-  the people found under the field (**Searching…**, **No one found**, or "The directory couldn't
-  be searched"). ↑ and ↓ choose and Enter or a click picks. Only people the directory gave can be
-  picked; an address typed that the directory doesn't know isn't added.
+- **To:** holds the people you pick, each a chip (tagged **External** for someone in another
+  organization, **Guest** for a guest account of yours) with a cross, or Backspace in the empty field
+  for the last one. Type a name or an address: after a short pause Quatrelle looks it up in your
+  organization's directory, and lists the people found under the field (**Searching…**, **No one
+  found**, or "The directory couldn't be searched"). ↑ and ↓ choose and Enter or a click picks. With
+  the directory's people come those of other organizations you already have a conversation with, and
+  a whole address typed that your directory doesn't have (see People outside your organization).
 - **At most 20 people** besides you. With two or more, **Group name (optional)** is offered.
 - At the foot is the box of a conversation, with its bold, italic, emoji, files and pictures
   (without the @ mentions, which need the conversation's members). **Enter creates the
@@ -678,7 +682,9 @@ entry of its menu (**Teams Meeting menu**):
 - **Remove the Teams meeting** takes the block and the place (when it is the meeting's link) out
   of the appointment at once; the meeting itself is deleted when the appointment is saved.
 - **Meeting options** opens the meeting's own options page in the browser, once the meeting
-  exists and its address passed the checks below. The options are set there, not in Quatrelle.
+  exists and its address passed the checks below. All but the two below are set there.
+- **People outside** and **Who can present** say who comes in without waiting in the lobby, and who
+  presents (see People outside your organization).
 
 **What the answer writes.** The place becomes the link to join, unless a place was typed. The
 notes get a block of up to four lines, in the language of the interface, each value as Teams gave
@@ -827,12 +833,125 @@ whose meeting is taken out), the hosts of the links Teams gives, and a meeting E
 in a Microsoft 365 mailbox's calendar, with the mark sent again at each change (tried against a fake
 Graph only).
 
+### People outside your organization
+
+A client, a supplier, anyone whose Teams is another organization's. Nothing more is asked of your
+administrator than section 1's permissions; both organizations have to let you talk to each other
+(see What depends on the two administrators).
+
+**Writing to someone.** In New conversation, type their whole address under **To:**
+(`ana@client.example`) and pick the line it gives, or type the name of someone you already have a
+conversation with. Nothing tells beforehand whether an address uses Teams, and nothing is asked of
+anyone while you type: Teams has no way to check that doesn't write to the person. They hear of you when
+you press Enter on the first message, once.
+
+- **External** is someone in their own Teams, with their address after their name; an address typed
+  alone says "In their own Teams". **Guest** is an account your directory has for them, another
+  identity: they see what is written there only by switching to your organization in Teams, which
+  is said when the pointer is on it. When someone is both, **External** comes first: it is the one to
+  write to.
+- **When Teams refuses**, the pane says "Teams didn't let you write to ana@client.example" with the two
+  reasons there can be, since Teams doesn't say which: no one uses Teams at that address, or one
+  of the two organizations doesn't allow it. What you typed stays. **Open in Teams** opens Teams' own
+  page to begin a conversation with that address, which can invite people Quatrelle can't write to;
+  **Write an e-mail instead** opens a mail to them with your text, for you to send.
+- **A personal address** (`…@outlook.com` and the like) can't be written to from Quatrelle:
+  Microsoft gives applications no way to. The same two buttons are offered at once, and nothing is asked.
+- The first message goes at once. "They may have to accept in Teams before they can answer" stays
+  under the conversation's name until they have answered. Should Teams not take a message before that, it is
+  marked Not sent, with **Retry** for later.
+
+**What they see**, as Microsoft's help tells it: Teams asks them whether they accept to talk with you, with
+your name and address; then come your messages, as any other. Reading what they wrote is told to them as to anyone
+once you have accepted them, and not before.
+
+**Documents.** A file sent goes to your OneDrive and is shared, to read only, with each person of the
+conversation, signed in under their own address: never by a link anyone could use.
+
+- Under the files, the box says "Shared with ana@client.example, outside your organization" before you
+  send. OneDrive may add them to your organization's directory as a guest: that is how Microsoft
+  shares with someone outside.
+- **"OneDrive didn't let you share it with ana@client.example yet"**: OneDrive often refuses, through an
+  application, someone it hasn't shared with before. The message isn't sent, everyone it refused is
+  named, and two ways are offered. **Share it in OneDrive** opens the file's page in the browser: share it
+  there with them once, then **Retry** sends the message, without uploading the file again. **Send it by
+  e-mail** opens a mail to them with the words and the files, for you to look over and send.
+- **"Teams doesn't say who is in this conversation: the file can't be shared here"**: a group another
+  organization made may keep the list of its members to itself. A file is never shared with some of
+  them only: send it by e-mail.
+- After a restart, Quatrelle no longer knows where the files of such a message are on your computer: the
+  mail opens with the addresses and the words, and says which files to attach again.
+- **File › Options › Teams, Send files to people outside my organization** is on at first. Off, a
+  conversation with someone outside, a guest of yours included, has no paperclip, and a file that comes to
+  it another way isn't taken: "Files aren't sent to people outside your organization". A picture pasted
+  still goes, inside its message.
+- **A file they shared** is on their OneDrive, which doesn't give it to an application of yours: its card
+  says "In another organization's OneDrive" and offers **Open in browser** alone, where you may have to
+  sign in as the guest they made of you.
+
+**Someone who writes to you first** is behind a band until you accept them or write to them: see The
+Conversations module, above. **Accept** and **Ignore** aren't told to them. **Block or report in Teams**
+opens Teams, the only place where both can be done.
+
+**A client in a meeting.** An invitation reaches any address, and its link opens in a browser without a
+Teams account. In the **Teams Meeting** menu of an appointment:
+
+| People outside | |
+|---|---|
+| What my organization decides | Nothing is asked of Teams: your administrator's setting stands. This is how a meeting is made unless you choose. |
+| People outside wait in the lobby | Your organization's people and its guests come in directly. |
+| Signed-in people come in directly | So do people signed in to an organization yours trusts. |
+| Anyone with the link comes in directly | Everyone, without an account too. |
+| Everyone waits for me | You let each one in. |
+
+**Who can present** is what your organization decides, everyone, your organization, or you alone. For a
+meeting there already, the menu shows what Teams says of it, and a choice is sent at once; one Teams
+doesn't take leaves the meeting as it was, and it is said. In a Microsoft 365 mailbox's calendar they are
+chosen once the appointment is saved, with Teams signed in to the same account. File › Options › Calendar
+has the choices the next meetings begin with. "Guests outside your organization may have to wait in
+the lobby" is said when a guest is from outside and nothing lets them in. **Conversation**, in the
+appointment, opens the meeting's conversation when Teams lists it, and **Join** in that conversation opens
+the meeting.
+
+**What depends on the two administrators.** Quatrelle asks for no permission beyond section 1's. What an
+organization doesn't allow, it can't do:
+
+| Setting | At first | Not allowed, you see | Instead |
+|---|---|---|---|
+| Teams' external access, in **both** organizations (Teams admin center, *External access*) | open to all | "Teams didn't let you write to …" | an e-mail; a meeting by its link |
+| OneDrive's and SharePoint's external sharing, and guests in Microsoft Entra | open | "OneDrive didn't let you share it with … yet", after sharing it on OneDrive's page too | an e-mail with the file attached |
+| Files in chats with people outside (Teams' `FileSharingInChatsWithExternalUsers`) | off until January 2027 where the administrator hasn't chosen | nothing: Graph doesn't say it, and it holds in Teams' own box. Follow your organization's rule with the option above | |
+| People joining a meeting without an account (*Anonymous users can join a meeting*) | open | your client can't come in | the phone number, or a client signed in |
+| Consent to `OnlineMeetings.ReadWrite` | no administrator needed | "Teams meetings need your permission" | the meeting's own options page |
+
+**Limits.**
+
+- An organization whose OneDrive is spread over several regions has a host for each: files of its other
+  regions are taken for another organization's, and open in the browser alone.
+- At most 20 people outside are given a file with one message, each asked for apart.
+- Someone outside can't be mentioned, and neither their photo nor, if Teams refuses it, their presence is
+  shown.
+- A person of another organization known by their messages alone, or without an address Teams gives, can't
+  be picked for a new conversation nor answered privately.
+- Nobody is added to a conversation there already, and nobody is invited to your directory by Quatrelle.
+- The interface's words for all this were translated without a native speaker reading them again.
+
+**To confirm on a real account.** All of this was built and tested against a fake Graph, never with real
+people of two organizations. What Microsoft doesn't write was taken from what others report of it, and
+may prove otherwise: that an address and its domain are enough to begin a conversation; a group begun
+with someone outside; a message taken before they accept; what they see; the members of a group another
+organization made; the presence of someone outside; OneDrive refusing them the first time and not after it was
+shared on its page, and what that page offers; a file of theirs through Graph; the lobby and the
+presenters changed on a real meeting, one Exchange Online made included; Teams' page to begin a
+conversation, and a call, with an address outside. `quatrelle-cli teams check --outside` (section 11) tells
+most of it on your own account, with someone who knows.
+
 ### Not yet
 
-Channels, teams, the options of a meeting set from Quatrelle (its lobby, who may present),
-co-organizers and delegates, starting a conversation with someone outside the directory (an address
-the directory doesn't know), and pictures placed between two paragraphs of a message (they go with
-the message, not in its text) are not there yet. For those, use Open in Teams.
+Channels, teams, the other options of a meeting set from Quatrelle, co-organizers and delegates, adding
+someone to a conversation there already, a meeting begun at once from a conversation, and pictures placed
+between two paragraphs of a message (they go with the message, not in its text) are not there yet. For
+those, use Open in Teams.
 
 ## 9. Sending the result back
 
