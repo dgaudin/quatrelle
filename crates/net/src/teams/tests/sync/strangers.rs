@@ -333,6 +333,22 @@ fn members_cut_short_are_never_taken_for_all_of_them() {
     }
 }
 
+/// Everyone in a chat known, and the chat then described with nobody in it: they stay known.
+#[test]
+fn members_known_arent_forgotten_for_a_chat_said_empty() {
+    let outside = with_clients().outside.clone().least_kind();
+    let (mut r, chat, _) = a_stranger_writes(FakeTeams { outside, ..with_clients() });
+    let before = r.record(&chat).chat.members;
+    assert_eq!(before.len(), 2);
+    let asked = r.hits("chat");
+    r.fake(|t| {
+        t.outside.expand_most = Some(0);
+        t.chat_mut(&chat).unwrap().updated = Some(rfc3339(NOW + 5 * MINUTE));
+    });
+    r.turns(Duration::from_secs(11));
+    assert_eq!((r.hits("chat"), r.record(&chat).chat.members), (asked + 1, before));
+}
+
 /// What a stranger wrote, read here, is read here alone: Teams would tell them. So is what is marked read
 /// or unread from the list; and a pin or a name, which they'd see, isn't sent. Accepted, it is read in
 /// Teams.
