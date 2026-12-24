@@ -315,6 +315,14 @@ fn build(w: &mut Worker) {
     }
 }
 
+/// The history of `chat`, new to the copy, read without waiting for the next look for such chats.
+pub(crate) fn soon(w: &mut Worker, chat: &str) {
+    let b = &mut w.backfill;
+    if b.built && !b.todo.iter().any(|c| c == chat) {
+        b.todo.push_back(chat.to_string());
+    }
+}
+
 /// The first chat's turn is over for now: the next one's.
 fn rotate(w: &mut Worker) {
     let b = &mut w.backfill;
