@@ -36,6 +36,7 @@ impl Session {
     /// What the Talk worker reports. An account the worker isn't run for isn't obeyed (what was
     /// on its way when it was stopped).
     pub fn talk_apply(&mut self, e: talk::Event) {
+        self.stir();
         use talk::Event as E;
         let account = match &e {
             E::Status { account, .. }

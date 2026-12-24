@@ -49,7 +49,9 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .when(has_sign_in_page).asks(),
         CommandSpec::new("teams.signOut", "Sign out of Teams", OPTIONS, sign_out)
             .params(r#"{"deleteCopy"?: bool (delete the local copy of the conversations too)}"#)
-            .when(signed_in),
+            .when(signed_in)
+            // What only this computer has goes with the copy: favorites, reminders, who was accepted.
+            .asks_when(|_, v| p::bool(v, "deleteCopy") == Some(true)),
         CommandSpec::new("teams.deleteSetAside", "Delete the copy set aside", OPTIONS, delete_set_aside).params("()").when(has_set_aside),
         CommandSpec::new("teams.open", "Open a conversation", MODULE, open)
             .params(r#"{"chat": string (a listed conversation's id) | null (none), "message"?: string (one of its messages to open it at: a search's hit)}"#)

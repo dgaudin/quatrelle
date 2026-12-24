@@ -263,7 +263,8 @@ pub enum AgentTalkDoes {
     /// Webex: the messaging is switched on or off; signed out of it, and of the meetings.
     UseWebex(bool),
     SignsOut,
-    /// Webex: the copy kept on this computer goes, with this many messages that wait to be sent.
+    SignsOutOfTeams,
+    /// Webex, Teams: the copy kept on this computer goes; Webex: with this many messages that wait to be sent.
     CopyDeleted,
     Loses(u32),
     /// Webex: this many messages that weren't sent are in memory alone: they go whatever becomes of the copy.

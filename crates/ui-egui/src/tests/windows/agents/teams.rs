@@ -126,6 +126,14 @@ fn every_question() -> Vec<(&'static str, serde_json::Value, Vec<String>)> {
         ("teams.signIn", json!({}), own(&["Open in browser"])),
         ("teams.reopenSignIn", json!({}), own(&["Open in browser"])),
         (
+            "teams.signOut",
+            json!({"deleteCopy": true}),
+            own(&[
+                "Sign out of Teams",
+                "The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.",
+            ]),
+        ),
+        (
             "teams.picture",
             json!({"kind": "outside", "url": "https://elsewhere.example/p.png"}),
             own(&["Load a picture from https://elsewhere.example/p.png"]),
@@ -281,6 +289,32 @@ fn what_teams_cant_be_allowed_is_said_and_isnt_run() {
     let (said, can) = question(&mut a, "teams.send", &json!({"chat": TWO, "text": "", "files": [file()]}));
     let stay = "Files aren't sent to people outside your organization (File › Options › Teams)";
     assert!(!can && said.iter().any(|l| l == stay), "{said:?}");
+}
+
+/// Someone outside whose domain imitates one the user deals with: said in the question, though nothing of the
+/// mail was opened yet, nor any stranger looked at, which is what gathers those domains.
+#[test]
+fn a_lookalike_is_said_in_the_first_question() {
+    let mut a = with_teams("agents-teams-lookalike");
+    let known = a.session.accounts[0].config.email.rsplit_once('@').unwrap().1.to_string();
+    let like = format!("ana@{}", known.replacen('o', "0", 1));
+    assert!(like.contains('0'), "{like}");
+    let (said, _) = question(&mut a, "teams.newInTeams", &json!({"people": [like]}));
+    assert!(said.iter().any(|l| l.starts_with("Careful: ") && l.contains(&known)), "{said:?}");
+}
+
+/// One that can't be allowed is said again once something moved, not at every image: what it says is worked out
+/// from every person in the conversation.
+#[test]
+fn a_question_that_cant_be_allowed_is_said_again_once_things_moved() {
+    let mut a = with_teams("agents-teams-again");
+    let t = asks(&mut a, "teams.send", &json!({"chat": ASKING, "text": "Hello"}));
+    a.ui.agents.asks[0].about.push("as it was said".into());
+    (0..10).for_each(|_| a.agents_recheck());
+    assert!(waiting(&a, t).about.iter().any(|l| l == "as it was said"));
+    a.session.run("teams.accept", &json!({"chat": ASKING})).unwrap();
+    a.agents_recheck();
+    assert!(!waiting(&a, t).unnamed && !waiting(&a, t).about.iter().any(|l| l == "as it was said"));
 }
 
 /// Someone outside came in, the words or the name changed, between the question and Allow: it is asked again, as

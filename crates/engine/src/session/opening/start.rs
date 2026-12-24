@@ -152,6 +152,7 @@ impl Session {
             elsewhere: Default::default(),
             group_order_waiting: HashMap::new(),
             mail_stamp: 0,
+            moves: 0,
             task_lists_memo: std::sync::Mutex::new(None),
             people_index: std::sync::Mutex::new(None),
             lists_read: (0, 0, 0),

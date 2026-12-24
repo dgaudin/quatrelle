@@ -8,6 +8,7 @@ use super::*;
 impl Session {
     /// Apply an event from the network layer.
     pub fn apply(&mut self, e: Event) {
+        self.stir();
         // Only an event that can change what the To-Do List and the reminders read moves the
         // stamp: a status line, a fetched body or a search result doesn't.
         if matches!(

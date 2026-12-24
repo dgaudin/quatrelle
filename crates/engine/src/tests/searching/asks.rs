@@ -173,6 +173,8 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("calendar.exportPdf", json!({"path": "/tmp/c.pdf"})),
         // A message going out, gone for good before it went.
         ("teams.discard", json!({"seq": 1})),
+        // The copy of Teams' conversations, with what only this computer has: favorites, who was accepted.
+        ("teams.signOut", json!({"deleteCopy": true})),
         // Mail taken off its server, kept in the Archives account on this computer.
         ("archive.byAge", json!({})),
         // Online: a Teams meeting made at Microsoft.
@@ -232,6 +234,8 @@ fn must_not_ask() -> Vec<(&'static str, Value)> {
         ("mail.archive", json!({})),
         ("teams.picture", json!({"kind": "photo", "user": "u"})),
         ("event.teamsMeeting", json!({"remove": {"id": "m"}})),
+        ("teams.signOut", json!({})),
+        ("teams.signOut", json!({"deleteCopy": false})),
         ("view.externalTag", json!({"on": true})),
         ("view.cleanLinks", json!({"on": true})),
         ("view.photoLocation", json!({"on": false})),

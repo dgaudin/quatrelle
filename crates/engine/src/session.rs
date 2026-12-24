@@ -457,6 +457,8 @@ pub struct Session {
     /// content commands, the ops and events that touch mail): the interface rebuilds them only
     /// when it changed, not at every image or every status line.
     pub(crate) mail_stamp: u64,
+    /// See [`Session::stamp`].
+    moves: u64,
     /// The My Tasks pane's lists, computed for the mail stamp they were computed at: rebuilt
     /// only when accounts or folders changed, not at every call.
     pub(crate) task_lists_memo: std::sync::Mutex<Option<(u64, Vec<pim::TaskList>)>>,
@@ -694,9 +696,21 @@ impl Session {
         self.mail_stamp
     }
 
+    /// Counts what the session was told and asked to do (events, commands), and the clock's seconds: what
+    /// was worked out of it holds while this is the same.
+    pub fn stamp(&self) -> (u64, i64) {
+        (self.moves, self.clock.now)
+    }
+
+    /// Something of the session may have changed ([`Session::stamp`]).
+    pub(crate) fn stir(&mut self) {
+        self.moves = self.moves.wrapping_add(1);
+    }
+
     /// Run a command by id. Disabled commands fail with [`CmdError::Disabled`]. A panic inside a
     /// command is caught and reported as an error rather than taking the app down.
     pub fn run(&mut self, id: &str, params: &Value) -> CmdResult {
+        self.stir();
         // The messages it acts on named (issue #255), from the list shown, as a click could: it
         // acts on them, and what's selected and read stays.
         if let Some(spec) = self.registry.get(id)

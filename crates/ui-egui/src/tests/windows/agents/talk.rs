@@ -106,6 +106,8 @@ fn list(a: &mut MailApp, rooms: Vec<TalkRoom>) {
 
 fn members(a: &mut MailApp, people: Vec<TalkMember>) {
     a.session.talk_chats.groups.members = Some(TalkMembers { chat: chat("r1"), people, ..TalkMembers::default() });
+    // Put there by hand: something moves all the same, as an event would tell it.
+    let _ = a.session.run("nothing", &json!({}));
 }
 
 fn member(attendee: i64, source: TalkSource, id: &str, name: &str) -> TalkMember {

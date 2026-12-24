@@ -570,6 +570,7 @@ impl Session {
     /// switched off); signed out, only where the connection stands, who signed in, and the page to
     /// sign in on.
     pub fn teams_apply(&mut self, e: teams::Event) {
+        self.stir();
         if !self.prefs.teams.on {
             return;
         }

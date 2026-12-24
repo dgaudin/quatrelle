@@ -266,8 +266,9 @@ impl<'a> Asking<'a> {
                 if p::str(self.v, "kind").is_some_and(|k| k == "hosted" || k == "photo") {
                     return None;
                 }
+                // The open one is what counts, whichever the params name.
                 if self.s.teams.open_is_strangers() {
-                    self.room_or_open();
+                    self.open_room(Reach::Them);
                 }
                 self.params.push("kind");
                 if let Some(url) = self.needed("url") {
@@ -279,6 +280,15 @@ impl<'a> Asking<'a> {
             }
             "settings" => self.settings(),
             "signIn" | "reopenSignIn" => self.does(Does::OpensBrowser),
+            "signOut" => {
+                self.does(Does::SignsOutOfTeams);
+                self.params.push("deleteCopy");
+                match self.v.get("deleteCopy") {
+                    None | Some(Value::Null | Value::Bool(false)) => {}
+                    Some(Value::Bool(true)) => self.does(Does::CopyDeleted),
+                    Some(_) => self.unknown("`deleteCopy`"),
+                }
+            }
             _ => return None,
         }
         Some(())

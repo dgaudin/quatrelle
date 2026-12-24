@@ -33,6 +33,7 @@ fn bounded(r: ChatRow) -> Option<ChatRow> {
 impl Session {
     /// An event of the worker's start `run`.
     pub fn webex_apply(&mut self, run: u64, event: Event) {
+        self.stir();
         let c = &self.webex_chats;
         let answers = matches!(event, Event::Started { .. } | Event::People { .. } | Event::File { .. });
         if c.running.is_none() || !(run == c.run || answers && (c.first_run..c.run).contains(&run)) {

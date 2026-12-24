@@ -76,6 +76,8 @@ pub struct AgentAsk {
     pub(crate) allowing: Option<digest::Allowing>,
     /// Asked again: what it would do changed after it was asked.
     pub changed: bool,
+    /// The session's stamp when it was last said ([`quatrelle_engine::Session::stamp`]).
+    said_at: (u64, i64),
 }
 
 impl AgentAsk {
@@ -257,6 +259,10 @@ impl MailApp {
         let ticket = self.ui.agents.next;
         let shown = shown_params(&params);
         let held = self.held_sound(command, &params);
+        // Who someone outside looks like is told against the people the user knows, gathered by now.
+        if command.starts_with("teams.") {
+            self.session.keep_senders();
+        }
         let now = self.told(command, &params, held.as_ref());
         let acts = self.acts_on(command, &params);
         let sent = self.sent_digest(command);
@@ -277,6 +283,7 @@ impl MailApp {
             sent,
             allowing: None,
             changed: false,
+            said_at: self.session.stamp(),
         };
         ask.tell(now);
         self.ui.agents.asks.push(ask);
@@ -372,14 +379,16 @@ impl MailApp {
 
     /// The asks that may no longer run (agents let ask no more, an account kept meanwhile, the
     /// window showing one) are refused, each said; one that can't be allowed as it is, something in
-    /// it not named or not here yet, is said again as things are: every frame, before the user is
-    /// asked.
+    /// it not named or not here yet, is said again as things are, once they moved: every frame, before the
+    /// user is asked.
     pub(crate) fn agents_recheck(&mut self) {
         let asks = std::mem::take(&mut self.ui.agents.asks);
         for mut ask in asks {
             match self.agent_gate(&ask.command, &ask.params) {
                 Ok(_) => {
-                    if !ask.can_allow() {
+                    let now = self.session.stamp();
+                    if !ask.can_allow() && (ask.waits || ask.said_at != now) {
+                        ask.said_at = now;
                         ask.tell(self.told(&ask.command, &ask.params, ask.held.as_ref()));
                         ask.acts = self.acts_on(&ask.command, &ask.params);
                     }

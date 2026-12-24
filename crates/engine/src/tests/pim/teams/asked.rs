@@ -172,6 +172,7 @@ fn every(s: &mut Session) -> Vec<(&'static str, Value)> {
         ("teams.settings", json!({"clientId": "c0ffee", "tenant": "elsewhere.example", "filesOutside": true})),
         ("teams.signIn", json!({})),
         ("teams.reopenSignIn", json!({})),
+        ("teams.signOut", json!({"deleteCopy": true})),
         ("teams.picture", json!({"kind": "outside", "url": "https://elsewhere.example/p.png"})),
         ("teams.send", here(json!({"text": "Hello"}))),
         ("teams.create", json!({"people": [VERA], "text": "Hello"})),
@@ -210,9 +211,9 @@ fn every_command_that_asks_is_said() {
     let ours = |id: &str| id.starts_with("teams.") || matches!(id, "event.teamsMeeting" | "calendar.teamsMeetingAccess");
     let mut s = asked_session();
     let all: Vec<&'static str> = s.registry().all().iter().filter(|c| ours(c.id) && c.asks.is_some()).map(|c| c.id).collect();
-    assert!(all.len() >= 32, "{all:?}");
+    assert!(all.len() >= 33, "{all:?}");
     let given = every(&mut s);
-    let alone = ["teams.settings", "teams.signIn", "teams.reopenSignIn", "calendar.teamsMeetingAccess"];
+    let alone = ["teams.settings", "teams.signIn", "teams.reopenSignIn", "teams.signOut", "calendar.teamsMeetingAccess"];
     for id in &all {
         let (_, params) = given.iter().find(|(c, _)| c == id).unwrap_or_else(|| panic!("{id} has no sentence here"));
         let a = about(&s, id, params.clone());
@@ -322,6 +323,9 @@ fn nothing_towards_a_stranger_can_be_allowed_but_accepting_them() {
         let a = about(&s, id, v);
         assert!(!a.named() && a.said.contains(&blocked), "{id}: {a:?}");
     }
+    // Whichever conversation the params name, the picture is for the open one.
+    let a = about(&s, "teams.picture", json!({"kind": "outside", "url": "https://quillhelp.example/seen.png", "chat": OFFER}));
+    assert!(!a.named() && a.said.contains(&blocked) && !a.params.contains(&"chat"), "{a:?}");
     // By their address, for a conversation begun.
     s.run("teams.people", &json!({"query": "d"})).unwrap();
     let typed = typed_person("desk@quillhelp.onmicrosoft.com", &[]).unwrap();
@@ -645,4 +649,16 @@ fn junk_is_only_said() {
         }
     }
     assert!(teams_jobs(&mut s).is_empty() && s.take_teams_page().is_none());
+}
+
+/// Signed out, nothing asks; with the copy deleted, what only this computer has goes with it: that is asked, and
+/// said.
+#[test]
+fn deleting_the_copy_is_asked_about() {
+    let s = asked_session();
+    let asks = |v: Value| s.registry().get("teams.signOut").and_then(|c| c.asks).is_some_and(|f| f(&s, &v));
+    assert!(asks(json!({"deleteCopy": true})) && !asks(json!({})) && !asks(json!({"deleteCopy": false})));
+    assert_eq!(said(&s, "teams.signOut", json!({"deleteCopy": true})), [does(Does::SignsOutOfTeams), does(Does::CopyDeleted)]);
+    assert_eq!(said(&s, "teams.signOut", json!({})), [does(Does::SignsOutOfTeams)]);
+    assert!(!about(&s, "teams.signOut", json!({"deleteCopy": "yes"})).named());
 }

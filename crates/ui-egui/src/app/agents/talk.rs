@@ -167,6 +167,7 @@ fn does(what: Does) -> String {
         Does::CallsInWebex => tl!("Call in Webex"),
         Does::UseWebex(on) => either(on, tl!("Use Webex messaging"), tl!("Stop using Webex messaging")),
         Does::SignsOut => tl!("Sign out of Webex"),
+        Does::SignsOutOfTeams => tl!("Sign out of Teams"),
         Does::CopyDeleted => tl!("The copy of your messages kept on this computer is deleted too, with your favorites and what you have read."),
         Does::Loses(1) => tl!("1 message not sent yet will be lost"),
         Does::Loses(n) => return tf!("{n} messages not sent yet will be lost", n = n),
