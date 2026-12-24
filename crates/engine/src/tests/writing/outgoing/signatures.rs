@@ -294,7 +294,8 @@ fn choosing_a_signature_changes_it_and_nothing_else() {
     c.body = "Hello,\nRiley Moreno wrote this.\n\nRiley Moreno\nStudio Lantern\n\nPS: R.".into();
     c.styles = Styles::plain(&c.body);
     c.styles.restyle(&c.body.clone(), 0..5, |s| Style { bold: true, ..s.clone() });
-    let choose = |s: &mut Session, name: Value, at: usize| s.run("compose.insertSignature", &json!({"signature": name, "at": at})).unwrap();
+    // As the menu does.
+    let choose = |s: &mut Session, name: Value, at: usize| s.change_signature(name.as_str(), at).unwrap().0;
     let r = choose(&mut s, json!("Short"), 3);
     assert_eq!(body(&s), "Hello,\nRiley Moreno wrote this.\n\nR.\n\nPS: R.");
     assert_eq!(r, json!({"inserted": 33, "end": 35, "cursor": 3}), "the cursor stays");
@@ -345,6 +346,55 @@ fn choosing_a_signature_changes_it_and_nothing_else() {
     choose(&mut s, json!("Short"), 0);
     assert_eq!(body(&s), format!("\n\nR.{quoted}"));
     assert!(rule(&s).is_some_and(|l| l.starts_with("From: ")));
+    done(s);
+}
+
+/// A command changes the signature where it stands as it was put in, alone: words of the person's
+/// that are like it stay, and so does a message behind that's given another account to send from.
+#[test]
+fn what_the_person_wrote_isnt_taken_for_the_signature_unseen() {
+    let mut s = sample_session("signatures-unseen");
+    for (name, text) in [("Work", "Didier Gaudin"), ("Short", "D.")] {
+        save(&mut s, name, text);
+    }
+    s.run("account.signatures", &json!({"account": "sample", "newMessages": "Work", "replies": "Work"})).unwrap();
+    let write = |s: &mut Session, text: &str| {
+        s.run("mail.new", &json!({})).unwrap();
+        assert_eq!(body(s), "\n\nDidier Gaudin");
+        s.compose.as_mut().unwrap().set_text(text.into());
+    };
+    for text in ["Bonjour,\n\nDidier Gaudin est absent", "Présents :\nAnne\nDidier Gaudin", "Bonjour,\n\nDidier Gaudon"] {
+        write(&mut s, text);
+        s.run("compose.insertSignature", &json!({"signature": null})).unwrap();
+        assert_eq!(body(&s), text, "nothing taken out");
+        write(&mut s, text);
+        s.run("compose.insertSignature", &json!({"signature": "Short"})).unwrap();
+        assert_eq!(body(&s), format!("{text}\nD.\n"), "put in besides");
+    }
+    write(&mut s, "Bonjour,\n\nDidier Gaudin");
+    s.run("compose.insertSignature", &json!({"signature": "Short"})).unwrap();
+    assert_eq!(body(&s), "Bonjour,\n\nD.");
+    done(s);
+
+    // Messages behind, written from an account that can't send, once one that can is added.
+    let store = temp("signatures-moved");
+    let mut file = quatrelle_model::AccountConfig::guess("didier@home.example");
+    (file.id, file.smtp.host) = ("a1".into(), String::new());
+    file.signature = "Didier Gaudin".into();
+    store.save_accounts(&[file]).unwrap();
+    let mut s = reopen(&store);
+    let texts = ["Bonjour,\n\nDidier Gaudin est absent", "Bonjour,\n\nDidier Gaudin", "Bonjour,\n\nDidier G."];
+    for text in texts {
+        s.run("mail.new", &json!({})).unwrap();
+        s.compose.as_mut().unwrap().set_text(text.into());
+    }
+    s.run("account.add", &json!({"email": "didier@studio.example", "password": "pw"})).unwrap();
+    let mut now: Vec<String> = s.all_composes().map(|c| c.body.clone()).collect();
+    assert!(s.all_composes().all(|c| c.account != "a1"), "they go from the one that can");
+    now.sort();
+    let mut want = vec![texts[0].to_string(), "Bonjour,".into(), texts[2].to_string()];
+    want.sort();
+    assert_eq!(now.iter().map(|t| t.trim_end().to_string()).collect::<Vec<_>>(), want);
     done(s);
 }
 
@@ -513,6 +563,27 @@ fn a_draft_opened_again_knows_its_signature() {
     done(s);
 }
 
+/// A draft whose signature begins as the account's own does: the whole of it is known, and goes
+/// when another is chosen.
+#[test]
+fn the_longest_signature_a_draft_has_is_its_own() {
+    let mut s = sample_session("signatures-longest");
+    save(&mut s, "Mine", "Didier");
+    save(&mut s, "Full", "Didier\nDirecteur");
+    s.run("account.signatures", &json!({"account": "sample", "newMessages": "Mine", "replies": "Mine"})).unwrap();
+    s.run("mail.new", &json!({})).unwrap();
+    s.run("compose.insertSignature", &json!({"signature": "Full"})).unwrap();
+    s.run("compose.update", &json!({"subject": "Longest"})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.compose = None;
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let key = s.list.iter().find(|m| m.subject == "Longest").unwrap().key.to_id();
+    s.run("draft.edit", &json!({"key": key})).unwrap();
+    s.change_signature(None, 0).unwrap();
+    assert!(!body(&s).contains("Directeur"), "{:?}", body(&s));
+    done(s);
+}
+
 /// An account moved to Microsoft Graph keeps its signatures, look and all, not one more each.
 #[test]
 fn an_account_that_changes_servers_keeps_its_signatures() {
@@ -562,24 +633,3 @@ fn the_list_is_kept_for_the_person_alone_and_within_bounds() {
     assert_eq!(names(&reopen(&store)), ["One"]);
     let _ = std::fs::remove_dir_all(store.root());
 }
-/// A draft whose signature begins as the account's own does: the whole of it is known, and goes
-/// when another is chosen.
-#[test]
-fn the_longest_signature_a_draft_has_is_its_own() {
-    let mut s = sample_session("signatures-longest");
-    save(&mut s, "Mine", "Didier");
-    save(&mut s, "Full", "Didier\nDirecteur");
-    s.run("account.signatures", &json!({"account": "sample", "newMessages": "Mine", "replies": "Mine"})).unwrap();
-    s.run("mail.new", &json!({})).unwrap();
-    s.run("compose.insertSignature", &json!({"signature": "Full"})).unwrap();
-    s.run("compose.update", &json!({"subject": "Longest"})).unwrap();
-    s.run("compose.saveDraft", &json!({})).unwrap();
-    s.compose = None;
-    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
-    let key = s.list.iter().find(|m| m.subject == "Longest").unwrap().key.to_id();
-    s.run("draft.edit", &json!({"key": key})).unwrap();
-    s.change_signature(None, 0).unwrap();
-    assert!(!body(&s).contains("Directeur"), "{:?}", body(&s));
-    done(s);
-}
-

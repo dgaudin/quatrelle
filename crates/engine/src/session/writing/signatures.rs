@@ -23,7 +23,7 @@ use super::*;
 mod placing;
 mod web;
 pub use placing::SignatureState;
-pub(crate) use placing::Spot;
+pub(crate) use placing::{Eyes, Spot};
 
 /// Where the list is kept.
 const SIGNATURES_DOC: &str = "signatures.json";

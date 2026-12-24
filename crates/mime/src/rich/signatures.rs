@@ -15,7 +15,7 @@ use super::{PICTURE, Styles, retain, slice};
 use crate::InlinePicture;
 
 mod place;
-pub use place::{place, stands};
+pub use place::{place, placed, stands};
 
 /// The most signatures kept, and the longest name.
 pub const SIGNATURES_MAX: usize = 500;

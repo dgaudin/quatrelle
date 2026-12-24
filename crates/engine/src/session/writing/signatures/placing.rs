@@ -4,11 +4,13 @@
 //! another, or taken out, where it stands by then. The one there is found even when the text
 //! around it was changed, or the signature itself by hand ([`mime::rich::signatures::place`]),
 //! and never in the original quoted under a reply, which may have the same words. What stood
-//! there can be put back whole ([`SignatureState`], the window's Undo).
+//! there can be put back whole ([`SignatureState`], the window's Undo). Where nobody looks at the
+//! message (a command, one behind given another account), only the signature's own words in its own
+//! place are taken for it ([`Eyes`]).
 
 use std::ops::Range;
 
-use mime::rich::signatures::{NamedSignature, place, stands};
+use mime::rich::signatures::{NamedSignature, place, placed, stands};
 use mime::rich::{self, Styles};
 
 use super::super::reminder::quote_header;
@@ -21,6 +23,16 @@ pub(crate) enum Spot {
     At(Option<usize>),
     /// Where a message starts with one: under a new message's text, above a reply's.
     Start,
+}
+
+/// Whether the person sees a signature changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Eyes {
+    /// Chosen from the menu, the message on screen, with Undo: one changed by hand is found too.
+    On,
+    /// A command's, or another account's for a message that may not even be on screen: words that
+    /// are only like the signature are the person's, and stay.
+    Off,
 }
 
 /// A message's signature and what it's made of, apart from its text: put back with the text
@@ -79,8 +91,8 @@ impl Compose {
     }
 
     /// Where its signature stands (characters), if it's still there: as it was put in, or
-    /// changed by hand.
-    fn signature_place(&self, words: &mime::QuoteWords) -> Option<Range<usize>> {
+    /// changed by hand when the person looks (`eyes`).
+    fn signature_place(&self, words: &mime::QuoteWords, eyes: Eyes) -> Option<Range<usize>> {
         let end = self.own_end(words);
         if let Some(at) = self.body.chars().take(end).position(|c| c == rich::SIGNATURE) {
             // One written in HTML stands on its mark, the `-- ` line put before it with it.
@@ -88,13 +100,25 @@ impl Compose {
             let dashes = if self.signature.starts_with("-- \n") && before.ends_with("-- \n") { 4 } else { 0 };
             return Some(at.saturating_sub(dashes)..at.saturating_add(1));
         }
-        if self.signature.contains(rich::SIGNATURE) { None } else { place(&self.body, &self.signature, end) }
+        if self.signature.contains(rich::SIGNATURE) {
+            return None;
+        }
+        match eyes {
+            Eyes::On => place(&self.body, &self.signature, end),
+            Eyes::Off => placed(&self.body, &self.signature, end),
+        }
+    }
+
+    /// Whether its signature is the one put in, untouched: a message given another account takes
+    /// that one's. One changed since, or taken out, is the person's own.
+    pub(in crate::session) fn signature_untouched(&self, words: &mime::QuoteWords) -> bool {
+        self.signature.is_empty() || self.signature_place(words, Eyes::Off).is_some()
     }
 
     /// The named signature that stands in the message (its id; empty for one the list hasn't):
     /// none when it was taken out by hand.
     pub fn signature_there(&self, words: &mime::QuoteWords) -> Option<&str> {
-        self.signature_place(words).map(|_| self.signature_id.as_str())
+        self.signature_place(words, Eyes::On).map(|_| self.signature_id.as_str())
     }
 
     /// The `cid:`s of the pictures its text and its signature show, and the original quoted under
@@ -144,10 +168,10 @@ impl Compose {
 
     /// Put `sig` in the place of the message's signature (`None`: nothing), or, when it has
     /// none, at `spot`. `salt` makes its pictures' ids its own.
-    fn put_signature(&mut self, sig: Option<&NamedSignature>, spot: Spot, dashes: bool, words: &mime::QuoteWords, salt: u64) -> Put {
+    fn put_signature(&mut self, sig: Option<&NamedSignature>, spot: Spot, eyes: Eyes, dashes: bool, words: &mime::QuoteWords, salt: u64) -> Put {
         self.styles.fit(&self.body);
         let were = self.shown_pictures();
-        let there = self.signature_place(words);
+        let there = self.signature_place(words, eyes);
         let mut was = self.take_signature();
         let (text, styles) = sig.map(|s| block(s, dashes)).unwrap_or_default();
         let signature = text.clone();
@@ -313,20 +337,25 @@ impl Session {
     pub fn change_signature(&mut self, name: Option<&str>, at: usize) -> Result<(serde_json::Value, SignatureState), CmdError> {
         let unknown = || CmdError::Params("no signature has that name".into());
         let sig = name.map(|n| self.signature_named(n).cloned().ok_or_else(unknown)).transpose()?;
-        self.choose_signature(sig.as_ref(), Spot::At(Some(at)))
+        self.choose_signature(sig.as_ref(), Spot::At(Some(at)), Eyes::On)
     }
 
     /// Put `sig` in the message being written, in place of its signature (`None`: that one is
     /// taken out), else at `spot`. Answers where it went, where the cursor goes for one that was
     /// at `spot`, and what was there.
-    pub(crate) fn choose_signature(&mut self, sig: Option<&NamedSignature>, spot: Spot) -> Result<(serde_json::Value, SignatureState), CmdError> {
+    pub(crate) fn choose_signature(
+        &mut self,
+        sig: Option<&NamedSignature>,
+        spot: Spot,
+        eyes: Eyes,
+    ) -> Result<(serde_json::Value, SignatureState), CmdError> {
         let salt = self.random() >> 16;
         let (dashes, words) = (self.prefs.signature_dashes, &self.quote_words);
         let c = self.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
         if c.sending {
             return Err(CmdError::Disabled("the message is being sent".into()));
         }
-        let put = c.put_signature(sig, spot, dashes, words, salt);
+        let put = c.put_signature(sig, spot, eyes, dashes, words, salt);
         // The cursor stays where it was in the text. Put in at the cursor, it goes after it;
         // under empty lines, to the first one, to write there.
         let cursor = match spot {

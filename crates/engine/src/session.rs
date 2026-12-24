@@ -93,7 +93,6 @@ pub use security::{
 pub(crate) use writing::Answered;
 pub use writing::DraftWork;
 use writing::NameCheck;
-pub(crate) use writing::Spot;
 pub use writing::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 pub use writing::{
     AssistKind, Assistant, Compose, FIND_MAX, Filing, FindIn, Finding, Found, ItemChoice, ItemKind, LlmModels, MailTipsState, NAMES_NOT_FOUND,
@@ -104,6 +103,7 @@ pub use writing::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
 };
 pub use writing::{COPY_BY_SERVER, MessageOptions};
+pub(crate) use writing::{Eyes, Spot};
 pub use writing::{FONT_NAME_MAX, WritingLook, font_name};
 pub use writing::{
     NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,

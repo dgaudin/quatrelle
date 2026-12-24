@@ -9,7 +9,7 @@ use quatrelle_mime::rich::Styles;
 use quatrelle_mime::rich::signatures::free_name;
 
 use super::*;
-use crate::session::Spot;
+use crate::session::{Eyes, Spot};
 use crate::{NamedSignature, SignatureUse};
 
 /// The longest text and HTML taken in, in characters.
@@ -35,7 +35,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             .params(r#"{"account": string, "newMessages"?: string|null (the name of the signature its new messages get; null: none; absent: as it was), "replies"?: string|null (the same for its replies and forwards)}"#)
             .asks(),
         CommandSpec::new("compose.insertSignature", "Insert signature", "Message › Include › Signature", insert).params(
-            r#"{"signature"?: string|null (the name of the one put in; null: the message's is taken out; default the account's), "at"?: number (the character it goes at when the message has none; default the end of what's written)} (the one in the message, changed by hand or not, is replaced where it stands; answers {"inserted": number|null, "end": number, "cursor": number (where a cursor at `at` goes)})"#,
+            r#"{"signature"?: string|null (the name of the one put in; null: the message's is taken out; default the account's), "at"?: number (the character it goes at when the message has none; default the end of what's written)} (the one in the message is replaced where it stands, as it was put in: one changed by hand is left, and the new one goes in besides; answers {"inserted": number|null, "end": number, "cursor": number (where a cursor at `at` goes)})"#,
         ),
     ]
 }
@@ -210,5 +210,5 @@ fn insert(s: &mut Session, v: &Value) -> CmdResult {
         }
     };
     let at = p::u64(v, "at").map(|a| usize::try_from(a).unwrap_or(usize::MAX));
-    s.choose_signature(sig.as_ref(), Spot::At(at)).map(|(put, _)| put)
+    s.choose_signature(sig.as_ref(), Spot::At(at), Eyes::Off).map(|(put, _)| put)
 }

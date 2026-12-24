@@ -43,7 +43,7 @@ pub use quote::{Quote, QuotePoint, Written};
 pub use reopen::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 pub use senders::Sender;
 pub use sending::SendBlock;
-pub(crate) use signatures::Spot;
+pub(crate) use signatures::{Eyes, Spot};
 pub use signatures::{
     NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,
     SIGNATURE_PICTURES_LARGE, SIGNATURES_FILE_MAX, SIGNATURES_FULL, SIGNATURES_LARGE, SIGNATURES_MAX, SIGNATURES_NOT_KEPT, SIGNATURES_NOT_READ,

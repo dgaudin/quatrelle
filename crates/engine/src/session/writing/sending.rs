@@ -93,7 +93,9 @@ impl Session {
             c.goes_from(&to);
             c.from.clear();
         }
-        let _ = self.choose_signature(sig.as_ref(), Spot::Start);
+        if self.compose.as_ref().is_some_and(|c| c.signature_untouched(&self.quote_words)) {
+            let _ = self.choose_signature(sig.as_ref(), Spot::Start, Eyes::Off);
+        }
     }
 
     /// An error unless mail can be sent from `account`.

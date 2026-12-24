@@ -121,13 +121,62 @@ fn a_short_signature_isnt_the_sentence_with_its_words() {
     assert_eq!(found("Dear Riley Moreno,\nBye", "Riley Moreno"), None);
 }
 
-/// Changed by hand it's still found, with what was put in among its lines, and without what's
-/// written around it.
+/// What the person writes that begins as their signature does isn't it, whether the signature is
+/// still there or gone: the words after its name make a sentence.
+#[test]
+fn a_sentence_that_begins_as_the_signature_isnt_it() {
+    let sig = "Didier Gaudin";
+    for text in [
+        "Bonjour,\n\nDidier Gaudin est absent",
+        "Bonjour,\n\nDidier Gaudin part",
+        "Bonjour,\n\nDidier est absent",
+        "Didier Gaudin\u{a0}est absent",
+        "Bonjour,\n\nDidier Gaudon\n\nDidier Gaudin est absent",
+    ] {
+        assert_eq!(found(text, sig), None, "{text:?}");
+    }
+    let two = "Didier Gaudin\nDirecteur";
+    for text in ["Bonjour,\n\nDidier Gaudin est absent", "Didier Gaudin est là.\n\nMerci", "Didier Gaudin est là.\n\nLe directeur"] {
+        assert_eq!(found(text, two), None, "{text:?}");
+    }
+    // Its own line rather than the same word in a list under it.
+    let list = "Bonjour,\n\nDidier\n\nPS : présents\nAnne\nDidier\nZoé";
+    assert_eq!(place(list, "Didier", usize::MAX), Some(10..16));
+}
+
+/// Where no one looks (a command, a message behind), it's its own words in its own place, or
+/// nothing: a paragraph at the end of what's written, or anywhere when it has several lines and is
+/// there once.
+#[test]
+fn unseen_only_its_own_words_in_its_own_place_are_it() {
+    let at = |text: &str, sig: &str| placed(text, sig, text.chars().count());
+    let (one, two) = ("Didier", "Didier Gaudin\nDirecteur");
+    assert_eq!(at("Bonjour,\n\nDidier", one), Some(10..16));
+    assert_eq!(at("\n\nDidier\n\n", one), Some(2..8));
+    assert_eq!(at("Didier", one), Some(0..6));
+    assert_eq!(at("Bonjour,\n\nDidier Gaudin\nDirecteur\n\nPS : à demain", two), Some(10..33));
+    for (text, sig) in [
+        ("Présents :\nAnne\nDidier", one),
+        ("Bonjour,\n\nDidier\n\nPS : à demain", one),
+        ("Bonjour,\n\nDidier G.", one),
+        ("Bonjour,\n\nDidier Gaudin\nDirecteur général", two),
+        ("Bonjour Didier Gaudin\nDirecteur", two),
+        ("Didier Gaudin\nDirecteur\n\nou\n\nDidier Gaudin\nDirecteur\n\nfin", two),
+        ("", one),
+        ("Bonjour", ""),
+    ] {
+        assert_eq!(at(text, sig), None, "{text:?}");
+    }
+}
+
+/// Changed by hand it's still found, with what was put in among its lines, when it's the last thing
+/// written; what's written around it isn't in it.
 #[test]
 fn a_signature_changed_by_hand_is_found() {
     let sig = "-- \nRiley Moreno\nStudio Lantern\nTel. 555 0100";
     let changed = "-- \nRiley Moreno\nAway until Monday\nStudio Lantern\nTel. 555 0199";
-    assert_eq!(found(&format!("Hello Riley,\n\n{changed}\n\nPS: see you"), sig).as_deref(), Some(changed));
+    assert_eq!(found(&format!("Hello Riley,\n\n{changed}\n\n"), sig).as_deref(), Some(changed));
+    assert_eq!(found(&format!("Hello Riley,\n\n{changed}\n\nPS: see you"), sig), None, "not the last thing written");
     let one = "Riley Moreno · Studio Lantern";
     assert_eq!(found("Hello\n\nRiley Moreno · Studio Lantern, on leave", one).as_deref(), Some("Riley Moreno · Studio Lantern, on leave"));
     // One of its lines left alone in the text, far from being it: no longer it.
