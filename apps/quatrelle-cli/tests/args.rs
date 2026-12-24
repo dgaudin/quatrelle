@@ -4,12 +4,13 @@
 //! The CLI's arguments as the system hands them over.
 
 /// The sources that print or start programs, read as text.
-const SOURCES: [&str; 7] = [
+const SOURCES: [&str; 8] = [
     include_str!("../src/main.rs"),
     include_str!("../src/checks.rs"),
     include_str!("../src/teams.rs"),
     include_str!("../src/webex.rs"),
-    include_str!("../src/webex/typed.rs"),
+    include_str!("../src/phone.rs"),
+    include_str!("../src/typed.rs"),
     include_str!("../src/running.rs"),
     include_str!("../src/output.rs"),
 ];

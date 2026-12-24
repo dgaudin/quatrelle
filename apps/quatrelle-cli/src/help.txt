@@ -39,5 +39,12 @@ quatrelle-cli [--data DIR] <command>
                                  messages: numbers only (docs/webex.md); --say writes two
                                  messages in the space given, once you typed yes, and deletes
                                  them
+  phone check --server HOST[:PORT] [--trust FILE] [--certificate DIR --line NUMBER
+              --user NAME [--device MAC]] [--names]
+                                 whether a Cisco CUCM accepts Quatrelle as an encrypted phone
+                                 (docs/phone.md): the server alone, or a line registered for a
+                                 moment and taken back; no call is made or answered
+  phone certificate --name NAME --out DIR
+                                 make the certificate and the key that check shows the CUCM
   --version                      print the version
   --help                         print this help (no data folder is opened)

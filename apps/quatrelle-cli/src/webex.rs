@@ -24,9 +24,7 @@ use quatrelle_net::webex::check::{ChatCheck, Checked, REQUESTS, Refusal, SignInF
 use quatrelle_net::webex::{API, CHAT_SCOPES, CHAT_WRITE_SCOPE, Client};
 
 use crate::checks::{INTERRUPTED, confirmed, errln, launch, on_ctrl_c, outln};
-
-/// The secret typed.
-mod typed;
+use crate::typed;
 
 /// How long the browser sign-in may take.
 const SIGN_IN: Duration = Duration::from_secs(5 * 60);

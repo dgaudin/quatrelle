@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What the checks of a service share (`teams check`, `webex check`): what they find goes to the
+//! What the checks of a service share (`teams check`, `webex check`, `phone check`): what they find goes to the
 //! standard output, to be sent as it is, and what is for the person alone to the error output; the
 //! browser; a `yes` waited for; and Ctrl+C.
 

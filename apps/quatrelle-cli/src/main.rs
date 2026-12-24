@@ -43,6 +43,13 @@
 //!                                  messages: numbers only (docs/webex.md); --say writes two
 //!                                  messages in the space given, once you typed yes, and deletes
 //!                                  them
+//!   phone check --server HOST[:PORT] [--trust FILE] [--certificate DIR --line NUMBER
+//!               --user NAME [--device MAC]] [--names]
+//!                                  whether a Cisco CUCM accepts Quatrelle as an encrypted phone
+//!                                  (docs/phone.md): the server alone, or a line registered for a
+//!                                  moment and taken back; no call is made or answered
+//!   phone certificate --name NAME --out DIR
+//!                                  make the certificate and the key that check shows the CUCM
 //!   --version                      print the version
 //!   --help                         print this help (no data folder is opened)
 //! ```
@@ -88,10 +95,13 @@ macro_rules! errln {
 mod checks;
 mod mcp;
 mod output;
+mod phone;
 mod rules;
 mod running;
 mod settings;
 mod teams;
+/// A secret typed unseen.
+mod typed;
 mod webex;
 #[cfg(windows)]
 mod windows_program;
@@ -340,6 +350,12 @@ fn run() -> Result<(), String> {
         && let Some(at) = args.rest.iter().position(|a| a == "webex")
     {
         return webex::run(args.rest.get(at + 1..).unwrap_or_default());
+    }
+    // Nor does the telephone's.
+    if args.positional(0).as_deref() == Some("phone")
+        && let Some(at) = args.rest.iter().position(|a| a == "phone")
+    {
+        return phone::run(args.rest.get(at + 1..).unwrap_or_default());
     }
     // What only prints opens no data folder, not even the usual one: the help, a command the CLI
     // doesn't know, or none at all.

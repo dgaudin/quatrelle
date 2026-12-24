@@ -24,14 +24,14 @@ impl Drop for Unshown {
 }
 
 /// The terminal shows what's typed again: for whoever leaves in the middle.
-pub(super) fn show_again() {
+pub(crate) fn show_again() {
     shown(true);
 }
 
 /// A secret typed on a line of its own, unseen. It is read into a buffer made with room for it and
 /// cut to size in place, never copied to another string (`stdin`'s own buffer is the library's: it
 /// is not wiped).
-pub(super) fn hidden() -> Result<Secret, String> {
+pub(crate) fn hidden() -> Result<Secret, String> {
     let unshown = Unshown::new()?;
     let secret = line(&mut std::io::stdin().lock());
     drop(unshown);
