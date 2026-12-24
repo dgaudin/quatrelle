@@ -31,6 +31,8 @@ pub(super) enum Edit {
     /// A change: the account, the change, the account's thread to tell after, and how many times
     /// the account had been removed when it was made ([`Store::while_kept`]).
     Apply(String, Op, Option<Sender<Job>>, u64),
+    /// A POP account's changes its own thread hasn't made ([`changes::PopEdits`]).
+    Pop(String, Arc<changes::PopEdits>),
     /// Message files to put into a folder of an account on this computer.
     File(String, String, Vec<String>),
     /// IMAP mail to archive for an account whose worker isn't running: into the Archives
@@ -105,6 +107,7 @@ fn edit_writer(store: Store, sink: Sink, rx: Receiver<Edit>) {
                 let _held = (account == HELD_ACCOUNT).then(|| HOLD_EDITS.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
                 write_edit(&store, &sink, account, op, worker, seen);
             }
+            Edit::Pop(account, edits) => changes::pop_edits_here(&store, &sink, &account, &edits),
             Edit::File(account, folder, paths) => {
                 if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| changes::file_here(&store, &sink, &account, &folder, &paths))).is_err() {
                     log::error!("{account}: putting message files in a folder failed unexpectedly");
@@ -646,6 +649,7 @@ impl Pool {
             // folder refresh could paint the server's old state over the edit, and closing the
             // app dropped it. A POP account's worker keeps its own bookkeeping, so it still goes
             // that way.
+            Job::Apply { account, op } if self.configs.get(&account).is_some_and(|c| c.pop.is_some()) => self.submit_pop(account, op),
             Job::Apply { account, op } if self.records_edits(&account) => {
                 // Into the cache and the journal on the edit writer's thread (in order, before the
                 // account's thread hears of it): not on the window's.
@@ -777,6 +781,8 @@ impl Pool {
         rest.stop_on(Arc::clone(&stop));
         let opened = Arc::new(opening::Opened::new(Arc::new(rest), tx.clone(), store.clone(), sink.clone()));
         let for_worker = Arc::clone(&opened);
+        let pop_edits: Arc<changes::PopEdits> = Arc::default();
+        let its_edits = Arc::clone(&pop_edits);
         let spawned = std::thread::Builder::new().name(format!("mail-{}", account.id)).spawn(move || {
             for t in before {
                 let _ = t.join();
@@ -789,6 +795,7 @@ impl Pool {
             w.search = search;
             w.rest = for_worker.rest();
             w.opened = Some(for_worker);
+            w.pop_edits = Some(its_edits);
             // The second connection: quiet (the account's status is the main one's), connecting
             // only when there's something to do. Should it not start, its jobs go to the main one.
             let mut q = Worker::with_numbering(acc.clone(), auth, store, sink, opts, acc.ews.is_none());
@@ -803,7 +810,8 @@ impl Pool {
         });
         match spawned {
             Ok(thread) => {
-                self.workers.insert(account.id.clone(), Handle { tx, thread: Some(thread), quick: Some(qtx), quick_thread: None, stop, opened });
+                self.workers
+                    .insert(account.id.clone(), Handle { tx, thread: Some(thread), quick: Some(qtx), quick_thread: None, stop, opened, pop_edits });
             }
             Err(e) => {
                 self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&account.id);
@@ -839,6 +847,7 @@ impl Pool {
     fn stopping(&mut self, account: &str) -> Vec<JoinHandle<()>> {
         self.nextcloud_jobs.tokens.drop_current(account);
         self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(account);
+        self.leave_pop_edits(account);
         let Some(mut h) = self.workers.remove(account) else { return Vec::new() };
         h.stop.store(true, Ordering::SeqCst);
         h.opened.close();
@@ -849,6 +858,7 @@ impl Pool {
 
     pub fn shutdown(&mut self) {
         // Every edit made is written before the app goes (closing must not drop one).
+        self.workers.keys().for_each(|id| self.leave_pop_edits(id));
         drop(self.edits.take());
         if let Some(t) = self.edits_thread.take() {
             let _ = t.join();
@@ -875,6 +885,7 @@ impl Pool {
     /// `within` at most: a program about to end (the CLI) doesn't cut one off in the middle of
     /// writing the cache. Whether they all ended.
     pub fn shutdown_within(mut self, within: Duration) -> bool {
+        self.workers.keys().for_each(|id| self.leave_pop_edits(id));
         drop(self.edits.take());
         if let Some(t) = self.edits_thread.take() {
             let _ = t.join();

@@ -65,6 +65,8 @@ struct Handle {
     stop: Arc<AtomicBool>,
     /// Messages opened while the main connection is at work, brought on a copy of it.
     opened: Arc<opening::Opened>,
+    /// A POP account's changes not made yet.
+    pop_edits: Arc<changes::PopEdits>,
 }
 
 /// Each account's sign-in, as the pool holds it: the one its connections share, so what the pool
@@ -477,6 +479,8 @@ pub(crate) struct Worker {
     /// How many times the account was removed when this worker was made: what it writes waits for
     /// a removal and isn't written after one ([`Store::while_kept`]).
     removals: u64,
+    /// A POP account's changes, those the edit writer may make in this thread's place.
+    pop_edits: Option<Arc<changes::PopEdits>>,
     /// Held while this worker lives: a thread it starts to ask something of the main connection
     /// later (Sent Items read again) ends with it, rather than keep a stopped account's main
     /// thread waiting for its jobs.
@@ -608,6 +612,7 @@ impl Worker {
             listen: listening::Listening::default(),
             rest,
             opened: None,
+            pop_edits: None,
             gone_meanwhile: Vec::new(),
             unlisted_kept: HashSet::new(),
             rule_folders_looked: HashSet::new(),

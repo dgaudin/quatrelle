@@ -13,6 +13,7 @@ mod copy_mail;
 mod filing;
 mod pending_drafts;
 mod permissions;
+mod pop_edits;
 mod put_back;
 mod recovering;
 mod remote;
@@ -46,6 +47,7 @@ pub(super) use archive::archive_here;
 pub(super) use archive::copy_checked;
 pub(super) use filing::{file_here, file_name};
 pub(super) use pending_drafts::{PENDING_DRAFTS, PendingDraft, forget_draft, keep_draft};
+pub(super) use pop_edits::{PopEdits, pop_edits_here};
 use remote::expunge_keys;
 pub use remote::{apply_remote, apply_remote_with};
 #[cfg(test)]
@@ -111,53 +113,7 @@ impl Worker {
             }
             Job::Vote { key, choice } => self.vote(key, choice),
             Job::ReadArchiveTag { key } => self.read_archive_tag(key),
-            Job::Apply { op, .. } => {
-                // Made while the account is kept ([`Store::while_kept`]): one removed meanwhile has
-                // nothing of it written again (its files would come back). (Waits for a removal in
-                // progress, which is bounded.)
-                let made = self.store.while_kept(&self.acc.id, self.removals, || {
-                    // POP: a move is carried out here (there's no server copy to come back); what's
-                    // deleted for good is noted, for removing the server's copy when the account says.
-                    let gone: Vec<quatrelle_model::MessageKey> = match &op {
-                        Op::Expunge { keys, .. } => keys.clone(),
-                        Op::EmptyFolder { path } => {
-                            self.store.load_folder(&self.acc.id, path).map(|f| f.messages.into_iter().map(|m| m.key).collect()).unwrap_or_default()
-                        }
-                        _ => Vec::new(),
-                    };
-                    let noted = crate::pop::deleted_for_good(&self.store, &self.acc.id, &gone);
-                    let applied = match &op {
-                        Op::Move { keys, to } if self.acc.pop.is_some() => crate::pop::move_locally(&self.store, &self.acc.id, keys, to),
-                        Op::Copy { keys, to, .. } => {
-                            self.store.copy_messages(&self.acc.id, keys, to).map(|()| vec![to.clone()]).map_err(NetError::from)
-                        }
-                        Op::SetSubject { .. } if self.acc.pop.is_some() => subject::subject_locally(&self.store, &self.acc.id, &op),
-                        _ => self.store.apply_op(&self.acc.id, &op).map_err(NetError::from),
-                    };
-                    (noted, applied)
-                });
-                let Some((noted, applied)) = made else { return };
-                if let Err(e) = noted {
-                    self.notice(e.to_string());
-                }
-                match applied {
-                    Ok(changed) => {
-                        if op.is_folder_op() && self.reload_folders() {
-                            self.publish_folders();
-                        }
-                        for folder in changed {
-                            self.sink.emit(Event::FolderChanged { account: self.id(), folder });
-                        }
-                    }
-                    Err(e) => self.notice(e.to_string()),
-                }
-                if let Some(Err(e)) = self.store.while_kept(&self.acc.id, self.removals, || self.store.add_op(&self.acc.id, op)) {
-                    self.notice(e.to_string());
-                }
-                if self.conn.is_some() {
-                    self.replay();
-                }
-            }
+            Job::Apply { op, .. } => self.pop_edit(op),
             Job::Send { id, raw, from, recipients, sent_folder, .. } => self.send(id, &raw, &from, &recipients, sent_folder),
             // The pool keeps these itself; one reaching a worker is kept the same way.
             Job::KeepDraft { raw, folder, replaces, .. } => {

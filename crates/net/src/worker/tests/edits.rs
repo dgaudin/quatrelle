@@ -129,3 +129,68 @@ fn a_mark_made_as_its_folder_syncs_is_kept() {
     pool.shutdown();
     let _ = std::fs::remove_dir_all(store.root());
 }
+
+/// A POP account's mail in the cache: an Inbox of two, Deleted Items of one; the account, its server
+/// taking connections and saying nothing.
+fn pop_account(id: &str) -> (Store, std::path::PathBuf, AccountConfig, std::net::TcpListener) {
+    let dir = std::env::temp_dir().join(format!("quatrelle-{id}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    crate::pop::folders(&store, id).unwrap();
+    for (folder, subject) in [("INBOX", "One"), ("INBOX", "Two"), ("Deleted Items", "Old")] {
+        let raw = format!("From: a@x.example\r\nSubject: {subject}\r\nMessage-ID: <{subject}@x>\r\n\r\nx\r\n");
+        crate::pop::file_locally(&store, id, folder, raw.as_bytes(), Default::default(), 1).unwrap();
+    }
+    let silent = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = silent.local_addr().unwrap().port();
+    let pop = quatrelle_model::ServerConfig { host: "127.0.0.1".into(), port, security: quatrelle_model::Security::None };
+    let acc =
+        AccountConfig { id: id.into(), email: "me@pop.example".into(), username: "me@pop.example".into(), pop: Some(pop), ..Default::default() };
+    (store, dir, acc, silent)
+}
+
+fn subjects(store: &Store, account: &str, folder: &str) -> Vec<String> {
+    store.load_folder(account, folder).unwrap().messages.iter().map(|m| m.subject.clone()).collect()
+}
+
+fn key_of(store: &Store, account: &str, folder: &str, subject: &str) -> MessageKey {
+    store.load_folder(account, folder).unwrap().messages.iter().find(|m| m.subject == subject).unwrap().key.clone()
+}
+
+/// What's deleted for good as Quatrelle quits (Deleted Items emptied) is written before it goes, on a
+/// POP account too, whose own thread makes its changes: here it waits on a server that says
+/// nothing, and the program ends without waiting for it.
+#[test]
+fn a_pop_accounts_changes_are_written_before_the_pool_closes() {
+    let (store, dir, acc, silent) = pop_account("pop-quits");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from("pw")) });
+    let (held, _) = silent.accept().unwrap();
+    let (one, old) = (key_of(&store, "pop-quits", "INBOX", "One"), key_of(&store, "pop-quits", "Deleted Items", "Old"));
+    for op in [Op::Move { keys: vec![one], to: "Deleted Items".into() }, Op::Expunge { keys: vec![old], tidy: false }] {
+        pool.submit(Job::Apply { account: "pop-quits".into(), op });
+    }
+    pool.shutdown();
+    assert_eq!(subjects(&store, "pop-quits", "INBOX"), ["Two"]);
+    assert_eq!(subjects(&store, "pop-quits", "Deleted Items"), ["One"], "the one moved, not the one deleted");
+    // Its own thread, let go, doesn't make them again.
+    drop((held, silent));
+    pool.shutdown_and_wait();
+    assert_eq!(subjects(&store, "pop-quits", "Deleted Items"), ["One"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Working offline, a POP account's message moved is in the folder it went to: no server has a copy
+/// to bring back.
+#[test]
+fn a_pop_message_moved_offline_is_kept() {
+    let (store, dir, acc, _silent) = pop_account("pop-offline");
+    let mut pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    pool.submit(Job::WorkOffline { on: true });
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from("pw")) });
+    let one = key_of(&store, "pop-offline", "INBOX", "One");
+    pool.submit(Job::Apply { account: "pop-offline".into(), op: Op::Move { keys: vec![one], to: "Deleted Items".into() } });
+    pool.shutdown();
+    assert_eq!((subjects(&store, "pop-offline", "INBOX"), subjects(&store, "pop-offline", "Deleted Items").len()), (vec!["Two".to_string()], 2));
+    let _ = std::fs::remove_dir_all(dir);
+}
