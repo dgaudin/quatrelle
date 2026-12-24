@@ -8,9 +8,11 @@
 use crate::pim::teams::ChatMessage;
 
 /// The messages asked for in a page (`max`), and the spaces: of the listing that is read often, and of
-/// the whole one. The check: `messages, N asked for`, `spaces, the 100 most recently active`, `spaces,
-/// all`.
-pub const PAGE: usize = 50;
+/// the whole one. As many as make the fewest requests: a hundred messages fill what was missed, and what is
+/// scrolled up to, in half the requests fifty would take. Webex says no more than 1,000 spaces, and nothing
+/// of the most messages: given fewer, the rest is asked for. The check: `messages, N asked for`, `spaces,
+/// the 100 most recently active`, `spaces, all`.
+pub const PAGE: usize = 100;
 pub const LIST: usize = 100;
 pub const WHOLE: usize = 1_000;
 

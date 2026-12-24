@@ -18,6 +18,12 @@ fn texts(from: i64, to: i64) -> Vec<String> {
     (from..=to).map(|i| format!("Text {i}")).collect()
 }
 
+/// What was told of one space, however many events it took.
+fn whole(told: &[Event]) -> (bool, Vec<String>) {
+    let all = said(told);
+    (all.iter().all(|(fresh, _)| *fresh), all.into_iter().flat_map(|(_, texts)| texts).collect())
+}
+
 fn edit(h: &Harness, m: &str, text: &str) {
     let now = h.ms();
     h.fake(|c| {
@@ -120,24 +126,25 @@ fn a_page_that_may_be_wrong_deletes_nothing() {
 /// A page further up: the copy's at once, then Webex's, with what changed in it.
 #[test]
 fn an_older_page_is_the_copys_then_webexs() {
-    let mut h = harness(long(130));
+    let mut h = harness(long(230));
     h.read_first();
     h.open("s0", true);
+    assert_eq!(whole(&h.told()), (true, texts(131, 230)));
     h.settle();
-    assert_eq!(said(&h.told()).last().unwrap().1, texts(81, 130));
+    assert_eq!(whole(&h.told()), (true, texts(131, 230)));
     let older = |h: &mut Harness, m: i64| {
         let at =
-            h.fake(|c| crate::teams::graph::ms_of(c.spaces[0].messages[usize::try_from(130 - m).unwrap()]["created"].as_str().unwrap()).unwrap());
+            h.fake(|c| crate::teams::graph::ms_of(c.spaces[0].messages[usize::try_from(230 - m).unwrap()]["created"].as_str().unwrap()).unwrap());
         h.job(Job::Older { chat: space_id("s0"), before: at });
-        let copy = said(&h.told());
+        let copy = whole(&h.told());
         h.settle();
         (copy, h.told())
     };
     let more = |told: &[Event]| told.iter().rev().find_map(|e| if let Event::Messages { older, .. } = e { Some(*older) } else { None });
-    let (copy, webex) = older(&mut h, 81);
-    assert_eq!((copy, said(&webex), more(&webex)), (vec![(false, texts(81, 81))], vec![(false, texts(32, 81))], Some(true)));
+    let (copy, webex) = older(&mut h, 131);
+    assert_eq!((copy, whole(&webex), more(&webex)), ((false, texts(131, 131)), (false, texts(32, 131)), Some(true)));
     let (_, webex) = older(&mut h, 32);
-    assert_eq!((said(&webex), more(&webex)), (vec![(false, texts(1, 32))], Some(false)), "the beginning");
+    assert_eq!((whole(&webex), more(&webex)), ((false, texts(1, 32)), Some(false)), "the beginning");
     // Read again after a change nobody saw.
     let gone = h.fake(|c| {
         let at = c.spaces[0].messages.iter().position(|m| m["id"] == message_id("m50")).unwrap();
@@ -148,20 +155,20 @@ fn an_older_page_is_the_copys_then_webexs() {
     h.told();
     let at = crate::teams::graph::ms_of(gone["created"].as_str().unwrap()).unwrap() + 31 * 60_000;
     h.job(Job::Older { chat: space_id("s0"), before: at });
-    let copy = said(&h.told());
-    assert!(copy[0].1.contains(&"Text 50".to_string()) && copy[0].1.contains(&"Text 60".to_string()));
+    let copy = whole(&h.told()).1;
+    assert!(copy.contains(&"Text 50".to_string()) && copy.contains(&"Text 60".to_string()));
     h.settle();
     let told = h.told();
     let now: Vec<(String, bool)> = changed(&told).iter().map(|m| (m.body.plain(), m.deleted.is_some())).collect();
     assert_eq!(now, [("Better".into(), false), (String::new(), true)]);
-    assert!(!said(&told)[0].1.contains(&"Text 50".to_string()));
+    assert!(!whole(&told).1.contains(&"Text 50".to_string()));
 }
 
 /// More than a page came while it was closed: nothing skips over them. They are filled in, or what is
 /// before them is let go of.
 #[test]
 fn more_than_a_page_leaves_no_hidden_hole() {
-    for (came, open) in [(130, false), (900, false), (400, true)] {
+    for (came, open) in [(230, false), (900, false), (400, true)] {
         let mut h = harness(long(20));
         h.read_first();
         if open {
@@ -185,8 +192,8 @@ fn more_than_a_page_leaves_no_hidden_hole() {
         let whole: Vec<String> = texts(1, 20).into_iter().chain((1..=came).map(|i| format!("New {i}"))).collect();
         assert!(whole.ends_with(&kept), "{came}: a hole");
         if came == 900 {
-            // Five pages, each with the last one of the page after it.
-            assert!(r.more_before && kept.len() == 246, "{}", kept.len());
+            // Three pages, each with the last one of the page after it.
+            assert!(r.more_before && kept.len() == 298, "{}", kept.len());
         } else {
             assert_eq!(kept.len(), whole.len());
         }
@@ -224,9 +231,9 @@ fn how_far_it_is_read_goes_forward_or_back_to_the_last() {
 /// An answer quotes what it answers, from the copy; else Webex is asked for it, once.
 #[test]
 fn an_answer_quotes_its_message() {
-    let mut chat = long(60);
+    let mut chat = long(120);
     let far = message_id("m2");
-    chat.spaces[0].messages[0]["parentId"] = json!(message_id("m58"));
+    chat.spaces[0].messages[0]["parentId"] = json!(message_id("m118"));
     chat.spaces[0].messages[1]["parentId"] = json!(far);
     chat.spaces[0].messages[2]["parentId"] = json!(message_id("never"));
     let mut h = harness(chat);
@@ -239,15 +246,19 @@ fn an_answer_quotes_its_message() {
             .as_ref()
             .map(|q| (q.line.clone(), matches!(&q.sender, quatrelle_model::pim::teams::Sender::User { name, .. } if name == "Bruno Lemaire")))
     };
-    let first = told.iter().find_map(|e| if let Event::Messages { messages, .. } = e { messages.last().cloned() } else { None }).unwrap();
-    assert_eq!(quotes(&first), Some(("Text 58".into(), true)));
-    assert_eq!(first.thread.as_ref().map(|t| t.root.clone()), Some(message_id("m58")));
+    let last = |told: &[Event], m: &str| {
+        let all = told.iter().filter_map(|e| if let Event::Messages { messages, .. } = e { Some(messages.clone()) } else { None });
+        all.flatten().find(|x| x.id == message_id(m)).unwrap()
+    };
+    let first = last(&told, "m120");
+    assert_eq!(quotes(&first), Some(("Text 118".into(), true)));
+    assert_eq!(first.thread.as_ref().map(|t| t.root.clone()), Some(message_id("m118")));
     let now = changed(&told);
     assert_eq!((now.len(), quotes(&now[0])), (1, Some(("Text 2".into(), true))));
     let asks = |h: &Harness, m: &str| h.asked().iter().filter(|c| **c == format!("GET /v1/messages/{}", message_id(m))).count();
-    assert_eq!((asks(&h, "m2"), asks(&h, "never"), asks(&h, "m58")), (1, 1, 0));
+    assert_eq!((asks(&h, "m2"), asks(&h, "never"), asks(&h, "m118")), (1, 1, 0));
     // Another that quotes the one nobody has: it isn't asked for again.
-    h.write("s0", "m61", "karim", 0, false);
+    h.write("s0", "m121", "karim", 0, false);
     h.fake(|c| c.spaces[0].messages[0]["parentId"] = json!(message_id("never")));
     h.during(30);
     assert_eq!(asks(&h, "never"), 1);
@@ -256,18 +267,15 @@ fn an_answer_quotes_its_message() {
     // Kept: not asked for again, even by another start.
     let mut h = h.again();
     h.open("s0", true);
-    let told = h.told();
-    let all: Vec<ChatMessage> =
-        told.iter().filter_map(|e| if let Event::Messages { messages, .. } = e { Some(messages.clone()) } else { None }).flatten().collect();
-    assert_eq!(quotes(all.iter().rfind(|m| m.id == message_id("m59")).unwrap()), Some(("Text 2".into(), true)));
+    assert_eq!(quotes(&last(&h.told(), "m119")), Some(("Text 2".into(), true)));
     h.during(60);
     assert_eq!(asks(&h, "m2"), 1);
     // The message quoted is deleted: so says the quote.
-    remove(&h, "m58");
+    remove(&h, "m118");
     h.told();
     h.during(6);
     let now = changed(&h.told());
-    assert!(now.iter().any(|m| m.id == message_id("m60") && m.quoted.as_ref().is_some_and(|q| q.deleted && q.line.is_empty())), "{now:?}");
+    assert!(now.iter().any(|m| m.id == message_id("m120") && m.quoted.as_ref().is_some_and(|q| q.deleted && q.line.is_empty())), "{now:?}");
 }
 
 /// Where only the moderators write, or nobody.
@@ -299,11 +307,10 @@ fn started_offline_the_copy_says_what_it_has() {
     assert_eq!(row(&h.told(), "s0").unwrap().last_line, "Bruno: Text 130");
     h.open("s0", true);
     h.during(60);
-    let told = h.told();
-    assert_eq!(said(&told), [(true, texts(81, 130))]);
+    assert_eq!(whole(&h.told()), (true, texts(31, 130)));
     h.job(Job::Older { chat: space_id("s0"), before: h.ms() });
     h.during(10);
-    assert_eq!((said(&h.told()), h.asked().len()), (vec![(false, texts(81, 130))], before));
+    assert_eq!((whole(&h.told()), h.asked().len()), ((false, texts(31, 130)), before));
     // Online again, what was asked for comes.
     h.w.hear(Msg::Offline(false));
     h.settle();
@@ -330,11 +337,11 @@ fn a_space_no_list_had_is_met() {
 #[test]
 fn the_outbox_reads_the_last_pages() {
     use crate::webex::chat::sync::{fresh_page, mine, reaches, unsaid};
-    let mut h = harness(long(130));
+    let mut h = harness(long(230));
     h.read_first();
     let (chat, now) = (space_id("s0"), h.ms());
     let page = fresh_page(&mut h.w, &chat, 2).unwrap();
-    assert_eq!(page.iter().map(|m| m.body.plain()).collect::<Vec<_>>(), texts(32, 130));
+    assert_eq!(page.iter().map(|m| m.body.plain()).collect::<Vec<_>>(), texts(32, 230));
     let at = |n: usize| page[n].created;
     assert!(reaches(&h.w, &chat, at(0)) && reaches(&h.w, &chat, now) && !reaches(&h.w, &chat, at(0) - 1));
     // Sent here: in the copy at once, read so far; and what came just before it isn't missed.

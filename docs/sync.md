@@ -1031,8 +1031,8 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   first words of a conversation are never read in silence.
 - **The open space** is read every 5 seconds while the window has the focus, and only then; its members
   as it opens, once an hour at most, and when someone writes who isn't one.
-- **Pages** are 50 messages as asked, 100 as kept, 5,000 in all for a space. More than a page since the
-  last reading leaves a hole that is known: it is filled, 4 pages at most (10 in the open space), or
+- **Pages** are 100 messages, as asked and as kept, 5,000 in all for a space. More than a page since the
+  last reading leaves a hole that is known: it is filled, 2 pages at most (5 in the open space), or
   what is before it is let go, as Webex has it still. Nothing on screen skips over messages.
 - **What is gone** (`sync/vanished.rs`) is told by an absence, only where it can be nothing else: a
   space, from a whole list read to its end, from two in a row when it came in pages or when half would

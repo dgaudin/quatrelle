@@ -21,8 +21,8 @@ use super::super::{people, read};
 use super::{lagging, server_ms, telling, vanished};
 
 /// The most pages a hole is filled with, and of the open space: as many as its window holds.
-const FILLED: usize = 4;
-const FILLED_OPEN: usize = 10;
+const FILLED: usize = 2;
+const FILLED_OPEN: usize = 5;
 /// The most quoted messages waiting to be asked for.
 const PARENTS: usize = 20;
 
