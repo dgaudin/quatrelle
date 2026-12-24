@@ -19,7 +19,7 @@
 //! [`ChatRow::stranger`]: quatrelle_model::pim::teams::ChatRow::stranger
 
 use quatrelle_model::pim::teams::{
-    ChatKind, ChatMessage, ChatSetting, Job, MAX_MEMBERS, Member, MessageKind, News, Op, Outcome, is_internal, one_line, outside_address_ok,
+    ChatKind, ChatMessage, ChatSetting, Job, MAX_MEMBERS, Member, MessageKind, News, Op, Outcome, Picture, is_internal, one_line, outside_address_ok,
 };
 
 use super::*;
@@ -141,17 +141,50 @@ pub(crate) fn vet(w: &mut Worker, chat: &str) {
 /// A job of the engine's about a stranger's chat that would let them know something of the user, done here
 /// alone, or refused; any other is given back. Read or unread, it is so on this computer
 /// (`ChatRecord::read_here`): Teams would show them that it was read. A name and a pin, which everyone in
-/// the chat sees, are refused.
+/// the chat sees, are refused; so is what would go to them (a message, a reaction, a change of one), and what
+/// would be fetched from them (a file, a picture from elsewhere while their chat is the one open): the engine
+/// does that already, and this is the second lock.
 pub(crate) fn unseen(w: &mut Worker, job: Job) -> Option<Job> {
-    let chat = match &job {
-        Job::Op { op: Op::MarkRead { chat } } => chat,
-        Job::Setting { chat, setting } if !matches!(setting, ChatSetting::Hidden(_)) => chat,
-        _ => return Some(job),
+    let about = match &job {
+        Job::Op {
+            op:
+                Op::MarkRead { chat }
+                | Op::Send { chat, .. }
+                | Op::Edit { chat, .. }
+                | Op::Delete { chat, .. }
+                | Op::React { chat, .. }
+                | Op::Undelete { chat, .. },
+        }
+        | Job::File { chat, .. } => Some(chat.clone()),
+        Job::Setting { chat, setting } if !matches!(setting, ChatSetting::Hidden(_)) => Some(chat.clone()),
+        Job::Picture { picture: Picture::Outside { .. } } => w.open.clone(),
+        Job::Retry { seq } => w.copy.as_ref().and_then(|c| c.op_at(*seq)).map(|o| o.chat),
+        _ => None,
     };
-    let Some(mut r) = w.copy.as_ref().and_then(|c| c.chat(chat)) else { return Some(job) };
+    let Some(mut r) = about.and_then(|chat| w.copy.as_ref()?.chat(&chat)) else { return Some(job) };
     if !is_strangers(&r, &w.settings.object_id, &w.settings.tenant_id) {
         return Some(job);
     }
+    let job = match job {
+        Job::Op { op } if !matches!(op, Op::MarkRead { .. }) => {
+            crate::teams::outbox::withheld(w, op);
+            return None;
+        }
+        Job::File { chat, message, attachment, .. } => {
+            crate::teams::files::withheld(w, chat, message, attachment);
+            return None;
+        }
+        Job::Picture { picture } => {
+            log::warn!("teams: a picture from elsewhere isn't fetched for a conversation not accepted yet");
+            w.say(Event::NoPicture { picture });
+            return None;
+        }
+        Job::Retry { .. } => {
+            log::warn!("teams: nothing is sent again to a conversation not accepted yet");
+            return None;
+        }
+        job => job,
+    };
     let taken = match &job {
         Job::Setting { setting: ChatSetting::Unread | ChatSetting::ReadUpTo { .. }, .. } => {
             r.read_here = None;

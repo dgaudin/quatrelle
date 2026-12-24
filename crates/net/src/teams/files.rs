@@ -403,6 +403,12 @@ pub(crate) fn transfer(base: &str, url: &Url, cancel: &Arc<AtomicBool>) -> crate
     connected(base, url, cancel, (FLOOR, WINDOW))
 }
 
+/// A file of a stranger's chat, not accepted yet: refused, nothing asked (`sync/strangers.rs`).
+pub(crate) fn withheld(w: &mut Worker, chat: String, message: String, attachment: String) {
+    log::warn!("teams: a file of a conversation not accepted yet isn't downloaded");
+    tell(w, (chat, message, attachment), failed(FileWhy::Refused, None));
+}
+
 /// [`Job::File`](quatrelle_model::pim::teams::Job::File): the file `attachment` of the message
 /// `message` (made at `created`) of `chat`, to download and save. Ids that can't be the copy's are
 /// dropped. Signed out or offline: "Offline". Not a file the copy's message carries (that chat's,

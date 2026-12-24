@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Tests: the chats another organisation made, and who writes for the first time from outside.
 
-use quatrelle_model::pim::teams::{ChatKind, ChatSetting, Member, ROW_PEOPLE};
+use quatrelle_model::pim::teams::{ChatKind, ChatSetting, FileOutcome, Member, OutState, Picture, ROW_PEOPLE, Unsent};
 
 use super::*;
 use crate::fake_graph::outside::{DESK, DESK_ID, HOME, OTTO, THEIR_GROUP, ZOE_ID, with_clients};
@@ -461,4 +461,70 @@ fn someone_who_cant_be_read_is_someone_all_the_same() {
     }
     assert!(r.row(OTHER).people.is_empty() && r.row(GROUP).people.is_empty());
     assert_eq!(r.row(PLANNED).kind, ChatKind::Meeting);
+}
+
+/// The second lock, whatever the engine let by: nothing goes to a stranger's chat, nor is a file or a picture
+/// from elsewhere fetched for it, until they are accepted.
+#[test]
+fn nothing_goes_to_a_stranger_whoever_asks() {
+    let (mut r, chat, _) = a_stranger_writes(with_clients());
+    r.w.job(Job::Open { chat: Some(chat.clone()) });
+    let (c, message) = (|| chat.clone(), || "1".to_string());
+    let words = || quatrelle_mime::teams_text("Hello");
+    let ops = |n: usize| {
+        let local = |i: usize| format!("{n}-{i}");
+        [
+            model::Op::Send { chat: c(), local: local(1), body: words(), mentions: vec![], parts: vec![] },
+            model::Op::Edit { chat: c(), local: local(2), message: message(), created: 1, body: words(), mentions: vec![] },
+            model::Op::Delete { chat: c(), local: local(3), message: message(), created: 1 },
+            model::Op::React { chat: c(), local: local(4), message: message(), created: 1, emoji: "👍".into(), on: true },
+            model::Op::Undelete { chat: c(), local: local(5), message: message(), created: 1 },
+        ]
+    };
+    let file = Job::File { chat: c(), message: message(), created: 1, attachment: "f1".into() };
+    let picture = Picture::Outside { url: "https://pictures.example/pixel.gif".into() };
+    // Fetched, it would come.
+    r.w.hooks.outside = Some(|_, _, _| Ok(crate::http::Response { status: 200, body: b"GIF89a".to_vec(), ..Default::default() }));
+    let (hits, from) = (r.all_hits(), r.events().len());
+    ops(1).into_iter().for_each(|op| r.w.job(Job::Op { op }));
+    r.w.job(file.clone());
+    r.w.job(Job::Picture { picture: picture.clone() });
+    assert_eq!((r.all_hits(), r.w.copy.as_ref().unwrap().ops().len()), (hits, 0));
+    let said: Vec<model::Event> = r.events().into_iter().skip(from).collect();
+    let refused = |e: &model::Event| match e {
+        model::Event::Outbox { items, took: Some(_), .. } => {
+            matches!(items.as_slice(), [o] if o.seq == 0 && o.state == OutState::NotSent { reason: Unsent::Refused, code: None })
+        }
+        model::Event::File { outcome, .. } => matches!(outcome, FileOutcome::Failed { why: model::FileWhy::Refused, .. }),
+        model::Event::NoPicture { picture: p } => *p == picture,
+        _ => false,
+    };
+    assert_eq!(said.iter().filter(|e| refused(e)).count(), 7, "{said:?}");
+    // A chat of a colleague's, or theirs once accepted: taken.
+    r.w.job(Job::Op { op: model::Op::Send { chat: ZOE.into(), local: "2-1".into(), body: words(), mentions: vec![], parts: vec![] } });
+    r.w.job(Job::Vet { chat: chat.clone() });
+    r.w.job(Job::Op { op: ops(3)[0].clone() });
+    r.turns(Duration::from_secs(10));
+    assert_eq!(r.hits("post"), 2);
+}
+
+/// One that waited to go, or wasn't sent, in a chat that is a stranger's by now (deleted, then listed again as
+/// new): it isn't sent again.
+#[test]
+fn nothing_waits_to_go_to_a_stranger() {
+    let (mut r, chat, _) = a_stranger_writes(with_clients());
+    r.w.job(Job::Vet { chat: chat.clone() });
+    r.fake(|t| t.forbid_post.push(chat.clone()));
+    let send =
+        model::Op::Send { chat: chat.clone(), local: "1-1".into(), body: quatrelle_mime::teams_text("Hello"), mentions: vec![], parts: vec![] };
+    r.w.job(Job::Op { op: send });
+    r.turns(Duration::from_secs(10));
+    let seq = r.w.copy.as_ref().unwrap().ops()[0].seq;
+    assert_eq!(r.hits("post"), 1);
+    let copy = r.w.copy.as_ref().unwrap();
+    copy.put_chat(&ChatRecord { vetted: Some(false), ..r.record(&chat) }).unwrap();
+    r.fake(|t| t.forbid_post.clear());
+    r.w.job(Job::Retry { seq });
+    r.turns(Duration::from_secs(10));
+    assert_eq!(r.hits("post"), 1);
 }

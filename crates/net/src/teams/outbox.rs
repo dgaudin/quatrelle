@@ -58,11 +58,13 @@ mod changes;
 mod held;
 mod parts;
 mod settings;
+mod withheld;
 
 pub(crate) use changes::gone;
 use held::Held;
 pub(crate) use parts::{offline_changed, uploaded};
 pub(crate) use settings::{overlay, pinned, remove, setting};
+pub(crate) use withheld::withheld;
 
 /// The most chats waiting to be marked read.
 const MARKS_MAX: usize = 1_000;
