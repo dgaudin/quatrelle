@@ -354,7 +354,12 @@ impl Check<'_> {
         // One not known is a row of numbers of the server's own.
         let key = if info.key.starts_with(|c: char| c.is_ascii_digit()) { "a key of another kind" } else { &info.key };
         self.say(format!("server's certificate: {key}, from {} to {}, {more}", day(info.not_before), day(info.not_after)));
-        self.say(format!("  SHA-256 {}", info.fingerprint));
+        // Public authorities publish what they sign: the fingerprint finds it there, its names with it.
+        self.say(if own_issuer || self.asked.names {
+            format!("  SHA-256 {}", info.fingerprint)
+        } else {
+            "  SHA-256 <fingerprint> (an authority's public records could tell the server's name by it; --names shows it)".into()
+        });
         let named = |n: &str| self.words.name(n, if n.eq_ignore_ascii_case(&host) { "<server>, the one given" } else { "<another name>" });
         let subject = if info.name.is_empty() { "none".to_string() } else { named(&info.name) };
         let issuer = if own_issuer { "itself (self-signed)".to_string() } else { self.words.name(&info.issuer, "<issuer>") };

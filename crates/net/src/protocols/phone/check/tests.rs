@@ -60,7 +60,7 @@ fn how() -> How<'static> {
 }
 
 fn run_with(server: &Cucm, how: How<'_>) -> Run {
-    crate::stream::test_loopback(&[HOST, "other.example"]);
+    crate::stream::test_loopback(&[HOST, "other.example", "mail.corp.test"]);
     let trust = how.trust.unwrap_or_else(|| Trust::given(&server.certificate).unwrap());
     let line = how.line.then(|| Line {
         certificate: ours().1.clone(),
@@ -270,6 +270,21 @@ fn a_server_that_speaks_first_is_heard_from_the_beginning() {
         r.says("the server asked whether the phone is there (OPTIONS): answered yes");
         assert!(server.told.lock().unwrap().lines.iter().any(|l| l == "OPTIONS 200"));
         nobody_stays(&server);
+    }
+}
+
+/// The fingerprint of a certificate an authority signed finds its name in public records.
+#[test]
+fn a_fingerprint_that_could_tell_a_name_is_shown_only_when_asked() {
+    use crate::stream::trust::test_certs;
+    let server = cucm::serve_as(Manners::default(), vec![test_certs::server()], test_certs::server_key());
+    let print = quatrelle_smime::cert::info(&server.certificate).unwrap().fingerprint;
+    for (trust, names) in [(Trust::Given(vec![test_certs::internal_ca()]), false), (Trust::Usual, false), (Trust::Usual, true)] {
+        let r = run_with(&server, How { host: "mail.corp.test", trust: Some(trust), line: false, names, ..how() });
+        assert_eq!(r.lines.iter().any(|l| l.contains(&print)), names, "{:#?}", r.lines);
+        if !names {
+            r.says("  SHA-256 <fingerprint> (");
+        }
     }
 }
 
