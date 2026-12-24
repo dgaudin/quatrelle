@@ -134,7 +134,7 @@ impl Who {
 /// a guest. An id is the same whatever its capitals.
 impl From<&Person> for Found {
     fn from(p: &Person) -> Found {
-        Found { key: p.id.to_ascii_lowercase(), name: p.name.clone(), detail: p.address.clone(), tag: p.guest.then(|| tl!("External")) }
+        Found { key: p.id.to_ascii_lowercase(), name: p.name.clone(), detail: p.address.clone(), tag: p.guest.then(|| tl!("External")), note: None }
     }
 }
 

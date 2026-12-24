@@ -18,7 +18,7 @@ struct Entry {
 impl From<&Entry> for Found {
     fn from(e: &Entry) -> Found {
         let tag = (e.kind == "group").then_some("Group");
-        Found { key: format!("{}:{}", e.kind, e.id), name: e.name.into(), detail: e.detail.into(), tag }
+        Found { key: format!("{}:{}", e.kind, e.id), name: e.name.into(), detail: e.detail.into(), tag, note: None }
     }
 }
 

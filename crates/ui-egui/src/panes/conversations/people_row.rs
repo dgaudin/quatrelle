@@ -2,11 +2,11 @@
 // Copyright (c) 2026 Didier Gaudin
 //! "To:", a line people are picked in from a directory ([`PeopleRow`]), whatever the service: the
 //! window that has one keeps it with what else it asks (`new_chat.rs`: Teams' new conversation).
-//! It holds the people picked as chips (their tag first, "External" for a guest; a cross that takes
-//! one away, Backspace in the empty field the last one), then a field whose text is looked up
+//! It holds the people picked as chips (their tag first, "External" for someone of another organisation; a
+//! cross that takes one away, Backspace in the empty field the last one), then a field whose text is looked up
 //! [`SEARCH_WAIT`] after the last key, once for each text; the people found are listed under it
-//! ([`PeopleRow::list`], where the window wants them), those picked left out: ↑ and ↓ choose, Enter
-//! or a click picks. At most [`NEW_CHAT_PEOPLE`], unless the window says otherwise ([`Takes`]): one alone,
+//! ([`PeopleRow::list`], where the window wants them), those picked left out, some of them also when the
+//! directory couldn't be searched, which is said under them: ↑ and ↓ choose, Enter or a click picks. At most [`NEW_CHAT_PEOPLE`], unless the window says otherwise ([`Takes`]): one alone,
 //! or someone named by what is typed itself, listed first.
 //!
 //! The row asks nothing itself: [`PeopleRow::line`] and [`PeopleRow::list`] return the text to look
@@ -16,15 +16,15 @@
 //! What is hostile here: the directory's names and details, drawn on one line through [`one_line`]
 //! (no control or bidi character) and as text, never as markup. A name may be, or look like,
 //! someone else's: an entry of Talk's always has its id beside it, which no name pushes out, and a
-//! chip has it in its tip. Only the people the directory gave
-//! are listed, and whoever the window reads in what is typed. What the row asks is bounded: [`PEOPLE_QUERY_CHARS`] characters, a look-up once for
-//! each text and only after the pause; what it draws by [`PEOPLE_FOUND`] and [`NEW_CHAT_PEOPLE`].
+//! chip has it in its tip; what the tag means for the user is in both tips. Only the people the directory gave
+//! are listed, and whoever the window reads in what is typed. What the row asks is bounded: the characters the
+//! service's search takes ([`Takes::asked`]), a look-up once for each text and only after the pause; what it draws by [`PEOPLE_FOUND`] and [`NEW_CHAT_PEOPLE`].
 
 use std::borrow::Cow;
 
 use egui::{Color32, Id, Key, Modifiers, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 use quatrelle_engine::model::pim::talk::{TalkPick, TalkSource};
-use quatrelle_engine::model::pim::teams::{NEW_CHAT_PEOPLE, PEOPLE_FOUND, PEOPLE_QUERY_CHARS, one_line};
+use quatrelle_engine::model::pim::teams::{NEW_CHAT_PEOPLE, PEOPLE_FOUND, PEOPLE_QUERY_CHARS, one_line, outside_address_ok};
 
 use crate::icons::{self, Icon};
 use crate::theme::{self, Tokens};
@@ -39,8 +39,9 @@ const ROW_W: f32 = 560.0;
 const FIELD_MIN: f32 = 180.0;
 /// How tall a chip is.
 const CHIP_H: f32 = 30.0;
-/// The widest a chip's name is drawn.
+/// The widest a chip's name is drawn, and the space between what a chip holds.
 const CHIP_NAME: f32 = 220.0;
+const CHIP_GAP: f32 = 4.0;
 
 /// Someone the directory gave, as the row draws them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,6 +53,9 @@ pub(crate) struct Found {
     pub(crate) detail: String,
     /// Framed before the name, in the interface's language ("External").
     pub(crate) tag: Option<&'static str>,
+    /// What the user should know before writing to them, in the interface's language: in the tip, and an
+    /// "i" at the end of their row.
+    pub(crate) note: Option<&'static str>,
 }
 
 /// An entry of a Nextcloud server's directory: its kind before the name unless it is a person of
@@ -70,7 +74,7 @@ impl From<&TalkPick> for Found {
         let parts = [id.as_str(), said.as_str()].into_iter().filter(|x| !x.is_empty() && *x != p.name);
         let mut parts: Vec<&str> = parts.collect();
         parts.dedup();
-        Found { key: format!("{}:{}", p.source.code(), p.id), name: p.name.clone(), detail: parts.join(" · "), tag }
+        Found { key: format!("{}:{}", p.source.code(), p.id), name: p.name.clone(), detail: parts.join(" · "), tag, note: None }
     }
 }
 
@@ -91,6 +95,8 @@ pub(crate) struct Takes<P> {
     pub(crate) most: usize,
     /// The longest text typed, in characters.
     pub(crate) chars: usize,
+    /// The longest text the directory is asked for, in characters: a longer one finds nobody there.
+    pub(crate) asked: usize,
     /// Whoever a text names by itself, whatever the directory finds (a whole address), and what their
     /// row says.
     pub(crate) whole: fn(&str) -> Option<(P, String)>,
@@ -118,7 +124,7 @@ pub(crate) struct PeopleRow<P> {
 
 impl<P> Default for PeopleRow<P> {
     fn default() -> Self {
-        PeopleRow::taking(Takes { most: NEW_CHAT_PEOPLE, chars: PEOPLE_QUERY_CHARS, whole: |_| None })
+        PeopleRow::taking(Takes { most: NEW_CHAT_PEOPLE, chars: PEOPLE_QUERY_CHARS, asked: PEOPLE_QUERY_CHARS, whole: |_| None })
     }
 }
 
@@ -134,9 +140,9 @@ enum Listed<'a, P> {
     /// Nothing typed (or no one more can be picked).
     Nothing,
     Searching,
-    Failed,
-    /// The people found, those picked left out.
-    People(Vec<(&'a P, Found)>),
+    /// The people found, those picked left out; and whether the directory couldn't be searched (they are known
+    /// without it).
+    People(Vec<(&'a P, Found)>, bool),
 }
 
 impl<P: Clone> PeopleRow<P>
@@ -168,7 +174,15 @@ where
                 // Each drawn, the one whose cross was clicked taken away after.
                 let mut gone = None;
                 for (i, p) in self.picked.iter().enumerate() {
-                    if chip(ui, t, &Found::from(p)) {
+                    let f = Found::from(p);
+                    // Whole on its line: on the next one where this one has no room left, its name cut
+                    // where no line has.
+                    let beside = ui.max_rect().width() - around(ui, t, &f);
+                    let (name, _) = laid(ui, &f.name, theme::regular(13.0), t.text, beside.clamp(24.0, CHIP_NAME));
+                    if ui.available_size_before_wrap().x < name.size().x + around(ui, t, &f) {
+                        ui.end_row();
+                    }
+                    if chip(ui, t, &f, name) {
                         gone = Some(i);
                     }
                 }
@@ -233,9 +247,9 @@ where
         let said = match self.listed(answer) {
             Listed::Nothing => return None,
             Listed::Searching => Some((tl!("Searching…"), t.dim)),
-            Listed::Failed => Some((tl!("The directory couldn't be searched"), t.danger)),
-            Listed::People(_) if people.is_empty() => Some((tl!("No one found"), t.dim)),
-            Listed::People(_) => None,
+            Listed::People(_, true) => Some((tl!("The directory couldn't be searched"), t.danger)),
+            Listed::People(..) if people.is_empty() => Some((tl!("No one found"), t.dim)),
+            Listed::People(..) => None,
         };
         if people.is_empty() {
             if let Some((text, color)) = said {
@@ -269,8 +283,8 @@ where
     fn rows<'a>(&self, answer: Option<&Answer<'a, P>>) -> Vec<(Cow<'a, P>, Found)> {
         let found = match self.listed(answer) {
             Listed::Nothing => return Vec::new(),
-            Listed::People(p) => p,
-            Listed::Searching | Listed::Failed => Vec::new(),
+            Listed::People(p, _) => p,
+            Listed::Searching => Vec::new(),
         };
         let query = self.to.trim();
         let whole = (self.takes.whole)(query).filter(|_| !found.iter().any(|(_, f)| f.detail.eq_ignore_ascii_case(query)));
@@ -305,18 +319,17 @@ where
         if query.is_empty() || self.picked.len() >= self.takes.most {
             return Listed::Nothing;
         }
-        // Longer than a name: the directory isn't asked.
-        if query.chars().count() > PEOPLE_QUERY_CHARS {
-            return Listed::People(Vec::new());
+        // Longer than what it takes: the directory isn't asked.
+        if query.chars().count() > self.takes.asked {
+            return Listed::People(Vec::new(), false);
         }
         match answer.filter(|a| a.query == query) {
             None => Listed::Searching,
             Some(a) if a.waiting => Listed::Searching,
-            Some(a) if a.failed => Listed::Failed,
             Some(a) => {
                 let picked: Vec<String> = self.picked.iter().map(|p| Found::from(p).key).collect();
                 let found = a.people.iter().take(PEOPLE_FOUND).map(|p| (p, Found::from(p)));
-                Listed::People(found.filter(|(_, f)| !picked.contains(&f.key)).collect())
+                Listed::People(found.filter(|(_, f)| !picked.contains(&f.key)).collect(), a.failed)
             }
         }
     }
@@ -385,20 +398,25 @@ where
     }
 }
 
-/// A person picked, as a chip: their tag first, the name on one line, all that is known of them in
-/// its tip, and a cross that takes them away (whether it was clicked).
-fn chip(ui: &mut Ui, t: &Tokens, f: &Found) -> bool {
-    let name = one_line(&f.name);
+/// How wide a chip is around its name: its margins, its tag, its cross and the spaces between.
+fn around(ui: &Ui, t: &Tokens, f: &Found) -> f32 {
+    let tag = f.tag.map_or(0.0, |tag| ui.painter().layout_no_wrap(tag.to_string(), theme::regular(11.0), t.dim).size().x + 12.0 + CHIP_GAP);
+    11.0 + tag + CHIP_GAP + 18.0
+}
+
+/// A person picked, as a chip: their tag first, the name on one line (`shown`), all that is known of them
+/// in its tip, and a cross that takes them away (whether it was clicked).
+fn chip(ui: &mut Ui, t: &Tokens, f: &Found, shown: std::sync::Arc<egui::Galley>) -> bool {
+    let name = plain(&f.name);
     let frame = egui::Frame::new().fill(t.accent_soft).corner_radius(11).inner_margin(egui::Margin { left: 8, right: 3, top: 2, bottom: 2 });
     frame
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.spacing_mut().item_spacing.x = CHIP_GAP;
                 if let Some(tag) = f.tag {
                     super::chat::tag(ui, t, tag);
                 }
-                let g = widgets::one_line(ui, &name, theme::regular(13.0), t.text, CHIP_NAME);
-                ui.label(g).on_hover_text(whole(f));
+                ui.label(shown).on_hover_text(whole(f));
                 let (r, x) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
                 widgets::named(ui, &x, &format!("{}: {name}", tl!("Remove")), true, None);
                 if x.hovered() {
@@ -412,19 +430,51 @@ fn chip(ui: &mut Ui, t: &Tokens, f: &Found) -> bool {
         .inner
 }
 
-/// All that is said of someone: their tag, their name, their detail.
+/// All that is said of someone: their tag, their name, their detail; under it, what to know of them.
 fn whole(f: &Found) -> String {
-    let (name, detail) = (one_line(&f.name), one_line(&f.detail));
-    [f.tag.unwrap_or_default(), &name, &detail].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ")
+    let (name, detail) = (plain(&f.name), plain(&f.detail));
+    let who = [f.tag.unwrap_or_default(), &name, &detail].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(", ");
+    f.note.into_iter().fold(who, |who, note| format!("{who}\n{note}"))
 }
 
-/// A person found's row: their tag first, the name, the detail dim after it, which has up to half
-/// of the row whatever the name; on the accent's soft tint when `chosen`, all of it in a tip when
-/// something is cut.
+/// A name or a detail as it is drawn: on one line, bounded; an address, which has no hidden character, whole.
+fn plain(text: &str) -> String {
+    if outside_address_ok(text) { text.to_string() } else { one_line(text) }
+}
+
+/// `text` ([`plain`]) at most `width` wide, and whether it was cut: at its end; an address, at its beginning,
+/// its end being what says whose it is (`paul@contoso.example.evil.example` never reads as
+/// `paul@contoso.example…`).
+fn laid(ui: &Ui, text: &str, font: egui::FontId, color: Color32, width: f32) -> (std::sync::Arc<egui::Galley>, bool) {
+    if !outside_address_ok(text) {
+        let g = widgets::one_line(ui, &one_line(text), font, color, width);
+        let cut = g.elided;
+        return (g, cut);
+    }
+    let address = text;
+    let laid = |text: String| ui.painter().layout_no_wrap(text, font.clone(), color);
+    let whole = laid(address.to_string());
+    if whole.size().x <= width {
+        return (whole, false);
+    }
+    let starts: Vec<usize> = address.char_indices().map(|(i, _)| i).collect();
+    let from = |k: usize| format!("…{}", starts.get(k).and_then(|&i| address.get(i..)).unwrap_or_default());
+    // The first beginning left out that lets the rest fit.
+    let (mut cut, mut fits) = (0, starts.len());
+    while cut < fits {
+        let middle = cut.midpoint(fits);
+        if laid(from(middle)).size().x <= width { fits = middle } else { cut = middle.saturating_add(1) }
+    }
+    (laid(from(fits)), true)
+}
+
+/// A person found's row: their tag first, the name, the detail dim after it, which has up to half of the row
+/// whatever the name; an "i" at the end when there is more to know; on the accent's soft tint
+/// when `chosen`. All of it in a tip when something is cut or there is more to know.
 fn found_row(ui: &mut Ui, t: &Tokens, f: &Found, chosen: bool) -> egui::Response {
     let w = ui.available_width().min(ROW_W);
     let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
-    let name = one_line(&f.name);
+    let name = plain(&f.name);
     widgets::named(ui, &resp, &name, true, None);
     let painter = ui.painter();
     if chosen || resp.hovered() {
@@ -439,18 +489,24 @@ fn found_row(ui: &mut Ui, t: &Tokens, f: &Found, chosen: bool) -> egui::Response
         painter.galley(tag.min + vec2(5.0, 1.0), g, t.dim);
         x = tag.right() + 6.0;
     }
-    let detail = one_line(&f.detail);
-    let room = (rect.right() - 8.0 - x).max(40.0);
+    let mut right = rect.right() - 8.0;
+    if f.note.is_some() {
+        let at = Rect::from_center_size(pos2(right - 8.0, mid), vec2(16.0, 16.0));
+        icons::paint(painter, at, Icon::Info, t.dim);
+        right = at.left() - 6.0;
+    }
+    let detail = plain(&f.detail);
+    let room = (right - x).max(40.0);
     // The detail takes what the name leaves it, and never less than half of the row.
     let wide = |text: &str, font: egui::FontId| painter.layout_no_wrap(text.to_string(), font, t.text).size().x;
     let kept = if detail.is_empty() { 0.0 } else { (wide(&detail, theme::regular(12.0)) + 10.0).min(room / 2.0) };
-    let g = widgets::one_line(ui, &name, theme::regular(13.5), t.text, room - kept);
-    let (after, mut cut) = (x + g.size().x + 10.0, g.elided);
+    let (g, mut cut) = laid(ui, &name, theme::regular(13.5), t.text, room - kept);
+    let after = x + g.size().x + 10.0;
     painter.galley(pos2(x, mid - g.size().y / 2.0), g, t.text);
     if !detail.is_empty() {
-        let g = widgets::one_line(ui, &detail, theme::regular(12.0), t.dim, (rect.right() - 8.0 - after).max(24.0));
-        cut |= g.elided;
+        let (g, elided) = laid(ui, &detail, theme::regular(12.0), t.dim, (right - after).max(24.0));
+        cut |= elided;
         painter.galley(pos2(after, mid - g.size().y / 2.0), g, t.dim);
     }
-    if cut { resp.on_hover_text(whole(f)) } else { resp }
+    if cut || f.note.is_some() { resp.on_hover_text(whole(f)) } else { resp }
 }

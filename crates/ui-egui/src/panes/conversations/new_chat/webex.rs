@@ -49,8 +49,9 @@ pub(crate) enum To {
 impl From<&To> for Found {
     fn from(to: &To) -> Found {
         match to {
-            To::Person(p) => Found { key: p.id.clone(), ..Found::from(p) },
-            To::Address(a) => Found { key: a.to_ascii_lowercase(), name: a.clone(), detail: String::new(), tag: None },
+            // Webex's own word for someone of another organisation: they aren't a guest of the user's.
+            To::Person(p) => Found { key: p.id.clone(), tag: p.guest.then(|| tl!("External")), note: None, ..Found::from(p) },
+            To::Address(a) => Found { key: a.to_ascii_lowercase(), name: a.clone(), detail: String::new(), tag: None, note: None },
         }
     }
 }
@@ -70,7 +71,7 @@ pub(crate) struct NewWebex {
 
 impl Default for NewWebex {
     fn default() -> Self {
-        let takes = Takes { most: 1, chars: TO_CHARS, whole };
+        let takes = Takes { most: 1, chars: TO_CHARS, asked: PEOPLE_QUERY_CHARS, whole };
         NewWebex { people: PeopleRow::taking(takes), of: String::new(), asked: false, sending: false }
     }
 }
