@@ -159,3 +159,27 @@ fn a_conversation_opened_again_where_it_was_scrolled_up_isnt_read() {
     assert_eq!(marks(&mut a, &jobs), 1, "read once it is");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Opened at a message far above by a notification, a space isn't read before it was drawn there.
+#[test]
+fn a_space_opened_at_an_older_message_isnt_read() {
+    let (mut a, dir, jobs) = webex_app("scrolled-to-message");
+    let ctx = egui::Context::default();
+    let of = |i: i64, text: &str| super::webex::from(&format!("TT{i:03}"), BRUNO, "Bruno Lemaire", i, text);
+    let says = super::webex::list::says;
+    says(&mut a, &jobs, webex::Event::Chats { rows: vec![space(ROOF, "Roof", 1), space("TTother", "Garden", 0)], whole: true });
+    a.run("webex.open", json!({"chat": "TTother"}));
+    rest(&ctx, &mut a);
+    marks(&mut a, &jobs);
+    a.run("webex.open", json!({"chat": ROOF}));
+    crate::panes::webex::go_to(&mut a.ui.conversations, ROOF, "TT003");
+    let messages = (0..80).map(|i| of(i, &line(i))).collect();
+    says(&mut a, &jobs, webex::Event::Messages { chat: ROOF.into(), messages, fresh: true, older: false });
+    rest(&ctx, &mut a);
+    let texts = texts_of(&frame_shapes(&ctx, &mut a, vec![], SIZE));
+    assert!(texts.iter().any(|(t, _)| t == "Line 3") && !texts.iter().any(|(t, r)| t == "Line 79" && r.bottom() < 800.0 && r.left() > 330.0));
+    assert_eq!(marks(&mut a, &jobs), 0, "its end was never on screen");
+    wheel(&ctx, &mut a, -6000.0);
+    assert_eq!(marks(&mut a, &jobs), 1, "read once it is");
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -271,7 +271,8 @@ impl TeamsQueue {
 /// while it is scrolled up, nor before it was drawn since it was opened (it may open where it was scrolled up).
 pub(crate) fn say_end_shown(s: &mut Session, c: &ConversationsUi, service: ChatService) {
     let r = &c.reading;
-    let shown = s.chat_open(service).filter(|o| r.hosted_for.as_deref() == Some(o) && r.scrolled_up.as_deref() != Some(o)).map(str::to_string);
+    let here = |o: &&str| r.drawn && r.hosted_for.as_deref() == Some(o) && r.scrolled_up.as_deref() != Some(o);
+    let shown = s.chat_open(service).filter(here).map(str::to_string);
     s.chat_end_shown(service, shown.as_deref());
 }
 

@@ -26,6 +26,8 @@ pub struct Reading {
     /// The chat the following are for: its messages whose pictures were asked for (each once),
     /// and the page before last asked for (by its first message's time).
     pub hosted_for: Option<String>,
+    /// It was drawn since it was opened: before, nobody knows whether its end is on screen.
+    pub drawn: bool,
     pub hosted_asked: HashSet<String>,
     pub older_asked: Option<i64>,
     /// The chat's scroll at the last frame: (chat, its first message, how tall, where scrolled).
@@ -80,6 +82,7 @@ impl Reading {
     /// being done with its messages (its quote, its going-to, its emoji picker), doesn't hold, and
     /// it's true.
     pub(super) fn turn_to(&mut self, chat: &str) -> bool {
+        self.drawn = true;
         if self.hosted_for.as_deref() == Some(chat) {
             return false;
         }
