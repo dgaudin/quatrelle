@@ -81,7 +81,10 @@ pub(super) fn certificate(p: Problem, given: bool) -> Why {
             "it is for other names than the server given",
             "run the check with a name the certificate has, or give this node's own CallManager certificate with --trust: the difference is then said, not refused",
         ),
-        Problem::Expired => ("it is out of date", "renew the CallManager certificate, or this computer's clock"),
+        Problem::Expired => (
+            "it is out of date",
+            "this computer's clock; if it is right, say so when you send these lines back: renewing a CallManager certificate is the CUCM's own maintenance, not a step of this check, as every phone knows the node by it",
+        ),
         Problem::NotYet => ("it isn't valid yet", "this computer's clock, and the CUCM's"),
         Problem::Distrusted => ("this computer distrusts it, or an authority it comes from", "the untrusted certificates of this computer"),
         Problem::Unusable => ("it can't be read, or it can't be a server's", "the CallManager certificate of this node"),
@@ -92,8 +95,8 @@ pub(super) fn certificate(p: Problem, given: bool) -> Why {
 /// A connection lost. `shown`: our certificate was given; `asks`: one was asked for.
 pub(super) fn lost(l: &Lost, asks: bool, shown: bool) -> Why {
     const LOADED: &str = "that quatrelle-phone.pem was loaded on this node (Cisco Unified OS Administration > Security > Certificate Management, \
-                          purpose CallManager-trust) and the Cisco CallManager service restarted since; and that the phone security profile's \
-                          name, or its X.509 Subject Name where it has one, is the certificate's name";
+                          purpose CallManager-trust) and the Cisco CallManager service restarted since (that interrupts the node's phones: \
+                          outside working hours); and that the test phone's security profile has the certificate's name";
     match l {
         Lost::Alert(Alert::CertificateRequired) => why("the CUCM wants a certificate and got none", "give one with --certificate", "RFC 8446"),
         Lost::Alert(Alert::HandshakeFailure | Alert::NoCertificate) if asks && !shown => {
@@ -112,7 +115,7 @@ pub(super) fn lost(l: &Lost, asks: bool, shown: bool) -> Why {
         }
         Lost::Alert(Alert::HandshakeFailure | Alert::ProtocolVersion | Alert::InsufficientSecurity) | Lost::Refused => why(
             "the CUCM and Quatrelle have no encryption in common",
-            "the TLS Ciphers enterprise parameter allows TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 or TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, and TLS 1.2 or 1.3 is on; Quatrelle doesn't take the older TLS_RSA_WITH_AES_128_CBC_SHA",
+            "to read only, as it is the whole cluster's, the TLS Ciphers enterprise parameter, and send it back with these lines: Quatrelle takes TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 or TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 in TLS 1.2 or 1.3, and not the older TLS_RSA_WITH_AES_128_CBC_SHA",
             "Cisco, SIP Line Messaging Guide, for the names; our reading, for the cause",
         ),
         Lost::Alert(_) => why("the CUCM ended the connection, for the reason it gives", "the CUCM's traces at the time of the check", OURS),

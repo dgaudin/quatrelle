@@ -450,7 +450,7 @@ impl Registration {
             }
             // An event nobody asked for (RFC 6665).
             "NOTIFY" => (489, "Bad Event", Request::Other),
-            "INVITE" => (486, "Busy Here", Request::Call),
+            "INVITE" => (assumed::BUSY.0, assumed::BUSY.1, Request::Call),
             "REFER" => (603, "Decline", Request::Transfer),
             "BYE" | "CANCEL" | "INFO" | "MESSAGE" | "PRACK" | "PUBLISH" | "REGISTER" | "SUBSCRIBE" | "UPDATE" => {
                 (405, "Method Not Allowed", Request::Other)

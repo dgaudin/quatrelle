@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+use super::super::tls::Problem;
 use super::*;
 use crate::phone::certificate;
 use crate::phones::cucm::{self, Cucm, HOST, HangsUp, LINE, Manners, PASSWORD, USER};
@@ -239,6 +240,44 @@ fn a_refusals_own_words_are_said_without_whom_they_name() {
     assert_eq!((seconds(120), seconds(331_234_567)), ("120 s".into(), "more than a day".into()));
 }
 
+/// Whoever reads these lines administers telephones in use: what is the whole cluster's is to be read,
+/// and what interrupts them comes with when to do it.
+#[test]
+fn nothing_is_advised_that_could_stop_the_telephones_in_use() {
+    use rustls::AlertDescription as Alert;
+    let mut said = String::new();
+    let mut advise = |look: &str| {
+        for (what, unless) in [
+            ("restarted", "outside working hours"),
+            ("TLS Ciphers", "to read only"),
+            ("service parameters", "to read only"),
+            ("renew the", "never"),
+            ("renewing", "the CUCM's own maintenance"),
+            ("delete", "test phone"),
+            ("SIP Phone Secure Port is", "never"),
+        ] {
+            assert!(!look.contains(what) || look.contains(unless), "{what:?} without {unless:?}: {look}");
+        }
+        said.push_str(look);
+    };
+    for p in [Problem::Unknown, Problem::Name, Problem::Expired, Problem::NotYet, Problem::Distrusted, Problem::Unusable] {
+        advise(&said::certificate(p, true).1);
+        advise(&said::certificate(p, false).1);
+    }
+    for l in [Lost::Alert(Alert::UnknownCA), Lost::Alert(Alert::HandshakeFailure), Lost::Closed, Lost::NotTls, Lost::Late, Lost::Refused, Lost::Other]
+    {
+        advise(&said::lost(&l, true, true).1);
+        advise(&said::lost(&l, false, false).1);
+    }
+    assumed::WARNINGS.iter().for_each(|k| advise(k.look));
+    (400..600).filter_map(assumed::status).for_each(|k| advise(k.look));
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let asked = Asked { server: Server { host: "127.0.0.1".into(), port }, trust: Trust::Usual, line: None, names: false };
+    let mut person = Person { password: &mut || Err("never asked".into()), stop: Arc::default(), registering: Arc::default() };
+    run(&asked, &mut person, &mut |l| advise(l)).unwrap();
+    assert!(said.contains("outside working hours") && said.contains("to read only") && said.contains("--server"));
+}
+
 #[test]
 fn a_longer_registration_is_asked_for_when_wanted() {
     let (server, r) = go(Manners { least: 600, ..known() });
@@ -253,7 +292,7 @@ fn a_call_is_never_answered() {
     let sends = vec![("INVITE", "Supported: timer"), ("OPTIONS", "Accept: application/sdp"), ("REFER", "Refer-To: <sip:evil.example>")];
     let (server, r) = go(Manners { sends, ..known() });
     assert_eq!(r.answer, Ok(Answer::Yes));
-    r.says("a call came during the check: answered busy");
+    r.says("a call came during the check: answered busy; if the line has other phones, they should go on ringing (our reading)");
     r.says("message waiting light: not announced");
     let told = server.told.lock().unwrap();
     for line in ["INVITE 486", "OPTIONS 200", "REFER 603"] {

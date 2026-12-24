@@ -243,7 +243,7 @@ impl Check<'_> {
         };
         self.say(format!("port {port}: {how}"));
         self.next = format!(
-            "check that the SIP Phone Secure Port is {port} (System > Cisco Unified CM), that the Cisco CallManager service runs on this node, and that the firewall lets this computer reach it; then run this again"
+            "read the node's SIP Phone Secure Port (System > Cisco Unified CM), and give it with --server if it isn't {port}; see that the Cisco CallManager service runs on this node, and that the firewall lets this computer reach it; then run this again"
         );
         if port != assumed::CLEAR_PORT {
             // Opened and closed: not a byte is sent.
@@ -611,7 +611,7 @@ impl Check<'_> {
                     // Said at the end, there or not.
                     Request::MessageWaiting => None,
                     Request::Options => Some("the server asked whether the phone is there (OPTIONS): answered yes"),
-                    Request::Call => Some("a call came during the check: answered busy; the line's other phones ring as usual"),
+                    Request::Call => Some(assumed::BUSY_SAID),
                     Request::Transfer => Some("the server asked for a transfer (REFER): declined"),
                     Request::Other => Some("the server asked for something this check doesn't do: answered so"),
                 } {

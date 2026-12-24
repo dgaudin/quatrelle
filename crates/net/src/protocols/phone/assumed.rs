@@ -59,6 +59,13 @@ pub const EXPIRES_MAX: u32 = 3600;
 /// announced`, though the line has a mailbox.
 pub const LISTEN: Duration = Duration::from_secs(12);
 
+/// What a call to the line is answered while the check runs, and what is said of it (ours: with a line
+/// on several telephones, CUCM is thought to go on ringing the others, as it does when one of them is
+/// busy). Wrong: whoever calls hears the busy tone at once, though another telephone of the line is
+/// free.
+pub const BUSY: (u16, &str) = (486, "Busy Here");
+pub const BUSY_SAID: &str = "a call came during the check: answered busy; if the line has other phones, they should go on ringing (our reading)";
+
 /// The event a message waiting light comes with (SIP Line, RFC 3842).
 pub const MESSAGE_WAITING: &str = "message-summary";
 
@@ -94,7 +101,7 @@ pub const WARNINGS: &[Known] = &[
     Known {
         words: "device type mismatch",
         means: "the phone is configured as another kind of phone",
-        look: "the phone's type is Third-party AS-SIP Endpoint; if not, delete it and add it again with that type",
+        look: "the test phone's type is Third-party AS-SIP Endpoint; if not, delete that test phone, and add it again with that type",
         source: ALARMS,
     },
     Known {
@@ -130,7 +137,7 @@ pub const WARNINGS: &[Known] = &[
     Known {
         words: "sip trunk disallows register",
         means: "this computer's address is the one of a SIP trunk, which can't be a phone",
-        look: "no SIP trunk has this computer's address as its destination",
+        look: "whether a SIP trunk has this computer's address as its destination; if one has, leave it and run the check from another computer",
         source: FORUMS,
     },
 ];
@@ -141,7 +148,7 @@ pub fn status(status: u16) -> Option<Known> {
     match status {
         403 => known(
             "the CUCM doesn't allow it, or not in this state",
-            "the phone's Device Security Profile is the one made for it (Encrypted, TLS, digest), and the phone was reset after it was changed",
+            "the test phone's Device Security Profile is the one made for it (Encrypted, TLS, digest), and Apply Config was done on this phone since",
             "Cisco, SIP Line Messaging Guide, for the meaning; our reading, for what to check",
         ),
         404 => known(
@@ -151,7 +158,7 @@ pub fn status(status: u16) -> Option<Known> {
         ),
         405 => known(
             "this port or address isn't for phones",
-            "the port is the SIP Phone Secure Port (System > Cisco Unified CM), and no SIP trunk has this computer's address",
+            "the port given is the node's SIP Phone Secure Port (System > Cisco Unified CM); and whether a SIP trunk has this computer's address: if one has, run the check from another computer",
             "our reading",
         ),
         407 => known(
@@ -161,7 +168,7 @@ pub fn status(status: u16) -> Option<Known> {
         ),
         423 => known(
             "the registration asked for is too short",
-            "the SIP profile's Timer Register Expires, and the station keepalive interval of the service parameters",
+            "the Timer Register Expires of the test phone's own SIP profile; and, to read only as it is every phone's, the station keepalive interval of the service parameters",
             "Cisco, SIP Line Messaging Guide, for the meaning; our reading, for what to check",
         ),
         500 | 503 => known(
