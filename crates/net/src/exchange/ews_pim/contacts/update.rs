@@ -53,7 +53,7 @@ pub(in crate::exchange::ews_pim) fn push_cards(c: &Client, pim: &Pim, out: &mut 
 fn push_group(c: &Client, pim: &Pim, k: &StoredCard, out: &mut DavSync) {
     let id = k.href.trim_start_matches("contact:");
     match group::write(c, pim, k, id, &mut out.errors) {
-        Ok(group::Written::Done(stored)) => out.pushed_cards.push(stored),
+        Ok(group::Written::Done(stored)) => out.pushed_cards.push(*stored),
         Ok(group::Written::Refused(theirs, why)) => {
             out.errors.push(format!("{}: {why}", k.card.display()));
             out.cards_set_aside.push(k.card.uid.clone());

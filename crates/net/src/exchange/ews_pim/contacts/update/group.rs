@@ -26,7 +26,7 @@ const CONFLICT: &str = "ErrorIrresolvableConflict";
 
 /// What became of a group's change.
 pub(super) enum Written {
-    Done(StoredCard),
+    Done(Box<StoredCard>),
     /// Refused for good: the server's group, to have back here, and why.
     Refused(Box<StoredCard>, String),
 }
@@ -200,7 +200,7 @@ pub(super) fn write(c: &Client, pim: &Pim, k: &StoredCard, id: &str, errors: &mu
             (id, etag) = (new, key);
         }
     }
-    Ok(Written::Done(StoredCard { book: book.into(), href: format!("contact:{id}"), etag, card, dirty: false }))
+    Ok(Written::Done(Box::new(StoredCard { book: book.into(), href: format!("contact:{id}"), etag, card, dirty: false })))
 }
 
 /// Whether the group has now everyone in `add` and no one in `remove`. One that can't be read

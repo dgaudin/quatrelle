@@ -208,10 +208,9 @@ impl Data {
 /// Each of a contact group's members given a key of its own, as Exchange gives them.
 pub(super) fn key_members(group: &mut El) {
     let Some(l) = group.kids.iter_mut().find(|k| k.name == "Members") else { return };
-    let mut next = l.kids.iter().filter_map(|m| m.attr("Key")?.strip_prefix('m')?.parse::<usize>().ok()).max().map_or(0, |n| n + 1);
-    for m in l.kids.iter_mut().filter(|m| m.attr("Key").is_none()) {
+    let first = l.kids.iter().filter_map(|m| m.attr("Key")?.strip_prefix('m')?.parse::<usize>().ok()).max().map_or(0, |n| n + 1);
+    for (next, m) in (first..).zip(l.kids.iter_mut().filter(|m| m.attr("Key").is_none())) {
         m.attrs.push(("Key".into(), format!("m{next}")));
-        next += 1;
     }
 }
 
