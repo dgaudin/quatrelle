@@ -515,6 +515,8 @@ const FOOTER_GAP: f32 = 10.0;
 struct Footer {
     at: Option<Rect>,
     taken: bool,
+    /// How wide the row's buttons are: the dialog is never narrower, or they'd be cut.
+    buttons: f32,
 }
 
 fn footer_id() -> egui::Id {
@@ -543,7 +545,10 @@ pub(crate) fn button_row<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     if let Some(Some(rect)) = take_footer(ui) {
         let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
         row.set_clip_rect(rect);
-        return add(&mut row);
+        let out = add(&mut row);
+        let buttons = row.min_rect().width();
+        ui.data_mut(|d| d.get_temp_mut_or_default::<Footer>(footer_id()).buttons = buttons);
+        return out;
     }
     ui.allocate_ui_with_layout(vec2(ui.available_width(), ROW_H), layout, add).inner
 }
@@ -617,7 +622,7 @@ pub(crate) fn show(
     // Its buttons' place, as laid out the frame before, for its row of buttons to take.
     let foot_id = id.with("footer");
     let foot_was: Option<Rect> = ctx.data(|data| data.get_temp(foot_id));
-    ctx.data_mut(|data| data.insert_temp(footer_id(), Footer { at: foot_was, taken: false }));
+    ctx.data_mut(|data| data.insert_temp(footer_id(), Footer { at: foot_was, ..Default::default() }));
     // Laid out each time it opens as it was the first time. Its area keeps the size it was last drawn
     // at, and a dialog that closes by itself, its answer come, is drawn empty a last time: it opened
     // again as narrow as its frame (or as the app's window had been).
@@ -636,10 +641,12 @@ pub(crate) fn show(
                 .show(ui, |ui| body(ui, d, s, people, pics, t, acts));
             // Its buttons' place, taken by its row: laid out again when it moves (as it opens, or
             // grows), so they're never drawn a frame out of place.
-            let taken = ui.data(|data| data.get_temp::<Footer>(footer_id())).is_some_and(|f| f.taken);
-            let foot = taken.then(|| {
+            let row = ui.data(|data| data.get_temp::<Footer>(footer_id())).filter(|f| f.taken);
+            let foot = row.map(|row| {
                 ui.add_space((FOOTER_GAP - between).max(0.0));
-                ui.allocate_exact_size(vec2(scrolled.inner_rect.width(), ROW_H), Sense::hover()).0
+                // As wide as what's over them, not as the room the dialog could have taken.
+                let width = scrolled.content_size.x.max(row.buttons).min(scrolled.inner_rect.width());
+                ui.allocate_exact_size(vec2(width, ROW_H), Sense::hover()).0
             });
             if foot != foot_was {
                 ui.data_mut(|data| {
