@@ -36,6 +36,19 @@ impl Category {
     }
 }
 
+/// The longest name of a category, in characters (as Outlook's).
+const CATEGORY_CHARS: usize = 255;
+
+/// A category's name as a server or a message says it, fit to be shown: one line, not too long,
+/// with nothing that turns the text around it (bidi embeddings, overrides, isolates). `None`
+/// otherwise: changed to fit, it would name another category.
+pub fn category_name(said: &str) -> Option<&str> {
+    let name = said.trim();
+    let turns = |c: char| matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{2028}' | '\u{2029}');
+    let fits = !name.is_empty() && name.chars().nth(CATEGORY_CHARS).is_none() && !name.chars().any(|c| c.is_control() || turns(c));
+    fits.then_some(name)
+}
+
 /// The colours a category can have: Quatrelle's first eight, then the rest of Outlook's 25, so
 /// a category made in Outlook keeps its colour here.
 pub const CATEGORY_COLORS: u8 = 26;

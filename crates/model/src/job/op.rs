@@ -46,8 +46,9 @@ pub enum Op {
         keys: Vec<MessageKey>,
         keyword: String,
         on: bool,
-        /// A category's name, for the servers that keep categories by name (Exchange); none for
-        /// other keywords.
+        /// A category's name, for the servers that keep categories by name (Exchange); with
+        /// [`crate::OTHER`], the sender whose mail to come goes the same way; none for other
+        /// keywords.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         name: Option<String>,
     },

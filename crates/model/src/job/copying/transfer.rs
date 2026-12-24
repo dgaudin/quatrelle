@@ -243,7 +243,14 @@ impl TransferMarks {
             follow_up: FollowUp::default(),
             completed: 0,
             received: [m.received, m.date].into_iter().find(|t| *t > 0),
-            categories: m.flags.keywords.iter().filter(|k| is_keyword(k)).take(KEYWORDS_MAX).map(|k| (k.clone(), String::new())).collect(),
+            categories: m
+                .flags
+                .keywords
+                .iter()
+                .filter(|k| is_keyword(k) && !k.eq_ignore_ascii_case(crate::OTHER))
+                .take(KEYWORDS_MAX)
+                .map(|k| (k.clone(), String::new()))
+                .collect(),
         }
     }
 }

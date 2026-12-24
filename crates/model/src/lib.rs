@@ -160,6 +160,11 @@ pub struct Flags {
     /// Other keywords (RFC 3501 §2.3.2): categories (`$label1`, `work`…), `$Pinned`, `$Junk`…
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keywords: Vec<String>,
+    /// The categories the mailbox last said the message has, as [`keyword_for`] their names
+    /// (Microsoft 365; `None`: never said). One the message carries here that isn't among them is
+    /// kept on this computer only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_categories: Option<Vec<String>>,
     /// The follow-up's start and due days and its reminder, as the server keeps them
     /// ([`FollowUp`]); what a server that has nowhere for them (IMAP, POP) leaves out is kept
     /// in the preferences instead.
@@ -185,6 +190,10 @@ pub const PINNED: &str = "$Pinned";
 /// The keyword that marks a message's follow-up complete (Follow Up › Mark Complete): no longer
 /// flagged, but done, as Outlook shows it with a tick.
 pub const FOLLOW_UP_COMPLETE: &str = "$FollowUpComplete";
+/// The keyword of a message Microsoft 365 puts in Other rather than Focused
+/// (`inferenceClassification`). A change that sets it or takes it off carries, as its name, the
+/// sender's address when it is for all their mail to come.
+pub const OTHER: &str = "$Other";
 
 /// Whether `k` can be sent as an IMAP keyword: an atom (no spaces, brackets, wildcards, quotes or
 /// controls), not a system flag, at most 64 characters.
@@ -259,6 +268,18 @@ impl Flags {
     /// categories by name, and they're read back as [`keyword_for`] the name.
     pub fn set_category(&mut self, keyword: &str, name: Option<&str>, on: bool) {
         self.set_keyword(keyword, on);
+        // (Its name is a sender's address.)
+        if keyword.eq_ignore_ascii_case(OTHER) {
+            return;
+        }
+        // On its way to the mailbox: one it doesn't say next was taken off elsewhere since.
+        if on
+            && let Some(alias) = name.map(keyword_for)
+            && let Some(said) = self.server_categories.as_mut()
+            && !said.iter().any(|k| k.eq_ignore_ascii_case(&alias))
+        {
+            said.push(alias);
+        }
         // Done is not flagged: Exchange's Mark Complete sends the keyword alone (the flag's own
         // text stays on the server), so the flag goes here, at once, as the server's state 1 does.
         if on && keyword.eq_ignore_ascii_case(FOLLOW_UP_COMPLETE) {
@@ -267,6 +288,25 @@ impl Flags {
         if !on && let Some(alias) = name.map(keyword_for).filter(|a| !a.eq_ignore_ascii_case(keyword)) {
             self.set_keyword(&alias, false);
         }
+    }
+
+    /// Take the categories the mailbox says the message has now (as [`keyword_for`] their names):
+    /// they come on, those it said before and no longer does go, and those it never said stay,
+    /// on this computer only.
+    pub fn take_server_categories(&mut self, said: &[String]) {
+        for gone in self.server_categories.take().unwrap_or_default() {
+            self.set_keyword(&gone, false);
+        }
+        for k in said {
+            self.set_keyword(k, true);
+        }
+        self.server_categories = Some(said.to_vec());
+    }
+
+    /// Whether the mailbox said the message has the category called `name`.
+    pub fn server_says(&self, name: &str) -> bool {
+        let k = keyword_for(name);
+        self.server_categories.as_ref().is_some_and(|said| said.iter().any(|s| s.eq_ignore_ascii_case(&k)))
     }
 
     pub fn pinned(&self) -> bool {
