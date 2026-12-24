@@ -67,6 +67,11 @@ impl FakeTeams {
             }
             _ => return None,
         };
+        // Nothing at all: a change made, and not said to what.
+        if reply.status < 300 && self.meeting_answer == Some(Value::Null) {
+            self.meeting_answer = None;
+            return Some(Reply::empty(204));
+        }
         if reply.status < 300
             && let Some(Value::Object(over)) = self.meeting_answer.take()
             && let Ok(Value::Object(mut v)) = serde_json::from_slice::<Value>(&reply.body)
