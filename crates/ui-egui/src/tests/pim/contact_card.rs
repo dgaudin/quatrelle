@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod groups;
+
 /// The Email button on a card named the Outlook way, "Last, First", starts a message to that one
 /// person, whatever the name holds: put in bare, a `;`, or a comma the reading doesn't join
 /// ("Park, Ann, Jr."), parted it into several recipients, the first not an address.

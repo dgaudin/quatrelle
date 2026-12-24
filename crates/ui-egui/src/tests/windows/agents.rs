@@ -463,7 +463,9 @@ fn an_ask_says_who_and_what_and_hides_secrets() {
     assert!(texts.iter().any(|t| t == "Subject: Invoice 42"), "{texts:?}");
     a.agent_withdraw(ticket);
     // A file write says where; a share says with whom; a key backup says what leaves.
+    let team = a.session.run("group.create", &json!({"name": "Mix team", "members": "ana@studio.example"})).unwrap()["uid"].clone();
     for (command, params, want) in [
+        ("group.update", json!({"uid": team, "add": "bob@elsewhere.example"}), "Contact group: “Mix team”"),
         ("messages.saveAs", json!({"path": "/tmp/report.eml"}), "Save to /tmp/report.eml"),
         ("calendar.share", json!({"email": "a@b.c", "level": "editor"}), "Share with a@b.c as editor"),
         ("pgp.backup", json!({"fingerprint": "AB12", "passphrase": "made-up", "path": "/tmp/key.asc"}), "Back up the private key to /tmp/key.asc"),

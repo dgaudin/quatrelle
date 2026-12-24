@@ -86,6 +86,7 @@ pub(crate) fn tour() {
                 sending: 1,
                 voices: crate::dialogs::VoicesLost { sending: 1, kept: 2, rooms: "Budget".into(), files: 1, laters: 1, not_kept: 1 },
             },
+            Dialog::new_group(&a.session, &["zoe@sample.quatrelle".to_string()]),
             Dialog::ConfirmDeleteContact { uid: "zoe".into(), name: "Zoe Park".into() },
             Dialog::TalkRules(Default::default()),
             Dialog::TalkLater(Default::default()),

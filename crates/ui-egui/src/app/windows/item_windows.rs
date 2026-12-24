@@ -140,7 +140,11 @@ impl MailApp {
             }
             return;
         };
-        if !self.session.person_read_only(&uid) && self.session.card_change_refused(&uid).is_none() {
+        // A contact group is changed in its own dialog.
+        if p.card.is_group() && self.session.group_change_refused(&uid).is_none() {
+            return self.act(Action::Dialog(Dialog::edit_contact(&p.card)));
+        }
+        if !p.card.is_group() && !self.session.person_read_only(&uid) && self.session.card_change_refused(&uid).is_none() {
             let form = Box::new(pim_dialogs::ContactForm::edit(&p.card)).with_server_photo(&self.session);
             self.contact_window(form);
             return;

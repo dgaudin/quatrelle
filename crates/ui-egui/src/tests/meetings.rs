@@ -588,7 +588,7 @@ fn mail_test_nodes(ctx: &egui::Context, a: &mut MailApp) -> Vec<(String, egui::P
 
 /// Click what a screen reader names `label`: among those, the lowest one (the event window's
 /// own button, not the ribbon's above it).
-fn click_named(ctx: &egui::Context, a: &mut MailApp, label: &str) {
+pub(super) fn click_named(ctx: &egui::Context, a: &mut MailApp, label: &str) {
     let all = mail_test_nodes(ctx, a);
     let at = all.iter().filter(|(n, _)| n == label).map(|(_, at)| *at).max_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
     let at = at.unwrap_or_else(|| panic!("no {label} to click: {:?}", all.iter().map(|(n, _)| n).collect::<Vec<_>>()));

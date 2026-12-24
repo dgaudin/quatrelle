@@ -330,6 +330,7 @@ impl MailApp {
                 people_query: String::new(),
                 contact_search: String::new(),
                 people_book: None,
+                people_picked: Default::default(),
                 list_rows: None,
                 want_previews: Vec::new(),
                 list_columns: list::ColumnWidths::default(),

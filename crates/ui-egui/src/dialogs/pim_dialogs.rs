@@ -26,6 +26,7 @@ mod collections;
 mod contact;
 mod event;
 pub(crate) mod files;
+mod group;
 mod guests;
 mod meeting;
 pub(crate) mod pickers;
@@ -55,6 +56,8 @@ pub(crate) use event::TeamsPrompt;
 pub(crate) use event::own_copy::open_own;
 pub use event::{EventCopy, EventForm, event};
 pub use files::{FilesOf, ItemFile};
+pub use group::GroupForm;
+pub(crate) use group::{GROUP_FIELD, group};
 pub use guests::Guest;
 pub(crate) use meeting::FORWARD_FIELD;
 pub use meeting::meeting;
@@ -368,8 +371,17 @@ impl Dialog {
         Dialog::Contact(Box::default())
     }
 
+    /// A contact's form; a contact group's window for a group.
     pub fn edit_contact(c: &quatrelle_engine::model::vcard::Card) -> Dialog {
+        if c.is_group() {
+            return Dialog::Group(Box::new(GroupForm::edit(c)));
+        }
         Dialog::Contact(Box::new(ContactForm::edit(c)))
+    }
+
+    /// A new contact group, of the contacts with these uids.
+    pub fn new_group(s: &Session, uids: &[String]) -> Dialog {
+        Dialog::Group(Box::new(GroupForm::of(s, uids)))
     }
 
     /// A new contact for someone in a message, their name and address filled in.

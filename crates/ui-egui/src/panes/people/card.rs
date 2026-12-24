@@ -33,7 +33,7 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
     let t = *t;
     let c = p.card;
     let name = c.display();
-    // A contact group kept on an Exchange server: its members, and written to as itself.
+    // A contact group: its members, and written to as itself.
     let group = s.kept_group(&c.uid);
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 24, bottom: 24 }).show(ui, |ui| {
@@ -53,6 +53,9 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
                 ui.vertical(|ui| {
                     ui.label(RichText::new(&name).font(theme::bold(22.0)).color(t.text));
                     let role = [c.title.as_str(), c.org.as_str()].iter().filter(|x| !x.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+                    if group.is_some() {
+                        ui.label(RichText::new(tl!("Contact group")).color(t.dim));
+                    }
                     if !role.is_empty() {
                         ui.label(RichText::new(role).color(t.dim));
                     }
@@ -80,9 +83,9 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
                         if s.person_read_only(&c.uid) {
                             ui.label(RichText::new(tl!("In a shared address book: read-only")).color(t.faint).small());
                         } else {
-                            // An Exchange contact group isn't changed here: Edit greyed, saying
-                            // why, as the ribbon's (it opened Edit contact, which wasn't saved).
-                            let refused = s.card_change_refused(&c.uid);
+                            // One that can't be changed here: Edit greyed, saying why, as the
+                            // ribbon's.
+                            let refused = super::change_refused(s, c);
                             let r = ui.add_enabled_ui(refused.is_none(), |ui| widgets::pill_button(ui, Icon::Drafts, "Edit", &t)).inner;
                             let r = match refused {
                                 Some(why) => r.on_disabled_hover_text(crate::i18n::sentence(tl!(why))),
@@ -101,6 +104,10 @@ pub(crate) fn person(s: &Session, t: &Tokens, ui: &mut Ui, p: quatrelle_engine::
             marks(s, ui, &t, c);
             if let Some(g) = &group {
                 members(s, ui, &t, g, acts);
+                if g.book == quatrelle_engine::GROUPS_BOOK {
+                    ui.add_space(6.0);
+                    ui.add(egui::Label::new(RichText::new(super::kept_here()).color(t.faint).small()).wrap());
+                }
             }
             ui.add_space(18.0);
             let field = |ui: &mut Ui, t: &Tokens, icon: Icon, value: &str, kind: &str| {
@@ -234,7 +241,7 @@ fn members(s: &Session, ui: &mut Ui, t: &Tokens, g: &quatrelle_engine::KeptGroup
     let x = match s.expansion_now(&g.account, &g.who) {
         Some(quatrelle_engine::Fetched::Ready(x)) => x,
         Some(quatrelle_engine::Fetched::Failed(e)) => {
-            ui.label(RichText::new(tf!("This list couldn't be expanded: {error}", error = e)).color(t.dim));
+            ui.label(RichText::new(tf!("This list couldn't be expanded: {error}", error = crate::i18n::error(e))).color(t.dim));
             return;
         }
         asked => {

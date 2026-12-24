@@ -444,6 +444,8 @@ pub enum Dialog {
     AnswerNote(Box<crate::pim_dialogs::AnswerForm>),
     /// Forward a meeting the user is invited to (issue #234): to whom.
     ForwardMeeting(Box<crate::pim_dialogs::ForwardForm>),
+    /// A contact group: made, or its name, members and note changed.
+    Group(Box<crate::pim_dialogs::GroupForm>),
     /// Propose a new time for a meeting the user is invited to (issue #238).
     ProposeTime(Box<crate::pim_dialogs::ProposeForm>),
     /// File › Print in Calendar, People and Tasks: what to print (`other.rs`).
@@ -779,6 +781,7 @@ fn body(
         Dialog::PgpKey { .. } | Dialog::PgpBackup { .. } | Dialog::PgpForget { .. } => pgp::draw(ui, d, t, acts),
         Dialog::OpenSharedCalendar(f) => calendars::draw(ui, f, s, people, t, acts),
         Dialog::ForwardMeeting(f) => pim_dialogs::forward(ui, f, s, people, t, acts),
+        Dialog::Group(f) => pim_dialogs::group(ui, f, s, people, t, acts),
         Dialog::AnswerNote(f) => pim_dialogs::answer_note(ui, f, s, t, acts),
         Dialog::ProposeTime(f) => pim_dialogs::propose(ui, f, s, t, acts),
         Dialog::AcceptProposal(f) => pim_dialogs::accept_proposal(ui, f, s, t, acts),

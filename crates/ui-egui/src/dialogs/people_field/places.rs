@@ -13,7 +13,7 @@ use crate::dialogs::{Dialog, rule_field};
 /// others' fields, and an OK held for them, go).
 pub(crate) fn dialog_windows(d: &Dialog) -> Vec<u64> {
     match d {
-        Dialog::OpenSharedCalendar(_) | Dialog::OpenSharedMailbox { .. } | Dialog::ForwardMeeting(_) => vec![DIALOG_WINDOWS],
+        Dialog::OpenSharedCalendar(_) | Dialog::OpenSharedMailbox { .. } | Dialog::ForwardMeeting(_) | Dialog::Group(_) => vec![DIALOG_WINDOWS],
         Dialog::EditRule(f) => f.conditions.iter().enumerate().filter_map(|(i, c)| rule_field(i, c.test)).map(|field| field.window).collect(),
         Dialog::SearchFolder(f) if f.needs().0 => vec![DIALOG_WINDOWS],
         _ => Vec::new(),
@@ -37,6 +37,12 @@ pub(crate) fn prepare(people: &mut PeopleFields, s: &mut Session, d: &mut Dialog
         Dialog::ForwardMeeting(f) => {
             let field = dialog_field(0, crate::pim_dialogs::FORWARD_FIELD);
             people.prepare(s, field, Some(&f.account), accepts_of(field.name), &f.to);
+        }
+        Dialog::Group(f) => {
+            f.refresh(s);
+            let account = f.account(s);
+            let field = dialog_field(0, crate::pim_dialogs::GROUP_FIELD);
+            people.prepare(s, field, account.as_deref(), accepts_of(field.name), &f.add);
         }
         // Their address books, listed when shown.
         Dialog::Permissions(f) if f.book => f.search.refresh(s),

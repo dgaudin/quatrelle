@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! The contacts picked in People: one by a click, several with Ctrl or Shift (to make a contact
+//! group of them), and a contact's right-click menu, the same in every layout.
+
+use std::collections::BTreeSet;
+
+use egui::{Response, Ui};
+use quatrelle_engine::model::pim::is_local_book;
+use quatrelle_engine::{BookServer, GROUPS_BOOK, Person, Session};
+use serde_json::json;
+
+use super::{all_books, book_label, favorite_menu};
+use crate::{Action, Dialog, UiState};
+
+/// The contacts picked beside [`UiState::person`], by uid.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Picked {
+    /// The person they were picked with: another one shown since, and they're no longer.
+    with: String,
+    also: BTreeSet<String>,
+}
+
+/// Whether the contact `uid` is picked, the one shown or with it.
+pub(crate) fn is_picked(st: &UiState, uid: &str) -> bool {
+    st.person.as_deref().is_some_and(|p| p == uid || p == st.people_picked.with && st.people_picked.also.contains(uid))
+}
+
+/// Every contact picked, in the order of `people`.
+pub(crate) fn picked(st: &UiState, people: &[Person]) -> Vec<String> {
+    people.iter().map(|p| &p.card.uid).filter(|u| is_picked(st, u)).cloned().collect()
+}
+
+/// A click on `uid`, one of `rows` as they're listed: alone, with Ctrl in or out of those picked,
+/// with Shift all those up to it.
+fn pick(st: &mut UiState, rows: &[&str], uid: &str, held: egui::Modifiers) {
+    let shown = st.person.clone().filter(|p| rows.contains(&p.as_str()));
+    let Some(shown) = shown.filter(|_| held.command || held.shift) else {
+        st.person = Some(uid.to_string());
+        st.people_picked = Picked::default();
+        return;
+    };
+    if st.people_picked.with != shown {
+        st.people_picked = Picked { with: shown.clone(), also: BTreeSet::new() };
+    }
+    let also = &mut st.people_picked.also;
+    if held.shift {
+        if !held.command {
+            also.clear();
+        }
+        let at = |u: &str| rows.iter().position(|r| *r == u);
+        if let (Some(a), Some(b)) = (at(&shown), at(uid)) {
+            also.extend(rows.iter().take(a.max(b).saturating_add(1)).skip(a.min(b)).map(|u| u.to_string()));
+        }
+    } else if uid == shown {
+        // The one shown let go: another of those picked takes its place.
+        also.remove(uid);
+        if let Some(next) = also.pop_first() {
+            st.people_picked.with.clone_from(&next);
+            st.person = Some(next);
+        }
+    } else if !also.remove(uid) {
+        also.insert(uid.to_string());
+    }
+}
+
+/// What a contact's row or card does with the pointer: picked by a click, opened by two, its menu
+/// by a right-click (which picks it, unless it's one of those picked). `rows`: the contacts as
+/// they're listed.
+pub(super) fn row(ui: &Ui, s: &Session, st: &mut UiState, resp: &Response, rows: &[&str], p: &Person, acts: &mut Vec<Action>) {
+    let uid = p.card.uid.as_str();
+    if resp.clicked() {
+        pick(st, rows, uid, ui.input(|i| i.modifiers));
+    }
+    // Someone only read opens as their card in a window of its own, as Outlook's.
+    if resp.double_clicked() {
+        match s.person_read_only(uid) {
+            true => acts.push(Action::PersonWindow { uid: uid.to_string(), people: false }),
+            false => acts.push(Action::Dialog(Dialog::edit_contact(&p.card))),
+        }
+    }
+    if resp.secondary_clicked() && !is_picked(st, uid) {
+        pick(st, rows, uid, egui::Modifiers::NONE);
+    }
+    resp.context_menu(|ui| menu(ui, s, st, rows, p, acts));
+}
+
+fn menu(ui: &mut Ui, s: &Session, st: &UiState, rows: &[&str], p: &Person, acts: &mut Vec<Action>) {
+    // In the order listed, one listed twice (under two categories) once.
+    let mut seen = BTreeSet::new();
+    let uids: Vec<String> = rows.iter().filter(|u| is_picked(st, u) && seen.insert(**u)).map(|u| u.to_string()).collect();
+    if ui.button(tl!("New contact group…")).clicked() {
+        acts.push(Action::Dialog(Dialog::new_group(s, &uids)));
+        ui.close();
+    }
+    if uids.len() > 1 {
+        return;
+    }
+    let targets = copy_targets(s, &p.card.uid);
+    if !targets.is_empty() {
+        ui.menu_button(tl!("Copy to"), |ui| copy_items(ui, &p.card.uid, &targets, acts));
+    }
+    if let Some(e) = p.card.emails.first() {
+        favorite_menu(ui, s, &e.value, acts);
+    }
+}
+
+/// The address books the contact group `uid` can be copied to (none for anyone else): every one
+/// that's written, but its own; its account, the book, its name.
+pub(crate) fn copy_targets(s: &Session, uid: &str) -> Vec<(String, String, String)> {
+    let Some(p) = s.person_ref(uid).filter(|p| p.card.is_group()) else { return Vec::new() };
+    let all = all_books(s);
+    let accounts = all.iter().map(|(a, _, _)| a).collect::<BTreeSet<_>>().len();
+    all.iter()
+        .filter(|(a, b, _)| !b.read_only && !(a == p.account && b.id == p.book))
+        // Microsoft 365 takes none: that account's are on this computer.
+        .filter(|(a, b, _)| b.id == GROUPS_BOOK || is_local_book(&b.id) || s.book_server(a) != Some(BookServer::Microsoft365))
+        .map(|(a, b, email)| (a.clone(), b.id.clone(), book_label(b, email, accounts)))
+        .collect()
+}
+
+/// A menu of the books to copy a contact group to.
+pub(crate) fn copy_items(ui: &mut Ui, uid: &str, targets: &[(String, String, String)], acts: &mut Vec<Action>) {
+    for (account, book, name) in targets {
+        if ui.button(name.as_str()).clicked() {
+            acts.push(Action::Run("group.copy", json!({"uid": uid, "account": account, "book": book})));
+            ui.close();
+        }
+    }
+}

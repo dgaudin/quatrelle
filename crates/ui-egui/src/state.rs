@@ -302,6 +302,8 @@ pub struct UiState {
     pub(crate) contact_search: String,
     /// The address book People shows (account, book id); `None`: all of them.
     pub(crate) people_book: Option<(String, String)>,
+    /// The contacts picked with the one shown (Ctrl or Shift).
+    pub(crate) people_picked: crate::people::picking::Picked,
     /// The message list's rows and where each starts, kept while the list stays the same.
     pub(crate) list_rows: Option<list::ListRows>,
     /// The rows drawn whose preview is still to be worked out from their source.

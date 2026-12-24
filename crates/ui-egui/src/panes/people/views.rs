@@ -19,6 +19,7 @@ fn business_phone(phones: &[quatrelle_engine::model::vcard::Typed]) -> Option<&q
 pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
     let people = shown(s, st);
+    let uids: Vec<&str> = people.iter().map(|p| p.card.uid.as_str()).collect();
     crate::widgets::solid_scroll_bars(ui);
     egui::ScrollArea::vertical().auto_shrink(false).id_salt("people-cards").show(ui, |ui| {
         egui::Frame::new().inner_margin(Margin::same(18)).show(ui, |ui| {
@@ -36,7 +37,7 @@ pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                     for p in row {
                         let c = &p.card;
                         let name = c.display();
-                        let selected = st.person.as_deref() == Some(c.uid.as_str());
+                        let selected = super::picking::is_picked(st, &c.uid);
                         let (r, resp) = ui.allocate_exact_size(vec2(card_w, card_h), Sense::click());
                         let fill = if selected {
                             t.accent_soft
@@ -76,27 +77,16 @@ pub(super) fn cards(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<A
                         line(&name, theme::bold(14.5), t.text);
                         line(&c.title, theme::regular(12.0), t.dim);
                         line(&c.org, theme::regular(12.0), t.dim);
+                        if c.is_group() {
+                            line(tl!("Contact group"), theme::regular(12.0), t.dim);
+                        }
                         for e in c.emails.iter().take(2) {
                             line(&e.value, theme::regular(12.0), t.accent);
                         }
                         if let Some(ph) = business_phone(&c.phones) {
                             line(&ph.value, theme::regular(12.0), t.text);
                         }
-                        if resp.clicked() {
-                            st.person = Some(c.uid.clone());
-                        }
-                        // Someone only read opens as their card in a window of its own, as Outlook's.
-                        if resp.double_clicked() {
-                            match s.person_read_only(&c.uid) {
-                                true => acts.push(Action::PersonWindow { uid: c.uid.clone(), people: false }),
-                                false => acts.push(Action::Dialog(Dialog::edit_contact(c))),
-                            }
-                        }
-                        resp.context_menu(|ui| {
-                            if let Some(e) = c.emails.first() {
-                                favorite_menu(ui, s, &e.value, acts);
-                            }
-                        });
+                        super::picking::row(ui, s, st, &resp, &uids, p, acts);
                     }
                 });
                 ui.add_space(gap);
@@ -112,6 +102,7 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
     let people = shown(s, st);
     let list = s.prefs.people_list.clone();
     let rows = arranged(s, &people, &list);
+    let uids: Vec<&str> = rows.iter().filter_map(|r| if let Row::Person(p) = r { Some(p.card.uid.as_str()) } else { None }).collect();
     egui::Frame::new().inner_margin(Margin::same(14)).show(ui, |ui| {
         let w = ui.available_width();
         // Column widths: the name a share and a half, the others by their weight.
@@ -184,7 +175,7 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                         )
                     })
                     .collect();
-                let selected = st.person.as_deref() == Some(c.uid.as_str());
+                let selected = super::picking::is_picked(st, &c.uid);
                 let id = ui.scope_id().with(("phone-row", i));
                 let hovered = ui.ctx().read_response(id).is_some_and(|r| r.hovered());
                 let fill = if selected {
@@ -197,21 +188,7 @@ pub(super) fn phone_list(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut 
                     None
                 };
                 let resp = ui.push_id(id, |ui| row(ui, &cells, false, fill).0).inner;
-                if resp.clicked() {
-                    st.person = Some(c.uid.clone());
-                }
-                // Someone only read opens as their card in a window of its own, as Outlook's.
-                if resp.double_clicked() {
-                    match s.person_read_only(&c.uid) {
-                        true => acts.push(Action::PersonWindow { uid: c.uid.clone(), people: false }),
-                        false => acts.push(Action::Dialog(Dialog::edit_contact(c))),
-                    }
-                }
-                resp.context_menu(|ui| {
-                    if let Some(e) = c.emails.first() {
-                        favorite_menu(ui, s, &e.value, acts);
-                    }
-                });
+                super::picking::row(ui, s, st, &resp, &uids, p, acts);
             }
         });
     });

@@ -16,7 +16,7 @@ impl MailApp {
                 let then = matches!(&self.ui.dialog, Some(Dialog::QuickStep(f)) if f.set_up && id == "quickStep.edit")
                     .then(|| p.get("newName").or(p.get("name")).cloned())
                     .flatten();
-                if id == "contact.create" {
+                if matches!(id, "contact.create" | "group.create") {
                     self.ui.person = v.get("uid").and_then(Value::as_str).map(str::to_string);
                 }
                 if id == "event.move" {

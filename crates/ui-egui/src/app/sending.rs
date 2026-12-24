@@ -173,6 +173,10 @@ impl MailApp {
                 let account = f.account.clone();
                 people.gate_dialog(&mut self.session, "forward", Some(&account), &mut f.to, false, now)
             }
+            Some(Dialog::Group(f)) => {
+                let account = f.account(&self.session);
+                people.gate_dialog(&mut self.session, "group-members", account.as_deref(), &mut f.add, false, now)
+            }
             _ => return,
         };
         if !held {
@@ -215,6 +219,13 @@ impl MailApp {
                 }
                 Err(why) => f.error = Some(why),
             },
+            Some(Dialog::Group(f)) => {
+                let people = self.ui.people.addressees(dialog_field(0, "group-members"));
+                match done.and_then(|_| f.command(&self.session, &people)) {
+                    Ok((id, p)) => self.act(Action::Submit(id, p)),
+                    Err(why) => f.error = Some(why),
+                }
+            }
             _ => {}
         }
     }

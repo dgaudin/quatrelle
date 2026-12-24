@@ -10,9 +10,11 @@ use quatrelle_engine::model::vcard::Card;
 use super::*;
 use crate::RibbonTab;
 
-/// Why an Exchange contact group isn't changed here (the engine's words, as the ribbon says them:
-/// a sentence, its first letter a capital).
-const GROUP: &str = "A contact group's members are changed in Outlook";
+/// Why an Exchange contact group isn't categorized here, and why one with more members than are
+/// read isn't changed (the engine's words, as the ribbon says them: a sentence, its first letter a
+/// capital).
+const GROUP: &str = "On Exchange, only a contact group's name, members and note are changed here";
+const TOO_MANY: &str = "This contact group has more members than are read here: changed here, it would lose them";
 /// Why Cancel all is greyed with nothing going on.
 const NOTHING: &str = "Nothing going on can be stopped";
 
@@ -43,8 +45,8 @@ fn away(ctx: &egui::Context, a: &mut MailApp, size: egui::Vec2) {
     }
 }
 
-/// The sample on an Exchange account, with a contact group in its server's Contacts, picked in
-/// People.
+/// The sample on an Exchange account, with a contact group in its server's Contacts, of more
+/// members than are read, picked in People.
 fn with_exchange_group(name: &str) -> (MailApp, std::path::PathBuf, egui::Context) {
     let (mut a, dir) = app(name);
     let ctx = egui::Context::default();
@@ -52,7 +54,7 @@ fn with_exchange_group(name: &str) -> (MailApp, std::path::PathBuf, egui::Contex
     let account = a.session.accounts[0].config.id.clone();
     let p = a.session.pim_mut(&account);
     p.books.push(BookInfo { id: "ews:contacts".into(), name: "Contacts".into(), ..Default::default() });
-    let team = Card { uid: "G1".into(), name: "Team".into(), extra: vec!["KIND:group".into()], ..Default::default() };
+    let team = Card { uid: "G1".into(), name: "Team".into(), extra: vec!["KIND:group".into()], members_left_out: true, ..Default::default() };
     p.cards.push(StoredCard { book: "ews:contacts".into(), href: "contact:G1".into(), etag: "k".into(), card: team, dirty: false });
     a.run("view.module", json!({"name": "people"}));
     a.session.prefs.people_view = crate::people::PeopleView::People;
@@ -60,6 +62,14 @@ fn with_exchange_group(name: &str) -> (MailApp, std::path::PathBuf, egui::Contex
     a.ui.person = Some("G1".into());
     assert!(a.session.card_change_refused("G1").is_some(), "an Exchange contact group isn't changed here");
     (a, dir, ctx)
+}
+
+/// The group's members all read, or some left out.
+fn all_read(a: &mut MailApp, all: bool) {
+    let account = a.session.accounts[0].config.id.clone();
+    if let Some(c) = a.session.pim_mut(&account).cards.iter_mut().find(|c| c.card.uid == "G1") {
+        c.card.members_left_out = !all;
+    }
 }
 
 /// Cancel all, greyed with nothing going on, says why on the ribbon, and Send all with nothing in
@@ -102,15 +112,18 @@ fn a_greyed_ribbon_button_says_why_large_and_compact() {
 #[test]
 fn a_contact_groups_greyed_buttons_say_why_on_the_ribbon_and_folded() {
     let (mut a, dir, ctx) = with_exchange_group("greyed-group-ribbon");
-    let wide = egui::vec2(1320.0, 800.0);
+    let wide = egui::vec2(1500.0, 800.0);
     for _ in 0..4 {
         frame_sized(&ctx, &mut a, vec![], wide);
     }
-    for label in ["Edit", "Categorize"] {
+    for (label, why) in [("Edit", TOO_MANY), ("Categorize", TOO_MANY), ("Categorize", GROUP)] {
+        // Its members all read, it's changed here; not categorized.
+        all_read(&mut a, why == GROUP);
         let at = *drawn_at(&frame_shapes(&ctx, &mut a, vec![], wide), label).first().unwrap_or_else(|| panic!("{label} drawn"));
-        assert!(rests_and_says(&ctx, &mut a, at, GROUP, wide), "{label}: the reason shows");
+        assert!(rests_and_says(&ctx, &mut a, at, why, wide), "{label}: the reason shows");
         away(&ctx, &mut a, wide);
     }
+    all_read(&mut a, false);
     // Narrow: Actions (Move, Edit, the group's fifth) folded into one button, its menu opened.
     let narrow = [800.0, 700.0, 600.0, 520.0]
         .into_iter()
@@ -127,7 +140,7 @@ fn a_contact_groups_greyed_buttons_say_why_on_the_ribbon_and_folded() {
     // The menu's Edit: drawn last, over the panes (the card has an Edit of its own).
     let edit = text_at(&frame_shapes(&ctx, &mut a, vec![], narrow), "Edit").expect("Edit in the folded menu");
     assert!(edit.y > actions.y, "under the folded button: {edit:?}");
-    assert!(rests_and_says(&ctx, &mut a, edit, GROUP, narrow), "folded: the reason shows");
+    assert!(rests_and_says(&ctx, &mut a, edit, TOO_MANY, narrow), "folded: the reason shows");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -146,6 +159,6 @@ fn a_contact_groups_card_greys_edit_with_its_reason() {
     click_at(&ctx, &mut a, edit, 1, size);
     assert!(a.ui.dialog.is_none(), "nothing opens");
     away(&ctx, &mut a, size);
-    assert!(rests_and_says(&ctx, &mut a, edit, GROUP, size), "the card's Edit says why");
+    assert!(rests_and_says(&ctx, &mut a, edit, TOO_MANY, size), "the card's Edit says why");
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -16,6 +16,7 @@ use crate::theme::{self, Tokens};
 use crate::{Action, Dialog, UiState, widgets};
 
 pub(crate) mod card;
+pub(crate) mod picking;
 pub(crate) mod views;
 
 pub use card::show;
@@ -65,7 +66,11 @@ impl ColumnShown for Column {
                 .pim
                 .get(&p.account)
                 .and_then(|pim| pim.books.iter().find(|b| b.id == p.book))
-                .map(|b| if b.id == quatrelle_engine::model::pim::LOCAL { tl!("Contacts").to_string() } else { b.name.clone() })
+                .map(|b| match b.id.as_str() {
+                    quatrelle_engine::model::pim::LOCAL => tl!("Contacts").to_string(),
+                    quatrelle_engine::GROUPS_BOOK => tl!("Groups on this computer").to_string(),
+                    _ => b.name.clone(),
+                })
                 .unwrap_or_default(),
         }
     }
@@ -164,12 +169,35 @@ pub(crate) fn all_books(s: &Session) -> Vec<(String, quatrelle_engine::model::pi
 /// account's address after it when `accounts` (more than one) have books, unless it's one shared
 /// with you (its tip says whose).
 pub(crate) fn book_label(b: &quatrelle_engine::model::pim::BookInfo, email: &str, accounts: usize) -> String {
-    let name = if b.id == quatrelle_engine::model::pim::LOCAL || b.name.is_empty() || b.name == "Contacts" {
+    let name = if b.id == quatrelle_engine::GROUPS_BOOK {
+        tl!("Groups on this computer").to_string()
+    } else if b.id == quatrelle_engine::model::pim::LOCAL || b.name.is_empty() || b.name == "Contacts" {
         tl!("Contacts").to_string()
     } else {
         b.name.clone()
     };
     if accounts > 1 && !b.read_only { format!("{name} ({email})") } else { name }
+}
+
+/// Why a contact can't be changed here (`None`: it can): a contact group, by what its server and
+/// its members allow; anyone else, by where they're kept.
+pub(crate) fn change_refused(s: &Session, c: &quatrelle_engine::model::vcard::Card) -> Option<&'static str> {
+    if c.is_group() { s.group_change_refused(&c.uid) } else { s.card_change_refused(&c.uid) }
+}
+
+/// What's said of a contact group kept on this computer though its account's contacts are on
+/// Microsoft 365.
+pub(crate) fn kept_here() -> String {
+    crate::i18n::sentence(tl!("Microsoft 365 gives apps no contact groups: this one stays on this computer"))
+}
+
+/// What a contact is under its name: its first address, or its company; a contact group, that.
+fn subtitle(c: &quatrelle_engine::model::vcard::Card) -> String {
+    match c.emails.first() {
+        _ if c.is_group() => tl!("Contact group").to_string(),
+        Some(e) => e.value.clone(),
+        None => c.org.clone(),
+    }
 }
 
 /// Each account's address books, as Outlook lists contact folders (its Contacts, an
@@ -304,6 +332,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
             crate::widgets::solid_scroll_bars(ui);
             egui::ScrollArea::vertical().auto_shrink(false).id_salt("people").show(ui, |ui| {
                 let mut letter: Option<char> = None;
+                let rows: Vec<&str> = people.iter().map(|p| p.card.uid.as_str()).collect();
                 for p in people.iter() {
                     let name = p.card.display();
                     let first = Some(index_letter(&name));
@@ -315,7 +344,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                             r.scroll_to_me(Some(egui::Align::TOP));
                         }
                     }
-                    let selected = st.person.as_deref() == Some(p.card.uid.as_str());
+                    let selected = picking::is_picked(st, &p.card.uid);
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
                     if selected || resp.hovered() {
                         ui.painter().rect_filled(r, 6.0, if selected { t.accent_soft } else { t.hover_row });
@@ -335,7 +364,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                         theme::regular(13.5),
                         t.text,
                     );
-                    let sub = p.card.emails.first().map(|e| e.value.clone()).unwrap_or_else(|| p.card.org.clone());
+                    let sub = subtitle(&p.card);
                     ui.painter().with_clip_rect(r.shrink2(vec2(2.0, 0.0))).text(
                         r.left_center() + vec2(42.0, 8.0),
                         egui::Align2::LEFT_CENTER,
@@ -343,16 +372,7 @@ pub fn nav(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
                         theme::regular(11.5),
                         t.dim,
                     );
-                    if resp.clicked() {
-                        st.person = Some(p.card.uid.clone());
-                    }
-                    // Someone only read opens as their card in a window of its own, as Outlook's.
-                    if resp.double_clicked() {
-                        match s.person_read_only(&p.card.uid) {
-                            true => acts.push(Action::PersonWindow { uid: p.card.uid.clone(), people: false }),
-                            false => acts.push(Action::Dialog(Dialog::edit_contact(&p.card))),
-                        }
-                    }
+                    picking::row(ui, s, st, &resp, &rows, p, acts);
                 }
             });
         });

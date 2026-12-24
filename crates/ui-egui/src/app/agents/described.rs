@@ -106,6 +106,9 @@ impl MailApp {
             } else if let Some(t) = s.task_ref(uid) {
                 out.push(tf!("Task: “{name}”", name = t.task.subject));
                 said.push("uid");
+            } else if let Some(p) = s.person_ref(uid).filter(|p| p.card.is_group()) {
+                out.push(tf!("Contact group: “{name}”", name = p.card.display()));
+                said.push("uid");
             }
         } else if command.starts_with("invite.")
             && let Some(i) = s.invite()
