@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! What is supposed of Webex, and only here: its documentation says it, or says nothing, and no real
-//! account has confirmed it yet. Each says how it will be known: a line of `quatrelle-cli webex check`
-//! (`docs/webex.md`, section 7), or a try. A line that proves wrong is put right here, and nowhere
-//! else.
+//! What is supposed of Webex, and only here: its documentation says it, or says nothing. Each says how
+//! it is known: a line of `quatrelle-cli webex check` (`docs/webex.md`, section 7), or a try. A line that
+//! proves wrong is put right here, and nowhere else.
+//!
+//! **Seen** marks what a real account (a free one) showed on 24 December 2026; the rest still waits for one.
 
 use crate::pim::teams::ChatMessage;
 
@@ -45,7 +46,7 @@ pub const EDITS: u32 = 10;
 /// Who a mention of everyone is for, in place of a person's id (`<@all>`). To be tried.
 pub const EVERYONE: &str = "all";
 
-/// Whose mention an element of a message's HTML is, by the value of one of its attributes: a person's
+/// (Seen, for a person.) Whose mention an element of a message's HTML is, by the value of one of its attributes: a person's
 /// the message says it mentions (`people`), or, when it says it mentions `everyone`, [`EVERYONE`]. The
 /// element's name isn't supposed. The check: `tags of the html of those that mention someone`.
 pub fn mentioned<'a>(value: &str, people: &'a [String], everyone: bool) -> Option<&'a str> {
@@ -55,7 +56,7 @@ pub fn mentioned<'a>(value: &str, people: &'a [String], everyone: bool) -> Optio
     people.iter().map(String::as_str).find(|id| !id.is_empty() && *id == value)
 }
 
-/// How a mention is written in Markdown: `<@`, then [`EVERYONE`], or [`PERSON`] and the person's id with,
+/// (Seen, for a person, with what is typed kept as text.) How a mention is written in Markdown: `<@`, then [`EVERYONE`], or [`PERSON`] and the person's id with,
 /// after a `|`, the name shown; then `>`. To be tried, and with it that the characters a person types are
 /// text once each has a `\` before it (`\<\@all\>` tells nobody), and that `text` is never Markdown.
 pub const PERSON: &str = "personId:";
@@ -63,7 +64,7 @@ pub const PERSON: &str = "personId:";
 /// A line break inside a paragraph, in Markdown. To be tried.
 pub const BREAK: &str = "  \n";
 
-/// Where the files of messages are, under the API's address. The check: `files`, their hosts.
+/// (Seen.) Where the files of messages are, under the API's address. The check: `files`, their hosts.
 pub const CONTENTS: &str = "contents/";
 
 /// What Webex answers about a file its antivirus is still at (with a `Retry-After`), one it refused, and
@@ -75,7 +76,7 @@ pub const FILE_INFECTED: u16 = 410;
 pub const FILE_UNSCANNABLE: u16 = 428;
 pub const UNSCANNED: &str = "allow=unscannable";
 
-/// The header that names a file, and the field of a form that holds one, one a message. The check: `a
+/// (Seen.) The header that names a file, and the field of a form that holds one, one a message. The check: `a
 /// file's head`; and to be tried, a file sent.
 pub const FILE_NAMED_BY: &str = "Content-Disposition";
 pub const FILE_FIELD: &str = "files";
@@ -83,7 +84,7 @@ pub const FILE_FIELD: &str = "files";
 /// How a title or a text begins that Webex's key server left encrypted. The check: `spaces damaged`.
 pub const SEALED: &str = "eyJ";
 
-/// The permissions reading a chat takes, and the one writing takes: never full access (`spark:all`).
+/// (Seen.) The permissions reading a chat takes, and the one writing takes: never full access (`spark:all`).
 /// The check: `permissions granted`; whether the meetings stay signed in, its last question.
 pub const CHAT_SCOPES: [&str; 5] = ["spark:rooms_read", "spark:messages_read", "spark:memberships_read", "spark:people_read", "spark:kms"];
 pub const CHAT_WRITE_SCOPE: &str = "spark:messages_write";
@@ -92,7 +93,8 @@ pub const CHAT_WRITE_SCOPE: &str = "spark:messages_write";
 /// each system, with the id decoded.
 pub const SPACE_LINKS: bool = false;
 
-/// The message an answer to `m` is sent as an answer to (`parentId`): the first of its thread, as Webex
+/// (Seen, for an answer to a first message.) The message an answer to `m` is sent as an answer to
+/// (`parentId`): the first of its thread, as Webex
 /// is supposed to have one level of answers. The check: `replies`.
 pub fn reply_parent(m: &ChatMessage) -> &str {
     m.thread.as_ref().map(|t| t.root.as_str()).filter(|root| !root.is_empty()).unwrap_or(&m.id)

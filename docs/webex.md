@@ -194,8 +194,10 @@ new scopes sign out the meetings already signed in isn't documented (the last qu
 separate integration leaves them alone. Name it as you like, but Webex's terms of use refuse "Webex"
 or "Cisco" in an application's name: "Quatrelle" is fine.
 
-Leave a space unread that someone else wrote in, and copy its link (in Webex, the space's settings):
-one of the questions at the end is whether it stayed unread.
+Leave a space unread that someone else wrote in, and copy its link (in the Webex application, the
+space's settings; the web page may not offer it): one of the questions at the end is whether it stayed
+unread. Without the link, leave `--space` out, or give the `id` that **List Rooms** shows for the space at
+[developer.webex.com](https://developer.webex.com/messaging/docs/api/v1/rooms/list-rooms).
 
 ### Running it
 
@@ -332,6 +334,9 @@ Nothing is lost, and nothing goes twice, without a word:
   many messages that is; the second says it as soon as it is known. Nothing one person wrote ever goes in
   another's name.
 
+- **The others see that it came through an integration**: beside your name, Webex shows "via" and the name
+  you gave yours at developer.webex.com. That is Webex's doing, for every program but its own.
+
 ### What isn't there
 
 - **Webex doesn't tell it**: what you have already read elsewhere, who has read, the reactions. What is
@@ -387,25 +392,31 @@ encrypted: it reads them through Webex's API, in clear on your computer.
 
 ## 10. What a real account must still confirm of the messages
 
-The messaging is tested against a fake Webex alone. What is supposed of the real one is written in one
-place in the code (`crates/model/src/job/webex/chat/assumed.rs`), to be put right there. To be confirmed:
+The messaging is tested against a fake Webex, and was tried once on a real one: two free accounts, on
+24 December 2026. **Seen there**: the sign-in with the permissions of section 1 and no full access; spaces
+and messages listed the newest first; a new message told within a minute; a mention read and written, and
+what is typed (`*`, `_`, `<@all>`) kept as text; answers, edits and deletions; files both ways, by their
+names; a first message to an address; signing out, which leaves nothing on the computer. Reading through the
+API leaves a space unread in the Webex application, and doesn't show you among those who read it.
+
+What is supposed of the real one is written in one place in the code
+(`crates/model/src/job/webex/chat/assumed.rs`), to be put right there. Still to be confirmed:
 
 1. Whether adding the messages' scopes to an integration keeps the meetings signed in, and the exact code
    of an administrator's refusal.
-2. Whether reading through the API leaves a space unread in the Webex application.
+2. A space of an organisation, with hundreds of people and thousands of messages.
 3. What moves a space's `lastActivity`: a message, an edit, a deletion, someone joining. If it doesn't
    follow messages, new ones are found all the same, later (`docs/sync.md`). And whether a message shows in
    its space as soon as it moves it: `webex check --say` says after how long each does. Quatrelle allows a
    minute.
-4. The most messages in a page, that they come the newest first, and what Webex says at 20 requests a
-   minute.
-5. How a mention is written in a message's HTML, and whether a text comes back as it was sent.
+4. The most messages in a page, and what Webex says at 20 requests a minute.
+5. A mention of everyone, in a message's HTML and as it is sent.
 6. What an answer to an answer becomes, and a thread whose first message is deleted.
-7. That what you type stays text (`*`, `_`, `<@all>`), and what the 7,439 bytes count.
-8. Files: the host, the redirects, the header that names them, the antivirus' codes, 100 MB sent.
+7. What the 7,439 bytes of the longest message count.
+8. Files: the redirects, the antivirus' codes, 100 MB sent.
 9. The links that open the Webex application, on each system.
 10. An eleventh edit; deleting an old message; writing where only moderators do.
-11. A first message to an outside or unknown address; whether the refresh token changes each time.
+11. A first message to an unknown address; whether the refresh token changes each time.
 12. That a message sent while the network is cut is there once in the end.
 13. That reading a space shows a message within a minute of its being sent, always, and the answers to a
     message as well: `webex check --say` says both (section 7, `message sent` and `reply sent`). Only then
