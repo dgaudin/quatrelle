@@ -545,6 +545,10 @@ fn meeting_add(s: &mut Session, v: &Value) -> CmdResult {
     let fields = s.teams_meeting_fields(&e, access)?;
     match s.teams_meeting_path(account, calendar) {
         TeamsMeetingPath::Standalone => {}
+        // Exchange Online makes it later: a choice couldn't go with it, and isn't let go unsaid.
+        TeamsMeetingPath::Mailbox if !access.is_unset() => {
+            return Err(CmdError::Disabled("who comes in to a Microsoft 365 calendar's meeting is chosen once it is saved".into()));
+        }
         TeamsMeetingPath::Mailbox => return Ok(json!({"path": "mailbox"})),
         TeamsMeetingPath::Unavailable => return Err(CmdError::Disabled("a Teams meeting is added only in a calendar of your own".into())),
     }
