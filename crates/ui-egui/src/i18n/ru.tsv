@@ -4640,3 +4640,11 @@ stranger	Ignore	Игнорировать
 	Guests outside your organization may have to wait in the lobby	Гостям не из вашей организации, возможно, придётся подождать в зале ожидания
 	The meeting's conversation	Беседа собрания
 	Who comes in to your Teams meetings	Кто подключается к вашим собраниям Teams
+	Teams didn't say who comes in to this meeting	Teams не сообщает, кто подключается к этому собранию
+	Teams didn't take this choice: the meeting stays as it was	Teams не принял этот выбор: собрание осталось прежним
+	Teams made the meeting without your choices of who comes in and who presents	Teams создал собрание без вашего выбора, кто подключается и кто выступает
+	People outside wait in the lobby	Люди не из организации ждут в зале ожидания
+	Chosen in Teams: see Meeting options	Выбрано в Teams: см. «Параметры собрания»
+	Microsoft 365 makes the meeting when the appointment is saved: choose then	Microsoft 365 создаёт собрание при сохранении встречи: выберите после этого
+	Sign in to Teams with this calendar's account to choose who comes in	Войдите в Teams с учётной записью этого календаря, чтобы выбрать, кто подключается
+	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	Для собраний Teams, которые вы создадите с этого момента; собрания календаря Microsoft 365 настраиваются после сохранения

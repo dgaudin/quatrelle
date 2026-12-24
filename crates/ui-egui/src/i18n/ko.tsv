@@ -4638,3 +4638,11 @@ stranger	Ignore	무시
 	Guests outside your organization may have to wait in the lobby	조직 외부의 참석자는 대기실에서 기다려야 할 수도 있습니다
 	The meeting's conversation	회의 대화
 	Who comes in to your Teams meetings	Teams 회의에 들어오는 사람
+	Teams didn't say who comes in to this meeting	Teams에서 이 회의에 들어오는 사람을 알려 주지 않았습니다
+	Teams didn't take this choice: the meeting stays as it was	Teams에서 이 선택을 받아들이지 않았습니다. 회의는 그대로입니다
+	Teams made the meeting without your choices of who comes in and who presents	Teams에서 들어오는 사람과 발표할 사람에 대한 선택 없이 회의를 만들었습니다
+	People outside wait in the lobby	외부 사람은 대기실에서 기다림
+	Chosen in Teams: see Meeting options	Teams에서 설정됨: 회의 옵션을 참조하세요
+	Microsoft 365 makes the meeting when the appointment is saved: choose then	약속을 저장하면 Microsoft 365에서 회의를 만듭니다. 그 후에 선택하세요
+	Sign in to Teams with this calendar's account to choose who comes in	들어오는 사람을 선택하려면 이 일정의 계정으로 Teams에 로그인하세요
+	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	지금부터 만드는 Teams 회의에 적용됩니다. Microsoft 365 일정의 회의는 저장한 후에 설정합니다

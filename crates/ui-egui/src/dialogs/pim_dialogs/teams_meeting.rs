@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! An appointment's Teams meeting, in its form: the Teams Meeting button of the window's ribbon
-//! and its menu (add, remove, the options page), what the window asks before one can be made (the
+//! and its menu (add, remove, the options page, and who comes in and who presents: `access.rs`), what the window asks before one can be made (the
 //! permission, a new sign-in), and why Teams didn't make it; the block written at the end of its
 //! notes (the link to join, the meeting ID and passcode, the phone, the options page), found again
 //! whatever language the interface had when it was written (D10); the place, Join and the
@@ -123,7 +123,7 @@ pub(super) fn teams_button(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Sessi
         add(f, s, acts);
     }
     let r = ui.add_enabled_ui(!busy, |ui| widgets::big_more(ui, "Teams Meeting menu", t)).inner;
-    egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    let menu = egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         let r = ui.add_enabled(adds, egui::Button::new(tl!("Add a Teams meeting")));
         let r = match why {
             Some(w) => r.on_disabled_hover_text(w),
@@ -151,7 +151,13 @@ pub(super) fn teams_button(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Sessi
             }
             ui.close();
         }
+        if !busy {
+            access::choices(ui, t, f, s, state, path, acts);
+        }
     });
+    if menu.is_none() {
+        access::closed(f);
+    }
 }
 
 /// Add a Teams meeting, the button's click or its menu's: a title and a start first. In a
@@ -172,7 +178,15 @@ pub(crate) fn add(f: &mut EventForm, s: &Session, acts: &mut Vec<Action>) {
         return acts.push(Action::ForTeamsMeeting(f.window, add_params(f)));
     }
     match s.teams_meetings_usable() {
-        Ok(()) => acts.push(Action::ForTeamsMeeting(f.window, add_params(f))),
+        Ok(()) => {
+            let chosen = access::to_make(f, s);
+            access::asked(f, chosen);
+            let mut p = add_params(f);
+            if !chosen.is_unset() {
+                p["add"]["access"] = json!(chosen);
+            }
+            acts.push(Action::ForTeamsMeeting(f.window, p));
+        }
         Err(e) => refused(f, &e, acts),
     }
 }
@@ -317,6 +331,8 @@ pub(super) fn prompt(ui: &mut Ui, t: &Tokens, f: &mut EventForm, s: &Session, ac
         ui.label(RichText::new(tl!("A Teams meeting will be added when the appointment is saved")).color(t.dim).small());
         ui.add_space(4.0);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    access::lines(ui, t, f, s);
     let sign_in = |meetings: bool| Action::Run("teams.signIn", json!({"meetings": meetings}));
     let (said, button, act) = match f.teams_prompt {
         // The answer that asked for it says it went (D17: the engine takes that at once).

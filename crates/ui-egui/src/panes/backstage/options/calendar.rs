@@ -1,9 +1,51 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The File page: Options › Calendar: meetings, how the weeks are shown, and working hours.
+//! The File page: Options › Calendar: meetings (who comes in to the Teams meetings to come, and who
+//! presents in them), how the weeks are shown, and working hours.
 
 use super::*;
+
+/// Who comes in to the Teams meetings made from now on, and who presents: a list each, the organisation's
+/// own choice first.
+#[cfg(not(target_arch = "wasm32"))]
+fn teams_access(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
+    use crate::pim_dialogs::teams_meeting::access::{lobbies, presenters};
+    use quatrelle_engine::model::pim::teams::MeetingAccess;
+    fn list<T: Copy + PartialEq>(ui: &mut Ui, name: &str, salt: &str, of: &[(Option<T>, &str)], now: Option<T>) -> Option<Option<T>> {
+        let shown = of.iter().find(|(v, _)| *v == now).map_or("", |(_, label)| *label);
+        let mut picked = None;
+        egui::ComboBox::from_id_salt(salt)
+            .width(260.0)
+            .selected_text(shown)
+            .show_ui(ui, |ui| {
+                for (value, label) in of {
+                    if ui.selectable_label(*value == now, *label).clicked() && *value != now {
+                        picked = Some(*value);
+                    }
+                }
+            })
+            .response
+            // The setting's name is beside it in the row, which doesn't hand it on.
+            .accessible_name(name);
+        picked
+    }
+    let now = s.prefs.teams_meeting_access;
+    let mut set = |a: MeetingAccess| acts.push(Action::Run("calendar.teamsMeetingAccess", json!(a)));
+    let about = tl!("For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved");
+    let title = tl!("Who comes in to your Teams meetings");
+    setting_row(ui, t, false, name(t, title), Some(note(t, about)), |ui| {
+        if let Some(lobby) = list(ui, title, "teams-meetings-lobby", &lobbies(), now.lobby) {
+            set(MeetingAccess { lobby, ..now });
+        }
+    });
+    let title = tl!("Who can present");
+    setting_row(ui, t, false, name(t, title), None, |ui| {
+        if let Some(presenters) = list(ui, title, "teams-meetings-presenters", &presenters(), now.presenters) {
+            set(MeetingAccess { presenters, ..now });
+        }
+    });
+}
 
 pub(super) fn calendar(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action>) {
     let t = st.tokens;
@@ -45,6 +87,8 @@ pub(super) fn calendar(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Ac
                 );
             });
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        teams_access(ui, s, &t, acts);
         o.setting(ui, false, tl!("Show week numbers"), None, &mut |ui| {
             o.switch(ui, s.prefs.calendar_look.week_numbers, tl!("Show week numbers"), "calendar.weekNumbers", acts);
         });

@@ -4636,3 +4636,11 @@ stranger	Ignore	無視
 	Guests outside your organization may have to wait in the lobby	組織外の出席者はロビーで待つことになるかもしれません
 	The meeting's conversation	会議の会話
 	Who comes in to your Teams meetings	Teams 会議に参加できる人
+	Teams didn't say who comes in to this meeting	この会議に参加できる人を Teams から取得できませんでした
+	Teams didn't take this choice: the meeting stays as it was	Teams はこの選択を受け付けませんでした。会議は元のままです
+	Teams made the meeting without your choices of who comes in and who presents	Teams は、参加できる人と発表できる人の選択なしで会議を作成しました
+	People outside wait in the lobby	組織外の人はロビーで待つ
+	Chosen in Teams: see Meeting options	Teams で設定済み: [会議のオプション] を参照
+	Microsoft 365 makes the meeting when the appointment is saved: choose then	予定を保存すると Microsoft 365 が会議を作成します。その後で選択してください
+	Sign in to Teams with this calendar's account to choose who comes in	参加できる人を選ぶには、この予定表のアカウントで Teams にサインインしてください
+	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	これから作成する Teams 会議に適用されます。Microsoft 365 の予定表の会議は、保存した後に設定します

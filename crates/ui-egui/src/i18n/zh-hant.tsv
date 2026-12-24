@@ -4650,3 +4650,11 @@ stranger	Ignore	忽略
 	Guests outside your organization may have to wait in the lobby	組織外部的與會者可能需要在大廳等候
 	The meeting's conversation	會議的對話
 	Who comes in to your Teams meetings	誰可以加入你的 Teams 會議
+	Teams didn't say who comes in to this meeting	Teams 未說明誰可以加入此會議
+	Teams didn't take this choice: the meeting stays as it was	Teams 未接受此選擇：會議保持原樣
+	Teams made the meeting without your choices of who comes in and who presents	Teams 已建立會議，但未採用您對誰可以加入和誰可以簡報的選擇
+	People outside wait in the lobby	外部人員在大廳等候
+	Chosen in Teams: see Meeting options	已在 Teams 中設定：請參閱「會議選項」
+	Microsoft 365 makes the meeting when the appointment is saved: choose then	儲存約會時 Microsoft 365 會建立會議：請在此之後選擇
+	Sign in to Teams with this calendar's account to choose who comes in	請使用此行事曆的帳戶登入 Teams，以選擇誰可以加入
+	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	適用於您從現在起建立的 Teams 會議；Microsoft 365 行事曆的會議在儲存後設定

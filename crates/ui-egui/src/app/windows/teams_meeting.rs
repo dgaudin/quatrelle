@@ -5,8 +5,12 @@
 //! with the window open; in a Microsoft 365 mailbox's calendar, the appointment marked at once for
 //! Exchange Online to make it. A save or send waits for the meeting File › Options › Calendar's
 //! option asks for as it goes, and goes once it's in (with the mark at once). What each of these
-//! does to the form is in `pim_dialogs/teams_meeting.rs`.
+//! does to the form is in `pim_dialogs/teams_meeting.rs`. Who comes in to the meeting and who
+//! presents are asked and answered the same way (`teams_meeting/access.rs`); a meeting made without
+//! what was chosen holds the invitation back until the window has said so.
 
+#[cfg(not(target_arch = "wasm32"))]
+use crate::pim_dialogs::teams_meeting::access;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::pim_dialogs::teams_meeting::auto;
 use crate::pim_dialogs::teams_meeting::{leaving, refused, take_meeting};
@@ -15,10 +19,19 @@ use crate::*;
 impl MailApp {
     /// Window `w` asks for a meeting: it waits for the answer, or, in a Microsoft 365 mailbox's
     /// calendar, the appointment is marked; or the window says why the engine refused. A window
-    /// gone, already waiting for one, or waiting for a Webex or Talk meeting, asks nothing.
+    /// gone, already waiting for one, or waiting for a Webex or Talk meeting, asks nothing. Who comes
+    /// in to the meeting it holds is asked the same way, one ask at a time.
     pub(in crate::app) fn for_teams_meeting(&mut self, w: u64, p: Value) {
         let free = |f: &crate::pim_dialogs::EventForm| f.teams_wait.is_none() && f.webex_wait.is_none() && f.talk.wait.is_none();
         let Some((_, f)) = self.ui.event_windows.iter_mut().find(|(x, f)| *x == w && free(f)) else { return };
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(asked) = p.get("access") {
+            if access::waiting(f).is_none() {
+                let answer = self.session.run("event.teamsMeeting", &p);
+                access::sent(f, asked, answer.map(|v| v.get("ask").and_then(Value::as_u64)).map_err(|e| e.to_string()));
+            }
+            return;
+        }
         match self.session.run("event.teamsMeeting", &p) {
             Ok(v) if v.get("path").and_then(Value::as_str) == Some("mailbox") => f.teams_online = true,
             Ok(v) => f.teams_wait = v.get("ask").and_then(Value::as_u64),
@@ -28,17 +41,29 @@ impl MailApp {
 
     /// Each window's answer from Teams, once it's in: the meeting put in the appointment, or why
     /// not said there (Teams signed out meanwhile opens Options › Teams). A save or send that
-    /// waited for it goes now, with it; refused, it doesn't go, and the window says why.
+    /// waited for it goes now, with it; refused, or made without who comes in as chosen, it doesn't
+    /// go, and the window says why (a second press sends it).
     pub(in crate::app) fn teams_meeting_answers(&mut self) {
         let mut acts = Vec::new();
         let mut sends = Vec::new();
         for (w, f) in &mut self.ui.event_windows {
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(answer) = access::waiting(f).and_then(|ask| self.session.teams_meeting_take_access(ask)) {
+                access::answered(f, answer);
+            }
+            let ask = f.teams_wait;
             let Some(answer) = f.teams_wait.and_then(|ask| self.session.teams_meeting_take_answer(ask)) else { continue };
             f.teams_wait = None;
             let held = f.teams_send_held.take();
             match answer {
                 Ok(m) => {
                     take_meeting(f, &m);
+                    // Not as chosen: the invitation doesn't go before the window said so.
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if let Some(with) = ask.and_then(|ask| self.session.teams_meeting_take_access(ask)) {
+                        access::made_without(f, with);
+                        continue;
+                    }
                     sends.extend(held.map(|id| (*w, id, f.params())));
                 }
                 Err(e) => refused(f, &e, &mut acts),
