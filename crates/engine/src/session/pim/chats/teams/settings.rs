@@ -89,6 +89,10 @@ impl TeamsState {
     /// ([`check_topic`]), a message pinned of the window (a message, not deleted) or unpinned
     /// from the window or the band. Those Teams doesn't keep are refused.
     fn checked(&self, s: ChatSetting, r: &ChatRow) -> Result<ChatSetting, CmdError> {
+        // What everyone in the chat would see.
+        if matches!(s, ChatSetting::Name(_) | ChatSetting::Pin { .. }) {
+            self.past_the_barrier(&r.id)?;
+        }
         let writable = || if r.left || r.unreadable { Err(CmdError::Disabled(TEAMS_LEFT.into())) } else { Ok(()) };
         match s {
             ChatSetting::Read | ChatSetting::Unread | ChatSetting::ReadUpTo { .. } => writable().map(|()| s),

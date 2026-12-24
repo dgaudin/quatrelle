@@ -44,6 +44,8 @@ impl Session {
         let calls = open.is_some() && self.teams.callable(me).is_some_and(|a| teams_call_link(&a, false).is_some());
         let p = |v: Value| if aimed.is_some() { with_chat(aimed, v) } else { json!({}) };
         let writable = row.is_some_and(|r| !r.left && !r.unreadable);
+        // Nothing goes to someone outside not accepted yet.
+        let stranger = row.is_some_and(|r| r.stranger);
         let group = writable && row.is_some_and(|r| r.kind == ChatKind::Group);
 
         let mut out = vec![ChatAction::new(A::NewChat, None, json!({}), G::New, ready)];
@@ -54,13 +56,13 @@ impl Session {
         });
         out.extend(self.teams_local_actions(aimed));
         let name = row.map_or("", |r| r.name.as_str());
-        out.push(ChatAction::new(A::Rename, Some("teams.rename"), p(json!({"name": name})), G::Manage, group));
+        out.push(ChatAction::new(A::Rename, Some("teams.rename"), p(json!({"name": name})), G::Manage, group && !stranger));
         let copy = match link {
             Some(l) => p(json!({"link": l})),
             None => p(json!({})),
         };
         out.push(ChatAction::new(A::CopyLink, Some("teams.link"), copy, G::Share, link.is_some()));
-        out.push(ChatAction::new(A::Call, Some("teams.call"), json!({}), G::Call, calls));
+        out.push(ChatAction::new(A::Call, Some("teams.call"), json!({}), G::Call, calls && !stranger));
         out.push(ChatAction::new(A::OpenInTeams, Some("teams.openInTeams"), p(json!({})), G::Share, link.is_some()));
         out.push(if row.is_some_and(|r| r.hidden) {
             ChatAction::new(A::Unhide, Some("teams.hide"), p(json!({"on": false})), G::Manage, true)
@@ -88,7 +90,7 @@ impl Session {
         }
         let me = self.prefs.teams.object_id.as_str();
         let mine = !me.is_empty() && matches!(&m.sender, Sender::User { id, .. } if id.eq_ignore_ascii_case(me));
-        let writable = !row.left && !row.unreadable;
+        let writable = !row.left && !row.unreadable && !row.stranger;
         let entry = |id: ChatActionId, command: Option<&'static str>, extra: Value, possible: bool| {
             let mut params = json!({"chat": chat, "message": message});
             if let (Some(o), Value::Object(extra)) = (params.as_object_mut(), extra) {
@@ -114,7 +116,7 @@ impl Session {
             },
             entry(A::Remind, Some("teams.remind"), json!({}), true).kept_here(),
             entry(A::Unremind, Some("teams.remind"), json!({"at": 0}), t.local_reminded(chat, message)).kept_here(),
-            entry(A::UnreadFrom, Some("teams.unreadFrom"), json!({}), writable && !mine),
+            entry(A::UnreadFrom, Some("teams.unreadFrom"), json!({}), !row.left && !row.unreadable && !mine),
             entry(A::Edit, Some("teams.edit"), json!({}), writable && t.editable(m, me)),
             entry(A::Delete, Some("teams.delete"), json!({}), writable && t.deletable(m, me)),
         ]
