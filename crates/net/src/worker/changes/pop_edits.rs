@@ -50,7 +50,10 @@ struct Made {
 /// A change of `account`'s mail made in the cache, the only place it's in: a move files the message
 /// in its new folder; what's deleted for good is noted, for removing the server's copy when the
 /// account says. Nothing for an account removed since (its files would come back).
+/// The account's lists are held for all of it: a download under way takes up what it did, the queue with it.
 fn make_here(store: &Store, account: &str, seen: u64, op: Op) -> Made {
+    let lists = crate::pop::lists(account);
+    let _turn = lists.hold();
     let made = store.while_kept(account, seen, || {
         let gone: Vec<MessageKey> = match &op {
             Op::Expunge { keys, .. } => keys.clone(),
@@ -68,8 +71,15 @@ fn make_here(store: &Store, account: &str, seen: u64, op: Op) -> Made {
         match applied {
             Ok(changed) => {
                 made.changed = changed;
-                // Queued after: a list saved meanwhile by the account's thread has it made again.
-                made.errors.extend(store.add_op(account, op).err().map(|e| e.to_string()));
+                // Queued after: a list saved since by a download under way has it made again. A folder
+                // emptied, for the messages it had: what came into it since isn't theirs to go.
+                let queued = match op {
+                    Op::EmptyFolder { .. } => Op::Expunge { keys: gone, tidy: false },
+                    op => op,
+                };
+                if !matches!(&queued, Op::Expunge { keys, .. } if keys.is_empty()) {
+                    made.errors.extend(store.add_op(account, queued).err().map(|e| e.to_string()));
+                }
             }
             // Not made (the disk full, say), and not queued: the next list saved would make half of it,
             // the message out of its folder and filed in none. The window reads its folders again.
@@ -200,5 +210,96 @@ mod tests {
         let inbox = store.load_folder("p1", "INBOX").unwrap();
         assert_eq!(inbox.messages.iter().map(|m| &m.key).collect::<Vec<_>>(), [&key]);
         assert!(store.load_body(&key).unwrap().is_some());
+    }
+
+    /// A POP server whose answers are known, `then` run (with how many were asked for) as each message is.
+    struct WhileAsked<F: FnMut(usize)>(std::io::Cursor<Vec<u8>>, usize, F);
+    impl<F: FnMut(usize)> std::io::Read for WhileAsked<F> {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+            self.0.read(b)
+        }
+    }
+    impl<F: FnMut(usize)> std::io::Write for WhileAsked<F> {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            if b.starts_with(b"RETR") {
+                self.1 += 1;
+                (self.2)(self.1);
+            }
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    fn mail(subject: &str) -> Vec<u8> {
+        format!("From: a@x.example\r\nSubject: {subject}\r\nMessage-ID: <{subject}@x>\r\n\r\nThis is {subject}\r\n").into_bytes()
+    }
+
+    /// `count` new messages (New 1, New 2…) come down into the Inbox of `store`'s `p1`, `then` run as each is
+    /// asked for.
+    fn download(store: &Store, count: usize, then: impl FnMut(usize)) -> crate::sync::SyncReport {
+        let mut answers = b"+OK ready\r\n+OK\r\n".to_vec();
+        (1..=count).for_each(|n| answers.extend(format!("{n} u{n}\r\n").into_bytes()));
+        answers.extend(b".\r\n");
+        (1..=count).for_each(|n| answers.extend([b"+OK\r\n".as_slice(), &mail(&format!("New {n}")), b".\r\n"].concat()));
+        let mut c = crate::pop::Client::greet(WhileAsked(std::io::Cursor::new(answers), 0, then)).unwrap();
+        crate::pop::fetch_new(&mut c, store, "p1", "INBOX", &Default::default(), 9).unwrap()
+    }
+
+    /// The subjects in a folder, sorted, each message's source checked to be its own and no number given twice.
+    fn listed(store: &Store, folder: &str) -> Vec<String> {
+        let list = store.load_folder("p1", folder).unwrap().messages;
+        let numbers: HashSet<u32> = list.iter().map(|m| m.key.uid).collect();
+        assert_eq!(numbers.len(), list.len(), "a number given twice in {folder}");
+        for m in &list {
+            assert_eq!(store.load_body(&m.key).unwrap(), Some(mail(&m.subject)), "{folder}: {} has another's source", m.subject);
+        }
+        let mut subjects: Vec<String> = list.into_iter().map(|m| m.subject).collect();
+        subjects.sort();
+        subjects
+    }
+
+    /// Put back in the Inbox by the edit writer while a slow server sends the next message there, a message was
+    /// given the number that one got too: written over, and left out of the list. Both are there, and one that
+    /// left the Inbox meanwhile stays out of it.
+    #[test]
+    fn what_is_filed_as_mail_comes_down_is_kept() {
+        let store = Store::memory();
+        crate::pop::folders(&store, "p1").unwrap();
+        let file = |folder: &str, subject: &str| crate::pop::file_locally(&store, "p1", folder, &mail(subject), Default::default(), 1).unwrap();
+        let (wanted, old, copied) = (file("Deleted Items", "Wanted"), file("INBOX", "Old"), file("Sent Items", "Copied"));
+        let make = |op: Op| {
+            let made = make_here(&store, "p1", store.removals("p1"), op);
+            assert!(made.errors.is_empty(), "{:?}", made.errors);
+        };
+        let report = download(&store, 4, |asked| match asked {
+            1 => make(Op::Move { keys: vec![wanted.clone()], to: "INBOX".into() }),
+            2 => make(Op::Move { keys: vec![old.clone()], to: "Deleted Items".into() }),
+            3 => make(Op::Copy { keys: vec![copied.clone()], to: "INBOX".into(), ahead: None }),
+            // A message file, a draft or a sent copy filed there: by the account's own thread or another.
+            _ => drop(file("INBOX", "Filed")),
+        });
+        assert_eq!(listed(&store, "INBOX"), ["Copied", "Filed", "New 1", "New 2", "New 3", "New 4", "Wanted"]);
+        assert_eq!((report.new, report.total), (4, 7));
+        assert_eq!(listed(&store, "Deleted Items"), ["Old"]);
+    }
+
+    /// The Inbox emptied while mail comes down: what was in it goes, not what comes after, now and when its list
+    /// is made again from the changes queued.
+    #[test]
+    fn mail_that_comes_after_the_inbox_was_emptied_stays() {
+        let store = Store::memory();
+        crate::pop::folders(&store, "p1").unwrap();
+        crate::pop::file_locally(&store, "p1", "INBOX", &mail("Old"), Default::default(), 1).unwrap();
+        download(&store, 3, |asked| {
+            if asked == 2 {
+                let made = make_here(&store, "p1", store.removals("p1"), Op::EmptyFolder { path: "INBOX".into() });
+                assert!(made.errors.is_empty(), "{:?}", made.errors);
+            }
+        });
+        assert_eq!(listed(&store, "INBOX"), ["New 2", "New 3"]);
+        let queued = store.load_ops("p1").unwrap();
+        assert!(!queued.iter().any(|op| matches!(op, Op::EmptyFolder { .. })), "made again, it would empty it of these: {queued:?}");
     }
 }

@@ -23,11 +23,14 @@ impl Worker {
             }
         };
         let mut any = false;
+        let lists = crate::pop::lists(&self.acc.id);
         for op in ops {
             if !touches(&op, path) {
                 continue;
             }
             any = true;
+            // Its mail is here alone when it's a POP account's: its lists are changed one at a time.
+            let _turn = self.acc.pop.as_ref().map(|_| lists.hold());
             if matches!(op, Op::EmptyFolder { .. })
                 && let Err(e) = self.store.apply_op(&self.acc.id, &op)
             {

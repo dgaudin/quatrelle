@@ -11,7 +11,9 @@
 //!
 //! Answers are hostile input: line lengths, message sizes and counts are capped.
 
+use std::collections::{BTreeMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use quatrelle_mime as mime;
 use quatrelle_model::{AccountConfig, Flags, Folder, FolderRole, MessageKey, Security, ServerConfig, sort_newest_first};
@@ -65,14 +67,37 @@ impl Keep {
     }
 }
 
-type State = std::collections::BTreeMap<String, Kept>;
+type State = BTreeMap<String, Kept>;
+
+/// The folders' lists of an account whose mail is on this computer alone, changed by one thread at a time: the
+/// edit writer files a message, or takes one out, while the account's thread downloads others, and a list read
+/// before and saved after is that message lost, its number given to another. Held from the reading of a list to
+/// its saving (and the change queued with it), by whoever takes a number in it; never while a server is waited
+/// for. It's taken before any other lock (the record's, the store's), and by no one who holds it already.
+pub(crate) struct Lists(Arc<Mutex<u64>>);
+
+impl Lists {
+    /// Whose turn it is, counted: a list read at one and not at the last may have changed since.
+    pub(crate) fn hold(&self) -> MutexGuard<'_, u64> {
+        let mut turn = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        *turn = turn.wrapping_add(1);
+        turn
+    }
+}
+
+/// `account`'s [`Lists`].
+pub(crate) fn lists(account: &str) -> Lists {
+    static ALL: Mutex<BTreeMap<String, Arc<Mutex<u64>>>> = Mutex::new(BTreeMap::new());
+    let mut all = ALL.lock().unwrap_or_else(PoisonError::into_inner);
+    Lists(Arc::clone(all.entry(account.to_string()).or_default()))
+}
 
 /// Held while the record is read, changed and written again: the edit writer notes changes in it while the
 /// account's thread downloads.
-static RECORD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static RECORD: Mutex<()> = Mutex::new(());
 
-fn record() -> std::sync::MutexGuard<'static, ()> {
-    RECORD.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+fn record() -> MutexGuard<'static, ()> {
+    RECORD.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// What was downloaded. One that can't be read stops the download: read as empty, everything on
@@ -331,7 +356,12 @@ pub fn folders(store: &Store, account: &str) -> Result<Vec<Folder>> {
 pub fn fetch_new<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &str, inbox: &str, keep: &Keep, now: i64) -> Result<SyncReport> {
     let mut state = load_state(store, account, now)?;
     let listed = c.uidl()?;
-    let mut fs = store.load_folder(account, inbox)?;
+    let lists = lists(account);
+    // The list as this download last saw it, and at whose turn.
+    let (mut fs, mut seen) = {
+        let turn = lists.hold();
+        (store.load_folder(account, inbox)?, *turn)
+    };
     if fs.validity == 0 {
         fs.validity = 1;
         fs.uid_next = fs.uid_next.max(1);
@@ -345,6 +375,11 @@ pub fn fetch_new<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &st
             continue;
         }
         let raw = c.retr(*n)?;
+        let turn = lists.hold();
+        if *turn != seen.wrapping_add(1) {
+            fs = with_ours(store.load_folder(account, inbox)?, fs);
+        }
+        seen = *turn;
         let mut next = fs.free_uid(account, inbox)?;
         let uid = FolderState::take_uid(&mut next, account, inbox)?;
         let key = MessageKey { account: account.to_string(), folder: inbox.to_string(), validity: fs.validity, uid };
@@ -358,6 +393,7 @@ pub fn fetch_new<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &st
         sort_newest_first(&mut fs.messages);
         store.save_folder(account, inbox, &fs)?;
         save_state(store, account, &mut state)?;
+        drop(turn);
         if keep.remove_now {
             c.dele(*n)?;
         }
@@ -366,9 +402,18 @@ pub fn fetch_new<S: Read + Write>(c: &mut Client<S>, store: &Store, account: &st
     // goes from here next time).
     state.retain(|id, _| listed.iter().any(|(_, l)| l == id));
     save_state(store, account, &mut state)?;
-    report.total = u32::try_from(fs.messages.len()).unwrap_or(u32::MAX);
-    report.unread = fs.unread();
-    Ok(report)
+    // As the list is now, whatever was filed there or left it meanwhile.
+    Ok(SyncReport { new: report.new, ..local_counts(store, account, inbox)? })
+}
+
+/// The list as others left it since a download last saw it (`ours`), with what that one had and this one hasn't.
+/// A message that left the folder meanwhile is taken out again as the list is saved: its change is queued.
+fn with_ours(mut now: FolderState, ours: FolderState) -> FolderState {
+    let here: HashSet<u32> = now.messages.iter().map(|m| m.key.uid).collect();
+    now.messages.extend(ours.messages.into_iter().filter(|m| !here.contains(&m.key.uid)));
+    now.validity = now.validity.max(ours.validity);
+    now.uid_next = now.uid_next.max(ours.uid_next);
+    now
 }
 
 /// A folder kept on this computer: its counts (an error rather than none when its list can't be
@@ -380,6 +425,8 @@ pub fn local_counts(store: &Store, account: &str, folder: &str) -> Result<SyncRe
 
 /// Put a message in a folder on this computer (a draft, or the copy of one sent); its key.
 pub fn file_locally(store: &Store, account: &str, folder: &str, raw: &[u8], flags: Flags, now: i64) -> Result<MessageKey> {
+    let lists = lists(account);
+    let _turn = lists.hold();
     let mut fs = store.load_folder(account, folder)?;
     if fs.validity == 0 {
         fs.validity = 1;
@@ -400,6 +447,7 @@ pub fn file_locally(store: &Store, account: &str, folder: &str, raw: &[u8], flag
 /// keeps its flags and body under a new key in `to`. Returns the folders changed. Every list is
 /// read and the messages filed in `to` before a source folder is saved without them or an old
 /// source removed: a store error on the way leaves them where they were, not in neither folder.
+/// The account's [`Lists`] are the caller's to hold.
 pub fn move_locally(store: &Store, account: &str, keys: &[MessageKey], to: &str) -> Result<Vec<String>> {
     let mut dest = store.load_folder(account, to)?;
     if dest.validity == 0 {

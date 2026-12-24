@@ -82,6 +82,8 @@ fn already_there(store: &Store, fs: &FolderState, id: &str, raw: &[u8]) -> Optio
 /// its key is returned.
 pub(crate) fn copy_checked(store: &Store, to_account: &str, to_folder: &str, raw: &[u8], flags: Flags, received: i64) -> Result<MessageKey> {
     let _one_at_a_time = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let lists = crate::pop::lists(to_account);
+    let _turn = lists.hold();
     list_folder(store, to_account, to_folder)?;
     let fs = store.load_folder(to_account, to_folder)?;
     let id = mime::summary_from_header(raw, MessageKey::default(), Flags::default(), 0, 0).message_id;
@@ -95,6 +97,8 @@ pub(crate) fn copy_checked(store: &Store, to_account: &str, to_folder: &str, raw
 /// another account is theirs to have twice.
 pub(crate) fn file_new(store: &Store, to_account: &str, to_folder: &str, raw: &[u8], flags: Flags, received: i64) -> Result<MessageKey> {
     let _one_at_a_time = WRITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let lists = crate::pop::lists(to_account);
+    let _turn = lists.hold();
     if !store.load_folders(to_account)?.iter().any(|f| f.path == to_folder) {
         list_folder(store, to_account, to_folder)?;
     }

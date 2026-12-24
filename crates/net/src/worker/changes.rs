@@ -157,6 +157,8 @@ impl Worker {
                         let flags = quatrelle_model::Flags { draft: true, seen: true, ..Default::default() };
                         crate::pop::file_locally(&self.store, &self.acc.id, &folder, &raw, flags, now())?;
                         if let Some(old) = replaces {
+                            let lists = crate::pop::lists(&self.acc.id);
+                            let _turn = lists.hold();
                             self.store.apply_op(&self.acc.id, &Op::Expunge { keys: vec![old], tidy: true })?;
                         }
                         return Ok(());
