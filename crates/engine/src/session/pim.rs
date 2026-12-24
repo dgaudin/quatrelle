@@ -53,8 +53,8 @@ pub use chats::{
     TEAMS_TOO_LONG, TEAMS_TOO_MANY, TEAMS_TOO_MANY_DOWNLOADS, TEAMS_TOO_MANY_FILES, TalkBegun, TalkChats, TalkEntering, TalkFollowed,
     TalkFoundPeople, TalkHeard, TalkLaterLeft, TalkLaters, TalkListed, TalkMembers, TalkNoted, TalkParcel, TalkParcelLeft, TalkRing, TalkSaved,
     TalkSavedHow, TalkSearch, TalkSearchGroup, TalkShared, TalkSharedList, TalkStarted, TalkStarting, TalkUnsent, TalkVoiceSent, TeamsAnnouncement,
-    TeamsAuto, TeamsAutoAsk, TeamsCreating, TeamsFileState, TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen, TeamsPage,
-    TeamsPeople, TeamsSaved, TeamsSettling, TeamsState, bounded_status, chat_change_in, teams_could_run, teams_open,
+    TeamsAuto, TeamsAutoAsk, TeamsCreating, TeamsFileState, TeamsFound, TeamsMeetingAsk, TeamsMeetingPath, TeamsMeetingsState, TeamsOpen,
+    TeamsOutsider, TeamsPage, TeamsPeople, TeamsSaved, TeamsSettling, TeamsState, bounded_status, chat_change_in, teams_could_run, teams_open,
 };
 pub use chats::{
     WEBEX_MAY_BE_THERE, WEBEX_MODERATORS, WEBEX_NEEDS_NETWORK, WEBEX_TEN_EDITS, WEBEX_TOO_LONG, WebexChats, WebexFound, WebexNewSend, WebexStarting,

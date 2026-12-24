@@ -56,7 +56,7 @@ pub use outbox::{
     TEAMS_ATTACH_AGAIN, TEAMS_LEFT, TEAMS_MAY_BE_IN_TEAMS, TEAMS_NOTHING_LEFT, TEAMS_RANGES_MAX, TEAMS_TOO_LONG, TEAMS_TOO_MANY,
     TEAMS_TOO_MANY_DOWNLOADS,
 };
-pub use outside::TEAMS_STRANGER;
+pub use outside::{TEAMS_STRANGER, TeamsOutsider};
 pub(crate) use people::Created;
 pub use people::{TEAMS_NEEDS_NETWORK, TEAMS_NO_CALL, TEAMS_PEOPLE_KEPT, TeamsCreating, TeamsPeople};
 pub use settings::{TEAMS_LEAVE_MISSING, TEAMS_LEAVE_NEEDS, TeamsSettling};
