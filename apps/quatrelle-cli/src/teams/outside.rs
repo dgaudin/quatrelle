@@ -116,8 +116,6 @@ pub(super) fn stop_on_ctrl_c(stop: Arc<AtomicBool>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::super::{USAGE, parse, run_with};
     use super::*;
 
@@ -222,7 +220,7 @@ mod tests {
         let sent = std::process::Command::new("kill").args(["-INT", &std::process::id().to_string()]).status().unwrap();
         assert!(sent.success());
         let raised = (0..500).any(|_| {
-            std::thread::sleep(Duration::from_millis(10));
+            std::thread::sleep(std::time::Duration::from_millis(10));
             stop.load(Ordering::SeqCst)
         });
         assert!(raised);
