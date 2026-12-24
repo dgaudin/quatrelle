@@ -3409,6 +3409,8 @@ kind	Home	Домашний
 	the server didn't delete it	сервер его не удалил
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 требует разрешения администратора, чтобы Quatrelle мог изменить тему полученного сообщения; сообщение не изменено
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 не стал менять тему этого сообщения; сообщение не изменено
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	Microsoft 365 не сообщил, какие категории есть у сообщения, поэтому они не изменены
+	the sender has no address to go by	у отправителя нет адреса, по которому его можно определить
 	a message waiting to be sent is changed where it's written	сообщение, ожидающее отправки, изменяется там, где оно пишется
 	the message isn't here any more	сообщения здесь больше нет
 	a draft's subject is changed where it's written	тема черновика изменяется там, где он пишется

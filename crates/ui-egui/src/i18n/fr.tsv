@@ -3408,6 +3408,8 @@ kind	Home	Domicile
 	the server didn't delete it	le serveur ne l'a pas supprimé
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 demande l'autorisation d'un administrateur avant que Quatrelle puisse modifier l'objet d'un message reçu ; le message est inchangé
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 n'a pas voulu modifier l'objet de ce message ; le message est inchangé
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	Microsoft 365 n'a pas dit quelles catégories porte un message : elles n'ont pas été modifiées
+	the sender has no address to go by	l'expéditeur n'a pas d'adresse à laquelle se fier
 	a message waiting to be sent is changed where it's written	un message en attente d'envoi se modifie là où il est rédigé
 	the message isn't here any more	le message n'est plus ici
 	a draft's subject is changed where it's written	l'objet d'un brouillon se modifie là où il est rédigé

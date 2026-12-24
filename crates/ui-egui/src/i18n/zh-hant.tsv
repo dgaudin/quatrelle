@@ -3419,6 +3419,8 @@ kind	Home	住家
 	the server didn't delete it	伺服器未刪除它
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 需要管理員許可，Quatrelle 才能變更收到的郵件的主旨；郵件保持原樣
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 未變更此郵件的主旨；郵件保持原樣
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	Microsoft 365 未說明郵件有哪些類別，因此未作變更
+	the sender has no address to go by	寄件者沒有可依據的地址
 	a message waiting to be sent is changed where it's written	等待傳送的郵件請在撰寫處變更
 	the message isn't here any more	郵件已不在此處
 	a draft's subject is changed where it's written	草稿的主旨請在撰寫處變更

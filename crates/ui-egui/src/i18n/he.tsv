@@ -3405,6 +3405,8 @@ kind	Home	בית
 	the server didn't delete it	השרת לא מחק אותה
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 דורש אישור של מנהל לפני ש-Quatrelle יוכל לשנות את הנושא של הודעה שהתקבלה; ההודעה כפי שהייתה
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 לא שינה את הנושא של הודעה זו; ההודעה כפי שהייתה
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	Microsoft 365 לא ציין אילו קטגוריות יש להודעה, ולכן הן לא שונו
+	the sender has no address to go by	לשולח אין כתובת שאפשר להסתמך עליה
 	a message waiting to be sent is changed where it's written	הודעה הממתינה לשליחה משתנה במקום שבו היא נכתבת
 	the message isn't here any more	ההודעה כבר לא כאן
 	a draft's subject is changed where it's written	הנושא של טיוטה משתנה במקום שבו היא נכתבת

@@ -3405,6 +3405,8 @@ kind	Home	自宅
 	the server didn't delete it	サーバーが削除しませんでした
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	受信したメッセージの件名を Quatrelle が変更するには、Microsoft 365 で管理者の許可が必要です。メッセージは変更されていません
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 がこのメッセージの件名を変更しませんでした。メッセージは変更されていません
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	Microsoft 365 がメッセージの分類項目を示さなかったため、変更しませんでした
+	the sender has no address to go by	差出人に判別できるアドレスがありません
 	a message waiting to be sent is changed where it's written	送信待ちのメッセージは作成画面で変更します
 	the message isn't here any more	メッセージはもうここにありません
 	a draft's subject is changed where it's written	下書きの件名は作成画面で変更します

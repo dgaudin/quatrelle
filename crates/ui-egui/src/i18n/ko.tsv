@@ -3407,6 +3407,8 @@ kind	Home	집
 	the server didn't delete it	서버가 삭제하지 않았습니다
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Quatrelle이 받은 메시지의 제목을 변경하려면 Microsoft 365에서 관리자의 허가가 필요합니다. 메시지는 그대로입니다
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365가 이 메시지의 제목을 변경하지 않았습니다. 메시지는 그대로입니다
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	Microsoft 365에서 메시지의 범주를 알려 주지 않아 변경하지 않았습니다
+	the sender has no address to go by	보낸 사람에게 기준으로 삼을 주소가 없습니다
 	a message waiting to be sent is changed where it's written	보내기 대기 중인 메시지는 작성하는 곳에서 변경합니다
 	the message isn't here any more	메시지가 더 이상 여기에 없습니다
 	a draft's subject is changed where it's written	임시 보관 메시지의 제목은 작성하는 곳에서 변경합니다

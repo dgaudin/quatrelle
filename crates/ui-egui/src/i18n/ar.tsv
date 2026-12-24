@@ -3413,6 +3413,8 @@ kind	Home	المنزل
 	the server didn't delete it	لم يحذفها الخادم
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	يطلب Microsoft 365 إذن مسؤول قبل أن يتمكن Quatrelle من تغيير موضوع رسالة مستلمة؛ الرسالة كما كانت
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	رفض Microsoft 365 تغيير موضوع هذه الرسالة؛ الرسالة كما كانت
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	لم يوضح Microsoft 365 الفئات التي تحملها الرسالة، لذلك لم تتغير
+	the sender has no address to go by	ليس للمرسل عنوان يمكن الاعتماد عليه
 	a message waiting to be sent is changed where it's written	تُعدَّل الرسالة المنتظرة للإرسال حيث تُكتب
 	the message isn't here any more	لم تعد الرسالة هنا
 	a draft's subject is changed where it's written	يُعدَّل موضوع المسودة حيث تُكتب

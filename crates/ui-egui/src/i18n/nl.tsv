@@ -3406,6 +3406,8 @@ kind	Home	Privé
 	the server didn't delete it	de server heeft het niet verwijderd
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 vraagt toestemming van een beheerder voordat Quatrelle het onderwerp van een ontvangen bericht kan wijzigen; het bericht is ongewijzigd
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 wilde het onderwerp van dit bericht niet wijzigen; het bericht is ongewijzigd
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	Microsoft 365 gaf niet aan welke categorieën een bericht heeft, dus ze zijn niet gewijzigd
+	the sender has no address to go by	de afzender heeft geen adres om op af te gaan
 	a message waiting to be sent is changed where it's written	een bericht dat wacht om te worden verzonden, wordt gewijzigd waar het wordt geschreven
 	the message isn't here any more	het bericht is hier niet meer
 	a draft's subject is changed where it's written	het onderwerp van een concept wordt gewijzigd waar het wordt geschreven

@@ -149,6 +149,8 @@ pub(super) const WORDS: &[&str] = &[
     "Tomorrow",
     "This week",
     "Next week",
+    "Move to Focused",
+    "Move to Other",
     "Always move to Focused",
     "Always move to Other",
     "Messages in this conversation",

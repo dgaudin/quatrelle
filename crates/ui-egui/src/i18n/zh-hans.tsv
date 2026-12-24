@@ -3416,6 +3416,8 @@ kind	Home	住宅
 	the server didn't delete it	服务器未删除它
 	Microsoft 365 needs an administrator's permission before Quatrelle can change a received message's subject; the message is as it was	Microsoft 365 需要管理员许可，Quatrelle 才能更改收到的邮件的主题；邮件保持原样
 	Microsoft 365 wouldn't change this message's subject; the message is as it was	Microsoft 365 未更改此邮件的主题；邮件保持原样
+	Microsoft 365 didn't say which categories a message has, so they weren't changed	Microsoft 365 未说明邮件有哪些类别，因此未作更改
+	the sender has no address to go by	发件人没有可依据的地址
 	a message waiting to be sent is changed where it's written	等待发送的邮件请在撰写处更改
 	the message isn't here any more	邮件已不在此处
 	a draft's subject is changed where it's written	草稿的主题请在撰写处更改

@@ -138,10 +138,16 @@ pub fn context_items(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action
     }
     ui.menu_button((menu_icon(Some(Icon::Clock)), tl!("Snooze")), |ui| snooze_menu(ui, s, t, acts));
     if s.focus_split() {
-        let (id, label) = if s.focus_other { ("mail.moveToFocused", "Always move to Focused") } else { ("mail.moveToOther", "Always move to Other") };
-        if ui.button((menu_icon(Some(Icon::Inbox)), tl!(label))).clicked() {
-            acts.push(Action::Run(id, json!({})));
-            ui.close();
+        let to_focused = s.focus_other;
+        let one = if to_focused { ("mail.moveToFocused", "Move to Focused") } else { ("mail.moveToOther", "Move to Other") };
+        let always = if to_focused { ("mail.alwaysFocused", "Always move to Focused") } else { ("mail.alwaysOther", "Always move to Other") };
+        // These messages alone, where the mailbox sorts its mail one by one.
+        let one = s.selected_iter().any(|m| s.sorted_by_server(&m.key)).then_some(one);
+        for (id, label) in one.into_iter().chain([always]) {
+            if ui.button((menu_icon(Some(Icon::Inbox)), tl!(label))).clicked() {
+                acts.push(Action::Run(id, json!({})));
+                ui.close();
+            }
         }
     }
     if let Some(m) = s.first_selected()
