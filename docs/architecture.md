@@ -240,6 +240,14 @@ through it. The engine only sends a WAV file (`talk.sendVoice`) and fetches a sh
 (`talk.listen`), so no command can open the microphone. The window's own recordings go by
 `Session::talk_send_recording` alone: a command that names one is refused.
 
+## Telephone
+
+There is no telephone yet, only a check of whether a Cisco CUCM would take one (`docs/phone.md`):
+`net/src/protocols/phone/`. `register.rs` is the registration itself, without network or clock (bytes and
+time in, bytes and findings out), so that calls can be built on it; `sip.rs` and `digest.rs` are pure too,
+`tls.rs` recognises the server and shows our certificate, `check.rs` puts them together and says what it
+finds. What is supposed of a real CUCM is in `assumed.rs`, and nowhere else.
+
 ## Webex
 
 A third chat, Webex's spaces and one-to-one conversations (`docs/webex.md`, sections 8 to 10). It
