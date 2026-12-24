@@ -1,0 +1,76 @@
+# What a message asks of its sending
+
+**Options › Properties**, on a message being written, holds together what it says of itself and what
+it asks of its sending: importance, sensitivity, receipts, where replies go, when it goes, when it
+expires, and where its copy is kept. Nothing changes before **OK**. The ribbon's own buttons (read
+receipt, delivery receipt, delay delivery, replies to) set the same things; **Properties** is lit
+when the message has some its form doesn't show, and its tooltip lists them.
+
+They stay with the message: in its draft, in the Outbox, while it waits for a delayed time, and when
+Quatrelle stops and starts again.
+
+## 1. Sensitivity
+
+Normal, Personal, Private or Confidential. It is a word to the recipients, not a protection: the
+message isn't encrypted and can be passed on. It goes as the `Sensitivity` header (RFC 2156), and as
+Exchange's and Microsoft 365's own field. A message received with one says so above its text.
+
+## 2. Expiry
+
+A day and a time after which the message is no longer worth reading. It goes as the `Expires` header
+(RFC 2156) and as `PidTagExpiryTime` on Exchange and Microsoft 365; `Expiry-Date`, its older name, is
+read too. A message that has expired is greyed and struck through in the list and says so above its
+text. **It is never deleted for that.** Sending one that will have expired by the time it goes is
+asked about first.
+
+Mail kept on this computer by an earlier version is struck once its folder is listed again; opened,
+it says so already.
+
+## 3. Delivery receipt
+
+A request that the recipients' servers report the message's arrival. Whether a report comes back is
+theirs to decide.
+
+| Account | How it is asked |
+|---|---|
+| IMAP, POP (SMTP) | RFC 3461 (`NOTIFY`, `RET=HDRS`, `ENVID`), only where the server announces `DSN` |
+| JMAP | the same, only where the account's `submissionExtensions` name `DSN` |
+| Exchange | `IsDeliveryReceiptRequested` |
+| Microsoft 365 | `isDeliveryReceiptRequested`, on a draft that is then sent |
+
+Where the server offers none, nothing is sent: the message stays open and the next **Send** asks
+whether to go without. From the Outbox, where no one is there to be asked, it goes without one and a
+notice says so.
+
+**A report received** (RFC 3464) is matched with the message it's about: by the envelope's id, which
+Quatrelle sets to the message's `Message-ID`, or by the message returned with it. What became of it is
+shown for each recipient, with a link to the message sent. Anyone can write such a report: one that
+matches nothing found in Sent (or, from one of your addresses, in another of the account's own folders)
+is shown as matching nothing, and what it claims isn't repeated. No report changes or sends anything.
+
+## 4. The copy of the message sent
+
+In Sent as usual, in another folder of the same account, or nowhere.
+
+| Account | What happens |
+|---|---|
+| IMAP | the copy is put in the folder chosen, or none is |
+| POP | the same, among the folders on this computer |
+| JMAP | stored in the folder chosen; with no copy, deleted by the server as the message is submitted |
+| Exchange | the server is told as the message goes |
+| Microsoft 365 | the server files the copy in Sent Items by itself; it is then moved, or deleted there (its administrator's recoverable items may keep it for a time) |
+| Gmail over SMTP | the choice isn't offered: the server keeps every copy by itself |
+
+What happens to the copy never sends the message again. A folder that has gone gives way to Sent, and a
+copy Microsoft 365 won't let go of, or hadn't filed after about fifteen seconds, stays in Sent Items: a
+notice says so each time.
+
+A **delayed** message whose copy goes elsewhere than Sent waits in Quatrelle's Outbox, on Exchange and
+Microsoft 365 too: the server, sending it by itself, would only know of Sent Items. Quatrelle has to be
+running at its time.
+
+## 5. From a command
+
+`compose.update` takes `sensitivity`, `expires`, `deliveryReceipt` and `sentCopy`
+(`quatrelle-cli commands` says how). When an agent asks to send a message, the question shown says what
+it asks for, that no copy will be kept included.
