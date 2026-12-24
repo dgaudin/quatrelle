@@ -51,8 +51,8 @@ pub fn given_on(mut raw: Vec<u8>) -> Vec<u8> {
         let folded = n > 0 && line.first().is_some_and(|b| matches!(b, b' ' | b'\t'));
         leaving = match name {
             Some(name) if !folded => is_private(name),
-            // More of the field above, folded, a line of spaces alone too, or badly.
-            _ => leaving && (folded || !text.is_empty()),
+            // More of the field above, folded or badly, whatever is on the line: no blank line is in a header.
+            _ => leaving,
         };
         if !leaving {
             kept.extend_from_slice(line);
@@ -135,6 +135,9 @@ mod tests {
             "Subject: Plan\rBcc: kai@studio.example\r\n\r\nHi",
             "\r\nBcc: kai@studio.example\r\nSubject: Plan\r\n\r\nHi",
             "Subject: Plan\r\nBcc: kai@studio.example",
+            // A form feed alone on its line: no header ends there, and neither does the field.
+            "Subject: Plan\r\nBcc: lou@studio.example,\r\n\u{c}\r\n kai@studio.example\r\nTo: ana@studio.example\r\n\r\nHi",
+            "Bcc: lou@studio.example,\r\n\u{b}\r\nkai@studio.example\r\nSubject: Plan\r\n\r\nHi",
         ] {
             let left = given(raw);
             assert!(!left.contains("kai@") && left.contains("Subject: Plan"), "{raw:?}: {left:?}");
@@ -149,7 +152,7 @@ mod tests {
         fn nobody_in_blind_copy_is_ever_read(pieces in proptest::collection::vec(
             prop_oneof![
                 Just("Bcc:"), Just(" kai@studio.example"), Just("Subject: x"), Just("\r\n"), Just("\n"), Just("\r"), Just(" "), Just("\t"),
-                Just(":"), Just("resent-bcc :"), Just("X-Quatrelle-Item: 1"), Just("a@b.example,"), Just("\u{0}"), Just("From: "),
+                Just(":"), Just("resent-bcc :"), Just("X-Quatrelle-Item: 1"), Just("a@b.example,"), Just("\u{0}"), Just("From: "), Just("\u{c}"),
             ],
             0..24,
         )) {
