@@ -2,13 +2,13 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Servers of the tests' own, in memory: IMAP, CalDAV/CardDAV, EWS, Graph, JMAP, Nextcloud and
-//! Webex; a proxy that pools its connections to one (`pooling`); and the log as the tests read it
+//! Webex; a telephone exchange (`phones`); a proxy that pools its connections to one (`pooling`); and the log as the tests read it
 //! (`logs`).
 //!
 //! The fake Graph, EWS and Webex servers are also built for other crates' tests with the `fakes`
 //! feature (a dev-dependency only, never in a build that ships): [`teams_sample`] starts the
 //! first with a Teams account, [`ews_sample`] the second with an on-premises Exchange mailbox;
-//! [`webex_sample`] a Webex account with spaces.
+//! [`webex_sample`] a Webex account with spaces; [`cucm_sample`] a telephone exchange.
 
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -33,6 +33,10 @@ pub(crate) mod fake_webex;
 pub(crate) mod french_mail;
 #[cfg(test)]
 pub(crate) mod logs;
+pub(crate) mod phones {
+    //! What telephones register with.
+    pub(crate) mod cucm;
+}
 #[cfg(test)]
 pub(crate) mod pooling;
 #[cfg(test)]
@@ -86,6 +90,8 @@ pub use fake_graph::outside::{OutsideSample, outside_sample};
 use fake_graph::{Data, FakeChannel, FakeChat, FakeMember, FakeMessage, FakeTeam, FakeTeams, FakeThread, FakeUser, rfc3339};
 #[cfg_attr(test, allow(unused_imports))]
 pub use fake_webex::sample::{WebexSample, webex_sample};
+#[cfg_attr(test, allow(unused_imports))]
+pub use phones::cucm::{CucmSample, cucm_sample};
 
 /// A fake Graph server holding a Teams account, for other crates' tests.
 // Used by tests on main; on this base none does yet, and a test build calls nothing `pub` dead.

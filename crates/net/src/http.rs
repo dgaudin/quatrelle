@@ -20,7 +20,7 @@ use crate::stream::{self, Stream};
 use crate::{NetError, Result};
 
 mod bounds;
-mod challenge;
+pub(crate) mod challenge;
 mod events;
 pub(crate) mod multipart;
 mod redirect;

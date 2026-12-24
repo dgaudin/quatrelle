@@ -85,7 +85,7 @@ pub fn provider() -> Arc<CryptoProvider> {
 /// same name would then ask for another share, one round trip more, for a key that is the
 /// hybrid's own half and costs nothing to send.
 #[derive(Debug)]
-pub(super) struct WithX25519;
+pub(crate) struct WithX25519;
 
 impl KeyShareSelector for WithX25519 {
     fn select_key_shares(&self, hint: Option<usize>, supported: &[&'static dyn SupportedKxGroup]) -> KeyShareSelection {

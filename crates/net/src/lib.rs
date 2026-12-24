@@ -16,6 +16,8 @@
 //! * [`teams`]: Microsoft Teams chats through Graph (the Teams worker's client).
 //! * [`webex`]: Webex's scheduled meetings through its public REST API.
 //! * [`nextcloud`]: a Nextcloud server's sign-in (an app password) and Talk's conversations.
+//! * [`phone`]: whether a Cisco telephone exchange takes Quatrelle as an encrypted telephone (SIP
+//!   over TLS): a check of the command line's, no calls.
 //! * [`smtp`]: message submission through `lettre` (RFC 6409, implicit TLS per RFC 8314).
 //! * [`worker`]: one thread per account that runs the engine's [`Job`](quatrelle_model::Job)s
 //!   and reports [`Event`](quatrelle_model::Event)s, keeping a connection open, idling on the
@@ -85,10 +87,12 @@ pub use exchange::kerberos::{
 pub use exchange::mapi;
 pub use exchange::{ews, ews_sharing, graph, graph_pim, ntlm, work_time};
 #[cfg(feature = "fakes")]
-pub use fakes::{EwsSample, OutsideSample, TeamsSample, WebexSample, ews_sample, outside_sample, teams_sample, webex_sample};
+pub use fakes::{
+    CucmSample, EwsSample, OutsideSample, TeamsSample, WebexSample, cucm_sample, ews_sample, outside_sample, teams_sample, webex_sample,
+};
 #[cfg(test)]
-use fakes::{fake, fake_graph, fake_nextcloud, fake_webex};
-pub use protocols::{dav, imap, jmap, nextcloud, pop, sieve, smtp, web_calendar};
+use fakes::{fake, fake_graph, fake_nextcloud, fake_webex, phones};
+pub use protocols::{dav, imap, jmap, nextcloud, phone, pop, sieve, smtp, web_calendar};
 
 use std::io;
 

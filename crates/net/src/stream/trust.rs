@@ -70,7 +70,7 @@ pub(crate) fn usable_roots(certs: Vec<CertificateDer<'static>>, distrusted: &Dis
 }
 
 /// The bundled Mozilla roots and `extra` (the system's), without any root the system distrusts.
-pub(super) fn root_store(extra: &[CertificateDer<'static>], distrusted: &Distrusted) -> RootCertStore {
+pub(crate) fn root_store(extra: &[CertificateDer<'static>], distrusted: &Distrusted) -> RootCertStore {
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     roots.add_parsable_certificates(extra.iter().cloned());
@@ -85,13 +85,18 @@ pub(super) fn root_store(extra: &[CertificateDer<'static>], distrusted: &Distrus
 pub(super) fn client_config(roots: RootCertStore, distrusted: Arc<Distrusted>) -> Result<Arc<ClientConfig>, String> {
     // *ring*'s provider with the post-quantum hybrid X25519MLKEM768 offered first
     // ([`super::kx`]); the certificates' checks are *ring*'s as before.
-    let provider = super::kx::provider();
-    let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().map_err(|e| e.to_string())?;
-    let builder = ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions().map_err(|e| e.to_string())?;
-    let verifier = Arc::new(Distrusting { inner, distrusted });
+    let builder = ClientConfig::builder_with_provider(super::kx::provider()).with_safe_default_protocol_versions().map_err(|e| e.to_string())?;
+    let verifier = verifier(roots, distrusted)?;
     let mut config = builder.dangerous().with_custom_certificate_verifier(verifier).with_no_client_auth();
     config.kx_selector = &super::kx::WithX25519;
     Ok(Arc::new(config))
+}
+
+/// What decides of a server's certificate: rustls's own checks with `roots`, and nothing in
+/// `distrusted`.
+pub(crate) fn verifier(roots: RootCertStore, distrusted: Arc<Distrusted>) -> Result<Arc<dyn ServerCertVerifier>, String> {
+    let inner = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), super::kx::provider()).build().map_err(|e| e.to_string())?;
+    Ok(Arc::new(Distrusting { inner, distrusted }))
 }
 
 /// rustls's own checks, after refusing a chain the system distrusts part of: a server, or an
