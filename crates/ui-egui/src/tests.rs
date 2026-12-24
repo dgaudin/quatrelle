@@ -45,9 +45,28 @@ pub(crate) mod wiped {
     }
 }
 
-fn app(name: &str) -> (MailApp, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("quatrelle-ui-{name}-{}", std::process::id()));
+/// A folder no other test of this run has, for a mailbox: two tests may give the same name, and each removes its
+/// own when it ends.
+fn new_folder(name: &str) -> std::path::PathBuf {
+    static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let nth = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("quatrelle-ui-{name}-{}-{nth}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// Two tests that name their mailbox alike: the one that ends first leaves the other's.
+#[test]
+fn mailboxes_named_alike_have_a_folder_each() {
+    let ((_a, first), (_b, second)) = (app("alike"), app("alike"));
+    assert_ne!(first, second);
+    std::fs::remove_dir_all(&first).unwrap();
+    assert!(second.join("sample").is_dir());
+    let _ = std::fs::remove_dir_all(second);
+}
+
+fn app(name: &str) -> (MailApp, std::path::PathBuf) {
+    let dir = new_folder(name);
     let store = Store::open(&dir).unwrap();
     sample::seed_if_empty(&store, NOW).unwrap();
     let s = Session::open(Some(store), Clock::new(NOW, 0));
@@ -57,8 +76,7 @@ fn app(name: &str) -> (MailApp, std::path::PathBuf) {
 /// The app over a big mailbox (`sample::seed_big_mailbox`): `folders` folders of `per_folder`
 /// messages, each from someone else.
 fn app_big(name: &str, folders: usize, per_folder: u32) -> (MailApp, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("quatrelle-ui-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = new_folder(name);
     let store = Store::open(&dir).unwrap();
     sample::seed_big_mailbox(&store, folders, per_folder, NOW).unwrap();
     let s = Session::open(Some(store), Clock::new(NOW, 0));
@@ -68,8 +86,7 @@ fn app_big(name: &str, folders: usize, per_folder: u32) -> (MailApp, std::path::
 /// The app over the sample mailbox with one more message in its Inbox: an HTML one, as a
 /// sender's program would write it.
 fn app_with_html(name: &str, subject: &str, html: &str) -> (MailApp, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("quatrelle-ui-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = new_folder(name);
     let store = Store::open(&dir).unwrap();
     sample::seed_if_empty(&store, NOW).unwrap();
     let raw = format!(

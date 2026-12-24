@@ -342,7 +342,8 @@ fn the_barrier_is_painted() {
         [("light", false, "en", SIZE), ("dark", true, "en", SIZE), ("rtl", false, "he", SIZE), ("narrow", false, "fr", (760, 620))]
     {
         let ctx = egui::Context::default();
-        let (mut a, dir, _) = opened(&format!("teams-stranger-{name}"), with_zoe(true), both("support@contoso-help.onmicrosoft.com"), vec![bait()]);
+        let (mut a, dir, _) =
+            opened(&format!("teams-stranger-painted-{name}"), with_zoe(true), both("support@contoso-help.onmicrosoft.com"), vec![bait()]);
         a.ui.dark = Some(dark);
         a.ui.language = lang.into();
         let mut tex = Textures::default();
