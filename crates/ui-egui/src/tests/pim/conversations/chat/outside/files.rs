@@ -173,8 +173,28 @@ fn whom_a_file_goes_to_outside_is_said_under_the_chips() {
     let said = texts.iter().map(|(t, _)| t).find(|t| t.starts_with("Shared with ")).unwrap_or_else(|| panic!("{texts:?}"));
     assert!(said.contains('…') && said.ends_with("aa.evil.example, outside your organization"), "{said}");
     // Everyone of the organisation.
+    a.session.teams_apply(teams::Event::Chats { rows: vec![group_row()] });
     a.session.teams_apply(teams::Event::Members { chat: CHAT.into(), members: members()[..3].to_vec(), web_url: None, first: true });
     assert!(line(&settled_at(&ctx, &mut a, SIZE)).is_none(), "colleagues");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Whom it goes to isn't here yet, or has no address: that people outside are there is said all the same, and a
+/// name is never taken for an address.
+#[test]
+fn a_file_for_people_not_named_yet_says_it_goes_outside() {
+    let (mut a, dir) = client_app("teams-outside-unnamed", vec![]);
+    let ctx = egui::Context::default();
+    add_files(draft(&mut a.ui.conversations, CHAT), vec![file(&dir, "offer.pdf")]);
+    a.session.teams_apply(teams::Event::Members { chat: CHAT.into(), members: vec![], web_url: None, first: true });
+    let texts = settled_at(&ctx, &mut a, SIZE);
+    assert!(has_text(&texts, "Shared with people outside your organization"), "{texts:?}");
+    let mut people = members();
+    (people[3].name, people[3].address) = (format!("ana@client.example {}", "x".repeat(200)), String::new());
+    a.session.teams_apply(teams::Event::Members { chat: CHAT.into(), members: people, web_url: None, first: true });
+    let texts = settled_at(&ctx, &mut a, SIZE);
+    let said = texts.iter().map(|(t, _)| t).find(|t| t.starts_with("Shared with ")).unwrap_or_else(|| panic!("{texts:?}"));
+    assert!(said.starts_with("Shared with ana@client.example") && said.ends_with("(address not known), outside your organization"), "{said}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -165,30 +165,41 @@ pub(crate) fn people_said(people: &[String]) -> String {
     said
 }
 
-/// Someone by their address, else by their name.
+/// The most characters of the name of someone whose address isn't known: what is said of it is never cut.
+const NAME_ALONE: usize = 30;
+
+/// Someone by their address, else by their name, said to be one: a name can read like an address.
 fn called(address: &str, name: &str) -> String {
-    if address.trim().is_empty() { name.to_string() } else { address.to_string() }
+    if !address.trim().is_empty() {
+        return address.to_string();
+    }
+    tf!("{name} (address not known)", name = widgets::shorten(&one_line(name), NAME_ALONE))
 }
 
 /// Whom outside the organisation a file sent from the box of a Teams conversation goes to: the people picked
-/// for a new one (`who`), else those of the open one, a guest of the organisation among them. Nobody in a
-/// conversation of another service's.
-pub(super) fn outsiders(s: &Session, view: &ChatView, who: Option<&Who>) -> Vec<String> {
+/// for a new one (`who`), else those of the open one `chat`, a guest of the organisation among them; `None`:
+/// nobody, as in a conversation of another service's. Someone is there whom nothing names yet (its members
+/// aren't here, or not all): an empty list.
+pub(super) fn outsiders(s: &Session, view: &ChatView, chat: &str, who: Option<&Who>) -> Option<Vec<String>> {
     let outside = |p: &&Person| p.guest || p.outside();
     let (me, tenant) = (&s.prefs.teams.object_id, &s.prefs.teams.tenant_id);
     let others = |m: &&Member| !m.user_id.eq_ignore_ascii_case(me) && !is_internal(m, tenant);
-    match (view.service, who) {
-        (Service::Talk | Service::Webex, _) => Vec::new(),
-        (Service::Teams, Some(Who::Teams(n))) => n.picked.iter().filter(outside).map(|p| called(&p.address, &p.name)).collect(),
-        (Service::Teams, _) => s.teams.members().iter().filter(others).map(|m| called(&m.address, &m.name)).collect(),
-    }
+    let (people, someone): (Vec<String>, bool) = match (view.service, who) {
+        (Service::Talk | Service::Webex, _) => return None,
+        (Service::Teams, Some(Who::Teams(n))) => (n.picked.iter().filter(outside).map(|p| called(&p.address, &p.name)).collect(), false),
+        (Service::Teams, _) => {
+            let external = view.row_of(s, chat).is_some_and(|r| r.external);
+            (s.teams.members().iter().filter(others).map(|m| called(&m.address, &m.name)).collect(), external)
+        }
+    };
+    (someone || !people.is_empty()).then_some(people)
 }
 
 /// Whether no file goes from the box of `chat`: a Teams conversation with someone outside the organisation (or
 /// whose people aren't known), while the user keeps files inside.
 pub(super) fn kept_inside(s: &Session, view: &ChatView, chat: &str, who: Option<&Who>) -> bool {
     let outside = || match who {
-        Some(_) => !outsiders(s, view, who).is_empty(),
+        Some(_) => outsiders(s, view, chat, who).is_some(),
         None => view.row_of(s, chat).is_some_and(|r| r.external),
     };
     view.service == Service::Teams && !s.prefs.teams.files_outside && outside()
@@ -217,13 +228,14 @@ pub(crate) fn files_stay() -> &'static str {
     tl!("Files aren't sent to people outside your organization (File › Options › Teams)")
 }
 
-/// Under the chips, whom outside the organisation the files among them go to (`outsiders`: nobody without
-/// any).
-pub(super) fn goes_outside(ui: &mut Ui, t: &Tokens, outsiders: &[String]) {
-    if outsiders.is_empty() {
-        return;
-    }
-    let said = tf!("Shared with {people}, outside your organization", people = people_said(outsiders));
+/// Under the chips, whom outside the organisation the files among them go to ([`outsiders`]); none without
+/// a file.
+pub(super) fn goes_outside(ui: &mut Ui, t: &Tokens, outsiders: Option<&[String]>) {
+    let said = match outsiders {
+        None => return,
+        Some([]) => tl!("Shared with people outside your organization").to_string(),
+        Some(people) => tf!("Shared with {people}, outside your organization", people = people_said(people)),
+    };
     ui.add(egui::Label::new(RichText::new(said).size(12.0).color(t.dim)).wrap());
     ui.add_space(4.0);
 }

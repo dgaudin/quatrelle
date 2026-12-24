@@ -392,7 +392,7 @@ struct Foot<'a> {
     /// Files can go with what is written here (but not with an edit: [`Foot::takes_files`]).
     files: bool,
     /// Whom outside the organisation a file sent here goes to, as they are said (`attach.rs`).
-    outsiders: Vec<String>,
+    outsiders: Option<Vec<String>>,
 }
 
 /// What was clicked over the box, to act once the text box has taken the frame's typing.
@@ -455,7 +455,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let files = files && !(new && view.service == Service::Webex);
     let inside = attach::kept_inside(s, view, chat, who.as_ref());
     let with_files = !inside && c.drafts.get(&key).is_some_and(attach::has_files);
-    let outsiders = if with_files { attach::outsiders(s, view, who.as_ref()) } else { Vec::new() };
+    let outsiders = if with_files { attach::outsiders(s, view, chat, who.as_ref()) } else { None };
     let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full, quiet, files, outsiders };
     let panel = at_foot(&c.reading.place, t);
     let d = draft(c, &key);
@@ -606,7 +606,7 @@ impl Foot<'_> {
         let cancelled = d.editing.is_some() && editing::banner(ui, t);
         if d.editing.is_none() {
             attach::chips(ui, t, d);
-            attach::goes_outside(ui, t, &self.outsiders);
+            attach::goes_outside(ui, t, self.outsiders.as_deref());
             looking::line(ui, t, d);
         }
         if own {

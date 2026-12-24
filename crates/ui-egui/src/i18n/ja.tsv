@@ -4615,6 +4615,8 @@ tick	Read	既読
 	Send files to people outside my organization	組織外の人にファイルを送る
 	Files aren't sent to people outside your organization (File › Options › Teams)	組織外の人にはファイルを送りません (ファイル › オプション › Teams)
 	Not attached, to be attached again: {name}	添付されませんでした。もう一度添付してください: {name}
+	Shared with people outside your organization	組織外の人と共有
+	{name} (address not known)	{name}（アドレス不明）
 	Someone outside your organization joined since: Retry shares the file with {people}	その後、組織外の人が加わりました。[再試行] を選ぶと、ファイルは {people} と共有されます
 	Someone outside your organization joined before the file was shared	ファイルが共有される前に、組織外の人が加わりました
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.

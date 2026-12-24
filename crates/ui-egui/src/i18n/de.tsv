@@ -4614,6 +4614,8 @@ tick	Read	Gelesen
 	Send files to people outside my organization	Dateien an Personen außerhalb meiner Organisation senden
 	Files aren't sent to people outside your organization (File › Options › Teams)	Dateien werden nicht an Personen außerhalb Ihrer Organisation gesendet (Datei › Optionen › Teams)
 	Not attached, to be attached again: {name}	Nicht angefügt, bitte erneut anfügen: {name}
+	Shared with people outside your organization	Geteilt mit Personen außerhalb Ihrer Organisation
+	{name} (address not known)	{name} (Adresse nicht bekannt)
 	Someone outside your organization joined since: Retry shares the file with {people}	Inzwischen ist jemand von außerhalb Ihrer Organisation dazugekommen: Mit „Erneut versuchen“ geben Sie die Datei für {people} frei
 	Someone outside your organization joined before the file was shared	Bevor die Datei freigegeben wurde, ist jemand von außerhalb Ihrer Organisation dazugekommen
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.

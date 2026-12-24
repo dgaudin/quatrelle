@@ -4616,6 +4616,8 @@ tick	Read	Gelezen
 	Send files to people outside my organization	Bestanden verzenden naar mensen buiten mijn organisatie
 	Files aren't sent to people outside your organization (File › Options › Teams)	Bestanden worden niet verzonden naar mensen buiten je organisatie (Bestand › Opties › Teams)
 	Not attached, to be attached again: {name}	Niet bijgevoegd, opnieuw bij te voegen: {name}
+	Shared with people outside your organization	Gedeeld met personen buiten je organisatie
+	{name} (address not known)	{name} (adres onbekend)
 	Someone outside your organization joined since: Retry shares the file with {people}	Er is intussen iemand van buiten je organisatie bij gekomen: met Opnieuw proberen deel je het bestand met {people}
 	Someone outside your organization joined before the file was shared	Er kwam iemand van buiten je organisatie bij voordat het bestand werd gedeeld
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.

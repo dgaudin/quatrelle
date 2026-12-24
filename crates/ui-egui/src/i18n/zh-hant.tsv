@@ -4629,6 +4629,8 @@ tick	Read	已讀
 	Send files to people outside my organization	傳送檔案給組織外部的人員
 	Files aren't sent to people outside your organization (File › Options › Teams)	不會傳送檔案給組織外部的人員（檔案 › 選項 › Teams）
 	Not attached, to be attached again: {name}	未附加，需要重新附加：{name}
+	Shared with people outside your organization	已與組織外部的人員共用
+	{name} (address not known)	{name}（地址不明）
 	Someone outside your organization joined since: Retry shares the file with {people}	此後有組織外部的人員加入：選擇「重試」會與 {people} 共用該檔案
 	Someone outside your organization joined before the file was shared	在共用檔案之前，有組織外部的人員加入
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.

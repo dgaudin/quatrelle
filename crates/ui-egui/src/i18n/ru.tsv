@@ -4619,6 +4619,8 @@ tick	Read	Прочитано
 	Send files to people outside my organization	Отправлять файлы людям вне моей организации
 	Files aren't sent to people outside your organization (File › Options › Teams)	Файлы не отправляются людям вне вашей организации (Файл › Параметры › Teams)
 	Not attached, to be attached again: {name}	Не прикреплено, нужно вложить заново: {name}
+	Shared with people outside your organization	Доступ открыт людям вне вашей организации
+	{name} (address not known)	{name} (адрес неизвестен)
 	Someone outside your organization joined since: Retry shares the file with {people}	С тех пор добавился кто-то не из вашей организации: кнопка «Повторить» откроет доступ к файлу: {people}
 	Someone outside your organization joined before the file was shared	Кто-то не из вашей организации добавился до того, как к файлу был открыт доступ
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.

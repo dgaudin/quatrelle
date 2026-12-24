@@ -27,6 +27,8 @@ const TEXTS: &[&str] = &[
     "Share it there once, then choose Retry: OneDrive may add them to your organization as a guest",
     "Teams doesn't say who is in this conversation: the file can't be shared here",
     "In another organization's OneDrive",
+    "Shared with people outside your organization",
+    "{name} (address not known)",
     "Someone outside your organization joined since: Retry shares the file with {people}",
     "Someone outside your organization joined before the file was shared",
     "Open in browser",
