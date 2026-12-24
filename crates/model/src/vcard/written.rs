@@ -154,9 +154,17 @@ pub(super) fn split_line(raw: &str) -> Option<(&str, &str)> {
     Some((raw.get(..colon.0).unwrap_or(""), raw.get(colon.0 + 1..).unwrap_or("")))
 }
 
-/// A head's parameters, keys upper-cased (a bare one, 3.0's `WORK`, with an empty value).
+/// A head's parameters, keys upper-cased (a bare one, 3.0's `WORK`, with an empty value). A `;`
+/// between quotes is the value's own.
 pub(super) fn params_of(head: &str) -> Vec<(String, String)> {
-    head.split(';')
+    let mut quoted = false;
+    let ends = move |c: char| {
+        if c == '"' {
+            quoted = !quoted;
+        }
+        c == ';' && !quoted
+    };
+    head.split(ends)
         .skip(1)
         .map(|p| p.split_once('=').map_or((p.trim().to_ascii_uppercase(), String::new()), |(k, v)| (k.trim().to_ascii_uppercase(), v.to_string())))
         .collect()

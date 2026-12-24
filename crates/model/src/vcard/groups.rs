@@ -229,6 +229,18 @@ mod tests {
         parse(&format!("BEGIN:VCARD\r\nVERSION:4.0\r\nUID:g\r\nFN:Team\r\n{lines}END:VCARD\r\n")).remove(0)
     }
 
+    /// A name a parameter's quotes hold is read whole: a `;` in it doesn't end it.
+    #[test]
+    fn a_members_name_keeps_its_semicolon() {
+        let mut c = Card { uid: "g".into(), name: "Team".into(), ..Default::default() };
+        c.mark_group();
+        c.add_members(&[EmailAddress::new("Dupont; Jean", "jean@studio.example")]);
+        for c in [c.clone(), c.as_older_group(|_| None)] {
+            let back = parse(&write(&c)).remove(0);
+            assert_eq!(back.group_members(), [GroupMember::Address(EmailAddress::new("Dupont; Jean", "jean@studio.example"))]);
+        }
+    }
+
     #[test]
     fn members_go_both_ways() {
         let mut c = Card { uid: "g".into(), name: "Team".into(), ..Default::default() };
