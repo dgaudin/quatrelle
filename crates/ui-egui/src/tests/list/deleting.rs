@@ -190,6 +190,10 @@ fn hover_delete(ctx: &egui::Context, a: &mut MailApp, subject: &str) {
 fn menu_delete(ctx: &egui::Context, a: &mut MailApp, subject: &str) {
     let r = row(ctx, a, subject);
     super::selecting::click(ctx, a, r.center(), egui::PointerButton::Secondary, Modifiers::NONE);
+    // The menu settled where it fits.
+    for _ in 0..3 {
+        frame(ctx, a, vec![]);
+    }
     let at = buttons(ctx, a, "Delete")
         .into_iter()
         .find(|b| !r.contains(b.center()) && (b.min.x - r.center().x).abs() < 40.0)

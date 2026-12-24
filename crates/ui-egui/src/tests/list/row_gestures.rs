@@ -408,3 +408,34 @@ fn delete_after_a_command_on_another_message_takes_the_one_read() {
         c.done();
     }
 }
+
+/// A message's menu in a window lower than it is: it scrolls to its last entry, none out of reach.
+#[test]
+fn a_messages_menu_is_whole_in_a_low_window() {
+    let (mut a, dir) = app("row-menu-low");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 560.0);
+    frame_sized(&ctx, &mut a, vec![], size);
+    let at = settled_text_at(&ctx, &mut a, "Zoe Park", size).expect("a row");
+    let button = |pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers: Modifiers::NONE };
+    for e in [Event::PointerMoved(at), button(true), button(false)] {
+        frame_sized(&ctx, &mut a, vec![e], size);
+    }
+    let inside = settled_text_at(&ctx, &mut a, "Reply all", size).expect("the menu");
+    let last = |a: &mut MailApp| text_at(&frame_shapes(&ctx, a, vec![], size), "Create rule…").filter(|p| p.y < size.y - 10.0);
+    assert!(last(&mut a).is_none(), "the menu is taller than this window");
+    frame_sized(&ctx, &mut a, vec![Event::PointerMoved(inside)], size);
+    let wheel = Event::MouseWheel {
+        source: egui::MouseWheelSource::Wheel,
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -2000.0),
+        phase: egui::TouchPhase::Move,
+        modifiers: Modifiers::NONE,
+    };
+    frame_sized(&ctx, &mut a, vec![wheel], size);
+    for _ in 0..40 {
+        frame_sized(&ctx, &mut a, vec![], size);
+    }
+    assert!(last(&mut a).is_some(), "scrolled to its last entries");
+    let _ = std::fs::remove_dir_all(dir);
+}

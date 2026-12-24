@@ -566,7 +566,7 @@ fn row_input(
     let key = m.key.clone();
     let flags = m.flags.clone();
     let (subject, sender) = (m.subject.clone(), m.from.email.clone());
-    resp.context_menu(|ui| {
+    let menu = |ui: &mut Ui| {
         // (Its message chosen by itself: the menu is the row's.)
         if !s.selection.contains(&key) || s.is_chosen_alone() {
             acts.push(Action::Run("list.select", json!({"key": key.to_id()})));
@@ -651,7 +651,8 @@ fn row_input(
         ui.menu_button((widgets::menu_icon(Some(Icon::Bcc)), view), |ui| {
             item(ui, acts, Icon::File, tl!("View message source"), Action::Run("message.source", json!({"key": key.to_id()})));
         });
-    });
+    };
+    resp.context_menu(|ui| widgets::tall_menu(ui, menu));
     // Reply actions need the message open; not one of several selected, which the menu acts on
     // all of (opening it selected it alone: Delete took only that one).
     let one_of_several = selected && s.selection.len() > 1;

@@ -17,6 +17,14 @@ pub use groups::*;
 pub use pills::*;
 pub use small::{checkbox_wrapped, small_button, small_more, small_stack, small_toggle};
 
+/// A menu that can be taller than a low window: what doesn't fit scrolls, never off its foot.
+pub fn tall_menu(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    // Over its edge, not beside its names: they keep their width.
+    floating_scroll_bars(ui);
+    let room = (ui.ctx().content_rect().height() - 24.0).max(120.0);
+    egui::ScrollArea::vertical().max_height(room).min_scrolled_height(room).show(ui, add);
+}
+
 /// A ribbon button: icon over nothing, label to the right.
 /// The ribbon's buttons as it's drawn: those from `icons_from` on are icons alone, their labels
 /// tooltips (it didn't fit the window); how wide each label is, and how far right they reached.
