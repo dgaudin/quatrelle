@@ -645,8 +645,11 @@ fn second_thought(c: &mut Connection) -> Option<Lost> {
         match c.wait() {
             Came::Nothing => {}
             Came::End(l) => return Some(l),
-            // It speaks before it's spoken to: nothing a CUCM does, and nothing of a refusal.
-            Came::Bytes(_) => return None,
+            // It speaks before it's spoken to: nothing of a refusal, and for whoever listens next.
+            Came::Bytes(b) => {
+                c.give_back(b);
+                return None;
+            }
         }
     }
     None

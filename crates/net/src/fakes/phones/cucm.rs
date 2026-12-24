@@ -46,6 +46,8 @@ pub(crate) struct Manners {
     /// Sent in place of an answer to the first registration.
     pub raw: Option<Vec<u8>>,
     pub silent: bool,
+    /// Asks something as soon as the handshake is over, the end of it once it is spoken to.
+    pub speaks_first: bool,
     /// Hangs up in the handshake, on the first registration, or once registered.
     pub hangs_up: Option<HangsUp>,
 }
@@ -72,6 +74,7 @@ impl Default for Manners {
             sends: vec![("NOTIFY", "Event: message-summary")],
             raw: None,
             silent: false,
+            speaks_first: false,
             hangs_up: None,
         }
     }
@@ -190,6 +193,16 @@ fn session(sock: TcpStream, config: Arc<ServerConfig>, manners: &Manners, told: 
     if let Some(when @ (HangsUp::Halfway | HangsUp::Unfinished)) = manners.hangs_up {
         return first_words(&mut tls.conn, &mut tls.sock, when == HangsUp::Halfway);
     }
+    let mut owed = Vec::new();
+    if manners.speaks_first {
+        while tls.conn.is_handshaking() {
+            tls.conn.complete_io(&mut tls.sock)?;
+        }
+        let phone = Message::request("REGISTER", "sip:x").with("Contact", "<sip:2001@192.0.2.7>");
+        owed = request("OPTIONS", "Accept: application/sdp", &phone).write();
+        let rest = owed.split_off(owed.len() / 2);
+        tls.write_all(&std::mem::replace(&mut owed, rest))?;
+    }
     let mut reader = Reader::default();
     let mut nonces = 0;
     let mut buf = [0u8; 4096];
@@ -199,6 +212,7 @@ fn session(sock: TcpStream, config: Arc<ServerConfig>, manners: &Manners, told: 
             return Ok(());
         }
         told.lock().unwrap().bytes.extend_from_slice(&buf[..n]);
+        tls.write_all(&std::mem::take(&mut owed))?;
         reader.push(&buf[..n]);
         while let Some(m) = reader.next().map_err(|e| io::Error::other(format!("{e:?}")))? {
             let first = match &m.start {

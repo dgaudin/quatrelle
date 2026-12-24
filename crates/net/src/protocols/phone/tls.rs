@@ -272,6 +272,8 @@ impl Own {
 pub struct Connection {
     tls: ClientConnection,
     sock: Sock,
+    /// Read already, and given back.
+    early: Vec<u8>,
 }
 
 /// Speak TLS over `sock` with `host`, recognised by `trust`, showing `own` if asked: what it showed,
@@ -293,7 +295,8 @@ pub fn open(sock: TcpStream, host: &str, trust: &Trust, own: Option<&Own>, until
     shown.asks = seen.asks;
     shown.verdict = seen.verdict.unwrap_or(Verdict::None);
     let refused = matches!(shown.verdict, Verdict::Refused(_));
-    let opened = done.map_err(|e| if refused { Lost::Certificate } else { lost(&e) }).map(|()| Connection { tls, sock: Sock(sock) });
+    let opened =
+        done.map_err(|e| if refused { Lost::Certificate } else { lost(&e) }).map(|()| Connection { tls, sock: Sock(sock), early: Vec::new() });
     (shown, opened)
 }
 
@@ -372,11 +375,19 @@ impl Connection {
     /// What the server sent, waited for no longer than a moment: the socket is read once, so a
     /// record that trickles in doesn't hold it.
     pub fn wait(&mut self) -> Came {
+        if !self.early.is_empty() {
+            return Came::Bytes(std::mem::take(&mut self.early));
+        }
         match self.read() {
             Ok(came) => came,
             Err(e) if nothing_yet(&e) || matches!(e.kind(), io::ErrorKind::TimedOut | io::ErrorKind::Interrupted) => Came::Nothing,
             Err(e) => Came::End(lost(&e)),
         }
+    }
+
+    /// Bytes [`Connection::wait`] gave, for it to give again.
+    pub fn give_back(&mut self, bytes: Vec<u8>) {
+        self.early = bytes;
     }
 
     fn read(&mut self) -> io::Result<Came> {

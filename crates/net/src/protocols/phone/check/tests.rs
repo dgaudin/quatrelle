@@ -261,6 +261,18 @@ fn a_call_is_never_answered() {
     }
 }
 
+/// The beginning of what it says comes while the check still looks at whether it refuses.
+#[test]
+fn a_server_that_speaks_first_is_heard_from_the_beginning() {
+    for tls12 in [true, false] {
+        let (server, r) = go(Manners { tls12, speaks_first: true, ..known() });
+        assert_eq!(r.answer, Ok(Answer::Yes), "{:#?}", r.lines);
+        r.says("the server asked whether the phone is there (OPTIONS): answered yes");
+        assert!(server.told.lock().unwrap().lines.iter().any(|l| l == "OPTIONS 200"));
+        nobody_stays(&server);
+    }
+}
+
 #[test]
 fn a_connection_cut_is_taken_back_over_another() {
     let (server, r) = go(Manners { hangs_up: Some(HangsUp::Registered), ..known() });
