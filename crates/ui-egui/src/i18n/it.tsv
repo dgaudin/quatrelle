@@ -4691,6 +4691,7 @@ stranger	Ignore	Ignora
 sensitivity	Normal	Normale
 sensitivity	Personal	Personale
 sensitivity	Private	Privato
+sensitivity	Confidential	Riservato
 	Confidential	Riservato
 	Sensitivity	Riservatezza
 	Sensitivity: {what}	Riservatezza: {what}

@@ -4689,6 +4689,7 @@ stranger	Ignore	無視
 sensitivity	Normal	標準
 sensitivity	Personal	個人
 sensitivity	Private	非公開
+sensitivity	Confidential	機密
 	Confidential	機密
 	Sensitivity	秘密度
 	Sensitivity: {what}	秘密度: {what}

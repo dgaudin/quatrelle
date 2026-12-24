@@ -4692,6 +4692,7 @@ stranger	Ignore	Ignorar
 sensitivity	Normal	Normal
 sensitivity	Personal	Personal
 sensitivity	Private	Privado
+sensitivity	Confidential	Confidencial
 	Confidential	Confidencial
 	Sensitivity	Carácter
 	Sensitivity: {what}	Carácter: {what}

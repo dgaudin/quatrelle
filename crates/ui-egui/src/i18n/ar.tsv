@@ -4697,6 +4697,7 @@ stranger	Ignore	تجاهل
 sensitivity	Normal	عادي
 sensitivity	Personal	شخصي
 sensitivity	Private	خاص
+sensitivity	Confidential	سري
 	Confidential	سري
 	Sensitivity	الحساسية
 	Sensitivity: {what}	الحساسية: {what}

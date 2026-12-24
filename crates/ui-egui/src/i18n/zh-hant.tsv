@@ -4703,6 +4703,7 @@ stranger	Ignore	忽略
 sensitivity	Normal	一般
 sensitivity	Personal	個人
 sensitivity	Private	私人
+sensitivity	Confidential	機密
 	Confidential	機密
 	Sensitivity	敏感度
 	Sensitivity: {what}	敏感度：{what}

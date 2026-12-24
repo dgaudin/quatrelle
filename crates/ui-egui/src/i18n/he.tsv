@@ -4689,6 +4689,7 @@ stranger	Ignore	להתעלם
 sensitivity	Normal	רגיל
 sensitivity	Personal	אישי
 sensitivity	Private	פרטי
+sensitivity	Confidential	סודי
 	Confidential	סודי
 	Sensitivity	רגישות
 	Sensitivity: {what}	רגישות: {what}

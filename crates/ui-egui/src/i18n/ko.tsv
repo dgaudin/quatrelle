@@ -4691,6 +4691,7 @@ stranger	Ignore	무시
 sensitivity	Normal	보통
 sensitivity	Personal	개인
 sensitivity	Private	비공개
+sensitivity	Confidential	기밀
 	Confidential	기밀
 	Sensitivity	민감도
 	Sensitivity: {what}	민감도: {what}

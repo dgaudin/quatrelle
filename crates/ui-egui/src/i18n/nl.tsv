@@ -4690,6 +4690,7 @@ stranger	Ignore	Negeren
 sensitivity	Normal	Normaal
 sensitivity	Personal	Persoonlijk
 sensitivity	Private	Privé
+sensitivity	Confidential	Vertrouwelijk
 	Confidential	Vertrouwelijk
 	Sensitivity	Gevoeligheid
 	Sensitivity: {what}	Gevoeligheid: {what}

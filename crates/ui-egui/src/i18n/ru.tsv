@@ -4693,6 +4693,7 @@ stranger	Ignore	Игнорировать
 sensitivity	Normal	Обычное
 sensitivity	Personal	Личное
 sensitivity	Private	Частное
+sensitivity	Confidential	Конфиденциальное
 	Confidential	Конфиденциальное
 	Sensitivity	Конфиденциальность
 	Sensitivity: {what}	Конфиденциальность: {what}
