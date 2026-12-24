@@ -95,7 +95,7 @@ fn refuse(server: &Server, status: u16, body: Value) {
 
 /// The access token held runs out.
 fn run_out(w: &mut Webex) {
-    if let Some((t, _)) = &mut w.access().held {
+    if let Some(t) = &mut w.access().held {
         t.expires_at = 0;
     }
 }
@@ -509,7 +509,7 @@ fn the_provider_is_webexs_own() {
 fn webex_tokens_are_sealed() {
     let (w, _server, _creds) = signed_in(Data::default());
     let access = w.access();
-    let (tokens, from) = access.held.as_ref().expect("signed in");
+    let (tokens, from) = (access.held.as_ref().expect("signed in"), access.kept.as_ref().expect("signed in"));
     // The refresh token the access token goes with reads back, and neither shows in a `Debug`.
     assert!(is(from, "r1"));
     let shown = format!("{:?} {from:?}", tokens);
@@ -535,7 +535,7 @@ fn a_refused_new_refresh_token_waits_sealed() {
 #[test]
 fn a_webex_token_that_cant_be_read_is_never_sent() {
     let (mut w, server, creds) = signed_in(Data::default());
-    if let Some((t, _)) = &mut w.access().held {
+    if let Some(t) = &mut w.access().held {
         t.access = Sealed::damaged(12);
     }
     let refresh = creds.get_secret(&keyring(), REFRESH_KEY).map(|r| r.to_string());

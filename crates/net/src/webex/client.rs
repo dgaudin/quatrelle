@@ -194,7 +194,7 @@ pub struct Client<S> {
     left: Option<u32>,
     seen: Seen,
     /// When Webex last answered, by its own clock.
-    date: Option<i64>,
+    pub(super) date: Option<i64>,
     /// How long a request may take in all: [`WITHIN`], or a test's.
     pub(super) within: Duration,
 }
@@ -223,6 +223,10 @@ impl<S: SignIn> Client<S> {
     /// When Webex last answered, by its own clock, in seconds since 1970; none: it didn't say.
     pub fn date(&self) -> Option<i64> {
         self.date
+    }
+
+    pub(super) fn sign_in(&self) -> &S {
+        &self.sign_in
     }
 
     /// Whether this address, as a message gives it, is a file's at Webex's API: no other gets the

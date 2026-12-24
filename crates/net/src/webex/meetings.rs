@@ -114,6 +114,11 @@ impl Webex {
         Some(WebexMe { id: id("/id"), name: one_line(text("/displayName")), address: clean(text("/emails/0")), org: id("/orgId") })
     }
 
+    /// The number of the sign-in the last request went with: the one [`Webex::who`] says whose it is.
+    pub(crate) fn sign_in(&self) -> u64 {
+        self.sign_in.sign_in()
+    }
+
     fn meeting_url(&self, id: &str) -> String {
         format!("{}/meetings/{}", self.api, pct(id))
     }

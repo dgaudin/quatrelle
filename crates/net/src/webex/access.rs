@@ -10,7 +10,10 @@
 //! memory alone, sealed. None of them is ever logged.
 //!
 //! The chat's threads work for one person: what they kept of theirs, and what waits to be sent, never
-//! goes with the token of someone who signed in since ([`Shared::of`]).
+//! goes with the token of someone who signed in since ([`Shared::of`]). Whose the sign-in is, Webex says
+//! ([`Access::owned_by`]), and an answer says it of the sign-in it was asked with alone: each has its
+//! number, and one that came late, after someone else signed in, is let go. A sign-in the keychain has
+//! that wasn't put there by this Quatrelle is another too, and is asked about before it serves anyone.
 //!
 //! The lock is held for a renewal and for nothing else that waits: a request is made without it, with a
 //! copy of the token. Signing in and out take it too, so that a renewal under way never puts back what
@@ -34,18 +37,33 @@ pub type SharedAccess = Arc<Mutex<Access>>;
 pub struct Access {
     pub(crate) token_url: String,
     client_id: String,
-    creds: Arc<dyn Credentials>,
-    /// The access token, and the keychain's refresh token it goes with.
-    pub(super) held: Option<(Tokens, Sealed)>,
+    pub(super) creds: Arc<dyn Credentials>,
+    /// The access token.
+    pub(super) held: Option<Tokens>,
+    /// The keychain's refresh token, as it was last read or written here: the access token goes with it.
+    pub(super) kept: Option<Sealed>,
     /// A new refresh token the keychain refused, and the value there that it replaces.
     pub(super) unsaved: Option<(Sealed, Sealed)>,
     /// How many tokens were held before this one: which one a request went with.
     renewals: u64,
-    /// Whose sign-in it is, by their id: none while nothing said it since Quatrelle started, empty from
-    /// a new sign-in until Webex says who it is.
-    owner: Option<String>,
+    /// How many sign-ins were here before this one: which one an answer was got with.
+    sign_in: u64,
+    owner: Owner,
     /// When Webex may be asked again, in Unix seconds, once it said to wait (0: it didn't).
     paused_until: i64,
+}
+
+/// Whose sign-in it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Owner {
+    /// Nothing said it since Quatrelle started.
+    Unasked,
+    /// Someone signed in or out here: nobody's, until Webex says whose.
+    Nobody,
+    /// Something else put another in the keychain: Webex is to be asked whose it is.
+    Replaced,
+    /// The person's of this id.
+    Of(String),
 }
 
 /// `access`, for as long as it is looked at or renewed. A thread that panicked with it left it whole:
@@ -62,9 +80,11 @@ impl Access {
             client_id: client_id.into(),
             creds,
             held: None,
+            kept: None,
             unsaved: None,
             renewals: 0,
-            owner: None,
+            sign_in: 0,
+            owner: Owner::Unasked,
             paused_until: 0,
         }))
     }
@@ -82,19 +102,43 @@ impl Access {
     /// [`Access::owned_by`] says whose.
     pub(crate) fn signed_in(&mut self, refresh: &str) -> Result<(), String> {
         self.creds.set_secret(&keyring(), REFRESH_KEY, refresh)?;
-        (self.held, self.unsaved, self.owner) = (None, None, Some(String::new()));
+        self.another(Owner::Nobody);
+        self.kept = Some(Sealed::new(refresh.as_bytes()));
         Ok(())
     }
 
-    /// Webex says that the sign-in is the person's of this id.
-    pub(crate) fn owned_by(&mut self, id: &str) {
-        self.owner = Some(id.to_string());
+    /// Webex says that the sign-in numbered `which` ([`Shared::sign_in`]) is the person's of this id;
+    /// `false`: another one is here since, of which that says nothing.
+    #[must_use]
+    pub(crate) fn owned_by(&mut self, which: u64, id: &str) -> bool {
+        if self.sign_in == which {
+            self.owner = Owner::Of(id.to_string());
+        }
+        self.sign_in == which
+    }
+
+    /// The sign-in here now is the person's of this id.
+    #[cfg(test)]
+    pub(crate) fn owned_now_by(&mut self, id: &str) {
+        assert!(self.owned_by(self.sign_in, id));
+    }
+
+    /// Whether Webex is to be asked whose the sign-in is: the keychain has another than this Quatrelle put
+    /// there.
+    pub(crate) fn replaced(&self) -> bool {
+        self.owner == Owner::Replaced
+    }
+
+    /// Another sign-in is here now, `owner`'s: nothing is held of the one before.
+    fn another(&mut self, owner: Owner) {
+        (self.held, self.kept, self.unsaved, self.owner) = (None, None, None, owner);
+        self.sign_in = self.sign_in.wrapping_add(1);
     }
 
     /// Signed out: the refresh token is forgotten, and the access token.
     pub(crate) fn sign_out(&mut self) {
         self.creds.delete_secret(&keyring(), REFRESH_KEY);
-        (self.held, self.unsaved, self.owner) = (None, None, Some(String::new()));
+        self.another(Owner::Nobody);
     }
 
     /// Webex says to ask nothing for `seconds` from `now` (Unix seconds), as far as it is believed: what
@@ -111,22 +155,38 @@ impl Access {
         Some(left.min(MAX_RETRY_AFTER))
     }
 
-    /// The `Authorization` header's value, and which token it is: the one held, while it hasn't run
-    /// out and the keychain's refresh token is still the one it goes with (else the person signed
-    /// out, or in as someone else), or a fresh one.
-    fn bearer(&mut self) -> Result<(Zeroizing<String>, u64), WebexError> {
+    /// Whether the sign-in serves `person` (none: whoever is signed in): not once it is known to be, or
+    /// may be, someone else's.
+    fn serves(&self, person: Option<&str>) -> Result<(), WebexError> {
+        match (person, &self.owner) {
+            (None, _) | (Some(_), Owner::Unasked) => Ok(()),
+            (Some(person), Owner::Of(owner)) if person == owner => Ok(()),
+            _ => Err(WebexError::SignIn),
+        }
+    }
+
+    /// The `Authorization` header's value, for `person` ([`Access::serves`]): with the token held, while
+    /// it hasn't run out and the keychain's refresh token is still the one it goes with (else the person
+    /// signed out, or in as someone else), or a fresh one.
+    fn bearer(&mut self, person: Option<&str>) -> Result<Zeroizing<String>, WebexError> {
+        self.serves(person)?;
         let keyring = keyring();
         let kept = self.creds.get_secret(&keyring, REFRESH_KEY);
         // A token the keychain refused stands in for the value it replaces and no other: if
         // that has gone, the person signed out or in again, and that wins.
         self.unsaved.take_if(|(_, replaces)| !kept.as_ref().is_some_and(|k| is(replaces, k)));
         let kept = kept.ok_or(WebexError::SignIn)?;
+        if self.kept.as_ref().is_some_and(|before| !is(before, &kept)) {
+            log::warn!("webex: the keychain has another sign-in than this Quatrelle put there");
+            self.another(Owner::Replaced);
+        }
+        if self.kept.is_none() {
+            self.kept = Some(Sealed::new(kept.as_bytes()));
+        }
+        self.serves(person)?;
         let secret = self.creds.get_secret(&keyring, SECRET_KEY).ok_or(WebexError::SignIn)?;
-        if let Some((t, from)) = &self.held
-            && is(from, &kept)
-            && !t.expired()
-        {
-            return Ok((t.bearer().map_err(failed)?, self.renewals));
+        if let Some(t) = self.held.as_ref().filter(|t| !t.expired()) {
+            return t.bearer().map_err(failed);
         }
         let refresh = self.unsaved.as_ref().map_or_else(|| Ok(kept.clone()), |(new, _)| oauth::unsealed(new)).map_err(failed)?;
         let mut p = provider(&self.client_id, &secret).ok_or(WebexError::SignIn)?;
@@ -136,20 +196,19 @@ impl Access {
         // the keychain refuses it, it waits here for the next refresh, which offers it again.
         let newest = t.refresh.as_ref().map(oauth::unsealed).transpose().map_err(failed)?.filter(|r| !r.is_empty()).unwrap_or(refresh);
         self.unsaved = None;
-        let mut from = kept;
-        if *newest != *from {
+        if *newest != *kept {
             match self.creds.set_secret(&keyring, REFRESH_KEY, &newest) {
-                Ok(()) => from = newest,
+                Ok(()) => self.kept = Some(Sealed::new(newest.as_bytes())),
                 Err(e) => {
                     log::warn!("the new Webex sign-in couldn't be saved in the keychain: {e}");
-                    self.unsaved = Some((Sealed::new(newest.as_bytes()), Sealed::new(from.as_bytes())));
+                    self.unsaved = Some((Sealed::new(newest.as_bytes()), Sealed::new(kept.as_bytes())));
                 }
             }
         }
         let bearer = t.bearer().map_err(failed)?;
-        self.held = Some((t, Sealed::new(from.as_bytes())));
+        self.held = Some(t);
         self.renewals = self.renewals.wrapping_add(1);
-        Ok((bearer, self.renewals))
+        Ok(bearer)
     }
 
     /// The token numbered `which` was refused: dropped, unless another thread renewed it since.
@@ -164,33 +223,33 @@ impl Access {
 pub struct Shared {
     pub(super) access: SharedAccess,
     used: u64,
+    sign_in: u64,
     person: Option<String>,
 }
 
 impl Shared {
     /// For whoever is signed in.
     pub fn new(access: SharedAccess) -> Shared {
-        Shared { access, used: 0, person: None }
+        Shared { access, used: 0, sign_in: 0, person: None }
+    }
+
+    /// The number of the sign-in its last request went with, for [`Access::owned_by`].
+    pub(crate) fn sign_in(&self) -> u64 {
+        self.sign_in
     }
 
     /// For the person of this id alone: once someone else is known to have signed in, it says to sign in
     /// again.
     pub(crate) fn of(person: &str, access: SharedAccess) -> Shared {
-        Shared { access, used: 0, person: Some(person.to_string()) }
+        Shared { access, used: 0, sign_in: 0, person: Some(person.to_string()) }
     }
 }
 
 impl SignIn for Shared {
     fn bearer(&mut self) -> Result<Zeroizing<String>, WebexError> {
         let mut access = locked(&self.access);
-        if let (Some(person), Some(owner)) = (&self.person, &access.owner)
-            && person != owner
-        {
-            return Err(WebexError::SignIn);
-        }
-        let (bearer, which) = access.bearer()?;
-        drop(access);
-        self.used = which;
+        let bearer = access.bearer(self.person.as_deref())?;
+        (self.used, self.sign_in) = (access.renewals, access.sign_in);
         Ok(bearer)
     }
 

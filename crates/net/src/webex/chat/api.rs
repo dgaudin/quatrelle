@@ -109,11 +109,16 @@ impl Api {
         Shared::of(&self.person, self.access.clone())
     }
 
-    /// Whose sign-in it is, by their id: from now on, nobody else's threads ask with it.
+    /// Whose sign-in it is, by their id: from now on, nobody else's threads ask with it. It is asked for
+    /// whoever that is, and an answer got with a sign-in that isn't here any more says nothing: the person
+    /// signs in again, or did.
     pub(super) fn whose(&mut self) -> Result<String, ApiError> {
-        let me = self.client.get("people/me")?.body;
+        let mut asking = Client::new(&self.base, Shared::new(self.access.clone()));
+        asking.within = self.client.within;
+        let answer = asking.get("people/me");
+        self.client.date = asking.date.or(self.client.date);
+        let me = answer?.body;
         let id = me.get("id").and_then(serde_json::Value::as_str).filter(|id| webex_id_ok(id)).ok_or(ApiError::Damaged)?;
-        locked(&self.access).owned_by(id);
-        Ok(id.to_string())
+        if locked(&self.access).owned_by(asking.sign_in().sign_in(), id) { Ok(id.to_string()) } else { Err(ApiError::SignIn) }
     }
 }

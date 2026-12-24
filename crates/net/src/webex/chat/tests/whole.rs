@@ -134,7 +134,7 @@ impl Whole {
                 let mut meetings = Webex::sharing(self.access.clone());
                 meetings.api.clone_from(&self.server.base);
                 let me = meetings.who().unwrap();
-                locked(&self.access).owned_by(&me.id);
+                assert!(locked(&self.access).owned_by(meetings.sign_in(), &me.id));
                 self.s.apply(Told::WebexSignedIn { user: Some(me.address.clone()), me: Some(me), error: None });
             }
             Asked::WebexSignOut => locked(&self.access).sign_out(),

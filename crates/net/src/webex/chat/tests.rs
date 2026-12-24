@@ -264,7 +264,7 @@ fn someone_elses_sign_in_reads_and_sends_nothing() {
     h.server.data.lock().unwrap().chat.as_mut().unwrap().me = json!({"id": me().id});
     let access = h.w.api.access.clone();
     locked(&access).signed_in("s1").unwrap();
-    locked(&access).owned_by(&me().id);
+    locked(&access).owned_now_by(&me().id);
     h.job(Job::Start { run: 2, client_id: "C1".into(), me: me() });
     h.settle();
     assert!(asks(&mut h).is_ok(), "{:?}", h.calls());
@@ -286,12 +286,12 @@ fn a_token_of_someone_who_signed_in_since_isnt_used() {
     let before = h.calls().len();
     locked(&access).signed_in("s1").unwrap();
     assert_eq!((asks(&mut h), file.bearer().is_err()), (Err(ApiError::SignIn), true));
-    locked(&access).owned_by(&id("PEOPLE", "karim"));
+    locked(&access).owned_now_by(&id("PEOPLE", "karim"));
     assert_eq!(asks(&mut h), Err(ApiError::SignIn));
     assert_eq!(h.calls().len(), before, "nothing was asked");
     // The meetings go on with it, and so does the chat once it is this person's.
     assert!(crate::webex::access::Shared::new(access.clone()).bearer().is_ok());
-    locked(&access).owned_by(&me().id);
+    locked(&access).owned_now_by(&me().id);
     assert!(asks(&mut h).is_ok() && file.bearer().is_ok());
 }
 

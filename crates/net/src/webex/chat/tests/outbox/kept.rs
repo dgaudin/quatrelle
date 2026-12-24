@@ -64,9 +64,72 @@ fn what_someone_wrote_never_goes_in_anothers_name() {
     h.send("s0", "webex-2", "Mine too");
     h.during(600);
     assert_eq!((h.posts(), stand(&h.told())), (1, vec![("webex-2".to_string(), OutState::Waiting)]));
-    locked(&access).owned_by(&me().id);
+    locked(&access).owned_now_by(&me().id);
     h.during(600);
     assert_eq!(h.posts(), 2);
+}
+
+/// Karim signs in while Webex is slow to say whose Ana's sign-in is: the answer, when it comes, was got with
+/// hers, and doesn't make the new one hers. What she wrote doesn't go in his name, and nothing is read with
+/// his token.
+#[test]
+fn a_late_answer_says_nothing_of_a_newer_sign_in() {
+    let mut h = ready();
+    h.w.hear(Msg::Offline(true));
+    h.send("s0", "webex-1", "Mine alone");
+    let mut h = h.again();
+    h.on_time();
+    let gate = Arc::new(Mutex::new(()));
+    let held = gate.lock().unwrap();
+    h.server.data.lock().unwrap().late = Some(("GET /v1/people/me", gate.clone()));
+    let (access, data, base) = (h.w.api.access.clone(), h.server.data.clone(), h.server.base.clone());
+    let asked = || data.lock().unwrap().calls.iter().filter(|c| *c == "GET /v1/people/me").count();
+    let before = asked();
+    std::thread::scope(|s| {
+        let w = &mut h.w;
+        let asking = s.spawn(move || w.work());
+        while asked() == before {
+            assert!(!asking.is_finished(), "it isn't asked whose it is");
+            std::thread::yield_now();
+        }
+        data.lock().unwrap().chat.as_mut().unwrap().me = json!({"id": id("PEOPLE", "karim")});
+        locked(&access).signed_in("r2").unwrap();
+        let mut meetings = crate::webex::Webex::sharing(access.clone());
+        meetings.api.clone_from(&base);
+        let karim = meetings.who().unwrap();
+        assert!(locked(&access).owned_by(meetings.sign_in(), &karim.id));
+        drop(held);
+        asking.join().unwrap();
+    });
+    let calls = h.calls().len();
+    h.during(600);
+    assert_eq!(h.posts(), 0, "nothing goes in his name");
+    assert!(h.calls().split_off(calls).iter().all(|c| c == "GET /v1/people/me"), "nor is read with his token");
+    assert_eq!(stand(&h.told()), [("webex-1".to_string(), OutState::Waiting)], "and it isn't lost");
+}
+
+/// Something else than this Quatrelle put another sign-in in the keychain (a second one, another program):
+/// whose it is is asked before anything goes with it. Karim's, nothing of Ana's does; hers still, all goes on.
+#[test]
+fn another_sign_in_in_the_keychain_is_asked_about_first() {
+    for (who, sent) in [("karim", 0), ("ana", 1)] {
+        let mut h = ready();
+        h.fake(|c| c.me = json!({"id": id("PEOPLE", who)}));
+        {
+            let mut access = locked(&h.w.api.access);
+            access.creds.set_secret(&keyring(), REFRESH_KEY, "r9").unwrap();
+            // As once it ran out, or was refused.
+            access.held = None;
+        }
+        let before = h.calls().len();
+        h.send("s0", "webex-1", "Mine alone");
+        h.during(60);
+        assert_eq!(h.posts(), sent, "{who}");
+        let calls = h.calls().split_off(before);
+        assert_eq!(calls[..2], ["POST /v1/access_token", "GET /v1/people/me"], "{who}");
+        assert_eq!((calls.len() > 2, h.w.theirs), (sent == 1, Some(sent == 1)), "{who}: {calls:?}");
+        assert_eq!(stand(&h.told()).len(), 1 - sent, "{who}: it isn't lost");
+    }
 }
 
 /// Hostile: records another person's name is on, or that no one could have written, are never sent; and

@@ -118,6 +118,34 @@ fn signing_out_and_in_again_leave_nothing_of_the_one_before() {
     assert_eq!((refreshes(&server), kept(&creds).as_deref()), (2, Some("rotated-2")));
 }
 
+/// Webex's answer about whose the sign-in is counts for the one it was asked with alone: not once someone
+/// signed in or out since, nor once the keychain has another.
+#[test]
+fn an_answer_says_nothing_of_a_later_sign_in() {
+    let server = fake_webex::serve(Data::default());
+    let changes: [fn(&mut Access); 3] = [
+        |a| a.signed_in("s1").unwrap(),
+        |a| a.sign_out(),
+        |a| {
+            a.creds.set_secret(&keyring(), REFRESH_KEY, "s1").unwrap();
+            assert!(a.bearer(None).is_ok() && a.replaced(), "whoever is signed in is served");
+        },
+    ];
+    for change in changes {
+        let (access, _) = signed_in(&server);
+        let mut asked = Shared::new(access.clone());
+        asked.bearer().unwrap();
+        change(&mut locked(&access));
+        assert!(!locked(&access).owned_by(asked.sign_in(), "ana"));
+        assert_eq!(Shared::of("ana", access).bearer(), Err(WebexError::SignIn));
+    }
+    let (access, _) = signed_in(&server);
+    let mut asked = Shared::new(access.clone());
+    asked.bearer().unwrap();
+    assert!(locked(&access).owned_by(asked.sign_in(), "ana"));
+    assert!(Shared::of("ana", access.clone()).bearer().is_ok() && Shared::of("karim", access).bearer().is_err());
+}
+
 #[test]
 fn a_token_is_an_integrations() {
     let server = fake_webex::serve(Data::default());

@@ -120,9 +120,9 @@ fn sign_in(
     let given: Vec<&str> = t.granted.split_whitespace().collect();
     let chat = chat && (given.is_empty() || CHAT_SCOPES.iter().all(|s| given.contains(s)));
     let who = webex.who();
-    if let Some(w) = &who {
-        locked(access).owned_by(&w.id);
-    }
+    // Someone else signed in meanwhile: that says it itself.
+    let ours = who.as_ref().is_none_or(|w| locked(access).owned_by(webex.sign_in(), &w.id));
+    let who = who.filter(|_| ours);
     let user = who.as_ref().map(|w| w.address.clone()).filter(|address| !address.is_empty());
     Ok(In { user, me: who.filter(|w| chat && w.usable()) })
 }

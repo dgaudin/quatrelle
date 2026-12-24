@@ -54,6 +54,9 @@ pub struct Data {
     pub chat: Option<Chat>,
     /// A form with a file isn't read while a test holds this: the send stays under way.
     pub hold: Arc<Mutex<()>>,
+    /// The next request that begins so is answered as things are when it comes, but only once a test
+    /// lets go of this.
+    pub late: Option<(&'static str, Arc<Mutex<()>>)>,
 }
 
 /// An answer: its status, the headers it has besides the usual ones, and its body (`null`: none;
@@ -232,7 +235,15 @@ fn answer(mut s: TcpStream, shared: &Mutex<Data>, api: &str) {
     }
     let mut words = first.split(' ');
     let (method, target) = (words.next().unwrap_or("GET"), words.next().unwrap_or("/"));
-    let reply = shared.lock().unwrap().reply(api, method, target, authorized, &body);
+    let (reply, late) = {
+        let mut data = shared.lock().unwrap();
+        let call = format!("{method} {target}");
+        let late = data.late.take_if(|(start, _)| call.starts_with(*start));
+        (data.reply(api, method, target, authorized, &body), late)
+    };
+    if let Some((_, held)) = late {
+        drop(held.lock());
+    }
     if reply.lost {
         return;
     }

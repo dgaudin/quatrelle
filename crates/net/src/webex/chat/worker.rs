@@ -12,8 +12,9 @@
 //! * Time is a deadline the loop looks at, never a sleep, and comes from an injected [`Clock`] with
 //!   the cadences in [`Timing`], so that a test never waits. A clock that jumped (the computer slept)
 //!   asks again at once.
-//! * Whose sign-in it is is asked first, once a start: with someone else's (a crash between the two, a
-//!   keychain put back), nothing of the copy goes anywhere and nothing comes in it.
+//! * Whose sign-in it is is asked first, once a start, and again when the keychain has another that wasn't
+//!   made here: with someone else's (a crash between the two, a keychain put back), nothing of the copy goes
+//!   anywhere and nothing comes in it.
 //! * A file goes up or down on a thread of its own, which reports by [`Msg::File`].
 //! * Every event says the start it is of ([`Job::Start`]'s `run`).
 //! * The log says counts, statuses and hashes, never a name, a title, a text or an id.
@@ -346,6 +347,11 @@ impl Worker {
                 let wait = self.pace.may_ask(now).unwrap_or_default();
                 locked(&self.api.access).pause(wait.as_secs(), unix);
                 self.set_status(Status::UpToDate, Some(unix.saturating_add(secs(wait))));
+            }
+            // Whose it is now is asked in a moment, before anything else.
+            ApiError::SignIn if locked(&self.api.access).replaced() => {
+                self.theirs = None;
+                self.blocked_until = self.now().saturating_add(MIN_WAKE);
             }
             ApiError::SignIn => {
                 self.back_off();
