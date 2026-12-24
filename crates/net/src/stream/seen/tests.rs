@@ -19,6 +19,14 @@ use super::*;
 use crate::stream::kx::X25519MLKEM768;
 use crate::stream::trust::test_certs::server_key;
 
+/// A port the system gives again was another test's server's: what that one showed, and whose it was,
+/// say nothing of the next.
+fn forget_port(port: u16) {
+    let mut s = seen();
+    s.shown.remove(&(HOST.to_string(), port));
+    s.servers.values_mut().for_each(|of| of.retain(|(_, host, at)| host != HOST || *at != port));
+}
+
 /// A server for [`HOST`] on 127.0.0.1, sending `chain` and taking only `groups`, for one
 /// connection; its port.
 fn serve(chain: Vec<CertificateDer<'static>>, groups: Vec<&'static dyn SupportedKxGroup>) -> (u16, JoinHandle<()>) {
@@ -34,6 +42,7 @@ fn serve(chain: Vec<CertificateDer<'static>>, groups: Vec<&'static dyn Supported
         .unwrap();
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
+    forget_port(port);
     let h = std::thread::spawn(move || {
         let (mut sock, _) = l.accept().unwrap();
         let mut conn = ServerConnection::new(Arc::new(config)).unwrap();
