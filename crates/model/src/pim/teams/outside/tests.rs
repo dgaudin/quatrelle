@@ -314,6 +314,8 @@ fn a_files_page_is_on_the_users_own_drive() {
         "https://evil.example\\@contoso-my.sharepoint.com/x",
         "https://contoso-my.sharepoint.com:8443/x",
         "https://contoso-my.sharepoint.com/a b",
+        // One a browser and what checks an address elsewhere don't read alike (found by fuzzing).
+        "https://contoso-my.sharepoint.com/personal/me/l/meetu_\\rosoft.com/l/x@thread.v2/1",
         "javascript:alert(1)",
         "contoso-my.sharepoint.com/x",
         "",

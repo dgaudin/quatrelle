@@ -15,6 +15,7 @@ use std::collections::HashSet;
 use std::net::IpAddr;
 
 use super::{Member, NEW_CHAT_PEOPLE, Person, TeamsSettings, is_invisible, is_object_id, one_line, person_name_ok, plain_address};
+use crate::addr::trust::url_host;
 use crate::ical::{is_teams_chat_link, launchable_link};
 
 pub mod assumed;
@@ -236,11 +237,12 @@ pub fn own_drive(host: &str, drive: &str) -> bool {
 
 /// Whether `url` is a page on the user's own OneDrive (`drive`, its host) a browser may be handed: what
 /// Graph says the page of a file of theirs is must be one. `https`, that host alone (no port, nobody before
-/// an `@`), and [`launchable_link`].
+/// an `@`), the same whoever reads it ([`url_host`]: no `\`, which a browser takes for a `/`), and
+/// [`launchable_link`].
 pub fn own_drive_page(url: &str, drive: &str) -> bool {
     let rest = url.get(..8).filter(|s| s.eq_ignore_ascii_case("https://")).and_then(|_| url.get(8..));
     let host = rest.and_then(|r| r.split(['/', '?', '#', '\\']).next()).unwrap_or_default();
-    plain_domain(host).is_some() && host.eq_ignore_ascii_case(drive) && launchable_link(url)
+    plain_domain(host).is_some() && host.eq_ignore_ascii_case(drive) && url_host(url).as_deref() == Some(host) && launchable_link(url)
 }
 
 /// Whether a file's `host` is another organisation's OneDrive or SharePoint: a name under
