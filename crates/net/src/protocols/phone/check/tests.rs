@@ -210,6 +210,15 @@ fn refusals_are_explained_with_who_says_so() {
     }
 }
 
+/// What the server repeats of a number, a person or a computer, ours or not.
+#[test]
+fn a_refusals_own_words_are_said_without_whom_they_name() {
+    let warning = "no 0033123452001 for quatrelle-tester@studio.example on pub-voip02, ask +33 1 23 45 67 89";
+    let (_, r) = go(Manners { refuses: Some((488, "Not for 5550", warning)), ..known() });
+    r.says("registered: no, refused: 488 Not for <number>; warning 399: no <line> for <user> on <name>, ask <number>");
+    assert_eq!((seconds(120), seconds(331_234_567)), ("120 s".into(), "more than a day".into()));
+}
+
 #[test]
 fn a_longer_registration_is_asked_for_when_wanted() {
     let (server, r) = go(Manners { least: 600, ..known() });
@@ -321,5 +330,7 @@ fn what_is_typed_is_checked() {
     assert!(["", "+", "20 01", "2001@x", "a", "2001;x"].iter().all(|b| line_asked(b).is_none()));
     assert_eq!(device_asked("sep02:aa:BB:cc-dd.ee"), Some("02AABBCCDDEE".into()));
     assert!(["", "SEP", "02AABBCCDD", "02AABBCCDDEG", "é2AABBCCDDEE"].iter().all(|b| device_asked(b).is_none()));
-    assert!(user_asked("a:b").is_none() && user_asked("a\nb").is_none() && user_asked(" riley ") == Some("riley".into()));
+    assert!(
+        user_asked("--").is_none() && user_asked("a:b").is_none() && user_asked("a\nb").is_none() && user_asked(" riley ") == Some("riley".into())
+    );
 }

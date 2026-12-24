@@ -73,7 +73,9 @@ pub fn line_asked(text: &str) -> Option<String> {
 /// A digest user's name.
 pub fn user_asked(text: &str) -> Option<String> {
     let text = text.trim();
-    (!text.is_empty() && text.len() <= 128 && !text.contains(|c: char| c.is_control() || c == ':')).then(|| text.to_string())
+    // Without a letter or a digit it couldn't be kept out of what is printed.
+    let named = text.chars().any(char::is_alphanumeric) && text.len() <= 128;
+    (named && !text.contains(|c: char| c.is_control() || c == ':')).then(|| text.to_string())
 }
 
 /// A MAC address, with or without what separates its digits or `SEP` before it: its twelve digits.
@@ -331,7 +333,9 @@ impl Check<'_> {
             0 => "no other sent with it".to_string(),
             n => format!("{n} more sent with it"),
         };
-        self.say(format!("server's certificate: {}, from {} to {}, {more}", info.key, day(info.not_before), day(info.not_after)));
+        // One not known is a row of numbers of the server's own.
+        let key = if info.key.starts_with(|c: char| c.is_ascii_digit()) { "a key of another kind" } else { &info.key };
+        self.say(format!("server's certificate: {key}, from {} to {}, {more}", day(info.not_before), day(info.not_after)));
         self.say(format!("  SHA-256 {}", info.fingerprint));
         let named = |n: &str| self.words.name(n, if n.eq_ignore_ascii_case(&host) { "<server>, the one given" } else { "<another name>" });
         let subject = if info.name.is_empty() { "none".to_string() } else { named(&info.name) };
@@ -423,7 +427,10 @@ impl Check<'_> {
 
     fn tell_the_end(&mut self, r: &Registration, told: &Told, end: Option<Lost>, person: &Person<'_>) -> Answer {
         if r.held() || told.not_left {
-            self.say(format!("unregistered: not known; the registration ends by itself in {} s at most", told.secs.unwrap_or(assumed::EXPIRES)));
+            self.say(format!(
+                "unregistered: not known; the registration ends by itself in {} at most",
+                seconds(told.secs.unwrap_or(assumed::EXPIRES))
+            ));
         }
         if told.registered {
             self.say(format!("message waiting light: {}", if told.asked.contains(&Request::MessageWaiting) { "announced" } else { "not announced" }));
@@ -532,7 +539,7 @@ impl Check<'_> {
         match f {
             Found::Challenged { qop } => self.say(format!("password asked for: yes (digest, MD5{})", if qop { ", qop=auth" } else { "" })),
             Found::Registered { secs, ours, took } => {
-                let secs_said = secs.map_or("a time it doesn't say".to_string(), |s| format!("{s} s"));
+                let secs_said = secs.map_or("a time it doesn't say".to_string(), seconds);
                 self.say(format!("registered: yes, for {secs_said}, in {} ms", took.as_millis()));
                 if !ours {
                     self.say("  its answer doesn't show this phone's own address, as it should");
@@ -658,6 +665,11 @@ fn bracketed(host: &str) -> String {
 fn day(t: i64) -> String {
     let (y, m, d) = quatrelle_model::dates::civil_from_days(t.div_euclid(86_400));
     format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// A time the server gives: a number of six digits is said of nothing.
+fn seconds(secs: u32) -> String {
+    if secs < 100_000 { format!("{secs} s") } else { "more than a day".into() }
 }
 
 /// A new random word.
