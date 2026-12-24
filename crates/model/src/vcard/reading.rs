@@ -108,10 +108,10 @@ pub(super) fn photo_of(value: &str, params: &[(String, String)]) -> Option<Photo
     Some(Photo { media: if media.is_empty() { "image/jpeg".into() } else { media }, base64: base64_encode(&bytes) })
 }
 
-/// Keep `raw` with the lines read into no field ([`Card::extra`]): 200 at most, and `max` bytes
-/// of its kind (`kept` so far). Whether it was.
-fn keep_extra(c: &mut Card, raw: &str, kept: &mut usize, max: usize) -> bool {
-    let room = c.extra.len() < 200 && kept.saturating_add(raw.len()) <= max;
+/// Keep `raw` with the lines read into no field ([`Card::extra`]): 200 at most (a group's
+/// `members` apart), and `max` bytes of its kind (`kept` so far). Whether it was.
+fn keep_extra(c: &mut Card, raw: &str, kept: &mut usize, max: usize, members: usize) -> bool {
+    let room = c.extra.len().saturating_sub(members) < 200 && kept.saturating_add(raw.len()) <= max;
     if room {
         *kept = kept.saturating_add(raw.len());
         c.extra.push(raw.to_string());
@@ -137,6 +137,8 @@ pub fn parse(text: &str) -> Vec<Card> {
     let mut category_lines = 0;
     // The bytes of the card's lines kept as written ([`keep_extra`]), and of its files'.
     let (mut extra_bytes, mut file_bytes) = (0, 0);
+    // A group's members' lines kept, and their bytes.
+    let (mut members, mut member_bytes) = (0usize, 0usize);
     for raw in unfold(text) {
         let Some((head, value)) = split_line(&raw) else { continue };
         let decoded;
@@ -157,6 +159,7 @@ pub fn parse(text: &str) -> Vec<Card> {
                 read.clear();
                 category_lines = 0;
                 (extra_bytes, file_bytes) = (0, 0);
+                (members, member_bytes) = (0, 0);
             }
             "END" if value.trim().eq_ignore_ascii_case("VCARD") => {
                 if let Some(c) = cur.take()
@@ -195,7 +198,7 @@ pub fn parse(text: &str) -> Vec<Card> {
                     "URL" | "IMPP" if !uri_of(value).is_empty() => {
                         let (list, v) = if name == "URL" { (&c.web_pages, uri_of(value)) } else { (&c.ims, im_of(value)) };
                         if list.len() >= MAX_CARD_LINKS || v.is_empty() || v.chars().nth(MAX_LINK_CHARS).is_some() {
-                            keep_extra(c, &raw, &mut extra_bytes, MAX_EXTRA);
+                            keep_extra(c, &raw, &mut extra_bytes, MAX_EXTRA, members);
                             continue;
                         }
                         let nth = list.iter().filter(|t| t.value == v).count();
@@ -231,10 +234,21 @@ pub fn parse(text: &str) -> Vec<Card> {
                     "CLASS" if first => c.private = private_of(value),
                     // And those past what the fields hold (a 51st number, a second title), and
                     // its files, within their own bound. A picture too big stays the server's.
+                    n if super::groups::is_member_prop(n) => {
+                        let room = members < MAX_GROUP_MEMBERS && member_bytes.saturating_add(raw.len()) <= MAX_MEMBER_BYTES;
+                        if room {
+                            members += 1;
+                            member_bytes = member_bytes.saturating_add(raw.len());
+                            c.extra.push(raw.clone());
+                        } else {
+                            c.members_left_out = true;
+                        }
+                        continue;
+                    }
                     _ => {
                         let (kept, max) =
                             if name == "X-QUATRELLE-ATTACH" { (&mut file_bytes, MAX_CARD_FILES) } else { (&mut extra_bytes, MAX_EXTRA) };
-                        if !keep_extra(c, &raw, kept, max) && name == "PHOTO" {
+                        if !keep_extra(c, &raw, kept, max, members) && name == "PHOTO" {
                             c.photo_left_out = true;
                         }
                         continue;

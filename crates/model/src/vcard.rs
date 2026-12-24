@@ -10,10 +10,12 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+mod groups;
 mod reading;
 mod writing;
 mod written;
 
+pub use groups::{GroupMember, MAX_GROUP_MEMBERS, MAX_MEMBER_BYTES, bare_uid, member_name, plain_address, same_uid};
 pub use reading::{parse, photo_line};
 use writing::esc;
 pub use writing::write;
@@ -204,6 +206,10 @@ pub struct Card {
     /// when this one is sent back, rather than lost.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub photo_left_out: bool,
+    /// The address book's group has more members than are kept here ([`MAX_GROUP_MEMBERS`]):
+    /// written back it would lose them, so it isn't changed here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub members_left_out: bool,
     /// Its categories (`CATEGORIES`), as Categorize puts them on a contact: at most
     /// [`MAX_CARD_CATEGORIES`], each at most [`MAX_CATEGORY_CHARS`] characters.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -359,16 +365,6 @@ impl Card {
             return n;
         }
         self.emails.first().map(|e| e.value.clone()).unwrap_or_default()
-    }
-
-    /// Whether it's a contact group rather than a person: vCard 4's `KIND:group` (an Exchange
-    /// contact group, a `DistributionList`, is read with that line).
-    pub fn is_group(&self) -> bool {
-        self.extra.iter().any(|l| {
-            l.split_once(':').is_some_and(|(name, value)| {
-                name.split(';').next().is_some_and(|n| n.trim().eq_ignore_ascii_case("KIND")) && value.trim().eq_ignore_ascii_case("group")
-            })
-        })
     }
 
     /// The parts of the name beyond the first and family names, as plain text: the additional
