@@ -51,8 +51,8 @@ pub fn given_on(mut raw: Vec<u8>) -> Vec<u8> {
         let folded = n > 0 && line.first().is_some_and(|b| matches!(b, b' ' | b'\t'));
         leaving = match name {
             Some(name) if !folded => is_private(name),
-            // More of the field above, folded, or badly.
-            _ => leaving && !text.is_empty(),
+            // More of the field above, folded, a line of spaces alone too, or badly.
+            _ => leaving && (folded || !text.is_empty()),
         };
         if !leaving {
             kept.extend_from_slice(line);
@@ -131,6 +131,7 @@ mod tests {
             "\u{feff}Bcc: kai@studio.example\r\nSubject: Plan\r\n\r\nHi",
             " Bcc: kai@studio.example\r\nSubject: Plan\r\n\r\nHi",
             "Bcc: lou@studio.example,\r\nkai@studio.example\r\nSubject: Plan\r\n\r\nHi",
+            "To: ana@studio.example\r\nBcc: lou@studio.example,\r\n \r\n kai@studio.example\r\nSubject: Plan\r\n\r\nHi",
             "Subject: Plan\rBcc: kai@studio.example\r\n\r\nHi",
             "\r\nBcc: kai@studio.example\r\nSubject: Plan\r\n\r\nHi",
             "Subject: Plan\r\nBcc: kai@studio.example",
