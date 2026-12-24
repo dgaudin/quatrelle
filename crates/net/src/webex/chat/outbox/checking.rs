@@ -59,8 +59,9 @@ pub(super) fn look(w: &mut Worker, r: &OutRecord) -> Turn {
     match judged(r, &w.me.id, &there) {
         Look::Found(m) => sent(w, r, *m),
         _ if r.again => afresh(w, r.seq),
-        // Its times are of no use: a clock was put back, or the copy lies.
-        Look::Absent if whole && since >= -MARGIN => match LAG_MS.saturating_sub(since) {
+        // Else its times are of no use: it was sent at a time that hasn't come, by a clock that moved since,
+        // or the copy lies. What is there may seem to be from before it.
+        Look::Absent if whole && since >= 0 => match LAG_MS.saturating_sub(since) {
             left @ 1.. => hold(w, r.seq, Duration::from_millis(u64::try_from(left).unwrap_or(0))),
             _ if r.file.is_some() || r.tries >= TRIES => not_sent(w, r.seq, Unsent::Unconfirmed, None),
             _ => {

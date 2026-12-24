@@ -355,6 +355,27 @@ fn without_webexs_time_nothing_is_proven_absent() {
     }
 }
 
+/// This computer's clock was put forward by a minute and some since Webex last said the time: what is there
+/// seems to be from before it was sent. Nothing is proven, and it isn't sent again.
+#[test]
+fn a_clock_put_forward_as_it_goes_is_a_doubt() {
+    for jump in [30, 61, 64, 90] {
+        let mut h = ready();
+        let (start, clock) = (h.clock.now(), h.clock.clone());
+        let webex = h.clock.unix();
+        let now = move || webex + i64::try_from((clock.now() - start).as_secs()).unwrap();
+        let time = now.clone();
+        h.fake(|c| c.dated = Some(Box::new(now)));
+        h.during(16);
+        h.clock.sleep(jump);
+        h.fake(|c| (c.clock, c.lost) = (time() * 1_000, Some("send")));
+        h.send("s0", "webex-1", "ok");
+        h.during(300);
+        assert_eq!((h.posts(), h.posted("s0").len()), (1, 1), "{jump}");
+        assert_eq!(stand(&h.told()), [unconfirmed("webex-1")], "{jump}");
+    }
+}
+
 /// This computer's clock is three days behind Webex's: when a message was sent is said by Webex's. One of
 /// two hours before, which nothing had read, isn't taken for it, and the one that went is found.
 #[test]
