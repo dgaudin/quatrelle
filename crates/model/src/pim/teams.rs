@@ -21,8 +21,8 @@ pub use job::{Event, Job};
 pub use meeting::*;
 pub use op::*;
 pub use outside::{
-    OUTSIDE_MAX, OutsideAddress, Reached, chat_of_meeting, foreign_drive, outside_address, outside_address_ok, own_domains, own_drive,
-    own_drive_page, person_key, person_ok, personal_address, plain_domain, same_meeting, teams_new_chat_link, typed_person,
+    OUTSIDE_MAX, OutsideAddress, Reached, chat_of_meeting, foreign_drive, member_person, once_each, outside_address, outside_address_ok, own_domains,
+    own_drive, own_drive_page, person_key, person_ok, personal_address, plain_domain, same_meeting, teams_new_chat_link, typed_person,
 };
 pub use settings::*;
 pub use text::{Block, BlockKind, ChatText, Run};

@@ -181,6 +181,53 @@ fn a_person_is_told_by_id_else_by_address_whatever_the_capitals() {
     assert_eq!(person_key(&Person { address: "Ana@Client.example".into(), ..typed() }), "ana@client.example");
 }
 
+/// What nobody proves is never a colleague, nor someone who can be written to.
+#[test]
+fn a_member_is_the_person_graph_proves_or_nobody() {
+    let member = |tenant: Option<&str>, address: &str, roles: &[&str]| Member {
+        user_id: ANA.into(),
+        name: "Ana Exemple".into(),
+        address: address.into(),
+        kind: "aadUserConversationMember".into(),
+        tenant_id: tenant.map(Into::into),
+        roles: roles.iter().map(ToString::to_string).collect(),
+    };
+    let hers = "ana@client.example";
+    assert_eq!(member_person(&member(Some(OURS), hers, &["owner"]), OURS), Some(ana()));
+    assert_eq!(member_person(&member(Some(&OURS.to_uppercase()), hers, &["Guest"]), OURS), Some(Person { guest: true, ..ana() }));
+    assert_eq!(member_person(&member(Some(HERS), hers, &["owner"]), OURS), Some(met()));
+    // A colleague is known by their id: an address that isn't one is let go, and hides nobody.
+    let unnamed = Member { name: "\u{202e}".into(), ..member(Some(HERS), hers, &[]) };
+    assert_eq!(member_person(&unnamed, OURS).map(|p| p.name).as_deref(), Some(hers));
+    assert_eq!(member_person(&member(Some(OURS), "a b", &[]), OURS).map(|p| p.address).as_deref(), Some(""));
+    // No organisation said, the user's own not known, another's guest, an organisation or an address that
+    // isn't one, an account that isn't an organisation's, an id that isn't one.
+    for (m, ours) in [
+        (member(None, hers, &["owner"]), OURS),
+        (member(Some(OURS), hers, &["owner"]), ""),
+        (member(Some(HERS), hers, &["guest"]), OURS),
+        (member(Some("client.example"), hers, &["owner"]), OURS),
+        (member(Some(HERS), "", &["owner"]), OURS),
+        (member(Some(HERS), "ana@client.example,eve@evil.example", &["owner"]), OURS),
+        (Member { kind: "microsoftAccountUserConversationMember".into(), ..member(Some(HERS), hers, &["owner"]) }, OURS),
+        (Member { user_id: "x')/messages".into(), ..member(Some(OURS), hers, &["owner"]) }, OURS),
+    ] {
+        assert_eq!(member_person(&m, ours), None, "{m:?}");
+    }
+}
+
+/// Someone met and the same by their address are one; a guest at that address is another identity.
+#[test]
+fn a_person_is_there_once_by_who_they_are_or_where() {
+    let guest = Person { id: OURS.into(), guest: true, ..ana() };
+    let bruno = Person { id: HERS.into(), ..ana() };
+    assert!(once_each(&[]) && once_each(&[met(), guest.clone(), bruno]) && once_each(&[typed(), guest]));
+    let upper = Person { id: ANA.to_uppercase(), ..ana() };
+    for twice in [[ana(), upper], [met(), met()], [met(), typed()], [typed(), Person { address: "ANA@client.example".into(), ..typed() }]] {
+        assert!(!once_each(&twice), "{twice:?}");
+    }
+}
+
 #[test]
 fn an_address_typed_is_someone_outside_and_nobody_elses() {
     let own =

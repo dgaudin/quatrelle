@@ -11,9 +11,10 @@
 //! stranger's). Each check gives a yes or nothing: what doesn't pass is never cleaned up into
 //! something that would, and is never sent.
 
+use std::collections::HashSet;
 use std::net::IpAddr;
 
-use super::{NEW_CHAT_PEOPLE, Person, TeamsSettings, is_invisible, is_object_id, one_line, person_name_ok, plain_address};
+use super::{Member, NEW_CHAT_PEOPLE, Person, TeamsSettings, is_invisible, is_object_id, one_line, person_name_ok, plain_address};
 use crate::ical::{is_teams_chat_link, launchable_link};
 
 pub mod assumed;
@@ -161,6 +162,39 @@ pub fn person_ok(p: &Person) -> bool {
 /// has an `@`: one isn't taken for the other.
 pub fn person_key(p: &Person) -> String {
     if p.id.is_empty() { p.address.to_ascii_lowercase() } else { p.id.to_ascii_lowercase() }
+}
+
+/// Whom a conversation's member is for one to be begun with, `ours` being the user's organisation: a
+/// colleague or a guest of its directory, or someone of another organisation, in their own Teams
+/// ([`Reached::Met`]). `None` for one Graph doesn't say enough of: no organisation said, which is never taken
+/// for ours; not an organisation's account (a personal one, someone anonymous); another organisation's
+/// guest, whose id is that one's; an id, an organisation or an address that isn't a plain one. A
+/// colleague's address that isn't one is left out: their id is enough.
+pub fn member_person(m: &Member, ours: &str) -> Option<Person> {
+    let tenant = m.tenant_id.as_deref()?;
+    if m.kind != "aadUserConversationMember" || ours.is_empty() {
+        return None;
+    }
+    let inside = tenant.eq_ignore_ascii_case(ours);
+    let address = m.address.trim();
+    let address = if inside && !plain_address(address) { "" } else { address };
+    let name = Some(one_line(&m.name)).filter(|n| !n.is_empty()).unwrap_or_else(|| one_line(address));
+    let p = Person {
+        id: m.user_id.clone(),
+        name,
+        address: address.to_string(),
+        guest: m.roles.iter().any(|r| r.eq_ignore_ascii_case("guest")),
+        tenant: (!inside).then(|| tenant.to_string()),
+    };
+    person_ok(&p).then_some(p)
+}
+
+/// Whether each of these people is there once: by what tells them ([`person_key`]), and those of other
+/// organisations by their address too, which is all that is known of some.
+pub fn once_each(people: &[Person]) -> bool {
+    let mut seen = HashSet::new();
+    let mut outside = HashSet::new();
+    people.iter().all(|p| seen.insert(person_key(p)) && (!p.outside() || outside.insert(p.address.to_ascii_lowercase())))
 }
 
 /// The domains known to be the organisation's: the user's address's, and the one Teams is signed in
