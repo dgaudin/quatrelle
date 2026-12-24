@@ -499,6 +499,10 @@ fn picture(s: &mut Session, v: &Value) -> CmdResult {
         },
         "photo" => Picture::Photo { user: id_param(v, "user")?.to_string() },
         "outside" => match p::str(v, "url") {
+            // A stranger's picture: fetching it would tell them that somebody looked.
+            _ if s.teams.open.as_deref().is_some_and(|chat| s.teams.past_the_barrier(chat).is_err()) => {
+                return Err(CmdError::Disabled(crate::TEAMS_STRANGER.into()));
+            }
             Some(url) if outside_url(url) => Picture::Outside { url: url.to_string() },
             _ => return Err(CmdError::Params("`url` (an https address) is required".into())),
         },

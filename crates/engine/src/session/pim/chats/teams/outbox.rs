@@ -291,8 +291,8 @@ impl Session {
     }
 
     /// `what` to go to `chat` (a message `body` with its `mentions` and its `parts`, or a change of
-    /// one of its messages: only a message sent has parts): a listed chat the user is still in and
-    /// Teams lets be read, the HTML within [`teams::SEND_MAX`] (the places of the parts counted),
+    /// one of its messages: only a message sent has parts): a listed chat the user is still in,
+    /// Teams lets be read and that isn't a stranger's ([`TeamsState::past_the_barrier`]), the HTML within [`teams::SEND_MAX`] (the places of the parts counted),
     /// under the outbox's caps (the open chat's share, then all of it). Shown at once when the chat
     /// is open (its parts by name), and handed to the worker as the operation of its kind; an edit
     /// or a deletion lets go of its message's edits not made first (refused, it lets go of
@@ -314,6 +314,7 @@ impl Session {
         if row.unreadable {
             return Err(CmdError::Disabled("Teams doesn't let this conversation be written to here".into()));
         }
+        self.teams.past_the_barrier(chat)?;
         if !files::fits(&body, &mentions, &parts) {
             return Err(CmdError::Params(TEAMS_TOO_LONG.into()));
         }

@@ -7,6 +7,9 @@
 use super::*;
 use crate::session::pim::TEAMS_NOT_YET;
 
+/// Who writes for the first time from outside, until they are accepted.
+mod strangers;
+
 const LINK: &str = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_a%40thread.v2/0";
 
 /// The params are refused, and nothing was asked of Teams.

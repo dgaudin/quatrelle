@@ -271,6 +271,9 @@ impl Session {
     /// Refused when the chat can't be called from here, or its members' addresses don't make a
     /// link.
     pub fn teams_call(&mut self, video: bool) -> Result<String, CmdError> {
+        if let Some(chat) = &self.teams.open {
+            self.teams.past_the_barrier(chat)?;
+        }
         let me = self.prefs.teams.object_id.clone();
         let link = self.teams.callable(&me).and_then(|a| teams_call_link(&a, video)).ok_or_else(|| CmdError::Disabled(TEAMS_NO_CALL.into()))?;
         self.teams.open_page(TeamsPage::Call(link.clone()));

@@ -272,7 +272,7 @@ impl Session {
     /// ([`teams::Job::File`]) unless it's being downloaded already, or handed to the window again
     /// when it was saved (never downloaded twice). Only a file with an address of a message in the
     /// window, not deleted, of a chat Teams lets be read here (a chat left is read only: its files
-    /// still open). Whether it was asked.
+    /// still open) and that isn't a stranger's. Whether it was asked.
     pub fn teams_open_file(&mut self, chat: &str, message: &str, attachment: &str) -> Result<bool, CmdError> {
         let t = &self.teams;
         if t.open.as_deref() != Some(chat) {
@@ -281,6 +281,7 @@ impl Session {
         if t.row(chat).is_none_or(|r| r.unreadable) {
             return Err(CmdError::Disabled("Teams doesn't let this conversation be read here".into()));
         }
+        t.past_the_barrier(chat)?;
         let m = t.window.iter().find(|m| m.id == message && m.deleted.is_none());
         let m = m.ok_or_else(|| CmdError::Disabled("that message isn't in the open conversation".into()))?;
         if !m.attachments.iter().any(|a| matches!(a, Attachment::File { id, url, .. } if id == attachment && !url.is_empty())) {
