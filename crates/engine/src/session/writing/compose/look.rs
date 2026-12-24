@@ -69,12 +69,8 @@ impl Compose {
         }
         self.styles.fit(&self.body);
         let end = self.original_start().unwrap_or_else(|| self.body.chars().count());
-        let signed = (!self.signature.is_empty())
-            .then(|| self.body.rfind(&self.signature))
-            .flatten()
-            .and_then(|b| self.body.get(..b))
-            .map(|before| before.chars().count())
-            .map(|from| from..from.saturating_add(self.signature.chars().count()));
+        // Its own: the original can have the same one, in a thread of the writer's.
+        let signed = rich::signatures::stands(&self.body, &self.signature, end);
         let typed = self.typed.clone();
         // Code stays in its own face, a link in its own colour.
         let dressed = |s: &Style| Style {

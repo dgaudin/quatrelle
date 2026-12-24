@@ -224,6 +224,75 @@ fn the_originals_words_are_never_the_writers() {
     done(s);
 }
 
+/// An original marked with a sign is known by the one it has, not by the one chosen since: its
+/// signature isn't the reply's, its words aren't rewritten nor looked in for an attachment.
+#[test]
+fn an_original_marked_before_the_sign_changed_is_still_the_original() {
+    let mut s = sample_session("original-sign-changed");
+    s.run("account.setSignature", &json!({"account": "sample", "signature": "Sam Rivers\nGreen Lantern"})).unwrap();
+    s.run("signatures.save", &json!({"name": "Short", "signature": "S."})).unwrap();
+    let raw = b"From: Ann <ann@x.example>\r\nTo: me@x.example\r\nSubject: Rates\r\nMessage-ID: <s1@x.example>\r\nDate: Mon, 26 Oct 2026 10:07:00 +0000\r\n\r\nSee attached.\r\n\r\nSam Rivers\r\nGreen Lantern\r\n";
+    let key = open_in_inbox(&mut s, raw, 9504);
+    s.run("options.original", &json!({"reply": "prefix", "sign": "|"})).unwrap();
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    s.run("options.original", &json!({"sign": ">"})).unwrap();
+    let c = s.compose.clone().unwrap();
+    assert!(c.body.contains("| From: Ann"), "{}", c.body);
+    assert!(!s.has_written_text(), "nothing of the writer's to rewrite");
+    assert!(!s.send_checks(&c, &quatrelle_mime::Draft::default()).contains(&crate::SendCheck::MissingAttachment));
+    s.change_signature(Some("Short"), 0).unwrap();
+    let body = &s.compose.as_ref().unwrap().body;
+    assert!(body.starts_with("\n\nS.\n") && body.contains("| Sam Rivers\n| Green Lantern"), "{body}");
+    // The reply's own taken out by hand, the original's is left.
+    let c = s.compose.as_mut().unwrap();
+    c.body = c.body.replacen("S.", "", 1);
+    c.styles.fit(&c.body.clone());
+    let was = c.body.clone();
+    s.change_signature(None, 0).unwrap();
+    assert_eq!(s.compose.as_ref().unwrap().body, was);
+    done(s);
+}
+
+/// A draft opened again keeps the sign its original's lines have in plain text.
+#[test]
+fn a_draft_keeps_the_sign_of_its_original() {
+    let mut s = sample_session("original-sign-draft");
+    open_mill(&mut s);
+    s.run("options.original", &json!({"reply": "prefix", "sign": "»"})).unwrap();
+    s.run("mail.reply", &json!({})).unwrap();
+    s.run("compose.update", &json!({"subject": "Signed off"})).unwrap();
+    s.run("compose.saveDraft", &json!({})).unwrap();
+    s.compose = None;
+    s.run("options.original", &json!({"sign": ">"})).unwrap();
+    s.run("folder.open", &json!({"account": "sample", "folder": "Drafts"})).unwrap();
+    let draft = key_of(&s, "Signed off");
+    s.run("draft.edit", &draft).unwrap();
+    let (text, ..) = s.compose.as_ref().unwrap().bodies();
+    assert!(text.lines().any(|l| l.starts_with("» From: ")) && !text.contains("\n> "), "{text}");
+    done(s);
+}
+
+/// In a thread of the writer's own, the original has their signature too: the reply's keeps its
+/// look, and what's typed has the one chosen.
+#[test]
+fn the_reply_s_signature_keeps_its_look_when_the_original_has_it_too() {
+    let mut s = sample_session("original-own-signature");
+    s.run("account.setSignature", &json!({"account": "sample", "signature": "Sam Rivers\nGreen Lantern"})).unwrap();
+    let raw = b"From: Ann <ann@x.example>\r\nTo: me@x.example\r\nSubject: Again\r\nMessage-ID: <s2@x.example>\r\nDate: Mon, 26 Oct 2026 10:07:00 +0000\r\n\r\nYes.\r\n\r\nSam Rivers\r\nGreen Lantern\r\n";
+    let key = open_in_inbox(&mut s, raw, 9505);
+    s.run("options.writingLook", &json!({"font": "Georgia"})).unwrap();
+    for answer in ["mail.reply", "mail.forward"] {
+        s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+        s.run(answer, &json!({})).unwrap();
+        let c = s.compose.as_ref().unwrap();
+        let at = c.body[..c.body.find("Sam Rivers").unwrap()].chars().count();
+        assert_eq!((c.styles.style(0).font.as_deref(), c.styles.style(at).font), (Some("Georgia"), None), "{answer}");
+        s.run("compose.discard", &json!({})).unwrap();
+    }
+    done(s);
+}
+
 /// The settings file and the commands: what isn't a choice is refused, or read as Include; a forward
 /// can't leave out what it forwards.
 #[test]

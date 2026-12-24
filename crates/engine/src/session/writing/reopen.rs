@@ -114,7 +114,14 @@ impl Session {
                 // The original under a reply, as it came, with what was changed in it.
                 let own = match mime::split_marked(h, mime::QUOTE_CLASS).filter(|(_, q, _)| !q.trim().is_empty()) {
                     Some((own, q, _)) => {
-                        c.quote = Some(Arc::new(Quote::saved(key.clone(), &p, q)));
+                        let mut quote = Quote::saved(key.clone(), &p, q);
+                        // The sign before its lines is in the message's plain text alone.
+                        if quote.set_off == mime::SetOff::Line {
+                            let said = |words: &mime::QuoteWords| reminder::quote_header(&p.text, words).map(|(.., sign)| sign);
+                            let sign = said(&self.quote_words).or_else(|| said(&mime::QuoteWords::default())).unwrap_or_default();
+                            quote.sign = if sign == mime::QUOTE_SIGN { String::new() } else { sign.to_string() };
+                        }
+                        c.quote = Some(Arc::new(quote));
                         own
                     }
                     None => h.to_string(),
