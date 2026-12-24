@@ -39,6 +39,10 @@ mod direct;
 
 /// How many times something is sent, or a change asked for, before its writer is told it wasn't.
 const TRIES: u32 = 3;
+/// The statuses that say a message wasn't taken, besides those [`ApiError`] names (401, 403, 404, 413 and
+/// 429). Any other may come once it was: a step on the way, a redirect, a relay that gave up after it had
+/// passed it on, a server's trouble.
+const NOT_TAKEN: [u16; 2] = [400, 415];
 /// The most messages remembered as not being the one looked for: more than a look reads.
 pub(super) const KNOWN: usize = 200;
 /// The most of what wasn't taken that is told, the last ones.
@@ -560,7 +564,7 @@ fn answered(w: &mut Worker, seq: u64, result: Result<Value, ApiError>) {
     };
     let (reason, status) = match &e {
         ApiError::Unconfirmed | ApiError::Damaged => return lost(w, seq),
-        ApiError::Refused(status) if *status >= 500 => return lost(w, seq),
+        ApiError::Refused(status) if !NOT_TAKEN.contains(status) => return lost(w, seq),
         // Not taken.
         ApiError::Busy { .. } | ApiError::Network | ApiError::SignIn => {
             change(w, seq, |r| {

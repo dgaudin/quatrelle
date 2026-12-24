@@ -251,6 +251,25 @@ fn an_answer_that_says_nothing_is_a_lost_one() {
     }
 }
 
+/// A status that doesn't say that nothing was taken (a step on the way, a redirect, a relay that gave up
+/// once it had passed it on) isn't said "Not sent": it is looked for, and found.
+#[test]
+fn a_status_that_proves_nothing_is_a_lost_answer() {
+    for status in [102, 103, 302, 405, 408, 409, 422, 451, 500, 502] {
+        let mut h = ready();
+        let now = h.ms();
+        h.fake(|c| {
+            c.instead = vec![("POST /v1/messages", status, json!({}))];
+            c.spaces[0].messages.insert(0, message("there", "ana", now, "ok"));
+        });
+        h.send("s0", "webex-1", "ok");
+        h.settle();
+        assert_eq!(stand(&h.told()), [sending("webex-1")], "{status}");
+        h.during(7);
+        assert_eq!((h.posts(), stand(&h.told())), (1, vec![]), "{status}");
+    }
+}
+
 /// The space can't be read any more: nobody knows, and nothing is asked without end.
 #[test]
 fn a_space_that_cant_be_read_is_a_doubt() {

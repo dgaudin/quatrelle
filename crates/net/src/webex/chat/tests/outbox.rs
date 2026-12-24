@@ -189,7 +189,7 @@ fn a_message_waits_for_webex_to_be_there() {
 #[test]
 fn a_refusal_says_why() {
     let mut h = ready();
-    for (status, reason) in [(403, Unsent::Refused), (404, Unsent::Left), (413, Unsent::TooLong), (302, Unsent::Refused)] {
+    for (status, reason) in [(403, Unsent::Refused), (404, Unsent::Left), (413, Unsent::TooLong), (400, Unsent::Refused), (415, Unsent::Refused)] {
         h.fake(|c| c.instead = vec![("POST /v1/messages", status, json!({}))]);
         h.send("s0", "webex-1", "ok");
         h.settle();
@@ -197,7 +197,7 @@ fn a_refusal_says_why() {
         h.job(Job::Discard { local: "webex-1".into() });
         assert_eq!(stand(&h.told()), []);
     }
-    assert_eq!(h.posts(), 4, "none was tried again");
+    assert_eq!(h.posts(), 5, "none was tried again");
 }
 
 /// The space was left: it is said, and nothing of it is lost.
