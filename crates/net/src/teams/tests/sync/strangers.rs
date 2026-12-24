@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Tests: the chats another organisation made, and who writes for the first time from outside.
 
-use quatrelle_model::pim::teams::ChatSetting;
+use quatrelle_model::pim::teams::{ChatSetting, Member, ROW_PEOPLE};
 
 use super::*;
 use crate::fake_graph::outside::{DESK, DESK_ID, HOME, OTTO, THEIR_GROUP, ZOE_ID, with_clients};
@@ -280,6 +280,42 @@ fn members_refused_come_with_the_chat_or_from_its_messages() {
     r.turns(Duration::from_secs(11));
     assert_eq!((r.hits("members"), r.hits("chat")), (members + 1, whole + 1));
     assert_eq!(desk(&r).address, DESK);
+}
+
+/// A row says who is in the chat besides the user, those outside first, by a sound address or, for a colleague
+/// without one, by their id; past what a row says, no more; and nobody when the list isn't all of them.
+#[test]
+fn a_row_says_who_is_in_the_chat() {
+    const GROUP: &str = "19:offer@thread.v2";
+    let mut t = with_clients();
+    let of = |t: &FakeTeams, a: &str| t.outside.people.iter().find(|o| o.user.mail == a).unwrap().user.clone();
+    let zoe = t.directory.iter().find(|u| u.id == ZOE_ID).unwrap().clone();
+    let nameless = crate::fake_graph::FakeUser { mail: "otto@quill works.example".into(), ..of(&t, OTTO) };
+    let desk = of(&t, DESK);
+    t.chats.push(FakeChat::new(GROUP, "group", Some("Offer"), vec![t.me.clone(), zoe.clone(), nameless, desk]));
+    let mut r = run_as(t, HOME, |_| {});
+    r.turns(Duration::from_secs(30));
+    let said = |r: &Run| r.row(GROUP).people.into_iter().map(|p| (p.known_by, p.outside)).collect::<Vec<_>>();
+    let ours = if zoe.mail.is_empty() { ZOE_ID.to_string() } else { zoe.mail.clone() };
+    assert_eq!(said(&r), [(String::new(), true), (DESK.to_string(), true), (ours, false)]);
+
+    // The list as the copy has it, made long, then without the user.
+    let mut chat = r.record(GROUP);
+    let colleague = chat.chat.members.iter().find(|m| m.user_id == ZOE_ID).unwrap().clone();
+    let many = (0..40).map(|i| Member { user_id: format!("00000000-0000-4000-8000-{i:012x}"), address: String::new(), ..colleague.clone() });
+    chat.chat.members.extend(many);
+    let resaid = |r: &mut Run, chat: &crate::teams::store::ChatRecord| {
+        r.w.copy.as_ref().unwrap().put_chat(chat).unwrap();
+        crate::teams::sync::dirty(&mut r.w, GROUP);
+        crate::teams::sync::flush(&mut r.w);
+    };
+    resaid(&mut r, &chat);
+    let people = said(&r);
+    assert_eq!((people.len(), people[1].0.as_str(), people[3].0.as_str()), (ROW_PEOPLE, DESK, "00000000-0000-4000-8000-000000000000"));
+    let me = r.w.settings.object_id.clone();
+    chat.chat.members.retain(|m| m.user_id != me);
+    resaid(&mut r, &chat);
+    assert_eq!(said(&r), []);
 }
 
 /// The chat itself says some of its members only, and where the rest is: those are known, with whoever wrote,

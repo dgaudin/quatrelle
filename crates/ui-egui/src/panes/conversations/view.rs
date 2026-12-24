@@ -608,6 +608,7 @@ mod tests {
             foreign: false,
             join_url: None,
             stranger: false,
+            people: Vec::new(),
         };
         s.teams.rows.push(row);
         let v = ChatView::of_teams(&s);

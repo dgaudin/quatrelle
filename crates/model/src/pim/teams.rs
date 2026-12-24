@@ -540,6 +540,25 @@ pub struct ChatRow {
     /// The link its meeting is joined by, as [`Chat::join_url`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub join_url: Option<String>,
+    /// Who is in it besides the user (Teams), those outside the organisation first, at most [`ROW_PEOPLE`].
+    /// Nobody when Graph doesn't say all of them: a list that isn't whole is never passed for one that is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub people: Vec<RowPerson>,
+}
+
+/// The most people a row says.
+pub const ROW_PEOPLE: usize = 20;
+
+/// Someone in a chat, as its row says them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RowPerson {
+    /// On one line; someone outside, or their organisation, chose it.
+    pub name: String,
+    /// What tells them from another of that name: the address Graph gives them; without one, someone of the
+    /// organisation's id in its directory, and nothing for someone outside.
+    pub known_by: String,
+    /// Not proven to be of the organisation ([`is_internal`]).
+    pub outside: bool,
 }
 
 /// Whether someone is there.

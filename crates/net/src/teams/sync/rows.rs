@@ -15,15 +15,17 @@
 //! ([`is_teams_chat_link`]): "Copy link" and "Open in Teams" of a row not open take it. A row
 //! shows the settings waiting to go as wanted ([`overlay`](crate::teams::outbox::overlay)). It says
 //! too whether another organisation made the chat (never while the user's own isn't known), whether it is
-//! a stranger's ([`is_strangers`]), and the link its meeting is joined by.
+//! a stranger's ([`is_strangers`]), the link its meeting is joined by, and who is in it ([`people_of`]), for
+//! what is asked of the user about a chat that isn't open.
 
 use super::links::built_chat_link;
 use super::reads::theirs;
-use super::strangers::{is_strangers, with_outsiders};
+use super::strangers::{is_strangers, is_whole, with_outsiders};
 use super::*;
 use quatrelle_model::ical::is_teams_chat_link;
 use quatrelle_model::pim::teams::{
-    ChatKind, ChatMessage, ChatRow, EVENT_ITEMS, Event, MAX_MESSAGE_LINK, Member, one_line, row_name, sender_internal,
+    ChatKind, ChatMessage, ChatRow, EVENT_ITEMS, Event, MAX_MESSAGE_LINK, Member, ROW_PEOPLE, RowPerson, is_internal, one_line, outside_address_ok,
+    row_name, sender_internal,
 };
 use sha2::{Digest, Sha256};
 
@@ -142,8 +144,27 @@ fn row_of(r: &ChatRecord, me: &str, tenant: &str) -> ChatRow {
         stranger: is_strangers(r, me, tenant),
         foreign: !tenant.is_empty() && c.tenant_id.as_deref().is_some_and(|t| !t.eq_ignore_ascii_case(tenant)),
         join_url: c.join_url.clone(),
+        people: people_of(c, me, tenant),
         link: built_chat_link(&c.id, tenant).or_else(|| c.web_url.clone().filter(|u| u.len() <= MAX_MESSAGE_LINK && is_teams_chat_link(u))),
     }
+}
+
+/// Who is in a chat besides the user (`me`), those outside the organisation `tenant` first, each by a sound
+/// address or, of the organisation, by their id: the first [`ROW_PEOPLE`]. Nobody when the list isn't whole
+/// ([`is_whole`]).
+fn people_of(c: &Chat, me: &str, tenant: &str) -> Vec<RowPerson> {
+    if !is_whole(&c.members, me) {
+        return Vec::new();
+    }
+    let said = |m: &Member| {
+        let outside = !is_internal(m, tenant);
+        let address = Some(&m.address).filter(|a| outside_address_ok(a)).cloned();
+        let known_by = address.unwrap_or_else(|| if outside { String::new() } else { m.user_id.clone() });
+        RowPerson { name: one_line(&m.name), known_by, outside }
+    };
+    let (outside, ours): (Vec<&Member>, Vec<&Member>) =
+        c.members.iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me)).partition(|m| !is_internal(m, tenant));
+    outside.into_iter().chain(ours).take(ROW_PEOPLE).map(said).collect()
 }
 
 /// A chat's last line: its last message's text, after its sender's first name in a chat of more

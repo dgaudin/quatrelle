@@ -176,6 +176,7 @@ impl Space {
             foreign: false,
             join_url: None,
             stranger: false,
+            people: Vec::new(),
         }
     }
 

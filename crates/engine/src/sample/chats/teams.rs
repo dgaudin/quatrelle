@@ -456,6 +456,7 @@ pub(super) fn chat_of(id: &str, topic: Option<&str>, kind: ChatKind, people: &[&
         foreign: false,
         join_url: None,
         stranger: false,
+        people: Vec::new(),
     };
     Chat { row, people: people.to_vec(), messages: Vec::new(), pinned: Vec::new(), read_to: 0 }
 }
