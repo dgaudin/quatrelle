@@ -243,9 +243,12 @@ fn what_isnt_found_cant_be_allowed() {
 fn a_space_whose_members_arent_known_cant_be_allowed() {
     let mut s = writing("webex-write-asked-members");
     let old = ChatRow { kind: ChatKind::OneOnOne, ..row("Uk9PTTQ", "Ana Exemple") };
-    says(&mut s, Said::Chats { rows: vec![old], whole: false });
+    // Its address known by a message of theirs, and nothing of their organisation.
+    let by_a_message = ChatRow { link: app_link(AppLink::Im, "lea@studio.example"), unchecked: true, id: "Uk9PTTU".into(), ..old.clone() };
+    says(&mut s, Said::Chats { rows: vec![old, by_a_message], whole: false });
     for (command, params) in [
         ("webex.send", json!({"chat": "Uk9PTTQ", "text": "Oui"})),
+        ("webex.send", json!({"chat": "Uk9PTTU", "text": "Oui"})),
         ("webex.send", json!({"chat": GARDEN, "text": "Oui"})),
         ("webex.setRead", json!({"chat": GARDEN, "read": true})),
         ("webex.setFavorite", json!({"chat": "Uk9PTTQ", "on": true})),

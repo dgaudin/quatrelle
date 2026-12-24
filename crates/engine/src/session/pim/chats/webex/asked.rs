@@ -120,7 +120,8 @@ impl<'a> Asking<'a> {
         } else if !direct && count >= MAX_SPACE_MEMBERS {
             self.does(Does::MoreMembers(MAX_SPACE_MEMBERS));
         }
-        let unread = if direct { address.is_none() } else { count == 0 };
+        // A message may give the other person's address first: it doesn't say of which organisation they are.
+        let unread = if direct { address.is_none() || (row.unchecked && count == 0) } else { count == 0 };
         if unread {
             self.say(Said::MembersUnread { allowed: opened });
         }
