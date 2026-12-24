@@ -3258,7 +3258,6 @@ presence	Offline	غير متصل
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	لا يمكن معرفة ما إذا كانت الدفعة الأخيرة قد نُسخت: تغيّر المجلد أو نسخته في الأثناء؛ احذف النسخة وانسخ المجلد من جديد
 	the folders couldn't be listed to see whether the copy was made	تعذّر سرد المجلدات لمعرفة ما إذا كانت النسخة قد أُنشئت
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	تغيّرت الأذونات على الخادم منذ قراءتها، لذا لم يُكتب شيء: راجعها مرة أخرى ثم أكّد
-	a contact group's members are changed in Outlook	يُغيَّر أعضاء مجموعة جهات الاتصال في Outlook
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	تحرير
 	Select	تحديد
@@ -4780,3 +4779,28 @@ signature	New	جديد
 	your signatures would take more than 64 MB, the most kept	ستتجاوز تواقيعك 64 ميغابايت، وهو الحد الأقصى المحفوظ
 	your signatures couldn't be read, so changes to them can't be kept	تعذرت قراءة تواقيعك، لذلك لا يمكن حفظ التغييرات عليها
 	your signatures couldn't be kept: {error}	تعذر حفظ تواقيعك: {error}
+	A member that can't be read here	عضو لا يمكن قراءته هنا
+	Add members	إضافة أعضاء
+	Contact group's members	أعضاء مجموعة جهات الاتصال
+	Copy contact group	نسخ مجموعة جهات الاتصال
+	Edit contact group	تحرير مجموعة جهات الاتصال
+	Groups on this computer	المجموعات على هذا الكمبيوتر
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	لا يوفّر Microsoft 365 مجموعات جهات الاتصال للتطبيقات: تبقى هذه المجموعة على هذا الكمبيوتر
+	New contact group	مجموعة جهات اتصال جديدة
+	New contact group…	مجموعة جهات اتصال جديدة…
+	No address	بلا عنوان
+	Remove {name}	إزالة {name}
+	The contact group is replaced by its people: look them over, then send	استُبدلت مجموعة جهات الاتصال بأعضائها: راجعهم ثم أرسل
+	Without an address, not added: {names}	بلا عنوان، لم يُضافوا: {names}
+	and others, that stay in the group	وآخرون يبقون في المجموعة
+	and {n} more, that stay in the group	و{n} آخرون يبقون في المجموعة
+	Members ->	الأعضاء ->
+	this contact group has more members than are read here: changed here, it would lose them	في مجموعة جهات الاتصال هذه أعضاء أكثر مما يُقرأ هنا: سيُفقدون إذا غُيّرت هنا
+	a member of this contact group isn't on this computer or has no address: it would be left out	أحد أعضاء مجموعة جهات الاتصال هذه ليس على هذا الكمبيوتر أو ليس له عنوان: سيُستبعد
+	on Exchange, only a contact group's name, members and note are changed here	في Exchange، لا يُغيَّر هنا سوى اسم مجموعة جهات الاتصال وأعضائها وملاحظتها
+	a change to this contact is still being sent: try again after the next sync	لا يزال تغيير لجهة الاتصال هذه قيد الإرسال: أعد المحاولة بعد المزامنة التالية
+	a contact group needs a name	تحتاج مجموعة جهات الاتصال إلى اسم
+	this contact group is no longer here	لم تعد مجموعة جهات الاتصال هذه هنا
+	this contact group is on its server now: choose it again	أصبحت مجموعة جهات الاتصال هذه على خادمها الآن: اخترها من جديد
+	this contact group's members are being asked of its server: try again in a moment	يُطلب أعضاء مجموعة جهات الاتصال هذه من خادمها: أعد المحاولة بعد لحظات
+	Contact group: “{name}”	مجموعة جهات الاتصال: «{name}»

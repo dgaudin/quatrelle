@@ -3260,7 +3260,6 @@ presence	Offline	Offline
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	não é possível saber se o último lote foi copiado: a pasta ou sua cópia mudou nesse meio-tempo; exclua a cópia e copie a pasta de novo
 	the folders couldn't be listed to see whether the copy was made	não foi possível listar as pastas para ver se a cópia foi feita
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	as permissões mudaram no servidor desde que foram lidas, então nada foi gravado: revise-as e confirme de novo
-	a contact group's members are changed in Outlook	os membros de um grupo de contatos são alterados no Outlook
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	Edição
 	Select	Selecionar
@@ -4774,3 +4773,28 @@ signature	New	Nova
 	your signatures would take more than 64 MB, the most kept	suas assinaturas ocupariam mais de 64 MB, o máximo mantido
 	your signatures couldn't be read, so changes to them can't be kept	não foi possível ler suas assinaturas, por isso as alterações não podem ser mantidas
 	your signatures couldn't be kept: {error}	não foi possível salvar suas assinaturas: {error}
+	A member that can't be read here	Um membro que não pode ser lido aqui
+	Add members	Adicionar membros
+	Contact group's members	Membros do grupo de contatos
+	Copy contact group	Copiar grupo de contatos
+	Edit contact group	Editar grupo de contatos
+	Groups on this computer	Grupos neste computador
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	O Microsoft 365 não oferece grupos de contatos a aplicativos: este fica neste computador
+	New contact group	Novo grupo de contatos
+	New contact group…	Novo grupo de contatos…
+	No address	Sem endereço
+	Remove {name}	Remover {name}
+	The contact group is replaced by its people: look them over, then send	O grupo de contatos foi substituído por seus membros: confira-os e depois envie
+	Without an address, not added: {names}	Sem endereço, não adicionados: {names}
+	and others, that stay in the group	e outros, que continuam no grupo
+	and {n} more, that stay in the group	e mais {n}, que continuam no grupo
+	Members ->	Membros ->
+	this contact group has more members than are read here: changed here, it would lose them	este grupo de contatos tem mais membros do que são lidos aqui: alterado aqui, ele os perderia
+	a member of this contact group isn't on this computer or has no address: it would be left out	um membro deste grupo de contatos não está neste computador ou não tem endereço: ele ficaria de fora
+	on Exchange, only a contact group's name, members and note are changed here	no Exchange, só o nome, os membros e a nota de um grupo de contatos são alterados aqui
+	a change to this contact is still being sent: try again after the next sync	uma alteração neste contato ainda está sendo enviada: tente de novo após a próxima sincronização
+	a contact group needs a name	um grupo de contatos precisa de um nome
+	this contact group is no longer here	este grupo de contatos não está mais aqui
+	this contact group is on its server now: choose it again	este grupo de contatos agora está no servidor: escolha-o de novo
+	this contact group's members are being asked of its server: try again in a moment	os membros deste grupo de contatos estão sendo pedidos ao servidor: tente de novo em instantes
+	Contact group: “{name}”	Grupo de contatos: “{name}”

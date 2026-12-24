@@ -26,6 +26,8 @@ pub(super) struct SendWait {
     since: f64,
     fields: &'static [&'static str],
     lenient: bool,
+    /// Contact groups are being replaced by their people: they are shown before anything goes.
+    opening: bool,
 }
 
 /// What a send held comes to.
@@ -45,6 +47,11 @@ enum SendState {
 /// what to do about it: the loss stays until the field is emptied or set anew.
 pub(crate) fn left_out_stop() -> String {
     tl!("Some recipients were left out. Empty the field, then add fewer at once or the list itself").to_string()
+}
+
+/// The stop for contact groups replaced by their people as the send was asked.
+pub(crate) fn opened_stop() -> String {
+    tl!("The contact group is replaced by its people: look them over, then send").to_string()
 }
 
 impl PeopleFields {
@@ -69,8 +76,9 @@ impl PeopleFields {
         }
     }
 
-    /// Each contact group of the field asked for its members (a send needs their addresses).
-    fn expand_groups(&mut self, s: &mut Session, field: FieldId, account: Option<&str>) {
+    /// Each contact group of the field asked for its members (a send needs their addresses);
+    /// whether it has one.
+    fn expand_groups(&mut self, s: &mut Session, field: FieldId, account: Option<&str>) -> bool {
         let groups: Vec<Addressee> = self
             .pieces(field)
             .iter()
@@ -84,15 +92,18 @@ impl PeopleFields {
                 f.expand(s, account, who);
             }
         }
+        !groups.is_empty()
     }
 
     /// The send held for the window's `fields`, unless it can go now (`false`); `lenient`, it
-    /// waits only on what's pending ([`SendWait`]).
-    fn hold(&mut self, s: &Session, window: u64, params: Value, fields: &'static [&'static str], lenient: bool, now: f64) -> bool {
+    /// waits only on what's pending; `opening`, it stops once its groups are their people
+    /// ([`SendWait`]).
+    #[allow(clippy::too_many_arguments)]
+    fn hold(&mut self, s: &Session, window: u64, params: Value, fields: &'static [&'static str], lenient: bool, opening: bool, now: f64) -> bool {
         match self.send_state(s, window, fields, lenient) {
             SendState::Ready => false,
             _ => {
-                self.send_wait.insert(window, SendWait { params, since: now, fields, lenient });
+                self.send_wait.insert(window, SendWait { params, since: now, fields, lenient, opening });
                 true
             }
         }
@@ -106,6 +117,7 @@ impl PeopleFields {
         let Some((id, account)) = s.compose.as_ref().filter(|c| !c.sending).map(|c| (c.id, c.account.clone())) else { return false };
         self.send_wait.remove(&id);
         self.cancelled.retain(|(f, _)| f.window != id);
+        let mut opening = false;
         for name in COMPOSE_FIELDS {
             let field = FieldId { window: id, name };
             let accepts = accepts_of(name);
@@ -123,9 +135,9 @@ impl PeopleFields {
             }
             let _ = s.people_resolve(field, Some(&account), accepts, None);
             self.sync_compose(s, field, &account);
-            self.expand_groups(s, field, Some(&account));
+            opening |= self.expand_groups(s, field, Some(&account));
         }
-        self.hold(s, id, params.clone(), &COMPOSE_FIELDS, false, now)
+        self.hold(s, id, params.clone(), &COMPOSE_FIELDS, false, opening, now)
     }
 
     /// Each frame while sends are held: for each window whose wait concluded, `Ok(params)` once
@@ -137,7 +149,7 @@ impl PeopleFields {
         let mut out = Vec::new();
         let windows: Vec<u64> = self.send_wait.keys().copied().collect();
         for window in windows {
-            let Some((fields, lenient)) = self.send_wait.get(&window).map(|w| (w.fields, w.lenient)) else { continue };
+            let Some((fields, lenient, opening)) = self.send_wait.get(&window).map(|w| (w.fields, w.lenient, w.opening)) else { continue };
             // A message's fields are its text in the engine, brought up to date here; a meeting's
             // and a dialog's are its form's, made ready by its window or dialog each frame.
             if !is_meeting_window(window) && !is_dialog_window(window) {
@@ -157,6 +169,12 @@ impl PeopleFields {
             }
             let since = w.since;
             let done = match self.send_state(s, window, fields, lenient) {
+                // Whoever a group holds is on screen now, for the first time: nothing goes to them
+                // before the person has seen them.
+                SendState::Ready if opening => {
+                    self.send_wait.remove(&window);
+                    Some(Err(opened_stop()))
+                }
                 SendState::Ready => self.send_wait.remove(&window).map(|w| Ok(w.params)),
                 SendState::Waiting if now - since >= SEND_WAIT_SECS => {
                     self.send_wait.remove(&window);
@@ -211,7 +229,9 @@ impl PeopleFields {
                 match p {
                     Piece::Chip { refused: Some(why), .. } => return SendState::Stopped(why.clone()),
                     Piece::Chip { who, .. } if is_group(who) && !f.expanding.iter().any(|w| same_list(w, who)) => {
-                        return SendState::Stopped(f.note.clone().unwrap_or_else(|| tl!("This list has no members").to_string()));
+                        // One that was inside another just opened waits for the next sending.
+                        let inside = || if f.opened.is_empty() { tl!("This list has no members").to_string() } else { opened_stop() };
+                        return SendState::Stopped(f.note.clone().unwrap_or_else(inside));
                     }
                     Piece::Chip { .. } => {}
                     Piece::Text { text, error: Some(e) } => return SendState::Stopped(error_text(text, e)),
@@ -273,17 +293,18 @@ impl PeopleFields {
         let window = MEETING_WINDOWS | wid;
         self.send_wait.remove(&window);
         self.cancelled.retain(|(f, _)| f.window != window);
+        let mut opening = false;
         for (name, line) in lines {
-            self.gate_line(s, FieldId { window, name }, Some(account), line);
+            opening |= self.gate_line(s, FieldId { window, name }, Some(account), line);
         }
-        self.hold(s, window, Value::Null, &MEETING_FIELDS, false, now)
+        self.hold(s, window, Value::Null, &MEETING_FIELDS, false, opening, now)
     }
 
     /// One field whose text is its form's (a meeting's line, a dialog's field), as its Send or OK
     /// goes: its typing closed and written back into `line` at once, the names left in it
     /// checked (handed in: the text is the form's, not the engine's), and each contact group's
-    /// members asked for.
-    fn gate_line(&mut self, s: &mut Session, field: FieldId, account: Option<&str>, line: &mut String) {
+    /// members asked for (whether it has one).
+    fn gate_line(&mut self, s: &mut Session, field: FieldId, account: Option<&str>, line: &mut String) -> bool {
         let accepts = accepts_of(field.name);
         // The line as the form holds it (parsed only when it changed), what's typed closed.
         self.prepare_with(s, field, account, accepts, Some(line.as_str()));
@@ -294,7 +315,7 @@ impl PeopleFields {
             self.write_line(field, line);
             self.prepare_with(s, field, account, accepts, Some(line.as_str()));
         }
-        let Some(f) = self.fields.get_mut(&field) else { return };
+        let Some(f) = self.fields.get_mut(&field) else { return false };
         // Asked again, as a message's names are: last time's answer doesn't stop them now, nor
         // a room the meeting couldn't book then (one may have been freed).
         f.clear_errors(|e| matches!(e, PieceError::NotFound | PieceError::Unreached | PieceError::RoomsFull(_)));
@@ -305,14 +326,14 @@ impl PeopleFields {
             self.prepare_with(s, field, account, accepts, None);
         }
         self.write_line(field, line);
-        self.expand_groups(s, field, account);
+        self.expand_groups(s, field, account)
     }
 
     /// Meeting window `wid`'s Send held on its fields as they stand, nothing closed or asked
     /// again (its lines just written after [`PeopleFields::gate_meeting`] let it go: a room Rooms
     /// couldn't book is back among the guests, and the send stops on it). `false`: it can go.
     pub(crate) fn hold_meeting(&mut self, s: &Session, wid: u64, now: f64) -> bool {
-        self.hold(s, MEETING_WINDOWS | wid, Value::Null, &MEETING_FIELDS, false, now)
+        self.hold(s, MEETING_WINDOWS | wid, Value::Null, &MEETING_FIELDS, false, false, now)
     }
 }
 
@@ -342,7 +363,8 @@ impl PeopleFields {
         let Some(fields) = ONE_EACH.iter().find(|n| **n == name).map(std::slice::from_ref) else { return false };
         self.send_wait.remove(&DIALOG_WINDOWS);
         self.cancelled.retain(|(f, _)| f.window != DIALOG_WINDOWS);
-        self.gate_line(s, dialog_field(0, name), account, text);
-        self.hold(s, DIALOG_WINDOWS, Value::Null, fields, lenient, now)
+        let opening = self.gate_line(s, dialog_field(0, name), account, text);
+        // A contact group's members are sent nothing by it.
+        self.hold(s, DIALOG_WINDOWS, Value::Null, fields, lenient, opening && !lenient && name != "group-members", now)
     }
 }

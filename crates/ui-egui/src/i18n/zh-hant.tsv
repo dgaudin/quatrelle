@@ -3264,7 +3264,6 @@ presence	Offline	離線
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	無法判斷最後一批是否已複製：資料夾或其副本在此期間有變動；請刪除副本後重新複製資料夾
 	the folders couldn't be listed to see whether the copy was made	無法列出資料夾以確認副本是否已建立
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	讀取後伺服器上的權限已變更，因此未寫入任何內容：請重新檢視後再確認
-	a contact group's members are changed in Outlook	連絡人群組的成員請在 Outlook 中變更
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	編輯
 	Select	選取
@@ -4786,3 +4785,28 @@ signature	New	新增
 	your signatures would take more than 64 MB, the most kept	簽名將超過 64 MB，超出保存上限
 	your signatures couldn't be read, so changes to them can't be kept	無法讀取您的簽名，因此無法保存其變更
 	your signatures couldn't be kept: {error}	無法保存您的簽名: {error}
+	A member that can't be read here	此處無法讀取的成員
+	Add members	新增成員
+	Contact group's members	連絡人群組的成員
+	Copy contact group	複製連絡人群組
+	Edit contact group	編輯連絡人群組
+	Groups on this computer	此電腦上的群組
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	Microsoft 365 不向應用程式提供連絡人群組：此群組保留在此電腦上
+	New contact group	新增連絡人群組
+	New contact group…	新增連絡人群組…
+	No address	沒有地址
+	Remove {name}	移除 {name}
+	The contact group is replaced by its people: look them over, then send	連絡人群組已換成其成員：請檢視後再傳送
+	Without an address, not added: {names}	沒有地址，未加入：{names}
+	and others, that stay in the group	還有其他成員，仍保留在群組中
+	and {n} more, that stay in the group	還有 {n} 位，仍保留在群組中
+	Members ->	成員 ->
+	this contact group has more members than are read here: changed here, it would lose them	此連絡人群組的成員多於此處讀取的數量：在此處變更會遺失他們
+	a member of this contact group isn't on this computer or has no address: it would be left out	此連絡人群組有成員不在此電腦上或沒有地址：會被遺漏
+	on Exchange, only a contact group's name, members and note are changed here	在 Exchange 上，此處只能變更連絡人群組的名稱、成員和備註
+	a change to this contact is still being sent: try again after the next sync	對此連絡人的變更仍在傳送：請在下次同步後重試
+	a contact group needs a name	連絡人群組需要名稱
+	this contact group is no longer here	此連絡人群組已不在此處
+	this contact group is on its server now: choose it again	此連絡人群組現已在其伺服器上：請重新選擇
+	this contact group's members are being asked of its server: try again in a moment	正在向伺服器要求此連絡人群組的成員：請稍後重試
+	Contact group: “{name}”	連絡人群組：「{name}」

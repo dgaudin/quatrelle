@@ -3258,7 +3258,6 @@ presence	Offline	לא מחובר
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	אי אפשר לדעת אם המנה האחרונה הועתקה: התיקייה או ההעתק שלה השתנו בינתיים; מחקו את ההעתק והעתיקו את התיקייה מחדש
 	the folders couldn't be listed to see whether the copy was made	לא ניתן היה לרשום את התיקיות כדי לראות אם ההעתק נוצר
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	ההרשאות בשרת השתנו מאז שנקראו, ולכן לא נכתב דבר: עברו עליהן שוב ואז אשרו
-	a contact group's members are changed in Outlook	את חברי קבוצת אנשי הקשר משנים ב-Outlook
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	עריכה
 	Select	בחירה
@@ -4772,3 +4771,28 @@ signature	New	חדשה
 	your signatures would take more than 64 MB, the most kept	החתימות שלך יתפסו יותר מ-64 מ״ב, הגודל המרבי שנשמר
 	your signatures couldn't be read, so changes to them can't be kept	לא ניתן היה לקרוא את החתימות שלך, ולכן אי אפשר לשמור שינויים בהן
 	your signatures couldn't be kept: {error}	לא ניתן היה לשמור את החתימות שלך: {error}
+	A member that can't be read here	חבר שאי אפשר לקרוא כאן
+	Add members	הוספת חברים
+	Contact group's members	חברי קבוצת אנשי הקשר
+	Copy contact group	העתקת קבוצת אנשי הקשר
+	Edit contact group	עריכת קבוצת אנשי הקשר
+	Groups on this computer	קבוצות במחשב זה
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	Microsoft 365 אינו מספק ליישומים קבוצות אנשי קשר: קבוצה זו נשארת במחשב זה
+	New contact group	קבוצת אנשי קשר חדשה
+	New contact group…	קבוצת אנשי קשר חדשה…
+	No address	אין כתובת
+	Remove {name}	הסרת {name}
+	The contact group is replaced by its people: look them over, then send	קבוצת אנשי הקשר הוחלפה בחבריה: יש לעבור עליהם ואז לשלוח
+	Without an address, not added: {names}	ללא כתובת, לא נוספו: {names}
+	and others, that stay in the group	ואחרים, שנשארים בקבוצה
+	and {n} more, that stay in the group	ועוד {n}, שנשארים בקבוצה
+	Members ->	חברים ->
+	this contact group has more members than are read here: changed here, it would lose them	בקבוצת אנשי הקשר הזו יש יותר חברים ממה שנקרא כאן: שינוי כאן יאבד אותם
+	a member of this contact group isn't on this computer or has no address: it would be left out	חבר בקבוצת אנשי הקשר הזו אינו במחשב זה או שאין לו כתובת: הוא יושמט
+	on Exchange, only a contact group's name, members and note are changed here	ב-Exchange משנים כאן רק את השם, החברים וההערה של קבוצת אנשי קשר
+	a change to this contact is still being sent: try again after the next sync	שינוי באיש הקשר הזה עדיין נשלח: יש לנסות שוב אחרי הסנכרון הבא
+	a contact group needs a name	לקבוצת אנשי קשר דרוש שם
+	this contact group is no longer here	קבוצת אנשי הקשר הזו כבר לא כאן
+	this contact group is on its server now: choose it again	קבוצת אנשי הקשר הזו נמצאת כעת בשרת שלה: יש לבחור אותה שוב
+	this contact group's members are being asked of its server: try again in a moment	חברי קבוצת אנשי הקשר הזו מתבקשים מהשרת: יש לנסות שוב בעוד רגע
+	Contact group: “{name}”	קבוצת אנשי קשר: “{name}”

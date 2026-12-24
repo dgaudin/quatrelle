@@ -3260,7 +3260,6 @@ presence	Offline	오프라인
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	마지막 묶음이 복사되었는지 알 수 없습니다. 그동안 폴더나 복사본이 바뀌었습니다. 복사본을 삭제하고 폴더를 다시 복사하세요
 	the folders couldn't be listed to see whether the copy was made	복사본이 만들어졌는지 확인하려고 폴더 목록을 읽지 못했습니다
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	읽은 뒤에 서버의 권한이 바뀌어 아무것도 쓰지 않았습니다. 다시 확인한 다음 확정하세요
-	a contact group's members are changed in Outlook	연락처 그룹의 구성원은 Outlook에서 변경합니다
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	편집
 	Select	선택
@@ -4774,3 +4773,28 @@ signature	New	새로 만들기
 	your signatures would take more than 64 MB, the most kept	서명이 64MB를 넘어 저장할 수 없습니다
 	your signatures couldn't be read, so changes to them can't be kept	서명을 읽을 수 없어 변경 내용을 저장할 수 없습니다
 	your signatures couldn't be kept: {error}	서명을 저장할 수 없습니다: {error}
+	A member that can't be read here	여기서 읽을 수 없는 구성원
+	Add members	구성원 추가
+	Contact group's members	연락처 그룹의 구성원
+	Copy contact group	연락처 그룹 복사
+	Edit contact group	연락처 그룹 편집
+	Groups on this computer	이 컴퓨터의 그룹
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	Microsoft 365는 앱에 연락처 그룹을 제공하지 않습니다: 이 그룹은 이 컴퓨터에 남습니다
+	New contact group	새 연락처 그룹
+	New contact group…	새 연락처 그룹…
+	No address	주소 없음
+	Remove {name}	{name} 제거
+	The contact group is replaced by its people: look them over, then send	연락처 그룹이 구성원으로 바뀌었습니다: 확인한 다음 보내세요
+	Without an address, not added: {names}	주소가 없어 추가되지 않음: {names}
+	and others, that stay in the group	그 밖의 구성원도 그룹에 남습니다
+	and {n} more, that stay in the group	그 밖에 {n}명이 그룹에 남습니다
+	Members ->	구성원 ->
+	this contact group has more members than are read here: changed here, it would lose them	이 연락처 그룹에는 여기서 읽는 것보다 구성원이 많습니다: 여기서 변경하면 잃게 됩니다
+	a member of this contact group isn't on this computer or has no address: it would be left out	이 연락처 그룹의 구성원 중 이 컴퓨터에 없거나 주소가 없는 구성원이 있습니다: 빠지게 됩니다
+	on Exchange, only a contact group's name, members and note are changed here	Exchange에서는 연락처 그룹의 이름, 구성원, 메모만 여기서 변경합니다
+	a change to this contact is still being sent: try again after the next sync	이 연락처의 변경 사항을 아직 보내는 중입니다: 다음 동기화 후 다시 시도하세요
+	a contact group needs a name	연락처 그룹에는 이름이 필요합니다
+	this contact group is no longer here	이 연락처 그룹은 더 이상 여기에 없습니다
+	this contact group is on its server now: choose it again	이 연락처 그룹은 이제 서버에 있습니다: 다시 선택하세요
+	this contact group's members are being asked of its server: try again in a moment	이 연락처 그룹의 구성원을 서버에 요청하는 중입니다: 잠시 후 다시 시도하세요
+	Contact group: “{name}”	연락처 그룹: “{name}”

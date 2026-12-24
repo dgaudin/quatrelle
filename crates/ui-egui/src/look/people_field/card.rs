@@ -42,7 +42,10 @@ pub(super) fn show(ui: &Ui, t: &Tokens, st: &mut FieldState, input: &FieldInput<
                         asked = Some(PeopleEvent::RemoveChip(i));
                     }
                     // A refused list is only removed: its members would be refused with it.
-                    if a.kind.is_list() && input.can_expand && refused.is_none() && widgets::pill_button(ui, Icon::People, "Expand", t).clicked() {
+                    if super::chips::expands(a, input.can_expand)
+                        && refused.is_none()
+                        && widgets::pill_button(ui, Icon::People, "Expand", t).clicked()
+                    {
                         asked = Some(PeopleEvent::Expand(i));
                     }
                 });

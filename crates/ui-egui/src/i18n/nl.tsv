@@ -3259,7 +3259,6 @@ presence	Offline	Offline
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	of de laatste reeks is gekopieerd, valt niet te zeggen: de map of de kopie is intussen veranderd; verwijder de kopie en kopieer de map opnieuw
 	the folders couldn't be listed to see whether the copy was made	de mappen konden niet worden opgehaald om te zien of de kopie is gemaakt
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	de machtigingen zijn op de server veranderd sinds ze zijn gelezen, dus er is niets geschreven: bekijk ze opnieuw en bevestig dan
-	a contact group's members are changed in Outlook	de leden van een contactgroep wijzigt u in Outlook
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	Bewerken
 	Select	Selecteren
@@ -4773,3 +4772,28 @@ signature	New	Nieuw
 	your signatures would take more than 64 MB, the most kept	uw handtekeningen zouden meer dan 64 MB innemen, meer wordt niet bewaard
 	your signatures couldn't be read, so changes to them can't be kept	uw handtekeningen konden niet worden gelezen, dus wijzigingen kunnen niet worden bewaard
 	your signatures couldn't be kept: {error}	uw handtekeningen konden niet worden bewaard: {error}
+	A member that can't be read here	Een lid dat hier niet te lezen is
+	Add members	Leden toevoegen
+	Contact group's members	Leden van de contactgroep
+	Copy contact group	Contactgroep kopiëren
+	Edit contact group	Contactgroep bewerken
+	Groups on this computer	Groepen op deze computer
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	Microsoft 365 geeft apps geen contactgroepen: deze blijft op deze computer
+	New contact group	Nieuwe contactgroep
+	New contact group…	Nieuwe contactgroep…
+	No address	Geen adres
+	Remove {name}	{name} verwijderen
+	The contact group is replaced by its people: look them over, then send	De contactgroep is vervangen door de leden: kijk ze na en verzend dan
+	Without an address, not added: {names}	Zonder adres, niet toegevoegd: {names}
+	and others, that stay in the group	en anderen, die in de groep blijven
+	and {n} more, that stay in the group	en nog {n}, die in de groep blijven
+	Members ->	Leden ->
+	this contact group has more members than are read here: changed here, it would lose them	deze contactgroep heeft meer leden dan hier worden gelezen: hier gewijzigd zou ze die verliezen
+	a member of this contact group isn't on this computer or has no address: it would be left out	een lid van deze contactgroep staat niet op deze computer of heeft geen adres: het zou worden weggelaten
+	on Exchange, only a contact group's name, members and note are changed here	op Exchange worden hier alleen de naam, de leden en de notitie van een contactgroep gewijzigd
+	a change to this contact is still being sent: try again after the next sync	een wijziging van dit contact wordt nog verzonden: probeer het opnieuw na de volgende synchronisatie
+	a contact group needs a name	een contactgroep heeft een naam nodig
+	this contact group is no longer here	deze contactgroep is hier niet meer
+	this contact group is on its server now: choose it again	deze contactgroep staat nu op de server: kies haar opnieuw
+	this contact group's members are being asked of its server: try again in a moment	de leden van deze contactgroep worden bij de server opgevraagd: probeer het zo meteen opnieuw
+	Contact group: “{name}”	Contactgroep: “{name}”

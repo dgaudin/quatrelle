@@ -3258,7 +3258,6 @@ presence	Offline	オフライン
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	最後の一括コピーが済んだかどうか判断できません。その間にフォルダーかコピーが変わりました。コピーを削除して、もう一度フォルダーをコピーしてください
 	the folders couldn't be listed to see whether the copy was made	コピーが作成されたか確認するためのフォルダー一覧を取得できませんでした
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	読み込んだ後にサーバー上のアクセス許可が変わったため、何も書き込みませんでした。もう一度確認してから確定してください
-	a contact group's members are changed in Outlook	連絡先グループのメンバーは Outlook で変更します
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	編集
 	Select	選択
@@ -4772,3 +4771,28 @@ signature	New	新規作成
 	your signatures would take more than 64 MB, the most kept	署名が 64 MB を超えるため、保存できません
 	your signatures couldn't be read, so changes to them can't be kept	署名を読み取れなかったため、変更を保存できません
 	your signatures couldn't be kept: {error}	署名を保存できませんでした: {error}
+	A member that can't be read here	ここでは読み取れないメンバー
+	Add members	メンバーを追加
+	Contact group's members	連絡先グループのメンバー
+	Copy contact group	連絡先グループをコピー
+	Edit contact group	連絡先グループを編集
+	Groups on this computer	このコンピューターのグループ
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	Microsoft 365 はアプリに連絡先グループを提供していません: このグループはこのコンピューターに残ります
+	New contact group	新しい連絡先グループ
+	New contact group…	新しい連絡先グループ…
+	No address	アドレスなし
+	Remove {name}	{name} を外す
+	The contact group is replaced by its people: look them over, then send	連絡先グループをメンバーに置き換えました: 確認してから送信してください
+	Without an address, not added: {names}	アドレスがないため追加されませんでした: {names}
+	and others, that stay in the group	ほかにもメンバーがいて、グループに残ります
+	and {n} more, that stay in the group	ほかに {n} 人がグループに残ります
+	Members ->	メンバー ->
+	this contact group has more members than are read here: changed here, it would lose them	この連絡先グループには、ここで読み取れる数より多くのメンバーがいます: ここで変更すると失われます
+	a member of this contact group isn't on this computer or has no address: it would be left out	この連絡先グループのメンバーに、このコンピューターにないかアドレスのないものがあります: 除外されてしまいます
+	on Exchange, only a contact group's name, members and note are changed here	Exchange の連絡先グループは、名前、メンバー、メモだけをここで変更できます
+	a change to this contact is still being sent: try again after the next sync	この連絡先への変更はまだ送信中です: 次の同期の後にもう一度お試しください
+	a contact group needs a name	連絡先グループには名前が必要です
+	this contact group is no longer here	この連絡先グループはもうここにありません
+	this contact group is on its server now: choose it again	この連絡先グループは現在サーバー上にあります: もう一度選んでください
+	this contact group's members are being asked of its server: try again in a moment	この連絡先グループのメンバーをサーバーに問い合わせています: 少し後でもう一度お試しください
+	Contact group: “{name}”	連絡先グループ: “{name}”

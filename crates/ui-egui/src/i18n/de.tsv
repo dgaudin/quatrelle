@@ -3261,7 +3261,6 @@ presence	Offline	Offline
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	ob der letzte Stapel kopiert wurde, lässt sich nicht feststellen: der Ordner oder seine Kopie hat sich inzwischen geändert; löschen Sie die Kopie und kopieren Sie den Ordner erneut
 	the folders couldn't be listed to see whether the copy was made	die Ordner ließen sich nicht auflisten, um zu sehen, ob die Kopie erstellt wurde
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	die Berechtigungen haben sich auf dem Server geändert, seit sie gelesen wurden, daher wurde nichts geschrieben: sehen Sie sie erneut durch und bestätigen Sie dann
-	a contact group's members are changed in Outlook	die Mitglieder einer Kontaktgruppe werden in Outlook geändert
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	Bearbeiten
 	Select	Auswählen
@@ -4771,3 +4770,28 @@ signature	New	Neu
 	your signatures would take more than 64 MB, the most kept	Ihre Signaturen würden mehr als 64 MB belegen, mehr wird nicht gespeichert
 	your signatures couldn't be read, so changes to them can't be kept	Ihre Signaturen konnten nicht gelesen werden, Änderungen daran können daher nicht gespeichert werden
 	your signatures couldn't be kept: {error}	Ihre Signaturen konnten nicht gespeichert werden: {error}
+	A member that can't be read here	Ein Mitglied, das hier nicht gelesen werden kann
+	Add members	Mitglieder hinzufügen
+	Contact group's members	Mitglieder der Kontaktgruppe
+	Copy contact group	Kontaktgruppe kopieren
+	Edit contact group	Kontaktgruppe bearbeiten
+	Groups on this computer	Gruppen auf diesem Computer
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	Microsoft 365 stellt Apps keine Kontaktgruppen bereit: Diese bleibt auf diesem Computer
+	New contact group	Neue Kontaktgruppe
+	New contact group…	Neue Kontaktgruppe…
+	No address	Keine Adresse
+	Remove {name}	{name} entfernen
+	The contact group is replaced by its people: look them over, then send	Die Kontaktgruppe ist durch ihre Mitglieder ersetzt: Sehen Sie sie durch und senden Sie dann
+	Without an address, not added: {names}	Ohne Adresse, nicht hinzugefügt: {names}
+	and others, that stay in the group	und weitere, die in der Gruppe bleiben
+	and {n} more, that stay in the group	und {n} weitere, die in der Gruppe bleiben
+	Members ->	Mitglieder ->
+	this contact group has more members than are read here: changed here, it would lose them	diese Kontaktgruppe hat mehr Mitglieder, als hier gelesen werden: hier geändert, würde sie sie verlieren
+	a member of this contact group isn't on this computer or has no address: it would be left out	ein Mitglied dieser Kontaktgruppe ist nicht auf diesem Computer oder hat keine Adresse: es würde ausgelassen
+	on Exchange, only a contact group's name, members and note are changed here	auf Exchange werden hier nur Name, Mitglieder und Notiz einer Kontaktgruppe geändert
+	a change to this contact is still being sent: try again after the next sync	eine Änderung an diesem Kontakt wird noch gesendet: versuchen Sie es nach der nächsten Synchronisierung erneut
+	a contact group needs a name	eine Kontaktgruppe braucht einen Namen
+	this contact group is no longer here	diese Kontaktgruppe ist nicht mehr hier
+	this contact group is on its server now: choose it again	diese Kontaktgruppe ist jetzt auf ihrem Server: wählen Sie sie erneut aus
+	this contact group's members are being asked of its server: try again in a moment	die Mitglieder dieser Kontaktgruppe werden beim Server abgefragt: versuchen Sie es gleich noch einmal
+	Contact group: “{name}”	Kontaktgruppe: „{name}“

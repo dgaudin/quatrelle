@@ -128,6 +128,12 @@ fn text_width(ui: &Ui, text: &str) -> f32 {
     ui.painter().layout_no_wrap(text.to_string(), theme::regular(13.0), egui::Color32::WHITE).size().x.ceil() + 1.0
 }
 
+/// Whether an entry can be opened into its members: a list by a directory (`directory`: there's
+/// one to ask), a contact group by the address books it's in.
+pub(super) fn expands(a: &Addressee, directory: bool) -> bool {
+    a.kind == AddresseeKind::ContactGroup || (a.kind.is_list() && directory)
+}
+
 /// A chip: a pill with the kind's icon and the name; the address shows on hover (not while a card
 /// is open: one at a time). A refused one is red, and says why on hover and to a screen reader.
 /// A group the account can expand has a + at its start, which puts its people in its place in
@@ -145,7 +151,7 @@ fn chip(
 ) -> (Response, Option<Response>) {
     let name = a.display();
     // As the card's Expand: a refused list is only removed.
-    let expand = a.kind.is_list() && can_expand && refused.is_none();
+    let expand = expands(a, can_expand) && refused.is_none();
     let lead = if expand { EXPAND_W } else { 0.0 };
     let text_w = text_width(ui, name).min(MAX_CHIP_W - PAD_LEFT - lead - ICON - 5.0 - PAD_RIGHT);
     let (rect, resp) = slot(ui, id, PAD_LEFT + lead + ICON + 5.0 + text_w + PAD_RIGHT);

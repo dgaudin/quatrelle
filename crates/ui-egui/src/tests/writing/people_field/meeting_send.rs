@@ -140,7 +140,8 @@ fn an_ambiguous_name_asks_in_the_meeting_window_then_sends() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A contact group has no address: the meeting goes to its members, asked for at Send.
+/// A contact group has no address: the meeting goes to its members, asked for at Send,
+/// once they've been shown.
 #[test]
 fn a_contact_group_is_expanded_before_the_meeting_is_sent() {
     let (mut a, dir) = app("meeting-send-group");
@@ -163,7 +164,10 @@ fn a_contact_group_is_expanded_before_the_meeting_is_sent() {
         error: None,
     });
     frames(&ctx, &mut a, 3);
-    let made = made(&a, "Foley review").expect("sent once the members came");
+    assert!(made(&a, "Foley review").is_none(), "the members are shown first");
+    assert_eq!(form(&a).error, Some(crate::dialogs::people_field::opened_stop()));
+    press(&ctx, &mut a, "Send");
+    let made = made(&a, "Foley review").expect("sent once the members were shown");
     assert_eq!(guests_of(&made), ["anne@contoso.example", "marc@contoso.example"]);
     let _ = std::fs::remove_dir_all(dir);
 }

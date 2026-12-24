@@ -34,6 +34,8 @@ mod send;
 use field::{Field, same_list};
 use send::SendWait;
 pub(crate) use send::left_out_stop;
+#[cfg(test)]
+pub(crate) use send::opened_stop;
 
 /// How long Send waits for the directory: a request's own timeout (`IO_TIMEOUT`, `net/src/stream.rs`).
 pub const SEND_WAIT_SECS: f64 = 60.0;
@@ -75,7 +77,7 @@ pub(crate) fn is_meeting_window(window: u64) -> bool {
 pub(crate) const DIALOG_WINDOWS: u64 = 1 << 51;
 
 /// The dialogs' fields whose OK can be held for their names ([`PeopleFields::gate_dialog`]).
-pub(crate) const DIALOG_FIELDS: [&str; 3] = ["calendar", "mailbox", "forward"];
+pub(crate) const DIALOG_FIELDS: [&str; 4] = ["calendar", "mailbox", "forward", "group-members"];
 
 /// The field `name` of dialog `n`.
 pub(crate) fn dialog_field(n: u64, name: &'static str) -> FieldId {

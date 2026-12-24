@@ -20,6 +20,8 @@ pub(super) struct Field {
     pub(super) pending: usize,
     /// The lists whose members were asked for: each chip is replaced by them once they come.
     pub(super) expanding: Vec<Addressee>,
+    /// The contact groups replaced by their members, until the field is emptied.
+    pub(super) opened: Vec<Addressee>,
     /// A word under the field (how many members more, a list that couldn't be expanded), until
     /// the pieces next change.
     pub(super) note: Option<String>,
@@ -258,10 +260,8 @@ impl Field {
                 }
             }
         }
-        if !self.expanding.is_empty()
-            && let Some(dir) = s.directory_account(account)
-        {
-            self.settle_expansions(s, &dir, accepts);
+        if !self.expanding.is_empty() {
+            self.settle_expansions(s, account, accepts);
         }
         let (revision, reading) = (s.contacts_revision(), s.contacts_pending());
         if !reading && self.kinds_at != Some((revision, reading)) {
@@ -275,17 +275,19 @@ impl Field {
     /// many more the list has; an empty list, or one that couldn't be expanded, is said and its
     /// chip stays. A member is an entry like any other: refused when the place doesn't take its
     /// kind, a room among a meeting's guests moved.
-    fn settle_expansions(&mut self, s: &Session, dir: &str, accepts: &Accepts) {
+    fn settle_expansions(&mut self, s: &Session, account: Option<&str>, accepts: &Accepts) {
         let mut i = 0;
         while let Some(who) = self.expanding.get(i) {
-            let ready = match s.expansion_now(dir, who) {
+            // Whoever answers for it: the directory, a contact group's own address books.
+            let home = s.expansion_home(account, who);
+            let ready = match home.as_deref().and_then(|a| s.expansion_now(a, who)) {
                 Some(Fetched::Loading) => {
                     i += 1;
                     continue;
                 }
                 Some(Fetched::Ready(x)) => Some(x.clone()),
                 Some(Fetched::Failed(e)) => {
-                    self.note = Some(tf!("This list couldn't be expanded: {error}", error = e));
+                    self.note = Some(tf!("This list couldn't be expanded: {error}", error = crate::i18n::error(e)));
                     None
                 }
                 // The question is gone (its account removed, the answers kept trimmed): said, not
@@ -302,7 +304,12 @@ impl Field {
                 continue;
             }
             if let Some(at) = self.st.pieces.iter().position(|p| matches!(p, Piece::Chip { who: w, .. } if same_list(w, &who))) {
-                let members = x.members.iter().cloned().map(|who| {
+                // Groups inside groups can loop: one opened here already isn't put back.
+                if is_group(&who) && !self.opened.iter().any(|g| same_list(g, &who)) && self.opened.len() < MAX_ENTRIES {
+                    self.opened.push(who.clone());
+                }
+                let opened = &self.opened;
+                let members = x.members.iter().filter(|m| !is_group(m) || !opened.iter().any(|g| same_list(g, m))).cloned().map(|who| {
                     let refused = refused_by(accepts, &who, false);
                     Piece::Chip { who, refused }
                 });
@@ -434,6 +441,7 @@ impl Field {
         self.st.left_out = None;
         self.partial = false;
         self.note = None;
+        self.opened.clear();
     }
 
     /// Whether the field lost recipients: entries past its cap, or a list expanded in part.
@@ -494,6 +502,7 @@ impl Field {
         if accepts.one {
             self.clear_for_one();
         }
+        self.opened.retain(|g| !same_list(g, &who));
         if self.st.pieces.len() < MAX_ENTRIES {
             self.st.pieces.push(Piece::Chip { who, refused });
         } else {
@@ -512,7 +521,7 @@ impl Field {
         }
         match s.people_expand(account, who) {
             Ok(_) => self.expanding.push(who.clone()),
-            Err(e) => self.note = Some(tf!("This list couldn't be expanded: {error}", error = e.to_string())),
+            Err(e) => self.note = Some(tf!("This list couldn't be expanded: {error}", error = crate::i18n::error(&e.to_string()))),
         }
     }
 }

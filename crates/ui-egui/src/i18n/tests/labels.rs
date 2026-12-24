@@ -37,6 +37,17 @@ pub(super) const RUNTIME: &[&str] = &[
     "To ->",
     "Cc ->",
     "Bcc ->",
+    // A contact group's window, and why one can't be changed, copied or opened (the engine's).
+    "Members ->",
+    "Microsoft 365 gives apps no contact groups: this one stays on this computer",
+    "this contact group has more members than are read here: changed here, it would lose them",
+    "a member of this contact group isn't on this computer or has no address: it would be left out",
+    "on Exchange, only a contact group's name, members and note are changed here",
+    "a change to this contact is still being sent: try again after the next sync",
+    "a contact group needs a name",
+    "this contact group is no longer here",
+    "this contact group is on its server now: choose it again",
+    "this contact group's members are being asked of its server: try again in a moment",
     // Select Attendees and Resources, and the Room Finder's button.
     "Calendar ->",
     "Required ->",

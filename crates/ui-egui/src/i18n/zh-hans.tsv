@@ -3261,7 +3261,6 @@ presence	Offline	离线
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	无法判断最后一批是否已复制：文件夹或其副本在此期间有变动；请删除副本后重新复制文件夹
 	the folders couldn't be listed to see whether the copy was made	无法列出文件夹以确认副本是否已创建
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	读取后服务器上的权限已更改，因此未写入任何内容：请重新查看后再确认
-	a contact group's members are changed in Outlook	联系人组的成员请在 Outlook 中更改
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	编辑
 	Select	选择
@@ -4783,3 +4782,28 @@ signature	New	新建
 	your signatures would take more than 64 MB, the most kept	签名将超过 64 MB，超出保存上限
 	your signatures couldn't be read, so changes to them can't be kept	无法读取您的签名，因此无法保存对它们的更改
 	your signatures couldn't be kept: {error}	无法保存您的签名: {error}
+	A member that can't be read here	此处无法读取的成员
+	Add members	添加成员
+	Contact group's members	联系人组的成员
+	Copy contact group	复制联系人组
+	Edit contact group	编辑联系人组
+	Groups on this computer	此计算机上的组
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	Microsoft 365 不向应用提供联系人组：此组保留在此计算机上
+	New contact group	新建联系人组
+	New contact group…	新建联系人组…
+	No address	没有地址
+	Remove {name}	移除 {name}
+	The contact group is replaced by its people: look them over, then send	联系人组已替换为其成员：请查看后再发送
+	Without an address, not added: {names}	没有地址，未添加：{names}
+	and others, that stay in the group	还有其他成员，仍保留在组中
+	and {n} more, that stay in the group	还有 {n} 位，仍保留在组中
+	Members ->	成员 ->
+	this contact group has more members than are read here: changed here, it would lose them	此联系人组的成员多于此处读取的数量：在此处更改会丢失他们
+	a member of this contact group isn't on this computer or has no address: it would be left out	此联系人组有成员不在此计算机上或没有地址：会被遗漏
+	on Exchange, only a contact group's name, members and note are changed here	在 Exchange 上，此处只能更改联系人组的名称、成员和备注
+	a change to this contact is still being sent: try again after the next sync	对此联系人的更改仍在发送：请在下次同步后重试
+	a contact group needs a name	联系人组需要名称
+	this contact group is no longer here	此联系人组已不在此处
+	this contact group is on its server now: choose it again	此联系人组现已在其服务器上：请重新选择
+	this contact group's members are being asked of its server: try again in a moment	正在向服务器请求此联系人组的成员：请稍后重试
+	Contact group: “{name}”	联系人组：“{name}”

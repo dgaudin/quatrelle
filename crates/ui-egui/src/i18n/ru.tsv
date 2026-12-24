@@ -3262,7 +3262,6 @@ presence	Offline	Не в сети
 	whether the last batch was copied can't be told: the folder or its copy changed meanwhile; delete the copy and copy the folder again	нельзя понять, скопирована ли последняя партия: папка или её копия за это время изменились; удалите копию и скопируйте папку заново
 	the folders couldn't be listed to see whether the copy was made	не удалось получить список папок, чтобы узнать, сделана ли копия
 	the permissions changed on the server since they were read, so nothing was written: look at them again, then confirm	разрешения на сервере изменились с момента чтения, поэтому ничего не записано: просмотрите их ещё раз и подтвердите
-	a contact group's members are changed in Outlook	участников группы контактов изменяют в Outlook
 # Find and Replace in the message being written (Format Text › Editing).
 	Editing	Редактирование
 	Select	Выделить
@@ -4776,3 +4775,28 @@ signature	New	Создать
 	your signatures would take more than 64 MB, the most kept	ваши подписи заняли бы больше 64 МБ, больше не хранится
 	your signatures couldn't be read, so changes to them can't be kept	не удалось прочитать ваши подписи, поэтому изменения в них нельзя сохранить
 	your signatures couldn't be kept: {error}	не удалось сохранить ваши подписи: {error}
+	A member that can't be read here	Участник, которого здесь нельзя прочитать
+	Add members	Добавить участников
+	Contact group's members	Участники группы контактов
+	Copy contact group	Копировать группу контактов
+	Edit contact group	Изменить группу контактов
+	Groups on this computer	Группы на этом компьютере
+	Microsoft 365 gives apps no contact groups: this one stays on this computer	Microsoft 365 не предоставляет приложениям группы контактов: эта остаётся на этом компьютере
+	New contact group	Новая группа контактов
+	New contact group…	Новая группа контактов…
+	No address	Нет адреса
+	Remove {name}	Удалить {name}
+	The contact group is replaced by its people: look them over, then send	Группа контактов заменена её участниками: просмотрите их, затем отправьте
+	Without an address, not added: {names}	Без адреса, не добавлены: {names}
+	and others, that stay in the group	и другие, они остаются в группе
+	and {n} more, that stay in the group	и ещё {n}, они остаются в группе
+	Members ->	Участники ->
+	this contact group has more members than are read here: changed here, it would lose them	в этой группе контактов больше участников, чем здесь читается: при изменении здесь они были бы потеряны
+	a member of this contact group isn't on this computer or has no address: it would be left out	участника этой группы контактов нет на этом компьютере или у него нет адреса: он был бы пропущен
+	on Exchange, only a contact group's name, members and note are changed here	в Exchange здесь меняются только имя, участники и заметка группы контактов
+	a change to this contact is still being sent: try again after the next sync	изменение этого контакта ещё отправляется: повторите после следующей синхронизации
+	a contact group needs a name	группе контактов нужно имя
+	this contact group is no longer here	этой группы контактов здесь больше нет
+	this contact group is on its server now: choose it again	эта группа контактов теперь на своём сервере: выберите её снова
+	this contact group's members are being asked of its server: try again in a moment	участники этой группы контактов запрашиваются у сервера: повторите чуть позже
+	Contact group: “{name}”	Группа контактов: «{name}»
