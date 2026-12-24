@@ -10,6 +10,7 @@ mod asking;
 mod attachments;
 mod cloud;
 mod contact_picture;
+mod contacts_csv;
 pub(crate) use contact_picture::PictureAsk;
 mod pictures;
 mod signatures;
@@ -649,7 +650,10 @@ impl MailApp {
             Action::SaveItemFile(f) => self.item_file(f, false, false),
             Action::MakeMeetingProfile => self.make_meeting_profile(),
             Action::OpenShare(link) => self.open_share(&link),
+            Action::ImportContactsCsv => self.import_contacts_csv(),
+            Action::ExportContactsCsv(scope) => self.export_contacts_csv(scope),
             Action::AddFile(path) => self.add_file(&path),
+            Action::AddPickedContactsCsv(name, data) => self.add_picked_contacts_csv(&name, data),
             Action::SignInAgain(id) => self.sign_in_again(&id),
             Action::Print | Action::QuickPrint | Action::PrintAsPdf | Action::ExportPdf if self.services.downloads() => {
                 let name = format!("{}.pdf", self.message_file_name());

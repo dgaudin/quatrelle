@@ -237,6 +237,9 @@ impl Services for Desktop {
             FileAsk::Rules => {
                 (self.dialog(tl!("Import rules"), Open).filter(tl!("Quatrelle rules"), &["json"]).filter(tl!("All files"), &["*"]), Some(false))
             }
+            FileAsk::ContactsCsv => {
+                (self.dialog(tl!("Import contacts (CSV)"), Open).filter(tl!("CSV files"), &["csv"]).filter(tl!("All files"), &["*"]), Some(false))
+            }
             FileAsk::DataFile => {
                 // Where the data files are (a removed account's stays there), as Outlook opens its own.
                 let d = file_dialogs::FileRequest::new(tl!("Open data file"), Open).at(self.data.clone().filter(|d| d.is_dir()));

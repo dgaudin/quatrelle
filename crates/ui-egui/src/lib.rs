@@ -40,7 +40,7 @@ mod services;
 mod spellcheck;
 mod state;
 
-pub use action::Action;
+pub use action::{Action, ContactsCsvScope};
 
 // Each part by its own name, wherever its file sits (`crate::list`, `quatrelle_ui_egui::theme`).
 use dialogs::pim_dialogs;
@@ -563,31 +563,6 @@ impl MailApp {
         }
     }
 
-    /// Add a calendar file's events or a contacts file's people, which the user agreed to
-    /// ([`Dialog::AddFromFile`]), and show them.
-    pub(crate) fn add_file(&mut self, path: &str) {
-        let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_string();
-        // How many the answer says were added or left out (none when it doesn't say).
-        let tally = |answer: &Value, field: &str| answer[field].as_u64().unwrap_or(0);
-        match self.session.run("file.add", &json!({"path": path})) {
-            Ok(v) => {
-                let left_out = tally(&v, "skipped");
-                let left_out =
-                    if left_out > 0 { format!(" {}", tf!("Left out because they couldn't be read: {n}", n = left_out)) } else { String::new() };
-                let calendar = v.get("kind").and_then(Value::as_str) == Some("calendar");
-                let added = if calendar {
-                    self.run("view.calendar", json!({}));
-                    tf!("Added to your calendar from {file}: {n}", file = name, n = tally(&v, "added"))
-                } else {
-                    self.run("view.people", json!({}));
-                    tf!("Added to your contacts from {file}: {n}", file = name, n = tally(&v, "added"))
-                };
-                self.session.notice(format!("{added}{left_out}"), false);
-            }
-            Err(e) => self.session.notice(tf!("Couldn't open {file}: {error}", file = name, error = e.to_string()), true),
-        }
-    }
-
     /// Take in what the workers sent; `true` when a server-side search was answered (the list
     /// changed, so the frame is drawn again at once rather than at the next idle tick), or Teams'.
     fn pump(&mut self) -> bool {
@@ -666,6 +641,10 @@ impl MailApp {
                 self.insert_picture(json!({"name": name, "data": data}), size);
             } else if purpose == "contact-picture" {
                 self.contact_picture_picked(&name, &data);
+            } else if purpose == "contacts-csv-too-big" {
+                self.session.notice(tl!("This CSV file is too big to import"), true);
+            } else if purpose == "contacts-csv" {
+                self.open_picked_contacts_csv(name, data);
             } else {
                 self.run("compose.attach", json!({"name": name, "data": data}));
             }

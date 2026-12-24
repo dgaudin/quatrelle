@@ -42,9 +42,24 @@ pub struct FileHolds {
     pub already: u64,
     pub unreadable: u64,
     pub more: u64,
+    /// CSV columns nobody recognized, bounded and cleaned before they are shown.
+    pub ignored: Vec<String>,
+    /// A browser-picked CSV's bytes, kept for `file.add`; `None` for a native path.
+    pub picked: Option<Vec<u8>>,
     /// The calendar or address book they would go to, and its account.
     pub into: String,
     pub account: String,
+}
+
+/// One unrecognized column's name, bounded and unable to disguise the consent text.
+fn ignored_column(column: &str) -> String {
+    column
+        .chars()
+        .filter(|c| {
+            !c.is_control() && !matches!(*c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+        })
+        .take(160)
+        .collect()
 }
 
 impl FileHolds {
@@ -54,6 +69,13 @@ impl FileHolds {
         let count = |k: &str| v.get(k).and_then(serde_json::Value::as_u64).unwrap_or(0);
         let titles =
             v.get("titles").and_then(serde_json::Value::as_array).map(|l| l.iter().filter_map(|t| t.as_str().map(str::to_string)).take(5).collect());
+        let ignored = v
+            .get("ignored")
+            .and_then(serde_json::Value::as_array)
+            .map(|columns| {
+                columns.iter().filter_map(serde_json::Value::as_str).take(256).map(ignored_column).filter(|column| !column.is_empty()).collect()
+            })
+            .unwrap_or_default();
         FileHolds {
             path: text("path"),
             name: text("name"),
@@ -63,14 +85,25 @@ impl FileHolds {
             already: count("already"),
             unreadable: count("unreadable"),
             more: count("more"),
+            ignored,
+            picked: None,
             into: text("into"),
             account: text("account"),
         }
     }
+
+    /// From a browser-picked CSV's answer, with the bytes `file.add` will need again.
+    pub fn from_picked_answer(v: &serde_json::Value, name: String, data: Vec<u8>) -> FileHolds {
+        let mut held = FileHolds::from_answer(v);
+        held.path.clear();
+        held.name = name;
+        held.picked = Some(data);
+        held
+    }
 }
 
 /// A calendar or contacts file: what it holds, where it would go, and what is left out.
-fn add_from_file(ui: &mut Ui, f: &FileHolds, t: &Tokens, acts: &mut Vec<Action>) -> bool {
+fn add_from_file(ui: &mut Ui, f: &mut FileHolds, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     ui.set_width(460.0);
     let (most, held) = if f.calendar {
         title(ui, t, "Add these events to your calendar?");
@@ -96,6 +129,12 @@ fn add_from_file(ui: &mut Ui, f: &FileHolds, t: &Tokens, acts: &mut Vec<Action>)
     if f.more > 0 {
         ui.label(RichText::new(tf!("Left out because one file adds {max} at most: {n}", max = most, n = f.more)).color(t.dim).small());
     }
+    if !f.ignored.is_empty() {
+        let columns = f.ignored.join(", ");
+        egui::ScrollArea::vertical().max_height(96.0).show(ui, |ui| {
+            ui.add(egui::Label::new(RichText::new(tf!("Ignored columns: {columns}", columns = columns)).color(t.dim).small()).wrap());
+        });
+    }
     ui.add_space(4.0);
     if f.calendar {
         ui.label(RichText::new(tl!("Nobody is invited: the guests the file names are left out.")).color(t.dim).small());
@@ -103,7 +142,11 @@ fn add_from_file(ui: &mut Ui, f: &FileHolds, t: &Tokens, acts: &mut Vec<Action>)
     ui.label(RichText::new(tl!("Add a file only when you know where it comes from.")).color(t.dim).small());
     let (ok, cancel) = buttons(ui, t, "Add", f.count > 0);
     if ok {
-        acts.push(Action::AddFile(f.path.clone()));
+        if let Some(data) = f.picked.take() {
+            acts.push(Action::AddPickedContactsCsv(f.name.clone(), data));
+        } else {
+            acts.push(Action::AddFile(f.path.clone()));
+        }
         return false;
     }
     !cancel

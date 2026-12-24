@@ -4878,3 +4878,10 @@ key	Right	오른쪽 화살표
 	For part of that day, {zone} is {shift} from the hours shown at the side	이날 일부 시간 동안 {zone}은(는) 옆에 표시된 시간과 {shift} 차이가 납니다
 	An account that keeps nothing on this computer is left as it is.	이 컴퓨터에 아무것도 보관하지 않는 계정은 그대로 둡니다.
 	Export contacts (CSV)	연락처 내보내기 (CSV)
+	Import contacts (CSV)	연락처 가져오기 (CSV)
+	Contacts (CSV)	연락처 (CSV)
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	연락처를 CSV로 가져오거나 내보냅니다(Outlook, Google Contacts 또는 Thunderbird).
+	Ignored columns: {columns}	무시된 열: {columns}
+	CSV files	CSV 파일
+	Couldn't export contacts: {error}	연락처를 내보낼 수 없습니다: {error}
+	This CSV file is too big to import	이 CSV 파일은 너무 커서 가져올 수 없습니다

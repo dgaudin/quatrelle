@@ -4880,3 +4880,10 @@ key	Right	Вправо
 	For part of that day, {zone} is {shift} from the hours shown at the side	Часть этого дня {zone} отличается от времени сбоку на {shift}
 	An account that keeps nothing on this computer is left as it is.	Учётная запись, которая ничего не хранит на этом компьютере, остаётся как есть.
 	Export contacts (CSV)	Экспорт контактов (CSV)
+	Import contacts (CSV)	Импорт контактов (CSV)
+	Contacts (CSV)	Контакты (CSV)
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Импортируйте или экспортируйте контакты в формате CSV (Outlook, Google Contacts или Thunderbird).
+	Ignored columns: {columns}	Игнорированные столбцы: {columns}
+	CSV files	Файлы CSV
+	Couldn't export contacts: {error}	Не удалось экспортировать контакты: {error}
+	This CSV file is too big to import	Этот CSV-файл слишком велик для импорта

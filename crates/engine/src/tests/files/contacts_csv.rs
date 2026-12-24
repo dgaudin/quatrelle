@@ -143,6 +143,7 @@ fn name_only_and_phone_only_cards_use_their_exact_projection() {
 fn rows_past_the_import_cap_do_not_identify_later_rows() {
     let mut s = sample_session("csv-cap-identity");
     let scratch = TempFolder::new("csv-cap-identity");
+    let cap = crate::cmd::MAX_FILE_CARDS as u64;
     let mut text = String::from("Display Name,E-mail Address\r\n");
     for n in 0..=crate::cmd::MAX_FILE_CARDS {
         text.push_str(&format!("Bulk {n},bulk{n}@example.com\r\n"));
@@ -150,9 +151,22 @@ fn rows_past_the_import_cap_do_not_identify_later_rows() {
     text.push_str(&format!("Bulk {0},bulk{0}@example.com\r\n", crate::cmd::MAX_FILE_CARDS));
     let path = scratch.put("bulk.csv", text.as_bytes());
     let held = open_path(&mut s, &path).unwrap();
-    assert_eq!(held["count"].as_u64(), Some(crate::cmd::MAX_FILE_CARDS as u64), "{held}");
+    assert_eq!(held["count"].as_u64(), Some(cap), "{held}");
     assert_eq!(held["more"].as_u64(), Some(2), "both rows past the cap are 'more', not 'already': {held}");
     assert_eq!(held["already"].as_u64(), Some(0), "{held}");
+
+    let before = s.people("").len();
+    let added = add_path(&mut s, &path).unwrap();
+    assert_eq!((added["added"].as_u64(), added["already"].as_u64(), added["more"].as_u64()), (Some(cap), Some(0), Some(2)), "{added}");
+    let held = open_path(&mut s, &path).unwrap();
+    assert_eq!(
+        (held["count"].as_u64(), held["already"].as_u64(), held["more"].as_u64()),
+        (Some(0), Some(cap), Some(2)),
+        "the repeat keeps the same cap: {held}"
+    );
+    let added = add_path(&mut s, &path).unwrap();
+    assert_eq!((added["added"].as_u64(), added["already"].as_u64(), added["more"].as_u64()), (Some(0), Some(cap), Some(2)), "{added}");
+    assert_eq!(s.people("").len(), before + crate::cmd::MAX_FILE_CARDS, "the tail is never drained by repeats");
     done(s);
 }
 

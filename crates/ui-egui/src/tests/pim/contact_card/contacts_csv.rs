@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! UI tests: contacts CSV confirmation, ignored columns, repeat import, and scoped export.
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use super::*;
+use crate::{Action, FileAsk};
+
+const CSV: &str = "First Name,Last Name,E-mail Address,Legacy ID\r\nZoë,Łukasz,zoe@example.com,42\r\n";
+
+fn utf16le(text: &str) -> Vec<u8> {
+    let mut bytes = vec![0xff, 0xfe];
+    for unit in text.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    bytes
+}
+
+fn tall() -> egui::Vec2 {
+    egui::vec2(1280.0, 1600.0)
+}
+
+fn click_label(ctx: &egui::Context, a: &mut MailApp, label: &str, size: egui::Vec2) {
+    let at = settled_text_at(ctx, a, label, size).unwrap_or_else(|| panic!("the {label:?} button is drawn"));
+    click_at(ctx, a, at, 1, size);
+}
+
+/// The system's file dialogs, asked now and answered on a later frame.
+#[derive(Default)]
+struct Desk {
+    asked: Vec<FileAsk>,
+    answer: Option<Vec<PathBuf>>,
+}
+
+struct DeskServices(Rc<RefCell<Desk>>);
+
+impl crate::Services for DeskServices {
+    fn clock(&self) -> (i64, i32) {
+        (NOW, 0)
+    }
+
+    fn open_path(&mut self, _: &std::path::Path) -> Result<(), String> {
+        Err("refused".into())
+    }
+
+    fn ask_file(&mut self, ask: FileAsk) -> bool {
+        self.0.borrow_mut().asked.push(ask);
+        true
+    }
+
+    fn take_file_answer(&mut self) -> Option<Vec<PathBuf>> {
+        self.0.borrow_mut().answer.take()
+    }
+}
+
+fn desk(a: &mut MailApp) -> Rc<RefCell<Desk>> {
+    let desk = Rc::new(RefCell::new(Desk::default()));
+    a.services = Box::new(DeskServices(Rc::clone(&desk)));
+    desk
+}
+
+fn answer(desk: &Rc<RefCell<Desk>>, path: PathBuf) {
+    desk.borrow_mut().answer = Some(vec![path]);
+}
+
+#[test]
+fn native_csv_import_confirms_ignored_columns_and_sees_a_repeat() {
+    let (mut a, dir) = app("csv-native-import");
+    let ctx = egui::Context::default();
+    let desk = desk(&mut a);
+    let path = dir.join("contacts.CSV");
+    std::fs::write(&path, utf16le(CSV)).unwrap();
+    let before = a.session.people("").len();
+
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    click_label(&ctx, &mut a, "Import contacts (CSV)", tall());
+    assert_eq!(desk.borrow().asked.as_slice(), &[FileAsk::ContactsCsv]);
+    assert!(a.ui.dialog.is_none(), "the system dialog is still open");
+    answer(&desk, path.clone());
+    frame(&ctx, &mut a, vec![]);
+    {
+        let Some(Dialog::AddFromFile(f)) = a.ui.dialog.as_ref() else {
+            panic!("the contacts confirmation is open: {:?}", a.ui.dialog);
+        };
+        assert!(!f.calendar);
+        assert_eq!((f.count, f.already, f.unreadable), (1, 0, 0));
+        assert_eq!(f.ignored, ["Legacy ID"]);
+        assert_eq!(f.path, path.display().to_string());
+        assert!(f.picked.is_none());
+    }
+    assert_eq!(a.session.people("").len(), before, "opening adds nobody");
+    let shapes = frame_shapes(&ctx, &mut a, vec![], egui::vec2(1280.0, 800.0));
+    assert!(text_at(&shapes, "Ignored columns: Legacy ID").is_some(), "the ignored column is shown");
+
+    click_label(&ctx, &mut a, "Add", egui::vec2(1280.0, 800.0));
+    assert!(a.ui.dialog.is_none());
+    assert_eq!(a.session.people("").len(), before + 1);
+    let added = a.session.people("").into_iter().find(|person| person.card.given == "Zoë").expect("the UTF-16 contact");
+    assert_eq!(added.card.family, "Łukasz");
+
+    a.act(Action::ImportContactsCsv);
+    answer(&desk, path);
+    frame(&ctx, &mut a, vec![]);
+    let Some(Dialog::AddFromFile(f)) = a.ui.dialog.as_ref() else {
+        panic!("the repeat asks again: {:?}", a.ui.dialog);
+    };
+    assert_eq!((f.count, f.already), (0, 1), "the same row is already there");
+    assert_eq!(a.session.people("").len(), before + 1, "the repeat adds nobody");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn native_csv_export_keeps_the_buttons_scope_while_the_dialog_is_open() {
+    let (mut a, dir) = app("csv-native-export");
+    let ctx = egui::Context::default();
+    let desk = desk(&mut a);
+    let before = a.session.people("").len();
+    a.ui.people_query = "Zoe Park".into();
+    a.ui.people_book = Some(("sample".into(), quatrelle_engine::model::pim::LOCAL.into()));
+
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    click_label(&ctx, &mut a, "Export contacts (CSV)", tall());
+    assert!(matches!(desk.borrow().asked.as_slice(), [FileAsk::Save(name)] if name == "contacts.csv"));
+    // The view changes while the system's Save dialog is open; the click's scope must not.
+    a.ui.people_query = "Sam Okafor".into();
+    a.ui.people_book = None;
+    let path = dir.join("people.csv");
+    answer(&desk, path.clone());
+    frame(&ctx, &mut a, vec![]);
+
+    assert_eq!(desk.borrow().asked.len(), 1, "the answer does not open another dialog");
+    let bytes = std::fs::read(path).unwrap();
+    assert!(bytes.starts_with(&[0xef, 0xbb, 0xbf]), "UTF-8 with its mark");
+    let read = quatrelle_engine::model::vcard::csv::read(&bytes).expect("the export reads back");
+    assert_eq!(read.cards.len(), 1, "only the clicked search and book: {:?}", read.cards);
+    assert_eq!(read.cards.first().map(|card| card.display()), Some("Zoe Park".into()));
+    assert!(!String::from_utf8_lossy(&bytes).contains("Sam Okafor"));
+    assert_eq!(a.session.people("").len(), before, "export changes no contact");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn browser_csv_import_keeps_bytes_and_export_downloads_the_displayed_scope() {
+    let store = Store::memory();
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let session = Session::open(Some(store), Clock::new(NOW, 0));
+    let web = WebLike { csv_picked: utf16le(CSV), ..Default::default() };
+    let (asked, downloads) = (Rc::clone(&web.asked), Rc::clone(&web.csv_downloads));
+    let mut a = MailApp::new(session, Box::new(NullBackend), Box::new(web));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    let before = a.session.people("").len();
+
+    a.act(Action::ImportContactsCsv);
+    assert_eq!(asked.borrow().as_slice(), ["contacts-csv"]);
+    assert!(a.ui.dialog.is_none(), "the browser answers on a later frame");
+    frame(&ctx, &mut a, vec![]);
+    {
+        let Some(Dialog::AddFromFile(f)) = a.ui.dialog.as_ref() else {
+            panic!("the picked CSV asks: {:?}", a.ui.dialog);
+        };
+        assert_eq!(f.count, 1);
+        assert_eq!(f.ignored, ["Legacy ID"]);
+        assert_eq!(f.path, "");
+        assert_eq!(f.picked.as_deref(), Some(utf16le(CSV).as_slice()));
+    }
+    assert_eq!(a.session.people("").len(), before, "the picked preview adds nobody");
+    click_label(&ctx, &mut a, "Add", egui::vec2(1280.0, 800.0));
+    assert_eq!(a.session.people("").len(), before + 1);
+    assert!(a.session.people("").iter().any(|person| person.card.given == "Zoë" && person.card.family == "Łukasz"));
+
+    a.ui.people_query = "Łukasz".into();
+    a.ui.people_book = Some(("sample".into(), quatrelle_engine::model::pim::LOCAL.into()));
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    click_label(&ctx, &mut a, "Export contacts (CSV)", tall());
+    let got = downloads.borrow().clone();
+    assert_eq!(got.len(), 1, "one browser download, with no native Save dialog: {:?}", got.iter().map(|(name, _)| name).collect::<Vec<_>>());
+    assert_eq!(got.first().map(|(name, _)| name.as_str()), Some("contacts.csv"));
+    let bytes = got.first().map(|(_, bytes)| bytes.as_slice()).unwrap_or_default();
+    let read = quatrelle_engine::model::vcard::csv::read(bytes).expect("the downloaded CSV reads back");
+    assert_eq!(read.cards.len(), 1);
+    assert_eq!(read.cards.first().map(|card| card.display()), Some("Zoë Łukasz".into()));
+    assert_eq!(asked.borrow().as_slice(), ["contacts-csv"], "export asks for no file");
+}
+
+#[test]
+fn a_second_browser_pick_cannot_replace_the_open_confirmation() {
+    let store = Store::memory();
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let session = Session::open(Some(store), Clock::new(NOW, 0));
+    let first = utf16le(CSV);
+    let mut web = WebLike::default();
+    web.picked.push(("contacts-csv".into(), "first.csv".into(), first.clone()));
+    web.picked.push(("contacts-csv".into(), "second.csv".into(), b"Display Name,E-mail Address\r\nSecond Person,second@example.com\r\n".to_vec()));
+    let mut a = MailApp::new(session, Box::new(NullBackend), Box::new(web));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    {
+        let Some(Dialog::AddFromFile(f)) = a.ui.dialog.as_ref() else {
+            panic!("the first confirmation stays open: {:?}", a.ui.dialog);
+        };
+        assert_eq!(f.name, "first.csv");
+        assert_eq!(f.picked.as_deref(), Some(first.as_slice()));
+    }
+    assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("Finish or close the dialog open in the main window first."));
+    click_label(&ctx, &mut a, "Add", egui::vec2(1280.0, 800.0));
+    assert!(a.session.people("").iter().any(|person| person.card.given == "Zoë"));
+    assert!(!a.session.people("").iter().any(|person| person.card.display() == "Second Person"), "the second pick was not added");
+}
+
+#[test]
+fn ignored_columns_are_bounded_and_cannot_reverse_the_confirmation() {
+    let mut columns = vec![json!("Legacy\u{202e}\nID"), json!("x".repeat(200))];
+    columns.extend((0..300).map(|n| json!(format!("Column {n}"))));
+    let held = crate::dialogs::FileHolds::from_answer(&json!({"ignored": columns}));
+    assert_eq!(held.ignored.len(), 256);
+    assert_eq!(held.ignored.first().map(String::as_str), Some("LegacyID"));
+    assert_eq!(held.ignored.get(1).map(|column| column.chars().count()), Some(160));
+}
+
+#[test]
+fn browser_csv_size_cap_is_checked_before_command_json() {
+    let store = Store::memory();
+    sample::seed_if_empty(&store, NOW).unwrap();
+    let session = Session::open(Some(store), Clock::new(NOW, 0));
+    let mut web = WebLike::default();
+    web.picked.push(("contacts-csv-too-big".into(), "huge.csv".into(), Vec::new()));
+    let mut a = MailApp::new(session, Box::new(NullBackend), Box::new(web));
+    let ctx = egui::Context::default();
+    frame(&ctx, &mut a, vec![]);
+    frame(&ctx, &mut a, vec![]);
+    let before = a.session.people("").len();
+    assert!(a.ui.dialog.is_none());
+    assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("This CSV file is too big to import"));
+
+    a.open_picked_contacts_csv("huge.csv".into(), vec![0; quatrelle_engine::model::vcard::csv::MAX_INPUT_BYTES + 1]);
+    assert!(a.ui.dialog.is_none(), "an over-cap pick is refused before file.open");
+    assert_eq!(a.session.people("").len(), before);
+    assert_eq!(a.session.notices.last().map(|notice| notice.text.as_str()), Some("This CSV file is too big to import"));
+}
+
+/// Paint the two new screens for a person to inspect (`QUATRELLE_CSV_SHOTS` names their folder).
+#[test]
+#[ignore = "writes pictures to look at"]
+fn save_csv_screens_to_look_at() {
+    use crate::tests::pictures::raster::Screen;
+
+    fn save(ctx: &egui::Context, screen: &mut Screen, a: &mut MailApp, size: egui::Vec2, path: PathBuf) {
+        for _ in 0..30 {
+            screen.frame(ctx, |ui| a.ui(ui));
+        }
+        let out = screen.frame(ctx, |ui| a.ui(ui));
+        let image = screen.pixels(ctx, out, egui::Rect::from_min_size(egui::Pos2::ZERO, size));
+        image.save_with_format(path, image::ImageFormat::Png).unwrap();
+    }
+
+    let Some(folder) = std::env::var_os("QUATRELLE_CSV_SHOTS").map(PathBuf::from) else { return };
+    std::fs::create_dir_all(&folder).unwrap();
+    let (mut a, dir) = app("csv-screens");
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let mut screen = Screen::new(size, 1.0);
+    a.ui.dark = Some(false);
+    a.act(Action::Backstage(crate::backstage::Page::Open));
+    save(&ctx, &mut screen, &mut a, size, folder.join("open-export.png"));
+
+    a.ui.backstage = None;
+    let path = dir.join("contacts.csv");
+    std::fs::write(&path, CSV.as_bytes()).unwrap();
+    a.open_handed(&path.display().to_string());
+    save(&ctx, &mut screen, &mut a, size, folder.join("import-confirmation.png"));
+    let _ = std::fs::remove_dir_all(dir);
+}

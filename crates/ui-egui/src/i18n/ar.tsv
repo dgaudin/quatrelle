@@ -4884,3 +4884,10 @@ key	Right	سهم لليمين
 	For part of that day, {zone} is {shift} from the hours shown at the side	في جزء من ذلك اليوم، تختلف {zone} بمقدار {shift} عن الساعات المعروضة على الجانب
 	An account that keeps nothing on this computer is left as it is.	يبقى الحساب الذي لا يحفظ شيئًا على هذا الكمبيوتر كما هو.
 	Export contacts (CSV)	تصدير جهات الاتصال (CSV)
+	Import contacts (CSV)	استيراد جهات الاتصال (CSV)
+	Contacts (CSV)	جهات الاتصال (CSV)
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	استيراد جهات الاتصال أو تصديرها بتنسيق CSV (Outlook أو Google Contacts أو Thunderbird).
+	Ignored columns: {columns}	الأعمدة التي تم تجاهلها: {columns}
+	CSV files	ملفات CSV
+	Couldn't export contacts: {error}	تعذر تصدير جهات الاتصال: {error}
+	This CSV file is too big to import	حجم ملف CSV هذا كبير جدًا بحيث لا يمكن استيراده

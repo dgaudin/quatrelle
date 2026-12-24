@@ -209,7 +209,7 @@ pub fn show(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Action>) 
                 ui.set_max_width(ui.available_width().min(820.0));
                 match b.page {
                     Page::Info => info(s, &t, (st.has_files, &st.agents), ui, &mut b, at, acts),
-                    Page::Open => open(s, &t, ui, &mut b, acts),
+                    Page::Open => open(s, st, &t, ui, acts),
                     Page::Options => options(s, st, ui, at, acts),
                     Page::About => about(s, &t, (&st.update, st.update_failed.as_deref(), st.updates_itself), ui, acts),
                 }

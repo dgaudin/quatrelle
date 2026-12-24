@@ -140,6 +140,8 @@ pub enum FileAsk {
     PgpKey,
     /// A rules file to import.
     Rules,
+    /// A contacts CSV file to import.
+    ContactsCsv,
     /// An Outlook (or Quatrelle) data file to open.
     DataFile,
     /// An Outlook data file already there to add an account's mail to: the system's Open

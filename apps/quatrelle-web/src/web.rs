@@ -113,7 +113,8 @@ pub fn start() {
                         session.mix_random(u64::from_le_bytes(bits));
                     }
                     let backend = WebBackend::new(store.clone(), cc.egui_ctx.clone());
-                    let services = WebServices { picked: Rc::default(), ctx: cc.egui_ctx.clone(), font: Rc::default() };
+                    let services =
+                        WebServices { picked: Rc::default(), ctx: cc.egui_ctx.clone(), font: Rc::default(), contacts_picking: Rc::default() };
                     let mut app = MailApp::new(session, Box::new(backend), Box::new(services));
                     if sample {
                         app.ui.title_base = "Quatrelle – Sample mailbox".into();
@@ -245,6 +246,8 @@ struct WebServices {
     picked: Picked,
     ctx: egui::Context,
     font: Rc<RefCell<FontFetch>>,
+    /// One contacts CSV picker at a time, so a later answer can't replace the first confirmation.
+    contacts_picking: Rc<RefCell<bool>>,
 }
 
 /// The Simplified Chinese font, fetched once when wanted.
@@ -299,19 +302,38 @@ impl Services for WebServices {
         }
     }
     fn pick_later(&mut self, purpose: &str) -> bool {
-        let (picked, ctx, purpose) = (self.picked.clone(), self.ctx.clone(), purpose.to_string());
+        if purpose == "contacts-csv" {
+            if *self.contacts_picking.borrow() {
+                return true;
+            }
+            *self.contacts_picking.borrow_mut() = true;
+        }
+        let (picked, ctx, purpose, picking) = (self.picked.clone(), self.ctx.clone(), purpose.to_string(), self.contacts_picking.clone());
         let dialog = if purpose == "picture" || purpose == "contact-picture" {
             rfd::AsyncFileDialog::new().add_filter("Pictures", &["png", "jpg", "jpeg", "gif", "webp", "bmp"])
+        } else if purpose == "contacts-csv" {
+            rfd::AsyncFileDialog::new().add_filter(tl!("CSV files"), &["csv"])
         } else if purpose.starts_with("certificate:") {
             rfd::AsyncFileDialog::new().add_filter("Certificate with its key", &["p12", "pfx"])
         } else {
             rfd::AsyncFileDialog::new()
         };
         wasm_bindgen_futures::spawn_local(async move {
-            let Some(files) = dialog.pick_files().await else { return };
-            for f in files {
-                let bytes = f.read().await;
-                picked.borrow_mut().push((purpose.clone(), f.file_name(), bytes));
+            let files = if purpose == "contacts-csv" { dialog.pick_file().await.map(|file| vec![file]) } else { dialog.pick_files().await };
+            if let Some(files) = files {
+                for file in files {
+                    // A browser File is immutable: its size bounds the read that follows. The UI
+                    // checks the bytes again before turning them into command JSON.
+                    if purpose == "contacts-csv" && file.inner().size() > quatrelle_engine::model::vcard::csv::MAX_INPUT_BYTES as f64 {
+                        picked.borrow_mut().push(("contacts-csv-too-big".into(), file.file_name(), Vec::new()));
+                        continue;
+                    }
+                    let bytes = file.read().await;
+                    picked.borrow_mut().push((purpose.clone(), file.file_name(), bytes));
+                }
+            }
+            if purpose == "contacts-csv" {
+                *picking.borrow_mut() = false;
             }
             ctx.request_repaint();
         });

@@ -16,6 +16,14 @@
 //! URL flags: `?sample` opens the sample mailbox (nothing is kept), `?webgl` forces WebGL2.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+/// An interface string in the current language.
+#[cfg(target_arch = "wasm32")]
+macro_rules! tl {
+    ($s:expr) => {
+        quatrelle_ui_egui::i18n::t($s)
+    };
+}
+
 #[cfg(target_arch = "wasm32")]
 mod backend;
 #[cfg(target_arch = "wasm32")]

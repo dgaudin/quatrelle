@@ -61,16 +61,25 @@ impl Session {
         held.unreadable = unread;
         held.ignored = ignored;
         let mut seen: HashSet<String> = p.cards.iter().flat_map(|stored| identity_keys(&stored.card)).collect();
+        let mut readable = 0usize;
         for card in cards {
             if people::check_card(&card).is_err() {
                 held.unreadable = held.unreadable.saturating_add(1);
                 continue;
             }
+            // The same rows form the contribution on every reading: a repeat can't accept the
+            // tail that the first one left past the cap just because the first rows are now known.
+            let past = readable >= MAX_FILE_CARDS;
+            readable = readable.saturating_add(1);
+            if past {
+                held.more = held.more.saturating_add(1);
+                continue;
+            }
             let keys = identity_keys(&card);
             let known = keys.iter().any(|key| seen.contains(key));
-            // Only a card actually placed in the file's contribution can identify a later row.
-            // A duplicate, an invalid row, or one past the cap adds no identity of its own.
-            if !known && held.items.len() < MAX_FILE_CARDS {
+            // Only a card inside the file's contribution can identify a later row. An invalid
+            // row or one past the cap adds no identity of its own.
+            if !known {
                 seen.extend(keys);
             }
             held.take(card, known, MAX_FILE_CARDS);

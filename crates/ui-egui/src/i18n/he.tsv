@@ -4876,3 +4876,10 @@ key	Right	חץ ימינה
 	For part of that day, {zone} is {shift} from the hours shown at the side	בחלק מאותו יום, {zone} נבדל ב־{shift} מהשעות שמוצגות בצד
 	An account that keeps nothing on this computer is left as it is.	חשבון שאינו שומר דבר במחשב הזה נשאר כפי שהוא.
 	Export contacts (CSV)	ייצוא אנשי קשר (CSV)
+	Import contacts (CSV)	ייבוא אנשי קשר (CSV)
+	Contacts (CSV)	אנשי קשר (CSV)
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	ייבוא או ייצוא אנשי קשר כ-CSV (Outlook, Google Contacts או Thunderbird).
+	Ignored columns: {columns}	עמודות שהתעלמו מהן: {columns}
+	CSV files	קובצי CSV
+	Couldn't export contacts: {error}	לא ניתן לייצא אנשי קשר: {error}
+	This CSV file is too big to import	קובץ ה-CSV הזה גדול מדי לייבוא

@@ -4887,3 +4887,10 @@ key	Right	向右键
 	For part of that day, {zone} is {shift} from the hours shown at the side	当天的部分时间，{zone} 与侧边显示的时间相差 {shift}
 	An account that keeps nothing on this computer is left as it is.	不在此计算机上保存任何内容的账户保持不变。
 	Export contacts (CSV)	导出联系人（CSV）
+	Import contacts (CSV)	导入联系人（CSV）
+	Contacts (CSV)	联系人（CSV）
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	将联系人导入或导出为 CSV（Outlook、Google Contacts 或 Thunderbird）。
+	Ignored columns: {columns}	忽略的列：{columns}
+	CSV files	CSV 文件
+	Couldn't export contacts: {error}	无法导出联系人：{error}
+	This CSV file is too big to import	此 CSV 文件太大，无法导入

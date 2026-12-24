@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod contacts_csv;
 mod groups;
 
 /// The Email button on a card named the Outlook way, "Last, First", starts a message to that one

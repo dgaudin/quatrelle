@@ -33,7 +33,6 @@ _Status: version 1.15.0, in development._
 | 18 | **Default options: what is left of Outlook's** | Set in File › Options: the typeface, size and colour of new messages and of replies, what becomes of the original in a reply and in a forward, the reminders of new events, the folder shown at start, emptying Deleted Items on quitting, and a second time zone in the Day and Week views. Not there: a third time zone, and the second one in the Schedule view and on the printed calendar; a theme or stationery for new messages; folders within Deleted Items, which quitting leaves as they are. The line down the side of a quoted original, or its indent, goes out and shows in the message being written, but the reading pane draws neither, in Quatrelle's replies or anyone's. |
 | 19 | **Sensitivity labels and protected messages** | An organisation's sensitivity labels are neither shown nor set, and a message the organisation protected with rights management (`.rpmsg`) can't be read. |
 | 20 | **Microsoft 365: files attached as OneDrive or SharePoint links** | A file is attached as a copy, or as a link to the user's Nextcloud; a Microsoft 365 account can't attach a OneDrive or SharePoint file as a shared link with its rights. |
-| 21 | **Contacts: CSV import and export** | Contacts come in and go out as `.vcf` and in Outlook data files (`.pst`), not as CSV, often the first step of a move from another program. |
 | 22 | **Voting: the tally** | Voting buttons are sent and answered (Exchange and Microsoft 365), but the original message doesn't count the answers for its sender. |
 | 23 | **Browser version: accounts other than JMAP** | The web build syncs JMAP accounts over `fetch`, with push, and keeps its cache in IndexedDB; the server must allow the page (CORS). A browser can't open IMAP or SMTP connections, so IMAP accounts would need a relay server that holds the password and speaks JMAP to the page: a server product of its own, not built. |
 | 24 | **Right-to-left: inside the editor, Hebrew in the browser** | The window mirrors and right-to-left mail and interface text read right to left. Right-to-left mail is selected with the pointer as it reads (the Craft apps' egui counts its letters right), as part of the message's one selection (Ctrl+A, Shift with the arrows, a drag that scrolls) and copied as written; a right-click copies the line or the whole message too. In the message editor a line that mixes right-to-left and left-to-right words is shown in the order egui lays it out (reordering it would put the caret in the wrong places). Release builds draw Arabic, Japanese and Thai in the browser with fonts from [storytold/craft-fonts](https://github.com/storytold/craft-fonts); it has no Hebrew or Korean font yet, and its Simplified Chinese one is too large for the page, so those still need the system (the desktop app) until craft-fonts has them. In the calendar, the month grids (the Month view and the small months at the side) go from the right, the weeks' numbers with them; the Day, Week and Schedule views, the headings over the grids and the date boxes' small month still go from the left. |
@@ -1037,6 +1036,13 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   kept within 255 characters; an Outlook message file is read within its own size.
 
 ### Since v0.22
+- **Contacts: CSV import and export (1.14):** File › Open & Export reads Outlook (English and
+  French), Google Contacts and Thunderbird CSV, with the delimiter and UTF-8, UTF-16 or Windows-1252
+  encoding detected; the confirmation names ignored columns, and importing the same file again adds
+  nobody twice. Export writes the displayed search and address book as UTF-8 Outlook English CSV.
+  This is a fixed contact projection, not arbitrary full-`Card` serialization: UID, photo, vCard
+  `extra`/`as_written`, version, flag and fields without a CSV column are not carried, and the
+  writer's column and slot limits apply.
 - **Talk: writing to colleagues, and groups (1.13):** New conversation finds people, groups, teams,
   e-mail addresses and people of other servers in the server's directory, and makes the
   conversation as the first message goes. A moderator adds and removes people and makes

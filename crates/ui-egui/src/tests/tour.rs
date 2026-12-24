@@ -229,6 +229,7 @@ pub(crate) fn tour() {
                 more: 3,
                 into: "Calendar".into(),
                 account: "riley@studio.example".into(),
+                ..Default::default()
             })),
             Dialog::OpenSharedMailbox {
                 account: "a1".into(),

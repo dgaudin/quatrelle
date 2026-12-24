@@ -4879,3 +4879,10 @@ key	Right	Droite
 	For part of that day, {zone} is {shift} from the hours shown at the side	Une partie de ce jour-là, {zone} a {shift} d’écart avec les heures affichées sur le côté
 	An account that keeps nothing on this computer is left as it is.	Un compte qui ne garde rien sur cet ordinateur n’est pas touché.
 	Export contacts (CSV)	Exporter des contacts (CSV)
+	Import contacts (CSV)	Importer des contacts (CSV)
+	Contacts (CSV)	Contacts (CSV)
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Importez ou exportez des contacts au format CSV (Outlook, Google Contacts ou Thunderbird).
+	Ignored columns: {columns}	Colonnes ignorées : {columns}
+	CSV files	Fichiers CSV
+	Couldn't export contacts: {error}	Impossible d’exporter les contacts : {error}
+	This CSV file is too big to import	Ce fichier CSV est trop volumineux pour être importé

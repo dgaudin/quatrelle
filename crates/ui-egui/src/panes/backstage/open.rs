@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
-//! The File page: Open & Export — Outlook data files, and the rules as a file.
+//! The File page: Open & Export — data files, contacts CSV, and the rules as a file.
 
 use super::*;
 
-/// Open & Export: Outlook data files, and the rules as a file.
-pub(super) fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<Action>) {
-    let _ = b;
+/// Open & Export: data files, contacts CSV, and the rules as a file.
+pub(super) fn open(s: &Session, st: &UiState, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     heading(ui, t, "Open & Export");
     ui.set_max_width(ui.available_width().min(760.0));
     let r = tile(
@@ -116,6 +115,20 @@ pub(super) fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts
     {
         acts.push(Action::AddToDataFile(id));
     }
+    // Contacts as CSV: the same confirmation as other contact files, and the people view's
+    // current search and address book captured when Export is clicked.
+    let scope = crate::ContactsCsvScope { query: st.people_query.clone(), book: st.people_book.clone() };
+    let any = !crate::panes::people::shown(s, st).is_empty();
+    tile(ui, t, Icon::People, "Contacts", "Contacts (CSV)", "Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(RichText::new(tl!("Import contacts (CSV)")).small()).clicked() {
+                acts.push(Action::ImportContactsCsv);
+            }
+            if ui.add_enabled(any, egui::Button::new(RichText::new(tl!("Export contacts (CSV)")).small())).clicked() {
+                acts.push(Action::ExportContactsCsv(scope));
+            }
+        });
+    });
     // Rules to a file and back, as Outlook's Import and Export Rules (the shared version's card,
     // drawn as the fork's tile).
     tile(

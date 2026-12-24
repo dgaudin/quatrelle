@@ -4877,3 +4877,10 @@ key	Right	Rechts
 	For part of that day, {zone} is {shift} from the hours shown at the side	Een deel van die dag wijkt {zone} {shift} af van de uren aan de zijkant
 	An account that keeps nothing on this computer is left as it is.	Een account dat niets op deze computer bewaart, blijft zoals het is.
 	Export contacts (CSV)	Contacten exporteren (CSV)
+	Import contacts (CSV)	Contacten importeren (CSV)
+	Contacts (CSV)	Contacten (CSV)
+	Import or export contacts as CSV (Outlook, Google Contacts or Thunderbird).	Contacten importeren of exporteren als CSV (Outlook, Google Contacts of Thunderbird).
+	Ignored columns: {columns}	Genegeerde kolommen: {columns}
+	CSV files	CSV-bestanden
+	Couldn't export contacts: {error}	Kan contacten niet exporteren: {error}
+	This CSV file is too big to import	Dit CSV-bestand is te groot om te importeren

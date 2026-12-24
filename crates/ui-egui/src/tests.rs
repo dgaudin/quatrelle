@@ -257,7 +257,9 @@ impl crate::Services for Recorder {
 #[derive(Default)]
 struct WebLike {
     downloads: std::rc::Rc<std::cell::RefCell<Vec<(String, usize)>>>,
+    csv_downloads: std::rc::Rc<std::cell::RefCell<Vec<(String, Vec<u8>)>>>,
     picked: Vec<(String, String, Vec<u8>)>,
+    csv_picked: Vec<u8>,
     asked: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
 }
 
@@ -280,10 +282,17 @@ impl crate::Services for WebLike {
     }
     fn download(&mut self, name: &str, bytes: &[u8]) {
         self.downloads.borrow_mut().push((name.to_string(), bytes.len()));
+        if name.ends_with(".csv") {
+            self.csv_downloads.borrow_mut().push((name.to_string(), bytes.to_vec()));
+        }
     }
     fn pick_later(&mut self, purpose: &str) -> bool {
         self.asked.borrow_mut().push(purpose.to_string());
-        self.picked.push((purpose.to_string(), "notes.txt".into(), b"remember".to_vec()));
+        if purpose == "contacts-csv" {
+            self.picked.push((purpose.to_string(), "contacts.csv".into(), self.csv_picked.clone()));
+        } else {
+            self.picked.push((purpose.to_string(), "notes.txt".into(), b"remember".to_vec()));
+        }
         true
     }
     fn take_picked(&mut self) -> Vec<(String, String, Vec<u8>)> {
