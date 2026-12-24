@@ -92,3 +92,40 @@ fn a_reminder_answer_graph_refuses_is_kept() {
     let sync = crate::graph_pim::sync(&c, &gone, 1_793_782_000).unwrap();
     assert_eq!(sync.answered, gone.reminder_answers, "gone: let go");
 }
+
+/// Mail deleted for good from Deleted Items while offline, and put back in the Inbox on another
+/// device in the meantime: Graph keeps its id wherever it is (they're asked for immutable), so
+/// deleting by it took out what was put back. It stays; the rest goes.
+#[test]
+fn mail_put_back_from_deleted_items_outlives_a_delete_made_offline() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let trash = d.folder("Deleted Items", None, Some("deleteditems"));
+    let old = d.deliver(&trash, &mail("Old", "t1"), true, "2024-05-06T09:00:00Z");
+    let wanted = d.deliver(&trash, &mail("Wanted after all", "t2"), true, "2024-05-07T09:00:00Z");
+    let server = serve(d);
+    let data = server.data.clone();
+    let dir = std::env::temp_dir().join(format!("quatrelle-graph-put-back-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let store = Store::open(&dir).unwrap();
+    let account = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
+    let listed = |folder: &str| store.load_folder("a1", folder).map(|f| f.messages).unwrap_or_default();
+
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from(TOKEN)) });
+    eventually("Deleted Items listed", || listed("Deleted Items").len() == 2);
+    pool.shutdown();
+    let op = Op::Expunge { keys: listed("Deleted Items").into_iter().map(|m| m.key).collect(), tidy: false };
+    store.apply_op("a1", &op).unwrap();
+    store.add_op("a1", op).unwrap();
+    data.lock().unwrap().messages.iter_mut().filter(|m| m.id == wanted).for_each(|m| m.folder = inbox.clone());
+
+    let mut pool = crate::worker::Pool::new(store.clone(), Arc::new(crate::worker::MemoryCredentials::default()));
+    pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
+    let there = |id: &str| data.lock().unwrap().messages.iter().any(|m| m.id == id);
+    eventually("the other deleted", || !there(&old));
+    eventually("the change done with", || store.load_ops("a1").is_ok_and(|ops| ops.is_empty()));
+    assert!(there(&wanted), "put back, it stays");
+    pool.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}

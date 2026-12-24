@@ -11,6 +11,7 @@ use quatrelle_store::Store;
 
 use super::*;
 
+mod put_back;
 mod trust;
 mod window;
 

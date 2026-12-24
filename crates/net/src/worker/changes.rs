@@ -13,6 +13,7 @@ mod copy_mail;
 mod filing;
 mod pending_drafts;
 mod permissions;
+mod put_back;
 mod recovering;
 mod remote;
 mod replaying;

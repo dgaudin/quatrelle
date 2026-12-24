@@ -175,8 +175,13 @@ impl Worker {
             let mut replaced: Option<subject::Replacement> = None;
             // Messages the server was to send at their time, leaving its Outbox by this change.
             let mut called_off = CalledOff::default();
-            let r = if let Err(e) = self.check_old_numbers(op.keys()).and_then(|()| self.call_off_first(&op)).map(|off| called_off = off) {
+            let ready = self.check_old_numbers(op.keys()).and_then(|()| self.call_off_first(&op)).map(|off| called_off = off);
+            let ready = ready.and_then(|()| self.leave_what_was_put_back(&mut op, &mut destinations));
+            let r = if let Err(e) = ready {
                 Err(e)
+            } else if matches!(&op, Op::Expunge { keys, .. } if keys.is_empty()) {
+                // All of them put back: nothing is left to delete.
+                Ok(())
             } else if let Op::SetSubject { key, subject, .. } = &op {
                 self.set_subject(key, subject, trash.as_deref()).map(|r| replaced = r)
             } else if matches!(op, Op::Copy { .. }) && !matches!(self.conn, Some(Conn::Pop) | None) {
