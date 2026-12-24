@@ -32,6 +32,15 @@ fuzz_target!(|data: &[u8]| {
         }
         e.drop_unused_lines();
         let _ = vcard::parse(&vcard::write(&e));
+        // As a contact group: its members read, one added and it read back, the others out.
+        let mut g = c.clone();
+        g.mark_group();
+        let had = g.group_members();
+        let new = quatrelle_model::EmailAddress::new("Ana", "ana@studio.example");
+        g.add_member(&new);
+        let _ = vcard::parse(&vcard::write(&g)).first().map(vcard::Card::group_members);
+        g.remove_members(|m| had.contains(m));
+        let _ = vcard::parse(&vcard::write(&g.as_older_group(|u| Some(u.to_string()))));
     }
     let _ = vcard::birthday_of(&text);
     let _ = vcard::birthday_for_exchange(&text);
