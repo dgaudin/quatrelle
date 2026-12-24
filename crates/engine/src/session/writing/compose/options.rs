@@ -60,11 +60,12 @@ impl Compose {
         self.voting = kept.voting;
     }
 
-    /// It goes from `account` now: a folder of the one it leaves is no folder of the other's.
-    pub fn goes_from(&mut self, account: &str) {
+    /// It goes from `account` now: a folder of the one it leaves is no folder of the other's; one
+    /// whose server files its copies (`by_server`: [`Session::copy_refusal`]) has the usual one.
+    pub fn goes_from(&mut self, account: &str, by_server: bool) {
         if self.account != account {
             self.account = account.to_string();
-            if self.options.send.copy.folder().is_some() {
+            if by_server || self.options.send.copy.folder().is_some() {
                 self.options.send.copy = SentCopy::Usual;
             }
         }
@@ -104,6 +105,16 @@ impl Session {
         self.account(account).map(|a| a.folders.iter().filter(fits).collect()).unwrap_or_default()
     }
 
+    /// The place `c`'s saved copy names for the one sent, let go of when it isn't one offered: a
+    /// draft's is written on its server, which could name any folder.
+    pub(in crate::session) fn check_copy(&self, c: &mut Compose) {
+        let copy = &c.options.send.copy;
+        let offered = copy.folder().is_none_or(|p| self.copy_folders(&c.account).iter().any(|f| f.path == p));
+        if !offered || self.copy_refusal(&c.account).is_some() {
+            c.options.send.copy = SentCopy::Usual;
+        }
+    }
+
     /// The options of the message being written, changed as a command's parameters say;
     /// `account`: the one it goes to with them. A folder of the account it leaves is no folder of
     /// the other's.
@@ -111,7 +122,7 @@ impl Session {
         let Some(c) = &self.compose else { return Ok(MessageOptions::default()) };
         let mut o = c.options.clone();
         let account = account.unwrap_or(&c.account);
-        if account != c.account && o.send.copy.folder().is_some() {
+        if account != c.account && (o.send.copy.folder().is_some() || self.copy_refusal(account).is_some()) {
             o.send.copy = SentCopy::Usual;
         }
         if let Some(s) = v.get("sensitivity") {

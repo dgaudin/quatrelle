@@ -180,9 +180,9 @@ fn a_copys_folder_is_the_accounts_own() {
     }
     let c = s.compose.as_mut().unwrap();
     assert_eq!(c.options.send, asked(), "a refusal changes nothing");
-    c.goes_from(&id);
+    c.goes_from(&id, false);
     assert_eq!(c.options.send, asked());
-    c.goes_from("another");
+    c.goes_from("another", false);
     assert_eq!(c.options.send, SendOptions { copy: SentCopy::Usual, ..asked() });
     done(s);
 }
@@ -200,6 +200,65 @@ fn a_server_that_files_its_own_copies_isnt_told_otherwise() {
     s.run("compose.send", &json!({})).unwrap();
     assert_eq!(handed(&mut s).2.copy, SentCopy::Usual);
     done(s);
+}
+
+/// "No copy" chosen, then sent from an account whose server keeps one anyway: the usual place again,
+/// so nothing says there's none, and the message's properties are still changed.
+#[test]
+fn going_from_a_server_that_files_its_own_copies_is_the_usual_again() {
+    let (mut s, id) = account("options-to-gmail", "");
+    let other = s.run("account.add", &json!({"email": "zoe@gmail.example", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
+    s.accounts.iter_mut().find(|a| a.config.id == other).unwrap().config.smtp.host = "smtp.gmail.com".into();
+    let start = |s: &mut Session| {
+        s.run("mail.new", &json!({"account": id})).unwrap();
+        s.run("compose.update", &json!({"to": "ana@example.com", "subject": "Plans", "body": "Here", "sentCopy": "none"})).unwrap();
+    };
+    for update in [json!({"account": other}), json!({"account": other, "importance": "high", "sentCopy": "usual"})] {
+        start(&mut s);
+        s.run("compose.update", &update).unwrap();
+        assert_eq!(s.compose.as_ref().unwrap().options.send.copy, SentCopy::Usual, "{update}");
+        s.run("compose.discard", &json!({})).unwrap();
+    }
+    start(&mut s);
+    s.set_compose_from(Some(&other), "").unwrap();
+    assert_eq!(s.compose.as_ref().unwrap().options.send.copy, SentCopy::Usual);
+    s.run("compose.update", &json!({"importance": "high", "sentCopy": "usual"})).unwrap();
+    s.take_jobs();
+    s.run("compose.send", &json!({"checked": true})).unwrap();
+    let compose = s.compose.as_ref().map_or(0, |c| c.id);
+    s.apply(Event::Sent { account: other, id: compose });
+    assert_eq!(s.notices.last().unwrap().text, "Message sent");
+    done(s);
+}
+
+/// The folder a draft names for its copy is its server's to write: only one that's offered is
+/// taken, and none where the server files its own.
+#[test]
+fn a_drafts_folder_for_its_copy_is_one_offered() {
+    for (kind, named, kept) in [
+        ("", "Projects", SentCopy::Folder("Projects".into())),
+        ("", "Drafts", SentCopy::Usual),
+        ("", "Public Folders/All", SentCopy::Usual),
+        ("", "Elsewhere", SentCopy::Usual),
+        ("gmail", "Projects", SentCopy::Usual),
+    ] {
+        let (mut s, id) = account("options-hostile-draft", "");
+        written(&mut s);
+        let c = s.compose.as_mut().unwrap();
+        c.options.send.copy = SentCopy::Folder(named.into());
+        let c = c.clone();
+        let raw = s.draft_bytes(&c).unwrap().0;
+        s.compose = None;
+        if kind == "gmail" {
+            s.accounts.iter_mut().find(|a| a.config.id == id).unwrap().config.smtp.host = "smtp.gmail.com".into();
+        }
+        let key = holding(&mut s, &id, "Drafts", 1, "zoe@example.org", "draft@example.org");
+        s.store.as_ref().unwrap().write_body(&key, &raw).unwrap();
+        s.run("draft.edit", &json!({"key": key.to_id()})).unwrap();
+        let back = s.compose.as_ref().unwrap();
+        assert_eq!(back.options.send, SendOptions { delivery_receipt: true, copy: kept }, "{kind} {named}");
+        done(s);
+    }
 }
 
 /// Sent with no copy kept: said once it has gone, as nothing will show it.

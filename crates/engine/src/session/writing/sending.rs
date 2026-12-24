@@ -89,8 +89,9 @@ impl Session {
             return;
         }
         let sig = self.account_signature(&to, reply).cloned();
+        let by_server = self.copy_refusal(&to).is_some();
         if let Some(c) = self.compose.as_mut() {
-            c.goes_from(&to);
+            c.goes_from(&to, by_server);
             c.from.clear();
         }
         if self.compose.as_ref().is_some_and(|c| c.signature_untouched(&self.quote_words)) {

@@ -73,7 +73,7 @@ pub(crate) fn from_row(
         for x in senders {
             let on = x.account == c.account && x.from.eq_ignore_ascii_case(&c.from);
             if ui.selectable_label(on, &x.label).clicked() {
-                c.goes_from(&x.account);
+                c.goes_from(&x.account, x.keeps_copies);
                 c.from = x.from.clone();
                 ui.close();
             }

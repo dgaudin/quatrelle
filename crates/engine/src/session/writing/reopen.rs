@@ -131,6 +131,7 @@ impl Session {
             None => c.set_text(p.text.clone()),
         }
         c.take_saved_options(raw, self.clock.now);
+        self.check_copy(&mut c);
         // The message it answers or forwards, for its flag once it's sent: as its copy names it,
         // else (a draft saved elsewhere) the one its In-Reply-To names.
         let named = named.and_then(|(mode, k)| MessageKey::from_id(&k).filter(|k| self.account(&k.account).is_some()).map(|k| (k, mode)));

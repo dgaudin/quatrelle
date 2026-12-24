@@ -21,6 +21,8 @@ pub struct Sender {
     pub email: String,
     /// As the menu shows it.
     pub label: String,
+    /// The account's server files what's sent by itself ([`Session::copy_refusal`]).
+    pub keeps_copies: bool,
 }
 
 /// The one address `text` holds, if it holds just one.
@@ -35,11 +37,13 @@ impl Session {
         let mut out = Vec::new();
         for a in &self.accounts {
             let account = a.config.id.clone();
+            let keeps_copies = self.copy_refusal(&account).is_some();
             out.push(Sender {
                 account: account.clone(),
                 from: String::new(),
                 email: a.config.email.clone(),
                 label: EmailAddress::new(a.config.name.clone(), a.config.email.clone()).to_string(),
+                keeps_copies,
             });
             let mut seen = vec![a.config.email.to_ascii_lowercase()];
             let opened = a.config.shared_mailboxes.iter().cloned().chain(a.folders.iter().filter_map(|f| f.shared_mailbox().map(str::to_string)));
@@ -49,7 +53,7 @@ impl Session {
                     continue;
                 }
                 seen.push(email.to_ascii_lowercase());
-                out.push(Sender { account: account.clone(), label: from.clone(), from, email });
+                out.push(Sender { account: account.clone(), label: from.clone(), from, email, keeps_copies });
             }
         }
         out
@@ -73,12 +77,13 @@ impl Session {
         let from = from.trim().trim_end_matches([';', ',']).trim();
         let address =
             if from.is_empty() { None } else { Some(one_address(from).ok_or_else(|| CmdError::Params(format!("not an email address: {from}")))?) };
+        let by_server = account.is_some_and(|a| self.copy_refusal(a).is_some());
         let c = self.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
         if c.sending {
             return Err(CmdError::Disabled("the message is being sent".into()));
         }
         if let Some(a) = account {
-            c.goes_from(a);
+            c.goes_from(a, by_server);
         }
         let own = self.accounts.iter().find(|a| a.config.id == c.account).map(|a| a.config.email.clone()).unwrap_or_default();
         c.from = match address {
