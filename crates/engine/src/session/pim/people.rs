@@ -4,6 +4,7 @@
 //! People: each account's address books, and the pictures the directory keeps of people.
 
 use quatrelle_model::pim::HeldKind;
+use quatrelle_model::search::fold_word;
 
 use super::*;
 
@@ -51,7 +52,11 @@ impl Session {
                 p.cards.iter().filter(|c| c.card.matches(query)).map(|c| Person { account: a.clone(), book: c.book.clone(), card: c.card.clone() })
             })
             .collect();
-        out.sort_by_key(|p| p.card.display().to_lowercase());
+        // Accents aside, as a dictionary has them: Équipe among the E's, not after Zoe.
+        out.sort_by_cached_key(|p| {
+            let name = p.card.display();
+            (fold_word(&name).into_owned(), name.to_lowercase())
+        });
         out
     }
 

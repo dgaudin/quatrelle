@@ -116,10 +116,14 @@ fn initials(name: &str) -> String {
 /// The A–Z index's width.
 const INDEX_W: f32 = 18.0;
 
-/// A name's index letter: its first letter, or `#` for one that isn't a letter.
+/// A name's index letter: its first letter without its accent (É under E, where the list has it),
+/// or `#` for one that isn't a letter.
 fn index_letter(name: &str) -> char {
     match name.chars().next() {
-        Some(c) if c.is_alphabetic() => c.to_uppercase().next().unwrap_or(c),
+        Some(c) if c.is_alphabetic() => {
+            let plain = quatrelle_engine::model::search::fold_word(c.encode_utf8(&mut [0; 4])).chars().next().unwrap_or(c);
+            plain.to_uppercase().next().unwrap_or(plain)
+        }
         _ => '#',
     }
 }

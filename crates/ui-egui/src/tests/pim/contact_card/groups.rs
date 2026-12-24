@@ -196,6 +196,23 @@ fn nobody_is_written_to_before_they_are_shown() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A group whose name begins with an accent is among those of its letter, not after everyone.
+#[test]
+fn an_accented_name_is_under_its_letter() {
+    let (mut a, dir) = app("group-accent");
+    made(&mut a, "Équipe du film", &["zoe@studio.example"]);
+    let names: Vec<String> = a.session.people("").iter().map(|p| p.card.display()).collect();
+    let at = |n: &str| names.iter().position(|x| x == n).unwrap_or_else(|| panic!("{n}: {names:?}"));
+    assert!(at("Ana Exemple") < at("Équipe du film") && at("Équipe du film") < at("Jun Watanabe"), "{names:?}");
+    let ctx = egui::Context::default();
+    a.run("view.module", json!({"name": "people"}));
+    a.session.prefs.people_view = crate::people::PeopleView::People;
+    frames(&ctx, &mut a, 4);
+    let shapes = frame_shapes(&ctx, &mut a, vec![], SIZE);
+    assert!(text_at(&shapes, "É").is_none() && text_at(&shapes, "E").is_some(), "its heading is E");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// The window in every language's direction, light and dark, in a narrow window: its buttons and
 /// members are drawn inside it.
 #[test]
