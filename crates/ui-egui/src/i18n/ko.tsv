@@ -4693,6 +4693,20 @@ stranger	Ignore	무시
 	The message was encrypted: this one is set to be encrypted too	메시지가 암호화되어 있었습니다. 이 메시지도 암호화됩니다
 	The message was signed: this one is set to be signed again as it's sent	메시지가 서명되어 있었습니다. 이 메시지는 보낼 때 다시 서명됩니다
 	Sensitivity	민감도
+	The sender marked this message as personal.	보낸 사람이 이 메시지를 개인 메시지로 표시했습니다.
+	The sender marked this message as private.	보낸 사람이 이 메시지를 비공개로 표시했습니다.
+	The sender marked this message as confidential.	보낸 사람이 이 메시지를 기밀로 표시했습니다.
+	Not delivered to {who}	{who}에게 배달되지 않음
+	Not delivered yet to {who}	{who}에게 아직 배달되지 않음
+	Delivered to {who}	{who}에게 배달됨
+	Read by {who}	{who}이(가) 읽음
+	Deleted by {who}	{who}이(가) 삭제함
+	This message expired on {when}. It stays here until you delete it.	이 메시지는 {when}에 만료되었습니다. 삭제할 때까지 여기에 남아 있습니다.
+	This message expires on {when}.	이 메시지는 {when}에 만료됩니다.
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	이 배달 보고서와 일치하는 보낸 메시지를 찾지 못했습니다. 내가 보낸 메시지에 관한 것이 아닐 수 있습니다.
+	And {n} other recipients.	그 외 받는 사람 {n}명.
+	Open the message sent: {subject}	보낸 메시지 열기: {subject}
+	Expired	만료됨
 	Message sent. No copy was kept, as you chose	메시지를 보냈습니다. 선택한 대로 사본은 보관하지 않았습니다
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	보내지 않았습니다. 이 계정의 서버는 배달 확인을 제공하지 않습니다. 다시 보내면 확인 없이 보냅니다
 	this account's server keeps a copy of everything sent by itself	이 계정의 서버는 보낸 모든 메시지의 사본을 스스로 보관합니다

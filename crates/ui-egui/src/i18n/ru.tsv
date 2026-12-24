@@ -4695,6 +4695,20 @@ stranger	Ignore	Игнорировать
 	The message was encrypted: this one is set to be encrypted too	Сообщение было зашифровано: это тоже будет зашифровано
 	The message was signed: this one is set to be signed again as it's sent	Сообщение было подписано: это будет подписано заново при отправке
 	Sensitivity	Конфиденциальность
+	The sender marked this message as personal.	Отправитель пометил это письмо как личное.
+	The sender marked this message as private.	Отправитель пометил это письмо как частное.
+	The sender marked this message as confidential.	Отправитель пометил это письмо как конфиденциальное.
+	Not delivered to {who}	Не доставлено: {who}
+	Not delivered yet to {who}	Ещё не доставлено: {who}
+	Delivered to {who}	Доставлено: {who}
+	Read by {who}	Прочитано: {who}
+	Deleted by {who}	Удалено: {who}
+	This message expired on {when}. It stays here until you delete it.	Срок этого письма истёк {when}. Оно останется здесь, пока вы его не удалите.
+	This message expires on {when}.	Срок этого письма истекает {when}.
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Этот отчёт о доставке не соответствует ни одному из найденных отправленных писем. Возможно, он не о вашем письме.
+	And {n} other recipients.	И ещё получателей: {n}.
+	Open the message sent: {subject}	Открыть отправленное письмо: {subject}
+	Expired	Срок истёк
 	Message sent. No copy was kept, as you chose	Письмо отправлено. Копия не сохранена, как вы и выбрали
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Не отправлено: сервер этой учётной записи не поддерживает уведомления о доставке. Отправьте ещё раз, чтобы обойтись без него
 	this account's server keeps a copy of everything sent by itself	сервер этой учётной записи сам хранит копию всего отправленного

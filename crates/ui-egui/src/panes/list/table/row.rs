@@ -47,6 +47,7 @@ pub(crate) fn table_row(
     let line1 = if two_lines { r.min.y + 11.0 } else { r.center().y };
     let font = |size: f32| if unread { theme::bold(size) } else { theme::regular(size) };
     let mut clicked_action = false;
+    let expired = has_expired(s, m);
     for &(c, x0, x1) in cols {
         let cell = Rect::from_x_y_ranges(r.min.x + x0..=r.min.x + x1, r.y_range());
         let text_cell = |p: &egui::Painter, text: String, color: Color32, size: f32| {
@@ -54,7 +55,11 @@ pub(crate) fn table_row(
             let g = p.layout_no_wrap(text.into_owned(), font(size), color);
             let inner = cell.shrink2(vec2(6.0, 0.0));
             let x = if rtl { (inner.max.x - g.size().x).max(inner.min.x) } else { inner.min.x };
-            p.with_clip_rect(inner).galley(egui::pos2(x, line1 - g.size().y / 2.0), g, color);
+            let (at, size) = (egui::pos2(x, line1 - g.size().y / 2.0), g.size());
+            p.with_clip_rect(inner).galley(at, g, color);
+            if c == Col::Subject && expired {
+                strike(&p.with_clip_rect(inner), at, size, color);
+            }
         };
         match c {
             Col::Check => {
@@ -128,7 +133,13 @@ pub(crate) fn table_row(
             }
             Col::Subject => {
                 let subject = if m.subject.is_empty() { tl!("(no subject)").to_string() } else { m.subject.clone() };
-                let color = if unread { t.accent } else { t.text };
+                let color = if expired {
+                    t.dim
+                } else if unread {
+                    t.accent
+                } else {
+                    t.text
+                };
                 if s.has_draft_reply(m) {
                     // A reply waiting in Drafts: `[Draft]` before the subject.
                     let inner = cell.shrink2(vec2(6.0, 0.0));
@@ -137,7 +148,11 @@ pub(crate) fn table_row(
                     p.with_clip_rect(inner).galley(egui::pos2(inner.min.x, line1 - g.size().y / 2.0), g, t.danger);
                     let (text, _) = crate::bidi::shown(&subject);
                     let g = p.layout_no_wrap(text.into_owned(), font(13.0), color);
-                    p.with_clip_rect(rest).galley(egui::pos2(rest.min.x, line1 - g.size().y / 2.0), g, color);
+                    let (at, size) = (egui::pos2(rest.min.x, line1 - g.size().y / 2.0), g.size());
+                    p.with_clip_rect(rest).galley(at, g, color);
+                    if expired {
+                        strike(&p.with_clip_rect(rest), at, size, color);
+                    }
                 } else {
                     text_cell(&p, subject, color, 13.0);
                 }

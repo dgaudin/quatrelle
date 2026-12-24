@@ -4699,6 +4699,20 @@ stranger	Ignore	تجاهل
 	The message was encrypted: this one is set to be encrypted too	كانت الرسالة مشفّرة: ستكون هذه مشفّرة أيضاً
 	The message was signed: this one is set to be signed again as it's sent	كانت الرسالة موقّعة: ستُوقَّع هذه من جديد عند إرسالها
 	Sensitivity	الحساسية
+	The sender marked this message as personal.	وضع المرسل على هذه الرسالة علامة شخصية.
+	The sender marked this message as private.	وضع المرسل على هذه الرسالة علامة خاصة.
+	The sender marked this message as confidential.	وضع المرسل على هذه الرسالة علامة سرية.
+	Not delivered to {who}	لم تُسلَّم إلى {who}
+	Not delivered yet to {who}	لم تُسلَّم بعد إلى {who}
+	Delivered to {who}	سُلِّمت إلى {who}
+	Read by {who}	قرأها {who}
+	Deleted by {who}	حذفها {who}
+	This message expired on {when}. It stays here until you delete it.	انتهت صلاحية هذه الرسالة في {when}. تبقى هنا حتى تحذفها.
+	This message expires on {when}.	تنتهي صلاحية هذه الرسالة في {when}.
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	لا يطابق تقرير التسليم هذا أي رسالة موجودة في بريدك المرسل. قد لا يخص رسالة منك.
+	And {n} other recipients.	و{n} من المستلمين الآخرين.
+	Open the message sent: {subject}	افتح الرسالة المرسلة: {subject}
+	Expired	منتهية الصلاحية
 	Message sent. No copy was kept, as you chose	أُرسلت الرسالة. لم يُحتفظ بأي نسخة، كما اخترت
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	لم تُرسل: لا يوفّر خادم هذا الحساب إيصالات التسليم. أرسلها مجددًا لإرسالها دون إيصال
 	this account's server keeps a copy of everything sent by itself	يحتفظ خادم هذا الحساب من تلقاء نفسه بنسخة من كل ما يُرسل

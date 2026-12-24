@@ -4705,6 +4705,20 @@ stranger	Ignore	忽略
 	The message was encrypted: this one is set to be encrypted too	原郵件是加密的：這封也將加密
 	The message was signed: this one is set to be signed again as it's sent	原郵件是簽署過的：這封將在傳送時重新簽署
 	Sensitivity	敏感度
+	The sender marked this message as personal.	寄件者將此郵件標示為個人郵件。
+	The sender marked this message as private.	寄件者將此郵件標示為私人郵件。
+	The sender marked this message as confidential.	寄件者將此郵件標示為機密郵件。
+	Not delivered to {who}	未送達 {who}
+	Not delivered yet to {who}	尚未送達 {who}
+	Delivered to {who}	已送達 {who}
+	Read by {who}	{who} 已讀
+	Deleted by {who}	{who} 已刪除
+	This message expired on {when}. It stays here until you delete it.	此郵件已於 {when} 到期。在您刪除之前，它會一直保留在此處。
+	This message expires on {when}.	此郵件將於 {when} 到期。
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	在您已傳送的郵件中找不到與此送達報告相符的郵件。它可能與您的郵件無關。
+	And {n} other recipients.	以及其他 {n} 位收件者。
+	Open the message sent: {subject}	開啟已傳送的郵件：{subject}
+	Expired	已到期
 	Message sent. No copy was kept, as you chose	已傳送郵件。依您的選擇，未保留副本
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	未傳送：此帳戶的伺服器不提供送達回條。再次傳送即可不帶回條傳送
 	this account's server keeps a copy of everything sent by itself	此帳戶的伺服器會自行保留所有已傳送內容的副本

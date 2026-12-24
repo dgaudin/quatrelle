@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Didier Gaudin
+//! A delivery report shown with the message it's about. Anyone can write one, so it's believed
+//! only as far as it goes: it names a message (by the id its envelope went with, or the
+//! `Message-ID` of what it returns), and that one is looked for among the mail sent from the
+//! account. Not found there, the report is said to match nothing sent; nothing is ever changed or
+//! sent for it.
+
+use quatrelle_model::thread::norm_id;
+
+use super::*;
+
+/// The most reports remembered while they're shown.
+const REPORTS_MAX: usize = 20;
+
+/// What a delivery report says, and the message sent it's about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AboutSent {
+    pub report: mime::DeliveryReport,
+    /// The message, in the account's folders here; `None`: none sent from here goes by the ids the
+    /// report gives.
+    pub sent: Option<MessageKey>,
+    /// Its subject.
+    pub subject: String,
+}
+
+impl Session {
+    /// The delivery report `key` is, read as it was shown; `None` for any other message.
+    pub fn about_sent(&self, key: &MessageKey) -> Option<&AboutSent> {
+        self.reported.iter().find(|(k, _)| k == key).map(|(_, a)| a)
+    }
+
+    /// `raw`, the message shown at `key`, read as a delivery report if it's one, and what it's
+    /// about looked for.
+    pub(super) fn look_for_reported(&mut self, key: &MessageKey, raw: &[u8]) {
+        self.reported.retain(|(k, _)| k != key);
+        let Some(report) = mime::delivery_report(raw) else { return };
+        let sent = report.ids.iter().find_map(|id| self.find_sent(&key.account, id));
+        let (sent, subject) = sent.unzip();
+        if self.reported.len() >= REPORTS_MAX {
+            self.reported.remove(0);
+        }
+        self.reported.push((key.clone(), AboutSent { report, sent, subject: subject.unwrap_or_default() }));
+    }
+
+    /// The message sent from `account` under the `Message-ID` `mid`, and its subject: in Sent, or
+    /// in another of its folders read so far (the one chosen for its copy) when it's from one of
+    /// the user's addresses. What came in, or was thrown away, was never sent from here, whoever it
+    /// says it's from.
+    fn find_sent(&mut self, account: &str, mid: &str) -> Option<(MessageKey, String)> {
+        let wanted = norm_id(mid);
+        if wanted.is_empty() {
+            return None;
+        }
+        let found = |m: &Summary| (m.key.clone(), m.subject.clone());
+        if let Some(sent) = self.account(account)?.folder(FolderRole::Sent).map(|f| f.path.clone())
+            && let Some(m) = self.folder_state(account, &sent).messages.iter().find(|m| m.message_id == wanted)
+        {
+            return Some(found(m));
+        }
+        let me = self.me(account);
+        let mine = |m: &Summary| me.iter().any(|a| a.eq_ignore_ascii_case(&m.from.email));
+        let could: Vec<String> = self.account(account)?.folders.iter().filter(|f| f.role == FolderRole::Other).map(|f| f.path.clone()).collect();
+        self.cache
+            .iter()
+            .filter(|((a, f), _)| a == account && could.contains(f))
+            .find_map(|(_, st)| st.messages.iter().find(|m| m.message_id == wanted && mine(m)).map(|m| found(m)))
+    }
+}

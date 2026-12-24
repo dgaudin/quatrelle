@@ -14,6 +14,7 @@ mod held;
 mod loose;
 mod named;
 mod prepare;
+mod reports;
 mod selecting;
 mod source;
 mod start;
@@ -25,6 +26,7 @@ pub use loose::{Loose, MAX_LOOSE, attached_key};
 pub(crate) use named::Chosen;
 pub(crate) use prepare::BodyLane;
 pub use prepare::{BodyWork, PreparedBody};
+pub use reports::AboutSent;
 pub use selecting::Toward;
 #[cfg(test)]
 pub(crate) use source::source_lines;
@@ -254,6 +256,7 @@ impl Session {
                 w.error = w.parsed.is_none().then(|| "this message could not be read".to_string());
                 w.warning = w.parsed.as_ref().and_then(|p| self.message_warning(key, p));
                 w.security = security;
+                self.look_for_reported(key, &shown);
             }
             None => self.jobs.push(self.fetch_job(key)),
         }
@@ -454,6 +457,7 @@ impl Session {
                 r.parsed = Some(parsed);
             }
         }
+        self.look_for_reported(key, raw);
         // Its subject changed here, waiting for the server or over the one protected inside.
         self.show_subject_waiting(key);
         self.request_pictures();

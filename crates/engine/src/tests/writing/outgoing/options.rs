@@ -214,3 +214,57 @@ fn no_copy_kept_is_said() {
     assert_eq!(s.notices.last().unwrap().text, "Message sent. No copy was kept, as you chose");
     done(s);
 }
+
+/// A folder holding one message.
+fn holding(s: &mut Session, id: &str, folder: &str, uid: u32, from: &str, mid: &str) -> MessageKey {
+    let key = MessageKey { account: id.into(), folder: folder.into(), validity: 9, uid };
+    let from = quatrelle_model::EmailAddress::new("", from);
+    let m = Summary { key: key.clone(), subject: format!("In {folder}"), from, message_id: mid.into(), date: NOW - 60, ..Default::default() };
+    let st = quatrelle_store::FolderState { validity: 9, uid_next: uid + 1, messages: vec![m], ..Default::default() };
+    s.store.as_ref().unwrap().save_folder(id, folder, &st).unwrap();
+    s.apply(Event::FolderChanged { account: id.into(), folder: folder.into() });
+    s.run("folder.open", &json!({"account": id, "folder": folder})).unwrap();
+    key
+}
+
+fn report(envelope: &str) -> Vec<u8> {
+    format!(
+        "From: MAILER-DAEMON@mx.example.com\r\nTo: zoe@example.org\r\nSubject: Report\r\nMIME-Version: 1.0\r\n\
+         Content-Type: multipart/report; report-type=delivery-status; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nWhat became of it.\r\n\
+         --b\r\nContent-Type: message/delivery-status\r\n\r\nOriginal-Envelope-Id: {envelope}\r\nReporting-MTA: dns; mx.example.com\r\n\r\n\
+         Final-Recipient: rfc822; ana@example.com\r\nAction: delivered\r\nStatus: 2.0.0\r\n\r\n--b--\r\n"
+    )
+    .into_bytes()
+}
+
+/// A report is anyone's to write: it's tied to a message found among those sent from the account,
+/// never to one that came in or was thrown away, whoever that one says it's from; and nothing is
+/// asked of the network, or changed, for it.
+#[test]
+fn a_report_is_tied_only_to_what_was_sent() {
+    let (mut s, id) = account("options-report", "");
+    let sent = holding(&mut s, &id, "Sent", 1, "zoe@example.org", "m1@example.org");
+    let filed = holding(&mut s, &id, "Projects", 1, "zoe@example.org", "m2@example.org");
+    holding(&mut s, &id, "Trash", 1, "zoe@example.org", "m4@example.org");
+    let key = holding(&mut s, &id, "INBOX", 5, "zoe@example.org", "m3@example.org");
+    s.run("list.open", &json!({"key": key.to_id()})).unwrap();
+    s.take_jobs();
+    for (envelope, tied) in [
+        ("m1@example.org", Some(&sent)),
+        ("m2@example.org", Some(&filed)),
+        ("m3@example.org", None),
+        ("m4@example.org", None),
+        ("nothing@example.org", None),
+    ] {
+        s.apply(Event::Body { key: key.clone(), raw: report(envelope) });
+        let about = s.about_sent(&key).expect("read as a report");
+        assert_eq!(about.sent.as_ref(), tied, "{envelope}");
+        assert_eq!(about.report.recipients.len(), 1);
+        assert_eq!(about.subject.is_empty(), tied.is_none());
+        assert!(!s.take_jobs().iter().any(|j| !matches!(j, Job::SyncFolder { .. })), "asked the network for something");
+    }
+    // Another message in its place says nothing of a report.
+    s.apply(Event::Body { key: key.clone(), raw: b"From: ana@example.com\r\nSubject: Hi\r\n\r\nHi\r\n".to_vec() });
+    assert!(s.about_sent(&key).is_none());
+    done(s);
+}

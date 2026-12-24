@@ -4691,6 +4691,20 @@ stranger	Ignore	להתעלם
 	The message was encrypted: this one is set to be encrypted too	ההודעה הייתה מוצפנת: גם זו תהיה מוצפנת
 	The message was signed: this one is set to be signed again as it's sent	ההודעה הייתה חתומה: זו תיחתם מחדש בעת השליחה
 	Sensitivity	רגישות
+	The sender marked this message as personal.	השולח סימן הודעה זו כאישית.
+	The sender marked this message as private.	השולח סימן הודעה זו כפרטית.
+	The sender marked this message as confidential.	השולח סימן הודעה זו כסודית.
+	Not delivered to {who}	לא נמסרה אל {who}
+	Not delivered yet to {who}	עדיין לא נמסרה אל {who}
+	Delivered to {who}	נמסרה אל {who}
+	Read by {who}	נקראה על ידי {who}
+	Deleted by {who}	נמחקה על ידי {who}
+	This message expired on {when}. It stays here until you delete it.	תוקף ההודעה פג ב-{when}. היא נשארת כאן עד שתמחק אותה.
+	This message expires on {when}.	תוקף ההודעה יפוג ב-{when}.
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	דוח מסירה זה אינו תואם לאף הודעה שנמצאה בדואר ששלחת. ייתכן שאינו נוגע להודעה שלך.
+	And {n} other recipients.	ועוד {n} נמענים.
+	Open the message sent: {subject}	פתח את ההודעה שנשלחה: {subject}
+	Expired	פג תוקף
 	Message sent. No copy was kept, as you chose	ההודעה נשלחה. לא נשמר עותק, כפי שבחרת
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	לא נשלחה: השרת של חשבון זה אינו מציע אישורי מסירה. שלח שוב כדי לשלוח בלי אישור
 	this account's server keeps a copy of everything sent by itself	השרת של חשבון זה שומר מעצמו עותק של כל מה שנשלח

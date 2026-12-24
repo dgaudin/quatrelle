@@ -4702,6 +4702,20 @@ stranger	Ignore	忽略
 	The message was encrypted: this one is set to be encrypted too	原邮件是加密的：这封也将加密
 	The message was signed: this one is set to be signed again as it's sent	原邮件是签名的：这封将在发送时重新签名
 	Sensitivity	敏感度
+	The sender marked this message as personal.	发件人将此邮件标记为个人邮件。
+	The sender marked this message as private.	发件人将此邮件标记为私密邮件。
+	The sender marked this message as confidential.	发件人将此邮件标记为机密邮件。
+	Not delivered to {who}	未送达 {who}
+	Not delivered yet to {who}	尚未送达 {who}
+	Delivered to {who}	已送达 {who}
+	Read by {who}	{who} 已读
+	Deleted by {who}	{who} 已删除
+	This message expired on {when}. It stays here until you delete it.	此邮件已于 {when} 过期。在您删除之前，它会一直保留在此处。
+	This message expires on {when}.	此邮件将于 {when} 过期。
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	在您已发送的邮件中找不到与此送达报告相符的邮件。它可能与您的邮件无关。
+	And {n} other recipients.	以及其他 {n} 位收件人。
+	Open the message sent: {subject}	打开已发送的邮件：{subject}
+	Expired	已过期
 	Message sent. No copy was kept, as you chose	邮件已发送。按您的选择，未保留副本
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	未发送：此帐户的服务器不提供送达回执。再次发送即可不带回执发送
 	this account's server keeps a copy of everything sent by itself	此帐户的服务器会自行保留所有已发送内容的副本

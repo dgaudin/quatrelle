@@ -92,7 +92,7 @@ mod table;
 use arranging::{arrange_menu, heading_row};
 use cards::message_row;
 pub(crate) use cards::short_place;
-use spoken::row_spoken;
+use spoken::{has_expired, row_spoken, strike};
 pub use table::ColumnWidths;
 use table::*;
 

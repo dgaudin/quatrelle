@@ -62,6 +62,7 @@ pub use mailboxes::{
 };
 use mailboxes::{Contacts, Folded, Showing, bare_name, directory_key, heading_text};
 pub(crate) use mailboxes::{HEADING_CHARS, none_offered, written_message_id};
+pub use opening::AboutSent;
 pub use opening::SenderMarks;
 pub use opening::WindowScope;
 #[cfg(test)]
@@ -313,6 +314,8 @@ pub struct Session {
     /// The accounts whose outgoing server said, since Quatrelle opened, that it offers no
     /// delivery receipts ([`Event::NoReceipts`]).
     pub(crate) no_receipts: HashSet<String>,
+    /// The delivery reports shown, and the message sent each is about ([`AboutSent`]).
+    pub(crate) reported: Vec<(MessageKey, AboutSent)>,
     /// Replies written in the reading pane and left for another message, as Outlook leaves them:
     /// kept in Drafts, and back in the pane when their message is read again (oldest first).
     pub set_aside: Vec<Compose>,

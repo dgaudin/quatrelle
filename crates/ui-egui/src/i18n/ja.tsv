@@ -4691,6 +4691,20 @@ stranger	Ignore	無視
 	The message was encrypted: this one is set to be encrypted too	元のメッセージは暗号化されていました。このメッセージも暗号化されます
 	The message was signed: this one is set to be signed again as it's sent	元のメッセージは署名されていました。このメッセージも送信時に署名されます
 	Sensitivity	秘密度
+	The sender marked this message as personal.	差出人はこのメッセージを個人的なものとしています。
+	The sender marked this message as private.	差出人はこのメッセージを非公開としています。
+	The sender marked this message as confidential.	差出人はこのメッセージを機密としています。
+	Not delivered to {who}	{who} に配信されませんでした
+	Not delivered yet to {who}	{who} にはまだ配信されていません
+	Delivered to {who}	{who} に配信されました
+	Read by {who}	{who} が開封しました
+	Deleted by {who}	{who} が削除しました
+	This message expired on {when}. It stays here until you delete it.	このメッセージは {when} に期限切れになりました。削除するまでここに残ります。
+	This message expires on {when}.	このメッセージは {when} に期限切れになります。
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	この配信レポートに一致する送信済みメッセージが見つかりません。あなたのメッセージに関するものではない可能性があります。
+	And {n} other recipients.	ほか {n} 人の受信者。
+	Open the message sent: {subject}	送信したメッセージを開く: {subject}
+	Expired	期限切れ
 	Message sent. No copy was kept, as you chose	メッセージを送信しました。選択どおり、コピーは保存されていません
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	送信されていません: このアカウントのサーバーは配信確認に対応していません。もう一度送信すると、確認なしで送信します
 	this account's server keeps a copy of everything sent by itself	このアカウントのサーバーは送信したものすべてのコピーを自動的に保存します

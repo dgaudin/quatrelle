@@ -25,6 +25,7 @@ pub(super) fn row_spoken(s: &Session, m: &Summary, marks: &quatrelle_engine::Sen
         (m.flags.flagged, "Flagged"),
         (m.flags.follow_up_complete(), "Completed"),
         (m.mentioned, "Mentioned"),
+        (has_expired(s, m), "Expired"),
     ] {
         if on {
             spoken.push(tl!(word).to_string());
@@ -38,4 +39,15 @@ pub(super) fn row_spoken(s: &Session, m: &Summary, marks: &quatrelle_engine::Sen
     // Its categories by name, whether the list shows them as dots or as names (#356).
     spoken.extend(s.categories_of(m).iter().map(|c| crate::i18n::category(&c.name).to_string()));
     spoken.join(", ")
+}
+
+/// Whether the message has expired, as its sender set it: its subject is struck, and nothing else
+/// happens to it.
+pub(super) fn has_expired(s: &Session, m: &Summary) -> bool {
+    quatrelle_engine::model::expired(m.expires, s.clock.now)
+}
+
+/// The line through the subject of a message that has expired, `size` drawn at `at`.
+pub(super) fn strike(p: &egui::Painter, at: egui::Pos2, size: egui::Vec2, color: Color32) {
+    p.hline(at.x..=at.x + size.x, at.y + size.y * 0.55, egui::Stroke::new(1.0, color));
 }

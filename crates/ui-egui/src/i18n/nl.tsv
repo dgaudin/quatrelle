@@ -4692,6 +4692,20 @@ stranger	Ignore	Negeren
 	The message was encrypted: this one is set to be encrypted too	Het bericht was versleuteld: dit bericht wordt dat ook
 	The message was signed: this one is set to be signed again as it's sent	Het bericht was ondertekend: dit wordt bij het verzenden opnieuw ondertekend
 	Sensitivity	Gevoeligheid
+	The sender marked this message as personal.	De afzender heeft dit bericht als persoonlijk gemarkeerd.
+	The sender marked this message as private.	De afzender heeft dit bericht als privé gemarkeerd.
+	The sender marked this message as confidential.	De afzender heeft dit bericht als vertrouwelijk gemarkeerd.
+	Not delivered to {who}	Niet bezorgd bij {who}
+	Not delivered yet to {who}	Nog niet bezorgd bij {who}
+	Delivered to {who}	Bezorgd bij {who}
+	Read by {who}	Gelezen door {who}
+	Deleted by {who}	Verwijderd door {who}
+	This message expired on {when}. It stays here until you delete it.	Dit bericht is verlopen op {when}. Het blijft hier tot u het verwijdert.
+	This message expires on {when}.	Dit bericht verloopt op {when}.
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Dit bezorgingsrapport hoort bij geen bericht dat bij uw verzonden berichten is gevonden. Misschien gaat het niet over een van uw berichten.
+	And {n} other recipients.	En nog {n} ontvangers.
+	Open the message sent: {subject}	Het verzonden bericht openen: {subject}
+	Expired	Verlopen
 	Message sent. No copy was kept, as you chose	Bericht verzonden. Er is geen kopie bewaard, zoals u koos
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Niet verzonden: de server van dit account biedt geen ontvangstbevestigingen. Verzend opnieuw om het zonder te doen
 	this account's server keeps a copy of everything sent by itself	de server van dit account bewaart uit zichzelf een kopie van alles wat wordt verzonden

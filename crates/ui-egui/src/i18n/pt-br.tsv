@@ -4693,6 +4693,20 @@ stranger	Ignore	Ignorar
 	The message was encrypted: this one is set to be encrypted too	A mensagem estava criptografada: esta também estará
 	The message was signed: this one is set to be signed again as it's sent	A mensagem estava assinada: esta será assinada de novo ao ser enviada
 	Sensitivity	Confidencialidade
+	The sender marked this message as personal.	O remetente marcou esta mensagem como pessoal.
+	The sender marked this message as private.	O remetente marcou esta mensagem como particular.
+	The sender marked this message as confidential.	O remetente marcou esta mensagem como confidencial.
+	Not delivered to {who}	Não entregue a {who}
+	Not delivered yet to {who}	Ainda não entregue a {who}
+	Delivered to {who}	Entregue a {who}
+	Read by {who}	Lida por {who}
+	Deleted by {who}	Excluída por {who}
+	This message expired on {when}. It stays here until you delete it.	Esta mensagem expirou em {when}. Ela fica aqui até você excluí-la.
+	This message expires on {when}.	Esta mensagem expira em {when}.
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Este relatório de entrega não corresponde a nenhuma mensagem encontrada entre as enviadas. Talvez não seja sobre uma das suas.
+	And {n} other recipients.	E mais {n} destinatários.
+	Open the message sent: {subject}	Abrir a mensagem enviada: {subject}
+	Expired	Expirada
 	Message sent. No copy was kept, as you chose	Mensagem enviada. Nenhuma cópia foi guardada, como você escolheu
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Não enviada: o servidor desta conta não oferece confirmações de entrega. Envie de novo para dispensá-la
 	this account's server keeps a copy of everything sent by itself	o servidor desta conta guarda sozinho uma cópia de tudo o que é enviado

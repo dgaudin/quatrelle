@@ -161,13 +161,25 @@ pub(super) fn message_row(
         p.galley(egui::pos2(x, line2), g, t.danger);
     }
     let subject = if m.subject.is_empty() { tl!("(no subject)").to_string() } else { m.subject.clone() };
-    let subj_color = if unread { t.accent } else { t.text };
+    let expired = has_expired(s, m);
+    let subj_color = if expired {
+        t.dim
+    } else if unread {
+        t.accent
+    } else {
+        t.text
+    };
     let (subject, subj_rtl) = crate::bidi::shown(&subject);
     let subj_g = p.layout_no_wrap(subject.into_owned(), if unread { theme::bold(13.0) } else { theme::regular(13.0) }, subj_color);
     let buttons_w = (s.prefs.row_actions.len().min(quatrelle_engine::ROW_ACTIONS_MAX) as f32) * 24.0 - 2.0;
     let subj_right = right - icons_w.max(if hovered { buttons_w } else { 0.0 }) - 4.0;
     let subj_x = if subj_rtl { (subj_right - subj_g.size().x).max(subj_left) } else { subj_left };
-    p.with_clip_rect(Rect::from_x_y_ranges(subj_left..=subj_right, r.y_range())).galley(egui::pos2(subj_x, line2), subj_g, subj_color);
+    let subj_p = p.with_clip_rect(Rect::from_x_y_ranges(subj_left..=subj_right, r.y_range()));
+    let subj_size = subj_g.size();
+    subj_p.galley(egui::pos2(subj_x, line2), subj_g, subj_color);
+    if expired {
+        strike(&subj_p, egui::pos2(subj_x, line2), subj_size, subj_color);
+    }
     let preview = preview_shown(s, m);
     if previews && (draft || !preview.is_empty()) {
         let mut pv_left = x;

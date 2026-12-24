@@ -4690,6 +4690,20 @@ stranger	Ignore	Ignorieren
 	The message was encrypted: this one is set to be encrypted too	Die Nachricht war verschlüsselt: Diese wird es auch sein
 	The message was signed: this one is set to be signed again as it's sent	Die Nachricht war signiert: Diese wird beim Senden neu signiert
 	Sensitivity	Vertraulichkeit
+	The sender marked this message as personal.	Der Absender hat diese Nachricht als persönlich gekennzeichnet.
+	The sender marked this message as private.	Der Absender hat diese Nachricht als privat gekennzeichnet.
+	The sender marked this message as confidential.	Der Absender hat diese Nachricht als vertraulich gekennzeichnet.
+	Not delivered to {who}	Nicht zugestellt an {who}
+	Not delivered yet to {who}	Noch nicht zugestellt an {who}
+	Delivered to {who}	Zugestellt an {who}
+	Read by {who}	Gelesen von {who}
+	Deleted by {who}	Gelöscht von {who}
+	This message expired on {when}. It stays here until you delete it.	Diese Nachricht ist am {when} abgelaufen. Sie bleibt hier, bis Sie sie löschen.
+	This message expires on {when}.	Diese Nachricht läuft am {when} ab.
+	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Dieser Zustellbericht passt zu keiner Nachricht, die unter Ihren gesendeten gefunden wurde. Vielleicht betrifft er keine von Ihnen.
+	And {n} other recipients.	Und {n} weitere Empfänger.
+	Open the message sent: {subject}	Gesendete Nachricht öffnen: {subject}
+	Expired	Abgelaufen
 	Message sent. No copy was kept, as you chose	Nachricht gesendet. Wie gewählt, wurde keine Kopie behalten
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Nicht gesendet: Der Server dieses Kontos bietet keine Zustellbestätigungen an. Senden Sie erneut, um darauf zu verzichten
 	this account's server keeps a copy of everything sent by itself	der Server dieses Kontos behält von sich aus eine Kopie von allem Gesendeten

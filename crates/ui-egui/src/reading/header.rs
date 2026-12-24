@@ -9,6 +9,8 @@
 use super::*;
 use quatrelle_engine::model::Summary;
 
+mod about;
+
 /// The narrowest the sender's column gets with the reply group beside it (narrower, the group
 /// goes under the header).
 const MIN_SENDER: f32 = 220.0;
@@ -211,6 +213,7 @@ pub(super) fn header(
         });
         ui.add_space(6.0);
     }
+    about::about(s, &t, ui, &r.key, p, acts);
     if let Some(w) = &r.warning {
         sender_warning(&t, ui, w);
     }
