@@ -30,7 +30,7 @@ _Status: version 1.15.0, in development._
 | 15 | **Notifications: actions on mail, Windows and macOS** | A new mail notification opens the message; it offers no Flag, Delete or Mark as read, and which mail is told can't be chosen (all of it, or none). A conversation's has Reply and Mark as read on Linux and BSD, where the desktop says it shows buttons; not on Windows nor macOS. Whether the desktop hides the notifications is read on GNOME and KDE only: elsewhere File › Options › Notifications says nothing of it. |
 | 16 | **Searching inside attachments** | Search reads the messages, not the text inside attached PDFs and Office documents (Exchange's and Microsoft 365's server search partly does). `attachment:` is about a file's name everywhere: what Exchange finds by what a file holds is checked by the files' names, asked of the server without the files, and left out. An IMAP or JMAP server has no word for a name, so mail not downloaded there isn't found by one. |
 | 17 | **Columns of your choice and conditional formatting** | The message table's columns can be moved, and six of them left out, but no other field added (In Folder, To, Sent and the rest), and rows can't be coloured by sender, category or other conditions. |
-| 18 | **Default options: font, reminder, replies, quitting** | Of the defaults for writing, only the text size is set. Not settable: the font and colour of new messages, the default reminder of appointments (15 minutes), how the original is quoted in a reply, emptying Deleted Items on quitting, the folder shown at start, and a second time zone in the calendar. |
+| 18 | **Default options: what is left of Outlook's** | Set in File › Options: the typeface, size and colour of new messages and of replies, what becomes of the original in a reply and in a forward, the reminders of new events, the folder shown at start, emptying Deleted Items on quitting, and a second time zone in the Day and Week views. Not there: a third time zone, and the second one in the Schedule view and on the printed calendar; a theme or stationery for new messages; folders within Deleted Items, which quitting leaves as they are. The line down the side of a quoted original, or its indent, goes out and shows in the message being written, but the reading pane draws neither, in Quatrelle's replies or anyone's. |
 | 19 | **Sensitivity labels and protected messages** | An organisation's sensitivity labels are neither shown nor set, and a message the organisation protected with rights management (`.rpmsg`) can't be read. |
 | 20 | **Microsoft 365: files attached as OneDrive or SharePoint links** | A file is attached as a copy, or as a link to the user's Nextcloud; a Microsoft 365 account can't attach a OneDrive or SharePoint file as a shared link with its rights. |
 | 21 | **Contacts: CSV import and export** | Contacts come in and go out as `.vcf` and in Outlook data files (`.pst`), not as CSV, often the first step of a move from another program. |
@@ -1079,6 +1079,18 @@ tester's does, a contact as Exchange keeps it, Outlook's clipboard), then fixed 
   HTML hides. Encryption and a signature are put back where the account can, else losing them is
   said. A meeting's message, a draft and what waits in the Outbox say what to do instead. From a
   message window's Actions, Respond › More, ⋯ and the list's right-click menu.
+- **Defaults for writing, the calendar and quitting (1.15):** in File › Options, the typeface, size and
+  colour of new messages, and those of replies and forwards when they differ: they're those of the
+  words typed, while the signature, the original and its header keep their own. The original in a
+  reply, and apart from it in a forward, below as before, further in, marked down its side (a line in
+  HTML; in plain text `>`, or another sign, before each line), attached as it came, or, in a reply,
+  left out. The reminder new appointments start with, and that of all-day events (18 hours, as
+  Outlook's). The folder shown at start: the Inbox, the last one shown or one chosen. Emptying
+  Deleted Items on quitting, off at first: it asks each time, with each account's number of messages,
+  deletes those alone and waits for no server; a message put back from another device meanwhile
+  stays, on JMAP and Microsoft 365 too, where a deletion made offline would have found it by its id.
+  A second time zone's hours in the Day and Week views, right on the days either zone's clocks
+  change; appointments are drawn at their own hour on those days, where they were an hour off.
 - **Follow-up titles (1.6):** a flag's own text (`PidLidToDoTitle`) is written from the follow-up
   window and `mail.flag`, kept when the message is flagged again, and taken off by Clear Flag.
 - **Talk presence (1.11):** the status of the people in a conversation (a dot on its row, a
