@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! The keys that open something from any module, as classic Outlook's: a new item's form
-//! (Ctrl+Shift+A, Q, C, K), a folder picked by its name (Ctrl+Y), the Inbox and the Outbox, the
+//! (Ctrl+Shift+A, Q, C, L, K), a folder picked by its name (Ctrl+Y), the Inbox and the Outbox, the
 //! advanced search, Flag for Follow Up's dates, a person looked for (F11). Each is a command's key:
 //! the window asks what the command would need, then runs it.
 
@@ -43,7 +43,8 @@ pub(crate) fn people_box_drawn(ui: &Ui, r: &egui::Response) {
 }
 
 /// Whether the key's command opens something from any module: it does while a message is written
-/// in the reading pane too, whose text has no use for it.
+/// in the reading pane too, whose text has no use for it (it has one for Ctrl+Shift+L, a bulleted
+/// list: `group.create` isn't among them).
 pub(super) fn from_anywhere(id: &str) -> bool {
     matches!(
         id,
@@ -79,6 +80,7 @@ impl MailApp {
             | "event.create"
             | "event.createMeeting"
             | "contact.create"
+            | "group.create"
             | "task.create"
             | "search.advanced"
             | "contact.list"
@@ -100,6 +102,12 @@ impl MailApp {
                 self.act(new);
             }
             "contact.create" => self.ui.dialog = Some(Dialog::new_contact()),
+            // Of the contacts picked, where they're on screen.
+            "group.create" if self.session.module == Module::People => {
+                let new = crate::people::picking::new_group(&self.session, &self.ui);
+                self.act(new);
+            }
+            "group.create" => self.ui.dialog = Some(Dialog::new_group(&self.session, &[])),
             // A task's form is beside the list of tasks.
             "task.create" => {
                 self.run("view.tasks", json!({}));

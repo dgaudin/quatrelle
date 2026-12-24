@@ -21,14 +21,8 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     if widgets::big_accent(ui, Icon::Person, "New contact", &t, any).clicked() {
         acts.push(Action::Dialog(Dialog::new_contact()));
     }
-    // Of the contacts picked when there are several, as their right-click menu makes it.
-    let new_group = |st: &UiState| {
-        let people = crate::people::shown(s, st);
-        let uids = crate::people::picking::picked(st, &people);
-        Action::Dialog(Dialog::new_group(s, if uids.len() > 1 { &uids } else { &[] }))
-    };
     if widgets::big_button(ui, Icon::People, "New contact group", &t, any).clicked() {
-        acts.push(new_group(st));
+        acts.push(crate::people::picking::new_group(s, st));
     }
     let r = widgets::big_more(ui, "New items", &t);
     egui::Popup::menu(&r).show(|ui| {
@@ -38,7 +32,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
                 ui.close();
             }
             if ui.button(tl!("Contact group")).clicked() {
-                acts.push(new_group(st));
+                acts.push(crate::people::picking::new_group(s, st));
                 ui.close();
             }
             if ui.button(tl!("Email message")).clicked() {

@@ -14,16 +14,15 @@ your own included, with a box to find one.
 | Ctrl+Shift+A | A new appointment |
 | Ctrl+Shift+Q | A new meeting |
 | Ctrl+Shift+C | A new contact |
+| Ctrl+Shift+L | A new contact group. In a message's text: a bulleted list |
 | Ctrl+Shift+K | A new task |
 | Ctrl+Shift+G | The selected message's flag, with its dates and its reminder |
 | Ctrl+Shift+F | The advanced search |
 | F11 | Look for a person |
 | F6, Shift+F6 | The next pane, the one before |
 
-Those that open something work while a message is written in the reading pane too; Ctrl+Y and
-Ctrl+Shift+G don't, nor does any key the text uses. Outlook's Ctrl+Shift+L (a new contact group)
-isn't there: Quatrelle makes no contact groups yet, and in a message's text that key makes a
-bulleted list.
+Those that open something work while a message is written in the reading pane too; Ctrl+Y,
+Ctrl+Shift+G and Ctrl+Shift+L don't, nor does any key the text uses.
 
 **F6** goes round the panes on screen: the ribbon, the folders, the messages, the reading pane, the
 To-Do bar (in the other modules, their own). The pane it reaches is outlined until the mouse is used,

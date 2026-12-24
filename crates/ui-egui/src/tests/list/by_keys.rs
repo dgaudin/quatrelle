@@ -46,6 +46,9 @@ fn a_new_items_form_opens_from_any_module() {
         a.run("view.module", json!({"name": module}));
         press(&ctx, &mut a, Key::C, SHIFTED);
         assert!(matches!(a.ui.dialog, Some(Dialog::Contact(_))), "{module}: a contact");
+        a.ui.dialog = None;
+        press(&ctx, &mut a, Key::L, SHIFTED);
+        assert!(matches!(a.ui.dialog, Some(Dialog::Group(_))), "{module}: a contact group");
         // A dialog open: the keys are its.
         press(&ctx, &mut a, Key::K, SHIFTED);
         assert!(a.ui.tasks.draft.is_none());

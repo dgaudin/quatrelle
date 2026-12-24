@@ -19,6 +19,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         .params(
             r#"{"name": string (up to 255 characters), "members"?: ["Name <address>" | {"name"?, "email"} | {"uid": a contact's}] | "a, b", "note"?: string, "account"?: string, "book"?: string (an address book of the account; else where new contacts go)} (a Microsoft 365 account's stays on this computer)"#,
         )
+        .key("Mod+Shift+L")
         // The groups a message goes to, on the account's server.
         .asks(),
         CommandSpec::new("group.update", "Edit contact group", "People › Contact group", |s, v| {

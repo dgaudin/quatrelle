@@ -105,6 +105,12 @@ fn menu(ui: &mut Ui, s: &Session, st: &UiState, rows: &[&str], p: &Person, acts:
     }
 }
 
+/// The window of a new contact group: of the contacts picked when there are several.
+pub(crate) fn new_group(s: &Session, st: &UiState) -> Action {
+    let uids = picked(st, &super::shown(s, st));
+    Action::Dialog(Dialog::new_group(s, if uids.len() > 1 { &uids } else { &[] }))
+}
+
 /// The address books the contact group `uid` can be copied to (none for anyone else): every one
 /// that's written, but its own; its account, the book, its name.
 pub(crate) fn copy_targets(s: &Session, uid: &str) -> Vec<(String, String, String)> {
