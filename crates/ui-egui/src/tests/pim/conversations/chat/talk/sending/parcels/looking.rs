@@ -135,7 +135,7 @@ fn a_share_that_is_gone_never_bars_the_files_of_this_computer() {
     gone.iter().for_each(|p| slow::hold(p));
     for path in gone.iter().chain([&gone[0], &gone[0]]) {
         r.drop_files(std::slice::from_ref(path));
-        assert!(slow::is_asked(path), "a thread asks for it");
+        assert!(slow::holds_one(path), "a thread asks for it");
         long_ago(&mut r);
         r.frame(vec![]);
         assert!(held(&r.a).1.is_empty(), "{}", path.display());
