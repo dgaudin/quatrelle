@@ -4,7 +4,7 @@
 //! new. People are called by the name the space's members have, never by one a message gives: until the
 //! members are read, by their address; and a mention, by whom Webex says it is of.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use quatrelle_model::pim::teams::{ChatKind, ChatMessage, ChatRow, EVENT_ITEMS, Member, NEWS_CHARS, News, Sender, first_line, one_line};
 use quatrelle_model::pim::webex::assumed::EVERYONE;
@@ -16,10 +16,6 @@ use super::super::store::pages::{key_of, quote_of};
 use super::super::store::spaces::{Last, SpaceRecord};
 use super::super::worker::Worker;
 use super::{change, server_ms};
-
-/// The most quoted messages looked up in the copy, for the names in their lines, each time messages are
-/// told.
-const QUOTED: usize = 50;
 
 /// Whether `m` is from the user `me`.
 pub(super) fn is_from(m: &ChatMessage, me: &str) -> bool {
@@ -79,21 +75,13 @@ impl<'a> Names<'a> {
     /// are kept without a name, said again from the messages quoted.
     fn dressed_all(&self, r: Option<&SpaceRecord>, all: Vec<ChatMessage>) -> Vec<ChatMessage> {
         let nameless = |m: &ChatMessage| m.quoted.as_ref().filter(|q| q.line.contains(UNNAMED)).map(|q| q.id.clone());
-        let mut lines: HashMap<String, String> = HashMap::new();
-        let mut looked = 0usize;
-        for id in all.iter().filter_map(nameless) {
-            if lines.contains_key(&id) {
-                continue;
-            }
-            let here = all.iter().find(|m| m.id == id).cloned();
-            let quoted = here.or_else(|| {
-                looked = looked.saturating_add(1);
-                r.filter(|_| looked <= QUOTED).and_then(|r| self.w.copy.message(r, &id))
-            });
-            if let Some(m) = quoted {
-                lines.insert(id, quote_of(&self.dressed(m)).line);
-            }
-        }
+        let wanted: HashSet<String> = all.iter().filter_map(nameless).collect();
+        let mut quoted: Vec<ChatMessage> = all.iter().filter(|m| wanted.contains(&m.id)).cloned().collect();
+        let elsewhere: HashSet<&str> = wanted.iter().map(String::as_str).filter(|id| !quoted.iter().any(|m| m.id == *id)).collect();
+        // One look through the copy for all of them: some may not be in it.
+        let kept = r.filter(|_| !elsewhere.is_empty()).map(|r| self.w.copy.messages(r, &elsewhere));
+        quoted.extend(kept.into_iter().flatten());
+        let lines: HashMap<String, String> = quoted.into_iter().map(|m| (m.id.clone(), quote_of(&self.dressed(m)).line)).collect();
         let quoting = |mut m: ChatMessage| {
             if let Some(q) = &mut m.quoted
                 && let Some(line) = lines.get(&q.id)

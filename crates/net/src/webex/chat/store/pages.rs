@@ -4,13 +4,18 @@
 //! all (the oldest go first): `messages/<hash of the space>/<n>.json`. They are in the order they were
 //! created ([`Key`]); one deleted keeps its place, with nothing of what it said.
 //!
+//! A page read back is as hostile as an answer of Webex's: no more than [`MAX_PAGE`] bytes of it, its
+//! messages within their counts, its links of the web alone, its names and quoted lines each on one line
+//! ([`cleaned`]). One that would weigh more is written as several.
+//!
 //! The copy has no hole nobody knows of: a page that doesn't meet what it has leaves a [`Gap`], and what
 //! is before one isn't given until it is filled ([`Copy::last_pages`], [`Copy::before`]).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use quatrelle_mime::{sanitize_filename, web_address};
 use quatrelle_model::pim::teams::{
-    Attachment, ChatMessage, MAX_ATTACHMENTS, MAX_BLOCKS, MAX_MENTIONS, QUOTE_CHARS, Quote, Requote, Sender, short_line,
+    Attachment, ChatMessage, MAX_ATTACHMENTS, MAX_BLOCKS, MAX_MENTIONS, QUOTE_CHARS, Quote, Requote, Sender, one_line, short_line,
 };
 use quatrelle_model::pim::webex::assumed::LAG_MS;
 use quatrelle_model::pim::webex::{MAX_KEPT, webex_id_ok};
@@ -21,6 +26,10 @@ use super::{Copy, hashed, json};
 
 /// The most messages of a page.
 pub(super) const PAGE: usize = 100;
+/// The most bytes of a page read back, and those past which one is written as two: what is said of its
+/// messages later (a quote, a file's name) still fits.
+const MAX_PAGE: usize = 2 << 20;
+const HEAVY: usize = 1 << 20;
 /// The most pages of a space.
 pub(super) const MAX_PAGES: usize = MAX_KEPT / PAGE + 10;
 
@@ -82,6 +91,51 @@ fn settled(old: &ChatMessage, new: &ChatMessage, now: i64) -> ChatMessage {
     m
 }
 
+/// `m`, read back from the copy, as it would be from Webex.
+fn cleaned(m: &mut ChatMessage) {
+    m.body.blocks.truncate(MAX_BLOCKS);
+    m.mentions.truncate(MAX_MENTIONS + 1);
+    m.attachments.truncate(MAX_ATTACHMENTS + 1);
+    for run in m.body.blocks.iter_mut().flat_map(|b| &mut b.runs) {
+        run.link = run.link.take().and_then(|link| web_address(&link));
+        (run.hosted, run.outside, run.attachment) = (None, None, None);
+    }
+    let named = |s: &mut Sender| {
+        if let Sender::User { name, .. } = s {
+            *name = one_line(name);
+        }
+    };
+    named(&mut m.sender);
+    if let Some(q) = &mut m.quoted {
+        named(&mut q.sender);
+        q.line = short_line(&q.line, QUOTE_CHARS);
+    }
+    for a in &mut m.attachments {
+        if let Attachment::Shared { name, link, .. } = a {
+            *link = None;
+            if !name.is_empty() {
+                *name = sanitize_filename(name);
+            }
+        }
+    }
+}
+
+/// `all` in pages, as each is written: at most [`PAGE`] messages, and no more than [`HEAVY`] bytes but for
+/// one alone.
+fn in_pages(all: &[ChatMessage]) -> Result<Vec<(&[ChatMessage], Vec<u8>)>> {
+    let (mut left, mut out): (Vec<&[ChatMessage]>, Vec<_>) = (all.chunks(PAGE).rev().collect(), Vec::new());
+    while let Some(page) = left.pop() {
+        let bytes = json("page", page)?;
+        if bytes.len() > HEAVY && page.len() > 1 {
+            let (first, rest) = page.split_at(page.len() / 2);
+            left.extend([rest, first]);
+        } else {
+            out.push((page, bytes));
+        }
+    }
+    Ok(out)
+}
+
 /// `m` as another one quotes it.
 pub(in crate::webex::chat) fn quote_of(m: &ChatMessage) -> Quote {
     let deleted = m.deleted.is_some();
@@ -97,16 +151,12 @@ pub(in crate::webex::chat) fn quotes_unknown(m: &ChatMessage) -> Option<&str> {
 impl Copy {
     /// A page's messages: those of the space with an id, within their bounds, oldest first.
     fn page(&self, id: &str, key: u32) -> Vec<ChatMessage> {
-        let Some(bytes) = self.read(&page_key(id, key)) else { return Vec::new() };
+        let Some(bytes) = self.read_within(&page_key(id, key), MAX_PAGE) else { return Vec::new() };
         let mut all: Vec<ChatMessage> = serde_json::from_slice(&bytes).unwrap_or_default();
         let mut seen = HashSet::new();
         all.retain(|m| m.chat == id && webex_id_ok(&m.id) && m.created > 0 && seen.insert(m.id.clone()));
         all.truncate(PAGE);
-        for m in &mut all {
-            m.body.blocks.truncate(MAX_BLOCKS);
-            m.mentions.truncate(MAX_MENTIONS + 1);
-            m.attachments.truncate(MAX_ATTACHMENTS + 1);
-        }
+        all.iter_mut().for_each(cleaned);
         all.sort_by_cached_key(key_of);
         all
     }
@@ -146,6 +196,18 @@ impl Copy {
     /// The message `id` of the space, when the copy has it.
     pub(in crate::webex::chat) fn message(&self, r: &SpaceRecord, id: &str) -> Option<ChatMessage> {
         r.pages.iter().rev().find_map(|p| self.page(&r.space.id, p.key).into_iter().find(|m| m.id == id))
+    }
+
+    /// Those of the messages `ids` of the space that the copy has, its pages read once for all of them.
+    pub(in crate::webex::chat) fn messages(&self, r: &SpaceRecord, ids: &HashSet<&str>) -> Vec<ChatMessage> {
+        let mut out: Vec<ChatMessage> = Vec::new();
+        for p in r.pages.iter().rev() {
+            if out.len() >= ids.len() {
+                break;
+            }
+            out.extend(self.page(&r.space.id, p.key).into_iter().filter(|m| ids.contains(m.id.as_str())));
+        }
+        out
     }
 
     /// The messages from `low` to `high`, neither of them.
@@ -222,14 +284,14 @@ impl Copy {
         all.sort_by_cached_key(key_of);
         self.quote(r, &mut all, |m| added.contains(&m.id) || changed.contains(&m.id));
         let (mut files, mut pages, mut keys) = (Vec::new(), Vec::new(), touched.iter().map(|p| p.key));
-        for (i, chunk) in all.chunks(PAGE).enumerate() {
+        for (i, (chunk, bytes)) in in_pages(&all)?.into_iter().enumerate() {
             let key = keys.next().unwrap_or_else(|| {
                 let key = rec.next_key;
                 rec.next_key = rec.next_key.wrapping_add(1);
                 key
             });
             if kept.get(i).is_none_or(|page| page != chunk) {
-                files.push((page_key(&id, key), json("page", chunk)?));
+                files.push((page_key(&id, key), bytes));
             }
             let first = chunk.first().map(key_of).unwrap_or_default();
             pages.push(PageRef { key, first, count: u32::try_from(chunk.len()).unwrap_or(0) });

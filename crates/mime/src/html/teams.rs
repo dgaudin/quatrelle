@@ -507,7 +507,7 @@ fn percent_decoded(s: &str) -> Option<String> {
 /// A link or picture address on the web: `http` or `https` (the scheme written in lower case),
 /// with no space, control or bidi character (one would turn round what the address shows), at
 /// most [`ADDRESS_MAX`] bytes.
-pub(crate) fn web_address(v: &str) -> Option<String> {
+pub fn web_address(v: &str) -> Option<String> {
     let v = v.trim_matches(|c: char| c.is_ascii_whitespace());
     if v.len() > ADDRESS_MAX || v.contains(|c: char| c.is_whitespace() || c.is_control() || is_bidi(c)) {
         return None;

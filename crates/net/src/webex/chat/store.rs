@@ -73,6 +73,9 @@ pub(crate) enum Opened {
 pub(crate) struct Copy {
     store: Store,
     account: String,
+    /// How many records were read, for the tests.
+    #[cfg(test)]
+    reads: std::cell::Cell<usize>,
 }
 
 pub(super) fn json<T: Serialize + ?Sized>(what: &str, v: &T) -> Result<Vec<u8>> {
@@ -87,7 +90,12 @@ impl Copy {
             let source = std::io::Error::new(std::io::ErrorKind::InvalidInput, "no one to keep the copy for");
             return Err(StoreError::Io { path: account, source });
         }
-        let copy = Copy { store, account };
+        let copy = Copy {
+            store,
+            account,
+            #[cfg(test)]
+            reads: Default::default(),
+        };
         // One past its cap is refused as it is read: damaged, whose it is can't be told.
         let kept = match copy.store.account_file_within(&copy.account, IDENTITY, MAX_IDENTITY) {
             Err(e) if e.too_large() => Some(Vec::new()),
@@ -137,13 +145,25 @@ impl Copy {
     /// A record's bytes, when there are some and not too many; a record that can't be read is passed
     /// over.
     pub(super) fn read(&self, key: &str) -> Option<Vec<u8>> {
-        match self.store.account_file_within(&self.account, key, MAX_RECORD) {
+        self.read_within(key, MAX_RECORD)
+    }
+
+    /// [`Copy::read`], of `max` bytes at most.
+    pub(super) fn read_within(&self, key: &str, max: usize) -> Option<Vec<u8>> {
+        #[cfg(test)]
+        self.reads.set(self.reads.get() + 1);
+        match self.store.account_file_within(&self.account, key, max) {
             Ok(bytes) => bytes,
             Err(e) => {
                 log::warn!("webex copy: a record couldn't be read: {}", if e.too_large() { "too large".to_string() } else { short(&e) });
                 None
             }
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn reads(&self) -> usize {
+        self.reads.get()
     }
 
     /// A record deleted, or all those under it.

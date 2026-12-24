@@ -35,11 +35,12 @@ pub use pairs::html_link_pairs;
 pub(crate) use pictures::{Pictures, tiny_picture, tiny_size};
 pub use pictures::{html_images, names_itself, spacer_described};
 use rules::{RULE_MARK, mark_rules};
+pub use teams::web_address;
+pub(crate) use teams::webex_html;
 pub use teams::{
     TEAMS_DEPTH, TEAMS_HTML_MAX, TEAMS_RUNS, TooLong, Typed, html_escape, teams_compose, teams_compose_typed, teams_foreign_markup, teams_html,
     teams_text, teams_typed, teams_write, teams_write_mentions, teams_write_parts,
 };
-pub(crate) use teams::{web_address, webex_html};
 pub use to_markdown::{MARKDOWN_WRITTEN_MAX, html_markdown, rich_markdown};
 
 /// Most lines kept of a rich rendering (the rest is shown as text).
