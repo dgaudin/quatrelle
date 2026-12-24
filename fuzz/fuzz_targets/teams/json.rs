@@ -7,22 +7,26 @@
 //! names on one line, bodies. And the answers about files and people: an upload session's
 //! address, a range's answer, a file's item and its eTag, a share's answer, a person of the
 //! directory; every string of the input as a transfer's address.
-//! And a Teams meeting's answer: its id plausible, its links Teams' own, each value plain or empty.
+//! And a Teams meeting's answer: its id plausible, its links Teams' own, each value plain or empty; who comes in
+//! and who presents, in Graph's own word or none; and the one a search by a link finds, which that link joins.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use quatrelle_model::ical::is_teams_chat_link;
 use quatrelle_model::pim::teams::{
     Attachment, Chat, ChatMessage, MAX_ATTACHMENTS, MAX_BODY, MAX_ID, MAX_MEMBERS, MAX_MENTIONS, MAX_MESSAGE_LINK, MAX_REACTION_USERS, MAX_REACTIONS,
-    Member, NAME_CHARS, REACTION_CHARS, SHARE_PEOPLE, Sender, is_bidi, is_object_id, person_ok, teams_meeting_url, teams_meeting_value,
-    valid_teams_meeting_id,
+    Lobby, Member, NAME_CHARS, Presenters, REACTION_CHARS, SHARE_PEOPLE, Sender, is_bidi, is_object_id, own_drive_page, person_ok, same_meeting,
+    teams_meeting_url, teams_meeting_value, valid_teams_meeting_id,
 };
 use quatrelle_net::teams::graph::{
-    MAX_ROLES, PINNED_EXCERPT, RangeAnswer, chat_of, chat_of_unguarded, drive_item_of, etag_guid, in_upload_folder, meeting_id_of, meeting_of,
-    member_of, message_of, message_of_unguarded, next_expected_of, person_of, pinned_of, presence_of, range_answer_of, shared_of, transfer_url,
-    upload_url_of,
+    MAX_ROLES, PINNED_EXCERPT, RangeAnswer, access_of, chat_of, chat_of_unguarded, drive_item_of, etag_guid, found_meeting, in_upload_folder,
+    meeting_id_of, meeting_of, member_of, message_of, message_of_unguarded, next_expected_of, person_of, pinned_of, presence_of, range_answer_of,
+    shared_of, transfer_url, upload_url_of,
 };
 use serde_json::Value;
+
+/// The host of the user's own OneDrive, which a file's page is on, or isn't opened.
+const DRIVE: &str = "contoso-my.sharepoint.com";
 
 /// The most items of a `value` list read from one input.
 const ITEMS: usize = 64;
@@ -111,6 +115,12 @@ fn read_files(v: &Value) {
     if let Some(item) = drive_item_of(v) {
         assert!(segment_ok(&item.id) && is_object_id(&item.guid) && !item.name.is_empty(), "{item:?}");
         assert!(item.web_dav_url.len() <= 8 << 10 && !item.web_dav_url.chars().any(|c| c.is_whitespace() || c.is_control()));
+        // Its page, the one a browser may be handed: on the user's own OneDrive, whoever reads it.
+        if let Some(page) = item.page.as_deref().filter(|p| own_drive_page(p, DRIVE)) {
+            let rest = page.get(8..).unwrap_or_default();
+            assert!(rest.get(..DRIVE.len()).is_some_and(|host| host.eq_ignore_ascii_case(DRIVE)), "{page:?}");
+            assert!(rest.get(DRIVE.len()..).is_some_and(|r| r.is_empty() || r.starts_with(['/', '?', '#'])), "{page:?}");
+        }
     }
     let _ = upload_url_of(v);
     let _ = in_upload_folder(v);
@@ -151,6 +161,20 @@ fn read_meeting(v: &Value) {
         assert!(m.options_url.is_empty() || teams_meeting_url(&m.options_url), "{:?}", m.options_url);
         for value in [&m.meeting_id, &m.passcode.0, &m.toll_number, &m.conference_id] {
             assert!(value.is_empty() || teams_meeting_value(value).as_deref() == Some(value.as_str()), "{value:?}");
+        }
+    }
+    // Who comes in and who presents: the word Graph wrote, or none; never another.
+    let access = access_of(v);
+    let word = |at: &str| v.pointer(at).and_then(Value::as_str);
+    assert!(access.lobby.is_none_or(|l| word("/lobbyBypassSettings/scope") == Some(Lobby::graph(l))), "{access:?}");
+    assert!(access.presenters.is_none_or(|p| word("/allowedPresenters") == Some(Presenters::graph(p))), "{access:?}");
+    // A search by a link: whatever is listed, only a meeting that link joins, with an id.
+    let mut strings = Vec::new();
+    strings_of(v, DEPTH, &mut strings);
+    for link in strings.into_iter().chain(["https://teams.microsoft.com/meet/2412345?p=a", ""]) {
+        if let Some(m) = found_meeting(v, link) {
+            let joins = m.get("joinWebUrl").and_then(Value::as_str).unwrap_or_default();
+            assert!(meeting_id_of(m).is_some() && teams_meeting_url(joins) && (joins == link || same_meeting(joins, link)), "{joins:?} {link:?}");
         }
     }
 }
