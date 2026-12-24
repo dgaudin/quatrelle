@@ -457,6 +457,15 @@ written (`Compose`), preferences and status-bar notices.
   way of sending reaches, refuses it, as Send now in the Outbox and meeting answers do. New
   messages, replies and forwards in a data file are written from the first account that can
   send, and an account added takes the messages being written from one that can't.
+- Signatures are one named list for every account (`session/writing/signatures.rs`,
+  `mime::rich::signatures`), in `signatures.json` at the top of the data folder: an account's
+  settings name the one its new messages get and the one its replies get by their ids, and keep a
+  copy of the first where they always had it, so an earlier version still finds it and a damaged
+  list is made again from the accounts. As a session opens, an account that names none has its own
+  put in the list (`Session::adopt_signatures`). In a message (`signatures/placing.rs`), the one
+  there is found by its words, changed by hand or not, among what the person wrote alone
+  (`mime::rich::signatures::place`); what stood there is handed to the editor's Undo
+  (`SignatureState`).
 
 ### Scheduling a meeting (`session/scheduling.rs`, `cmd/scheduling.rs`)
 
