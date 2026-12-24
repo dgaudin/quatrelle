@@ -6,11 +6,13 @@
 //! * Found: a message of the user's that isn't one of those known before, nor another one sent since;
 //!   created once this one was sent, by Webex's clock; an answer to the same message, with as many files
 //!   and the same words. It went.
-//! * Not there, in a time read whole, Webex's own: it is sent again, [`TRIES`] times in all. A listing may be behind
-//!   what was just done ([`LAG_MS`]), so what isn't in it yet is looked for once more after that long.
-//! * Anything else is a doubt, and its writer decides: more came since than was read; a message that is
-//!   nearly this one (other words, or created just before by a clock that may differ); a file, which is
-//!   never sent again unasked.
+//! * Not there, in a time read whole, Webex's own: a listing may be behind what was just done ([`LAG_MS`]),
+//!   so it is looked for once more after that long. Then its writer decides; it is sent again by itself,
+//!   [`TRIES`] times in all, only once a real Webex showed that this proves it isn't there
+//!   ([`ABSENCE_IS_PROOF`](quatrelle_model::pim::webex::assumed::ABSENCE_IS_PROOF)).
+//! * Anything else is a doubt, and its writer decides whatever is proven: more came since than was read; a
+//!   message that is nearly this one (other words, or created just before by a clock that may differ); a
+//!   file.
 
 use std::time::Duration;
 
@@ -63,7 +65,7 @@ pub(super) fn look(w: &mut Worker, r: &OutRecord) -> Turn {
         // or the copy lies. What is there may seem to be from before it.
         Look::Absent if whole && since >= 0 => match LAG_MS.saturating_sub(since) {
             left @ 1.. => hold(w, r.seq, Duration::from_millis(u64::try_from(left).unwrap_or(0))),
-            _ if r.file.is_some() || r.tries >= TRIES => not_sent(w, r.seq, Unsent::Unconfirmed, None),
+            _ if !w.d.absence_proves || r.file.is_some() || r.tries >= TRIES => not_sent(w, r.seq, Unsent::Unconfirmed, None),
             _ => {
                 log::info!("webex: a message to {} didn't go: it is sent again", hashed(&r.chat));
                 change(w, r.seq, |r| r.state = OutState::Waiting);

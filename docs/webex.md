@@ -234,7 +234,7 @@ stops it, the messages deleted first; what couldn't be deleted is said.
 | `photos` | The hosts of a few people's photos. None is asked. |
 | `lastActivity` | Whether the space, and the hundred, moved while the check read. |
 | `headers about a limit` | The rate limit's headers, if any was seen. |
-| `message sent`, `changed`, `reply sent`, `deleted` | With `--say`: how soon reading shows each, and whether it moved the space's `lastActivity`. |
+| `message sent`, `changed`, `reply sent`, `deleted` | With `--say`: how soon reading shows each, and whether it moved the space's `lastActivity`. `message sent` and `reply sent` both `read back: after …`, time after time: a space's messages hold the answers too, and are listed at once (section 10, point 13). `not within 8 s`: they are behind, or it isn't in them. |
 | `left in the space` | With `--say`: what couldn't be taken back. |
 
 Then three questions only you can answer, in Webex and in Quatrelle: send the answers with the lines.
@@ -301,9 +301,10 @@ Nothing is lost, and nothing goes twice, without a word:
 
 - A message is written to the disk before it is sent. Closing Quatrelle in the very moment it is still
   being taken asks first.
-- If Webex's answer is lost, Quatrelle looks for the message in the space before anything else. It is
-  sent again only when it surely isn't there; otherwise it says **Not confirmed: it may be in Webex**, and
-  you choose **Retry** or **Delete**.
+- If Webex's answer is lost, or says nothing sure, Quatrelle looks for the message in the space before
+  anything else. Not found within a minute, it says **Not confirmed: it may be in Webex**, and you choose
+  **Retry** (it is looked for once more first) or **Delete**. It is never sent again by itself, as long as no
+  real account has shown that a message a space doesn't list isn't in it (section 10, point 13).
 - What isn't sent stays under its conversation, with why. Over the list, Quatrelle names the
   conversations where that is so, and shows what no conversation leads to: the first message of one that
   was never made, or what you wrote in one you are no longer in. Each can be copied whole.
@@ -381,3 +382,6 @@ place in the code (`crates/model/src/job/webex/chat/assumed.rs`), to be put righ
 10. An eleventh edit; deleting an old message; writing where only moderators do.
 11. A first message to an outside or unknown address; whether the refresh token changes each time.
 12. That a message sent while the network is cut is there once in the end.
+13. That reading a space shows a message within a minute of its being sent, always, and the answers to a
+    message as well: `webex check --say` says both (section 7, `message sent` and `reply sent`). Only then
+    can a message that isn't found be sent again by itself (`ABSENCE_IS_PROOF`, `false` until then).

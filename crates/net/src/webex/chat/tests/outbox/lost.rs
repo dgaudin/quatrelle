@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! An answer lost: the message is there once, or its writer is told that nobody knows.
+//! An answer lost: the message is there once, or its writer is told that nobody knows. Most are tried with a
+//! Webex whose listings prove what isn't there ([`Harness::proving`]): the one in which something could go
+//! twice by itself. What is supposed of the real one is in [`nothing_that_may_be_there_is_sent_again_unasked`].
 
 use super::*;
 
@@ -18,7 +20,7 @@ fn unconfirmed(local: &str) -> (String, OutState) {
 /// be lost for that.
 #[test]
 fn a_message_that_went_isnt_sent_again() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.open("s0", true);
     h.settle();
     h.told();
@@ -33,11 +35,11 @@ fn a_message_that_went_isnt_sent_again() {
     assert_eq!(h.posts(), 1);
 }
 
-/// Cut before it was there: sent again, once, and only when a listing can't be behind any more.
+/// Cut before it was there, and a listing proves it: sent again, once, and only when a listing can't be behind any more.
 #[test]
 fn a_message_that_didnt_go_is_sent_again_once() {
     for cut in [true, false] {
-        let mut h = ready();
+        let mut h = ready().proving();
         h.fake(|c| if cut { c.cut = 1 } else { c.instead = vec![("POST /v1/messages", 503, json!({}))] });
         h.send("s0", "webex-1", "ok");
         h.settle();
@@ -51,10 +53,32 @@ fn a_message_that_didnt_go_is_sent_again_once() {
     }
 }
 
+/// While a real Webex hasn't shown that what isn't listed isn't there, nothing whose answer was lost is sent
+/// again unasked, whether it went or not, and an answer to a message like another: its writer is told that
+/// nobody knows, once a listing can't be behind any more, and decides.
+#[test]
+fn nothing_that_may_be_there_is_sent_again_unasked() {
+    for (cut, reply_to) in [(true, None), (true, Some(message_id("s0-1"))), (false, None)] {
+        let mut h = ready();
+        h.fake(|c| if cut { c.cut = 1 } else { c.instead = vec![("POST /v1/messages", 503, json!({}))] });
+        h.job(Job::Send { chat: space_id("s0"), local: "webex-1".into(), text: text("ok"), reply_to, file: None });
+        h.settle();
+        h.fake(|c| c.instead.clear());
+        h.during(50);
+        assert_eq!((h.posts(), stand(&h.told())), (1, vec![sending("webex-1")]));
+        h.during(3_600);
+        assert_eq!((h.posts(), stand(&h.told())), (1, vec![unconfirmed("webex-1")]));
+        h.on_time();
+        h.job(Job::Retry { local: "webex-1".into() });
+        h.during(300);
+        assert_eq!((h.posted("s0"), h.posts(), stand(&h.told())), (OK.map(str::to_string).to_vec(), 2, vec![]));
+    }
+}
+
 /// A listing that is behind: the message comes in it after the first look.
 #[test]
 fn a_listing_behind_what_was_sent_doubles_nothing() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.lost = Some("send"));
     h.send("s0", "webex-1", "ok");
     h.settle();
@@ -68,7 +92,7 @@ fn a_listing_behind_what_was_sent_doubles_nothing() {
 /// Three times and no more: then its writer is told, and says.
 #[test]
 fn three_times_at_most() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.cut = 4);
     h.send("s0", "webex-1", "ok");
     h.during(900);
@@ -85,7 +109,7 @@ fn three_times_at_most() {
 /// The same words twice, the first answer lost: two messages, not three, nor one.
 #[test]
 fn two_messages_alike_are_two() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.lost = Some("send"));
     h.send("s0", "webex-1", "ok");
     h.send("s0", "webex-2", "ok");
@@ -103,7 +127,7 @@ fn two_messages_alike_are_two() {
 /// One not confirmed, then the same words sent: sent again, the first isn't taken for the second.
 #[test]
 fn one_sent_since_isnt_the_one_before() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.cut = 3);
     h.send("s0", "webex-1", "ok");
     h.during(300);
@@ -119,7 +143,7 @@ fn one_sent_since_isnt_the_one_before() {
 /// The same words written before it was sent, and known: they aren't it.
 #[test]
 fn the_same_words_from_before_arent_it() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.write("s0", "phone", "ana", 20, true);
     h.during(20);
     h.fake(|c| c.cut = 1);
@@ -132,7 +156,7 @@ fn the_same_words_from_before_arent_it() {
 /// it isn't lost as if it had gone.
 #[test]
 fn the_same_words_a_moment_before_are_a_doubt() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.write("s0", "phone", "ana", 3, false);
     h.fake(|c| c.cut = 1);
     h.send("s0", "webex-1", "Said phone");
@@ -143,7 +167,7 @@ fn the_same_words_a_moment_before_are_a_doubt() {
 /// Webex gives the words back otherwise: it may well be that one, and it isn't sent again.
 #[test]
 fn words_given_back_otherwise_are_a_doubt() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.lost = Some("send"));
     h.send("s0", "webex-1", "ok :)");
     h.settle();
@@ -155,7 +179,7 @@ fn words_given_back_otherwise_are_a_doubt() {
 /// Someone else's same words are theirs.
 #[test]
 fn someone_elses_same_words_arent_it() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.cut = 1);
     h.send("s0", "webex-1", "Said b");
     h.settle();
@@ -168,7 +192,7 @@ fn someone_elses_same_words_arent_it() {
 /// More came since than the two pages looked through.
 #[test]
 fn past_two_pages_nobody_knows() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.lost = Some("send"));
     h.send("s0", "webex-1", "ok");
     // Its answer is lost, and nothing has read the space since.
@@ -189,7 +213,7 @@ fn past_two_pages_nobody_knows() {
 /// Not confirmed, and there all the same: sent again by its writer, it is found, and not doubled.
 #[test]
 fn one_there_all_the_same_isnt_doubled_by_its_writer() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.lost = Some("send"));
     h.send("s0", "webex-1", "ok");
     h.settle();
@@ -206,7 +230,7 @@ fn one_there_all_the_same_isnt_doubled_by_its_writer() {
 /// Webex asking to wait is no try: one lost after three of those is sent again still.
 #[test]
 fn being_asked_to_wait_is_no_try() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.instead = vec![("POST /v1/messages", 429, json!({}))]);
     h.send("s0", "webex-1", "ok");
     for _ in 0..200 {
@@ -225,7 +249,7 @@ fn being_asked_to_wait_is_no_try() {
 /// A page with a row that doesn't say which message it is wasn't read whole.
 #[test]
 fn a_damaged_row_proves_nothing() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.cut = 1);
     h.send("s0", "webex-1", "ok");
     h.settle();
@@ -239,7 +263,7 @@ fn a_damaged_row_proves_nothing() {
 #[test]
 fn an_answer_that_says_nothing_is_a_lost_one() {
     for body in [json!({}), json!("<html>"), json!({"id": "../x", "roomId": space_id("s0")}), json!({"id": "TQ", "roomId": space_id("s1")})] {
-        let mut h = ready();
+        let mut h = ready().proving();
         let now = h.ms();
         h.fake(|c| {
             c.instead = vec![("POST /v1/messages", 200, body.clone())];
@@ -292,7 +316,7 @@ fn a_file_without_an_answer_isnt_sent_again() {
     std::fs::create_dir_all(store.root()).unwrap();
     std::fs::write(&path, b"The plan").unwrap();
     for there in [true, false] {
-        let mut h = ready();
+        let mut h = ready().proving();
         let file = Some(Part::File { path: path.to_string_lossy().into_owned() });
         h.job(Job::Send { chat: space_id("s0"), local: "webex-1".into(), text: text("Here"), reply_to: None, file });
         let out = last(&h.told()).unwrap();
@@ -344,7 +368,7 @@ fn a_file_cut_off_waits_longer_each_time() {
 #[test]
 fn without_webexs_time_nothing_is_proven_absent() {
     for hours in [0, 2] {
-        let mut h = harness(account(3));
+        let mut h = harness(account(3)).proving();
         h.read_first();
         let now = h.ms() - hours * 3_600_000;
         h.fake(|c| (c.clock, c.lost) = (now, Some("send")));
@@ -360,7 +384,7 @@ fn without_webexs_time_nothing_is_proven_absent() {
 #[test]
 fn a_clock_put_forward_as_it_goes_is_a_doubt() {
     for jump in [30, 61, 64, 90] {
-        let mut h = ready();
+        let mut h = ready().proving();
         let (start, clock) = (h.clock.now(), h.clock.clone());
         let webex = h.clock.unix();
         let now = move || webex + i64::try_from((clock.now() - start).as_secs()).unwrap();
@@ -382,7 +406,7 @@ fn a_clock_put_forward_as_it_goes_is_a_doubt() {
 fn webexs_clock_says_when_it_was_sent() {
     const WEBEX: i64 = 1_793_273_424_000;
     for there in [true, false] {
-        let mut h = ready();
+        let mut h = ready().proving();
         h.fake(|c| {
             c.dated = None;
             c.headers = vec![("Date".into(), "Thu, 29 Oct 2026 11:30:24 GMT".into())];

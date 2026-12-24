@@ -39,6 +39,8 @@ struct Whole {
     /// Who the browser signs in as.
     browser: Value,
     focused: bool,
+    /// Whether what Webex doesn't list isn't there.
+    proves: bool,
     /// The announcements the window took.
     announced: Vec<quatrelle_engine::TeamsAnnouncement>,
 }
@@ -70,6 +72,7 @@ impl Whole {
             files: folder(&format!("whole-{name}")),
             browser,
             focused: true,
+            proves: ABSENCE_IS_PROOF,
             announced: Vec::new(),
         };
         w.s.take_jobs();
@@ -107,6 +110,7 @@ impl Whole {
                     access: self.access.clone(),
                     clock: self.clock.clone(),
                     timing: Timing::default(),
+                    absence_proves: self.proves,
                     files_dir: Some(self.files.clone()),
                 };
                 let (mut w, _) = Worker::new(deps, run, &me, tx).unwrap();
@@ -205,9 +209,18 @@ impl Whole {
         w
     }
 
+    /// What isn't listed isn't there, from now on, or that proves nothing.
+    fn supposing(mut self, proves: bool) -> Whole {
+        self.proves = proves;
+        if let Some((w, _)) = &mut self.worker {
+            w.d.absence_proves = proves;
+        }
+        self
+    }
+
     /// Quatrelle ends as it is, and starts again: the settings are kept, and nothing else of it but the disk.
     fn restarted(self) -> Whole {
-        let Whole { s, store, server, clock, access, worker, files, browser, focused, .. } = self;
+        let Whole { s, store, server, clock, access, worker, files, browser, focused, proves, .. } = self;
         let prefs = serde_json::to_value(&s.prefs).unwrap();
         drop((s, worker));
         let mut s = Session::open(Some(store.clone()), Civil::new(clock.unix(), 0));
@@ -215,7 +228,7 @@ impl Whole {
         s.prefs = serde_json::from_value(prefs).unwrap();
         s.webex_start();
         s.module = Module::Webex;
-        Whole { s, store, server, clock, access, worker: None, events: Arc::default(), files, browser, focused, announced: Vec::new() }
+        Whole { s, store, server, clock, access, worker: None, events: Arc::default(), files, browser, focused, proves, announced: Vec::new() }
     }
 
     fn offline(&mut self, on: bool) {

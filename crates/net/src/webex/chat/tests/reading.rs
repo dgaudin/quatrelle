@@ -102,8 +102,9 @@ impl Harness {
     /// The same copy and account, started again later.
     pub(super) fn again(self) -> Harness {
         let Harness { w, server, clock, store, .. } = self;
+        let proves = w.d.absence_proves;
         drop(w);
-        harness_on(store, server, clock)
+        harness_on(store, server, clock).supposing(proves)
     }
 
     /// The requests but for the token's.

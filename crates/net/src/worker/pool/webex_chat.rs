@@ -9,6 +9,7 @@
 //! where an answer is waited for, and dropped where it isn't.
 
 use quatrelle_model::pim::teams::Status;
+use quatrelle_model::pim::webex::assumed::ABSENCE_IS_PROOF;
 use quatrelle_model::pim::webex::{Event as Said, Job as Asked, WebexMe};
 use quatrelle_model::valid_oauth_client_id;
 
@@ -88,6 +89,7 @@ impl Pool {
             access: self.webex_access.clone(),
             clock: Arc::new(System::new()),
             timing: Timing::default(),
+            absence_proves: ABSENCE_IS_PROOF,
             files_dir: None,
         };
         let lock = self.webex_chat.lock(&me);

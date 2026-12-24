@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use quatrelle_model::pim::teams::{FileOutcome, FileWhy, NotCreated, Status};
+use quatrelle_model::pim::webex::assumed::ABSENCE_IS_PROOF;
 use quatrelle_model::pim::webex::{COPY_UNWRITTEN, DirectTo, Event, Job, NewText, WHOSE_UNKNOWN, WebexMe};
 use quatrelle_store::Store;
 use serde_json::json;
@@ -102,7 +103,8 @@ pub(super) fn harness_on(store: Store, server: Server, clock: Arc<Moved>) -> Har
     let emit: Emit = Arc::new(move |run, e| sink.lock().unwrap().push((run, e)));
     let (tx, rx) = mpsc::channel();
     let access = signed_in(&server);
-    let d = Deps { store: store.clone(), emit, api: server.base.clone(), access, clock: clock.clone(), timing: Timing::default(), files_dir: None };
+    let (api, timing) = (server.base.clone(), Timing::default());
+    let d = Deps { store: store.clone(), emit, api, access, clock: clock.clone(), timing, absence_proves: ABSENCE_IS_PROOF, files_dir: None };
     let (mut w, _) = Worker::new(d, 1, &me(), tx).unwrap();
     w.begin();
     Harness { w, rx, events, clock, server, store }
@@ -113,6 +115,17 @@ pub(super) fn harness(chat: Chat) -> Harness {
 }
 
 impl Harness {
+    /// The same with a Webex in which what isn't listed isn't there, whatever is supposed of it now.
+    pub(super) fn proving(self) -> Harness {
+        self.supposing(true)
+    }
+
+    /// What isn't listed isn't there (`absence_proves`), or that proves nothing.
+    pub(super) fn supposing(mut self, absence_proves: bool) -> Harness {
+        self.w.d.absence_proves = absence_proves;
+        self
+    }
+
     /// What was told since the last time.
     pub(super) fn told(&self) -> Vec<Event> {
         self.events.lock().unwrap().drain(..).map(|(_, e)| e).collect()

@@ -1050,12 +1050,14 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   all, however steadily it is answered. When the copy can't be opened, what is handed over is told as not
   kept, and each new start tries again.
 - **A message is never doubled in silence, nor lost without a word** (`outbox/checking.rs`). Webex has no
-  key against doubles, so it is written down as going before it goes. Its answer lost, or a 5xx, the last
-  two pages of its space are read five seconds later for a message of the user's that wasn't known, made
+  key against doubles, so it is written down as going before it goes. Only a 400, 401, 403, 404, 413, 415 or
+  429 says that it wasn't taken. Its answer lost, or any other status, the last two pages of its space are read five seconds later for a message of the user's that wasn't known, made
   since by Webex's clock, with the same words, parent and number of files. Found: it went. Absent from a
-  time read whole, and still absent once a listing can't be behind (`assumed::LAG_MS`, a minute): sent
-  again, three times in all. Any doubt (Webex never saying its time is one), and any file: "not confirmed", and its writer decides; sent
-  again by them, it is looked for once more first. The same is done of what was going as Quatrelle ended.
+  time read whole, and still absent once a listing can't be behind (`assumed::LAG_MS`, a minute): "not
+  confirmed", and its writer decides; sent again by them, it is looked for once more first. Once a real
+  Webex showed that such an absence proves that it isn't there (`assumed::ABSENCE_IS_PROOF`, `false` until
+  then), it is sent again by itself, three times in all, but for a file, or for any doubt (Webex never
+  saying its time is one). The same is done of what was going as Quatrelle ended.
 - **Edits and deletions** (`outbox/changes.rs`) do no harm twice: they are asked again, three times when
   Webex fails on them; the old words stay until Webex has the new ones.
 - **A new conversation** (`outbox/direct.rs`) goes now or the window is told that it didn't. Its answer

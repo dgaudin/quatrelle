@@ -129,7 +129,7 @@ fn a_message_says_its_looks_whom_it_mentions_and_what_it_answers() {
 /// next.
 #[test]
 fn each_space_has_its_own_order() {
-    let mut h = ready();
+    let mut h = ready().proving();
     h.fake(|c| c.cut = 1);
     for (space, local, words) in [("s0", "webex-1", "one"), ("s0", "webex-2", "two"), ("s1", "webex-3", "three")] {
         h.send(space, local, words);

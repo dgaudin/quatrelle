@@ -10,12 +10,13 @@ fn not_sent(reason: Unsent) -> OutState {
 }
 
 /// The answer to a message is lost, or the message is: it is there once in the end, and nothing on screen
-/// says otherwise.
+/// says otherwise. Where a listing doesn't prove what isn't there, one that was lost is said not to be
+/// confirmed, and goes on its writer's word.
 #[test]
 fn an_answer_lost_makes_neither_two_nor_none() {
-    for follows in [true, false] {
+    for (follows, proves) in [(true, true), (true, false), (false, true), (false, false)] {
         for arrived in [true, false] {
-            let mut w = Whole::begun(&format!("lost-{follows}-{arrived}"), follows);
+            let mut w = Whole::begun(&format!("lost-{follows}-{proves}-{arrived}"), follows).supposing(proves);
             w.open("s0");
             w.fake(|c| if arrived { c.lost = Some("send") } else { c.cut = 1 });
             w.say("s0", "ok");
@@ -25,19 +26,25 @@ fn an_answer_lost_makes_neither_two_nor_none() {
             // The same words, written meanwhile, are another message.
             w.say("s0", "ok");
             w.during(180);
-            assert_eq!(w.posted_by("ana"), ["ok", "ok"], "{follows} {arrived}");
+            if !arrived && !proves {
+                assert_eq!((w.posted_by("ana").len(), w.on_screen().1), (1, vec![("ok".to_string(), not_sent(Unsent::Unconfirmed))]));
+                w.run("webex.retry", json!({"local": w.s.webex_chats.outgoing[0].local}));
+                w.during(60);
+            }
+            assert_eq!(w.posted_by("ana"), ["ok", "ok"], "{follows} {proves} {arrived}");
             let (words, going) = w.on_screen();
-            assert_eq!((words.iter().filter(|t| *t == "ok").count(), going), (2, vec![]), "{follows} {arrived}");
+            assert_eq!((words.iter().filter(|t| *t == "ok").count(), going), (2, vec![]), "{follows} {proves} {arrived}");
         }
     }
 }
 
-/// Quatrelle ends while a message goes, whose answer never came: the next start looks for it first. Written
-/// offline, it goes at the next start; the list is there before Webex is.
+/// Quatrelle ends while a message goes, whose answer never came: the next start looks for it first, and it
+/// isn't sent again unasked where a listing doesn't prove that it isn't there. Written offline, it goes at
+/// the next start; the list is there before Webex is.
 #[test]
 fn a_restart_neither_loses_nor_doubles() {
-    for arrived in [true, false] {
-        let mut w = Whole::begun(&format!("restart-{arrived}"), true);
+    for (arrived, proves) in [(true, true), (true, false), (false, true), (false, false)] {
+        let mut w = Whole::begun(&format!("restart-{arrived}-{proves}"), true).supposing(proves);
         w.open("s0");
         w.fake(|c| if arrived { c.lost = Some("send") } else { c.cut = 1 });
         w.say("s0", "one");
@@ -52,9 +59,16 @@ fn a_restart_neither_loses_nor_doubles() {
         assert_eq!((w.s.webex_chats.rows.len(), w.s.webex_unsent() <= 2), (3, true));
         assert_eq!(w.posts() - before, 1, "the first is looked for before anything is sent of it");
         w.during(180);
+        if !arrived && !proves {
+            assert_eq!((w.posted_by("ana"), w.on_screen().1), (vec!["two".to_string()], vec![]));
+            w.open("s0");
+            assert_eq!(w.on_screen().1, [("one".to_string(), not_sent(Unsent::Unconfirmed))]);
+            w.run("webex.retry", json!({"local": w.s.webex_chats.outgoing[0].local}));
+            w.during(60);
+        }
         let mut posted = w.posted_by("ana");
         posted.sort();
-        assert_eq!((posted, w.s.webex_unsent()), (vec!["one".to_string(), "two".to_string()], 0), "{arrived}");
+        assert_eq!((posted, w.s.webex_unsent()), (vec!["one".to_string(), "two".to_string()], 0), "{arrived} {proves}");
     }
 }
 

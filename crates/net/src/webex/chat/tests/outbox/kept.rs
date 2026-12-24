@@ -27,8 +27,8 @@ fn what_waits_goes_after_a_restart() {
 /// Quatrelle ends while it goes: it is looked for before it is sent again.
 #[test]
 fn what_was_going_is_looked_for_before_it_is_sent_again() {
-    for there in [true, false] {
-        let mut h = ready();
+    for (there, proves) in [(true, true), (true, false), (false, true), (false, false)] {
+        let mut h = ready().supposing(proves);
         h.fake(|c| if there { c.lost = Some("send") } else { c.cut = 1 });
         h.send("s0", "webex-1", "ok");
         h.settle();
@@ -39,7 +39,12 @@ fn what_was_going_is_looked_for_before_it_is_sent_again() {
         let looked = calls.iter().position(|c| c.starts_with("GET /v1/messages?roomId=")).unwrap();
         assert!(!calls[..looked].iter().any(|c| c.starts_with("POST /v1/messages")), "{calls:?}");
         h.during(120);
-        assert_eq!((h.posted("s0").len(), h.posts(), stand(&h.told())), (1, if there { 1 } else { 2 }, vec![]));
+        let (posted, posts, left) = match (there, proves) {
+            (true, _) => (1, 1, vec![]),
+            (false, true) => (1, 2, vec![]),
+            (false, false) => (0, 1, vec![not_sent("webex-1", Unsent::Unconfirmed, None)]),
+        };
+        assert_eq!((h.posted("s0").len(), h.posts(), stand(&h.told())), (posted, posts, left), "{there} {proves}");
     }
 }
 

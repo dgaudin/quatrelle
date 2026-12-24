@@ -27,6 +27,12 @@ pub const ACTIVITY_FOLLOWS: bool = true;
 /// milliseconds: until then what isn't in it isn't gone. To be tried: a message listed as it is sent.
 pub const LAG_MS: i64 = 60_000;
 
+/// Whether a message whose answer was lost, and that a listing read after [`LAG_MS`] doesn't have, is
+/// proven not to be there, and is sent again by itself, three times in all. That takes a listing that has
+/// the answers to a message too, and is never further behind: `false` until a real account showed both, and
+/// its writer is asked. The check, with `--say`: `message sent` and `reply sent`, each `read back`.
+pub const ABSENCE_IS_PROOF: bool = false;
+
 /// The longest message, in bytes of what is sent (the Markdown, when it is written so). To be tried: one
 /// of 7,439 bytes, one of 7,440.
 pub const LONGEST: usize = 7_439;
