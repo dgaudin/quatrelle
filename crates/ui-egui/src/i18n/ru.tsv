@@ -4850,6 +4850,17 @@ key	Right	Вправо
 	Left out	Не включать
 	Reminder for new appointments	Напоминание для новых встреч
 	Reminder for new all-day events	Напоминание для новых событий на весь день
+	Empty Deleted Items	Очистить «Удалённые»
+	Empty Deleted Items when Quatrelle quits	Очищать «Удалённые» при выходе из Quatrelle
+	Empty Deleted Items?	Очистить «Удалённые»?
+	These messages will be deleted for good:	Эти сообщения будут удалены навсегда:
+	{account}: {n}	{account}: {n}
+	Older messages that are only on the server stay there.	Более старые сообщения, которые есть только на сервере, останутся там.
+	An account that isn't connected empties its own the next time it connects.	Неподключённая учётная запись очистит свои при следующем подключении.
+	Empty and close	Очистить и закрыть
+	Close without emptying	Закрыть, не очищая
 	Opening and quitting	Запуск и выход
 	Folder shown when Quatrelle opens	Папка, которая показывается при запуске Quatrelle
 	The folder last shown	Последняя показанная папка
+	It asks each time, with the number of messages in each account. They are deleted for good.	Каждый раз задаётся вопрос с числом сообщений в каждой учётной записи. Они удаляются навсегда.
+	An account that keeps nothing on this computer is left as it is.	Учётная запись, которая ничего не хранит на этом компьютере, остаётся как есть.

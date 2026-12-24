@@ -4849,6 +4849,17 @@ key	Right	Derecha
 	Left out	No incluido
 	Reminder for new appointments	Recordatorio de las citas nuevas
 	Reminder for new all-day events	Recordatorio de los eventos nuevos de todo el día
+	Empty Deleted Items	Vaciar elementos eliminados
+	Empty Deleted Items when Quatrelle quits	Vaciar los elementos eliminados al salir de Quatrelle
+	Empty Deleted Items?	¿Vaciar los elementos eliminados?
+	These messages will be deleted for good:	Estos mensajes se eliminarán definitivamente:
+	{account}: {n}	{account}: {n}
+	Older messages that are only on the server stay there.	Los mensajes más antiguos que solo están en el servidor se quedan allí.
+	An account that isn't connected empties its own the next time it connects.	Una cuenta sin conexión vaciará los suyos la próxima vez que se conecte.
+	Empty and close	Vaciar y cerrar
+	Close without emptying	Cerrar sin vaciar
 	Opening and quitting	Abrir y salir
 	Folder shown when Quatrelle opens	Carpeta que se muestra al abrir Quatrelle
 	The folder last shown	La última carpeta mostrada
+	It asks each time, with the number of messages in each account. They are deleted for good.	Pregunta cada vez, con el número de mensajes de cada cuenta. Se eliminan definitivamente.
+	An account that keeps nothing on this computer is left as it is.	Una cuenta que no guarda nada en este equipo se queda como está.

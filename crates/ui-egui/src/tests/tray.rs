@@ -13,6 +13,8 @@ use egui::ViewportCommand;
 use super::*;
 use crate::{Action, TrayAction, TrayIcon};
 
+mod emptying;
+
 /// What the fake notification area was shown, and what's done with its icon next.
 #[derive(Default)]
 struct Area {

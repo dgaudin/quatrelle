@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! File › Options › General: the folder Quatrelle opens on (`options.startFolder`).
+//! File › Options › General: the folder Quatrelle opens on (`options.startFolder`), and whether
+//! quitting offers to empty Deleted Items (`options.emptyDeletedOnQuit`).
 
 use quatrelle_engine::StartAt;
 
@@ -12,6 +13,15 @@ pub(super) fn card(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>)
     o.group(ui, tl!("Opening and quitting"), None, &mut |ui| {
         let label = tl!("Folder shown when Quatrelle opens");
         o.setting(ui, true, label, None, &mut |ui| start_folder(ui, s, label, acts));
+        let label = tl!("Empty Deleted Items when Quatrelle quits");
+        let mut about = tl!("It asks each time, with the number of messages in each account. They are deleted for good.").to_string();
+        if s.accounts.iter().any(|a| a.config.keeps_online()) {
+            about.push(' ');
+            about.push_str(tl!("An account that keeps nothing on this computer is left as it is."));
+        }
+        o.setting(ui, false, label, Some(&about), &mut |ui| {
+            o.switch(ui, s.prefs.defaults.empty_deleted, label, "options.emptyDeletedOnQuit", acts);
+        });
     });
 }
 

@@ -4857,6 +4857,17 @@ key	Right	向右键
 	Left out	不包含
 	Reminder for new appointments	新约会的提醒
 	Reminder for new all-day events	新全天事件的提醒
+	Empty Deleted Items	清空已删除邮件
+	Empty Deleted Items when Quatrelle quits	退出 Quatrelle 时清空已删除邮件
+	Empty Deleted Items?	清空已删除邮件？
+	These messages will be deleted for good:	以下邮件将被永久删除：
+	{account}: {n}	{account}：{n}
+	Older messages that are only on the server stay there.	仅存于服务器上的较旧邮件会保留。
+	An account that isn't connected empties its own the next time it connects.	未连接的账户将在下次连接时清空。
+	Empty and close	清空并关闭
+	Close without emptying	关闭但不清空
 	Opening and quitting	打开与退出
 	Folder shown when Quatrelle opens	打开 Quatrelle 时显示的文件夹
 	The folder last shown	上次显示的文件夹
+	It asks each time, with the number of messages in each account. They are deleted for good.	每次都会询问，并显示各账户的邮件数。邮件将被永久删除。
+	An account that keeps nothing on this computer is left as it is.	不在此计算机上保存任何内容的账户保持不变。

@@ -5,8 +5,10 @@
 
 use super::*;
 
+mod emptying;
 mod marks;
 mod subject;
+pub use emptying::DeletedItems;
 pub(crate) use marks::LocalMarks;
 pub use marks::MarkWork;
 pub(crate) use subject::Subjects;

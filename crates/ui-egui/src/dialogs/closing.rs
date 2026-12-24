@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 //! Dialogs: what closing Quatrelle would leave behind (messages being written, what online-only
-//! accounts hold in memory, voice messages, an update about to be installed or still downloading).
+//! accounts hold in memory, voice messages, an update about to be installed or still downloading),
+//! and whether to empty Deleted Items as it quits.
+
+use quatrelle_engine::model::pim::teams::one_line;
 
 use super::*;
 use crate::UpdateState;
@@ -118,6 +121,46 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
                 if (save.clicked() || enter(ui)) && refused == 0 {
                     acts.push(Action::Run("compose.keepAll", json!({})));
                     acts.push(Action::CloseAnyway);
+                    keep = false;
+                }
+            });
+            keep
+        }
+        Dialog::EmptyOnClose(what) => {
+            ui.set_width(440.0);
+            title(ui, t, "Empty Deleted Items?");
+            let say = |ui: &mut Ui, text: &str, color: egui::Color32| {
+                ui.add(egui::Label::new(RichText::new(text).color(color)).wrap());
+            };
+            say(ui, tl!("These messages will be deleted for good:"), t.dim);
+            ui.add_space(4.0);
+            egui::ScrollArea::vertical().id_salt("empty-on-close").max_height(180.0).show(ui, |ui| {
+                for d in what.iter() {
+                    let line = tf!("{account}: {n}", account = one_line(&d.name), n = d.keys.len());
+                    say(ui, &line, t.text);
+                }
+            });
+            if what.iter().any(|d| d.more > 0) {
+                ui.add_space(4.0);
+                say(ui, tl!("Older messages that are only on the server stay there."), t.dim);
+            }
+            if what.iter().any(|d| d.later) {
+                ui.add_space(4.0);
+                say(ui, tl!("An account that isn't connected empties its own the next time it connects."), t.dim);
+            }
+            ui.add_space(10.0);
+            let mut keep = true;
+            button_row(ui, |ui| {
+                if ui.button(tl!("Cancel")).clicked() {
+                    keep = false;
+                }
+                if ui.button(tl!("Empty and close")).clicked() {
+                    acts.push(Action::DeletedOnClose(std::mem::take(what)));
+                    keep = false;
+                }
+                // The safe answer is the default one: Enter deletes nothing.
+                if widgets::primary_button(ui, "Close without emptying", t, true).clicked() || (keep && enter(ui)) {
+                    acts.push(Action::DeletedOnClose(Vec::new()));
                     keep = false;
                 }
             });

@@ -49,7 +49,7 @@ pub use accounts::{
     ACCOUNTS_UNREAD, AccountCheck, AccountState, Cancel, ImportState, UnfinishedImport, UpdateCheck, VacationState, WorkKind, WorkLine, newer_release,
 };
 use changing::UNDO_DEPTH;
-pub use changing::{MarkWork, Undo};
+pub use changing::{DeletedItems, MarkWork, Undo};
 #[cfg(test)]
 pub(crate) use listing::arrange_list;
 pub use listing::{ARRANGE_HEADINGS, Arrange, FolderRef, ListFilter, OUTBOX, PreviewWork, PreviewsRead, Row, View};

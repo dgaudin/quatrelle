@@ -27,6 +27,8 @@ pub enum Action {
     /// Closing, with the update asked about: installed as Quatrelle closes (true), or kept for
     /// later (false).
     UpdateOnClose(bool),
+    /// What to delete for good of what Deleted Items holds before closing (none: nothing).
+    DeletedOnClose(Vec<quatrelle_engine::DeletedItems>),
     Open(MessageKey),
     /// Open a message chosen by itself, not by its row: what's done next is done to it alone,
     /// even the newest of a folded conversation ([`Session::open_alone`]).

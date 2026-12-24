@@ -4846,6 +4846,17 @@ key	Right	חץ ימינה
 	Left out	לא נכללת
 	Reminder for new appointments	תזכורת לפגישות חדשות
 	Reminder for new all-day events	תזכורת לאירועים חדשים של יום שלם
+	Empty Deleted Items	ריקון הפריטים שנמחקו
+	Empty Deleted Items when Quatrelle quits	לרוקן את הפריטים שנמחקו ביציאה מ־Quatrelle
+	Empty Deleted Items?	לרוקן את הפריטים שנמחקו?
+	These messages will be deleted for good:	ההודעות האלה יימחקו לצמיתות:
+	{account}: {n}	{account}: {n}
+	Older messages that are only on the server stay there.	הודעות ישנות יותר שנמצאות רק בשרת נשארות שם.
+	An account that isn't connected empties its own the next time it connects.	חשבון שאינו מחובר ירוקן את שלו בפעם הבאה שיתחבר.
+	Empty and close	לרוקן ולסגור
+	Close without emptying	לסגור בלי לרוקן
 	Opening and quitting	פתיחה ויציאה
 	Folder shown when Quatrelle opens	התיקייה שמוצגת כש־Quatrelle נפתח
 	The folder last shown	התיקייה האחרונה שהוצגה
+	It asks each time, with the number of messages in each account. They are deleted for good.	בכל פעם תוצג שאלה עם מספר ההודעות בכל חשבון. הן נמחקות לצמיתות.
+	An account that keeps nothing on this computer is left as it is.	חשבון שאינו שומר דבר במחשב הזה נשאר כפי שהוא.

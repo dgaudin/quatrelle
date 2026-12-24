@@ -28,6 +28,18 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.empty_folder(&account, &folder)
         })
         .params(r#"{"account"?: string, "folder"?: string (Deleted Items and Junk are emptied for good; any other folder's mail goes to Deleted Items), "role"?: "trash"|"junk"}"#).asks(),
+        CommandSpec::new("folder.emptyDeleted", "Empty Deleted Items", "Closing Quatrelle", |s, v| {
+            let accounts: Option<Vec<&str>> = match v.get("accounts") {
+                None => None,
+                Some(a) => {
+                    let ids = a.as_array().map(|l| l.iter().map(Value::as_str).collect::<Option<Vec<_>>>());
+                    Some(ids.flatten().ok_or_else(|| CmdError::Params("`accounts` is a list of account ids".into()))?)
+                }
+            };
+            s.empty_deleted_of(accounts.as_deref())
+        })
+        .params(r#"{"accounts"?: [string] (default: every account)} → {"emptied": [{"account", "messages": how many went, "more": how many the server has there besides, not listed here and left, "later": bool (at its next connection)}]} (deletes for good the messages listed in each account's own Deleted Items; not those of an account that keeps nothing on this computer)"#)
+        .asks(),
         CommandSpec::new("folder.recoverDeleted", "Recover deleted items", "Folder › Deleted Items", |s, v| {
             let account = account_param(s, v)?;
             s.recover_deleted(&account)

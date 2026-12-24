@@ -60,6 +60,9 @@ impl MailApp {
                 true
             } else if self.ask_about_lost(false) {
                 true
+            } else if self.ask_about_deleted() {
+                // Deleted Items emptied as Quatrelle quits, once it's said what goes.
+                true
             } else if self.ask_about_update() {
                 // An update about to be installed, or still downloading: said first.
                 self.ask_update_on_close();
@@ -97,6 +100,35 @@ impl MailApp {
         self.ui.dialog_for = None;
         self.ui.close_asked = true;
         true
+    }
+
+    /// Asks whether to delete for good what Deleted Items holds, when quitting is to offer it (File ›
+    /// Options › General) and it holds something; once for a close. Whether it asked. A close
+    /// nobody is asked about (the system ending the session, a graphics device lost) deletes
+    /// nothing.
+    pub(crate) fn ask_about_deleted(&mut self) -> bool {
+        if !self.session.prefs.defaults.empty_deleted || self.ui.deleted_answered {
+            return false;
+        }
+        let what = self.session.deleted_items();
+        if what.is_empty() {
+            return false;
+        }
+        self.ui.dialog = Some(Dialog::EmptyOnClose(what));
+        self.ui.dialog_for = None;
+        self.ui.close_asked = true;
+        true
+    }
+
+    /// The answer: what was said is deleted for good, and nothing else. It's in each account's queue
+    /// of changes before Quatrelle goes; no server is waited for.
+    pub(crate) fn empty_on_close(&mut self, what: &[quatrelle_engine::DeletedItems]) {
+        self.ui.deleted_answered = true;
+        if !what.is_empty() {
+            let n = self.session.empty_deleted(what);
+            log::info!("closing: {n} messages of Deleted Items deleted for good, as asked");
+            self.flush_jobs();
+        }
     }
 
     /// The voice messages closing would lose: those on their way, and those recorded and not sent,

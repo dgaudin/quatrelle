@@ -44,7 +44,7 @@ impl Dialog {
 
     /// A question asked as Quatrelle closes.
     pub fn about_closing(&self) -> bool {
-        matches!(self, Dialog::SaveOnClose(_) | Dialog::LostOnClose { .. } | Dialog::UpdateOnClose(_))
+        matches!(self, Dialog::SaveOnClose(_) | Dialog::LostOnClose { .. } | Dialog::UpdateOnClose(_) | Dialog::EmptyOnClose(_))
     }
 
     /// Whether this is the list `d` was opened from, back once `d` is done with (upstream #492):

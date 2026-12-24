@@ -4860,6 +4860,17 @@ key	Right	向右鍵
 	Left out	不包含
 	Reminder for new appointments	新約會的提醒
 	Reminder for new all-day events	新全天活動的提醒
+	Empty Deleted Items	清空刪除的郵件
+	Empty Deleted Items when Quatrelle quits	結束 Quatrelle 時清空刪除的郵件
+	Empty Deleted Items?	清空刪除的郵件？
+	These messages will be deleted for good:	以下郵件將被永久刪除：
+	{account}: {n}	{account}：{n}
+	Older messages that are only on the server stay there.	僅存於伺服器上的較舊郵件會保留。
+	An account that isn't connected empties its own the next time it connects.	未連線的帳戶會在下次連線時清空。
+	Empty and close	清空並關閉
+	Close without emptying	關閉但不清空
 	Opening and quitting	開啟與結束
 	Folder shown when Quatrelle opens	開啟 Quatrelle 時顯示的資料夾
 	The folder last shown	上次顯示的資料夾
+	It asks each time, with the number of messages in each account. They are deleted for good.	每次都會詢問，並顯示各帳戶的郵件數。郵件將被永久刪除。
+	An account that keeps nothing on this computer is left as it is.	不在此電腦上保存任何內容的帳戶保持不變。

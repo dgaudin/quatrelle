@@ -4849,6 +4849,17 @@ key	Right	Droite
 	Left out	Non inclus
 	Reminder for new appointments	Rappel des nouveaux rendez-vous
 	Reminder for new all-day events	Rappel des nouvelles journées entières
+	Empty Deleted Items	Vider les éléments supprimés
+	Empty Deleted Items when Quatrelle quits	Vider les éléments supprimés en quittant Quatrelle
+	Empty Deleted Items?	Vider les éléments supprimés ?
+	These messages will be deleted for good:	Ces messages seront effacés définitivement :
+	{account}: {n}	{account} : {n}
+	Older messages that are only on the server stay there.	Les messages plus anciens, présents seulement sur le serveur, y restent.
+	An account that isn't connected empties its own the next time it connects.	Un compte qui n’est pas connecté videra les siens à sa prochaine connexion.
+	Empty and close	Vider et fermer
+	Close without emptying	Fermer sans vider
 	Opening and quitting	Ouverture et fermeture
 	Folder shown when Quatrelle opens	Dossier affiché à l’ouverture de Quatrelle
 	The folder last shown	Le dernier dossier affiché
+	It asks each time, with the number of messages in each account. They are deleted for good.	Une question est posée à chaque fois, avec le nombre de messages de chaque compte. Ils sont effacés définitivement.
+	An account that keeps nothing on this computer is left as it is.	Un compte qui ne garde rien sur cet ordinateur n’est pas touché.

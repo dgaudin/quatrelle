@@ -4854,6 +4854,17 @@ key	Right	سهم لليمين
 	Left out	غير مضمَّنة
 	Reminder for new appointments	تذكير المواعيد الجديدة
 	Reminder for new all-day events	تذكير الأحداث الجديدة التي تستمر طوال اليوم
+	Empty Deleted Items	إفراغ العناصر المحذوفة
+	Empty Deleted Items when Quatrelle quits	إفراغ العناصر المحذوفة عند إنهاء Quatrelle
+	Empty Deleted Items?	هل تريد إفراغ العناصر المحذوفة؟
+	These messages will be deleted for good:	ستُحذف هذه الرسائل نهائيًا:
+	{account}: {n}	{account}: {n}
+	Older messages that are only on the server stay there.	تبقى الرسائل الأقدم الموجودة على الخادم فقط في مكانها.
+	An account that isn't connected empties its own the next time it connects.	الحساب غير المتصل يُفرغ عناصره عند اتصاله في المرة القادمة.
+	Empty and close	إفراغ وإغلاق
+	Close without emptying	إغلاق دون إفراغ
 	Opening and quitting	الفتح والإنهاء
 	Folder shown when Quatrelle opens	المجلد المعروض عند فتح Quatrelle
 	The folder last shown	آخر مجلد عُرض
+	It asks each time, with the number of messages in each account. They are deleted for good.	يُطرح السؤال في كل مرة مع عدد الرسائل في كل حساب. وتُحذف نهائيًا.
+	An account that keeps nothing on this computer is left as it is.	يبقى الحساب الذي لا يحفظ شيئًا على هذا الكمبيوتر كما هو.

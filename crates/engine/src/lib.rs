@@ -90,7 +90,7 @@ pub use session::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
 };
 // What is written and done unless it's said otherwise (File › Options).
-pub use session::{ALL_DAY_REMINDER, Defaults, FONT_NAME_MAX, Original, REMINDER, StartAt, WritingLook, font_name};
+pub use session::{ALL_DAY_REMINDER, Defaults, DeletedItems, FONT_NAME_MAX, Original, REMINDER, StartAt, WritingLook, font_name};
 // Calendar, People and Tasks on paper (upstream issue #329).
 pub use cmd::CalStyle;
 // A message sent again, or made the start of a new one.

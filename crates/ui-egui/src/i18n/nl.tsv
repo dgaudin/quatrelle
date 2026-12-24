@@ -4847,6 +4847,17 @@ key	Right	Rechts
 	Left out	Weggelaten
 	Reminder for new appointments	Herinnering voor nieuwe afspraken
 	Reminder for new all-day events	Herinnering voor nieuwe afspraken van een hele dag
+	Empty Deleted Items	Verwijderde items leegmaken
+	Empty Deleted Items when Quatrelle quits	Verwijderde items leegmaken bij het afsluiten van Quatrelle
+	Empty Deleted Items?	Verwijderde items leegmaken?
+	These messages will be deleted for good:	Deze berichten worden definitief verwijderd:
+	{account}: {n}	{account}: {n}
+	Older messages that are only on the server stay there.	Oudere berichten die alleen op de server staan, blijven daar.
+	An account that isn't connected empties its own the next time it connects.	Een account zonder verbinding maakt de zijne leeg zodra het weer verbinding heeft.
+	Empty and close	Leegmaken en sluiten
+	Close without emptying	Sluiten zonder leegmaken
 	Opening and quitting	Openen en afsluiten
 	Folder shown when Quatrelle opens	Map die wordt getoond als Quatrelle opent
 	The folder last shown	De laatst getoonde map
+	It asks each time, with the number of messages in each account. They are deleted for good.	Er wordt elke keer gevraagd, met het aantal berichten per account. Ze worden definitief verwijderd.
+	An account that keeps nothing on this computer is left as it is.	Een account dat niets op deze computer bewaart, blijft zoals het is.

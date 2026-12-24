@@ -10,6 +10,7 @@ use super::*;
 mod age;
 mod archive;
 mod copying;
+mod emptied_on_quit;
 mod graph_between;
 mod kept_unread;
 mod not_kept;

@@ -67,6 +67,8 @@ pub struct UiState {
     pub(crate) update_told: Option<String>,
     /// What to do with the update as Quatrelle closes was answered: closing asks no more.
     pub(crate) update_answered: bool,
+    /// Whether to empty Deleted Items as Quatrelle quits was answered for this close.
+    pub(crate) deleted_answered: bool,
     /// Restart now was chosen: the new version opens once installed, if the close goes ahead.
     pub(crate) restart_wanted: bool,
     /// A question about closing is (or was) on screen; put away, the close is off.

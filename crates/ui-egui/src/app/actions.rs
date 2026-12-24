@@ -238,6 +238,8 @@ impl MailApp {
                 // message, so what closing would lose of them is still said.
                 if !self.ui.voices_told && self.ask_about_lost(true) {
                     // Its answer comes back here.
+                } else if self.ask_about_deleted() {
+                    // So does this one's.
                 } else if self.ask_about_update() {
                     // What becomes of an update is still said before Quatrelle goes; its answer closes
                     // (and Cancel there leaves the next close asking everything again).
@@ -257,6 +259,10 @@ impl MailApp {
                 }
             }
             Action::UpdateNow(page) => self.update_now(page),
+            Action::DeletedOnClose(what) => {
+                self.empty_on_close(&what);
+                self.act(Action::CloseAnyway);
+            }
             Action::UpdateOnClose(install) => {
                 if !install {
                     self.services.keep_update_for_later();

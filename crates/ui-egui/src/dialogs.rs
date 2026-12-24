@@ -131,6 +131,9 @@ pub enum Dialog {
     },
     /// Closing with an update about to be installed, or still downloading: what becomes of it.
     UpdateOnClose(crate::UpdateState),
+    /// Quitting: delete for good what each account's Deleted Items holds (File › Options ›
+    /// General)?
+    EmptyOnClose(Vec<quatrelle_engine::DeletedItems>),
     /// Delete pressed on an appointment of a series (its uid, the occurrence's start, its
     /// subject, the copy selected): this occurrence, or the series?
     DeleteOccurrence {
@@ -712,7 +715,9 @@ fn body(
 ) -> bool {
     // Each kind is drawn by its group; listing them all here keeps the match exhaustive.
     match d {
-        Dialog::LostOnClose { .. } | Dialog::SaveOnClose(..) | Dialog::UpdateOnClose(..) => closing::draw(ui, d, s, t, acts),
+        Dialog::LostOnClose { .. } | Dialog::SaveOnClose(..) | Dialog::UpdateOnClose(..) | Dialog::EmptyOnClose(..) => {
+            closing::draw(ui, d, s, t, acts)
+        }
         Dialog::AddAccount(..)
         | Dialog::Password { .. }
         | Dialog::NextcloudPassword(..)

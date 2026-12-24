@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! Commands: what is done unless it's said otherwise (File › Options): how messages are written and
-//! answered, the reminders of new events, where Quatrelle opens.
+//! answered, the reminders of new events, how Quatrelle opens and quits.
 
 use super::*;
 use crate::{Original, StartAt, View, WritingLook};
@@ -20,6 +20,13 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("options.startFolder", "Folder shown when Quatrelle opens", "File › Options › General", start_folder).params(
             r#"{"at": "inbox" (the first account's) | "last" (the folder last shown) | "folder", "account"?: string, "folder"?: string (with "folder": its account's id and path)} → as given (one gone by then: the Inbox)"#,
         ),
+        // What it leads to deletes mail for good, though never without the user's yes: asked.
+        CommandSpec::new("options.emptyDeletedOnQuit", "Empty Deleted Items when Quatrelle quits", "File › Options › General", |s, v| {
+            s.prefs.defaults.empty_deleted = p::bool(v, "on").unwrap_or(!s.prefs.defaults.empty_deleted);
+            Ok(json!({"on": s.prefs.defaults.empty_deleted}))
+        })
+        .params(r#"{"on"?: bool (as Quatrelle quits, it asks each time whether to delete for good what each account's Deleted Items holds; default: the other way; kept)}"#)
+        .asks(),
     ]
 }
 

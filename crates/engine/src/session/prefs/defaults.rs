@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! What is done unless it's said otherwise (File › Options): how messages are written and answered,
-//! the reminders of new events, where Quatrelle opens. Kept
+//! the reminders of new events, how Quatrelle opens and quits. Kept
 //! together in the settings under `defaults`, each read alone: one that isn't what it should be
 //! starts as it does for everyone, the others are kept.
 
@@ -76,6 +76,9 @@ pub struct Defaults {
     /// it starts; none: without one.
     pub reminder: Option<i64>,
     pub all_day_reminder: Option<i64>,
+    /// As Quatrelle quits, it asks whether to delete for good what Deleted Items holds.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub empty_deleted: bool,
     /// The folder shown as Quatrelle opens, and the one last shown (kept while it's the start).
     #[serde(skip_serializing_if = "StartAt::is_inbox")]
     pub start: StartAt,
@@ -94,6 +97,7 @@ impl Default for Defaults {
             quote_sign: None,
             reminder: Some(REMINDER),
             all_day_reminder: Some(ALL_DAY_REMINDER),
+            empty_deleted: false,
             start: StartAt::Inbox,
             last_view: None,
         }
@@ -140,6 +144,8 @@ impl Defaults {
             quote_sign: text("quoteSign").and_then(quatrelle_mime::quote_sign).filter(|s| *s != quatrelle_mime::QUOTE_SIGN).map(str::to_string),
             reminder: reminder("reminder", first.reminder),
             all_day_reminder: reminder("allDayReminder", first.all_day_reminder),
+            // Only a plain yes turns it on.
+            empty_deleted: v.get("emptyDeleted") == Some(&Value::Bool(true)),
             start: StartAt::read(v.get("start")),
             last_view: start::read_view(v.get("lastView")),
         }

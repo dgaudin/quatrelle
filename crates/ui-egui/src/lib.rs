@@ -224,6 +224,7 @@ impl MailApp {
                 update_later: None,
                 update_told: None,
                 update_answered: false,
+                deleted_answered: false,
                 restart_wanted: false,
                 close_asked: false,
                 reminders: reminders::State::default(),

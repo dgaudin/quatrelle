@@ -4845,6 +4845,17 @@ key	Right	Rechts
 	Left out	Weggelassen
 	Reminder for new appointments	Erinnerung für neue Termine
 	Reminder for new all-day events	Erinnerung für neue ganztägige Termine
+	Empty Deleted Items	Gelöschte Elemente leeren
+	Empty Deleted Items when Quatrelle quits	Gelöschte Elemente beim Beenden von Quatrelle leeren
+	Empty Deleted Items?	Gelöschte Elemente leeren?
+	These messages will be deleted for good:	Diese Nachrichten werden endgültig gelöscht:
+	{account}: {n}	{account}: {n}
+	Older messages that are only on the server stay there.	Ältere Nachrichten, die nur auf dem Server liegen, bleiben dort.
+	An account that isn't connected empties its own the next time it connects.	Ein nicht verbundenes Konto leert seine beim nächsten Verbinden.
+	Empty and close	Leeren und schließen
+	Close without emptying	Schließen ohne zu leeren
 	Opening and quitting	Öffnen und Beenden
 	Folder shown when Quatrelle opens	Beim Öffnen von Quatrelle angezeigter Ordner
 	The folder last shown	Der zuletzt angezeigte Ordner
+	It asks each time, with the number of messages in each account. They are deleted for good.	Es wird jedes Mal gefragt, mit der Zahl der Nachrichten je Konto. Sie werden endgültig gelöscht.
+	An account that keeps nothing on this computer is left as it is.	Ein Konto, das nichts auf diesem Computer speichert, bleibt unverändert.
