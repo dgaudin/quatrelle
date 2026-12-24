@@ -15,7 +15,7 @@ use x509_cert::attr::AttributeTypeAndValue;
 use x509_cert::builder::profile::BuilderProfile;
 use x509_cert::builder::{Builder, CertificateBuilder};
 use x509_cert::ext::pkix::name::GeneralName;
-use x509_cert::ext::pkix::{ExtendedKeyUsage, KeyUsage, KeyUsages, SubjectAltName};
+use x509_cert::ext::pkix::{BasicConstraints, ExtendedKeyUsage, SubjectAltName};
 use x509_cert::ext::{Extension, ToExtension};
 use x509_cert::name::{Name, RdnSequence, RelativeDistinguishedName};
 use x509_cert::serial_number::SerialNumber;
@@ -95,10 +95,10 @@ struct Profile {
     name: Ia5String,
 }
 
-/// The usages: signing the handshake, and taking the key of an older one. `keyCertSign` too, as the
-/// certificate signs itself: OpenSSL 1.1 takes one that says its usages without that one for
-/// somebody else's, and then looks for who that is. Not an authority's: it doesn't say it is one.
-const USAGES: [KeyUsages; 3] = [KeyUsages::DigitalSignature, KeyUsages::KeyEncipherment, KeyUsages::KeyCertSign];
+/// Either end of a TLS connection. The certificate is loaded among those a server trusts, where one
+/// that could sign others would be an authority for every name: it says it isn't one (critical), and
+/// says nothing of its key's usages. One that says some without `keyCertSign` isn't taken for
+/// self-signed by OpenSSL; with it, and without these limits, OpenSSL 3.5 takes what its key signed.
 const ENDS: [ObjectIdentifier; 2] = [oids::CLIENT_AUTH, oids::SERVER_AUTH];
 
 impl BuilderProfile for Profile {
@@ -116,10 +116,9 @@ impl BuilderProfile for Profile {
         _issuer: SubjectPublicKeyInfoRef<'_>,
         tbs: &TbsCertificate,
     ) -> builder::Result<Vec<Extension>> {
-        let usages = KeyUsage(USAGES.into_iter().fold(Default::default(), |all, one| all | one));
         let names = SubjectAltName(vec![GeneralName::DnsName(self.name.clone())]);
         Ok(vec![
-            usages.to_extension(tbs.subject(), &[])?,
+            BasicConstraints { ca: false, path_len_constraint: None }.to_extension(tbs.subject(), &[])?,
             ExtendedKeyUsage(ENDS.to_vec()).to_extension(tbs.subject(), &[])?,
             names.to_extension(tbs.subject(), &[])?,
         ])
@@ -154,6 +153,15 @@ mod tests {
         assert!(matches!((dates.not_before, dates.not_after), (Time::UtcTime(_), Time::UtcTime(_))));
         assert!(crate::cert::issued_by(id.certificate(), id.certificate()), "its own signature holds");
         assert!(crate::p12::matches_key(id.certificate(), &id.key), "the key is its own");
+        // It is nobody's authority, and says so: loaded among those a server trusts, its key vouches for
+        // no other certificate.
+        let c = crate::cert::parse(id.certificate()).unwrap();
+        let said = |oid| c.tbs_certificate().extensions().unwrap().iter().find(|e| e.extn_id == oid);
+        assert!(said(oids::KEY_USAGE).is_none(), "`keyCertSign` above all");
+        let limits = said(oids::BASIC_CONSTRAINTS).unwrap();
+        assert!(limits.critical && !BasicConstraints::from_der(limits.extn_value.as_bytes()).unwrap().ca);
+        let ends = ExtendedKeyUsage::from_der(said(oids::EXT_KEY_USAGE).unwrap().extn_value.as_bytes()).unwrap();
+        assert_eq!(ends.0, [oids::CLIENT_AUTH, oids::SERVER_AUTH]);
         let text = pem(id.certificate()).unwrap();
         assert!(text.starts_with("-----BEGIN CERTIFICATE-----\n") && !text.contains("PRIVATE"));
         assert!(self_signed("not a name", 730, now, &mut rand_core::UnwrapErr(getrandom::SysRng)).is_err());

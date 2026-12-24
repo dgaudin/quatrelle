@@ -62,15 +62,14 @@ pub const LISTEN: Duration = Duration::from_secs(12);
 /// The event a message waiting light comes with (SIP Line, RFC 3842).
 pub const MESSAGE_WAITING: &str = "message-summary";
 
-/// A password refused is a second 401 to an answer whose nonce wasn't too old (RFC 2617; Security:
-/// the nonce lasts 10 minutes by default). Wrong: `refused` with a password that is right.
-///
-/// The usages of the certificate made ([`quatrelle_smime::made`]): those of a TLS client and server,
-/// and signing certificates, which CUCM's own self-signed ones are remembered to have (ours). Wrong:
-/// the connection refused with `unknown_ca` though the certificate was loaded.
+/// How long the certificate made is valid. What it says of itself ([`quatrelle_smime::made`]): that it
+/// is for either end of a TLS connection and isn't an authority's; that CUCM takes a self-signed one
+/// that says so is ours. Wrong: the connection refused with `unknown_ca` though the certificate was
+/// loaded.
 pub const CERTIFICATE_DAYS: u32 = 730;
 
-/// What a refusal's words mean, from the `Warning` CUCM adds to it or from its reason.
+/// What a refusal's words mean (a password refused is a second 401 to an answer whose nonce wasn't too
+/// old: RFC 2617; Security: the nonce lasts 10 minutes by default), from the `Warning` CUCM adds to it or from its reason.
 pub struct Known {
     /// In the words, in lower case.
     pub words: &'static str,
