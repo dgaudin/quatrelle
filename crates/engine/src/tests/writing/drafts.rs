@@ -764,5 +764,6 @@ fn a_draft_opened_again_keeps_its_fonts() {
     let _ = std::fs::remove_dir_all(s.store.clone().unwrap().root());
 }
 
+mod again;
 mod autosave;
 mod sealed;

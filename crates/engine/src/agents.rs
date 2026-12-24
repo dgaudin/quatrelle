@@ -277,6 +277,11 @@ impl Session {
         if id == "compose.send" && crate::p::bool(params, "checked") == Some(true) {
             return Err("only the user says a message was checked before it goes: send it without `checked`, and the window asks them about what the checks find".into());
         }
+        // What's to be known before someone else's message is taken up in the user's name, or an
+        // encrypted one in the clear, is asked of the user, never answered by an agent.
+        if matches!(id, "mail.resend" | "mail.editAsNew") && crate::p::bool(params, "confirmed") == Some(true) {
+            return Err("only the user says whether to go on with someone else's message, or one that loses its encryption: run it without `confirmed`, and the window asks them".into());
+        }
         let hidden = match self.prefs.agents_hidden.is_empty() {
             true => None,
             false => self.agent_hidden_in(params, 0).or_else(|| self.agent_talk_hidden(id, params)),
