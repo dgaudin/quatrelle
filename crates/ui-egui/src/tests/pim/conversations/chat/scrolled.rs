@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
 //! UI tests: the open conversation, scrolled up in, isn't read: what comes under the view isn't on screen.
-//! Its end back there, it is read, once. The same in Teams, in Talk and in Webex.
+//! Its end back there, it is read, once. The same in Teams, in Talk and in Webex. Left scrolled up and
+//! opened again, it is where it was: nothing is read before it is drawn there.
 
 use quatrelle_engine::model::pim::webex;
 
@@ -131,4 +132,30 @@ fn a_webex_space_scrolled_up_isnt_read() {
         says(a, jobs, webex::Event::Messages { chat: ROOF.into(), messages: vec![of(80, "The last one")], fresh: true, older: true });
         says(a, jobs, webex::Event::Chats { rows: vec![space(ROOF, "Roof", 1)], whole: false });
     });
+}
+
+#[test]
+fn a_conversation_opened_again_where_it_was_scrolled_up_isnt_read() {
+    let (mut a, dir, jobs) = webex_app("scrolled-again");
+    let ctx = egui::Context::default();
+    let of = |i: i64, text: &str| super::webex::from(&format!("TT{i:03}"), BRUNO, "Bruno Lemaire", i, text);
+    let says = super::webex::list::says;
+    let rows = |unread: u32| vec![space(ROOF, "Roof", unread), space("TTother", "Garden", 0)];
+    let messages = |count: i64| (0..count).map(|i| of(i, &line(i))).collect::<Vec<_>>();
+    says(&mut a, &jobs, webex::Event::Chats { rows: rows(0), whole: true });
+    a.run("webex.open", json!({"chat": ROOF}));
+    says(&mut a, &jobs, webex::Event::Messages { chat: ROOF.into(), messages: messages(80), fresh: true, older: false });
+    rest(&ctx, &mut a);
+    wheel(&ctx, &mut a, 300.0);
+    a.run("webex.open", json!({"chat": "TTother"}));
+    rest(&ctx, &mut a);
+    says(&mut a, &jobs, webex::Event::Chats { rows: rows(1), whole: true });
+    marks(&mut a, &jobs);
+    a.run("webex.open", json!({"chat": ROOF}));
+    says(&mut a, &jobs, webex::Event::Messages { chat: ROOF.into(), messages: messages(81), fresh: true, older: false });
+    rest(&ctx, &mut a);
+    assert_eq!(marks(&mut a, &jobs), 0, "its end was never on screen");
+    wheel(&ctx, &mut a, -3000.0);
+    assert_eq!(marks(&mut a, &jobs), 1, "read once it is");
+    let _ = std::fs::remove_dir_all(dir);
 }

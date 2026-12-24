@@ -268,9 +268,10 @@ impl TeamsQueue {
 }
 
 /// Tells the engine whether the last messages of `service`'s open conversation are on screen: they aren't
-/// while it is scrolled up.
+/// while it is scrolled up, nor before it was drawn since it was opened (it may open where it was scrolled up).
 pub(crate) fn say_end_shown(s: &mut Session, c: &ConversationsUi, service: ChatService) {
-    let shown = s.chat_open(service).filter(|o| c.reading.scrolled_up.as_deref() != Some(o)).map(str::to_string);
+    let r = &c.reading;
+    let shown = s.chat_open(service).filter(|o| r.hosted_for.as_deref() == Some(o) && r.scrolled_up.as_deref() != Some(o)).map(str::to_string);
     s.chat_end_shown(service, shown.as_deref());
 }
 

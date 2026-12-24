@@ -342,8 +342,8 @@ fn the_open_chat_is_announced_while_the_window_is_away() {
         a.run("teams.open", json!({"chat": AGENDA}));
         let ctx = egui::Context::default();
         a.ui.put_away = put_away;
-        // The first frame only gets the fonts ready.
-        for _ in 0..2 {
+        // The first frame only gets the fonts ready; the second draws the chat, as the third tells.
+        for _ in 0..3 {
             frame_as(&ctx, &mut a, focused, minimized);
         }
         a.session.teams_apply(teams::Event::News { news: vec![news(AGENDA, "m1", Some("Agenda"), "Lunch?")] });

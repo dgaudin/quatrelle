@@ -209,6 +209,8 @@ pub(crate) fn show(
     let UiState { conversations: c, teams_queue, tokens, .. } = ui_state;
     if c.reading.turn_to(open) {
         c.viewing = None;
+        // Drawn now, whether its end is on screen is told at the next wake.
+        ui.ctx().request_repaint();
     }
     let (let_go, lost) = teams_queue.pictures.take_let_go();
     c.reading.let_go(&let_go, lost);
