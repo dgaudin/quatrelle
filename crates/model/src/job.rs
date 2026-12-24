@@ -855,6 +855,7 @@ pub use pgp::{
 pub use policy::{ArchiveTag, MAX_ARCHIVE_TAGS, MAX_TAG_DAYS, MAX_TAG_NAME, PolicyKind, is_tag_id};
 pub use recover::{RECOVERABLE_MAX, RECOVERABLE_PAGE, Recoverable, RecoverableKind};
 mod shared;
+pub use crate::thread::sending::{COPY_IN_SENT, COPY_STAYED, MAX_COPY_FOLDER, SENT_WITHOUT_RECEIPT, SendOptions, SentCopy};
 pub use shared::{GRAPH_MOVE_BETWEEN_REFUSED, REFUSAL_LOG_CHARS, SharedRefusal, TRASH_REFUSED, refusal_for_log};
 
 mod vacation;

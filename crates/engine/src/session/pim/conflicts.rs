@@ -279,6 +279,7 @@ impl Session {
             read_receipt: false,
             voting: String::new(),
             seven_bit: false,
+            ..Default::default()
         };
         let id = mime::new_message_id(&email, now, seed);
         let raw = match mime::build(&draft, &quatrelle_model::EmailAddress::new("Quatrelle", email), now, &id) {

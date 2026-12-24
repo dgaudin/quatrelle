@@ -64,7 +64,7 @@ pub fn with_link_headers(raw: Vec<u8>, links: &[LinkHeader]) -> Vec<u8> {
     let mut head = String::new();
     for l in links.iter().take(MAX_LINK_HEADERS) {
         let Ok(json) = serde_json::to_string(l) else { continue };
-        folded_field(&mut head, &encodify::base64::STANDARD.encode(json));
+        folded_field(&mut head, LINK_HEADER, &encodify::base64::STANDARD.encode(json));
     }
     let mut out = Vec::with_capacity(raw.len().saturating_add(head.len()));
     out.extend_from_slice(raw.get(..end).unwrap_or_default());
@@ -73,12 +73,12 @@ pub fn with_link_headers(raw: Vec<u8>, links: &[LinkHeader]) -> Vec<u8> {
     out
 }
 
-/// A [`LINK_HEADER`] field with `value` (base64: ASCII, no space), its lines at most
+/// A field `name` with `value` (base64: ASCII, no space), its lines at most
 /// [`FOLD_AT`] long, each one after the first starting with a space.
-fn folded_field(out: &mut String, value: &str) {
-    out.push_str(LINK_HEADER);
+pub(super) fn folded_field(out: &mut String, name: &str, value: &str) {
+    out.push_str(name);
     out.push_str(": ");
-    let mut room = FOLD_AT.saturating_sub(LINK_HEADER.len() + 2).max(1);
+    let mut room = FOLD_AT.saturating_sub(name.len() + 2).max(1);
     let mut rest = value;
     while !rest.is_empty() {
         let cut = room.min(rest.len());

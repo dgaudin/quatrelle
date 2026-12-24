@@ -126,6 +126,11 @@ pub(crate) fn is_report(m: &Message<'_>) -> bool {
     report_type(m).is_some()
 }
 
+/// Whether the message is a report of its delivery (RFC 3464).
+pub(super) fn is_delivery_report(m: &Message<'_>) -> bool {
+    report_type(m).is_some_and(|t| t == "delivery-status")
+}
+
 /// What the header alone establishes: an automatic reply, unless the message is a report (which
 /// the source settles); a message that is a calendar and nothing else, the meeting's request or
 /// cancellation its type's `method` says (an answer waits for its source, which says whose it is);

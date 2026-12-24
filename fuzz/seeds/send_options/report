@@ -1,0 +1,27 @@
+From: MAILER-DAEMON@mx.example.com
+Subject: Report
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=delivery-status; boundary="b"
+
+--b
+Content-Type: text/plain
+
+What became of it.
+--b
+Content-Type: message/delivery-status
+
+Original-Envelope-Id: m1+2B1@x.example
+Reporting-MTA: dns; mx.example.com
+
+Original-Recipient: rfc822; ana@example.com
+Final-Recipient: rfc822; ana@example.com
+Action: delivered
+Status: 2.0.0
+
+--b
+Content-Type: text/rfc822-headers
+
+Message-ID: <m1@x.example>
+Subject: Plans
+
+--b--

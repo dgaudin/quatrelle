@@ -627,6 +627,12 @@ pub fn fill_from_source(m: &mut Summary, raw: &[u8]) {
     if !full.forward_of.is_empty() {
         m.forward_of = full.forward_of;
     }
+    if m.sensitivity.is_normal() {
+        m.sensitivity = full.sensitivity;
+    }
+    if m.expires == 0 {
+        m.expires = full.expires;
+    }
     m.importance = if m.importance != 0 { m.importance } else { full.importance };
     // What the source says it is: its own S/MIME word beats the server's class, which can be
     // ambiguous; saying nothing removes nothing. A huge source isn't read for its kind.

@@ -31,7 +31,7 @@ use mail_builder::mime::MimePart;
 use mail_parser::{AddressList, Charset, Message, MessageParser, PartKind, TextList};
 use quatrelle_model::dates::Clock;
 use quatrelle_model::thread::norm_id;
-use quatrelle_model::{EmailAddress, Flags, MessageKey, Summary};
+use quatrelle_model::{EmailAddress, Flags, MessageKey, Sensitivity, Summary};
 use serde::{Deserialize, Serialize};
 
 mod attachments;
@@ -52,6 +52,7 @@ pub use attachments::{
     kind_of, known_code_page, parse_text_first, part_name, quoted_pictures, quoted_pictures_given, read_tnef, rtf_body, rtf_wraps_html, text_first,
     text_preview_kind, unsupported_code_page, utf16_code_page,
 };
+pub use attachments::{DeliveryReport, MAX_REPORTED, Reported, delivery_report};
 pub use attachments::{FileSizes, Files, file_sizes, files_by};
 #[doc(hidden)]
 pub use attachments::{IndexStats, index_doc_stats};
@@ -64,12 +65,12 @@ use html::*;
 pub use html::*;
 pub use outgoing::*;
 use outgoing::{b_addr, b_list, fnv};
-use reply::forward_of;
 pub use reply::{
-    BlockLink, LINK_HEADER, LINKS_CLASS, LinkHeader, LinkWords, MAX_LINK_HEADERS, QUOTE_CLASS, QuoteWords, ReplyMode, SIGNATURE_CLASS, SOURCE_HEADER,
-    draft_copy, insert_links, link_headers, links_block, quoted_body, quoted_part, reply, reply_doc, reply_head_doc, sending_options, split_marked,
-    with_link_headers,
+    BlockLink, DraftOptions, LINK_HEADER, LINKS_CLASS, LinkHeader, LinkWords, MAX_LINK_HEADERS, OPTIONS_HEADER, QUOTE_CLASS, QuoteWords, ReplyMode,
+    SIGNATURE_CLASS, SOURCE_HEADER, draft_copy, draft_options, insert_links, link_headers, links_block, quoted_body, quoted_part, reply, reply_doc,
+    reply_head_doc, sending_options, split_marked, with_draft_options, with_link_headers, written_properties,
 };
+use reply::{expires_of, forward_of, sensitivity_of};
 pub use subject::{SUBJECT_MAX, clean_subject, header_end, is_copy_of, same_but_subject, same_source, with_subject, written_message_id};
 pub use trackers::{Trackers, clean_link, link_destination, trackers, tracks_click};
 
@@ -196,6 +197,8 @@ fn summary_from_message(m: &Message<'_>, key: MessageKey, flags: Flags, size: u3
             )
         }),
         importance: importance(m),
+        sensitivity: sensitivity_of(m),
+        expires: expires_of(m),
         voting: Vec::new(),
         voted: String::new(),
         forward_of: forward_of(m),
@@ -307,6 +310,12 @@ pub struct Parsed {
     /// confirmed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dmarc_failed: bool,
+    /// How its sender asked for it to be treated ([`Summary::sensitivity`]).
+    #[serde(default, skip_serializing_if = "Sensitivity::is_normal")]
+    pub sensitivity: Sensitivity,
+    /// Until when it's worth reading ([`Summary::expires`]; 0: always).
+    #[serde(default, skip_serializing_if = "is_never")]
+    pub expires: i64,
 }
 
 /// A run of text in a rich (HTML) message, with its formatting.
@@ -359,6 +368,10 @@ pub struct Span {
 
 fn is_none(v: &usize) -> bool {
     *v == 0
+}
+
+fn is_never(t: &i64) -> bool {
+    *t == 0
 }
 
 fn is_zero(v: &u8) -> bool {
@@ -453,6 +466,8 @@ fn parse_as(raw: &[u8], read: fn(Option<AddressList<'_>>) -> Vec<EmailAddress>) 
         unsubscribe,
         bulk: is_bulk(&m),
         dmarc_failed: dmarc_failed(raw),
+        sensitivity: sensitivity_of(&m),
+        expires: expires_of(&m),
     })
 }
 

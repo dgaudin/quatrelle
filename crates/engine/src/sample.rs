@@ -624,6 +624,7 @@ pub fn seed_if_empty_at(store: &Store, now: i64, offset: i64) -> Result<bool, St
             read_receipt: false,
             voting: String::new(),
             seven_bit: false,
+            ..Default::default()
         };
         let mut raw = mime::build(&d, &EmailAddress::new(m.from.0, m.from.1), date, &id)
             .map_err(|e| StoreError::Io { path: "sample".into(), source: std::io::Error::other(e) })?;

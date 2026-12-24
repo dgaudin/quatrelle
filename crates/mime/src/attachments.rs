@@ -13,6 +13,7 @@ pub use tnef::{
     unsupported_code_page, utf16_code_page,
 };
 
+mod delivery;
 mod flowed;
 mod index_text;
 mod kept;
@@ -23,6 +24,7 @@ mod server_html;
 mod text_first;
 mod tnef;
 pub(crate) mod uuencode;
+pub use delivery::{DeliveryReport, MAX_REPORTED, Reported, delivery_report};
 pub use index_text::{INDEX_RULE, IndexDoc, MAX_INDEX_CHARS, index_doc};
 #[doc(hidden)]
 pub use index_text::{IndexStats, index_doc_stats};

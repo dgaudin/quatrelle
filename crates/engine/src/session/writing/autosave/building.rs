@@ -168,6 +168,8 @@ impl Session {
             calendar: None,
             importance: c.importance,
             read_receipt: c.read_receipt,
+            sensitivity: Default::default(),
+            expires: 0,
             voting: String::new(),
             seven_bit: false,
         };

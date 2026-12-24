@@ -485,6 +485,8 @@ impl Session {
             calendar: None,
             importance: c.importance,
             read_receipt: c.read_receipt,
+            sensitivity: Default::default(),
+            expires: 0,
             // Exchange alone carries voting buttons.
             voting: if self.account(&c.account).is_some_and(|a| a.config.ews.is_some()) { c.voting.clone() } else { String::new() },
             seven_bit: false,

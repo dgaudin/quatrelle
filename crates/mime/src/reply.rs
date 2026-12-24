@@ -8,6 +8,8 @@ use super::*;
 
 mod links;
 pub use links::*;
+mod options;
+pub use options::*;
 mod saved;
 pub use saved::*;
 

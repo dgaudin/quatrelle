@@ -30,6 +30,7 @@ pub use addr::account::{AccountConfig, MAX_USER_AGENT, SignaturePicture, user_ag
 pub use addr::providers::*;
 pub use pim::scheduling;
 pub use thread::kind::{ListIcon, MessageKind, REPLIED_ALL, Smime, list_icon, list_said};
+pub use thread::sensitivity::{Sensitivity, expired, expiry};
 pub use thread::voting;
 
 use serde::{Deserialize, Serialize};
@@ -42,9 +43,10 @@ pub use job::{
     ArchiveTag, Checked, CheckedAt, CopyAhead, Event, FOLLOWED_PUBLIC_DOC, FieldChange, FolderSize, HeldKey, IMPORT_DOC, IMPORT_FILE_CHANGED,
     IMPORT_NO_JOURNAL, ImportJournal, ImportedFolder, Job, ListChange, MAX_ARCHIVE_TAGS, MAX_IMPORT_FOLDERS, MAX_IMPORT_IDS, MAX_TAG_DAYS,
     MAX_TAG_NAME, MailboxQuota, NEXTCLOUD_SECRET, NextcloudCaps, NextcloudError, ONLINE_ARCHIVE, Op, PUBLIC_FOLDERS, PolicyKind, Private,
-    RECOVERABLE_MAX, RECOVERABLE_PAGE, Recoverable, RecoverableKind, Revocation, Secret, SyncStatus, TALK_FOLDER, TALK_MAX_LENGTH, TalkFields,
-    TalkMeeting, WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting, attachments_folder_or_default, is_public_folder,
-    is_tag_id, nextcloud_secret, same_origin, talk_link, talk_link_parts, valid_nextcloud_base, valid_talk_token,
+    RECOVERABLE_MAX, RECOVERABLE_PAGE, Recoverable, RecoverableKind, Revocation, Secret, SendOptions, SentCopy, SyncStatus, TALK_FOLDER,
+    TALK_MAX_LENGTH, TalkFields, TalkMeeting, WEBEX_REDIRECT_PORT, WEBEX_REDIRECT_URI, WebexError, WebexFields, WebexMeeting,
+    attachments_folder_or_default, is_public_folder, is_tag_id, nextcloud_secret, same_origin, talk_link, talk_link_parts, valid_nextcloud_base,
+    valid_talk_token,
 };
 
 /// How a connection to a server is secured.
@@ -444,6 +446,13 @@ pub struct Summary {
     /// How important the sender marked it: 1 high, -1 low, 0 normal (`Importance`, `X-Priority`).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub importance: i8,
+    /// How the sender asked for it to be treated (`Sensitivity`): personal, private, confidential.
+    #[serde(default, skip_serializing_if = "Sensitivity::is_normal", deserialize_with = "thread::sensitivity::lenient")]
+    pub sensitivity: Sensitivity,
+    /// When it stops being worth reading, as the sender said (`Expires`, Unix seconds; 0: never):
+    /// struck through in the list from then on, never deleted for it.
+    #[serde(default, skip_serializing_if = "is_zero_time")]
+    pub expires: i64,
     /// The voting buttons the sender put on it (Exchange's verb stream), in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub voting: Vec<String>,

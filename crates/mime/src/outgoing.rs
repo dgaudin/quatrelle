@@ -70,6 +70,12 @@ pub struct Draft {
     /// Ask for a read receipt (RFC 8098 `Disposition-Notification-To`, to the sender).
     #[serde(default)]
     pub read_receipt: bool,
+    /// How it asks to be treated (`Sensitivity`, RFC 2156); a normal one says nothing.
+    #[serde(default)]
+    pub sensitivity: Sensitivity,
+    /// When it stops being worth reading (`Expires`, Unix seconds; 0: never).
+    #[serde(default)]
+    pub expires: i64,
     /// Voting buttons offered, separated by `;` (Outlook's "Approve;Reject"). Carried to the
     /// account's connection in a header of Quatrelle's own, [`VOTING_HEADER`], which turns it
     /// into Exchange's verb stream and takes the header out before the message goes.
@@ -202,6 +208,13 @@ pub fn build<'d>(d: &'d Draft, from: &EmailAddress, date: i64, message_id: &str)
         1 => b = b.header("Importance", raw("high")).header("X-Priority", raw("1")),
         -1 => b = b.header("Importance", raw("low")).header("X-Priority", raw("5")),
         _ => {}
+    }
+    if let Some(word) = d.sensitivity.header() {
+        b = b.header("Sensitivity", raw(word));
+    }
+    let expires = quatrelle_model::expiry(d.expires);
+    if expires != 0 {
+        b = b.header("Expires", mail_builder::headers::date::Date::new(expires));
     }
     let voting: Vec<&str> = d.voting.split(';').map(str::trim).filter(|c| !c.is_empty()).collect();
     if !voting.is_empty() {
