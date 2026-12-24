@@ -147,6 +147,31 @@ fn our_certificate_is_shown_only_when_asked_and_its_refusal_told() {
     }
 }
 
+/// It refuses our certificate and leaves while the rest is still being sent.
+#[test]
+fn why_a_server_hangs_up_is_read_when_it_no_longer_listens() {
+    struct Gone(&'static [u8]);
+    impl Read for Gone {
+        fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+            self.0.read(to)
+        }
+    }
+    impl Write for Gone {
+        fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::ErrorKind::BrokenPipe.into())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    for (said, why) in
+        [(&[21, 3, 3, 0, 2, 2, 48][..], Lost::Alert(AlertDescription::UnknownCA)), (&[21, 3][..], Lost::Closed), (&[][..], Lost::Closed)]
+    {
+        let mut tls = client(HOST, &Trust::Usual, None, &Arc::default()).unwrap();
+        assert_eq!(lost(&handshake(&mut tls, &mut Gone(said)).unwrap_err()), why);
+    }
+}
+
 #[test]
 fn a_file_of_certificates_is_read_in_pem_or_der() {
     let id = made(HOST, 30, crate::worker::now());

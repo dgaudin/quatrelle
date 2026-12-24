@@ -10,7 +10,7 @@
 //! the name must be right. The handshake's signature is always checked, so a copy of the certificate
 //! isn't enough; there is no way to take any certificate.
 
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -31,6 +31,8 @@ pub const TRUST_MAX: usize = 256 * 1024;
 const TRUSTED_MAX: usize = 32;
 /// The most certificates of the server's kept.
 const SHOWN_MAX: usize = 8;
+/// The most reads of what a server that hung up had said.
+const LAST_WORDS: usize = 8;
 /// How long a read waits before the clock is looked at again.
 const SLICE: Duration = Duration::from_millis(200);
 
@@ -278,7 +280,7 @@ pub fn open(sock: TcpStream, host: &str, trust: &Trust, own: Option<&Own>, until
     let seen = Arc::new(Mutex::new(Seen::default()));
     let mut shown = Shown { version: None, cipher: None, chain: Vec::new(), verdict: Verdict::None, signed: false, asks: false };
     let Some(mut tls) = client(host, trust, own, &seen) else { return (shown, Err(Lost::Other)) };
-    let done = handshake(&mut tls, &sock, until);
+    let done = sock.try_clone().and_then(|s| handshake(&mut tls, &mut Timed::new(s, until)));
     shown.version = match tls.protocol_version() {
         Some(rustls::ProtocolVersion::TLSv1_3) => Some("TLS 1.3"),
         Some(rustls::ProtocolVersion::TLSv1_2) => Some("TLS 1.2"),
@@ -320,14 +322,25 @@ fn client(host: &str, trust: &Trust, own: Option<&Own>, seen: &Arc<Mutex<Seen>>)
     ClientConnection::new(Arc::new(config), name).ok()
 }
 
-fn handshake(tls: &mut ClientConnection, sock: &TcpStream, until: Instant) -> io::Result<()> {
-    let mut timed = Timed::new(sock.try_clone()?, until);
+fn handshake(tls: &mut ClientConnection, sock: &mut (impl Read + Write)) -> io::Result<()> {
+    let Err(ended) = shaken(tls, sock) else { return Ok(()) };
+    // A server that refuses our certificate says so and closes, while the rest is still being sent.
+    for _ in 0..LAST_WORDS {
+        if lost(&ended) != Lost::Closed || tls.read_tls(sock).unwrap_or_default() == 0 {
+            break;
+        }
+        tls.process_new_packets().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    }
+    Err(ended)
+}
+
+fn shaken(tls: &mut ClientConnection, sock: &mut (impl Read + Write)) -> io::Result<()> {
     while tls.is_handshaking() {
-        tls.complete_io(&mut timed)?;
+        tls.complete_io(sock)?;
     }
     // Ours may be left to send, the last of the handshake.
     while tls.wants_write() {
-        tls.write_tls(&mut timed)?;
+        tls.write_tls(sock)?;
     }
     Ok(())
 }
