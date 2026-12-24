@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+pub mod csv;
 mod groups;
 mod reading;
 mod writing;

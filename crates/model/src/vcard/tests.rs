@@ -7,6 +7,7 @@ use super::reading::MAX_INPUT;
 use super::written::quoted_printable;
 use super::*;
 
+mod contacts_csv;
 mod details;
 mod round_trip;
 

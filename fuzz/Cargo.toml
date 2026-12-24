@@ -97,6 +97,7 @@ bin = [
     { name = "teams_index", bench = false, test = false, doc = false, path = "fuzz_targets/teams/index.rs" }, # a chat's search tranche read back, changed, cut and written
     { name = "trust", bench = false, test = false, doc = false, path = "fuzz_targets/trust.rs" }, # the URLs and hosts servers hand out
     { name = "vcard", bench = false, test = false, doc = false, path = "fuzz_targets/vcard.rs" }, # contact cards
+    { name = "contacts_csv", bench = false, test = false, doc = false, path = "fuzz_targets/text/contacts_csv.rs" }, # Outlook, Google and Thunderbird contacts CSV
 ]
 
 [dependencies]
