@@ -297,6 +297,7 @@ fn keep(w: &mut Worker, mut r: OutRecord) -> Result<u64, Box<OutRecord>> {
         return Err(Box::new(r));
     }
     let seq = r.seq;
+    w.wrote(true);
     w.outbox.next = seq.saturating_add(1);
     w.outbox.records.push(r);
     Ok(seq)
@@ -360,7 +361,10 @@ fn change(w: &mut Worker, seq: u64, how: impl FnOnce(&mut OutRecord)) -> bool {
     let Some(r) = w.outbox.records.iter_mut().find(|r| r.seq == seq) else { return false };
     how(r);
     match w.copy.put_out(r) {
-        Ok(()) => true,
+        Ok(()) => {
+            w.wrote(true);
+            true
+        }
         Err(e) => {
             log::error!("webex: what is going out couldn't be written: {}", short(&e));
             false
@@ -374,8 +378,9 @@ fn remove(w: &mut Worker, seq: u64) {
     o.holds.remove(&seq);
     o.seeking.remove(&seq);
     o.awaited.remove(&seq);
-    if let Err(e) = w.copy.remove_out(seq) {
-        log::error!("webex: what went couldn't be taken out of the copy: {}", short(&e));
+    match w.copy.remove_out(seq) {
+        Ok(()) => w.wrote(true),
+        Err(e) => log::error!("webex: what went couldn't be taken out of the copy: {}", short(&e)),
     }
 }
 
@@ -482,7 +487,8 @@ fn post(w: &mut Worker, r: OutRecord) -> Turn {
         return Turn::Worked;
     };
     if !goes(w, seq) {
-        // Not written down as going, it could go twice: it waits.
+        // Not written down as going, it could go twice: it waits, and that is said if it lasts.
+        w.wrote(false);
         let wait = w.d.timing.back_off;
         hold(w, seq, wait);
         return Turn::Idle(Some(wait));

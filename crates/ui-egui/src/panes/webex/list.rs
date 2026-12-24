@@ -14,6 +14,7 @@
 use egui::{Color32, RichText, Ui};
 use quatrelle_engine::model::dates;
 use quatrelle_engine::model::pim::teams::{ChatFilter, ChatRow, Status};
+use quatrelle_engine::model::pim::webex::{COPY_UNWRITTEN, WHOSE_UNKNOWN};
 use quatrelle_engine::{ChatService, Session};
 use serde_json::json;
 
@@ -82,7 +83,13 @@ pub(crate) fn standing(s: &Session) -> Option<(String, bool)> {
         (Status::Copying { done, of }, _) => (tf!("Copying your conversations… {done} of {of} conversations", done = done, of = of), false),
         (Status::SignInAgain, _) => (tl!("Webex: sign in again to go on").to_string(), true),
         (Status::PermissionMissing { .. }, _) => (tl!("Allow messaging again: Webex refuses to list your spaces").to_string(), true),
-        // The one thing that stops the worker; its own words may name a file.
+        (Status::Failed { why }, Some(time)) if why == WHOSE_UNKNOWN => {
+            (tf!("Webex didn't say who is signed in: next try at {time}", time = time), false)
+        }
+        (Status::Failed { why }, _) if why == COPY_UNWRITTEN => {
+            (tl!("The copy of the conversations can't be written: what you send waits").to_string(), true)
+        }
+        // What stops the worker; its own words may name a file.
         (Status::Failed { .. }, _) => (tl!("The local copy of the conversations couldn't be opened").to_string(), true),
         (Status::UpToDate | Status::SignedOut | Status::NoKeychain, _) => return None,
     })

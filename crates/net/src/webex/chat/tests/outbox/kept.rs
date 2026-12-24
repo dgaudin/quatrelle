@@ -252,6 +252,38 @@ fn a_new_start_says_again_what_waits() {
     assert_eq!((h.posts(), stand(&h.told())), (1, vec![]));
 }
 
+/// The copy takes no more writing (a disk full, say): what waits isn't sent, as nothing would tell that it
+/// went, and that is said rather than left to wait without a word; until the copy can be written again.
+#[test]
+fn a_copy_that_cant_be_written_is_said() {
+    let dir = std::env::temp_dir().join(format!("quatrelle-webex-unwritten-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut h = ready_on(Store::open(&dir).unwrap());
+    h.w.hear(Msg::Offline(true));
+    h.send("s0", "webex-1", "one");
+    let kept = dir.join(account_name(&me())).join("outbox");
+    let away = kept.with_extension("away");
+    std::fs::rename(&kept, &away).unwrap();
+    std::fs::write(&kept, b"").unwrap();
+    h.w.hear(Msg::Offline(false));
+    h.told();
+    let failed = || Status::Failed { why: COPY_UNWRITTEN.into() };
+    h.during(45);
+    assert!(status(&h.told()).iter().all(|(s, _)| *s == Status::UpToDate), "one failure or two may pass");
+    h.during(45);
+    assert_eq!((status(&h.told()), h.posts()), (vec![(failed(), None)], 0));
+    h.during(300);
+    assert_eq!((status(&h.told()), h.posts()), (vec![], 0), "said once, though the list is read meanwhile");
+    std::fs::remove_file(&kept).unwrap();
+    std::fs::rename(&away, &kept).unwrap();
+    h.on_time();
+    h.during(40);
+    let told = h.told();
+    assert_eq!((status(&told), h.posts(), stand(&told)), (vec![(Status::UpToDate, None)], 1, vec![]));
+    drop(h);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// What the `webex_store` fuzz target starts from: a copy with things going out holds, whole or cut anywhere.
 #[test]
 fn a_hostile_outbox_holds() {

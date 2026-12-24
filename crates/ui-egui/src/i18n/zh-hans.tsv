@@ -1582,6 +1582,8 @@ month	May	5月
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	您的组织不允许此集成（{code}）。请联系您的 Webex 管理员：Management › Apps › Integrations。
 	Webex asks to wait: next try at {time}	Webex 要求等待：下次尝试时间为 {time}
 	Webex can't be reached: next try at {time}	无法连接到 Webex：下次尝试时间为 {time}
+	Webex didn't say who is signed in: next try at {time}	Webex 未说明当前登录者：下次尝试时间为 {time}
+	The copy of the conversations can't be written: what you send waits	无法写入会话副本：您发送的内容正在等待
 	Webex can't be reached	无法连接到 Webex
 	Webex can't be reached: a conversation is created online	无法连接到 Webex：需联网才能创建会话
 	{chat}: {n} messages not sent	{chat}：{n} 条未发送的消息

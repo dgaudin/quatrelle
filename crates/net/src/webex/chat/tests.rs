@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use quatrelle_model::pim::teams::{FileOutcome, FileWhy, NotCreated, Status};
-use quatrelle_model::pim::webex::{DirectTo, Event, Job, NewText, WebexMe};
+use quatrelle_model::pim::webex::{COPY_UNWRITTEN, DirectTo, Event, Job, NewText, WHOSE_UNKNOWN, WebexMe};
 use quatrelle_store::Store;
 use serde_json::json;
 
@@ -302,6 +302,33 @@ fn whose_it_is_isnt_asked_without_end() {
     h.during(600);
     let asked = h.calls().iter().filter(|c| *c == "GET /v1/people/me").count();
     assert!((4..=6).contains(&asked), "{asked}: 30 s, 1, 2, 4, 5 minutes");
+}
+
+/// Nothing is read nor sent until Webex says whose the sign-in is: that it won't is said, not only waited
+/// out. Refused, it is for the person to sign in again; anything else, it is asked again, and said until
+/// it is answered.
+#[test]
+fn an_answer_that_never_says_whose_it_is_is_said() {
+    let unknown = || Status::Failed { why: WHOSE_UNKNOWN.into() };
+    for (status, answer, said, tried) in [
+        (403, json!({}), Status::SignInAgain, false),
+        (404, json!({}), unknown(), true),
+        (400, json!({}), unknown(), true),
+        (200, json!({}), unknown(), true),
+        (200, json!({"id": "a/b"}), unknown(), true),
+        (200, json!("<html>"), unknown(), true),
+    ] {
+        let mut h = harness(Chat { instead: vec![("GET /v1/people/me", status, answer.clone())], ..account(1) });
+        h.told();
+        let now = h.clock.unix();
+        h.settle();
+        assert_eq!(super::tests::status(&h.told()), [(said, tried.then_some(now + 30))], "{status} {answer}");
+        h.during(600);
+        assert!(h.calls().iter().all(|c| c.ends_with("/people/me") || c.ends_with("/access_token")), "{status} {answer}");
+        h.server.data.lock().unwrap().chat.as_mut().unwrap().instead.clear();
+        h.during(310);
+        assert_eq!(super::tests::status(&h.told()).last(), Some(&(Status::UpToDate, None)), "{status} {answer}");
+    }
 }
 
 /// Whoever waits for an answer has one, though nothing of it is written yet.

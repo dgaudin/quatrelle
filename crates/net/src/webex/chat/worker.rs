@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use quatrelle_model::pim::teams::{FileOutcome, FileWhy, NotCreated, Status};
-use quatrelle_model::pim::webex::{Event, Job, WebexMe};
+use quatrelle_model::pim::webex::{COPY_UNWRITTEN, Event, Job, WHOSE_UNKNOWN, WebexMe};
 use quatrelle_store::Store;
 
 use super::api::{Api, ApiError};
@@ -37,6 +37,9 @@ use crate::worker::connect::fenced;
 
 /// The soonest the loop looks again when a turn says it has something due.
 const MIN_WAKE: Duration = Duration::from_millis(50);
+
+/// How many times in a row the copy may refuse what is going out before it is said.
+const UNWRITTEN: u32 = 3;
 
 /// How the worker reports: the start an event is of, and the event.
 pub(crate) type Emit = Arc<dyn Fn(u64, Event) + Send + Sync>;
@@ -149,8 +152,11 @@ pub(crate) struct Worker {
     pub(super) focused: bool,
     /// Whether the sign-in is `me`'s; none: not asked yet.
     pub(super) theirs: Option<bool>,
-    /// Where the connection was last said to stand.
+    /// Where the connection stands, and what was last said.
+    stands: Option<(Status, Option<i64>)>,
     status: Option<(Status, Option<i64>)>,
+    /// How many times in a row the copy didn't take what is going out, so that it doesn't go.
+    unwritten: u32,
     blocked_until: Duration,
     delay: Duration,
     last_unix: i64,
@@ -181,7 +187,9 @@ impl Worker {
             open: None,
             focused: false,
             theirs: None,
+            stands: None,
             status: None,
+            unwritten: 0,
             blocked_until: Duration::ZERO,
             delay: Duration::ZERO,
             last_unix: 0,
@@ -250,10 +258,11 @@ impl Worker {
     }
 
     /// Whose sign-in it is asked, before anything else: someone else's is waited out until a new start.
+    /// Nothing else is asked until it is known: whatever it failed by is said, and waited out.
     fn know_whose(&mut self) -> Duration {
-        let before = self.delay;
-        match self.ask(Api::whose) {
+        match self.asking(Api::whose) {
             Ok(id) => {
+                self.answered();
                 let theirs = id == self.me.id;
                 self.theirs = Some(theirs);
                 if !theirs {
@@ -261,12 +270,16 @@ impl Worker {
                     self.set_status(Status::SignInAgain, None);
                 }
             }
-            // Nothing else is asked meanwhile, whatever it failed by: waited out as a connection cut is.
-            Err(_) if self.blocked().is_none() => {
-                self.delay = before;
+            Err(e) if e == ApiError::SignIn || e.may_pass() => self.trouble(&e),
+            Err(e) => {
+                log::warn!("webex: it isn't known whose the sign-in is: {}", e.kind());
                 self.back_off();
+                let again = self.unix().saturating_add(secs(self.delay));
+                match e {
+                    ApiError::Forbidden => self.set_status(Status::SignInAgain, None),
+                    _ => self.set_status(Status::Failed { why: WHOSE_UNKNOWN.into() }, Some(again)),
+                }
             }
-            Err(_) => {}
         }
         Duration::ZERO
     }
@@ -327,7 +340,7 @@ impl Worker {
     /// says it is, which `sync` tells.
     fn answered(&mut self) {
         self.delay = Duration::ZERO;
-        let down = matches!(self.status, Some((Status::Offline | Status::SignInAgain, _) | (Status::UpToDate, Some(_))));
+        let down = matches!(self.stands, Some((Status::Offline | Status::SignInAgain | Status::Failed { .. }, _) | (Status::UpToDate, Some(_))));
         if down {
             self.set_status(Status::UpToDate, None);
         }
@@ -392,7 +405,25 @@ impl Worker {
     /// Where the connection stands, said when it changes; `again`: when Webex is asked next, in Unix
     /// seconds, when that is waited for.
     pub(super) fn set_status(&mut self, status: Status, again: Option<i64>) {
-        let now = (status, again);
+        self.stands = Some((status, again));
+        self.say_status();
+    }
+
+    /// The copy took what is going out as it was to be written (`done`), or didn't: that it doesn't, time
+    /// after time, is said in the connection's stead, as nothing goes until it does.
+    pub(super) fn wrote(&mut self, done: bool) {
+        self.unwritten = if done { 0 } else { self.unwritten.saturating_add(1) };
+        self.say_status();
+    }
+
+    fn say_status(&mut self) {
+        let now = match &self.stands {
+            _ if self.unwritten >= UNWRITTEN => (Status::Failed { why: COPY_UNWRITTEN.into() }, None),
+            Some(stands) => stands.clone(),
+            // Only the copy's trouble was said so far, and it is over.
+            None if self.status.is_some() => (Status::UpToDate, None),
+            None => return,
+        };
         if self.status.as_ref() != Some(&now) {
             self.status = Some(now.clone());
             self.emit(Event::Status { status: now.0, again: now.1 });
@@ -404,7 +435,7 @@ impl Worker {
         if on {
             self.set_status(Status::Offline, None);
         } else {
-            self.status = None;
+            (self.stands, self.status) = (None, None);
             self.ask_at_once();
         }
     }
@@ -432,7 +463,8 @@ impl Worker {
             // Signed in again, or the settings read anew: the same person's (the pool sees to it).
             Job::Start { run, client_id, me } => {
                 locked(&self.api.access).integration(&client_id);
-                (self.run, self.me, self.status, self.theirs) = (run, me, None, None);
+                (self.run, self.me, self.theirs) = (run, me, None);
+                (self.stands, self.status) = (None, None);
                 self.ask_at_once();
                 self.begin();
             }

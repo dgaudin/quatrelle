@@ -26,7 +26,11 @@ pub(super) fn text(words: &str) -> NewText {
 
 /// An account of three spaces, read, whose clock is the test's.
 fn ready() -> Harness {
-    let mut h = harness(account(3));
+    ready_on(Store::memory())
+}
+
+fn ready_on(store: Store) -> Harness {
+    let mut h = harness_on(store, serving(account(3)), Moved::new());
     let clock = h.clock.clone();
     h.fake(|c| c.dated = Some(Box::new(move || clock.unix())));
     h.read_first();

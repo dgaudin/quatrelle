@@ -112,6 +112,8 @@ fn where_it_stands_is_said_in_words() {
             "Allow messaging again: Webex refuses to list your spaces",
             Some("Allow messaging"),
         ),
+        (Status::Failed { why: webex::WHOSE_UNKNOWN.into() }, Some(again), "Webex didn't say who is signed in: next try at 10:46", None),
+        (Status::Failed { why: webex::COPY_UNWRITTEN.into() }, None, "The copy of the conversations can't be written: what you send waits", None),
         (
             Status::Failed { why: "/home/ana/.local/webex-0011.quatrelle: damaged".into() },
             None,

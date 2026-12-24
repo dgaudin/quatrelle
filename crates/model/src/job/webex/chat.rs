@@ -47,6 +47,12 @@ pub const ANNOUNCED_WITHIN_MS: i64 = 10 * 60 * 1_000;
 /// The longest Webex is believed to ask to wait, in seconds.
 pub const MAX_RETRY_AFTER: u64 = 3_600;
 
+/// What a [`Status::Failed`](crate::pim::teams::Status::Failed) says when it isn't that the copy couldn't be
+/// opened: Webex won't say whose the sign-in is, so nothing else is asked; or the copy takes no more
+/// writing, so what waits to be sent isn't.
+pub const WHOSE_UNKNOWN: &str = "Webex didn't say who is signed in";
+pub const COPY_UNWRITTEN: &str = "The copy of the conversations can't be written";
+
 /// Whether `id` could be one of Webex's: 1 to [`MAX_WEBEX_ID`] ASCII letters, digits, `_`, `-` and `=`.
 pub fn webex_id_ok(id: &str) -> bool {
     (1..=MAX_WEBEX_ID).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'='))
