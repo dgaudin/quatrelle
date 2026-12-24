@@ -4606,6 +4606,7 @@ tick	Read	읽음
 	Write an e-mail instead	대신 이메일 쓰기
 	They may have to accept in Teams before they can answer	상대방이 답장하려면 먼저 Teams에서 수락해야 할 수도 있습니다
 	Start a conversation in Teams	Teams에서 대화 시작
+	This person wrote to you first: accept them before you answer	이 사람이 먼저 메시지를 보냈습니다. 답장하기 전에 수락하세요
 # Teams with people outside the organisation: the files sent to them, and theirs.
 	Send it by e-mail	이메일로 보내기
 	Shared with {people}, outside your organization	조직 외부의 {people}와(과) 공유

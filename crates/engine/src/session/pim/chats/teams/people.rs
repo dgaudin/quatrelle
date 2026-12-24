@@ -2,20 +2,31 @@
 // Copyright (c) 2026 Didier Gaudin
 //! People in Teams, as the engine keeps them: the directory searched (the people found for the
 //! last query asked, each checked again and remembered), a conversation created with its first
-//! message (one at a time, online only), and the call the open chat's members make.
+//! message (one at a time, online only), the two ways to write to whom Teams wouldn't let the user
+//! (Teams itself, a mail), and the call the open chat's members make.
+//!
+//! Someone of another organisation is a person as the others: known by their id, or by their address
+//! when it is all that is known of them ([`person_key`]). A conversation begun with them sends them a
+//! request, whatever it holds: only the user's own sending does it.
 //!
 //! What is hostile here: the directory's answer (a person that isn't one, the user, more than
 //! [`PEOPLE_FOUND`]: left out; at most [`TEAMS_PEOPLE_KEPT`] remembered), the params of the
 //! commands (checked before anything changes: only a person the directory gave can be added to a
 //! conversation, once, at most [`NEW_CHAT_PEOPLE`]), and a member's address, which is never trusted
 //! to be one participant: the call link refuses an address that isn't plain
-//! ([`teams_call_link`]).
+//! ([`teams_call_link`]). Someone who wrote to the user and isn't accepted yet isn't offered for who they
+//! say they are: an address is anyone's to claim.
 
 use std::collections::VecDeque;
 
 use quatrelle_mime::{Typed, teams_compose_typed};
+use quatrelle_model::addr;
 use quatrelle_model::ical::{TEAMS_CALL_PEOPLE, teams_call_link};
-use quatrelle_model::pim::teams::{ChatKind, NEW_CHAT_PEOPLE, NotCreated, PEOPLE_FOUND, Part, Person, TEAMS_QUERY_CHARS, person_ok};
+use quatrelle_model::mailto::Mailto;
+use quatrelle_model::pim::teams::{
+    ChatKind, NEW_CHAT_PEOPLE, NotCreated, PEOPLE_FOUND, Part, Person, TEAMS_QUERY_CHARS, is_object_id, once_each, own_domains, person_key,
+    person_ok, teams_new_chat_link, typed_person,
+};
 
 use super::*;
 
@@ -26,6 +37,12 @@ pub const TEAMS_PEOPLE_KEPT: usize = 500;
 pub const TEAMS_NEEDS_NETWORK: &str = "Teams can't be reached: a conversation is created online";
 /// The refusal of `teams.call` for a conversation that can't be called from here.
 pub const TEAMS_NO_CALL: &str = "this conversation can't be called from here";
+/// The refusal of a file for someone outside the organisation while File › Options › Teams keeps files in it.
+const TEAMS_FILES_STAY: &str = "files aren't sent to people outside your organization: see File › Options › Teams";
+/// The refusal of a conversation in Teams itself while who the user is there isn't known.
+const NOT_KNOWN_YET: &str = "your organization isn't known yet: Teams has to be reached once";
+/// Said when a conversation begun turns out to be one the other person began, not accepted yet.
+const ACCEPT_FIRST: &str = "This person wrote to you first: accept them before you answer";
 /// A conversation is being created.
 const BEING_CREATED: &str = "a conversation is already being created";
 
@@ -47,7 +64,7 @@ pub enum TeamsCreating {
     Failed { why: NotCreated, code: Option<String> },
 }
 
-/// The people the directory gave, for a conversation to be made with: by id (whatever its
+/// The people the directory gave, for a conversation to be made with: by [`person_key`] (whatever its
 /// capitals), the newest last.
 #[derive(Default)]
 pub(super) struct Known {
@@ -56,15 +73,16 @@ pub(super) struct Known {
 
 impl Known {
     fn remember(&mut self, p: &Person) {
-        self.list.retain(|k| !k.id.eq_ignore_ascii_case(&p.id));
+        let key = person_key(p);
+        self.list.retain(|k| person_key(k) != key);
         if self.list.len() >= TEAMS_PEOPLE_KEPT {
             self.list.pop_front();
         }
         self.list.push_back(p.clone());
     }
 
-    fn get(&self, id: &str) -> Option<&Person> {
-        self.list.iter().find(|k| k.id.eq_ignore_ascii_case(id))
+    fn get(&self, key: &str) -> Option<&Person> {
+        self.list.iter().find(|k| person_key(k).eq_ignore_ascii_case(key))
     }
 }
 
@@ -97,14 +115,34 @@ impl TeamsState {
         (!others.is_empty() && others.len() <= TEAMS_CALL_PEOPLE && others.iter().all(|a| !a.is_empty())).then_some(others)
     }
 
-    /// The directory's answer for `query`, when it's the query last asked.
-    fn take_people(&mut self, query: &str, people: Vec<Person>, failed: bool, me: &str) {
-        let Some(t) = self.people.as_mut().filter(|t| t.waiting && t.query == query) else { return };
-        let people: Vec<Person> = people.into_iter().filter(|p| person_ok(p) && !p.id.eq_ignore_ascii_case(me)).take(PEOPLE_FOUND).collect();
+    /// The directory's answer for `query`, when it's the query last asked; `own` is the organisation's
+    /// domains.
+    fn take_people(&mut self, query: &str, found: Vec<Person>, failed: bool, me: &str, own: &[String]) {
+        if !self.people.as_ref().is_some_and(|t| t.waiting && t.query == query) {
+            return;
+        }
+        let mut people: Vec<Person> = Vec::new();
+        for p in found.into_iter().filter(|p| person_ok(p) && (p.id.is_empty() || !p.id.eq_ignore_ascii_case(me))) {
+            // For the address typed alone, when it is theirs: Graph says whose it is.
+            let p = if self.not_accepted(&p) { typed_person(query, own).filter(|t| t.address.eq_ignore_ascii_case(&p.address)) } else { Some(p) };
+            let Some(p) = p.filter(|p| !people.iter().any(|q| person_key(q) == person_key(p))) else { continue };
+            people.push(p);
+            if people.len() >= PEOPLE_FOUND {
+                break;
+            }
+        }
         for p in &people {
             self.known.remember(p);
         }
-        *t = TeamsPeople { query: t.query.clone(), people, failed, waiting: false };
+        self.people = Some(TeamsPeople { query: query.to_string(), people, failed, waiting: false });
+    }
+
+    /// Whether someone outside is known by a conversation of theirs that isn't accepted yet
+    /// ([`ChatRow::stranger`]).
+    fn not_accepted(&self, p: &Person) -> bool {
+        p.outside()
+            && !p.id.is_empty()
+            && self.rows.iter().any(|r| r.stranger && r.person.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(&p.id)))
     }
 
     /// `p` remembered as one a conversation may be made with (a private reply's author).
@@ -160,8 +198,8 @@ impl Session {
         Ok(())
     }
 
-    /// A conversation with `people` (ids the directory gave, 1 to [`NEW_CHAT_PEOPLE`], once each,
-    /// not the user), named `topic` from two people on, begun with the message `typed` and `parts`.
+    /// A conversation with `people` (whom the directory gave, 1 to [`NEW_CHAT_PEOPLE`], once each, by
+    /// their ids, or their addresses for those without one, not the user), named `topic` from two people on, begun with the message `typed` and `parts`.
     /// A one-to-one chat there already is shown and the message sent to it. Else one creation at
     /// a time, and only while Teams can be reached: the message is kept, and sent once the chat
     /// exists ([`teams::Event::Created`]). A creation is never asked twice on its own.
@@ -171,19 +209,30 @@ impl Session {
         }
         let me = self.prefs.teams.object_id.clone();
         let mut chosen: Vec<Person> = Vec::with_capacity(people.len());
-        for id in people {
-            let again = chosen.iter().any(|p| p.id.eq_ignore_ascii_case(id));
-            if again || (!me.is_empty() && id.eq_ignore_ascii_case(&me)) {
+        for key in people {
+            let again = chosen.iter().any(|p| person_key(p).eq_ignore_ascii_case(key));
+            if again || (!me.is_empty() && key.eq_ignore_ascii_case(&me)) {
                 return Err(CmdError::Params("each person once, and not yourself".into()));
             }
-            let known = self.teams.known.get(id).ok_or_else(|| CmdError::Params("a person the directory didn't give".into()))?;
+            let known = self.teams.known.get(key).ok_or_else(|| CmdError::Params("a person the directory didn't give".into()))?;
             chosen.push(known.clone());
         }
+        // Someone met, and the same by the address typed; or the user, by theirs.
+        let mine = chosen.iter().any(|p| p.outside() && p.address.eq_ignore_ascii_case(&self.prefs.teams.address));
+        if mine || !once_each(&chosen) {
+            return Err(CmdError::Params("each person once, and not yourself".into()));
+        }
         self.first_message_ok(typed, &parts)?;
+        // Before anyone is asked: a request would have gone for a message that can't follow.
+        let files = parts.iter().any(|p| matches!(p, Part::File { .. }));
+        if files && !self.prefs.teams.files_outside && chosen.iter().any(|p| p.guest || p.outside()) {
+            return Err(CmdError::Disabled(TEAMS_FILES_STAY.into()));
+        }
         if matches!(self.teams.creating, Some(TeamsCreating::Waiting { .. })) {
             return Err(CmdError::Disabled(BEING_CREATED.into()));
         }
         if let [only] = &chosen[..]
+            && !only.id.is_empty()
             && let Some(chat) = self.teams.chat_with(&only.id).map(str::to_string)
         {
             // Queued first: refused, nothing changes and the pane keeps what was typed.
@@ -221,6 +270,13 @@ impl Session {
             self.teams.creating = Some(TeamsCreating::Failed { why: NotCreated::Refused, code: None });
             return;
         }
+        // The one there already is a stranger's: nothing was refused, and nothing goes to them before they
+        // are accepted. The pane stays with what was typed.
+        if self.teams.past_the_barrier(&chat).is_err() {
+            self.teams.creating = None;
+            self.notice_with(ACCEPT_FIRST, &[], true);
+            return;
+        }
         // The first message is queued before the chat is shown: refused (the outbox full, too long),
         // the creation ends as failed, the pane stays with what was typed, and the chat, there in
         // Teams, shows in the list; sending again opens it (a one-to-one chat) instead of making
@@ -250,21 +306,29 @@ impl Session {
 
     /// [`teams::Event::People`]. The user's id is left out of what is found.
     pub(super) fn teams_found_people(&mut self, query: &str, people: Vec<Person>, failed: bool) {
-        let me = self.prefs.teams.object_id.clone();
-        self.teams.take_people(query, people, failed, &me);
+        let (me, own) = (self.prefs.teams.object_id.clone(), own_domains(&self.prefs.teams));
+        self.teams.take_people(query, people, failed, &me, &own);
     }
 
-    /// A conversation begun with `addresses` in Teams itself
-    /// ([`teams_new_chat_link`](quatrelle_model::pim::teams::teams_new_chat_link)), which can reach whom
-    /// Graph can't: its link, handed to the window. Not written yet.
-    pub(crate) fn teams_new_in_teams(&mut self, _addresses: &[String]) -> Result<String, CmdError> {
-        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    /// A conversation begun with `addresses` in Teams itself ([`teams_new_chat_link`]), which can reach whom
+    /// Graph can't: its link, handed to the window as a page. Nothing is sent before the user does it there.
+    pub(crate) fn teams_new_in_teams(&mut self, addresses: &[String]) -> Result<String, CmdError> {
+        let people: Vec<&str> = addresses.iter().map(String::as_str).collect();
+        if !is_object_id(&self.prefs.teams.tenant_id) {
+            return Err(CmdError::Disabled(NOT_KNOWN_YET.into()));
+        }
+        let link = teams_new_chat_link(&people, &self.prefs.teams.tenant_id);
+        let link = link.ok_or_else(|| CmdError::Params("these people don't make one of Teams' own links".into()))?;
+        self.teams.open_page(TeamsPage::Chat(link.clone()));
+        Ok(link)
     }
 
-    /// A new mail to `addresses` with `text`, for the user to look over: nothing is sent. What `mail.new`
-    /// gives. Not written yet.
-    pub(crate) fn teams_mail_people(&mut self, _addresses: &[String], _text: &str) -> Result<Value, CmdError> {
-        Err(CmdError::Disabled(TEAMS_NOT_YET.into()))
+    /// A new mail to `addresses` with `text`, above the signature, for the user to look over: nothing is
+    /// sent. What `mail.new` gives. Each address is one a mail goes to, or the mail isn't begun.
+    pub(crate) fn teams_mail_people(&mut self, addresses: &[String], text: &str) -> Result<Value, CmdError> {
+        let to: Result<Vec<_>, String> = addresses.iter().map(|a| addr::parse_list(a)).collect();
+        let to = to.map_err(|bad| CmdError::Params(format!("not an address a mail goes to: {bad}")))?;
+        self.mailto_compose(&Mailto { to: addr::format_field(&to.concat()), body: text.to_string(), ..Mailto::default() })
     }
 
     /// The open chat called: Teams' call link, with video or not, handed to the window as a page.

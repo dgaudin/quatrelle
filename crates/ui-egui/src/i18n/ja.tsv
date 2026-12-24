@@ -4604,6 +4604,7 @@ tick	Read	既読
 	Write an e-mail instead	代わりにメールを書く
 	They may have to accept in Teams before they can answer	相手が返信するには、先に Teams で承諾する必要があるかもしれません
 	Start a conversation in Teams	Teams で会話を始める
+	This person wrote to you first: accept them before you answer	この相手から先にメッセージが届いています。返信する前に承諾してください
 # Teams with people outside the organisation: the files sent to them, and theirs.
 	Send it by e-mail	メールで送る
 	Shared with {people}, outside your organization	組織外の {people} と共有

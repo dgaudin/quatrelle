@@ -4607,6 +4607,7 @@ tick	Read	Lu
 	Write an e-mail instead	Écrire plutôt un courriel
 	They may have to accept in Teams before they can answer	Cette personne devra peut-être accepter dans Teams avant de répondre
 	Start a conversation in Teams	Démarrer une conversation dans Teams
+	This person wrote to you first: accept them before you answer	Cette personne vous a écrit en premier : acceptez-la avant de répondre
 # Teams with people outside the organisation: the files sent to them, and theirs.
 	Send it by e-mail	L’envoyer par courriel
 	Shared with {people}, outside your organization	Partagé avec {people}, hors de votre organisation

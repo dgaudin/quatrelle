@@ -4607,6 +4607,7 @@ tick	Read	Leído
 	Write an e-mail instead	Escribir un correo en su lugar
 	They may have to accept in Teams before they can answer	Puede que esta persona tenga que aceptar en Teams antes de poder responder
 	Start a conversation in Teams	Iniciar una conversación en Teams
+	This person wrote to you first: accept them before you answer	Esta persona le escribió primero: acéptela antes de responder
 # Teams with people outside the organisation: the files sent to them, and theirs.
 	Send it by e-mail	Enviarlo por correo
 	Shared with {people}, outside your organization	Compartido con {people}, fuera de su organización

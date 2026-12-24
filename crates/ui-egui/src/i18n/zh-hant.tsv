@@ -4618,6 +4618,7 @@ tick	Read	已讀
 	Write an e-mail instead	改為撰寫電子郵件
 	They may have to accept in Teams before they can answer	對方可能需要先在 Teams 中接受，然後才能回覆
 	Start a conversation in Teams	在 Teams 中開始對話
+	This person wrote to you first: accept them before you answer	此人先傳了訊息給你：請先接受，再回覆
 # Teams with people outside the organisation: the files sent to them, and theirs.
 	Send it by e-mail	以電子郵件傳送
 	Shared with {people}, outside your organization	已與組織外部的 {people} 共用

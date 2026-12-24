@@ -4603,6 +4603,7 @@ tick	Read	Gelesen
 	Write an e-mail instead	Stattdessen eine E-Mail schreiben
 	They may have to accept in Teams before they can answer	Diese Person muss vielleicht erst in Teams annehmen, bevor sie antworten kann
 	Start a conversation in Teams	Eine Unterhaltung in Teams beginnen
+	This person wrote to you first: accept them before you answer	Diese Person hat Ihnen zuerst geschrieben: Nehmen Sie sie an, bevor Sie antworten
 # Teams with people outside the organisation: the files sent to them, and theirs.
 	Send it by e-mail	Per E-Mail senden
 	Shared with {people}, outside your organization	Geteilt mit {people}, außerhalb Ihrer Organisation

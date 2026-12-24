@@ -4608,6 +4608,7 @@ tick	Read	Прочитано
 	Write an e-mail instead	Написать вместо этого письмо
 	They may have to accept in Teams before they can answer	Возможно, прежде чем ответить, этому человеку придётся принять запрос в Teams
 	Start a conversation in Teams	Начать беседу в Teams
+	This person wrote to you first: accept them before you answer	Этот человек написал вам первым: примите его, прежде чем ответить
 # Teams with people outside the organisation: the files sent to them, and theirs.
 	Send it by e-mail	Отправить по почте
 	Shared with {people}, outside your organization	Доступ открыт: {people}, вне вашей организации
