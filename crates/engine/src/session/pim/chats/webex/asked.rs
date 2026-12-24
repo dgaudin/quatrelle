@@ -264,8 +264,15 @@ impl<'a> Asking<'a> {
                 if self.s.prefs.webex_chat.me.usable() {
                     self.account();
                 }
-                if p::bool(self.v, "deleteCopy") == Some(true) && on == Some(false) {
-                    self.copy_deleted();
+                match (on, p::bool(self.v, "deleteCopy")) {
+                    (Some(false), Some(true)) => self.copy_deleted(),
+                    (Some(false), _) => {
+                        let lost = u32::try_from(self.s.webex_not_taken()).unwrap_or(u32::MAX);
+                        if lost > 0 {
+                            self.does(Does::LosesNotKept(lost));
+                        }
+                    }
+                    _ => {}
                 }
             }
             "signIn" => {

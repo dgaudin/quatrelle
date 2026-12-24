@@ -1574,6 +1574,9 @@ month	May	5月
 	Allow messaging	メッセージを許可
 	Delete the copy of the messages too?	メッセージのコピーも削除しますか?
 	{n} messages not sent yet are in that copy	そのコピーには、まだ送信されていないメッセージが {n} 件あります
+	1 message not sent yet is in that copy	そのコピーには、まだ送信されていないメッセージが 1 件あります
+	1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.	未送信のメッセージ 1 件はコピーに含まれていません。メモリ内にしかないため失われます。残すには、先に本文をコピーしてください。
+	{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.	未送信のメッセージ {n} 件はコピーに含まれていません。メモリ内にしかないため失われます。残すには、先に本文をコピーしてください。
 	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	このコンピューターに保存したメッセージのコピーも、お気に入りと既読の状態とともに削除されます。
 	Keep	残す
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	組織でこの統合が許可されていません ({code})。Webex の管理者に確認してください: Management › Apps › Integrations
@@ -1591,6 +1594,8 @@ month	May	5月
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	未送信の Webex メッセージ (メモリ内のみ): {n}。Quatrelle を閉じると失われます。キャンセルして会話からコピーするか、そのまま閉じてください。
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	別のユーザーが Webex にサインインしました: {address} がまだ送信していなかった {n} 件のメッセージは削除されました
 	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	別のユーザーが Webex にサインインしました: {address} がまだ送信していなかった 1 件のメッセージは削除されました
+	Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost	Webex のメッセージ機能は許可されなくなりました。未送信のメッセージ 1 件はメモリ内にしかありません。Quatrelle を閉じる前にもう一度許可しないと失われます
+	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	Webex のメッセージ機能は許可されなくなりました。未送信のメッセージ {n} 件はメモリ内にしかありません。Quatrelle を閉じる前にもう一度許可しないと失われます
 	A message to {chat} isn't confirmed: it may be in Webex	{chat} へのメッセージは未確認です: Webex に届いている可能性があります
 	Webex: sign in again to go on	Webex: 続けるにはサインインし直してください
 	Allow messaging again: Webex refuses to list your spaces	メッセージをもう一度許可してください: Webex がスペースの一覧を拒否しています

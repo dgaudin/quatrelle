@@ -1576,6 +1576,9 @@ month	May	mai
 	Allow messaging	Autoriser la messagerie
 	Delete the copy of the messages too?	Supprimer aussi la copie des messages ?
 	{n} messages not sent yet are in that copy	Cette copie contient {n} messages pas encore envoyés
+	1 message not sent yet is in that copy	Cette copie contient 1 message pas encore envoyé
+	1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.	1 message non envoyé n’est pas dans la copie : gardé en mémoire seulement, il sera perdu. Copiez d’abord son texte pour le garder.
+	{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.	{n} messages non envoyés ne sont pas dans la copie : gardés en mémoire seulement, ils seront perdus. Copiez d’abord leur texte pour le garder.
 	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	La copie de vos messages gardée sur cet ordinateur est supprimée aussi, avec vos favoris et ce que vous avez lu.
 	Keep	Garder
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Votre organisation n’autorise pas cette intégration ({code}). Demandez à votre administrateur Webex : Management › Apps › Integrations.
@@ -1593,6 +1596,8 @@ month	May	mai
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Messages Webex non envoyés, gardés en mémoire seulement : {n}. Si vous fermez Quatrelle, ils sont perdus : annulez et copiez-les depuis leur conversation, ou fermez quand même.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Quelqu’un d’autre s’est connecté à Webex : {n} messages pas encore envoyés par {address} sont supprimés
 	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	Quelqu’un d’autre s’est connecté à Webex : 1 message pas encore envoyé par {address} est supprimé
+	Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost	La messagerie Webex n’est plus autorisée : 1 message non envoyé n’est gardé qu’en mémoire. Autorisez-la de nouveau avant de fermer Quatrelle, sinon il sera perdu
+	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	La messagerie Webex n’est plus autorisée : {n} messages non envoyés ne sont gardés qu’en mémoire. Autorisez-la de nouveau avant de fermer Quatrelle, sinon ils seront perdus
 	A message to {chat} isn't confirmed: it may be in Webex	Un message à {chat} n’est pas confirmé : il est peut-être dans Webex
 	Webex: sign in again to go on	Webex : reconnectez-vous pour continuer
 	Allow messaging again: Webex refuses to list your spaces	Autorisez de nouveau la messagerie : Webex refuse de donner vos espaces

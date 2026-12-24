@@ -88,6 +88,14 @@ pub(crate) fn standing(s: &Session) -> Option<(String, bool)> {
     })
 }
 
+/// That `n` messages, in memory alone, are lost with the messaging whatever becomes of its copy.
+pub(crate) fn lost_anyway(n: u32) -> String {
+    if n == 1 {
+        return tl!("1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.").to_string();
+    }
+    tf!("{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.", n = n)
+}
+
 /// What the button that opens Webex's sign-in says, the messaging on: that it asks for its permissions, or
 /// that it signs in again; none while neither is needed.
 pub(crate) fn sign_in_word(s: &Session) -> Option<&'static str> {

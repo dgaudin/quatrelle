@@ -1574,6 +1574,9 @@ month	May	5月
 	Allow messaging	允许消息
 	Delete the copy of the messages too?	同时删除消息的副本吗？
 	{n} messages not sent yet are in that copy	该副本中有 {n} 条尚未发送的消息
+	1 message not sent yet is in that copy	该副本中有 1 条尚未发送的消息
+	1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.	有 1 条未发送的消息不在副本中：它仅在内存中，将会丢失。如需保留，请先复制其文本。
+	{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.	有 {n} 条未发送的消息不在副本中：它们仅在内存中，将会丢失。如需保留，请先复制其文本。
 	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	保存在这台电脑上的消息副本也会被删除，连同您的收藏和已读状态。
 	Keep	保留
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	您的组织不允许此集成（{code}）。请联系您的 Webex 管理员：Management › Apps › Integrations。
@@ -1591,6 +1594,8 @@ month	May	5月
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	未发送的 Webex 消息（仅在内存中）：{n}。关闭 Quatrelle 会丢失它们：请取消并从其对话中复制，或仍然关闭。
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	其他人登录了 Webex：{address} 尚未发送的 {n} 条消息已删除
 	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	其他人登录了 Webex：{address} 尚未发送的 1 条消息已删除
+	Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost	Webex 消息功能不再获得允许：有 1 条未发送的消息仅在内存中。请在关闭 Quatrelle 之前重新允许，否则它将会丢失
+	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	Webex 消息功能不再获得允许：有 {n} 条未发送的消息仅在内存中。请在关闭 Quatrelle 之前重新允许，否则它们将会丢失
 	A message to {chat} isn't confirmed: it may be in Webex	发给 {chat} 的一条消息未确认：它可能已在 Webex 中
 	Webex: sign in again to go on	Webex：请重新登录以继续
 	Allow messaging again: Webex refuses to list your spaces	请重新允许消息：Webex 拒绝列出您的空间

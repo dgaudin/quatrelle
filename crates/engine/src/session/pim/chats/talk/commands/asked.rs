@@ -214,6 +214,8 @@ pub enum AgentTalkDoes {
     /// Webex: the copy kept on this computer goes, with this many messages that wait to be sent.
     CopyDeleted,
     Loses(u32),
+    /// Webex: this many messages that weren't sent are in memory alone: they go whatever becomes of the copy.
+    LosesNotKept(u32),
     Unmutes,
 }
 

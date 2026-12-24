@@ -214,7 +214,7 @@ fn signing_out_says_what_is_lost() {
 fn only_messages_are_counted_as_lost() {
     let (mut a, dir, jobs, ctx) = card("webex-card-counted");
     let going = |local: &str, chat: &str, what: OutKind, state: OutState| Outgoing {
-        seq: 0,
+        seq: 1,
         local: local.into(),
         chat: chat.into(),
         body: Default::default(),
@@ -242,6 +242,39 @@ fn only_messages_are_counted_as_lost() {
     click(&ctx, &mut a, "Sign out");
     let texts = seen(&ctx, &mut a);
     assert!(shown(&texts, "2 messages not sent yet will be lost"), "{texts:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// What the worker couldn't take is in memory alone: it isn't said to be in the copy, and is lost even if the
+/// copy is kept, which is said apart. One message is said as one.
+#[test]
+fn what_isnt_in_the_copy_is_said_apart() {
+    let (mut a, dir, jobs, ctx) = card("webex-card-not-kept");
+    let out = |seq: u64, local: &str, state: OutState| Outgoing { seq, local: local.into(), chat: "Uk9PTTE".into(), state, ..Default::default() };
+    let refused = || OutState::NotSent { reason: Unsent::Refused, code: None };
+    let ask = |a: &mut MailApp, outgoing: Vec<Outgoing>, how: &str| {
+        super::list::says(a, &jobs, webex::Event::Outbox { outgoing, firsts: vec![] });
+        if how == "Sign out" {
+            click(&ctx, a, how)
+        } else {
+            switch(&ctx, a, how)
+        }
+        let texts = seen(&ctx, a);
+        click(&ctx, a, "Cancel");
+        texts
+    };
+    let (in_it, lost) = (
+        "1 message not sent yet is in that copy",
+        "1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.",
+    );
+    let texts = ask(&mut a, vec![out(1, "l1", OutState::Waiting), out(0, "l2", refused())], "Use Webex messaging");
+    assert!(shown(&texts, in_it) && shown(&texts, lost), "{texts:?}");
+    let texts = ask(&mut a, vec![out(0, "l2", refused()), out(0, "l3", refused())], "Use Webex messaging");
+    let two = "2 messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.";
+    assert!(shown(&texts, two) && texts_with(&texts, "in that copy").is_empty(), "{texts:?}");
+    // Signed out, all of it goes: one number.
+    let texts = ask(&mut a, vec![out(0, "l2", refused())], "Sign out");
+    assert!(shown(&texts, "1 message not sent yet will be lost") && texts_with(&texts, "in the copy").is_empty(), "{texts:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

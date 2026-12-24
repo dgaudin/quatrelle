@@ -12,7 +12,7 @@ use quatrelle_engine::model::WEBEX_REDIRECT_URI;
 use quatrelle_engine::model::pim::webex as chat;
 
 use super::*;
-use crate::panes::webex::{sign_in_word, standing};
+use crate::panes::webex::{lost_anyway, sign_in_word, standing};
 
 /// A text box saved once it's left: `field` is the `webex.settings` param it sets, `current` what
 /// is kept now. What is typed stays in the box when the setting is refused (a notice says why).
@@ -127,7 +127,8 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
 }
 
 /// The question asked, if one is: the copy of the messages kept or deleted as the messaging is switched
-/// off; or signed out, with what goes then. Both say how many messages wait to be sent.
+/// off; or signed out, with what goes then. Both say how many messages wait to be sent; the first, apart,
+/// those that aren't in the copy, which are lost even when it is kept.
 fn question(s: &Session, t: &Tokens, ctx: &egui::Context, acts: &mut Vec<Action>) {
     let Some(asked) = asked_now(ctx) else { return };
     // Answered some other way since.
@@ -138,7 +139,8 @@ fn question(s: &Session, t: &Tokens, ctx: &egui::Context, acts: &mut Vec<Action>
     if !holds {
         return forget(ctx);
     }
-    let unsent = s.webex_unsent();
+    let (unsent, kept) = (s.webex_unsent(), s.webex_in_copy());
+    let not_kept = unsent.saturating_sub(kept);
     // The command to run, or none for Cancel.
     let mut answer: Option<Option<Action>> = None;
     egui::Modal::new(asking().with("modal")).frame(crate::dialogs::dialog_frame(t)).show(ctx, |ui| {
@@ -147,7 +149,11 @@ fn question(s: &Session, t: &Tokens, ctx: &egui::Context, acts: &mut Vec<Action>
             Asked::Off => (
                 tl!("Stop using Webex messaging"),
                 tl!("Delete the copy of the messages too?"),
-                tf!("{n} messages not sent yet are in that copy", n = unsent),
+                [
+                    (kept == 1).then(|| tl!("1 message not sent yet is in that copy").to_string()),
+                    (kept > 1).then(|| tf!("{n} messages not sent yet are in that copy", n = kept)),
+                    (not_kept > 0).then(|| lost_anyway(not_kept)),
+                ],
                 vec![
                     (tl!("Keep"), Action::Run("webex.chat", json!({"on": false, "deleteCopy": false}))),
                     (tl!("Delete"), Action::Run("webex.chat", json!({"on": false, "deleteCopy": true}))),
@@ -156,16 +162,20 @@ fn question(s: &Session, t: &Tokens, ctx: &egui::Context, acts: &mut Vec<Action>
             Asked::SignOut => (
                 tl!("Sign out of Webex"),
                 tl!("The copy of your messages kept on this computer is deleted too, with your favorites and what you have read."),
-                tf!("{n} messages not sent yet will be lost", n = unsent),
+                [
+                    (unsent == 1).then(|| tl!("1 message not sent yet will be lost").to_string()),
+                    (unsent > 1).then(|| tf!("{n} messages not sent yet will be lost", n = unsent)),
+                    None,
+                ],
                 vec![(tl!("Sign out"), Action::Run("webex.signOut", json!({})))],
             ),
         };
         ui.label(RichText::new(title).font(theme::bold(18.0)).color(t.text));
         ui.add_space(4.0);
         ui.label(RichText::new(about).color(t.text));
-        if unsent > 0 {
+        for said in waiting.into_iter().flatten() {
             ui.add_space(4.0);
-            ui.label(RichText::new(waiting).color(t.danger));
+            ui.label(RichText::new(said).color(t.danger));
         }
         ui.add_space(12.0);
         ui.horizontal(|ui| {

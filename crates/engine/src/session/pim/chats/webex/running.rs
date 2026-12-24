@@ -69,18 +69,47 @@ impl Session {
     }
 
     /// The worker ends, the copy kept for `me` deleted when `forget`; nothing of it stays in memory but
-    /// which spaces the list shows.
+    /// which spaces the list shows, and, when nobody said that the chat was to be off (its permissions, or
+    /// the integration, are gone), the messages the worker never took: they are nowhere else. That is said,
+    /// so that they can still be saved.
     fn webex_stop(&mut self, me: WebexMe, forget: bool) {
-        self.prefs.webex_chat.waiting = if forget { 0 } else { self.webex_unsent() };
-        self.webex_chats = WebexChats { filter: self.webex_chats.filter, background: self.webex_chats.background, ..WebexChats::default() };
+        self.prefs.webex_chat.waiting = if forget { 0 } else { self.webex_in_copy() };
+        let held = if forget || !self.prefs.webex_chat.on { writing::Writing::default() } else { self.webex_chats.writing.taken_by_nobody() };
+        let lost = held.handed().count();
+        self.webex_chats =
+            WebexChats { filter: self.webex_chats.filter, background: self.webex_chats.background, writing: held, ..WebexChats::default() };
+        self.webex_chats.outgoing_changed();
         self.push_job(Job::WebexChat { job: webex::Job::Stop { me, forget } });
+        match lost {
+            0 => {}
+            1 => self.notice_with(
+                "Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost",
+                &[],
+                true,
+            ),
+            n => self.notice_with(
+                "Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost",
+                &[("n", &n.to_string())],
+                true,
+            ),
+        }
     }
 
     /// How many messages wait to be sent: as the worker says, or, until it does, as it was when it
-    /// stopped. What deleting the copy would lose.
+    /// stopped; and those in memory alone. What deleting the copy would lose.
     pub fn webex_unsent(&self) -> u32 {
         let c = &self.webex_chats;
-        if c.reading.told_outbox { c.unsent } else { c.unsent.max(self.prefs.webex_chat.waiting) }
+        if c.reading.told_outbox {
+            return c.unsent;
+        }
+        let not_kept = u32::try_from(self.webex_not_taken()).unwrap_or(u32::MAX);
+        c.unsent.max(self.prefs.webex_chat.waiting.saturating_add(not_kept))
+    }
+
+    /// How many of them the copy has, which it keeps while the chat is off: the others are in memory alone
+    /// ([`Session::webex_not_taken`]).
+    pub fn webex_in_copy(&self) -> u32 {
+        self.webex_unsent().saturating_sub(u32::try_from(self.webex_not_taken()).unwrap_or(u32::MAX))
     }
 
     /// The Webex module left for Mail while its chat can't be used.
@@ -102,6 +131,11 @@ impl Session {
             self.webex_stop(me, true);
         }
         self.webex_reconcile();
+        if !on {
+            // Those held since its permissions were lost: the question said that they go.
+            self.webex_chats.writing = writing::Writing::default();
+            self.webex_chats.outgoing_changed();
+        }
         Ok(())
     }
 

@@ -1574,6 +1574,9 @@ month	May	مايو
 	Allow messaging	السماح بالمراسلة
 	Delete the copy of the messages too?	هل تريد حذف نسخة الرسائل أيضًا؟
 	{n} messages not sent yet are in that copy	توجد في هذه النسخة {n} رسائل لم تُرسل بعد
+	1 message not sent yet is in that copy	توجد في هذه النسخة رسالة واحدة لم تُرسل بعد
+	1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.	رسالة واحدة لم تُرسل ليست في النسخة: هي في الذاكرة فقط وستُفقد. انسخ نصها أولاً للاحتفاظ به.
+	{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.	رسائل لم تُرسل وليست في النسخة: {n}. هي في الذاكرة فقط وستُفقد. انسخ نصها أولاً للاحتفاظ به.
 	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	تُحذف أيضًا نسخة رسائلك المحفوظة على هذا الكمبيوتر، ومعها مفضلتك وما قرأته.
 	Keep	إبقاء
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	لا تسمح مؤسستك بهذا التكامل ({code}). اطلب ذلك من مسؤول Webex لديك: Management › Apps › Integrations.
@@ -1591,6 +1594,8 @@ month	May	مايو
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	رسائل Webex لم تُرسل وهي في الذاكرة فقط: {n}. إغلاق Quatrelle يفقدها: ألغِ وانسخها من محادثتها، أو أغلق على أي حال.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	سجّل شخص آخر الدخول إلى Webex: حُذفت {n} رسائل لم يكن {address} قد أرسلها بعد
 	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	سجّل شخص آخر الدخول إلى Webex: حُذفت رسالة واحدة لم يكن {address} قد أرسلها بعد
+	Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost	لم تعد مراسلة Webex مسموحًا بها: رسالة واحدة لم تُرسل محفوظة في الذاكرة فقط. اسمح بها مجددًا قبل إغلاق Quatrelle وإلا ستُفقد
+	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	لم تعد مراسلة Webex مسموحًا بها. رسائل لم تُرسل ومحفوظة في الذاكرة فقط: {n}. اسمح بها مجددًا قبل إغلاق Quatrelle وإلا ستُفقد
 	A message to {chat} isn't confirmed: it may be in Webex	رسالة إلى {chat} غير مؤكَّدة: ربما وصلت إلى Webex
 	Webex: sign in again to go on	Webex: سجّل الدخول مجدداً للمتابعة
 	Allow messaging again: Webex refuses to list your spaces	اسمح بالمراسلة من جديد: يرفض Webex عرض مساحاتك

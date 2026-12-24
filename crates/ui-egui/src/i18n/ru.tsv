@@ -1576,6 +1576,9 @@ month	May	Май
 	Allow messaging	Разрешить сообщения
 	Delete the copy of the messages too?	Удалить и копию сообщений?
 	{n} messages not sent yet are in that copy	Неотправленных сообщений в этой копии: {n}
+	1 message not sent yet is in that copy	В этой копии 1 неотправленное сообщение
+	1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.	1 неотправленного сообщения нет в копии: оно хранится только в памяти и будет потеряно. Чтобы сохранить текст, сначала скопируйте его.
+	{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.	Неотправленные сообщения, которых нет в копии: {n}. Они хранятся только в памяти и будут потеряны. Чтобы сохранить текст, сначала скопируйте его.
 	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	Копия ваших сообщений на этом компьютере тоже удаляется, вместе с избранным и отметками о прочтении.
 	Keep	Оставить
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Ваша организация не разрешает эту интеграцию ({code}). Обратитесь к администратору Webex: Management › Apps › Integrations.
@@ -1593,6 +1596,8 @@ month	May	Май
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Неотправленные сообщения Webex, только в памяти: {n}. При закрытии Quatrelle они будут потеряны: отмените и скопируйте их из их беседы или всё равно закройте.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	В Webex вошёл другой человек: удалены сообщения, которые {address} ещё не отправил: {n}
 	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	В Webex вошёл другой человек: удалено 1 сообщение, которое {address} ещё не отправил
+	Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost	Обмен сообщениями Webex больше не разрешён: 1 неотправленное сообщение хранится только в памяти. Разрешите его снова до закрытия Quatrelle, иначе оно будет потеряно
+	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	Обмен сообщениями Webex больше не разрешён. Неотправленные сообщения, которые хранятся только в памяти: {n}. Разрешите его снова до закрытия Quatrelle, иначе они будут потеряны
 	A message to {chat} isn't confirmed: it may be in Webex	Сообщение не подтверждено, возможно, оно уже в Webex: {chat}
 	Webex: sign in again to go on	Webex: войдите снова, чтобы продолжить
 	Allow messaging again: Webex refuses to list your spaces	Разрешите сообщения ещё раз: Webex отказывается показать ваши пространства

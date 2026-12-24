@@ -308,6 +308,10 @@ Nothing is lost, and nothing goes twice, without a word:
   conversations where that is so, and shows what no conversation leads to: the first message of one that
   was never made, or what you wrote in one you are no longer in. Each can be copied whole.
 - A file that waited as Quatrelle closed is sent only once you say **Retry**.
+- A message Quatrelle couldn't take (its disk is full, too many wait already) is held in memory alone.
+  Switching the messaging off says how many there are, apart from those its copy keeps: they are lost. If
+  Webex no longer allows the messaging when you sign in again, a notice says how many would be lost on
+  closing Quatrelle.
 - Signing out, or in as someone else, deletes the copy and what waited in it: the first asks and says how
   many messages that is; the second says it as soon as it is known. Nothing one person wrote ever goes in
   another's name.

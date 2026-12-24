@@ -105,6 +105,67 @@ fn what_waits_is_counted_while_it_is_off() {
     done(s);
 }
 
+/// A message to the roof's space, refused at the worker's door: in memory alone.
+fn refused_there(s: &mut Session, words: &str) {
+    run(s, "webex.send", json!({"chat": ROOF, "text": words})).unwrap();
+    let going = s.webex_chats.writing.handed().last().unwrap().clone();
+    let kept = s.webex_chats.reading.outbox.clone();
+    outbox(s, kept.into_iter().chain([Outgoing { state: not_sent(Unsent::FileGone), ..going }]).collect());
+}
+
+/// What the worker never took isn't in the copy: the question says it apart, as lost whatever becomes of
+/// the copy, and it isn't counted among what the copy keeps.
+#[test]
+fn what_isnt_in_the_copy_is_counted_apart() {
+    let mut s = writing("webex-adrift-apart");
+    run(&mut s, "webex.send", json!({"chat": ROOF, "text": "Gardé"})).unwrap();
+    let going = s.webex_chats.outgoing[0].clone();
+    outbox(&mut s, vec![listed(&going, OutState::Waiting)]);
+    refused_there(&mut s, "Perdu");
+    assert_eq!((s.webex_unsent(), s.webex_in_copy(), s.webex_not_taken()), (2, 1, 1));
+    let said = |s: &Session, p: Value| s.agent_talk("webex.chat", &p).unwrap().said;
+    let does = AgentTalkSaid::Does;
+    let off = said(&s, json!({"on": false}));
+    assert!(off.contains(&does(AgentTalkDoes::LosesNotKept(1))) && !off.contains(&does(AgentTalkDoes::CopyDeleted)), "{off:?}");
+    let all = said(&s, json!({"on": false, "deleteCopy": true}));
+    assert!(all.contains(&does(AgentTalkDoes::Loses(2))) && !all.contains(&does(AgentTalkDoes::LosesNotKept(1))), "once: {all:?}");
+    assert!(!said(&s, json!({"on": true})).contains(&does(AgentTalkDoes::LosesNotKept(1))));
+    run(&mut s, "webex.chat", json!({"on": false})).unwrap();
+    assert_eq!((s.webex_unsent(), s.prefs.webex_chat.waiting, s.webex_not_taken()), (1, 1, 0), "the copy has one");
+    done(s);
+}
+
+/// The same person signs in again and the messaging isn't allowed any more: what was in memory alone is
+/// said before it is lost, and is still there when it is allowed again.
+#[test]
+fn a_sign_in_without_the_messaging_says_what_it_would_lose() {
+    let mut s = writing("webex-adrift-rights");
+    refused_there(&mut s, "Bonjour");
+    let meetings = || Event::WebexSignedIn { user: Some(me().address), me: None, error: None };
+    s.apply(meetings());
+    let told = "Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost";
+    assert_eq!(notices(&s).last().map(String::as_str), Some(told));
+    assert_eq!((s.webex_not_taken(), s.webex_unsent(), s.prefs.webex_chat.waiting), (1, 1, 0), "closing asks still");
+    let before = s.notices.len();
+    s.apply(meetings());
+    assert_eq!(s.notices.len(), before, "once");
+    s.apply(signed_in(Some(me())));
+    says(&mut s, Said::Chats { rows: vec![ChatRow { members: 3, ..row(ROOF, "Roof") }], whole: true });
+    outbox(&mut s, vec![]);
+    s.webex_show(Some(ROOF.into()));
+    assert_eq!(s.webex_chats.outgoing.iter().map(|o| o.body.plain()).collect::<Vec<_>>(), ["Bonjour"]);
+    let local = s.webex_chats.outgoing[0].local.clone();
+    asked(&mut s);
+    run(&mut s, "webex.retry", json!({"local": local})).unwrap();
+    assert!(matches!(&asked(&mut s)[..], [Asked::Send { .. }]));
+    // Switched off instead, by the user's word: they were told, it goes.
+    refused_there(&mut s, "Encore");
+    s.apply(meetings());
+    run(&mut s, "webex.chat", json!({"on": false})).unwrap();
+    assert_eq!(s.webex_not_taken(), 0);
+    done(s);
+}
+
 /// Someone else signs in: what the one before hadn't sent goes with their copy, under nobody's name, and it
 /// is said; the same person again loses nothing, and nothing is said.
 #[test]

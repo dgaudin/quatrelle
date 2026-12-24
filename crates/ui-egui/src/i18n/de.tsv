@@ -1576,6 +1576,9 @@ month	May	Mai
 	Allow messaging	Nachrichten erlauben
 	Delete the copy of the messages too?	Auch die Kopie der Nachrichten löschen?
 	{n} messages not sent yet are in that copy	Diese Kopie enthält {n} noch nicht gesendete Nachrichten
+	1 message not sent yet is in that copy	Diese Kopie enthält 1 noch nicht gesendete Nachricht
+	1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.	1 nicht gesendete Nachricht ist nicht in der Kopie: Sie liegt nur im Arbeitsspeicher und geht verloren. Kopieren Sie zuerst ihren Text, um ihn zu behalten.
+	{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.	{n} nicht gesendete Nachrichten sind nicht in der Kopie: Sie liegen nur im Arbeitsspeicher und gehen verloren. Kopieren Sie zuerst ihren Text, um ihn zu behalten.
 	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	Auch die Kopie Ihrer Nachrichten auf diesem Computer wird gelöscht, mit Ihren Favoriten und dem, was Sie gelesen haben.
 	Keep	Behalten
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	Ihre Organisation erlaubt diese Integration nicht ({code}). Wenden Sie sich an Ihren Webex-Administrator: Management › Apps › Integrations.
@@ -1593,6 +1596,8 @@ month	May	Mai
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	Nicht gesendete Webex-Nachrichten, nur im Arbeitsspeicher: {n}. Beim Schließen von Quatrelle gehen sie verloren: abbrechen und aus ihrer Unterhaltung kopieren oder trotzdem schließen.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	Jemand anderes hat sich bei Webex angemeldet: {n} Nachrichten, die {address} noch nicht gesendet hatte, sind gelöscht
 	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	Jemand anderes hat sich bei Webex angemeldet: 1 Nachricht, die {address} noch nicht gesendet hatte, ist gelöscht
+	Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost	Webex-Messaging ist nicht mehr erlaubt: 1 nicht gesendete Nachricht liegt nur im Arbeitsspeicher. Erlauben Sie es erneut, bevor Sie Quatrelle schließen, sonst geht sie verloren
+	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	Webex-Messaging ist nicht mehr erlaubt: {n} nicht gesendete Nachrichten liegen nur im Arbeitsspeicher. Erlauben Sie es erneut, bevor Sie Quatrelle schließen, sonst gehen sie verloren
 	A message to {chat} isn't confirmed: it may be in Webex	Eine Nachricht an {chat} ist nicht bestätigt: Sie ist vielleicht in Webex
 	Webex: sign in again to go on	Webex: Melden Sie sich erneut an, um fortzufahren
 	Allow messaging again: Webex refuses to list your spaces	Erlauben Sie die Nachrichten erneut: Webex gibt Ihre Bereiche nicht heraus

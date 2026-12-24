@@ -79,6 +79,12 @@ impl Writing {
         self.handed.iter().filter(|h| not_sent(&h.shown) && h.shown.what == OutKind::Send).count()
     }
 
+    /// Those messages, alone: what is left once the worker ends without the user having said so.
+    pub(super) fn taken_by_nobody(&mut self) -> Writing {
+        let handed = std::mem::take(&mut self.handed).into_iter().filter(|h| not_sent(&h.shown) && h.shown.what == OutKind::Send);
+        Writing { handed: handed.collect(), edits: std::mem::take(&mut self.edits) }
+    }
+
     fn edits_of(&self, message: &str) -> Option<&HashSet<String>> {
         self.edits.iter().find(|(m, _)| m == message).map(|(_, locals)| locals)
     }
@@ -436,9 +442,11 @@ impl Session {
     }
 
     /// How many messages that weren't sent closing now would lose: the worker didn't take them, and they
-    /// are in memory alone.
+    /// are in memory alone. Those it turned away before this window knew of them are too: they have no number.
     pub fn webex_not_taken(&self) -> usize {
-        self.webex_chats.writing.not_taken()
+        let c = &self.webex_chats;
+        let turned_away = c.reading.outbox.iter().filter(|o| o.seq == 0 && not_sent(o) && o.what == OutKind::Send).count();
+        c.writing.not_taken().saturating_add(turned_away)
     }
 
     /// The worker's word on everything going out, in every space (`said`, bounded): it takes the place of

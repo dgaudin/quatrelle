@@ -1576,6 +1576,9 @@ month	May	5월
 	Allow messaging	메시지 허용
 	Delete the copy of the messages too?	메시지 사본도 삭제할까요?
 	{n} messages not sent yet are in that copy	그 사본에는 아직 보내지 않은 메시지 {n}개가 있습니다
+	1 message not sent yet is in that copy	그 사본에는 아직 보내지 않은 메시지 1개가 있습니다
+	1 message not sent isn't in the copy: it is held in memory only and will be lost. Copy its text first to keep it.	보내지 않은 메시지 1개는 사본에 없습니다. 메모리에만 있어 사라집니다. 보관하려면 먼저 내용을 복사하세요.
+	{n} messages not sent aren't in the copy: they are held in memory only and will be lost. Copy their text first to keep it.	보내지 않은 메시지 {n}개는 사본에 없습니다. 메모리에만 있어 사라집니다. 보관하려면 먼저 내용을 복사하세요.
 	The copy of your messages kept on this computer is deleted too, with your favorites and what you have read.	이 컴퓨터에 보관한 메시지 사본도 즐겨찾기와 읽음 상태와 함께 삭제됩니다.
 	Keep	유지
 	Your organization doesn't allow this integration ({code}). Ask your Webex administrator: Management › Apps › Integrations.	조직에서 이 통합을 허용하지 않습니다({code}). Webex 관리자에게 문의하세요: Management › Apps › Integrations
@@ -1593,6 +1596,8 @@ month	May	5월
 	Webex messages not sent, held in memory only: {n}. Closing Quatrelle loses them: cancel and copy them from their conversation, or close anyway.	보내지 않은 Webex 메시지(메모리에만 있음): {n}. Quatrelle를 닫으면 사라집니다. 취소하고 해당 대화에서 복사하거나 그래도 닫으세요.
 	Someone else signed in to Webex: {n} messages {address} hadn't sent yet are deleted	다른 사람이 Webex에 로그인했습니다: {address} 님이 아직 보내지 않은 메시지 {n}개가 삭제되었습니다
 	Someone else signed in to Webex: 1 message {address} hadn't sent yet is deleted	다른 사람이 Webex에 로그인했습니다: {address} 님이 아직 보내지 않은 메시지 1개가 삭제되었습니다
+	Webex messaging is no longer allowed: 1 message not sent is held in memory only. Allow it again before closing Quatrelle, or it will be lost	Webex 메시지가 더 이상 허용되지 않습니다. 보내지 않은 메시지 1개가 메모리에만 있습니다. Quatrelle를 닫기 전에 다시 허용하지 않으면 사라집니다
+	Webex messaging is no longer allowed: {n} messages not sent are held in memory only. Allow it again before closing Quatrelle, or they will be lost	Webex 메시지가 더 이상 허용되지 않습니다. 보내지 않은 메시지 {n}개가 메모리에만 있습니다. Quatrelle를 닫기 전에 다시 허용하지 않으면 사라집니다
 	A message to {chat} isn't confirmed: it may be in Webex	{chat}에 보낸 메시지가 확인되지 않았습니다: Webex에 있을 수 있습니다
 	Webex: sign in again to go on	Webex: 계속하려면 다시 로그인하세요
 	Allow messaging again: Webex refuses to list your spaces	메시지를 다시 허용하세요: Webex가 스페이스 목록을 거부합니다
