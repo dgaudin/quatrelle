@@ -17,3 +17,4 @@ mod sending;
 mod signatures;
 mod tables;
 mod templates;
+mod together;

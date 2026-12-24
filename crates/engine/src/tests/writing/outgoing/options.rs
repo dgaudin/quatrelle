@@ -9,7 +9,7 @@ use quatrelle_model::{SendOptions, Sensitivity, SentCopy};
 use super::*;
 
 /// An IMAP account (or `ews`, `gmail`) with its usual folders and one of its own.
-fn account(name: &str, kind: &str) -> (Session, String) {
+pub(super) fn account(name: &str, kind: &str) -> (Session, String) {
     let mut s = Session::open(Some(temp(name)), quatrelle_model::dates::Clock::new(NOW, 0));
     let id = s.run("account.add", &json!({"email": "zoe@example.org", "password": "pw"})).unwrap()["account"].as_str().unwrap().to_string();
     let a = s.accounts.iter_mut().find(|a| a.config.id == id).unwrap();

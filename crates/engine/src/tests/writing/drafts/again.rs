@@ -11,7 +11,7 @@ mod hostile;
 mod refused;
 
 /// `raw` put in the sample's `folder` and opened; its key.
-pub(super) fn put(s: &mut Session, folder: &str, uid: u32, raw: &[u8]) -> MessageKey {
+pub(in crate::tests::writing) fn put(s: &mut Session, folder: &str, uid: u32, raw: &[u8]) -> MessageKey {
     let store = s.store.clone().unwrap();
     let mut st = store.load_folder("sample", folder).unwrap();
     st.validity = st.validity.max(1);
@@ -31,7 +31,7 @@ pub(super) fn asked(answer: &serde_json::Value) -> Vec<AgainAsk> {
 }
 
 /// The message opened by `cmd`, gone ahead with.
-pub(super) fn taken(s: &mut Session, cmd: &str) -> Compose {
+pub(in crate::tests::writing) fn taken(s: &mut Session, cmd: &str) -> Compose {
     s.run(cmd, &json!({"confirmed": true})).unwrap();
     s.compose.clone().expect("being written")
 }
