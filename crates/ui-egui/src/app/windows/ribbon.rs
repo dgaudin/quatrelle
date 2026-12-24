@@ -17,6 +17,11 @@ pub(super) fn fit_key(key: &MessageKey) -> String {
     format!("message-window/{}", key.to_id())
 }
 
+/// The ribbon's name to its letters (`keys/key_tips.rs`).
+fn tips_id(key: &MessageKey) -> egui::Id {
+    egui::Id::unique(("message-ribbon", key.to_id()))
+}
+
 /// The window's tabs, then the Message tab's ribbon; too narrow for every group's large
 /// buttons, its last groups drawn compact, as the main window's (worked out from this frame for
 /// the next).
@@ -33,6 +38,7 @@ pub(super) fn message_ribbon(ui: &mut Ui, s: &Session, st: &mut UiState, w: &qua
     egui::ScrollArea::horizontal().id_salt(("message-ribbon", w.key.to_id())).show(ui, |ui| {
         ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
+            let _tips = key_tips::row(ui, tips_id(&w.key), key_tips::Level::Buttons);
             groups(ui, s, &t, w, acts);
         });
     });
@@ -53,10 +59,14 @@ fn tabs(ui: &mut Ui, t: &Tokens, key: &MessageKey, acts: &mut Vec<Action>) {
             let font = if on { theme::bold(13.5) } else { theme::regular(13.5) };
             ui.add(egui::Button::new(RichText::new(label).color(if on { t.accent } else { t.dim }).font(font)).frame_when_inactive(false))
         };
-        if tab(ui, tl!("File"), false).clicked() {
+        let _tips = key_tips::row(ui, tips_id(key), key_tips::Level::Tabs);
+        let file = tab(ui, tl!("File"), false);
+        key_tips::name(ui, &file, tl!("File"));
+        if file.clicked() {
             super::file_page::show(ui.ctx(), key, true);
         }
         let r = tab(ui, tl!("Message"), true);
+        key_tips::tab(ui, &r, tl!("Message"));
         let line = [egui::pos2(r.rect.left() + 6.0, r.rect.bottom() + 1.0), egui::pos2(r.rect.right() - 6.0, r.rect.bottom() + 1.0)];
         ui.painter().line_segment(line, egui::Stroke::new(2.0, t.accent));
         if ui.ctx().embed_viewports() {

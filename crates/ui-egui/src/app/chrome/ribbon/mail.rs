@@ -189,7 +189,7 @@ pub(super) fn search(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut wi
     for pair in [[SearchScope::All, SearchScope::Mailbox], [SearchScope::Current, SearchScope::Subfolders]] {
         widgets::small_stack(ui, |ui| {
             for scope in pair {
-                if ui.radio(scope == current, scope_label(scope)).clicked() && scope != current {
+                if widgets::ribbon_radio(ui, scope == current, scope_label(scope)).clicked() && scope != current {
                     acts.push(Action::Run("search.run", json!({"query": query, "scope": scope.code()})));
                 }
             }

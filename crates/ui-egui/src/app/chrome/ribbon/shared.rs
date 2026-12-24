@@ -172,7 +172,7 @@ pub(super) fn layout(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Acti
         // Narrower spacing in the list, as Outlook's.
         widgets::small_stack(ui, |ui| {
             let mut v = s.prefs.compact;
-            if ui.checkbox(&mut v, tl!("Compact")).clicked() {
+            if widgets::ribbon_checkbox(ui, &mut v, tl!("Compact")).clicked() {
                 acts.push(Action::Run("view.compact", json!({})));
             }
         });
@@ -320,6 +320,7 @@ fn find_contact(s: &Session, st: &mut UiState, ui: &mut Ui, acts: &mut Vec<Actio
     let r = ui.add(egui::TextEdit::singleline(&mut st.contact_search).desired_width(w).min_size(egui::vec2(w, 0.0)).hint_text(tl!("Search people")));
     // Named for a screen reader, which read the hint alone as nothing.
     r.ctx.accesskit_node_builder(r.id, |n| n.set_label(tl!("Search people")));
+    key_tips::field(ui, &r, tl!("Search people"));
     crate::app::people_box_drawn(ui, &r);
     let query = st.contact_search.trim().to_string();
     let found = if query.is_empty() { Vec::new() } else { contacts_found(ui.ctx(), s, &query) };

@@ -6,6 +6,7 @@
 use crate::*;
 
 mod anywhere;
+pub(crate) mod key_tips;
 pub(crate) mod keymap;
 pub(crate) mod panes;
 mod text_menu;
@@ -19,6 +20,8 @@ pub(crate) use text_menu::{take_menu_pasted, take_plain_pasted};
 
 impl MailApp {
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
+        let f10 = self.ui.keymap.key("F10").is_some() || self.ui.keymap.in_pair("F10");
+        key_tips::prepare(ctx, f10, self.ui.tokens);
         // A message's text had the keyboard last frame (it says so again while it keeps it).
         let text_keys = std::mem::take(&mut self.ui.text_selection.keys);
         if self.ui.backstage.is_none() {
@@ -80,6 +83,7 @@ impl MailApp {
             self.ui.ribbon_collapsed = !self.ui.ribbon_collapsed;
         }
         let typing = ctx.text_edit_focused();
+        let in_menu = key_tips::in_menu(ctx);
         // The keys that send the mail being written (Ctrl+Enter, Alt+S) send it only from one of
         // its fields. In Conversations none is on screen (the mail is drawn in Mail, or in a window
         // of its own whose keys are its own): there they never send it, from the box, a bubble,
@@ -166,7 +170,11 @@ impl MailApp {
             if typing && plain && !panes::beside_typing(key, m.shift) {
                 continue;
             }
-            // Nor do they act on the messages from another pane F6 went to.
+            // Nor do they act on the messages behind a menu that has the keyboard, or from another
+            // pane F6 went to.
+            if plain && in_menu {
+                continue;
+            }
             if plain
                 && !typing
                 && !own

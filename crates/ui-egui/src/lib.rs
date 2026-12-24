@@ -59,6 +59,7 @@ use quatrelle_engine::model::{MessageKey, SyncStatus};
 use quatrelle_engine::{CalMode, Module, ReadingPane, SearchScope, Session};
 use serde_json::{Value, json};
 
+use app::key_tips;
 pub use app::{
     AGENTS_OFF, AgentAnswer, AgentLogLine, AgentOutcome, FramePart, MIN_WINDOW_SIZE, PrintWhat, WindowPlace, after_open, alt_codes,
     browser_claims_key, picked_input, plain_paste_input,
@@ -390,6 +391,7 @@ impl MailApp {
         // Every path into the window comes here first, with its context: from now on a screen
         // reader's update always carries its focus (`a11y`; added once, however often called).
         ctx.add_plugin(a11y::FocusGuard);
+        ctx.add_plugin(key_tips::KeyTips::default());
     }
 
     /// Draw in the chosen language. Chinese, Japanese and Korean fonts are always there as

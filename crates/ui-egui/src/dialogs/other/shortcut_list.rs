@@ -54,7 +54,7 @@ impl ShortcutList {
             // Alt alone isn't the ribbon's on a Mac, nor in the browser.
             let here = !(keys == "Alt" && cfg!(any(target_os = "macos", target_arch = "wasm32")));
             if here && keymap.key(keys).is_none() {
-                rows.push(Row { keys: spelled(keys), does: tl!(does).to_string(), own: false });
+                rows.push(Row { keys: spelled(keys), does: crate::key_tips::letters::bare(tl!(does)).to_string(), own: false });
             }
         }
         ShortcutList { filter: String::new(), rows }

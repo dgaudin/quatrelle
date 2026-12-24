@@ -69,6 +69,9 @@ impl MailApp {
         match id {
             "view.nextPane" => self.go_to_pane(ctx, false),
             "view.previousPane" => self.go_to_pane(ctx, true),
+            // The window's own keys see to it before the shortcuts (`key_tips.rs`); by a key of
+            // the user's own, from here.
+            "view.keyTips" => key_tips::ask(ctx),
             // Everything else here needs a mailbox.
             "folder.open"
             | "folder.inbox"

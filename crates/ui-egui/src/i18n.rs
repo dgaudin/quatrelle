@@ -296,6 +296,27 @@ pub fn t(s: &str) -> &str {
     tr(current(), s)
 }
 
+/// The English of an interface text shown in the current language, for what needs Latin letters of
+/// it (the ribbon's). Of several with the one translation, always the same one.
+pub(crate) fn english_of(shown: &str) -> Option<String> {
+    thread_local! {
+        // Turned round once a language: asked for a ribbon's every button, at every frame.
+        static BACK: std::cell::RefCell<(&'static str, HashMap<&'static str, &'static str>)> = std::cell::RefCell::new(("", HashMap::new()));
+    }
+    let lang = current();
+    BACK.with_borrow_mut(|(code, back)| {
+        if *code != lang.code() {
+            back.clear();
+            for (key, t) in lang.0.catalog() {
+                let english = key.rsplit_once(CTX).map_or(key.as_str(), |(_, s)| s);
+                back.entry(t.as_str()).and_modify(|e| *e = english.min(e)).or_insert(english);
+            }
+            *code = lang.code();
+        }
+        back.get(shown).map(|s| s.to_string())
+    })
+}
+
 /// A category's name as shown: one of the five Quatrelle starts with, while it's still called
 /// that, in the language shown (they stayed English in every language); any other as it's named.
 pub fn category(name: &str) -> &str {

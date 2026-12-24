@@ -48,7 +48,7 @@ pub(crate) fn view(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.fold(ui, &t, "Theme", Icon::Sun, |ui| {
         widgets::small_stack(ui, |ui| {
             for (v, label) in [(None, "System"), (Some(false), "Light"), (Some(true), "Dark")] {
-                if ui.radio(st.dark == v, tl!(label)).clicked() {
+                if widgets::ribbon_radio(ui, st.dark == v, tl!(label)).clicked() {
                     acts.push(Action::SetDark(v));
                 }
             }
@@ -62,7 +62,7 @@ pub(crate) fn view(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
 fn messages_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
     widgets::small_stack(ui, |ui| {
         let mut v = s.prefs.conversations;
-        if ui.checkbox(&mut v, tl!("Conversations")).on_hover_text(tl!("Group messages by conversation")).clicked() {
+        if widgets::ribbon_checkbox(ui, &mut v, tl!("Conversations")).on_hover_text(tl!("Group messages by conversation")).clicked() {
             acts.push(Action::Run("view.conversations", json!({})));
         }
         let r = widgets::small_button(ui, Icon::Gear, "Conversation settings", t, true);
@@ -85,7 +85,7 @@ fn messages_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Ac
             }
         });
         let mut v = s.prefs.focused_inbox;
-        if ui.checkbox(&mut v, tl!("Focused Inbox")).on_hover_text(tl!("Put newsletters and automatic mail in Other")).clicked() {
+        if widgets::ribbon_checkbox(ui, &mut v, tl!("Focused Inbox")).on_hover_text(tl!("Put newsletters and automatic mail in Other")).clicked() {
             acts.push(Action::Run("view.focused", json!({})));
         }
     });
@@ -93,7 +93,7 @@ fn messages_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Ac
         // All mail without its formatting; one message's More actions (⋯)
         // switch that message alone.
         let mut plain = !s.prefs.show_html;
-        if ui.checkbox(&mut plain, tl!("Plain text")).on_hover_text(tl!("Show mail without its formatting")).clicked() {
+        if widgets::ribbon_checkbox(ui, &mut plain, tl!("Plain text")).on_hover_text(tl!("Show mail without its formatting")).clicked() {
             acts.push(Action::Run("view.html", json!({"on": !plain})));
         }
     });

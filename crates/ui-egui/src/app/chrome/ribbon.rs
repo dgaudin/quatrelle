@@ -72,8 +72,12 @@ impl MailApp {
             self.ui.tab = RibbonTab::Home;
         }
         let searching = self.ui.tab == RibbonTab::Search || module_searched(s, &self.ui);
+        let tips = egui::Id::unique("ribbon");
         let tabs_row = ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(RichText::new(tl!("File")).color(t.dim).font(theme::regular(13.5))).frame_when_inactive(false)).clicked() {
+            let _tips = key_tips::row(ui, tips, key_tips::Level::Tabs);
+            let file = ui.add(egui::Button::new(RichText::new(tl!("File")).color(t.dim).font(theme::regular(13.5))).frame_when_inactive(false));
+            key_tips::name(ui, &file, tl!("File"));
+            if file.clicked() {
                 acts.push(Action::Backstage(backstage::Page::Info));
             }
             for &(tab, label) in tabs.iter().filter(|(tab, _)| *tab != RibbonTab::Search || searching) {
@@ -86,6 +90,7 @@ impl MailApp {
                     }))
                     .frame_when_inactive(false),
                 );
+                key_tips::tab(ui, &r, tl!(label));
                 if on {
                     // The underline glides from the tab left to the one chosen.
                     let rect = r.rect;
@@ -127,6 +132,7 @@ impl MailApp {
         egui::ScrollArea::horizontal().id_salt(("ribbon", format!("{:?}/{:?}", s.module, st.tab))).show(ui, |ui| {
             ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
+                let _tips = key_tips::row(ui, tips, key_tips::Level::Buttons);
                 let mut groups = widgets::Groups::new(ui);
                 let groups = &mut groups;
                 match (s.module, st.tab) {

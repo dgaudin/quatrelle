@@ -56,6 +56,8 @@ pub fn alt_codes(ctx: &egui::Context, raw: &mut egui::RawInput) {
         match &e {
             egui::Event::Key { key, pressed, repeat, modifiers, .. } if alt_only(modifiers) && digit(*key).is_some() => {
                 took_digit = *pressed;
+                // Alt let go after it is the character's, not the ribbon's letters'.
+                super::keys::key_tips::alt_used(ctx, raw.viewport_id);
                 let Some(d) = digit(*key) else { continue };
                 // A held digit's repeat adds nothing (as on Windows): egui-winit sends it as
                 // another press, so a press counts only after its key was let go. Codes past

@@ -6,6 +6,7 @@
 use egui::{Color32, CornerRadius, Response, RichText, Sense, Stroke, Ui, vec2};
 
 use crate::icons::{self, Icon};
+use crate::key_tips;
 use crate::theme::{self, Tokens};
 use crate::{Action, Dialog};
 
@@ -129,6 +130,21 @@ pub(crate) fn named(ui: &Ui, resp: &Response, label: &str, enabled: bool, on: Op
         Some(on) => egui::WidgetInfo::selected(egui::Role::Button, enabled, on, label),
         None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, label),
     });
+    key_tips::drawn(ui, resp, label, enabled);
+}
+
+/// A checkbox on the ribbon, named `label` (translated), with its letter.
+pub fn ribbon_checkbox(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
+    let r = ui.checkbox(on, label);
+    key_tips::name(ui, &r, label);
+    r
+}
+
+/// A choice on the ribbon, named `label` (translated), with its letter.
+pub fn ribbon_radio(ui: &mut Ui, on: bool, label: &str) -> Response {
+    let r = ui.radio(on, label);
+    key_tips::name(ui, &r, label);
+    r
 }
 
 fn icon_button(ui: &mut Ui, icon: Icon, label: &str, t: &Tokens, enabled: bool, on: bool) -> Response {

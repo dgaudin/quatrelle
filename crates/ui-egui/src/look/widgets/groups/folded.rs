@@ -6,6 +6,7 @@
 //! (out of sight while folded and closed), so the fit knows it from one frame to the next.
 
 use super::*;
+use crate::key_tips;
 
 impl Groups {
     /// The group begun last, its items drawn by `add`: as they are, or, when the fit says so,
@@ -31,6 +32,7 @@ impl Groups {
         }
         let id = ui.scope_id().with(("ribbon-folded", name));
         let r = folded_button(ui, icon, label, galley, w, t);
+        key_tips::folded(ui, &r, label, id);
         let mut open = ui.ctx().data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
         if r.clicked() {
             open = !open;
@@ -44,6 +46,7 @@ impl Groups {
                 .layout(egui::Layout::left_to_right(egui::Align::Min))
                 .show(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
+                    let _tips = key_tips::fold(ui, id);
                     add(ui);
                 });
             // A click on one of its buttons closes it, as a menu's would: not one that opened a
@@ -51,7 +54,7 @@ impl Groups {
             let ctx = ui.ctx().clone();
             let clicked_in =
                 shown.is_some_and(|s| ctx.input(|i| i.pointer.any_click() && i.pointer.interact_pos().is_some_and(|p| s.response.rect.contains(p))));
-            if clicked_in && !egui::Popup::is_any_open(&ctx) && !ctx.text_edit_focused() {
+            if (clicked_in || key_tips::fold_done(&ctx, id)) && !egui::Popup::is_any_open(&ctx) && !ctx.text_edit_focused() {
                 open = false;
             }
         } else {
@@ -65,6 +68,7 @@ impl Groups {
                     .id_salt(("ribbon-folded-measure", name)),
             );
             hidden.spacing_mut().item_spacing.x = 2.0;
+            let _tips = key_tips::fold(&hidden, id);
             add(&mut hidden);
         }
         ui.ctx().data_mut(|d| d.insert_temp(id, open));
@@ -75,7 +79,7 @@ impl Groups {
 /// tall as a large button with the group's name under it.
 fn folded_button(ui: &mut Ui, icon: Icon, label: &str, galley: std::sync::Arc<egui::Galley>, w: f32, t: &Tokens) -> Response {
     let (rect, resp) = ui.allocate_exact_size(vec2(w, RIBBON_BUTTON_H + GROUP_NAME_H - 2.0), Sense::click());
-    named(ui, &resp, label, true, None);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
     if resp.is_pointer_button_down_on() {
         ui.painter().rect_filled(rect, 4.0, t.accent_soft);
     } else if resp.hovered() {
