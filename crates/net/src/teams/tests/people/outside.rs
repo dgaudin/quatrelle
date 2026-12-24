@@ -8,10 +8,13 @@
 use quatrelle_model::pim::teams::{outside_address, typed_person};
 use serde_json::Value;
 
-use super::super::sync::run_as;
+use super::super::sync::{NOW, run_as};
 use super::*;
 use crate::NetError;
-use crate::fake_graph::outside::{AWAY, FakeOutside, HOME, ME_ID, NINA, OTTO, OTTO_ID, QUILL, THEIR_GROUP, VERA, VERA_ID, ZOE_ID, with_clients};
+use crate::fake_graph::outside::{
+    AWAY, DESK, FakeOutside, HOME, ME_ID, NINA, OTTO, OTTO_ID, QUILL, THEIR_GROUP, VERA, VERA_ID, ZOE_ID, with_clients,
+};
+use crate::fake_graph::rfc3339;
 use crate::teams::TeamsClient;
 use crate::teams::graph::OutsideAddress;
 
@@ -59,6 +62,20 @@ impl Run {
         let (said, how) = self.made().pop().unwrap();
         assert_eq!(said, local);
         how
+    }
+
+    /// Whoever has `address` writes to the user, their organisation saying that it is `shown`: the
+    /// conversation's id.
+    fn written_first(&mut self, address: &str, shown: &str) -> String {
+        let at = NOW + 60_000;
+        let chat = self.fake(|t| {
+            t.clock = Some(at + 1000);
+            let chat = t.writes_from_outside(address, "<p>Hello</p>", &rfc3339(at));
+            t.chats.last_mut().unwrap().members[1].mail = shown.into();
+            chat
+        });
+        self.turns(Duration::from_secs(11));
+        chat
     }
 
     /// The other member the last conversation asked for named.
@@ -219,6 +236,34 @@ fn a_conversation_is_begun_with_an_address() {
         assert!(r.begun("1-3", vec![typed(VERA)]).is_ok());
         assert_eq!(r.fake(|t| t.outside.bound.last().cloned()).as_deref(), Some("vera.o%27%27neil%2Bwork%40fabrikam.example"));
     }
+}
+
+/// Someone outside wrote first, and isn't accepted yet: writing to their address is, and the conversation is
+/// the one they began. Until then they are offered to nobody, by name or by address.
+#[test]
+fn whoever_the_user_writes_to_is_accepted() {
+    let mut r = clients(|_| {});
+    let theirs = r.written_first(OTTO, OTTO);
+    assert!(r.row(&theirs).stranger, "{:?}", r.row(&theirs));
+    assert!(r.typed("otto").0.iter().all(|p| !p.outside()), "offered as someone met");
+    assert_eq!(r.typed(OTTO).0, [typed(OTTO)], "by the address alone");
+    assert_eq!(r.begun("1-1", vec![typed(OTTO)]).unwrap(), theirs, "Graph says whose address it is");
+    assert_eq!(r.hits("createChat"), 1);
+    assert!(!r.row(&theirs).stranger);
+    assert_eq!(r.record(&theirs).vetted, Some(true));
+    assert_eq!(r.typed("otto").0.len(), 1, "someone met by now");
+}
+
+/// A stranger shown with the address of a client: what is written to that address goes to the client.
+#[test]
+fn a_stranger_is_never_taken_for_who_they_say_they_are() {
+    let mut r = clients(|_| {});
+    let theirs = r.written_first(DESK, OTTO);
+    assert!(r.row(&theirs).stranger);
+    let chat = r.begun("1-1", vec![typed(OTTO)]).unwrap();
+    assert_ne!(chat, theirs);
+    assert_eq!(r.row(&chat).person.as_deref(), Some(OTTO_ID));
+    assert!(r.row(&theirs).stranger, "still one");
 }
 
 /// A group with someone outside: each named their own way.

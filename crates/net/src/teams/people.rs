@@ -41,7 +41,7 @@ use super::files::code_of;
 use super::graph::{chat_of, member_of, search_term};
 use super::limits::Route;
 use super::store::{ChatRecord, local_ok};
-use super::sync::{dirty, flush, http_code};
+use super::sync::{dirty, flush, http_code, is_strangers};
 use super::worker::{Worker, busy, kind, of_the_network};
 use crate::NetError;
 
@@ -144,13 +144,15 @@ fn unusable(w: &Worker, local: &str, people: &[Person]) -> Option<&'static str> 
 
 /// The chat of the copy these people are the other members of, if there's one: a one-to-one chat
 /// for one person, a group (not a meeting's, not left) for several, whose members are exactly
-/// them and the user (`outside::of_these`); the most recently active.
+/// them and the user (`outside::of_these`); the most recently active. Never one a stranger began, whose
+/// members are who they say: Graph is asked who has the address, and answers with that chat if it is theirs.
 fn found(w: &Worker, people: &[Person]) -> Option<String> {
     let copy = w.copy.as_ref()?;
     let (me, ours) = (&w.settings.object_id, &w.settings.tenant_id);
     let kind = if people.len() == 1 { ChatKind::OneOnOne } else { ChatKind::Group };
     copy.chats()
         .into_iter()
+        .filter(|r| !is_strangers(r, me, ours))
         .map(|r| r.chat)
         .filter(|c| !c.left && c.kind == kind && outside::of_these(c, people, me, ours))
         .max_by(|a, b| (a.last_activity, &a.id).cmp(&(b.last_activity, &b.id)))
@@ -277,7 +279,7 @@ fn members(w: &mut Worker, now: Instant) -> bool {
 }
 
 /// The chat in the copy (its record kept when it's there already, and no longer left), its row
-/// said, then [`Event::Created`].
+/// said, then [`Event::Created`]. The user begins it: nobody in it is a stranger, even who wrote first.
 fn keep(w: &mut Worker, local: String, made: Chat, members: Option<Vec<quatrelle_model::pim::teams::Member>>) {
     let id = made.id.clone();
     let Some(copy) = &w.copy else { return not_created(w, local, NotCreated::Offline, None) };
@@ -292,6 +294,7 @@ fn keep(w: &mut Worker, local: String, made: Chat, members: Option<Vec<quatrelle
         record.chat.members = members;
         record.chat.updated = made.updated;
     }
+    record.known();
     if let Err(e) = copy.put_chat(&record) {
         log::warn!("teams: a conversation created couldn't be kept: {}", kind(&NetError::Store(e)));
         return not_created(w, local, NotCreated::Refused, None);

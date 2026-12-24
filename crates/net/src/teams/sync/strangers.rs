@@ -41,7 +41,7 @@ pub(super) fn first_word(w: &Worker, listed: &Chat) -> Option<bool> {
 
 /// Whether a chat is a stranger's: of two or a group, with someone outside the organisation `tenant` (or
 /// whose members aren't known), and the user (`me`) neither wrote in it nor accepted.
-pub(super) fn is_strangers(r: &ChatRecord, me: &str, tenant: &str) -> bool {
+pub(crate) fn is_strangers(r: &ChatRecord, me: &str, tenant: &str) -> bool {
     r.vetted == Some(false) && matches!(r.chat.kind, ChatKind::OneOnOne | ChatKind::Group) && with_outsiders(&r.chat, me, tenant)
 }
 

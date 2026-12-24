@@ -24,6 +24,7 @@ use quatrelle_model::pim::teams::{Chat, Member, PEOPLE_FOUND, Person, Reached, m
 use quatrelle_model::search::{fold_word, words};
 
 use crate::teams::store::chat_hash;
+use crate::teams::sync::is_strangers;
 use crate::teams::worker::Worker;
 
 /// The most people met kept in memory, those of the most recent conversations.
@@ -80,7 +81,10 @@ pub(super) fn read(w: &mut Worker, now: Instant) -> bool {
         reading.others.remove(hash);
     }
     for record in copy.absent(&reading.others) {
-        note(&mut reading.people, &record.chat, &w.settings.object_id, &w.settings.tenant_id);
+        // Whoever isn't accepted yet is who they say they are, and no more: not offered as someone met.
+        if !is_strangers(&record, &w.settings.object_id, &w.settings.tenant_id) {
+            note(&mut reading.people, &record.chat, &w.settings.object_id, &w.settings.tenant_id);
+        }
         // One made meanwhile is read once too.
         reading.others.insert(chat_hash(&record.chat.id));
     }
