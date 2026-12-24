@@ -204,8 +204,16 @@ pub enum Action {
     ContactPicture,
     /// A picture into the signature being made (a logo), from a file.
     SignaturePicture,
+    /// The named signature in the message being written (`None`: none), in place of its own or
+    /// at the cursor.
+    ChooseSignature(Option<String>),
     /// The account's signature at the cursor of the message being written.
     InsertSignature,
+    /// Keep what the signatures' dialog holds; then (`insert`) the one it shows goes into the
+    /// message. Refused, the dialog stays on what was written, saying why.
+    SaveSignatures {
+        insert: bool,
+    },
     /// My templates to edit (upstream issue #327): a new one (`new`), starting with what was
     /// selected in the message (`text`) when given; else the first.
     Templates {
@@ -225,7 +233,7 @@ pub enum Action {
     PasteImage(Vec<u8>),
     /// Choose the interface language (`auto` or a code).
     SetLanguage(String),
-    /// Open the signature editor for an account (`insert`: from a message, putting it in).
+    /// Open the signatures on an account's (`insert`: from a message, to put one in).
     EditSignature {
         account: String,
         insert: bool,

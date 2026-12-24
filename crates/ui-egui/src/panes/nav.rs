@@ -320,7 +320,7 @@ pub fn show(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>) {
                     acts.push(Action::Dialog(Dialog::rename_account(&config)));
                     ui.close();
                 }
-                if ui.button(tl!("Signature…")).clicked() {
+                if ui.button(tl!("Signatures…")).clicked() {
                     acts.push(Action::EditSignature { account: config.id.clone(), insert: false });
                     ui.close();
                 }

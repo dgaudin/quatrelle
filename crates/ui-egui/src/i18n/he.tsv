@@ -287,7 +287,6 @@
 	Sign in again…	היכנס שוב…
 	Sign in with {provider}	היכנס באמצעות {provider}
 	Signature	חתימה
-	Signature…	חתימה…
 	Snooze	נודניק
 	Stop showing pictures from this sender	הפסק להציג תמונות מהשולח הזה
 	Strikethrough	קו חוצה
@@ -923,8 +922,6 @@ month	May	מאי
 	Show the conversation's messages	הצגת הודעות השיחה
 	Next in the conversation	הבאה בשיחה
 	Previous in the conversation	הקודמת בשיחה
-	Add it to new messages	להוסיף להודעות חדשות
-	Add it to replies and forwards	להוסיף לתשובות ולהעברות
 	Add a picture to the signature, such as a logo, from a file	הוספת תמונה לחתימה, כמו סמל, מקובץ
 	Formatted	מעוצב
 	HTML code	קוד HTML

@@ -166,6 +166,7 @@ impl MailApp {
                         #[cfg(test)]
                         st.panic_at(PanicAt::ComposeDialog);
                         let keep = dialogs::show(ui.ctx(), &mut d, session, &mut st.people, &mut st.pictures, &t, &mut mine_acts);
+                        dialogs::signature_preview(ui.ctx(), &mut d, session, st);
                         if keep && st.dialog.is_none() {
                             st.dialog = Some(d);
                         }

@@ -511,3 +511,32 @@ fn the_meeting_forms_refusals_are_translated() {
     assert!(smtp.starts_with("indisponible : ") && smtp.contains("SMTP") && !smtp.contains("outgoing"), "{smtp}");
     assert!(date.contains("fin") && !date.contains("not a date"), "{date}");
 }
+
+/// Why signatures aren't kept (the engine's wording, in its dialog): every catalog has a line for
+/// each, and what comes after it stays as it came.
+#[test]
+fn why_signatures_arent_kept_has_a_line_in_every_catalog() {
+    use quatrelle_engine as e;
+    let whole = [
+        e::SIGNATURE_NEEDS_WORDS,
+        e::SIGNATURE_NAME_TAKEN,
+        e::SIGNATURE_HTML_EMPTY,
+        e::SIGNATURE_HTML_LONG,
+        e::SIGNATURES_FULL,
+        e::SIGNATURES_LARGE,
+        e::SIGNATURES_NOT_READ,
+    ];
+    let heads = [e::SIGNATURE_PICTURES_LARGE, e::SIGNATURES_NOT_KEPT].map(|h| format!("{h}: {{error}}"));
+    for lang in LANGUAGES.iter().filter(|l| l.code != "en") {
+        for key in whole.iter().copied().chain(heads.iter().map(String::as_str)) {
+            assert!(!key.trim_end_matches(": {error}").contains(": "), "cut at the first: {key}");
+            assert!(lang.catalog().get(key).is_some(), "{}: no line for {key}", lang.code);
+        }
+    }
+    // The numbers they say are the ones kept to.
+    assert!(e::SIGNATURES_FULL.contains(&e::SIGNATURES_MAX.to_string()) && e::SIGNATURES_LARGE.contains(&(e::SIGNATURES_FILE_MAX >> 20).to_string()));
+    set_current(Lang::from_code("fr").unwrap_or(Lang::EN));
+    let said = error(&format!("{}: No space left on device (os error 28)", e::SIGNATURES_NOT_KEPT));
+    set_current(Lang::EN);
+    assert_eq!(said, "vos signatures n’ont pas pu être enregistrées : No space left on device (os error 28)");
+}

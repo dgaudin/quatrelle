@@ -2,13 +2,14 @@
 // Copyright (c) 2026 the ArtCraft Team and the MailCraft contributors
 // Copyright (c) 2026 Didier Gaudin
 //! Dialogs: while writing (Address Book, saving changes, no subject, word count, My templates
-//! in `writing/templates.rs`, the files of Nextcloud and a link's rights in `writing/cloud.rs`).
+//! in `writing/templates.rs`, the signatures in `writing/signatures.rs`, the files of Nextcloud and a link's rights in `writing/cloud.rs`).
 
 use super::*;
 
 mod again;
 mod cloud;
 mod properties;
+mod signatures;
 mod templates;
 pub use again::AgainForm;
 pub(crate) use again::menu_item as again_item;
@@ -17,6 +18,8 @@ pub(crate) use cloud::CloudStep;
 pub use cloud::{BigFileForm, CloudForm, RightsForm};
 pub use properties::PropertiesForm;
 pub(crate) use properties::{options_said, properties_button};
+pub use signatures::SignatureForm;
+pub(crate) use signatures::{SignatureEditor, signature_preview};
 pub use templates::TemplatesForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people_field::PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
@@ -25,6 +28,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
         Dialog::AttachItem(f) => attach_item(ui, f, s, t, acts),
         Dialog::Properties(f) => properties::draw(ui, f, s, t, acts),
         Dialog::Templates(f) => templates::draw(ui, f, s, t, acts),
+        Dialog::Signature(f) => signatures::draw(ui, f, s, t, acts),
         Dialog::CloudFiles(f) => cloud::draw_cloud(ui, f, s, t, acts),
         Dialog::LinkRights(f) => cloud::draw_rights(ui, f, t, acts),
         Dialog::BigFile(f) => cloud::draw_big_file(ui, f, t, acts),

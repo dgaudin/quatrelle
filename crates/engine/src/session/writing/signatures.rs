@@ -234,11 +234,6 @@ impl Session {
         self.account(account).map(|a| own_look(&a.config)).unwrap_or_default()
     }
 
-    /// An account's signature pictures, as pictures of a message.
-    pub fn signature_pictures(&self, account: &str) -> Vec<mime::InlinePicture> {
-        self.account(account).and_then(|a| by_id(&self.signatures, &a.config.signature_id)).map(|s| s.pictures.clone()).unwrap_or_default()
-    }
-
     /// Keep `list` as the named signatures, `uses` saying which ones the accounts it names use
     /// from now on; an account left without the one it used adds none there. All of it or none:
     /// refused, or not written, everything stays as it was. The list is written first, so an

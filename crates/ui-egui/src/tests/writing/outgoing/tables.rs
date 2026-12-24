@@ -66,7 +66,7 @@ fn a_table_pasted_into_a_signature_is_its_text() {
     a.act(crate::Action::Dialog(crate::Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false)))));
     frame(&ctx, &mut a, vec![]);
     let form = |a: &MailApp| match &a.ui.dialog {
-        Some(crate::Dialog::Signature(f)) => Some(f.compose.clone()),
+        Some(crate::Dialog::Signature(f)) => f.entry().map(|e| e.compose.clone()),
         _ => None,
     };
     let id = crate::rich_edit::body_id(&form(&a).expect("the signature editor"));
@@ -90,10 +90,10 @@ fn cancel_in_the_signature_editor_leaves_the_signature_as_it_was() {
     let before = a.session.account("sample").unwrap().config.clone();
     a.act(crate::Action::Dialog(crate::Dialog::Signature(Box::new(crate::dialogs::SignatureForm::new(&a.session, "sample", false)))));
     frame(&ctx, &mut a, vec![]);
-    // The text edited in the form, and a checkbox flipped.
+    // The text edited in the form, and none chosen for new messages.
     if let Some(crate::Dialog::Signature(f)) = a.ui.dialog.as_mut() {
-        f.compose.set_text("Riley, quickly".into());
-        f.on_new = false;
+        f.entry_mut().unwrap().compose.set_text("Riley, quickly".into());
+        f.uses[0].choice.new = None;
     }
     let cancel = settled_text_at(&ctx, &mut a, "Cancel", SIZE).expect("the Cancel button");
     click_at(&ctx, &mut a, cancel, 1, SIZE);

@@ -287,7 +287,6 @@
 	Sign in again…	سجّل الدخول مجددًا…
 	Sign in with {provider}	تسجيل الدخول باستخدام {provider}
 	Signature	التوقيع
-	Signature…	التوقيع…
 	Snooze	تأجيل
 	Stop showing pictures from this sender	توقف عن عرض الصور من هذا المرسل
 	Strikethrough	يتوسطه خط
@@ -923,8 +922,6 @@ month	May	مايو
 	Show the conversation's messages	إظهار رسائل المحادثة
 	Next in the conversation	التالية في المحادثة
 	Previous in the conversation	السابقة في المحادثة
-	Add it to new messages	إضافته إلى الرسائل الجديدة
-	Add it to replies and forwards	إضافته إلى الردود وإعادة التوجيه
 	Add a picture to the signature, such as a logo, from a file	أضف صورة إلى التوقيع، مثل شعار، من ملف
 	Formatted	منسّق
 	HTML code	رمز HTML

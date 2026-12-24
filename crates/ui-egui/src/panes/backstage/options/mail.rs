@@ -206,6 +206,16 @@ pub(super) fn mail(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Action
                 }
             },
         );
+        // The named signatures, and which each account adds by itself.
+        let first = s.accounts.iter().map(|a| &a.config.id).find(|id| s.send_block(id).is_none());
+        if let Some(account) = first {
+            let about = tl!("One list for every account, and which one each of them adds by itself.");
+            o.setting(ui, false, tl!("Signatures"), Some(about), &mut |ui| {
+                if ui.button(tl!("Signatures…")).clicked() {
+                    acts.push(Action::EditSignature { account: account.clone(), insert: false });
+                }
+            });
+        }
         // RFC 3676's delimiter before the signature: off, as Outlook adds none.
         let about = tl!("Some mail apps use it to tell the signature apart; Outlook adds none.");
         o.setting(ui, false, tl!("Put a “-- ” line before the signature"), Some(about), &mut |ui| {

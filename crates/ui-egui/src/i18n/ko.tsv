@@ -287,7 +287,6 @@
 	Sign in again…	다시 로그인…
 	Sign in with {provider}	{provider}(으)로 로그인
 	Signature	서명
-	Signature…	서명…
 	Snooze	다시 알림
 	Stop showing pictures from this sender	이 보낸 사람의 그림 표시 중지
 	Strikethrough	취소선
@@ -984,8 +983,6 @@ month	May	5월
 	Show the conversation's messages	대화의 메시지 표시
 	Next in the conversation	대화의 다음 메시지
 	Previous in the conversation	대화의 이전 메시지
-	Add it to new messages	새 메시지에 추가
-	Add it to replies and forwards	회신 및 전달에 추가
 	Add a picture to the signature, such as a logo, from a file	로고 같은 그림을 파일에서 서명에 추가
 	Formatted	서식
 	HTML code	HTML 코드

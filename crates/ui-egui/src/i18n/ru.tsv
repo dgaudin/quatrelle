@@ -287,7 +287,6 @@
 	Sign in again…	Войти снова…
 	Sign in with {provider}	Войти через {provider}
 	Signature	Подпись
-	Signature…	Подпись…
 	Snooze	Отложить
 	Stop showing pictures from this sender	Больше не показывать изображения от этого отправителя
 	Strikethrough	Зачёркнутый
@@ -984,8 +983,6 @@ month	May	Май
 	Show the conversation's messages	Показать сообщения беседы
 	Next in the conversation	Следующее в беседе
 	Previous in the conversation	Предыдущее в беседе
-	Add it to new messages	Добавлять в новые сообщения
-	Add it to replies and forwards	Добавлять в ответы и пересылаемые
 	Add a picture to the signature, such as a logo, from a file	Добавить в подпись изображение из файла, например логотип
 	Formatted	С форматированием
 	HTML code	HTML-код

@@ -9,7 +9,7 @@ use super::*;
 
 /// A step to undo: the message as `text` and `styles`, the cursor at `cursor`.
 fn snap(ed: &mut Editor, text: String, styles: Styles, cursor: usize) {
-    ed.undo.push(Snap { text, styles, cursor });
+    ed.undo.push(Snap { text, styles, cursor, signed: None });
     if ed.undo.len() > UNDO_MAX {
         ed.undo.remove(0);
     }

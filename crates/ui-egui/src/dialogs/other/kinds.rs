@@ -155,6 +155,7 @@ impl Dialog {
             Dialog::CopyCalendar(f) => f.error = Some(e),
             Dialog::SaveView(f) => f.error = Some(e),
             Dialog::Templates(f) => f.error = Some(e),
+            Dialog::Signature(f) => f.error = Some(e),
             Dialog::CloudFiles(f) => f.error = Some(e),
             Dialog::LinkRights(f) => f.error = Some(e),
             Dialog::SubscribeCalendar { error, .. } | Dialog::OpenSharedMailbox { error, .. } => *error = Some(e),

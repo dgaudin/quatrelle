@@ -12,6 +12,7 @@ mod cloud;
 mod contact_picture;
 pub(crate) use contact_picture::PictureAsk;
 mod pictures;
+mod signatures;
 mod sound;
 mod submitting;
 mod teams;
@@ -712,19 +713,9 @@ impl MailApp {
                 self.ui.dialog = Some(Dialog::Templates(Box::new(dialogs::TemplatesForm::new(&self.session, new, text.map(|t| *t)))));
             }
             Action::SaveTemplate { params, then } => self.save_template(&params, then),
-            Action::InsertSignature => {
-                let r = self.session.run("compose.insertSignature", &json!({"at": self.picture_at()}));
-                match r {
-                    Ok(v) => {
-                        // The cursor after it.
-                        let end = v.get("end").and_then(serde_json::Value::as_u64).and_then(|e| usize::try_from(e).ok()).unwrap_or(0);
-                        if let Some(ed) = self.ui.editor.as_mut() {
-                            ed.refocus = Some(end..end);
-                        }
-                    }
-                    Err(e) => self.session.notice(e.to_string(), true),
-                }
-            }
+            Action::InsertSignature => self.run("compose.insertSignature", json!({"at": self.picture_at()})),
+            Action::ChooseSignature(name) => self.choose_signature(name.as_deref()),
+            Action::SaveSignatures { insert } => self.save_signatures(insert),
             Action::SignaturePicture => {
                 for p in self.file_answer(FileAsk::Pictures, Action::SignaturePicture).unwrap_or_default() {
                     let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "picture.png".into());
@@ -741,10 +732,12 @@ impl MailApp {
                         continue;
                     };
                     let cid = self.session.new_cid();
-                    if let Some(Dialog::Signature(f)) = self.ui.dialog.as_mut() {
-                        let at = f.compose.body.chars().count();
-                        f.compose.inline.push(quatrelle_engine::mime::InlinePicture { cid: cid.clone(), name, mime: mime.to_string(), data });
-                        quatrelle_engine::cmd::insert_picture_at(&mut f.compose, at, &cid, None);
+                    if let Some(Dialog::Signature(f)) = self.ui.dialog.as_mut()
+                        && let Some(e) = f.entry_mut()
+                    {
+                        let at = e.compose.body.chars().count();
+                        e.compose.inline.push(quatrelle_engine::mime::InlinePicture { cid: cid.clone(), name, mime: mime.to_string(), data });
+                        quatrelle_engine::cmd::insert_picture_at(&mut e.compose, at, &cid, None);
                     }
                 }
             }

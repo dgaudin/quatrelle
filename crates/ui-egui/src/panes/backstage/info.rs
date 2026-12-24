@@ -163,7 +163,7 @@ fn account(s: &Session, t: &Tokens, ui: &mut Ui, a: &AccountState, acts: &mut Ve
             connections(t, ui, &a.connections);
         }
         setting_row(ui, t, false, name(t, tl!("Signature")), None, |ui| {
-            if ui.button(tl!("Signature…")).clicked() {
+            if ui.button(tl!("Signatures…")).clicked() {
                 acts.push(Action::EditSignature { account: id.clone(), insert: false });
             }
         });

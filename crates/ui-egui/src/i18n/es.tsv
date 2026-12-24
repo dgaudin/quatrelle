@@ -287,7 +287,6 @@
 	Sign in again…	Volver a iniciar sesión…
 	Sign in with {provider}	Iniciar sesión con {provider}
 	Signature	Firma
-	Signature…	Firma…
 	Snooze	Posponer
 	Stop showing pictures from this sender	Dejar de mostrar imágenes de este remitente
 	Strikethrough	Tachado
@@ -984,8 +983,6 @@ month	May	mayo
 	Show the conversation's messages	Mostrar los mensajes de la conversación
 	Next in the conversation	Siguiente de la conversación
 	Previous in the conversation	Anterior de la conversación
-	Add it to new messages	Añadirla a los mensajes nuevos
-	Add it to replies and forwards	Añadirla a respuestas y reenvíos
 	Add a picture to the signature, such as a logo, from a file	Añadir una imagen a la firma, como un logotipo, desde un archivo
 	Formatted	Con formato
 	HTML code	Código HTML

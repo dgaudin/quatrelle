@@ -236,6 +236,7 @@ pub enum Dialog {
         /// #403), not IMAP.
         sending: bool,
     },
+    /// The named signatures, and which each account uses (`writing/signatures.rs`).
     Signature(Box<SignatureForm>),
     /// An account's name, user name and servers.
     EditAccount(Box<EditForm>),
@@ -720,7 +721,7 @@ fn body(
         Dialog::TalkRules(f) => crate::panes::talk::rules::draw(ui, f, s, t, acts),
         Dialog::TalkLater(f) => crate::panes::talk::later::draw(ui, f, s, t, acts),
         Dialog::TalkEntering(f) => crate::panes::talk::entering::draw(ui, f, s, t, acts),
-        Dialog::Signature(..) | Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
+        Dialog::Vacation(..) => mailbox::draw(ui, d, s, t, acts),
         Dialog::FolderSize { .. } => folder_sizes::draw(ui, d, s, t, acts),
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),
         Dialog::ConfirmDelete { .. }
@@ -752,6 +753,7 @@ fn body(
         | Dialog::Spelling(..)
         | Dialog::Templates(..)
         | Dialog::Properties(..)
+        | Dialog::Signature(..)
         | Dialog::CloudFiles(..)
         | Dialog::LinkRights(..)
         | Dialog::BigFile(..)

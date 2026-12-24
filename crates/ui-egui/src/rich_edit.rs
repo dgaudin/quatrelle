@@ -15,9 +15,9 @@ use std::sync::Arc;
 
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::{Color32, FontId, Galley, Key, Modifiers, Rect, RichText, Sense, Stroke, Ui, Vec2, vec2};
-use quatrelle_engine::Compose;
 use quatrelle_engine::mime::rich::{self, Align, List, PICTURE, Style, Styles};
 use quatrelle_engine::model::dates::Clock;
+use quatrelle_engine::{Compose, SignatureState};
 
 use crate::icons::{self, Icon};
 use crate::spellcheck::Check;
@@ -71,8 +71,9 @@ const PICTURE_PX: f32 = 72.0;
 /// The largest side a picture in the text is decoded at (it shows at its own size, up to the
 /// text's width).
 const PICTURE_DECODED: u32 = 2048;
-/// Most undo steps kept.
+/// Most undo steps kept, and of those the ones that changed the message's signature.
 const UNDO_MAX: usize = 200;
+const SIGNED_MAX: usize = 20;
 
 /// Outlook's standard colours, and its highlighter's.
 pub(crate) const COLORS: [[u8; 3]; 12] = [
@@ -173,6 +174,8 @@ struct Snap {
     text: String,
     styles: Styles,
     cursor: usize,
+    /// The signature the message had, for a step that changed it.
+    signed: Option<Box<SignatureState>>,
 }
 
 impl Editor {
@@ -237,11 +240,27 @@ impl Editor {
     /// Keep the message as it is now as one undo step (the assistant's rewritten text is put in
     /// from outside the text box, where its own change detection can't see it).
     pub(crate) fn remember(&mut self, c: &Compose, cursor: usize) {
-        self.undo.push(Snap { text: c.body.clone(), styles: c.styles.clone(), cursor });
+        self.undo.push(Snap { text: c.body.clone(), styles: c.styles.clone(), cursor, signed: None });
         if self.undo.len() > UNDO_MAX {
             self.undo.remove(0);
         }
         self.redo.clear();
+    }
+
+    /// The message's signature was changed: the text as it was (`text`, `styles`, the cursor at
+    /// `cursor`) and the signature it had are one step to undo. A few of these are kept, each
+    /// having its pictures; the oldest goes, with the steps before it.
+    pub(crate) fn remember_signature(&mut self, text: String, styles: Styles, cursor: usize, was: SignatureState) {
+        self.undo.push(Snap { text, styles, cursor, signed: Some(Box::new(was)) });
+        let signed: Vec<usize> = self.undo.iter().enumerate().filter(|(_, s)| s.signed.is_some()).map(|(i, _)| i).collect();
+        if let Some(oldest) = signed.len().checked_sub(SIGNED_MAX).and_then(|over| over.checked_sub(1)).and_then(|i| signed.get(i)) {
+            self.undo.drain(..=*oldest);
+        }
+        if self.undo.len() > UNDO_MAX {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+        self.last_change = 0.0;
     }
 }
 
@@ -452,9 +471,12 @@ fn replace(ed: &mut Editor, c: &mut Compose, range: Range<usize>, text: &str, st
 fn undo(ed: &mut Editor, c: &mut Compose, ctx: &egui::Context, redo: bool) {
     let (from, to) = if redo { (&mut ed.redo, &mut ed.undo) } else { (&mut ed.undo, &mut ed.redo) };
     let Some(s) = from.pop() else { return };
-    to.push(Snap { text: c.body.clone(), styles: c.styles.clone(), cursor: ed.sel.end });
-    c.body = s.text;
-    c.styles = s.styles;
+    let mut now = Snap { text: c.body.clone(), styles: c.styles.clone(), cursor: ed.sel.end, signed: None };
+    match s.signed {
+        Some(was) => now.signed = Some(Box::new(c.put_back(s.text, s.styles, *was))),
+        None => (c.body, c.styles) = (s.text, s.styles),
+    }
+    to.push(now);
     let at = s.cursor.min(c.body.chars().count());
     ed.sel = at..at;
     ed.typing = None;
@@ -745,7 +767,7 @@ pub(crate) fn body(
         let now = ui.input(|i| i.time);
         let breaks = c.body.matches('\n').count() != before.matches('\n').count();
         if now - ed.last_change > 1.0 || breaks || ed.undo.is_empty() {
-            ed.undo.push(Snap { text: before.clone(), styles: styles.clone(), cursor: ed.sel.start });
+            ed.undo.push(Snap { text: before.clone(), styles: styles.clone(), cursor: ed.sel.start, signed: None });
             if ed.undo.len() > UNDO_MAX {
                 ed.undo.remove(0);
             }
