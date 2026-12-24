@@ -233,6 +233,7 @@ fn a_forward_built_here_is_carried_as_imip_by_the_fake_exchange() {
     };
     let raw = quatrelle_mime::build(&draft, &EmailAddress::new("Riley", ME), 1_792_000_000, "<fwd-1@x>").unwrap();
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw,

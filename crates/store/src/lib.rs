@@ -42,7 +42,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
-use quatrelle_model::{AccountConfig, Folder, MessageKey, Op, Summary, sort_newest_first};
+use quatrelle_model::{AccountConfig, Folder, MessageKey, Op, SendOptions, Summary, sort_newest_first};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -241,6 +241,10 @@ pub struct OutboxItem {
     /// Held back until then (Unix seconds; 0 = send at once): Outlook's Delay Delivery.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub not_before: i64,
+    /// What it asks of its sending (a delivery receipt, its copy). An earlier version doesn't
+    /// read them, and sends it all the same.
+    #[serde(default, skip_serializing_if = "SendOptions::is_plain", deserialize_with = "SendOptions::lenient")]
+    pub options: SendOptions,
 }
 
 fn is_zero(n: &i64) -> bool {

@@ -488,9 +488,19 @@ impl Pool {
                     None => self.sink.emit(Event::BodyFailed { key, error: "not downloaded yet, and the account is offline".into() }),
                 }
             }
-            Job::Send { account, id, raw, from, recipients, sent_folder } if !self.workers.contains_key(&account) => {
+            Job::Send { account, id, raw, from, recipients, sent_folder, options } if !self.workers.contains_key(&account) => {
                 // Not connected: straight into the Outbox.
-                let item = OutboxItem { id, from, recipients, sent_folder, queued: now(), attempts: 0, error: Some("offline".into()), not_before: 0 };
+                let item = OutboxItem {
+                    id,
+                    from,
+                    recipients,
+                    sent_folder,
+                    queued: now(),
+                    attempts: 0,
+                    error: Some("offline".into()),
+                    not_before: 0,
+                    options,
+                };
                 match self.store.outbox_add(&account, &item, &raw) {
                     Ok(()) => self.sink.emit(Event::Queued { account, id, error: "offline".into() }),
                     Err(e) => self.sink.emit(Event::SendFailed { account, id, error: e.to_string(), unconfirmed: false }),

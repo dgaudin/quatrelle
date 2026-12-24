@@ -4690,3 +4690,6 @@ stranger	Ignore	無視
 	no account here can send mail: add one first	メールを送信できるアカウントがありません。先に追加してください
 	The message was encrypted: this one is set to be encrypted too	元のメッセージは暗号化されていました。このメッセージも暗号化されます
 	The message was signed: this one is set to be signed again as it's sent	元のメッセージは署名されていました。このメッセージも送信時に署名されます
+	Sensitivity	秘密度
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	送信サーバーが配信確認に対応していないため、メッセージは送信されませんでした
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	サーバーが配信確認の要求を保持しなかったため、メッセージは送信されませんでした

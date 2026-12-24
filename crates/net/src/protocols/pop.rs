@@ -865,6 +865,7 @@ mod tests {
         assert!(here("Drafts", 1).messages.iter().any(|m| m.flags.draft));
         let raw = b"From: me@pop.example\r\nTo: ana@pop.example\r\nSubject: Hi\r\nMessage-ID: <s@x>\r\n\r\nhi\r\n".to_vec();
         pool.submit(Job::Send {
+            options: Default::default(),
             account: "p1".into(),
             id: 1,
             raw,

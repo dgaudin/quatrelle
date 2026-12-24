@@ -240,6 +240,7 @@ fn an_on_premises_exchange_account_works_through_ews() {
     // Send: the Bcc goes in the MIME for Exchange; Sent Items has the copy.
     let raw = b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: e2e\r\nMessage-ID: <e2e@x>\r\n\r\nhi\r\n".to_vec();
     let send = |id: u64, to: Vec<String>| Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id,
         raw: raw.clone(),
@@ -351,6 +352,7 @@ fn automatic_replies_and_sending_go_while_the_mailbox_syncs() {
     let reply = b"From: Riley <riley@contoso.example>\r\nTo: Zoe Park <zoe@contoso.example>\r\nSubject: Re: Storyboard\r\nIn-Reply-To: <m1@x>\r\n\r\nThanks.\r\n";
     let asked = Instant::now();
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw: reply.to_vec(),
@@ -456,6 +458,7 @@ fn sending_and_automatic_replies_dont_wait_for_a_long_sync() {
     let raw = b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Quick answer\r\nMessage-ID: <q1@x>\r\n\r\nYes.\r\n".to_vec();
     let asked = Instant::now();
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw,
@@ -481,6 +484,7 @@ fn sending_and_automatic_replies_dont_wait_for_a_long_sync() {
     // Several at once, and the replies changed meanwhile: each goes once, in order.
     for (id, subject) in [(8u64, "Second"), (9, "Third"), (10, "Fourth")] {
         pool.submit(Job::Send {
+            options: Default::default(),
             account: "a1".into(),
             id,
             raw: format!("From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: {subject}\r\nMessage-ID: <{id}@x>\r\n\r\nx\r\n")
@@ -551,6 +555,7 @@ fn a_stopped_accounts_later_look_at_sent_items_ends_with_it() {
     // Taken before the send: the later looks are counted from it, not from the wait for them.
     let sending = Instant::now();
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw: b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Later\r\nMessage-ID: <l1@x>\r\n\r\nx\r\n".to_vec(),
@@ -693,6 +698,7 @@ fn sending_from_a_shared_mailbox_tells_exchange() {
     pool.submit(Job::Start { account, password: Some(Secret::from(PASSWORD)) });
     until(&pool, "listed", |e| matches!(e, Event::Folders { .. }));
     let send = |id: u64, from: &str| Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id,
         raw: format!("From: {from}\r\nTo: zoe@contoso.example\r\nSubject: Re: Ticket {id}\r\n\r\nDone.\r\n").into_bytes(),

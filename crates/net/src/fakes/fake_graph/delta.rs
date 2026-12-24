@@ -67,6 +67,8 @@ impl Data {
         self.asked_verbs = verbs;
         self.asked_kinds = kinds;
         self.sorting.asked = sorts;
+        // Named with the kinds, always.
+        self.options.asked = kinds;
         let now: HashMap<String, Value> = self
             .messages
             .iter()

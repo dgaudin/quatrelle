@@ -624,10 +624,18 @@ impl Client {
     }
 
     /// Send a MIME message, keeping a copy in Sent Items.
-    pub fn send_mime(&self, raw: &[u8]) -> Result<()> {
-        let (raw, verbs, from) = self.outgoing(raw);
+    ///
+    /// `receipt`: Exchange is to report its delivery. Its copy goes to `copy`.
+    pub fn send_mime(&self, raw: &[u8], receipt: bool, copy: CopyTo<'_>) -> Result<()> {
+        let (raw, verbs, from) = self.outgoing(raw, receipt);
+        let (disposition, folder) = match copy {
+            CopyTo::SentItems => ("SendAndSaveCopy", "<t:DistinguishedFolderId Id=\"sentitems\"/>".to_string()),
+            CopyTo::Folder(id) => ("SendAndSaveCopy", format!("<t:FolderId Id=\"{}\"/>", esc(id))),
+            CopyTo::Nowhere => ("SendOnly", String::new()),
+        };
+        let folder = if folder.is_empty() { folder } else { format!("<m:SavedItemFolderId>{folder}</m:SavedItemFolderId>") };
         self.call_sending(&format!(
-            "<m:CreateItem MessageDisposition=\"SendAndSaveCopy\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"sentitems\"/></m:SavedItemFolderId>\
+            "<m:CreateItem MessageDisposition=\"{disposition}\">{folder}\
              <m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">{}</t:MimeContent>{verbs}{from}</t:Message></m:Items></m:CreateItem>",
             b64(&raw)
         ))
@@ -636,12 +644,13 @@ impl Client {
 
     /// A message's source as Exchange is to send it, and what goes with it: its voting buttons,
     /// as Exchange's verb stream ([MS-OXOMSG] PidLidVerbStream, which Outlook shows as buttons;
-    /// the header that carried them here stays here), and the address it's from when it isn't
+    /// the header that carried them here stays here), its sensitivity and expiry (Exchange's own
+    /// fields, as its headers say them), whether its delivery is to be reported, and the address it's from when it isn't
     /// the account's (a shared mailbox, Outlook's Other E-mail Address): said to Exchange, which
     /// sends as it or on its behalf, as the account is allowed to, and files the copy in the
     /// account's own Sent Items, as Outlook leaves it. The verb stream is an `ExtendedProperty`,
-    /// `From` a field after them, as the schema orders them.
-    pub(super) fn outgoing(&self, raw: &[u8]) -> (Vec<u8>, String, String) {
+    /// after `Sensitivity`; the receipt and `From` are fields after them, as the schema orders them.
+    pub(super) fn outgoing(&self, raw: &[u8], receipt: bool) -> (Vec<u8>, String, String) {
         let (raw, choices) = mime::take_voting(raw);
         let verbs = if choices.is_empty() {
             String::new()
@@ -654,6 +663,18 @@ impl Client {
                 b64(&voting::stream(&names))
             )
         };
+        let (sensitivity, expires) = mime::written_properties(&raw);
+        let sensitivity = if sensitivity.is_normal() { String::new() } else { format!("<t:Sensitivity>{}</t:Sensitivity>", sensitivity.exchange()) };
+        let expiry = if expires == 0 {
+            String::new()
+        } else {
+            format!(
+                "<t:ExtendedProperty><t:ExtendedFieldURI PropertyTag=\"{EXPIRY_TIME}\" PropertyType=\"SystemTime\"/><t:Value>{}</t:Value></t:ExtendedProperty>",
+                crate::exchange::delayed::utc(expires)
+            )
+        };
+        let verbs = format!("{sensitivity}{verbs}{expiry}");
+        let receipt = if receipt { "<t:IsDeliveryReceiptRequested>true</t:IsDeliveryReceiptRequested>" } else { "" };
         let author = mime::summary_from_header(&raw, Default::default(), Default::default(), 0, 0).from;
         let from = if author.email.is_empty() || author.email.eq_ignore_ascii_case(&self.email) {
             String::new()
@@ -661,7 +682,7 @@ impl Client {
             let name = if author.name.is_empty() { String::new() } else { format!("<t:Name>{}</t:Name>", esc(&author.name)) };
             format!("<t:From><t:Mailbox>{name}<t:EmailAddress>{}</t:EmailAddress></t:Mailbox></t:From>", esc(&author.email))
         };
-        (raw, verbs, from)
+        (raw, verbs, format!("{receipt}{from}"))
     }
 
     /// A request that sends a message, up once: on a connection opened for it (one kept may have

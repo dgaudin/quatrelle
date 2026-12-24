@@ -47,6 +47,7 @@ fn mail(account: &str, id: u64) -> Job {
     let raw =
         format!("From: me@studio.example\r\nTo: ana@contoso.example\r\nSubject: Lunch {id}\r\nMessage-ID: <{id}@studio.example>\r\n\r\nAt one?\r\n");
     Job::Send {
+        options: Default::default(),
         account: account.into(),
         id,
         raw: raw.into_bytes(),

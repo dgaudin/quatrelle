@@ -20,8 +20,8 @@ use crate::exchange::mapi::submit::Known;
 /// Its EntryID (`PidTagEntryId`), hostile as all the server says, which MAPI opens it by. `made`
 /// is its item id as soon as there's one: whoever asked takes it back out ([`forget`]) when it
 /// isn't submitted, whatever went wrong here.
-pub(crate) fn make_in_outbox(c: &Client, raw: &[u8], recipients: &[String], at: i64, made: &mut Option<String>) -> Result<Vec<u8>> {
-    let (raw, verbs, from) = c.outgoing(&with_bcc(raw, recipients)?);
+pub(crate) fn make_in_outbox(c: &Client, raw: &[u8], recipients: &[String], receipt: bool, at: i64, made: &mut Option<String>) -> Result<Vec<u8>> {
+    let (raw, verbs, from) = c.outgoing(&with_bcc(raw, recipients)?, receipt);
     let when = utc(at);
     // Unsent (`PidTagMessageFlags`): a draft, which nothing sends by itself.
     let props = format!(

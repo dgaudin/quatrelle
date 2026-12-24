@@ -9,6 +9,8 @@ use super::*;
 pub(super) mod delayed;
 pub(super) mod held;
 mod outbox;
+mod settling;
+use settling::no_copy;
 
 /// Calendars just ticked read at the same time, at most (each over `ews_pim`'s four
 /// connections): the next waits for the first of them.
@@ -63,9 +65,7 @@ impl Worker {
             let done = fenced(|| {
                 self.fresh_token();
                 match job {
-                    Job::Send { account, id, raw, from, recipients, sent_folder } => {
-                        self.send_quick(Job::Send { account, id, raw, from, recipients, sent_folder });
-                    }
+                    j @ Job::Send { .. } => self.send_quick(j),
                     Job::SyncCalendars { calendars, .. } if !calendars.is_empty() => self.read_ticked(calendars, &mut reading),
                     j @ (Job::GetVacation { .. }
                     | Job::SetVacation { .. }
@@ -146,12 +146,12 @@ impl Worker {
     /// answered once it had the whole of it, `Unconfirmed`): said, and never handed on, which
     /// would send it again.
     pub(super) fn send_quick(&mut self, job: Job) {
-        let Job::Send { id, raw, from, recipients, sent_folder, .. } = &job else { return };
-        match self.deliver(raw, from, recipients, sent_folder.as_deref()) {
-            Ok(()) => {
+        let Job::Send { id, raw, from, recipients, sent_folder, options, .. } = &job else { return };
+        match self.deliver(raw, from, recipients, sent_folder.as_deref(), options) {
+            Ok(elsewhere) => {
                 log::info!("{}: message {id} sent to {} recipient(s)", self.acc.id, recipients.len());
                 self.sink.emit(Event::Sent { account: self.id(), id: *id });
-                self.file_sent_quick(raw, sent_folder.clone());
+                self.file_sent_quick(raw, sent_folder.clone(), options, elsewhere);
             }
             Err(e) if e.is_retryable() => {
                 log::info!("{}: sending on the second connection: {e}; left to the main one", self.acc.id);
@@ -162,6 +162,7 @@ impl Worker {
                     self.sink.emit(Event::SendFailed { account: self.id(), id: *id, error: e.to_string(), unconfirmed: false });
                 }
             }
+            Err(NetError::NoReceipts) => self.sink.emit(Event::NoReceipts { account: self.id(), id: *id }),
             Err(e) => {
                 if matches!(e, NetError::Closed(_) | NetError::Io(_)) {
                     self.conn = None;
@@ -268,7 +269,7 @@ impl Worker {
     /// A sent message's copy: Exchange, Graph and JMAP file it themselves; IMAP servers get one
     /// (not Gmail, which files its own). Then the main connection reads Sent Items, now and, where
     /// the server files it a moment later, again then.
-    pub(super) fn file_sent_quick(&mut self, raw: &[u8], sent_folder: Option<String>) {
+    pub(super) fn file_sent_quick(&mut self, raw: &[u8], sent_folder: Option<String>, options: &SendOptions, elsewhere: bool) {
         // What the main connection has listed since this one started.
         if let Ok(listed) = self.store.load_folders(&self.acc.id)
             && !listed.is_empty()
@@ -276,28 +277,25 @@ impl Worker {
             self.folders = listed;
         }
         let folder = if self.acc.is_api() || self.files_itself() {
-            sent_folder.or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()))
+            let filed = self.settle(raw, options, elsewhere);
+            filed
+                .or(sent_folder.filter(|_| options.copy.folder().is_none()))
+                .or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()))
         } else {
-            let r = (|| -> Result<Option<String>> {
-                let Some(folder) = self.sent_folder(sent_folder)? else { return Ok(None) };
-                if self.conn.is_none() {
-                    self.connect()?;
-                }
-                self.client()?.append(&folder, "\\Seen", raw)?;
-                Ok(Some(folder))
-            })();
-            match r {
+            match self.append_copy(raw, sent_folder, &options.copy) {
                 Ok(Some(f)) => {
                     log::info!("{}: sent copy saved in {f}", self.acc.id);
                     Some(f)
                 }
                 Ok(None) => {
-                    self.notice(NO_SENT.to_string());
+                    if options.copy != SentCopy::None {
+                        self.notice(NO_SENT.to_string());
+                    }
                     None
                 }
                 Err(e) => {
                     self.conn = None;
-                    self.notice(format!("sent, but no copy was saved in Sent Items: {e}"));
+                    self.notice(no_copy(&options.copy, &e));
                     return;
                 }
             }
@@ -331,31 +329,41 @@ impl Worker {
     /// the copy in Sent).
     /// An OAuth token the server refuses (SMTP's XOAUTH2, Graph's 401) is renewed from the
     /// refresh token and the message tried once more.
-    pub(super) fn deliver(&mut self, raw: &[u8], from: &str, recipients: &[String], sent_folder: Option<&str>) -> Result<()> {
-        match self.deliver_once(raw, from, recipients, sent_folder) {
+    ///
+    /// `true`: the server put the copy in Sent, the folder chosen for it (`options`) not being
+    /// there any more.
+    pub(super) fn deliver(
+        &mut self,
+        raw: &[u8],
+        from: &str,
+        recipients: &[String],
+        sent_folder: Option<&str>,
+        options: &SendOptions,
+    ) -> Result<bool> {
+        match self.deliver_once(raw, from, recipients, sent_folder, options) {
             Err(NetError::Auth(m)) if self.acc.oauth.is_some() => {
                 log::info!("{}: sending: token refused ({m}); refreshing it", self.acc.id);
                 self.renew_token()?;
-                self.deliver_once(raw, from, recipients, sent_folder)
+                self.deliver_once(raw, from, recipients, sent_folder, options)
             }
             r => r,
         }
     }
 
-    fn deliver_once(&mut self, raw: &[u8], from: &str, recipients: &[String], sent_folder: Option<&str>) -> Result<()> {
+    fn deliver_once(&mut self, raw: &[u8], from: &str, recipients: &[String], sent_folder: Option<&str>, options: &SendOptions) -> Result<bool> {
         if self.acc.graph.is_some() {
             if self.conn.is_none() {
                 self.connect()?;
             }
             let Some(Conn::Graph(c)) = &self.conn else { return Err(NetError::Closed("not connected".into())) };
-            return crate::graph::send(c, raw, recipients);
+            return crate::graph::send(c, raw, recipients, options.delivery_receipt).map(|()| false);
         }
         if self.acc.ews.is_some() {
             if self.conn.is_none() {
                 self.connect()?;
             }
             let Some(Conn::Ews(c)) = &self.conn else { return Err(NetError::Closed("not connected".into())) };
-            return crate::ews::send(c, raw, recipients);
+            return crate::ews::send(c, &self.jstate, raw, recipients, options);
         }
         if self.acc.jmap.is_some() {
             // Its copy goes in the Sent folder the numbering knows: while that can't be read, the
@@ -364,9 +372,11 @@ impl Worker {
             if self.conn.is_none() {
                 self.connect()?;
             }
-            let sent = sent_folder.map(str::to_string).or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()));
+            // The folder chosen for its copy is in its options: this one is where it goes else.
+            let given = sent_folder.filter(|_| options.copy.folder().is_none());
+            let sent = given.map(str::to_string).or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()));
             let Some(Conn::Jmap(c)) = &self.conn else { return Err(NetError::Closed("not connected".into())) };
-            return jmap::send(c, &self.jstate, sent.as_deref(), raw, from, recipients);
+            return jmap::send(c, &self.jstate, sent.as_deref(), raw, from, recipients, options);
         }
         let (user, secret) = match self.acc.smtp_username.as_deref().map(str::trim).filter(|u| !u.is_empty() && self.acc.oauth.is_none()) {
             // The outgoing server's own sign-in (issue #3: its user name differs from the
@@ -381,7 +391,8 @@ impl Worker {
             }
             None => (if self.acc.username.is_empty() { self.acc.email.clone() } else { self.acc.username.clone() }, self.secret()?),
         };
-        smtp::send_with(&self.acc.smtp, &user, &secret, self.acc.oauth.is_some(), from, recipients, raw).map_err(|e| match e {
+        let oauth = self.acc.oauth.is_some();
+        smtp::send_with(&self.acc.smtp, &user, &secret, oauth, from, recipients, raw, options.delivery_receipt).map(|()| false).map_err(|e| match e {
             // Say whether the sign-in covered sending: Microsoft lists what it granted.
             NetError::Auth(m) if self.acc.oauth.as_deref() == Some("microsoft") => {
                 let granted = self.granted();
@@ -400,9 +411,12 @@ impl Worker {
 
     /// Send on the main connection. Not sent for now: kept in the Outbox; refused, or maybe gone
     /// (`Unconfirmed`, which the Outbox would send again): said.
-    pub(super) fn send(&mut self, id: u64, raw: &[u8], from: &str, recipients: &[String], sent_folder: Option<String>) {
-        let sent = self.deliver(raw, from, recipients, sent_folder.as_deref());
-        if let Err(e) = sent {
+    pub(super) fn send(&mut self, id: u64, raw: &[u8], from: &str, recipients: &[String], sent_folder: Option<String>, options: SendOptions) {
+        let sent = self.deliver(raw, from, recipients, sent_folder.as_deref(), &options);
+        if let Err(e) = &sent {
+            if matches!(e, NetError::NoReceipts) {
+                return self.sink.emit(Event::NoReceipts { account: self.id(), id });
+            }
             if e.is_retryable() {
                 // Offline or asked to wait: keep it in the Outbox and send it on reconnect.
                 let item = OutboxItem {
@@ -414,6 +428,7 @@ impl Worker {
                     attempts: 1,
                     error: Some(e.to_string()),
                     not_before: 0,
+                    options,
                 };
                 match self.store.outbox_add(&self.acc.id, &item, raw) {
                     Ok(()) => self.sink.emit(Event::Queued { account: self.id(), id, error: e.to_string() }),
@@ -430,7 +445,7 @@ impl Worker {
             }
             return;
         }
-        self.after_sent(id, raw, sent_folder);
+        self.after_sent(id, raw, sent_folder, &options, sent.unwrap_or(false));
     }
 
     /// Mail handed to this connection that it won't send now: the account stops (moving to
@@ -441,8 +456,9 @@ impl Worker {
     pub(super) fn keep_unsent(&mut self) {
         let unsent: Vec<Job> = self.queue.drain(..).filter(|j| matches!(j, Job::Send { .. })).collect();
         for job in unsent {
-            let Job::Send { id, raw, from, recipients, sent_folder, .. } = job else { continue };
-            let item = OutboxItem { id, from, recipients, sent_folder, queued: now(), attempts: 0, error: Some("offline".into()), not_before: 0 };
+            let Job::Send { id, raw, from, recipients, sent_folder, options, .. } = job else { continue };
+            let item =
+                OutboxItem { id, from, recipients, sent_folder, queued: now(), attempts: 0, error: Some("offline".into()), not_before: 0, options };
             let (store, account) = (&self.store, &self.acc.id);
             match store.while_kept(account, self.removals, || store.outbox_add(account, &item, &raw)) {
                 Some(Ok(())) => self.sink.emit(Event::Queued { account: self.id(), id, error: "offline".into() }),
@@ -457,12 +473,16 @@ impl Worker {
         }
     }
 
-    /// A message went out: tell the engine and file a copy in Sent.
-    pub(super) fn after_sent(&mut self, id: u64, raw: &[u8], sent_folder: Option<String>) {
+    /// A message went out: tell the engine and file a copy where it goes (`options`; `elsewhere`:
+    /// the server put it in Sent for want of the folder chosen).
+    pub(super) fn after_sent(&mut self, id: u64, raw: &[u8], sent_folder: Option<String>, options: &SendOptions, elsewhere: bool) {
         self.sink.emit(Event::Sent { account: self.id(), id });
         if self.acc.is_api() {
             // Filed when it was submitted.
-            let sent = sent_folder.or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()));
+            let filed = self.settle(raw, options, elsewhere);
+            let sent = filed
+                .or(sent_folder.filter(|_| options.copy.folder().is_none()))
+                .or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()));
             if let Some(f) = sent.filter(|_| self.conn.is_some()) {
                 self.sync_one(&f);
                 // Graph and Exchange file the copy a moment later: look again then.
@@ -477,6 +497,7 @@ impl Worker {
         }
         // Gmail files sent mail itself; elsewhere keep a copy in Sent.
         if self.files_itself() {
+            self.settle(raw, options, elsewhere);
             return;
         }
         let r = (|| -> Result<Option<String>> {
@@ -485,21 +506,20 @@ impl Worker {
             }
             // POP: Sent Items is on this computer.
             if let Some(Conn::Pop) = self.conn.as_ref() {
-                let folder = sent_folder.clone().unwrap_or_else(|| "Sent Items".into());
+                let Some(folder) = self.local_copy_folder(sent_folder.clone(), &options.copy) else { return Ok(None) };
                 let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
                 return crate::pop::file_locally(&self.store, &self.acc.id, &folder, raw, flags, now()).map(|_| Some(folder));
             }
-            let Some(folder) = self.sent_folder(sent_folder.clone())? else { return Ok(None) };
-            self.client()?.append(&folder, "\\Seen", raw)?;
-            Ok(Some(folder))
+            self.append_copy(raw, sent_folder.clone(), &options.copy)
         })();
         match r {
             Ok(Some(folder)) => {
                 log::info!("{}: message {id}'s sent copy saved in {folder}", self.acc.id);
                 self.sync_one(&folder);
             }
+            Ok(None) if options.copy == SentCopy::None => {}
             Ok(None) => self.notice(NO_SENT.to_string()),
-            Err(e) => self.notice(format!("sent, but no copy was saved in Sent Items: {e}")),
+            Err(e) => self.notice(no_copy(&options.copy, &e)),
         }
     }
 }
@@ -521,7 +541,15 @@ mod tests {
     #[test]
     fn a_send_goes_before_the_questions_waiting() {
         let tips = |ask| Job::GetMailTips { account: "a1".into(), from: String::new(), recipients: vec!["ana@contoso.example".into()], ask };
-        let send = Job::Send { account: "a1".into(), id: 3, raw: Vec::new(), from: String::new(), recipients: Vec::new(), sent_folder: None };
+        let send = Job::Send {
+            account: "a1".into(),
+            id: 3,
+            raw: Vec::new(),
+            from: String::new(),
+            recipients: Vec::new(),
+            sent_folder: None,
+            options: Default::default(),
+        };
         let mut waiting: VecDeque<Job> = [tips(1), send, tips(2)].into_iter().collect();
         assert!(matches!(next_quick(&mut waiting), Some(Job::Send { id: 3, .. })), "the send first");
         assert!(matches!(next_quick(&mut waiting), Some(Job::GetMailTips { ask: 1, .. })));
@@ -553,6 +581,7 @@ mod tests {
             from: "me@studio.example".into(),
             recipients: vec!["zoe@studio.example".into()],
             sent_folder: None,
+            options: Default::default(),
         }
     }
 
@@ -591,7 +620,7 @@ mod tests {
         let store = Store::memory();
         let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
         let mut w = sender(port, &store, &pool);
-        w.send(6, RAW, "me@studio.example", &["zoe@studio.example".to_string()], None);
+        w.send(6, RAW, "me@studio.example", &["zoe@studio.example".to_string()], None, SendOptions::default());
         assert!(store.outbox("a1").is_empty(), "{:?}", store.outbox("a1"));
         assert!(said_maybe_gone(&pool.poll(), 6));
         assert_eq!(heard.messages(), 1);

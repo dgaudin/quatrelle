@@ -30,6 +30,7 @@ fn online(st: &Arc<Mutex<State>>, name: &str) -> (crate::worker::Pool, Store, st
 /// Send one message, as the engine does when the account knows no Sent folder.
 fn send(pool: &mut crate::worker::Pool) {
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 1,
         raw: b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: Copy please\r\nMessage-ID: <c@x>\r\n\r\nhi\r\n".to_vec(),

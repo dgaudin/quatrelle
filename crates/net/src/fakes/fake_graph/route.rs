@@ -19,6 +19,7 @@ impl Data {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         self.deferred.asked = query.contains("0x3FEF") || query.contains("0x3fef");
         self.asked_verbs = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x1081");
+        self.options.asked = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x0036");
         self.asked_kinds = query.contains("$expand=singleValueExtendedProperties") && query.contains("0x001A");
         self.sorting.asked = query.contains("inferenceClassification") || query.contains("categories");
         if self.refuse_kinds && self.asked_kinds {
@@ -356,10 +357,14 @@ impl Data {
                         }
                     }
                     self.set_props(plain_id(id), &input);
-                    ok(json!({ "id": id }))
+                    self.options_patch(id, &input);
+                    ok(json!({ "id": id, "isDeliveryReceiptRequested": self.wants_receipt(id) }))
                 }
                 None => not_found(),
             },
+            ("DELETE", ["me", "messages", id]) | ("POST", ["me", "messages", id, "move"]) if self.sent_copy_stays(id).is_some() => {
+                self.sent_copy_stays(id).unwrap_or_else(not_found)
+            }
             ("DELETE", ["me", "messages", id]) => {
                 let id = plain_id(id).to_string();
                 let (gone, kept): (Vec<Msg>, Vec<Msg>) = std::mem::take(&mut self.messages).into_iter().partition(|m| m.id == id);
@@ -391,6 +396,11 @@ impl Data {
                         m.draft = false;
                         let subject = quatrelle_mime::parse(&m.raw).map(|p| p.subject).unwrap_or_default();
                         let (raw, vote) = (m.raw.clone(), m.vote.clone());
+                        // Filed in Sent Items a moment later.
+                        if self.file_late {
+                            self.late.push((std::time::Instant::now() + std::time::Duration::from_secs(1), raw.clone()));
+                            self.messages.retain(|m| m.id != *id);
+                        }
                         self.sent.push(raw);
                         self.votes.push((subject, vote));
                         (202, Vec::new(), "text/plain")

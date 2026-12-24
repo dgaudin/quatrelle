@@ -379,6 +379,7 @@ fn a_jmap_account_syncs_changes_and_sends() {
     // Send: stored in Sent, then submitted.
     let raw = b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: e2e\r\nMessage-ID: <e2e@x>\r\n\r\nhi\r\n".to_vec();
     let send = |id: u64, to: &str| Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id,
         raw: raw.clone(),
@@ -502,6 +503,7 @@ fn an_account_with_no_identity_gets_one_and_sends() {
     let raw = b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: first\r\nMessage-ID: <id1@x>\r\n\r\nhi\r\n".to_vec();
     for id in [1, 2] {
         pool.submit(Job::Send {
+            options: Default::default(),
             account: "a1".into(),
             id,
             raw: raw.clone(),

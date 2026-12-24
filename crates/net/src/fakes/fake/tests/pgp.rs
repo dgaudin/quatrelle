@@ -115,6 +115,7 @@ fn openpgp_mail_goes_and_comes_back_over_imap() {
     let bo = bo();
     let sealed = protect(&mut pool, &account, &message(&account.email), vec![bo.public.clone(), mine.clone()]);
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 9,
         raw: sealed.clone(),
@@ -162,6 +163,7 @@ fn openpgp_mail_goes_and_comes_back_over_ews() {
     let bo = bo();
     let sealed = protect(&mut pool, &account, &message(&account.email), vec![bo.public.clone(), mine.clone()]);
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 9,
         raw: sealed.clone(),

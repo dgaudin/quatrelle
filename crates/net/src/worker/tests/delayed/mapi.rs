@@ -314,7 +314,7 @@ fn a_copy_never_submitted_is_taken_back() {
         let mut s = scene(rig("Exchange", MapiScript::default()));
         let raw = quatrelle_mime::with_date(&message(&s.rig.acc, 7), s.at);
         let c = crate::ews::Client::connect(s.rig.acc.ews.as_deref().unwrap(), &s.rig.acc.username, s.rig.secret, &s.rig.acc.email).unwrap();
-        crate::ews::make_in_outbox(&c, &raw, &["zoe@studio.example".into()], s.at, &mut None).unwrap();
+        crate::ews::make_in_outbox(&c, &raw, &["zoe@studio.example".into()], false, s.at, &mut None).unwrap();
         assert_eq!(s.rig.in_folder("outbox").len(), 1);
         let mut item = s.store.outbox("a1").remove(0);
         item.error = mark.map(str::to_string);

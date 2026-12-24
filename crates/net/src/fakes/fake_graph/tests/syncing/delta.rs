@@ -209,6 +209,7 @@ fn reading_sent_items_after_a_send_asks_only_what_changed() {
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     server.data.lock().unwrap().calls.clear();
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 1,
         raw: mail("Poster", "poster"),

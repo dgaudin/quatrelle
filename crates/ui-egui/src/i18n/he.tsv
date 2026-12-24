@@ -4690,3 +4690,6 @@ stranger	Ignore	להתעלם
 	no account here can send mail: add one first	אין כאן חשבון שיכול לשלוח דואר: הוסף חשבון תחילה
 	The message was encrypted: this one is set to be encrypted too	ההודעה הייתה מוצפנת: גם זו תהיה מוצפנת
 	The message was signed: this one is set to be signed again as it's sent	ההודעה הייתה חתומה: זו תיחתם מחדש בעת השליחה
+	Sensitivity	רגישות
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	שרת הדואר היוצא אינו מציע אישורי מסירה, ולכן ההודעה לא נשלחה
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	השרת לא שמר את בקשת אישור המסירה, ולכן ההודעה לא נשלחה

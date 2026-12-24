@@ -249,6 +249,9 @@ pub(super) fn message_summary(m: &Value, key: MessageKey) -> Summary {
     s.preview = m.get("bodyPreview").and_then(Value::as_str).map(mime::preview).unwrap_or_default();
     s.has_attachments = m.get("hasAttachments").and_then(Value::as_bool).unwrap_or(false);
     s.voting = voting_choices(m);
+    let number = extended(m, "0x0036").and_then(|n| n.trim().parse::<i64>().ok());
+    s.sensitivity = number.map(Sensitivity::from_number).unwrap_or(s.sensitivity);
+    s.expires = extended(m, "0x0015").and_then(jmap::utc_date).map(expiry).filter(|t| *t != 0).unwrap_or(s.expires);
     let (kind, smime) = kind_of(m);
     s.kind = kind;
     if s.smime.is_none() {
@@ -676,6 +679,13 @@ pub(crate) fn source_there(c: &Client, st: &State, folder: &str, id: &str) -> Re
 
 /// Send a message. The MIME source names the recipients for Exchange, so anyone only on the
 /// envelope (Bcc) goes into a `Bcc:` header, which Exchange removes before delivery.
-pub fn send(c: &Client, raw: &[u8], recipients: &[String]) -> Result<()> {
-    c.send_mime(&crate::exchange::delayed::with_bcc(raw, recipients)?)
+///
+/// With something Graph has a field of its own for ([`options::asked`]), it's made as a draft,
+/// given it, and sent once.
+pub fn send(c: &Client, raw: &[u8], recipients: &[String], receipt: bool) -> Result<()> {
+    let raw = crate::exchange::delayed::with_bcc(raw, recipients)?;
+    match options::asked(&raw, receipt) {
+        Some(asked) => options::send(c, &raw, &asked),
+        None => c.send_mime(&raw),
+    }
 }

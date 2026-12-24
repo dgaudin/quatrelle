@@ -654,7 +654,17 @@ impl Session {
         // handed over with its time at once (and kept here until the server has it, or while the
         // account is offline).
         if let Some(at) = c.send_after.filter(|at| *at > self.clock.now && !local) {
-            let item = OutboxItem { id: c.id, from, recipients, sent_folder, queued: self.clock.now, attempts: 0, error: None, not_before: at };
+            let item = OutboxItem {
+                id: c.id,
+                from,
+                recipients,
+                sent_folder,
+                queued: self.clock.now,
+                attempts: 0,
+                error: None,
+                not_before: at,
+                options: Default::default(),
+            };
             let store = self.store.as_ref().ok_or_else(|| CmdError::Failed("there is nowhere to keep it".into()))?;
             store.outbox_add(&c.account, &item, &raw).map_err(|e| CmdError::Failed(format!("the Outbox couldn't keep it: {e}")))?;
             if self.account(&c.account).is_some_and(|a| a.config.server_holds_delayed()) {
@@ -680,7 +690,7 @@ impl Session {
             self.finish_sent(c, true);
             return Ok(serde_json::json!({ "sent": c.id, "local": true }));
         }
-        self.jobs.push(Job::Send { account: c.account.clone(), id: c.id, raw, from, recipients, sent_folder });
+        self.jobs.push(Job::Send { account: c.account.clone(), id: c.id, raw, from, recipients, sent_folder, options: Default::default() });
         self.mark_sending(c.id);
         Ok(serde_json::json!({ "sending": c.id }))
     }

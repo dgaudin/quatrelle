@@ -211,7 +211,7 @@ fn on_ews_the_answer_stays_quiet_and_the_fake_carries_the_proposal() {
         ..Default::default()
     };
     let raw = quatrelle_mime::build(&draft, &EmailAddress::new("Riley", "riley@contoso.example"), 1_792_000_000, "<counter-1@x>").unwrap();
-    crate::ews::send(&c, &raw, &["ana@sfr.example".into()]).unwrap();
+    crate::ews::send(&c, &Default::default(), &raw, &["ana@sfr.example".into()], &Default::default()).unwrap();
     let d = server.data.lock().unwrap();
     let sent = d.sent.last().expect("submitted").clone();
     assert!(String::from_utf8_lossy(&sent).contains("method=\"COUNTER\""), "an iTIP proposal");

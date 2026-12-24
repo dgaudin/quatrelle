@@ -165,7 +165,14 @@ pub enum NetError {
     /// unless the user says so.
     #[error("the server didn't say whether it took the message, which may have gone: {0}")]
     Unconfirmed(String),
+    /// A delivery receipt was asked for, and the outgoing server doesn't offer any (RFC 3461's
+    /// `DSN`): the message wasn't handed over, for the user to say whether it goes without.
+    #[error("{NO_RECEIPTS}")]
+    NoReceipts,
 }
+
+/// Said when a delivery receipt was asked of a server that offers none.
+pub const NO_RECEIPTS: &str = "the outgoing server doesn't offer delivery receipts, so the message wasn't sent";
 
 impl NetError {
     /// Whether the connection is unusable after this error (reconnect needed).

@@ -4689,3 +4689,6 @@ stranger	Ignore	Ignorieren
 	no account here can send mail: add one first	kein Konto hier kann E-Mails senden: fügen Sie zuerst eines hinzu
 	The message was encrypted: this one is set to be encrypted too	Die Nachricht war verschlüsselt: Diese wird es auch sein
 	The message was signed: this one is set to be signed again as it's sent	Die Nachricht war signiert: Diese wird beim Senden neu signiert
+	Sensitivity	Vertraulichkeit
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	der Postausgangsserver bietet keine Zustellbestätigungen an, daher wurde die Nachricht nicht gesendet
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	der Server hat die Bitte um Zustellbestätigung nicht übernommen, daher wurde die Nachricht nicht gesendet

@@ -4693,3 +4693,6 @@ stranger	Ignore	Ignorer
 	no account here can send mail: add one first	aucun compte ne peut envoyer de courrier ici : ajoutez-en un d’abord
 	The message was encrypted: this one is set to be encrypted too	Le message était chiffré : celui-ci le sera aussi
 	The message was signed: this one is set to be signed again as it's sent	Le message était signé : celui-ci sera signé de nouveau à l’envoi
+	Sensitivity	Caractère
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	le serveur d’envoi ne propose pas d’accusé de remise ; le message n’a donc pas été envoyé
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	le serveur n’a pas retenu l’accusé de remise demandé ; le message n’a donc pas été envoyé

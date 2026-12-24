@@ -122,6 +122,12 @@ pub enum Event {
         id: u64,
         at: i64,
     },
+    /// A message asking for a delivery receipt wasn't handed to the outgoing server, which offers
+    /// none: nothing went, and the user says whether it goes without.
+    NoReceipts {
+        account: String,
+        id: u64,
+    },
     /// The message couldn't be sent yet (offline, or the server asked to try later): it waits in
     /// the Outbox and goes out when the account is back online.
     Queued {

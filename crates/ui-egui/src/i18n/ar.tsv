@@ -4698,3 +4698,6 @@ stranger	Ignore	تجاهل
 	no account here can send mail: add one first	لا يوجد هنا حساب يمكنه إرسال البريد: أضف حساباً أولاً
 	The message was encrypted: this one is set to be encrypted too	كانت الرسالة مشفّرة: ستكون هذه مشفّرة أيضاً
 	The message was signed: this one is set to be signed again as it's sent	كانت الرسالة موقّعة: ستُوقَّع هذه من جديد عند إرسالها
+	Sensitivity	الحساسية
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	لا يوفّر خادم الإرسال إيصالات التسليم، لذلك لم تُرسل الرسالة
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	لم يحتفظ الخادم بإيصال التسليم المطلوب، لذلك لم تُرسل الرسالة

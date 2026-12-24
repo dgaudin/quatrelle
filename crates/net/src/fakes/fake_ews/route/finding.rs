@@ -150,7 +150,7 @@ impl Data {
             .take(max)
             .map(|i| {
                 if with_fields {
-                    let mut x = fields::with_kind(self.item_xml(i, false, false), i, op, false);
+                    let mut x = options::with_options(fields::with_kind(self.item_xml(i, false, false), i, op, false), i, op);
                     if with_parent {
                         x = x.replace("</t:Message>", &format!("<t:ParentFolderId Id=\"{}\"/></t:Message>", i.folder));
                     }

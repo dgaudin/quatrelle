@@ -306,6 +306,7 @@ fn a_message_sent_as_its_token_is_refused_goes_once() {
     let (mut pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw: b"From: ana@example.org\r\nTo: zoe@example.org\r\nSubject: Out\r\nMessage-ID: <out@x>\r\n\r\nhi\r\n".to_vec(),
@@ -425,6 +426,7 @@ fn no_token_reaches_a_log_or_a_file() {
     let (mut pool, _acc) = oidc_pool(&server, &oidc, &store, "a1");
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 9,
         raw: b"From: ana@example.org\r\nTo: zoe@example.org\r\nSubject: Out\r\nMessage-ID: <out2@x>\r\n\r\nhi\r\n".to_vec(),

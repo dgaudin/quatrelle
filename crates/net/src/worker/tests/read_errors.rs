@@ -208,7 +208,7 @@ fn a_folder_change_with_an_unreadable_list_leaves_the_list_on_disk_whole() {
     store.fail(None, None);
     // A message sent: Sent Items made on the server, and the worker's list kept with it.
     let raw = b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: sent\r\nMessage-ID: <sent@studio.example>\r\n\r\nHi.\r\n";
-    w.send(1, raw, "me@studio.example", &["zoe@studio.example".to_string()], None);
+    w.send(1, raw, "me@studio.example", &["zoe@studio.example".to_string()], None, Default::default());
     assert!(said.join().unwrap().contains("Subject: sent"));
     let kept: Vec<String> = store.load_folders("a1").unwrap().into_iter().map(|f| f.path).collect();
     for f in &three {
@@ -578,7 +578,7 @@ fn the_second_connection_still_sends_without_the_numbering() {
     let mut q = Worker::with_numbering(read.acc.clone(), auth, read.store.clone(), read.pool.sink.clone(), SyncOptions::default(), false);
     assert!(q.numbering_unread.is_none());
     let raw = b"From: riley@contoso.example\r\nTo: zoe@studio.example\r\nSubject: sent\r\nMessage-ID: <sent@studio.example>\r\n\r\nHi.\r\n";
-    q.deliver(raw, "riley@contoso.example", &["zoe@studio.example".to_string()], None).unwrap();
+    q.deliver(raw, "riley@contoso.example", &["zoe@studio.example".to_string()], None, &Default::default()).unwrap();
     assert_eq!(read.server.data.lock().unwrap().sent.len(), 1);
     assert_eq!(read.store.account_file("a1", "jmap.json").unwrap(), Some(damaged), "read or written by the second connection");
 }
@@ -606,12 +606,12 @@ fn a_jmap_message_waits_in_the_outbox_while_the_numbering_cant_be_read() {
     store.fail(Some("jmap.json"), None);
     let mut q = worker(acc, PASSWORD, &store, &pool);
     let raw = b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: kept\r\nMessage-ID: <kept@studio.example>\r\n\r\nHi.\r\n";
-    q.send(7, raw, USER, &["zoe@studio.example".to_string()], Some("Sent".into()));
+    q.send(7, raw, USER, &["zoe@studio.example".to_string()], Some("Sent".into()), Default::default());
     store.fail(None, None);
     assert_eq!(store.outbox("a1").iter().map(|i| i.id).collect::<Vec<_>>(), [7], "not kept in the Outbox");
     assert!(server.data.lock().unwrap().submissions.is_empty(), "asked of the server");
     // Read again: it goes.
-    q.send(8, raw, USER, &["zoe@studio.example".to_string()], Some("Sent".into()));
+    q.send(8, raw, USER, &["zoe@studio.example".to_string()], Some("Sent".into()), Default::default());
     assert_eq!(server.data.lock().unwrap().submissions.len(), 1, "not sent once the numbering was read");
 }
 

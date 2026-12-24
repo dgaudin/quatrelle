@@ -4694,3 +4694,6 @@ stranger	Ignore	Игнорировать
 	no account here can send mail: add one first	ни одна учётная запись здесь не может отправлять почту: сначала добавьте её
 	The message was encrypted: this one is set to be encrypted too	Сообщение было зашифровано: это тоже будет зашифровано
 	The message was signed: this one is set to be signed again as it's sent	Сообщение было подписано: это будет подписано заново при отправке
+	Sensitivity	Конфиденциальность
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	сервер исходящей почты не поддерживает уведомления о доставке, поэтому письмо не отправлено
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	сервер не сохранил запрос уведомления о доставке, поэтому письмо не отправлено

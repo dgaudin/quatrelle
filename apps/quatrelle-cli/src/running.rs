@@ -730,7 +730,15 @@ mod tests {
         assert_eq!(answer(&dav, &synced("a2", Vec::new())), None);
         assert_eq!(answer(&dav, &synced("a1", Vec::new())), Some(Ok(())));
         assert_eq!(answer(&dav, &synced("a1", vec!["refused".into()])), Some(Err("refused".into())));
-        let send = Job::Send { account: "a1".into(), id: 7, raw: Vec::new(), from: String::new(), recipients: Vec::new(), sent_folder: None };
+        let send = Job::Send {
+            account: "a1".into(),
+            id: 7,
+            raw: Vec::new(),
+            from: String::new(),
+            recipients: Vec::new(),
+            sent_folder: None,
+            options: Default::default(),
+        };
         assert_eq!(answer(&send, &Event::Sent { account: "a1".into(), id: 8 }), None);
         assert_eq!(answer(&send, &Event::Sent { account: "a1".into(), id: 7 }), Some(Ok(())));
         assert!(

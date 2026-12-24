@@ -584,6 +584,7 @@ fn a_sent_message_shows_in_sent_items_soon_after() {
     pool.submit(Job::Start { account, password: Some(Secret::from(TOKEN)) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 1,
         raw: mail("Poster", "s1"),
@@ -748,6 +749,7 @@ fn an_exchange_account_syncs_changes_and_sends_through_graph() {
     // Send: the Bcc goes in the MIME for Exchange; Sent Items has the copy.
     let raw = b"From: me@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: e2e\r\nMessage-ID: <e2e@x>\r\n\r\nhi\r\n".to_vec();
     let send = |id: u64, to: Vec<String>| Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id,
         raw: raw.clone(),

@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use quatrelle_mime as mime;
 use quatrelle_model::organize::{Condition, Rule, RuleAction};
-use quatrelle_model::{Flags, FolderRole, MessageKey, MessageKind, Op, Smime, Summary, sort_newest_first, utf7, voting};
+use quatrelle_model::{Flags, FolderRole, MessageKey, MessageKind, Op, Sensitivity, Smime, Summary, expiry, sort_newest_first, utf7, voting};
 use quatrelle_store::{FolderState, Store};
 use serde_json::{Value, json};
 
@@ -55,16 +55,19 @@ const HEADER_FIELDS: &str = "id,isRead,isDraft,flag,subject,from,sender,toRecipi
 const VOTING_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Binary%20%7B00062008-0000-0000-C000-000000000046%7D%20Id%200x8520'\
      %20or%20id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082')";
 /// What a message is, as Exchange keeps it: its class (`PidTagMessageClass`) and its icon
-/// (`PidTagIconIndex`), asked for with the verb ([`KINDS_VOTING_EXPAND`], [`KINDS_VERB_EXPAND`]).
+/// (`PidTagIconIndex`), how it asks to be treated (`PidTagSensitivity`) and until when it's worth
+/// reading (`PidTagExpiryTime`), asked for with the verb ([`KINDS_VOTING_EXPAND`], [`KINDS_VERB_EXPAND`]).
 const KINDS_VOTING_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Binary%20%7B00062008-0000-0000-C000-000000000046%7D%20Id%200x8520'\
-     %20or%20id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082'%20or%20id%20eq%20'Integer%200x1080'%20or%20id%20eq%20'String%200x001A')";
+     %20or%20id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082'%20or%20id%20eq%20'Integer%200x1080'%20or%20id%20eq%20'String%200x001A'\
+     %20or%20id%20eq%20'Integer%200x0036'%20or%20id%20eq%20'SystemTime%200x0015')";
 /// The last thing done with a message, as Outlook keeps it and Graph has no field for: replied
 /// to or forwarded (`PidTagLastVerbExecuted`), and when (`PidTagLastVerbExecutionTime`), asked
 /// for wherever its marks are.
 const VERB_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082')";
 /// [`VERB_EXPAND`] with what the message is ([`KINDS_VOTING_EXPAND`]): a folder's listing asks for it.
 const KINDS_VERB_EXPAND: &str = "$expand=singleValueExtendedProperties($filter=id%20eq%20'Integer%200x1081'%20or%20id%20eq%20'SystemTime%200x1082'\
-     %20or%20id%20eq%20'Integer%200x1080'%20or%20id%20eq%20'String%200x001A')";
+     %20or%20id%20eq%20'Integer%200x1080'%20or%20id%20eq%20'String%200x001A'\
+     %20or%20id%20eq%20'Integer%200x0036'%20or%20id%20eq%20'SystemTime%200x0015')";
 /// The choice a vote carries (`PidLidVerbResponse`), as Graph names the property.
 const VERB_RESPONSE_ID: &str = "String {00062008-0000-0000-C000-000000000046} Id 0x8524";
 /// `$select` for folder listings. `internetMessageHeaders` is left out on purpose: it is
@@ -642,6 +645,7 @@ mod delayed;
 mod filing;
 mod flags;
 use flags::{flag_patch, flags};
+mod options;
 mod recoverable;
 mod requests;
 mod sorting;
@@ -656,6 +660,7 @@ pub use super::missed::{Listed, Missed, PublicMissed};
 pub(crate) use beside::{Filing, Going};
 pub use delayed::{HELD_LOOKED_AT, found_on_server, held_listed, time_kept};
 pub(crate) use delayed::{recall, send_at, waits_there};
+pub(crate) use options::settle_copy;
 pub(crate) use requests::backoff_secs;
 use requests::bearer_of;
 pub use sorting::{CATEGORIES_UNSAID, master_categories};

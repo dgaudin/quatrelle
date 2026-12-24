@@ -223,7 +223,7 @@ impl Worker {
                     self.outbox_done.insert(item.id, Untold::Sent);
                 }
                 self.not_there(item.id);
-                self.after_sent(item.id, raw, item.sent_folder.clone());
+                self.after_sent(item.id, raw, item.sent_folder.clone(), &item.options, false);
             }
             // Never the server's ([`Worker::on_server`] took it back): it stays here.
             Found::Unsent(_) => {}
@@ -277,12 +277,12 @@ impl Worker {
             self.connect()?;
         }
         let message_id = crate::exchange::delayed::message_id(raw).unwrap_or_default();
-        let (to, at) = (&item.recipients, item.not_before);
+        let (to, at, receipt) = (&item.recipients, item.not_before, item.options.delivery_receipt);
         let mut word = Handing { store: &self.store, account: &self.acc.id, item, message_id: &message_id, held: &mut self.held_there };
         match &self.conn {
-            Some(Conn::Graph(c)) => crate::graph::send_at(c, raw, to, at, &mut word),
+            Some(Conn::Graph(c)) => crate::graph::send_at(c, raw, to, receipt, at, &mut word),
             // Made there by EWS, submitted through MAPI over HTTP; refused, it waits here.
-            Some(Conn::Ews(c)) => crate::exchange::mapi::submit::send_at(c, &mut self.mapi, raw, to, at, renewed, &mut word),
+            Some(Conn::Ews(c)) => crate::exchange::mapi::submit::send_at(c, &mut self.mapi, raw, to, receipt, at, renewed, &mut word),
             _ => Err(NetError::Closed("not connected".into())),
         }
     }

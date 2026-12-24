@@ -273,6 +273,8 @@ pub struct Data {
     /// Messages sent for later (Delay Delivery), held in the Outbox until their time, and what
     /// a test scripts on them (`deferred.rs`).
     pub deferred: deferred::Deferred,
+    /// What drafts were given before they were sent (`options.rs`).
+    pub options: options::Options,
     next: u32,
 }
 
@@ -423,6 +425,7 @@ impl Data {
             }
         }
         props.extend(self.deferred_property(&m.id));
+        props.extend(self.options_properties(m));
         if !props.is_empty() {
             v["singleValueExtendedProperties"] = json!(props);
         }
@@ -801,6 +804,7 @@ impl Data {
 mod deferred;
 mod delta;
 mod filing;
+mod options;
 mod route;
 mod rules;
 mod series;

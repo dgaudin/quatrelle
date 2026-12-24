@@ -351,6 +351,7 @@ fn sending_waits_for_nothing() {
     open(&mut pool, &key);
     until(&pool, "the text", |e| is_text(e, &key));
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw: b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Out\r\nMessage-ID: <out@x>\r\n\r\nhi\r\n".to_vec(),

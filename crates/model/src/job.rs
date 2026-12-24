@@ -213,7 +213,7 @@ pub enum Job {
     Apply { account: String, op: Op },
     /// Submit a message over SMTP, then file a copy in the Sent folder (when the server doesn't
     /// already, which the worker can't know: so always when a Sent folder exists).
-    Send { account: String, id: u64, raw: Vec<u8>, from: String, recipients: Vec<String>, sent_folder: Option<String> },
+    Send { account: String, id: u64, raw: Vec<u8>, from: String, recipients: Vec<String>, sent_folder: Option<String>, options: SendOptions },
     /// Forward a meeting the user is invited to, kept on Microsoft 365 as `item` (Graph's event
     /// id: a series, one event, or one occurrence's instance), to `to`, by Graph's own request.
     /// Answered with [`Event::Sent`] or [`Event::SendFailed`] for `id`. Other servers (EWS

@@ -101,6 +101,7 @@ fn worker_pool_end_to_end_over_tcp() {
     // Send: SMTP submission, then a copy filed in Sent.
     let raw = b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: e2e\r\nMessage-ID: <e2e@x>\r\n\r\nhi\r\n".to_vec();
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw,
@@ -140,6 +141,7 @@ fn the_outgoing_server_signs_in_with_its_own_user_name_and_password() {
     pool.submit(Job::Start { account: account.clone(), password: Some(Secret::from("pw")) });
     until(&pool, "online", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
     let send = |id: u64| Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id,
         raw: b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: relay\r\n\r\nhi\r\n".to_vec(),

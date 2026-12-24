@@ -51,6 +51,10 @@ pub struct Data {
     /// times.
     pub sends_cut: usize,
     pub calls: Vec<String>,
+    /// The envelope of each submission, its parameters included.
+    pub envelopes: Vec<Value>,
+    /// The account's submissions take delivery receipts (`submissionExtensions`, `DSN`).
+    pub receipts: bool,
     /// The filters `Email/query` was asked, in order.
     pub queries: Vec<Value>,
     /// The VacationResponse singleton.
@@ -434,6 +438,11 @@ impl Data {
                     }
                     let from = v["envelope"]["mailFrom"]["email"].as_str().unwrap_or_default().to_string();
                     self.submissions.push((v["emailId"].as_str().unwrap_or_default().to_string(), from, rcpt));
+                    self.envelopes.push(v["envelope"].clone());
+                    // The stored message goes with its submission, when asked (RFC 8621 section 7.5).
+                    if args["onSuccessDestroyEmail"].as_array().is_some_and(|a| a.iter().any(|r| r.as_str() == Some(format!("#{k}").as_str()))) {
+                        self.emails.retain(|e| Some(e.id.as_str()) != v["emailId"].as_str());
+                    }
                     created.insert(k, json!({"id": "S1"}));
                 }
                 (name.into(), json!({"accountId": ACCOUNT, "created": created, "notCreated": not_created}))
@@ -570,6 +579,10 @@ fn handle(mut s: std::net::TcpStream, shared: &Arc<Mutex<Data>>, auth: &str) {
                     "eventSourceUrl": "/events/?types={types}&closeafter={closeafter}&ping={ping}",
                     "state": "1",
                 });
+                if d.receipts {
+                    let extensions = json!({"urn:ietf:params:jmap:submission": {"maxDelayedSend": 0, "submissionExtensions": {"DSN": []}}});
+                    session["accounts"][ACCOUNT]["accountCapabilities"] = extensions;
+                }
                 if let Some(most) = d.max_upload {
                     session["capabilities"]["urn:ietf:params:jmap:core"]["maxSizeUpload"] = json!(most);
                 }

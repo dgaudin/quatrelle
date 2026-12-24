@@ -18,7 +18,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use quatrelle_model::job::Secret;
 use quatrelle_model::{
-    AccountConfig, Event, FOLLOWED_PUBLIC_DOC, Flag, Folder, FolderRole, Job, MessageKey, Op, SyncStatus, is_public_folder, sort_folders,
+    AccountConfig, Event, FOLLOWED_PUBLIC_DOC, Flag, Folder, FolderRole, Job, MessageKey, Op, SendOptions, SentCopy, SyncStatus, is_public_folder,
+    sort_folders,
 };
 use quatrelle_shield::Sealed;
 use quatrelle_store::{NoteGuard, Noted, OutboxItem, Store};

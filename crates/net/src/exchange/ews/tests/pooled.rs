@@ -354,7 +354,15 @@ fn a_proxy_that_always_splits_the_sign_in_is_said_to() {
     // A message sent meanwhile stays in the Outbox for the next sign-in: it isn't refused for good.
     let raw = b"From: riley@contoso.example\r\nTo: zoe@contoso.example\r\nSubject: Rota\r\nMessage-ID: <r1@x>\r\n\r\nx\r\n".to_vec();
     let recipients = vec!["zoe@contoso.example".to_string()];
-    pool.submit(Job::Send { account: "a1".into(), id: 7, raw, from: "riley@contoso.example".into(), recipients, sent_folder: None });
+    pool.submit(Job::Send {
+        account: "a1".into(),
+        id: 7,
+        raw,
+        from: "riley@contoso.example".into(),
+        recipients,
+        sent_folder: None,
+        options: Default::default(),
+    });
     let end = Instant::now() + Duration::from_secs(20);
     let fate = loop {
         match pool.wait(Duration::from_millis(100)) {

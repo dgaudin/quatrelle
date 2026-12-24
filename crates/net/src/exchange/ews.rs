@@ -20,7 +20,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use quatrelle_mime as mime;
-use quatrelle_model::{FieldChange, Flag, Flags, FolderRole, MessageKey, Op, Summary, sort_newest_first, utf7};
+use quatrelle_model::{
+    FieldChange, Flag, Flags, FolderRole, MessageKey, Op, SendOptions, Sensitivity, SentCopy, Summary, expiry, sort_newest_first, utf7,
+};
 use quatrelle_store::{FolderState, Store};
 
 use crate::http::{self, Conn, Request, Response};
@@ -594,9 +596,22 @@ const HEADER_FIELDS: &str = concat!(
 <t:FieldURI FieldURI=\"item:HasAttachments\"/><t:FieldURI FieldURI=\"item:Size\"/>\
 <t:ExtendedFieldURI DistinguishedPropertySetId=\"Common\" PropertyId=\"34080\" PropertyType=\"Binary\"/>\
 <t:ExtendedFieldURI PropertyTag=\"0x5D01\" PropertyType=\"String\"/>\
-<t:ExtendedFieldURI PropertyTag=\"0x1042\" PropertyType=\"String\"/><t:ExtendedFieldURI PropertyTag=\"0x1039\" PropertyType=\"String\"/>",
+<t:ExtendedFieldURI PropertyTag=\"0x1042\" PropertyType=\"String\"/><t:ExtendedFieldURI PropertyTag=\"0x1039\" PropertyType=\"String\"/>\
+<t:FieldURI FieldURI=\"item:Sensitivity\"/><t:ExtendedFieldURI PropertyTag=\"0x0015\" PropertyType=\"SystemTime\"/>",
     kind_fields!()
 );
+
+/// When a message expires (`PidTagExpiryTime`, [MS-OXOMSG] 2.2.3.7).
+pub(crate) const EXPIRY_TIME: &str = "0x0015";
+
+/// Where Exchange is to put the copy of a message it sends.
+#[derive(Clone, Copy, Debug)]
+pub enum CopyTo<'a> {
+    SentItems,
+    /// The folder of this id.
+    Folder(&'a str),
+    Nowhere,
+}
 
 /// The voting buttons on an item (`PidLidVerbStream`, asked for with its details).
 fn voting_choices(it: &El) -> Vec<String> {

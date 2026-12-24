@@ -185,6 +185,7 @@ fn a_message_waits_in_the_outbox_for_the_answer() {
     until(&pool, "the question", |e| matches!(e, Event::Status { status: SyncStatus::NeedsTrust { site }, .. } if site == "127.0.0.1"));
     let raw = format!("From: {email}\r\nTo: zoe@contoso.example\r\nSubject: waits\r\nMessage-ID: <w@x>\r\n\r\nhi\r\n").into_bytes();
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw,

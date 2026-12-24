@@ -32,6 +32,7 @@ impl From<quatrelle_jmap::Error> for NetError {
             E::Store(e) => NetError::Store(e),
             E::Untrusted { site } => NetError::Untrusted { site },
             E::Unconfirmed(m) => NetError::Unconfirmed(m),
+            E::NoReceipts => NetError::NoReceipts,
             E::Refused(m) => NetError::Refused(m),
         }
     }
@@ -50,6 +51,7 @@ impl From<NetError> for quatrelle_jmap::Error {
             NetError::Closed(m) => E::Closed(m),
             NetError::Smtp(m) | NetError::Later(m) | NetError::SmtpClosed(m) => E::Send(m),
             NetError::Unconfirmed(m) => E::Unconfirmed(m),
+            NetError::NoReceipts => E::NoReceipts,
             NetError::Store(e) => E::Store(e),
             NetError::Untrusted { site } => E::Untrusted { site },
             k @ (NetError::Kerberos(_) | NetError::Session(_)) => E::No(k.to_string()),
@@ -246,8 +248,16 @@ pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8], keywords: &[&str
 }
 
 /// Send a message: stored in the Sent folder, then submitted.
-pub fn send(c: &Client, st: &State, sent: Option<&str>, raw: &[u8], from: &str, recipients: &[String]) -> Result<()> {
-    Ok(block_on(quatrelle_jmap::send(&c.0, st, sent, raw, from, recipients))?)
+pub fn send(
+    c: &Client,
+    st: &State,
+    sent: Option<&str>,
+    raw: &[u8],
+    from: &str,
+    recipients: &[String],
+    options: &quatrelle_model::SendOptions,
+) -> Result<bool> {
+    Ok(block_on(quatrelle_jmap::send(&c.0, st, sent, raw, from, recipients, options))?)
 }
 
 #[cfg(test)]

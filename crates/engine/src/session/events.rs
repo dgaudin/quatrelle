@@ -542,6 +542,8 @@ impl Session {
                 }
                 self.after_outbox_change();
             }
+            // Nothing asks for one yet.
+            Event::NoReceipts { .. } => {}
             Event::DraftReturned { account, raw, error, encrypt } => {
                 self.draft_word(&account, false);
                 self.draft_returned(&account, &raw, &error, encrypt)

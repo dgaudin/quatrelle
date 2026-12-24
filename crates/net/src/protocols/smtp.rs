@@ -20,6 +20,8 @@ use rustls::pki_types::CertificateDer;
 
 use crate::{NetError, Result};
 
+mod receipts;
+
 /// How long the server may take to answer.
 #[cfg(not(test))]
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -41,11 +43,24 @@ const PIECE: usize = 64 * 1024;
 
 /// Submit `raw` (an RFC 5322 message) from `from` to `recipients`.
 pub fn send(server: &ServerConfig, user: &str, password: &str, from: &str, recipients: &[String], raw: &[u8]) -> Result<()> {
-    send_with(server, user, password, false, from, recipients, raw)
+    send_with(server, user, password, false, from, recipients, raw, false)
 }
 
 /// [`send`], signing in with an OAuth access token (XOAUTH2) when `oauth`.
-pub fn send_with(server: &ServerConfig, user: &str, password: &str, oauth: bool, from: &str, recipients: &[String], raw: &[u8]) -> Result<()> {
+///
+/// `receipt`: ask for a report of its delivery to each recipient (RFC 3461). A server that doesn't
+/// offer it isn't given the message ([`NetError::NoReceipts`]).
+#[allow(clippy::too_many_arguments)]
+pub fn send_with(
+    server: &ServerConfig,
+    user: &str,
+    password: &str,
+    oauth: bool,
+    from: &str,
+    recipients: &[String],
+    raw: &[u8],
+    receipt: bool,
+) -> Result<()> {
     let from: Address = from.trim().parse().map_err(|e| NetError::Smtp(format!("sender {from}: {e}")))?;
     let mut to = Vec::with_capacity(recipients.len());
     for r in recipients {
@@ -55,23 +70,38 @@ pub fn send_with(server: &ServerConfig, user: &str, password: &str, oauth: bool,
         return Err(NetError::Smtp("no recipients".into()));
     }
     let envelope = Envelope::new(Some(from), to).map_err(|e| NetError::Smtp(e.to_string()))?;
-    submit(server, user, password, oauth, &envelope, raw, recipients)
+    submit(server, user, password, oauth, &envelope, raw, recipients, receipt)
 }
 
 /// One message over one connection, as lettre's `SmtpTransport` sent it: connect and EHLO (each
 /// of the server's addresses tried in turn), STARTTLS, AUTH, then [`hand_over`] and QUIT. Every
 /// failure on the way is read by [`failure`], the sign-in's too: a refused one stays a refused
 /// sign-in (renewed for OAuth, explained for Microsoft), never a refused message.
-fn submit(server: &ServerConfig, user: &str, password: &str, oauth: bool, envelope: &Envelope, raw: &[u8], recipients: &[String]) -> Result<()> {
+#[allow(clippy::too_many_arguments)]
+fn submit(
+    server: &ServerConfig,
+    user: &str,
+    password: &str,
+    oauth: bool,
+    envelope: &Envelope,
+    raw: &[u8],
+    recipients: &[String],
+    receipt: bool,
+) -> Result<()> {
     let failed = |e: lettre::transport::smtp::Error| failure(e, recipients);
     let mut conn = open(server, failed)?;
+    // Asked before the sign-in: a second EHLO starts the session over (RFC 5321 section 4.1.4).
+    if receipt && !receipts::offered(&mut conn, hello_for(&server.host, server.port)).map_err(failed)? {
+        conn.abort();
+        return Err(NetError::NoReceipts);
+    }
     if !user.is_empty() {
         let mechanisms: &[Mechanism] = if oauth { &[Mechanism::Xoauth2] } else { DEFAULT_MECHANISMS };
         // `lettre` keeps its own copy of the password (its credentials, and the buffers of its AUTH
         // exchange), outside what Quatrelle can wipe: this one is a library's buffer.
         conn.auth(mechanisms, &Credentials::new(user.to_string(), password.to_string())).map_err(failed)?;
     }
-    let sent = hand_over(&mut conn, envelope, raw, recipients);
+    let sent = hand_over(&mut conn, envelope, raw, recipients, receipt);
     if let Err(NetError::Protocol(_)) = sent {
         // Out of step with the server, which may be reading the message: let go of without a
         // QUIT, which it could take for a line of it.
@@ -181,7 +211,7 @@ fn checked_failure(e: lettre::transport::smtp::Error, server: &ServerConfig) -> 
 ///   (2xx) is sent, a refusal is said, and anything else (no answer, the connection dropped, a
 ///   positive answer out of turn) is `Unconfirmed`: it may be on its way, and sending it again
 ///   unasked is how it arrives twice.
-fn hand_over(conn: &mut SmtpConnection, envelope: &Envelope, raw: &[u8], recipients: &[String]) -> Result<()> {
+fn hand_over(conn: &mut SmtpConnection, envelope: &Envelope, raw: &[u8], recipients: &[String], receipt: bool) -> Result<()> {
     let failed = |e: lettre::transport::smtp::Error| failure(e, recipients);
     let lacks = |what: &str| NetError::Io(std::io::Error::other(format!("the server does not support {what}")));
     let mut options = Vec::new();
@@ -198,9 +228,13 @@ fn hand_over(conn: &mut SmtpConnection, envelope: &Envelope, raw: &[u8], recipie
         }
         options.push(MailParameter::Body(MailBodyParameter::EightBitMime));
     }
+    if receipt {
+        options.extend(receipts::of_message(raw));
+    }
     conn.command(Mail::new(envelope.from().cloned(), options)).map_err(failed)?;
     for to in envelope.to() {
-        conn.command(Rcpt::new(to.clone(), Vec::new())).map_err(failed)?;
+        let asked = if receipt { receipts::of_recipient(to) } else { Vec::new() };
+        conn.command(Rcpt::new(to.clone(), asked)).map_err(failed)?;
     }
     let go_on = conn.command(Data).map_err(failed)?;
     if go_on.code().severity != Severity::PositiveIntermediate {

@@ -119,7 +119,16 @@ enum Stop {
 /// left there. [`NetError::Unconfirmed`]: it may have it. An error to try again after
 /// ([`NetError::is_retryable`]): nothing was submitted. `word`: the user's, asked before the
 /// message is made there and before it's submitted; another since, nothing is ([`NOT_ANY_MORE`]).
-pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at: i64, renewed: bool, word: &mut dyn Word) -> Result<()> {
+pub(crate) fn send_at(
+    c: &Client,
+    known: &mut Known,
+    raw: &[u8],
+    recipients: &[String],
+    receipt: bool,
+    at: i64,
+    renewed: bool,
+    word: &mut dyn Word,
+) -> Result<()> {
     let kept_here = || Err(NetError::No(TIME_NOT_KEPT.into()));
     if known.refused {
         log::info!("mapi: {}: refused before: the message waits here for its time", c.host());
@@ -127,7 +136,7 @@ pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[S
     }
     known.made = None;
     known.going = false;
-    let stop = match catch_unwind(AssertUnwindSafe(|| attempt(c, known, raw, recipients, at, word))) {
+    let stop = match catch_unwind(AssertUnwindSafe(|| attempt(c, known, raw, recipients, receipt, at, word))) {
         Ok(Ok(())) => {
             known.stalls = 0;
             return Ok(());
@@ -196,11 +205,19 @@ pub(crate) fn send_at(c: &Client, known: &mut Known, raw: &[u8], recipients: &[S
 }
 
 /// The whole way, from Autodiscover to the server's word on the submission.
-fn attempt(c: &Client, known: &mut Known, raw: &[u8], recipients: &[String], at: i64, word: &mut dyn Word) -> std::result::Result<(), Stop> {
+fn attempt(
+    c: &Client,
+    known: &mut Known,
+    raw: &[u8],
+    recipients: &[String],
+    receipt: bool,
+    at: i64,
+    word: &mut dyn Word,
+) -> std::result::Result<(), Stop> {
     let at_step = |step: Step| move |why: Fail| Stop::Mapi(step, why);
     let end = known.endpoint(c).map_err(at_step(Step::Autodiscover))?;
     let mut s = Session::connect(c, &end, known).map_err(at_step(Step::Connect))?;
-    let done = hand_over(c, &mut s, &end, known, raw, recipients, at, word);
+    let done = hand_over(c, &mut s, &end, known, raw, recipients, receipt, at, word);
     // Its connection lost, there's nothing to say goodbye on.
     if !matches!(&done, Err(Stop::Mapi(_, Fail::Net(_)) | Stop::Unclear(Fail::Net(_)))) {
         s.disconnect();
@@ -217,6 +234,7 @@ fn hand_over(
     known: &mut Known,
     raw: &[u8],
     recipients: &[String],
+    receipt: bool,
     at: i64,
     word: &mut dyn Word,
 ) -> std::result::Result<(), Stop> {
@@ -226,7 +244,7 @@ fn hand_over(
     if !word.still() {
         return Err(Stop::NotAnyMore);
     }
-    let entry = ews::make_in_outbox(c, raw, recipients, at, &mut known.made).map_err(Stop::Ews)?;
+    let entry = ews::make_in_outbox(c, raw, recipients, receipt, at, &mut known.made).map_err(Stop::Ews)?;
     #[cfg(test)]
     known.panic_at(Step::Make);
     // The very message EWS made, in the very mailbox opened, in its Outbox.

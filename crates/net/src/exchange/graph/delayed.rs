@@ -34,7 +34,7 @@ fn property() -> String {
 ///
 /// `word`: the user's, asked before the draft is made and before it's asked to go
 /// ([`NOT_ANY_MORE`]: another since, and nothing went).
-pub(crate) fn send_at(c: &Client, raw: &[u8], recipients: &[String], at: i64, word: &mut dyn Word) -> Result<()> {
+pub(crate) fn send_at(c: &Client, raw: &[u8], recipients: &[String], receipt: bool, at: i64, word: &mut dyn Word) -> Result<()> {
     let not_any_more = || Err(NetError::No(NOT_ANY_MORE.into()));
     if !word.still() {
         return not_any_more();
@@ -43,7 +43,8 @@ pub(crate) fn send_at(c: &Client, raw: &[u8], recipients: &[String], at: i64, wo
     if draft.is_empty() {
         return Err(NetError::Protocol("Graph: the message wasn't made".into()));
     }
-    if let Err(e) = timed(c, &draft, at) {
+    let given = options::asked(raw, receipt).map_or(Ok(()), |asked| asked.given_to(c, &draft));
+    if let Err(e) = given.and_then(|()| timed(c, &draft, at)) {
         forget(c, &draft);
         return Err(e);
     }
@@ -51,14 +52,20 @@ pub(crate) fn send_at(c: &Client, raw: &[u8], recipients: &[String], at: i64, wo
         forget(c, &draft);
         return not_any_more();
     }
-    match c.post_once(&format!("/me/messages/{}/send", seg(&draft)), "application/json", Vec::new()) {
+    submit(c, &draft)
+}
+
+/// Ask the server, once, to send the draft `draft`. Whatever says it wasn't sent takes the draft back
+/// out; an answer lost, or that can't be read, is [`NetError::Unconfirmed`]: it may have gone.
+pub(super) fn submit(c: &Client, draft: &str) -> Result<()> {
+    match c.post_once(&format!("/me/messages/{}/send", seg(draft)), "application/json", Vec::new()) {
         Ok(_) => Ok(()),
         // No answer once the request went whole, or one that can't be read: it may be held.
         Err(e @ (NetError::Unconfirmed(_) | NetError::Protocol(_))) => Err(maybe_taken(e)),
         // Busy past its waits (HTTP 429), or the service unavailable for now (HTTP 503): nothing
         // was done, and it's handed over again later (looked for on the server first).
         Err(NetError::Closed(why)) if why == "HTTP 429" || why == "HTTP 503" => {
-            forget(c, &draft);
+            forget(c, draft);
             Err(NetError::Later(why))
         }
         // Another server error after the request: whether it took the message can't be told.
@@ -66,7 +73,7 @@ pub(crate) fn send_at(c: &Client, raw: &[u8], recipients: &[String], at: i64, wo
         // The token, the network before the request went whole, a refusal: not sent, and its
         // draft taken back out, so none is left behind in Drafts.
         Err(e) => {
-            forget(c, &draft);
+            forget(c, draft);
             Err(e)
         }
     }
@@ -113,7 +120,7 @@ fn ids_listed(v: &Value, mid: &str) -> Vec<String> {
 
 /// The draft made for a message that isn't to go now, taken back out. Left (the server refused
 /// it too), it is a draft in Drafts, which never goes by itself.
-fn forget(c: &Client, id: &str) {
+pub(super) fn forget(c: &Client, id: &str) {
     match c.delete_item(&format!("/me/messages/{}", seg(id))) {
         Ok(_) => {}
         Err(e) if crate::gone(&e) => {}
@@ -136,7 +143,7 @@ pub fn found_on_server(c: &Client, raw: &[u8]) -> Result<Option<Found>> {
 }
 
 /// The messages of the folder Graph names `folder` whose Message-ID is `mid`, by their ids.
-fn in_folder(c: &Client, folder: &str, mid: &str) -> Result<Vec<String>> {
+pub(super) fn in_folder(c: &Client, folder: &str, mid: &str) -> Result<Vec<String>> {
     let filter = http::pct(&format!("internetMessageId eq '<{}>'", mid.replace('\'', "''")));
     let v = c.get(&format!("/me/mailFolders/{folder}/messages?$filter={filter}&$select=id,internetMessageId&$top={HELD_LOOKED_AT}"))?;
     Ok(ids_listed(&v, mid))

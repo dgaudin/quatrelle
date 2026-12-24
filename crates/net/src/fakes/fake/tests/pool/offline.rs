@@ -35,6 +35,7 @@ written offline
     pool.submit(Job::SaveDraft { account: "a1".into(), raw: draft, folder: "INBOX".into(), replaces: None });
     until(&pool, "draft kept", |e| matches!(e, Event::DraftNotice { message, .. } if message.contains("kept on this computer")));
     pool.submit(Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id: 7,
         raw: b"Subject: x
@@ -175,6 +176,7 @@ fn outbox_holds_mail_until_smtp_is_back() {
     // Not started yet: a send goes straight to the Outbox.
     let raw = b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: queued\r\nMessage-ID: <q@x>\r\n\r\nhi\r\n".to_vec();
     let send = |id: u64| Job::Send {
+        options: Default::default(),
         account: "a1".into(),
         id,
         raw: raw.clone(),

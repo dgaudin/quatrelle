@@ -63,7 +63,9 @@ impl Worker {
             // Held back (Delay Delivery) until its time, here; then dated when it goes. On a
             // server that keeps it, here too when it wouldn't keep its time.
             let held = item.not_before > now();
-            let kept_here = item.error.as_deref().is_some_and(|e| e.starts_with(KEPT_HERE));
+            // A copy to keep elsewhere, or not at all, is Quatrelle's to see to once it's gone: the
+            // server, sending it by itself, would only know of Sent Items.
+            let kept_here = !item.options.copy.is_usual() || item.error.as_deref().is_some_and(|e| e.starts_with(KEPT_HERE));
             if held && (!server_holds || kept_here) {
                 continue;
             }
@@ -111,16 +113,25 @@ impl Worker {
                 }
             }
             let raw = if item.not_before > 0 { quatrelle_mime::with_date(&raw, now()) } else { raw };
-            let sent = self.deliver(&raw, &item.from, &item.recipients, item.sent_folder.as_deref());
+            let mut sent = self.deliver(&raw, &item.from, &item.recipients, item.sent_folder.as_deref(), &item.options);
+            // Its server offers no delivery receipts, and nothing of it went: no one is there to be
+            // asked, and mail left behind would be worse than a receipt missing, which is said.
+            if matches!(sent, Err(NetError::NoReceipts)) {
+                item.options.delivery_receipt = false;
+                sent = self.deliver(&raw, &item.from, &item.recipients, item.sent_folder.as_deref(), &item.options);
+                if sent.is_ok() {
+                    self.notice(quatrelle_model::job::SENT_WITHOUT_RECEIPT.to_string());
+                }
+            }
             match sent {
-                Ok(()) => {
+                Ok(elsewhere) => {
                     // Left in the Outbox, it would go again.
                     let kept = self.store.outbox_remove(&self.acc.id, item.id).err();
                     if kept.is_some() {
                         self.outbox_done.insert(item.id, Untold::Sent);
                     }
                     let folder = item.sent_folder.take();
-                    self.after_sent(item.id, &raw, folder);
+                    self.after_sent(item.id, &raw, folder, &item.options, elsewhere);
                     if let Some(e) = kept {
                         log::error!("{}: message {} sent, but the Outbox couldn't be told", self.acc.id, item.id);
                         self.notice(format!("{SENT_NOT_TAKEN_OUT}: {e}"));

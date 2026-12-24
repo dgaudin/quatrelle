@@ -399,6 +399,8 @@ pub(super) fn item_summary(it: &El, key: MessageKey) -> Summary {
     s.smime = if s.smime.is_none() { smime } else { s.smime };
     s.has_attachments = it.text_of("HasAttachments").is_some_and(|v| v == "true");
     s.voting = voting_choices(it);
+    s.sensitivity = it.text_of("Sensitivity").map(Sensitivity::from_exchange).unwrap_or(s.sensitivity);
+    s.expires = extended_text(it, EXPIRY_TIME).and_then(jmap::utc_date).map(expiry).filter(|t| *t != 0).unwrap_or(s.expires);
     s
 }
 

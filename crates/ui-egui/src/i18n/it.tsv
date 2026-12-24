@@ -4692,3 +4692,6 @@ stranger	Ignore	Ignora
 	no account here can send mail: add one first	nessun account qui può inviare posta: aggiungine prima uno
 	The message was encrypted: this one is set to be encrypted too	Il messaggio era crittografato: lo sarà anche questo
 	The message was signed: this one is set to be signed again as it's sent	Il messaggio era firmato: questo sarà firmato di nuovo all'invio
+	Sensitivity	Riservatezza
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	il server di invio non offre conferme di recapito, quindi il messaggio non è stato inviato
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	il server non ha mantenuto la conferma di recapito richiesta, quindi il messaggio non è stato inviato

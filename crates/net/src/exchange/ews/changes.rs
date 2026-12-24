@@ -662,6 +662,28 @@ pub fn append(c: &Client, st: &State, folder: &str, raw: &[u8]) -> Result<String
 
 /// Send a message. Exchange reads the recipients from the MIME source, so anyone only on the
 /// envelope (Bcc) goes into a `Bcc:` header, which Exchange removes before delivery.
-pub fn send(c: &Client, raw: &[u8], recipients: &[String]) -> Result<()> {
-    c.send_mime(&crate::exchange::delayed::with_bcc(raw, recipients)?)
+/// Its copy goes where `options` say; `true` when the folder chosen for it isn't on the server any
+/// more, and it goes in Sent Items instead. The folder is looked for before the message goes, which
+/// is asked of Exchange once only: whatever it answers about the copy, nothing sends it again.
+pub fn send(c: &Client, st: &State, raw: &[u8], recipients: &[String], options: &SendOptions) -> Result<bool> {
+    let raw = crate::exchange::delayed::with_bcc(raw, recipients)?;
+    let receipt = options.delivery_receipt;
+    match &options.copy {
+        SentCopy::Usual => c.send_mime(&raw, receipt, CopyTo::SentItems).map(|()| false),
+        SentCopy::None => c.send_mime(&raw, receipt, CopyTo::Nowhere).map(|()| false),
+        SentCopy::Folder(path) => {
+            let there = match st.mailbox(path) {
+                Ok(id) => match c.counts(id) {
+                    Ok(_) => Some(id),
+                    Err(e) if crate::gone(&e) => None,
+                    Err(e) => return Err(e),
+                },
+                Err(_) => None,
+            };
+            if there.is_none() {
+                log::info!("ews: the folder chosen for a sent copy is gone: Sent Items instead");
+            }
+            c.send_mime(&raw, receipt, there.map_or(CopyTo::SentItems, CopyTo::Folder)).map(|()| there.is_none())
+        }
+    }
 }

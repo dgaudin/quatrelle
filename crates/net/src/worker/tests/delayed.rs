@@ -16,6 +16,8 @@ use crate::fakes::{fake_ews, fake_graph};
 mod called_off;
 mod last_word;
 mod mapi;
+mod options;
+mod sent_copies;
 
 const HOUR: i64 = 3600;
 
@@ -566,7 +568,7 @@ fn the_ews_half_keeps_its_rules() {
     let rig = Rig::ews(|_| {});
     let raw = quatrelle_mime::with_date(&message(&rig.acc, 7), at);
     let mut made = None;
-    let entry = crate::ews::make_in_outbox(&c(&rig), &raw, &to, at, &mut made).unwrap();
+    let entry = crate::ews::make_in_outbox(&c(&rig), &raw, &to, false, at, &mut made).unwrap();
     assert!(crate::mapi::ids::EntryId::read(&entry).is_some(), "{entry:?}");
     assert_eq!((rig.held(), rig.times(), rig.sent()), (vec![], vec![utc(at)], 0));
     assert_eq!(rig.in_folder("outbox").len(), 1);
@@ -577,7 +579,7 @@ fn the_ews_half_keeps_its_rules() {
     assert_eq!(crate::ews::found_on_server(&c(&rig), &raw).unwrap(), None);
     for (rig, what) in [(Rig::ews(|d| d.deferred.ignored = true), "ignored"), (Rig::ews(|d| d.deferred.refused = true), "refused")] {
         let mut made = None;
-        let e = crate::ews::make_in_outbox(&c(&rig), &raw, &to, at, &mut made).unwrap_err();
+        let e = crate::ews::make_in_outbox(&c(&rig), &raw, &to, false, at, &mut made).unwrap_err();
         assert_eq!(crate::exchange::delayed::time_not_kept(&e), what == "ignored", "{what}: {e}");
         assert_eq!(made.is_some(), what == "ignored", "{what}: what was made is told, to be taken back");
         assert_eq!(rig.sent(), 0, "{what}: sent");

@@ -101,6 +101,15 @@ pub fn session_url(input: &str) -> String {
     if after_scheme.contains('/') { s } else { format!("{s}/.well-known/jmap") }
 }
 
+/// Whether the session says mail submitted from `account` can ask for delivery receipts.
+fn offers_receipts(session: &Value, account: &str) -> bool {
+    let of = |v: &Value| {
+        let extensions = v.get(SUBMISSION).and_then(|s| s.get("submissionExtensions")).and_then(Value::as_object);
+        extensions.is_some_and(|e| e.keys().any(|k| k.eq_ignore_ascii_case("DSN")))
+    };
+    session.get("accounts").and_then(|a| a.get(account)).and_then(|a| a.get("accountCapabilities")).is_some_and(of)
+}
+
 /// A signed-in JMAP session.
 pub struct Client<H> {
     pub(super) http: H,
@@ -112,6 +121,9 @@ pub struct Client<H> {
     pub(super) events: Option<String>,
     pub(super) account: String,
     pub(super) submission: bool,
+    /// The server passes on a request for delivery receipts (`DSN` among the account's
+    /// `submissionExtensions`, RFC 8621 section 1.3.2).
+    pub(super) receipts: bool,
     pub(super) quota: bool,
     pub(super) vacation: bool,
     pub(super) max_get: usize,
@@ -228,6 +240,7 @@ impl<H: Http> Client<H> {
             events,
             account: account.to_string(),
             submission: caps.get(SUBMISSION).is_some(),
+            receipts: offers_receipts(&v, account),
             quota: caps.get(QUOTA).is_some(),
             vacation: caps.get(VACATION).is_some(),
             max_get: usize::try_from(max_get).unwrap_or(500).clamp(1, 1000),

@@ -13,6 +13,7 @@ pub(super) mod folders;
 mod grommunio;
 mod mailtips;
 pub(crate) mod mapi;
+pub(super) mod options;
 pub(super) mod permissions;
 mod rules;
 mod schema;
@@ -263,7 +264,7 @@ impl Data {
                                 .to_string(),
                         ),
                         Some(i) => {
-                            let x = super::fields::with_kind(self.item_xml(i, mime, text), i, op, text);
+                            let x = options::with_options(super::fields::with_kind(self.item_xml(i, mime, text), i, op, text), i, op);
                             let mut x = self.deferred_fields(op, &i.id, x);
                             // Its files alone, asked by their list.
                             if !text && super::fields_named(op).contains(&"item:Attachments") {
@@ -278,7 +279,7 @@ impl Data {
                 }
             }
             "CreateItem" => {
-                let send = op.attr("MessageDisposition") == Some("SendAndSaveCopy");
+                let send = options::sends(op);
                 if let Some(how) = op.attr("SendMeetingInvitations") {
                     self.meeting_sends.push(how.to_string());
                 }
@@ -413,6 +414,10 @@ impl Data {
                         out.push(err("ErrorInvalidRecipients"));
                         continue;
                     }
+                    if send && let Err(code) = self.sending_options(op, &m, &folder) {
+                        out.push(err(code));
+                        continue;
+                    }
                     let draft = m.children("ExtendedProperty").any(|p| {
                         p.child("ExtendedFieldURI").and_then(|u| u.attr("PropertyTag")).is_some_and(|t| t.eq_ignore_ascii_case("0x0E07"))
                             && p.text_of("Value") == Some("8")
@@ -474,6 +479,11 @@ impl Data {
                         self.delivered.push(self.grommunio.delivered(&raw));
                         self.sent.push(raw.clone());
                         self.sent_from.push(author);
+                    }
+                    // No copy is kept of one only sent.
+                    if op.attr("MessageDisposition") == Some("SendOnly") {
+                        out.push(ok(String::new()));
+                        continue;
                     }
                     let mut filed = It {
                         id: id.clone(),

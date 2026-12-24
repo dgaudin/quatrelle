@@ -4701,3 +4701,6 @@ stranger	Ignore	忽略
 	no account here can send mail: add one first	这里没有可以发送邮件的帐户：请先添加一个
 	The message was encrypted: this one is set to be encrypted too	原邮件是加密的：这封也将加密
 	The message was signed: this one is set to be signed again as it's sent	原邮件是签名的：这封将在发送时重新签名
+	Sensitivity	敏感度
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	发送服务器不提供送达回执，因此邮件未发送
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	服务器未保留所请求的送达回执，因此邮件未发送

@@ -48,7 +48,7 @@ fn sent_once_and_kept(what: &str, acc: &AccountConfig, secret: &str, sent: &dyn 
     // Sent from its window (not the Outbox): the same, said to the window, and not put in the
     // Outbox to go again.
     let raw = format!("From: {}\r\nTo: zoe@studio.example\r\nSubject: Now\r\nMessage-ID: <now@studio.example>\r\n\r\nNow?\r\n", acc.email);
-    again.send(8, raw.as_bytes(), &acc.email, &["zoe@studio.example".to_string()], Some("Sent".into()));
+    again.send(8, raw.as_bytes(), &acc.email, &["zoe@studio.example".to_string()], Some("Sent".into()), Default::default());
     assert_eq!(sent(), 2, "{what}");
     assert!(!store.outbox("a1").iter().any(|i| i.id == 8), "{what}: put in the Outbox, to go again");
     let mut said = Vec::new();

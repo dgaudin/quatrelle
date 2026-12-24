@@ -4691,3 +4691,6 @@ stranger	Ignore	Negeren
 	no account here can send mail: add one first	geen enkel account hier kan e-mail verzenden: voeg er eerst een toe
 	The message was encrypted: this one is set to be encrypted too	Het bericht was versleuteld: dit bericht wordt dat ook
 	The message was signed: this one is set to be signed again as it's sent	Het bericht was ondertekend: dit wordt bij het verzenden opnieuw ondertekend
+	Sensitivity	Gevoeligheid
+	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	de uitgaande server biedt geen ontvangstbevestigingen, dus het bericht is niet verzonden
+	the server didn't keep the delivery receipt asked for, so the message wasn't sent	de server heeft de gevraagde ontvangstbevestiging niet overgenomen, dus het bericht is niet verzonden

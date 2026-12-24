@@ -115,7 +115,7 @@ impl Worker {
             Job::Vote { key, choice } => self.vote(key, choice),
             Job::ReadArchiveTag { key } => self.read_archive_tag(key),
             Job::Apply { op, .. } => self.pop_edit(op),
-            Job::Send { id, raw, from, recipients, sent_folder, .. } => self.send(id, &raw, &from, &recipients, sent_folder),
+            Job::Send { id, raw, from, recipients, sent_folder, options, .. } => self.send(id, &raw, &from, &recipients, sent_folder, options),
             // The pool keeps these itself; one reaching a worker is kept the same way.
             Job::KeepDraft { raw, folder, replaces, .. } => {
                 if let Err(e) = keep_draft(&self.store, &self.acc.id, &folder, replaces, raw) {

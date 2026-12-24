@@ -31,7 +31,7 @@ pub mod url;
 use std::collections::{BTreeMap, HashMap};
 
 use quatrelle_mime as mime;
-use quatrelle_model::{Flag, Flags, Folder, FolderRole, MessageKey, MessageKind, Op, Summary, sort_newest_first, utf7};
+use quatrelle_model::{Flag, Flags, Folder, FolderRole, MessageKey, MessageKind, Op, SendOptions, SentCopy, Summary, sort_newest_first, utf7};
 use quatrelle_store::{FolderState, Store, StoreError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -106,6 +106,9 @@ pub enum Error {
     /// stay, [`quatrelle_model::job::COPY_STAYS`]).
     #[error("{0}")]
     Refused(String),
+    /// A delivery receipt was asked for, and the server offers none: nothing was sent.
+    #[error("the outgoing server doesn't offer delivery receipts, so the message wasn't sent")]
+    NoReceipts,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -241,8 +244,10 @@ impl<H: Http> Client<H> {
         Ok(r.into_iter().next().unwrap_or(Value::Null))
     }
 
-    /// Send a message already stored on the server, from the identity for `from`.
-    async fn submit(&self, email: &str, from: &str, recipients: &[String]) -> Result<()> {
+    /// Send a message already stored on the server, from the identity for `from`. `receipt`: ask for
+    /// a report of its delivery (RFC 3461, through the envelope's parameters), the envelope named
+    /// so. Without `keep`, the server deletes the stored message once it's submitted.
+    async fn submit(&self, email: &str, from: &str, recipients: &[String], receipt: Option<&str>, keep: bool) -> Result<()> {
         if !self.submission {
             return Err(Error::Send("this JMAP server doesn't send mail".into()));
         }
@@ -271,17 +276,22 @@ impl<H: Http> Client<H> {
             }
         };
         let identity = identity.as_str();
-        let rcpt: Vec<Value> = recipients.iter().map(|r| json!({"email": r})).collect();
-        let r = self
-            .call_as(
-                &using,
-                vec![(
-                    "EmailSubmission/set",
-                    json!({"accountId": self.account, "create": {"s": {"identityId": identity, "emailId": email, "envelope": {"mailFrom": {"email": from}, "rcptTo": rcpt}}}}),
-                )],
-                true,
-            )
-            .await?;
+        let mut mail_from = json!({ "email": from });
+        if let Some(id) = receipt {
+            mail_from["parameters"] = if id.is_empty() { json!({"RET": "HDRS"}) } else { json!({"RET": "HDRS", "ENVID": id}) };
+        }
+        let rcpt: Vec<Value> = recipients
+            .iter()
+            .map(|r| match receipt {
+                Some(_) => json!({"email": r, "parameters": {"NOTIFY": "SUCCESS,FAILURE,DELAY"}}),
+                None => json!({ "email": r }),
+            })
+            .collect();
+        let mut args = json!({"accountId": self.account, "create": {"s": {"identityId": identity, "emailId": email, "envelope": {"mailFrom": mail_from, "rcptTo": rcpt}}}});
+        if !keep {
+            args["onSuccessDestroyEmail"] = json!(["#s"]);
+        }
+        let r = self.call_as(&using, vec![("EmailSubmission/set", args)], true).await?;
         set_error(r.first(), "notCreated").map_err(|e| Error::Send(e.to_string()))
     }
 
@@ -627,17 +637,44 @@ pub async fn append<H: Http>(c: &Client<H>, st: &State, folder: &str, raw: &[u8]
 
 /// Send a message: stored in the Sent folder, then submitted for the server to deliver (so the
 /// copy in Sent needs no second upload).
-pub async fn send<H: Http>(c: &Client<H>, st: &State, sent: Option<&str>, raw: &[u8], from: &str, recipients: &[String]) -> Result<()> {
-    let folder = sent.filter(|f| st.mailboxes.contains_key(*f)).ok_or_else(|| Error::Send("the account has no Sent folder to send from".into()))?;
+///
+/// `options`: a report of its delivery, only where the server offers one ([`Error::NoReceipts`]
+/// otherwise, nothing sent); its copy in another folder, or none (stored there while it's
+/// submitted all the same: a submission names a stored message). `true` when the folder chosen
+/// isn't on the server any more and the copy is in Sent instead.
+pub async fn send<H: Http>(
+    c: &Client<H>,
+    st: &State,
+    sent: Option<&str>,
+    raw: &[u8],
+    from: &str,
+    recipients: &[String],
+    options: &SendOptions,
+) -> Result<bool> {
+    if options.delivery_receipt && !c.receipts {
+        return Err(Error::NoReceipts);
+    }
+    let chosen = options.copy.folder().filter(|f| st.mailboxes.contains_key(*f));
+    let elsewhere = options.copy.folder().is_some() && chosen.is_none();
+    let folder =
+        chosen.or(sent.filter(|f| st.mailboxes.contains_key(*f))).ok_or_else(|| Error::Send("the account has no Sent folder to send from".into()))?;
+    let envelope = options.delivery_receipt.then(|| envelope_id(raw));
     let id = append(c, st, folder, raw, &["$seen"]).await?;
-    match c.submit(&id, from, recipients).await {
-        Ok(()) => Ok(()),
+    match c.submit(&id, from, recipients, envelope.as_deref(), options.copy != SentCopy::None).await {
+        Ok(()) => Ok(elsewhere),
         Err(e) => {
             // Not sent: don't leave a copy that looks sent.
             let _ = c.set_emails(Map::new(), vec![id]).await;
             Err(e)
         }
     }
+}
+
+/// The envelope's name for a message, which a delivery report gives back: its Message-ID, when an
+/// `ENVID` can hold it (RFC 3461 section 5.4: 100 characters, printable ASCII); empty otherwise.
+fn envelope_id(raw: &[u8]) -> String {
+    let id = quatrelle_mime::written_message_id(raw);
+    if id.len() <= 100 && id.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'+' | b'=')) { id } else { String::new() }
 }
 
 /// Run a future whose every wait is already over, as the desktop's blocking HTTP client's are:
