@@ -6,7 +6,7 @@ use super::*;
 use crate::webex::chat::sync::rule::{Look, next_to_read};
 
 fn look(id: &str, activity: i64, seen: i64, read_at: i64, lately: bool) -> Look<'_> {
-    Look { id, activity, seen, read_at, lately }
+    Look { id, activity, seen, read_at, lately, again: false }
 }
 
 /// It moves with every message: what moved is read, the last first, and nothing else is.
@@ -17,7 +17,12 @@ fn if_it_moves_with_each_message_what_moved_is_read() {
     assert_eq!(next_to_read(&all, 100, true), Some("c"), "what moved goes before what may have");
     all[2].seen = 15;
     assert_eq!(next_to_read(&all, 100, false), Some("b"));
+    // One read already whose messages didn't say what moved it leaves its place to the others.
+    all[2] = Look { seen: 11, again: true, ..all[2] };
+    assert_eq!(next_to_read(&all, 100, false), Some("b"));
     all[1].seen = 12;
+    assert_eq!(next_to_read(&all, 100, false), Some("c"));
+    all[2].seen = 15;
     assert_eq!(next_to_read(&all, 100, false), None);
 }
 

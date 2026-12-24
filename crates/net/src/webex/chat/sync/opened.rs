@@ -128,8 +128,10 @@ fn meet(w: &mut Worker, chat: &str) -> Turn {
     match w.ask(|api| api.space(chat)).map(|v| read::space_of(&v).filter(|s| s.id == chat)) {
         Ok(Some(s)) => {
             let now = server_ms(w);
-            let mark = if w.sync.list.at > 0 { w.sync.list.at } else { now };
+            // Someone may have written there before it was heard of.
+            let mark = lagging::new_since(if w.sync.list.at > 0 { w.sync.list.at } else { now });
             let r = SpaceRecord::new(read::within(s, now), mark);
+            lagging::met(w, chat, now);
             written(w.copy.put_space(&r));
             w.sync.spaces.insert(chat.to_string(), r);
             telling::rows(w, [chat]);

@@ -1024,6 +1024,11 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   `lastActivity`): the last that moved. Then, as Webex doesn't say what moves it, one that didn't every
   30 seconds, the one left the longest, those active lately four times as often. A list found behind
   a message it had a minute to follow isn't trusted for a day: one every 5 seconds.
+- **Listings behind one another** (`sync/lagging.rs`, `assumed::LAG_MS`, a minute): a space that moved and
+  whose last page has nothing so recent isn't taken for read so far. It is read again 10 seconds later, then
+  at the end of that minute, and what shows by then is unread and announced; after that, what moved it was no
+  message. A space new to the list is read up to a minute before the list was last read, no further: the
+  first words of a conversation are never read in silence.
 - **The open space** is read every 5 seconds while the window has the focus, and only then; its members
   as it opens, once an hour at most, and when someone writes who isn't one.
 - **Pages** are 50 messages as asked, 100 as kept, 5,000 in all for a space. More than a page since the
@@ -1031,7 +1036,8 @@ asked for, within 60 requests in any minute, and 21 of those nobody asked for.
   what is before it is let go, as Webex has it still. Nothing on screen skips over messages.
 - **What is gone** (`sync/vanished.rs`) is told by an absence, only where it can be nothing else: a
   space, from a whole list read to its end, from two in a row when it came in pages or when half would
-  go; a message, from between the first and the last of a page, a minute after it was written. The
+  go, and never one made or first heard of within the minute; a message, from between the first and the last
+  of a page, a minute after it was written. The
   newest one, which no page is on both sides of, is asked for by its id.
 - **What can't be read** is its own trouble: a damaged row keeps the title it had, a space Webex
   refuses is tried again the next day, one that fails is left alone from 30 seconds to an hour.

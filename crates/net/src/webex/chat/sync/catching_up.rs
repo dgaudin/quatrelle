@@ -8,7 +8,8 @@
 //! message it kept quiet about is found all the same: every space is read again in turn, those active
 //! lately four times as often as the others, one every [`QUIET_EVERY`], and one every [`DISTRUST_EVERY`]
 //! once the list was caught missing a message ([`super::listing`]). All of it stays under
-//! [`super::CALM`] requests a minute.
+//! [`super::CALM`] requests a minute. One that moved and whose messages don't show it yet is read again in
+//! that minute ([`super::lagging`]).
 
 use quatrelle_model::pim::webex::FIRST_SPACES;
 use quatrelle_model::pim::webex::assumed::ACTIVITY_FOLLOWS;
@@ -37,12 +38,15 @@ pub(in crate::webex::chat) struct Look<'a> {
     pub(in crate::webex::chat) read_at: i64,
     /// It is one of those active lately.
     pub(in crate::webex::chat) lately: bool,
+    /// It was read since it moved, and nothing in it said so.
+    pub(in crate::webex::chat) again: bool,
 }
 
-/// Which space is read next, at `unix` (seconds): the one that moved last, by the list; else, when it is
-/// time to look past what the list says (`sweep`), the one left the longest. See the module's notes.
+/// Which space is read next, at `unix` (seconds): the one that moved last, by the list, those read already
+/// after the others; else, when it is time to look past what the list says (`sweep`), the one left the
+/// longest. See the module's notes.
 pub(in crate::webex::chat) fn next_to_read<'a>(spaces: &[Look<'a>], unix: i64, sweep: bool) -> Option<&'a str> {
-    let moved = spaces.iter().filter(|s| s.activity > s.seen).max_by_key(|s| (s.activity, s.id));
+    let moved = spaces.iter().filter(|s| s.activity > s.seen).max_by_key(|s| (!s.again, s.activity, s.id));
     let left = |s: &Look| unix.saturating_sub(s.read_at).saturating_mul(if s.lately { LATELY } else { 1 });
     let quiet = || spaces.iter().filter(|_| sweep).max_by_key(|s| (left(s), s.activity, s.id));
     moved.or_else(quiet).map(|s| s.id)
@@ -67,7 +71,8 @@ pub(super) fn turn(w: &mut Worker) -> Turn {
     let sweep = !copying(w) && w.sync.sweep_due <= now;
     let Some(next) = next(w, now, sweep) else {
         let some = !w.sync.spaces.is_empty() && !copying(w);
-        return Turn::Idle(Some(w.sync.sweep_due.saturating_sub(now)).filter(|wait| some && !wait.is_zero()));
+        let quiet = Some(w.sync.sweep_due.saturating_sub(now)).filter(|wait| some && !wait.is_zero());
+        return Turn::Idle(sooner(quiet, lagging::next(w, now)));
     };
     if let Some(wait) = spare(w) {
         return Turn::Idle(Some(wait));
@@ -111,7 +116,10 @@ fn next(w: &Worker, now: Duration, sweep: bool) -> Option<Next> {
         .values()
         .filter(reads)
         .filter(|r| s.first.is_empty() || !s.first.contains(&r.space.id))
-        .map(|r| Look { id: &r.space.id, activity: r.space.activity, seen: r.seen, read_at: r.read_at, lately: at(r) >= lately })
+        .map(|r| {
+            let (seen, again) = lagging::held(w, r, now);
+            Look { id: &r.space.id, activity: r.space.activity, seen, read_at: r.read_at, lately: at(r) >= lately, again }
+        })
         .collect();
     let read = |sweep: bool| {
         let id = next_to_read(&looks, unix, sweep)?;

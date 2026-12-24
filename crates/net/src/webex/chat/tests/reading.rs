@@ -14,6 +14,7 @@ use crate::teams::sync::rfc3339;
 mod asked;
 mod copy;
 mod hostile;
+mod lagging;
 mod listed;
 mod messages;
 mod people;

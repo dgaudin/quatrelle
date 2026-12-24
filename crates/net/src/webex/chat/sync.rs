@@ -10,6 +10,7 @@
 //!   `lastActivity`, and as far as it does), and the first copy.
 //! * [`vanished`]: what is gone, and when a page or a list says so.
 //! * [`taking`]: a page of messages put in the copy, and what is told of it.
+//! * [`lagging`]: Webex's listings behind one another: what isn't in one yet is neither read nor gone.
 //! * [`telling`]: rows, messages and members as the engine is given them, by the names people have.
 //!
 //! What the person asked for goes at once. The rest is counted: with the list and the open space, never
@@ -33,6 +34,7 @@ use super::store::spaces::{Key, ListRecord, SpaceRecord};
 use super::worker::{Turn, Worker};
 
 mod catching_up;
+mod lagging;
 mod listing;
 mod opened;
 mod taking;
@@ -91,6 +93,10 @@ pub(super) struct Syncing {
     sweep_due: Duration,
     /// `lastActivity` missed a message: not trusted until then.
     distrusted_until: Duration,
+    /// The spaces whose last page had nothing so recent as what the list says of them.
+    behind: HashMap<String, lagging::Behind>,
+    /// When a space new to the copy was first heard of, by Webex's time in milliseconds.
+    met: HashMap<String, i64>,
     /// The spaces whose members are to be read again: someone wrote who isn't one.
     members_wanted: BTreeSet<String>,
     /// Those who wrote in a space and weren't of its members when they were read since.
@@ -118,6 +124,12 @@ pub(super) struct Syncing {
 }
 
 impl Syncing {
+    /// When the list was last read, by Webex's time in milliseconds.
+    #[cfg(test)]
+    pub(super) fn list_at(&self) -> i64 {
+        self.list.at
+    }
+
     /// How long until a request nobody asked for may be made at `now`; none: now. `polling`: the open
     /// space is read as it comes round.
     fn spare(&self, now: Duration, polling: bool) -> Option<Duration> {
@@ -206,6 +218,7 @@ pub(super) fn ask_at_once(w: &mut Worker) {
     (s.list_due, s.whole_due, s.open_due, s.first_due) = Default::default();
     s.listing = None;
     s.retry.clear();
+    s.behind.clear();
 }
 
 /// How far `chat` is read.

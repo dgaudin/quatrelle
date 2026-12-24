@@ -33,7 +33,7 @@ pub(super) struct Listing {
     /// Every row said which space it is.
     sound: bool,
     /// When the first page came, by Webex's time, and the latest activity of all.
-    started: i64,
+    pub(super) started: i64,
     upto: i64,
 }
 
@@ -152,11 +152,13 @@ fn put(w: &mut Worker, spaces: Vec<Space>, started: i64) {
             }
             None => {
                 // All of a first list is read; a space that comes later is from when the list was last
-                // read.
-                let mut r = SpaceRecord::new(s, if before > 0 { before } else { started });
-                if before == 0 || r.space.activity <= before {
+                // read, which it may have been in already, unseen.
+                let from = if before > 0 { lagging::new_since(before) } else { started };
+                let mut r = SpaceRecord::new(s, from);
+                if before == 0 || r.space.activity <= from {
                     r.seen = r.space.activity;
                 }
+                lagging::met(w, &r.space.id, started);
                 added = added.saturating_add(1);
                 r
             }

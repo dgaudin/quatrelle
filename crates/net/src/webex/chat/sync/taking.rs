@@ -18,7 +18,7 @@ use super::super::store::short;
 use super::super::store::spaces::{Gap, Key, SpaceRecord};
 use super::super::worker::Worker;
 use super::super::{people, read};
-use super::{server_ms, telling, vanished};
+use super::{lagging, server_ms, telling, vanished};
 
 /// The most pages a hole is filled with, and of the open space: as many as its window holds.
 const FILLED: usize = 4;
@@ -53,7 +53,10 @@ pub(super) fn take(w: &mut Worker, chat: &str, rows: Rows, before: Option<i64>) 
     }
     let mut done = w.copy.upsert(&mut r, page.clone(), now).map_err(|e| unkept(&e))?;
     if before.is_none() {
-        r.seen = r.seen.max(r.space.activity).max(high.as_ref().map_or(0, |k| k.at));
+        r.seen = r.seen.max(high.as_ref().map_or(0, |k| k.at));
+        if lagging::caught_up(w, &r, &page, now) {
+            r.seen = r.seen.max(r.space.activity);
+        }
         (r.read_at, r.refused_until) = (w.unix(), 0);
         r.newest = r.newest.max(high.clone().unwrap_or_default());
     }

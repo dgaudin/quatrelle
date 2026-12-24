@@ -5,7 +5,8 @@
 //!
 //! * a space, when the whole list was read to its end, each row of it readable, and not empty; missing
 //!   from two in a row when it came in several pages (a space that moves between two of them may be
-//!   skipped) or when half of them would go at once;
+//!   skipped) or when half of them would go at once; and never one just made, or just heard of, which the
+//!   list may not have yet;
 //! * a message, when it is strictly between the first and the last of a page whose every row says which
 //!   message it is, and older than Webex's listings may be behind. One missing at the page's end is asked
 //!   for on its own, once.
@@ -20,7 +21,7 @@ use super::super::store::pages::key_of;
 use super::super::store::spaces::{Key, SpaceRecord};
 use super::super::worker::Worker;
 use super::listing::Listing;
-use super::written;
+use super::{lagging, written};
 
 /// The most messages asked for because a page's end hasn't them.
 const DOUBTS: usize = 5;
@@ -53,7 +54,8 @@ pub(super) fn spaces(w: &mut Worker, listing: &Listing) {
     if listing.seen.is_empty() {
         return;
     }
-    let absent: HashSet<String> = w.sync.spaces.keys().filter(|id| !listing.seen.contains(*id)).cloned().collect();
+    let listed = |r: &SpaceRecord| listing.seen.contains(&r.space.id) || lagging::may_be_unlisted(w, r, listing.started);
+    let absent: HashSet<String> = w.sync.spaces.values().filter(|r| !listed(r)).map(|r| r.space.id.clone()).collect();
     let many = absent.len() > FEW && absent.len().saturating_mul(2) >= w.sync.spaces.len();
     let gone: Vec<String> = absent.iter().filter(|id| !(many || listing.read > 1) || w.sync.missing.contains(*id)).cloned().collect();
     w.sync.missing = absent.into_iter().filter(|id| !gone.contains(id)).collect();
@@ -69,6 +71,8 @@ pub(super) fn forget(w: &mut Worker, chat: &str) {
     s.spaces.remove(chat);
     s.told.remove(chat);
     s.retry.remove(chat);
+    s.behind.remove(chat);
+    s.met.remove(chat);
     s.filled.remove(chat);
     s.strangers.remove(chat);
     s.members_wanted.remove(chat);
