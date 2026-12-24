@@ -64,6 +64,54 @@ fn what_waited_a_day_asks_first() {
     }
 }
 
+/// Its writer said to send it again while Webex couldn't be asked, and Quatrelle ended: a day after it was
+/// written, they are asked once more. It was looked for without end, "Sending", and nothing else went nor was
+/// read. So is one left there by the version that did so; written since, or said to go, it goes, once.
+#[test]
+fn what_was_said_to_go_again_never_holds_the_rest_for_ever() {
+    for (age, again, asks) in [(DAY + 1, true, true), (DAY + 1, false, true), (60, true, false), (60, false, false)] {
+        let mut h = ready();
+        h.w.hear(Msg::Offline(true));
+        let made = h.ms();
+        h.send("s0", "webex-1", "one");
+        // As it was left: said to go again, never sent.
+        let (account, key) = (account_name(&me()), "outbox/00000000000000000001.json");
+        let mut r: Value = serde_json::from_slice(&h.store.account_file(&account, key).unwrap().unwrap()).unwrap();
+        (r["state"], r["again"]) = (json!({"state": "sending"}), json!(again));
+        h.store.write_account_files(&account, &[(key.into(), r.to_string().into_bytes())]).unwrap();
+        h.clock.advance(Duration::from_secs(age));
+        h.on_time();
+        let mut h = h.again();
+        h.send("s0", "webex-2", "two");
+        h.during(300);
+        let looks = h.count(&format!("GET /v1/messages?roomId={}", space_id("s0")));
+        assert!(looks < 10, "{age} {again}: {looks}");
+        if asks {
+            assert_eq!((h.posted("s0"), stand(&h.told())), (vec!["two".to_string()], vec![old("webex-1", made)]), "{again}");
+            h.job(Job::Retry { local: "webex-1".into() });
+            h.during(60);
+            assert_eq!((h.posts(), stand(&h.told())), (2, vec![]), "{again}");
+        } else {
+            assert_eq!((h.posted("s0"), h.posts(), stand(&h.told())), (vec!["one".to_string(), "two".to_string()], 2, vec![]), "{again}");
+        }
+    }
+}
+
+/// Something that has its turn again and again, Webex answering, without going any further (here its clock
+/// stands still: a listing is never late enough to be believed) makes way for the rest, and is said.
+#[test]
+fn what_doesnt_move_on_makes_way_for_the_rest() {
+    let mut h = ready().proving();
+    h.fake(|c| c.cut = 1);
+    h.send("s0", "webex-1", "one");
+    let (now, asked) = (h.clock.unix(), std::sync::atomic::AtomicI64::new(0));
+    h.fake(|c| c.dated = Some(Box::new(move || now + asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 2)));
+    h.settle();
+    h.send("s0", "webex-2", "two");
+    h.during(3_600);
+    assert_eq!((h.posted("s0"), stand(&h.told())), (vec!["two".to_string()], vec![not_sent("webex-1", Unsent::Unconfirmed, None)]));
+}
+
 /// Written a day before, or at a time that hasn't come, the first message of a conversation isn't sent
 /// either; written since, it is looked for, and its writer asked when it isn't found.
 #[test]
@@ -330,12 +378,21 @@ fn a_file_read_back_waits_for_its_writer() {
     h.w.hear(Msg::Offline(true));
     let file = Some(Part::File { path: path.to_string_lossy().into_owned() });
     h.job(Job::Send { chat: space_id("s0"), local: "webex-1".into(), text: text("Here"), reply_to: None, file });
-    let mut r = h.store.account_file(&account_name(&me()), "outbox/00000000000000000001.json").unwrap().unwrap();
-    r = String::from_utf8(r).unwrap().replace(r#""name":"secret.txt""#, r#""name":"holiday.txt""#).into_bytes();
-    h.store.write_account_files(&account_name(&me()), &[("outbox/00000000000000000001.json".into(), r)]).unwrap();
-    let h = h.again();
-    let out = last(&h.told()).unwrap();
-    assert_eq!((&out[0].state, &out[0].parts[0].name), (&not_sent("", Unsent::Interrupted, None).1, &"secret.txt".to_string()));
+    let r = h.store.account_file(&account_name(&me()), "outbox/00000000000000000001.json").unwrap().unwrap();
+    let r = String::from_utf8(r).unwrap().replace(r#""name":"secret.txt""#, r#""name":"holiday.txt""#);
+    let waiting = r#""state":{"state":"waiting"}"#;
+    assert!(r.contains(waiting) && r.contains(r#""again":false"#));
+    // Whatever it says of where it stood: said to go again, too.
+    let said = r.replace(waiting, r#""state":{"state":"sending"}"#).replace(r#""again":false"#, r#""again":true"#);
+    for r in [r, said] {
+        h.store.write_account_files(&account_name(&me()), &[("outbox/00000000000000000001.json".into(), r.into_bytes())]).unwrap();
+        h = h.again();
+        h.on_time();
+        let out = last(&h.told()).unwrap();
+        assert_eq!((&out[0].state, &out[0].parts[0].name), (&not_sent("", Unsent::Interrupted, None).1, &"secret.txt".to_string()));
+        h.during(60);
+        assert_eq!(h.posts(), 0);
+    }
 }
 
 /// What wasn't taken, sent again or let go by its writer, isn't told as not sent any more: it would be

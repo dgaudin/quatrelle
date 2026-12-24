@@ -12,6 +12,8 @@
 //!   Quatrelle ended, is looked for before anything else is done of it ([`checking`]).
 //! * The copy may come from a backup, or from another computer: what waited in it may have gone since. So
 //!   what is read back is looked for too before it goes, and what is a day old doesn't go by itself.
+//! * Nothing holds the rest for ever: what has its turn again and again without going any further is told as
+//!   not sent ([`stalled`]).
 //! * A change or a deletion does no harm twice: it is asked again ([`changes`]).
 //! * The first message of a new conversation has no space to be looked for in: [`direct`].
 //! * All of it is one person's, and goes with nobody else's sign-in: the copy it is kept in is theirs, each
@@ -38,6 +40,7 @@ use crate::teams::files::modified_of;
 mod changes;
 mod checking;
 mod direct;
+mod stalled;
 
 /// How many times something is sent, or a change asked for, before its writer is told it wasn't.
 const TRIES: u32 = 3;
@@ -71,6 +74,8 @@ pub(super) struct Outbox {
     awaited: HashSet<u64>,
     /// Where a new conversation whose answer was lost is looked for.
     seeking: HashMap<u64, direct::Seek>,
+    /// How many turns each had, Webex answering, since something of it last changed.
+    turns: HashMap<u64, u32>,
 }
 
 /// Why one that could go doesn't yet.
@@ -189,20 +194,25 @@ pub(super) fn begin(w: &mut Worker) {
 fn read_back(w: &mut Worker) {
     let all = w.outbox.records.clone();
     for r in all {
-        let (send, waiting, old) = (r.what == OutKind::Send, r.state == OutState::Waiting, !fresh(w, &r));
+        // It never went, as this copy says: it waits, or its writer had said to send it again.
+        let never = r.state == OutState::Waiting || r.tries == 0;
+        let (send, old) = (r.what == OutKind::Send, !fresh(w, &r));
         if send {
             w.outbox.read_back.insert(r.seq);
-            // One that never went, as this copy says, is none of those the copy has.
+            // One that never went is none of those the copy has.
             let known = if r.since == 0 { theirs(w, &r) } else { r.known.clone() };
             if let Some(r) = w.outbox.records.iter_mut().find(|o| o.seq == r.seq) {
-                (r.known, r.again) = (known, r.again && !old);
+                (r.known, r.again) = (known, r.again && !old && r.file.is_none());
             }
         }
-        if waiting && r.file.is_some() {
+        if !r.going() {
+            continue;
+        }
+        if never && r.file.is_some() {
             // A file is sent because its writer chose it; read back from the disk, a path says nothing of
             // who wrote it there. They say it again.
             not_sent(w, r.seq, Unsent::Interrupted, None);
-        } else if old && r.going() && (!send || waiting && r.tries == 0) {
+        } else if old && (!send || r.tries == 0) {
             not_sent(w, r.seq, Unsent::Old { made: r.made }, None);
         }
     }
@@ -427,6 +437,7 @@ fn remove(w: &mut Worker, seq: u64) {
     o.seeking.remove(&seq);
     o.awaited.remove(&seq);
     o.read_back.remove(&seq);
+    o.turns.remove(&seq);
     match w.copy.remove_out(seq) {
         Ok(()) => w.wrote(true),
         Err(e) => log::error!("webex: what went couldn't be taken out of the copy: {}", short(&e)),
@@ -498,7 +509,7 @@ pub(super) fn turn(w: &mut Worker) -> Turn {
                 continue;
             }
         }
-        match step(w, seq) {
+        match stalled::step(w, seq) {
             Turn::Worked => return Turn::Worked,
             Turn::Idle(Some(due)) => soonest(due),
             Turn::Idle(None) => {}

@@ -168,6 +168,8 @@ pub(crate) struct Worker {
     /// How far Webex's clock is ahead of this computer's, in seconds, by its last answer that said the
     /// time; none: it never did.
     ahead: Option<i64>,
+    /// How many requests Webex answered.
+    pub(super) answers: u64,
     pub(super) sync: sync::Syncing,
     pub(super) outbox: outbox::Outbox,
     pub(super) files: files::Files,
@@ -200,6 +202,7 @@ impl Worker {
             delay: Duration::ZERO,
             last_unix: 0,
             ahead: None,
+            answers: 0,
             sync: Default::default(),
             outbox: Default::default(),
             files: Default::default(),
@@ -354,6 +357,7 @@ impl Worker {
     /// Webex answered: no more waiting, and the connection is told to be up again. Its first listing
     /// says it is, which `sync` tells.
     fn answered(&mut self) {
+        self.answers = self.answers.saturating_add(1);
         self.delay = Duration::ZERO;
         let down = matches!(self.stands, Some((Status::Offline | Status::SignInAgain | Status::Failed { .. }, _) | (Status::UpToDate, Some(_))));
         if down {

@@ -326,6 +326,8 @@ Nothing is lost, and nothing goes twice, without a word:
   says since when it waits, and you choose. Nor does a message where so much was written since that
   Quatrelle can't tell whether it is there.
 - A file that waited as Quatrelle closed is sent only once you say **Retry**.
+- One message never holds the others for ever: one that gets nowhere, Webex answering all along, is said
+  not to be confirmed, and you choose; the rest goes on.
 - A message Quatrelle couldn't take (its disk is full, too many wait already) is held in memory alone.
   Switching the messaging off says how many there are, apart from those its copy keeps: they are lost. If
   Webex no longer allows the messaging when you sign in again, a notice says how many would be lost on

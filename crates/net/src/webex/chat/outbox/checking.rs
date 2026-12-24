@@ -66,6 +66,11 @@ pub(super) fn look(w: &mut Worker, r: &OutRecord) -> Turn {
         _ if r.again => afresh(w, r.seq),
         Look::Absent if whole && r.tries == 0 => {
             w.outbox.read_back.remove(&r.seq);
+            // It waits for its turn, whatever it was said to be: left as going, it would be looked for again.
+            if r.may_be_there() {
+                change(w, r.seq, |r| r.state = OutState::Waiting);
+                told(w);
+            }
         }
         // Else its times are of no use: it was sent at a time that hasn't come, by a clock that moved since,
         // or the copy lies. What is there may seem to be from before it.
