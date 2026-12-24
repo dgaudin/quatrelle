@@ -16,7 +16,7 @@
 //!   file (a file, of its size, in Teams' folder) on the user's own OneDrive; then the chat's
 //!   members read again from Graph, and the share with the other members as Graph gives them
 //!   then (not as the copy knew them), to read, signed in, no mail sent: the organisation's
-//!   together, each person outside apart (`parts/share.rs`). What OneDrive made is
+//!   together; every file given to them, each person outside, apart (`parts/share.rs`). What OneDrive made is
 //!   kept in the record at once: a retry or a check never uploads a file twice. Every file ready,
 //!   the message is posted with its pictures inside it and its files by reference.
 //! * A request answered 429 or 503 waits its `Retry-After`; one without an answer, or a server's
@@ -58,14 +58,14 @@ use crate::teams::store::{PartRecord, Uploaded, path_ok};
 
 mod share;
 
-pub(super) use share::{Outside, unshared_with};
+pub(super) use share::{Outside, from_the_start, told, unshared_with};
 
 /// The upload sessions a file's upload is begun in, in all, when OneDrive says them gone.
 const SESSIONS: u32 = 2;
 
 /// A message's files being made ready, in memory only: the part in hand, its bytes gone up so
 /// far, its sessions gone and its uploads stopped on the lane, the item OneDrive made of it until
-/// the record keeps it, and how far its share is.
+/// the record keeps it; and how far the share of them all is.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Upload {
     part: usize,
@@ -74,6 +74,13 @@ pub(super) struct Upload {
     failed: u32,
     item: Option<String>,
     share: share::Sharing,
+}
+
+impl Upload {
+    /// The file at place `part` in hand from now on: the share goes on.
+    fn next(&mut self, part: usize) -> Upload {
+        Upload { part, share: std::mem::take(&mut self.share), ..Upload::default() }
+    }
 }
 
 /// Where a message with parts stands when its turn comes.
@@ -86,13 +93,16 @@ pub(super) enum Ready {
     Settled,
 }
 
-/// The `parts` of a message sent to `chat`, taken: each file looked at, each picture read (its
-/// bytes apart, in order, for [`keep`]). Else why the message is "Not sent": a part that isn't a
+/// The parts of a message taken: their records, the pictures' bytes in order (for [`keep`]), and the addresses
+/// of the people outside the organisation its files go to (for [`told`]).
+pub(super) type Taken = (Vec<PartRecord>, Vec<Vec<u8>>, Vec<String>);
+
+/// The `parts` of a message sent to `chat`, taken: each file looked at, each picture read. Else why the message is "Not sent": a part that isn't a
 /// file or is empty ([`Unsent::FileGone`]), a file past [`FILE_MAX`] ([`Unsent::FileTooBig`]), a
 /// picture that isn't a PNG or a JPEG of at most [`PICTURE_INLINE_MAX`] or a path that can't be
 /// one ([`Unsent::Refused`]), a file for a chat it can't be shared in ([`Unsent::NotShared`],
 /// [`Unsent::MembersUnknown`]).
-pub(super) fn taken(w: &Worker, chat: &str, parts: Vec<Part>) -> Result<(Vec<PartRecord>, Vec<Vec<u8>>), Unsent> {
+pub(super) fn taken(w: &Worker, chat: &str, parts: Vec<Part>) -> Result<Taken, Unsent> {
     if parts.len() > PARTS_MAX {
         return Err(Unsent::Refused);
     }
@@ -107,10 +117,9 @@ pub(super) fn taken(w: &Worker, chat: &str, parts: Vec<Part>) -> Result<(Vec<Par
             }
         }
     }
-    if records.iter().any(|p| matches!(p, PartRecord::File { .. })) {
-        share::shareable(w, chat)?;
-    }
-    Ok((records, pictures))
+    let files = records.iter().any(|p| matches!(p, PartRecord::File { .. }));
+    let outside = if files { share::shareable(w, chat)? } else { Vec::new() };
+    Ok((records, pictures, outside))
 }
 
 /// Whether a message's text and the places of its `parts` fit what Teams takes once written.
@@ -231,7 +240,8 @@ fn unproven(op: &OpRecord) -> bool {
     op.what == OutKind::Send && (unshared || (pictures && matches!(op.state, OpState::Waiting | OpState::NotSent { .. })))
 }
 
-/// A message whose files aren't all ready (gone up and shared): a step for the first of them, a
+/// A message whose files aren't all ready (gone up and shared): a step for the first of them the
+/// organisation's people don't all have yet, else for the first the people outside don't, a
 /// request at most. Its upload running, or the limiter not letting it go: it waits. Else, by
 /// where that file stands: its upload begun ([`begin`]), the item OneDrive made asked for
 /// ([`described`]), or its share ([`share::share`]). Every file ready: [`Ready::Post`].
@@ -241,7 +251,9 @@ pub(super) fn ready(w: &mut Worker, head: &Head, op: &mut OpRecord, now: Instant
         return Ready::Settled;
     }
     let unready = |p: &PartRecord| matches!(p, PartRecord::File { up, .. } if !up.as_ref().is_some_and(|u| u.shared));
-    let Some(at) = op.parts.iter().position(unready) else {
+    let inside = |at: usize| w.outbox.uploads.get(&op.seq).is_some_and(|u| u.share.is_inside(at));
+    let first = op.parts.iter().enumerate().position(|(at, p)| unready(p) && !inside(at));
+    let Some(at) = first.or_else(|| op.parts.iter().position(unready)) else {
         w.outbox.uploads.remove(&op.seq);
         return Ready::Post;
     };
@@ -250,7 +262,7 @@ pub(super) fn ready(w: &mut Worker, head: &Head, op: &mut OpRecord, now: Instant
     }
     let upload = w.outbox.uploads.entry(op.seq).or_default();
     if upload.part != at {
-        *upload = Upload { part: at, ..Upload::default() };
+        *upload = upload.next(at);
     }
     let item = upload.item.clone();
     let up = match op.parts.get(at) {
@@ -258,7 +270,7 @@ pub(super) fn ready(w: &mut Worker, head: &Head, op: &mut OpRecord, now: Instant
         _ => return Ready::Busy,
     };
     match (up, item) {
-        (Some(up), _) => share::share(w, op, at, &up.item, now),
+        (Some(up), _) => share::share(w, op, at, &up.item, first.is_none(), now),
         (None, Some(item)) => described(w, op, at, &item, now),
         (None, None) => begin(w, head, op, at, now),
     }
@@ -433,7 +445,7 @@ pub(crate) fn uploaded(w: &mut Worker, done: Done, now: Instant) {
     let (size, hash) = (op.parts.get(part).map_or(0, |p| p.shown().size), w.hashed(&op.chat));
     let upload = w.outbox.uploads.entry(seq).or_default();
     if upload.part != part {
-        *upload = Upload { part, ..Upload::default() };
+        *upload = upload.next(part);
     }
     match done {
         Done::Sent { sent, .. } => {

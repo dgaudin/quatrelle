@@ -4617,6 +4617,8 @@ tick	Read	Lida
 	Send files to people outside my organization	Enviar arquivos a pessoas de fora da minha organização
 	Files aren't sent to people outside your organization (File › Options › Teams)	Arquivos não são enviados a pessoas de fora da sua organização (Arquivo › Opções › Teams)
 	Not attached, to be attached again: {name}	Não anexado, a anexar de novo: {name}
+	Someone outside your organization joined since: Retry shares the file with {people}	Alguém de fora da sua organização entrou desde então: Tentar novamente compartilha o arquivo com {people}
+	Someone outside your organization joined before the file was shared	Alguém de fora da sua organização entrou antes de o arquivo ser compartilhado
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	Os links e os arquivos ficam desativados até você aceitar
 	Their organization has no domain of its own	A organização dessa pessoa não tem domínio próprio

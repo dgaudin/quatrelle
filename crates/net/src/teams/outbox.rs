@@ -196,7 +196,7 @@ fn take(w: &mut Worker, chat: String, local: String, body: ChatText, mentions: V
     if let Some(why) = why {
         return refuse(w, &ops, op, why);
     }
-    let (records, pictures) = match parts::taken(w, &op.chat, parts) {
+    let (records, pictures, outside) = match parts::taken(w, &op.chat, parts) {
         Ok(taken) => taken,
         Err(why) => return refuse(w, &ops, op, why),
     };
@@ -208,6 +208,7 @@ fn take(w: &mut Worker, chat: String, local: String, body: ChatText, mentions: V
         log::error!("teams: a message to send couldn't be kept: {}", kind(&NetError::Store(e)));
         return refuse(w, &ops, op, Unsent::Refused);
     }
+    parts::told(w, op.seq, outside);
     let mut ops = ops;
     ops.push(op.clone());
     log::info!("teams: a message to conversation {} was taken; {} in the outbox", w.hashed(&op.chat), ops.len());
@@ -256,6 +257,7 @@ pub(crate) fn retry(w: &mut Worker, seq: u64) {
     op.state = OpState::Waiting;
     op.tries = 0;
     parts::again(&mut op);
+    parts::from_the_start(w, &mut op);
     settle(w, &op);
 }
 

@@ -2,7 +2,9 @@
 // Copyright (c) 2026 Didier Gaudin
 //! Under a Teams message not sent because its file couldn't be shared with someone outside the organisation:
 //! who, and the ways out: OneDrive's own page, where it can be shared once by hand, and a mail with the file.
-//! Each opens something for the user to go on with: nothing is shared nor sent by a click here.
+//! Each opens something for the user to go on with: nothing is shared nor sent by a click here. And one whose
+//! file would have gone to someone outside the user wasn't told of: all those it goes to are named, and Retry
+//! sends it.
 //!
 //! What is hostile here: the addresses and the page are the worker's word, which the engine checked (whole
 //! addresses, the user's own OneDrive) and checks again when the button is clicked: they aren't in what the
@@ -16,11 +18,17 @@ use crate::Action;
 use crate::conversations::writing::people_said;
 use crate::theme::Tokens;
 
-/// Why a message whose file was refused to people outside wasn't sent, them named; `None` for any other, and
+/// Why a message whose file was refused to people outside, or would go to others than was said, wasn't sent,
+/// them named; `None` for any other, and
 /// for one of which it isn't known any more (Quatrelle started since).
 pub(super) fn refused(o: &Outgoing) -> Option<String> {
-    let theirs = matches!(o.state, OutState::NotSent { reason: Unsent::OutsideNotShared, .. }) && !o.refused.is_empty();
-    theirs.then(|| tf!("OneDrive didn't let you share it with {people} yet", people = people_said(&o.refused)))
+    let OutState::NotSent { reason, .. } = o.state else { return None };
+    let people = Some(&o.refused).filter(|p| !p.is_empty()).map(|p| people_said(p))?;
+    match reason {
+        Unsent::OutsideNotShared => Some(tf!("OneDrive didn't let you share it with {people} yet", people = people)),
+        Unsent::OutsideChanged => Some(tf!("Someone outside your organization joined since: Retry shares the file with {people}", people = people)),
+        _ => None,
+    }
 }
 
 /// The ways there are, beside Retry and Delete.
@@ -29,6 +37,8 @@ pub(super) struct Ways {
     /// The file's page is known: it can be shared there.
     page: bool,
     mail: bool,
+    /// Whom it goes to is said, and Retry is the way.
+    said: bool,
 }
 
 /// The ways out for `o`: none but for a message of Teams' with files that couldn't be given to people outside,
@@ -41,12 +51,13 @@ pub(super) fn ways(p: &Pane, o: &Outgoing) -> Ways {
     Ways {
         page: *reason == Unsent::OutsideNotShared && o.page.is_some(),
         mail: matches!(reason, Unsent::OutsideNotShared | Unsent::MembersUnknown) && !p.s.accounts.is_empty(),
+        said: *reason == Unsent::OutsideChanged,
     }
 }
 
 impl Ways {
     pub(super) fn any(self) -> bool {
-        self.page || self.mail
+        self.page || self.mail || self.said
     }
 
     /// What sharing it on OneDrive's page does, over the buttons.

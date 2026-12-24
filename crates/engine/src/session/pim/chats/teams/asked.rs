@@ -418,6 +418,10 @@ impl<'a> Asking<'a> {
         }
         self.account();
         if !dropped {
+            // Others outside than the list of its people has yet: it goes to them now.
+            if matches!(o.state, OutState::NotSent { reason: Unsent::OutsideChanged, .. }) {
+                o.refused.iter().for_each(|address| self.outsider("", address));
+            }
             self.shared(o.parts.iter().any(|p| !p.picture), row.is_some_and(|r| r.external));
         }
         self.parts_of(o);

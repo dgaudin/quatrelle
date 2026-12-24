@@ -478,6 +478,11 @@ fn a_message_not_sent_and_its_ways_out_are_said() {
     assert!(!about(&s, "teams.retry", seven()).named() && !about(&s, "teams.shareInOneDrive", seven()).named());
     assert!(about(&s, "teams.discard", seven()).named());
 
+    // Someone came since whom the list of its people hasn't yet: all it goes to are said.
+    let mut s = asked_session();
+    unsent(&mut s, Unsent::OutsideChanged);
+    let all = [ours(), account(), outside("", HERS), outside("", OTTO), does(Does::SharesOutside), file()];
+    assert_eq!(said(&s, "teams.retry", seven()), with(offer(), all));
     let mut s = asked_session();
     unsent(&mut s, Unsent::Unconfirmed);
     assert!(said(&s, "teams.retry", seven()).contains(&does(Does::MayBeInTeams)));

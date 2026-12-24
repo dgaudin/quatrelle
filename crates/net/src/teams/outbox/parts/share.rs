@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A file shared with a chat's other members: the organisation's together, then each person outside in a
-//! request of their own, so that who couldn't be given it is known; nothing is posted unless all were.
+//! A message's files shared with a chat's other members: each file with the organisation's people together
+//! first, all the files, then with each person outside in a request of their own, so that who couldn't be given
+//! it is known; nothing is posted unless all were. Outside last, so that what keeps a file from the user's
+//! own colleagues has given nothing to anyone else.
 //!
 //! * Of the organisation: its people by their object id, its guests by their address. Outside: anyone
 //!   else, by a plain address ([`outside_address`]), at most [`REFUSED_MAX`]; none when the user keeps
@@ -10,13 +12,18 @@
 //! * The members are read from Graph for the share, never taken from the copy, and read again past
 //!   [`MEMBERS_FRESH`]: whoever was given the file isn't asked for again. A chat another organisation
 //!   made may keep its list to itself: it is then asked with the chat ([`assumed::MEMBERS_BY_EXPAND`]).
+//! * Someone outside (a guest too) who wasn't in the chat, as the copy knew it, when the message was taken
+//!   wasn't named to the user: nobody is given anything, and all those outside are said
+//!   ([`Unsent::OutsideChanged`]). A Retry then goes to them.
 //! * OneDrive refusing someone outside is noted, and the others asked for: all those it refuses are said
 //!   at once, by their addresses, with the page of the file, where it can be shared by hand once
-//!   ([`assumed::SHARED_ONCE_ON_THE_WEB`]); a Retry shares it again, never uploaded again.
+//!   ([`assumed::SHARED_ONCE_ON_THE_WEB`]); a Retry shares it again, never uploaded again. The files after it
+//!   are given to nobody else outside. What was given stays so: OneDrive shows it, and takes it back.
 //!
 //! What is hostile here: the members (another organisation's word: their addresses are checked, and
-//! counted), and the page Graph gives (kept only on the user's own OneDrive). Who was refused and the page
-//! are kept in memory for the run, never in the copy, which isn't taken at its word for either.
+//! counted), and the page Graph gives (kept only on the user's own OneDrive). Who was named, who was refused
+//! and the page
+//! are kept in memory for the run, never in the copy, which isn't taken at its word for any.
 
 use quatrelle_model::pim::teams::outside::assumed;
 use quatrelle_model::pim::teams::{
@@ -30,35 +37,48 @@ use crate::teams::sync::is_whole;
 /// Members read for a share are read again when it goes later than this after them.
 const MEMBERS_FRESH: Duration = Duration::from_secs(60);
 
-/// How far a file's share is, in memory only.
+/// How far the share of a message's files is, in memory only.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Sharing {
     /// The chat's members as Graph gave them, and when.
     members: Option<(Instant, Vec<Member>)>,
     /// Their list was refused: they are asked for with the chat.
     with_chat: bool,
-    /// Who was given the file so far, by [`To`]'s keys.
-    given: HashSet<String>,
-    /// The addresses of the people outside OneDrive refused it to, and its first answer.
+    /// Who was given which file so far: its place among the parts, and [`To`]'s keys.
+    given: HashSet<(usize, String)>,
+    /// The files the organisation's people all have, by their places.
+    inside: HashSet<usize>,
+    /// The addresses of the people outside OneDrive refused the file in hand to, and its first answer.
     refused: Vec<String>,
     code: Option<String>,
 }
 
-/// What this run knows of a message whose files go to people outside: each file's page, by its place
-/// among the parts, and whom the last one couldn't be shared with.
+impl Sharing {
+    /// Whether the organisation's people all have the file at place `at`.
+    pub(super) fn is_inside(&self, at: usize) -> bool {
+        self.inside.contains(&at)
+    }
+}
+
+/// What this run knows of a message whose files go to people outside: whom the user was told, each file's page,
+/// by its place among the parts, and whom the last one couldn't be shared with.
 #[derive(Clone, Debug, Default)]
 pub(in super::super) struct Outside {
+    /// The addresses of the people outside the user was told the files go to, in small letters.
+    told: HashSet<String>,
     pages: HashMap<usize, String>,
+    /// As [`Outgoing::refused`].
     refused: Vec<String>,
     /// The place of the file they were refused.
     at: usize,
 }
 
 /// Whom a file goes to: the organisation's people, each with a key of their own, and those outside, each
-/// address once.
+/// address once. `named`: the addresses of all who aren't of the organisation, its guests too.
 struct To<'a> {
     own: Vec<(String, Recipient<'a>)>,
     outside: Vec<OutsideAddress>,
+    named: Vec<String>,
 }
 
 /// A person outside as the lists above name them.
@@ -93,9 +113,12 @@ fn to<'a>(w: &Worker, chat: &str, members: &'a [Member]) -> Result<To<'a>, Unsen
     }
     // The organisation's guests are people outside it too.
     let stays = !w.settings.files_outside && others.iter().any(|m| !is_internal(m, tenant));
-    let mut to = To { own: Vec::new(), outside: Vec::new() };
+    let mut to = To { own: Vec::new(), outside: Vec::new(), named: Vec::new() };
     for m in others {
         let id = m.user_id.to_ascii_lowercase();
+        if !is_internal(m, tenant) && !to.named.iter().any(|a| a.eq_ignore_ascii_case(&m.address)) {
+            to.named.push(m.address.clone());
+        }
         if is_internal(m, tenant) && is_object_id(&m.user_id) {
             to.own.push((id, Recipient::Id(&m.user_id)));
         } else if mentionable(m, tenant) && address_ok(&m.address) {
@@ -110,10 +133,37 @@ fn to<'a>(w: &Worker, chat: &str, members: &'a [Member]) -> Result<To<'a>, Unsen
     if stays || to.outside.len() > REFUSED_MAX { Err(Unsent::NotShared) } else { Ok(to) }
 }
 
-/// Whether a file can be taken for `chat`, by its members as the copy knows them; else why not.
-pub(super) fn shareable(w: &Worker, chat: &str) -> Result<(), Unsent> {
+/// Whether a file can be taken for `chat`, by its members as the copy knows them, who are those the window
+/// shows: the addresses of those outside the organisation; else why not.
+pub(super) fn shareable(w: &Worker, chat: &str) -> Result<Vec<String>, Unsent> {
     let members = w.copy.as_ref().and_then(|c| c.chat(chat)).map(|r| r.chat.members).unwrap_or_default();
-    to(w, chat, &members).map(drop)
+    to(w, chat, &members).map(|to| to.named)
+}
+
+/// Message `seq` was taken, its files to go to these people outside, whom the user was told.
+pub(in super::super) fn told(w: &mut Worker, seq: u64, addresses: Vec<String>) {
+    let told = addresses.iter().map(|a| a.to_ascii_lowercase()).collect();
+    w.outbox.outside.insert(seq, Outside { told, ..Outside::default() });
+}
+
+/// `op` is sent again: its files, whoever has them already, are shared with everyone there then. Only a message
+/// this run took: of one read back from the copy, no file is.
+pub(in super::super) fn from_the_start(w: &Worker, op: &mut OpRecord) {
+    if !w.outbox.outside.contains_key(&op.seq) {
+        return;
+    }
+    for part in &mut op.parts {
+        if let PartRecord::File { up: Some(up), .. } = part {
+            up.shared = false;
+        }
+    }
+}
+
+/// Those of `to` outside the organisation, when the user wasn't told of one: whom they weren't told of first.
+fn untold(w: &Worker, seq: u64, to: &To<'_>) -> Option<Vec<String>> {
+    let known = |a: &&String| w.outbox.outside.get(&seq).is_some_and(|o| o.told.contains(&a.to_ascii_lowercase()));
+    let (told, new): (Vec<&String>, Vec<&String>) = to.named.iter().partition(known);
+    (!new.is_empty()).then(|| new.into_iter().chain(told).cloned().collect())
 }
 
 /// The page of the file at place `at` of message `seq`, kept when it is on the user's own OneDrive.
@@ -125,13 +175,14 @@ pub(super) fn page_known(w: &mut Worker, seq: u64, at: usize, page: Option<Strin
 }
 
 /// `o` with whom its file couldn't be shared with outside, and the page of that file while it helps
-/// ([`assumed::SHARED_ONCE_ON_THE_WEB`]), when that is why it wasn't sent.
+/// ([`assumed::SHARED_ONCE_ON_THE_WEB`]), or with whom it goes to now, when that is why it wasn't sent.
 pub(in super::super) fn unshared_with(w: &Worker, mut o: Outgoing) -> Outgoing {
-    if matches!(o.state, OutState::NotSent { reason: Unsent::OutsideNotShared, .. })
+    if let OutState::NotSent { reason: reason @ (Unsent::OutsideNotShared | Unsent::OutsideChanged), .. } = o.state
         && let Some(outside) = w.outbox.outside.get(&o.seq)
     {
         o.refused.clone_from(&outside.refused);
-        o.page = outside.pages.get(&outside.at).filter(|_| assumed::SHARED_ONCE_ON_THE_WEB).cloned();
+        let page = outside.pages.get(&outside.at).filter(|_| assumed::SHARED_ONCE_ON_THE_WEB && reason == Unsent::OutsideNotShared);
+        o.page = page.cloned();
     }
     o
 }
@@ -144,10 +195,12 @@ fn of_the_person(e: &NetError) -> bool {
 }
 
 /// Part `at`'s file, the item `item`, shared with the chat's other members as Graph gives them now
-/// ([`members_now`], read first), a request a step: the organisation's together, then each person outside.
-/// Shared with every one of them, or the message is "Not sent": someone outside refused
+/// ([`members_now`], read first), a request a step: the organisation's together, then, their turn come (`last`:
+/// every file was given inside), each person outside.
+/// Shared with every one of them, or the message is "Not sent": someone outside the user wasn't told of
+/// ([`Unsent::OutsideChanged`], nobody given anything), or refused
 /// ([`Unsent::OutsideNotShared`], once all of them were asked for), or anyone else ([`Unsent::NotShared`]).
-pub(super) fn share(w: &mut Worker, op: &mut OpRecord, at: usize, item: &str, now: Instant) -> Ready {
+pub(super) fn share(w: &mut Worker, op: &mut OpRecord, at: usize, item: &str, last: bool, now: Instant) -> Ready {
     let hash = w.hashed(&op.chat);
     let mut sharing = w.outbox.uploads.get_mut(&op.seq).map(|u| std::mem::take(&mut u.share)).unwrap_or_default();
     let fresh = |read: &Instant| now.saturating_duration_since(*read) <= MEMBERS_FRESH;
@@ -161,8 +214,16 @@ pub(super) fn share(w: &mut Worker, op: &mut OpRecord, at: usize, item: &str, no
             return not_sent(w, op, why, None);
         }
     };
-    let asked_for = |s: &Sharing, a: &OutsideAddress| s.given.contains(&key(a)) || s.refused.contains(&key(a));
-    let own: Vec<&(String, Recipient<'_>)> = to.own.iter().filter(|(key, _)| !sharing.given.contains(key)).collect();
+    if let Some(all) = untold(w, op.seq, &to) {
+        log::warn!("teams: a file for conversation {hash} would go to someone outside who came since: not sent");
+        let outside = w.outbox.outside.entry(op.seq).or_default();
+        // Said now, they are known when it is sent again.
+        outside.told.extend(all.iter().map(|a| a.to_ascii_lowercase()));
+        (outside.refused, outside.at) = (all.into_iter().take(REFUSED_MAX).collect(), at);
+        return not_sent(w, op, Unsent::OutsideChanged, None);
+    }
+    let asked_for = |s: &Sharing, a: &OutsideAddress| s.given.contains(&(at, key(a))) || s.refused.contains(&key(a));
+    let own: Vec<&(String, Recipient<'_>)> = to.own.iter().filter(|(key, _)| !sharing.given.contains(&(at, key.clone()))).collect();
     if !own.is_empty() {
         let who: Vec<Recipient<'_>> = own.iter().map(|(_, r)| *r).collect();
         let shared = match w.request(Route::Drive, now, |c| c.invite(item, &who)) {
@@ -178,11 +239,11 @@ pub(super) fn share(w: &mut Worker, op: &mut OpRecord, at: usize, item: &str, no
             log::warn!("teams: a file for conversation {hash} was shared with {} of {}: not sent", shared.granted, who.len());
             return not_sent(w, op, Unsent::NotShared, None);
         }
-        sharing.given.extend(own.iter().map(|(key, _)| key.clone()));
-    } else if let Some(a) = to.outside.iter().find(|a| !asked_for(&sharing, a)) {
+        sharing.given.extend(own.iter().map(|(key, _)| (at, key.clone())));
+    } else if last && let Some(a) = to.outside.iter().find(|a| !asked_for(&sharing, a)) {
         match w.request(Route::Drive, now, |c| c.invite(item, &[Recipient::Address(a.as_str())])) {
             Ok(shared) if shared.failed == 0 => {
-                sharing.given.insert(key(a));
+                sharing.given.insert((at, key(a)));
             }
             Ok(_) => sharing.refused.push(key(a)),
             Err(e) if of_the_person(&e) => {
@@ -198,6 +259,7 @@ pub(super) fn share(w: &mut Worker, op: &mut OpRecord, at: usize, item: &str, no
         }
         answered(w, op);
     }
+    sharing.inside.insert(at);
     if to.outside.iter().any(|a| !asked_for(&sharing, a)) {
         sharing.members = Some((read, members.clone()));
         hold(w, op.seq, sharing);
@@ -212,9 +274,19 @@ pub(super) fn share(w: &mut Worker, op: &mut OpRecord, at: usize, item: &str, no
         return not_sent(w, op, Unsent::OutsideNotShared, sharing.code);
     }
     log::info!("teams: a file for conversation {hash} shared with {} people, {} of them outside", to.own.len() + to.outside.len(), to.outside.len());
-    if let Some(PartRecord::File { up: Some(up), .. }) = op.parts.get_mut(at) {
-        up.shared = true;
+    // Whoever came since a file before was shared is given that one too.
+    let everyone: Vec<String> = to.own.iter().map(|(key, _)| key.clone()).chain(to.outside.iter().map(key)).collect();
+    for (n, part) in op.parts.iter_mut().enumerate() {
+        let PartRecord::File { up: Some(up), .. } = part else { continue };
+        if n == at {
+            up.shared = true;
+        } else if up.shared && !everyone.iter().all(|who| sharing.given.contains(&(n, who.clone()))) {
+            up.shared = false;
+            sharing.inside.remove(&n);
+        }
     }
+    sharing.members = Some((read, members.clone()));
+    hold(w, op.seq, sharing);
     kept(w, op, now)
 }
 

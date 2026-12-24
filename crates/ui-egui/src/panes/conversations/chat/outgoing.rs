@@ -158,6 +158,7 @@ fn why(service: Service, clock: &Clock, reason: Unsent) -> Cow<'static, str> {
             Service::Webex => tl!("A file is bigger than a conversation takes (100 MB)"),
         },
         Unsent::NotShared | Unsent::OutsideNotShared => tl!("OneDrive didn't share the file with everyone in this conversation"),
+        Unsent::OutsideChanged => tl!("Someone outside your organization joined before the file was shared"),
         Unsent::MembersUnknown => tl!("Teams doesn't say who is in this conversation: the file can't be shared here"),
         Unsent::ThreadGone => tl!("This thread is no longer there"),
         Unsent::NotKept => tl!("It couldn't be kept on this computer"),

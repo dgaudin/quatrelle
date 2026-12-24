@@ -178,6 +178,23 @@ fn whom_a_file_goes_to_outside_is_said_under_the_chips() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Someone outside came since: all those the file goes to are said, and Retry is the way; after a restart, it is
+/// said without them.
+#[test]
+fn others_outside_than_was_said_are_named_before_a_retry() {
+    let (mut a, dir) = client_app("teams-outside-changed", vec![]);
+    let ctx = egui::Context::default();
+    let texts = shown(&ctx, &mut a, vec![unsent(7, Unsent::OutsideChanged, &[ANA, "sam@client.example"], None)]);
+    let said = "Someone outside your organization joined since: Retry shares the file with ana@client.example, sam@client.example";
+    assert!(has_text(&texts, said) && !has_text(&texts, MAIL) && !has_text(&texts, SHARE), "{texts:?}");
+    assert_eq!(asked(&click_pane(&ctx, &mut a, at(&texts, "Retry"), SIZE), "teams.retry"), [json!({"seq": 7})]);
+    let texts = shown(&ctx, &mut a, vec![unsent(0, Unsent::OutsideChanged, &[], None)]);
+    for w in ["Someone outside your organization joined before the file was shared", "Attach the files again to send it", "Delete"] {
+        assert!(has_text(&texts, w), "{w}: {texts:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// In the box of a new conversation, by the people picked: a client by their address, a guest too.
 #[test]
 fn a_new_conversations_box_says_whom_its_files_go_to() {

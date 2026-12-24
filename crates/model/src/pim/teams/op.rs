@@ -105,7 +105,8 @@ pub struct Outgoing {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// The people outside the organisation its file couldn't be shared with, by their addresses, at most
-    /// [`REFUSED_MAX`] ([`Unsent::OutsideNotShared`]).
+    /// [`REFUSED_MAX`] ([`Unsent::OutsideNotShared`]); or all those it goes to, when they are others than the
+    /// user was told ([`Unsent::OutsideChanged`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refused: Vec<String>,
     /// The page of that file on the user's own OneDrive, where it can be shared by hand: only an address
@@ -186,6 +187,9 @@ pub enum Unsent {
     /// The file couldn't be shared with someone outside the organisation ([`Outgoing::refused`]), and
     /// nothing was sent.
     OutsideNotShared,
+    /// Someone outside the organisation is in the chat whom the user wasn't told the file goes to: nobody
+    /// was given it, and [`Outgoing::refused`] says all those outside it goes to when it is sent again.
+    OutsideChanged,
     /// Teams doesn't say who is in the chat (another organisation made it), so nobody can be given the
     /// file.
     MembersUnknown,

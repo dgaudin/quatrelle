@@ -4615,6 +4615,8 @@ tick	Read	נקרא
 	Send files to people outside my organization	לשלוח קבצים לאנשים מחוץ לארגון שלי
 	Files aren't sent to people outside your organization (File › Options › Teams)	קבצים אינם נשלחים לאנשים מחוץ לארגון שלכם (קובץ › אפשרויות › Teams)
 	Not attached, to be attached again: {name}	לא צורף, ויש לצרף שוב: {name}
+	Someone outside your organization joined since: Retry shares the file with {people}	מאז הצטרף מישהו מחוץ לארגון שלכם: „נסה שוב“ ישתף את הקובץ עם {people}
+	Someone outside your organization joined before the file was shared	מישהו מחוץ לארגון שלכם הצטרף לפני שהקובץ שותף
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	קישורים וקבצים נשארים כבויים עד שתאשרו
 	Their organization has no domain of its own	לארגון של האדם הזה אין דומיין משלו

@@ -332,6 +332,148 @@ fn logs_carry_no_address_nor_page_of_theirs() {
     }
 }
 
+fn two() -> Vec<Part> {
+    vec![Part::File { path: file("offer.pdf", &[7u8; 4_000]) }, Part::File { path: file("prices.pdf", &[8u8; 5_000]) }]
+}
+
+/// Which file (by its place) was asked to be shared with whom, in order.
+fn asked_for(r: &Run) -> Vec<(usize, serde_json::Value)> {
+    r.fake(|t| {
+        let place = |id: &str| t.drive_files.files.iter().position(|f| f.id == id).unwrap();
+        t.drive_files.invites.iter().map(|(id, body)| (place(id), body["recipients"].clone())).collect()
+    })
+}
+
+/// Every file to the organisation's people first, then each to the people outside.
+#[test]
+fn files_go_outside_once_every_colleague_has_them() {
+    let mut r = clients(|_| {});
+    r.send_with(OFFER, "1-1", "Our offer", two());
+    assert!(until(&mut r, |r| r.ops().is_empty()), "{:?}", r.ops());
+    let (zoe, vera, otto) = (json!([{"objectId": ZOE_ID}]), json!([{"email": VERA}]), json!([{"email": OTTO}]));
+    let wanted = [(0, zoe.clone()), (1, zoe), (0, vera.clone()), (0, otto.clone()), (1, vera), (1, otto)];
+    assert_eq!(asked_for(&r), wanted);
+    assert_eq!((r.hits("post"), r.held(OFFER, "Our offer")), (1, 1));
+}
+
+/// What keeps a file from the user's own colleagues has given nothing to anyone outside; one refused outside,
+/// the files after it are given to nobody there.
+#[test]
+fn a_file_that_cant_be_shared_leaves_nothing_outside() {
+    let mut r = clients(|t| t.drive_files.fail_share = vec![ZOE_ID.into()]);
+    r.send_with(OFFER, "1-1", "Our offer", two());
+    assert_eq!(why(&unsent(&mut r, OFFER)).0, Unsent::NotShared);
+    assert!(asked_for(&r).iter().all(|(_, who)| who[0].get("email").is_none()), "{:?}", asked_for(&r));
+
+    let mut r = clients(|t| t.drive_files.fail_share = vec![OTTO.into()]);
+    r.send_with(OFFER, "1-1", "Our offer", two());
+    let o = unsent(&mut r, OFFER);
+    assert_eq!((why(&o).0, &o.refused[..]), (Unsent::OutsideNotShared, &[OTTO.to_string()][..]));
+    assert!(asked_for(&r).iter().all(|(file, who)| *file == 0 || who[0].get("email").is_none()), "{:?}", asked_for(&r));
+    // The file refused is the one its page is of.
+    assert!(o.page.as_deref().is_some_and(|p| p.contains("offer.pdf")), "{:?}", o.page);
+
+    // Nobody inside, and the second file gone since: the first was given to nobody.
+    let mut r = clients(|_| {});
+    let (first, second) = (file("offer.pdf", &[7u8; 4_000]), file("prices.pdf", &[8u8; 5_000]));
+    r.send_with(OTTO_AND_ME, "1-1", "Our offer", [&first, &second].map(|path| Part::File { path: path.clone() }).to_vec());
+    std::fs::remove_file(&second).unwrap();
+    assert_eq!(why(&unsent(&mut r, OTTO_AND_ME)).0, Unsent::FileGone);
+    assert_eq!((r.hits("uploadSession"), shares(&r).len()), (1, 0));
+}
+
+/// Someone outside put in the chat since the message was taken, whom the user wasn't told of: nobody is given
+/// anything, and all those outside are said, the new one first. Sent again, it goes to them. A guest is one too;
+/// a colleague isn't.
+#[test]
+fn someone_outside_who_came_since_is_said_before_they_are_given_anything() {
+    const PLAN: &str = "19:plan@thread.v2";
+    let guest = guest();
+    let of = |t: &FakeTeams, a: &str| t.outside.people.iter().find(|o| o.user.mail == a).unwrap().user.clone();
+    for (new, address) in [(None, OTTO), (Some(guest.clone()), "gil@partner.example")] {
+        let mut r = clients(|t| {
+            t.guests.push(guest.id.clone());
+            let zoe = t.directory.iter().find(|u| u.id == ZOE_ID).unwrap().clone();
+            t.chats.push(FakeChat::new(PLAN, "group", Some("Plan"), vec![t.me.clone(), zoe, of(t, VERA)]));
+        });
+        assert!(r.turns_until(Duration::from_secs(30), |r| r.record(PLAN).chat.members.len() == 3));
+        r.fake(|t| {
+            let new = new.clone().unwrap_or_else(|| of(t, OTTO));
+            t.chat_mut(PLAN).unwrap().members.push(new);
+        });
+        r.send_with(PLAN, "1-1", "Our offer", offer());
+        let o = unsent(&mut r, PLAN);
+        assert_eq!((why(&o), &o.page), ((Unsent::OutsideChanged, None), &None));
+        assert_eq!(o.refused, [address, VERA]);
+        assert!(shares(&r).is_empty(), "{:?}", shares(&r));
+        r.w.job(Job::Retry { seq: o.seq });
+        assert!(until(&mut r, |r| r.ops().is_empty()), "{:?}", r.ops());
+        assert_eq!((r.hits("uploadSession"), r.hits("post"), r.held(PLAN, "Our offer")), (1, 1, 1));
+        assert!(shares(&r).iter().any(|s| s.to_string().contains(address)));
+    }
+    let mut r = clients(|_| {});
+    r.fake(|t| {
+        let paul = FakeUser::new("00000000-0000-4000-8000-0000000000ea", "Paul Exemple");
+        t.directory.push(paul.clone());
+        t.chat_mut(OFFER).unwrap().members.push(paul);
+    });
+    r.send_with(OFFER, "1-1", "Our offer", offer());
+    assert!(until(&mut r, |r| r.ops().is_empty()), "a colleague: {:?}", r.ops());
+}
+
+/// Someone who comes between two files of a message isn't left without the first: a colleague is given it before
+/// the message goes; someone outside is said first, then given both.
+#[test]
+fn whoever_comes_between_two_files_is_given_both() {
+    let paul = FakeUser::new("00000000-0000-4000-8000-0000000000ea", "Paul Exemple");
+    let guest = guest();
+    for (new, id, outside) in [(paul.clone(), json!({"objectId": paul.id}), false), (guest.clone(), json!({"email": guest.mail}), true)] {
+        let mut r = clients(|t| {
+            t.directory.push(paul.clone());
+            t.guests.push(guest.id.clone());
+        });
+        r.send_with(OFFER, "1-1", "Our offer", two());
+        // The first file is shared with everyone outside when they come, the members read long before.
+        assert!(until(&mut r, |r| shares(r).len() == 4), "{:?}", shares(&r));
+        r.fake(|t| t.chat_mut(OFFER).unwrap().members.push(new));
+        r.turns_every(Duration::from_secs(61), Duration::from_secs(61));
+        if outside {
+            let o = unsent(&mut r, OFFER);
+            assert_eq!((why(&o).0, o.refused[0].as_str()), (Unsent::OutsideChanged, "gil@partner.example"));
+            r.w.job(Job::Retry { seq: o.seq });
+        }
+        assert!(until(&mut r, |r| r.ops().is_empty()), "{:?}", r.ops());
+        let given: std::collections::BTreeSet<usize> =
+            asked_for(&r).into_iter().filter(|(_, who)| who.as_array().is_some_and(|w| w.contains(&id))).map(|(file, _)| file).collect();
+        assert_eq!(given.into_iter().collect::<Vec<_>>(), [0, 1]);
+        assert_eq!((r.hits("uploadSession"), r.hits("post")), (2, 1));
+    }
+}
+
+/// Every file shared, and Teams refusing the message: sent again, they are shared with whoever is there then, and
+/// someone outside who came since is said first.
+#[test]
+fn a_message_refused_is_shared_again_when_sent_again() {
+    let mut r = clients(|_| {});
+    r.fake(|t| t.forbid_post.push(OTTO_AND_ME.into()));
+    r.send_with(OTTO_AND_ME, "1-1", "Our offer", offer());
+    assert!(until(&mut r, |r| matches!(first_state(r), Some(OpState::NotSent { reason: Unsent::Refused, .. }))), "{:?}", r.ops());
+    assert_eq!((shares(&r).len(), r.hits("post")), (1, 1));
+    r.fake(|t| {
+        t.forbid_post.clear();
+        let vera = t.outside.people.iter().find(|o| o.user.mail == VERA).unwrap().user.clone();
+        let c = t.chat_mut(OTTO_AND_ME).unwrap();
+        (c.kind, c.members) = ("group", [c.members.clone(), vec![vera]].concat());
+    });
+    let seq = r.ops()[0].seq;
+    r.w.job(Job::Retry { seq });
+    assert!(until(&mut r, |r| matches!(first_state(r), Some(OpState::NotSent { reason: Unsent::OutsideChanged, .. }))), "{:?}", r.ops());
+    assert_eq!((r.outbox_said(OTTO_AND_ME)[0].refused.clone(), r.hits("post")), (vec![VERA.to_string(), OTTO.to_string()], 1));
+    r.w.job(Job::Retry { seq });
+    assert!(until(&mut r, |r| r.ops().is_empty()), "{:?}", r.ops());
+    assert_eq!((r.hits("uploadSession"), r.hits("post")), (1, 2));
+}
+
 /// Someone Graph names in no way its answers are known to: the file can't be said to go to everyone.
 #[test]
 fn someone_who_cant_be_named_keeps_the_file_here() {
