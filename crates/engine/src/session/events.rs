@@ -553,6 +553,7 @@ impl Session {
             }
             Event::OpFailed { account, op, error } => {
                 self.policy_failed(&account, &op);
+                self.category_refused(&account, &op);
                 // A group's move the server refused: its order isn't on its way any more.
                 if matches!(op, Op::MoveCalendarGroup { .. }) {
                     self.group_order_waiting.remove(&account);

@@ -99,6 +99,25 @@ fn categories_kept_here_go_with_the_next_change() {
     assert_eq!(sent(&mut s), [change(&[1], "work", true, Some("Work"))]);
 }
 
+/// The mailbox refuses the change (a shared one, only read): the categories are still on the
+/// message, kept on this computer, and go again with the next change.
+#[test]
+fn categories_refused_are_kept_here() {
+    let (mut s, id) = inbox(true, vec![with(&["$label2"], Some(&[]))]);
+    select(&mut s, &id, &[1]);
+    s.run("mail.categorize", &json!({"category": "Later", "on": true})).unwrap();
+    for (uids, keyword, on, name) in sent(&mut s) {
+        let op = Op::SetKeyword { keys: uids.iter().map(|u| key(&id, *u)).collect(), keyword, on, name };
+        s.apply(Event::OpFailed { account: id.clone(), op, error: "Access is denied".into() });
+    }
+    let m = s.summary(&key(&id, 1)).unwrap().clone();
+    assert!(m.flags.has("work") && m.flags.has("later") && !m.flags.server_says("Work") && !m.flags.server_says("Later"), "{:?}", m.flags);
+    select(&mut s, &id, &[1]);
+    s.run("mail.categorize", &json!({"category": "Personal", "on": true})).unwrap();
+    let names: Vec<_> = sent(&mut s).into_iter().filter(|c| c.2).filter_map(|c| c.3).collect();
+    assert_eq!(names, ["Work", "Later", "Personal"]);
+}
+
 /// Moved, a message takes them along: the list of the folder it goes to is the mailbox's own.
 #[test]
 fn categories_kept_here_go_with_a_move() {

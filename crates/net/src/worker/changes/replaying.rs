@@ -358,11 +358,41 @@ impl Worker {
             return None;
         }
         self.subject_refused(op);
+        self.category_refused(op);
         let mut folders: Vec<String> = op.keys().iter().map(|k| k.folder.clone()).collect();
         folders.dedup();
         self.mark_to_read_in_full(&folders);
         self.sink.emit(Event::OpFailed { account: self.id(), op: op.clone(), error });
         Some(folders)
+    }
+
+    /// A category the server refused is kept on this computer only, not taken off with the next
+    /// reading of its folder as one the mailbox had and has no more. (One it has already is said
+    /// again by that reading.)
+    fn category_refused(&mut self, op: &Op) {
+        let Op::SetKeyword { keys, on: true, name: Some(name), keyword } = op else { return };
+        if keyword.eq_ignore_ascii_case(quatrelle_model::OTHER) {
+            return;
+        }
+        let mut by: HashMap<&str, Vec<&MessageKey>> = HashMap::new();
+        for k in keys {
+            by.entry(k.folder.as_str()).or_default().push(k);
+        }
+        for (folder, keys) in by {
+            let kept = self.store.while_kept(&self.acc.id, self.removals, || {
+                let mut st = self.store.load_folder(&self.acc.id, folder).ok()?;
+                let validity = st.validity;
+                for k in keys.iter().filter(|k| k.validity == validity) {
+                    if let Some(m) = st.find_mut(k.uid) {
+                        m.flags.category_refused(name);
+                    }
+                }
+                Some(self.store.save_folder(&self.acc.id, folder, &st))
+            });
+            if let Some(Some(Err(e))) = kept {
+                log::warn!("{}: a refused category isn't kept as this computer's: {e}", self.acc.id);
+            }
+        }
     }
 
     /// The connection lost once more on `op` at the head of the queue: whether that's

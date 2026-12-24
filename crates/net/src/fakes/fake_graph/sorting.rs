@@ -22,6 +22,8 @@ pub struct Sorting {
     /// The next change of a message's categories meets this one, put on by another device just
     /// before: refused once (412).
     pub meanwhile: Option<String>,
+    /// A mailbox only read: no message's categories change (403).
+    pub read_only: bool,
     /// The request asks for a message's categories or its class (`$select`).
     pub(super) asked: bool,
 }
@@ -73,6 +75,9 @@ impl Data {
                 Some(ok(201, json!({"id": "o", "classifyAs": class, "senderEmailAddress": {"address": address}})))
             }
             ("PATCH", ["me", "messages", id]) if input.get("categories").or(input.get("inferenceClassification")).is_some() => {
+                if self.sorting.read_only {
+                    return Some(refuse(403, "ErrorAccessDenied", "Access is denied. Check credentials and try again."));
+                }
                 let id = plain_id(id).to_string();
                 let meanwhile = if input.get("categories").is_some() { self.sorting.meanwhile.take() } else { None };
                 let m = self.messages.iter_mut().find(|m| m.id == id)?;

@@ -63,6 +63,25 @@ impl Session {
         ops
     }
 
+    /// The mailbox refused a category: in the lists held in memory too, it's one kept on this
+    /// computer only, not one the mailbox had (the network layer keeps it so on disk).
+    pub(in crate::session) fn category_refused(&mut self, account: &str, op: &Op) {
+        let Op::SetKeyword { keys, on: true, name: Some(name), keyword } = op else { return };
+        if keyword.eq_ignore_ascii_case(OTHER) || !self.is_graph(account) {
+            return;
+        }
+        for k in keys {
+            if let Some(st) = self.cache.get_mut(&(account.to_string(), k.folder.clone())).filter(|st| st.validity == k.validity)
+                && let Some(m) = st.messages.iter_mut().find(|m| m.key.uid == k.uid)
+            {
+                Arc::make_mut(m).flags.category_refused(name);
+            }
+        }
+        if !self.patch_list(op) {
+            self.refresh_list();
+        }
+    }
+
     /// Whether the mailbox sorts this message into Focused or Other itself: the account's own
     /// Inbox, once it was seen to put any mail in Other. (Graph doesn't say whether the mailbox
     /// has Focused Inbox turned off; all its mail is Focused then, and it's sorted here.)

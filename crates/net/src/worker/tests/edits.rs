@@ -251,3 +251,52 @@ fn a_message_of_a_pop_account_never_started_is_kept_as_it_moves() {
     assert_eq!(subjects(&store, "pop-not-started", "Deleted Items").len(), 2);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A mailbox only read (a shared one) refuses a message's categories: those kept here before, sent
+/// along with the next change, are still on the message once its folder is read again, and so is the
+/// one just put on; none is said to be the mailbox's. One the mailbox has goes when it's taken off
+/// there.
+#[test]
+fn categories_a_mailbox_refuses_stay_here() {
+    use crate::fakes::fake_graph::{Data, TOKEN, serve};
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    d.deliver(&inbox, b"From: a@x.example\r\nSubject: one\r\nMessage-ID: <one@x>\r\n\r\nx\r\n", false, "2024-05-01T09:00:00Z");
+    d.messages[0].categories = vec!["Theirs".into()];
+    d.sorting.read_only = true;
+    let server = serve(d);
+    let acc = AccountConfig { id: "a1".into(), email: "me@contoso.example".into(), graph: Some(server.base.clone()), ..Default::default() };
+    let store = Store::memory();
+    let pool = Pool::new(store.clone(), Arc::new(MemoryCredentials::default()));
+    let mut w = super::read_errors::worker(acc, TOKEN, &store, &pool);
+    w.connect().unwrap();
+    assert!(w.relist());
+    w.sync_one("INBOX");
+    let mut st = store.load_folder("a1", "INBOX").unwrap();
+    st.messages[0].flags.set_keyword("$label2", true);
+    let key = st.messages[0].key.clone();
+    store.save_folder("a1", "INBOX", &st).unwrap();
+    // As the window sends them: Work, kept here under its own keyword, along with Later.
+    let set = |keyword: &str, on: bool, name: Option<&str>| Op::SetKeyword {
+        keys: vec![key.clone()],
+        keyword: keyword.into(),
+        on,
+        name: name.map(Into::into),
+    };
+    for op in [set("work", true, Some("Work")), set("$label2", false, None), set("later", true, Some("Later"))] {
+        store.add_op("a1", op.clone()).unwrap();
+        store.apply_op("a1", &op).unwrap();
+    }
+    w.replay();
+    assert!(store.load_ops("a1").unwrap().is_empty(), "refused, not tried for ever");
+    let kept = || store.load_folder("a1", "INBOX").unwrap().messages[0].flags.clone();
+    for _ in 0..2 {
+        w.sync_one("INBOX");
+        let f = kept();
+        assert!(f.has("work") && f.has("later") && f.has("theirs"), "{f:?}");
+        assert!(!f.server_says("Work") && !f.server_says("Later") && f.server_says("Theirs"), "{f:?}");
+    }
+    server.data.lock().unwrap().messages[0].categories.clear();
+    w.sync_one("INBOX");
+    assert!(!kept().has("theirs") && kept().has("work"), "{:?}", kept());
+}

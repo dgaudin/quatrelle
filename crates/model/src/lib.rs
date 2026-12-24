@@ -292,6 +292,15 @@ impl Flags {
         }
     }
 
+    /// The mailbox refused the category called `name` for this message: it stays, on this computer
+    /// only, as one it never said ([`Flags::server_categories`]).
+    pub fn category_refused(&mut self, name: &str) {
+        let alias = keyword_for(name);
+        if let Some(said) = self.server_categories.as_mut() {
+            said.retain(|k| !k.eq_ignore_ascii_case(&alias));
+        }
+    }
+
     /// Take the categories the mailbox says the message has now (as [`keyword_for`] their names):
     /// they come on, those it said before and no longer does go, and those it never said stay,
     /// on this computer only.

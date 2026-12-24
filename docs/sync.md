@@ -578,7 +578,9 @@ switched IMAP off.
 - **Categories put on here before they were read** are neither lost nor sent by themselves.
   `Flags::server_categories` keeps what the mailbox last said of each message: one it said and no
   longer says goes; one it never said stays, and goes to the mailbox when the user next changes that
-  message's categories, or moves it (`session/organize/microsoft365.rs`).
+  message's categories, or moves it (`session/organize/microsoft365.rs`). One the mailbox refused
+  (`OpFailed`) becomes again one it never said, so the next reading leaves it on
+  (`Flags::category_refused`).
 - **The category list** ([`masterCategories`](https://learn.microsoft.com/graph/api/outlookuser-list-mastercategories))
   gives each category its colour (`preset0` to `preset24`) and adds those not made here, after each
   PIM pass; `MailboxSettings.ReadWrite`, asked for already, covers it. Where it is refused, the names on
