@@ -32,6 +32,8 @@ mod chats;
 mod local;
 mod outside;
 
+pub(crate) use outside::{access, addresses, meeting_named};
+
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = vec![
         CommandSpec::new("teams.settings", "Teams settings", OPTIONS, settings).params(
@@ -449,7 +451,7 @@ fn react(s: &mut Session, v: &Value) -> CmdResult {
 
 /// A message going out from the params: its number in the outbox, and its local id, which names
 /// one the worker doesn't number (0).
-fn outgoing_param(v: &Value) -> Result<(u64, Option<&str>), CmdError> {
+pub(crate) fn outgoing_param(v: &Value) -> Result<(u64, Option<&str>), CmdError> {
     let seq = v
         .get("seq")
         .and_then(Value::as_u64)

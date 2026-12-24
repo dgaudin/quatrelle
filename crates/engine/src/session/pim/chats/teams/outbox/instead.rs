@@ -54,7 +54,7 @@ impl Session {
     /// attached is said. What `mail.new` gives, with the names attached and those left out.
     pub(crate) fn teams_mail_unsent(&mut self, seq: u64, local: Option<&str>) -> Result<Value, CmdError> {
         let o = self.teams_unsent(seq, local)?.clone();
-        let people = if o.refused.is_empty() { self.teams_people_outside() } else { o.refused.clone() };
+        let people = self.teams_mailed_to(&o);
         let parts = self.teams.files.paths_of(&o.chat, &o.local).to_vec();
         let c = self.new_compose(None)?;
         c.to = people.join(", ");
@@ -92,6 +92,12 @@ impl Session {
         }
         again.append(&mut too_big);
         Ok(json!({"compose": id, "attached": attached, "notAttached": again}))
+    }
+
+    /// Whom a mail in place of `o`, a message of the open chat, is to: the people its file couldn't be shared
+    /// with, else those of the chat from outside.
+    pub(in super::super) fn teams_mailed_to(&self, o: &Outgoing) -> Vec<String> {
+        if o.refused.is_empty() { self.teams_people_outside() } else { o.refused.clone() }
     }
 
     /// The addresses of the open chat's people from outside the organisation, when they are whole ones: at

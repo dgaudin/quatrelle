@@ -3512,7 +3512,6 @@ kind	Home	住家
 	Show pictures from {address}	顯示來自 {address} 的圖片
 	Load pictures: {value}	載入圖片：{value}
 	Run “{name}”	執行「{name}」
-	Send in “{chat}”	傳送到「{chat}」
 	Incoming mail server: {host}	內送郵件伺服器: {host}
 	Outgoing mail server: {host}	外寄郵件伺服器: {host}
 	Exchange server: {address}	Exchange 伺服器: {address}
@@ -4660,3 +4659,17 @@ stranger	Ignore	忽略
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	儲存約會時 Microsoft 365 會建立會議：請在此之後選擇
 	Sign in to Teams with this calendar's account to choose who comes in	請使用此行事曆的帳戶登入 Teams，以選擇誰可以加入
 	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	適用於您從現在起建立的 Teams 會議；Microsoft 365 行事曆的會議在儲存後設定
+# Teams: what an AI agent asks to do there, in words.
+	Outside your organization: {who}	組織外部：{who}
+	Of your organization: {who}	組織內部：{who}
+	Teams doesn't say who is in this conversation, so this can't be allowed	Teams 未說明此對話中有誰，因此無法允許
+	Teams gives no address for {name}	Teams 未提供 {name} 的地址
+	Teams gives no address for {name}, so this can't be allowed	Teams 未提供 {name} 的地址，因此無法允許
+	You haven't accepted this person yet	你尚未接受此人
+	You haven't accepted this person yet: until you do, this can't be allowed	你尚未接受此人：在此之前無法允許
+	Their links and files come on, and they can be answered	對方的連結和檔案將會啟用，並且可以回覆對方
+	The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests	檔案將從你的 OneDrive 共用給組織外部的人員，OneDrive 可能會將他們以訪客身分新增至你的組織
+	An e-mail opens for you to look over: nothing is sent	將開啟一封郵件供你檢查：不會傳送任何內容
+	For every Teams meeting made from now on	適用於從現在起建立的所有 Teams 會議
+	This only reads who comes in: nothing changes	這只會讀取誰可以進入：不會變更任何內容
+	The Teams meeting is deleted	將刪除 Teams 會議

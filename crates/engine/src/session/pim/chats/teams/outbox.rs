@@ -187,7 +187,7 @@ impl TeamsState {
 
     /// The open chat's message going out numbered `seq`; by its `local` id for one the worker
     /// doesn't number.
-    fn outgoing_at(&self, seq: u64, local: Option<&str>) -> Result<usize, CmdError> {
+    pub(super) fn outgoing_at(&self, seq: u64, local: Option<&str>) -> Result<usize, CmdError> {
         let found = match (seq, local) {
             (0, Some(local)) => self.outgoing.iter().position(|o| o.seq == 0 && o.local == local),
             (0, None) => None,

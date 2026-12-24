@@ -11,6 +11,8 @@ use crate::Module;
 /// What a chat and a message offer, and their commands: settings, leaving, pins, the Hidden view.
 mod actions;
 mod announce;
+/// What an agent's command would do, as the question about it says it.
+mod asked;
 /// Changes to messages already there: reactions, edits, deletions; and mentions sent.
 mod changes;
 /// Files and pictures sent with a message; a shared file opened.

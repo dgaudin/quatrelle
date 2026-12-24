@@ -3498,7 +3498,6 @@ kind	Home	自宅
 	Show pictures from {address}	{address} からの画像を表示
 	Load pictures: {value}	画像を読み込む: {value}
 	Run “{name}”	「{name}」を実行
-	Send in “{chat}”	「{chat}」に送信
 	Incoming mail server: {host}	受信メール サーバー: {host}
 	Outgoing mail server: {host}	送信メール サーバー: {host}
 	Exchange server: {address}	Exchange サーバー: {address}
@@ -4646,3 +4645,17 @@ stranger	Ignore	無視
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	予定を保存すると Microsoft 365 が会議を作成します。その後で選択してください
 	Sign in to Teams with this calendar's account to choose who comes in	参加できる人を選ぶには、この予定表のアカウントで Teams にサインインしてください
 	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	これから作成する Teams 会議に適用されます。Microsoft 365 の予定表の会議は、保存した後に設定します
+# Teams: what an AI agent asks to do there, in words.
+	Outside your organization: {who}	組織外: {who}
+	Of your organization: {who}	組織内: {who}
+	Teams doesn't say who is in this conversation, so this can't be allowed	この会話に誰がいるかを Teams が示さないため、許可できません
+	Teams gives no address for {name}	{name} のアドレスを Teams が示していません
+	Teams gives no address for {name}, so this can't be allowed	{name} のアドレスを Teams が示さないため、許可できません
+	You haven't accepted this person yet	この人をまだ承諾していません
+	You haven't accepted this person yet: until you do, this can't be allowed	この人をまだ承諾していません。承諾するまで許可できません
+	Their links and files come on, and they can be answered	この人のリンクとファイルが有効になり、返信できるようになります
+	The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests	ファイルはあなたの OneDrive から組織外の人に共有されます。OneDrive が相手をゲストとして組織に追加することがあります
+	An e-mail opens for you to look over: nothing is sent	確認用にメールが開きます。何も送信されません
+	For every Teams meeting made from now on	今後作成されるすべての Teams 会議に適用されます
+	This only reads who comes in: nothing changes	誰が入るかを読み取るだけで、何も変わりません
+	The Teams meeting is deleted	Teams 会議が削除されます

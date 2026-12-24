@@ -35,6 +35,7 @@ use super::*;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod access;
+pub(crate) mod choices;
 
 /// Why Add a Teams meeting is off, as the catalogs key it: the appointment holds Webex; it isn't
 /// the user's to keep a meeting on.

@@ -46,7 +46,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
 
 /// Whole addresses from the params: 1 to [`NEW_CHAT_PEOPLE`], each one that can go in a link, once whatever
 /// its capitals.
-fn addresses(v: &Value) -> Result<Vec<String>, CmdError> {
+pub(crate) fn addresses(v: &Value) -> Result<Vec<String>, CmdError> {
     let bad = || CmdError::Params(format!("`people` is 1 to {NEW_CHAT_PEOPLE} whole addresses, once each, at most {OUTSIDE_MAX} characters each"));
     let given = v.get("people").and_then(Value::as_array).filter(|g| (1..=NEW_CHAT_PEOPLE).contains(&g.len())).ok_or_else(bad)?;
     let mut out: Vec<String> = Vec::with_capacity(given.len());
@@ -107,7 +107,7 @@ fn meeting_chat(s: &mut Session, v: &Value) -> CmdResult {
 
 /// Who comes in and who presents, from `{"lobby"?, "presenters"?}` (null for none of the two): one of each
 /// list, or none, which is what the organisation decides. Anything else is refused.
-pub(super) fn access(v: &Value) -> Result<MeetingAccess, CmdError> {
+pub(crate) fn access(v: &Value) -> Result<MeetingAccess, CmdError> {
     if !(v.is_object() || v.is_null()) {
         return Err(CmdError::Params("who comes in and who presents are given as an object".into()));
     }
@@ -123,13 +123,18 @@ pub(super) fn access(v: &Value) -> Result<MeetingAccess, CmdError> {
     })
 }
 
+/// The meeting `event.teamsMeeting`'s `access` names: by its id, or by the link that joins it.
+pub(crate) fn meeting_named(v: &Value) -> Result<MeetingRef, CmdError> {
+    match (p::str(v, "meeting"), p::str(v, "joinUrl")) {
+        (Some(id), None) if valid_teams_meeting_id(id) => Ok(MeetingRef::Id { id: id.to_string() }),
+        (None, Some(url)) if teams_meeting_url(url) => Ok(MeetingRef::Link { url: url.to_string() }),
+        _ => Err(CmdError::Params("`meeting` (a Teams meeting's id) or `joinUrl` (a Teams meeting's own link) is required".into())),
+    }
+}
+
 /// `event.teamsMeeting`'s `access`: read when neither who comes in nor who presents is given, else changed.
 pub(super) fn meeting_access(s: &mut Session, v: &Value) -> CmdResult {
-    let meeting = match (p::str(v, "meeting"), p::str(v, "joinUrl")) {
-        (Some(id), None) if valid_teams_meeting_id(id) => MeetingRef::Id { id: id.to_string() },
-        (None, Some(url)) if teams_meeting_url(url) => MeetingRef::Link { url: url.to_string() },
-        _ => return Err(CmdError::Params("`meeting` (a Teams meeting's id) or `joinUrl` (a Teams meeting's own link) is required".into())),
-    };
+    let meeting = meeting_named(v)?;
     let set = Some(access(v)?).filter(|a| !a.is_unset());
     Ok(json!({"ask": s.teams_ask_meeting_access(meeting, set)?}))
 }

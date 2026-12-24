@@ -3499,7 +3499,6 @@ kind	Home	Privé
 	Show pictures from {address}	Afbeeldingen van {address} tonen
 	Load pictures: {value}	Afbeeldingen laden: {value}
 	Run “{name}”	“{name}” uitvoeren
-	Send in “{chat}”	Verzenden in “{chat}”
 	Incoming mail server: {host}	Server voor inkomende e-mail: {host}
 	Outgoing mail server: {host}	Server voor uitgaande e-mail: {host}
 	Exchange server: {address}	Exchange-server: {address}
@@ -4647,3 +4646,17 @@ stranger	Ignore	Negeren
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	Microsoft 365 maakt de vergadering wanneer de afspraak wordt opgeslagen: kies daarna
 	Sign in to Teams with this calendar's account to choose who comes in	Meld je bij Teams aan met het account van deze agenda om te kiezen wie binnenkomt
 	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	Voor de Teams-vergaderingen die je vanaf nu maakt; die van een Microsoft 365-agenda stel je in nadat ze zijn opgeslagen
+# Teams: what an AI agent asks to do there, in words.
+	Outside your organization: {who}	Buiten je organisatie: {who}
+	Of your organization: {who}	Van je organisatie: {who}
+	Teams doesn't say who is in this conversation, so this can't be allowed	Teams zegt niet wie er in dit gesprek zitten, dus dit kan niet worden toegestaan
+	Teams gives no address for {name}	Teams geeft geen adres voor {name}
+	Teams gives no address for {name}, so this can't be allowed	Teams geeft geen adres voor {name}, dus dit kan niet worden toegestaan
+	You haven't accepted this person yet	Je hebt deze persoon nog niet geaccepteerd
+	You haven't accepted this person yet: until you do, this can't be allowed	Je hebt deze persoon nog niet geaccepteerd: tot dan kan dit niet worden toegestaan
+	Their links and files come on, and they can be answered	De koppelingen en bestanden van deze persoon worden actief en je kunt antwoorden
+	The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests	De bestanden worden vanuit je OneDrive gedeeld met mensen buiten je organisatie, die OneDrive er mogelijk als gast aan toevoegt
+	An e-mail opens for you to look over: nothing is sent	Er wordt een e-mail geopend zodat je die kunt nakijken: er wordt niets verzonden
+	For every Teams meeting made from now on	Voor alle Teams-vergaderingen die vanaf nu worden gemaakt
+	This only reads who comes in: nothing changes	Dit leest alleen wie er binnenkomt: er verandert niets
+	The Teams meeting is deleted	De Teams-vergadering wordt verwijderd

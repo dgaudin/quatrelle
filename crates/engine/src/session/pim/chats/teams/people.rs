@@ -82,7 +82,7 @@ impl Known {
         self.list.push_back(p.clone());
     }
 
-    fn get(&self, key: &str) -> Option<&Person> {
+    pub(super) fn get(&self, key: &str) -> Option<&Person> {
         self.list.iter().find(|k| person_key(k).eq_ignore_ascii_case(key))
     }
 }

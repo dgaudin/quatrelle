@@ -3500,7 +3500,6 @@ kind	Home	Casa
 	Show pictures from {address}	Mostra le immagini da {address}
 	Load pictures: {value}	Carica le immagini: {value}
 	Run “{name}”	Esegui «{name}»
-	Send in “{chat}”	Invia in «{chat}»
 	Incoming mail server: {host}	Server di posta in arrivo: {host}
 	Outgoing mail server: {host}	Server di posta in uscita: {host}
 	Exchange server: {address}	Server Exchange: {address}
@@ -4648,3 +4647,17 @@ stranger	Ignore	Ignora
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	Microsoft 365 crea la riunione quando l'appuntamento viene salvato: scegli dopo
 	Sign in to Teams with this calendar's account to choose who comes in	Accedi a Teams con l'account di questo calendario per scegliere chi entra
 	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	Per le riunioni di Teams che crei d'ora in poi; quelle di un calendario Microsoft 365 si impostano dopo il salvataggio
+# Teams: what an AI agent asks to do there, in words.
+	Outside your organization: {who}	Fuori dalla tua organizzazione: {who}
+	Of your organization: {who}	Della tua organizzazione: {who}
+	Teams doesn't say who is in this conversation, so this can't be allowed	Teams non dice chi c'è in questa conversazione, quindi non si può consentire
+	Teams gives no address for {name}	Teams non dà alcun indirizzo per {name}
+	Teams gives no address for {name}, so this can't be allowed	Teams non dà alcun indirizzo per {name}, quindi non si può consentire
+	You haven't accepted this person yet	Non hai ancora accettato questa persona
+	You haven't accepted this person yet: until you do, this can't be allowed	Non hai ancora accettato questa persona: finché non lo fai, non si può consentire
+	Their links and files come on, and they can be answered	I suoi link e i suoi file si attivano e le si può rispondere
+	The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests	I file vengono condivisi dal tuo OneDrive con persone esterne alla tua organizzazione, che OneDrive può aggiungervi come ospiti
+	An e-mail opens for you to look over: nothing is sent	Si apre un'e-mail da rileggere: non viene inviato nulla
+	For every Teams meeting made from now on	Per tutte le riunioni Teams create da ora in poi
+	This only reads who comes in: nothing changes	Questo legge solo chi entra: non cambia nulla
+	The Teams meeting is deleted	La riunione Teams viene eliminata

@@ -3506,7 +3506,6 @@ kind	Home	المنزل
 	Show pictures from {address}	إظهار الصور من {address}
 	Load pictures: {value}	تحميل الصور: {value}
 	Run “{name}”	تشغيل «{name}»
-	Send in “{chat}”	إرسال في «{chat}»
 	Incoming mail server: {host}	خادم البريد الوارد: {host}
 	Outgoing mail server: {host}	خادم البريد الصادر: {host}
 	Exchange server: {address}	خادم Exchange: {address}
@@ -4654,3 +4653,17 @@ stranger	Ignore	تجاهل
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	ينشئ Microsoft 365 الاجتماع عند حفظ الموعد: اختر بعد ذلك
 	Sign in to Teams with this calendar's account to choose who comes in	سجّل الدخول إلى Teams بحساب هذا التقويم لاختيار من يدخل
 	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	لاجتماعات Teams التي تنشئها من الآن فصاعدًا؛ أما اجتماعات تقويم Microsoft 365 فتُضبط بعد حفظها
+# Teams: what an AI agent asks to do there, in words.
+	Outside your organization: {who}	خارج مؤسستك: {who}
+	Of your organization: {who}	من مؤسستك: {who}
+	Teams doesn't say who is in this conversation, so this can't be allowed	لا يذكر Teams من في هذه المحادثة، لذا لا يمكن السماح بهذا
+	Teams gives no address for {name}	لا يعطي Teams عنوانًا لـ {name}
+	Teams gives no address for {name}, so this can't be allowed	لا يعطي Teams عنوانًا لـ {name}، لذا لا يمكن السماح بهذا
+	You haven't accepted this person yet	لم تقبل هذا الشخص بعد
+	You haven't accepted this person yet: until you do, this can't be allowed	لم تقبل هذا الشخص بعد: وحتى ذلك الحين لا يمكن السماح بهذا
+	Their links and files come on, and they can be answered	تصبح روابطه وملفاته مفعّلة، ويصبح الرد عليه ممكنًا
+	The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests	تُشارك الملفات من OneDrive الخاص بك مع أشخاص من خارج مؤسستك، وقد يضيفهم OneDrive إليها كضيوف
+	An e-mail opens for you to look over: nothing is sent	تُفتح رسالة بريد لتراجعها: لا يُرسل شيء
+	For every Teams meeting made from now on	لجميع اجتماعات Teams التي تُنشأ من الآن فصاعدًا
+	This only reads who comes in: nothing changes	هذا يقرأ فقط من يدخل: لا يتغير شيء
+	The Teams meeting is deleted	يُحذف اجتماع Teams

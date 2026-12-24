@@ -75,7 +75,7 @@ pub(crate) mod slow;
 mod text;
 pub(crate) mod voice;
 
-pub(crate) use attach::{add_files, add_picture, give_back, people_said, unshared};
+pub(crate) use attach::{add_files, add_picture, files_stay, give_back, people_said, unshared};
 #[cfg(test)]
 pub(crate) use attach::{paste_into, pasted_dir};
 pub(crate) use dropping::pasted;

@@ -79,20 +79,20 @@ impl Session {
     pub fn teams_outsiders(&self) -> Vec<TeamsOutsider> {
         let (me, tenant) = (self.prefs.teams.object_id.as_str(), self.prefs.teams.tenant_id.as_str());
         let outside = self.teams.members.iter().filter(|m| !m.user_id.eq_ignore_ascii_case(me) && !mentionable(m, tenant));
-        outside
-            .take(LOOKED_AT)
-            .map(|m| {
-                let name = one_line(&m.name);
-                let address = if outside_address_ok(&m.address) { m.address.clone() } else { String::new() };
-                let from = quatrelle_model::EmailAddress::new(name.clone(), address.clone());
-                TeamsOutsider {
-                    no_domain: address.to_ascii_lowercase().ends_with(NOT_THEIR_OWN),
-                    warning: self.senders.as_ref().and_then(|s| s.check.check(&from)),
-                    colleagues_name: self.teams.colleagues_name(&name),
-                    name,
-                    address,
-                }
-            })
-            .collect()
+        outside.take(LOOKED_AT).map(|m| self.teams_outsider(&m.name, if outside_address_ok(&m.address) { &m.address } else { "" })).collect()
+    }
+
+    /// Someone of another organisation, by their name and the address Graph gives them (empty: none), with what
+    /// is wrong with them as the sender check last gathered knows it.
+    pub(super) fn teams_outsider(&self, name: &str, address: &str) -> TeamsOutsider {
+        let (name, address) = (one_line(name), address.to_string());
+        let from = quatrelle_model::EmailAddress::new(name.clone(), address.clone());
+        TeamsOutsider {
+            no_domain: address.to_ascii_lowercase().ends_with(NOT_THEIR_OWN),
+            warning: self.senders.as_ref().and_then(|s| s.check.check(&from)),
+            colleagues_name: self.teams.colleagues_name(&name),
+            name,
+            address,
+        }
     }
 }

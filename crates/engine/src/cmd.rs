@@ -175,7 +175,10 @@ pub use files::is_message_file;
 pub(crate) use files::message_preview;
 pub use pim::CalStyle;
 pub(crate) use pim::{meeting_given, rule_given};
-pub(crate) use teams::{parts as message_parts, typed as message_typed};
+pub(crate) use teams::{
+    access as meeting_access_given, addresses as addresses_given, meeting_named, outgoing_param as outgoing_given, parts as message_parts,
+    typed as message_typed,
+};
 mod home;
 mod kept_files;
 mod navigation;

@@ -10,7 +10,7 @@ use super::*;
 /// own choice first.
 #[cfg(not(target_arch = "wasm32"))]
 fn teams_access(ui: &mut Ui, s: &Session, t: &Tokens, acts: &mut Vec<Action>) {
-    use crate::pim_dialogs::teams_meeting::access::{lobbies, presenters};
+    use crate::pim_dialogs::teams_meeting::choices::{lobbies, presenters};
     use quatrelle_engine::model::pim::teams::MeetingAccess;
     fn list<T: Copy + PartialEq>(ui: &mut Ui, name: &str, salt: &str, of: &[(Option<T>, &str)], now: Option<T>) -> Option<Option<T>> {
         let shown = of.iter().find(|(v, _)| *v == now).map_or("", |(_, label)| *label);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Copyright (c) 2026 Didier Gaudin
-//! A Talk or Webex command an agent asks for, in words: what the engine says it would do
+//! A Talk, Webex or Teams command an agent asks for, in words: what the engine says it would do
 //! ([`Session::agent_talk`]), each thing on a line in the interface's language, and the text that
 //! goes, whole, in a place of its own. Someone is always said with their id, a stranger's name
 //! being whatever they chose; and what can't be named is said, which leaves nothing to allow.
@@ -9,11 +9,12 @@
 
 use quatrelle_engine::agents::NotHeld;
 use quatrelle_engine::model::pim::talk::{ClearAfter, LATER_FAILED, MentionAll, OpenTo, TalkSource};
-use quatrelle_engine::model::pim::teams::NotifyLevel;
+use quatrelle_engine::model::pim::teams::{Lobby, NotifyLevel, Presenters};
 use quatrelle_engine::{AgentTalk, AgentTalkDoes as Does, AgentTalkField as Field, AgentTalkSaid as Said};
 
 use super::voice::Held;
 use super::*;
+use crate::pim_dialogs::teams_meeting::choices::{lobbies, presenters};
 
 /// `what: value`.
 fn labelled(what: &str, value: &str) -> String {
@@ -61,6 +62,8 @@ fn field(f: Field, value: &str) -> String {
         Field::ReactionBack => return tf!("Take back the reaction {emoji}", emoji = value),
         Field::Link => tl!("Address"),
         Field::ThreadTitle => tl!("New title of the thread"),
+        Field::ClientId => return tf!("App (client) ID: {id}", id = value),
+        Field::Tenant => return tf!("Tenant: {tenant}", tenant = value),
     };
     labelled(what, value)
 }
@@ -73,6 +76,24 @@ fn told(level: NotifyLevel, default: &'static str) -> &'static str {
         NotifyLevel::Mentions => tl!("Mentions only"),
         NotifyLevel::Never => tl!("Nothing"),
     }
+}
+
+/// Who comes in to a meeting without waiting, and who presents, as the calendar says it.
+fn comes_in(lobby: Option<Lobby>) -> String {
+    let words = lobbies().into_iter().find(|(l, _)| *l == lobby).map(|(_, w)| w);
+    labelled(tl!("People outside"), words.unwrap_or_default())
+}
+
+fn presents(who: Option<Presenters>) -> String {
+    let words = presenters().into_iter().find(|(p, _)| *p == who).map(|(_, w)| w);
+    labelled(tl!("Who can present"), words.unwrap_or_default())
+}
+
+/// The people of the organisation, on a line, and how many more there are.
+fn inside(people: &[(String, String)], more: usize) -> String {
+    let who = people.iter().map(|(name, id)| named(name, id)).collect::<Vec<_>>().join(", ");
+    let who = if more == 0 { who } else { format!("{who}, {}", tf!("and {n} more", n = more)) };
+    tf!("Of your organization: {who}", who = who)
 }
 
 fn does(what: Does) -> String {
@@ -151,6 +172,26 @@ fn does(what: Does) -> String {
         Does::Loses(n) => return tf!("{n} messages not sent yet will be lost", n = n),
         Does::LosesNotKept(n) => return crate::panes::webex::lost_anyway(n),
         Does::Unmutes => tl!("Unmute"),
+        Does::Restores => tl!("Restore"),
+        Does::UnreadFrom => tl!("Mark unread from here"),
+        Does::Hides(on) => either(on, tl!("Hide"), tl!("Show again")),
+        Does::OpensInTeams => tl!("Open in Teams"),
+        Does::CallsInTeams(video) => return labelled(tl!("Open in Teams"), either(video, tl!("Video call"), tl!("Audio call"))),
+        Does::Accepts => tl!("Their links and files come on, and they can be answered"),
+        Does::SharesOutside => {
+            tl!("The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests")
+        }
+        Does::MayBeInTeams => tl!("This message may already be in Teams"),
+        Does::SendsRequest => tl!("They may have to accept in Teams before they can answer"),
+        Does::GuestMustSwitch => tl!("They must switch to your organization in Teams to see this conversation"),
+        Does::NoDomain => tl!("Their organization has no domain of its own"),
+        Does::ColleaguesName => tl!("They have the name of someone you know, at another address"),
+        Does::OpensMail => tl!("An e-mail opens for you to look over: nothing is sent"),
+        Does::UseTeams(on) => return labelled(tl!("Use Teams in Quatrelle"), either(on, tl!("On"), tl!("Off"))),
+        Does::FilesOutside(on) => return labelled(tl!("Send files to people outside my organization"), either(on, tl!("On"), tl!("Off"))),
+        Does::DeletesMeeting => tl!("The Teams meeting is deleted"),
+        Does::OnlyReads => tl!("This only reads who comes in: nothing changes"),
+        Does::MeetingsToCome => tl!("For every Teams meeting made from now on"),
     };
     said.to_string()
 }
@@ -208,8 +249,29 @@ pub(super) fn in_words(asked: &AgentTalk, held: Option<&Held>, when: impl Fn(i64
             Said::MembersUnread { allowed: true } => {
                 tl!("The members of this conversation aren't known yet: some may be outside your organisation").to_string()
             }
+            Said::Outside { name, id } => tf!("Outside your organization: {who}", who = named(name, id)),
+            Said::Inside { people, more } => inside(people, *more),
+            Said::PeopleUnsaid { allowed: false } => tl!("Teams doesn't say who is in this conversation, so this can't be allowed").to_string(),
+            Said::PeopleUnsaid { allowed: true } => tl!("Teams doesn't say who else is here").to_string(),
+            Said::NoAddress { name, allowed: false } => tf!("Teams gives no address for {name}, so this can't be allowed", name = name),
+            Said::NoAddress { name, allowed: true } => tf!("Teams gives no address for {name}", name = name),
+            Said::Stranger { allowed: false } => tl!("You haven't accepted this person yet: until you do, this can't be allowed").to_string(),
+            Said::Stranger { allowed: true } => tl!("You haven't accepted this person yet").to_string(),
+            Said::FilesStay => crate::conversations::files_stay().to_string(),
+            // What only a mail has (its signature, its server's word) is said of no one.
+            Said::Careful(w) => match crate::conversations::careful(w) {
+                Some(said) => said,
+                None => continue,
+            },
+            Said::Lobby(lobby) => comes_in(*lobby),
+            Said::Presenters(who) => presents(*who),
+            Said::Calendar { name, account } => labelled(tl!("Calendar"), &named(name, account)),
+            Said::PictureFrom(url) => tf!("Load a picture from {address}", address = url),
             Said::Unknown(what) => tf!("Not found: {name}", name = what),
         };
+        if said.refuses() && about.why.is_none() {
+            about.why = Some(super::described::one_line(&line));
+        }
         about.lines.push(line);
     }
     // The sound: what it weighs, once it is here to be sent.

@@ -99,7 +99,7 @@ fn said(ui: &mut Ui, what: &str, color: egui::Color32) {
 
 /// The sender check's word, as the mail says it. What only a mail has (its signature, its server's word)
 /// is said of no one here.
-fn careful(w: &SenderWarning) -> Option<String> {
+pub(crate) fn careful(w: &SenderWarning) -> Option<String> {
     Some(match w {
         SenderWarning::Lookalike { domain, like } => {
             tf!("Careful: this comes from {domain}, which looks like {like} but isn't it.", domain = domain, like = like)

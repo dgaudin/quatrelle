@@ -3500,7 +3500,6 @@ kind	Home	집
 	Show pictures from {address}	{address}의 그림 표시
 	Load pictures: {value}	그림 불러오기: {value}
 	Run “{name}”	“{name}” 실행
-	Send in “{chat}”	“{chat}”에 보내기
 	Incoming mail server: {host}	받는 메일 서버: {host}
 	Outgoing mail server: {host}	보내는 메일 서버: {host}
 	Exchange server: {address}	Exchange 서버: {address}
@@ -4648,3 +4647,17 @@ stranger	Ignore	무시
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	약속을 저장하면 Microsoft 365에서 회의를 만듭니다. 그 후에 선택하세요
 	Sign in to Teams with this calendar's account to choose who comes in	들어오는 사람을 선택하려면 이 일정의 계정으로 Teams에 로그인하세요
 	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	지금부터 만드는 Teams 회의에 적용됩니다. Microsoft 365 일정의 회의는 저장한 후에 설정합니다
+# Teams: what an AI agent asks to do there, in words.
+	Outside your organization: {who}	조직 외부: {who}
+	Of your organization: {who}	조직 내부: {who}
+	Teams doesn't say who is in this conversation, so this can't be allowed	Teams에서 이 대화에 누가 있는지 알려 주지 않아 허용할 수 없습니다
+	Teams gives no address for {name}	Teams에서 {name}의 주소를 알려 주지 않습니다
+	Teams gives no address for {name}, so this can't be allowed	Teams에서 {name}의 주소를 알려 주지 않아 허용할 수 없습니다
+	You haven't accepted this person yet	아직 이 사람을 수락하지 않았습니다
+	You haven't accepted this person yet: until you do, this can't be allowed	아직 이 사람을 수락하지 않았습니다. 수락할 때까지 허용할 수 없습니다
+	Their links and files come on, and they can be answered	이 사람의 링크와 파일이 활성화되고 답장할 수 있게 됩니다
+	The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests	파일이 내 OneDrive에서 조직 외부 사람에게 공유되며, OneDrive가 이들을 조직에 게스트로 추가할 수 있습니다
+	An e-mail opens for you to look over: nothing is sent	검토할 수 있도록 메일이 열립니다. 아무것도 전송되지 않습니다
+	For every Teams meeting made from now on	지금부터 만드는 모든 Teams 회의에 적용됩니다
+	This only reads who comes in: nothing changes	누가 들어오는지 읽기만 하며 아무것도 바뀌지 않습니다
+	The Teams meeting is deleted	Teams 회의가 삭제됩니다

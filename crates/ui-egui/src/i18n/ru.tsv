@@ -3502,7 +3502,6 @@ kind	Home	Домашний
 	Show pictures from {address}	Показывать картинки от {address}
 	Load pictures: {value}	Загружать картинки: {value}
 	Run “{name}”	Выполнить «{name}»
-	Send in “{chat}”	Отправить в «{chat}»
 	Incoming mail server: {host}	Сервер входящей почты: {host}
 	Outgoing mail server: {host}	Сервер исходящей почты: {host}
 	Exchange server: {address}	Сервер Exchange: {address}
@@ -4650,3 +4649,17 @@ stranger	Ignore	Игнорировать
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	Microsoft 365 создаёт собрание при сохранении встречи: выберите после этого
 	Sign in to Teams with this calendar's account to choose who comes in	Войдите в Teams с учётной записью этого календаря, чтобы выбрать, кто подключается
 	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	Для собраний Teams, которые вы создадите с этого момента; собрания календаря Microsoft 365 настраиваются после сохранения
+# Teams: what an AI agent asks to do there, in words.
+	Outside your organization: {who}	Вне вашей организации: {who}
+	Of your organization: {who}	Из вашей организации: {who}
+	Teams doesn't say who is in this conversation, so this can't be allowed	Teams не сообщает, кто участвует в этой беседе, поэтому разрешить это нельзя
+	Teams gives no address for {name}	Teams не сообщает адрес: {name}
+	Teams gives no address for {name}, so this can't be allowed	Teams не сообщает адрес: {name}, поэтому разрешить это нельзя
+	You haven't accepted this person yet	Вы ещё не приняли этого человека
+	You haven't accepted this person yet: until you do, this can't be allowed	Вы ещё не приняли этого человека: до этого разрешить это нельзя
+	Their links and files come on, and they can be answered	Ссылки и файлы этого человека станут доступны, и ему можно будет ответить
+	The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests	Доступ к файлам из вашего OneDrive получат люди вне вашей организации; OneDrive может добавить их в неё как гостей
+	An e-mail opens for you to look over: nothing is sent	Открывается письмо, чтобы вы его просмотрели: ничего не отправляется
+	For every Teams meeting made from now on	Для всех собраний Teams, создаваемых с этого момента
+	This only reads who comes in: nothing changes	Это только чтение того, кто входит: ничего не меняется
+	The Teams meeting is deleted	Собрание Teams удаляется

@@ -3501,7 +3501,6 @@ kind	Home	Privat
 	Show pictures from {address}	Bilder von {address} anzeigen
 	Load pictures: {value}	Bilder laden: {value}
 	Run “{name}”	„{name}“ ausführen
-	Send in “{chat}”	Senden in „{chat}“
 	Incoming mail server: {host}	Posteingangsserver: {host}
 	Outgoing mail server: {host}	Postausgangsserver: {host}
 	Exchange server: {address}	Exchange-Server: {address}
@@ -4645,3 +4644,17 @@ stranger	Ignore	Ignorieren
 	Microsoft 365 makes the meeting when the appointment is saved: choose then	Microsoft 365 erstellt die Besprechung beim Speichern des Termins: Wählen Sie danach
 	Sign in to Teams with this calendar's account to choose who comes in	Melden Sie sich mit dem Konto dieses Kalenders bei Teams an, um zu wählen, wer beitritt
 	For the Teams meetings you make from now on; a Microsoft 365 calendar's are set once they are saved	Für die Teams-Besprechungen, die Sie ab jetzt erstellen; die eines Microsoft 365-Kalenders werden nach dem Speichern eingestellt
+# Teams: what an AI agent asks to do there, in words.
+	Outside your organization: {who}	Außerhalb Ihrer Organisation: {who}
+	Of your organization: {who}	Aus Ihrer Organisation: {who}
+	Teams doesn't say who is in this conversation, so this can't be allowed	Teams sagt nicht, wer an dieser Unterhaltung teilnimmt, daher kann dies nicht erlaubt werden
+	Teams gives no address for {name}	Teams nennt keine Adresse für {name}
+	Teams gives no address for {name}, so this can't be allowed	Teams nennt keine Adresse für {name}, daher kann dies nicht erlaubt werden
+	You haven't accepted this person yet	Sie haben diese Person noch nicht angenommen
+	You haven't accepted this person yet: until you do, this can't be allowed	Sie haben diese Person noch nicht angenommen: Bis dahin kann dies nicht erlaubt werden
+	Their links and files come on, and they can be answered	Links und Dateien dieser Person werden aktiv, und man kann ihr antworten
+	The files are shared from your OneDrive with people outside your organization, whom OneDrive may add to it as guests	Die Dateien werden von Ihrem OneDrive aus für Personen außerhalb Ihrer Organisation freigegeben, die OneDrive ihr möglicherweise als Gäste hinzufügt
+	An e-mail opens for you to look over: nothing is sent	Eine E-Mail öffnet sich, damit Sie sie durchsehen: Es wird nichts gesendet
+	For every Teams meeting made from now on	Für alle Teams-Besprechungen, die ab jetzt erstellt werden
+	This only reads who comes in: nothing changes	Dies liest nur, wer hereinkommt: Es ändert sich nichts
+	The Teams meeting is deleted	Die Teams-Besprechung wird gelöscht

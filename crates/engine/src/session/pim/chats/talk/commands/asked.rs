@@ -12,8 +12,9 @@
 //! ([`AgentTalkSaid::Unknown`]): the window then lets nobody allow it. Nothing here asks a server or
 //! reads a file: a file is said by its path.
 
+use quatrelle_model::lookalike::SenderWarning;
 use quatrelle_model::pim::talk::{ClearAfter, MentionAll, OpenTo, StatusKind, TalkSource};
-use quatrelle_model::pim::teams::{NotifyLevel, Sender, short_line};
+use quatrelle_model::pim::teams::{Lobby, NotifyLevel, Presenters, Sender, short_line};
 use serde_json::Value;
 
 use super::*;
@@ -115,6 +116,46 @@ pub enum AgentTalkSaid {
     MembersUnread {
         allowed: bool,
     },
+    /// Teams: someone of another organisation, by the name they chose (empty: known by their address alone)
+    /// and the address Teams gives.
+    Outside {
+        name: String,
+        id: String,
+    },
+    /// Teams: those of the conversation who are of the user's organisation, by name and address, and how many
+    /// more there are.
+    Inside {
+        people: Vec<(String, String)>,
+        more: usize,
+    },
+    /// Teams doesn't say who is in the conversation, or gives no address for someone outside; `allowed`: what is
+    /// asked for reaches nobody.
+    PeopleUnsaid {
+        allowed: bool,
+    },
+    NoAddress {
+        name: String,
+        allowed: bool,
+    },
+    /// Teams: whoever began the conversation from outside isn't accepted yet; `allowed`: what is asked for isn't
+    /// something they would get.
+    Stranger {
+        allowed: bool,
+    },
+    /// Teams: files would go outside the organisation, and the user keeps them in it.
+    FilesStay,
+    /// What doesn't add up about someone outside, as the sender check says it.
+    Careful(SenderWarning),
+    /// Who comes in to a Teams meeting without waiting, and who presents; none: the organisation decides.
+    Lobby(Option<Lobby>),
+    Presenters(Option<Presenters>),
+    /// A calendar, and the mailbox it is in.
+    Calendar {
+        name: String,
+        account: String,
+    },
+    /// An address a picture is loaded from.
+    PictureFrom(String),
     /// What the params name isn't here: this much of what they say.
     Unknown(String),
 }
@@ -138,6 +179,9 @@ pub enum AgentTalkField {
     Link,
     /// A thread's new title.
     ThreadTitle,
+    /// The application (client) ID and the directory (tenant) ID Teams signs in to.
+    ClientId,
+    Tenant,
 }
 
 /// What a command does, or what comes with it.
@@ -225,16 +269,62 @@ pub enum AgentTalkDoes {
     /// Webex: this many messages that weren't sent are in memory alone: they go whatever becomes of the copy.
     LosesNotKept(u32),
     Unmutes,
+    /// Teams: a deleted message is brought back; the conversation is unread from a message on.
+    Restores,
+    UnreadFrom,
+    /// Teams: a conversation is hidden from the list, or shown again.
+    Hides(bool),
+    /// Teams: a page of its own, or a call, in the meetings browser's window.
+    OpensInTeams,
+    /// With video, or not.
+    CallsInTeams(bool),
+    /// Teams: whoever wrote first from outside is accepted.
+    Accepts,
+    /// Teams: the files are shared with the people outside too, who may become guests.
+    SharesOutside,
+    /// Teams: what is sent again, or let go, may have arrived.
+    MayBeInTeams,
+    /// Teams: whoever is written to from here first is asked, and may have to accept.
+    SendsRequest,
+    /// Teams: a guest sees what is written to them in the user's organisation only.
+    GuestMustSwitch,
+    /// Someone outside: their organisation has no domain of its own; they have a colleague's name.
+    NoDomain,
+    ColleaguesName,
+    /// A new mail opens, and nothing is sent.
+    OpensMail,
+    UseTeams(bool),
+    FilesOutside(bool),
+    /// A Teams meeting is deleted; who comes in is only read; it is for every meeting to come.
+    DeletesMeeting,
+    OnlyReads,
+    MeetingsToCome,
 }
 
 use AgentTalkDoes as Does;
 use AgentTalkField as Field;
 use AgentTalkSaid as Said;
 
+impl AgentTalkSaid {
+    /// Whether nobody can allow what this is said of, for the reason it says: people unknown, someone who isn't
+    /// accepted yet and is written to by nobody before, files kept in the organisation.
+    pub fn refuses(&self) -> bool {
+        matches!(
+            self,
+            Said::MembersUnread { allowed: false }
+                | Said::PeopleUnsaid { allowed: false }
+                | Said::NoAddress { allowed: false, .. }
+                | Said::Stranger { allowed: false }
+                | Said::FilesStay
+        )
+    }
+}
+
 impl AgentTalk {
-    /// Whether everything it acts on could be named.
+    /// Whether the user can allow it: everything it acts on could be named, and nothing in it is refused
+    /// whatever they say ([`AgentTalkSaid::refuses`]).
     pub fn named(&self) -> bool {
-        !self.said.iter().any(|s| matches!(s, Said::Unknown(_) | Said::MembersUnread { allowed: false }))
+        !self.said.iter().any(|s| matches!(s, Said::Unknown(_)) || s.refuses())
     }
 }
 
@@ -251,11 +341,14 @@ struct Asked<'a> {
 }
 
 impl Session {
-    /// What the Talk or Webex command `id`, run with `v`, would do as things are; none for one that is
-    /// neither's, or that no agent is asked about.
+    /// What the Talk, Webex or Teams command `id`, run with `v`, would do as things are; none for one that is
+    /// none of theirs, or that no agent is asked about.
     pub fn agent_talk(&self, id: &str, v: &Value) -> Option<AgentTalk> {
         if id.starts_with("webex.") {
             return self.agent_webex(id, v);
+        }
+        if id.starts_with("teams.") || matches!(id, "event.teamsMeeting" | "calendar.teamsMeetingAccess") {
+            return self.agent_teams(id, v);
         }
         let verb = id.strip_prefix("talk.")?;
         let mut a = Asked { s: self, v, said: vec![], then: vec![], params: vec![], accounts: vec![], stamp: vec![] };

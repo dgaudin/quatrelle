@@ -424,22 +424,24 @@ impl Session {
         !address.is_empty() && self.account(account).is_some_and(|a| same(&a.config.email) || same(&a.config.username))
     }
 
-    /// Whether `meeting` is one the user may let people in to: made here, or on an appointment of their
-    /// own; by its link, only one Exchange Online made, in the mailbox Teams is signed in to.
-    fn teams_meeting_is_ours(&self, meeting: &MeetingRef) -> bool {
+    /// The title and the start of `meeting`, when it is one the user may let people in to: made here, or on an
+    /// appointment of their own; by its link, only one Exchange Online made, in the mailbox Teams is signed in to.
+    pub(super) fn teams_meeting_of_mine(&self, meeting: &MeetingRef) -> Option<(String, i64)> {
         let mut events = self.pim.iter().flat_map(|(account, p)| p.events.iter().map(move |e| (account.as_str(), &e.event)));
-        match meeting {
-            MeetingRef::Id { id } => {
-                self.teams_meetings.sent.contains_key(id)
-                    || events.any(|(_, e)| e.teams_meeting_id.as_ref() == Some(id) && self.teams_meeting_can_hold(e))
-            }
-            MeetingRef::Link { url } => events.any(|(account, e)| {
+        let held = match meeting {
+            MeetingRef::Id { id } => events.find(|(_, e)| e.teams_meeting_id.as_ref() == Some(id) && self.teams_meeting_can_hold(e)),
+            MeetingRef::Link { url } => events.find(|(account, e)| {
                 e.teams_online
                     && e.join_link().is_some_and(|l| same_meeting(&l, url))
                     && self.teams_meeting_can_hold(e)
                     && self.teams_is_signed_in_as(account)
             }),
-        }
+        };
+        let made = || match meeting {
+            MeetingRef::Id { id } => self.teams_meetings.sent.get(id).map(|f| (f.title.clone(), f.start)),
+            MeetingRef::Link { .. } => None,
+        };
+        held.map(|(_, e)| (e.summary.clone(), e.start)).or_else(made)
     }
 
     /// Who comes in to `meeting` directly and who presents asked of Teams ([`teams::Job::MeetingAccess`]):
@@ -447,7 +449,7 @@ impl Session {
     /// ([`Session::teams_meeting_take_access`]). An answer nobody took makes room for it.
     pub(crate) fn teams_ask_meeting_access(&mut self, meeting: MeetingRef, set: Option<MeetingAccess>) -> Result<u64, CmdError> {
         self.teams_meetings_usable().map_err(|e| CmdError::Disabled(e.to_string()))?;
-        if !self.teams_meeting_is_ours(&meeting) {
+        if self.teams_meeting_of_mine(&meeting).is_none() {
             return Err(CmdError::Params("that isn't a Teams meeting of an appointment of yours".into()));
         }
         let waiting = &mut self.teams_meetings.access;

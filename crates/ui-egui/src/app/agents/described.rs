@@ -61,8 +61,8 @@ impl MailApp {
     /// shared with, which rule runs, which server, address or program. Only what's found here:
     /// the JSON says the rest, and the second value says whether there is any (every param said
     /// in words, but the secrets the JSON masks anyway). Whom it writes to comes first (the
-    /// notification shows the first lines), and each line stays one ([`one_line`]). What Talk's
-    /// commands do is the engine's to say (`talk.rs`); `held` is the sound one of them would send.
+    /// notification shows the first lines), and each line stays one ([`one_line`]). What the
+    /// conversations' commands do is the engine's to say (`talk.rs`); `held` is the sound one of them would send.
     pub(super) fn told(&self, command: &str, params: &Value, held: Option<&voice::Held>) -> About {
         let mut about = match self.session.agent_talk(command, params) {
             Some(asked) => {
@@ -279,12 +279,6 @@ impl MailApp {
                     said.push("name");
                 }
             }
-            "teams.send" | "teams.create" => {
-                if let Some(c) = text("chat") {
-                    out.push(tf!("Send in “{chat}”", chat = c));
-                    said.push("chat");
-                }
-            }
             _ => {}
         }
         out
@@ -299,7 +293,7 @@ fn runs_quick_step(command: &str) -> bool {
 /// A line of the question, on one line and read in its own order: a line break in a subject or a
 /// name someone else wrote made a line of its own, read as one of the question's, and a mark that
 /// turns the reading direction hid what followed.
-fn one_line(line: &str) -> String {
+pub(super) fn one_line(line: &str) -> String {
     let plain: String = line.chars().filter(|c| !turns(*c)).map(|c| if c.is_control() { ' ' } else { c }).collect();
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -388,9 +382,8 @@ fn sending(s: &quatrelle_engine::Session, c: &quatrelle_engine::Compose) -> Vec<
 }
 
 /// The servers, addresses and sign-ins `params` names, in words, wherever a password, the
-/// mailbox or what an agent read may go (`account.add`, `.update` and `.check`; the assistant,
-/// Teams and Webex settings; a subscription, a room, a picture fetched); the params said go in
-/// `said`.
+/// mailbox or what an agent read may go (`account.add`, `.update` and `.check`; the assistant and
+/// Webex settings; a subscription, a room); the params said go in `said`.
 fn servers(command: &str, params: &Value, said: &mut Vec<&'static str>) -> Vec<String> {
     let text = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
     let mut out = Vec::new();
@@ -449,14 +442,10 @@ fn servers(command: &str, params: &Value, said: &mut Vec<&'static str>) -> Vec<S
     match (command, url) {
         ("assistant.settings", Some(u)) => out.push(tf!("The assistant's server: {address}", address = u)),
         ("calendar.subscribe", Some(u)) => out.push(tf!("Subscribe to {address}", address = u)),
-        ("teams.picture", Some(u)) => {
-            out.push(tf!("Load a picture from {address}", address = u));
-            said.push("kind");
-        }
         ("calendar.webexRoom", Some(u)) => out.push(tf!("Webex room: {address}", address = u)),
         _ => {}
     }
-    if url.is_some() && matches!(command, "assistant.settings" | "calendar.subscribe" | "teams.picture" | "calendar.webexRoom") {
+    if url.is_some() && matches!(command, "assistant.settings" | "calendar.subscribe" | "calendar.webexRoom") {
         said.push("url");
     }
     if command == "assistant.settings"

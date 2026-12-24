@@ -54,8 +54,10 @@ pub struct AgentAsk {
     pub about: Vec<String>,
     /// The texts that go, whole.
     pub texts: Vec<String>,
-    /// What it acts on can't be named: it is said, and nobody can allow it.
+    /// What it acts on can't be named, or is refused to an agent: it is said, and nobody can allow it.
     pub unnamed: bool,
+    /// The one of its words that says why, when it is refused.
+    pub why: Option<String>,
     /// The sound it would send isn't here, to be sent (yet, or at all): nor can this be allowed.
     pub waits: bool,
     /// That sound, copied: what goes.
@@ -100,13 +102,15 @@ struct About {
     params: Vec<&'static str>,
     every: bool,
     unnamed: bool,
+    why: Option<String>,
     waits: bool,
 }
 
 impl AgentAsk {
     /// What it's about is `now`.
     fn tell(&mut self, now: About) {
-        (self.about, self.texts, self.all_said, self.unnamed, self.waits) = (now.lines, now.texts, now.every, now.unnamed, now.waits);
+        (self.about, self.texts, self.all_said) = (now.lines, now.texts, now.every);
+        (self.unnamed, self.why, self.waits) = (now.unnamed, now.why, now.waits);
     }
 
     /// Whether the question says what `now` does.
@@ -265,6 +269,7 @@ impl MailApp {
             about: Vec::new(),
             texts: Vec::new(),
             unnamed: false,
+            why: None,
             waits: false,
             held,
             all_said: false,
@@ -661,7 +666,8 @@ impl MailApp {
                 // words say every one.
                 let most = if ask.texts.is_empty() { 0.4 } else { 0.25 };
                 egui::ScrollArea::vertical().id_salt(("agent-about", ask.ticket)).max_height((room * most).max(60.0)).show(ui, |ui| {
-                    for line in &ask.about {
+                    // Why it can't be allowed is said by the buttons.
+                    for line in ask.about.iter().filter(|l| ask.why.as_ref() != Some(*l)) {
                         ui.add(egui::Label::new(egui::RichText::new(line.as_str()).color(t.text)).wrap());
                     }
                 });
@@ -677,9 +683,8 @@ impl MailApp {
                     });
                 }
                 if ask.unnamed {
-                    ui.add(
-                        egui::Label::new(egui::RichText::new(tl!("What this is about can't be named, so it can't be allowed.")).color(t.warn)).wrap(),
-                    );
+                    let why = ask.why.as_deref().unwrap_or(tl!("What this is about can't be named, so it can't be allowed."));
+                    ui.add(egui::Label::new(egui::RichText::new(why).color(t.warn)).wrap());
                 }
                 egui::CollapsingHeader::new(tl!("Details"))
                     .id_salt(("agent-ask", ask.ticket))

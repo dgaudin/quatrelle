@@ -9,7 +9,8 @@
 //! settings, leaving it and its pins (`settings.rs`), those Teams doesn't keep, kept on this
 //! computer only (`local.rs`: a favourite, notifications, a mute, archived, reminders), a message
 //! forwarded or answered privately and the links copied (`sharing.rs`), people of other
-//! organisations who write for the first time (`outside.rs`), and the Teams meetings
+//! organisations who write for the first time (`outside.rs`), what an agent's command would do, for the
+//! question about it (`asked.rs`), and the Teams meetings
 //! made from the calendar (`meetings.rs`, kept apart from [`TeamsState`]). Only the Teams worker
 //! (`net::teams`) talks to Graph and holds the copy and the outbox; the engine sends it jobs and
 //! applies what it reports, in windows that never grow with the copy (`window.rs`).
@@ -32,6 +33,7 @@ use quatrelle_model::{valid_oauth_client_id, valid_oauth_tenant};
 use super::*;
 
 mod announce;
+mod asked;
 mod changes;
 mod files;
 mod local;
