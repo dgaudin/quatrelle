@@ -131,7 +131,7 @@ impl Worker {
                         self.outbox_done.insert(item.id, Untold::Sent);
                     }
                     let folder = item.sent_folder.take();
-                    self.after_sent(item.id, &raw, folder, &item.options, elsewhere);
+                    self.after_sent(item.id, &raw, &item.recipients, folder, &item.options, elsewhere);
                     if let Some(e) = kept {
                         log::error!("{}: message {} sent, but the Outbox couldn't be told", self.acc.id, item.id);
                         self.notice(format!("{SENT_NOT_TAKEN_OUT}: {e}"));

@@ -223,7 +223,7 @@ impl Worker {
                     self.outbox_done.insert(item.id, Untold::Sent);
                 }
                 self.not_there(item.id);
-                self.after_sent(item.id, raw, item.sent_folder.clone(), &item.options, false);
+                self.after_sent(item.id, raw, &item.recipients, item.sent_folder.clone(), &item.options, false);
             }
             // Never the server's ([`Worker::on_server`] took it back): it stays here.
             Found::Unsent(_) => {}

@@ -55,6 +55,31 @@ fn copy_in(st: &Arc<Mutex<State>>, folder: &str) {
     }
 }
 
+/// Whoever was in Bcc is named in the user's own copy, as in Outlook's Sent Items, and never in what goes out.
+#[test]
+fn the_users_own_copy_names_who_was_in_bcc_and_what_goes_out_doesnt() {
+    let st = State::new();
+    let (mut pool, store, log) = online(&st, "sent-bcc");
+    pool.submit(Job::Send {
+        options: Default::default(),
+        account: "a1".into(),
+        id: 1,
+        raw: b"From: me@studio.example\r\nTo: zoe@studio.example\r\nSubject: Copy please\r\nMessage-ID: <c@x>\r\n\r\nhi\r\n".to_vec(),
+        from: "me@studio.example".into(),
+        recipients: vec!["zoe@studio.example".into(), "kai@studio.example".into()],
+        sent_folder: None,
+    });
+    until(&pool, "sent", |e| matches!(e, Event::Sent { id: 1, .. }));
+    let said = log.join().unwrap();
+    let (envelope, message) = said.split_once("DATA").unwrap();
+    assert!(envelope.contains("RCPT TO:<kai@studio.example>") && !message.contains("kai@") && !message.contains("Bcc"), "{said}");
+    copy_in(&st, "Sent");
+    let raw = st.lock().unwrap().mailbox("Sent").unwrap().msgs[0].raw.clone();
+    assert_eq!(quatrelle_mime::parse(&raw).unwrap().bcc.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(), ["kai@studio.example"]);
+    pool.submit(Job::Remove { account: "a1".into() });
+    let _ = std::fs::remove_dir_all(store.root());
+}
+
 /// A server with no Sent folder (GreenMail, a new account on many hosts): one is made, the copy
 /// goes in it, and the account knows it as Sent Items. It was kept nowhere, and nothing said so.
 #[test]

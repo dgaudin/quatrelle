@@ -61,6 +61,9 @@ In Sent as usual, in another folder of the same account, or nowhere.
 | Microsoft 365 | the server files the copy in Sent Items by itself; it is then moved, or deleted there (its administrator's recoverable items may keep it for a time) |
 | Gmail over SMTP | the choice isn't offered: the server keeps every copy by itself |
 
+The copy names whoever was in **Bcc**, and the message that goes out never does. Not on JMAP, where the
+copy is the very message handed to the server.
+
 What happens to the copy never sends the message again. A folder that has gone gives way to Sent, and a
 copy Microsoft 365 won't let go of, or hadn't filed after about fifteen seconds, stays in Sent Items: a
 notice says so each time.

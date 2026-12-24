@@ -151,7 +151,7 @@ impl Worker {
             Ok(elsewhere) => {
                 log::info!("{}: message {id} sent to {} recipient(s)", self.acc.id, recipients.len());
                 self.sink.emit(Event::Sent { account: self.id(), id: *id });
-                self.file_sent_quick(raw, sent_folder.clone(), options, elsewhere);
+                self.file_sent_quick(raw, recipients, sent_folder.clone(), options, elsewhere);
             }
             Err(e) if e.is_retryable() => {
                 log::info!("{}: sending on the second connection: {e}; left to the main one", self.acc.id);
@@ -269,7 +269,7 @@ impl Worker {
     /// A sent message's copy: Exchange, Graph and JMAP file it themselves; IMAP servers get one
     /// (not Gmail, which files its own). Then the main connection reads Sent Items, now and, where
     /// the server files it a moment later, again then.
-    pub(super) fn file_sent_quick(&mut self, raw: &[u8], sent_folder: Option<String>, options: &SendOptions, elsewhere: bool) {
+    pub(super) fn file_sent_quick(&mut self, raw: &[u8], recipients: &[String], sent_folder: Option<String>, options: &SendOptions, elsewhere: bool) {
         // What the main connection has listed since this one started.
         if let Ok(listed) = self.store.load_folders(&self.acc.id)
             && !listed.is_empty()
@@ -282,7 +282,7 @@ impl Worker {
                 .or(sent_folder.filter(|_| options.copy.folder().is_none()))
                 .or_else(|| self.folders.iter().find(|f| f.role == FolderRole::Sent).map(|f| f.path.clone()))
         } else {
-            match self.append_copy(raw, sent_folder, &options.copy) {
+            match self.append_copy(raw, recipients, sent_folder, &options.copy) {
                 Ok(Some(f)) => {
                     log::info!("{}: sent copy saved in {f}", self.acc.id);
                     Some(f)
@@ -445,7 +445,7 @@ impl Worker {
             }
             return;
         }
-        self.after_sent(id, raw, sent_folder, &options, sent.unwrap_or(false));
+        self.after_sent(id, raw, recipients, sent_folder, &options, sent.unwrap_or(false));
     }
 
     /// Mail handed to this connection that it won't send now: the account stops (moving to
@@ -475,7 +475,15 @@ impl Worker {
 
     /// A message went out: tell the engine and file a copy where it goes (`options`; `elsewhere`:
     /// the server put it in Sent for want of the folder chosen).
-    pub(super) fn after_sent(&mut self, id: u64, raw: &[u8], sent_folder: Option<String>, options: &SendOptions, elsewhere: bool) {
+    pub(super) fn after_sent(
+        &mut self,
+        id: u64,
+        raw: &[u8],
+        recipients: &[String],
+        sent_folder: Option<String>,
+        options: &SendOptions,
+        elsewhere: bool,
+    ) {
         self.sink.emit(Event::Sent { account: self.id(), id });
         if self.acc.is_api() {
             // Filed when it was submitted.
@@ -508,9 +516,10 @@ impl Worker {
             if let Some(Conn::Pop) = self.conn.as_ref() {
                 let Some(folder) = self.local_copy_folder(sent_folder.clone(), &options.copy) else { return Ok(None) };
                 let flags = quatrelle_model::Flags { seen: true, ..Default::default() };
-                return crate::pop::file_locally(&self.store, &self.acc.id, &folder, raw, flags, now()).map(|_| Some(folder));
+                let copy = settling::own_copy(raw, recipients);
+                return crate::pop::file_locally(&self.store, &self.acc.id, &folder, &copy, flags, now()).map(|_| Some(folder));
             }
-            self.append_copy(raw, sent_folder.clone(), &options.copy)
+            self.append_copy(raw, recipients, sent_folder.clone(), &options.copy)
         })();
         match r {
             Ok(Some(folder)) => {

@@ -8,6 +8,12 @@ use quatrelle_model::job::{COPY_IN_SENT, COPY_STAYED};
 
 use super::*;
 
+/// The message `raw`, gone to `recipients`, as the user's own copy keeps it: whoever was in Bcc named, as in
+/// Outlook's Sent Items. What went out, `raw`, never names them.
+pub(super) fn own_copy(raw: &[u8], recipients: &[String]) -> Vec<u8> {
+    crate::exchange::delayed::with_bcc(raw, recipients).unwrap_or_else(|_| raw.to_vec())
+}
+
 /// What's said when a sent copy couldn't be saved.
 pub(super) fn no_copy(copy: &SentCopy, e: &NetError) -> String {
     match copy {
@@ -56,10 +62,11 @@ impl Worker {
     /// A sent message's copy put on the IMAP server: the folder it's in; `None`, none was wanted,
     /// or there's no Sent folder for it. A folder chosen that the server refuses (deleted
     /// meanwhile, read-only) gives way to Sent, which is said.
-    pub(super) fn append_copy(&mut self, raw: &[u8], sent_folder: Option<String>, copy: &SentCopy) -> Result<Option<String>> {
+    pub(super) fn append_copy(&mut self, raw: &[u8], recipients: &[String], sent_folder: Option<String>, copy: &SentCopy) -> Result<Option<String>> {
         if *copy == SentCopy::None {
             return Ok(None);
         }
+        let raw = &own_copy(raw, recipients);
         let mut given = sent_folder;
         let mut refused = false;
         if let Some(chosen) = copy.folder() {

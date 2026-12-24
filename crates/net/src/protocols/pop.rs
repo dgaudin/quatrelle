@@ -870,12 +870,14 @@ mod tests {
             id: 1,
             raw,
             from: "me@pop.example".into(),
-            recipients: vec!["ana@pop.example".into()],
+            recipients: vec!["ana@pop.example".into(), "kai@pop.example".into()],
             sent_folder: Some("Sent Items".into()),
         });
         until(&pool, "sent", &|e| matches!(e, Event::Sent { id: 1, .. }));
-        assert!(smtp.join().unwrap().contains("RCPT TO:<ana@pop.example>"));
-        assert_eq!(here("Sent Items", 1).messages.len(), 1);
+        let said = smtp.join().unwrap();
+        assert!(said.contains("RCPT TO:<ana@pop.example>") && said.contains("RCPT TO:<kai@pop.example>") && !said.contains("Bcc"));
+        let copy = here("Sent Items", 1).messages[0].key.clone();
+        assert!(store.read_body(&copy).unwrap().starts_with(b"Bcc: kai@pop.example\r\n"), "named in the user's own copy");
         pool.submit(Job::Remove { account: "p1".into() });
         let _ = std::fs::remove_dir_all(dir);
     }
