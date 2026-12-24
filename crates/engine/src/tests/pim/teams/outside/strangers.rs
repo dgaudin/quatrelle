@@ -65,6 +65,20 @@ fn a_stranger_accepted_is_one_no_more() {
     assert!(teams_jobs(&mut s).is_empty());
 }
 
+/// Nothing is forwarded to them: their conversation isn't among those it can be, nor opened with it.
+#[test]
+fn nothing_is_forwarded_to_a_stranger() {
+    for stranger in [true, false] {
+        let (mut s, chat) = with_desk(stranger);
+        s.apply(teams_event(teams::Event::Chats { rows: vec![row(2, 20)] }));
+        open(&mut s, "19:chat2@thread.v2");
+        let m = ChatMessage { body: quatrelle_mime::teams_text("The dates"), chat: "19:chat2@thread.v2".into(), id: "7".into(), ..msg("", 7) };
+        s.apply(teams_event(teams::Event::Messages { chat: "19:chat2@thread.v2".into(), messages: vec![m], fresh: true, older: false }));
+        assert_eq!(s.teams.forward_targets().any(|r| r.id == chat), !stranger);
+        assert_eq!(s.run("teams.forward", &json!({"chat": "19:chat2@thread.v2", "message": "7", "to": chat})).is_ok(), !stranger);
+    }
+}
+
 /// "Ignore" hides it, as any conversation: nothing else goes.
 #[test]
 fn a_stranger_ignored_is_hidden() {

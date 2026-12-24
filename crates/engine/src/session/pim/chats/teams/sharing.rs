@@ -52,10 +52,10 @@ impl TeamsState {
         m.web_url.as_deref().filter(|u| teams_own(u))
     }
 
-    /// The chats a message can be forwarded to: those the user is still in and can write in, in
-    /// the list's order.
+    /// The chats a message can be forwarded to: those the user is still in and can write in, not a
+    /// stranger's, in the list's order.
     pub fn forward_targets(&self) -> impl Iterator<Item = &ChatRow> {
-        self.rows.iter().filter(|r| !r.left && !r.unreadable)
+        self.rows.iter().filter(|r| !r.left && !r.unreadable && !r.stranger)
     }
 }
 
