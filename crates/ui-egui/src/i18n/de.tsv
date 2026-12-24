@@ -4594,3 +4594,43 @@ tick	Read	Gelesen
 	In place of: “{text}”	Anstelle von: „{text}“
 	This message will not be sent: “{text}”	Diese Nachricht wird nicht gesendet: „{text}“
 	This can't be undone.	Das lässt sich nicht rückgängig machen.
+# Teams with people outside the organisation: a conversation begun with them, and what Teams refuses.
+	In their own Teams	Im eigenen Teams
+	They must switch to your organization in Teams to see this conversation	Diese Person muss in Teams zu Ihrer Organisation wechseln, um diese Unterhaltung zu sehen
+	Teams didn't let you write to {address}	Teams hat nicht zugelassen, dass Sie an {address} schreiben
+	Either no one uses Teams at this address, or one of the two organizations doesn't allow it.	Entweder nutzt niemand Teams unter dieser Adresse, oder eine der beiden Organisationen lässt es nicht zu.
+	A personal address can be reached from Teams only	Eine private Adresse ist nur von Teams aus erreichbar
+	Write an e-mail instead	Stattdessen eine E-Mail schreiben
+	They may have to accept in Teams before they can answer	Diese Person muss vielleicht erst in Teams annehmen, bevor sie antworten kann
+	Start a conversation in Teams	Eine Unterhaltung in Teams beginnen
+# Teams with people outside the organisation: the files sent to them, and theirs.
+	Send it by e-mail	Per E-Mail senden
+	Shared with {people}, outside your organization	Geteilt mit {people}, außerhalb Ihrer Organisation
+	OneDrive didn't let you share it with {people} yet	OneDrive hat noch nicht zugelassen, dass Sie es für {people} freigeben
+	Share it in OneDrive	In OneDrive freigeben
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Geben Sie es dort einmal frei und wählen Sie dann Erneut versuchen: OneDrive fügt die Person möglicherweise als Gast zu Ihrer Organisation hinzu
+	Teams doesn't say who is in this conversation: the file can't be shared here	Teams sagt nicht, wer an dieser Unterhaltung teilnimmt: Die Datei kann hier nicht freigegeben werden
+	In another organization's OneDrive	Im OneDrive einer anderen Organisation
+	Send files to people outside my organization	Dateien an Personen außerhalb meiner Organisation senden
+# Teams with people outside the organisation: who writes for the first time, until they are accepted.
+	Links and files stay off until you accept	Links und Dateien bleiben inaktiv, bis Sie annehmen
+	Their organization has no domain of its own	Die Organisation dieser Person hat keine eigene Domäne
+	They have the name of someone you know, at another address	Diese Person trägt den Namen von jemandem, den Sie kennen, unter einer anderen Adresse
+stranger	Accept	Annehmen
+stranger	Ignore	Ignorieren
+	Block or report in Teams	In Teams blockieren oder melden
+	Someone outside your organization wants to chat	Jemand außerhalb Ihrer Organisation möchte chatten
+	Teams doesn't say who else is here	Teams sagt nicht, wer sonst noch hier ist
+	Accept someone outside your organization	Jemanden außerhalb Ihrer Organisation annehmen
+# Teams with people outside the organisation: the meetings they come to.
+	People outside	Externe Personen
+	What my organization decides	Was meine Organisation festlegt
+	Signed-in people come in directly	Angemeldete Personen treten direkt bei
+	Anyone with the link comes in directly	Alle mit dem Link treten direkt bei
+	Everyone waits for me	Alle warten auf mich
+	Who can present	Wer präsentieren kann
+	My organization	Meine Organisation
+	Only me	Nur ich
+	Guests outside your organization may have to wait in the lobby	Gäste außerhalb Ihrer Organisation müssen möglicherweise im Wartebereich warten
+	The meeting's conversation	Die Unterhaltung der Besprechung
+	Who comes in to your Teams meetings	Wer Ihren Teams-Besprechungen beitritt

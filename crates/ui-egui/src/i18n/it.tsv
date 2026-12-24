@@ -4597,3 +4597,43 @@ tick	Read	Letto
 	In place of: “{text}”	Al posto di: «{text}»
 	This message will not be sent: “{text}”	Questo messaggio non verrà inviato: «{text}»
 	This can't be undone.	L'operazione non si può annullare.
+# Teams with people outside the organisation: a conversation begun with them, and what Teams refuses.
+	In their own Teams	Nel proprio Teams
+	They must switch to your organization in Teams to see this conversation	Questa persona deve passare alla tua organizzazione in Teams per vedere questa conversazione
+	Teams didn't let you write to {address}	Teams non ti ha permesso di scrivere a {address}
+	Either no one uses Teams at this address, or one of the two organizations doesn't allow it.	O nessuno usa Teams a questo indirizzo, o una delle due organizzazioni non lo consente.
+	A personal address can be reached from Teams only	Un indirizzo personale si può raggiungere solo da Teams
+	Write an e-mail instead	Scrivi invece un'e-mail
+	They may have to accept in Teams before they can answer	Questa persona potrebbe dover accettare in Teams prima di poter rispondere
+	Start a conversation in Teams	Avviare una conversazione in Teams
+# Teams with people outside the organisation: the files sent to them, and theirs.
+	Send it by e-mail	Invialo per e-mail
+	Shared with {people}, outside your organization	Condiviso con {people}, all'esterno della tua organizzazione
+	OneDrive didn't let you share it with {people} yet	OneDrive non ti ha ancora permesso di condividerlo con {people}
+	Share it in OneDrive	Condividilo in OneDrive
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Condividilo lì una volta, poi scegli Riprova: OneDrive può aggiungere questa persona alla tua organizzazione come ospite
+	Teams doesn't say who is in this conversation: the file can't be shared here	Teams non dice chi è in questa conversazione: il file non può essere condiviso qui
+	In another organization's OneDrive	Nel OneDrive di un'altra organizzazione
+	Send files to people outside my organization	Invia file a persone esterne alla mia organizzazione
+# Teams with people outside the organisation: who writes for the first time, until they are accepted.
+	Links and files stay off until you accept	I link e i file restano disattivati finché non accetti
+	Their organization has no domain of its own	La sua organizzazione non ha un dominio proprio
+	They have the name of someone you know, at another address	Questa persona ha il nome di qualcuno che conosci, a un altro indirizzo
+stranger	Accept	Accetta
+stranger	Ignore	Ignora
+	Block or report in Teams	Blocca o segnala in Teams
+	Someone outside your organization wants to chat	Qualcuno esterno alla tua organizzazione vuole conversare
+	Teams doesn't say who else is here	Teams non dice chi altro c'è qui
+	Accept someone outside your organization	Accettare qualcuno esterno alla tua organizzazione
+# Teams with people outside the organisation: the meetings they come to.
+	People outside	Persone esterne
+	What my organization decides	Ciò che decide la mia organizzazione
+	Signed-in people come in directly	Le persone che hanno eseguito l'accesso entrano direttamente
+	Anyone with the link comes in directly	Chiunque abbia il link entra direttamente
+	Everyone waits for me	Tutti mi aspettano
+	Who can present	Chi può presentare
+	My organization	La mia organizzazione
+	Only me	Solo io
+	Guests outside your organization may have to wait in the lobby	Gli invitati esterni alla tua organizzazione potrebbero dover attendere in sala d'attesa
+	The meeting's conversation	La conversazione della riunione
+	Who comes in to your Teams meetings	Chi entra nelle tue riunioni di Teams

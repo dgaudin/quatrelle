@@ -4606,3 +4606,43 @@ tick	Read	已读
 	In place of: “{text}”	原内容：“{text}”
 	This message will not be sent: “{text}”	此消息将不会发送：“{text}”
 	This can't be undone.	此操作无法撤消。
+# Teams with people outside the organisation: a conversation begun with them, and what Teams refuses.
+	In their own Teams	在其自己的 Teams 中
+	They must switch to your organization in Teams to see this conversation	此人必须在 Teams 中切换到你的组织才能看到此对话
+	Teams didn't let you write to {address}	Teams 不允许你向 {address} 发送消息
+	Either no one uses Teams at this address, or one of the two organizations doesn't allow it.	要么没有人在此地址使用 Teams，要么两个组织之一不允许。
+	A personal address can be reached from Teams only	个人地址只能通过 Teams 联系
+	Write an e-mail instead	改为写电子邮件
+	They may have to accept in Teams before they can answer	对方可能需要先在 Teams 中接受，然后才能回复
+	Start a conversation in Teams	在 Teams 中开始对话
+# Teams with people outside the organisation: the files sent to them, and theirs.
+	Send it by e-mail	通过电子邮件发送
+	Shared with {people}, outside your organization	已与组织外部的 {people} 共享
+	OneDrive didn't let you share it with {people} yet	OneDrive 尚未允许你与 {people} 共享它
+	Share it in OneDrive	在 OneDrive 中共享
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	在那里共享一次，然后选择“重试”：OneDrive 可能会将对方作为访客添加到你的组织
+	Teams doesn't say who is in this conversation: the file can't be shared here	Teams 未说明此对话中有哪些人：无法在此共享文件
+	In another organization's OneDrive	在其他组织的 OneDrive 中
+	Send files to people outside my organization	向组织外部的人员发送文件
+# Teams with people outside the organisation: who writes for the first time, until they are accepted.
+	Links and files stay off until you accept	在你接受之前，链接和文件保持停用
+	Their organization has no domain of its own	对方的组织没有自己的域名
+	They have the name of someone you know, at another address	此人与你认识的某人同名，但地址不同
+stranger	Accept	接受
+stranger	Ignore	忽略
+	Block or report in Teams	在 Teams 中阻止或举报
+	Someone outside your organization wants to chat	组织外部的人员想与你对话
+	Teams doesn't say who else is here	Teams 未说明这里还有谁
+	Accept someone outside your organization	接受组织外部的人员
+# Teams with people outside the organisation: the meetings they come to.
+	People outside	外部人员
+	What my organization decides	由我的组织决定
+	Signed-in people come in directly	已登录的人员可直接加入
+	Anyone with the link comes in directly	拥有链接的任何人都可直接加入
+	Everyone waits for me	所有人都等我
+	Who can present	谁可以演示
+	My organization	我的组织
+	Only me	仅限我
+	Guests outside your organization may have to wait in the lobby	组织外部的与会者可能需要在大厅等候
+	The meeting's conversation	会议的对话
+	Who comes in to your Teams meetings	谁可以加入你的 Teams 会议

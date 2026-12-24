@@ -4596,3 +4596,43 @@ tick	Read	Gelezen
 	In place of: “{text}”	In plaats van: “{text}”
 	This message will not be sent: “{text}”	Dit bericht wordt niet verzonden: “{text}”
 	This can't be undone.	Dit kan niet ongedaan worden gemaakt.
+# Teams with people outside the organisation: a conversation begun with them, and what Teams refuses.
+	In their own Teams	In het eigen Teams
+	They must switch to your organization in Teams to see this conversation	Deze persoon moet in Teams naar je organisatie overschakelen om dit gesprek te zien
+	Teams didn't let you write to {address}	Teams liet je niet schrijven naar {address}
+	Either no one uses Teams at this address, or one of the two organizations doesn't allow it.	Of niemand gebruikt Teams op dit adres, of een van de twee organisaties staat het niet toe.
+	A personal address can be reached from Teams only	Een persoonlijk adres is alleen vanuit Teams te bereiken
+	Write an e-mail instead	In plaats daarvan een e-mail schrijven
+	They may have to accept in Teams before they can answer	Deze persoon moet misschien eerst in Teams accepteren voordat er een antwoord kan komen
+	Start a conversation in Teams	Een gesprek starten in Teams
+# Teams with people outside the organisation: the files sent to them, and theirs.
+	Send it by e-mail	Per e-mail verzenden
+	Shared with {people}, outside your organization	Gedeeld met {people}, buiten je organisatie
+	OneDrive didn't let you share it with {people} yet	OneDrive liet je het nog niet delen met {people}
+	Share it in OneDrive	Delen in OneDrive
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	Deel het daar één keer en kies dan Opnieuw proberen: OneDrive voegt deze persoon mogelijk als gast aan je organisatie toe
+	Teams doesn't say who is in this conversation: the file can't be shared here	Teams zegt niet wie er in dit gesprek zitten: het bestand kan hier niet worden gedeeld
+	In another organization's OneDrive	In de OneDrive van een andere organisatie
+	Send files to people outside my organization	Bestanden verzenden naar mensen buiten mijn organisatie
+# Teams with people outside the organisation: who writes for the first time, until they are accepted.
+	Links and files stay off until you accept	Koppelingen en bestanden blijven uitgeschakeld tot je accepteert
+	Their organization has no domain of its own	De organisatie van deze persoon heeft geen eigen domein
+	They have the name of someone you know, at another address	Deze persoon heeft de naam van iemand die je kent, op een ander adres
+stranger	Accept	Accepteren
+stranger	Ignore	Negeren
+	Block or report in Teams	Blokkeren of melden in Teams
+	Someone outside your organization wants to chat	Iemand buiten je organisatie wil een gesprek beginnen
+	Teams doesn't say who else is here	Teams zegt niet wie hier nog meer is
+	Accept someone outside your organization	Iemand buiten je organisatie accepteren
+# Teams with people outside the organisation: the meetings they come to.
+	People outside	Externe personen
+	What my organization decides	Wat mijn organisatie bepaalt
+	Signed-in people come in directly	Aangemelde personen komen direct binnen
+	Anyone with the link comes in directly	Iedereen met de link komt direct binnen
+	Everyone waits for me	Iedereen wacht op mij
+	Who can present	Wie kan presenteren
+	My organization	Mijn organisatie
+	Only me	Alleen ik
+	Guests outside your organization may have to wait in the lobby	Gasten buiten je organisatie moeten misschien in de lobby wachten
+	The meeting's conversation	Het gesprek van de vergadering
+	Who comes in to your Teams meetings	Wie binnenkomt in je Teams-vergaderingen

@@ -4595,3 +4595,43 @@ tick	Read	既読
 	In place of: “{text}”	置き換え前:「{text}」
 	This message will not be sent: “{text}”	このメッセージは送信されません:「{text}」
 	This can't be undone.	元に戻すことはできません。
+# Teams with people outside the organisation: a conversation begun with them, and what Teams refuses.
+	In their own Teams	相手自身の Teams で
+	They must switch to your organization in Teams to see this conversation	この会話を見るには、相手が Teams でこちらの組織に切り替える必要があります
+	Teams didn't let you write to {address}	Teams により {address} への送信が許可されませんでした
+	Either no one uses Teams at this address, or one of the two organizations doesn't allow it.	このアドレスで Teams を使っている人がいないか、どちらかの組織が許可していません。
+	A personal address can be reached from Teams only	個人用のアドレスには Teams からのみ連絡できます
+	Write an e-mail instead	代わりにメールを書く
+	They may have to accept in Teams before they can answer	相手が返信するには、先に Teams で承諾する必要があるかもしれません
+	Start a conversation in Teams	Teams で会話を始める
+# Teams with people outside the organisation: the files sent to them, and theirs.
+	Send it by e-mail	メールで送る
+	Shared with {people}, outside your organization	組織外の {people} と共有
+	OneDrive didn't let you share it with {people} yet	OneDrive ではまだ {people} との共有が許可されていません
+	Share it in OneDrive	OneDrive で共有する
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	そこで一度共有してから「再試行」を選んでください。OneDrive が相手をゲストとして組織に追加することがあります
+	Teams doesn't say who is in this conversation: the file can't be shared here	Teams がこの会話の参加者を示さないため、ここではファイルを共有できません
+	In another organization's OneDrive	別の組織の OneDrive 内
+	Send files to people outside my organization	組織外の人にファイルを送る
+# Teams with people outside the organisation: who writes for the first time, until they are accepted.
+	Links and files stay off until you accept	承諾するまで、リンクとファイルは無効のままです
+	Their organization has no domain of its own	相手の組織には独自のドメインがありません
+	They have the name of someone you know, at another address	あなたの知っている人と同じ名前ですが、アドレスが違います
+stranger	Accept	承諾
+stranger	Ignore	無視
+	Block or report in Teams	Teams でブロックまたは報告する
+	Someone outside your organization wants to chat	組織外の人が会話を希望しています
+	Teams doesn't say who else is here	Teams は他に誰がいるかを示しません
+	Accept someone outside your organization	組織外の人を承諾する
+# Teams with people outside the organisation: the meetings they come to.
+	People outside	組織外の人
+	What my organization decides	組織の設定に従う
+	Signed-in people come in directly	サインインしている人は直接参加できる
+	Anyone with the link comes in directly	リンクを知っている人は誰でも直接参加できる
+	Everyone waits for me	全員が自分を待つ
+	Who can present	発表できる人
+	My organization	自分の組織
+	Only me	自分のみ
+	Guests outside your organization may have to wait in the lobby	組織外の出席者はロビーで待つことになるかもしれません
+	The meeting's conversation	会議の会話
+	Who comes in to your Teams meetings	Teams 会議に参加できる人

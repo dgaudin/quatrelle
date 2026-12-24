@@ -4603,3 +4603,43 @@ tick	Read	تمت القراءة
 	In place of: “{text}”	بدلًا من: «{text}»
 	This message will not be sent: “{text}”	لن تُرسل هذه الرسالة: «{text}»
 	This can't be undone.	لا يمكن التراجع عن ذلك.
+# Teams with people outside the organisation: a conversation begun with them, and what Teams refuses.
+	In their own Teams	في Teams الخاص به
+	They must switch to your organization in Teams to see this conversation	على هذا الشخص التبديل إلى مؤسستك في Teams لرؤية هذه المحادثة
+	Teams didn't let you write to {address}	لم يسمح لك Teams بالكتابة إلى {address}
+	Either no one uses Teams at this address, or one of the two organizations doesn't allow it.	إما أن لا أحد يستخدم Teams بهذا العنوان، أو أن إحدى المؤسستين لا تسمح بذلك.
+	A personal address can be reached from Teams only	لا يمكن الوصول إلى عنوان شخصي إلا من Teams
+	Write an e-mail instead	كتابة بريد إلكتروني بدلًا من ذلك
+	They may have to accept in Teams before they can answer	قد يحتاج هذا الشخص إلى القبول في Teams قبل أن يتمكن من الرد
+	Start a conversation in Teams	بدء محادثة في Teams
+# Teams with people outside the organisation: the files sent to them, and theirs.
+	Send it by e-mail	إرساله بالبريد الإلكتروني
+	Shared with {people}, outside your organization	تمت المشاركة مع {people}، خارج مؤسستك
+	OneDrive didn't let you share it with {people} yet	لم يسمح لك OneDrive بعد بمشاركته مع {people}
+	Share it in OneDrive	مشاركته في OneDrive
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	شاركه هناك مرة واحدة، ثم اختر إعادة المحاولة: قد يضيف OneDrive هذا الشخص إلى مؤسستك كضيف
+	Teams doesn't say who is in this conversation: the file can't be shared here	لا يذكر Teams من في هذه المحادثة: لا يمكن مشاركة الملف هنا
+	In another organization's OneDrive	في OneDrive لمؤسسة أخرى
+	Send files to people outside my organization	إرسال ملفات إلى أشخاص خارج مؤسستي
+# Teams with people outside the organisation: who writes for the first time, until they are accepted.
+	Links and files stay off until you accept	تبقى الروابط والملفات معطّلة إلى أن تقبل
+	Their organization has no domain of its own	ليس لمؤسسة هذا الشخص نطاق خاص بها
+	They have the name of someone you know, at another address	يحمل هذا الشخص اسم شخص تعرفه، لكن بعنوان آخر
+stranger	Accept	قبول
+stranger	Ignore	تجاهل
+	Block or report in Teams	الحظر أو الإبلاغ في Teams
+	Someone outside your organization wants to chat	شخص من خارج مؤسستك يريد التحدث
+	Teams doesn't say who else is here	لا يذكر Teams من أيضًا هنا
+	Accept someone outside your organization	قبول شخص من خارج مؤسستك
+# Teams with people outside the organisation: the meetings they come to.
+	People outside	أشخاص من خارج المؤسسة
+	What my organization decides	ما تقرره مؤسستي
+	Signed-in people come in directly	يدخل من سجّل الدخول مباشرةً
+	Anyone with the link comes in directly	يدخل كل من لديه الرابط مباشرةً
+	Everyone waits for me	ينتظرني الجميع
+	Who can present	من يمكنه التقديم
+	My organization	مؤسستي
+	Only me	أنا فقط
+	Guests outside your organization may have to wait in the lobby	قد يضطر المدعوون من خارج مؤسستك إلى الانتظار في الردهة
+	The meeting's conversation	محادثة الاجتماع
+	Who comes in to your Teams meetings	من يدخل اجتماعات Teams الخاصة بك

@@ -4597,3 +4597,43 @@ tick	Read	읽음
 	In place of: “{text}”	바꾸기 전: “{text}”
 	This message will not be sent: “{text}”	이 메시지는 보내지지 않습니다: “{text}”
 	This can't be undone.	되돌릴 수 없습니다.
+# Teams with people outside the organisation: a conversation begun with them, and what Teams refuses.
+	In their own Teams	상대방 자신의 Teams에서
+	They must switch to your organization in Teams to see this conversation	이 대화를 보려면 상대방이 Teams에서 이쪽 조직으로 전환해야 합니다
+	Teams didn't let you write to {address}	Teams에서 {address}에게 메시지를 보내는 것을 허용하지 않았습니다
+	Either no one uses Teams at this address, or one of the two organizations doesn't allow it.	이 주소로 Teams를 사용하는 사람이 없거나, 두 조직 중 하나가 허용하지 않습니다.
+	A personal address can be reached from Teams only	개인 주소에는 Teams에서만 연락할 수 있습니다
+	Write an e-mail instead	대신 이메일 쓰기
+	They may have to accept in Teams before they can answer	상대방이 답장하려면 먼저 Teams에서 수락해야 할 수도 있습니다
+	Start a conversation in Teams	Teams에서 대화 시작
+# Teams with people outside the organisation: the files sent to them, and theirs.
+	Send it by e-mail	이메일로 보내기
+	Shared with {people}, outside your organization	조직 외부의 {people}와(과) 공유
+	OneDrive didn't let you share it with {people} yet	OneDrive에서 아직 {people}와(과)의 공유를 허용하지 않았습니다
+	Share it in OneDrive	OneDrive에서 공유
+	Share it there once, then choose Retry: OneDrive may add them to your organization as a guest	그곳에서 한 번 공유한 다음 다시 시도를 선택하세요. OneDrive가 상대방을 조직에 게스트로 추가할 수 있습니다
+	Teams doesn't say who is in this conversation: the file can't be shared here	Teams에서 이 대화에 누가 있는지 알려 주지 않아 여기서는 파일을 공유할 수 없습니다
+	In another organization's OneDrive	다른 조직의 OneDrive에 있음
+	Send files to people outside my organization	조직 외부 사람에게 파일 보내기
+# Teams with people outside the organisation: who writes for the first time, until they are accepted.
+	Links and files stay off until you accept	수락할 때까지 링크와 파일은 비활성 상태로 유지됩니다
+	Their organization has no domain of its own	상대방의 조직에는 자체 도메인이 없습니다
+	They have the name of someone you know, at another address	아는 사람과 이름이 같지만 주소가 다릅니다
+stranger	Accept	수락
+stranger	Ignore	무시
+	Block or report in Teams	Teams에서 차단 또는 신고
+	Someone outside your organization wants to chat	조직 외부의 사람이 대화를 원합니다
+	Teams doesn't say who else is here	Teams에서 여기에 또 누가 있는지 알려 주지 않습니다
+	Accept someone outside your organization	조직 외부의 사람 수락
+# Teams with people outside the organisation: the meetings they come to.
+	People outside	외부 사람
+	What my organization decides	조직에서 정한 대로
+	Signed-in people come in directly	로그인한 사람은 바로 들어옴
+	Anyone with the link comes in directly	링크가 있는 사람은 누구나 바로 들어옴
+	Everyone waits for me	모두 나를 기다림
+	Who can present	발표할 수 있는 사람
+	My organization	내 조직
+	Only me	나만
+	Guests outside your organization may have to wait in the lobby	조직 외부의 참석자는 대기실에서 기다려야 할 수도 있습니다
+	The meeting's conversation	회의 대화
+	Who comes in to your Teams meetings	Teams 회의에 들어오는 사람
