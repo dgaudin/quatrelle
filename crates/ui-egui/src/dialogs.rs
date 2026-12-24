@@ -46,7 +46,7 @@ pub use mailbox::*;
 pub use moving::MoveForm;
 pub use names::{AddressSearch, NamesForm};
 pub use organize::*;
-pub use other::{FileHolds, PrintForm};
+pub use other::{FileHolds, PrintForm, ShortcutList};
 pub use writing::*;
 
 /// What closing Quatrelle would lose of the user's voice messages, of the files they share in a Talk
@@ -486,6 +486,10 @@ pub enum Dialog {
     /// Someone else's message made the start of a new one, or one that loses its encryption: said
     /// before it opens (`writing/again.rs`).
     Again(AgainForm),
+    /// Ctrl+Y: a folder of any account, found by its name and opened.
+    GoToFolder(folders::GoTo),
+    /// Every key of the window, with the user's own (File › Options › General).
+    Shortcuts(Box<other::ShortcutList>),
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
@@ -728,6 +732,7 @@ fn body(
         Dialog::Recover(..) => recovering::draw(ui, d, s, t, acts),
         Dialog::ConfirmDelete { .. }
         | Dialog::MoveTo { .. }
+        | Dialog::GoToFolder(..)
         | Dialog::FolderName { .. }
         | Dialog::MoveFolder { .. }
         | Dialog::DeleteFolder { .. }
@@ -777,6 +782,7 @@ fn body(
         | Dialog::Contact(..)
         | Dialog::Snooze(..)
         | Dialog::CancelMeeting(..)
+        | Dialog::Shortcuts(..)
         | Dialog::Print(..) => other::draw(ui, d, s, pics, t, acts),
         Dialog::PgpKey { .. } | Dialog::PgpBackup { .. } | Dialog::PgpForget { .. } => pgp::draw(ui, d, t, acts),
         Dialog::OpenSharedCalendar(f) => calendars::draw(ui, f, s, people, t, acts),

@@ -8,6 +8,8 @@ use crate::look::portraits::Place;
 use quatrelle_engine::mime::OpenRisk;
 
 mod kinds;
+mod shortcut_list;
+pub use shortcut_list::ShortcutList;
 
 /// The question before a file opens in another program (a message's attachment, an
 /// appointment's or a contact's file): its name and what opening it can do; Open and Cancel.
@@ -406,6 +408,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, pics: &mut crate::r
         }
         Dialog::Snooze(f) => crate::pim_dialogs::snooze(ui, f, s, t, acts),
         Dialog::CancelMeeting(f) => crate::pim_dialogs::cancel(ui, f, t, acts),
+        Dialog::Shortcuts(f) => shortcut_list::draw(ui, f, t),
         Dialog::Print(f) => print(ui, f, s, t, acts),
         // Every other kind is shown by its own group (`body`).
         _ => true,

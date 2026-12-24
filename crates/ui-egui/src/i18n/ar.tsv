@@ -4804,3 +4804,14 @@ signature	New	جديد
 	this contact group is on its server now: choose it again	أصبحت مجموعة جهات الاتصال هذه على خادمها الآن: اخترها من جديد
 	this contact group's members are being asked of its server: try again in a moment	يُطلب أعضاء مجموعة جهات الاتصال هذه من خادمها: أعد المحاولة بعد لحظات
 	Contact group: “{name}”	مجموعة جهات الاتصال: «{name}»
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	الانتقال إلى علبة الوارد
+	Flag for follow-up, with its dates	وضع علامة للمتابعة مع تواريخها
+	Next pane	الجزء التالي
+	Previous pane	الجزء السابق
+	Show the ribbon's letters	إظهار أحرف الشريط
+	Ribbon	الشريط
+	Side pane	الجزء الجانبي
+	Go to folder	الانتقال إلى مجلد
+	No folder matches.	لا يوجد مجلد مطابق.

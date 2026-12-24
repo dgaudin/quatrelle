@@ -35,7 +35,7 @@ pub(crate) use found::open_hit;
 pub(crate) use found::{CalSearch, found};
 pub(crate) use hours::{Hours, LINE, clock_secs, instant};
 pub use pick::Pick;
-pub(crate) use pick::{DayDrag, SlotDrag, StripDrag, new_event, new_meeting};
+pub(crate) use pick::{DayDrag, SlotDrag, StripDrag, meeting_asked, new_event};
 #[cfg(test)]
 pub(crate) use schedule::lane_id as schedule_lane_id;
 pub(crate) use shading::{off_across, off_color};

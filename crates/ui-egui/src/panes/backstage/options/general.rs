@@ -50,6 +50,9 @@ pub(super) fn general(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Act
                 }
             });
         });
+        if ui.button(tl!("Keyboard shortcuts")).clicked() {
+            acts.push(Action::Dialog(Dialog::Shortcuts(Box::new(crate::dialogs::ShortcutList::new(s, &st.keymap)))));
+        }
         // The interface's text size (the comment on issue #267): the whole window larger or
         // smaller, as a browser zooms; the keys say the same.
         o.setting(

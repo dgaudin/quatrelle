@@ -4795,3 +4795,14 @@ signature	New	Neu
 	this contact group is on its server now: choose it again	diese Kontaktgruppe ist jetzt auf ihrem Server: wählen Sie sie erneut aus
 	this contact group's members are being asked of its server: try again in a moment	die Mitglieder dieser Kontaktgruppe werden beim Server abgefragt: versuchen Sie es gleich noch einmal
 	Contact group: “{name}”	Kontaktgruppe: „{name}“
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	Zum Posteingang
+	Flag for follow-up, with its dates	Zur Nachverfolgung kennzeichnen, mit Daten
+	Next pane	Nächster Bereich
+	Previous pane	Vorheriger Bereich
+	Show the ribbon's letters	Buchstaben im Menüband anzeigen
+	Ribbon	Menüband
+	Side pane	Seitenbereich
+	Go to folder	Zu Ordner wechseln
+	No folder matches.	Kein Ordner gefunden.

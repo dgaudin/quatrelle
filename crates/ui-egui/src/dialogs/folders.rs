@@ -7,6 +7,8 @@
 
 use super::*;
 
+mod go_to;
+pub use go_to::GoTo;
 mod move_across;
 mod permissions;
 pub use move_across::NewFolder;
@@ -55,6 +57,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, t: &Tokens, acts: &
             }
             !cancel
         }
+        Dialog::GoToFolder(f) => go_to::draw(ui, s, t, acts, f),
         Dialog::MoveTo { filter, chosen, copy, new_folder } => move_across::draw(ui, s, t, acts, filter, chosen, new_folder, *copy),
         Dialog::FolderName { account, parent, rename, name, error } => {
             ui.set_width(360.0);

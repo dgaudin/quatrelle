@@ -656,6 +656,9 @@ fn folder_row(s: &Session, t: &Tokens, ui: &mut Ui, acts: &mut Vec<Action>, f: &
             acts.push(Action::Run("view.collapse", json!({"key": folder_key(&f.account, &f.path), "collapsed": false})));
         }
     }
+    if selected {
+        crate::app::panes::first(ui.ctx(), crate::app::panes::Pane::Folders, &resp);
+    }
     if f.selectable && resp.clicked() {
         acts.push(Action::Run("folder.open", json!({"account": f.account, "folder": f.path})));
     }

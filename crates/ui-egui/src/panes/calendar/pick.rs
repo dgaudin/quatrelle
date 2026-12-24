@@ -99,6 +99,18 @@ pub(super) fn enter(s: &Session, st: &UiState, ui: &mut Ui, items: &[AgendaItem]
     }
 }
 
+/// New meeting's form, from its button or its key: over the time or the days selected, else at
+/// the next half hour.
+pub(crate) fn meeting_asked(s: &Session, pick: Option<&Pick>) -> Action {
+    new_meeting(s, pick).unwrap_or_else(|| {
+        let mut d = Dialog::new_event(s, None);
+        if let Dialog::Event(f) = &mut d {
+            f.inviting = true;
+        }
+        Action::Dialog(d)
+    })
+}
+
 /// The meeting Enter opens over the stretch of half hours or the days selected, when the view
 /// still shows it: an all-day meeting over the days, in their calendar; over the free time
 /// selected on a row of the Schedule view, with whose row it is invited (a room booked).

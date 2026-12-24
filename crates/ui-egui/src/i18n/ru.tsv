@@ -4800,3 +4800,14 @@ signature	New	Создать
 	this contact group is on its server now: choose it again	эта группа контактов теперь на своём сервере: выберите её снова
 	this contact group's members are being asked of its server: try again in a moment	участники этой группы контактов запрашиваются у сервера: повторите чуть позже
 	Contact group: “{name}”	Группа контактов: «{name}»
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	Перейти во входящие
+	Flag for follow-up, with its dates	Пометить к исполнению с датами
+	Next pane	Следующая область
+	Previous pane	Предыдущая область
+	Show the ribbon's letters	Показать буквы на ленте
+	Ribbon	Лента
+	Side pane	Боковая область
+	Go to folder	Перейти к папке
+	No folder matches.	Папки не найдены.

@@ -5,11 +5,14 @@
 
 use crate::*;
 
+mod anywhere;
 pub(crate) mod keymap;
+pub(crate) mod panes;
 mod text_menu;
 
 use keymap::Bound;
 
+pub(crate) use anywhere::{advanced_search_asked, people_box_drawn};
 pub(crate) use text_menu::{own_menu, text_box_menu};
 pub use text_menu::{picked_input, plain_paste_input};
 pub(crate) use text_menu::{take_menu_pasted, take_plain_pasted};
@@ -155,8 +158,24 @@ impl MailApp {
                 k.key(&combo).is_some() || k.begins_pair(&combo) || first.as_ref().is_some_and(|(f, _)| k.pair(f, &combo).is_some())
             };
             let plain = !(m.command || m.ctrl || m.alt);
+            // The browser's own (its address bar, its whole screen).
+            if cfg!(target_arch = "wasm32") && matches!(key, Key::F6 | Key::F11) {
+                continue;
+            }
             // Single keys type text when a text box has focus.
-            if typing && plain && !matches!(key, Key::F9 | Key::Escape) {
+            if typing && plain && !panes::beside_typing(key, m.shift) {
+                continue;
+            }
+            // Nor do they act on the messages from another pane F6 went to.
+            if plain
+                && !typing
+                && !own
+                && !panes::beside_typing(key, m.shift)
+                && let Some(pane) = panes::elsewhere(ctx)
+            {
+                if let Some((id, params)) = panes::plain_key(pane, self.session.module, &combo) {
+                    self.run(id, params);
+                }
                 continue;
             }
             // Writing a message: its own keys (formatting, Ctrl+R aligns right…), not the main
@@ -165,7 +184,10 @@ impl MailApp {
                 if combo == "Mod+Shift+B" {
                     self.ui.dialog = Some(Dialog::select_names(c, "to"));
                 }
-                if !matches!(combo.as_str(), "Mod+S" | "Mod+Enter") {
+                let opens = !plain && reg.by_shortcut(&combo).is_some_and(|c| anywhere::from_anywhere(c.id));
+                if !matches!(combo.as_str(), "Mod+S" | "Mod+Enter")
+                    && !(opens || plain && panes::beside_typing(key, m.shift) && key != Key::Escape && key != Key::F9)
+                {
                     continue;
                 }
             }
@@ -349,6 +371,9 @@ impl MailApp {
                         continue;
                     }
                     self.act(Action::DeleteMail { for_good });
+                    continue;
+                }
+                if given.is_none() && self.opens_by_key(ctx, id) {
                     continue;
                 }
                 if matches!(id, "mail.move" | "mail.copy") {
@@ -616,6 +641,10 @@ pub fn browser_claims_key(key: &str, ctrl: bool, alt: bool, shift: bool, meta: b
     }
     let function = k.name().strip_prefix('F').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
     if !(ctrl || meta || function) {
+        return false;
+    }
+    // F6 goes to the address bar and F11 to the whole screen: the browser keeps those two.
+    if matches!(k, Key::F6 | Key::F11) {
         return false;
     }
     let combo = combo_of(k, egui::Modifiers { alt, ctrl, shift, mac_cmd: meta, command: ctrl || meta });

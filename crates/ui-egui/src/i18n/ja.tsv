@@ -4796,3 +4796,14 @@ signature	New	新規作成
 	this contact group is on its server now: choose it again	この連絡先グループは現在サーバー上にあります: もう一度選んでください
 	this contact group's members are being asked of its server: try again in a moment	この連絡先グループのメンバーをサーバーに問い合わせています: 少し後でもう一度お試しください
 	Contact group: “{name}”	連絡先グループ: “{name}”
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	受信トレイへ移動
+	Flag for follow-up, with its dates	日付を指定してフラグを設定
+	Next pane	次のウィンドウ
+	Previous pane	前のウィンドウ
+	Show the ribbon's letters	リボンの文字を表示
+	Ribbon	リボン
+	Side pane	サイド ウィンドウ
+	Go to folder	フォルダーを選んで開く
+	No folder matches.	一致するフォルダーはありません。

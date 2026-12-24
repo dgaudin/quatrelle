@@ -17,7 +17,7 @@ pub(super) fn chip_rect(ctx: &egui::Context, item: &AgendaItem) -> egui::Rect {
 }
 
 /// The appointment's form opened (as a dialog, or already in a window of its own).
-pub(super) fn form(a: &MailApp) -> Option<&crate::dialogs::pim_dialogs::EventForm> {
+pub(in crate::tests) fn form(a: &MailApp) -> Option<&crate::dialogs::pim_dialogs::EventForm> {
     match &a.ui.dialog {
         Some(Dialog::Event(f)) => Some(&**f),
         _ => a.ui.event_windows.last().map(|(_, f)| &**f),

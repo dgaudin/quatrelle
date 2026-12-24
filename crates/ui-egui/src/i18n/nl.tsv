@@ -4797,3 +4797,14 @@ signature	New	Nieuw
 	this contact group is on its server now: choose it again	deze contactgroep staat nu op de server: kies haar opnieuw
 	this contact group's members are being asked of its server: try again in a moment	de leden van deze contactgroep worden bij de server opgevraagd: probeer het zo meteen opnieuw
 	Contact group: “{name}”	Contactgroep: “{name}”
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	Naar Postvak IN
+	Flag for follow-up, with its dates	Markeren om op te volgen, met datums
+	Next pane	Volgend venster
+	Previous pane	Vorig venster
+	Show the ribbon's letters	De letters van het lint tonen
+	Ribbon	Lint
+	Side pane	Zijvenster
+	Go to folder	Naar een map gaan
+	No folder matches.	Geen map komt overeen.

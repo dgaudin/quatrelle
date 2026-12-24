@@ -4799,3 +4799,14 @@ signature	New	Nueva
 	this contact group is on its server now: choose it again	este grupo de contactos ya está en su servidor: elíjalo de nuevo
 	this contact group's members are being asked of its server: try again in a moment	se están pidiendo al servidor los miembros de este grupo de contactos: inténtelo de nuevo en un momento
 	Contact group: “{name}”	Grupo de contactos: «{name}»
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	Ir a la bandeja de entrada
+	Flag for follow-up, with its dates	Marcar para seguimiento, con sus fechas
+	Next pane	Panel siguiente
+	Previous pane	Panel anterior
+	Show the ribbon's letters	Mostrar las letras de la cinta de opciones
+	Ribbon	Cinta de opciones
+	Side pane	Panel lateral
+	Go to folder	Ir a una carpeta
+	No folder matches.	Ninguna carpeta coincide.

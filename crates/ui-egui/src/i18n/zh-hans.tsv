@@ -4807,3 +4807,14 @@ signature	New	新建
 	this contact group is on its server now: choose it again	此联系人组现已在其服务器上：请重新选择
 	this contact group's members are being asked of its server: try again in a moment	正在向服务器请求此联系人组的成员：请稍后重试
 	Contact group: “{name}”	联系人组：“{name}”
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	转到收件箱
+	Flag for follow-up, with its dates	标记后续标志并设置日期
+	Next pane	下一个窗格
+	Previous pane	上一个窗格
+	Show the ribbon's letters	显示功能区的字母
+	Ribbon	功能区
+	Side pane	侧窗格
+	Go to folder	转到文件夹
+	No folder matches.	没有匹配的文件夹。

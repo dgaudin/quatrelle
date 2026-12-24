@@ -28,7 +28,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
         acts.push(crate::calendar::new_event(s, st.cal_pick.as_ref()));
     }
     if widgets::big_button(ui, Icon::People, "New meeting", &t, any).on_hover_text(tl!("An appointment you invite people to")).clicked() {
-        acts.push(new_meeting(s, st));
+        acts.push(crate::calendar::meeting_asked(s, st.cal_pick.as_ref()));
     }
     let r = widgets::big_more(ui, "New items", &t);
     egui::Popup::menu(&r).show(|ui| {
@@ -38,7 +38,7 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
                 ui.close();
             }
             if ui.button(tl!("Meeting")).clicked() {
-                acts.push(new_meeting(s, st));
+                acts.push(crate::calendar::meeting_asked(s, st.cal_pick.as_ref()));
                 ui.close();
             }
             if ui.button(tl!("Email message")).clicked() {
@@ -88,17 +88,6 @@ pub(super) fn home(s: &Session, st: &mut UiState, ui: &mut Ui, groups: &mut widg
     groups.end(ui, &t, "Share");
     groups.fold(ui, &t, "Find", Icon::Search, |ui| widgets::small_stack(ui, |ui| shared::find_people(s, st, ui, acts)));
     groups.last(ui, &t, "Find");
-}
-
-/// A meeting over the time or the days selected, else one at the next half hour.
-fn new_meeting(s: &Session, st: &UiState) -> Action {
-    crate::calendar::new_meeting(s, st.cal_pick.as_ref()).unwrap_or_else(|| {
-        let mut d = Dialog::new_event(s, None);
-        if let Dialog::Event(f) = &mut d {
-            f.inviting = true;
-        }
-        Action::Dialog(d)
-    })
 }
 
 /// Day, Work week, Week, Month and Schedule view, the one shown lit (Home's Arrange, View's

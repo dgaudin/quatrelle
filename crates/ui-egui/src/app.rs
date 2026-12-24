@@ -48,10 +48,10 @@ pub(crate) use frame::{Caught, guarded_window};
 pub(crate) use frame::{PanicAt, panic_if};
 pub use keys::browser_claims_key;
 pub(crate) use keys::delete_from_window;
-pub(crate) use keys::keymap;
 pub(crate) use keys::own_menu;
 #[cfg(test)]
 pub(crate) use keys::text_box_menu;
+pub(crate) use keys::{advanced_search_asked, keymap, panes, people_box_drawn};
 pub use keys::{picked_input, plain_paste_input};
 pub(crate) use keys::{take_menu_pasted, take_plain_pasted};
 #[cfg(test)]

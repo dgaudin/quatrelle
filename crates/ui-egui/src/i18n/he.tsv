@@ -4796,3 +4796,14 @@ signature	New	חדשה
 	this contact group is on its server now: choose it again	קבוצת אנשי הקשר הזו נמצאת כעת בשרת שלה: יש לבחור אותה שוב
 	this contact group's members are being asked of its server: try again in a moment	חברי קבוצת אנשי הקשר הזו מתבקשים מהשרת: יש לנסות שוב בעוד רגע
 	Contact group: “{name}”	קבוצת אנשי קשר: “{name}”
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	מעבר לדואר הנכנס
+	Flag for follow-up, with its dates	סימון למעקב, עם התאריכים שלו
+	Next pane	החלונית הבאה
+	Previous pane	החלונית הקודמת
+	Show the ribbon's letters	הצגת האותיות של רצועת הכלים
+	Ribbon	רצועת הכלים
+	Side pane	חלונית צד
+	Go to folder	מעבר לתיקייה
+	No folder matches.	אין תיקייה תואמת.

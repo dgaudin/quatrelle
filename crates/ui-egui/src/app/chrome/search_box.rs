@@ -170,6 +170,8 @@ impl MailApp {
     fn advanced_search(&mut self, ctx: &egui::Context, at: egui::Rect, form: &mut Advanced, acts: &mut Vec<Action>) -> Option<egui::Rect> {
         let t = self.ui.tokens;
         let mut close = false;
+        // Opened by its key: the first field takes the keyboard.
+        let mut take = ctx.data_mut(|d| d.remove_temp::<bool>(crate::app::advanced_search_asked())).is_some();
         let area = egui::Area::new(egui::Id::unique("search-advanced")).order(egui::Order::Foreground).fixed_pos(at.min).show(ctx, |ui| {
             egui::Frame::popup(ui.style()).inner_margin(Margin::same(12)).show(ui, |ui| {
                 ui.set_width((at.width() - 24.0).max(320.0));
@@ -187,6 +189,9 @@ impl MailApp {
                     ] {
                         ui.label(RichText::new(label).color(t.dim));
                         let r = ui.add(egui::TextEdit::singleline(value).desired_width(f32::INFINITY));
+                        if std::mem::take(&mut take) {
+                            r.request_focus();
+                        }
                         enter |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                         ui.end_row();
                     }

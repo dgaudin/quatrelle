@@ -4810,3 +4810,14 @@ signature	New	新增
 	this contact group is on its server now: choose it again	此連絡人群組現已在其伺服器上：請重新選擇
 	this contact group's members are being asked of its server: try again in a moment	正在向伺服器要求此連絡人群組的成員：請稍後重試
 	Contact group: “{name}”	連絡人群組：「{name}」
+
+# Going about by the keyboard: a folder by its name, the window's panes, the ribbon's letters.
+	Go to the Inbox	移至收件匣
+	Flag for follow-up, with its dates	標示待處理並設定日期
+	Next pane	下一個窗格
+	Previous pane	上一個窗格
+	Show the ribbon's letters	顯示功能區的字母
+	Ribbon	功能區
+	Side pane	側窗格
+	Go to folder	前往資料夾
+	No folder matches.	沒有符合的資料夾。

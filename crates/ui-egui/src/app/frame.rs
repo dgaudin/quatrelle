@@ -7,6 +7,7 @@ use crate::*;
 
 use super::chrome::RIBBON_H;
 use super::chrome::caption::{self, TOP_BAR_H, TOP_BAR_MARGIN};
+use super::keys::panes::{self, Pane};
 
 mod closing;
 mod guard;
@@ -425,6 +426,7 @@ impl MailApp {
                     self.ui.ribbon_groups.insert(key, next);
                 });
             self.ui.ribbon_panel_rect = Some(ribbon.response.rect);
+            panes::drawn(&ctx, Pane::Ribbon, ribbon.response.rect);
             // A newer Quatrelle ready to install (or a copy left from before): a bar of its own.
             if self.update_bar_wanted() {
                 egui::Panel::top("update-bar")
@@ -507,6 +509,7 @@ impl MailApp {
                 .size_range(170.0..=380.0)
                 .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(6, 8)));
             egui::Panel::show_switched(ui, &mut expanded, strip, full, |ui, wide| {
+                panes::drawn(&ctx, Pane::Folders, ui.max_rect().expand(6.0));
                 if !wide {
                     ui.vertical_centered(|ui| {
                         let chevron = if rtl { Icon::ChevronLeft } else { Icon::ChevronRight };
@@ -553,8 +556,14 @@ impl MailApp {
                     .default_size(230.0)
                     .size_range(190.0..=320.0)
                     .frame(egui::Frame::new().fill(t.chrome).inner_margin(Margin::symmetric(10, 8)))
-                    .show(ui, |ui| calendar::todo_bar(&self.session, &mut self.ui, ui, &mut acts));
+                    .show(ui, |ui| {
+                        panes::drawn(&ctx, Pane::Todo, ui.max_rect().expand(8.0));
+                        calendar::todo_bar(&self.session, &mut self.ui, ui, &mut acts)
+                    });
                 self.ui.pane_sizes.drawn(ui, bar);
+            }
+            if module != Module::Mail {
+                panes::drawn(&ctx, Pane::Main, ui.available_rect_before_wrap());
             }
             match (module, pane) {
                 (Module::Calendar, _) => {
@@ -596,10 +605,12 @@ impl MailApp {
                     ReadingPane::Right => {
                         let beside = self.ui.pane_sizes.give(ui, "list", 0, 390.0, 280.0..=720.0);
                         start("list").resizable(true).default_size(390.0).size_range(280.0..=720.0).frame(list_frame).show(ui, |ui| {
+                            panes::drawn(&ctx, Pane::List, ui.max_rect());
                             list::show(&self.session, &mut self.ui, ui, &mut acts);
                         });
                         self.ui.pane_sizes.drawn(ui, beside);
                         egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
+                            panes::drawn(&ctx, Pane::Main, ui.max_rect());
                             reading::show(&mut self.session, &mut self.ui, ui, &mut acts);
                         });
                     }
@@ -612,19 +623,23 @@ impl MailApp {
                         egui::Panel::top("list-above").resizable(true).default_size(300.0).size_range(140.0..=most).frame(list_frame).show(
                             ui,
                             |ui| {
+                                panes::drawn(&ctx, Pane::List, ui.max_rect());
                                 list::show(&self.session, &mut self.ui, ui, &mut acts);
                             },
                         );
                         self.ui.pane_sizes.drawn(ui, above);
                         egui::CentralPanel::default().frame(egui::Frame::new().fill(t.surface)).show(ui, |ui| {
+                            panes::drawn(&ctx, Pane::Main, ui.max_rect());
                             reading::show(&mut self.session, &mut self.ui, ui, &mut acts);
                         });
                     }
                     ReadingPane::Off => {
                         egui::CentralPanel::default().frame(list_frame).show(ui, |ui| {
                             if self.session.compose.is_some() {
+                                panes::drawn(&ctx, Pane::Main, ui.max_rect());
                                 reading::show(&mut self.session, &mut self.ui, ui, &mut acts);
                             } else {
+                                panes::drawn(&ctx, Pane::List, ui.max_rect());
                                 list::show(&self.session, &mut self.ui, ui, &mut acts);
                             }
                         });
@@ -633,6 +648,7 @@ impl MailApp {
             }
         }
 
+        self.pane_reached(ui);
         self.message_windows(&ctx, &mut acts);
         self.source_windows(&ctx, &mut acts);
         self.attached_windows(&ctx, &mut acts);

@@ -90,16 +90,16 @@ fn the_schedule_view_draws_a_row_a_calendar_and_prepares_a_meeting() {
         }
         _ => panic!("not an event form"),
     }
-    match crate::calendar::new_meeting(&a.session, a.ui.cal_pick.as_ref()) {
-        Some(crate::Action::Dialog(Dialog::Event(f))) => assert!(f.inviting && f.guests.is_empty()),
+    match crate::calendar::meeting_asked(&a.session, a.ui.cal_pick.as_ref()) {
+        crate::Action::Dialog(Dialog::Event(f)) => assert!(f.inviting && f.guests.is_empty()),
         _ => panic!("not an event form"),
     }
     // A room's row books the room.
     a.run("calendar.schedule", json!({"group": "Rooms"}));
     let room = a.session.schedule_rows().0.first().cloned().expect("a room's row");
     a.ui.cal_pick = Some(Pick::Lane { day: a.session.cal_days().0, first: 40, last: 40, account: "sample".into(), calendar: room.calendar.clone() });
-    match crate::calendar::new_meeting(&a.session, a.ui.cal_pick.as_ref()) {
-        Some(crate::Action::Dialog(Dialog::Event(f))) => {
+    match crate::calendar::meeting_asked(&a.session, a.ui.cal_pick.as_ref()) {
+        crate::Action::Dialog(Dialog::Event(f)) => {
             assert!(f.rooms.iter().any(|(_, e)| *e == room.email) && f.guests.is_empty(), "{:?} {}", f.rooms, f.guests);
         }
         _ => panic!("not an event form"),

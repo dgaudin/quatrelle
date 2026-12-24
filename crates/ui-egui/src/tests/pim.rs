@@ -5,7 +5,7 @@
 
 use super::*;
 
-mod calendar_clicks;
+pub(in crate::tests) mod calendar_clicks;
 mod calendar_delete;
 mod calendar_groups;
 pub(super) mod calendar_hours;

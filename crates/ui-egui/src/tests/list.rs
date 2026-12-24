@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod by_keys;
 mod columns;
 mod deleting;
 mod elsewhere;
