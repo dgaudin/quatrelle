@@ -4668,3 +4668,26 @@ stranger	Ignore	Ignorer
 	For every Teams meeting made from now on	Pour toutes les réunions Teams créées à partir de maintenant
 	This only reads who comes in: nothing changes	Ceci lit seulement qui entre : rien ne change
 	The Teams meeting is deleted	La réunion Teams est supprimée
+	Send again…	Renvoyer…
+	Edit as new message	Reprendre comme nouveau message
+	Edit as new message…	Reprendre comme nouveau message…
+	Start a new message from this one?	Commencer un nouveau message à partir de celui-ci ?
+	Open this message to send it again?	Ouvrir ce message pour le renvoyer ?
+	This message is from {author}, not from one of your addresses.	Expéditeur de ce message : {author}. Ce n’est pas une de vos adresses.
+	The new one goes from you: {from}.	Le nouveau partira de vous : {from}.
+	It opens with the same recipients: take out anyone who shouldn't get it.	Il s’ouvre avec les mêmes destinataires : retirez ceux qui ne doivent pas le recevoir.
+	This message went to {n} people: they aren't taken up. Add the ones you want.	Ce message est allé à {n} personnes : elles ne sont pas reprises. Ajoutez celles que vous voulez.
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	Ce message était chiffré. Le nouveau ne le sera pas : ce compte n’a rien pour le chiffrer.
+	The digital signature on it doesn't come with the new message.	Sa signature numérique ne suit pas dans le nouveau message.
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	Avec un certificat ou une clé OpenPGP pour le compte (Fichier › Informations › Sécurité), un message se signe ou se chiffre depuis son onglet Options.
+	Nothing is sent until you press Send.	Rien n’est envoyé tant que vous n’avez pas cliqué sur Envoyer.
+	this message is a draft: open it to carry on writing it	ce message est un brouillon : ouvrez-le pour continuer à l’écrire
+	this message is still in the Outbox: open it there to change it	ce message est encore dans la Boîte d’envoi : ouvrez-le là-bas pour le modifier
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	le message d’une réunion ne peut pas être renvoyé comme un courrier : modifiez la réunion dans le calendrier, qui prévient ses invités, ou transférez l’invitation
+	this message is encrypted: open it and let it be decrypted first	ce message est chiffré : ouvrez-le et laissez-le d’abord se déchiffrer
+	this message is too big to start a new one from: save its files, then attach them to a new message	ce message est trop gros pour être repris : enregistrez ses fichiers, puis joignez-les à un nouveau message
+	this message has too many files to start a new one from: save them, then attach those you need	ce message a trop de fichiers pour être repris : enregistrez-les, puis joignez ceux qu’il vous faut
+	this message can't be read	ce message est illisible
+	no account here can send mail: add one first	aucun compte ne peut envoyer de courrier ici : ajoutez-en un d’abord
+	The message was encrypted: this one is set to be encrypted too	Le message était chiffré : celui-ci le sera aussi
+	The message was signed: this one is set to be signed again as it's sent	Le message était signé : celui-ci sera signé de nouveau à l’envoi

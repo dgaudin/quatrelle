@@ -4665,3 +4665,26 @@ stranger	Ignore	להתעלם
 	For every Teams meeting made from now on	עבור כל פגישות Teams שייווצרו מעתה
 	This only reads who comes in: nothing changes	זה רק קורא מי נכנס: דבר לא משתנה
 	The Teams meeting is deleted	פגישת Teams נמחקת
+	Send again…	לשלוח שוב…
+	Edit as new message	עריכה כהודעה חדשה
+	Edit as new message…	עריכה כהודעה חדשה…
+	Start a new message from this one?	להתחיל הודעה חדשה מההודעה הזו?
+	Open this message to send it again?	לפתוח את ההודעה הזו כדי לשלוח אותה שוב?
+	This message is from {author}, not from one of your addresses.	ההודעה הזו היא מאת {author}, ולא מאחת הכתובות שלך.
+	The new one goes from you: {from}.	ההודעה החדשה יוצאת ממך: {from}.
+	It opens with the same recipients: take out anyone who shouldn't get it.	היא נפתחת עם אותם נמענים: הסר את מי שלא אמור לקבל אותה.
+	This message went to {n} people: they aren't taken up. Add the ones you want.	ההודעה הזו נשלחה אל {n} אנשים: הם לא מועברים. הוסף את מי שתרצה.
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	ההודעה הזו הייתה מוצפנת. החדשה לא תהיה: לחשבון הזה אין במה להצפין אותה.
+	The digital signature on it doesn't come with the new message.	החתימה הדיגיטלית שלה לא עוברת להודעה החדשה.
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	עם תעודה או מפתח OpenPGP לחשבון (קובץ › מידע › אבטחה), הודעה נחתמת או מוצפנת מהכרטיסייה אפשרויות שלה.
+	Nothing is sent until you press Send.	דבר לא נשלח עד שתלחץ על שלח.
+	this message is a draft: open it to carry on writing it	ההודעה הזו היא טיוטה: פתח אותה כדי להמשיך לכתוב
+	this message is still in the Outbox: open it there to change it	ההודעה הזו עדיין בדואר היוצא: פתח אותה שם כדי לשנות אותה
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	אי אפשר לשלוח שוב הודעה של פגישה כדואר: שנה את הפגישה בלוח השנה, שמודיע למוזמנים, או העבר את ההזמנה
+	this message is encrypted: open it and let it be decrypted first	ההודעה הזו מוצפנת: פתח אותה ותן לה להתפענח תחילה
+	this message is too big to start a new one from: save its files, then attach them to a new message	ההודעה הזו גדולה מכדי להתחיל ממנה הודעה חדשה: שמור את הקבצים שלה וצרף אותם להודעה חדשה
+	this message has too many files to start a new one from: save them, then attach those you need	בהודעה הזו יש יותר מדי קבצים כדי להתחיל ממנה הודעה חדשה: שמור אותם וצרף את הדרושים
+	this message can't be read	אי אפשר לקרוא את ההודעה הזו
+	no account here can send mail: add one first	אין כאן חשבון שיכול לשלוח דואר: הוסף חשבון תחילה
+	The message was encrypted: this one is set to be encrypted too	ההודעה הייתה מוצפנת: גם זו תהיה מוצפנת
+	The message was signed: this one is set to be signed again as it's sent	ההודעה הייתה חתומה: זו תיחתם מחדש בעת השליחה

@@ -493,6 +493,12 @@ impl MailApp {
                 let alone = found.iter().all(|f| *f == quatrelle_engine::SendCheck::MissingAttachment);
                 self.ui.dialog = Some(if alone && !found.is_empty() { Dialog::NoAttachment } else { Dialog::SendCheck(found) });
             }
+            // Someone else's message, or one that loses its encryption: said before it opens.
+            Ok(v) if let Some(ask) = dialogs::AgainForm::from_answer(id, &v) => {
+                // One opened apart has no dialog of its own: the main window's, brought forward.
+                self.ui.focus_main |= ask.message().is_some_and(|k| self.session.loose(&k).is_some());
+                self.ui.dialog = Some(Dialog::Again(ask));
+            }
             Ok(_) => {}
             // Not from an account that can send: said over the message, as why it didn't go.
             Err(CmdError::Disabled(_))

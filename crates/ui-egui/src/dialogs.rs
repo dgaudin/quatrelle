@@ -477,6 +477,9 @@ pub enum Dialog {
     TalkEntering(Box<crate::panes::talk::entering::EnteringForm>),
     /// Talk: a thread's new title, for everyone.
     TalkThread(Box<crate::panes::talk::threads::renaming::ThreadTitle>),
+    /// Someone else's message made the start of a new one, or one that loses its encryption: said
+    /// before it opens (`writing/again.rs`).
+    Again(AgainForm),
 }
 
 pub(crate) fn title(ui: &mut Ui, t: &Tokens, s: &str) {
@@ -747,7 +750,8 @@ fn body(
         | Dialog::Templates(..)
         | Dialog::CloudFiles(..)
         | Dialog::LinkRights(..)
-        | Dialog::BigFile(..) => writing::draw(ui, d, s, people, t, acts),
+        | Dialog::BigFile(..)
+        | Dialog::Again(..) => writing::draw(ui, d, s, people, t, acts),
         Dialog::ConfirmDeleteContact { .. }
         | Dialog::ConfirmDeleteServerRule { .. }
         | Dialog::DeleteOccurrence { .. }

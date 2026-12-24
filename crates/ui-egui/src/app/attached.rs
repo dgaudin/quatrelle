@@ -9,6 +9,9 @@ use crate::*;
 
 use super::guarded_window;
 
+/// The room the longest name of sending again, or starting a new message, takes with its icon.
+const AGAIN_ROOM: f32 = 300.0;
+
 impl MailApp {
     /// Each message read apart, in a native window (in the browser, a window in the page).
     pub(crate) fn attached_windows(&mut self, ctx: &egui::Context, acts: &mut Vec<Action>) {
@@ -65,6 +68,16 @@ impl MailApp {
                                 widgets::group_sep(ui, &t);
                                 if widgets::tool_button(ui, Icon::Inbox, "Save as…", &t, true).clicked() {
                                     acts.push(Action::SaveLoose(l.key.clone()));
+                                }
+                                // Last, its icon alone in a narrow window: it pushes none of the others out.
+                                let (icon, label, act) = crate::dialogs::again_item(session, &l.key);
+                                let again = if ui.available_width() > AGAIN_ROOM {
+                                    widgets::tool_button(ui, icon, label, &t, true)
+                                } else {
+                                    widgets::bar_icon_button(ui, icon, label, &t)
+                                };
+                                if again.clicked() {
+                                    acts.push(act);
                                 }
                                 // Drawn inside the page (the browser), the window has no title bar.
                                 if ui.ctx().embed_viewports() {

@@ -171,6 +171,13 @@ fn groups(ui: &mut Ui, s: &Session, tokens: &Tokens, w: &quatrelle_engine::Readi
     let r = widgets::big_button(ui, Icon::File, "Actions", &t, p.is_some());
     egui::Popup::menu(&r).show(|ui| {
         let item = |ui: &mut Ui, icon: Icon, label: &str| ui.button((widgets::menu_icon(Some(icon)), label)).clicked();
+        // First, as Outlook's Actions has it: the message sent again, or the start of a new one.
+        let (icon, label, act) = crate::dialogs::again_item(s, key);
+        if item(ui, icon, tl!(label)) {
+            acts.push(act);
+            ui.close();
+        }
+        ui.separator();
         for (icon, label, act) in [
             (Icon::Print, tl!("Print"), Action::Print),
             // Issue #323: as the reading pane's ⋯ has it, the message as it prints.

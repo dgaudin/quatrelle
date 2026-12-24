@@ -583,10 +583,12 @@ fn row_input(
         // One of several selected: answering and printing are for one message (they failed, or
         // asked where to save a PDF and then said nothing is open); greyed, as Outlook's.
         let several = s.selection.contains(&key) && s.selection.len() > 1;
+        let (again, again_label, take_up) = crate::dialogs::again_item(s, &key);
         for (icon, label, act) in [
             (Icon::Reply, tl!("Reply"), Action::Run("mail.reply", json!({}))),
             (Icon::ReplyAll, tl!("Reply all"), Action::Run("mail.replyAll", json!({}))),
             (Icon::Forward, tl!("Forward"), Action::Run("mail.forward", json!({}))),
+            (again, tl!(again_label), take_up),
             (Icon::Print, tl!("Quick print"), Action::QuickPrint),
         ] {
             if ui.add_enabled(!several, egui::Button::new((widgets::menu_icon(Some(icon)), label))).clicked() {

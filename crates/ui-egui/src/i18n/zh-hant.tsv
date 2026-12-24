@@ -4679,3 +4679,26 @@ stranger	Ignore	忽略
 	For every Teams meeting made from now on	適用於從現在起建立的所有 Teams 會議
 	This only reads who comes in: nothing changes	這只會讀取誰可以進入：不會變更任何內容
 	The Teams meeting is deleted	將刪除 Teams 會議
+	Send again…	再次傳送…
+	Edit as new message	以新郵件編輯
+	Edit as new message…	以新郵件編輯…
+	Start a new message from this one?	用這封郵件開始撰寫新郵件？
+	Open this message to send it again?	開啟這封郵件以再次傳送？
+	This message is from {author}, not from one of your addresses.	這封郵件來自 {author}，不是你的地址之一。
+	The new one goes from you: {from}.	新郵件由你寄出：{from}。
+	It opens with the same recipients: take out anyone who shouldn't get it.	它會帶著相同的收件者開啟：請移除不該收到的人。
+	This message went to {n} people: they aren't taken up. Add the ones you want.	這封郵件寄給了 {n} 個人：不會沿用這些收件者。請新增你需要的人。
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	這封郵件是加密的。新郵件不會加密：此帳戶沒有可用來加密的項目。
+	The digital signature on it doesn't come with the new message.	它的數位簽章不會帶到新郵件中。
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	帳戶有憑證或 OpenPGP 金鑰時（檔案 › 資訊 › 安全性），可以在郵件的「選項」索引標籤中簽署或加密。
+	Nothing is sent until you press Send.	在你按下「傳送」之前，不會傳送任何內容。
+	this message is a draft: open it to carry on writing it	這封郵件是草稿：請開啟它繼續撰寫
+	this message is still in the Outbox: open it there to change it	這封郵件仍在寄件匣中：請在那裡開啟它進行變更
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	會議郵件不能以一般郵件再次傳送：請在行事曆中變更會議以通知來賓，或轉寄邀請
+	this message is encrypted: open it and let it be decrypted first	這封郵件已加密：請先開啟它並等待解密
+	this message is too big to start a new one from: save its files, then attach them to a new message	這封郵件太大，無法用它開始撰寫新郵件：請儲存其檔案，再附加到新郵件
+	this message has too many files to start a new one from: save them, then attach those you need	這封郵件的檔案太多，無法用它開始撰寫新郵件：請儲存檔案，再附加需要的檔案
+	this message can't be read	無法讀取這封郵件
+	no account here can send mail: add one first	這裡沒有可以傳送郵件的帳戶：請先新增一個
+	The message was encrypted: this one is set to be encrypted too	原郵件是加密的：這封也將加密
+	The message was signed: this one is set to be signed again as it's sent	原郵件是簽署過的：這封將在傳送時重新簽署

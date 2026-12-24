@@ -4667,3 +4667,26 @@ stranger	Ignore	Ignorar
 	For every Teams meeting made from now on	Para todas as reuniões do Teams criadas a partir de agora
 	This only reads who comes in: nothing changes	Isto só lê quem entra: nada muda
 	The Teams meeting is deleted	A reunião do Teams é excluída
+	Send again…	Enviar novamente…
+	Edit as new message	Editar como nova mensagem
+	Edit as new message…	Editar como nova mensagem…
+	Start a new message from this one?	Começar uma nova mensagem a partir desta?
+	Open this message to send it again?	Abrir esta mensagem para enviá-la de novo?
+	This message is from {author}, not from one of your addresses.	Esta mensagem é de {author}, não de um dos seus endereços.
+	The new one goes from you: {from}.	A nova sai de você: {from}.
+	It opens with the same recipients: take out anyone who shouldn't get it.	Ela abre com os mesmos destinatários: retire quem não deve recebê-la.
+	This message went to {n} people: they aren't taken up. Add the ones you want.	Esta mensagem foi para {n} pessoas: elas não são incluídas. Adicione as que quiser.
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	Esta mensagem estava criptografada. A nova não estará: esta conta não tem com que criptografá-la.
+	The digital signature on it doesn't come with the new message.	A assinatura digital dela não vai para a nova mensagem.
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	Com um certificado ou uma chave OpenPGP para a conta (Arquivo › Informações › Segurança), uma mensagem é assinada ou criptografada na guia Opções.
+	Nothing is sent until you press Send.	Nada é enviado até você clicar em Enviar.
+	this message is a draft: open it to carry on writing it	esta mensagem é um rascunho: abra-a para continuar escrevendo
+	this message is still in the Outbox: open it there to change it	esta mensagem ainda está na Caixa de saída: abra-a lá para alterá-la
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	a mensagem de uma reunião não pode ser enviada de novo como email: altere a reunião no calendário, que avisa os convidados, ou encaminhe o convite
+	this message is encrypted: open it and let it be decrypted first	esta mensagem está criptografada: abra-a e espere ela ser descriptografada primeiro
+	this message is too big to start a new one from: save its files, then attach them to a new message	esta mensagem é grande demais para começar outra a partir dela: salve os arquivos e anexe-os a uma nova mensagem
+	this message has too many files to start a new one from: save them, then attach those you need	esta mensagem tem arquivos demais para começar outra a partir dela: salve-os e anexe os que precisar
+	this message can't be read	esta mensagem não pode ser lida
+	no account here can send mail: add one first	nenhuma conta aqui pode enviar emails: adicione uma primeiro
+	The message was encrypted: this one is set to be encrypted too	A mensagem estava criptografada: esta também estará
+	The message was signed: this one is set to be signed again as it's sent	A mensagem estava assinada: esta será assinada de novo ao ser enviada

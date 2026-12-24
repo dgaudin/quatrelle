@@ -4665,3 +4665,26 @@ stranger	Ignore	無視
 	For every Teams meeting made from now on	今後作成されるすべての Teams 会議に適用されます
 	This only reads who comes in: nothing changes	誰が入るかを読み取るだけで、何も変わりません
 	The Teams meeting is deleted	Teams 会議が削除されます
+	Send again…	もう一度送信する…
+	Edit as new message	新しいメッセージとして編集
+	Edit as new message…	新しいメッセージとして編集…
+	Start a new message from this one?	このメッセージをもとに新しいメッセージを作りますか?
+	Open this message to send it again?	もう一度送信するためにこのメッセージを開きますか?
+	This message is from {author}, not from one of your addresses.	このメッセージの差出人は {author} で、あなたのアドレスではありません。
+	The new one goes from you: {from}.	新しいメッセージはあなたから送られます: {from}。
+	It opens with the same recipients: take out anyone who shouldn't get it.	同じ宛先で開きます。受け取るべきでない人は外してください。
+	This message went to {n} people: they aren't taken up. Add the ones you want.	このメッセージの宛先は {n} 人です。引き継がれません。必要な人を追加してください。
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	このメッセージは暗号化されていました。新しいメッセージは暗号化されません。このアカウントには暗号化に使うものがありません。
+	The digital signature on it doesn't come with the new message.	このメッセージのデジタル署名は新しいメッセージには付きません。
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	アカウントに証明書か OpenPGP キーがあれば (ファイル › 情報 › セキュリティ)、メッセージの [オプション] タブで署名や暗号化ができます。
+	Nothing is sent until you press Send.	[送信] を押すまで何も送信されません。
+	this message is a draft: open it to carry on writing it	このメッセージは下書きです。続きを書くには開いてください
+	this message is still in the Outbox: open it there to change it	このメッセージはまだ送信トレイにあります。変更するにはそこで開いてください
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	会議のメッセージはメールとしてもう一度送信できません。予定表で会議を変更して出席者に知らせるか、招待を転送してください
+	this message is encrypted: open it and let it be decrypted first	このメッセージは暗号化されています。先に開いて復号してください
+	this message is too big to start a new one from: save its files, then attach them to a new message	このメッセージは大きすぎて新しいメッセージのもとにできません。ファイルを保存し、新しいメッセージに添付してください
+	this message has too many files to start a new one from: save them, then attach those you need	このメッセージはファイルが多すぎて新しいメッセージのもとにできません。保存して、必要なものを添付してください
+	this message can't be read	このメッセージは読み取れません
+	no account here can send mail: add one first	メールを送信できるアカウントがありません。先に追加してください
+	The message was encrypted: this one is set to be encrypted too	元のメッセージは暗号化されていました。このメッセージも暗号化されます
+	The message was signed: this one is set to be signed again as it's sent	元のメッセージは署名されていました。このメッセージも送信時に署名されます

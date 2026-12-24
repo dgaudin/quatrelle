@@ -139,6 +139,15 @@ fn respond_group(s: &Session, t: &theme::Tokens, ui: &mut Ui, acts: &mut Vec<Act
                 acts.push(Action::Run("mail.forwardAsAttachment", json!({})));
                 ui.close();
             }
+            // The message open sent again, or the start of a new one.
+            if let Some(key) = s.reading.as_ref().map(|r| &r.key) {
+                let (icon, label, act) = crate::dialogs::again_item(s, key);
+                let item = egui::Button::new((widgets::menu_icon(Some(icon)), tl!(label)));
+                if ui.add_enabled(enabled("mail.forward"), item).clicked() {
+                    acts.push(act);
+                    ui.close();
+                }
+            }
         });
     });
 }

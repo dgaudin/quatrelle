@@ -4673,3 +4673,26 @@ stranger	Ignore	تجاهل
 	For every Teams meeting made from now on	لجميع اجتماعات Teams التي تُنشأ من الآن فصاعدًا
 	This only reads who comes in: nothing changes	هذا يقرأ فقط من يدخل: لا يتغير شيء
 	The Teams meeting is deleted	يُحذف اجتماع Teams
+	Send again…	إرسال مرة أخرى…
+	Edit as new message	تحرير كرسالة جديدة
+	Edit as new message…	تحرير كرسالة جديدة…
+	Start a new message from this one?	هل تريد بدء رسالة جديدة من هذه الرسالة؟
+	Open this message to send it again?	هل تريد فتح هذه الرسالة لإرسالها مرة أخرى؟
+	This message is from {author}, not from one of your addresses.	هذه الرسالة من {author}، وليست من أحد عناوينك.
+	The new one goes from you: {from}.	الرسالة الجديدة تُرسل منك: {from}.
+	It opens with the same recipients: take out anyone who shouldn't get it.	تُفتح بالمستلمين أنفسهم: أزل من لا ينبغي أن يتلقاها.
+	This message went to {n} people: they aren't taken up. Add the ones you want.	أُرسلت هذه الرسالة إلى {n} شخص: لا يُنقلون إلى الجديدة. أضف من تريد.
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	كانت هذه الرسالة مشفّرة. لن تكون الجديدة كذلك: ليس لدى هذا الحساب ما يشفّرها به.
+	The digital signature on it doesn't come with the new message.	توقيعها الرقمي لا ينتقل إلى الرسالة الجديدة.
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	مع شهادة أو مفتاح OpenPGP للحساب (ملف › معلومات › الأمان)، تُوقَّع الرسالة أو تُشفَّر من علامة التبويب خيارات.
+	Nothing is sent until you press Send.	لا يُرسل شيء حتى تضغط على إرسال.
+	this message is a draft: open it to carry on writing it	هذه الرسالة مسودة: افتحها لمتابعة كتابتها
+	this message is still in the Outbox: open it there to change it	هذه الرسالة لا تزال في علبة الصادر: افتحها هناك لتغييرها
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	لا يمكن إرسال رسالة اجتماع مرة أخرى كبريد: غيّر الاجتماع في التقويم الذي يُعلم المدعوين، أو أعد توجيه الدعوة
+	this message is encrypted: open it and let it be decrypted first	هذه الرسالة مشفّرة: افتحها ودعها تُفك أولاً
+	this message is too big to start a new one from: save its files, then attach them to a new message	هذه الرسالة أكبر من أن تبدأ منها رسالة جديدة: احفظ ملفاتها ثم أرفقها برسالة جديدة
+	this message has too many files to start a new one from: save them, then attach those you need	في هذه الرسالة ملفات أكثر من أن تبدأ منها رسالة جديدة: احفظها ثم أرفق ما تحتاج إليه
+	this message can't be read	تتعذر قراءة هذه الرسالة
+	no account here can send mail: add one first	لا يوجد هنا حساب يمكنه إرسال البريد: أضف حساباً أولاً
+	The message was encrypted: this one is set to be encrypted too	كانت الرسالة مشفّرة: ستكون هذه مشفّرة أيضاً
+	The message was signed: this one is set to be signed again as it's sent	كانت الرسالة موقّعة: ستُوقَّع هذه من جديد عند إرسالها

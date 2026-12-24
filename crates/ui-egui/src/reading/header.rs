@@ -433,6 +433,12 @@ fn action_row(
             acts.push(Action::Run("mail.forwardAsAttachment", json!({})));
             ui.close();
         }
+        // Sent again, or the start of a new one.
+        let (icon, label, act) = crate::dialogs::again_item(s, &r.key);
+        if item(ui, icon, label) {
+            acts.push(act);
+            ui.close();
+        }
         // The subject made a box to type a new one in (issue #392).
         if s.summary(&r.key).is_some_and(|m| s.subject_refused_for(&r.key, m).is_none()) && item(ui, Icon::Edit, "Edit subject") {
             start_subject_edit(ui.ctx(), in_window, &r.key, &p.subject);

@@ -4667,3 +4667,26 @@ stranger	Ignore	무시
 	For every Teams meeting made from now on	지금부터 만드는 모든 Teams 회의에 적용됩니다
 	This only reads who comes in: nothing changes	누가 들어오는지 읽기만 하며 아무것도 바뀌지 않습니다
 	The Teams meeting is deleted	Teams 회의가 삭제됩니다
+	Send again…	다시 보내기…
+	Edit as new message	새 메시지로 편집
+	Edit as new message…	새 메시지로 편집…
+	Start a new message from this one?	이 메시지로 새 메시지를 시작할까요?
+	Open this message to send it again?	다시 보내기 위해 이 메시지를 열까요?
+	This message is from {author}, not from one of your addresses.	이 메시지는 {author}에게서 온 것이며, 내 주소에서 보낸 것이 아닙니다.
+	The new one goes from you: {from}.	새 메시지는 내 주소에서 보냅니다: {from}.
+	It opens with the same recipients: take out anyone who shouldn't get it.	같은 받는 사람으로 열립니다. 받으면 안 되는 사람은 빼세요.
+	This message went to {n} people: they aren't taken up. Add the ones you want.	이 메시지는 {n}명에게 갔습니다. 받는 사람은 가져오지 않습니다. 원하는 사람을 추가하세요.
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	이 메시지는 암호화되어 있었습니다. 새 메시지는 암호화되지 않습니다. 이 계정에는 암호화할 수단이 없습니다.
+	The digital signature on it doesn't come with the new message.	이 메시지의 디지털 서명은 새 메시지로 옮겨지지 않습니다.
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	계정에 인증서나 OpenPGP 키가 있으면(파일 › 정보 › 보안) 메시지의 옵션 탭에서 서명하거나 암호화할 수 있습니다.
+	Nothing is sent until you press Send.	보내기를 누를 때까지 아무것도 보내지 않습니다.
+	this message is a draft: open it to carry on writing it	이 메시지는 임시 보관 메시지입니다. 계속 쓰려면 여세요
+	this message is still in the Outbox: open it there to change it	이 메시지는 아직 보낼 편지함에 있습니다. 바꾸려면 거기에서 여세요
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	모임 메시지는 메일로 다시 보낼 수 없습니다. 일정에서 모임을 바꿔 참석자에게 알리거나 초대를 전달하세요
+	this message is encrypted: open it and let it be decrypted first	이 메시지는 암호화되어 있습니다. 먼저 열어서 해독되게 하세요
+	this message is too big to start a new one from: save its files, then attach them to a new message	이 메시지는 너무 커서 새 메시지로 시작할 수 없습니다. 파일을 저장한 뒤 새 메시지에 첨부하세요
+	this message has too many files to start a new one from: save them, then attach those you need	이 메시지는 파일이 너무 많아 새 메시지로 시작할 수 없습니다. 저장한 뒤 필요한 파일을 첨부하세요
+	this message can't be read	이 메시지를 읽을 수 없습니다
+	no account here can send mail: add one first	여기에는 메일을 보낼 수 있는 계정이 없습니다. 먼저 하나를 추가하세요
+	The message was encrypted: this one is set to be encrypted too	메시지가 암호화되어 있었습니다. 이 메시지도 암호화됩니다
+	The message was signed: this one is set to be signed again as it's sent	메시지가 서명되어 있었습니다. 이 메시지는 보낼 때 다시 서명됩니다

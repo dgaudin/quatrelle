@@ -35,6 +35,7 @@ impl Dialog {
                     | Dialog::CtrlEnter { .. }
                     | Dialog::SaveChanges
                     | Dialog::SendCheck(_)
+                    | Dialog::Again(_)
                     | Dialog::RiskyAttachment { .. }
                     | Dialog::RiskyComposeAttachment { .. }
                     | Dialog::RiskyItemFile { .. }
@@ -80,6 +81,7 @@ impl Dialog {
                 | Dialog::ProposeTime(_)
                 | Dialog::ForwardMeeting(_)
                 | Dialog::AcceptProposal(_)
+                | Dialog::Again(_)
         )
     }
 

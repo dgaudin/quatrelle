@@ -6,8 +6,11 @@
 
 use super::*;
 
+mod again;
 mod cloud;
 mod templates;
+pub use again::AgainForm;
+pub(crate) use again::menu_item as again_item;
 #[cfg(test)]
 pub(crate) use cloud::CloudStep;
 pub use cloud::{BigFileForm, CloudForm, RightsForm};
@@ -21,6 +24,7 @@ pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people
         Dialog::CloudFiles(f) => cloud::draw_cloud(ui, f, s, t, acts),
         Dialog::LinkRights(f) => cloud::draw_rights(ui, f, t, acts),
         Dialog::BigFile(f) => cloud::draw_big_file(ui, f, t, acts),
+        Dialog::Again(f) => again::draw(ui, f, t, acts),
         Dialog::SaveChanges => {
             ui.set_width(380.0);
             title(ui, t, "Want to save your changes?");

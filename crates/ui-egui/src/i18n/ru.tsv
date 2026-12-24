@@ -4669,3 +4669,26 @@ stranger	Ignore	Игнорировать
 	For every Teams meeting made from now on	Для всех собраний Teams, создаваемых с этого момента
 	This only reads who comes in: nothing changes	Это только чтение того, кто входит: ничего не меняется
 	The Teams meeting is deleted	Собрание Teams удаляется
+	Send again…	Отправить снова…
+	Edit as new message	Изменить как новое сообщение
+	Edit as new message…	Изменить как новое сообщение…
+	Start a new message from this one?	Начать новое сообщение на основе этого?
+	Open this message to send it again?	Открыть это сообщение, чтобы отправить его ещё раз?
+	This message is from {author}, not from one of your addresses.	Это сообщение от {author}, а не с одного из ваших адресов.
+	The new one goes from you: {from}.	Новое уйдёт от вас: {from}.
+	It opens with the same recipients: take out anyone who shouldn't get it.	Оно откроется с теми же получателями: уберите тех, кому оно не предназначено.
+	This message went to {n} people: they aren't taken up. Add the ones you want.	Это сообщение получили {n} человек: они не переносятся. Добавьте тех, кто нужен.
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	Это сообщение было зашифровано. Новое не будет: этой учётной записи нечем его зашифровать.
+	The digital signature on it doesn't come with the new message.	Его цифровая подпись не переходит в новое сообщение.
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	С сертификатом или ключом OpenPGP для учётной записи (Файл › Сведения › Безопасность) сообщение подписывают или шифруют на его вкладке «Параметры».
+	Nothing is sent until you press Send.	Ничего не отправляется, пока вы не нажмёте «Отправить».
+	this message is a draft: open it to carry on writing it	это сообщение — черновик: откройте его, чтобы продолжить писать
+	this message is still in the Outbox: open it there to change it	это сообщение ещё в папке «Исходящие»: откройте его там, чтобы изменить
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	сообщение о встрече нельзя отправить ещё раз как письмо: измените встречу в календаре, который известит приглашённых, или перешлите приглашение
+	this message is encrypted: open it and let it be decrypted first	это сообщение зашифровано: откройте его и сначала дождитесь расшифровки
+	this message is too big to start a new one from: save its files, then attach them to a new message	это сообщение слишком большое, чтобы начать с него новое: сохраните его файлы и вложите их в новое сообщение
+	this message has too many files to start a new one from: save them, then attach those you need	в этом сообщении слишком много файлов, чтобы начать с него новое: сохраните их и вложите нужные
+	this message can't be read	это сообщение не читается
+	no account here can send mail: add one first	ни одна учётная запись здесь не может отправлять почту: сначала добавьте её
+	The message was encrypted: this one is set to be encrypted too	Сообщение было зашифровано: это тоже будет зашифровано
+	The message was signed: this one is set to be signed again as it's sent	Сообщение было подписано: это будет подписано заново при отправке

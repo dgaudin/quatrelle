@@ -4664,3 +4664,26 @@ stranger	Ignore	Ignorieren
 	For every Teams meeting made from now on	Für alle Teams-Besprechungen, die ab jetzt erstellt werden
 	This only reads who comes in: nothing changes	Dies liest nur, wer hereinkommt: Es ändert sich nichts
 	The Teams meeting is deleted	Die Teams-Besprechung wird gelöscht
+	Send again…	Erneut senden…
+	Edit as new message	Als neue Nachricht bearbeiten
+	Edit as new message…	Als neue Nachricht bearbeiten…
+	Start a new message from this one?	Aus dieser Nachricht eine neue machen?
+	Open this message to send it again?	Diese Nachricht öffnen, um sie noch einmal zu senden?
+	This message is from {author}, not from one of your addresses.	Diese Nachricht kommt von {author}, nicht von einer Ihrer Adressen.
+	The new one goes from you: {from}.	Die neue geht von Ihnen aus: {from}.
+	It opens with the same recipients: take out anyone who shouldn't get it.	Sie öffnet sich mit denselben Empfängern: Entfernen Sie alle, die sie nicht bekommen sollen.
+	This message went to {n} people: they aren't taken up. Add the ones you want.	Diese Nachricht ging an {n} Personen: Sie werden nicht übernommen. Fügen Sie die gewünschten hinzu.
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	Diese Nachricht war verschlüsselt. Die neue wird es nicht sein: Dieses Konto hat nichts, um sie zu verschlüsseln.
+	The digital signature on it doesn't come with the new message.	Ihre digitale Signatur kommt nicht mit in die neue Nachricht.
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	Mit einem Zertifikat oder einem OpenPGP-Schlüssel für das Konto (Datei › Informationen › Sicherheit) wird eine Nachricht auf ihrer Registerkarte Optionen signiert oder verschlüsselt.
+	Nothing is sent until you press Send.	Nichts wird gesendet, bevor Sie auf Senden klicken.
+	this message is a draft: open it to carry on writing it	diese Nachricht ist ein Entwurf: öffnen Sie sie, um weiterzuschreiben
+	this message is still in the Outbox: open it there to change it	diese Nachricht ist noch im Postausgang: öffnen Sie sie dort, um sie zu ändern
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	die Nachricht einer Besprechung lässt sich nicht als E-Mail noch einmal senden: ändern Sie die Besprechung im Kalender, der die Gäste benachrichtigt, oder leiten Sie die Einladung weiter
+	this message is encrypted: open it and let it be decrypted first	diese Nachricht ist verschlüsselt: öffnen Sie sie und lassen Sie sie zuerst entschlüsseln
+	this message is too big to start a new one from: save its files, then attach them to a new message	diese Nachricht ist zu groß, um daraus eine neue zu machen: speichern Sie ihre Dateien und hängen Sie sie an eine neue Nachricht an
+	this message has too many files to start a new one from: save them, then attach those you need	diese Nachricht hat zu viele Dateien, um daraus eine neue zu machen: speichern Sie sie und hängen Sie die benötigten an
+	this message can't be read	diese Nachricht ist nicht lesbar
+	no account here can send mail: add one first	kein Konto hier kann E-Mails senden: fügen Sie zuerst eines hinzu
+	The message was encrypted: this one is set to be encrypted too	Die Nachricht war verschlüsselt: Diese wird es auch sein
+	The message was signed: this one is set to be signed again as it's sent	Die Nachricht war signiert: Diese wird beim Senden neu signiert

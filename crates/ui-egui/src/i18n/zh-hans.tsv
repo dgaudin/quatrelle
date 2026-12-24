@@ -4676,3 +4676,26 @@ stranger	Ignore	忽略
 	For every Teams meeting made from now on	适用于从现在起创建的所有 Teams 会议
 	This only reads who comes in: nothing changes	这只会读取谁可以进入：不会更改任何内容
 	The Teams meeting is deleted	将删除 Teams 会议
+	Send again…	再次发送…
+	Edit as new message	作为新邮件编辑
+	Edit as new message…	作为新邮件编辑…
+	Start a new message from this one?	用这封邮件开始写一封新邮件？
+	Open this message to send it again?	打开这封邮件以再次发送？
+	This message is from {author}, not from one of your addresses.	这封邮件来自 {author}，不是你的地址之一。
+	The new one goes from you: {from}.	新邮件由你发出：{from}。
+	It opens with the same recipients: take out anyone who shouldn't get it.	它会带着相同的收件人打开：请移除不该收到的人。
+	This message went to {n} people: they aren't taken up. Add the ones you want.	这封邮件发给了 {n} 个人：不会沿用这些收件人。请添加你需要的人。
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	这封邮件是加密的。新邮件不会加密：此帐户没有可用于加密的内容。
+	The digital signature on it doesn't come with the new message.	它的数字签名不会带到新邮件中。
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	帐户有证书或 OpenPGP 密钥时（文件 › 信息 › 安全），可以在邮件的“选项”选项卡中签名或加密。
+	Nothing is sent until you press Send.	在你按“发送”之前，不会发送任何内容。
+	this message is a draft: open it to carry on writing it	这封邮件是草稿：请打开它继续撰写
+	this message is still in the Outbox: open it there to change it	这封邮件仍在发件箱中：请在那里打开它进行更改
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	会议邮件不能作为普通邮件再次发送：请在日历中更改会议以通知来宾，或转发邀请
+	this message is encrypted: open it and let it be decrypted first	这封邮件已加密：请先打开它并等待解密
+	this message is too big to start a new one from: save its files, then attach them to a new message	这封邮件太大，无法用它开始写新邮件：请保存其文件，再附加到新邮件
+	this message has too many files to start a new one from: save them, then attach those you need	这封邮件的文件太多，无法用它开始写新邮件：请保存文件，再附加需要的文件
+	this message can't be read	无法读取这封邮件
+	no account here can send mail: add one first	这里没有可以发送邮件的帐户：请先添加一个
+	The message was encrypted: this one is set to be encrypted too	原邮件是加密的：这封也将加密
+	The message was signed: this one is set to be signed again as it's sent	原邮件是签名的：这封将在发送时重新签名

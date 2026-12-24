@@ -352,6 +352,11 @@ impl MailApp {
 
     /// What an agent's `command` came to, noted, as it is given back.
     fn agent_ran(&mut self, command: &str, ran: quatrelle_engine::CmdResult) -> Result<Value, String> {
+        // Someone else's message, or one that loses its encryption: the user is asked, as for a
+        // click of their own, but never over what they're answering.
+        if let Some(ask) = ran.as_ref().ok().filter(|_| self.ui.dialog.is_none()).and_then(|v| crate::dialogs::AgainForm::from_answer(command, v)) {
+            self.ui.dialog = Some(Dialog::Again(ask));
+        }
         let ran = ran.map_err(|e| e.to_string());
         self.agent_log(command.to_string(), ran.as_ref().map_or_else(|e| AgentOutcome::Failed(e.clone()), |_| AgentOutcome::Ran));
         self.agent_given(ran)

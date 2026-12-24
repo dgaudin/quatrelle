@@ -238,6 +238,8 @@ fn notice_wordings() -> BTreeSet<String> {
     out.extend(POLICY_REFUSALS.map(str::to_string));
     out.extend(SUBJECT_REFUSALS.map(str::to_string));
     out.extend(SEAL_REFUSALS.map(str::to_string));
+    // Why a message isn't sent again, or made the start of a new one.
+    out.extend(quatrelle_engine::AGAIN_REFUSALS.map(str::to_string));
     out.extend(ATTACHED_KEY_REFUSALS.map(str::to_string));
     // Why the draft of a message to be encrypted isn't saved (upstream GHSA-8cfv-w723-3rmf).
     out.insert(quatrelle_engine::model::job::DRAFT_NO_KEY.to_string());

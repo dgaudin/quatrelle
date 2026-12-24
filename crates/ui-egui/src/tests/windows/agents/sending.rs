@@ -32,6 +32,25 @@ fn an_agent_never_says_the_message_was_checked() {
     assert!(a.session.compose.is_some(), "nothing sent");
 }
 
+/// An agent that takes someone else's message up never answers for the user: `confirmed` is refused,
+/// and without it the window asks them, nothing opened meanwhile, nor another question put away.
+#[test]
+fn an_agent_taking_up_a_message_leaves_the_question_to_the_user() {
+    let (mut a, _ctx) = agents_in("agents-again");
+    a.run("options.agentsAlwaysAll", json!({"on": true}));
+    let key = a.session.list.iter().find(|m| !a.session.sent_by_me(&m.key) && !m.has_attachments).map(|m| m.key.to_id()).unwrap();
+    let ask = |params: serde_json::Value| json!({"command": "mail.editAsNew", "params": params});
+    assert!(matches!(a.agent_request("engine.execute", &ask(json!({"key": key, "confirmed": true}))), AgentAnswer::Now(Err(_))));
+    assert!(a.ui.dialog.is_none() && a.session.compose.is_none());
+    a.ui.dialog = Some(crate::Dialog::EmptySubject);
+    assert!(matches!(a.agent_request("engine.execute", &ask(json!({"key": key}))), AgentAnswer::Now(Ok(_))));
+    assert!(matches!(a.ui.dialog, Some(crate::Dialog::EmptySubject)), "the question on screen stays");
+    a.ui.dialog = None;
+    let AgentAnswer::Now(Ok(answer)) = a.agent_request("engine.execute", &ask(json!({"key": key}))) else { panic!("run") };
+    assert!(answer.to_string().contains("notYours"), "{answer}");
+    assert!(matches!(a.ui.dialog, Some(crate::Dialog::Again(_))) && a.session.compose.is_none(), "the user is asked");
+}
+
 /// The question about a Send says what goes: from whom, to, cc and bcc each, where replies
 /// go, when, the subject, the files by name and whether it's signed and encrypted.
 #[test]

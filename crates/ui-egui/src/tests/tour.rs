@@ -113,6 +113,19 @@ pub(crate) fn tour() {
                 quatrelle_engine::SendCheck::LinksFailed { names: vec!["site.pdf".into()] },
                 quatrelle_engine::SendCheck::LinksUnverified { count: 2 },
             ]),
+            Dialog::Again(
+                crate::dialogs::AgainForm::from_answer(
+                    "mail.editAsNew",
+                    &json!({"key": "sample:1:1:INBOX", "ask": [
+                        {"kind": "notYours", "author": "Zoe Park <zoe@studio.example>", "from": "riley@studio.example"},
+                        {"kind": "notEncrypted"}, {"kind": "notSigned"}, {"kind": "people", "count": 2000},
+                    ]}),
+                )
+                .unwrap(),
+            ),
+            Dialog::Again(
+                crate::dialogs::AgainForm::from_answer("mail.resend", &json!({"key": "sample:1:1:INBOX", "ask": [{"kind": "notSigned"}]})).unwrap(),
+            ),
             Dialog::edit_account(&a.session.accounts[0].config),
             {
                 // Server settings with other servers allowed (the list is the account's).

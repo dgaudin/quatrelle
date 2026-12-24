@@ -679,9 +679,12 @@ pub(crate) fn body(
         layout(ui, text, &following(&before, text, &styles, &typing, &sel), plain, &tokens, wrap, &check, &sizes, base, &table_cards)
     };
     // As tall as the pane; above the original of a reply shown as it came, as its text (a few
-    // lines at least); a block of that original, as its own.
+    // lines at least), but where it's the message itself, not one answered: as its own text; a
+    // block of that original, as its own.
+    let itself = c.quote.is_some() && c.mode.is_none();
     let height = match (ed.in_quote, c.quote.is_some()) {
         (true, _) => 0.0,
+        (false, true) if itself => 0.0,
         (false, true) => 96.0,
         (false, false) => ui.available_height().max(220.0),
     };
@@ -692,9 +695,10 @@ pub(crate) fn body(
     // The selection is drawn behind the text while the text box doesn't have the keyboard
     // (a menu, a dialog or the ribbon has it), so what's selected stays plain to see.
     let behind = ui.painter().add(egui::Shape::Noop);
-    // No hint over a first line that's a list item or indented (its bullet is drawn there).
+    // No hint over a first line that's a list item or indented (its bullet is drawn there), nor
+    // over a message that's there already.
     let p0 = c.styles.para(0);
-    let hint = match (p0.list == List::None && p0.indent == 0 && !ed.in_quote, c.id) {
+    let hint = match (p0.list == List::None && p0.indent == 0 && !ed.in_quote && !itself, c.id) {
         (false, _) => "",
         (true, SIGNATURE_ID) => tl!("Write your signature, or paste it…"),
         (true, VACATION_ID | VACATION_OUTSIDE_ID) => tl!("I'm away until…"),
@@ -711,7 +715,7 @@ pub(crate) fn body(
         .cursor_at_end(false)
         .desired_width(f32::INFINITY)
         .min_size(vec2(ui.available_width(), height))
-        .desired_rows(if ed.in_quote { 1 } else { 4 });
+        .desired_rows(if ed.in_quote || itself { 1 } else { 4 });
     // While an `@…` is at the cursor, its list may be open: Escape then acts on the list (it
     // closes it), not on egui's focus, as a completion list does.
     let popup = ed.mentions.open.as_ref().is_some_and(|o| !o.dismissed) || rich::mention::at_token(&before, ed.sel.end).is_some();

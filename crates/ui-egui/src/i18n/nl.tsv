@@ -4666,3 +4666,26 @@ stranger	Ignore	Negeren
 	For every Teams meeting made from now on	Voor alle Teams-vergaderingen die vanaf nu worden gemaakt
 	This only reads who comes in: nothing changes	Dit leest alleen wie er binnenkomt: er verandert niets
 	The Teams meeting is deleted	De Teams-vergadering wordt verwijderd
+	Send again…	Opnieuw verzenden…
+	Edit as new message	Bewerken als nieuw bericht
+	Edit as new message…	Bewerken als nieuw bericht…
+	Start a new message from this one?	Een nieuw bericht maken op basis van dit bericht?
+	Open this message to send it again?	Dit bericht openen om het opnieuw te verzenden?
+	This message is from {author}, not from one of your addresses.	Dit bericht komt van {author}, niet van een van uw adressen.
+	The new one goes from you: {from}.	Het nieuwe gaat van u uit: {from}.
+	It opens with the same recipients: take out anyone who shouldn't get it.	Het opent met dezelfde ontvangers: haal weg wie het niet mag krijgen.
+	This message went to {n} people: they aren't taken up. Add the ones you want.	Dit bericht ging naar {n} mensen: zij worden niet overgenomen. Voeg toe wie u wilt.
+	This message was encrypted. The new one won't be: this account has nothing to encrypt it with.	Dit bericht was versleuteld. Het nieuwe is dat niet: dit account heeft niets om het mee te versleutelen.
+	The digital signature on it doesn't come with the new message.	De digitale handtekening ervan gaat niet mee met het nieuwe bericht.
+	With a certificate or an OpenPGP key for the account (File › Info › Security), a message is signed or encrypted from its Options tab.	Met een certificaat of een OpenPGP-sleutel voor het account (Bestand › Info › Beveiliging) ondertekent of versleutelt u een bericht op het tabblad Opties.
+	Nothing is sent until you press Send.	Er wordt niets verzonden totdat u op Verzenden klikt.
+	this message is a draft: open it to carry on writing it	dit bericht is een concept: open het om verder te schrijven
+	this message is still in the Outbox: open it there to change it	dit bericht staat nog in Postvak UIT: open het daar om het te wijzigen
+	a meeting's message can't be sent again as mail: change the meeting in the calendar, which tells its guests, or forward the invitation	het bericht van een vergadering kan niet opnieuw als e-mail worden verzonden: wijzig de vergadering in de agenda, die de gasten op de hoogte brengt, of stuur de uitnodiging door
+	this message is encrypted: open it and let it be decrypted first	dit bericht is versleuteld: open het en laat het eerst ontsleutelen
+	this message is too big to start a new one from: save its files, then attach them to a new message	dit bericht is te groot om er een nieuw van te maken: sla de bestanden op en voeg ze toe aan een nieuw bericht
+	this message has too many files to start a new one from: save them, then attach those you need	dit bericht heeft te veel bestanden om er een nieuw van te maken: sla ze op en voeg toe wat u nodig hebt
+	this message can't be read	dit bericht is niet leesbaar
+	no account here can send mail: add one first	geen enkel account hier kan e-mail verzenden: voeg er eerst een toe
+	The message was encrypted: this one is set to be encrypted too	Het bericht was versleuteld: dit bericht wordt dat ook
+	The message was signed: this one is set to be signed again as it's sent	Het bericht was ondertekend: dit wordt bij het verzenden opnieuw ondertekend
