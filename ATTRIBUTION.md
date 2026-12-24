@@ -45,6 +45,7 @@ unchanged into `vendor/outlook-pst-rw/` (`vendor/README.md` says from which comm
 | `docs/images/security.png` | Quatrelle contributors | Screenshot of Quatrelle's own sample mailbox | MIT OR Apache-2.0 |
 | `docs/images/talk.png` | Quatrelle contributors | Screenshot of Quatrelle's own sample mailbox | MIT OR Apache-2.0 |
 | `docs/images/teams.png` | Quatrelle contributors | Screenshot of Quatrelle's own sample mailbox | MIT OR Apache-2.0 |
+| `docs/images/webex.png` | Quatrelle contributors | Screenshot of Quatrelle's own sample mailbox | MIT OR Apache-2.0 |
 | `assets/app-icon/hicolor/128x128/apps/ai.storyteller.quatrelle.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/hicolor/16x16/apps/ai.storyteller.quatrelle.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
 | `assets/app-icon/hicolor/24x24/apps/ai.storyteller.quatrelle.png` | Quatrelle contributors | Rendered by `cargo xtask icons` (`xtask/src/icons.rs`) | MIT OR Apache-2.0 |
