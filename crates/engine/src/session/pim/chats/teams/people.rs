@@ -68,6 +68,9 @@ pub enum TeamsCreating {
     Failed { why: NotCreated, code: Option<String> },
 }
 
+/// The most creations over whose end is kept.
+const OVER_KEPT: usize = 8;
+
 /// How the creation of a conversation ended, for whoever asked for it ([`Session::teams_creation`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TeamsCreation {
@@ -275,7 +278,7 @@ impl Session {
             // Queued first: refused, nothing changes and the pane keeps what was typed.
             let local = self.teams_send(&chat, typed, parts)?;
             self.teams_show(Some(chat.clone()));
-            self.teams.over = Some((local.clone(), TeamsCreation::Begun { chat: chat.clone() }));
+            self.teams_creation_told(&local, TeamsCreation::Begun { chat: chat.clone() });
             return Ok(Created::Chat { chat, local });
         }
         if self.teams.status == Status::Offline {
@@ -294,11 +297,11 @@ impl Session {
         Ok(Created::Creating { local })
     }
 
-    /// How the creation `local` ended, when it was the last one to: `local` is what `teams.create` gave whoever
+    /// How the creation `local` ended, when it is one of the last to ([`OVER_KEPT`]): `local` is what `teams.create` gave whoever
     /// asked for it (`creating`, or the message's own id for a chat there already). The window's pane, a script or
     /// an agent: each looks for its own, and what one began does nothing to what another is writing.
     pub fn teams_creation(&self, local: &str) -> Option<&TeamsCreation> {
-        self.teams.over.as_ref().filter(|(l, _)| l == local).map(|(_, end)| end)
+        self.teams.over.iter().rfind(|(l, _)| l == local).map(|(_, end)| end)
     }
 
     /// What an agent that asked for the creation `local` is answered: none while it is waited for.
@@ -317,7 +320,17 @@ impl Session {
             TeamsCreation::NotMade { why, code } => Some(TeamsCreating::Failed { why: *why, code: code.clone() }),
             TeamsCreation::Begun { .. } | TeamsCreation::HeldBack { .. } => None,
         };
-        self.teams.over = Some((local.to_string(), end));
+        self.teams_creation_told(local, end);
+    }
+
+    /// How the creation `local` ended, kept for whoever asked for it: they look at the next frame, and others may
+    /// end by then.
+    fn teams_creation_told(&mut self, local: &str, end: TeamsCreation) {
+        let over = &mut self.teams.over;
+        over.push_back((local.to_string(), end));
+        while over.len() > OVER_KEPT {
+            over.pop_front();
+        }
     }
 
     /// [`teams::Event::Created`]: for the creation waited for only, the chat listed is shown and

@@ -173,6 +173,22 @@ fn a_new_chat_is_created_then_its_first_message_sent() {
     assert!(teams_jobs(&mut s).iter().all(|j| !matches!(j, teams::Job::Op { .. })));
 }
 
+/// Two end before either is asked about (the user's and an agent's, in one frame): each is told of its own. The
+/// first was lost: its pane stayed, its message gone already. A few are kept, the last ones.
+#[test]
+fn each_creation_over_is_told_to_whoever_asked_for_it() {
+    let mut s = session();
+    found(&mut s, "ana", vec![ana()]);
+    let first = s.run("teams.create", &json!({"people": [ANA], "text": "hello"})).unwrap();
+    s.apply(teams_event(teams::Event::Chats { rows: vec![one_on_one(ANA)] }));
+    s.apply(teams_event(teams::Event::Created { local: local_of(&first), chat: CHAT.into() }));
+    let second = s.run("teams.create", &json!({"people": [ANA], "text": "hello from an agent"})).unwrap();
+    assert!(begun(&s, &first, CHAT) && begun(&s, &second, CHAT), "{first} {second}");
+    let last: Vec<Value> = (0..20).map(|_| s.run("teams.create", &json!({"people": [ANA], "text": "again"})).unwrap()).collect();
+    assert_eq!(last.iter().filter(|r| s.teams_creation(r["local"].as_str().unwrap()).is_some()).count(), 8);
+    assert!(begun(&s, &last[19], CHAT) && s.teams_creation(&local_of(&first)).is_none());
+}
+
 #[test]
 fn a_creation_for_a_chat_never_listed_fails() {
     let mut s = session();

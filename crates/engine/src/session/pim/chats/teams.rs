@@ -204,9 +204,9 @@ pub struct TeamsState {
     known: people::Known,
     /// The first message of the conversation being created, until it exists.
     first: Option<people::FirstMessage>,
-    /// The last creation over, by the name `teams.create` gave whoever asked for it, and how it ended
-    /// ([`Session::teams_creation`]).
-    over: Option<(String, TeamsCreation)>,
+    /// The last creations over, the newest last, each by the name `teams.create` gave whoever asked for it,
+    /// and how it ended ([`Session::teams_creation`]).
+    over: VecDeque<(String, TeamsCreation)>,
     /// The chats whose settings are on their way to Teams, by chat id: what a refusal puts back.
     pub settling: HashMap<String, TeamsSettling>,
     /// The open chat marked unread from here: not marked read by being on screen until it is

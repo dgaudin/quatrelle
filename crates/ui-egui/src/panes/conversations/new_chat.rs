@@ -343,14 +343,15 @@ pub(crate) fn pane(s: &Session, c: &mut ConversationsUi, ui: &mut Ui, t: &Tokens
 /// Where the creation stands, under the heading: "Creating the conversation…" while it's waited
 /// for; a failure the pane asked for, why, and the ways out ([`outside::refusal`]), the one chosen.
 fn state(s: &Session, n: &NewChat, ui: &mut Ui, t: &Tokens) -> outside::Chosen {
-    match &s.teams.creating {
-        Some(TeamsCreating::Waiting { .. }) => line(ui, tl!("Creating the conversation…"), t.dim),
-        Some(TeamsCreating::Failed { why, code }) if n.asked.as_deref().is_some_and(|l| s.teams_creation(l).is_some()) => {
-            return outside::refusal(s, n, *why, code.as_deref(), ui, t);
-        }
-        _ => {}
+    if let Some(TeamsCreating::Waiting { .. }) = &s.teams.creating {
+        line(ui, tl!("Creating the conversation…"), t.dim);
+        return None;
     }
-    None
+    // Its own: the last to fail may be another's.
+    match n.asked.as_deref().and_then(|local| s.teams_creation(local)) {
+        Some(TeamsCreation::NotMade { why, code }) => outside::refusal(s, n, *why, code.as_deref(), ui, t),
+        _ => None,
+    }
 }
 
 /// Why a conversation wasn't created, as the window says it (Teams' code on one line).

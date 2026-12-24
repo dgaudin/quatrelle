@@ -226,7 +226,7 @@ fn someone_who_wrote_first_is_shown_and_nothing_typed_is_lost() {
 }
 
 /// Refused, then another conversation a command asks for refused too: the pane says nothing of that one, which it
-/// didn't ask for, and what was written in it stays to be sent again.
+/// didn't ask for, but still why its own was; and what was written in it stays to be sent again.
 #[test]
 fn a_refusal_of_what_someone_else_asked_isnt_the_panes() {
     let (mut a, dir, mut w) = otto_refused("teams-out-another");
@@ -236,6 +236,7 @@ fn a_refusal_of_what_someone_else_asked_isnt_the_panes() {
     refused(&mut a, NotCreated::Refused, Some("HTTP 400 BadRequest"));
     let texts = w.texts(&mut a);
     assert!(texts_with(&texts, "HTTP 400").is_empty() && !has_text(&texts, "Teams didn't create the conversation"), "{texts:?}");
+    assert!(has_text(&texts, "Teams didn't let you write to otto@quillworks.example"), "{texts:?}");
     assert_eq!((picked(&a), in_new_box(&a)), (vec![OTTO.to_string()], "Hello, Otto".to_string()));
     w.click_text(&mut a, "Hello, Otto");
     assert_eq!(w.send(&mut a).len(), 1);

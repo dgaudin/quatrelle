@@ -534,7 +534,10 @@ fn a_failure_keeps_the_people_and_the_text() {
         assert!(has_text(&texts, t), "{t}: {texts:?}");
     }
     assert_eq!(colour_of(&shapes, "Teams didn't create the conversation"), Some(a.ui.tokens.danger));
-    a.session.teams.creating = Some(TeamsCreating::Failed { why: NotCreated::TooMany, code: None });
+    w.click_text(&mut a, "hello");
+    w.send(&mut a);
+    let Some(TeamsCreating::Waiting { local }) = a.session.teams.creating.clone() else { panic!("waiting again") };
+    a.session.teams_apply(teams::Event::NotCreated { local, why: NotCreated::TooMany, code: None });
     assert!(has_text(&w.texts(&mut a), "Another conversation is being created"));
     a.session.teams_apply(teams::Event::Status { status: Status::Offline });
     w.click_text(&mut a, "hello");
