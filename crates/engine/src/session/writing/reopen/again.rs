@@ -218,7 +218,7 @@ impl Session {
         c.window = self.prefs.new_mail_window || self.own_windows.acting.is_some() || t.folder.as_ref() != Some(&t.key);
         take_body(&mut c, &t, &p, html.as_deref(), mine);
         if mine {
-            self.known_signature(&mut c);
+            self.recognise_signature(&mut c);
         }
         let id = c.id;
         self.open_compose(c);
@@ -336,22 +336,6 @@ impl Session {
         };
         let from = t.folder.as_ref().map(|k| self.reply_from(k, p)).unwrap_or_default();
         Ok((self.sending_account(account), from))
-    }
-
-    /// The signature `c` already has, when it's its account's as it goes into a message: known for
-    /// it, so another put in takes its place, and it's never there twice.
-    fn known_signature(&self, c: &mut Compose) {
-        if !c.signature.is_empty() {
-            return;
-        }
-        // With the `-- ` line the preferences ask for now, or without.
-        let sig = self.signature(&c.account);
-        for block in [self.signature_in_message(&sig), sig.trim_end().to_string()] {
-            if !block.trim().is_empty() && c.body.contains(&block) {
-                c.signature = block;
-                return;
-            }
-        }
     }
 }
 

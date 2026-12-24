@@ -93,15 +93,21 @@ pub(crate) use writing::Answered;
 pub use writing::DraftWork;
 use writing::NameCheck;
 pub use writing::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
+pub(crate) use writing::Spot;
 pub use writing::{
     AssistKind, Assistant, Compose, FIND_MAX, Filing, FindIn, Finding, Found, ItemChoice, ItemKind, LlmModels, MailTipsState, NAMES_NOT_FOUND,
     NameChoice, Outcome, Quote, QuotePoint, REPLACE_ALL_MAX, Resolved, Rewrite, RewriteProblem, SAVE_DRAFTS_MAX, SendBlock, SendCheck, Sender,
-    Written, add_pictures, find_text_problem, group_entry, mail_tips_recipients, style_signature,
+    Written, find_text_problem, group_entry, mail_tips_recipients,
 };
 pub use writing::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
 };
 pub use writing::{COPY_BY_SERVER, MessageOptions};
+pub use writing::{
+    NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,
+    SIGNATURE_PICTURES_LARGE, SIGNATURES_FILE_MAX, SIGNATURES_FULL, SIGNATURES_LARGE, SIGNATURES_MAX, SIGNATURES_NOT_KEPT, SIGNATURES_NOT_READ,
+    SignatureState, SignatureUse, same_signature_name, signature_from_html, signature_from_text, signature_name,
+};
 pub use writing::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 
 /// A mailbox in the folder pane: an account, or a shared mailbox one opens ([`Session::pane_sections`]).
@@ -624,6 +630,8 @@ pub struct Session {
     /// The person's templates, as kept (upstream issue #327): shared with the window, which lists
     /// them in each message's ribbon, without a copy a frame.
     pub(crate) templates: Arc<Vec<Template>>,
+    /// The named signatures, as kept, for every account.
+    pub(crate) signatures: Arc<Vec<NamedSignature>>,
     /// Why the list of accounts couldn't be read: while set, it is never saved.
     pub accounts_unread: Option<String>,
     /// Webex's sign-in and the meetings on their way.

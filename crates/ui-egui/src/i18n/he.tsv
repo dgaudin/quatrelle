@@ -4746,3 +4746,32 @@ sensitivity	Private	פרטי
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	שרת הדואר היוצא אינו מציע אישורי מסירה, ולכן ההודעה לא נשלחה
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	השרת לא שמר את בקשת אישור המסירה, ולכן ההודעה לא נשלחה
 	sent, but no copy was saved in the folder chosen: {error}	נשלחה, אבל לא נשמר עותק בתיקייה שנבחרה: {error}
+	Signatures	חתימות
+	Duplicate	שכפל
+	Keep it	השאר אותה
+	Give it a name.	תן לה שם.
+	Another signature has that name.	לחתימה אחרת יש כבר את השם הזה.
+	Delete the signature	מחק את החתימה
+	Delete it? These accounts would have no signature there:	למחוק אותה? לחשבונות האלה לא תהיה שם חתימה:
+	New messages: {accounts}	הודעות חדשות: {accounts}
+	Replies and forwards: {accounts}	תשובות והעברות: {accounts}
+	New messages	הודעות חדשות
+	Replies and forwards	תשובות והעברות
+	No account adds it by itself.	אף חשבון לא מוסיף אותה מעצמו.
+	Added by itself	מתווספת מעצמה
+	One list for every account, and which one each of them adds by itself.	רשימה אחת לכל החשבונות, והחתימה שכל אחד מהם מוסיף מעצמו.
+signature	None	ללא
+signature	New	חדשה
+	Save signature	שמור חתימה
+	Duplicate signature	שכפל חתימה
+	Delete signature	מחק חתימה
+	Signatures of an account	החתימות של חשבון
+	a signature needs some words	חתימה צריכה כמה מילים
+	another signature has that name	לחתימה אחרת יש כבר את השם הזה
+	the signature's HTML has no text	אין טקסט ב-HTML של החתימה
+	the signature's HTML is too long	ה-HTML של החתימה ארוך מדי
+	a signature takes 4 pictures of 500 KB at most: {error}	חתימה מקבלת לכל היותר 4 תמונות של 500 ק״ב: {error}
+	there are 500 signatures, the most kept	יש כבר 500 חתימות, המספר המרבי שנשמר
+	your signatures would take more than 64 MB, the most kept	החתימות שלך יתפסו יותר מ-64 מ״ב, הגודל המרבי שנשמר
+	your signatures couldn't be read, so changes to them can't be kept	לא ניתן היה לקרוא את החתימות שלך, ולכן אי אפשר לשמור שינויים בהן
+	your signatures couldn't be kept: {error}	לא ניתן היה לשמור את החתימות שלך: {error}

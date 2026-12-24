@@ -137,6 +137,7 @@ impl Session {
         }
         // Its Nextcloud links, which only a draft's copy keeps: read again on their server.
         c.links = self.links_from_saved(raw);
+        self.recognise_signature(&mut c);
         Ok(c)
     }
 }

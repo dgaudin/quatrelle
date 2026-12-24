@@ -31,6 +31,9 @@ pub struct Compose {
     /// another goes in, while it's still there unchanged.
     #[serde(default)]
     pub signature: String,
+    /// Which of the named signatures it is ([`super::NamedSignature`]), when it's known.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub signature_id: String,
     /// The signature written in HTML that stands where [`mime::rich::SIGNATURE`] is in the text
     /// (its pictures among [`Compose::inline`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -181,6 +184,10 @@ impl Compose {
         }
         // What it asks of its sending, likewise.
         self.hash_options(&mut h);
+        // A signature written in HTML, which its text doesn't tell from another (none: nothing).
+        if !self.signature_html.is_empty() {
+            self.signature_html.hash(&mut h);
+        }
         // The links attached (none hashes nothing).
         for l in &self.links {
             (&l.account, &l.path).hash(&mut h);
@@ -479,24 +486,4 @@ pub fn add_pictures(c: &mut Compose, pictures: Vec<mime::InlinePicture>) {
             c.plain = false;
         }
     }
-}
-
-/// Give the signature in a message (`c.signature`, where it still stands as put there) the look
-/// it has: `sig` is its text and styles, `dashes` whether a `-- ` line was put before it.
-pub fn style_signature(c: &mut Compose, sig: &(String, mime::rich::Styles), dashes: bool) {
-    let (text, styles) = sig;
-    if c.signature.is_empty() || styles.is_plain() {
-        return;
-    }
-    let mut block = if dashes { "-- \n".to_string() } else { String::new() };
-    let mut block_styles = mime::rich::Styles::plain(&block);
-    mime::rich::append(&mut block, &mut block_styles, text.trim_end(), styles);
-    if block != c.signature {
-        return;
-    }
-    let Some(b) = c.body.rfind(&c.signature) else { return };
-    let start = c.body.get(..b).unwrap_or("").chars().count();
-    let n = block.chars().count();
-    c.styles.fit(&c.body);
-    mime::rich::splice(&mut c.body, &mut c.styles, start..start + n, &block, &block_styles);
 }

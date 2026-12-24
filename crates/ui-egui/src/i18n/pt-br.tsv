@@ -4748,3 +4748,32 @@ sensitivity	Private	Particular
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	o servidor de saída não oferece confirmações de entrega, por isso a mensagem não foi enviada
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	o servidor não manteve a confirmação de entrega pedida, por isso a mensagem não foi enviada
 	sent, but no copy was saved in the folder chosen: {error}	enviada, mas nenhuma cópia foi salva na pasta escolhida: {error}
+	Signatures	Assinaturas
+	Duplicate	Duplicar
+	Keep it	Mantê-la
+	Give it a name.	Dê um nome a ela.
+	Another signature has that name.	Outra assinatura já tem esse nome.
+	Delete the signature	Excluir a assinatura
+	Delete it? These accounts would have no signature there:	Excluir? Estas contas ficariam sem assinatura ali:
+	New messages: {accounts}	Novas mensagens: {accounts}
+	Replies and forwards: {accounts}	Respostas e encaminhamentos: {accounts}
+	New messages	Novas mensagens
+	Replies and forwards	Respostas e encaminhamentos
+	No account adds it by itself.	Nenhuma conta a adiciona sozinha.
+	Added by itself	Adicionada automaticamente
+	One list for every account, and which one each of them adds by itself.	Uma só lista para todas as contas, e a que cada uma adiciona sozinha.
+signature	None	Nenhuma
+signature	New	Nova
+	Save signature	Salvar assinatura
+	Duplicate signature	Duplicar assinatura
+	Delete signature	Excluir assinatura
+	Signatures of an account	Assinaturas de uma conta
+	a signature needs some words	uma assinatura precisa de algumas palavras
+	another signature has that name	outra assinatura já tem esse nome
+	the signature's HTML has no text	o HTML da assinatura não tem texto
+	the signature's HTML is too long	o HTML da assinatura é longo demais
+	a signature takes 4 pictures of 500 KB at most: {error}	uma assinatura aceita no máximo 4 imagens de 500 KB: {error}
+	there are 500 signatures, the most kept	já há 500 assinaturas, o máximo mantido
+	your signatures would take more than 64 MB, the most kept	suas assinaturas ocupariam mais de 64 MB, o máximo mantido
+	your signatures couldn't be read, so changes to them can't be kept	não foi possível ler suas assinaturas, por isso as alterações não podem ser mantidas
+	your signatures couldn't be kept: {error}	não foi possível salvar suas assinaturas: {error}

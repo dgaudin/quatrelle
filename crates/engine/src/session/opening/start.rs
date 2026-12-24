@@ -222,6 +222,7 @@ impl Session {
             task_copies: Default::default(),
             docs_unread: HashSet::new(),
             templates: Arc::default(),
+            signatures: Arc::default(),
             accounts_unread: None,
             rooms: HashMap::new(),
             free_busy: HashMap::new(),
@@ -264,6 +265,7 @@ impl Session {
     fn start(&mut self) {
         let s = self;
         s.load_documents();
+        s.adopt_signatures();
         // Outboxes whose hand-over was cut short, handed over again ahead of the accounts' starts.
         let moves =
             s.store.as_ref().and_then(|st| st.load_doc::<Vec<(String, String)>>(crate::session::accounts::OUTBOX_MOVES).ok()).unwrap_or_default();

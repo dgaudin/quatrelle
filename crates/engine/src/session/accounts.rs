@@ -93,6 +93,7 @@ impl Session {
             trash_refused: Vec::new(),
             connections: Vec::new(),
         });
+        self.adopt_signatures();
         self.save_accounts()?;
         self.move_to_sending_account();
         if config.oauth.is_some() {

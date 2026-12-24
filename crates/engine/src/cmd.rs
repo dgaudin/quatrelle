@@ -309,8 +309,3 @@ fn compose_replace_text(s: &mut Session, v: &Value) -> CmdResult {
         other => Err(CmdError::Params(format!("there's no field `{other}`"))),
     }
 }
-
-/// Pictures a signature takes, and how large each.
-const SIGNATURE_PICTURES: usize = 4;
-
-const SIGNATURE_PICTURE_MAX: usize = 500 * 1024;

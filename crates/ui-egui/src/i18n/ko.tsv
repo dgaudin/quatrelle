@@ -4748,3 +4748,32 @@ sensitivity	Private	비공개
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	보내는 서버가 배달 확인을 제공하지 않아 메시지를 보내지 않았습니다
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	서버가 요청한 배달 확인을 유지하지 않아 메시지를 보내지 않았습니다
 	sent, but no copy was saved in the folder chosen: {error}	보냈지만 고른 폴더에 사본을 저장하지 못했습니다: {error}
+	Signatures	서명
+	Duplicate	복제
+	Keep it	유지
+	Give it a name.	이름을 지정하세요.
+	Another signature has that name.	같은 이름의 서명이 이미 있습니다.
+	Delete the signature	서명 삭제하기
+	Delete it? These accounts would have no signature there:	삭제할까요? 다음 계정은 해당 메시지에 서명이 없게 됩니다:
+	New messages: {accounts}	새 메시지: {accounts}
+	Replies and forwards: {accounts}	회신 및 전달: {accounts}
+	New messages	새 메시지
+	Replies and forwards	회신 및 전달
+	No account adds it by itself.	자동으로 추가하는 계정이 없습니다.
+	Added by itself	자동으로 추가
+	One list for every account, and which one each of them adds by itself.	모든 계정이 함께 쓰는 목록과 각 계정이 자동으로 추가하는 서명입니다.
+signature	None	없음
+signature	New	새로 만들기
+	Save signature	서명 저장
+	Duplicate signature	서명 복제
+	Delete signature	서명 삭제
+	Signatures of an account	계정의 서명
+	a signature needs some words	서명에는 내용이 필요합니다
+	another signature has that name	같은 이름의 서명이 이미 있습니다
+	the signature's HTML has no text	서명의 HTML에 텍스트가 없습니다
+	the signature's HTML is too long	서명의 HTML이 너무 깁니다
+	a signature takes 4 pictures of 500 KB at most: {error}	서명에는 500KB 이하의 그림을 4개까지 넣을 수 있습니다: {error}
+	there are 500 signatures, the most kept	서명이 이미 500개여서 더 저장할 수 없습니다
+	your signatures would take more than 64 MB, the most kept	서명이 64MB를 넘어 저장할 수 없습니다
+	your signatures couldn't be read, so changes to them can't be kept	서명을 읽을 수 없어 변경 내용을 저장할 수 없습니다
+	your signatures couldn't be kept: {error}	서명을 저장할 수 없습니다: {error}

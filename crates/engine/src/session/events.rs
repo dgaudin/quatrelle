@@ -666,7 +666,7 @@ impl Session {
                     (Some(d), _) => Picture::Ready(Arc::new(d)),
                     (None, e) => Picture::Failed(e.unwrap_or_default()),
                 };
-                let signature = self.accounts.iter().any(|a| a.config.signature_raw_html.contains(url.split('?').next().unwrap_or(&url)));
+                let signature = self.signatures.iter().any(|s| s.raw_html.contains(url.split('?').next().unwrap_or(&url)));
                 self.pictures.insert(url, p);
                 if signature {
                     self.keep_signature_pictures();

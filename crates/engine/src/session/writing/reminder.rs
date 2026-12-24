@@ -217,7 +217,7 @@ pub(super) fn own_words<'a>(c: &'a Compose, words: &mime::QuoteWords) -> (String
 
 /// Where the original's header starts in a reply's text (a line `From: …`, in `words`, with
 /// `Sent: …` right under it), and the subject it gives.
-fn quote_header<'a>(text: &'a str, words: &mime::QuoteWords) -> Option<(usize, &'a str)> {
+pub(super) fn quote_header<'a>(text: &'a str, words: &mime::QuoteWords) -> Option<(usize, &'a str)> {
     let (from, sent, subject) = (format!("{} ", words.from), format!("{} ", words.sent), format!("{} ", words.subject));
     let mut at = 0;
     let mut lines = text.split_inclusive('\n').peekable();

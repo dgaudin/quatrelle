@@ -88,13 +88,12 @@ impl Session {
         if to == account {
             return;
         }
-        let sig = self.signature_in_message(&self.signature_when(&to, reply));
+        let sig = self.account_signature(&to, reply).cloned();
         if let Some(c) = self.compose.as_mut() {
             c.goes_from(&to);
             c.from.clear();
-            put_signature(c, &sig);
         }
-        self.style_signature();
+        let _ = self.choose_signature(sig.as_ref(), Spot::Start);
     }
 
     /// An error unless mail can be sent from `account`.
@@ -104,22 +103,4 @@ impl Session {
             None => Ok(()),
         }
     }
-}
-
-/// `sig` (as it goes into a message) in place of `c`'s signature: where the old one stands, or,
-/// when it had none, where a message starts with one (after the text of a new message, above
-/// the quote of a reply or forward).
-fn put_signature(c: &mut Compose, sig: &str) {
-    let plain = |s: &str| mime::rich::Styles::plain(s);
-    c.styles.fit(&c.body);
-    if let Some(b) = (!c.signature.is_empty()).then(|| c.body.rfind(&c.signature)).flatten() {
-        let start = c.body.get(..b).unwrap_or("").chars().count();
-        let n = c.signature.chars().count();
-        mime::rich::splice(&mut c.body, &mut c.styles, start..start + n, sig, &plain(sig));
-    } else if !sig.is_empty() {
-        let block = format!("\n\n{sig}");
-        let at = if c.mode.is_some() { 0 } else { c.body.chars().count() };
-        mime::rich::splice(&mut c.body, &mut c.styles, at..at, &block, &plain(&block));
-    }
-    c.signature = sig.to_string();
 }

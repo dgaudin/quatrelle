@@ -4747,3 +4747,32 @@ sensitivity	Private	Privé
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	de uitgaande server biedt geen ontvangstbevestigingen, dus het bericht is niet verzonden
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	de server heeft de gevraagde ontvangstbevestiging niet overgenomen, dus het bericht is niet verzonden
 	sent, but no copy was saved in the folder chosen: {error}	verzonden, maar er is geen kopie opgeslagen in de gekozen map: {error}
+	Signatures	Handtekeningen
+	Duplicate	Dupliceren
+	Keep it	Behouden
+	Give it a name.	Geef deze een naam.
+	Another signature has that name.	Een andere handtekening heeft die naam al.
+	Delete the signature	De handtekening verwijderen
+	Delete it? These accounts would have no signature there:	Verwijderen? Deze accounts hebben daar dan geen handtekening meer:
+	New messages: {accounts}	Nieuwe berichten: {accounts}
+	Replies and forwards: {accounts}	Antwoorden en doorgestuurde berichten: {accounts}
+	New messages	Nieuwe berichten
+	Replies and forwards	Antwoorden en doorgestuurde berichten
+	No account adds it by itself.	Geen enkel account voegt deze vanzelf toe.
+	Added by itself	Vanzelf toegevoegd
+	One list for every account, and which one each of them adds by itself.	Eén lijst voor alle accounts, en welke elk account vanzelf toevoegt.
+signature	None	Geen
+signature	New	Nieuw
+	Save signature	Handtekening opslaan
+	Duplicate signature	Handtekening dupliceren
+	Delete signature	Handtekening verwijderen
+	Signatures of an account	Handtekeningen van een account
+	a signature needs some words	een handtekening heeft wat woorden nodig
+	another signature has that name	een andere handtekening heeft die naam al
+	the signature's HTML has no text	de HTML van de handtekening bevat geen tekst
+	the signature's HTML is too long	de HTML van de handtekening is te lang
+	a signature takes 4 pictures of 500 KB at most: {error}	een handtekening bevat hoogstens 4 afbeeldingen van 500 KB: {error}
+	there are 500 signatures, the most kept	er zijn al 500 handtekeningen, meer worden er niet bewaard
+	your signatures would take more than 64 MB, the most kept	uw handtekeningen zouden meer dan 64 MB innemen, meer wordt niet bewaard
+	your signatures couldn't be read, so changes to them can't be kept	uw handtekeningen konden niet worden gelezen, dus wijzigingen kunnen niet worden bewaard
+	your signatures couldn't be kept: {error}	uw handtekeningen konden niet worden bewaard: {error}

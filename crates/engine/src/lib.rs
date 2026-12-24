@@ -94,6 +94,12 @@ pub use cmd::CalStyle;
 pub use session::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 // What a message asks of its sending, and the message a delivery report is about.
 pub use session::{AboutSent, COPY_BY_SERVER, MessageOptions};
+// Named signatures, for every account.
+pub use session::{
+    NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,
+    SIGNATURE_PICTURES_LARGE, SIGNATURES_FILE_MAX, SIGNATURES_FULL, SIGNATURES_LARGE, SIGNATURES_MAX, SIGNATURES_NOT_KEPT, SIGNATURES_NOT_READ,
+    SignatureState, SignatureUse, same_signature_name, signature_from_html, signature_from_text, signature_name,
+};
 // My templates (upstream issue #327).
 pub use session::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
 

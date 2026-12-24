@@ -4749,3 +4749,32 @@ sensitivity	Private	Privado
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	el servidor de salida no ofrece confirmaciones de entrega, así que el mensaje no se envió
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	el servidor no guardó la confirmación de entrega pedida, así que el mensaje no se envió
 	sent, but no copy was saved in the folder chosen: {error}	enviado, pero no se guardó ninguna copia en la carpeta elegida: {error}
+	Signatures	Firmas
+	Duplicate	Duplicar
+	Keep it	Conservarla
+	Give it a name.	Póngale un nombre.
+	Another signature has that name.	Otra firma ya tiene ese nombre.
+	Delete the signature	Eliminar la firma
+	Delete it? These accounts would have no signature there:	¿Eliminarla? Estas cuentas se quedarían ahí sin firma:
+	New messages: {accounts}	Mensajes nuevos: {accounts}
+	Replies and forwards: {accounts}	Respuestas y reenvíos: {accounts}
+	New messages	Mensajes nuevos
+	Replies and forwards	Respuestas y reenvíos
+	No account adds it by itself.	Ninguna cuenta la añade por sí sola.
+	Added by itself	Añadida automáticamente
+	One list for every account, and which one each of them adds by itself.	Una sola lista para todas las cuentas, y la que cada una añade por sí sola.
+signature	None	Ninguna
+signature	New	Nueva
+	Save signature	Guardar firma
+	Duplicate signature	Duplicar firma
+	Delete signature	Eliminar firma
+	Signatures of an account	Firmas de una cuenta
+	a signature needs some words	una firma necesita algunas palabras
+	another signature has that name	otra firma ya tiene ese nombre
+	the signature's HTML has no text	el HTML de la firma no tiene texto
+	the signature's HTML is too long	el HTML de la firma es demasiado largo
+	a signature takes 4 pictures of 500 KB at most: {error}	una firma admite 4 imágenes de 500 KB como máximo: {error}
+	there are 500 signatures, the most kept	ya hay 500 firmas, el máximo que se guarda
+	your signatures would take more than 64 MB, the most kept	sus firmas ocuparían más de 64 MB, el máximo que se guarda
+	your signatures couldn't be read, so changes to them can't be kept	no se pudieron leer sus firmas, así que sus cambios no se pueden guardar
+	your signatures couldn't be kept: {error}	no se pudieron guardar sus firmas: {error}

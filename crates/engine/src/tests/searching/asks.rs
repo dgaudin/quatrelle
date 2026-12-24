@@ -164,6 +164,12 @@ fn must_ask() -> Vec<(&'static str, Value)> {
         ("teams.picture", json!({"kind": "outside", "url": "https://example.org/p.png"})),
         ("account.setSignature", json!({"account": "sample", "signature": "x", "rawHtml": "<p>x<img src=\"https://example.org/p.png\"></p>"})),
         ("account.setSignature", json!({"account": "sample", "signature": "x"})),
+        // The named signatures are what every account's messages go out with.
+        ("signatures.save", json!({"name": "Work", "signature": "x"})),
+        ("signatures.save", json!({"name": "Work", "rawHtml": "<p>x<img src=\"https://example.org/p.png\"></p>"})),
+        ("signatures.duplicate", json!({"name": "Work"})),
+        ("signatures.remove", json!({"name": "Work"})),
+        ("account.signatures", json!({"account": "sample", "newMessages": null})),
         // A file written where the agent says.
         ("event.exportPdf", json!({"path": "/tmp/e.pdf"})),
         ("contact.exportPdf", json!({"path": "/tmp/c.pdf"})),

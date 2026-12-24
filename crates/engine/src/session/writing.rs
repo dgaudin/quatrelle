@@ -20,7 +20,7 @@ mod reminder;
 mod reopen;
 mod senders;
 mod sending;
-mod signature_web;
+mod signatures;
 mod tables;
 mod vote;
 pub use assistant::{AssistKind, Assistant, Filing, LlmModels, Rewrite, RewriteProblem};
@@ -31,10 +31,8 @@ pub use compose::{
     CLOUD_UNSHARES, CloudState, LISTINGS_MAX, LinkAttachment, LinkState, Listed, PATHS_MAX, PasswordReminder, PendingUnshare, new_link_password,
 };
 pub use compose::{COPY_BY_SERVER, MessageOptions};
-pub use compose::{
-    Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, add_pictures, signature_block,
-    style_signature, template_title,
-};
+pub use compose::{Compose, TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template, template_title};
+use compose::{add_pictures, signature_block, signature_text};
 pub use finding::{FIND_MAX, FindIn, Finding, Found, REPLACE_ALL_MAX, find_text_problem};
 pub use items::{ItemChoice, ItemKind};
 pub use mailtips::{MailTipsState, mail_tips_recipients};
@@ -44,6 +42,12 @@ pub use quote::{Quote, QuotePoint, Written};
 pub use reopen::{AGAIN_FILES_MAX, AGAIN_PEOPLE_MAX, AGAIN_REFUSALS, AgainAsk};
 pub use senders::Sender;
 pub use sending::SendBlock;
+pub(crate) use signatures::Spot;
+pub use signatures::{
+    NamedSignature, SIGNATURE_HTML_EMPTY, SIGNATURE_HTML_LONG, SIGNATURE_NAME_MAX, SIGNATURE_NAME_TAKEN, SIGNATURE_NEEDS_WORDS,
+    SIGNATURE_PICTURES_LARGE, SIGNATURES_FILE_MAX, SIGNATURES_FULL, SIGNATURES_LARGE, SIGNATURES_MAX, SIGNATURES_NOT_KEPT, SIGNATURES_NOT_READ,
+    SignatureState, SignatureUse, same_signature_name, signature_from_html, signature_from_text, signature_name,
+};
 
 /// From this many people (counted as [`SendCheck::Exposed`] says), sending to all of them in To
 /// and Cc asks first.
@@ -90,90 +94,6 @@ impl Session {
             v.push(a.config.username.clone());
         }
         v
-    }
-
-    /// An account's signature as it goes into a message: its text, or where one written in HTML
-    /// stands ([`mime::rich::SIGNATURE`], drawn and sent as it was written).
-    pub(super) fn signature(&self, account: &str) -> String {
-        if self.html_signature(account).is_some() { mime::rich::SIGNATURE.to_string() } else { self.signature_rich(account).0 }
-    }
-
-    /// An account's signature written in HTML (Signatures… › HTML code), when it has one with
-    /// words in it.
-    pub(crate) fn html_signature(&self, account: &str) -> Option<String> {
-        let c = &self.account(account)?.config;
-        (!c.signature_raw_html.trim().is_empty() && !c.signature.trim().is_empty()).then(|| c.signature_raw_html.clone())
-    }
-
-    /// The signature added when a message starts: a new one (`reply` false) or a reply or
-    /// forward, as the account says (Outlook's New messages and Replies/forwards); empty when
-    /// it adds none there.
-    pub(super) fn signature_when(&self, account: &str, reply: bool) -> String {
-        let off = self.account(account).is_some_and(|a| if reply { a.config.signature_not_replies } else { a.config.signature_not_new });
-        if off { String::new() } else { self.signature(account) }
-    }
-
-    /// An account's signature with its look: its text and styles (plain when it has none). The
-    /// styles its editor kept come back as they were; a signature from before that was kept
-    /// (or pasted as HTML from the command line) is read from its HTML.
-    pub fn signature_rich(&self, account: &str) -> (String, mime::rich::Styles) {
-        let Some(a) = self.account(account) else { return (String::new(), mime::rich::Styles::default()) };
-        let c = &a.config;
-        if !c.signature_styles.is_empty()
-            && !c.signature.trim().is_empty()
-            && let Ok(mut styles) = serde_json::from_str::<mime::rich::Styles>(&c.signature_styles)
-        {
-            styles.fit(&c.signature);
-            return (c.signature.clone(), styles);
-        }
-        if !c.signature_html.trim().is_empty() {
-            let (text, styles) = mime::signature_html(&c.signature_html);
-            if !text.trim().is_empty() {
-                return (text, styles);
-            }
-        }
-        (c.signature.clone(), mime::rich::Styles::plain(&c.signature))
-    }
-
-    /// `sig` as it goes into a message: after a `-- ` line when the preferences ask for one.
-    pub(crate) fn signature_in_message(&self, sig: &str) -> String {
-        if sig.trim().is_empty() { String::new() } else { signature_block(sig, self.prefs.signature_dashes) }
-    }
-
-    /// The signature in the message being made, given its look (the text went in plain), or the
-    /// HTML it stands for.
-    pub(super) fn style_signature(&mut self) {
-        let Some(account) = self.compose.as_ref().map(|c| c.account.clone()) else { return };
-        let sig = self.signature_rich(&account);
-        let pictures = self.signature_pictures(&account);
-        let html = self.html_signature(&account);
-        let dashes = self.prefs.signature_dashes;
-        if let Some(c) = self.compose.as_mut() {
-            if c.body.contains(mime::rich::SIGNATURE)
-                && let Some(html) = html
-            {
-                c.signature_html = html;
-            } else {
-                style_signature(c, &sig, dashes);
-            }
-            // Its pictures go with it: a message started without it doesn't carry them.
-            if !c.signature.is_empty() {
-                add_pictures(c, pictures);
-            }
-        }
-    }
-
-    /// An account's signature pictures, as pictures of a message.
-    pub fn signature_pictures(&self, account: &str) -> Vec<mime::InlinePicture> {
-        self.account(account)
-            .map(|a| {
-                a.config
-                    .signature_pictures
-                    .iter()
-                    .map(|p| mime::InlinePicture { cid: p.cid.clone(), name: p.name.clone(), mime: p.mime.clone(), data: p.data.clone() })
-                    .collect()
-            })
-            .unwrap_or_default()
     }
 
     /// A new message from a `mailto:` link (Quatrelle as the system's mail app): its addresses,
@@ -284,14 +204,14 @@ impl Session {
             None => self.current_account().map(|a| self.sending_account(a.config.id.clone())),
         }
         .ok_or_else(|| CmdError::Disabled("add an account first".into()))?;
-        let signature = self.signature_in_message(&self.signature_when(&account, false));
+        let (signature, signature_id) = self.starting_signature(&account, false);
         let id = self.fresh_id();
         let body = if signature.is_empty() { String::new() } else { format!("\n\n{signature}") };
         let window = self.prefs.new_mail_window;
         let styles = mime::rich::Styles::plain(&body);
         let (size, html) = (self.prefs.compose_size, self.prefs.compose_html);
         let read_receipt = self.read_receipt_from(&account);
-        self.open_compose(Compose { id, account, body, styles, window, signature, size, html, read_receipt, ..Default::default() });
+        self.open_compose(Compose { id, account, body, styles, window, signature, signature_id, size, html, read_receipt, ..Default::default() });
         self.style_signature();
         self.compose.as_mut().ok_or_else(|| CmdError::Failed("compose".into()))
     }
@@ -340,7 +260,7 @@ impl Session {
         let mut parsed = Arc::unwrap_or_clone(a.parsed);
         // Answered from an account that can send (not the data file it's in).
         let account = self.sending_account(a.account.clone());
-        let sig = self.signature_in_message(&self.signature_when(&account, true));
+        let (sig, signature_id) = self.starting_signature(&account, true);
         // In another mailbox's folder (a shared one): from that mailbox, which isn't written to.
         let from = a.folder.as_ref().map(|k| self.reply_from(k, &parsed)).unwrap_or_default();
         let mut me = self.me(&account);
@@ -381,6 +301,7 @@ impl Session {
             account,
             from,
             signature: sig,
+            signature_id,
             to: addr::format_field(&d.to),
             cc: addr::format_field(&d.cc),
             subject: d.subject,
@@ -445,12 +366,12 @@ impl Session {
         let out = self.reply_compose(ReplyMode::Forward)?;
         // The signature of the account it goes from (not the data file it's in).
         let from = self.compose.as_ref().map_or(r.key.account.clone(), |c| c.account.clone());
-        let sig = self.signature_in_message(&self.signature_when(&from, true));
+        let (sig, signature_id) = self.starting_signature(&from, true);
         let subject = r.parsed.as_ref().map(|p| p.subject.trim().to_string()).unwrap_or_default();
         let name = format!("{}.eml", if subject.is_empty() { "message" } else { subject.as_str() });
         if let Some(c) = self.compose.as_mut() {
             c.set_text(if sig.is_empty() { String::new() } else { format!("\n\n{sig}") });
-            c.signature = sig;
+            (c.signature, c.signature_id) = (sig, signature_id);
             c.quote = None;
             c.attachments = vec![OutAttachment::message(name, raw)];
         }
@@ -462,9 +383,7 @@ impl Session {
         let parse = |field: &str, s: &str| addr::parse_list(s).map_err(|bad| CmdError::Params(format!("{field}: not an email address: {bad}")));
         // A signature written in HTML goes as it was written, where its text stands (one that
         // stands as itself already went in); the original kept as it came after it all.
-        // That of the account, and not another's: its code never goes in place of words the message shows.
-        let its = |a: &&AccountState| [false, true].into_iter().any(|dashes| signature_block(&a.config.signature, dashes) == c.signature);
-        let raw = self.account(&c.account).filter(its).map(|a| a.config.signature_raw_html.clone()).unwrap_or_default();
+        let raw = self.html_for_words(c);
         // With tables pasted in (issue #268), own_bodies puts the raw signature around them itself;
         // without, that path would write the HTML from the text alone and drop them.
         let (body, html, inline) = c.own_bodies(&raw, ids);

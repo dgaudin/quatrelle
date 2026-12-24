@@ -4760,3 +4760,32 @@ sensitivity	Private	私人
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	外寄伺服器不提供送達回條，因此郵件未傳送
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	伺服器未保留所要求的送達回條，因此郵件未傳送
 	sent, but no copy was saved in the folder chosen: {error}	已傳送，但未在所選資料夾中儲存副本: {error}
+	Signatures	簽名
+	Duplicate	複製一份
+	Keep it	保留它
+	Give it a name.	請為它命名。
+	Another signature has that name.	已有其他簽名使用此名稱。
+	Delete the signature	刪除此簽名
+	Delete it? These accounts would have no signature there:	要刪除嗎？下列帳戶在相應位置將沒有簽名：
+	New messages: {accounts}	新郵件：{accounts}
+	Replies and forwards: {accounts}	回覆和轉寄：{accounts}
+	New messages	新郵件
+	Replies and forwards	回覆和轉寄
+	No account adds it by itself.	沒有帳戶會自動加入它。
+	Added by itself	自動加入
+	One list for every account, and which one each of them adds by itself.	所有帳戶共用一份清單，並可為每個帳戶指定自動加入的簽名。
+signature	None	無
+signature	New	新增
+	Save signature	儲存簽名
+	Duplicate signature	複製簽名
+	Delete signature	刪除簽名
+	Signatures of an account	帳戶的簽名
+	a signature needs some words	簽名需要有文字
+	another signature has that name	已有其他簽名使用此名稱
+	the signature's HTML has no text	簽名的 HTML 沒有文字
+	the signature's HTML is too long	簽名的 HTML 太長
+	a signature takes 4 pictures of 500 KB at most: {error}	一個簽名最多可有 4 張不超過 500 KB 的圖片: {error}
+	there are 500 signatures, the most kept	已有 500 個簽名，達到保存上限
+	your signatures would take more than 64 MB, the most kept	簽名將超過 64 MB，超出保存上限
+	your signatures couldn't be read, so changes to them can't be kept	無法讀取您的簽名，因此無法保存其變更
+	your signatures couldn't be kept: {error}	無法保存您的簽名: {error}

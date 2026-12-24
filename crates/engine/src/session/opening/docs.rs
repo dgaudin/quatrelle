@@ -22,6 +22,7 @@ impl Session {
         let mut damaged: Vec<(String, String, bool)> = Vec::new();
         self.load_rules_and_snoozes();
         self.load_templates();
+        self.load_signatures();
         self.load_follow_ups();
         self.load_drafts_done();
         self.load_cloud_unshares();

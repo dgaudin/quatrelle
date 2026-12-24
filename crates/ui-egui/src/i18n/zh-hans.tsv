@@ -4757,3 +4757,32 @@ sensitivity	Private	私密
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	发送服务器不提供送达回执，因此邮件未发送
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	服务器未保留所请求的送达回执，因此邮件未发送
 	sent, but no copy was saved in the folder chosen: {error}	已发送，但未在所选文件夹中保存副本: {error}
+	Signatures	签名
+	Duplicate	复制一份
+	Keep it	保留它
+	Give it a name.	请为它命名。
+	Another signature has that name.	已有其他签名使用此名称。
+	Delete the signature	删除此签名
+	Delete it? These accounts would have no signature there:	删除它吗？以下帐户在相应位置将没有签名：
+	New messages: {accounts}	新邮件：{accounts}
+	Replies and forwards: {accounts}	答复和转发：{accounts}
+	New messages	新邮件
+	Replies and forwards	答复和转发
+	No account adds it by itself.	没有帐户会自动添加它。
+	Added by itself	自动添加
+	One list for every account, and which one each of them adds by itself.	所有帐户共用一个列表，并可为每个帐户指定自动添加的签名。
+signature	None	无
+signature	New	新建
+	Save signature	保存签名
+	Duplicate signature	复制签名
+	Delete signature	删除签名
+	Signatures of an account	帐户的签名
+	a signature needs some words	签名需要包含文字
+	another signature has that name	已有其他签名使用此名称
+	the signature's HTML has no text	签名的 HTML 中没有文字
+	the signature's HTML is too long	签名的 HTML 太长
+	a signature takes 4 pictures of 500 KB at most: {error}	一个签名最多包含 4 张不超过 500 KB 的图片: {error}
+	there are 500 signatures, the most kept	已有 500 个签名，达到保存上限
+	your signatures would take more than 64 MB, the most kept	签名将超过 64 MB，超出保存上限
+	your signatures couldn't be read, so changes to them can't be kept	无法读取您的签名，因此无法保存对它们的更改
+	your signatures couldn't be kept: {error}	无法保存您的签名: {error}

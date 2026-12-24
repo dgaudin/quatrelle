@@ -4750,3 +4750,32 @@ sensitivity	Private	Частное
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	сервер исходящей почты не поддерживает уведомления о доставке, поэтому письмо не отправлено
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	сервер не сохранил запрос уведомления о доставке, поэтому письмо не отправлено
 	sent, but no copy was saved in the folder chosen: {error}	отправлено, но копия не сохранена в выбранной папке: {error}
+	Signatures	Подписи
+	Duplicate	Дублировать
+	Keep it	Оставить
+	Give it a name.	Дайте ей имя.
+	Another signature has that name.	Подпись с таким именем уже есть.
+	Delete the signature	Удалить подпись
+	Delete it? These accounts would have no signature there:	Удалить её? У этих учетных записей там не останется подписи:
+	New messages: {accounts}	Новые сообщения: {accounts}
+	Replies and forwards: {accounts}	Ответы и пересылаемые: {accounts}
+	New messages	Новые сообщения
+	Replies and forwards	Ответы и пересылаемые
+	No account adds it by itself.	Ни одна учетная запись не добавляет её сама.
+	Added by itself	Добавляется сама
+	One list for every account, and which one each of them adds by itself.	Один список для всех учетных записей и подпись, которую каждая добавляет сама.
+signature	None	Нет
+signature	New	Создать
+	Save signature	Сохранить подпись
+	Duplicate signature	Дублировать подпись
+	Delete signature	Удалить подпись
+	Signatures of an account	Подписи учетной записи
+	a signature needs some words	в подписи должны быть слова
+	another signature has that name	подпись с таким именем уже есть
+	the signature's HTML has no text	в HTML подписи нет текста
+	the signature's HTML is too long	HTML подписи слишком длинный
+	a signature takes 4 pictures of 500 KB at most: {error}	в подписи может быть не больше 4 изображений по 500 КБ: {error}
+	there are 500 signatures, the most kept	уже есть 500 подписей, больше не хранится
+	your signatures would take more than 64 MB, the most kept	ваши подписи заняли бы больше 64 МБ, больше не хранится
+	your signatures couldn't be read, so changes to them can't be kept	не удалось прочитать ваши подписи, поэтому изменения в них нельзя сохранить
+	your signatures couldn't be kept: {error}	не удалось сохранить ваши подписи: {error}

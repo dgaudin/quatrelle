@@ -4754,3 +4754,32 @@ sensitivity	Private	خاص
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	لا يوفّر خادم الإرسال إيصالات التسليم، لذلك لم تُرسل الرسالة
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	لم يحتفظ الخادم بإيصال التسليم المطلوب، لذلك لم تُرسل الرسالة
 	sent, but no copy was saved in the folder chosen: {error}	أُرسلت، لكن لم تُحفظ نسخة في المجلد المختار: {error}
+	Signatures	التواقيع
+	Duplicate	تكرار
+	Keep it	الاحتفاظ به
+	Give it a name.	أعطه اسمًا.
+	Another signature has that name.	هناك توقيع آخر بهذا الاسم.
+	Delete the signature	حذف التوقيع
+	Delete it? These accounts would have no signature there:	هل تريد حذفه؟ لن يكون لهذه الحسابات توقيع هناك:
+	New messages: {accounts}	الرسائل الجديدة: {accounts}
+	Replies and forwards: {accounts}	الردود وإعادة التوجيه: {accounts}
+	New messages	الرسائل الجديدة
+	Replies and forwards	الردود وإعادة التوجيه
+	No account adds it by itself.	لا يضيفه أي حساب تلقائيًا.
+	Added by itself	يُضاف تلقائيًا
+	One list for every account, and which one each of them adds by itself.	قائمة واحدة لكل الحسابات، والتوقيع الذي يضيفه كل منها تلقائيًا.
+signature	None	بلا
+signature	New	جديد
+	Save signature	حفظ التوقيع
+	Duplicate signature	تكرار التوقيع
+	Delete signature	حذف التوقيع
+	Signatures of an account	تواقيع حساب
+	a signature needs some words	يحتاج التوقيع إلى بعض الكلمات
+	another signature has that name	هناك توقيع آخر بهذا الاسم
+	the signature's HTML has no text	لا يحتوي HTML الخاص بالتوقيع على نص
+	the signature's HTML is too long	HTML الخاص بالتوقيع طويل جدًا
+	a signature takes 4 pictures of 500 KB at most: {error}	يقبل التوقيع 4 صور كحد أقصى بحجم 500 كيلوبايت لكل منها: {error}
+	there are 500 signatures, the most kept	هناك 500 توقيع بالفعل، وهو الحد الأقصى المحفوظ
+	your signatures would take more than 64 MB, the most kept	ستتجاوز تواقيعك 64 ميغابايت، وهو الحد الأقصى المحفوظ
+	your signatures couldn't be read, so changes to them can't be kept	تعذرت قراءة تواقيعك، لذلك لا يمكن حفظ التغييرات عليها
+	your signatures couldn't be kept: {error}	تعذر حفظ تواقيعك: {error}

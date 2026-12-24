@@ -394,7 +394,7 @@ impl Session {
         if c.draft.is_some() && c.untouched() {
             return false;
         }
-        let signature = self.signature(&c.account).trim().to_string();
+        let signature = c.signature.trim();
         let body = c.body.trim();
         !(c.to.trim().is_empty()
             && c.cc.trim().is_empty()
@@ -402,7 +402,7 @@ impl Session {
             && c.subject.trim().is_empty()
             && c.attachments.is_empty()
             && c.links.is_empty()
-            && (body.is_empty() || body.trim_start_matches("--").trim() == signature))
+            && (body.is_empty() || body == signature))
     }
 
     /// The folders the view draws from.

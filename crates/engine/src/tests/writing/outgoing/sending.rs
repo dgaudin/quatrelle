@@ -37,7 +37,7 @@ fn data_file_session(name: &str) -> (Session, String) {
 }
 
 /// Put `raw` in the account's Inbox and open it.
-fn put_in_inbox(s: &mut Session, account: &str, uid: u32, raw: &[u8]) {
+pub(super) fn put_in_inbox(s: &mut Session, account: &str, uid: u32, raw: &[u8]) {
     let store = s.store.clone().unwrap();
     let mut inbox = store.load_folder(account, "INBOX").unwrap_or_default();
     let key = quatrelle_model::MessageKey { account: account.into(), folder: "INBOX".into(), validity: inbox.validity, uid };

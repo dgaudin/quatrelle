@@ -4746,3 +4746,32 @@ sensitivity	Private	非公開
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	送信サーバーが配信確認に対応していないため、メッセージは送信されませんでした
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	サーバーが配信確認の要求を保持しなかったため、メッセージは送信されませんでした
 	sent, but no copy was saved in the folder chosen: {error}	送信しましたが、選んだフォルダーにコピーを保存できませんでした: {error}
+	Signatures	署名
+	Duplicate	複製
+	Keep it	残す
+	Give it a name.	名前を付けてください。
+	Another signature has that name.	その名前の署名は既にあります。
+	Delete the signature	この署名を削除
+	Delete it? These accounts would have no signature there:	削除しますか？ 次のアカウントではそこに署名が付かなくなります:
+	New messages: {accounts}	新しいメッセージ: {accounts}
+	Replies and forwards: {accounts}	返信と転送: {accounts}
+	New messages	新しいメッセージ
+	Replies and forwards	返信と転送
+	No account adds it by itself.	自動で付けるアカウントはありません。
+	Added by itself	自動で付ける署名
+	One list for every account, and which one each of them adds by itself.	すべてのアカウントに共通の一覧と、それぞれが自動で付ける署名。
+signature	None	なし
+signature	New	新規作成
+	Save signature	署名を保存
+	Duplicate signature	署名を複製
+	Delete signature	署名を削除
+	Signatures of an account	アカウントの署名
+	a signature needs some words	署名には文字が必要です
+	another signature has that name	その名前の署名は既にあります
+	the signature's HTML has no text	署名の HTML に文字がありません
+	the signature's HTML is too long	署名の HTML が長すぎます
+	a signature takes 4 pictures of 500 KB at most: {error}	署名に入れられる画像は 500 KB までのものを 4 枚までです: {error}
+	there are 500 signatures, the most kept	署名は既に 500 件あり、これ以上は保存できません
+	your signatures would take more than 64 MB, the most kept	署名が 64 MB を超えるため、保存できません
+	your signatures couldn't be read, so changes to them can't be kept	署名を読み取れなかったため、変更を保存できません
+	your signatures couldn't be kept: {error}	署名を保存できませんでした: {error}

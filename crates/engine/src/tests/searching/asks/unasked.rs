@@ -109,6 +109,7 @@ pub(super) const UNASKED: &[(&str, &[&str])] = &[
             "quickStep.list",
             "searchFolder.list",
             "templates.list",
+            "signatures.list",
             "contacts.suggest",
             "people.suggest",
             "compose.encryption",

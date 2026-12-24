@@ -4749,3 +4749,32 @@ sensitivity	Private	Privé
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	le serveur d’envoi ne propose pas d’accusé de remise ; le message n’a donc pas été envoyé
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	le serveur n’a pas retenu l’accusé de remise demandé ; le message n’a donc pas été envoyé
 	sent, but no copy was saved in the folder chosen: {error}	envoyé, mais aucune copie n’a été enregistrée dans le dossier choisi : {error}
+	Signatures	Signatures
+	Duplicate	Dupliquer
+	Keep it	La garder
+	Give it a name.	Donnez-lui un nom.
+	Another signature has that name.	Une autre signature porte déjà ce nom.
+	Delete the signature	Supprimer la signature
+	Delete it? These accounts would have no signature there:	La supprimer ? Ces comptes n’auraient plus de signature à ces endroits :
+	New messages: {accounts}	Nouveaux messages : {accounts}
+	Replies and forwards: {accounts}	Réponses et transferts : {accounts}
+	New messages	Nouveaux messages
+	Replies and forwards	Réponses et transferts
+	No account adds it by itself.	Aucun compte ne l’ajoute d’office.
+	Added by itself	Ajoutée d’office
+	One list for every account, and which one each of them adds by itself.	Une seule liste pour tous les comptes, et celle que chacun ajoute d’office.
+signature	None	Aucune
+signature	New	Nouvelle
+	Save signature	Enregistrer la signature
+	Duplicate signature	Dupliquer la signature
+	Delete signature	Supprimer la signature
+	Signatures of an account	Signatures d’un compte
+	a signature needs some words	une signature doit contenir quelques mots
+	another signature has that name	une autre signature porte déjà ce nom
+	the signature's HTML has no text	le code HTML de la signature ne contient aucun texte
+	the signature's HTML is too long	le code HTML de la signature est trop long
+	a signature takes 4 pictures of 500 KB at most: {error}	une signature prend 4 images de 500 Ko au plus : {error}
+	there are 500 signatures, the most kept	il y a déjà 500 signatures, le maximum conservé
+	your signatures would take more than 64 MB, the most kept	vos signatures prendraient plus de 64 Mo, le maximum conservé
+	your signatures couldn't be read, so changes to them can't be kept	vos signatures n’ont pas pu être lues, leurs modifications ne peuvent donc pas être conservées
+	your signatures couldn't be kept: {error}	vos signatures n’ont pas pu être enregistrées : {error}

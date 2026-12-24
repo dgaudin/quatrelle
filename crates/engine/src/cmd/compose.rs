@@ -11,10 +11,12 @@ mod again;
 mod cloud;
 mod finding;
 mod saving;
+mod signatures;
 mod templates;
 pub(super) use saving::{export_pdf, message_headers, refuse_runnable, save_message, save_messages};
 pub(crate) use saving::{mark_from_internet, write_file};
 use saving::{preview_attachment, save_all_attachments, save_attachment};
+pub(super) use signatures::set_signature;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = vec![
@@ -221,6 +223,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
     all.extend(templates::commands());
     // A message sent again, or made the start of a new one.
     all.extend(again::commands());
+    // The named signatures, which of them each account uses, and one put in the message.
+    all.extend(signatures::commands());
     all
 }
 
@@ -502,104 +506,6 @@ pub(super) fn resize_picture(s: &mut Session, v: &Value) -> CmdResult {
     }
     c.styles = styles;
     Ok(json!({"cid": cid, "width": width}))
-}
-
-/// The account's signature into the message being written, at character `at` (else the end),
-/// on a line of its own (after a `-- ` line when the preferences ask for one): Outlook's
-/// Insert › Signature.
-pub(super) fn insert_signature(s: &mut Session, v: &Value) -> CmdResult {
-    use quatrelle_mime::rich::Style;
-    let account = s.compose.as_ref().map(|c| c.account.clone()).ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
-    let rich = s.signature_rich(&account);
-    let pictures = s.signature_pictures(&account);
-    if rich.0.trim().is_empty() {
-        return Err(CmdError::Params("this account has no signature yet: make one with Signatures…".into()));
-    }
-    // One written in HTML stands as itself, drawn and sent as written.
-    let html = s.html_signature(&account);
-    let sig = if html.is_some() { quatrelle_mime::rich::SIGNATURE.to_string() } else { rich.0.trim_end().to_string() };
-    let block = s.signature_in_message(&sig);
-    let dashes = s.prefs.signature_dashes;
-    // For a picture the signature put in before still stands under the same `cid:` with other
-    // data: the one put in now takes a `cid:` of its own (#440), salted so two inserts in a row
-    // don't collide either.
-    let salt = s.random();
-    let c = s.compose.as_mut().ok_or_else(|| CmdError::Disabled("no message is being written".into()))?;
-    let old = c.body.clone();
-    // The pictures the text showed before: those of the signature taken out go below.
-    let shown_before = quatrelle_mime::rich::pictures(&old, &c.styles);
-    // The signature put in before, still there as it was, is replaced (as choosing a signature
-    // in Outlook replaces the one there); otherwise it goes in at the cursor.
-    let there = if c.signature.is_empty() { None } else { old.rfind(&c.signature).map(|b| (b, b + c.signature.len())) };
-    let (start, stop, text) = match there {
-        Some((b, e)) => (b, e, block.clone()),
-        None => {
-            let n = old.chars().count();
-            let at = p::u64(v, "at").and_then(|a| usize::try_from(a).ok()).unwrap_or(n).min(n);
-            let b = old.char_indices().nth(at).map_or(old.len(), |(b, _)| b);
-            let before = if at > 0 && old.chars().nth(at - 1) != Some('\n') { "\n" } else { "" };
-            (b, b, format!("{before}{block}\n"))
-        }
-    };
-    c.signature = block;
-    c.body.replace_range(start..stop, &text);
-    let at = old.get(..start).unwrap_or("").chars().count();
-    let end = at + text.chars().count();
-    let mut styles = std::mem::take(&mut c.styles);
-    styles.edit_at(&old, &c.body, &Style::default(), Some(end));
-    c.styles = styles;
-    // This message's tag for its signature pictures' `cid:`s: the one it has, or a fresh one.
-    let had: Option<String> = (!c.signature_tag.is_empty()).then(|| c.signature_tag.clone());
-    let mut tag = had.clone().unwrap_or_else(|| format!("{salt:012x}"));
-    // Another picture where the one taken out had one under the tag's `cid:`: a tag of its own,
-    // as the window draws a picture once, by its `cid:` (#440: switched to a signature with
-    // another logo, the first's stayed). The same one put in again keeps its tag.
-    let collide = had.is_some()
-        && pictures.iter().any(|p| {
-            let cid = quatrelle_mime::rich::message_signature_cid(&p.cid, &tag);
-            c.inline.iter().any(|q| q.cid == cid && q.data != p.data)
-        });
-    if collide {
-        tag = format!("{:012x}", salt ^ 0xFFFF_FFFF_FFFF);
-    }
-    let mut html = html;
-    let mut rich = rich;
-    let mut pictures = pictures;
-    let mut renamed: Vec<(String, String)> = Vec::new();
-    for p in pictures.iter_mut() {
-        let eff = quatrelle_mime::rich::message_signature_cid(&p.cid, &tag);
-        if eff != p.cid {
-            if let Some(h) = html.as_mut() {
-                *h = h.replace(&format!("cid:{}", p.cid), &format!("cid:{eff}"));
-            }
-            renamed.push((std::mem::replace(&mut p.cid, eff.clone()), eff));
-        }
-    }
-    // One made in the editor names its pictures in its styles: renamed there too, or its text
-    // would show a picture the message doesn't carry.
-    for st in rich.1.palette.iter_mut() {
-        if let Some(cid) = st.picture.as_mut()
-            && let Some((_, eff)) = renamed.iter().find(|(was, _)| was == cid)
-        {
-            *cid = eff.clone();
-        }
-    }
-    let old_html = std::mem::take(&mut c.signature_html);
-    c.signature_tag = tag;
-    match html {
-        Some(html) => c.signature_html = html,
-        None => crate::session::style_signature(c, &rich, dashes),
-    }
-    crate::session::add_pictures(c, pictures);
-    // The pictures of the signature taken out go, named by its HTML or by its styles (those
-    // the text, styled anew, still shows stay).
-    let shown = quatrelle_mime::rich::pictures(&c.body, &c.styles);
-    c.inline.retain(|p| {
-        let cid = format!("cid:{}\"", p.cid);
-        let was_there = old_html.contains(&cid) || shown_before.contains(&p.cid);
-        !was_there || c.signature_html.contains(&cid) || shown.contains(&p.cid)
-    });
-    Ok(json!({"inserted": at, "end": end}))
 }
 
 /// Look a name up in the organisation's directory (Exchange's Global Address List): who it has,

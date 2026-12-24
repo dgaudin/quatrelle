@@ -14,5 +14,6 @@ mod fonts;
 mod mentions;
 mod options;
 mod sending;
+mod signatures;
 mod tables;
 mod templates;

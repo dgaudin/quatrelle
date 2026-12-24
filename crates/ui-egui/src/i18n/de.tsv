@@ -4745,3 +4745,32 @@ sensitivity	Private	Privat
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	der Postausgangsserver bietet keine Zustellbestätigungen an, daher wurde die Nachricht nicht gesendet
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	der Server hat die Bitte um Zustellbestätigung nicht übernommen, daher wurde die Nachricht nicht gesendet
 	sent, but no copy was saved in the folder chosen: {error}	gesendet, aber keine Kopie im gewählten Ordner gespeichert: {error}
+	Signatures	Signaturen
+	Duplicate	Duplizieren
+	Keep it	Behalten
+	Give it a name.	Geben Sie ihr einen Namen.
+	Another signature has that name.	Eine andere Signatur hat diesen Namen.
+	Delete the signature	Signatur löschen
+	Delete it? These accounts would have no signature there:	Löschen? Diese Konten hätten dort keine Signatur mehr:
+	New messages: {accounts}	Neue Nachrichten: {accounts}
+	Replies and forwards: {accounts}	Antworten und Weiterleitungen: {accounts}
+	New messages	Neue Nachrichten
+	Replies and forwards	Antworten und Weiterleitungen
+	No account adds it by itself.	Kein Konto fügt sie von selbst an.
+	Added by itself	Von selbst angefügt
+	One list for every account, and which one each of them adds by itself.	Eine Liste für alle Konten, und welche jedes von ihnen von selbst anfügt.
+signature	None	Keine
+signature	New	Neu
+	Save signature	Signatur speichern
+	Duplicate signature	Signatur duplizieren
+	Delete signature	Signatur löschen
+	Signatures of an account	Signaturen eines Kontos
+	a signature needs some words	eine Signatur braucht ein paar Worte
+	another signature has that name	eine andere Signatur hat diesen Namen
+	the signature's HTML has no text	der HTML-Code der Signatur enthält keinen Text
+	the signature's HTML is too long	der HTML-Code der Signatur ist zu lang
+	a signature takes 4 pictures of 500 KB at most: {error}	eine Signatur nimmt höchstens 4 Bilder zu je 500 KB auf: {error}
+	there are 500 signatures, the most kept	es gibt schon 500 Signaturen, mehr werden nicht gespeichert
+	your signatures would take more than 64 MB, the most kept	Ihre Signaturen würden mehr als 64 MB belegen, mehr wird nicht gespeichert
+	your signatures couldn't be read, so changes to them can't be kept	Ihre Signaturen konnten nicht gelesen werden, Änderungen daran können daher nicht gespeichert werden
+	your signatures couldn't be kept: {error}	Ihre Signaturen konnten nicht gespeichert werden: {error}

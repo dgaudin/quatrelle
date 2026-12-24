@@ -4748,3 +4748,32 @@ sensitivity	Private	Privato
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	il server di invio non offre conferme di recapito, quindi il messaggio non è stato inviato
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	il server non ha mantenuto la conferma di recapito richiesta, quindi il messaggio non è stato inviato
 	sent, but no copy was saved in the folder chosen: {error}	inviato, ma nessuna copia è stata salvata nella cartella scelta: {error}
+	Signatures	Firme
+	Duplicate	Duplica
+	Keep it	Conservala
+	Give it a name.	Dalle un nome.
+	Another signature has that name.	Un’altra firma ha già questo nome.
+	Delete the signature	Elimina la firma
+	Delete it? These accounts would have no signature there:	Eliminarla? Questi account resterebbero lì senza firma:
+	New messages: {accounts}	Nuovi messaggi: {accounts}
+	Replies and forwards: {accounts}	Risposte e inoltri: {accounts}
+	New messages	Nuovi messaggi
+	Replies and forwards	Risposte e inoltri
+	No account adds it by itself.	Nessun account la aggiunge da sé.
+	Added by itself	Aggiunta automaticamente
+	One list for every account, and which one each of them adds by itself.	Un solo elenco per tutti gli account, e quella che ciascuno aggiunge da sé.
+signature	None	Nessuna
+signature	New	Nuova
+	Save signature	Salva firma
+	Duplicate signature	Duplica firma
+	Delete signature	Elimina firma
+	Signatures of an account	Firme di un account
+	a signature needs some words	una firma ha bisogno di qualche parola
+	another signature has that name	un’altra firma ha già questo nome
+	the signature's HTML has no text	l’HTML della firma non contiene testo
+	the signature's HTML is too long	l’HTML della firma è troppo lungo
+	a signature takes 4 pictures of 500 KB at most: {error}	una firma accetta al massimo 4 immagini da 500 KB: {error}
+	there are 500 signatures, the most kept	ci sono già 500 firme, il massimo conservato
+	your signatures would take more than 64 MB, the most kept	le firme occuperebbero più di 64 MB, il massimo conservato
+	your signatures couldn't be read, so changes to them can't be kept	non è stato possibile leggere le firme, quindi le modifiche non possono essere salvate
+	your signatures couldn't be kept: {error}	non è stato possibile salvare le firme: {error}

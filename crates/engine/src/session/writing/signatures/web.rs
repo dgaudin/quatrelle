@@ -79,7 +79,7 @@ fn picture_type(data: &[u8]) -> Option<&'static str> {
 }
 
 impl Session {
-    /// Ask for the web pictures of every account's HTML signature not fetched yet: one that
+    /// Ask for the web pictures of every signature written in HTML not fetched yet: one that
     /// couldn't be had (`Failed`) is asked for again, the others keep their place.
     pub(crate) fn fetch_signature_pictures(&mut self) {
         let urls = self.signature_web_pictures();
@@ -88,52 +88,46 @@ impl Session {
         self.keep_signature_pictures();
     }
 
-    /// The web pictures the HTML code of every account's signature names: the ones on screen
-    /// while a message is written, never let go to make room.
+    /// The web pictures the HTML code of the named signatures shows: the ones on screen while a
+    /// message is written, never let go to make room.
     pub(crate) fn signature_web_pictures(&self) -> Vec<String> {
-        self.accounts.iter().flat_map(|a| web_pictures(&a.config.signature_raw_html)).map(|(_, url)| url).collect()
+        self.signatures.iter().flat_map(|s| web_pictures(&s.raw_html)).map(|(_, url)| url).collect()
     }
 
     /// The web pictures fetched go into their signature: each kept as one of its pictures, its
     /// address in the HTML written as that picture's `cid:`.
     pub(crate) fn keep_signature_pictures(&mut self) {
-        let ids: Vec<String> = self.accounts.iter().map(|a| a.config.id.clone()).collect();
-        for id in ids {
-            let Some(mut config) = self.account(&id).map(|a| a.config.clone()) else { continue };
-            let mut changed = false;
-            for (written, url) in web_pictures(&config.signature_raw_html) {
+        let mut list = self.signatures.as_ref().clone();
+        let mut changed = false;
+        for sig in &mut list {
+            for (written, url) in web_pictures(&sig.raw_html) {
                 let Some(Picture::Ready(data)) = self.pictures.get(&url) else { continue };
                 let Some(mime) = picture_type(data).filter(|_| data.len() <= MAX_BYTES) else {
-                    log::info!("{id}: the signature's picture isn't one a message can carry, or is too large");
+                    log::info!("a signature's picture isn't one a message can carry, or is too large");
                     continue;
                 };
-                let n = config.signature_pictures.len() + 1;
-                let cid = format!("signature-{n}@quatrelle");
+                // The first id none of its pictures has (one may have gone).
+                let free = |n: &usize| !sig.pictures.iter().any(|p| p.cid == picture_id(*n));
+                let Some(cid) = (1..=sig.pictures.len().saturating_add(1)).find(free).map(picture_id) else { continue };
                 let name = url.rsplit('/').next().filter(|s| !s.is_empty()).unwrap_or("picture").chars().take(80).collect::<String>();
-                config.signature_pictures.push(quatrelle_model::SignaturePicture {
-                    cid: cid.clone(),
-                    name,
-                    mime: mime.to_string(),
-                    data: data.to_vec(),
-                });
-                config.signature_raw_html = swap_src(&config.signature_raw_html, &written, &format!("cid:{cid}"));
+                sig.raw_html = swap_src(&sig.raw_html, &written, &format!("cid:{cid}"));
+                sig.pictures.push(mime::InlinePicture { cid, name, mime: mime.to_string(), data: data.to_vec() });
                 changed = true;
             }
-            if !changed {
-                continue;
-            }
-            // Its text and look again, the pictures in them now.
-            let (text, styles) = mime::signature_html(&config.signature_raw_html);
-            if !text.trim().is_empty() {
-                config.signature = text.chars().take(10_000).collect();
-                config.signature_html = if styles.is_plain() { String::new() } else { mime::rich::to_html(&text, &styles) };
-            }
-            log::info!("{id}: the signature's web pictures are kept with it");
-            if let Err(e) = self.update_account(config, None) {
-                log::warn!("{id}: the signature's pictures couldn't be kept: {e}");
+        }
+        // Its text and look are read again from its HTML, the pictures in them now.
+        if changed {
+            match self.keep_signatures(list, &[]) {
+                Ok(()) => log::info!("the signatures' web pictures are kept with them"),
+                Err(e) => log::warn!("the signatures' pictures couldn't be kept: {e}"),
             }
         }
     }
+}
+
+/// The id of a signature's `n`th picture from the web.
+fn picture_id(n: usize) -> String {
+    format!("signature-{n}@quatrelle")
 }
 
 #[cfg(test)]
