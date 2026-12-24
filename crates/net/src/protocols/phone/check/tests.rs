@@ -159,6 +159,26 @@ fn a_server_that_isnt_recognised_gets_neither_password_nor_phone() {
     assert!(server.told.lock().unwrap().bytes.is_empty());
 }
 
+/// Anyone on the way can let a handshake begin, and cut it before the server has said who it is.
+#[test]
+fn a_server_that_leaves_before_it_is_judged_isnt_recognised() {
+    let server = cucm::serve(Manners { hangs_up: Some(HangsUp::Halfway), ..known() });
+    for trust in [None, Some(Trust::Usual)] {
+        let r = run_with(&server, How { trust, ..how() });
+        assert_eq!((r.answer.clone(), r.asked_password), (Ok(Answer::NotKnown), false), "{:#?}", r.lines);
+        r.says("certificate asked of Quatrelle: yes");
+        r.says("server recognised: not known");
+        r.says("connection: closed by the server without a word");
+        assert!(!r.lines.iter().any(|l| l.contains("required") || l.contains("ready for the next stage")), "{:#?}", r.lines);
+    }
+    assert_eq!(server.told.lock().unwrap().connections, 2, "nothing more is tried");
+    // It said who it is and leaves, wanting nothing of us: no handshake was ever over.
+    let server = cucm::serve(Manners { hangs_up: Some(HangsUp::Unfinished), ..Manners::default() });
+    let r = run_with(&server, how());
+    assert_eq!((r.answer.clone(), r.asked_password), (Ok(Answer::NotKnown), false), "{:#?}", r.lines);
+    r.says("server recognised: not known (the connection ended before it was made)");
+}
+
 #[test]
 fn another_name_than_the_certificates_is_said_not_refused_when_it_was_given() {
     let server = cucm::serve(known());

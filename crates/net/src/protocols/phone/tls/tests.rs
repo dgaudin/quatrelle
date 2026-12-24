@@ -30,7 +30,7 @@ fn the_certificate_given_is_recognised_whatever_the_name() {
     for tls12 in [true, false] {
         let server = cucm::serve(Manners { tls12, ..Manners::default() });
         let (shown, conn) = go(&server, HOST, &pinned(&server.certificate), None);
-        assert!(conn.is_ok() && shown.verdict == Verdict::Same { named: true });
+        assert!(conn.is_ok() && shown.recognised() && shown.verdict == Verdict::Same { named: true });
         assert_eq!(shown.version, Some(if tls12 { "TLS 1.2" } else { "TLS 1.3" }));
         assert!(shown.cipher.unwrap().starts_with("TLS_") && shown.chain == [server.certificate.clone()] && !shown.asks);
         for other in ["other.example", "127.0.0.1"] {
@@ -88,8 +88,8 @@ fn a_copy_of_the_certificate_isnt_enough() {
             true
         });
         let sock = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        let (_, conn) = open(sock, HOST, &pinned(real.certificate()), None, Instant::now() + Duration::from_secs(20));
-        assert!(conn.is_err());
+        let (shown, conn) = open(sock, HOST, &pinned(real.certificate()), None, Instant::now() + Duration::from_secs(20));
+        assert!(conn.is_err() && shown.verdict == Verdict::Same { named: true } && !shown.recognised());
         drop(conn);
         let _ = server.join().unwrap();
     }

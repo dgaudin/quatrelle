@@ -46,12 +46,16 @@ pub(crate) struct Manners {
     /// Sent in place of an answer to the first registration.
     pub raw: Option<Vec<u8>>,
     pub silent: bool,
-    /// Hangs up on the first registration, or once registered.
+    /// Hangs up in the handshake, on the first registration, or once registered.
     pub hangs_up: Option<HangsUp>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HangsUp {
+    /// Once it has asked for a certificate, before the end of what says who it is (TLS 1.2).
+    Halfway,
+    /// Once it has said who it is, before the handshake is over (TLS 1.2).
+    Unfinished,
     AtFirst,
     Registered,
 }
@@ -183,6 +187,9 @@ fn session(sock: TcpStream, config: Arc<ServerConfig>, manners: &Manners, told: 
     sock.set_read_timeout(Some(Duration::from_secs(60)))?;
     told.lock().unwrap().connections += 1;
     let mut tls = rustls::StreamOwned::new(ServerConnection::new(config).map_err(io::Error::other)?, sock);
+    if let Some(when @ (HangsUp::Halfway | HangsUp::Unfinished)) = manners.hangs_up {
+        return first_words(&mut tls.conn, &mut tls.sock, when == HangsUp::Halfway);
+    }
     let mut reader = Reader::default();
     let mut nonces = 0;
     let mut buf = [0u8; 4096];
@@ -227,6 +234,34 @@ fn session(sock: TcpStream, config: Arc<ServerConfig>, manners: &Manners, told: 
             }
         }
     }
+}
+
+/// Its first words in TLS 1.2, and no more: `cut`, without the last of them, `ServerHelloDone`, which a
+/// client waits for to look at the certificate.
+fn first_words(tls: &mut ServerConnection, sock: &mut TcpStream, cut: bool) -> io::Result<()> {
+    while !tls.wants_write() {
+        tls.read_tls(sock)?;
+        tls.process_new_packets().map_err(io::Error::other)?;
+    }
+    let (mut flight, mut said) = (Vec::new(), Vec::new());
+    while tls.wants_write() {
+        tls.write_tls(&mut flight)?;
+    }
+    if !cut {
+        return sock.write_all(&flight);
+    }
+    // Records of the handshake: their kind, a version, a length, and what they carry.
+    let mut rest = &flight[..];
+    while let [22, _, _, a, b, after @ ..] = rest {
+        let (carried, next) = after.split_at(usize::from(u16::from_be_bytes([*a, *b])));
+        said.extend_from_slice(carried);
+        rest = next;
+    }
+    let said = said.strip_suffix(&[14, 0, 0, 0]).expect("ServerHelloDone ends it");
+    let mut record = vec![22, 3, 3];
+    record.extend(u16::try_from(said.len()).unwrap().to_be_bytes());
+    record.extend_from_slice(said);
+    sock.write_all(&record)
 }
 
 fn answer(m: &Message, status: u16, reason: &str) -> Message {

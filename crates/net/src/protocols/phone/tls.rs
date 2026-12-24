@@ -104,8 +104,17 @@ pub struct Shown {
     /// The server's certificate and those it sent with it.
     pub chain: Vec<Vec<u8>>,
     pub verdict: Verdict,
+    /// It signed this very handshake with that certificate's key: a copy of a certificate is anyone's.
+    pub signed: bool,
     /// The server asked for a certificate of ours.
     pub asks: bool,
+}
+
+impl Shown {
+    /// Whether the server said who it is, all it says of it in a handshake, and is taken for that.
+    pub fn recognised(&self) -> bool {
+        self.signed && matches!(self.verdict, Verdict::Vouched | Verdict::Same { .. })
+    }
 }
 
 /// Why there is no connection, or no more.
@@ -130,6 +139,7 @@ pub enum Lost {
 struct Seen {
     chain: Vec<Vec<u8>>,
     verdict: Option<Verdict>,
+    signed: bool,
     asks: bool,
 }
 
@@ -150,6 +160,12 @@ impl Judge {
             Ok(_) => Verdict::Vouched,
             Err(e) => Verdict::Refused(problem(&e)),
         }
+    }
+
+    /// The handshake's signature, judged, and remembered when it holds.
+    fn signed(&self, judged: Result<HandshakeSignatureValid, rustls::Error>) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner).signed = judged.is_ok();
+        judged
     }
 }
 
@@ -206,11 +222,11 @@ impl ServerCertVerifier for Judge {
     }
 
     fn verify_tls12_signature(&self, m: &[u8], c: &CertificateDer<'_>, d: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
-        self.usual.verify_tls12_signature(m, c, d)
+        self.signed(self.usual.verify_tls12_signature(m, c, d))
     }
 
     fn verify_tls13_signature(&self, m: &[u8], c: &CertificateDer<'_>, d: &DigitallySignedStruct) -> Result<HandshakeSignatureValid, rustls::Error> {
-        self.usual.verify_tls13_signature(m, c, d)
+        self.signed(self.usual.verify_tls13_signature(m, c, d))
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -260,7 +276,7 @@ pub struct Connection {
 /// and the connection once it is recognised and the handshake over, by `until`.
 pub fn open(sock: TcpStream, host: &str, trust: &Trust, own: Option<&Own>, until: Instant) -> (Shown, Result<Connection, Lost>) {
     let seen = Arc::new(Mutex::new(Seen::default()));
-    let mut shown = Shown { version: None, cipher: None, chain: Vec::new(), verdict: Verdict::None, asks: false };
+    let mut shown = Shown { version: None, cipher: None, chain: Vec::new(), verdict: Verdict::None, signed: false, asks: false };
     let Some(mut tls) = client(host, trust, own, &seen) else { return (shown, Err(Lost::Other)) };
     let done = handshake(&mut tls, &sock, until);
     shown.version = match tls.protocol_version() {
@@ -271,6 +287,7 @@ pub fn open(sock: TcpStream, host: &str, trust: &Trust, own: Option<&Own>, until
     shown.cipher = tls.negotiated_cipher_suite().and_then(|s| s.suite().as_str().map(|n| n.replace("TLS13_", "TLS_")));
     let seen = std::mem::take(&mut *seen.lock().unwrap_or_else(PoisonError::into_inner));
     shown.chain = seen.chain;
+    shown.signed = seen.signed;
     shown.asks = seen.asks;
     shown.verdict = seen.verdict.unwrap_or(Verdict::None);
     let refused = matches!(shown.verdict, Verdict::Refused(_));

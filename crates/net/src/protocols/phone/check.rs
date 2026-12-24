@@ -263,6 +263,7 @@ impl Check<'_> {
         let host = &self.asked.server.host;
         let opened = guarded(|| {
             let (shown, conn) = tls::open(sock, host, &self.asked.trust, None, Instant::now() + HANDSHAKE);
+            let finished = conn.is_ok();
             let end = match conn {
                 Ok(mut c) => {
                     let refused = second_thought(&mut c);
@@ -271,23 +272,26 @@ impl Check<'_> {
                 }
                 Err(l) => Some(l),
             };
-            (shown, end)
+            (shown, finished, end)
         });
-        let Some((shown, end)) = opened else { return self.broken() };
+        let Some((shown, finished, end)) = opened else { return self.broken() };
         let begun = shown.version.is_some();
+        // Without a certificate of ours, a CUCM that wants one ends the handshake: once it has said who
+        // it is, never before.
+        let wants_ours = shown.asks && shown.recognised() && matches!(end, Some(Lost::Alert(_) | Lost::Closed));
+        let known = shown.recognised() && (finished || wants_ours);
         if let (Some(version), Some(cipher)) = (shown.version, &shown.cipher) {
             self.say(format!("encryption: {version}, {cipher}"));
         }
         if begun {
-            self.say(match (&end, shown.asks) {
-                (_, false) => "certificate asked of Quatrelle: no",
-                (Some(Lost::Alert(_) | Lost::Closed), true) if !matches!(shown.verdict, Verdict::Refused(_)) => {
-                    "certificate asked of Quatrelle: yes, and required (without one, the connection was refused)"
-                }
-                (_, true) => "certificate asked of Quatrelle: yes",
+            self.say(match shown.asks {
+                false => "certificate asked of Quatrelle: no",
+                true if wants_ours => "certificate asked of Quatrelle: yes, and required (without one, the connection was refused)",
+                true => "certificate asked of Quatrelle: yes",
             });
         }
         self.certificate(&shown);
+        self.say(format!("server recognised: {}", self.judged(&shown, known)));
         if let Verdict::Refused(p) = shown.verdict {
             let given = matches!(self.asked.trust, Trust::Given(_));
             self.explain(&said::certificate(p, given));
@@ -295,9 +299,7 @@ impl Check<'_> {
             return false;
         }
         match end {
-            // Without a certificate of ours, that is what a CUCM does.
-            Some(Lost::Alert(_) | Lost::Closed) if shown.asks => true,
-            Some(l) if !begun || !matches!(l, Lost::Closed) => {
+            Some(l) if !known || !wants_ours && !matches!(l, Lost::Closed) => {
                 self.lost(&l, false, false);
                 if !begun
                     && matches!(l, Lost::Refused | Lost::Closed | Lost::Alert(_))
@@ -307,11 +309,27 @@ impl Check<'_> {
                 }
                 false
             }
-            _ => true,
+            _ => known,
         }
     }
 
-    /// The server's certificate, and whether it is recognised.
+    /// How the server was judged: `known` once it said who it is and was taken for that.
+    fn judged(&self, shown: &Shown, known: bool) -> &'static str {
+        match shown.verdict {
+            Verdict::Refused(_) => "no",
+            Verdict::Vouched | Verdict::Same { .. } if !shown.signed => "no, it doesn't have the key of the certificate it shows",
+            Verdict::None => "not known (the connection ended before it had said who it is)",
+            _ if !known => "not known (the connection ended before it was made)",
+            Verdict::Vouched if matches!(self.asked.trust, Trust::Given(_)) => "yes, signed by the authority given with --trust",
+            Verdict::Vouched => "yes, by an authority this computer trusts",
+            Verdict::Same { named: true } => "yes, it is the one given with --trust",
+            Verdict::Same { named: false } => {
+                "yes, it is the one given with --trust (it is for another name than the server given: said, not refused)"
+            }
+        }
+    }
+
+    /// The server's certificate, as it is.
     fn certificate(&mut self, shown: &Shown) {
         let Some(own) = shown.chain.first() else { return };
         let host = self.asked.server.host.clone();
@@ -342,16 +360,6 @@ impl Check<'_> {
         let issuer = if own_issuer { "itself (self-signed)".to_string() } else { self.words.name(&info.issuer, "<issuer>") };
         let others = if names.is_empty() { "none".to_string() } else { names.iter().map(|n| named(n)).collect::<Vec<_>>().join(", ") };
         self.say(format!("  subject: {subject}; issued by: {issuer}; names: {others}"));
-        let judged = match &shown.verdict {
-            Verdict::Vouched if matches!(self.asked.trust, Trust::Given(_)) => "yes, signed by the authority given with --trust",
-            Verdict::Vouched => "yes, by an authority this computer trusts",
-            Verdict::Same { named: true } => "yes, it is the one given with --trust",
-            Verdict::Same { named: false } => {
-                "yes, it is the one given with --trust (it is for another name than the server given: said, not refused)"
-            }
-            Verdict::Refused(_) | Verdict::None => "no",
-        };
-        self.say(format!("server recognised: {judged}"));
     }
 
     fn lost(&mut self, l: &Lost, asks: bool, ours: bool) {
