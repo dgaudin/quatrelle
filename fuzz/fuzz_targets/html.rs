@@ -3,9 +3,10 @@
 // Copyright (c) 2026 Didier Gaudin
 //! An HTML body (or Windows' clipboard HTML): converted to text (a MailTip's short piece too), to formatted lines and to
 //! columns, and searched for its pictures and links; quoted under a reply as it came (its columns
-//! as blocks of text, cleaned and its pictures renamed, its layout written out again); read for
-//! a mention of the reader, and its text written out with its mentions as they go; plus the
-//! plain-text markup Quatrelle writes itself.
+//! as blocks of text, cleaned and its pictures renamed, its layout written out again), or made the
+//! start of a new message (nothing it hides left in it); read for a mention of the reader, and its
+//! text written out with its mentions as they go; plus the plain-text markup Quatrelle writes
+//! itself.
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -37,6 +38,10 @@ fuzz_target!(|input: &[u8]| {
     let words: Vec<String> = page.split_whitespace().take(8).map(str::to_string).collect();
     let given: Vec<(String, String)> = words.iter().map(|w| (w.clone(), format!("{w}@x"))).collect();
     let _ = mime::layout::quote_html(&page, &given, &words);
+    // Taken up as the start of a new message: nothing it hides is left, nor by taking it out made.
+    let seen = mime::without_hidden(&page);
+    assert_eq!(mime::hidden_text(&seen), None);
+    assert_eq!(mime::without_hidden(&seen), seen);
     // Copied on Windows: its clipboard's header read for what was copied.
     let _ = mime::windows_clipboard_html(input);
     // Pasted into a message being written (Excel, a web page): a table of Quatrelle's writing.

@@ -17,6 +17,7 @@ mod flowed;
 mod index_text;
 mod kept;
 mod kind;
+mod out;
 mod parts;
 mod server_html;
 mod text_first;
@@ -28,6 +29,7 @@ pub use index_text::{IndexStats, index_doc_stats};
 pub use kept::{FileSizes, Files, file_sizes, files_by};
 pub use kind::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_kind, report_of_status};
 pub(crate) use kind::{from_header, is_report};
+pub use out::{attachment_out, attachments_out};
 #[cfg(test)]
 pub(crate) use parts::base64_before_footer;
 use parts::sent_bytes;
@@ -631,34 +633,6 @@ pub fn attachment_text(raw: &[u8], index: usize) -> Option<String> {
     let m = MessageParser::default().parse(raw)?;
     let a = attached(&m).0.into_iter().find(|a| a.info.index == index)?;
     Some(String::from_utf8_lossy(&a.data).into_owned())
-}
-
-/// Attachment `index` to send again (a forward, an Outbox message taken back to change): its
-/// bytes as they came ([`attachment_data`]'s), and a text file's type with the charset it names
-/// (`text/plain; charset=windows-1252`), so the copy is read as the original was; without it, a
-/// file in Latin-1 went out as bare `text/plain` and was read as UTF-8. A message among them goes
-/// without what was its writer's alone ([`crate::given_on`]).
-pub fn attachment_out(raw: &[u8], index: usize) -> Option<crate::OutAttachment> {
-    let m = MessageParser::default().parse(raw)?;
-    let a = attached(&m).0.into_iter().find(|a| a.info.index == index)?;
-    let sent = a.part.and_then(sent_bytes);
-    let charset =
-        a.part.filter(|_| sent.is_some() && a.info.mime.starts_with("text/")).and_then(|p| charset_token(p.content_type()?.attribute("charset")?));
-    let mime = match charset {
-        Some(c) => format!("{}; charset={c}", a.info.mime),
-        None => a.info.mime.clone(),
-    };
-    let data = sent.unwrap_or_else(|| a.data.into_owned());
-    let data = if crate::outgoing::is_message(&mime) { crate::given_on(data) } else { data };
-    Some(crate::OutAttachment { name: a.info.name, mime, data, ..Default::default() })
-}
-
-/// A charset's name as it can go into a `Content-Type`: a token (RFC 2045 §5.1) of at most 64
-/// bytes, so it can't add to the header it goes into.
-fn charset_token(c: &str) -> Option<&str> {
-    let c = c.trim().trim_matches('"');
-    let ok = |b: u8| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`{|}~".contains(&b);
-    (!c.is_empty() && c.len() <= 64 && c.bytes().all(ok)).then_some(c)
 }
 
 /// Most attachments [`attachments_data`] looks for at once.

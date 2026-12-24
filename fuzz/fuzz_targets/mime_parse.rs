@@ -36,6 +36,10 @@ fuzz_target!(|raw: &[u8]| {
         }
         // Several from one parse, as the reading pane takes a message's pictures.
         let _ = mime::attachments_data(raw, &[0, 1, 5, usize::MAX], 1 << 20, 4 << 20);
+        // All of them to be sent again: each as it is alone.
+        for (i, a) in mime::attachments_out(raw, &[0, 1]).iter().enumerate() {
+            assert_eq!(Some(a), mime::attachment_out(raw, i).as_ref());
+        }
         let _ = mime::with_date(raw, 0);
     }
     // A subject changed (issue #392): the source given one, and a source read back from a server

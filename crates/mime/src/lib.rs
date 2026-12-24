@@ -47,9 +47,9 @@ mod trackers;
 pub use attachments::uuencode::{UuFile, files as uuencoded_files};
 pub use attachments::{
     AttachmentInfo, AttachmentKind, HtmlRefs, INDEX_RULE, IndexDoc, MAX_INDEX_CHARS, MAX_WANTED, MOST_PENDING_FILES, PendingFile, Tnef, TnefBody,
-    TnefFile, attachment_data, attachment_data_moved, attachment_out, attachment_text, attachments_data, attachments_moved, byte_code_page,
-    craft_app_for, decode_code_page, decompress_rtf, draft_carries_files, index_doc, is_outlook_message_file, is_protected_file, kind_of,
-    known_code_page, parse_text_first, part_name, quoted_pictures, quoted_pictures_given, read_tnef, rtf_body, rtf_wraps_html, text_first,
+    TnefFile, attachment_data, attachment_data_moved, attachment_out, attachment_text, attachments_data, attachments_moved, attachments_out,
+    byte_code_page, craft_app_for, decode_code_page, decompress_rtf, draft_carries_files, index_doc, is_outlook_message_file, is_protected_file,
+    kind_of, known_code_page, parse_text_first, part_name, quoted_pictures, quoted_pictures_given, read_tnef, rtf_body, rtf_wraps_html, text_first,
     text_preview_kind, unsupported_code_page, utf16_code_page,
 };
 pub use attachments::{FileSizes, Files, file_sizes, files_by};
@@ -59,7 +59,7 @@ pub use attachments::{MAX_KIND_PART, MeetingMail, Report, meeting_mail, message_
 use attachments::{attached, body_html, body_text, dmarc_failed, files_of, has_real_attachments, header_raw, html_is_real};
 use files::attachment_name;
 pub use files::{OpenRisk, mime_from_name, open_risk, runs_code, sanitize_filename, title_filename};
-pub use hidden::{HIDDEN_WORDS_MIN, hidden_text};
+pub use hidden::{HIDDEN_WORDS_MIN, hidden_text, without_hidden};
 use html::*;
 pub use html::*;
 pub use outgoing::*;

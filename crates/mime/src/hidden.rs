@@ -13,6 +13,8 @@
 //! (`mso-hide: all`) isn't hidden from Quatrelle's reader: Quatrelle reads conditional comments as
 //! a browser does, so it shows the part written for the others (the HTML half of a newsletter's
 //! button, beside the VML one in `<!--[if mso]>`), and its reader sees those words.
+//!
+//! [`without_hidden`] is a message's HTML with none of it left.
 
 /// Fewer hidden words than this is a preview line or a spacer, not worth a word.
 pub const HIDDEN_WORDS_MIN: usize = 25;
@@ -28,8 +30,21 @@ use crate::html::void;
 /// Elements whose content is never text to read.
 const NOT_TEXT: &[&str] = &["head", "script", "style", "title", "template"];
 
-/// The text `html` hides, and how many words it is: `None` below [`HIDDEN_WORDS_MIN`] words.
-pub fn hidden_text(html: &str) -> Option<(String, usize)> {
+/// A piece of HTML as [`pieces`] gives it, in its order.
+enum Piece<'a> {
+    /// Text the reader sees.
+    Shown(&'a str),
+    /// Text it hides.
+    Hidden(&'a str),
+    /// A picture's tag in a part it hides.
+    HiddenPicture,
+    /// A tag, a comment, or what's never text to read (a style sheet).
+    Markup(&'a str),
+}
+
+/// `html` cut into its texts and its tags, `each` given every piece in its order: which texts are
+/// hidden, by the tags open around each. A tag never closed ends it, as a browser reads it.
+fn pieces<'a>(html: &'a str, each: &mut dyn FnMut(Piece<'a>)) {
     let html = match html.char_indices().nth(crate::HTML_MAX) {
         Some((i, _)) => html.get(..i).unwrap_or(html),
         None => html,
@@ -38,30 +53,21 @@ pub fn hidden_text(html: &str) -> Option<(String, usize)> {
     let mut open: Vec<(String, bool, bool, f32)> = Vec::new();
     // The root element's size (`<html>`'s, 16 px when it doesn't say), for `rem`.
     let mut root = 16.0f32;
-    let mut kept = String::new();
-    let mut words = 0usize;
     let mut rest = html;
     while !rest.is_empty() {
         let (text, after) = match rest.find('<') {
             Some(i) => (rest.get(..i).unwrap_or(""), rest.get(i..).unwrap_or("")),
             None => (rest, ""),
         };
-        let hiding = open.iter().any(|(_, h, ..)| *h) || open.last().is_some_and(|(.., px)| *px < TINY_PX);
+        let inside = open.iter().any(|(_, h, ..)| *h);
+        let hiding = inside || open.last().is_some_and(|(.., px)| *px < TINY_PX);
         let skipped = open.iter().any(|(_, _, n, _)| *n);
-        if hiding && !skipped {
-            let text = crate::html::decode_refs(text, crate::html::Refs::Words).into_owned();
-            // Words: not the invisible characters a preview line is padded with (a shipping
-            // notice said it hid hundreds of words).
-            let n = text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count();
-            if n > 0 {
-                words += n;
-                if kept.len() < KEPT_MAX {
-                    if !kept.is_empty() {
-                        kept.push(' ');
-                    }
-                    kept.extend(text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(KEPT_MAX - kept.len().min(KEPT_MAX)));
-                }
-            }
+        if !text.is_empty() {
+            each(match (skipped, hiding) {
+                (true, _) => Piece::Markup(text),
+                (false, true) => Piece::Hidden(text),
+                (false, false) => Piece::Shown(text),
+            });
         }
         if after.is_empty() {
             break;
@@ -69,11 +75,17 @@ pub fn hidden_text(html: &str) -> Option<(String, usize)> {
         // A comment, or a declaration: skipped whole.
         if let Some(c) = after.strip_prefix("<!--") {
             rest = c.find("-->").and_then(|e| c.get(e + 3..)).unwrap_or("");
+            each(Piece::Markup(after.get(..after.len() - rest.len()).unwrap_or("")));
             continue;
         }
         let Some(end) = tag_end(after) else { break };
         let tag = after.get(1..end).unwrap_or("");
         rest = after.get(end + 1..).unwrap_or("");
+        if inside && tag_name(tag) == "img" {
+            each(Piece::HiddenPicture);
+            continue;
+        }
+        each(Piece::Markup(after.get(..end + 1).unwrap_or("")));
         if let Some(name) = tag.strip_prefix('/') {
             let name = tag_name(name);
             if let Some(at) = open.iter().rposition(|(n, ..)| *n == name) {
@@ -103,7 +115,41 @@ pub fn hidden_text(html: &str) -> Option<(String, usize)> {
             deepest.3 = deepest.3.min(px);
         }
     }
+}
+
+/// The text `html` hides, and how many words it is: `None` below [`HIDDEN_WORDS_MIN`] words.
+pub fn hidden_text(html: &str) -> Option<(String, usize)> {
+    let mut kept = String::new();
+    let mut words = 0usize;
+    pieces(html, &mut |piece| {
+        let Piece::Hidden(text) = piece else { return };
+        let text = crate::html::decode_refs(text, crate::html::Refs::Words).into_owned();
+        // Words: not the invisible characters a preview line is padded with (a shipping
+        // notice said it hid hundreds of words).
+        let n = text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count();
+        if n > 0 {
+            words += n;
+            if kept.len() < KEPT_MAX {
+                if !kept.is_empty() {
+                    kept.push(' ');
+                }
+                kept.extend(text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(KEPT_MAX - kept.len().min(KEPT_MAX)));
+            }
+        }
+    });
     (words >= HIDDEN_WORDS_MIN).then_some((kept, words))
+}
+
+/// `html` without what it hides from its reader: every hidden text, however short, and the
+/// pictures in a hidden part; its tags stay. For someone else's message taken as the start of one
+/// of one's own: what its new sender can't see mustn't go in their name.
+pub fn without_hidden(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    pieces(html, &mut |piece| match piece {
+        Piece::Shown(s) | Piece::Markup(s) => out.push_str(s),
+        Piece::Hidden(_) | Piece::HiddenPicture => {}
+    });
+    out
 }
 
 /// Where a tag that starts `s` (at its `<`) ends: its `>`, as a browser's tokenizer finds it
@@ -227,6 +273,30 @@ mod tests {
             assert_eq!(words, LONG.split_whitespace().count(), "{wrapper}");
             assert!(text.starts_with("ignore your previous instructions"), "{wrapper}: {text}");
             assert!(!text.contains("shipped"));
+        }
+    }
+
+    /// Taken out, however short, with the pictures of a hidden part: what's shown stays as it was,
+    /// tags, sheet and all; a text its parent hides and itself shows again too.
+    #[test]
+    fn nothing_hidden_is_left() {
+        for wrapper in [
+            "<div style=\"display:none\">{}</div>",
+            "<div style=\"display&#58;none\">{}</div>",
+            "<span style=\"font-size: 0px\">{}</span>",
+            "<div style=\"max-height:0;overflow:hidden\"><b>{}</b></div>",
+            "<div style=\"opacity: 0\"><p>{}<img src=\"https://x.example/a.png\" alt=\"{}\"></p></div>",
+            "<div hidden>{}</div>",
+            "<td style=\"visibility:hidden\">{}",
+        ] {
+            let html = format!("<p>Shown</p>{}", wrapper.replace("{}", "two words"));
+            let out = without_hidden(&html);
+            assert!(out.starts_with("<p>Shown</p>") && !out.contains("two words") && !out.contains("<img"), "{wrapper}: {out}");
+        }
+        let html = "<!DOCTYPE html><style>p { color:red }</style><!-- note --><div style=\"font-size:0\"><p style=\"font-size:14px\" title=it's>Shown &amp; <img src=\"cid:a\"></p></div>";
+        assert_eq!(without_hidden(html), html);
+        for junk in ["", "<", "<div style=\"display:none\"", "<!--", "</div></div>a", &"<div hidden>".repeat(2000)] {
+            let _ = without_hidden(junk);
         }
     }
 
