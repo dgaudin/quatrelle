@@ -11,6 +11,7 @@ mod calendar_look;
 mod choices;
 mod columns;
 mod contact_flags;
+mod defaults;
 mod notifying;
 mod people_look;
 mod quiet;
@@ -21,6 +22,7 @@ mod work_time;
 pub use calendar_look::*;
 pub use choices::*;
 pub use columns::{LIST_COLUMNS, TABLE_COLUMNS};
+pub use defaults::Defaults;
 pub use notifying::{ChatNotify, Notifying};
 pub use people_look::*;
 pub use quiet::{Quiet, Silence, SilenceFor};
@@ -245,10 +247,13 @@ pub struct Prefs {
     /// window drawn larger or smaller, as a browser zooms; 100 is Quatrelle's own.
     #[serde(default = "normal_text", skip_serializing_if = "is_normal_text", deserialize_with = "checked_text_size")]
     pub text_size: u16,
-    /// The size, in points, new messages, replies and forwards are written in (issue #267);
-    /// `None`: Quatrelle's own ([`quatrelle_mime::rich::DEFAULT_SIZE`]).
+    /// The size, in points, new messages are written in (issue #267), replies and forwards too
+    /// unless they have a look of their own ([`Defaults::reply`]); `None`: Quatrelle's own ([`quatrelle_mime::rich::DEFAULT_SIZE`]).
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "checked_size")]
     pub compose_size: Option<u8>,
+    /// What is done unless it's said otherwise: the look of what's written ([`Defaults`]).
+    #[serde(skip_serializing_if = "Defaults::is_first", deserialize_with = "defaults::checked")]
+    pub defaults: Defaults,
     /// New messages, replies and forwards go as HTML, with their plain-text version, even with
     /// nothing formatted in them (upstream issue #305), as Outlook writes mail in HTML unless told
     /// otherwise: what the mail server adds on the way out (an Exchange signature or notice written
@@ -566,6 +571,7 @@ impl Default for Prefs {
             reply_window: false,
             text_size: NORMAL_TEXT,
             compose_size: None,
+            defaults: Defaults::default(),
             compose_html: true,
             attachment_reminder: true,
             ctrl_enter: CtrlEnter::Ask,

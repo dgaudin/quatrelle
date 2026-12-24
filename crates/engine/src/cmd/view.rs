@@ -6,6 +6,7 @@
 use super::*;
 
 mod calendar;
+mod defaults;
 mod list;
 mod notifying;
 mod people;
@@ -14,6 +15,7 @@ mod week;
 
 pub(super) fn commands() -> Vec<CommandSpec> {
     let mut all = calendar::commands();
+    all.extend(defaults::commands());
     all.extend(list::commands());
     all.extend(notifying::commands());
     all.extend(views::commands());
@@ -46,7 +48,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             Ok(json!({ "size": s.prefs.compose_size }))
         })
-        .params(r#"{"size"?: number (points: 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28 or 36; new messages, replies and forwards are written in it) | null (Quatrelle's own, 11)}"#),
+        .params(r#"{"size"?: number (points: 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28 or 36; new messages are written in it, replies and forwards too unless options.writingLook gives them their own) | null (Quatrelle's own, 11)}"#),
         // Upstream issue #305: HTML with nothing formatted too, so what the mail server adds on
         // the way out (an Exchange signature written in HTML) is added as HTML.
         CommandSpec::new("options.composeHtml", "Always send messages as HTML", "File › Options › Mail", |s, v| {

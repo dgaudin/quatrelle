@@ -9,11 +9,13 @@ use mime::rich::mention::MentionIds;
 mod cloud;
 mod digest;
 mod links;
+mod look;
 mod options;
 mod sent_links;
 mod templates;
 pub use cloud::{CLOUD_UNSHARES, CloudState, LISTINGS_MAX, Listed, PasswordReminder, PendingUnshare, new_link_password};
 pub use links::{LinkAttachment, LinkState, PATHS_MAX};
+pub use look::{FONT_NAME_MAX, WritingLook, font_name};
 pub use mime::rich::template::template_title;
 pub use options::{COPY_BY_SERVER, MessageOptions};
 pub use templates::{TEMPLATE_HTML_MAX, TEMPLATE_TEXT_MAX, TEMPLATE_TITLE_MAX, TEMPLATES_FILE_MAX, TEMPLATES_MAX, Template};
@@ -49,6 +51,10 @@ pub struct Compose {
     /// Its text's size in points where none is set on it (issue #267).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<u8>,
+    /// The typeface and colour of what's typed in it where nothing says otherwise
+    /// ([`WritingLook`]).
+    #[serde(default, skip_serializing_if = "is_unset")]
+    pub typed: mime::rich::Style,
     /// Sent as HTML even with nothing in it formatted (upstream issue #305): as the preferences
     /// said when it was begun, or as a draft opened again was saved.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -166,6 +172,10 @@ pub struct Compose {
     /// path), so one can become a link again.
     #[serde(skip)]
     pub from_cloud: Vec<(String, String, String)>,
+}
+
+fn is_unset(style: &mime::rich::Style) -> bool {
+    *style == mime::rich::Style::default()
 }
 
 impl Compose {
@@ -333,10 +343,11 @@ impl Compose {
         }
     }
 
-    /// Set the text (and forget its formatting).
+    /// Set the text (and forget its formatting): what's written in it looks as typed there.
     pub fn set_text(&mut self, text: String) {
         self.styles = mime::rich::Styles::plain(&text);
         self.body = text;
+        self.dress();
     }
 
     /// Replace a stretch of the text (byte offsets) with another, the look of the text it
