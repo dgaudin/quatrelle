@@ -4622,6 +4622,8 @@ tick	Read	تمت القراءة
 	Teams doesn't say who is in this conversation: the file can't be shared here	لا يذكر Teams من في هذه المحادثة: لا يمكن مشاركة الملف هنا
 	In another organization's OneDrive	في OneDrive لمؤسسة أخرى
 	Send files to people outside my organization	إرسال ملفات إلى أشخاص خارج مؤسستي
+	Files aren't sent to people outside your organization (File › Options › Teams)	لا تُرسل الملفات إلى أشخاص خارج مؤسستك (ملف › الخيارات › Teams)
+	Not attached, to be attached again: {name}	لم تُرفق، ويجب إرفاقها مرة أخرى: {name}
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	تبقى الروابط والملفات معطّلة إلى أن تقبل
 	Their organization has no domain of its own	ليس لمؤسسة هذا الشخص نطاق خاص بها

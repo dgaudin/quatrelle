@@ -18,6 +18,11 @@
 //! the message once it takes it, a big one as a file when it goes up, perhaps after a restart),
 //! and Quatrelle starting lets go of those a week old (`apps/quatrelle/src/main.rs`).
 //!
+//! In a conversation of Teams' with people outside the organisation, whom the files go to is said under the
+//! chips, before Enter ([`goes_outside`]); when the user keeps files inside (File › Options › Teams), there
+//! is no paperclip and none is taken, which is said ([`kept_inside`]); a picture still goes inside its
+//! message.
+//!
 //! What is hostile here: the paths are the user's (the dialog's, or a refused command's params),
 //! each looked at when added; the worker looks again when the message's turn comes (a file
 //! changed since isn't sent). A path the engine wouldn't take (not absolute, past [`PATH_MAX`], a
@@ -32,7 +37,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{Rect, Sense, pos2, vec2};
 use quatrelle_engine::mime::mime_from_name;
-use quatrelle_engine::model::pim::teams::{FILE_MAX, PARTS_MAX, PATH_MAX, PICTURE_INLINE_MAX, is_bidi, one_line};
+use quatrelle_engine::model::pim::teams::{FILE_MAX, Member, PARTS_MAX, PATH_MAX, PICTURE_INLINE_MAX, Person, is_bidi, one_line};
 use quatrelle_engine::{CmdError, TalkParcelLeft};
 
 use super::super::threads::title;
@@ -47,6 +52,8 @@ const SAID_MAX: usize = 3;
 const PASTED_MAX: u32 = 10_000;
 /// The most characters of a name in a sentence.
 const NAME_SAID: usize = 60;
+/// The most people named in a sentence: the others are counted.
+const PEOPLE_SAID: usize = 3;
 /// A chip's height, its narrowest and its widest (as the mail's attachments').
 const CHIP_H: f32 = 28.0;
 const CHIP_MIN: f32 = 220.0;
@@ -132,6 +139,88 @@ pub(super) fn clip(foot: &Foot, ui: &mut Ui, d: &mut ChatDraft, acts: &mut Vec<A
     } else if asked {
         acts.push(Action::Teams(TeamsAct::Attach { chat: foot.key.to_string() }));
     }
+}
+
+/// An address as a sentence says it: as [`said_name`], but cut in its middle, for what tells whose it is, the
+/// end of its domain, never to be left out.
+fn said_address(address: &str) -> String {
+    // [`one_line`] would cut its end.
+    let line: String = address.chars().filter(|&c| !(is_bidi(c) || c.is_control() || c.is_whitespace())).collect();
+    let n = line.chars().count();
+    if n <= NAME_SAID || !line.contains('@') {
+        return said_name(address);
+    }
+    let end = NAME_SAID * 2 / 3;
+    let (first, last) = (line.chars().take(NAME_SAID - end - 1), line.chars().skip(n - end));
+    first.chain(['…']).chain(last).collect()
+}
+
+/// People as a sentence names them, each on one line without bidi characters, cut short: the first
+/// [`PEOPLE_SAID`], then how many more.
+pub(crate) fn people_said(people: &[String]) -> String {
+    let mut said = people.iter().take(PEOPLE_SAID).map(|p| said_address(p)).collect::<Vec<_>>().join(", ");
+    if let Some(more) = people.len().checked_sub(PEOPLE_SAID).filter(|n| *n > 0) {
+        said.push_str(&format!(" +{more}"));
+    }
+    said
+}
+
+/// Someone by their address, else by their name.
+fn called(address: &str, name: &str) -> String {
+    if address.trim().is_empty() { name.to_string() } else { address.to_string() }
+}
+
+/// Whom outside the organisation a file sent from the box of a Teams conversation goes to: the people picked
+/// for a new one (`who`), else those of the open one, a guest of the organisation among them. Nobody in a
+/// conversation of another service's.
+pub(super) fn outsiders(s: &Session, view: &ChatView, who: Option<&Who>) -> Vec<String> {
+    let outside = |p: &&Person| p.guest || p.outside();
+    let (me, tenant) = (&s.prefs.teams.object_id, &s.prefs.teams.tenant_id);
+    let others = |m: &&Member| !m.user_id.eq_ignore_ascii_case(me) && !is_internal(m, tenant);
+    match (view.service, who) {
+        (Service::Talk | Service::Webex, _) => Vec::new(),
+        (Service::Teams, Some(Who::Teams(n))) => n.picked.iter().filter(outside).map(|p| called(&p.address, &p.name)).collect(),
+        (Service::Teams, _) => s.teams.members().iter().filter(others).map(|m| called(&m.address, &m.name)).collect(),
+    }
+}
+
+/// Whether no file goes from the box of `chat`: a Teams conversation with someone outside the organisation (or
+/// whose people aren't known), while the user keeps files inside.
+pub(super) fn kept_inside(s: &Session, view: &ChatView, chat: &str, who: Option<&Who>) -> bool {
+    let outside = || match who {
+        Some(_) => !outsiders(s, view, who).is_empty(),
+        None => view.row_of(s, chat).is_some_and(|r| r.external),
+    };
+    view.service == Service::Teams && !s.prefs.teams.files_outside && outside()
+}
+
+/// Whether files are shared with what `d` holds: a picture goes inside its message.
+pub(super) fn has_files(d: &ChatDraft) -> bool {
+    d.parts.iter().any(|p| !p.picture)
+}
+
+/// Whether the box takes no file from now on (`inside`): those it has, or that come to it whatever the way,
+/// are let go, and why is said. Before each time it is drawn, so before any Enter.
+pub(super) fn keep_inside(d: &mut ChatDraft, inside: bool) {
+    d.inside = inside;
+    if !inside || !has_files(d) {
+        return;
+    }
+    changing(d);
+    d.parts.iter().filter(|p| !p.picture).for_each(|p| let_go(&p.path));
+    d.parts.retain(|p| p.picture);
+    say(d, tl!("Files aren't sent to people outside your organization (File › Options › Teams)").to_string());
+}
+
+/// Under the chips, whom outside the organisation the files among them go to (`outsiders`: nobody without
+/// any).
+pub(super) fn goes_outside(ui: &mut Ui, t: &Tokens, outsiders: &[String]) {
+    if outsiders.is_empty() {
+        return;
+    }
+    let said = tf!("Shared with {people}, outside your organization", people = people_said(outsiders));
+    ui.add(egui::Label::new(RichText::new(said).size(12.0).color(t.dim)).wrap());
+    ui.add_space(4.0);
 }
 
 /// Why a file wasn't taken.

@@ -4616,6 +4616,8 @@ tick	Read	읽음
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams에서 이 대화에 누가 있는지 알려 주지 않아 여기서는 파일을 공유할 수 없습니다
 	In another organization's OneDrive	다른 조직의 OneDrive에 있음
 	Send files to people outside my organization	조직 외부 사람에게 파일 보내기
+	Files aren't sent to people outside your organization (File › Options › Teams)	조직 외부 사람에게는 파일을 보내지 않습니다 (파일 › 옵션 › Teams)
+	Not attached, to be attached again: {name}	첨부되지 않았으니 다시 첨부하세요: {name}
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	수락할 때까지 링크와 파일은 비활성 상태로 유지됩니다
 	Their organization has no domain of its own	상대방의 조직에는 자체 도메인이 없습니다

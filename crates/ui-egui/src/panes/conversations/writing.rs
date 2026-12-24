@@ -75,7 +75,7 @@ pub(crate) mod slow;
 mod text;
 pub(crate) mod voice;
 
-pub(crate) use attach::{add_files, add_picture, give_back, unshared};
+pub(crate) use attach::{add_files, add_picture, give_back, people_said, unshared};
 #[cfg(test)]
 pub(crate) use attach::{paste_into, pasted_dir};
 pub(crate) use dropping::pasted;
@@ -146,6 +146,9 @@ pub(crate) struct ChatDraft {
     pub(crate) go: Option<i64>,
     /// The message that what came back from a refusal answered, to be quoted again.
     answered: Option<String>,
+    /// Files are kept inside the organisation, and someone of its conversation is outside: it takes none
+    /// (`attach.rs`).
+    inside: bool,
     /// The service of its conversation (as it was last drawn): what it holds is weighed as that one
     /// counts, and what is said of its files is said of it. None before it is first drawn.
     service: Option<Service>,
@@ -375,6 +378,8 @@ struct Foot<'a> {
     quiet: bool,
     /// Files can go with what is written here (but not with an edit: [`Foot::takes_files`]).
     files: bool,
+    /// Whom outside the organisation a file sent here goes to, as they are said (`attach.rs`).
+    outsiders: Vec<String>,
 }
 
 /// What was clicked over the box, to act once the text box has taken the frame's typing.
@@ -435,11 +440,15 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
     let files = files && (!view.can.rooms || (rooms && kept_quiet && voice::engine::can_send_files(s, chat)));
     // Nor has the first message of a space of Webex's: it makes it.
     let files = files && !(new && view.service == Service::Webex);
-    let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full, quiet, files };
+    let inside = attach::kept_inside(s, view, chat, who.as_ref());
+    let with_files = !inside && c.drafts.get(&key).is_some_and(attach::has_files);
+    let outsiders = if with_files { attach::outsiders(s, view, who.as_ref()) } else { Vec::new() };
+    let foot = Foot { s, view, t, chat, key: &key, id: box_id(&key), new, private, rooms, mic, full, quiet, files, outsiders };
     let panel = at_foot(&c.reading.place, t);
     let d = draft(c, &key);
     d.handed = None;
     d.drawn_in(view.service);
+    attach::keep_inside(d, inside);
     if let Some(message) = d.answered.take()
         && !new
         && view.can.reply
@@ -479,7 +488,7 @@ pub(crate) fn writing(s: &Session, view: &ChatView, c: &mut ConversationsUi, ui:
         let focused = ui.is_enabled() && ui.memory(|m| m.has_focus(id));
         dropping::watch(&foot, ui, d, focused, &mut sendings);
         // A screenshot pasted goes with the message (an edit takes none): the window writes it.
-        if focused && foot.takes_files(d) {
+        if focused && foot.takes_pictures(d) {
             for png in ui.input(|i| attach::pasted(&i.events)) {
                 acts.push(Action::Teams(TeamsAct::Paste { chat: foot.key.to_string(), png }));
             }
@@ -542,9 +551,14 @@ impl Foot<'_> {
         self.rooms || (!self.new && self.view.service == Service::Webex)
     }
 
-    /// Whether a file or a picture can be added to what is written: an edit takes none.
-    fn takes_files(&self, d: &ChatDraft) -> bool {
+    /// Whether a picture pasted can be added to what is written: an edit takes none.
+    fn takes_pictures(&self, d: &ChatDraft) -> bool {
         self.files && d.editing.is_none()
+    }
+
+    /// Whether a file can: nor does a conversation with someone outside while files are kept inside.
+    fn takes_files(&self, d: &ChatDraft) -> bool {
+        self.takes_pictures(d) && !d.inside
     }
 
     /// Over the box: the quote of the message answered or whom the private reply is for, how what is
@@ -579,6 +593,7 @@ impl Foot<'_> {
         let cancelled = d.editing.is_some() && editing::banner(ui, t);
         if d.editing.is_none() {
             attach::chips(ui, t, d);
+            attach::goes_outside(ui, t, &self.outsiders);
             looking::line(ui, t, d);
         }
         if own {

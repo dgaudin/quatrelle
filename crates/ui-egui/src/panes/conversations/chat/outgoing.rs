@@ -18,6 +18,9 @@
 //! messages, a refusal kept for the chat) still counts in the chat's share: it is drawn here,
 //! after the messages, so it can be seen and let go. A reaction going out shows on its chip only.
 //!
+//! In Teams, one whose file couldn't be given to someone outside the organisation says to whom, and has two
+//! more ways (`outgoing/outside.rs`): the file's own page on OneDrive, and a mail.
+//!
 //! What waited for a day or more as Quatrelle started says when it was written, and asks.
 //!
 //! One that Webex may have, its answer lost, isn't said to be "Not sent": only that it isn't confirmed,
@@ -174,7 +177,7 @@ pub(crate) fn where_it_stands(service: Service, clock: &Clock, o: &Outgoing) -> 
     };
     let OutState::NotSent { reason, code } = &o.state else { return (going.to_string(), false) };
     let why = match o.what {
-        OutKind::Send => why(service, clock, *reason),
+        OutKind::Send => outside::refused(o).map_or_else(|| why(service, clock, *reason), Cow::Owned),
         _ => change_why(service, clock, *reason),
     };
     let why = match code.as_deref().map(one_line).filter(|c| !c.is_empty()) {
@@ -225,7 +228,8 @@ fn state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<Action>) {
     match &o.state {
         OutState::NotSent { reason, code } => {
             let headline = if view.service == Service::Webex && *reason == Unsent::Unconfirmed { "" } else { tl!("Not sent") };
-            not_made(ui, t, view, o, (headline, &why(view.service, &p.s.clock, *reason), code.as_deref()), tl!("Delete"), acts)
+            let why = outside::refused(o).map_or_else(|| why(view.service, &p.s.clock, *reason), Cow::Owned);
+            not_made(ui, p, o, (headline, &why, code.as_deref()), tl!("Delete"), acts)
         }
         OutState::Uploading => going(ui, t, view, o, &uploading(&o.parts), tl!("Cancel"), acts),
         OutState::Waiting | OutState::Sending => going(ui, t, view, o, tl!("Sending…"), tl!("Delete"), acts),
@@ -241,7 +245,7 @@ pub(super) fn change_state(p: &Pane, ui: &mut Ui, o: &Outgoing, acts: &mut Vec<A
         return;
     };
     let headline = if edit { tl!("Not edited") } else { tl!("Not deleted") };
-    not_made(ui, &p.t, &p.view, o, (headline, &change_why(p.view.service, &p.s.clock, *reason), code.as_deref()), tl!("Cancel"), acts);
+    not_made(ui, p, o, (headline, &change_why(p.view.service, &p.s.clock, *reason), code.as_deref()), tl!("Cancel"), acts);
 }
 
 /// `said` ("Sending…"), and `let_go` (Delete, Cancel) while the outbox holds it waiting its turn
@@ -260,42 +264,48 @@ fn going(ui: &mut Ui, t: &Tokens, view: &ChatView, o: &Outgoing, said: &str, let
 /// What wasn't made: its headline ("Not sent") in the danger colour (none: why is said in it), why with
 /// Teams' code after it, then `let_go` (Delete, Cancel) and Retry, and Copy for the words of a message where the service
 /// has it (`Abilities::copy_unsent`). A message the outbox refused with its files (numbered 0) isn't
-/// sent again as it is: it says to attach them again, and has no Retry.
-fn not_made(
-    ui: &mut Ui,
-    t: &Tokens,
-    view: &ChatView,
-    o: &Outgoing,
-    (headline, why, code): (&str, &str, Option<&str>),
-    let_go: &str,
-    acts: &mut Vec<Action>,
-) {
+/// sent again as it is: it says to attach them again, and has no Retry. One whose file couldn't be given
+/// to someone outside has its other ways beside them ([`outside::ways`]).
+fn not_made(ui: &mut Ui, p: &Pane, o: &Outgoing, (headline, why, code): (&str, &str, Option<&str>), let_go: &str, acts: &mut Vec<Action>) {
+    let (t, view) = (&p.t, &p.view);
+    let ways = outside::ways(p, o);
     let why = match code.map(one_line).filter(|c| !c.is_empty()) {
         Some(code) => format!("{why} ({code})"),
         None => why.to_string(),
     };
-    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-        ui.label(RichText::new(why).size(11.5).color(if headline.is_empty() { t.danger } else { t.dim }));
-        if !headline.is_empty() {
-            ui.label(RichText::new(headline).size(11.5).strong().color(t.danger));
-        }
-    });
+    if ways.any() {
+        // Longer than a line: people are named, or what to do is said.
+        ui.label(RichText::new(headline).size(11.5).strong().color(t.danger));
+        ui.add(egui::Label::new(RichText::new(why).size(11.5).color(t.dim)).wrap());
+    } else {
+        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+            ui.label(RichText::new(why).size(11.5).color(if headline.is_empty() { t.danger } else { t.dim }));
+            if !headline.is_empty() {
+                ui.label(RichText::new(headline).size(11.5).strong().color(t.danger));
+            }
+        });
+    }
     let attach_again = match view.service {
         Service::Teams | Service::Talk => o.seq == 0 && !o.parts.is_empty(),
         // The engine keeps it with its files.
         Service::Webex => false,
     };
-    if attach_again {
+    // Who is there isn't known: the same files would be refused again.
+    let unknown = matches!(o.state, OutState::NotSent { reason: Unsent::MembersUnknown, .. });
+    if attach_again && !unknown {
         ui.label(RichText::new(tl!("Attach the files again to send it")).size(11.5).color(t.dim));
     }
+    ways.said(ui, t);
     let which = which(view, o);
-    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+    // From the right; in a narrow pane, on the next line.
+    ui.with_layout(Layout::right_to_left(Align::Min).with_main_wrap(ways.any()), |ui| {
         if ui.button(let_go).clicked() {
             acts.extend(view.service.act("discard", which.clone()));
         }
         if !attach_again && ui.button(tl!("Retry")).clicked() {
-            acts.extend(view.service.act("retry", which));
+            acts.extend(view.service.act("retry", which.clone()));
         }
+        ways.buttons(ui, &which, acts);
         let words = (view.can.copy_unsent && o.what == OutKind::Send).then(|| o.body.plain()).filter(|w| !w.trim().is_empty());
         if words.is_some() && ui.button(tl!("Copy")).clicked() {
             ui.ctx().copy_text(words.unwrap_or_default());

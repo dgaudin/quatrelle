@@ -4618,6 +4618,8 @@ tick	Read	Прочитано
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams не сообщает, кто участвует в этой беседе: поделиться файлом здесь нельзя
 	In another organization's OneDrive	В OneDrive другой организации
 	Send files to people outside my organization	Отправлять файлы людям вне моей организации
+	Files aren't sent to people outside your organization (File › Options › Teams)	Файлы не отправляются людям вне вашей организации (Файл › Параметры › Teams)
+	Not attached, to be attached again: {name}	Не прикреплено, нужно вложить заново: {name}
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	Ссылки и файлы отключены, пока вы не примете
 	Their organization has no domain of its own	У организации этого человека нет собственного домена

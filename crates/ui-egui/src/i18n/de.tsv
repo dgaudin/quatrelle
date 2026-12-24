@@ -4613,6 +4613,8 @@ tick	Read	Gelesen
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams sagt nicht, wer an dieser Unterhaltung teilnimmt: Die Datei kann hier nicht freigegeben werden
 	In another organization's OneDrive	Im OneDrive einer anderen Organisation
 	Send files to people outside my organization	Dateien an Personen außerhalb meiner Organisation senden
+	Files aren't sent to people outside your organization (File › Options › Teams)	Dateien werden nicht an Personen außerhalb Ihrer Organisation gesendet (Datei › Optionen › Teams)
+	Not attached, to be attached again: {name}	Nicht angefügt, bitte erneut anfügen: {name}
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	Links und Dateien bleiben inaktiv, bis Sie annehmen
 	Their organization has no domain of its own	Die Organisation dieser Person hat keine eigene Domäne

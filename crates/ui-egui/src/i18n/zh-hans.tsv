@@ -4625,6 +4625,8 @@ tick	Read	已读
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams 未说明此对话中有哪些人：无法在此共享文件
 	In another organization's OneDrive	在其他组织的 OneDrive 中
 	Send files to people outside my organization	向组织外部的人员发送文件
+	Files aren't sent to people outside your organization (File › Options › Teams)	不向组织外部的人员发送文件（文件 › 选项 › Teams）
+	Not attached, to be attached again: {name}	未附加，需要重新附加：{name}
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	在你接受之前，链接和文件保持停用
 	Their organization has no domain of its own	对方的组织没有自己的域名

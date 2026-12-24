@@ -3,7 +3,8 @@
 //! The File page: Options › Teams. Teams switched on, the application and directory ids the
 //! organisation registered, the sign-in (Microsoft's page, while it's waited for, to open again or
 //! copy; Sign out saying how many messages not sent it lets go), the permission to make Teams
-//! meetings from the calendar, the way to the notifications' settings, where the copy stands, and a copy made for
+//! meetings from the calendar, the way to the notifications' settings, whether files go to people outside the
+//! organisation, where the copy stands, and a copy made for
 //! another account that was set aside.
 //!
 //! What is hostile here: the name, address and permission the worker reports came from Graph
@@ -109,6 +110,12 @@ pub(super) fn teams(s: &Session, st: &UiState, ui: &mut Ui, acts: &mut Vec<Actio
                 let mut on = p.show_unreadable;
                 if widgets::switch(ui, t, &mut on, tl!("Show conversations that can't be read")).changed() {
                     acts.push(Action::Run("teams.settings", json!({"showUnreadable": on})));
+                }
+            });
+            setting_row(ui, t, false, name(t, tl!("Send files to people outside my organization")), None, |ui| {
+                let mut on = p.files_outside;
+                if widgets::switch(ui, t, &mut on, tl!("Send files to people outside my organization")).changed() {
+                    acts.push(Action::Run("teams.settings", json!({"filesOutside": on})));
                 }
             });
             if s.teams.set_aside.is_some() {

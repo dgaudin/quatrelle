@@ -4614,6 +4614,8 @@ tick	Read	既読
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams がこの会話の参加者を示さないため、ここではファイルを共有できません
 	In another organization's OneDrive	別の組織の OneDrive 内
 	Send files to people outside my organization	組織外の人にファイルを送る
+	Files aren't sent to people outside your organization (File › Options › Teams)	組織外の人にはファイルを送りません (ファイル › オプション › Teams)
+	Not attached, to be attached again: {name}	添付されませんでした。もう一度添付してください: {name}
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	承諾するまで、リンクとファイルは無効のままです
 	Their organization has no domain of its own	相手の組織には独自のドメインがありません

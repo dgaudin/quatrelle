@@ -8,8 +8,11 @@
 //! when links are cleaned, as the mail shows it) is written on the card; "Link to another site"
 //! (and no file-type icon) when what a click opens isn't the user's OneDrive nor their
 //! organisation's SharePoint (a link check's wrapper stays: a sender can write one around any
-//! address); the link opens only on a click, and only one a browser may be handed, as written
+//! address); "In another organization's OneDrive" when it is one, by its whole host: only the browser
+//! opens such a file ([`assumed::FOREIGN_FILES`]), and it is offered alone. The link opens only on a
+//! click, and only one a browser may be handed, as written
 //! and as the window opens it (`parts::openable`); the pointer on "Open in browser" shows where.
+//! Neither button is there for a stranger's file (`ChatRow::stranger`), until they are accepted.
 //! "Open" asks the engine, which downloads by the file's id through the user's own sign-in, never
 //! by the link. A file that could run a program says so on its card: it is shown in its folder,
 //! not opened; one whose kind Quatrelle doesn't know says that instead.
@@ -17,7 +20,8 @@
 use egui::{RichText, Sense, Ui, vec2};
 use quatrelle_engine::mime::{self, AttachmentKind};
 use quatrelle_engine::model::addr::trust::url_host;
-use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, FileWhy, one_line};
+use quatrelle_engine::model::pim::teams::outside::assumed;
+use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, FileWhy, foreign_drive, one_line, own_drive};
 use quatrelle_engine::{TeamsFileState, TeamsOpen, teams_open};
 use serde_json::json;
 
@@ -27,12 +31,24 @@ use crate::icons::{self, Icon};
 use crate::theme;
 use crate::{Action, widgets};
 
-/// Whether a file's host is the user's own: their OneDrive's, or their organisation's
-/// SharePoint (the OneDrive's host without `-my`).
-fn own_host(p: &Pane, host: &str) -> bool {
-    let Some(drive) = p.s.teams.drive_host.as_deref().or(p.s.prefs.teams.drive_host.as_deref()) else { return false };
-    let site = drive.split_once('.').and_then(|(first, rest)| Some(format!("{}.{rest}", first.strip_suffix("-my")?)));
-    host.eq_ignore_ascii_case(drive) || site.is_some_and(|s| host.eq_ignore_ascii_case(&s))
+/// Whose drive a file is on, by the host its link goes to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Whose {
+    /// The user's own OneDrive, or their organisation's SharePoint.
+    Ours,
+    /// Another organisation's.
+    Foreign,
+    /// Neither: any site, whatever its name looks like.
+    Elsewhere,
+}
+
+fn whose(p: &Pane, url: &str) -> Whose {
+    let drive = p.s.teams.drive_host.as_deref().or(p.s.prefs.teams.drive_host.as_deref());
+    match url_host(url) {
+        Some(host) if drive.is_some_and(|d| own_drive(&host, d)) => Whose::Ours,
+        Some(host) if p.view.service == Service::Teams && foreign_drive(&host, drive) => Whose::Foreign,
+        _ => Whose::Elsewhere,
+    }
 }
 
 /// Why a file wasn't downloaded, in a sentence; its service's own code in brackets after "Teams refused
@@ -64,10 +80,12 @@ pub(super) fn why_said(service: Service, why: FileWhy, code: Option<&str>) -> St
 }
 
 /// The message's files, each a card: its icon by type, its name, its size when known and the host
-/// its link goes to; "Link to another site" when that isn't the user's own; "Open" (not while it
-/// downloads: "Downloading…"; a failure says why, and "Open" tries again) and "Open in browser".
+/// its link goes to; whose it is when that isn't the user's own; "Open" (not while it
+/// downloads: "Downloading…"; a failure says why, and "Open" tries again; not for one of another
+/// organisation's OneDrive) and "Open in browser".
 pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &mut Vec<Action>) {
     let t = &p.t;
+    let stranger = p.view.service == Service::Teams && p.s.teams.row(&m.chat).is_some_and(|r| r.stranger);
     for a in &m.attachments {
         let Attachment::File { id, name, url, size } = a else { continue };
         // The user's own by what a click opens, as it is; written where it goes, without what
@@ -75,14 +93,16 @@ pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &m
         let clean = p.s.prefs.clean_links;
         let goes = destination(url, clean);
         let opens = if clean { mime::clean_link(url) } else { url.clone() };
-        let ours = url_host(&opens).is_some_and(|h| own_host(p, &h.to_ascii_lowercase()));
+        let whose_it_is = whose(p, &opens);
+        // By the link as it came, which the engine goes by.
+        let here = assumed::FOREIGN_FILES || whose(p, url) != Whose::Foreign;
         let host = url_host(&goes).map(|h| shown(&h.to_ascii_lowercase()));
         let state = p.s.teams.file_state(&m.id, id);
         ui.add_space(4.0);
         egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6).inner_margin(8).show(ui, |ui| {
             ui.set_max_width(width.min(340.0));
             ui.horizontal_top(|ui| {
-                if ours {
+                if whose_it_is != Whose::Elsewhere {
                     let icon = match mime::kind_of("", name) {
                         AttachmentKind::Image => Icon::Image,
                         AttachmentKind::Video => Icon::Video,
@@ -99,10 +119,18 @@ pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &m
                     if !said.is_empty() {
                         ui.label(RichText::new(said.join(" · ")).size(11.5).color(t.dim));
                     }
-                    if !ours {
-                        ui.label(RichText::new(tl!("Link to another site")).size(11.5).color(t.warn));
+                    match whose_it_is {
+                        Whose::Ours => {}
+                        Whose::Foreign => {
+                            ui.add(egui::Label::new(RichText::new(tl!("In another organization's OneDrive")).size(11.5).color(t.dim)).wrap());
+                        }
+                        Whose::Elsewhere => {
+                            ui.label(RichText::new(tl!("Link to another site")).size(11.5).color(t.warn));
+                        }
                     }
                     match teams_open(name) {
+                        // Not opened from here: the browser's.
+                        _ if !here => {}
                         TeamsOpen::CouldRun => {
                             ui.label(
                                 RichText::new(tl!("This file could run a program: it is shown in its folder, not opened.")).size(11.5).color(t.dim),
@@ -131,12 +159,17 @@ pub(super) fn files(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32, acts: &m
                         // Not while it downloads (it would be asked twice); nothing to ask for
                         // without an address to a file.
                         // (Nor in the browser, which has no folder to put it in: the sample's there.)
-                        let asks = !url.is_empty() && !matches!(state, Some(TeamsFileState::Asked)) && !cfg!(target_arch = "wasm32");
+                        let asks =
+                            here && !stranger && !url.is_empty() && !matches!(state, Some(TeamsFileState::Asked)) && !cfg!(target_arch = "wasm32");
                         if asks && ui.button(tl!("Open")).clicked() {
                             acts.extend(p.view.service.act("openFile", json!({"chat": m.chat, "message": m.id, "attachment": id})));
                         }
                         // The sample's files are on no server.
-                        if openable(url, clean) && !p.s.sample_teams() && ui.button(tl!("Open in browser")).on_hover_text(shown(&goes)).clicked() {
+                        if !stranger
+                            && openable(url, clean)
+                            && !p.s.sample_teams()
+                            && ui.button(tl!("Open in browser")).on_hover_text(shown(&goes)).clicked()
+                        {
                             acts.push(Action::OpenUrl(url.clone()));
                         }
                     });

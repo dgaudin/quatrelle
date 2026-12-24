@@ -4614,6 +4614,8 @@ tick	Read	נקרא
 	Teams doesn't say who is in this conversation: the file can't be shared here	Teams לא אומר מי נמצא בשיחה הזו: אי אפשר לשתף כאן את הקובץ
 	In another organization's OneDrive	ב-OneDrive של ארגון אחר
 	Send files to people outside my organization	לשלוח קבצים לאנשים מחוץ לארגון שלי
+	Files aren't sent to people outside your organization (File › Options › Teams)	קבצים אינם נשלחים לאנשים מחוץ לארגון שלכם (קובץ › אפשרויות › Teams)
+	Not attached, to be attached again: {name}	לא צורף, ויש לצרף שוב: {name}
 # Teams with people outside the organisation: who writes for the first time, until they are accepted.
 	Links and files stay off until you accept	קישורים וקבצים נשארים כבויים עד שתאשרו
 	Their organization has no domain of its own	לארגון של האדם הזה אין דומיין משלו
