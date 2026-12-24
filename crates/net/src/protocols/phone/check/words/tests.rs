@@ -123,6 +123,11 @@ fn a_servers_words_stay_on_one_short_line() {
         let text = format!("{}expires=120 and more", "- ".repeat(before / 2) + &"-".repeat(before % 2));
         assert!(held::holds(&dotted, &text).is_ok_and(|said| said.ends_with("...")), "{:?}", held::holds(&dotted, &text));
     }
+    // What stands for a name is whole, or isn't there.
+    for before in LONGEST - 8..LONGEST + 2 {
+        let said = words(false).theirs(&format!("{}riley and more", "- ".repeat(before / 2) + &"-".repeat(before % 2)));
+        assert_eq!(said.matches('<').count(), said.matches('>').count(), "{said}");
+    }
     let said = words(false).theirs(&format!("{}riley", " ".repeat(READ - 3)));
     assert_eq!(said, "");
 }
