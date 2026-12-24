@@ -34,7 +34,7 @@ use quatrelle_engine::{TeamsAuto, TeamsAutoAsk, TeamsMeetingPath};
 use super::*;
 
 #[cfg(not(target_arch = "wasm32"))]
-mod access;
+pub(crate) mod access;
 
 /// Why Add a Teams meeting is off, as the catalogs key it: the appointment holds Webex; it isn't
 /// the user's to keep a meeting on.
