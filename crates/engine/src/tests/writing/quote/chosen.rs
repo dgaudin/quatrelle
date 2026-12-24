@@ -3,6 +3,7 @@
 //! Engine tests: what becomes of the original in a reply or forward, as chosen (File › Options ›
 //! Mail): included as ever, further in, marked down its side, attached, or left out of a reply.
 
+use super::super::drafts::again::put;
 use super::super::drafts::open_in_inbox;
 use super::*;
 use quatrelle_mime::SetOff;
@@ -334,5 +335,34 @@ fn a_long_original_is_marked_quickly() {
     assert!(start.elapsed() < std::time::Duration::from_secs(20), "{:?}", start.elapsed());
     let c = s.compose.as_ref().unwrap();
     assert!(c.body.matches("\n> a line of it").count() > 50_000 || c.body.len() < 200_000, "{}", c.body.len());
+    done(s);
+}
+
+/// The original attached, of one's own mail: its copy says who had it in blind copy, and where that
+/// copy was to go; whoever the answer is for is told neither. The rest goes as it was, and the
+/// message kept here stays whole.
+#[test]
+fn an_original_attached_names_nobody_in_blind_copy() {
+    let mut s = sample_session("original-attached-bcc");
+    let rest = "From: Riley Chen <riley@studio.example>\r\nTo: Ana <ana@soundlab.example>\r\nSubject: The plan\r\n\
+                Message-ID: <plan@studio.example>\r\nDate: Tue, 01 Dec 2026 10:00:00 +0000\r\n\r\nBcc: only a word here\r\n";
+    let asked = quatrelle_mime::DraftOptions {
+        send: quatrelle_model::SendOptions { delivery_receipt: true, copy: quatrelle_model::SentCopy::Folder("Secret".repeat(40)) },
+        ..Default::default()
+    };
+    let copy = format!("Bcc: boss@studio.example,\r\n lea@studio.example\r\n{rest}").into_bytes();
+    let copy = quatrelle_mime::with_draft_options(copy, &asked);
+    assert_eq!(quatrelle_mime::draft_options(&copy), asked, "read as Quatrelle writes it");
+    let key = put(&mut s, "Sent", 9100, &copy);
+    s.run("options.original", &json!({"reply": "attach", "forward": "attach"})).unwrap();
+    for answer in ["mail.reply", "mail.replyAll", "mail.forward"] {
+        s.run(answer, &json!({"key": key.to_id()})).unwrap();
+        s.run("compose.update", &json!({"to": "zoe@example.org"})).unwrap();
+        let c = s.compose.clone().unwrap();
+        assert_eq!(c.attachments.len(), 1, "{answer}");
+        assert_eq!(String::from_utf8_lossy(&c.attachments[0].data), rest, "{answer}");
+        s.run("compose.discard", &json!({})).unwrap();
+    }
+    assert_eq!(s.store.as_ref().unwrap().read_body(&key), Some(copy));
     done(s);
 }
