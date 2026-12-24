@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use quatrelle_engine::model::pim::teams::{NotCreated, Person, typed_person};
+use quatrelle_engine::model::pim::teams::{ChatRow, NotCreated, Person, typed_person};
 use quatrelle_engine::{TeamsCreating, TeamsPage};
 
 use super::super::*;
@@ -180,6 +180,40 @@ fn a_refusal_keeps_everything_and_offers_two_ways_out() {
     // Someone else picked since: the refusal is still about whom it was.
     a.ui.conversations.new_chat.as_mut().expect("open").picked = vec![ana()];
     assert!(has_text(&w.texts(&mut a), "Teams didn't let you write to otto@quillworks.example"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The conversation Teams gives back is one they began, not accepted yet: nothing is sent, it is shown at its
+/// barrier, and the text and the file wait in its box, there once they are accepted.
+#[test]
+fn someone_who_wrote_first_is_shown_and_nothing_typed_is_lost() {
+    let (mut a, dir, mut w, _) = Win::app("teams-out-wrote-first", vec![], true);
+    w.look_up(&mut a, OTTO, vec![otto()]);
+    w.settled(&mut a);
+    w.typed(&mut a, vec![enter()]);
+    let offer = dir.join("offer.pdf");
+    std::fs::write(&offer, b"offer").expect("a file");
+    crate::conversations::add_files(crate::conversations::draft(&mut a.ui.conversations, NEW), vec![offer.clone()]);
+    w.write(&mut a, "Hello, Otto");
+    assert_eq!(w.send(&mut a).len(), 1);
+    let Some(TeamsCreating::Waiting { local }) = a.session.teams.creating.clone() else { panic!("waiting") };
+    let theirs = ChatRow { name: "Otto Quill".into(), kind: ChatKind::OneOnOne, members: 2, external: true, stranger: true, ..row(CHAT, 0) };
+    a.session.teams_apply(teams::Event::Chats { rows: vec![theirs] });
+    a.session.take_jobs();
+    a.session.teams_apply(teams::Event::Created { local, chat: CHAT.into() });
+    let sent = |a: &mut MailApp| a.session.take_jobs().iter().any(|j| matches!(j, Job::Teams { job: teams::Job::Op { op: teams::Op::Send { .. } } }));
+    assert!(!sent(&mut a), "nothing goes");
+    let members = vec![member(ME, "Riley Moreno", TENANT_ID), Member { address: OTTO.into(), ..member("u-otto", "Otto Quill", AWAY) }];
+    a.session.teams_apply(teams::Event::Members { chat: CHAT.into(), members, web_url: None, first: true });
+    settled_at(&w.ctx, &mut a, SIZE);
+    let texts = w.texts(&mut a);
+    assert!(a.ui.conversations.new_chat.is_none() && a.session.teams.open.as_deref() == Some(CHAT));
+    assert!(has_text(&texts, "Accept") && !texts_with(&texts, OTTO).is_empty() && !has_text(&texts, "Hello, Otto"), "{texts:?}");
+    assert!(a.session.notices.iter().any(|n| n.text.contains("accept them")), "{:?}", a.session.notices);
+    a.run("teams.accept", json!({"chat": CHAT}));
+    let texts = w.texts(&mut a);
+    assert!(has_text(&texts, "Hello, Otto") && has_text(&texts, "offer.pdf"), "in its box: {texts:?}");
+    assert!(!sent(&mut a), "for the user to send");
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -133,14 +133,21 @@ fn someone_not_accepted_isnt_written_to_by_their_name() {
     let local = s.run("teams.create", &json!({"people": [HERS], "text": "Hello"})).unwrap()["creating"].as_str().unwrap().to_string();
     assert_eq!(teams_jobs(&mut s), [teams::Job::Create { local: local.clone(), people: vec![hers], topic: None }]);
     s.apply(teams_event(teams::Event::Created { local, chat: CHAT.into() }));
-    assert!(teams_jobs(&mut s).is_empty() && s.teams.outgoing.is_empty(), "nothing sent");
+    let jobs = teams_jobs(&mut s);
+    assert!(jobs.iter().all(|j| matches!(j, teams::Job::Open { .. } | teams::Job::Pinned { .. })), "nothing sent: {jobs:?}");
+    assert!(s.teams.outgoing.is_empty());
     assert_eq!((s.teams.creating.clone(), s.take_teams_created()), (None, None), "the window keeps what was typed");
+    // Shown, at its barrier: what was typed is for its box, once.
+    assert_eq!(s.teams.open.as_deref(), Some(CHAT));
+    assert_eq!(s.take_teams_held_back().as_deref(), Some(CHAT));
+    assert_eq!(s.take_teams_held_back(), None);
     assert!(s.notices.iter().any(|n| n.text.contains("accept them")), "{:?}", s.notices);
     // Accepted: as anyone.
     let mut s = session(vec![with(VERA, false)]);
     assert_eq!(found(&mut s, "vera", vec![vera()]), [vera()]);
     s.run("teams.create", &json!({"people": [VERA], "text": "Hello"})).unwrap();
     assert_eq!(sent(&teams_jobs(&mut s)), 1);
+    assert_eq!(s.take_teams_held_back(), None);
 }
 
 /// Files kept in the organisation: refused before anyone outside is asked, not after.

@@ -15,7 +15,8 @@
 //! conversation, once, at most [`NEW_CHAT_PEOPLE`]), and a member's address, which is never trusted
 //! to be one participant: the call link refuses an address that isn't plain
 //! ([`teams_call_link`]). Someone who wrote to the user and isn't accepted yet isn't offered for who they
-//! say they are: an address is anyone's to claim.
+//! say they are: an address is anyone's to claim. Nor does writing to them accept them: a conversation of
+//! theirs a creation ends in is shown, nothing sent.
 
 use std::collections::VecDeque;
 
@@ -264,6 +265,12 @@ impl Session {
         self.teams.created.take()
     }
 
+    /// The chat the last creation ended in without its first message, once: whoever began it is to be accepted
+    /// first, and what was typed is still the window's, for that chat's box.
+    pub fn take_teams_held_back(&mut self) -> Option<String> {
+        self.teams.held_back.take()
+    }
+
     /// [`teams::Event::Created`]: for the creation waited for only, the chat listed is shown and
     /// the first message sent to it; a chat never listed (its row is said before) is a refusal.
     pub(super) fn teams_created(&mut self, local: &str, chat: String) {
@@ -276,10 +283,12 @@ impl Session {
             return;
         }
         // The one there already is a stranger's: nothing was refused, and nothing goes to them before they
-        // are accepted. The pane stays with what was typed.
+        // are accepted. It is shown, at its barrier, and the window keeps what was typed for it.
         if self.teams.past_the_barrier(&chat).is_err() {
             self.teams.creating = None;
             self.notice_with(ACCEPT_FIRST, &[], true);
+            self.teams_show(Some(chat.clone()));
+            self.teams.held_back = Some(chat);
             return;
         }
         // The first message is queued before the chat is shown: refused (the outbox full, too long),

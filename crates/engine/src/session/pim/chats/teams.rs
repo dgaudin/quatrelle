@@ -203,6 +203,9 @@ pub struct TeamsState {
     first: Option<people::FirstMessage>,
     /// The chat a creation ended in, for the window once ([`Session::take_teams_created`]).
     created: Option<String>,
+    /// The one it ended in without its first message, whoever began it to be accepted before
+    /// ([`Session::take_teams_held_back`]).
+    held_back: Option<String>,
     /// The chats whose settings are on their way to Teams, by chat id: what a refusal puts back.
     pub settling: HashMap<String, TeamsSettling>,
     /// The open chat marked unread from here: not marked read by being on screen until it is

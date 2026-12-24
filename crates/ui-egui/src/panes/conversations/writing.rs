@@ -347,6 +347,19 @@ pub(super) fn drop_draft(c: &mut ConversationsUi, chat: &str, sent: bool) {
     }
 }
 
+/// The draft kept under `from` put in the box of `to`, its files with it, for the user to send from there; over
+/// what is written there already, it isn't: that box keeps its own, and this one goes on waiting where it was.
+pub(super) fn hand_on(c: &mut ConversationsUi, from: &str, to: &str) {
+    if c.drafts.get(to).is_some_and(ChatDraft::written) {
+        return;
+    }
+    if let Some(mut d) = c.drafts.remove(from) {
+        // An Enter that waited was for the new conversation.
+        d.entered = None;
+        c.drafts.insert(to.to_string(), d);
+    }
+}
+
 /// The panel at the foot of the pane drawn at `place` (`Reading::place`), where the box is, or a
 /// recording in its place.
 fn at_foot(place: &str, t: &Tokens) -> egui::Panel {

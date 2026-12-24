@@ -203,7 +203,8 @@ pub(crate) fn escape(ctx: &egui::Context, s: &Session, c: &mut ConversationsUi) 
 /// What the pane learns each frame, before the window tells the engine what's on screen
 /// (`MailApp::announce`): Teams off or signed out, it goes; the chat a creation ended in, or the
 /// one-to-one chat found there already (the engine shows it), closes it, its draft going, its files
-/// the message's now; a chat opened from behind it takes its place, the pane set aside as it is.
+/// the message's now; the chat of someone to be accepted first, which nothing was sent to, closes it too, what
+/// was typed waiting in that chat's box; a chat opened from behind it takes its place, the pane set aside as it is.
 pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
     if !(s.prefs.teams.on && s.prefs.teams.signed_in) {
         close(s, c);
@@ -211,6 +212,10 @@ pub(crate) fn each_frame(s: &mut Session, c: &mut ConversationsUi) {
     if s.take_teams_created().is_some() {
         (c.new_chat, c.new_chat_aside) = (None, None);
         super::writing::drop_draft(c, NEW, true);
+    }
+    if let Some(chat) = s.take_teams_held_back() {
+        (c.new_chat, c.new_chat_aside) = (None, None);
+        super::writing::hand_on(c, NEW, &chat);
     }
     if c.new_chat.as_ref().is_some_and(|n| n.leaving) {
         c.new_chat_aside = c.new_chat.take().map(|n| NewChat { leaving: false, ..n });
