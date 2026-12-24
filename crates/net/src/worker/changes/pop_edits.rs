@@ -65,14 +65,19 @@ fn make_here(store: &Store, account: &str, seen: u64, op: Op) -> Made {
             _ => store.apply_op(account, &op).map_err(NetError::from),
         };
         match applied {
-            Ok(changed) => made.changed = changed,
+            Ok(changed) => {
+                made.changed = changed;
+                // Queued after: a list saved meanwhile by the account's thread has it made again.
+                made.errors.extend(store.add_op(account, op).err().map(|e| e.to_string()));
+            }
+            // Not made (the disk full, say), and not queued: the next list saved would make half of it,
+            // the message out of its folder and filed in none. The window reads its folders again.
             Err(e) => {
                 made.folders = false;
                 made.errors.push(e.to_string());
+                made.changed = op.keys().iter().map(|k| k.folder.clone()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
             }
         }
-        // Queued after: a list saved meanwhile by the account's thread has it made again.
-        made.errors.extend(store.add_op(account, op).err().map(|e| e.to_string()));
         made
     });
     made.unwrap_or_else(|| {
@@ -153,5 +158,29 @@ impl Pool {
         if let Some(Edit::Pop(account, edits)) = unsent {
             pop_edits_here(&self.store, &self.sink, &account, &edits);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A move the disk refuses leaves the message where it was, now and when its folder is saved again: the
+    /// computer's copy is the only one there is.
+    #[test]
+    fn a_move_the_disk_refuses_loses_nothing() {
+        let store = Store::failing();
+        crate::pop::folders(&store, "p1").unwrap();
+        let raw = b"From: a@x.example\r\nSubject: One\r\nMessage-ID: <one@x>\r\n\r\nx\r\n";
+        let key = crate::pop::file_locally(&store, "p1", "INBOX", raw, Default::default(), 1).unwrap();
+        store.fail(None, Some(".eml"));
+        let made = make_here(&store, "p1", store.removals("p1"), Op::Move { keys: vec![key.clone()], to: "Deleted Items".into() });
+        assert!(!made.errors.is_empty() && made.changed == ["INBOX"], "said, and its folder read again: {:?} {:?}", made.errors, made.changed);
+        store.fail(None, None);
+        assert!(store.load_ops("p1").unwrap().is_empty(), "nothing to make again");
+        store.save_folder("p1", "INBOX", &store.load_folder("p1", "INBOX").unwrap()).unwrap();
+        let inbox = store.load_folder("p1", "INBOX").unwrap();
+        assert_eq!(inbox.messages.iter().map(|m| &m.key).collect::<Vec<_>>(), [&key]);
+        assert!(store.load_body(&key).unwrap().is_some());
     }
 }
