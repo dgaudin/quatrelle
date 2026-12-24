@@ -319,7 +319,14 @@ fn a_full_mailbox_stops_the_lot_once() {
     for kind in SERVERS {
         let mut r = Rig::new("full", Peer::new(kind, "a2"), &[mail("one", "one"), mail("two", "two"), mail("three", "three")]);
         r.to.full_after(1);
-        let said = r.file();
+        let mut said = r.file();
+        // A step ends after a while, whatever is left: on a slow computer the first can be alone in it.
+        if let transfer::Event::Filed { filed, more: true, .. } = &mut said {
+            let first = std::mem::take(filed);
+            said = r.file();
+            let transfer::Event::Filed { filed, .. } = &mut said else { panic!("filed") };
+            filed.splice(0..0, first);
+        }
         assert!(
             matches!(&said, transfer::Event::Filed { filed, kept, more: false, halt: Some(Halt::Refuse { why }), .. } if filed.len() == 1 && kept.len() == 2 && why == TRANSFER_QUOTA),
             "{kind:?}: {said:?}"

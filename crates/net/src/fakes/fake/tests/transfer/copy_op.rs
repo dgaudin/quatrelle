@@ -74,7 +74,7 @@ fn a_lost_copy_answer_is_replayed_for_what_is_missing_only() {
         let all = keys(&store, "a1", "INBOX");
         p.cut_after_filing();
         copy(&mut pool, all, "Work");
-        let end = Instant::now() + Duration::from_secs(40);
+        let end = Instant::now() + STUCK;
         let mut seen = Vec::new();
         while p.held(&store, "Work").len() < 4 || !store.load_ops("a1").unwrap().is_empty() {
             assert!(Instant::now() < end, "{kind:?}: the copy never ended: {seen:?}");
@@ -103,7 +103,7 @@ fn a_lost_copy_of_a_message_without_a_message_id_is_said_not_made_twice() {
         let all = keys(&store, "a1", "INBOX");
         p.cut_after_filing();
         copy(&mut pool, all, "Work");
-        let end = Instant::now() + Duration::from_secs(40);
+        let end = Instant::now() + STUCK;
         let mut said = None;
         while said.is_none() {
             assert!(Instant::now() < end, "{kind:?}: never said");

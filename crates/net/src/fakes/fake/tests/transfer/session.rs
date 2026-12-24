@@ -64,7 +64,7 @@ impl Played {
 
     /// Both sides at work until `done` says so of what just happened (none: nothing did).
     pub(super) fn until(&mut self, what: &str, mut done: impl FnMut(&mut Played, Option<&Event>) -> bool) {
-        let end = Instant::now() + Duration::from_secs(40);
+        let end = Instant::now() + STUCK;
         while Instant::now() < end {
             self.hand_over();
             let event = self.pool.wait(Duration::from_millis(50));

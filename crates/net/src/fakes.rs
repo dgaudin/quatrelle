@@ -44,6 +44,12 @@ mod real_servers;
 #[cfg(test)]
 mod real_vacation;
 
+/// How long a wait lasts before it is taken for one that never ends. It tells what is stuck from what
+/// goes on, not what is fast from what is slow: on a loaded computer, whose disk others keep busy, an
+/// account alone took more than twenty seconds to come online. A wait that ends takes none of it.
+#[cfg(test)]
+pub(crate) const STUCK: Duration = Duration::from_secs(180);
+
 /// Makes a fake server's listening thread end when the server is dropped, so a test process
 /// doesn't keep a thread (and a socket) for every server it ever started. The loop looks at
 /// [`Stop::flag`] after each `accept` and leaves when it is raised; connections already open

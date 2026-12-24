@@ -16,7 +16,10 @@ fn a_copy_thrown_away_is_the_users() {
     // One to a step.
     let raw = with_files("thrown", &[bytes(12_000_000, 1)]);
     let (mut r, data) = rig("thrown", &[raw.clone(), raw]);
-    r.file();
+    // A slow computer takes more than a step for the first.
+    while r.states()[0] == TransferState::Staged {
+        r.file();
+    }
     assert!(matches!(&r.states()[..], [TransferState::Filed { .. }, TransferState::Staged]), "{:?}", r.states());
     let first = {
         let mut d = data.lock().unwrap();

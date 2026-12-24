@@ -9,6 +9,7 @@ use quatrelle_model::job::Secret;
 use quatrelle_model::{AccountConfig, Event, Flag, FolderRole, Job, MessageKey, Op, Security, ServerConfig, SyncStatus};
 
 use super::*;
+use crate::fakes::STUCK;
 use crate::worker::apply_remote;
 
 mod archive;
@@ -37,7 +38,7 @@ fn ids_of(e: &Event) -> Vec<(String, String)> {
 }
 
 fn until(pool: &crate::worker::Pool, what: &str, mut f: impl FnMut(&Event) -> bool) -> Vec<Event> {
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + STUCK;
     let mut seen = Vec::new();
     while Instant::now() < end {
         if let Some(e) = pool.wait(Duration::from_millis(100)) {
@@ -52,9 +53,9 @@ fn until(pool: &crate::worker::Pool, what: &str, mut f: impl FnMut(&Event) -> bo
 }
 
 /// Wait until `f` holds: a state the pool's work leaves (the server's, the cache's), looked at
-/// every few milliseconds, at most twenty seconds.
+/// every few milliseconds, until it is [`STUCK`].
 fn eventually(what: &str, mut f: impl FnMut() -> bool) {
-    let end = Instant::now() + Duration::from_secs(20);
+    let end = Instant::now() + STUCK;
     while !f() {
         assert!(Instant::now() < end, "timed out waiting for {what}");
         std::thread::sleep(Duration::from_millis(20));

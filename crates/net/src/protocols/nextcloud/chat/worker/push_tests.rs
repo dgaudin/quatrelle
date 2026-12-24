@@ -53,22 +53,22 @@ fn told(e: &Event, state: PushState) -> bool {
     matches!(e, Event::Push { state: s, .. } if *s == state)
 }
 
-/// What the channel says, heard until `done` holds of the worker (five seconds at most).
+/// What the channel says, heard until `done` holds of the worker (or is stuck).
 fn hear_while(h: &mut Harness, done: impl Fn(&Worker) -> bool) {
     let start = Instant::now();
     while !done(&h.w) {
-        assert!(start.elapsed() < Duration::from_secs(5), "the channel never said it");
+        assert!(start.elapsed() < crate::fakes::STUCK, "the channel never said it");
         if let Ok(m) = h.rx.recv_timeout(Duration::from_millis(10)) {
             h.w.hear(m);
         }
     }
 }
 
-/// Real time goes by until `done` holds of the fake (five seconds at most).
+/// Real time goes by until `done` holds of the fake (or is stuck).
 fn wait_for(server: &Server, done: impl Fn(&Server) -> bool) {
     let start = Instant::now();
     while !done(server) {
-        assert!(start.elapsed() < Duration::from_secs(5), "the fake never saw it");
+        assert!(start.elapsed() < crate::fakes::STUCK, "the fake never saw it");
         std::thread::sleep(Duration::from_millis(5));
     }
 }

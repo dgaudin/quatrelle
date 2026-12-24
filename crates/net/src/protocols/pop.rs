@@ -698,7 +698,7 @@ mod tests {
         };
         assert!(!acc.is_local() && !acc.is_api());
         let until = |pool: &crate::worker::Pool, what: &str, f: &dyn Fn(&Event) -> bool| {
-            let end = Instant::now() + Duration::from_secs(20);
+            let end = Instant::now() + crate::fakes::STUCK;
             let mut seen = Vec::new();
             while Instant::now() < end {
                 if let Some(e) = pool.wait(Duration::from_millis(100)) {
