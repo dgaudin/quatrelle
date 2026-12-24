@@ -36,6 +36,8 @@ pub(super) struct Context<'a> {
     pub members: &'a ChatMembers,
     pub color: Color32,
     pub clean_links: bool,
+    /// Links open on a click; otherwise they are words (a stranger's, not accepted yet).
+    pub links: bool,
 }
 
 /// A run's text as it's drawn: no control or bidi character, line breaks kept.
@@ -151,7 +153,7 @@ fn layout(
             }
         }
         let n = text.chars().count();
-        if let Some(url) = run.link.as_deref().filter(|u| super::parts::openable(u, cx.clean_links)) {
+        if let Some(url) = run.link.as_deref().filter(|u| cx.links && super::parts::openable(u, cx.clean_links)) {
             f.color = if f.background == t.accent { t.on_accent } else { t.accent };
             f.underline = Stroke::new(1.0, f.color);
             links.push((at..at + n, url.to_string()));
@@ -255,7 +257,7 @@ mod tests {
     fn a_link_too_long_to_hand_over_is_plain_text() {
         let t = Tokens::light();
         let none = ChatMembers::default();
-        let cx = Context { service: Service::Teams, me: "", everyone: None, members: &none, color: t.text, clean_links: true };
+        let cx = Context { service: Service::Teams, me: "", everyone: None, members: &none, color: t.text, clean_links: true, links: true };
         let link = |url: String| Run { text: "the plan".into(), link: Some(url), ..Default::default() };
         let short = message(vec![Run { text: "one\ntwo ".into(), ..Default::default() }, link("https://contoso.example/plan".into())]);
         let block = &short.body.blocks[0];
@@ -276,7 +278,7 @@ mod tests {
     fn a_mention_shows_the_members_own_name() {
         let t = Tokens::light();
         let members: ChatMembers = [Member { user_id: "U-Ana".into(), name: "Ana Exemple".into(), ..Default::default() }].into_iter().collect();
-        let cx = Context { service: Service::Teams, me: "u-me", everyone: None, members: &members, color: t.text, clean_links: true };
+        let cx = Context { service: Service::Teams, me: "u-me", everyone: None, members: &members, color: t.text, clean_links: true, links: true };
         let mut m = message(vec![Run { text: "The boss".into(), mention: Some(3), ..Default::default() }]);
         m.mentions = vec![quatrelle_engine::model::pim::teams::Mention { id: 3, text: "The boss".into(), user_id: Some("u-ana".into()) }];
         let (job, _) = layout(&t, &m.mentions, &cx, &m.body.blocks[0], 0, 400.0).unwrap();

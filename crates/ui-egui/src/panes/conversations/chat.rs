@@ -11,7 +11,9 @@
 //! (`reactions.rs`); the pointer on it shows its bar (`hover.rs`: reactions, Copy, Edit and
 //! Delete), a deletion is asked first; an edit going out draws its words dimmed in the bubble, a
 //! deletion dims it, and either says where it stands under it. A chat Graph won't let be read shows
-//! what the list gave of it and "Open in Teams".
+//! what the list gave of it and "Open in Teams". One someone outside begins has a barrier in the box's
+//! place until they are accepted (`super::stranger`): their links are words, their files and pictures from
+//! elsewhere have no button.
 //!
 //! What is hostile here: everything drawn came from senders (names, words, links, pictures,
 //! files) or from Graph (the chat's link). "External" is drawn before the name a sender chose and
@@ -89,6 +91,9 @@ pub(crate) struct Pane<'a> {
     teams_link: Option<&'a str>,
     /// The chat takes changes: the user is still in it (and Teams lets it be read).
     writable: bool,
+    /// Someone outside began it, not accepted yet (Teams): what they wrote is read, and nothing in it
+    /// can be clicked.
+    stranger: bool,
     /// The open chat's members (Talk's are not kept: none).
     members: &'a ChatMembers,
     /// The user's own message the others have read up to (`read_marks.rs`).
@@ -99,7 +104,7 @@ impl<'a> Pane<'a> {
     /// The pane of the conversation `view` has open, read by `reader`; `writable`: it takes changes.
     pub(crate) fn of(s: &'a Session, view: ChatView<'a>, t: Tokens, pics: &'a TeamsPictures, reader: &Reader<'a>, writable: bool) -> Pane<'a> {
         let Reader { me, tenant, members, teams_link } = *reader;
-        Pane { s, view, t, pics, me, tenant, teams_link, writable, members, read_up_to: None }
+        Pane { s, view, t, pics, me, tenant, teams_link, writable, stranger: false, members, read_up_to: None }
     }
 
     /// What it is drawn from.
@@ -154,6 +159,7 @@ impl<'a> Pane<'a> {
             members: self.members,
             color: self.t.text,
             clean_links: self.s.prefs.clean_links,
+            links: !self.stranger,
         }
     }
 
@@ -212,8 +218,9 @@ pub(crate) fn show(
     {
         acts.extend(view.service.act("picture", picture_params(picture)));
     }
-    let writable = !row.left && !row.unreadable;
+    let writable = !row.left && !row.unreadable && !row.stranger;
     let mut pane = Pane::of(s, view, *tokens, &teams_queue.pictures, reader, writable);
+    pane.stranger = row.stranger;
     pane.read_up_to = read_marks::read_up_to(&pane);
     // A header too wide for the pane is cut: it doesn't push what is under it out of the pane (the
     // mark of a microphone open, in the box's place, least of all).
@@ -230,6 +237,10 @@ pub(crate) fn show(
     }
     // What was kept of a space Webex no longer lets be read stays there to be read.
     let closed = pane.view.service == Service::Webex && s.webex_chats.may_write == MayWrite::Unreadable && pane.view.window.is_empty();
+    // In the box's place: it takes the foot of the pane first, as the box does.
+    if row.stranger {
+        super::stranger::barrier(s, &pane.t, ui, row, pane.view.can.open_in_web && pane.teams_link.is_some(), acts);
+    }
     if row.unreadable || closed {
         unreadable(&pane, ui, row, acts);
     } else {
@@ -238,7 +249,9 @@ pub(crate) fn show(
             super::writing::voice::question(&c.sound, ui.ctx(), &pane.t, acts);
         }
         // The box first: it takes the foot of the pane, the messages the rest.
-        super::writing::writing(s, &pane.view, c, ui, &pane.t, open, acts);
+        if !row.stranger {
+            super::writing::writing(s, &pane.view, c, ui, &pane.t, open, acts);
+        }
         scroll::messages(&pane, c, ui, open, acts);
     }
     viewer(&pane, c, ui.ctx());
@@ -551,7 +564,11 @@ fn bubble(
                     });
                 }
                 parts::pictures(p, c, ui, m, acts);
-                files::files(p, ui, m, width - 20.0, acts);
+                if p.stranger {
+                    parts::files_off(p, ui, m, width - 20.0);
+                } else {
+                    files::files(p, ui, m, width - 20.0, acts);
+                }
                 shared::cards(p, c, ui, m, width - 20.0, acts);
                 poll::cards(p, c, ui, m, width - 20.0, acts);
                 parts::cards(p, ui, m, acts);

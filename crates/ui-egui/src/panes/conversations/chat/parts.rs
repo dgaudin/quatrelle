@@ -5,11 +5,13 @@
 //!
 //! What is hostile here: a picture kept with the message is asked for when the message is first
 //! drawn, at most [`HOSTED_PER_MESSAGE`] (the rest stay placeholders); one from elsewhere waits
-//! for a click on "Show picture", and drawing or scrolling never asks for it.
+//! for a click on "Show picture", and drawing or scrolling never asks for it. While a stranger isn't
+//! accepted, their pictures from elsewhere, their files and their cards have nothing to click.
 
 use egui::{RichText, Sense, Ui, Vec2, vec2};
+use quatrelle_engine::model::addr::trust::url_host;
 use quatrelle_engine::model::ical::launchable_link;
-use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, HOSTED_PER_MESSAGE, Picture, is_bidi};
+use quatrelle_engine::model::pim::teams::{Attachment, ChatMessage, HOSTED_PER_MESSAGE, Picture, is_bidi, one_line};
 use serde_json::json;
 
 use super::{ConversationsUi, Pane, Service, Shown};
@@ -17,6 +19,7 @@ use crate::Action;
 use crate::icons::{self, Icon};
 use crate::look::portraits::Portrait;
 use crate::theme;
+use crate::widgets;
 
 /// The largest a thumbnail is drawn.
 pub(in crate::panes::conversations) const THUMB: Vec2 = vec2(240.0, 180.0);
@@ -26,6 +29,8 @@ pub(super) const HELD: Vec2 = vec2(160.0, 100.0);
 pub(super) const PICTURE_MIN: f32 = 40.0;
 /// The most pictures from elsewhere drawn of a message.
 const OUTSIDE_MAX: usize = 20;
+/// The most files drawn of a stranger's message.
+const FILES_OFF_MAX: usize = 20;
 /// The most messages remembered as having had their pictures asked for.
 const ASKED_MAX: usize = 5_000;
 
@@ -176,7 +181,8 @@ fn held(p: &Pane, ui: &mut Ui, said: &str) {
 /// a browser could be handed, else no button).
 fn elsewhere(p: &Pane, ui: &mut Ui, url: &str, acts: &mut Vec<Action>) {
     let https = url.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://")) && launchable_link(url);
-    if !https {
+    // A stranger's, not accepted yet: fetching it would tell them that somebody looked.
+    if !https || p.stranger {
         return held(p, ui, tl!("Picture"));
     }
     let under = place(p, ui);
@@ -207,6 +213,31 @@ pub(super) fn cards(p: &Pane, ui: &mut Ui, m: &ChatMessage, acts: &mut Vec<Actio
             Service::Webex => tl!("This card is used in Webex"),
         };
         ui.label(RichText::new(said).size(12.5).color(t.dim));
-        p.open_in_teams(ui, acts);
+        if !p.stranger {
+            p.open_in_teams(ui, acts);
+        }
     });
+}
+
+/// The files of a stranger's message, not accepted yet: each its name, its size and the host it is on, as
+/// words, with nothing to click.
+pub(super) fn files_off(p: &Pane, ui: &mut Ui, m: &ChatMessage, width: f32) {
+    let t = &p.t;
+    for a in m.attachments.iter().filter(|a| matches!(a, Attachment::File { .. })).take(FILES_OFF_MAX) {
+        let Attachment::File { name, url, size, .. } = a else { continue };
+        let host = url_host(&destination(url, p.s.prefs.clean_links)).map(|h| shown(&h.to_ascii_lowercase()));
+        let about: Vec<String> = size.map(widgets::size_text).into_iter().chain(host).collect();
+        ui.add_space(4.0);
+        egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).corner_radius(6).inner_margin(8).show(ui, |ui| {
+            ui.set_max_width(width.min(340.0));
+            ui.vertical(|ui| {
+                let g = widgets::one_line(ui, &one_line(name), theme::bold(13.0), t.dim, ui.available_width());
+                ui.label(g);
+                if !about.is_empty() {
+                    let g = widgets::one_line(ui, &about.join(" · "), theme::regular(11.5), t.dim, ui.available_width());
+                    ui.label(g);
+                }
+            });
+        });
+    }
 }
