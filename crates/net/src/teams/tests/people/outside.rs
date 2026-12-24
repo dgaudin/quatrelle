@@ -3,7 +3,7 @@
 //! Tests: people of other organisations found for a new conversation, and one begun with them. Found
 //! without a request that names them: met in a conversation of the copy, or by the whole address typed.
 //! Begun as Graph wants each named, once, and never before the user sends; refused, said why, and never
-//! asked again. What nobody confirmed of the real Graph is tried both ways ([`FakeOutside`]).
+//! asked again (`begun.rs`). What nobody confirmed of the real Graph is tried both ways ([`FakeOutside`]).
 
 use quatrelle_model::pim::teams::{outside_address, typed_person};
 use serde_json::Value;
@@ -12,11 +12,14 @@ use super::super::sync::{NOW, run_as};
 use super::*;
 use crate::NetError;
 use crate::fake_graph::outside::{
-    AWAY, DESK, FakeOutside, HOME, ME_ID, NINA, OTTO, OTTO_ID, QUILL, THEIR_GROUP, VERA, VERA_ID, ZOE_ID, with_clients,
+    AWAY, DESK, DESK_ID, FakeOutside, HOME, ME_ID, NINA, OTTO, OTTO_ID, QUILL, THEIR_GROUP, VERA, VERA_ID, ZOE_ID, with_clients,
 };
 use crate::fake_graph::rfc3339;
 use crate::teams::TeamsClient;
 use crate::teams::graph::OutsideAddress;
+
+/// Whom a conversation is begun with when there may be one: a stranger's found, an answer lost.
+mod begun;
 
 /// Someone met in a conversation, and someone known by their address alone.
 fn met() -> Person {
@@ -91,9 +94,9 @@ fn someone_met_is_found_without_being_asked_for() {
     let mut r = clients(|_| {});
     assert_eq!(r.typed("vera"), (vec![met()], false));
     assert_eq!(r.typed("marzipan ve"), (vec![met()], false));
-    // At the address typed, nobody else is offered.
-    assert_eq!(r.typed(VERA), (vec![met()], false));
-    assert_eq!(r.typed(&VERA.to_uppercase()), (vec![met()], false));
+    // The address typed is offered as it is, first: whoever shows it comes after.
+    assert_eq!(r.typed(VERA), (vec![typed(VERA), met()], false));
+    assert_eq!(r.typed(&VERA.to_uppercase()), (vec![typed(&VERA.to_uppercase()), met()], false));
     assert_eq!(r.hits("users"), 4, "the directory each time");
     assert_eq!((r.hits("createChat"), r.fake(|t| t.outside.bound.len())), (0, 0));
 }
@@ -128,7 +131,8 @@ fn a_guest_is_offered_after_the_person_they_are() {
     let who = |people: Vec<Person>| people.into_iter().map(|p| (p.address, p.guest, p.tenant)).collect::<Vec<_>>();
     let vera = |guest: bool| (VERA.to_string(), guest, (!guest).then(|| AWAY.to_string()));
     assert_eq!(who(r.typed("vera").0), [vera(false), vera(true)]);
-    assert_eq!(who(r.typed(VERA).0), [vera(false), vera(true)]);
+    let by_address = (VERA.to_string(), false, Some("fabrikam.example".to_string()));
+    assert_eq!(who(r.typed(VERA).0), [by_address, vera(false), vera(true)]);
     let otto = |guest: bool| (OTTO.to_string(), guest, (!guest).then(|| "quillworks.example".to_string()));
     assert_eq!(who(r.typed(OTTO).0), [otto(false), otto(true)]);
 }
@@ -200,7 +204,8 @@ fn the_people_met_are_read_in_slices_and_again() {
 }
 
 /// Someone met: by their id and their organisation's, as Microsoft documents. Begun once; then the
-/// conversation is theirs, found by who they are or by their address without a request.
+/// conversation is theirs, found by who they are without a request. By their address, Graph is asked whose it
+/// is, and gives that one.
 #[test]
 fn a_conversation_is_begun_with_someone_met() {
     for mut r in both_kinds() {
@@ -214,8 +219,9 @@ fn a_conversation_is_begun_with_someone_met() {
         let row = r.row(&chat);
         assert_eq!((row.name.as_str(), row.kind, row.external, row.foreign), ("Vera Marzipan", ChatKind::OneOnOne, true, false));
         assert_eq!(r.begun("1-2", vec![met()]).unwrap(), chat);
-        assert_eq!(r.begun("1-3", vec![typed(VERA)]).unwrap(), chat);
         assert_eq!(r.hits("createChat"), 1);
+        assert_eq!(r.begun("1-3", vec![typed(VERA)]).unwrap(), chat);
+        assert_eq!(r.hits("createChat"), 2);
     }
 }
 
@@ -230,29 +236,13 @@ fn a_conversation_is_begun_with_an_address() {
         assert_eq!(r.fake(|t| t.outside.bound.clone()), ["otto%40quillworks.example"]);
         assert_eq!(r.row(&chat).person.as_deref(), Some(OTTO_ID));
         let otto = Person { id: OTTO_ID.into(), name: "Otto Quill".into(), address: OTTO.into(), tenant: Some(QUILL.into()), ..Person::default() };
-        assert_eq!(r.typed(OTTO), (vec![otto.clone()], false), "known by now");
+        assert_eq!(r.typed(OTTO), (vec![typed(OTTO), otto.clone()], false), "known by now");
         assert_eq!(r.begun("1-2", vec![otto]).unwrap(), chat);
         assert_eq!(r.hits("createChat"), 1);
         // An address with an apostrophe stays one name.
         assert!(r.begun("1-3", vec![typed(VERA)]).is_ok());
         assert_eq!(r.fake(|t| t.outside.bound.last().cloned()).as_deref(), Some("vera.o%27%27neil%2Bwork%40fabrikam.example"));
     }
-}
-
-/// Someone outside wrote first, and isn't accepted yet: writing to their address is, and the conversation is
-/// the one they began. Until then they are offered to nobody, by name or by address.
-#[test]
-fn whoever_the_user_writes_to_is_accepted() {
-    let mut r = clients(|_| {});
-    let theirs = r.written_first(OTTO, OTTO);
-    assert!(r.row(&theirs).stranger, "{:?}", r.row(&theirs));
-    assert!(r.typed("otto").0.iter().all(|p| !p.outside()), "offered as someone met");
-    assert_eq!(r.typed(OTTO).0, [typed(OTTO)], "by the address alone");
-    assert_eq!(r.begun("1-1", vec![typed(OTTO)]).unwrap(), theirs, "Graph says whose address it is");
-    assert_eq!(r.hits("createChat"), 1);
-    assert!(!r.row(&theirs).stranger);
-    assert_eq!(r.record(&theirs).vetted, Some(true));
-    assert_eq!(r.typed("otto").0.len(), 1, "someone met by now");
 }
 
 /// A stranger shown with the address of a client: what is written to that address goes to the client.
@@ -265,6 +255,27 @@ fn a_stranger_is_never_taken_for_who_they_say_they_are() {
     assert_ne!(chat, theirs);
     assert_eq!(r.row(&chat).person.as_deref(), Some(OTTO_ID));
     assert!(r.row(&theirs).stranger, "still one");
+    // Accepted, for a link of theirs: the address is still their word alone. Typed, it is offered first, as it
+    // was typed; written to, it is for Graph to say whose it is, however lately they wrote.
+    r.w.job(Job::Vet { chat: theirs.clone() });
+    let (people, _) = r.typed(OTTO);
+    assert_eq!(people[0], typed(OTTO));
+    assert!(people.iter().any(|p| p.id == DESK_ID), "whoever shows it comes after: {people:?}");
+    r.written_first(DESK, OTTO);
+    let asked = r.hits("createChat");
+    assert_eq!(r.begun("1-2", vec![typed(OTTO)]).unwrap(), chat);
+    assert_eq!(r.hits("createChat"), asked + 1);
+    // Nor a group: theirs with a colleague isn't the client's.
+    let group = r.fake(|t| {
+        let desk = t.outside.people.iter().find(|o| o.user.id == DESK_ID).map(|o| FakeUser { mail: OTTO.into(), ..o.user.clone() }).unwrap();
+        let zoe = t.directory.iter().find(|u| u.id == ZOE_ID).cloned().unwrap();
+        t.chats.push(FakeChat::new("19:not-the-clients@thread.v2", "group", Some("Offer"), vec![t.me.clone(), zoe, desk]));
+        "19:not-the-clients@thread.v2".to_string()
+    });
+    r.turns(Duration::from_secs(20));
+    r.w.job(Job::Vet { chat: group.clone() });
+    assert!(!r.row(&group).stranger && r.record(&group).chat.members.len() == 3);
+    assert_ne!(r.begun("1-3", vec![zoe(), typed(OTTO)]).unwrap(), group);
 }
 
 /// A group with someone outside: each named their own way.
@@ -278,10 +289,11 @@ fn a_group_is_begun_with_people_outside() {
     let organisations: Vec<Option<&str>> = body["members"].as_array().unwrap().iter().map(|m| m["tenantId"].as_str()).collect();
     assert_eq!(organisations, [None, None, Some(AWAY), Some("quillworks.example")]);
     assert_eq!(body["topic"], "Launch");
-    // The same people, one of them by their address: that group.
-    r.create("1-2", vec![typed(VERA), typed(OTTO), zoe()], None);
+    // The same people, as they are known by now: that group. Fewer of them is another.
+    let otto = r.typed("otto").0.pop().unwrap();
+    assert_eq!(otto.id, OTTO_ID);
+    r.create("1-2", vec![otto, met(), zoe()], None);
     assert_eq!(r.made().pop(), Some(("1-2".to_string(), Ok(chat))));
-    // Fewer of them is another.
     assert!(r.begun("1-3", vec![zoe(), typed(OTTO)]).is_ok());
     assert_eq!(r.hits("createChat"), 2);
 }

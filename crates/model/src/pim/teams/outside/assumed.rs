@@ -62,6 +62,15 @@ pub fn personal(domain: &str) -> bool {
 /// To be tried: the link opened with an address outside.
 pub const NEW_CHAT_LINK: &str = "https://teams.microsoft.com/l/chat/0/0";
 
+/// Whether the address Graph gives a member of another organisation (`email`) is one that organisation has
+/// proven to be its own. Said by nobody: it may be whatever its directory says of them. So nobody is taken for
+/// whom an address typed names because they show it, and someone outside who shows an address of the user's own
+/// organisation is said not to be of it. The check: `conversation, their address is the one typed: no (at the
+/// same domain: no)`, for the sign-in address of a test account whose organisation gave it a mail address
+/// elsewhere, says that it isn't proven. `true` would only make the last of these impossible: an address typed
+/// is for Graph to say whose it is, whatever this says.
+pub const ADDRESS_PROVEN: bool = false;
+
 /// Whether the members of a conversation another organisation made, which `/members` doesn't give
 /// (Microsoft writes that), come with the conversation itself (`$expand=members`), where nothing says they
 /// don't. Nor does Microsoft write how `/members` says so: by a refusal, or by a list of the user alone, which is

@@ -7,7 +7,8 @@
 //!   requests, when a search begins and they were last read more than [`FRESH`] ago: it waits for them. They
 //!   are the members Graph says are of another organisation ([`member_person`]), each as the most recent
 //!   conversation they are in has them.
-//! * They are given with the directory's ([`with_others`]): whoever has the address typed first, then the
+//! * They are given with the directory's ([`with_others`]): the address typed first, as it was typed, then
+//!   whoever shows it, then the
 //!   colleagues, then the others met, and the directory's guests last. A guest is another identity of
 //!   someone outside: writing to it, one writes where they may never look.
 //! * An address is only read here ([`typed_person`]): nobody is asked whether anyone has it. Asking Graph
@@ -15,12 +16,16 @@
 //!
 //! What is hostile here: a member's name, address and organisation (another organisation's word), and how many
 //! there are: [`MET_MAX`] are kept, the most recent, and [`PEOPLE_FOUND`] given in all. Someone named as a
-//! colleague comes after them, unless their own address was typed.
+//! colleague comes after them, unless their own address was typed. The address someone shows is never proof
+//! that it is theirs ([`assumed::ADDRESS_PROVEN`]), accepted or not: typed, it stays an address for Graph to
+//! say whose it is, and they are only offered beside it.
+//!
+//! [`assumed::ADDRESS_PROVEN`]: quatrelle_model::pim::teams::outside::assumed::ADDRESS_PROVEN
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use quatrelle_model::pim::teams::{Chat, Member, PEOPLE_FOUND, Person, Reached, member_person, own_domains, person_key, typed_person};
+use quatrelle_model::pim::teams::{Chat, Member, PEOPLE_FOUND, Person, member_person, own_domains, person_key, typed_person};
 use quatrelle_model::search::{fold_word, words};
 
 use crate::teams::store::chat_hash;
@@ -159,13 +164,13 @@ impl Met {
 }
 
 /// The people found for what is typed: the `directory`'s, and those of other organisations nobody was asked
-/// for, the people met and whoever the address typed names, unless someone who isn't a guest is there at
-/// that address already.
+/// for: whoever the address typed names, known by it alone (unless a colleague is there at that address), then
+/// the people met, first those who show that address.
 pub(super) fn with_others(w: &Worker, query: &str, directory: Vec<Person>) -> Vec<Person> {
     let there = |p: &Person| p.address.eq_ignore_ascii_case(query.trim());
     let (first, mut met): (Vec<Person>, Vec<Person>) = w.people.met.found(query).into_iter().partition(there);
     let (guests, mut colleagues): (Vec<Person>, Vec<Person>) = directory.into_iter().partition(|p| p.guest);
-    let typed = typed_person(query, &own_domains(&w.settings)).filter(|_| first.is_empty() && !colleagues.iter().any(there));
+    let typed = typed_person(query, &own_domains(&w.settings)).filter(|_| !colleagues.iter().any(there));
     let mut out: Vec<Person> = typed.into_iter().chain(first).collect();
     let room = PEOPLE_FOUND.saturating_sub(out.len());
     colleagues.truncate(room.saturating_sub(met.len().min(PLACES)));
@@ -176,22 +181,12 @@ pub(super) fn with_others(w: &Worker, query: &str, directory: Vec<Person>) -> Ve
     out
 }
 
-/// Whether a conversation's member is this person, `ours` being the user's organisation: by their id; one
-/// known by an address alone, by it, when the member is of another organisation. A guest at that address
-/// isn't them: theirs is another conversation.
-fn is(m: &Member, p: &Person, ours: &str) -> bool {
-    match p.reached() {
-        Some(Reached::Typed { address }) => {
-            m.address.trim().eq_ignore_ascii_case(address.as_str()) && member_person(m, ours).is_some_and(|q| q.outside())
-        }
-        _ => m.user_id.eq_ignore_ascii_case(&p.id),
-    }
-}
-
-/// Whether the members of `chat` are the user (`me`) and exactly these people.
-pub(super) fn of_these(chat: &Chat, people: &[Person], me: &str, ours: &str) -> bool {
+/// Whether the members of `chat` are the user (`me`) and exactly these people, each by their id. Someone known
+/// by an address typed alone is nobody's member: an address a member shows is only their word.
+pub(super) fn of_these(chat: &Chat, people: &[Person], me: &str) -> bool {
+    let is = |m: &Member, p: &Person| !p.id.is_empty() && m.user_id.eq_ignore_ascii_case(&p.id);
     let (mine, others): (Vec<&Member>, Vec<&Member>) = chat.members.iter().partition(|m| m.user_id.eq_ignore_ascii_case(me));
-    !mine.is_empty() && people.iter().all(|p| others.iter().any(|m| is(m, p, ours))) && others.iter().all(|m| people.iter().any(|p| is(m, p, ours)))
+    !mine.is_empty() && people.iter().all(|p| others.iter().any(|m| is(m, p))) && others.iter().all(|m| people.iter().any(|p| is(m, p)))
 }
 
 #[cfg(test)]

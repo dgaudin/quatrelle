@@ -60,7 +60,7 @@ pub(crate) fn with_outsiders(c: &Chat, me: &str, tenant: &str) -> bool {
 /// asked to, has the user alone.
 ///
 /// [`assumed::MEMBERS_BY_EXPAND`]: quatrelle_model::pim::teams::outside::assumed::MEMBERS_BY_EXPAND
-pub(super) fn lone(c: &Chat, members: &[Member], me: &str, tenant: &str) -> bool {
+pub(crate) fn lone(c: &Chat, members: &[Member], me: &str, tenant: &str) -> bool {
     let ours = !tenant.is_empty() && c.tenant_id.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(tenant));
     (c.kind == ChatKind::OneOnOne || !ours) && members.iter().all(|m| m.user_id.eq_ignore_ascii_case(me))
 }
@@ -73,8 +73,21 @@ pub(crate) fn is_whole(kind: &ChatKind, members: &[Member], me: &str) -> bool {
 }
 
 /// Whether `messages` hold one the user (`me`) wrote.
-pub(super) fn users_word(messages: &[ChatMessage], me: &str) -> bool {
+pub(crate) fn users_word(messages: &[ChatMessage], me: &str) -> bool {
     messages.iter().any(|m| m.kind == MessageKind::Message && of_user(&m.sender, me))
+}
+
+/// Whether `m` is a message of someone else's than the user (`me`).
+pub(crate) fn others_word(m: &ChatMessage, me: &str) -> bool {
+    m.kind == MessageKind::Message && reads::theirs(&m.sender, me)
+}
+
+/// Whether someone else than the user wrote in the chat, as far as the copy goes: its last message, or one of
+/// its last two pages.
+pub(crate) fn someone_wrote(w: &Worker, r: &ChatRecord) -> bool {
+    let me = w.settings.object_id.as_str();
+    let last = r.chat.preview.as_ref().is_some_and(|p| reads::theirs(&p.sender, me));
+    last || w.copy.as_ref().is_some_and(|c| c.last_pages(&r.chat.id, 2).iter().any(|m| others_word(m, me)))
 }
 
 fn of_user(s: &Sender, me: &str) -> bool {

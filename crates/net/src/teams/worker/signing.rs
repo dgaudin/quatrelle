@@ -378,6 +378,7 @@ impl Worker {
         if !self.is(&who) {
             // Never the people shown for another account asked about under this one's token.
             self.pictures.forget_people();
+            self.people.forget();
         }
         let (copy, opened) = match self.open_copy(&who) {
             Ok(open) => open,
@@ -579,6 +580,7 @@ impl Worker {
         outbox::opened(self);
         if !self.is(&who) {
             self.pictures.forget_people();
+            self.people.forget();
         }
         self.settings = TeamsSettings { client_id, tenant, object_id: who.object_id, tenant_id: who.tenant_id, ..settings };
         // The list as the copy has it, at once, online or not.
@@ -754,6 +756,7 @@ impl Worker {
         self.creds.delete_secret(&keyring(), REFRESH_KEY);
         self.halt();
         self.pictures.forget_people();
+        self.people.forget();
         outbox::signed_out(self);
         self.copy = None;
         self.open = None;

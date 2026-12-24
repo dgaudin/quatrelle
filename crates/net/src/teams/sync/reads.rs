@@ -303,7 +303,10 @@ pub(crate) fn refused(w: &mut Worker, chat: &str, e: &NetError) {
 /// says so, or one of them can't be read),
 /// they are kept without the user, as those who wrote are: a list the user isn't in is never taken for all
 /// of it ([`is_whole`]). The preview's
-/// sender, still not among them, isn't looked for again. Whether it is over.
+/// sender, still not among them, isn't looked for again. A chat the user asked for, its answer lost, is theirs
+/// once its people are known ([`asked_for`]). Whether it is over.
+///
+/// [`asked_for`]: crate::teams::people::asked_for
 pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i64>>, now: Instant) -> Result<bool> {
     let key = w.key_of(chat);
     let whole = w.sync.members_whole.remove(&key);
@@ -359,7 +362,12 @@ pub(super) fn read_members(w: &mut Worker, chat: &str, updated: Option<Option<i6
     if let Some(u) = updated {
         r.chat.updated = u;
     }
-    copy.put_chat(&r)?;
+    if crate::teams::people::asked_for(w, &r) {
+        r.known();
+    }
+    if let Some(copy) = &w.copy {
+        copy.put_chat(&r)?;
+    }
     if let Some(Sender::User { id, .. }) = r.chat.preview.as_ref().map(|p| &p.sender)
         && !r.chat.members.iter().any(|m| m.user_id.eq_ignore_ascii_case(id))
     {
