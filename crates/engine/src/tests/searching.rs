@@ -10,6 +10,7 @@ mod ahead;
 mod asks;
 mod busy;
 mod by_change;
+mod by_keys;
 mod dates;
 mod file_names;
 mod first_search;

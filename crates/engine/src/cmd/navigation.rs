@@ -7,8 +7,11 @@ use super::compose::{export_pdf, message_headers, save_message, save_messages};
 use super::*;
 use crate::session::Toward;
 
+mod keyboard;
+
 pub(super) fn commands() -> Vec<CommandSpec> {
-    vec![
+    let mut all = keyboard::commands();
+    all.extend(vec![
         // Send / Receive
         CommandSpec::new("mail.sync", "Send / Receive all folders", "Send / Receive", |s, _| Ok(json!({"accounts": s.sync_all()})))
             .key("F9")
@@ -38,14 +41,15 @@ pub(super) fn commands() -> Vec<CommandSpec> {
         })
         .params(r#"{"on"?: bool}"#),
         // Navigation
-        CommandSpec::new("folder.open", "Open folder", "Folder pane", open_folder).params(r#"{"account": string, "folder": string}"#),
+        CommandSpec::new("folder.open", "Open folder", "Folder pane", open_folder).key("Mod+Y").params(r#"{"account": string, "folder": string}"#),
         CommandSpec::new("folder.unified", "All inboxes", "Folder pane › Favorites", unified).params(r#"{"role"?: "inbox"|"sent"|"drafts"|…}"#),
         CommandSpec::new("mail.showNew", "Show new mail", "Notification area", |s, _| s.show_new_mail()),
         CommandSpec::new("folder.outbox", "Outbox", "Folder pane", |s, _| {
             s.refresh_outbox();
             s.open_view(View::Outbox);
             Ok(json!({"messages": s.list.len()}))
-        }),
+        })
+        .key("Mod+Shift+O"),
         CommandSpec::new("outbox.send", "Send now", "Outbox", |s, v| match parse_key(v) {
             Some(k) => s.send_outbox_now(&k),
             None => s.send_outbox(),
@@ -377,7 +381,8 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             s.show_more(&account, &folder, more)
         })
         .params(r#"{"account"?: string, "folder"?: string (default: the folder on view), "more"?: number (default: as many as Options keeps)}"#),
-    ]
+    ]);
+    all
 }
 
 pub(super) fn sync_folder(s: &mut Session, _: &Value) -> CmdResult {

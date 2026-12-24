@@ -345,6 +345,8 @@ fn list_and_view_commands_leave_the_body_waiting() {
         "list.filter",
         "list.focusTab",
         "search.run",
+        "search.advanced",
+        "folder.inbox",
         "search.clear",
         "view.reverseSort",
         "view.arrange",

@@ -37,7 +37,7 @@ impl Session {
     /// the account's own server. None for one that writes to nobody, or was asked not to.
     pub fn agent_writes_to(&self, id: &str, v: &Value) -> Vec<String> {
         let mut to = match id {
-            "event.create" => given(v),
+            "event.create" | "event.createMeeting" => given(v),
             "event.update" if !no(v, "send") => self.told_of_change(v, given(v)),
             "event.move" if !no(v, "send") => self.told_of_change(v, Vec::new()),
             "event.delete" if !no(v, "notify") => self.told_of_change(v, Vec::new()),

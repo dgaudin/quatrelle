@@ -102,6 +102,7 @@ pub(super) fn commands() -> Vec<CommandSpec> {
             };
             s.create_task(account.as_deref(), &own, change)
         })
+        .key("Mod+Shift+K")
         .params(concat!(
             r#"{"subject": string, "#,
             fields!(),

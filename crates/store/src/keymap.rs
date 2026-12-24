@@ -112,6 +112,11 @@ impl Keymap {
         self.pairs.keys().map(String::as_str)
     }
 
+    /// The two keys bound one after the other, as the file writes them (`G I`), with what they do.
+    pub fn pairs(&self) -> impl Iterator<Item = (String, &Bound)> {
+        self.pairs.iter().flat_map(|(first, then)| then.iter().map(move |(second, b)| (format!("{first} {second}"), b)))
+    }
+
     /// How many entries it holds (keys alone and pairs).
     pub fn len(&self) -> usize {
         self.keys.len().saturating_add(self.pairs.values().map(HashMap::len).sum())
