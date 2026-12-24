@@ -228,6 +228,28 @@ impl Op {
         }
     }
 
+    /// The messages of this change that `keep` keeps; the one of a subject change stays.
+    pub fn retain_keys(&mut self, keep: impl Fn(&MessageKey) -> bool) {
+        match self {
+            Op::SetFlag { keys, .. }
+            | Op::SetKeyword { keys, .. }
+            | Op::SetFollowUp { keys, .. }
+            | Op::Move { keys, .. }
+            | Op::Copy { keys, .. }
+            | Op::Expunge { keys, .. }
+            | Op::MoveToDeletedItems { keys }
+            | Op::SetArchiveTag { keys, .. } => keys.retain(keep),
+            Op::SetSubject { .. } => {}
+            Op::CreateFolder { .. } | Op::RenameFolder { .. } | Op::DeleteFolder { .. } | Op::EmptyFolder { .. } => {}
+            Op::CreateCalendar { .. } | Op::RenameCalendar { .. } | Op::DeleteCalendar { .. } => {}
+            Op::CreateCalendarGroup { .. }
+            | Op::RenameCalendarGroup { .. }
+            | Op::DeleteCalendarGroup { .. }
+            | Op::MoveCalendarGroup { .. }
+            | Op::MoveCalendarToGroup { .. } => {}
+        }
+    }
+
     /// This change, queued after `refused`, which the server refused: a subject change made from
     /// the subject `refused` gave (issue #392) is made from the one before it, the one the server
     /// still has. Two refused in a row put back the first one's.

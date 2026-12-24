@@ -1935,6 +1935,7 @@ month	May	مايو
 	The rule ran on the mail there now: 1 message matched	طُبّقت القاعدة على البريد الموجود هناك: طابقتها رسالة واحدة
 	The rule ran on the mail there now: {n} messages matched	طُبّقت القاعدة على البريد الموجود هناك، وعدد الرسائل المطابقة: {n}
 	A change wasn't kept: {error}	لم يُحفظ تغيير: {error}
+	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	لم يعد لدى هذا الكمبيوتر معرّف الرسالة على الخادم؛ تُعاد قراءة مجلدها ويمكن إجراء التغيير من جديد
 	Your certificate for {who} is ready: it signs and encrypts from now on	شهادتك لـ {who} جاهزة: ستوقّع وتشفّر من الآن
 	Your certificate for {who} is ready: it decrypts mail sent to it	شهادتك لـ {who} جاهزة: تفك تشفير البريد المرسل إليها
 	Your certificate for {who} is ready: new messages are signed	شهادتك لـ {who} جاهزة: تُوقَّع الرسائل الجديدة

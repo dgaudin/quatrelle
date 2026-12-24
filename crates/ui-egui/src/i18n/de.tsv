@@ -1937,6 +1937,7 @@ month	May	Mai
 	The rule ran on the mail there now: 1 message matched	Die Regel wurde auf die vorhandenen E-Mails angewendet: 1 Nachricht passte
 	The rule ran on the mail there now: {n} messages matched	Die Regel wurde auf die vorhandenen E-Mails angewendet: {n} Nachrichten passten
 	A change wasn't kept: {error}	Eine Änderung wurde nicht übernommen: {error}
+	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	dieser Computer kannte die ID der Nachricht auf dem Server nicht mehr; ihr Ordner wird erneut gelesen, und die Änderung kann wiederholt werden
 	Your certificate for {who} is ready: it signs and encrypts from now on	Ihr Zertifikat für {who} ist bereit: Ab jetzt wird signiert und verschlüsselt
 	Your certificate for {who} is ready: it decrypts mail sent to it	Ihr Zertifikat für {who} ist bereit: Es entschlüsselt an es gesendete E-Mails
 	Your certificate for {who} is ready: new messages are signed	Ihr Zertifikat für {who} ist bereit: Neue Nachrichten werden signiert

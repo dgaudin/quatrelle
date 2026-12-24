@@ -248,3 +248,40 @@ fn many_messages_are_looked_for_in_their_folders_list() {
     // The folder gone: each is asked for.
     assert_eq!(crate::graph::whereabouts(&c, "F-gone", &ids, None).unwrap().len(), ids.len());
 }
+
+/// The ids of messages just listed lost as Quatrelle closed: a mark made offline finds its message by its
+/// Message-ID; a deletion for good, of which nothing is left here, isn't taken for made: it's said, and the
+/// message is back.
+#[test]
+fn a_change_whose_ids_were_lost_is_made_or_said() {
+    let mut d = Data::default();
+    let inbox = d.folder("Inbox", None, Some("inbox"));
+    let raw = |n: &str| format!("From: a@x.example\r\nSubject: {n}\r\nMessage-ID: <{n}@x.example>\r\n\r\nx\r\n").into_bytes();
+    d.deliver(&inbox, &raw("first"), false, "2024-05-01T09:00:00Z");
+    let away = Away::after_reading("lost-ids", d, "INBOX", 1);
+    let before: Value = away.store.load_account_doc("a1", "jmap.json").unwrap();
+    let ids: Vec<String> = {
+        let mut d = away.server.data.lock().unwrap();
+        ["marked", "deleted"].iter().map(|n| d.deliver(&inbox, &raw(n), false, "2024-05-02T09:00:00Z")).collect()
+    };
+    let pool = away.online();
+    eventually("the folder listed", || away.listed("INBOX").len() == 3);
+    pool.shutdown_and_wait();
+    away.store.save_account_doc("a1", "jmap.json", &before).unwrap();
+    let key = |n: &str| away.store.load_folder("a1", "INBOX").unwrap().messages.into_iter().find(|m| m.subject == n).unwrap().key;
+    for op in [
+        Op::SetFlag { keys: vec![key("marked")], flag: quatrelle_model::Flag::Seen, on: true, all: false },
+        Op::Expunge { keys: vec![key("deleted")], tidy: false },
+    ] {
+        away.store.apply_op("a1", &op).unwrap();
+        away.store.add_op("a1", op).unwrap();
+    }
+    let pool = away.online();
+    let seen = until(&pool, "a whole sync", |e| matches!(e, Event::Status { status: SyncStatus::Online { .. }, .. }));
+    assert_eq!(away.waiting(), 0);
+    let said = seen.iter().filter(|e| matches!(e, Event::OpFailed { op: Op::Expunge { .. }, error, .. } if error.contains("no longer had"))).count();
+    assert_eq!((said, away.asked("DELETE"), away.there(&ids[1])), (1, 0, true), "{seen:?}");
+    assert!(away.server.data.lock().unwrap().messages.iter().find(|m| m.id == ids[0]).unwrap().read);
+    assert_eq!(away.listed("INBOX").len(), 3, "back here");
+    pool.shutdown_and_wait();
+}

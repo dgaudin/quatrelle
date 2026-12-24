@@ -257,7 +257,7 @@ impl Packs {
         }
         // Made new: it says how it's kept (`META`).
         let mut fresh = !path.exists();
-        let db = match open_file(&path) {
+        let db = match closing::open(&path) {
             Ok(db) => db,
             Err(redb::DatabaseError::DatabaseAlreadyOpen) => {
                 return Err(other(format!("{} is open in another copy of Quatrelle", path.display())));
@@ -752,7 +752,9 @@ pub(crate) fn read_data_file(path: &Path, tmp: &Path, each: &mut dyn FnMut(Vec<(
 
 pub(crate) use crate::on_disk;
 
+mod closing;
 mod compact;
+pub(crate) use closing::may_be_closing;
 pub(crate) use compact::no_waiting;
 #[cfg(test)]
 mod tests;

@@ -7,6 +7,8 @@
 use super::calling_off::CalledOff;
 use super::*;
 
+mod lost;
+
 impl Worker {
     /// The edits still waiting that touch `path`, on its freshly saved cache; `true` when there are
     /// any (the list shows them). A sync's save made them again on the list already
@@ -179,7 +181,13 @@ impl Worker {
             // Messages the server was to send at their time, leaving its Outbox by this change.
             let mut called_off = CalledOff::default();
             let ready = self.check_old_numbers(op.keys()).and_then(|()| self.call_off_first(&op)).map(|off| called_off = off);
-            let ready = ready.and_then(|()| self.leave_what_was_put_back(&mut op, &mut destinations));
+            // Messages the server can't be told of: their ids are lost here.
+            let mut lost: Option<lost::Lost> = None;
+            let ready = ready.and_then(|()| self.set_apart_lost(&mut op)).and_then(|l| {
+                let none_left = l.as_ref().is_some_and(lost::Lost::all);
+                lost = l;
+                if none_left { Err(NetError::Refused(lost::LOST.into())) } else { self.leave_what_was_put_back(&mut op, &mut destinations) }
+            });
             let r = if let Err(e) = ready {
                 Err(e)
             } else if matches!(&op, Op::Expunge { keys, .. } if keys.is_empty()) {
@@ -257,6 +265,9 @@ impl Worker {
                         self.notice(e.to_string());
                         break;
                     }
+                    if let Some(lost) = lost.take() {
+                        destinations.extend(self.say_lost(lost));
+                    }
                     if let Some(r) = replaced.take()
                         && let Some(from) = op.keys().first().cloned()
                     {
@@ -320,9 +331,10 @@ impl Worker {
                 Err(e) => {
                     retried = false;
                     self.waiting = None;
-                    let Some(folders) = self.refused(&stored, &op, e.to_string()) else { break };
-                    relist |= op.is_folder_op();
-                    calendars |= op.is_calendar_op();
+                    let whole = lost.map_or(op, |l| l.whole);
+                    let Some(folders) = self.refused(&stored, &whole, e.to_string()) else { break };
+                    relist |= whole.is_folder_op();
+                    calendars |= whole.is_calendar_op();
                     destinations.extend(folders);
                 }
             }

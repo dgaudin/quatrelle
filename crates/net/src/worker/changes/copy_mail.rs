@@ -28,11 +28,11 @@ enum Landed {
 
 /// The Message-IDs of messages as their folders' lists have them, each folder read once.
 #[derive(Default)]
-struct Ids(BTreeMap<String, BTreeMap<u32, String>>);
+pub(super) struct Ids(BTreeMap<String, BTreeMap<u32, String>>);
 
 impl Ids {
     /// One a server can be asked for, else empty.
-    fn of(&mut self, store: &Store, key: &MessageKey, wanted: &[MessageKey]) -> String {
+    pub(super) fn of(&mut self, store: &Store, key: &MessageKey, wanted: &[MessageKey]) -> String {
         let known = self.0.entry(key.folder.clone()).or_insert_with(|| {
             let uids: BTreeSet<u32> = wanted.iter().filter(|k| k.folder == key.folder).map(|k| k.uid).collect();
             let list = store.load_folder(&key.account, &key.folder).map(|f| f.messages).unwrap_or_default();

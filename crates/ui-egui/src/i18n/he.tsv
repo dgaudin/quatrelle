@@ -1935,6 +1935,7 @@ month	May	מאי
 	The rule ran on the mail there now: 1 message matched	הכלל הופעל על הדואר שנמצא שם: הודעה אחת תאמה
 	The rule ran on the mail there now: {n} messages matched	הכלל הופעל על הדואר שנמצא שם: {n} הודעות תאמו
 	A change wasn't kept: {error}	שינוי לא נשמר: {error}
+	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	במחשב הזה כבר לא היה מזהה ההודעה בשרת; התיקייה שלה נקראת מחדש, וניתן לבצע את השינוי שוב
 	Your certificate for {who} is ready: it signs and encrypts from now on	האישור שלך עבור {who} מוכן: מעכשיו ההודעות נחתמות ומוצפנות
 	Your certificate for {who} is ready: it decrypts mail sent to it	האישור שלך עבור {who} מוכן: הוא מפענח דואר שנשלח אליו
 	Your certificate for {who} is ready: new messages are signed	האישור שלך עבור {who} מוכן: הודעות חדשות נחתמות

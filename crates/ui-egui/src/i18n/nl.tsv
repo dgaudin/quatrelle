@@ -1935,6 +1935,7 @@ month	May	mei
 	The rule ran on the mail there now: 1 message matched	De regel is toegepast op de mail die er nu staat: 1 bericht kwam overeen
 	The rule ran on the mail there now: {n} messages matched	De regel is toegepast op de mail die er nu staat: {n} berichten kwamen overeen
 	A change wasn't kept: {error}	Een wijziging is niet behouden: {error}
+	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	deze computer had de id van het bericht op de server niet meer; de map wordt opnieuw gelezen en de wijziging kan opnieuw worden gemaakt
 	Your certificate for {who} is ready: it signs and encrypts from now on	Je certificaat voor {who} is klaar: vanaf nu wordt er ondertekend en versleuteld
 	Your certificate for {who} is ready: it decrypts mail sent to it	Je certificaat voor {who} is klaar: het ontsleutelt mail die ernaar is verstuurd
 	Your certificate for {who} is ready: new messages are signed	Je certificaat voor {who} is klaar: nieuwe berichten worden ondertekend

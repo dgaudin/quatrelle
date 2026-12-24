@@ -461,8 +461,11 @@ method calls, signed in with Basic authentication or an OAuth bearer token.
   same as for IMAP. Numbers no cached message or pending change uses are pruned after a full sync.
 - **A number is given once, even past a power cut** (`crates/jmap/src/state/counter.rs`). A
   folder's list is written as soon as it's read, the numbering (tens of megabytes on a big
-  mailbox) later: cut in between, the lists had numbers the numbering didn't know, and gave again
-  to other messages. Numbers are set aside 10,000 at a time in `<account>/numbers.json` (some 30
+  mailbox) later, and Quatrelle closing gives its accounts' threads two seconds for it once its window is
+  gone (`pool::Ending`): cut in between, the lists had numbers the numbering didn't know, and gave again
+  to other messages. A change made offline to a message whose number was lost is made on the one with its
+  Message-ID in that folder; not found, or two of them, it isn't made for that message, which is said, and
+  the folder is read again (`worker/changes/replaying/lost.rs`). Numbers are set aside 10,000 at a time in `<account>/numbers.json` (some 30
   bytes), written before the first of them is given, and a start goes on past the last block. A
   list with a number the numbering doesn't know (`State::lost_any`) is listed whole, not by its
   changes. The numbers from before that file (`before` in it) may stand for another message: what

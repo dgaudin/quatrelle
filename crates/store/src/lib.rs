@@ -766,6 +766,14 @@ pub fn no_waiting() {
     packed::no_waiting();
 }
 
+/// Quatrelle just started: another whose window has gone may be finishing what it writes, and for `within` its
+/// data files are waited for rather than said to be open in another copy. The CLI, which runs beside an open
+/// Quatrelle, never asks for it.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn another_may_be_closing(within: std::time::Duration) {
+    packed::may_be_closing(within);
+}
+
 pub use accounts::{CompactStep, Compacted, Recompressed, Recompressing};
 use atomic::private_dir;
 pub use atomic::{check_writable, patient, write_atomic};

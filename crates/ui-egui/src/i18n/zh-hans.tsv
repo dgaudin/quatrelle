@@ -1935,6 +1935,7 @@ month	May	5月
 	The rule ran on the mail there now: 1 message matched	此规则已应用于现有邮件: 有 1 封邮件匹配
 	The rule ran on the mail there now: {n} messages matched	此规则已应用于现有邮件: 有 {n} 封邮件匹配
 	A change wasn't kept: {error}	有一项更改未保留: {error}
+	this computer no longer had the message's id on the server; its folder is read again, and the change can be made anew	此计算机上已没有该邮件在服务器上的标识；将重新读取其文件夹，之后可以再次进行更改
 	Your certificate for {who} is ready: it signs and encrypts from now on	你的 {who} 证书已就绪: 从现在起会签名并加密
 	Your certificate for {who} is ready: it decrypts mail sent to it	你的 {who} 证书已就绪: 它会解密发送给它的邮件
 	Your certificate for {who} is ready: new messages are signed	你的 {who} 证书已就绪: 新邮件会签名

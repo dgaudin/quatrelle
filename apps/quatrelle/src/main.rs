@@ -429,6 +429,8 @@ fn main() -> eframe::Result {
     }
 
     let (now, offset) = Desktop::default().clock();
+    // One closed a moment ago may still have the data files open.
+    quatrelle_engine::store::another_may_be_closing(ENDING_WAITS.saturating_mul(2));
     let opening::Opened { store, moved } = match opening::open_store(root.as_deref(), files.as_deref(), moved) {
         Ok(o) => o,
         Err(stop) => opening::stop(&stop),
@@ -565,6 +567,10 @@ fn cant_open(why: &str) -> String {
     format!("Quatrelle's window couldn't open:\n{why}\n\nThis is usually the graphics driver. {help}\n\nThe details are in {log}.")
 }
 
+/// How long the accounts' threads are given to end once the window is gone; and, twice that, how long a
+/// Quatrelle started just then waits for their data files.
+const ENDING_WAITS: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// Open the window and run the app until it closes.
 #[allow(clippy::too_many_arguments)]
 fn run(
@@ -589,6 +595,8 @@ fn run(
     quatrelle_engine::store::no_waiting();
     // The window draws its own title bar: the system's was left off it (`main`).
     let own_title_bar = options.viewport.decorations == Some(false);
+    let ending = std::rc::Rc::new(std::cell::OnceCell::new());
+    let ends = std::rc::Rc::clone(&ending);
     let r = eframe::run_native(
         "Quatrelle",
         options,
@@ -599,6 +607,7 @@ fn run(
             let backend: Box<dyn Backend> = match store {
                 Some((store, creds)) => {
                     let mut pool = Pool::new(store, creds);
+                    let _ = ends.set(pool.ending());
                     // Folders read on two connections of their own: the main one stays free
                     // for what someone is waiting on (see `SyncOptions::parallel`).
                     pool.opts.parallel = 2;
@@ -728,6 +737,12 @@ fn run(
             }))
         }),
     );
+    // The window is gone. The accounts' threads finish what they were writing (the numbers of the messages of a
+    // folder just listed, without which a change made to them offline can't be told to the server), while what
+    // they sign in with is still theirs to read.
+    if ending.get().is_some_and(|e| !e.wait(ENDING_WAITS)) {
+        log::info!("an account was still at work on its server as Quatrelle ended");
+    }
     quatrelle_shield::wipe_keys_at_exit();
     r
 }

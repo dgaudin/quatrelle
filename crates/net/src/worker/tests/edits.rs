@@ -300,3 +300,23 @@ fn categories_a_mailbox_refuses_stay_here() {
     w.sync_one("INBOX");
     assert!(!kept().has("theirs") && kept().has("work"), "{:?}", kept());
 }
+
+/// The program ends once the pool is gone, whoever's threads are still writing: given a moment, they end, and
+/// the numbers of the messages just listed are kept with the list. One held by its server isn't waited for past it.
+#[test]
+fn the_end_of_the_accounts_threads_can_be_waited_for() {
+    let (store, dir, acc, silent) = pop_account("ending-waits");
+    let mut pool = Pool::new(store, Arc::new(MemoryCredentials::default()));
+    let ending = pool.ending();
+    assert!(ending.wait(Duration::ZERO), "nothing to wait for yet");
+    pool.submit(Job::Start { account: acc, password: Some(Secret::from("pw")) });
+    let (held, _) = silent.accept().unwrap();
+    let began = Instant::now();
+    drop(pool);
+    assert!(began.elapsed() < Duration::from_secs(1), "the window never waits for a server");
+    assert!(!ending.wait(Duration::from_millis(200)), "held by its server");
+    assert!(began.elapsed() < Duration::from_secs(5), "no longer than asked");
+    drop((held, silent));
+    assert!(ending.wait(Duration::from_secs(20)), "let go, it ends");
+    let _ = std::fs::remove_dir_all(dir);
+}

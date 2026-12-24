@@ -150,6 +150,8 @@ pub struct Pool {
     giving_back: Vec<JoinHandle<()>>,
     sink: Sink,
     rx: Receiver<Event>,
+    /// The end of the threads told to stop as the pool shut down.
+    ending: pool::Ending,
     workers: HashMap<String, Handle>,
     configs: HashMap<String, AccountConfig>,
     pub opts: SyncOptions,
@@ -270,6 +272,7 @@ mod meetings;
 mod opening;
 mod pgp;
 mod pool;
+pub use pool::Ending;
 #[cfg(test)]
 pub(crate) use pool::count_journaled;
 pub use pool::credentials::{Credentials, MemoryCredentials};

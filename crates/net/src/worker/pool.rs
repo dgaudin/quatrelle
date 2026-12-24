@@ -14,6 +14,8 @@ use behind::hand;
 mod checking;
 pub(super) mod credentials;
 mod data_file;
+mod ending;
+pub use ending::Ending;
 mod handing_over;
 mod importing;
 #[cfg(test)]
@@ -174,6 +176,7 @@ impl Pool {
             giving_back: Vec::new(),
             sink,
             rx,
+            ending: Ending::default(),
             workers: HashMap::new(),
             configs: HashMap::new(),
             opts: SyncOptions::default(),
@@ -858,84 +861,5 @@ impl Pool {
                 log::warn!("{account}: {e}");
             }
         }
-    }
-
-    /// Tell an account's threads to stop; the threads, to wait for. They notice the closed
-    /// channel within half a second (IDLE slices), or once a slow network call ends: never
-    /// waited for on the window's thread.
-    fn stopping(&mut self, account: &str) -> Vec<JoinHandle<()>> {
-        self.nextcloud_jobs.tokens.drop_current(account);
-        self.sign_ins.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(account);
-        self.leave_pop_edits(account);
-        let Some(mut h) = self.workers.remove(account) else { return Vec::new() };
-        h.stop.store(true, Ordering::SeqCst);
-        h.opened.close();
-        drop(h.tx);
-        drop(h.quick.take());
-        [h.thread.take(), h.quick_thread.take()].into_iter().flatten().collect()
-    }
-
-    pub fn shutdown(&mut self) {
-        // Every edit made is written before the app goes (closing must not drop one).
-        self.workers.keys().for_each(|id| self.leave_pop_edits(id));
-        drop(self.edits.take());
-        if let Some(t) = self.edits_thread.take() {
-            let _ = t.join();
-        }
-        let ids: Vec<String> = self.workers.keys().cloned().collect();
-        let threads: Vec<JoinHandle<()>> = ids.iter().flat_map(|id| self.stopping(id)).collect();
-        self.wait_given_back();
-        // No service ticket stays in memory past the clean stop: now, and again once the threads
-        // that were signing in are over (one that deposits later is refused anyway).
-        crate::exchange::kerberos::clear_tickets();
-        if !threads.is_empty()
-            && let Err(e) = std::thread::Builder::new().name("worker-end".into()).spawn(move || {
-                for t in threads {
-                    let _ = t.join();
-                }
-                crate::exchange::kerberos::clear_tickets();
-            })
-        {
-            log::warn!("{e}");
-        }
-    }
-
-    /// Shut down as [`Pool::shutdown`] does, then wait for every account's threads to end,
-    /// `within` at most: a program about to end (the CLI) doesn't cut one off in the middle of
-    /// writing the cache. Whether they all ended.
-    pub fn shutdown_within(mut self, within: Duration) -> bool {
-        self.workers.keys().for_each(|id| self.leave_pop_edits(id));
-        drop(self.edits.take());
-        if let Some(t) = self.edits_thread.take() {
-            let _ = t.join();
-        }
-        let ids: Vec<String> = self.workers.keys().cloned().collect();
-        let threads: Vec<JoinHandle<()>> = ids.iter().flat_map(|id| self.stopping(id)).collect();
-        let deadline = Instant::now() + within;
-        while threads.iter().any(|t| !t.is_finished()) {
-            if Instant::now() >= deadline {
-                crate::exchange::kerberos::clear_tickets();
-                return false;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        // The threads are over: nothing can keep one more ticket after this.
-        crate::exchange::kerberos::clear_tickets();
-        true
-    }
-}
-
-#[cfg(test)]
-impl Pool {
-    /// Shut down, waiting for every account's threads to end (by a deadline): nothing writes in
-    /// the test's folder after, when it's removed.
-    pub(crate) fn shutdown_and_wait(self) {
-        assert!(self.shutdown_within(Duration::from_secs(60)), "the pool's account threads didn't end");
-    }
-}
-
-impl Drop for Pool {
-    fn drop(&mut self) {
-        self.shutdown();
     }
 }
