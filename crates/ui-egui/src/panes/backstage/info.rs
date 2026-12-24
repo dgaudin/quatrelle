@@ -49,7 +49,7 @@ pub(super) fn info(
     acts: &mut Vec<Action>,
 ) {
     heading(ui, t, "Account information");
-    ui.set_max_width(760.0);
+    ui.set_max_width(ui.available_width().min(760.0));
     let Some(a) = shown(s, b) else {
         ui.label(RichText::new(tl!("Add an email account")).color(t.dim));
         if ui.button(tl!("Add account…")).clicked() {

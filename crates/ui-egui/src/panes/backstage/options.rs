@@ -55,7 +55,7 @@ pub(super) fn sections() -> Vec<Section> {
 /// The page's title and the cards of the section `at`.
 pub(super) fn options(s: &Session, st: &UiState, ui: &mut Ui, at: &str, acts: &mut Vec<Action>) {
     heading(ui, &st.tokens, "Options");
-    ui.set_max_width(760.0);
+    ui.set_max_width(ui.available_width().min(760.0));
     match at {
         "mail" => mail::mail(s, st, ui, acts),
         "calendar" => calendar::calendar(s, st, ui, acts),

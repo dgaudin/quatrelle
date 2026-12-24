@@ -9,7 +9,7 @@ use super::*;
 pub(super) fn open(s: &Session, t: &Tokens, ui: &mut Ui, b: &mut Backstage, acts: &mut Vec<Action>) {
     let _ = b;
     heading(ui, t, "Open & Export");
-    ui.set_max_width(760.0);
+    ui.set_max_width(ui.available_width().min(760.0));
     let r = tile(
         ui,
         t,
