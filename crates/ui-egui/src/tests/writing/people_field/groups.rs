@@ -281,6 +281,28 @@ fn a_meeting_to_a_group_known_goes_at_once() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The command alone (an AI agent's once allowed, the command line's) shows no one: a message or
+/// a meeting to a group is refused, whoever was seen in it, and nothing goes.
+#[test]
+fn the_command_alone_never_goes_to_a_group() {
+    let (mut a, dir) = app("send-group-command");
+    let taken = Taken::default();
+    let jobs = taken.0.clone();
+    a.backend = Box::new(taken);
+    let gal = with_exchange(&mut a);
+    changed(&mut a, &gal, &["ana@contoso.example"]);
+    a.session.group_shown(&gal, &group_named("Team", "AAMk="), &people(&["ana@contoso.example"]));
+    new_message_on(&mut a, &gal, TEAM);
+    assert!(a.session.run("compose.send", &json!({})).is_err());
+    let meeting = json!({"summary": "Mix", "start": "2026-10-20T10:00", "attendees": TEAM});
+    for command in ["event.create", "event.createMeeting"] {
+        assert!(a.session.run(command, &meeting).is_err(), "{command}");
+    }
+    a.flush_jobs();
+    assert!(!has_send(&handed(&jobs)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// A stop names a few, cut short: a server's names don't fill the screen, nor hide what's said.
 #[test]
 fn a_stop_stays_short_whatever_the_names() {

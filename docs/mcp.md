@@ -114,11 +114,12 @@ once. Opening it is what reads them, so an agent may ask for that. **Always allo
 command without asking — but these are *always* asked about, and can never be put in "always
 allow" on their own either: sending mail or invitations to other people (a message, automatic
 replies, a meeting's invitations, changes or cancellation, an answer to one, a Teams or Webex
-message or call, a vote); adding or changing an account, its servers, password, addresses or signatures (a
-password could go to another server, mail be copied out, every message carry another text),
+message or call, a vote); adding or changing an account, its servers, password, addresses or signatures, or a named
+signature (a password could go to another server, mail be copied out, every message carry another
+text),
 checking an account's settings with its servers, or the apps Teams and Webex sign in to, or a Nextcloud server (its sign-in with a typed password is never open to agents); where
 mail goes or what runs later (the assistant's server, which reads what it summarises or checks,
-and the program Teams meetings open in); the web (a calendar subscribed to, web pictures shown or
+the program Teams meetings open in, and a sender's mail always sorted into Focused or Other); the web (a calendar subscribed to, web pictures shown or
 a sender trusted, which tell the sender, a picture loaded from a web address, a certificate's
 revocation checked, a Teams, Webex or Nextcloud sign-in, meeting, Webex room or other change online,
 and signing out of Webex, which deletes the copy of its messages and those not sent yet);
@@ -142,10 +143,13 @@ server (Deleted Items or Junk emptied, a folder, mail in Deleted Items — anoth
 search or not —, mail in the Outbox, which is then never sent, mail archived on this computer, a
 whole calendar, address book or task list, a contact, task, note or template, a message being
 written thrown away or closed unsaved, a Teams message thrown away). An event with no guests mails
-nobody, so it runs; one with guests asks, whatever changes it (moved, or its move undone). The
-asking window says in words what the command is about — first whom it writes to, a message as an
+nobody, so it runs; one with guests asks, whatever changes it (moved, or its move undone). What
+Quatrelle asks before a message goes (an address that looks like another's, a file said but not
+attached), or before someone else's message is started again as yours, is never an agent's to answer.
+The asking window says in words what the command is about — first whom it writes to, a message as an
 invitation, an answer or a change of a meeting; a message's subject, its files (the first ten by
-name, how many more and their size), the files of your cloud its links open, how many pictures;
+name, how many more and their size), the files of your cloud its links open, how many pictures,
+its sensitivity, its expiry, the receipts it asks for, and where its copy goes or that none is kept;
 where a file goes, whom a folder is shared with, which rule runs, the
 server, address or program it sets (an account's servers and sign-in name, the assistant's server,
 a calendar's or a picture's web address, the browser a meeting opens in) — with its details open
