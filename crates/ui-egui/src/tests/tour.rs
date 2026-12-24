@@ -104,6 +104,8 @@ pub(crate) fn tour() {
                 },
                 risk: quatrelle_engine::mime::OpenRisk::WebPage,
             },
+            // The properties of a message being written, everything in them set.
+            Dialog::Properties(Box::new(writing::outgoing::properties::filled(&a))),
             Dialog::EmptySubject,
             Dialog::NoAttachment,
             Dialog::SendCheck(vec![
@@ -112,6 +114,8 @@ pub(crate) fn tour() {
                 quatrelle_engine::SendCheck::MissingAttachment,
                 quatrelle_engine::SendCheck::LinksFailed { names: vec!["site.pdf".into()] },
                 quatrelle_engine::SendCheck::LinksUnverified { count: 2 },
+                quatrelle_engine::SendCheck::NoReceipts,
+                quatrelle_engine::SendCheck::Expired,
             ]),
             Dialog::Again(
                 crate::dialogs::AgainForm::from_answer(

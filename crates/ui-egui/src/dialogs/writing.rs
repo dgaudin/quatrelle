@@ -8,18 +8,22 @@ use super::*;
 
 mod again;
 mod cloud;
+mod properties;
 mod templates;
 pub use again::AgainForm;
 pub(crate) use again::menu_item as again_item;
 #[cfg(test)]
 pub(crate) use cloud::CloudStep;
 pub use cloud::{BigFileForm, CloudForm, RightsForm};
+pub use properties::PropertiesForm;
+pub(crate) use properties::options_said;
 pub use templates::TemplatesForm;
 
 pub(super) fn draw(ui: &mut Ui, d: &mut Dialog, s: &Session, people: &mut people_field::PeopleFields, t: &Tokens, acts: &mut Vec<Action>) -> bool {
     match d {
         Dialog::SelectNames(f) => names::select_names(ui, f, s, people, t, acts),
         Dialog::AttachItem(f) => attach_item(ui, f, s, t, acts),
+        Dialog::Properties(f) => properties::draw(ui, f, s, t, acts),
         Dialog::Templates(f) => templates::draw(ui, f, s, t, acts),
         Dialog::CloudFiles(f) => cloud::draw_cloud(ui, f, s, t, acts),
         Dialog::LinkRights(f) => cloud::draw_rights(ui, f, t, acts),

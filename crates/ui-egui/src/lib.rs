@@ -64,7 +64,7 @@ pub use app::{
     browser_claims_key, picked_input, plain_paste_input,
 };
 pub(crate) use app::{SearchDrop, cleaned_on_written_host, junk_menu, meeting_browser, meeting_profile, quick_steps_menu, scope_label};
-pub use dialogs::Dialog;
+pub use dialogs::{Dialog, PropertiesForm};
 use icons::Icon;
 pub use os_windows::APP_ID;
 pub use os_windows::trace_window;

@@ -33,6 +33,7 @@ pub use recovering::RecoverForm;
 pub(crate) use recovering::{link as recover_link, open as open_recovery, recover_blocked};
 pub(crate) mod pim_dialogs;
 mod writing;
+pub(crate) use writing::options_said;
 
 pub use accounts::*;
 pub(crate) use calendars::CalendarGroupForm;
@@ -82,6 +83,8 @@ pub enum Dialog {
     AddressBook(Box<AddressSearch>),
     /// Outlook's Attach Item: a message, a contact or an appointment, to go along as a file.
     AttachItem(Box<ItemForm>),
+    /// The properties of the message being written.
+    Properties(Box<PropertiesForm>),
     /// Closing a message window with something written in it.
     SaveChanges,
     Password {
@@ -748,6 +751,7 @@ fn body(
         | Dialog::WordCount(..)
         | Dialog::Spelling(..)
         | Dialog::Templates(..)
+        | Dialog::Properties(..)
         | Dialog::CloudFiles(..)
         | Dialog::LinkRights(..)
         | Dialog::BigFile(..)

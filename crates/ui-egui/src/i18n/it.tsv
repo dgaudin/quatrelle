@@ -4692,7 +4692,35 @@ stranger	Ignore	Ignora
 	no account here can send mail: add one first	nessun account qui può inviare posta: aggiungine prima uno
 	The message was encrypted: this one is set to be encrypted too	Il messaggio era crittografato: lo sarà anche questo
 	The message was signed: this one is set to be signed again as it's sent	Il messaggio era firmato: questo sarà firmato di nuovo all'invio
+sensitivity	Normal	Normale
+sensitivity	Personal	Personale
+sensitivity	Private	Privato
+	Confidential	Riservato
 	Sensitivity	Riservatezza
+	Sensitivity: {what}	Riservatezza: {what}
+	Expires on {when}	Scade il {when}
+	Asks for a delivery receipt	Chiede una conferma di recapito
+	No copy of it will be kept	Non ne verrà conservata alcuna copia
+	Its copy goes in {folder}	La copia va in {folder}
+	Settings	Impostazioni
+	The recipients are told so; it doesn't encrypt the message or stop them from passing it on.	I destinatari ne vengono informati; il messaggio non viene cifrato e possono comunque inoltrarlo.
+	Receipts	Conferme
+	Ask for a receipt when it's delivered	Chiedi conferma quando viene recapitato
+	Ask for a receipt when it's read	Chiedi conferma quando viene letto
+	This account's server doesn't offer delivery receipts.	Il server di questo account non offre conferme di recapito.
+	Delivery	Recapito
+	Check these addresses.	Controlla questi indirizzi.
+	Expires after	Scade dopo il
+	Past that time, mail apps that know of it show it as expired. It isn't deleted.	Dopo quel momento, i programmi di posta che lo riconoscono lo mostrano come scaduto. Non viene eliminato.
+	Copy of the message sent	Copia del messaggio inviato
+	In Sent: {why}.	Nella posta inviata: {why}.
+	Keep it in Sent	Conservala nella posta inviata
+	Keep none	Non conservarne
+	Keep it in this folder:	Conservala in questa cartella:
+	This account doesn't have that folder any more.	Questo account non ha più quella cartella.
+	Once it's sent, it won't be in any of your folders.	Una volta inviato, non sarà in nessuna delle cartelle.
+	Its sensitivity, its receipts, when it goes and expires, and where its copy is kept	Riservatezza, conferme, quando parte e scade, e dove resta la copia
+	Message properties	Proprietà del messaggio
 	The sender marked this message as personal.	Il mittente ha contrassegnato questo messaggio come personale.
 	The sender marked this message as private.	Il mittente ha contrassegnato questo messaggio come privato.
 	The sender marked this message as confidential.	Il mittente ha contrassegnato questo messaggio come riservato.
@@ -4706,9 +4734,15 @@ stranger	Ignore	Ignora
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	Questo rapporto di recapito non corrisponde a nessun messaggio trovato tra quelli inviati. Forse non riguarda uno dei tuoi.
 	And {n} other recipients.	E altri {n} destinatari.
 	Open the message sent: {subject}	Apri il messaggio inviato: {subject}
+	This account's server doesn't offer delivery receipts. The message can go without asking for one.	Il server di questo account non offre conferme di recapito. Il messaggio può partire senza chiederla.
+	The message will have expired before it's sent.	Il messaggio sarà scaduto prima dell’invio.
 	Expired	Scaduto
 	Message sent. No copy was kept, as you chose	Messaggio inviato. Come scelto, non ne è stata conservata alcuna copia
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	Non inviato: il server di questo account non offre conferme di recapito. Invia di nuovo per farne a meno
 	this account's server keeps a copy of everything sent by itself	il server di questo account conserva da sé una copia di tutto ciò che viene inviato
+	sent, but the folder chosen for its copy couldn't be used: the copy is in Sent Items	inviato, ma la cartella scelta per la copia non era utilizzabile: la copia è nella posta inviata
+	sent, but the server's copy couldn't be taken out of Sent Items: it's still there	inviato, ma la copia del server non è stata tolta dalla posta inviata: è ancora lì
+	sent without asking for a delivery receipt: the outgoing server doesn't offer them	inviato senza chiedere conferma di recapito: il server di invio non le offre
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	il server di invio non offre conferme di recapito, quindi il messaggio non è stato inviato
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	il server non ha mantenuto la conferma di recapito richiesta, quindi il messaggio non è stato inviato
+	sent, but no copy was saved in the folder chosen: {error}	inviato, ma nessuna copia è stata salvata nella cartella scelta: {error}

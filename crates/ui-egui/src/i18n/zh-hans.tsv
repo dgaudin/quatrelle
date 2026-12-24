@@ -4701,7 +4701,35 @@ stranger	Ignore	忽略
 	no account here can send mail: add one first	这里没有可以发送邮件的帐户：请先添加一个
 	The message was encrypted: this one is set to be encrypted too	原邮件是加密的：这封也将加密
 	The message was signed: this one is set to be signed again as it's sent	原邮件是签名的：这封将在发送时重新签名
+sensitivity	Normal	普通
+sensitivity	Personal	个人
+sensitivity	Private	私密
+	Confidential	机密
 	Sensitivity	敏感度
+	Sensitivity: {what}	敏感度：{what}
+	Expires on {when}	{when} 过期
+	Asks for a delivery receipt	请求送达回执
+	No copy of it will be kept	不会保留副本
+	Its copy goes in {folder}	副本保存到 {folder}
+	Settings	设置
+	The recipients are told so; it doesn't encrypt the message or stop them from passing it on.	收件人会看到此标记；它不会加密邮件，也不能阻止对方转发。
+	Receipts	回执
+	Ask for a receipt when it's delivered	送达时请求回执
+	Ask for a receipt when it's read	阅读时请求回执
+	This account's server doesn't offer delivery receipts.	此帐户的服务器不提供送达回执。
+	Delivery	传递
+	Check these addresses.	请检查这些地址。
+	Expires after	过期时间
+	Past that time, mail apps that know of it show it as expired. It isn't deleted.	过了此时间，支持此功能的邮件应用会将其显示为已过期。邮件不会被删除。
+	Copy of the message sent	已发送邮件的副本
+	In Sent: {why}.	保存在已发送邮件中：{why}。
+	Keep it in Sent	保存在已发送邮件中
+	Keep none	不保留
+	Keep it in this folder:	保存在此文件夹：
+	This account doesn't have that folder any more.	此帐户中已没有该文件夹。
+	Once it's sent, it won't be in any of your folders.	发送后，它不会保留在您的任何文件夹中。
+	Its sensitivity, its receipts, when it goes and expires, and where its copy is kept	敏感度、回执、发送和过期时间，以及副本的保存位置
+	Message properties	邮件属性
 	The sender marked this message as personal.	发件人将此邮件标记为个人邮件。
 	The sender marked this message as private.	发件人将此邮件标记为私密邮件。
 	The sender marked this message as confidential.	发件人将此邮件标记为机密邮件。
@@ -4715,9 +4743,15 @@ stranger	Ignore	忽略
 	This delivery report matches no message found in your sent mail. It may not be about one of yours.	在您已发送的邮件中找不到与此送达报告相符的邮件。它可能与您的邮件无关。
 	And {n} other recipients.	以及其他 {n} 位收件人。
 	Open the message sent: {subject}	打开已发送的邮件：{subject}
+	This account's server doesn't offer delivery receipts. The message can go without asking for one.	此帐户的服务器不提供送达回执。可以不请求回执而发送邮件。
+	The message will have expired before it's sent.	邮件在发送之前就会过期。
 	Expired	已过期
 	Message sent. No copy was kept, as you chose	邮件已发送。按您的选择，未保留副本
 	Not sent: this account's server doesn't offer delivery receipts. Send again to send it without one	未发送：此帐户的服务器不提供送达回执。再次发送即可不带回执发送
 	this account's server keeps a copy of everything sent by itself	此帐户的服务器会自行保留所有已发送内容的副本
+	sent, but the folder chosen for its copy couldn't be used: the copy is in Sent Items	已发送，但为副本选择的文件夹无法使用：副本在已发送邮件中
+	sent, but the server's copy couldn't be taken out of Sent Items: it's still there	已发送，但无法将服务器的副本移出已发送邮件：它仍在那里
+	sent without asking for a delivery receipt: the outgoing server doesn't offer them	已发送，但未请求送达回执：发送服务器不提供
 	the outgoing server doesn't offer delivery receipts, so the message wasn't sent	发送服务器不提供送达回执，因此邮件未发送
 	the server didn't keep the delivery receipt asked for, so the message wasn't sent	服务器未保留所请求的送达回执，因此邮件未发送
+	sent, but no copy was saved in the folder chosen: {error}	已发送，但未在所选文件夹中保存副本: {error}

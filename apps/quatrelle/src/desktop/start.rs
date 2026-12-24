@@ -95,6 +95,14 @@ pub(crate) fn run_start_commands(app: &mut MailApp, args: &[String]) {
                     app.ui.dialog = Some(quatrelle_ui_egui::Dialog::folder_size(&app.session, &id));
                 }
             }
+            // The properties of the message being written (after `mail.new` or `mail.reply`).
+            "ui.messageProperties" => {
+                let form = app.session.compose.as_ref().map(|c| quatrelle_ui_egui::PropertiesForm::new(c, &app.session.clock));
+                match form {
+                    Some(f) => app.ui.dialog = Some(quatrelle_ui_egui::Dialog::Properties(Box::new(f))),
+                    None => say("--cmd ui.messageProperties: no message is being written"),
+                }
+            }
             "ui.rules" => app.ui.dialog = Some(quatrelle_ui_egui::Dialog::Rules),
             // Optionally `={"query":…}`.
             "ui.find" => {

@@ -11,4 +11,5 @@ mod cloud;
 mod files;
 mod follow_up;
 mod fonts;
+pub(crate) mod properties;
 mod tables;

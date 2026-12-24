@@ -12,7 +12,7 @@ mod lost_gpu;
 mod mail_tips;
 mod markdown;
 mod menu;
-mod outgoing;
+pub(crate) mod outgoing;
 mod people_field;
 mod pgp;
 mod quote;

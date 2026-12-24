@@ -98,6 +98,7 @@ impl Dialog {
                 | Dialog::Spelling(_)
                 | Dialog::WordCount(..)
                 | Dialog::Templates(_)
+                | Dialog::Properties(_)
                 | Dialog::CloudFiles(_)
                 | Dialog::LinkRights(_)
                 | Dialog::BigFile(_)
